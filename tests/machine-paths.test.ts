@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findLocalEnv, sshTargetHost } from '../tools/local-env.mjs';
 
 /*
  * Tracked code and config hold no one machine's paths: a user's home folder belongs in the
@@ -38,6 +39,37 @@ function trackedHomePaths(): string[] {
         throw err;
     }
 }
+
+/*
+ * The gaming PC's address belongs in `.env.local` (`GAMESLATE_PC`) too. Why: on 2026-12-05 its LAN
+ * address was copied into two tests as example data. Runs where the address is known; elsewhere
+ * there is no address to look for.
+ */
+const pcTarget = findLocalEnv('GAMESLATE_PC', process.env, path.join(ROOT, '.env.local'));
+
+/** Tracked files (docs included) naming `host`, as `file:line`, without the matching text. */
+function trackedMentions(host: string): string[] {
+    try {
+        return execFileSync('git', ['grep', '-n', '-I', '-F', '-e', host, '--', '.'], {
+            cwd: ROOT,
+            encoding: 'utf8',
+        })
+            .split('\n')
+            .filter(Boolean)
+            .map(line => line.split(':').slice(0, 2).join(':'));
+    } catch (err) {
+        /* git grep exits 1 when nothing matches: the passing case. */
+        if (err instanceof Error && 'status' in err && err.status === 1) return [];
+        throw err;
+    }
+}
+
+describe.skipIf(pcTarget === undefined)("the gaming PC's address", () => {
+    it('no tracked file names it', () => {
+        if (pcTarget === undefined) return;
+        expect(trackedMentions(sshTargetHost(pcTarget))).toEqual([]);
+    });
+});
 
 describe('machine paths', () => {
     it('the pattern catches a home folder and spares the neutral one', () => {
