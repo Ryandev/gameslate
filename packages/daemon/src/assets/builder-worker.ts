@@ -1,7 +1,7 @@
 import { parentPort, Worker } from 'node:worker_threads';
 import os from 'node:os';
 import type { AssetOutputWire } from '@gameslate/sdk';
-import { errorText, loadQuickJs, type BuiltAsset } from '@gameslate/sdk/host';
+import { ASSET_LIMITS, errorText, loadQuickJs, type BuiltAsset } from '@gameslate/sdk/host';
 import { renewingSandbox, threadSandbox, type AssetBuilder, type AssetJob } from './job.js';
 
 /*
@@ -89,11 +89,21 @@ function builtReply(id: string, outputs: unknown, binaries: unknown): Reply | nu
     return { type: 'built', id, outputs, binaries };
 }
 
+/*
+ * The sandbox's own budget (an interrupt handler) can't fire while the thread is stuck outside the
+ * interpreter, in a host function or a native call. So each asset also has a wall-clock deadline:
+ * past it the thread is stopped, which frees its memory too. The sandbox's budget comes first;
+ * the margin leaves room for a thread's first asset, which also loads QuickJS and the plugin.
+ */
+const DEADLINE_MARGIN_MS = 30_000;
+export const BUILD_DEADLINE_MS = ASSET_LIMITS.loadMs + ASSET_LIMITS.callMs + DEADLINE_MARGIN_MS;
+
 /** Starts a builder thread for `job` (in `entryFile`, the daemon's own entry). */
 export function spawnBuilder(
     entryFile: string,
     job: AssetJob,
     log: (l: string) => void,
+    deadlineMs: number = BUILD_DEADLINE_MS,
 ): AssetBuilder {
     const workerData: BuilderData = { kind: BUILDER_KIND, job };
     const worker = new Worker(entryFile, { workerData });
@@ -126,7 +136,21 @@ export function spawnBuilder(
         build: id =>
             new Promise<BuiltAsset>((resolve, reject) => {
                 if (dead) return reject(dead);
-                pending.set(id, { resolve, reject });
+                const timer = setTimeout(() => {
+                    die(
+                        new Error(
+                            `asset ${id} didn't finish within ${Math.round(deadlineMs / 1000)} s: its builder thread was stopped`,
+                        ),
+                    );
+                    void worker.terminate();
+                }, deadlineMs);
+                const settle =
+                    <T>(fn: (v: T) => void) =>
+                    (v: T) => {
+                        clearTimeout(timer);
+                        fn(v);
+                    };
+                pending.set(id, { resolve: settle(resolve), reject: settle(reject) });
                 worker.postMessage(id);
             }),
         isAlive: () => dead === null,
