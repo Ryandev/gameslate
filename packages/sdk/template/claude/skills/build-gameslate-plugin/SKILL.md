@@ -182,9 +182,15 @@ A type is a typedef's `Name` (`typedef struct|union|enum [Tag] { … } Name;`) o
 probe time the run lifts each declaration out of the file into the probe, after the `includes`
 (which must declare what it uses, such as `s16`), in the order listed. The spec holds only names,
 so no decomp code reaches the repo, whatever its licence. It fails naming the file and the type
-when the file doesn't declare it exactly once. The lift doesn't run the preprocessor: a macro the
-`.c` defines for itself (an array length) fails the compile, and a declaration under `#if 0`
-counts, so check the one it lifts is the one the build compiles.
+when the file doesn't declare it exactly once at file scope, and when the preprocessor shapes it
+(it sits in an `#if` region, or holds a directive): the probe's macros aren't the file's, so the
+layout could change without a word. A macro the `.c` defines for itself (an array length) fails
+the compile. Not lifted: several declarators or a pointer one (`} A, *APtr;`), an attribute after
+the brace (a packed struct must never lose it), `typedef const struct`. A forward
+`typedef struct Tag Name;` with a separate `struct Tag { … };` is lifted as `struct Tag`, and
+`offsets` and `sizes` name it that way too (`struct Tag.field`). The probe's temp file holds the
+lifted text and is removed after the compile; clang's errors echo it too, so don't quote them in
+commits or issues.
 
 **Always list `"expectSizes"`** for the structs you read, from the decomp's `// size = 0x…`
 comments or a symbol's `size:` over its count: the run fails if the probe disagrees. And compile

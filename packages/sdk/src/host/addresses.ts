@@ -233,37 +233,75 @@ function blankCommentsAndLiterals(text: string): string {
  * ends in a declarator its type's name can equal */
 const TYPE_OPEN = /\b(typedef\s+)?(struct|union|enum)\b([^;{}]*)\{/g;
 const DECLARATOR_END = /^\s*([A-Za-z_][A-Za-z0-9_]*)?\s*;/;
+const CONDITIONAL = /^[ \t]*#[ \t]*(if|ifdef|ifndef|endif)\b/gm;
+const DIRECTIVE_LINE = /^[ \t]*#/m;
 
-/** Where the brace at `open` closes in `code`; throws naming the file when it never does. */
-function closingBrace(code: string, open: number, file: string): number {
+/** Where the brace at `open` closes in `code`, if it does. */
+function closingBrace(code: string, open: number): number | undefined {
     let depth = 0;
     for (let at = open; at < code.length; at++) {
         if (code[at] === '{') depth++;
         else if (code[at] === '}' && --depth === 0) return at;
     }
-    throw new Error(`${file}: unbalanced braces after offset ${open}`);
+    return undefined;
+}
+
+/** Each `TYPE_OPEN` at file scope (outside every brace), with how many `#if` regions it is in. */
+function fileScopeOpens(code: string): { open: RegExpExecArray; conditionals: number }[] {
+    const directives = [...code.matchAll(CONDITIONAL)].map(d => ({
+        at: d.index,
+        step: d[1] === 'endif' ? -1 : 1,
+    }));
+    const out: { open: RegExpExecArray; conditionals: number }[] = [];
+    let depth = 0;
+    let at = 0;
+    for (const open of code.matchAll(TYPE_OPEN)) {
+        for (; at < open.index; at++) {
+            if (code[at] === '{') depth++;
+            else if (code[at] === '}') depth--;
+        }
+        if (depth !== 0) continue;
+        const conditionals = directives
+            .filter(d => d.at < open.index)
+            .reduce((n, d) => n + d.step, 0);
+        out.push({ open, conditionals });
+    }
+    return out;
 }
 
 /** A type's declaration as `file` writes it: `typedef struct|union|enum [Tag] { … } Name;` for
- * `Name`, or `struct|union|enum Tag { … };` (or a typedef with that tag) for `struct Tag`. Throws
- * naming the file and the type unless the file declares it exactly once. */
+ * `Name`, or `struct|union|enum Tag { … };` (or a typedef with that tag) for `struct Tag`, at
+ * file scope. Throws naming the file and the type unless the file declares it exactly once, or
+ * when its text depends on the preprocessor (it sits in an `#if` region, or holds a directive):
+ * the probe's macros aren't the file's, so the lifted layout could silently differ. */
 export function liftType(text: string, file: string, type: string): string {
     const code = blankCommentsAndLiterals(text);
     const found: string[] = [];
-    for (const open of code.matchAll(TYPE_OPEN)) {
-        const close = closingBrace(code, open.index + open[0].length - 1, file);
-        const end = DECLARATOR_END.exec(code.slice(close + 1));
-        if (!end) continue;
-        /* a plain declaration must end at its brace: `struct S { … } var;` defines a variable */
-        if (!open[1] && end[1]) continue;
+    for (const { open, conditionals } of fileScopeOpens(code)) {
         const tag = open[3]?.trim();
-        const names = [end[1], tag ? `${open[2]} ${tag}` : undefined];
-        if (names.includes(type)) found.push(text.slice(open.index, close + 1 + end[0].length));
+        const tagName = tag ? `${open[2]} ${tag}` : undefined;
+        const close = closingBrace(code, open.index + open[0].length - 1);
+        /* an open that never closes and isn't this type's (two `#ifdef` function headers sharing
+         * one body) is skipped */
+        if (close === undefined) {
+            if (tagName === type) throw new Error(`${file}: ${type}'s braces never close`);
+            continue;
+        }
+        const end = DECLARATOR_END.exec(code.slice(close + 1));
+        /* a plain declaration must end at its brace: `struct S { … } var;` defines a variable */
+        if (!end || (!open[1] && end[1])) continue;
+        if (end[1] !== type && tagName !== type) continue;
+        if (conditionals > 0)
+            throw new Error(`${file}: ${type} is declared inside an #if region: not lifted`);
+        const declaration = text.slice(open.index, close + 1 + end[0].length);
+        if (DIRECTIVE_LINE.test(declaration))
+            throw new Error(`${file}: ${type}'s declaration holds a preprocessor line: not lifted`);
+        found.push(declaration);
     }
     const [declaration] = found;
     if (!declaration)
         throw new Error(
-            `${file} declares no ${type} to lift ("typedef struct|union|enum { … } Name;" or "struct|union|enum Tag { … };")`,
+            `${file} declares no ${type} to lift ("typedef struct|union|enum { … } Name;" or "struct|union|enum Tag { … };" at file scope)`,
         );
     if (found.length > 1) throw new Error(`${file} declares ${type} ${found.length} times`);
     return declaration;
@@ -327,10 +365,15 @@ export function buildAddressTable(spec: AddressSpec, effects: AddressEffects): A
     const table: AddressTable = { symbols: {}, offsets: {}, sizes: {}, constants: {} };
     for (const s of [...spec.symbols, ...Object.keys(spec.statics)])
         table.symbols[s] = ((known.get(s) ?? 0) - spec.subtract) >>> 0;
-    const declarations = spec.sourceTypes.flatMap(({ file, types }) => {
-        const text = effects.read(file);
-        return types.map(t => liftType(text, file, t));
-    });
+    /* `Tri` and `struct Tri` lift the same text: declare it once */
+    const declarations = [
+        ...new Set(
+            spec.sourceTypes.flatMap(({ file, types }) => {
+                const text = effects.read(file);
+                return types.map(t => liftType(text, file, t));
+            }),
+        ),
+    ];
     const entries = probeEntries(spec);
     if (entries.length) {
         const values = parseProbeAssembly(

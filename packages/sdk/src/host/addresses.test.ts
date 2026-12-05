@@ -256,6 +256,9 @@ const TRI_C = [
     '#include "types.h"',
     '/* not this one: typedef struct { u8 a; } Tri; */',
     'typedef struct Tri Tri;',
+    '#if 0',
+    'typedef struct { u8 a; } Dead;',
+    '#endif',
     'static const char *s = "} Tri; {";',
     'typedef struct Tri {',
     '    /* 0x00 */ s16 x[3]; // }',
@@ -267,6 +270,14 @@ const TRI_C = [
     'struct Cell { u8 n; } sCell;',
     'struct Cell *cellAt(int i) { return 0; }',
     'void f(void) { Tri t; }',
+    'void g(void) { typedef struct { u8 a; } Local; }',
+    'typedef struct { u8 a; } A, *APtr;',
+    'typedef struct {',
+    '    u8 a;',
+    '#ifdef HAS_PAD',
+    '    u8 pad;',
+    '#endif',
+    '} Padded;',
 ].join('\n');
 
 describe('typedefs lifted from a .c file', () => {
@@ -296,9 +307,42 @@ describe('typedefs lifted from a .c file', () => {
         expect(() => liftType(`${TRI_C}\n${TRI_C}`, 'src/tri.c', 'Tri')).toThrow(
             /src\/tri\.c declares Tri 2 times/,
         );
-        expect(() => liftType('typedef struct { u8 a;', 'src/cut.c', 'Cut')).toThrow(
-            /src\/cut\.c: unbalanced braces/,
+        expect(() => liftType('typedef struct Cut { u8 a;', 'src/cut.c', 'struct Cut')).toThrow(
+            /src\/cut\.c: struct Cut's braces never close/,
         );
+        /* more than one declarator, or a pointer one, isn't lifted (nor is an attributed one,
+         * which a packed struct needs) */
+        expect(() => liftType(TRI_C, 'src/tri.c', 'A')).toThrow(/src\/tri\.c declares no A/);
+    });
+
+    /* the probe's macros aren't the file's, so a declaration the preprocessor shapes could lift
+     * to another layout without a word */
+    it('refuses a declaration inside an #if region or holding a directive', () => {
+        expect(() => liftType(TRI_C, 'src/tri.c', 'Dead')).toThrow(
+            /src\/tri\.c: Dead is declared inside an #if region/,
+        );
+        expect(() => liftType(TRI_C, 'src/tri.c', 'Padded')).toThrow(
+            /src\/tri\.c: Padded's declaration holds a preprocessor line/,
+        );
+    });
+
+    it('lifts only at file scope, and skips an open brace that is not the type', () => {
+        expect(() => liftType(TRI_C, 'src/tri.c', 'Local')).toThrow(/declares no Local/);
+        expect(
+            liftType(`${TRI_C}\nvoid h(void) { typedef enum { M } Mode; }`, 'src/tri.c', 'Mode'),
+        ).toBe("typedef enum { MODE_A = '{', MODE_B } Mode;");
+        /* two #ifdef headers sharing one body leave a brace that never closes */
+        const shared = [
+            'typedef struct { u8 a; } Before;',
+            '#ifdef A',
+            'struct Cell *pick(int a) {',
+            '#else',
+            'struct Cell *pick(void) {',
+            '#endif',
+            '    return 0;',
+            '}',
+        ].join('\n');
+        expect(liftType(shared, 'src/pick.c', 'Before')).toBe('typedef struct { u8 a; } Before;');
     });
 
     const base = { decomp: '.', symbolFiles: ['sym.txt'], clang: { args: [] } };
@@ -321,11 +365,14 @@ describe('typedefs lifted from a .c file', () => {
         const spec = AddressSpecSchema.parse({
             ...base,
             includes: ['types.h'],
-            sourceTypes: [{ file: 'src/tri.c', types: ['Mode', 'Tri'] }],
+            sourceTypes: [
+                { file: 'src/mode.c', types: ['Mode'] },
+                { file: 'src/tri.c', types: ['Tri', 'struct Tri'] },
+            ],
             sizes: ['Tri'],
         });
         const sources: string[] = [];
-        const read = (f: string) => (f === 'src/tri.c' ? TRI_C : '');
+        const read = (f: string) => (f.endsWith('.c') ? TRI_C : '');
         buildAddressTable(spec, {
             read,
             compile: src => {
@@ -339,6 +386,8 @@ describe('typedefs lifted from a .c file', () => {
         expect(at('#include "types.h"')).toBeLessThan(at('} Mode;'));
         expect(at('} Mode;')).toBeLessThan(at('} Tri;'));
         expect(at('} Tri;')).toBeLessThan(at('probe_0'));
+        /* `Tri` and `struct Tri` are one declaration */
+        expect(src.split('} Tri;')).toHaveLength(2);
         expect(() =>
             buildAddressTable(
                 { ...spec, sourceTypes: [{ file: 'src/tri.c', types: ['Quad'] }] },
@@ -348,16 +397,17 @@ describe('typedefs lifted from a .c file', () => {
     });
 
     /* the real thing: a tiny decomp on disk, compiled by clang for MIPS o32 as a spec would */
-    const clang = (() => {
+    const clangMissing = (() => {
         try {
             execFileSync('clang-18', ['--version'], { stdio: 'ignore' });
-            return true;
-        } catch {
             return false;
+        } catch (e) {
+            if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return true;
+            throw e;
         }
     })();
-    it.runIf(clang)(
-        'reports the offsets and size of a struct only a .c declares (clang-18)',
+    it.skipIf(clangMissing)(
+        `reports the offsets and size of a struct only a .c declares (${clangMissing ? 'skipped: no clang-18 on PATH' : 'clang-18'})`,
         () => {
             const decomp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-decomp-'));
             try {
