@@ -51,6 +51,10 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
   replay's snapshots (`.claude/rules/memory-offsets.md`).
 - Data derived from games or unlicensed sources is generated on the player's PC and never
   committed (`.claude/rules/data-licensing.md`).
+- Before answering whether something should be kept, removed or built a certain way, search
+  `docs/` and `.claude/rules/` for a recorded decision (`grep -rn "Decided" docs/`) and quote it.
+  Why: on 2026-12-05 the registry was called "needed", against the recorded 2026-11-28 decision
+  to retire it (`docs/plugin-architecture.md`).
 - Commits: `type(scope): description`, straight to `main` (no remotes yet), with the
   co-author line from the session.
 
