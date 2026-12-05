@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { GamePlugin } from './contract.js';
-import { exposeToHost } from './sandbox-guest.js';
+import type { InputFile } from '../index.js';
+import type { AssetExtractor, GamePlugin } from './contract.js';
+import { exposeAssetsToHost, exposeToHost } from './sandbox-guest.js';
 
 /* The guest side of the sandbox, run directly: which source starts a session. */
 
@@ -84,5 +85,35 @@ describe('exposeToHost', () => {
         globalThis.__gs?.createSession('ys', 9, info('NYSE.0'));
         globalThis.__gs?.poll(9);
         expect(logged).toEqual([[9, 'unknown mode 0x7f']]);
+    });
+});
+
+describe('exposeAssetsToHost', () => {
+    afterEach(() => {
+        globalThis.__gsAssets = undefined;
+        globalThis.__gsAssetsHost = undefined;
+    });
+
+    it('hands an extractor the same file object for the same input, so its caches hit', () => {
+        const seen: InputFile[] = [];
+        const extractor: AssetExtractor = {
+            listAssets: () => ({ assets: [], notes: [] }),
+            buildAsset: (_id, files) => {
+                seen.push(...files);
+                return [];
+            },
+        };
+        exposeAssetsToHost({ id: 'n64', extractors: new Map([['g', () => extractor]]) });
+        globalThis.__gsAssetsHost = { inputRead: () => new ArrayBuffer(0), emitBinary: () => 0 };
+        const rom = (handle: number, name: string) => JSON.stringify([{ handle, name, size: 16 }]);
+        globalThis.__gsAssets?.buildAsset('g', 'a', rom(1, 'game.z64'));
+        globalThis.__gsAssets?.buildAsset('g', 'b', rom(1, 'game.z64'));
+        globalThis.__gsAssets?.buildAsset('g', 'c', rom(2, 'game.z64'));
+        globalThis.__gsAssets?.buildAsset('g', 'd', rom(1, 'other.z64'));
+        const [first, again, otherHandle, otherName] = seen;
+        expect(again).toBe(first);
+        expect(otherHandle).not.toBe(first);
+        expect(otherName).not.toBe(first);
+        expect(otherName?.name).toBe('other.z64');
     });
 });

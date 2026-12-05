@@ -144,14 +144,29 @@ function assetsHost(): SandboxAssetsHostApi {
     return host;
 }
 
+/*
+ * The same input arrives as the same object on every call, so an extractor can keep what it read
+ * from a file between assets by comparing files (`cached.file === file`). Without this each call
+ * made new objects and every such cache missed: a 104-place build re-read a 16 MB ROM 104 times.
+ * Keyed on all three fields: a handle belongs to one job's file, and a sandbox lives for one job.
+ */
+const inputs = new Map<string, InputFile>();
+
 function inputFiles(host: SandboxAssetsHostApi, json: string): InputFile[] {
     const files = SandboxInputFilesSchema.parse(JSON.parse(json));
-    return files.map(f => ({
-        name: f.name,
-        size: f.size,
-        handle: f.handle,
-        read: (offset, length) => new Uint8Array(host.inputRead(f.handle, offset, length)),
-    }));
+    return files.map(f => {
+        const key = JSON.stringify([f.handle, f.name, f.size]);
+        const known = inputs.get(key);
+        if (known) return known;
+        const file: InputFile = {
+            name: f.name,
+            size: f.size,
+            handle: f.handle,
+            read: (offset, length) => new Uint8Array(host.inputRead(f.handle, offset, length)),
+        };
+        inputs.set(key, file);
+        return file;
+    });
 }
 
 /* an exact-size copy, so only the output's own bytes cross */
