@@ -82,7 +82,7 @@ describe('n64MemoryOf', () => {
             const m = n64MemoryOf(emulator, parsed, ['emu', 'x.z64'], { memPath: file, searches });
             if (!m) throw new Error('still searching');
             return m;
-        });
+        }, SEARCH_WAIT);
         expect(memory.buildId).toBe('NTST.2');
         expect(memory.read(0x80000318n, 4)?.readUInt32BE(0)).toBe(0x00800000);
     });
@@ -120,7 +120,7 @@ describe('n64MemoryOf', () => {
             expect(
                 searches.hits(`${file}:NTST.2:0`, () => searchJob(file, [], new Uint8Array(1))),
             ).not.toBe('pending');
-        });
+        }, SEARCH_WAIT);
         expect(poll()).toBeNull();
         /* the game runs: its live copy changes, the shadow copy doesn't */
         for (let w = 0; w < 4000; w++) region[copyAt + 0x10000 + w * 4] = 7;
@@ -147,7 +147,7 @@ describe('n64MemoryOf', () => {
             expect(
                 searches.hits(`${file}:NTST.2`, () => searchJob(file, [], new Uint8Array(1))),
             ).toEqual([]);
-        });
+        }, SEARCH_WAIT);
         expect(n64MemoryOf(mem, parsed, [], { memPath: file, searches })).toBeNull();
     });
 
@@ -170,7 +170,7 @@ describe('n64MemoryOf', () => {
             expect(
                 searches.hits(`${file}:NTST.2:0`, () => searchJob(file, [], new Uint8Array(1))),
             ).toEqual([]);
-        });
+        }, SEARCH_WAIT);
         expect(poll()).toBeNull();
         now += RAM_NOT_FOUND_MS - 1;
         /* the results expire and are searched again: still nothing, still within the minute */
@@ -179,7 +179,7 @@ describe('n64MemoryOf', () => {
             expect(
                 searches.hits(`${file}:NTST.2:0`, () => searchJob(file, [], new Uint8Array(1))),
             ).toEqual([]);
-        });
+        }, SEARCH_WAIT);
         now += 1;
         expect(poll).toThrow(/NTST.2 is running, but its code wasn't found .* after 60 s/);
     });
