@@ -80,8 +80,9 @@ async function readCapped(resp: Response, maxBytes: number, what: string): Promi
     return Buffer.concat(chunks);
 }
 
-/** Downloads `url`, following redirects (`get`). */
-async function download(
+/** Downloads `url`, following redirects (`get`), refusing more than `maxBytes`. Plugin
+ * downloads (assets/downloads.ts) use it too. */
+export async function download(
     fetchFn: FetchFn,
     url: string,
     maxBytes: number,
@@ -92,19 +93,9 @@ async function download(
     return { body: await readCapped(resp, maxBytes, what) };
 }
 
-/** Refuses a plugin with an `extract` module: it runs outside the sandbox, which only a preset
- * built with the core may do (docs/plugin-architecture.md, "Closing the sandbox", item 1). */
-function refuseUnsandboxed(manifest: PluginManifest): PluginManifest {
-    if (manifest.extract)
-        throw new Error(
-            `${manifest.name} runs code outside the sandbox (an extract module): plugins added by URL can't`,
-        );
-    return manifest;
-}
-
 export function parseManifest(raw: unknown, what: string): PluginManifest {
     const parsed = PluginManifestSchema.safeParse(raw);
-    if (parsed.success) return refuseUnsandboxed(parsed.data);
+    if (parsed.success) return parsed.data;
     const issues = parsed.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ');
     throw new Error(`${what} isn't a valid plugin manifest: ${issues}`);
 }

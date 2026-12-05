@@ -29,7 +29,9 @@ const source = (gameId: string): GamePlugin => ({
     createSession: () => null,
 });
 
-function loaded(after?: () => Promise<void>): LoadedPlugins {
+const SOURCE = { id: 'source', url: 'https://example.com/source.tgz', sha256: 'b'.repeat(64) };
+
+function loaded(downloads: unknown[] = []): LoadedPlugins {
     const manifest = PluginManifestSchema.parse({
         id: 'demo',
         name: 'Demo plugin',
@@ -37,11 +39,13 @@ function loaded(after?: () => Promise<void>): LoadedPlugins {
         sdkApi: 3,
         testedWith: ['1.0.0'],
         code: { file: 'live.js', sha256: 'a'.repeat(64) },
+        assets: { file: 'assets.js', sha256: 'a'.repeat(64) },
         games: [
             {
                 id: 'g',
                 title: 'Game',
                 inputs: [{ label: 'Steam copy', folders: ['~/missing/one', '~/games/g'] }],
+                downloads,
             },
         ],
     });
@@ -51,7 +55,6 @@ function loaded(after?: () => Promise<void>): LoadedPlugins {
         sources: [source('g')],
         assets: new Map([['g', { pluginId: 'demo', code: '' }]]),
         registry: new Map([['g', '/plugins/demo/registry']]),
-        afterAssets: new Map(after ? [['g', after]] : []),
         hidden: [],
     };
 }
@@ -59,7 +62,6 @@ function loaded(after?: () => Promise<void>): LoadedPlugins {
 function control(
     opts: {
         onLiveSources?: (s: GamePlugin[]) => void;
-        after?: () => Promise<void>;
         result?: JobResult;
         onAssetsUpdated?: (gameId: string) => void;
     } = {},
@@ -67,8 +69,9 @@ function control(
     const configDir = path.join(home, '.config');
     const result = opts.result ?? { built: 1, upToDate: 0, failed: 0, cancelled: false };
     return new PluginControl({
-        loaded: loaded(opts.after),
+        loaded: loaded(),
         startAssetJob: () => ({ done: Promise.resolve(result), cancel: () => {} }),
+        downloads: noDownloads,
         settings: new PluginSettings(configDir),
         coreVersion: '2.0.0',
         entryFile: '/not-run-by-these-tests',
@@ -79,12 +82,18 @@ function control(
     });
 }
 
+const noDownloads = {
+    fileFor: () => Promise.reject(new Error('this test declares no downloads')),
+};
+/* lets the job's own steps (fetching its downloads, starting its worker) run */
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
 /* a job from the offered folder, with map building on, once it has finished */
 async function finishedJob(c: PluginControl) {
     fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
     c.setFeature('demo', 'assets', true);
     expect(c.startJob('g', '~/games/g')).toBeNull();
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await settle();
     return c.currentJob();
 }
 
@@ -180,11 +189,12 @@ describe('PluginControl after a reload', () => {
 });
 
 describe('PluginControl jobs', () => {
-    it("hands the job its game's registry manifest, from the plugin that carries it", () => {
+    it("hands the job its game's registry manifest, from the plugin that carries it", async () => {
         fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
         const named: unknown[] = [];
         const c = new PluginControl({
             loaded: loaded(),
+            downloads: noDownloads,
             settings: new PluginSettings(path.join(home, '.config')),
             coreVersion: '2.0.0',
             entryFile: '/not-run-by-these-tests',
@@ -199,6 +209,7 @@ describe('PluginControl jobs', () => {
         });
         c.setFeature('demo', 'assets', true);
         expect(c.startJob('g', '~/games/g')).toBeNull();
+        await settle();
         expect(named).toEqual([
             [
                 {
@@ -210,10 +221,11 @@ describe('PluginControl jobs', () => {
         expect(registryInputsFor(new Map(), 'g')).toEqual([]);
     });
 
-    it('tracks the assets being built right now, across builder threads', () => {
+    it('tracks the assets being built right now, across builder threads', async () => {
         fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
         const c = new PluginControl({
             loaded: loaded(),
+            downloads: noDownloads,
             settings: new PluginSettings(path.join(home, '.config')),
             coreVersion: '2.0.0',
             entryFile: '/not-run-by-these-tests',
@@ -235,39 +247,111 @@ describe('PluginControl jobs', () => {
         });
         c.setFeature('demo', 'assets', true);
         expect(c.startJob('g', '~/games/g')).toBeNull();
+        await settle();
         expect(c.currentJob()).toMatchObject({ done: 2, building: ['B'], current: 'B' });
     });
 
-    /* Review fix: a failed after step was only logged, and the job showed "done". */
-    it('fails the job when its after-assets step fails, still announcing what was built', async () => {
+    it('announces new assets, and reports a cancelled run as cancelled', async () => {
         const updated: string[] = [];
-        const job = await finishedJob(
-            control({
-                after: () => Promise.reject(new Error('no source tree')),
-                onAssetsUpdated: id => updated.push(id),
-            }),
-        );
-        expect(job).toMatchObject({
-            state: 'failed',
-            error: /after-assets step failed: no source tree/,
-        });
+        const nothing = { built: 0, upToDate: 3, failed: 0, cancelled: false };
+        expect(
+            await finishedJob(
+                control({ result: nothing, onAssetsUpdated: id => updated.push(id) }),
+            ),
+        ).toMatchObject({ state: 'done' });
+        expect(updated).toEqual([]);
+        const cancelled = { built: 1, upToDate: 0, failed: 0, cancelled: true };
+        expect(
+            await finishedJob(
+                control({ result: cancelled, onAssetsUpdated: id => updated.push(id) }),
+            ),
+        ).toMatchObject({ state: 'cancelled' });
         expect(updated).toEqual(['g']);
     });
+});
 
-    it('runs the after step only when the job produced something, and announces its output', async () => {
-        const after = vi.fn(() => Promise.resolve());
-        const updated: string[] = [];
-        const nothing = { built: 0, upToDate: 0, failed: 3, cancelled: false };
-        expect(await finishedJob(control({ after, result: nothing }))).toMatchObject({
-            state: 'done',
+/* "Closing the sandbox" item 2: files from the web come in through the core, per job */
+describe('PluginControl jobs with downloads', () => {
+    function withDownloads(fileFor: (d: { id: string }) => Promise<string>) {
+        fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
+        const jobs: Array<{ namedInputs: unknown }> = [];
+        const fetched: string[] = [];
+        const c = new PluginControl({
+            loaded: loaded([SOURCE]),
+            downloads: {
+                fileFor: d => {
+                    fetched.push(d.id);
+                    return fileFor(d);
+                },
+            },
+            settings: new PluginSettings(path.join(home, '.config')),
+            coreVersion: '2.0.0',
+            entryFile: '/not-run-by-these-tests',
+            localAssetsDir: path.join(home, 'local-assets'),
+            onLiveSources: () => {},
+            onAssetsUpdated: () => {},
+            log: () => {},
+            startAssetJob: (_entry, job) => {
+                jobs.push({ namedInputs: job.namedInputs });
+                return {
+                    done: Promise.resolve({ built: 1, upToDate: 0, failed: 0, cancelled: false }),
+                    cancel: () => {},
+                };
+            },
         });
-        expect(after).not.toHaveBeenCalled();
-        const upToDate = { built: 0, upToDate: 3, failed: 0, cancelled: false };
-        await finishedJob(
-            control({ after, result: upToDate, onAssetsUpdated: id => updated.push(id) }),
-        );
-        expect(after).toHaveBeenCalledOnce();
-        expect(updated).toEqual(['g']);
+        c.setFeature('demo', 'assets', true);
+        return { c, jobs, fetched };
+    }
+
+    it('fetches them only when a job starts, and hands each in as downloads/<id>', async () => {
+        const { c, jobs, fetched } = withDownloads(() => Promise.resolve('/cache/bbbb'));
+        c.list();
+        expect(fetched).toEqual([]);
+        expect(c.startJob('g', '~/games/g')).toBeNull();
+        await settle();
+        expect(fetched).toEqual(['source']);
+        expect(jobs).toEqual([
+            {
+                namedInputs: [
+                    {
+                        path: '/plugins/demo/registry/games/g/manifest.json',
+                        name: 'registry/manifest.json',
+                    },
+                    { path: '/cache/bbbb', name: 'downloads/source' },
+                ],
+            },
+        ]);
+        expect(c.currentJob()).toMatchObject({ state: 'done' });
+    });
+
+    it('fails the job when a download fails, without starting it', async () => {
+        const { c, jobs } = withDownloads(() => Promise.reject(new Error('sha256 mismatch')));
+        expect(c.startJob('g', '~/games/g')).toBeNull();
+        await settle();
+        expect(jobs).toEqual([]);
+        expect(c.currentJob()).toMatchObject({ state: 'failed', error: 'sha256 mismatch' });
+    });
+
+    it('stops a job cancelled while its downloads are fetched, before it starts', async () => {
+        let finish: (file: string) => void = () => {};
+        const { c, jobs } = withDownloads(() => new Promise(resolve => (finish = resolve)));
+        expect(c.startJob('g', '~/games/g')).toBeNull();
+        expect(c.startJob('g', '~/games/g')).toMatch(/already running/);
+        c.cancelJob();
+        finish('/cache/bbbb');
+        await settle();
+        expect(jobs).toEqual([]);
+        expect(c.currentJob()).toMatchObject({ state: 'cancelled' });
+    });
+
+    it('reports a job cancelled while its download fails as cancelled', async () => {
+        let fail: (e: Error) => void = () => {};
+        const { c } = withDownloads(() => new Promise((_resolve, reject) => (fail = reject)));
+        expect(c.startJob('g', '~/games/g')).toBeNull();
+        c.cancelJob();
+        fail(new Error('connection reset'));
+        await settle();
+        expect(c.currentJob()).toMatchObject({ state: 'cancelled' });
     });
 });
 

@@ -296,7 +296,8 @@ Anything with a place to move through, a track or a board still gets one.
 
 - `listAssets(inputs, pick)` must be cheap: name what can be built.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
-  (GS3D), and image.
+  (GS3D), image, and notes (the text of one JSON object, written as `notes/<id>.json` for a
+  pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`).
 
 Images have a `purpose` (`atlas`, `map`, `icon`, `actor`, which picks the folder) and an `encoding`:
 
@@ -313,6 +314,15 @@ Every image of a game uses one format. In the sandbox:
 - Inputs are named relative to the folder the player picked (`mods/pack.o2r`). The core also hands
   in the game's registry manifest as `registry/manifest.json` when there is one, so renders line up
   with the registry's maps.
+- **Data from the web is a download, never a fetch.** Plugin code has no network and nothing
+  runs outside the sandbox (`extract.ts` fails the build). Declare the file in the game's
+  manifest entry, `downloads: [{ id, url, sha256 }]` with an exact https URL (a release asset, a
+  commit's tarball), and read it as the input `downloads/<id>`. The core fetches it when a build
+  starts (at most 64 MB), checks the hash and caches it; the player sees it as a permission, and
+  changing the URL or hash asks them again. A tarball is fine to unpack in the sandbox: SoH's
+  11 MB `.tar.gz` (97 MB of tar) gunzips with `fflate/browser`'s streaming `Gunzip` in about 10 s.
+  Read the input in chunks and keep only the members you need. A plugin with no assets code can't
+  declare downloads.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
 
@@ -503,9 +513,9 @@ plugin's games and permissions, then downloads the zip, refuses it unless its sh
 the zip's own manifest is the published one, and unpacks it. It re-reads that URL about hourly: a
 newer version that asks for **no new permissions** installs itself (once none of its games is
 running); one that asks for more (a new game's memory, a new folder) waits for the player to
-confirm. A plugin with an `extract` module (after-assets steps, outside the sandbox) is refused
-outright, at "Add plugin" and as an update: only presets built with the core keep one, until
-fixed downloads replace it (docs/plugin-architecture.md, "Closing the sandbox"). So adding a game or a folder in a release
+confirm. A manifest naming an `extract` module (code outside the sandbox, removed in sdk 0.3.19)
+fails the schema everywhere, presets included (docs/plugin-architecture.md, "Closing the
+sandbox"). So adding a game, a folder or a download in a release
 means every player is asked again: say why in the release notes. A plain zip URL works too
 (validated the same way, its `.zip.sha256` used when present), but gets no updates.
 
@@ -518,6 +528,12 @@ zip's sha256).
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Write JSON whose key order matters as text, not as an object.** JavaScript objects list
+  number-like keys (`"3"`, `"12"`) first and in ascending order, whatever order they were added
+  in, so `JSON.stringify`, `JSON.parse` and every trip across the sandbox boundary reorder them.
+  SoH's check notes key chests and Gold Skulltulas by flag in Python's insertion order: they're
+  built as `Map`s and serialised by hand, then returned as a `notes` output's `json` text, which
+  the core writes unchanged (2026-12-05).
 - **Run the support check in `check` once the repo has a support table.** Add `"support":
   "gameslate-plugin support plugin --built dist/<id>"` and `&& yarn support` to `check`. Without
   it, gameslate-n64's README frontmatter said Harvest Moon 64 had no missions for a release after

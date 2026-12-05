@@ -114,6 +114,7 @@ describe('AssetWriter', () => {
         expect(a.index).toEqual({
             entries: [{ list: 'navs', id: 'a' }],
             locations: ['c.map01'],
+            notes: [],
         });
         const second = new AssetWriter(dir, 'game');
         second.keep(a.index);
@@ -164,6 +165,41 @@ describe('AssetWriter', () => {
         const w = new AssetWriter(dir, 'game');
         expect(() => w.write([floorplan, ...outputs], binaries)).toThrow(error);
         expect(fs.existsSync(path.join(dir, 'maps', 'c.map01.svg'))).toBe(false);
+    });
+
+    /* the text as the plugin wrote it: an object's number-like keys keep their order */
+    it('writes notes to notes/<id>.json exactly as given, outside the indexes', () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game');
+        const json = '{\n "chests": {\n  "10": 1,\n  "3": 2\n }\n}\n';
+        const written = w.write([{ kind: 'notes', id: 'check-notes', json }], []);
+        expect(written).toEqual({
+            files: ['notes/check-notes.json'],
+            index: { entries: [], locations: [], notes: ['check-notes'] },
+        });
+        expect(read(dir, 'notes', 'check-notes.json')).toBe(json);
+    });
+
+    it('deletes notes no asset built or kept, on a complete run only', () => {
+        const dir = tmp();
+        const first = new AssetWriter(dir, 'game');
+        const json = '{}';
+        const a = first.write([{ kind: 'notes', id: 'a', json }], []);
+        first.write([{ kind: 'notes', id: 'b', json }], []);
+        first.write([{ kind: 'notes', id: 'c', json }], []);
+        first.finish({ complete: true });
+        const cancelled = new AssetWriter(dir, 'game');
+        cancelled.finish({ complete: false });
+        expect(fs.readdirSync(path.join(dir, 'notes')).sort()).toEqual([
+            'a.json',
+            'b.json',
+            'c.json',
+        ]);
+        const next = new AssetWriter(dir, 'game');
+        next.keep(a.index);
+        next.write([{ kind: 'notes', id: 'b', json }], []);
+        next.finish({ complete: true });
+        expect(fs.readdirSync(path.join(dir, 'notes')).sort()).toEqual(['a.json', 'b.json']);
     });
 
     it('checks GS3D length against the vertex count', () => {

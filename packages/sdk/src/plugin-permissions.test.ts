@@ -24,12 +24,57 @@ describe('pluginPermissions', () => {
         expect(keys.map(p => p.key)).toEqual(['memory:a', 'files:~/Games/A']);
     });
 
-    /* "Closing the sandbox" item 1: such a plugin is refused, never asked about */
-    it('names nothing for after-assets steps', () => {
+    it('names each download by its host and path, once', () => {
+        const download = { id: 'src', url: 'https://example.com/a/b.tar.gz', sha256: sha };
         const perms = pluginPermissions(
-            manifest({ extract: { file: 'extract.mjs', sha256: sha } }),
+            manifest({
+                assets: { file: 'assets.js', sha256: sha },
+                games: [
+                    { id: 'a', title: 'Game A', downloads: [download] },
+                    { id: 'b', title: 'Game B', downloads: [download] },
+                ],
+            }),
         );
-        expect(perms.map(p => p.key)).toEqual(['memory:a']);
+        expect(perms.filter(p => p.key.startsWith('download:'))).toEqual([
+            {
+                key: `download:https://example.com/a/b.tar.gz#${sha}`,
+                label: 'Downloads example.com/a/b.tar.gz to build maps',
+            },
+        ]);
+    });
+
+    it('keeps the query in a download label, so two links read differently', () => {
+        const url = 'https://example.com/a/b.tar.gz?ref=abc';
+        const perms = pluginPermissions(
+            manifest({
+                assets: { file: 'assets.js', sha256: sha },
+                games: [{ id: 'a', title: 'A', downloads: [{ id: 'src', url, sha256: sha }] }],
+            }),
+        );
+        expect(perms.find(p => p.key.startsWith('download:'))?.label).toBe(
+            'Downloads example.com/a/b.tar.gz?ref=abc to build maps',
+        );
+    });
+
+    /* "Closing the sandbox" item 2: a changed download is a new permission, so an update asks */
+    it('makes a changed download URL or hash a new permission', () => {
+        const withDownload = (url: string, hash: string) =>
+            pluginPermissions(
+                manifest({
+                    assets: { file: 'assets.js', sha256: sha },
+                    games: [{ id: 'a', title: 'A', downloads: [{ id: 'src', url, sha256: hash }] }],
+                }),
+            );
+        const before = withDownload('https://example.com/a.tgz', sha);
+        expect(addedPermissions(before, withDownload('https://example.com/a.tgz', sha))).toEqual(
+            [],
+        );
+        expect(
+            addedPermissions(before, withDownload('https://example.com/b.tgz', sha)),
+        ).toHaveLength(1);
+        expect(
+            addedPermissions(before, withDownload('https://example.com/a.tgz', 'b'.repeat(64))),
+        ).toHaveLength(1);
     });
 });
 

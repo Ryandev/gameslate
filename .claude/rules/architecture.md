@@ -20,7 +20,7 @@ Full design: `docs/architecture-v3.md`. This file is the short "where does it go
 (`packages/sources` holds ELF/PE parsing, the `/proc` reader, `seqlockSample` and the
 `GamePlugin` contract. A plugin repo builds `dist/<id>/`: `live.js` (packs and sources, run in the
 daemon's QuickJS sandbox), optionally `assets.js` (extractors, run by sandboxed extraction jobs,
-`packages/daemon/src/assets/`) and `extract.mjs`, `manifest.json`, and `registry/games/<gameId>/`
+`packages/daemon/src/assets/`), `manifest.json` (with any `downloads` its asset code reads), and `registry/games/<gameId>/`
 (the map data the daemon serves at `/registry/games/<gameId>/`). `yarn build` fetches the
 releases pinned in `plugins.lock.json` into `dist/plugins/<id>/`, plus any built folders named in
 `GAMESLATE_LOCAL_PLUGINS`; the daemon loads them at runtime. The core has no game code.)

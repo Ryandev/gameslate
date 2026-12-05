@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeFolderProblem } from './plugin-manifest.js';
+import { downloadUrlProblem, homeFolderProblem, PluginManifestSchema } from './plugin-manifest.js';
 
 /* Review fix: a sandboxed plugin can read every file in a folder it offers and show it in what it
  * builds, so a manifest offering ~/.ssh or GameSlate's own folder would leak them. */
@@ -25,5 +25,87 @@ describe('homeFolderProblem', () => {
         ['~/.local/share/gameslate/local-assets', /own folder/],
     ])('refuses %s', (folder, problem) => {
         expect(homeFolderProblem(folder)).toMatch(problem);
+    });
+});
+
+const sha = 'a'.repeat(64);
+const manifest = (over: Record<string, unknown> = {}, game: Record<string, unknown> = {}) => ({
+    id: 'p',
+    name: 'P',
+    version: '1.0.0',
+    sdkApi: 3,
+    code: { file: 'live.js', sha256: sha },
+    assets: { file: 'assets.js', sha256: sha },
+    games: [{ id: 'a', title: 'A', ...game }],
+    ...over,
+});
+const issues = (raw: unknown) => {
+    const parsed = PluginManifestSchema.safeParse(raw);
+    return parsed.success ? [] : parsed.error.issues.map(i => i.message);
+};
+
+/* "Closing the sandbox": no plugin code runs outside the sandbox, whoever built the plugin */
+describe('the manifest', () => {
+    it('refuses an extract module, and any other key it does not know', () => {
+        expect(issues(manifest({ extract: { file: 'extract.mjs', sha256: sha } }))).toEqual([
+            expect.stringMatching(/Unrecognized key.*extract/),
+        ]);
+        expect(issues(manifest())).toEqual([]);
+    });
+
+    it("refuses a game key it does not know, so a misspelt download isn't dropped", () => {
+        const download = { id: 'source', url: 'https://example.com/a.tar.gz', sha256: sha };
+        expect(issues(manifest({}, { download: [download] }))).toEqual([
+            expect.stringMatching(/Unrecognized key.*download/),
+        ]);
+    });
+
+    it('takes downloads, each read as downloads/<id>', () => {
+        const download = { id: 'soh-source', url: 'https://example.com/a.tar.gz', sha256: sha };
+        const parsed = PluginManifestSchema.parse(manifest({}, { downloads: [download] }));
+        expect(parsed.games[0]?.downloads).toEqual([download]);
+        expect(PluginManifestSchema.parse(manifest()).games[0]?.downloads).toEqual([]);
+    });
+
+    it('refuses downloads without asset code, repeated ids and loose fields', () => {
+        const download = { id: 'src', url: 'https://example.com/a.tgz', sha256: sha };
+        expect(issues(manifest({ assets: undefined }, { downloads: [download] })).join()).toMatch(
+            /needs assets/,
+        );
+        expect(issues(manifest({}, { downloads: [download, download] })).join()).toMatch(/unique/);
+        expect(issues(manifest({}, { downloads: [{ ...download, sha256: 'ABC' }] }))).toHaveLength(
+            1,
+        );
+        expect(issues(manifest({}, { downloads: [{ ...download, size: 1 }] }))).toHaveLength(1);
+        const many = Array.from({ length: 21 }, (_, i) => ({ ...download, id: `d${i}` }));
+        expect(issues(manifest({}, { downloads: many.slice(0, 20) }))).toEqual([]);
+        expect(issues(manifest({}, { downloads: many }))).toHaveLength(1);
+        const long = `https://example.com/${'a'.repeat(1981)}`;
+        expect(issues(manifest({}, { downloads: [{ ...download, url: long }] }))).toHaveLength(1);
+        expect(
+            issues(manifest({}, { downloads: [{ ...download, url: long.slice(0, -1) }] })),
+        ).toEqual([]);
+    });
+});
+
+describe('downloadUrlProblem', () => {
+    it('accepts an exact https URL', () => {
+        expect(
+            downloadUrlProblem(
+                'https://codeload.github.com/HarbourMasters/Shipwright/tar.gz/0dc6989438d29513b960866539f63455701d296f',
+            ),
+        ).toBeNull();
+    });
+
+    it.each([
+        ['not a url', /not a URL/],
+        ['http://example.com/a', /https only/],
+        ['https://user:pw@example.com/a', /credentials/],
+        ['https://example.com/{build}.tgz', /no templates/],
+        ['https://example.com/%7Bbuild%7D.tgz', /no templates/],
+        ['https://EXAMPLE.com/a', /written exactly as https:\/\/example.com\/a/],
+        ['https://example.com/a/../b', /written exactly/],
+    ])('refuses %s', (url, problem) => {
+        expect(downloadUrlProblem(url)).toMatch(problem);
     });
 });

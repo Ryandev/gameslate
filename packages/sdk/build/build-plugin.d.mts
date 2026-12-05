@@ -7,8 +7,6 @@ export interface BuildPluginOptions {
     testedWith: string[];
     /** esbuild aliases for the sandbox builds (a monorepo pointing at sources) */
     alias?: Record<string, string>;
-    /** esbuild aliases for the Node build of extract.ts */
-    nodeAlias?: Record<string, string>;
     /** also write the release here: `<id>-<version>.zip`, its `.sha256`, and the published
      * `manifest.json` whose `bundle` names the zip and its sha256 */
     release?: string;

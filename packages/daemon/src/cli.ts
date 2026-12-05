@@ -8,6 +8,7 @@ import { parseExtractArgs, runExtractJob } from './assets/extract-cli.js';
 import { isAssetBuilderWorker, runAssetBuilderWorker } from './assets/builder-worker.js';
 import { isAssetJobWorker, runAssetJobWorker } from './assets/job-worker.js';
 import type { AssetJob } from './assets/job.js';
+import { downloadInputs, publicDownloadCache } from './assets/downloads.js';
 import { DirectAttach, DIRECT_POLL_MS } from './direct-attach.js';
 import { InstallRoutes } from './install/install-routes.js';
 import { readInstallState } from './install/install-state.js';
@@ -65,12 +66,15 @@ function defaultPaths() {
     const localAssetsDir =
         process.env.GAMESLATE_LOCAL_ASSETS_DIR ??
         path.join(os.homedir(), '.local', 'share', 'gameslate', 'local-assets');
+    /* files plugins declare as downloads, fetched for asset jobs, named by their sha256 */
+    const downloadsDir = path.join(installRoot, 'downloads');
     return {
         port: Number(process.env.GAMESLATE_PORT ?? 4310),
         configDir,
         ipcSocketPath: process.env.GAMESLATE_SOCK ?? path.join(runtimeDir, 'gameslate.sock'),
         webDistDir,
         localAssetsDir,
+        downloadsDir,
         pluginDirs,
         installedRoot,
     };
@@ -120,23 +124,18 @@ function extractInputs(
     };
 }
 
-/* The game's after-assets step, when it has one: the exit code. */
-async function runAfterAssets(plugins: LoadedPlugins, gameId: string, outDir: string) {
-    const after = plugins.afterAssets.get(gameId);
-    if (!after) return 0;
-    try {
-        await after({ outDir });
-        return 0;
-    } catch (e) {
-        console.error(`after-assets step failed: ${e instanceof Error ? e.message : String(e)}`);
-        return 1;
-    }
-}
+/* Every fetch the daemon makes for plugins: https, public hosts only, redirects checked. */
+const lookupAll = async (host: string) =>
+    (await dns.lookup(host, { all: true })).map(a => a.address);
+const publicFetch = () => publicOnlyFetch(lookupAll, fetch, FETCH_TIMEOUT_MS);
+
+const downloadCache = (paths: Paths) =>
+    publicDownloadCache(paths.downloadsDir, lookupAll, line => console.error(line));
 
 /**
  * `gameslate extract-assets <id|alias> [--input <file> ... | --input-dir <folder>] [--out-dir]`:
- * a sandboxed extraction job, then the game's after-assets step. Without files, the folder its
- * plugin offers (as the cog does). Returns the exit code.
+ * a sandboxed extraction job, with the game's declared downloads fetched first. Without files,
+ * the folder its plugin offers (as the cog does). Returns the exit code.
  */
 async function runExtractAssets(
     args: readonly string[],
@@ -155,16 +154,16 @@ async function runExtractAssets(
         return 1;
     }
     const { outDir = path.join(paths.localAssetsDir, game.id), ...from } = inputs;
-    const code = await runExtractJob(fileURLToPath(import.meta.url), {
+    const downloaded = await downloadInputs(downloadCache(paths), game.downloads);
+    return runExtractJob(fileURLToPath(import.meta.url), {
         coreVersion: CORE_VERSION,
         pluginId: assets.pluginId,
         gameId: game.id,
         code: assets.code,
         ...from,
-        namedInputs: registryInputsFor(plugins.registry, game.id),
+        namedInputs: [...registryInputsFor(plugins.registry, game.id), ...downloaded],
         outDir,
     });
-    return code === 0 ? runAfterAssets(plugins, game.id, outDir) : code;
 }
 
 /** The cog's plugin switches and jobs, over the player's saved settings. */
@@ -182,6 +181,7 @@ function pluginControl(
         coreVersion: CORE_VERSION,
         entryFile: fileURLToPath(import.meta.url),
         localAssetsDir: paths.localAssetsDir,
+        downloads: downloadCache(paths),
         log: line => console.error(line),
         ...hooks,
     });
@@ -198,11 +198,7 @@ async function pluginInstaller(
     const log = (line: string) => console.error(line);
     const installer: PluginInstaller = new PluginInstaller({
         root: paths.installedRoot,
-        fetch: publicOnlyFetch(
-            async host => (await dns.lookup(host, { all: true })).map(a => a.address),
-            fetch,
-            FETCH_TIMEOUT_MS,
-        ),
+        fetch: publicFetch(),
         now: () => Date.now(),
         inspect: (dir, manifest) => {
             const inspected = inspectPlugin(quickJs, dir, manifest, {

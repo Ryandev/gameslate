@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "locations": {
+    "water_temple": {
+      "name": "Water Temple",
+      "act": "Adult Dungeon 3",
+      "map": {
+        "viewBox": [
+          1000,
+          1000
+        ],
+        "hysteresisMs": 500,
+        "layers": [
+          {
+            "id": "water_temple-demo",
+            "name": "Water Temple",
+            "priority": 1,
+            "rooms": [
+              0
+            ],
+            "svg": "maps/water_temple-demo.svg",
+            "affine": [
+              1,
+              0,
+              500,
+              0,
+              1,
+              500
+            ],
+            "headingOffsetDeg": 0,
+            "headingSign": 1,
+            "landmarks": [
+              {
+                "id": "demo_entry",
+                "label": "Entrance",
+                "world": [
+                  0,
+                  460,
+                  -430
+                ],
+                "kind": "entry",
+                "spoilerFree": true
+              },
+              {
+                "id": "demo_chest",
+                "label": "Chest",
+                "world": [
+                  -300,
+                  460,
+                  300
+                ],
+                "kind": "poi",
+                "chestFlag": 3
+              },
+              {
+                "id": "demo_switch",
+                "label": "Water Level Switch",
+                "world": [
+                  300,
+                  460,
+                  -300
+                ],
+                "kind": "poi"
+              },
+              {
+                "id": "demo_exit",
+                "label": "Exit to the Boss Corridor",
+                "world": [
+                  440,
+                  460,
+                  0
+                ],
+                "kind": "exit"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

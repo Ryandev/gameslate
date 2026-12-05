@@ -116,6 +116,19 @@ describe('the plugin template', () => {
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
     }, 60_000);
 
+    /* "Closing the sandbox": an old plugin's unsandboxed hooks fail the build, not vanish from it */
+    it('refuses to build a plugin with an extract.ts', async () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+        initPlugin({ ...opts, dir, id: 'p' });
+        fs.writeFileSync(path.join(dir, 'plugin/extract.ts'), 'export default {};\n');
+        const outDir = path.join(dir, 'dist/p');
+        await expect(
+            buildPlugin({ srcDir: path.join(dir, 'plugin'), outDir, testedWith: [], alias }),
+        ).rejects.toThrow(/extract\.ts is no longer part of the plugin contract/);
+        expect(fs.existsSync(outDir)).toBe(false);
+    });
+
     it.each(['build-gameslate-plugin', 'verify-gameslate-plugin'])(
         'gives every new plugin repo the agent skill %s',
         name => {

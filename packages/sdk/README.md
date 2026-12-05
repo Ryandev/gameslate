@@ -33,7 +33,7 @@ cd gameslate-mygame && yarn install && yarn check
 ## A plugin folder
 
 ```text
-manifest.json   id, name, version, sdkApi, games (and where their files usually are)
+manifest.json   id, name, version, sdkApi, games (where their files usually are, and any downloads)
 live.ts         default export: { id, packs, sources }: game data and memory readers
 assets.ts       optional, default export: { id, extractors }: maps and meshes from the player's files
 ```
@@ -47,9 +47,9 @@ For a release, `--release <dir>` also writes `<id>-<version>.zip`, its `.sha256`
 `manifest.json` naming the zip and its sha256 (`bundle`). Upload all three: players add the plugin in
 GameSlate's settings by the manifest's URL (for GitHub,
 `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), and GameSlate checks it
-for updates. An update asking for new permissions (another game's memory, another folder) waits for
-the player's consent; any other installs itself. A plugin with an `extract` module (code outside the
-sandbox) can't be added by URL: GameSlate refuses it.
+for updates. An update asking for new permissions (another game's memory, another folder, another
+download) waits for the player's consent; any other installs itself. All of a plugin's code runs in
+the sandbox: there is no `extract` module any more, and the build refuses an `extract.ts`.
 
 For closed-source games, `memory.scan({ pattern: '48 8B 05 ?? ?? ?? ??', offset: 3, kind: 'rip32' })`
 finds an address by a byte pattern in the game's own code (once per session, exactly one match),
@@ -62,13 +62,25 @@ shuffled? }`) for every `variant` your decoder emits.
 
 `live.js` and `assets.js` run in the core's sandbox, built for a neutral platform: no Node APIs,
 no file system, no network. Read the game through `GameMemory`, the player's files through
-`InputFile`, and bytes with `Bytes`. Return data (states, drawings, pixels, meshes); the core
+`InputFile`, and bytes with `Bytes`. Return data (states, drawings, pixels, meshes, notes); the core
 validates it and writes every file.
+
+A file the asset code needs from the web (a port's source at a pinned commit) is a download in the
+game's manifest entry: `downloads: [{ id, url, sha256 }]`, an exact https URL. The core fetches it
+when a build for that game starts, checks the hash, and hands it to `listAssets` / `buildAsset` as
+the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.19** (not yet published): no plugin code runs outside the sandbox.
+  - `extract` (`afterAssets`, `pythonExtract`) is gone from the contract: the manifest schema is
+    strict and refuses it, and `gameslate-plugin build` refuses an `extract.ts`;
+  - games declare `downloads: [{ id, url, sha256 }]`, fetched by the core and read as the input
+    `downloads/<id>`;
+  - a `notes` asset output (`{ kind: 'notes', id, json }`, the text of one JSON object), written as
+    `notes/<id>.json` for a pack's `localSource`.
 - **Next** (not yet published): `gameslate-plugin addresses` takes `statics`, file-static
   variables placed at their object's section base in the ld map plus the offset their accessor
   shows (IDO keeps statics out of the map), each with its `evidence`.
@@ -102,7 +114,7 @@ validates it and writes every file.
     relative to the picked folder;
   - offered folders can't be hidden folders except where games live (`~/.var/app`,
     `~/.local/share`, `~/.steam`);
-  - `afterAssets` steps replace `pythonExtract` (deprecated);
+  - `afterAssets` steps replace `pythonExtract` (deprecated; both removed in 0.3.19);
   - `raToGuest` / `guestToRa` translate RetroAchievements' N64 addresses;
   - `gameslate-plugin verify`, and the two agent skills in the template;
   - a plugin's sandbox refuses a build none of its sources verified, instead of using the first

@@ -9,17 +9,17 @@ import { zipFolder } from './zip.mjs';
 export { zipEntries } from './zip.mjs';
 
 /*
- * Builds one plugin folder (manifest.json, live.ts, optionally assets.ts and extract.ts) into what
- * the GameSlate core loads, with a manifest carrying each code file's hash:
+ * Builds one plugin folder (manifest.json, live.ts, optionally assets.ts) into what the GameSlate
+ * core loads, with a manifest carrying each code file's hash:
  *   live.js      live.ts's default export behind `exposeToHost`, for the core's QuickJS sandbox
  *   assets.js    assets.ts's default export behind `exposeAssetsToHost`, for extraction jobs
- *   extract.mjs  extract.ts, Node code the core runs unsandboxed (legacy hooks; avoid)
  *   THIRD_PARTY_LICENSES.txt  the licence of every npm package the code files bundle (one
  *                without a licence file fails the build), and THIRD_PARTY_NOTICES.md copied from
  *                the plugin's repository (beside its plugin folder) when it has one
  *   registry/    the plugin's registry data, copied as it is (the core checks it on load:
  *                src/host/plugin-registry.ts; `gameslate-plugin validate` runs the same check)
- * Sandbox scripts are built for a neutral platform, so a Node API in them fails the build.
+ * Sandbox scripts are built for a neutral platform, so a Node API in them fails the build. No plugin
+ * code runs outside the sandbox: an `extract.ts` (the old unsandboxed hooks) fails the build.
  *
  * With `release` (a folder), it also writes what a release uploads, side by side:
  *   <id>-<version>.zip          the built folder, under <id>/
@@ -31,7 +31,6 @@ export { zipEntries } from './zip.mjs';
 
 const LIVE_FILE = 'live.js';
 const ASSETS_FILE = 'assets.js';
-const EXTRACT_FILE = 'extract.mjs';
 const LICENCES_FILE = 'THIRD_PARTY_LICENSES.txt';
 const NOTICES_FILE = 'THIRD_PARTY_NOTICES.md';
 
@@ -91,42 +90,17 @@ async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
     return inputsOf(srcDir, result);
 }
 
-async function buildNode(srcDir, entry, outfile, alias) {
-    const result = await esbuild.build({
-        absWorkingDir: srcDir,
-        entryPoints: [path.join(srcDir, entry)],
-        outfile,
-        bundle: true,
-        platform: 'node',
-        target: 'node20',
-        format: 'esm',
-        alias,
-        plugins: Object.keys(alias).length ? [] : [nodeResolution],
-        banner: {
-            js: [
-                "import { createRequire as __gsCreateRequire } from 'node:module';",
-                'const require = __gsCreateRequire(import.meta.url);',
-            ].join('\n'),
-        },
-        metafile: true,
-        logLevel: 'warning',
-    });
-    return inputsOf(srcDir, result);
-}
-
 /**
  * Builds `srcDir` into `outDir` (replaced). `testedWith`: the core versions it was tested with.
- * `alias` / `nodeAlias`: esbuild aliases for the sandbox and Node builds (a monorepo pointing at
- * sources). Returns the built manifest.
+ * `alias`: esbuild aliases for the sandbox builds (a monorepo pointing at sources). Returns the
+ * built manifest.
  */
-export async function buildPlugin({
-    srcDir,
-    outDir,
-    testedWith,
-    alias = {},
-    nodeAlias = alias,
-    release,
-}) {
+export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, release }) {
+    if (fs.existsSync(path.join(srcDir, 'extract.ts')))
+        throw new Error(
+            'extract.ts is no longer part of the plugin contract: no plugin code runs outside the ' +
+                "sandbox. Build in assets.ts, and declare files from the web as the game's `downloads`.",
+        );
     const manifest = JSON.parse(fs.readFileSync(path.join(srcDir, 'manifest.json'), 'utf8'));
     fs.rmSync(outDir, { recursive: true, force: true });
     fs.mkdirSync(outDir, { recursive: true });
@@ -151,11 +125,6 @@ export async function buildPlugin({
             })),
         );
         built.assets = { file: ASSETS_FILE, sha256: hashOf(out) };
-    }
-    if (fs.existsSync(path.join(srcDir, 'extract.ts'))) {
-        const out = path.join(outDir, EXTRACT_FILE);
-        bundled.push(...(await buildNode(srcDir, 'extract.ts', out, nodeAlias)));
-        built.extract = { file: EXTRACT_FILE, sha256: hashOf(out) };
     }
     fs.writeFileSync(
         path.join(outDir, LICENCES_FILE),

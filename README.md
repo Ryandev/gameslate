@@ -35,7 +35,8 @@ settings, or run `gameslate extract-assets <game>`.
 
 Anyone can write a plugin: `yarn dlx -p @gameslate/sdk gameslate-plugin init` scaffolds one, and
 [docs/plugin-architecture.md](docs/plugin-architecture.md) describes the contract. Plugins run in
-a sandbox (QuickJS), may read only the game process they declare, and never reach the network.
+a sandbox (QuickJS), all of their code, may read only the game process they declare, and never
+reach the network: the daemon fetches the files they declare.
 
 ## Install
 
@@ -76,6 +77,14 @@ about you or your games:
   version installs (by itself if it asks for no new permissions, else after you confirm), it fetches
   that version's zip. A plugin added as a plain zip, and the plugins built into the release, are never
   checked.
+- **Files a plugin declares as downloads, when you build its maps.** A plugin may name exact files
+  it needs from the web, each pinned by its sha256 and shown among its permissions (adding or
+  changing one asks again). The daemon fetches them only when a build for that game starts,
+  refuses any whose hash differs, and keeps them in `~/.local/share/gameslate/downloads/`, so
+  each is fetched once. Of GameSlate's own plugins only Ship of Harkinian has one: Ship of
+  Harkinian's own source at the version GameSlate supports
+  (`codeload.github.com/HarbourMasters/Shipwright/tar.gz/0dc6989…`, about 11 MB), which gives
+  Ocarina of Time's chest and Gold Skulltula pins their names and requirements.
 - **The optional server-side Claude proxy:** when `~/.config/gameslate/llm.json` holds a token, the
   daemon calls the Anthropic API for the chat.
 

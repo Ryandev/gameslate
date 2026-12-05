@@ -44,13 +44,18 @@ export class InputSet {
     private readonly files: Array<{ fd: number; name: string; size: number }> = [];
 
     /** `named`: files from outside the picked folder, under the name the plugin sees (the core's
-     * registry data for the game, `registry/manifest.json`) */
+     * registry data for the game, `registry/manifest.json`, and its `downloads/<id>`); a picked
+     * file may not share one's name */
     constructor(
         paths: readonly string[],
         root?: string,
         named: ReadonlyArray<{ path: string; name: string }> = [],
     ) {
-        const all = [...paths.map(p => ({ path: p, name: inputName(p, root) })), ...named];
+        const picked = paths.map(p => ({ path: p, name: inputName(p, root) }));
+        const clash = picked.find(f => named.some(n => n.name === f.name));
+        if (clash)
+            throw new Error(`a picked file is named ${clash.name}, one of the core's own inputs`);
+        const all = [...picked, ...named];
         try {
             for (const { path: p, name } of all) {
                 const fd = fs.openSync(p, 'r');

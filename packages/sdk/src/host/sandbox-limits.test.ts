@@ -31,4 +31,24 @@ describe('InputSet', () => {
         expect(() => new InputSet([ok, ok, path.join(dir, 'gone.bin')])).toThrow(/ENOENT/);
         expect(fs.readdirSync('/proc/self/fd').length).toBe(before);
     });
+
+    /* a player's file can't stand in for a download the core checked against its sha256 */
+    it("refuses a picked file named like one of the core's inputs", () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+        fs.mkdirSync(path.join(dir, 'downloads'));
+        const picked = path.join(dir, 'downloads', 'source');
+        fs.writeFileSync(picked, 'x');
+        const checked = path.join(dir, 'checked.bin');
+        fs.writeFileSync(checked, 'y');
+        const named = [{ path: checked, name: 'downloads/source' }];
+        const before = fs.readdirSync('/proc/self/fd').length;
+        expect(() => new InputSet([picked], dir, named)).toThrow(
+            /downloads\/source.*one of the core's own inputs/,
+        );
+        expect(fs.readdirSync('/proc/self/fd').length).toBe(before);
+        expect(new InputSet([checked], dir, named).describe().map(f => f.name)).toEqual([
+            'checked.bin',
+            'downloads/source',
+        ]);
+    });
 });

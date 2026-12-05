@@ -9,8 +9,9 @@ import { z } from 'zod';
 /**
  * The plugin contract this core speaks; a plugin built for another can't work.
  * 2: `code` is a sandbox script built with `exposeToHost`, and extractors are a separate file.
- * 3: asset extractors are a sandbox script (`assets`, `exposeAssetsToHost`); `extract` is only
- *    the Python renderer's hooks.
+ * 3: asset extractors are a sandbox script (`assets`, `exposeAssetsToHost`). Since sdk 0.3.19 no
+ *    plugin code runs outside the sandbox: `extract` is gone, and data from the web comes in as
+ *    declared `downloads`.
  */
 export const SDK_API = 3;
 
@@ -59,6 +60,49 @@ const InputLocation = z.object({
 export const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'a sha256 in lower-case hex');
 const Sha256 = Sha256Schema;
 
+/* An exact https URL, the same string a browser would show for it: no templates, no credentials,
+ * so nothing but the manifest decides what is fetched. Whether the host is public is checked
+ * when it is fetched (each redirect too). */
+const DownloadUrl = z
+    .string()
+    .max(2000)
+    .superRefine((raw, ctx) => {
+        const problem = downloadUrlProblem(raw);
+        if (problem) ctx.addIssue({ code: 'custom', message: problem });
+    });
+
+/** Why `raw` can't be a download's URL, or null. */
+export function downloadUrlProblem(raw: string): string | null {
+    let url: URL;
+    try {
+        url = new URL(raw);
+    } catch {
+        return 'not a URL';
+    }
+    if (url.protocol !== 'https:') return 'a download is fetched over https only';
+    if (url.username || url.password) return 'a download URL carries no credentials';
+    if (/[{}]|%7b|%7d/i.test(raw)) return 'a download URL is exact: no templates';
+    if (url.href !== raw) return `a download URL is written exactly as ${url.href}`;
+    return null;
+}
+
+/**
+ * A file from the web an asset job needs (a port's source tarball at a pinned commit): the core fetches it
+ * when a job runs, checks its sha256, caches it and hands it to the asset code as the input
+ * `downloads/<id>`. Each one is a permission the player sees.
+ */
+export const PluginDownloadSchema = z
+    .object({
+        id: PluginIdSchema,
+        url: DownloadUrl,
+        sha256: Sha256,
+    })
+    .strict();
+export type PluginDownload = z.infer<typeof PluginDownloadSchema>;
+
+/** The input name a download reaches the asset code under. */
+export const downloadInputName = (id: string): string => `downloads/${id}`;
+
 const CodeFile = z.object({
     file: FileName,
     sha256: Sha256,
@@ -77,35 +121,52 @@ export const PluginBundleSchema = z.object({
 });
 export type PluginBundle = z.infer<typeof PluginBundleSchema>;
 
-export const PluginManifestSchema = z.object({
-    id: Id,
-    name: z.string().min(1),
-    version: PluginVersionSchema,
-    sdkApi: z.number().int().positive(),
-    /** core versions it was tested with; outside them it still loads, with a warning */
-    testedWith: z.array(z.string()).default([]),
-    /** the live code (packs and memory sources), run in the core's sandbox */
-    code: CodeFile,
-    /** asset extractors, run in the core's sandbox by extraction jobs */
-    assets: CodeFile.optional(),
-    /** steps that run unsandboxed after a game's extraction job (e.g. data fetched over the
-     * network); the Python renderer's hooks lived here too */
-    extract: CodeFile.optional(),
-    games: z
-        .array(
-            z.object({
-                id: Id,
-                title: z.string().min(1),
-                /** short names a player may type for it (`gameslate extract-assets oot`) */
-                aliases: z.array(Id).max(5).optional(),
-                /** where the player's own files for asset extraction usually are */
-                inputs: z.array(InputLocation).default([]),
-            }),
-        )
-        .min(1),
-    /** only in a published manifest (`manifest.json` beside the release zip, which a player adds
-     * by URL): the zip it describes. The manifest inside the zip has none, since it can't carry
-     * its own zip's hash. */
-    bundle: PluginBundleSchema.optional(),
-});
+export const PluginManifestSchema = z
+    .object({
+        id: Id,
+        name: z.string().min(1),
+        version: PluginVersionSchema,
+        sdkApi: z.number().int().positive(),
+        /** core versions it was tested with; outside them it still loads, with a warning */
+        testedWith: z.array(z.string()).default([]),
+        /** the live code (packs and memory sources), run in the core's sandbox */
+        code: CodeFile,
+        /** asset extractors, run in the core's sandbox by extraction jobs */
+        assets: CodeFile.optional(),
+        games: z
+            .array(
+                z
+                    .object({
+                        id: Id,
+                        title: z.string().min(1),
+                        /** short names a player may type for it (`gameslate extract-assets oot`) */
+                        aliases: z.array(Id).max(5).optional(),
+                        /** where the player's own files for asset extraction usually are */
+                        inputs: z.array(InputLocation).default([]),
+                        /** files from the web its asset code reads (fetched only when a job runs) */
+                        downloads: z
+                            .array(PluginDownloadSchema)
+                            .max(20)
+                            .refine(
+                                ds => new Set(ds.map(d => d.id)).size === ds.length,
+                                "a game's download ids are unique",
+                            )
+                            .default([]),
+                    })
+                    /* a misspelt key (`download`) is refused, not dropped with what it declared */
+                    .strict(),
+            )
+            .min(1),
+        /** only in a published manifest (`manifest.json` beside the release zip, which a player adds
+         * by URL): the zip it describes. The manifest inside the zip has none, since it can't carry
+         * its own zip's hash. */
+        bundle: PluginBundleSchema.optional(),
+    })
+    /* strict: a key this core doesn't know (an older contract's `extract`, code that ran outside
+     * the sandbox) is refused, not silently dropped */
+    .strict()
+    .refine(m => m.assets || m.games.every(g => g.downloads.length === 0), {
+        message: 'downloads are read only by asset code: a plugin with downloads needs assets',
+        path: ['games'],
+    });
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;

@@ -18,6 +18,19 @@ function writeRegistry(dir: string, files: Record<string, object>): void {
     }
 }
 
+/* live code that describes itself as `id`, with a source for each game */
+function tinyLiveCode(id: string, sourceGames = ['demo-game']): string {
+    const sources = sourceGames.map(gameId => ({
+        gameId,
+        stateSchemaVersion: 2,
+        capabilities: [],
+        supportedBuildIds: [],
+        executableHints: [],
+    }));
+    const description = { id, packs: [], sources };
+    return `globalThis.__gs = { describe: () => ${JSON.stringify(JSON.stringify(description))} };\n`;
+}
+
 function writePlugin(
     root: string,
     opts: {
@@ -28,7 +41,10 @@ function writePlugin(
         sdkApi?: number;
         testedWith?: string[];
         tamper?: boolean;
+        /** live.js in place of the tiny one */
+        code?: string;
         version?: string;
+        /** an older contract's unsandboxed module, named in the manifest */
         extract?: string;
         assets?: string;
         aliases?: string[];
@@ -39,15 +55,7 @@ function writePlugin(
     const id = opts.id ?? 'demo';
     const dir = path.join(root, `${id}-${seq++}`);
     fs.mkdirSync(dir, { recursive: true });
-    const sources = (opts.sourceGames ?? ['demo-game']).map(gameId => ({
-        gameId,
-        stateSchemaVersion: 2,
-        capabilities: [],
-        supportedBuildIds: [],
-        executableHints: [],
-    }));
-    const description = { id: opts.codeId ?? id, packs: [], sources };
-    const code = `globalThis.__gs = { describe: () => ${JSON.stringify(JSON.stringify(description))} };\n`;
+    const code = opts.code ?? tinyLiveCode(opts.codeId ?? id, opts.sourceGames);
     fs.writeFileSync(path.join(dir, 'live.js'), code);
     if (opts.tamper) fs.appendFileSync(path.join(dir, 'live.js'), '// changed\n');
     const manifest = {
@@ -176,36 +184,26 @@ describe('loadPlugins', () => {
         expect((await load([stray])).lines.join('\n')).toMatch(/asset code covers games.*sneaky/);
     });
 
-    it('loads the after-assets steps file, checked by its own hash and id', async () => {
-        const good = tmp();
-        writePlugin(good, {
-            extract:
-                'export default { id: "demo", afterAssets: new Map([["demo-game", async () => {}]]) };',
+    /* "Closing the sandbox": no plugin code runs outside the sandbox, presets included */
+    it('refuses a plugin whose code throws, still loading the others', async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-plugins-'));
+        writePlugin(root, {
+            id: 'broken',
+            games: ['broken-game'],
+            code: "throw new Error('boom');",
         });
-        expect([...(await load([good])).loaded.afterAssets.keys()]).toEqual(['demo-game']);
-        const wrongId = tmp();
-        writePlugin(wrongId, { extract: 'export default { id: "other" };' });
-        expect((await load([wrongId])).lines.join('\n')).toMatch(/extractor code says it is other/);
+        writePlugin(root);
+        const { ids, lines } = await load([root]);
+        expect(ids).toEqual(['demo']);
+        expect(lines.join('\n')).toMatch(/refused broken 1\.0\.0: failed to load \(.*boom/);
     });
 
-    /* Review fix: Node caches a module per URL, so an update or rollback that put new
-     * after-assets code at the same path kept running the old code */
-    it('loads after-assets code again when it changes at the same path', async () => {
+    it('refuses a plugin whose manifest names an extract module', async () => {
         const root = tmp();
-        const v1 =
-            'export default { id: "demo", afterAssets: new Map([["demo-game", async () => {}]]) };';
-        writePlugin(root, { extract: v1 });
-        const first = await load([root]);
-        const dir = first.loaded.plugins[0]?.dir ?? '';
-        const v2 = 'export default { id: "demo", afterAssets: new Map() };';
-        fs.writeFileSync(path.join(dir, 'extract.mjs'), v2);
-        const file = path.join(dir, 'manifest.json');
-        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
-        fs.writeFileSync(
-            file,
-            JSON.stringify({ ...manifest, extract: { file: 'extract.mjs', sha256: sha(v2) } }),
-        );
-        expect([...(await load([root])).loaded.afterAssets.keys()]).toEqual([]);
+        writePlugin(root, { extract: 'export default { id: "demo" };' });
+        const { ids, lines } = await load([root]);
+        expect(ids).toEqual([]);
+        expect(lines.join('\n')).toMatch(/invalid manifest: .*Unrecognized key.*'extract'/);
     });
 
     it('lets a later folder override a plugin with the same id', async () => {
@@ -218,8 +216,7 @@ describe('loadPlugins', () => {
     });
 
     /* Review fixes: the owner (switch, input folders) came from the first plugin claiming a game,
-     * its code from the last; an alias could hide another plugin's game; any plugin could replace
-     * another game's after-assets step. */
+     * its code from the last; an alias could hide another plugin's game. */
     it('refuses a plugin whose game id or alias another plugin already provides', async () => {
         const [a, b, c] = [tmp(), tmp(), tmp()];
         writePlugin(a, { id: 'first', aliases: ['dg'] });
@@ -229,17 +226,6 @@ describe('loadPlugins', () => {
         expect(ids).toEqual(['first']);
         expect(lines.join('\n')).toMatch(/refused same-game .*first already provides demo-game/);
         expect(lines.join('\n')).toMatch(/refused alias-is-id .*first already provides dg/);
-    });
-
-    it("refuses an after-assets step for a game that isn't the plugin's", async () => {
-        const root = tmp();
-        writePlugin(root, {
-            extract:
-                'export default { id: "demo", afterAssets: new Map([["other-game", async () => {}]]) };',
-        });
-        const { ids, lines } = await load([root]);
-        expect(ids).toEqual([]);
-        expect(lines.join('\n')).toMatch(/after-assets steps name other-game/);
     });
 
     it("serves each game's registry data from the plugin that carries it", async () => {
@@ -308,15 +294,13 @@ describe('loadPlugins', () => {
         expect(second.plugins.map(p => p.manifest.version).sort()).toEqual(['1.0.0', '1.0.1']);
     });
 
-    it("keeps an unchanged plugin's packs, registry, asset code and after-assets steps", async () => {
+    it("keeps an unchanged plugin's packs, registry and asset code", async () => {
         const root = tmp();
         writePlugin(root, {
             id: 'kept',
             games: ['a'],
             sourceGames: ['a'],
             assets: 'globalThis.__gsAssets = { games: () => ["a"] };',
-            extract:
-                'export default { id: "kept", afterAssets: new Map([["a", async () => {}]]) };',
             registry: { 'games/a/manifest.json': gameManifest('a') },
         });
         const opts = { coreVersion: '9.9.9', log: () => {} };
@@ -325,14 +309,13 @@ describe('loadPlugins', () => {
         first.packs.push(pack);
         /* a fresh load of this folder would now fail: only reuse keeps its parts */
         const dir = first.plugins[0]?.dir ?? '';
-        for (const f of ['live.js', 'assets.js', 'extract.mjs', 'registry'])
+        for (const f of ['live.js', 'assets.js', 'registry'])
             fs.rmSync(path.join(dir, f), { recursive: true });
         const second = await loadPlugins([root], { ...opts, previous: first });
         expect(second.plugins.map(p => p.manifest.id)).toEqual(['kept']);
         expect(second.packs).toEqual([pack]);
         expect(second.registry).toEqual(first.registry);
         expect(second.assets.get('a')).toBe(first.assets.get('a'));
-        expect(second.afterAssets.get('a')).toBe(first.afterAssets.get('a'));
-        expect(second.registry.size + second.assets.size + second.afterAssets.size).toBe(3);
+        expect(second.registry.size + second.assets.size).toBe(2);
     });
 });

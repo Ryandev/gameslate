@@ -15,7 +15,8 @@ export interface ReleaseOptions {
     games?: string[];
     /** with an asset extractor reading these folders */
     folders?: string[];
-    /** with an after-assets module (code outside the sandbox) */
+    /** with an older contract's `extract` module (code outside the sandbox), which no manifest
+     * may name any more */
     extract?: boolean;
 }
 
@@ -25,6 +26,8 @@ export interface Release {
     zip: Buffer;
     /** the published manifest: `manifest` plus `bundle` */
     published: PluginManifest;
+    /** keys the files carry beyond `manifest` (an `extract` module) */
+    unknownKeys: Record<string, unknown>;
 }
 
 export function makeRelease(opts: ReleaseOptions = {}): Release {
@@ -41,15 +44,21 @@ export function makeRelease(opts: ReleaseOptions = {}): Release {
         testedWith: ['9.9.9'],
         code: { file: 'live.js', sha256: sha256(live) },
         ...(opts.folders ? { assets: { file: 'assets.js', sha256: sha256(assets) } } : {}),
-        ...(opts.extract ? { extract: { file: 'extract.mjs', sha256: sha256(extract) } } : {}),
         games: (opts.games ?? ['demo-game']).map(g => ({
             id: g,
             title: `Game ${g}`,
             inputs: opts.folders ? [{ label: 'Files', folders: opts.folders }] : [],
+            downloads: [],
         })),
     };
+    const unknownKeys = opts.extract
+        ? { extract: { file: 'extract.mjs', sha256: sha256(extract) } }
+        : {};
     const zip = zipEntries([
-        { name: `${id}/manifest.json`, data: Buffer.from(JSON.stringify(manifest)) },
+        {
+            name: `${id}/manifest.json`,
+            data: Buffer.from(JSON.stringify({ ...manifest, ...unknownKeys })),
+        },
         { name: `${id}/live.js`, data: Buffer.from(live) },
         ...(opts.folders ? [{ name: `${id}/assets.js`, data: Buffer.from(assets) }] : []),
         ...(opts.extract ? [{ name: `${id}/extract.mjs`, data: Buffer.from(extract) }] : []),
@@ -59,6 +68,7 @@ export function makeRelease(opts: ReleaseOptions = {}): Release {
         manifest,
         zip,
         published: { ...manifest, bundle: { url: zipName, sha256: sha256(zip) } },
+        unknownKeys,
     };
 }
 
@@ -89,6 +99,9 @@ export function fakeFetch(routes: Map<string, FakeRoute>): {
 
 /** Serves `release` the way a GitHub release does: `<base>/manifest.json` beside its zip. */
 export function serve(routes: Map<string, FakeRoute>, base: string, release: Release): void {
-    routes.set(`${base}/manifest.json`, JSON.stringify(release.published));
+    routes.set(
+        `${base}/manifest.json`,
+        JSON.stringify({ ...release.published, ...release.unknownKeys }),
+    );
     routes.set(`${base}/${release.manifest.id}-${release.manifest.version}.zip`, release.zip);
 }

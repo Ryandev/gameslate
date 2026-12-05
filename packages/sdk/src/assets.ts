@@ -87,6 +87,18 @@ export function floorplanToSvg(drawing: FloorplanDrawing): string {
     ].join('\n');
 }
 
+/** The largest notes output, in characters. */
+export const NOTES_MAX_CHARS = 16 * 1024 * 1024;
+
+function isJsonObjectText(text: string): boolean {
+    try {
+        const value: unknown = JSON.parse(text);
+        return typeof value === 'object' && value !== null && !Array.isArray(value);
+    } catch {
+        return false;
+    }
+}
+
 /** Binary data in an output: in plugin code a Uint8Array; across the sandbox boundary, an index
  * into the chunks the guest handed the core during that call. */
 const BinaryRef = z.number().int().nonnegative();
@@ -107,6 +119,7 @@ export type ImageEncoding = z.infer<typeof ImageEncodingSchema>;
  *   floorplan → maps/<id>.svg        location → manifest.json (locations[id])
  *   nav       → navs/<id>.json       mesh     → meshes/<id>.bin (+ its atlas beside it)
  *   image     → by purpose: atlases/ (default), maps/, icons/ or actors/<id>.png | .webp
+ *   notes     → notes/<id>.json (what a pack's `localSource` reads)
  * The core encodes images from the pixels; every image of a game uses one format (the web app
  * reads one extension per game).
  */
@@ -134,6 +147,16 @@ export const AssetOutputSchema = z.discriminatedUnion('kind', [
         /** how the core encodes it (default PNG) */
         encoding: ImageEncodingSchema.optional(),
     }),
+    z.object({
+        kind: z.literal('notes'),
+        id: AssetIdSchema,
+        /** a JSON object, as text: the order of keys that look like numbers ("3", "12") survives
+         * only as text, since JavaScript objects list those first */
+        json: z
+            .string()
+            .max(NOTES_MAX_CHARS)
+            .refine(isJsonObjectText, 'notes are the text of one JSON object'),
+    }),
 ]);
 export type AssetOutputWire = z.infer<typeof AssetOutputSchema>;
 
@@ -151,7 +174,8 @@ export type InputPick = 'files' | 'folder';
 
 /** A player's file the core opened for an extraction: its name and size, read by range. */
 export interface InputFile {
-    /** the file's name, without its folder */
+    /** the file's name: relative to the picked folder (`mods/x.o2r`), or one the core gives a
+     * file from elsewhere (`registry/manifest.json`, `downloads/<id>`) */
     readonly name: string;
     readonly size: number;
     read(offset: number, length: number): Uint8Array;

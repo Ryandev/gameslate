@@ -29,7 +29,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const PORT = Number(process.env.GAMESLATE_DEMO_PORT ?? 14995);
-const TOKEN = 'demotoken0123456789abcdef0123456';
+/* the demo daemon's token (tools/demo-session.mjs): hex, or the web app ignores it */
+const TOKEN = '0123456789abcdef0123456789abcdef';
 
 const failures = [];
 const expect = (game, cond, msg) => {
@@ -84,7 +85,9 @@ async function checkGame(browser, game) {
         // Optional local-assets files the demo doesn't extract: their 404s are expected.
         if (
             r.status() >= 400 &&
-            !/\/local-assets\/[^/]+\/(assets-manifest|check-notes|manifest)\.json$/.test(r.url())
+            !/\/local-assets\/[^/]+\/(assets-manifest|manifest|notes\/check-notes)\.json$/.test(
+                r.url(),
+            )
         )
             errors.push(`${r.status()} ${r.url()}`);
     });
@@ -309,7 +312,7 @@ async function checkZeldaInventory(page, game) {
             (await page.locator('.mm-mask-grid .mm-mask-slot').count()) === 9,
             'expected 9 quest status slots',
         );
-    // OoT collectible checklists only exist when check-notes.json was extracted (not in the bare demo)
+    // OoT collectible checklists only exist once notes/check-notes.json is built (not in the demo)
     if (
         game === 'ship-of-harkinian' &&
         (await page.locator('button[aria-label="Gold Skulltula checklist"]').count())

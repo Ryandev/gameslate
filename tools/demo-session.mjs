@@ -30,17 +30,24 @@ const onceCheck = process.argv.includes('--smoke');
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-demo-'));
 const cfgDir = path.join(tmpHome, '.config', 'gameslate');
 fs.mkdirSync(cfgDir, { recursive: true });
-const token = 'demotoken0123456789abcdef0123456';
+/* hex, as the daemon makes them: the web app takes no other #token (appConfig.ts parseUrlHash) */
+const token = '0123456789abcdef0123456789abcdef';
 const sockPath = path.join(tmpHome, 'gameslate.sock');
 fs.writeFileSync(
     path.join(cfgDir, 'config.json'),
     JSON.stringify({ pairingToken: token }, null, 2),
 );
-/* Doom maps come from the player's WAD (local assets); the demo installs a Freedoom extraction. */
-if (gameArg === 'doom') {
+/* Maps come from the player's own files (local assets), which the demo has none of: it installs
+ * a Freedoom extraction for Doom, and hand-made stand-ins for the Zelda ports' built maps. */
+const DEMO_LOCAL_ASSETS = {
+    doom: 'tools/fixtures/doom-freedoom',
+    'ship-of-harkinian': 'tools/fixtures/zelda-demo/ship-of-harkinian',
+    '2ship2harkinian': 'tools/fixtures/zelda-demo/2ship2harkinian',
+};
+if (DEMO_LOCAL_ASSETS[gameArg]) {
     fs.cpSync(
-        path.join(ROOT, 'tools/fixtures/doom-freedoom'),
-        path.join(tmpHome, '.local/share/gameslate/local-assets/doom'),
+        path.join(ROOT, DEMO_LOCAL_ASSETS[gameArg]),
+        path.join(tmpHome, '.local/share/gameslate/local-assets', gameArg),
         { recursive: true },
     );
 }

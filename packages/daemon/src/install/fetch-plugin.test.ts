@@ -264,8 +264,8 @@ describe('zipManifest', () => {
     });
 });
 
-/* "Closing the sandbox" item 1: an extract module runs as plain Node, so only a preset built
- * with the core may have one */
+/* "Closing the sandbox": an extract module ran as plain Node; the manifest schema has no such
+ * key any more, so a plugin naming one fails it */
 describe('a plugin with an extract module', () => {
     const release = makeRelease({ extract: true });
 
@@ -274,15 +274,15 @@ describe('a plugin with an extract module', () => {
         serve(routes, BASE, release);
         await expect(
             fetchPluginSource(fakeFetch(routes).fetch, `${BASE}/manifest.json`),
-        ).rejects.toThrow(/Demo demo runs code outside the sandbox.*added by URL can't/);
+        ).rejects.toThrow(/isn't a valid plugin manifest: .*Unrecognized key.*'extract'/);
     });
 
     it('is refused as a plain zip, and inside a zip', async () => {
         const zipUrl = `${BASE}/demo.zip`;
         const routes = new Map<string, FakeRoute>([[zipUrl, release.zip]]);
         await expect(fetchPluginSource(fakeFetch(routes).fetch, zipUrl)).rejects.toThrow(
-            /outside the sandbox/,
+            /Unrecognized key.*'extract'/,
         );
-        expect(() => zipManifest(readZip(release.zip))).toThrow(/outside the sandbox/);
+        expect(() => zipManifest(readZip(release.zip))).toThrow(/Unrecognized key.*'extract'/);
     });
 });

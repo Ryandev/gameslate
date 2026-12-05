@@ -90,11 +90,12 @@ function assetFormat(
 
 /* What an asset's outputs add to the indexes (floorplans and atlases are reached through others). */
 function indexOfOutputs(outputs: readonly AssetOutputWire[]): AssetIndex {
-    const index: AssetIndex = { entries: [], locations: [] };
+    const index: AssetIndex = { entries: [], locations: [], notes: [] };
     for (const o of outputs) {
         if (o.kind === 'location') index.locations.push(o.id);
         else if (o.kind === 'nav') index.entries.push({ list: 'navs', id: o.id });
         else if (o.kind === 'mesh') index.entries.push({ list: 'meshes', id: o.id });
+        else if (o.kind === 'notes') index.notes.push(o.id);
         else if (o.kind === 'image') {
             const list = LISTED[o.purpose ?? 'atlas'];
             if (list) index.entries.push({ list, id: o.id });
@@ -116,6 +117,9 @@ type IndexList = z.infer<typeof IndexListSchema>;
 export const AssetIndexSchema = z.object({
     entries: z.array(z.object({ list: IndexListSchema, id: z.string() })),
     locations: z.array(z.string()),
+    /* notes files: read by a fixed path, not listed, so a complete run deletes the ones no asset
+     * built or kept (a stamp from before notes existed has none) */
+    notes: z.array(z.string()).default([]),
 });
 export type AssetIndex = z.infer<typeof AssetIndexSchema>;
 /* Images listed by purpose (atlases are reached through their meshes). */
@@ -140,12 +144,28 @@ const WRITE_ORDER: Record<AssetOutputWire['kind'], number> = {
     location: 1,
     nav: 1,
     mesh: 2,
+    notes: 0,
 };
+
+/* every layer of a location must name a floorplan the same asset builds */
+function checkLayersBuilt(
+    id: string,
+    location: Extract<AssetOutputWire, { kind: 'location' }>['location'],
+    all: readonly AssetOutputWire[],
+): void {
+    for (const layer of location.map?.layers ?? []) {
+        const ok = all.some(x => x.kind === 'floorplan' && layer.svg === `maps/${x.id}.svg`);
+        if (!ok)
+            throw new Error(`${id}: layer ${layer.id} names a floorplan this asset didn't build`);
+    }
+}
 
 export class AssetWriter {
     private readonly locations: LocalManifest['locations'] = {};
     /** locations of assets this run kept rather than wrote (their data is in the earlier manifest) */
     private readonly keptLocations = new Set<string>();
+    /** notes this run wrote or kept */
+    private readonly notes = new Set<string>();
     private readonly lists: Record<IndexList, Set<string>> = {
         icons: new Set(),
         actors: new Set(),
@@ -164,7 +184,7 @@ export class AssetWriter {
         gameId: string,
         private readonly webp: WebpEncoder | null = null,
     ) {
-        for (const dir of ['maps', 'navs', 'meshes', ...Object.values(IMAGE_FOLDERS)]) {
+        for (const dir of ['maps', 'navs', 'meshes', 'notes', ...Object.values(IMAGE_FOLDERS)]) {
             fs.mkdirSync(path.join(outDir, dir), { recursive: true });
         }
         this.before = readJson(path.join(outDir, ASSETS_MANIFEST));
@@ -201,6 +221,7 @@ export class AssetWriter {
     keep(index: AssetIndex): void {
         for (const { list, id } of index.entries) this.lists[list].add(id);
         for (const id of index.locations) this.keptLocations.add(id);
+        for (const id of index.notes) this.notes.add(id);
     }
 
     /**
@@ -222,6 +243,7 @@ export class AssetWriter {
             locations: { ...kept, ...this.locations },
         });
         fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+        if (complete) this.removeStaleNotes();
         const lists = Object.fromEntries(
             ALL_LISTS.map(key => [
                 key,
@@ -239,6 +261,14 @@ export class AssetWriter {
             path.join(this.outDir, ASSETS_MANIFEST),
             `${JSON.stringify(assets, null, 2)}\n`,
         );
+    }
+
+    /* a pack reads its notes by name, so one no current asset builds would show an old run's */
+    private removeStaleNotes(): void {
+        const dir = path.join(this.outDir, 'notes');
+        for (const file of fs.readdirSync(dir)) {
+            if (!this.notes.has(path.basename(file, '.json'))) fs.rmSync(path.join(dir, file));
+        }
     }
 
     /* Every image of a game in one format: the web app reads a single extension per game. */
@@ -274,15 +304,7 @@ export class AssetWriter {
                 };
             }
             case 'location': {
-                for (const layer of o.location.map?.layers ?? []) {
-                    const ok = all.some(
-                        x => x.kind === 'floorplan' && layer.svg === `maps/${x.id}.svg`,
-                    );
-                    if (!ok)
-                        throw new Error(
-                            `${o.id}: layer ${layer.id} names a floorplan this asset didn't build`,
-                        );
-                }
+                checkLayersBuilt(o.id, o.location, all);
                 return () => {
                     this.locations[o.id] = o.location;
                     return [MANIFEST];
@@ -311,6 +333,14 @@ export class AssetWriter {
                     fs.linkSync(atlas, link);
                     this.lists.meshes.add(o.id);
                     return [`meshes/${o.id}.bin`, `meshes/${o.id}.${ext}`, ASSETS_MANIFEST];
+                };
+            }
+            case 'notes': {
+                /* as the plugin wrote it: the schema checked it is one JSON object */
+                return () => {
+                    fs.writeFileSync(at('notes', `${o.id}.json`), o.json);
+                    this.notes.add(o.id);
+                    return [`notes/${o.id}.json`];
                 };
             }
             case 'image': {

@@ -355,6 +355,23 @@ globalThis.__gsAssets = {
         ).toEqual(['a', 'c']);
     });
 
+    /* the text from the guest to the file: an object's number-like keys keep their order */
+    it('writes a notes output verbatim, and keeps it while it is up to date', async () => {
+        const json = '{"10":1,"3":2}';
+        const code = GUEST.replace(
+            "return JSON.stringify([{ kind: 'nav', id, graph: { schemaVersion: 1, areas: [], links: [] } }]);",
+            `return JSON.stringify([{ kind: 'notes', id, json: ${JSON.stringify(json)} }]);`,
+        );
+        const first = await run({ code });
+        expect(first.result).toEqual({ built: 2, upToDate: 0, failed: 1, cancelled: false });
+        const notes = (out: string, id: string) =>
+            fs.readFileSync(path.join(out, 'notes', `${id}.json`), 'utf8');
+        expect(notes(first.out, 'a')).toBe(json);
+        const again = await run({ code, dir: first.dir });
+        expect(again.result).toEqual({ built: 0, upToDate: 2, failed: 1, cancelled: false });
+        expect(notes(again.out, 'c')).toBe(json);
+    });
+
     it('rebuilds everything when an input file or the plugin code changes', async () => {
         const first = await run();
         expect((await run({ dir: first.dir, input: [43, 1, 2] })).result.built).toBe(2);

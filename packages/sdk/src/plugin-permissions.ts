@@ -4,9 +4,9 @@ import { PluginVersionSchema, type PluginManifest } from './plugin-manifest.js';
 /*
  * What a plugin may do, in the player's words, derived from its manifest (docs/plugin-architecture.md,
  * "Capabilities"): read the memory of each game it names, read the folders it offers for building
- * maps. The cog shows these before an install, and an update that adds one waits for the player's
- * consent. A plugin with an `extract` module (code outside the sandbox) can't be added by URL at
- * all ("Closing the sandbox", item 1), so no permission names it.
+ * maps, fetch each file it declares from the web. The cog shows these before an install, and an
+ * update that adds one waits for the player's consent. No plugin code runs outside the sandbox,
+ * so no permission names that.
  */
 
 export const PluginPermissionSchema = z.object({
@@ -28,7 +28,22 @@ export function pluginPermissions(manifest: PluginManifest): PluginPermission[] 
               label: `Read your game files in ${f} to build maps`,
           }))
         : [];
-    return [...memory, ...folders];
+    /* keyed by URL and hash: pointing a download at other bytes asks again */
+    const downloads = new Map(
+        manifest.games.flatMap(g =>
+            g.downloads.map(d => [
+                `download:${d.url}#${d.sha256}`,
+                `Downloads ${downloadPlace(d.url)} to build maps`,
+            ]),
+        ),
+    );
+    return [...memory, ...folders, ...[...downloads].map(([key, label]) => ({ key, label }))];
+}
+
+/* host and path, as the player reads a link ("example.com/a/b.tar.gz") */
+function downloadPlace(url: string): string {
+    const u = new URL(url);
+    return `${u.host}${u.pathname}${u.search}`;
 }
 
 /** The permissions `next` asks for that `current` didn't have. */

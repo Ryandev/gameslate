@@ -113,7 +113,9 @@ these. Releases carry the manifest and artefacts as release assets:
       "inputs": [
         { "id": "wad", "label": "Your IWAD", "accept": [".wad"], "discover": ["~/.local/share/doom/*.wad"] }
       ],
-      "downloads": []                // declared, hashed downloads (e.g. SoH's pinned source); fetched by the core
+      "downloads": [                 // exact, hash-pinned files its asset code reads; fetched by the core
+        { "id": "source", "url": "https://…/source.tar.gz", "sha256": "…" }
+      ]
     }
   ]
 }
@@ -170,7 +172,8 @@ log under the cog.
 | `log(msg)`, `progress(done, total)` | All | Rate-limited, length-limited, shown as text (never HTML). |
 
 There is no network capability. Downloads are declared in the manifest with their hashes, shown to
-the user, fetched and checked by the core, and passed in as inputs.
+the user, fetched and checked by the core, and passed in as inputs (`downloads/<id>`, read with
+`input.read` like a game file).
 
 ## Asset extraction
 
@@ -192,7 +195,10 @@ interface AssetExtractor {
     can't smuggle markup.
   - An image is raw RGBA pixels plus size, and the core encodes the WebP.
   - A mesh is vertex and atlas data in the GS3D layout, checked by the core.
-  - Notes and catalogue data are JSON that must match their schema.
+  - Notes are the text of one JSON object, written as `notes/<id>.json` for a pack's
+    `localSource` to read (OoT's check notes). Text, not an object, so the order of number-like
+    keys survives. A pack reads notes by name, so a complete run deletes the notes no current
+    asset built or kept.
 - **The core validates each result** against its kind's schema and quota before storing it.
 - **One asset is one unit of work:**
   - The UI shows progress ("37 of 120 floorplans") and Cancel stops between assets.
@@ -405,17 +411,18 @@ reader was considered and dropped (2026-11-28).
 
 ## Closing the sandbox (plan, 2026-12-05)
 
-Two places today don't match the design above. First, a plugin's `extract.mjs` (`afterAssets`) runs
-as plain Node, outside the sandbox. Only Ship of Harkinian has one: it downloads SoH's source to
+Two places didn't match the design above. First, a plugin's `extract.mjs` (`afterAssets`) ran
+as plain Node, outside the sandbox. Only Ship of Harkinian had one: it downloaded SoH's source to
 build `check-notes.json`, which gives OoT's chest and Gold Skulltula pins their names and "Needs:"
-line. Second, the threat model's "the plugin never chooses a process" isn't true: a plugin's
+line (closed by items 1 and 2). Second, the threat model's "the plugin never chooses a process" isn't true: a plugin's
 `supportedBuildIds` choose which process is read, while the permission only names the game. This
 plan closes both, then adds what later games will need. Every item is declared in the manifest,
 shown as a permission, and asks for consent again when it changes.
 
-1. **Now: URL installs can't run code outside the sandbox.** A plugin added by URL that has an
-   `extract` module is refused. A bundled preset (SoH) keeps it until item 2 lands.
-2. **Fixed downloads.** The manifest lists `downloads: [{ url, sha256 }]`: exact https URLs, no
+1. **URL installs can't run code outside the sandbox.** *Done (2026-12-05).* A plugin added by
+   URL that had an `extract` module was refused; item 2 then removed `extract` altogether.
+2. **Fixed downloads.** *Done (2026-12-05, sdk 0.3.19).* A game in the manifest lists
+   `downloads: [{ id, url, sha256 }]`: exact https URLs, no
    prefixes or templates, so a plugin can't put data in a query string. The core fetches them
    (GET only, each redirect re-checked, no loopback, link-local or private addresses, size cap),
    checks the hash, caches them, and hands them to the asset builder as inputs, like a game file.
@@ -424,6 +431,19 @@ shown as a permission, and asks for consent again when it changes.
    contract for every plugin. Check first that SoH's tarball fits the sandbox's limits; if not, the
    core unpacks it and passes only the files the plugin names. The README then lists this download
    among the daemon's network calls.
+   As built: `extract` is out of the manifest schema, which is strict, so a manifest naming one
+   fails it, and `gameslate-plugin build` refuses an `extract.ts`. **A bundled preset gets no
+   exemption:** presets go through the same schema and loader. The core fetches a game's
+   downloads only when an asset job for that game starts (`packages/daemon/src/assets/downloads.ts`:
+   at most 64 MB, the redirect checks of plugin installs, the sha256 checked, cached under
+   `~/.local/share/gameslate/downloads/<sha256>`) and hands each in as the input
+   `downloads/<id>` (a picked file of the same name fails the job, so the checked bytes are the
+   ones read; a game's unknown key, a misspelt `download`, fails the schema). A download is a
+   permission keyed by its URL and hash, so changing either asks again. Cancelling stops between
+   downloads. SoH's tarball fits the sandbox: 11.3 MB gzipped, 97 MB of tar, gunzipped in
+   QuickJS with fflate in about 7–11 s at under 220 MB, against a 10-minute, 1 GB budget per
+   asset, so the core unpacks nothing. SoH's check notes are an asset (`check-notes`) whose
+   output is a new `notes` kind (§ Asset extraction).
 3. **WebAssembly in plugins.** A plugin may bundle its own `.wasm` modules, pinned by hash like its
    JavaScript. The core runs them with no imports beyond the plugin's capabilities (input reads,
    outputs, log, progress). This is for speed: QuickJS runs Doom's extraction about 10× slower
@@ -482,7 +502,8 @@ The boundary is made real inside this repo first, then repos are split:
    - Calls run on the daemon's thread, not a worker (a poll is well under 1 ms). A crafted
      allocation pattern can stall the daemon for about 4 s before the cap stops it, once per
      plugin. Extraction jobs (step 5) need a worker anyway; live calls can move there too.
-   - Extractors (`extract.mjs`) still run unsandboxed with Node until step 5.
+   - ~~Extractors (`extract.mjs`) still run unsandboxed with Node until step 5.~~ None do since
+     sdk 0.3.19 ("Closing the sandbox", item 2).
 5. **Extractor jobs.** *Core and Doom done (2026-11-28); UI and Zelda to do.* A plugin's
    `assets.js` (built behind `exposeAssetsToHost`) runs in its own QuickJS sandbox in a worker
    thread (`packages/daemon/src/assets/`): 1 GB cap, 120 s per asset, ranged reads of the files
@@ -500,8 +521,8 @@ The boundary is made real inside this repo first, then repos are split:
    - ~~the Python Zelda renderer, ported to TypeScript~~: done (2026-11-29). It's the
      shipofharkinian plugin's asset code, with one asset per icon set, actor and map layer; jobs
      build across builder threads, and the core hands it the game's registry manifest. SoH's
-     check-notes step still downloads SoH's source, so it stays an unsandboxed after-assets
-     step (the plugin's `extract.mjs`, `afterAssets`).
+     check notes were an unsandboxed after-assets step (`extract.mjs`, `afterAssets`) until
+     2026-12-05; they are now an asset reading a declared download ("Closing the sandbox").
 6. **Pilot repo.** *Done (2026-11-28/29).* `@gameslate/sdk` is on npm (the contract, schemas and the
    `gameslate-plugin` builder). Doom moved to
    [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1): CI runs its tests and a
@@ -513,9 +534,9 @@ The boundary is made real inside this repo first, then repos are split:
    manifest's URL (`gameslate-plugin build --release` writes it beside the zip, with
    `bundle: { url, sha256 }`; a relative `url` resolves against the URL the player gave, since
    GitHub redirects a release asset on to a CDN URL the zip isn't beside) or a plain zip's (its `.zip.sha256` used when present; no update checks). The daemon
-   refuses a plugin with an `extract` module ("Closing the sandbox", item 1), shows the plugin's
-   games and permissions (`pluginPermissions`: each game's memory and the folders its asset code
-   reads), then downloads the zip,
+   refuses a manifest the schema refuses (an `extract` module among them: "Closing the sandbox"),
+   shows the plugin's games and permissions (`pluginPermissions`: each game's memory, the
+   folders its asset code reads and the files it downloads), then downloads the zip,
    refuses a hash mismatch or a zip whose own manifest isn't the published one, checks it as the
    loader would (and undoes the install if the reloaded core still refuses it), and unpacks it into `~/.local/share/gameslate/installed/plugins/<id>/` (a loader
    folder after the presets), keeping the version it replaces in `previous/<id>/` for a rollback.

@@ -5,7 +5,8 @@ import path from 'node:path';
 import { z } from 'zod';
 import type { JobStatus, PluginManifest, PluginView } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
-import type { JobEvent } from './assets/job.js';
+import { downloadInputs, type DownloadCache } from './assets/downloads.js';
+import type { AssetJob, JobEvent } from './assets/job.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { readRequestBody } from './boundaries.js';
 import { NOT_PAIRED, type InstallRoutes } from './install/install-routes.js';
@@ -17,7 +18,8 @@ import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
  * (read the live game, build maps from game files), and extraction jobs, one at a time, in a
  * worker. Jobs read only from folders the plugin's manifest names and that exist: the phone picks
- * from those, never browses the PC. Plugins added by URL (install/) are listed here too, with
+ * from those, never browses the PC, plus the files the game declares as downloads, fetched by the
+ * core when the job starts. Plugins added by URL (install/) are listed here too, with
  * their source, updates and rollback; their routes are install/install-routes.ts.
  */
 
@@ -45,6 +47,8 @@ export interface PluginControlOptions {
     log: (line: string) => void;
     /** runs a job (a worker thread; tests pass a stand-in) */
     startAssetJob?: typeof startAssetJob;
+    /** fetches and keeps the games' declared downloads */
+    downloads: Pick<DownloadCache, 'fileFor'>;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
     install?: { installer: PluginInstaller; routes: InstallRoutes };
 }
@@ -94,8 +98,16 @@ export function offeredInputs(
     return null;
 }
 
+/** The job being run: its status, and its worker once its downloads are in. */
+interface ActiveJob {
+    status: JobStatus;
+    running: RunningJob | null;
+    /** cancelled before its worker started (while fetching its downloads) */
+    cancelled: boolean;
+}
+
 export class PluginControl {
-    private job: { status: JobStatus; running: RunningJob | null } | null = null;
+    private job: ActiveJob | null = null;
     private nextJobId = 1;
     private loaded: LoadedPlugins;
 
@@ -174,10 +186,11 @@ export class PluginControl {
         if (!assets || !owner) return `nothing extracts assets for ${gameId}`;
         if (!this.opts.settings.isOn(owner.id, 'assets')) return 'map building is switched off';
         const game = owner.games.find(g => g.id === gameId);
-        const offered = game ? this.sourcesFor(game) : [];
-        if (!offered.some(s => s.folder === folder)) return 'that folder is not offered';
+        if (!game) return `nothing extracts assets for ${gameId}`;
+        if (!this.sourcesFor(game).some(s => s.folder === folder))
+            return 'that folder is not offered';
         const dir = expandHome(folder);
-        const location = game?.inputs.find(i => i.folders.includes(folder));
+        const location = game.inputs.find(i => i.folders.includes(folder));
         const inputs = folderInputs(dir, location?.subfolders ?? []);
         const status: JobStatus = {
             id: this.nextJobId++,
@@ -192,47 +205,55 @@ export class PluginControl {
             notes: [],
             failures: [],
         };
-        const start = this.opts.startAssetJob ?? startAssetJob;
-        const running = start(
-            this.opts.entryFile,
-            {
-                coreVersion: this.opts.coreVersion,
-                pluginId: owner.id,
-                gameId,
-                code: assets.code,
-                inputRoot: dir,
-                namedInputs: registryInputsFor(this.loaded.registry, gameId),
-                inputs,
-                pick: 'folder',
-                outDir: path.join(this.opts.localAssetsDir, gameId),
-            },
-            { onEvent: e => this.onEvent(status, e), log: this.opts.log },
-        );
-        this.job = { status, running };
-        const outDir = path.join(this.opts.localAssetsDir, gameId);
-        void running.done
-            .then(async result => {
-                delete status.current;
-                delete status.building;
-                if (result.built > 0) this.opts.onAssetsUpdated(gameId);
-                if (result.cancelled) {
-                    status.state = 'cancelled';
-                    return;
-                }
-                /* as the CLI does: the after step runs when the job produced something */
-                if (result.built + result.upToDate > 0 && (await this.afterAssets(gameId, outDir)))
-                    this.opts.onAssetsUpdated(gameId);
-                status.state = 'done';
-            })
-            .catch((e: unknown) => {
-                status.state = 'failed';
-                status.error = e instanceof Error ? e.message : String(e);
-            });
+        const job: ActiveJob = { status, running: null, cancelled: false };
+        this.job = job;
+        void this.runJob(job, game.downloads, {
+            coreVersion: this.opts.coreVersion,
+            pluginId: owner.id,
+            gameId,
+            code: assets.code,
+            inputRoot: dir,
+            namedInputs: registryInputsFor(this.loaded.registry, gameId),
+            inputs,
+            pick: 'folder',
+            outDir: path.join(this.opts.localAssetsDir, gameId),
+        }).catch((e: unknown) => {
+            /* a fetch cancelled meanwhile ends as the player asked, whatever it failed with */
+            status.state = job.cancelled ? 'cancelled' : 'failed';
+            status.error = e instanceof Error ? e.message : String(e);
+        });
         return null;
     }
 
+    /* Fetches the game's downloads (only now, when a job needs them), then runs the job. */
+    private async runJob(
+        job: ActiveJob,
+        downloads: PluginManifest['games'][number]['downloads'],
+        spec: AssetJob,
+    ): Promise<void> {
+        const { status } = job;
+        const fetched = await downloadInputs(this.opts.downloads, downloads, () => job.cancelled);
+        if (job.cancelled) {
+            status.state = 'cancelled';
+            return;
+        }
+        const start = this.opts.startAssetJob ?? startAssetJob;
+        job.running = start(
+            this.opts.entryFile,
+            { ...spec, namedInputs: [...(spec.namedInputs ?? []), ...fetched] },
+            { onEvent: e => this.onEvent(status, e), log: this.opts.log },
+        );
+        const result = await job.running.done;
+        delete status.current;
+        delete status.building;
+        if (result.built > 0) this.opts.onAssetsUpdated(spec.gameId);
+        status.state = result.cancelled ? 'cancelled' : 'done';
+    }
+
     cancelJob(): void {
-        if (this.job?.status.state === 'running') this.job.running?.cancel();
+        if (this.job?.status.state !== 'running') return;
+        this.job.cancelled = true;
+        this.job.running?.cancel();
     }
 
     /** Handles the plugin and job routes; false when the path isn't one of them. */
@@ -325,21 +346,6 @@ export class PluginControl {
 
     private ownerOf(gameId: string): PluginManifest | undefined {
         return this.loaded.plugins.find(p => p.manifest.games.some(g => g.id === gameId))?.manifest;
-    }
-
-    /* A game's after-assets step (its plugin's, unsandboxed): whether it ran. A failure fails
-     * the job, so the phone doesn't show success while serving the old step's output. */
-    private async afterAssets(gameId: string, outDir: string): Promise<boolean> {
-        const step = this.loaded.afterAssets.get(gameId);
-        if (!step) return false;
-        try {
-            await step({ outDir });
-            return true;
-        } catch (e) {
-            throw new Error(
-                `the after-assets step failed: ${e instanceof Error ? e.message : String(e)}`,
-            );
-        }
     }
 
     private sourcesFor(

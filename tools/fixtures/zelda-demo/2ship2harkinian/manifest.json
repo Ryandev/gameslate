@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "locations": {
+    "woodfall_temple": {
+      "name": "Woodfall Temple",
+      "act": "Temple 1",
+      "map": {
+        "viewBox": [
+          1000,
+          1000
+        ],
+        "hysteresisMs": 500,
+        "layers": [
+          {
+            "id": "woodfall_temple-demo",
+            "name": "Woodfall Temple",
+            "priority": 1,
+            "rooms": [
+              1
+            ],
+            "svg": "maps/woodfall_temple-demo.svg",
+            "affine": [
+              1,
+              0,
+              500,
+              0,
+              1,
+              500
+            ],
+            "headingOffsetDeg": 0,
+            "headingSign": 1,
+            "landmarks": [
+              {
+                "id": "demo_entry",
+                "label": "Entrance",
+                "world": [
+                  0,
+                  0,
+                  -430
+                ],
+                "kind": "entry",
+                "spoilerFree": true
+              },
+              {
+                "id": "demo_chest",
+                "label": "Chest",
+                "world": [
+                  -300,
+                  0,
+                  300
+                ],
+                "kind": "poi",
+                "chestFlag": 1
+              },
+              {
+                "id": "demo_fairy",
+                "label": "Stray Fairy",
+                "world": [
+                  300,
+                  0,
+                  -300
+                ],
+                "kind": "poi"
+              },
+              {
+                "id": "demo_exit",
+                "label": "Exit to the Boss Room",
+                "world": [
+                  440,
+                  0,
+                  0
+                ],
+                "kind": "exit"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

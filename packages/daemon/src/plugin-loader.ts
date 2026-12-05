@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import type { GamePack, PluginManifest } from '@gameslate/sdk';
 import {
@@ -10,7 +9,7 @@ import {
     REGISTRY_DIR,
     type InspectedPlugin,
 } from '@gameslate/sdk/host';
-import type { AfterAssetsContext, GamePlugin, PluginExtractModule } from '@gameslate/sources';
+import type { GamePlugin } from '@gameslate/sources';
 
 /*
  * Loads plugins from plugin folders (docs/plugin-architecture.md): each `<dir>/<plugin>/` holds a
@@ -21,8 +20,8 @@ import type { AfterAssetsContext, GamePlugin, PluginExtractModule } from '@games
  *
  * The checks and the sandboxes are the sdk's (`@gameslate/sdk/host`, the same ones plugin repos
  * test with): live code (packs and memory sources) runs in a QuickJS sandbox per plugin.
- * Asset code runs in its own sandbox, in a worker, when an extraction job runs (assets/). A
- * plugin's `extract` module (after-assets steps) is the one part that still runs unsandboxed.
+ * Asset code runs in its own sandbox, in a worker, when an extraction job runs (assets/). No
+ * plugin code runs anywhere else.
  */
 
 export interface LoadedPlugins {
@@ -33,8 +32,6 @@ export interface LoadedPlugins {
     assets: Map<string, { pluginId: string; code: string }>;
     /** each game's registry data: the `registry/` folder of the plugin that carries it */
     registry: Map<string, string>;
-    /** each game's after-assets step (a plugin's extract module) */
-    afterAssets: Map<string, (ctx: AfterAssetsContext) => Promise<void>>;
     /** plugins found but not loaded because the player hid them */
     hidden: Array<{ manifest: PluginManifest; dir: string }>;
 }
@@ -67,28 +64,6 @@ function discover(dirs: readonly string[], log: LoadOptions['log']): Candidate[]
     return [...byId.values()];
 }
 
-function isExtractModule(m: unknown): m is PluginExtractModule {
-    return typeof m === 'object' && m !== null && 'id' in m && typeof m.id === 'string';
-}
-
-/** The Python renderer's hooks (unsandboxed until that renderer is ported), or why not. */
-async function loadExtract(
-    { manifest, dir }: Candidate,
-    file: string,
-): Promise<PluginExtractModule | string> {
-    /* keyed by the file's hash: Node caches a module per URL, and an update or rollback puts
-     * other code at the same path */
-    const url = pathToFileURL(path.join(dir, file));
-    url.searchParams.set('sha256', manifest.extract?.sha256 ?? '');
-    const imported: unknown = await import(url.href);
-    const mod: unknown =
-        typeof imported === 'object' && imported !== null
-            ? Reflect.get(imported, 'default')
-            : undefined;
-    if (!isExtractModule(mod)) return 'its extractor code has no default export';
-    return mod.id === manifest.id ? mod : `its extractor code says it is ${mod.id}`;
-}
-
 /* The names a manifest's games answer to: ids and aliases. */
 const namesOf = (manifest: PluginManifest) =>
     manifest.games.flatMap(g => [g.id, ...(g.aliases ?? [])]);
@@ -107,21 +82,27 @@ export function claimProblem(
     return null;
 }
 
-async function loadOne(
+function loadOne(
     quickJs: QuickJSWASMModule,
     candidate: Candidate,
     opts: LoadOptions,
-): Promise<{ inspected: InspectedPlugin; extract: PluginExtractModule | null } | string> {
+): InspectedPlugin | string {
     const inspected = inspectPlugin(quickJs, candidate.dir, candidate.manifest, opts);
     if (typeof inspected === 'string') return inspected;
     for (const w of inspected.warnings) opts.log(`[plugins] ${w}`);
-    const file = candidate.manifest.extract?.file;
-    const extract = file ? await loadExtract(candidate, file) : null;
-    if (typeof extract === 'string') return extract;
-    const own = new Set(candidate.manifest.games.map(g => g.id));
-    const foreign = [...(extract?.afterAssets?.keys() ?? [])].find(g => !own.has(g));
-    if (foreign) return `its after-assets steps name ${foreign}, which isn't one of its games`;
-    return { inspected, extract };
+    return inspected;
+}
+
+function loadSafely(
+    quickJs: QuickJSWASMModule,
+    candidate: Candidate,
+    opts: LoadOptions,
+): InspectedPlugin | string {
+    try {
+        return loadOne(quickJs, candidate, opts);
+    } catch (e) {
+        return `failed to load (${e instanceof Error ? e.message : String(e)})`;
+    }
 }
 
 /** `candidate`'s part of an earlier load, if its folder and manifest are unchanged. */
@@ -140,7 +121,6 @@ function reusable(previous: LoadedPlugins | undefined, candidate: Candidate): Lo
         sources: previous.sources.filter(s => games.has(s.gameId)),
         assets: ofGames(previous.assets),
         registry: ofGames(previous.registry),
-        afterAssets: ofGames(previous.afterAssets),
         hidden: [],
     };
 }
@@ -151,22 +131,16 @@ function addLoaded(out: LoadedPlugins, part: LoadedPlugins): void {
     out.sources.push(...part.sources);
     for (const [game, value] of part.assets) out.assets.set(game, value);
     for (const [game, value] of part.registry) out.registry.set(game, value);
-    for (const [game, value] of part.afterAssets) out.afterAssets.set(game, value);
 }
 
 /** The loaded parts of one plugin that passed `loadOne`. */
-function partOf(
-    candidate: Candidate,
-    loaded: { inspected: InspectedPlugin; extract: PluginExtractModule | null },
-): LoadedPlugins {
-    const { inspected, extract } = loaded;
+function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins {
     const part: LoadedPlugins = {
         plugins: [candidate],
         packs: [...inspected.live.packs],
         sources: [...inspected.live.sources],
         assets: new Map(),
         registry: new Map(),
-        afterAssets: new Map(extract?.afterAssets ?? []),
         hidden: [],
     };
     for (const game of inspected.assets?.games ?? []) {
@@ -189,7 +163,6 @@ export async function loadPlugins(
         sources: [],
         assets: new Map(),
         registry: new Map(),
-        afterAssets: new Map(),
         hidden: [],
     };
     const found = discover(dirs, opts.log);
@@ -205,11 +178,7 @@ export async function loadPlugins(
             addLoaded(out, kept);
             continue;
         }
-        const loaded =
-            claimed ??
-            (await loadOne(quickJs, candidate, opts).catch(
-                (e: unknown) => `failed to load (${e instanceof Error ? e.message : String(e)})`,
-            ));
+        const loaded = claimed ?? loadSafely(quickJs, candidate, opts);
         if (typeof loaded === 'string') {
             opts.log(`[plugins] refused ${manifest.id} ${manifest.version}: ${loaded}`);
             continue;

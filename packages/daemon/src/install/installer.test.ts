@@ -72,6 +72,7 @@ function setup(
             LATEST,
             JSON.stringify({
                 ...release.published,
+                ...release.unknownKeys,
                 bundle: {
                     ...release.published.bundle,
                     url: `${tag}/${release.published.bundle?.url}`,
@@ -419,15 +420,15 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.0.0');
     });
 
-    /* "Closing the sandbox" item 1: with extract refused, no update (automatic or confirmed)
-     * can bring in code outside the sandbox */
+    /* "Closing the sandbox": with `extract` out of the manifest schema, no update (automatic or
+     * confirmed) can bring in code outside the sandbox */
     it('refuses an update that adds an extract module, keeping the version in use', async () => {
         const s = setup();
         const installer = await installLatest(s);
         s.latest({ version: '1.1.0', extract: true });
         await installer.checkForUpdates();
         const info = installer.info('demo', path.join(root, 'plugins/demo'));
-        expect(info?.checkError).toMatch(/outside the sandbox/);
+        expect(info?.checkError).toMatch(/Unrecognized key.*'extract'/);
         expect(info?.update).toBeNull();
         expect(versionOn()).toBe('1.0.0');
     });
@@ -436,9 +437,9 @@ describe('PluginInstaller: updates', () => {
         const s = setup();
         s.latest({ extract: true });
         const installer = s.make();
-        await expect(installer.preview(LATEST)).rejects.toThrow(/outside the sandbox/);
+        await expect(installer.preview(LATEST)).rejects.toThrow(/Unrecognized key.*'extract'/);
         await expect(installer.install(LATEST, 'a'.repeat(64))).rejects.toThrow(
-            /outside the sandbox/,
+            /Unrecognized key.*'extract'/,
         );
         expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
     });

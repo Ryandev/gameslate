@@ -124,7 +124,7 @@ export function inspectPlugin(
     if (manifest.sdkApi !== SDK_API) {
         return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API}`;
     }
-    const bad = [manifest.code, manifest.assets, manifest.extract]
+    const bad = [manifest.code, manifest.assets]
         .flatMap(code => (code ? [codeProblem(dir, code)] : []))
         .find(reason => reason !== null);
     if (bad) return bad;

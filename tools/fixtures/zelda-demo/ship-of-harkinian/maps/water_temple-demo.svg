@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+  <rect x="0" y="0" width="1000" height="1000" fill="#0b1220"/>
+  <g fill="#1d3354" fill-rule="evenodd" stroke="none">
+    <path d="M180 180L820 180L820 820L180 820ZM400 400L600 400L600 600L400 600Z"/>
+    <path d="M440 60L560 60L560 180L440 180Z"/>
+    <path d="M820 440L940 440L940 560L820 560Z"/>
+    <path d="M60 440L180 440L180 560L60 560Z"/>
+  </g>
+</svg>

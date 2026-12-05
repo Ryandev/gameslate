@@ -86,38 +86,14 @@ export interface PluginSession {
 /**
  * Builds a game's assets from the player's files, one at a time, in the core's sandbox. The core
  * makes one instance per run (so it can keep parsed files between assets), hands in the files it
- * opened, and writes and validates whatever comes back (docs/plugin-architecture.md).
+ * opened (the game's declared downloads among them, as `downloads/<id>`), and writes and
+ * validates whatever comes back (docs/plugin-architecture.md).
  */
 export interface AssetExtractor {
     /** what can be built from these files: cheap, no heavy parsing */
     listAssets(inputs: readonly InputFile[], pick: InputPick): AssetList;
     /** one asset's outputs: data in the sdk's shapes, never files */
     buildAsset(id: string, inputs: readonly InputFile[]): AssetOutput[];
-}
-
-/** A Python-based extraction (the Zelda map renderer, until it's ported): what to run. */
-export type PythonExtractPlan =
-    | { kind: 'error'; message: string }
-    | {
-          kind: 'run';
-          gameId: string;
-          pythonArgs: string[];
-          playerArgs: string[];
-          outDir: string;
-      };
-
-export interface PythonExtract {
-    /** the games it extracts */
-    games: readonly string[];
-    plan(
-        args: readonly string[],
-        paths: { script: string; registryDir: string; localAssetsDir: string },
-    ): PythonExtractPlan;
-    /** a game's step after the renderer succeeded */
-    after: ReadonlyMap<
-        string,
-        (ctx: { args: readonly string[]; outDir: string; extractorScript: string }) => Promise<void>
-    >;
 }
 
 /**
@@ -138,24 +114,4 @@ export interface PluginAssetsModule {
     id: string;
     /** a new extractor for each run, by game id */
     extractors: ReadonlyMap<string, () => AssetExtractor>;
-}
-
-/**
- * The Python map renderer's hooks (the Zelda ports). Still unsandboxed, with Node, until the
- * renderer is ported and those games get an AssetExtractor.
- */
-/** What a game's after-assets step gets: where its assets were written. */
-export interface AfterAssetsContext {
-    outDir: string;
-}
-
-export interface PluginExtractModule {
-    /** must equal the manifest's id */
-    id: string;
-    /** @deprecated the Python map renderer is gone (GameSlate builds assets in the sandbox);
-     * kept so plugins built against older sdk versions still load */
-    pythonExtract?: PythonExtract;
-    /** per game: a step after its extraction job, unsandboxed (e.g. notes built from data fetched
-     * over the network); it must not fail the extraction when it can't run */
-    afterAssets?: ReadonlyMap<string, (ctx: AfterAssetsContext) => Promise<void>>;
 }

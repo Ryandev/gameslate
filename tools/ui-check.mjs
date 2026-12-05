@@ -52,7 +52,9 @@ page.on('response', r => {
     // Optional local-assets files a game may not have extracted: their 404s are expected.
     if (
         r.status() >= 400 &&
-        !/\/local-assets\/[^/]+\/(assets-manifest|check-notes|manifest)\.json(\?|$)/.test(r.url())
+        !/\/local-assets\/[^/]+\/(assets-manifest|manifest|notes\/check-notes)\.json(\?|$)/.test(
+            r.url(),
+        )
     )
         errors.push(`${r.status()} ${r.url()}`);
 });
