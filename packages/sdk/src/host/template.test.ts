@@ -1,0 +1,95 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { buildPlugin } from '../../build/build-plugin.mjs';
+import { initPlugin } from '../../build/init-plugin.mjs';
+import { Bytes, checkCatalogue, SDK_API } from '../index.js';
+import { inspectPlugin, loadQuickJs, readPluginManifest } from './index.js';
+
+/* `gameslate-plugin init`'s template must build and pass the core's checks as it stands. */
+const ROOT = path.resolve(__dirname, '../../../..');
+const alias = {
+    '@gameslate/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
+    '@gameslate/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
+    zod: path.join(ROOT, 'node_modules/zod'),
+};
+
+describe('the plugin template', () => {
+    it('scaffolds a plugin that builds, passes the checks, and reads in the sandbox', async () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'my-plugin');
+        initPlugin({
+            dir,
+            id: 'demo',
+            name: 'Demo',
+            sdkApi: SDK_API,
+            sdkVersion: '9.9.9',
+            coreVersion: '2.3.0',
+        });
+        expect(fs.existsSync(path.join(dir, '.gitignore'))).toBe(true);
+        expect(fs.existsSync(path.join(dir, '.github/workflows/ci.yml'))).toBe(true);
+        expect(
+            JSON.parse(fs.readFileSync(path.join(dir, 'plugin/manifest.json'), 'utf8')).sdkApi,
+        ).toBe(SDK_API);
+        expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).toContain(
+            '"@gameslate/sdk": "^9.9.9"',
+        );
+        const out = path.join(dir, 'dist/demo');
+        await buildPlugin({
+            srcDir: path.join(dir, 'plugin'),
+            outDir: out,
+            testedWith: ['2.3.0'],
+            alias,
+        });
+        /* the test sits beside the code in plugin/, and the bundle takes only what live.ts reaches */
+        expect(fs.existsSync(path.join(dir, 'plugin/live.test.ts'))).toBe(true);
+        const built = fs.readdirSync(out, { recursive: true, encoding: 'utf8' });
+        expect(built.filter(f => f.includes('.test.'))).toEqual([]);
+        for (const f of built.filter(f => f.endsWith('.js')))
+            expect(fs.readFileSync(path.join(out, f), 'utf8')).not.toContain(
+                'reads health in the sandbox',
+            );
+        const read = readPluginManifest(out);
+        if ('problem' in read) throw new Error(read.problem);
+        const plugin = inspectPlugin(await loadQuickJs(), out, read.manifest, {
+            coreVersion: '2.3.0',
+            log: () => {},
+        });
+        if (typeof plugin === 'string') throw new Error(plugin);
+        expect(plugin.warnings).toEqual([]);
+        const session = plugin.live.sources[0]?.createSession({
+            buildId: '0000000000000000000000000000000000000000',
+            commandLine: [],
+            moduleBase: 0n,
+            read: () => new Bytes(Uint8Array.of(73, 0, 0, 0)),
+            isValidRange: () => true,
+            resolveSymbol: () => 0x1000n,
+            refreshMappings: () => {},
+        });
+        expect(session?.poll()?.counters).toEqual({ health: 73 });
+        for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
+    }, 60_000);
+
+    it.each(['build-gameslate-plugin', 'verify-gameslate-plugin'])(
+        'gives every new plugin repo the agent skill %s',
+        name => {
+            const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+            const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+            initPlugin({ ...opts, dir, id: 'p' });
+            const skill = path.join(dir, `.claude/skills/${name}/SKILL.md`);
+            expect(fs.readFileSync(skill, 'utf8')).toMatch(
+                new RegExp(`^---\\nname: ${name}\\ndescription: .+\\n---\\n`),
+            );
+        },
+    );
+
+    it('refuses a bad id or a folder that is not empty', () => {
+        const base = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-'));
+        const opts = { name: 'x', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+        expect(() => initPlugin({ ...opts, dir: path.join(base, 'a'), id: 'Bad Id' })).toThrow(
+            /lower-case/,
+        );
+        fs.writeFileSync(path.join(base, 'file'), 'x');
+        expect(() => initPlugin({ ...opts, dir: base, id: 'ok' })).toThrow(/isn't empty/);
+    });
+});

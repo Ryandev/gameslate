@@ -1,0 +1,285 @@
+import type { RefObject } from 'react';
+import {
+    findPinIcon,
+    type CustomMapPin,
+    type EnemyActor,
+    type GameState,
+    type MapLandmark,
+    type PinCategory,
+    type PinRule,
+} from '@gameslate/sdk';
+import { actorLabelToSlug } from './actorSlug.js';
+import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { LiveActorPin, MapPinButton, NotePin, noteLandmark } from './MapPins.js';
+import type { NoteDraft } from './note-draft.js';
+import { glyphFor } from './map-glyphs.js';
+import { pinKind } from './pinVisibility.js';
+import { clusterPins, type PinCluster } from './map-clusters.js';
+
+/*
+ * Everything placed on the map viewport above the base map: live actors, registry pins, the
+ * player's notes (and the one being written), and the player marker (moved by the animation loop).
+ */
+
+/** Locally extracted art for the map, by kind; absent until `extract-assets` has run. */
+export interface LocalPinArt {
+    gameId: string | null | undefined;
+    actors: Set<string> | undefined;
+    icons: Set<string> | undefined;
+    gameState: GameState | null;
+    pinRules: readonly PinRule[];
+}
+
+/** A pin's token image: the actor's model render, else the pack's icon for it, else none. */
+export function pinTokenUrl(
+    art: LocalPinArt,
+    pin: { id: string; kind: string; label: string },
+): string | null {
+    if (!art.gameId) return null;
+    const slug = actorLabelToSlug(pin.label);
+    if (art.actors?.has(slug)) return `/local-assets/${art.gameId}/actors/${slug}.webp`;
+    const icon = art.gameState ? findPinIcon(pin, art.pinRules, art.gameState) : undefined;
+    if (icon && art.icons?.has(icon)) return `/local-assets/${art.gameId}/icons/${icon}.webp`;
+    return null;
+}
+
+const pct = (n: number, of: number) => `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
+
+/** A registry pin, placed by projecting its world position. */
+function LandmarkPin(props: {
+    lm: MapLandmark;
+    view: MapView3D;
+    art: LocalPinArt;
+    categories: readonly PinCategory[];
+    isSpotlighted: boolean;
+    done: { done: boolean; auto: boolean };
+    onOpen: (lm: MapLandmark) => void;
+}) {
+    const { lm, view } = props;
+    const p = projectWorldToMap3D(view, {
+        x: lm.world[0],
+        y: lm.world[1],
+        z: lm.world[2],
+        headingDeg: 0,
+    });
+    const kind = pinKind(lm);
+    return (
+        <MapPinButton
+            lm={lm}
+            kind={kind}
+            left={`${((p.u / view.vbW) * 100).toFixed(2)}%`}
+            top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
+            tokenUrl={pinTokenUrl(props.art, { id: lm.id, kind, label: lm.label })}
+            isSpotlighted={props.isSpotlighted}
+            done={props.done}
+            onOpen={props.onOpen}
+            glyph={glyphFor(lm, kind, props.categories)}
+        />
+    );
+}
+
+/* Pins that are never grouped, and draw above the rest. */
+const PRIORITY_GLYPHS = new Set(['secret', 'key']);
+const PRIORITY_KINDS = new Set(['entry', 'exit', 'objective']);
+
+/** Grouping pins at overview zoom: the radius in viewBox units, and what a tap on a group does. */
+export interface PinGrouping {
+    radius: number;
+    onZoomTo: (u: number, v: number) => void;
+}
+
+/**
+ * The pins to draw one by one (priority pins last, so they sit on top) and the groups the rest
+ * fall into at this zoom (none without `grouping`).
+ */
+export function layoutLandmarks({
+    landmarks,
+    view,
+    categories,
+    isSpotlit,
+    grouping,
+}: {
+    landmarks: readonly MapLandmark[];
+    view: MapView3D;
+    categories: readonly PinCategory[];
+    isSpotlit: (lm: MapLandmark) => boolean;
+    grouping: Pick<PinGrouping, 'radius'> | null;
+}): { singles: MapLandmark[]; clusters: PinCluster[] } {
+    const isPriority = (lm: MapLandmark) => {
+        const kind = pinKind(lm);
+        const glyph = glyphFor(lm, kind, categories)?.glyph;
+        return (
+            isSpotlit(lm) ||
+            PRIORITY_KINDS.has(kind) ||
+            (glyph !== undefined && PRIORITY_GLYPHS.has(glyph))
+        );
+    };
+    const points = landmarks.map(lm => {
+        const p = projectWorldToMap3D(view, {
+            x: lm.world[0],
+            y: lm.world[1],
+            z: lm.world[2],
+            headingDeg: 0,
+        });
+        return { lm, id: lm.id, u: p.u, v: p.v, keep: isPriority(lm) };
+    });
+    const clusters = grouping ? clusterPins(points, grouping.radius) : [];
+    const grouped = new Set(clusters.flatMap(c => c.ids));
+    const shown = points.filter(p => !grouped.has(p.id));
+    const singles = [...shown.filter(p => !p.keep), ...shown.filter(p => p.keep)].map(p => p.lm);
+    return { singles, clusters };
+}
+
+/** A group of nearby pins at overview zoom: its count; a tap zooms in on it. */
+function ClusterBubble(props: {
+    cluster: PinCluster;
+    view: MapView3D;
+    onZoomTo: PinGrouping['onZoomTo'];
+}) {
+    const { cluster, view } = props;
+    const n = cluster.ids.length;
+    return (
+        <button
+            type="button"
+            className="map-cluster"
+            data-count={n}
+            aria-label={`${n} pins here: zoom in`}
+            style={{ left: pct(cluster.u, view.vbW), top: pct(cluster.v, view.vbH) }}
+            onClick={() => props.onZoomTo(cluster.u, cluster.v)}
+        >
+            {n}
+        </button>
+    );
+}
+
+/** The player: a compass arrow, positioned every frame by the animation loop. */
+function PlayerPin({ pinRef }: { pinRef: RefObject<HTMLDivElement | null> }) {
+    return (
+        <div ref={pinRef} className="player-pin" style={{ opacity: 0 }}>
+            <svg viewBox="0 0 28 28" width="26" height="26">
+                <circle cx="14" cy="14" r="12" fill="rgba(200, 62, 43, 0.16)" />
+                <polygon
+                    points="14,2 23,23 14,18 5,23"
+                    fill="#C83E2B"
+                    stroke="#FCFBF8"
+                    strokeWidth="2"
+                />
+            </svg>
+        </div>
+    );
+}
+
+/** Live actors streamed from the game's memory. */
+function LiveActors(props: {
+    npcs: readonly EnemyActor[];
+    enemies: readonly EnemyActor[];
+    view: MapView3D;
+    token: (id: string, kind: string, label: string) => string | null;
+    onOpen: (lm: MapLandmark) => void;
+}) {
+    const { view, token, onOpen } = props;
+    return (
+        <>
+            {props.npcs.map(np => (
+                <LiveActorPin
+                    key={np.id}
+                    actor={np}
+                    kind="npc"
+                    view={view}
+                    tokenUrl={token(np.id, 'npc', np.label)}
+                    onOpen={onOpen}
+                />
+            ))}
+            {props.enemies.map(en => (
+                <LiveActorPin
+                    key={en.id}
+                    actor={en}
+                    kind="enemy"
+                    view={view}
+                    tokenUrl={token(en.id, 'enemy', en.label)}
+                    onOpen={onOpen}
+                />
+            ))}
+        </>
+    );
+}
+
+export function MapMarkers(props: {
+    view: MapView3D;
+    npcs: readonly EnemyActor[];
+    enemies: readonly EnemyActor[];
+    landmarks: readonly MapLandmark[];
+    notes: readonly CustomMapPin[];
+    noteDraft: NoteDraft | null;
+    art: LocalPinArt;
+    /** the pack's pin categories (their glyphs) */
+    categories: readonly PinCategory[];
+    isSpotlit: (lm: MapLandmark) => boolean;
+    doneState: (lm: MapLandmark) => { done: boolean; auto: boolean };
+    onOpen: (lm: MapLandmark, note?: CustomMapPin) => void;
+    playerPinRef: RefObject<HTMLDivElement | null>;
+    /** null: every pin drawn on its own (zoomed in) */
+    grouping: PinGrouping | null;
+}) {
+    const { view, art, onOpen, noteDraft, grouping } = props;
+    const { singles, clusters } = layoutLandmarks({ ...props, view });
+    const token = (id: string, kind: string, label: string) =>
+        pinTokenUrl(art, { id, kind, label });
+    return (
+        <>
+            <LiveActors
+                npcs={props.npcs}
+                enemies={props.enemies}
+                view={view}
+                token={token}
+                onOpen={onOpen}
+            />
+            {grouping &&
+                clusters.map(c => (
+                    <ClusterBubble
+                        key={c.ids[0]}
+                        cluster={c}
+                        view={view}
+                        onZoomTo={grouping.onZoomTo}
+                    />
+                ))}
+            {singles.map(lm => (
+                <LandmarkPin
+                    key={lm.id}
+                    lm={lm}
+                    view={view}
+                    art={art}
+                    categories={props.categories}
+                    isSpotlighted={props.isSpotlit(lm)}
+                    done={props.doneState(lm)}
+                    onOpen={onOpen}
+                />
+            ))}
+
+            {/* The player's own notes on this floor */}
+            {props.notes.map(cp => {
+                const lm = noteLandmark(cp);
+                return (
+                    <NotePin
+                        key={cp.id}
+                        note={cp}
+                        view={view}
+                        isSpotlighted={props.isSpotlit(lm)}
+                        done={props.doneState(lm).done}
+                        onOpen={onOpen}
+                    />
+                );
+            })}
+
+            {/* Where the note being written will go */}
+            {noteDraft && noteDraft.layerId === view.layer.id && (
+                <div
+                    className="custom-pin-preview"
+                    style={{ left: pct(noteDraft.u, view.vbW), top: pct(noteDraft.v, view.vbH) }}
+                />
+            )}
+
+            <PlayerPin pinRef={props.playerPinRef} />
+        </>
+    );
+}

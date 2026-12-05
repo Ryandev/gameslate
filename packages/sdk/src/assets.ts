@@ -1,0 +1,158 @@
+import { z } from 'zod';
+import { NavGraphSchema } from './navigation.js';
+import { LocationMetaSchema } from './registry.js';
+
+/*
+ * Asset extraction (docs/plugin-architecture.md § Asset extraction). A plugin lists what it can
+ * build from the player's files and builds one asset at a time, returning data, never files:
+ * the core validates each output against these schemas, picks every file name and writes it.
+ * A floorplan is a drawing the core turns into SVG, so a plugin can't put markup in front of the
+ * browser; an image is RGBA the core encodes.
+ */
+
+/** An asset or output id: also its file name, so plain lower-case words, dots and dashes. */
+export const AssetIdSchema = z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9._-]{0,119}$/, 'asset ids are lower-case words, dots and dashes')
+    .refine(id => !id.includes('..'), 'asset ids have no ".."');
+
+export const AssetDescriptorSchema = z.object({
+    id: AssetIdSchema,
+    label: z.string().min(1).max(200),
+});
+export type AssetDescriptor = z.infer<typeof AssetDescriptorSchema>;
+
+export const AssetListSchema = z.object({
+    assets: z.array(AssetDescriptorSchema).max(10_000),
+    /** things the plugin found but can't build (shown to the player as plain text) */
+    notes: z.array(z.string().max(500)).max(1000),
+});
+export type AssetList = z.infer<typeof AssetListSchema>;
+
+const Colour = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a #rrggbb colour');
+/* path data: move/line/close commands and numbers, nothing that could become markup */
+const PathData = z.string().regex(/^[MLHVZmlhvz0-9 .,eE+-]*$/, 'path data');
+const Size = z.number().positive().max(100_000);
+
+export const FloorplanLayerSchema = z.object({
+    /** a filled layer draws each path as its own shape; an unfilled one strokes them as one */
+    fill: Colour.optional(),
+    fillRule: z.enum(['evenodd', 'nonzero']).optional(),
+    stroke: Colour.optional(),
+    strokeWidth: z.number().positive().max(100).optional(),
+    strokeOpacity: z.number().min(0).max(1).optional(),
+    lineCap: z.enum(['round', 'butt', 'square']).optional(),
+    paths: z.array(PathData),
+});
+export type FloorplanLayer = z.infer<typeof FloorplanLayerSchema>;
+
+export const FloorplanDrawingSchema = z.object({
+    width: Size,
+    height: Size,
+    background: Colour,
+    /** bottom to top */
+    layers: z.array(FloorplanLayerSchema).max(100),
+});
+export type FloorplanDrawing = z.infer<typeof FloorplanDrawingSchema>;
+
+function layerToSvg(layer: FloorplanLayer): string[] {
+    if (layer.fill) {
+        const rule = layer.fillRule ? ` fill-rule="${layer.fillRule}"` : '';
+        return [
+            `  <g fill="${layer.fill}"${rule} stroke="none">`,
+            ...layer.paths.map(d => `    <path d="${d}"/>`),
+            '  </g>',
+        ];
+    }
+    if (layer.paths.length === 0) return [];
+    const attrs = [
+        layer.stroke ? `stroke="${layer.stroke}"` : '',
+        layer.strokeOpacity !== undefined ? `stroke-opacity="${layer.strokeOpacity}"` : '',
+        layer.strokeWidth !== undefined ? `stroke-width="${layer.strokeWidth}"` : '',
+        layer.lineCap ? `stroke-linecap="${layer.lineCap}"` : '',
+        'fill="none"',
+    ].filter(Boolean);
+    return [`  <path ${attrs.join(' ')} d="${layer.paths.join('')}"/>`];
+}
+
+/** The SVG for a drawing. Every value in it has passed the schema, so it's safe to serve. */
+export function floorplanToSvg(drawing: FloorplanDrawing): string {
+    const { width: w, height: h } = drawing;
+    return [
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`,
+        `  <rect x="0" y="0" width="${w}" height="${h}" fill="${drawing.background}"/>`,
+        ...drawing.layers.flatMap(layerToSvg),
+        '</svg>',
+        '',
+    ].join('\n');
+}
+
+/** Binary data in an output: in plugin code a Uint8Array; across the sandbox boundary, an index
+ * into the chunks the guest handed the core during that call. */
+const BinaryRef = z.number().int().nonnegative();
+
+export const ImagePurposeSchema = z.enum(['atlas', 'map', 'icon', 'actor']);
+export type ImagePurpose = z.infer<typeof ImagePurposeSchema>;
+
+/** PNG, lossless WebP, or lossy WebP at a quality from 1 to 100. */
+export const ImageEncodingSchema = z.union([
+    z.object({ format: z.literal('png') }).strict(),
+    z.object({ format: z.literal('webp'), lossless: z.literal(true) }).strict(),
+    z.object({ format: z.literal('webp'), quality: z.number().int().min(1).max(100) }).strict(),
+]);
+export type ImageEncoding = z.infer<typeof ImageEncodingSchema>;
+
+/**
+ * One file-shaped result of building an asset; the core decides where each goes:
+ *   floorplan → maps/<id>.svg        location → manifest.json (locations[id])
+ *   nav       → navs/<id>.json       mesh     → meshes/<id>.bin (+ its atlas beside it)
+ *   image     → by purpose: atlases/ (default), maps/, icons/ or actors/<id>.png | .webp
+ * The core encodes images from the pixels; every image of a game uses one format (the web app
+ * reads one extension per game).
+ */
+export const AssetOutputSchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('floorplan'), id: AssetIdSchema, drawing: FloorplanDrawingSchema }),
+    z.object({ kind: z.literal('location'), id: AssetIdSchema, location: LocationMetaSchema }),
+    z.object({ kind: z.literal('nav'), id: AssetIdSchema, graph: NavGraphSchema }),
+    z.object({
+        kind: z.literal('mesh'),
+        id: AssetIdSchema,
+        /** GS3D, checked by the core */
+        data: BinaryRef,
+        /** the image output (built by this run) that textures it */
+        atlas: AssetIdSchema,
+    }),
+    z.object({
+        kind: z.literal('image'),
+        id: AssetIdSchema,
+        width: z.number().int().positive().max(16_384),
+        height: z.number().int().positive().max(16_384),
+        /** RGBA, width × height × 4 bytes */
+        pixels: BinaryRef,
+        /** what the image is for, which picks its folder (default atlas: a mesh's texture) */
+        purpose: ImagePurposeSchema.optional(),
+        /** how the core encodes it (default PNG) */
+        encoding: ImageEncodingSchema.optional(),
+    }),
+]);
+export type AssetOutputWire = z.infer<typeof AssetOutputSchema>;
+
+export const AssetResultSchema = z.object({ outputs: z.array(AssetOutputSchema).max(1000) });
+
+/** An output as plugin code builds it: binary data as bytes. */
+export type AssetOutput =
+    | Exclude<AssetOutputWire, { kind: 'mesh' | 'image' }>
+    | (Omit<Extract<AssetOutputWire, { kind: 'mesh' }>, 'data'> & { data: Uint8Array })
+    | (Omit<Extract<AssetOutputWire, { kind: 'image' }>, 'pixels'> & { pixels: Uint8Array });
+
+/** How the player chose the files: picked one by one (they belong together), or a whole folder
+ * (the plugin takes what it recognises). */
+export type InputPick = 'files' | 'folder';
+
+/** A player's file the core opened for an extraction: its name and size, read by range. */
+export interface InputFile {
+    /** the file's name, without its folder */
+    readonly name: string;
+    readonly size: number;
+    read(offset: number, length: number): Uint8Array;
+}

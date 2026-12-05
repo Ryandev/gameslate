@@ -1,0 +1,35 @@
+{
+  "game": "2ship2harkinian",
+  "gameslate": "../../../dist/gameslate.mjs",
+  "emulator": {
+    "command": ["${GOPHER64}", "${N64_ROMS}/Legend of Zelda, The - Majora's Mask (U) [!].z64"]
+  },
+  "steps": [
+    { "waitFor": { "state": { "phase": "title" } }, "timeoutMs": 90000, "everyMs": 3000 },
+    { "waitMs": 8000 },
+    { "press": "Return", "holdMs": 150 },
+    { "waitMs": 4000 },
+    { "press": "Return", "holdMs": 150 },
+    { "waitMs": 5000 },
+    { "press": "Shift_L", "holdMs": 150 },
+    { "waitMs": 2000 },
+    { "press": "Shift_L", "holdMs": 150 },
+    { "waitFor": { "state": { "phase": "cutscene" } }, "timeoutMs": 30000, "everyMs": 2000 },
+    {
+      "press": ["Shift_L", "Up"],
+      "holdMs": 1500,
+      "everyMs": 0,
+      "maxTries": 160,
+      "until": { "state": { "phase": "in_stage", "locationId": "lost_woods_intro" }, "times": 3 }
+    },
+    { "frame": "mm-n64-lost-woods.png" }
+  ],
+  "daemon": { "url": "ws://localhost:4317/ws" },
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "lost_woods_intro",
+    "variant": "vanilla",
+    "counters": { "healthPct": 100, "heartContainers": 3, "rupees": 0 }
+  }
+}

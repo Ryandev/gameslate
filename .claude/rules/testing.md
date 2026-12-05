@@ -1,0 +1,80 @@
+---
+description: What to test, where tests live, test levels, and never weakening tests
+---
+
+# Testing
+
+Adapted from Workspace3's testing rules.
+
+## Plan the test first
+
+Before writing code, decide how it will be tested. If a function is hard to test, restructure it
+(take its dependencies as parameters) before writing it, not after.
+
+## Where tests live
+
+- Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`.
+- Plugin repos too: a game's tests sit in `plugin/<game-id>/` beside its code, not in a `test/`
+  folder. Why: until 2026-12-04 gameslate-n64 kept all 37 test files in `test/`, so a pack's
+  folder didn't show what it tested. The bundle takes only what `live.ts` imports, so tests in
+  `plugin/` never ship (`template.test.ts` checks it).
+- Cross-package integration tests (daemon + plugins + registry) live in `tests/`.
+- Fixtures for a game live in `games/<id>/fixtures/`.
+
+## Always test
+
+- **Decoders**: fixture snapshot → expected `GameState`, including the edge cases (menus, no
+  save, child/adult, missing optional fields).
+- **Conditions and evaluators**: table tests, one row per branch.
+- **Catalogues**: the pack contract test (schema-valid, every condition references known ids).
+- **Parsers** (WAD, BSP, O2R, registry formats): golden inputs → expected outputs.
+- **Bug fixes**: a regression test that fails without the fix. Prove it: break the code, watch the
+  test fail, restore it.
+
+## Test if meaningful
+
+React components with logic (conditional rendering, user interaction) use React Testing Library,
+driven by props. Skip pure layout.
+
+## Levels
+
+| Question | Tool |
+|---|---|
+| Given these props or this state, what renders or what's the result? | vitest (+ RTL) |
+| Can a user do the task in the running app? | Playwright: `yarn ui:demo` (offline), `tools/ui-check.mjs` (live PC) |
+
+Playwright is expensive. Use it for flows, not for things a unit test can pin.
+
+## Gate on the exit code
+
+A commit waits for `yarn check` to **exit 0**. Never decide from grepped output: on 2026-12-01 a
+commit went in on `grep -E "Tests |error"`, which matched the lint-caps lines and hid a failing
+test. Run it as `yarn check > log 2>&1; echo "exit $?"`, then read the log. In one command line, chain the commit
+with `&&`, never `;`: on 2026-12-01 `yarn check > log; echo "exit $?"; git commit … && git push`
+pushed a failing typecheck. In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
+without the `packageManager` pin) plain `yarn check` is a built-in lockfile check that runs no
+tests, which kept gameslate-n64's CI green on nothing until 2026-12-01.
+
+## Never weaken tests
+
+- Never delete, skip or loosen a test to get green. Fix the code.
+- Never change an assertion to match broken behaviour.
+- Golden fixtures are never reformatted. Prettier ignores `tests/fixtures`.
+
+## Coverage
+
+Aim for 60% on new code. `yarn test:coverage` reports it. Floors are set per package as packages
+are migrated, and only rise.
+
+## Asking someone to check the live app
+
+Name only what you've found in `packages/web/src`, with the file, and say how to make it show
+(the state it needs). On 2026-11-29 a "check the magic bar's percentage" went to the maintainer for a bar
+that doesn't exist: magic only feeds the "Refill Magic here?" chat chip. An invented check wastes
+the tester's session and hides what really needs testing.
+
+Say where and what exactly: the panel, the label as the UI writes it, what the value is (a count,
+a time, a percentage) and when it changes. On 2026-12-05 a runsheet asked the maintainer to check Smash's
+Break the Targets "times", but the pack records counts of targets, so they looked for a number that
+was never there; and an F-Zero X record was "added" with no panel showing it (no layout listed
+it). Read the pack's layouts and labels before writing the check.

@@ -1,0 +1,192 @@
+import type { ReactNode } from 'react';
+import type { CustomMapPin, EnemyActor, MapLandmark } from '@gameslate/sdk';
+import { IconCheck } from './icons.js';
+import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
+
+/* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
+
+const PIN_RING_CLASS: Record<string, string> = {
+    enemy: 'is-enemy-ring',
+    npc: 'is-npc-ring',
+    entry: 'is-entry-ring',
+    exit: 'is-entry-ring',
+};
+
+/** A token with a map glyph, ringed by role, for a pin without an extracted image. */
+function GlyphToken({
+    glyph,
+    role,
+    tint,
+    children,
+}: {
+    glyph: GlyphId;
+    role: PinRole;
+    /** a colour code (a locked door and its key) overriding the role's ring */
+    tint?: MapLandmark['tint'];
+    children?: ReactNode;
+}) {
+    return (
+        <span className={`landmark-token is-glyph is-${role}-ring ${tint ? `tint-${tint}` : ''}`}>
+            <MapGlyph id={glyph} />
+            {children}
+        </span>
+    );
+}
+
+/** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
+export function MapPinButton(props: {
+    lm: MapLandmark;
+    kind: string;
+    left: string;
+    top: string;
+    tokenUrl: string | null | undefined;
+    isSpotlighted: boolean;
+    done: { done: boolean; auto: boolean };
+    onOpen: (lm: MapLandmark) => void;
+    /** the glyph and ring when there's no token image */
+    glyph?: { glyph: GlyphId; role: PinRole } | null;
+}) {
+    const { lm, kind, tokenUrl, done, glyph } = props;
+    const tick = done.done ? <IconCheck size={8} /> : null;
+    return (
+        <button
+            type="button"
+            className={`map-landmark kind-${kind} ${tokenUrl || glyph ? 'has-token' : ''} ${glyph ? `role-${glyph.role}` : ''} ${done.done ? 'is-done' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
+            style={{ left: props.left, top: props.top }}
+            title={
+                done.done
+                    ? `${lm.label} (${done.auto ? 'Opened' : 'Done'})`
+                    : `Tap for options: ${lm.label}`
+            }
+            onClick={e => {
+                e.stopPropagation();
+                props.onOpen(lm);
+            }}
+        >
+            {tokenUrl ? (
+                <span className={`landmark-token ${PIN_RING_CLASS[kind] ?? 'is-item-ring'}`}>
+                    <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
+                    {tick && <span className="token-done-pip">{tick}</span>}
+                </span>
+            ) : glyph ? (
+                <GlyphToken glyph={glyph.glyph} role={glyph.role} tint={lm.tint}>
+                    {tick && <span className="token-done-pip">{tick}</span>}
+                </GlyphToken>
+            ) : (
+                <span className="landmark-dot">{tick}</span>
+            )}
+            <span className="landmark-tag">{lm.label}</span>
+        </button>
+    );
+}
+
+const LIVE_ACTOR = {
+    npc: { className: 'kind-npc is-live-npc', ring: 'is-npc-ring', title: 'Live NPC' },
+    enemy: { className: 'kind-enemy is-live-enemy', ring: 'is-enemy-ring', title: 'Live' },
+} as const;
+
+/** An NPC or enemy at its live position; enemies with a heading show which way they face. */
+export function LiveActorPin(props: {
+    actor: EnemyActor;
+    kind: 'npc' | 'enemy';
+    view: MapView3D;
+    tokenUrl: string | null | undefined;
+    onOpen: (lm: MapLandmark) => void;
+}) {
+    const { actor, kind, view, tokenUrl } = props;
+    const look = LIVE_ACTOR[kind];
+    const p = projectWorldToMap3D(view, {
+        x: actor.x,
+        y: actor.y,
+        z: actor.z,
+        headingDeg: actor.headingDeg ?? 0,
+    });
+    const pct = (n: number, of: number) =>
+        `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
+    const showFacing = kind === 'enemy' && actor.headingDeg !== undefined;
+    return (
+        <button
+            type="button"
+            className={`map-landmark ${look.className} has-token`}
+            style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+            title={`${actor.label} (${look.title})`}
+            onClick={e => {
+                e.stopPropagation();
+                props.onOpen({
+                    id: actor.id,
+                    label: actor.label,
+                    world: [actor.x, actor.y, actor.z],
+                    kind,
+                });
+            }}
+        >
+            {tokenUrl ? (
+                <span className={`landmark-token ${look.ring}`}>
+                    {showFacing && (
+                        <span
+                            className="token-facing-ring"
+                            style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
+                        />
+                    )}
+                    <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
+                </span>
+            ) : (
+                <GlyphToken
+                    glyph={kind === 'npc' ? 'npc' : 'enemy'}
+                    role={kind === 'npc' ? 'npc' : 'enemy'}
+                >
+                    {showFacing && (
+                        <span
+                            className="token-facing-ring"
+                            style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
+                        />
+                    )}
+                </GlyphToken>
+            )}
+            <span className="landmark-tag">{actor.label}</span>
+        </button>
+    );
+}
+
+/** A player's note as a landmark, so it shares the pin card, done marks and spotlight. */
+export const noteLandmark = (note: CustomMapPin): MapLandmark => ({
+    id: note.id,
+    label: note.label,
+    world: note.world,
+    kind: 'note',
+});
+
+/** One of the player's own map notes. */
+export function NotePin(props: {
+    note: CustomMapPin;
+    view: MapView3D;
+    isSpotlighted: boolean;
+    done: boolean;
+    onOpen: (lm: MapLandmark, note: CustomMapPin) => void;
+}) {
+    const { note, view, done } = props;
+    const p = projectWorldToMap3D(view, {
+        x: note.world[0],
+        y: note.world[1],
+        z: note.world[2],
+        headingDeg: 0,
+    });
+    const pct = (n: number, of: number) =>
+        `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
+    return (
+        <button
+            type="button"
+            className={`map-landmark kind-note ${done ? 'is-done' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}`}
+            style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+            title={note.note ? `${note.label} — ${note.note}` : note.label}
+            onClick={e => {
+                e.stopPropagation();
+                props.onOpen(noteLandmark(note), note);
+            }}
+        >
+            <span className="landmark-dot">{done ? <IconCheck size={8} /> : null}</span>
+            <span className="landmark-tag">{note.label}</span>
+        </button>
+    );
+}

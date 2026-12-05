@@ -1,0 +1,2140 @@
+{
+  "schemaVersion": 1,
+  "locations": {
+    "freedoom1.e1m1": {
+      "name": "E1M1: Outer Prison",
+      "act": "Episode 1",
+      "map": {
+        "viewBox": [
+          1000,
+          868
+        ],
+        "hysteresisMs": 500,
+        "layers": [
+          {
+            "id": "freedoom1.e1m1",
+            "name": "E1M1: Outer Prison",
+            "priority": 1,
+            "rooms": [],
+            "svg": "maps/freedoom1.e1m1.svg",
+            "affine": [
+              0.2408906882591093,
+              0,
+              193.58704453441294,
+              0,
+              -0.2408906882591093,
+              586.7206477732793
+            ],
+            "headingOffsetDeg": 90,
+            "headingSign": -1,
+            "landmarks": [
+              {
+                "id": "thing_157",
+                "label": "Player Start",
+                "world": [
+                  -416,
+                  0,
+                  256
+                ],
+                "kind": "entry",
+                "spoilerFree": true
+              },
+              {
+                "id": "thing_0",
+                "label": "Armor Bonus",
+                "world": [
+                  1712,
+                  -144,
+                  1088
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1712_1088_2015"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_1",
+                "label": "Armor Bonus",
+                "world": [
+                  1664,
+                  -144,
+                  1040
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1664_1040_2015"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_2",
+                "label": "Chainsaw",
+                "world": [
+                  3104,
+                  194,
+                  2160
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_3104_2160_2005"
+                  }
+                },
+                "category": "weapons"
+              },
+              {
+                "id": "thing_4",
+                "label": "Armor Bonus",
+                "world": [
+                  1664,
+                  -144,
+                  1136
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1664_1136_2015"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_5",
+                "label": "Armor Bonus",
+                "world": [
+                  1616,
+                  -144,
+                  1088
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1616_1088_2015"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_6",
+                "label": "Green Armor",
+                "world": [
+                  1664,
+                  -144,
+                  1088
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1664_1088_2018"
+                  }
+                },
+                "category": "armor"
+              },
+              {
+                "id": "thing_72",
+                "label": "Clip",
+                "world": [
+                  320,
+                  -128,
+                  864
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_320_864_2007"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_74",
+                "label": "Stimpack",
+                "world": [
+                  1952,
+                  168,
+                  1520
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1952_1520_2011"
+                  }
+                },
+                "hiddenWhen": {
+                  "any": [
+                    {
+                      "difficulty": "itytd"
+                    },
+                    {
+                      "difficulty": "hntr"
+                    }
+                  ]
+                },
+                "category": "health"
+              },
+              {
+                "id": "thing_87",
+                "label": "Blue Keycard",
+                "world": [
+                  2192,
+                  136,
+                  576
+                ],
+                "kind": "objective",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2192_576_5"
+                  }
+                },
+                "category": "keys",
+                "tint": "blue"
+              },
+              {
+                "id": "thing_108",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  1888,
+                  -160,
+                  464
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1888_464_2008"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_109",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  2000,
+                  24,
+                  496
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2000_496_2008"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_110",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  416,
+                  -128,
+                  864
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "all": [
+                    {
+                      "not": {
+                        "flag": "item_416_864_2008"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_368_864_2008"
+                      }
+                    }
+                  ]
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_112",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  712,
+                  -128,
+                  1536
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_712_1536_2008"
+                  }
+                },
+                "category": "ammo_small",
+                "context": "Inside secret 2 (sector 86); that secret's pin says how to get in."
+              },
+              {
+                "id": "thing_113",
+                "label": "Stimpack",
+                "world": [
+                  736,
+                  -128,
+                  2208
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_736_2208_2011"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "uv"
+                      },
+                      {
+                        "difficulty": "nm"
+                      }
+                    ]
+                  }
+                },
+                "category": "health"
+              },
+              {
+                "id": "thing_114",
+                "label": "Stimpack",
+                "world": [
+                  480,
+                  -128,
+                  2208
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_480_2208_2011"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "uv"
+                      },
+                      {
+                        "difficulty": "nm"
+                      }
+                    ]
+                  }
+                },
+                "category": "health"
+              },
+              {
+                "id": "thing_115",
+                "label": "Health Bonus",
+                "world": [
+                  224,
+                  -128,
+                  2208
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_224_2208_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_116",
+                "label": "Health Bonus",
+                "world": [
+                  160,
+                  -112,
+                  2160
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_160_2160_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_117",
+                "label": "Medikit",
+                "world": [
+                  -96,
+                  -112,
+                  2208
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_-96_2208_2012"
+                  }
+                },
+                "category": "health"
+              },
+              {
+                "id": "thing_118",
+                "label": "Armor Bonus",
+                "world": [
+                  912,
+                  -128,
+                  2016
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "all": [
+                    {
+                      "not": {
+                        "flag": "item_912_2016_2015"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_864_2016_2015"
+                      }
+                    }
+                  ]
+                },
+                "category": "bonuses",
+                "context": "Inside secret 2 (sector 86); that secret's pin says how to get in."
+              },
+              {
+                "id": "thing_120",
+                "label": "Armor Bonus",
+                "world": [
+                  816,
+                  -128,
+                  2016
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_816_2016_2015"
+                  }
+                },
+                "category": "bonuses",
+                "context": "Inside secret 2 (sector 86); that secret's pin says how to get in."
+              },
+              {
+                "id": "thing_121",
+                "label": "Armor Bonus",
+                "world": [
+                  924,
+                  -128,
+                  1576
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "all": [
+                    {
+                      "not": {
+                        "flag": "item_924_1576_2015"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_912_1536_2015"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_960_1584_2015"
+                      }
+                    }
+                  ]
+                },
+                "category": "bonuses",
+                "context": "Inside secret 2 (sector 86); that secret's pin says how to get in."
+              },
+              {
+                "id": "thing_124",
+                "label": "Armor Bonus",
+                "world": [
+                  32,
+                  -128,
+                  1440
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "all": [
+                    {
+                      "not": {
+                        "flag": "item_32_1440_2015"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_-16_1440_2015"
+                      }
+                    }
+                  ]
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_126",
+                "label": "Armor Bonus",
+                "world": [
+                  -64,
+                  -128,
+                  1440
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_-64_1440_2015"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_127",
+                "label": "Health Bonus",
+                "world": [
+                  208,
+                  -128,
+                  864
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "all": [
+                    {
+                      "not": {
+                        "flag": "item_208_864_2014"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_176_912_2014"
+                      }
+                    }
+                  ]
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_129",
+                "label": "Health Bonus",
+                "world": [
+                  160,
+                  -128,
+                  1056
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "all": [
+                    {
+                      "not": {
+                        "flag": "item_160_1056_2014"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_160_1104_2014"
+                      }
+                    }
+                  ]
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_131",
+                "label": "Health Bonus",
+                "world": [
+                  608,
+                  -128,
+                  672
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_608_672_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_132",
+                "label": "Health Bonus",
+                "world": [
+                  608,
+                  -128,
+                  800
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_608_800_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_133",
+                "label": "Health Bonus",
+                "world": [
+                  608,
+                  -128,
+                  1248
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_608_1248_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_134",
+                "label": "Health Bonus",
+                "world": [
+                  608,
+                  -128,
+                  1376
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_608_1376_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_137",
+                "label": "Box of Shells",
+                "world": [
+                  472,
+                  -128,
+                  712
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_472_712_2049"
+                  }
+                },
+                "category": "ammo",
+                "context": "Inside secret 1 (sector 52); that secret's pin says how to get in."
+              },
+              {
+                "id": "thing_138",
+                "label": "Green Armor",
+                "world": [
+                  516,
+                  -128,
+                  712
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_516_712_2018"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "armor",
+                "context": "Inside secret 1 (sector 52); that secret's pin says how to get in."
+              },
+              {
+                "id": "thing_139",
+                "label": "Clip",
+                "world": [
+                  608,
+                  -128,
+                  1056
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_608_1056_2007"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_140",
+                "label": "Clip",
+                "world": [
+                  608,
+                  -128,
+                  992
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_608_992_2007"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_142",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  2448,
+                  136,
+                  160
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2448_160_2008"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_144",
+                "label": "Health Bonus",
+                "world": [
+                  1504,
+                  -160,
+                  1376
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1504_1376_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_145",
+                "label": "Box of Shells",
+                "world": [
+                  -352,
+                  -128,
+                  1440
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_-352_1440_2049"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "uv"
+                      },
+                      {
+                        "difficulty": "nm"
+                      }
+                    ]
+                  }
+                },
+                "category": "ammo"
+              },
+              {
+                "id": "thing_146",
+                "label": "Stimpack",
+                "world": [
+                  -352,
+                  -128,
+                  1520
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "all": [
+                    {
+                      "not": {
+                        "flag": "item_-352_1520_2011"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_-352_1568_2011"
+                      }
+                    }
+                  ]
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "uv"
+                      },
+                      {
+                        "difficulty": "nm"
+                      }
+                    ]
+                  }
+                },
+                "category": "health"
+              },
+              {
+                "id": "thing_173",
+                "label": "Armor Bonus",
+                "world": [
+                  928,
+                  0,
+                  -96
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "all": [
+                    {
+                      "not": {
+                        "flag": "item_928_-96_2015"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_960_-96_2015"
+                      }
+                    }
+                  ]
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_174",
+                "label": "Armor Bonus",
+                "world": [
+                  992,
+                  0,
+                  -96
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_992_-96_2015"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_183",
+                "label": "Shotgun",
+                "world": [
+                  784,
+                  88,
+                  -552
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_784_-552_2001"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "weapons"
+              },
+              {
+                "id": "thing_198",
+                "label": "Health Bonus",
+                "world": [
+                  1248,
+                  -160,
+                  1216
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1248_1216_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_201",
+                "label": "Health Bonus",
+                "world": [
+                  544,
+                  0,
+                  -448
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_544_-448_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_202",
+                "label": "Health Bonus",
+                "world": [
+                  576,
+                  0,
+                  -352
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_576_-352_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_203",
+                "label": "Health Bonus",
+                "world": [
+                  464,
+                  0,
+                  -504
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_464_-504_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_204",
+                "label": "Armor Bonus",
+                "world": [
+                  624,
+                  0,
+                  -800
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_624_-800_2015"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_205",
+                "label": "Armor Bonus",
+                "world": [
+                  688,
+                  0,
+                  -800
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_688_-800_2015"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_206",
+                "label": "Armor Bonus",
+                "world": [
+                  752,
+                  0,
+                  -800
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_752_-800_2015"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_207",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  1232,
+                  0,
+                  -224
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "all": [
+                    {
+                      "not": {
+                        "flag": "item_1232_-224_2008"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_1176_-224_2008"
+                      }
+                    },
+                    {
+                      "not": {
+                        "flag": "item_1232_-280_2008"
+                      }
+                    }
+                  ]
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_209",
+                "label": "Box of Shells",
+                "world": [
+                  1680,
+                  136,
+                  -880
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1680_-880_2049"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "ammo",
+                "context": "Inside secret 3 (sector 128); that secret's pin says how to get in."
+              },
+              {
+                "id": "thing_210",
+                "label": "Box of Bullets",
+                "world": [
+                  1680,
+                  136,
+                  -880
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1680_-880_2048"
+                  }
+                },
+                "category": "ammo",
+                "context": "Inside secret 3 (sector 128); that secret's pin says how to get in."
+              },
+              {
+                "id": "thing_211",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  1744,
+                  136,
+                  -800
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1744_-800_2008"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_212",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  1616,
+                  136,
+                  -800
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1616_-800_2008"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_215",
+                "label": "Stimpack",
+                "world": [
+                  -32,
+                  0,
+                  480
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_-32_480_2011"
+                  }
+                },
+                "category": "health"
+              },
+              {
+                "id": "thing_216",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  2512,
+                  136,
+                  160
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2512_160_2008"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_217",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  2512,
+                  136,
+                  96
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2512_96_2008"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_218",
+                "label": "Medikit",
+                "world": [
+                  2016,
+                  192,
+                  1776
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2016_1776_2012"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "health"
+              },
+              {
+                "id": "thing_219",
+                "label": "Armor Bonus",
+                "world": [
+                  2248,
+                  192,
+                  2060
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2248_2060_2015"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_220",
+                "label": "Armor Bonus",
+                "world": [
+                  2140,
+                  192,
+                  2032
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2140_2032_2015"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_221",
+                "label": "Armor Bonus",
+                "world": [
+                  2044,
+                  192,
+                  1960
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2044_1960_2015"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_223",
+                "label": "Health Bonus",
+                "world": [
+                  2620,
+                  120,
+                  900
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2620_900_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_224",
+                "label": "Health Bonus",
+                "world": [
+                  2624,
+                  96,
+                  712
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2624_712_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_237",
+                "label": "Blue Armor",
+                "world": [
+                  1952,
+                  168,
+                  1520
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1952_1520_2019"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "armor"
+              },
+              {
+                "id": "thing_256",
+                "label": "Shotgun",
+                "world": [
+                  816,
+                  -128,
+                  624
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_816_624_2001"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "weapons"
+              },
+              {
+                "id": "thing_257",
+                "label": "Medikit",
+                "world": [
+                  2192,
+                  136,
+                  160
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2192_160_2012"
+                  }
+                },
+                "hiddenWhen": {
+                  "any": [
+                    {
+                      "difficulty": "uv"
+                    },
+                    {
+                      "difficulty": "nm"
+                    }
+                  ]
+                },
+                "category": "health"
+              },
+              {
+                "id": "thing_258",
+                "label": "Medikit",
+                "world": [
+                  464,
+                  -128,
+                  1232
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_464_1232_2012"
+                  }
+                },
+                "hiddenWhen": {
+                  "any": [
+                    {
+                      "difficulty": "uv"
+                    },
+                    {
+                      "difficulty": "nm"
+                    }
+                  ]
+                },
+                "category": "health"
+              },
+              {
+                "id": "thing_259",
+                "label": "Medikit",
+                "world": [
+                  32,
+                  0,
+                  480
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_32_480_2012"
+                  }
+                },
+                "category": "health"
+              },
+              {
+                "id": "thing_260",
+                "label": "Health Bonus",
+                "world": [
+                  -160,
+                  0,
+                  96
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_-160_96_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_261",
+                "label": "Health Bonus",
+                "world": [
+                  -160,
+                  0,
+                  160
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_-160_160_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_262",
+                "label": "Health Bonus",
+                "world": [
+                  -160,
+                  0,
+                  416
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_-160_416_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_263",
+                "label": "Health Bonus",
+                "world": [
+                  -160,
+                  0,
+                  352
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_-160_352_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_264",
+                "label": "Health Bonus",
+                "world": [
+                  736,
+                  -128,
+                  320
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_736_320_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_266",
+                "label": "Health Bonus",
+                "world": [
+                  832,
+                  -128,
+                  416
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_832_416_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_267",
+                "label": "Health Bonus",
+                "world": [
+                  640,
+                  -128,
+                  256
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_640_256_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_268",
+                "label": "Health Bonus",
+                "world": [
+                  512,
+                  -128,
+                  256
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_512_256_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_276",
+                "label": "4 Shotgun Shells",
+                "world": [
+                  1120,
+                  0,
+                  -224
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1120_-224_2008"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_278",
+                "label": "Energy Cell",
+                "world": [
+                  544,
+                  -128,
+                  800
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_544_800_2047"
+                  }
+                },
+                "category": "ammo_small",
+                "context": "Inside secret 4 (sector 132); that secret's pin says how to get in."
+              },
+              {
+                "id": "thing_279",
+                "label": "Rocket",
+                "world": [
+                  640,
+                  0,
+                  -992
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_640_-992_2010"
+                  }
+                },
+                "category": "ammo_small"
+              },
+              {
+                "id": "thing_282",
+                "label": "Health Bonus",
+                "world": [
+                  2680,
+                  152,
+                  980
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2680_980_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_283",
+                "label": "Health Bonus",
+                "world": [
+                  2664,
+                  96,
+                  796
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_2664_796_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_285",
+                "label": "Health Bonus",
+                "world": [
+                  1824,
+                  -160,
+                  1216
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1824_1216_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_286",
+                "label": "Health Bonus",
+                "world": [
+                  1344,
+                  -160,
+                  1344
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1344_1344_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_287",
+                "label": "Health Bonus",
+                "world": [
+                  1696,
+                  -160,
+                  1344
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_1696_1344_2014"
+                  }
+                },
+                "category": "bonuses"
+              },
+              {
+                "id": "thing_288",
+                "label": "Backpack",
+                "world": [
+                  640,
+                  0,
+                  -1024
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_640_-1024_8"
+                  }
+                },
+                "hiddenWhen": {
+                  "not": {
+                    "any": [
+                      {
+                        "difficulty": "itytd"
+                      },
+                      {
+                        "difficulty": "hntr"
+                      }
+                    ]
+                  }
+                },
+                "category": "powerups"
+              },
+              {
+                "id": "thing_291",
+                "label": "Berserk",
+                "world": [
+                  608,
+                  0,
+                  480
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "not": {
+                    "flag": "item_608_480_2023"
+                  }
+                },
+                "hiddenWhen": {
+                  "any": [
+                    {
+                      "difficulty": "uv"
+                    },
+                    {
+                      "difficulty": "nm"
+                    }
+                  ]
+                },
+                "category": "powerups"
+              },
+              {
+                "id": "exit_407",
+                "label": "Exit",
+                "world": [
+                  -400,
+                  -120,
+                  1296
+                ],
+                "kind": "exit"
+              },
+              {
+                "id": "secret_52",
+                "label": "Secret",
+                "world": [
+                  496,
+                  -128,
+                  712.4
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "bit": {
+                    "set": "secrets",
+                    "index": 6,
+                    "mask": 16
+                  }
+                },
+                "category": "secrets",
+                "links": [
+                  {
+                    "label": "Through",
+                    "to": "door_48"
+                  }
+                ],
+                "context": "Secret 1 of 4 on this map (sector 52). It's about 8 m north-west of the Berserk. Through a hidden door: it looks like a plain wall; press Use on it."
+              },
+              {
+                "id": "secret_86",
+                "label": "Secret",
+                "world": [
+                  352,
+                  -128,
+                  1994
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "bit": {
+                    "set": "secrets",
+                    "index": 10,
+                    "mask": 64
+                  }
+                },
+                "category": "secrets",
+                "links": [
+                  {
+                    "label": "Through",
+                    "to": "door_78"
+                  },
+                  {
+                    "label": "Through",
+                    "to": "door_79"
+                  },
+                  {
+                    "label": "Through",
+                    "to": "door_80"
+                  },
+                  {
+                    "label": "Through",
+                    "to": "door_81"
+                  },
+                  {
+                    "label": "Through",
+                    "to": "door_71"
+                  },
+                  {
+                    "label": "Through",
+                    "to": "door_51"
+                  }
+                ],
+                "context": "Secret 2 of 4 on this map (sector 86). It's about 8 m south-west of the Stimpack. Through a door (press Use)."
+              },
+              {
+                "id": "secret_128",
+                "label": "Secret",
+                "world": [
+                  1680,
+                  136,
+                  -879.6
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "bit": {
+                    "set": "secrets",
+                    "index": 16,
+                    "mask": 1
+                  }
+                },
+                "category": "secrets",
+                "links": [
+                  {
+                    "label": "Reached using",
+                    "to": "switch_753"
+                  }
+                ],
+                "context": "Secret 3 of 4 on this map (sector 128). It's about 30 m east of the Shotgun. It's sunken, below the floor around it. The way in opens by pressing a switch about 13 m south of the Medikit."
+              },
+              {
+                "id": "secret_132",
+                "label": "Secret",
+                "world": [
+                  544,
+                  -128,
+                  804.4
+                ],
+                "kind": "poi",
+                "collectedBy": {
+                  "bit": {
+                    "set": "secrets",
+                    "index": 16,
+                    "mask": 16
+                  }
+                },
+                "category": "secrets",
+                "links": [
+                  {
+                    "label": "Through",
+                    "to": "door_77"
+                  }
+                ],
+                "context": "Secret 4 of 4 on this map (sector 132). It's about 3 m north of the Green Armor. The way in opens by walking over a line about 8 m north of the Medikit. The way in opens by walking over a line about 8 m north-west of the Medikit. The way in opens by walking over a line about 11 m north-west of the Medikit."
+              },
+              {
+                "id": "door_10",
+                "label": "Door",
+                "world": [
+                  832,
+                  -128,
+                  544
+                ],
+                "kind": "poi",
+                "category": "doors"
+              },
+              {
+                "id": "door_34",
+                "label": "Door",
+                "world": [
+                  528,
+                  -128,
+                  1024
+                ],
+                "kind": "poi",
+                "category": "doors"
+              },
+              {
+                "id": "door_54",
+                "label": "Door",
+                "world": [
+                  2256,
+                  144,
+                  240
+                ],
+                "kind": "poi",
+                "category": "doors"
+              },
+              {
+                "id": "door_64",
+                "label": "Door",
+                "world": [
+                  -224,
+                  -128,
+                  1392
+                ],
+                "kind": "poi",
+                "category": "doors"
+              },
+              {
+                "id": "door_71",
+                "label": "Blue Key Door",
+                "world": [
+                  832,
+                  -128,
+                  1480
+                ],
+                "kind": "poi",
+                "category": "doors",
+                "links": [
+                  {
+                    "label": "Leads to",
+                    "to": "secret_86"
+                  }
+                ],
+                "tint": "blue",
+                "context": "Needs the blue key."
+              },
+              {
+                "id": "door_81",
+                "label": "Door",
+                "world": [
+                  704,
+                  -128,
+                  2096
+                ],
+                "kind": "poi",
+                "category": "doors",
+                "links": [
+                  {
+                    "label": "Leads to",
+                    "to": "secret_86"
+                  }
+                ]
+              },
+              {
+                "id": "door_80",
+                "label": "Door",
+                "world": [
+                  448,
+                  -128,
+                  2096
+                ],
+                "kind": "poi",
+                "category": "doors",
+                "links": [
+                  {
+                    "label": "Leads to",
+                    "to": "secret_86"
+                  }
+                ]
+              },
+              {
+                "id": "door_79",
+                "label": "Door",
+                "world": [
+                  192,
+                  -128,
+                  2096
+                ],
+                "kind": "poi",
+                "category": "doors",
+                "links": [
+                  {
+                    "label": "Leads to",
+                    "to": "secret_86"
+                  }
+                ]
+              },
+              {
+                "id": "door_78",
+                "label": "Door",
+                "world": [
+                  -64,
+                  -128,
+                  2096
+                ],
+                "kind": "poi",
+                "category": "doors",
+                "links": [
+                  {
+                    "label": "Leads to",
+                    "to": "secret_86"
+                  }
+                ]
+              },
+              {
+                "id": "door_51",
+                "label": "Blue Key Door",
+                "world": [
+                  -128,
+                  -128,
+                  1736
+                ],
+                "kind": "poi",
+                "category": "doors",
+                "links": [
+                  {
+                    "label": "Leads to",
+                    "to": "secret_86"
+                  }
+                ],
+                "tint": "blue",
+                "context": "Needs the blue key."
+              },
+              {
+                "id": "door_77",
+                "label": "Secret Door",
+                "world": [
+                  572,
+                  -128,
+                  804.4
+                ],
+                "kind": "poi",
+                "category": "doors",
+                "links": [
+                  {
+                    "label": "Leads to",
+                    "to": "secret_132"
+                  }
+                ],
+                "context": "Opened by walking over a line about 8 m north of the Medikit."
+              },
+              {
+                "id": "door_48",
+                "label": "Secret Door",
+                "world": [
+                  544,
+                  -128,
+                  712
+                ],
+                "kind": "poi",
+                "category": "doors",
+                "links": [
+                  {
+                    "label": "Leads to",
+                    "to": "secret_52"
+                  }
+                ]
+              },
+              {
+                "id": "door_100",
+                "label": "Door",
+                "world": [
+                  960,
+                  0,
+                  -144
+                ],
+                "kind": "poi",
+                "category": "doors"
+              },
+              {
+                "id": "door_145",
+                "label": "Door",
+                "world": [
+                  2464,
+                  136,
+                  -579.6
+                ],
+                "kind": "poi",
+                "category": "doors",
+                "context": "Opened by walking over a line about 15 m north-east of the Box of Shells."
+              },
+              {
+                "id": "door_84",
+                "label": "Door",
+                "world": [
+                  1296,
+                  0,
+                  -992
+                ],
+                "kind": "poi",
+                "category": "doors"
+              },
+              {
+                "id": "switch_594",
+                "label": "Lift Switch",
+                "world": [
+                  208,
+                  -124,
+                  256
+                ],
+                "kind": "poi",
+                "category": "switches",
+                "context": "Lowers a lift about 8 m south-east of the Medikit."
+              },
+              {
+                "id": "switch_620",
+                "label": "Lift Switch",
+                "world": [
+                  1256,
+                  0,
+                  -444
+                ],
+                "kind": "poi",
+                "category": "switches",
+                "context": "Lowers a lift about 16 m north-west of the Box of Shells."
+              },
+              {
+                "id": "switch_753",
+                "label": "Floor Switch",
+                "world": [
+                  2064,
+                  136,
+                  -237
+                ],
+                "kind": "poi",
+                "category": "switches",
+                "links": [
+                  {
+                    "label": "Moves the floor to",
+                    "to": "secret_128"
+                  }
+                ],
+                "context": "Moves a floor about 6 m south of the Medikit."
+              },
+              {
+                "id": "switch_1064",
+                "label": "Lift Switch",
+                "world": [
+                  1600,
+                  136,
+                  -508
+                ],
+                "kind": "poi",
+                "category": "switches",
+                "context": "Lowers a lift about 16 m north-west of the Box of Shells."
+              },
+              {
+                "id": "switch_1075",
+                "label": "Lift Switch",
+                "world": [
+                  1428,
+                  0,
+                  -520
+                ],
+                "kind": "poi",
+                "category": "switches",
+                "context": "Lowers a lift about 16 m north-west of the Box of Shells."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

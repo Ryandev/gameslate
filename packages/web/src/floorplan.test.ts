@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import {
+    findContainingOrNearestPolygon,
+    parseVectorFloorplan,
+    pointInPolygon,
+} from './floorplan.js';
+
+const svg = (body: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`;
+
+describe('parseVectorFloorplan', () => {
+    it.each([
+        ['a script', '<script>alert(1)</script>'],
+        ['an event handler', '<rect onclick="x()" width="1" height="1"/>'],
+        ['foreignObject', '<foreignObject><div/></foreignObject>'],
+        ['a javascript: URL', '<a href="javascript:x"/>'],
+    ])('refuses an SVG with %s', (_name, body) => {
+        expect(parseVectorFloorplan(svg(body))).toBeNull();
+    });
+
+    it('keeps plain shapes, re-inks colours and never scales strokes', () => {
+        const parsed = parseVectorFloorplan(
+            svg(
+                '<g stroke="#38bdf8" stroke-width="1.5"><rect x="1" y="2" width="3" height="4" fill="#13263e"/></g>',
+            ),
+        );
+        expect(parsed?.shapes).toEqual([
+            {
+                kind: 'rect',
+                attrs: {
+                    fill: '#FCFBF7',
+                    stroke: '#3A3630',
+                    strokeWidth: '1.65',
+                    vectorEffect: 'non-scaling-stroke',
+                    x: '1',
+                    y: '2',
+                    width: '3',
+                    height: '4',
+                },
+            },
+        ]);
+    });
+
+    it('drops text and shapes whose geometry is missing or not plain numbers', () => {
+        const parsed = parseVectorFloorplan(
+            svg(
+                '<text>Hi</text><line x1="0" y1="0" x2="1"/><path d="M0 0 L url(#x)"/><circle cx="1" cy="1" r="2"/>',
+            ),
+        );
+        expect(parsed?.shapes.map(s => s.kind)).toEqual(['circle']);
+    });
+
+    it('reads the active room polygons', () => {
+        const parsed = parseVectorFloorplan(
+            svg('<g fill="#13263e"><polygon points="0,0 10,0 10,10"/></g>'),
+        );
+        expect(parsed?.activePolys).toEqual([
+            {
+                pointsAttr: '0,0 10,0 10,10',
+                pts: [
+                    [0, 0],
+                    [10, 0],
+                    [10, 10],
+                ],
+            },
+        ]);
+    });
+});
+
+describe('room polygons', () => {
+    const square = {
+        pointsAttr: '',
+        pts: [
+            [0, 0],
+            [10, 0],
+            [10, 10],
+            [0, 10],
+        ] as Array<[number, number]>,
+    };
+    it('point in polygon', () => {
+        expect(pointInPolygon(5, 5, square.pts)).toBe(true);
+        expect(pointInPolygon(15, 5, square.pts)).toBe(false);
+    });
+    it('a tap outside every room picks the nearest within 85 units, else none', () => {
+        expect(findContainingOrNearestPolygon(50, 5, [square])).toBe(square);
+        expect(findContainingOrNearestPolygon(200, 200, [square])).toBeNull();
+    });
+});

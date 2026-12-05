@@ -1,0 +1,334 @@
+import { useEffect, useMemo } from 'react';
+import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
+
+import { parseInitialUrlConfig } from '../appConfig.js';
+import { applyCarriedSettings } from '../hostSwitch.js';
+import { useCheckNotes } from '../checkNotes.js';
+import type { CompletionContext, CompletionRequest } from '../completion.js';
+import { runCompletion } from '../completion.js';
+import { useChat } from './useChat.js';
+import { useDevicePrefs } from './useDevicePrefs.js';
+import { useLiveSession } from './useLiveSession.js';
+import { useLocationInfo } from './useLocationInfo.js';
+import { usePackData } from './usePackData.js';
+import { spotCard, useNudge } from './useMapAssist.js';
+import { useMapPins } from './useMapPins.js';
+import { usePanelNav } from './usePanelNav.js';
+import { useRegistryData } from './useRegistryData.js';
+import { useServerLlm, useServerQuotaRefresh } from './useServerLlm.js';
+import { useShellState } from './useShellState.js';
+import { useStayAwake } from './useStayAwake.js';
+import { useToast } from './useToast.js';
+import { wayfinding } from '../wayfinding.js';
+import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
+import { buildContextualChatPrompts } from '../chat-chips.js';
+
+import { pickNudgeTarget } from '../nudge.js';
+
+import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
+
+/* Games without a pack have no pin rules: pins keep their registry-only status. */
+const NO_PIN_RULES: readonly PinRule[] = [];
+const NO_PIN_CATEGORIES: readonly PinCategory[] = [];
+
+/** Session, prefs, navigation, the current pack, its registry data and the player's pins. */
+function useCore() {
+    const initialUrl = useMemo(() => {
+        applyCarriedSettings();
+        return parseInitialUrlConfig();
+    }, []);
+    const prefs = useDevicePrefs(initialUrl.token);
+    const shell = useShellState();
+    const { toastMsg, flashToast } = useToast();
+    const { serverLlm, setServerLlm } = useServerLlm();
+    const live = useLiveSession(prefs.pairingToken, setServerLlm);
+    const { gameId, gameState, registrySyncTick } = live;
+    useServerQuotaRefresh({
+        serverLlm,
+        setServerLlm,
+        pairingToken: prefs.pairingToken,
+        connStatus: live.connStatus,
+        settingsOpen: shell.showGlobalSettings,
+    });
+
+    const pack = usePackData(gameId, registrySyncTick);
+    const pinRules = pack?.catalogue.pinRules ?? NO_PIN_RULES;
+    const nav = usePanelNav(initialUrl.panels, pack);
+    const { panels, setActivePanel } = nav;
+    const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
+
+    const {
+        manifest,
+        hintGraph,
+        localAssets,
+        status: registryStatus,
+    } = useRegistryData(gameId, prefs.registryUrl, registrySyncTick);
+    const loc = useLocationInfo(manifest, gameState, pack?.title);
+    const locMap = loc.locMeta?.map;
+    const pins = useMapPins(live, flashToast);
+
+    const localNotesFile = pack?.catalogue.collectibles.find(c => c.localSource)?.localSource?.file;
+    const checkNotes = useCheckNotes(gameId, localNotesFile, registrySyncTick);
+    const collectibleLoad = useCollectibleEntries(pack, registrySyncTick);
+    /* a checklist sheet belongs to one game's notes */
+    const { setCollectSheet } = shell;
+    useEffect(
+        () => setCollectSheet(null),
+        [gameId, localNotesFile, registrySyncTick, setCollectSheet],
+    );
+    return {
+        initialUrl,
+        prefs,
+        shell,
+        toastMsg,
+        flashToast,
+        serverLlm,
+        setServerLlm,
+        live,
+        gameId,
+        gameState,
+        registrySyncTick,
+        pack,
+        pinRules,
+        nav,
+        panels,
+        setActivePanel,
+        stayAwakeOn,
+        toggleStayAwake,
+        manifest,
+        hintGraph,
+        localAssets,
+        registryStatus,
+        loc,
+        locMap,
+        pins,
+        localNotesFile,
+        checkNotes,
+        collectibleLoad,
+        setCollectSheet,
+    };
+}
+
+/** The completion context, and the chat and nudge that complete through it. */
+function useChatAndNudge({
+    prefs,
+    serverLlm,
+    setServerLlm,
+    live,
+    gameId,
+    gameState,
+    pack,
+    pinRules,
+    nav,
+    panels,
+    setActivePanel,
+    manifest,
+    hintGraph,
+    loc,
+    locMap,
+    pins,
+}: ReturnType<typeof useCore>) {
+    const completionCtx: CompletionContext = {
+        pack,
+        packViews: live.packViews,
+        manifest,
+        hintGraph,
+        gameState,
+        events: live.events,
+        diffRanks: loc.diffRanks,
+        manualDoneForGame: pins.manualDoneForGame,
+        customPinsForGame: pins.customPinsForGame,
+        chatOptions: prefs.chatOptions,
+        llmSettings: prefs.llmSettings,
+        serverLlm,
+        pairingToken: prefs.pairingToken,
+        onQuotaUpdate: quota => setServerLlm(prev => ({ ...prev, quota })),
+    };
+    const complete = (req: CompletionRequest) => runCompletion(completionCtx, req);
+
+    const chat = useChat({
+        gameId,
+        gameIdRef: live.gameIdRef,
+        chatOptions: prefs.chatOptions,
+        complete,
+        broadcastTrail: live.broadcastTrail,
+        chatEnabled: panels.chat,
+        activePanel: nav.activePanel,
+        setActivePanel,
+    });
+    const nudge = useNudge({
+        gameState,
+        nudgeTarget: () =>
+            locMap && gameState
+                ? pickNudgeTarget(locMap, loc.activeObjectives, {
+                      state: gameState,
+                      manualDone: pins.manualDoneForGame,
+                      pinRules,
+                      shuffled: variantShuffling(gameState, pack?.catalogue) === 'shuffled',
+                  })
+                : null,
+        activeTrail: live.activeTrail,
+        broadcastTrail: live.broadcastTrail,
+        complete,
+        chat,
+        panels,
+        updatePanels: nav.updatePanels,
+        showChat: () => setActivePanel('chat'),
+    });
+    return { complete, chat, nudge };
+}
+
+/** Wayfinding and the pin card. */
+function useMapAssistants({
+    prefs,
+    flashToast,
+    live,
+    gameState,
+    pack,
+    pinRules,
+    nav,
+    setActivePanel,
+    hintGraph,
+    loc,
+    locMap,
+    pins,
+    checkNotes,
+    complete,
+    nudge,
+}: ReturnType<typeof useCore> & ReturnType<typeof useChatAndNudge>) {
+    const way = wayfinding({
+        gameState,
+        positionRef: live.positionRef,
+        locMap,
+        customPinsForLocation: pins.customPinsForLocation,
+        send: live.send,
+        showSpotlight: live.showSpotlight,
+        broadcastTrail: live.broadcastTrail,
+        mapShown: nav.enabledPanels.includes('map'),
+        activePanel: nav.activePanel,
+        setActivePanel,
+        connectedClients: live.connectedClients,
+        flashToast,
+        closeNudgeCard: nudge.closeNudgeCard,
+    });
+    const spot = spotCard({
+        spot: {
+            gameState,
+            hintGraph,
+            diffRanks: loc.diffRanks,
+            manualDoneForGame: pins.manualDoneForGame,
+            pinRules,
+            checkNotes,
+            locName: loc.locMeta?.name,
+            activeObjectives: loc.activeObjectives,
+            /* hints only: withheld unless the variant is known to be plain */
+            shuffled: gameState ? variantShuffling(gameState, pack?.catalogue) !== 'plain' : false,
+        },
+        customPinsForLocation: pins.customPinsForLocation,
+        checkNotes,
+        locationTitle: loc.locationTitle,
+        chatOptions: prefs.chatOptions,
+        complete,
+        broadcastTrail: live.broadcastTrail,
+        world: pack?.world,
+    });
+    return { way, spot };
+}
+
+/** Chat, nudge, wayfinding and the pin card, all completing through one context. */
+function useAssistants(core: ReturnType<typeof useCore>) {
+    const talk = useChatAndNudge(core);
+    const map = useMapAssistants({ ...core, ...talk });
+    return { ...talk, ...map };
+}
+
+/** Values the panels show, derived from the live state. */
+function useDerivedViews({
+    prefs,
+    shell,
+    gameState,
+    pack,
+    manifest,
+    pins,
+    chat,
+}: ReturnType<typeof useCore> & ReturnType<typeof useAssistants>) {
+    const inventoryCounters = useMemo(() => inventoryCountersFor(gameState), [gameState]);
+    const chatCount = chat.chatTurns.length;
+    const { hintTier } = prefs.chatOptions;
+    const manualDone = pins.manualDoneForGame;
+    const contextualPrompts = useMemo(
+        () =>
+            buildContextualChatPrompts({
+                pack,
+                manifest,
+                state: gameState,
+                chatCount,
+                currentTier: hintTier,
+                manualDoneForGame: manualDone,
+            }),
+        [pack, manifest, gameState, chatCount, hintTier, manualDone],
+    );
+    const sortedInventoryItems = useMemo(
+        () => itemsInDisplayOrder(gameState, prefs.inventoryOptions.equippedFirst),
+        [gameState, prefs.inventoryOptions.equippedFirst],
+    );
+
+    const openSettings = () => shell.setShowGlobalSettings(true);
+    return {
+        inventoryCounters,
+        chatCount,
+        hintTier,
+        manualDone,
+        contextualPrompts,
+        sortedInventoryItems,
+        openSettings,
+    };
+}
+
+/**
+ * Everything the app shell renders from: device prefs, the live session, the current pack and
+ * registry data, chat, nudge, wayfinding and the pin card. The shell only lays these out.
+ */
+export function useAppModel() {
+    const core = useCore();
+    const assistants = useAssistants(core);
+    const views = useDerivedViews({ ...core, ...assistants });
+    const m = { ...core, ...assistants, ...views };
+    return {
+        prefs: m.prefs,
+        shell: m.shell,
+        toastMsg: m.toastMsg,
+        serverLlm: m.serverLlm,
+        live: m.live,
+        gameId: m.gameId,
+        gameState: m.gameState,
+        pack: m.pack,
+        packViews: m.live.packViews,
+        pinRules: m.pinRules,
+        pinCategories: m.pack?.catalogue.pinCategories ?? NO_PIN_CATEGORIES,
+        nav: m.nav,
+        panels: m.panels,
+        setActivePanel: m.setActivePanel,
+        stayAwakeOn: m.stayAwakeOn,
+        toggleStayAwake: m.toggleStayAwake,
+        manifest: m.manifest,
+        localAssets: m.localAssets,
+        registryStatus: m.registryStatus,
+        loc: m.loc,
+        locMap: m.locMap,
+        pins: m.pins,
+        collectibleLoad: m.collectibleLoad,
+        setCollectSheet: m.setCollectSheet,
+        chat: m.chat,
+        nudge: m.nudge,
+        way: m.way,
+        spot: m.spot,
+        inventoryCounters: m.inventoryCounters,
+        hintTier: m.hintTier,
+        contextualPrompts: m.contextualPrompts,
+        sortedInventoryItems: m.sortedInventoryItems,
+        openSettings: m.openSettings,
+    };
+}
+
+export type AppModel = ReturnType<typeof useAppModel>;

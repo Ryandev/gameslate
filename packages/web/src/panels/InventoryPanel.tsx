@@ -1,0 +1,222 @@
+import type { CollectibleSet, GameManifest, PackData, GameState } from '@gameslate/sdk';
+import type { InventoryOptions } from '../appConfig.js';
+import { humanizeId } from '../appConfig.js';
+import { IconPack } from '../icons.js';
+import { itemsShownElsewhere, makeIconUrl } from '../widgets/common.js';
+import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
+import type { PanelChromeProps } from './PanelChrome.js';
+import { OptionTogglesPopover, PanelHeader } from './PanelChrome.js';
+
+export interface InventoryCounter {
+    label: string;
+    value: string;
+    muted?: boolean;
+    iconId?: string;
+}
+
+interface InventoryPanelProps extends PanelChromeProps {
+    pack: PackData | undefined;
+    gameId: string | null;
+    gameState: GameState | null;
+    manifest: GameManifest | null;
+    localIcons: Set<string>;
+    /** collectible checklists can be opened (their entries have loaded) */
+    collectiblesReady: boolean;
+    options: InventoryOptions;
+    onChangeOptions: (next: InventoryOptions) => void;
+    locationTitle: string;
+    contextLabel: string;
+    counters: InventoryCounter[];
+    sortedItems: string[];
+    onOpenSheet: (setId: string | null) => void;
+    onAsk: (prompt: string) => void;
+}
+
+type InventoryOptionKey = keyof InventoryOptions;
+
+function optionRows(pack: PackData | undefined): Array<readonly [InventoryOptionKey, string]> {
+    return [
+        ['showCounters', 'Key & token counters'],
+        ['showEquipment', 'Equipment & items'],
+        ...(pack && pack.catalogue.inventoryLayouts.length > 0
+            ? ([['showFieldManual', 'Status & capacity subscreen']] as const)
+            : []),
+        ['equippedFirst', 'Pin equipped items first'],
+    ];
+}
+
+function CounterCell(props: {
+    counter: InventoryCounter;
+    iconSrc: string | null;
+    sheetSet: CollectibleSet | undefined;
+    onOpenSheet: (setId: string | null) => void;
+}) {
+    const { counter: c, iconSrc, sheetSet } = props;
+    const className = `counter-cell ${sheetSet ? 'is-tappable' : ''}`;
+    const body = (
+        <>
+            <div className="counter-top-row">
+                <div className={`counter-val ${c.muted ? 'is-muted' : ''}`}>{c.value}</div>
+                {iconSrc && (
+                    <img
+                        src={iconSrc}
+                        alt=""
+                        className={`counter-hd-icon ${c.muted ? 'is-muted' : ''}`}
+                        loading="lazy"
+                    />
+                )}
+            </div>
+            <div className="counter-lbl">{c.label}</div>
+        </>
+    );
+    if (!sheetSet) return <div className={className}>{body}</div>;
+    return (
+        <button
+            className={className}
+            type="button"
+            aria-label={`${sheetSet.noun} checklist`}
+            onClick={() => props.onOpenSheet(sheetSet.id)}
+        >
+            {body}
+        </button>
+    );
+}
+
+function EquipmentList(props: {
+    items: string[];
+    gameId: string | null;
+    gameState: GameState | null;
+    manifest: GameManifest | null;
+    localIcons: Set<string>;
+}) {
+    const { items, gameId, gameState, manifest, localIcons } = props;
+    return (
+        <div>
+            <div className="sec-kicker">
+                <span>Equipment & Items</span>
+                <span>{items.length} Items</span>
+            </div>
+            {items.length > 0 ? (
+                <div className="item-list">
+                    {items.map(itemId => {
+                        const label = manifest?.items[itemId]?.name ?? humanizeId(itemId);
+                        const isEq = gameState?.equipped === itemId;
+                        const hasIcon = Boolean(gameId && localIcons.has(itemId));
+                        return (
+                            <div key={itemId} className={`item-cell ${isEq ? 'eq' : ''}`}>
+                                <span className="item-cell-left">
+                                    {hasIcon && (
+                                        <img
+                                            src={`/local-assets/${gameId}/icons/${itemId}.webp`}
+                                            alt=""
+                                            className="item-hd-icon"
+                                            loading="lazy"
+                                        />
+                                    )}
+                                    <span>{label}</span>
+                                </span>
+                                {isEq && <span className="eq-dot">Eq</span>}
+                            </div>
+                        );
+                    })}
+                </div>
+            ) : (
+                <p className="empty-note">No equipment recorded yet.</p>
+            )}
+        </div>
+    );
+}
+
+/* Counter cells; a counter opens the checklist of the pack collectible set it totals. */
+function CountersGrid(props: InventoryPanelProps) {
+    const { pack, gameId, localIcons } = props;
+    return (
+        <div className="counters-grid">
+            {props.counters.map(c => (
+                <CounterCell
+                    key={c.label}
+                    counter={c}
+                    iconSrc={
+                        c.iconId && gameId && localIcons.has(c.iconId)
+                            ? `/local-assets/${gameId}/icons/${c.iconId}.webp`
+                            : null
+                    }
+                    sheetSet={
+                        props.collectiblesReady
+                            ? pack?.catalogue.collectibles.find(
+                                  set => set.icon !== undefined && set.icon === c.iconId,
+                              )
+                            : undefined
+                    }
+                    onOpenSheet={props.onOpenSheet}
+                />
+            ))}
+        </div>
+    );
+}
+
+/** Inventory: counters, the pack's subscreen layouts, and the equipment list. */
+export function InventoryPanel(props: InventoryPanelProps) {
+    const { pack, gameId, gameState, localIcons, options } = props;
+    /* pack: hide items already shown by a slot grid or a Reference entry */
+    const shownElsewhere = pack ? itemsShownElsewhere(pack.catalogue) : null;
+    const visibleEquipItems =
+        shownElsewhere && options.showFieldManual !== false
+            ? props.sortedItems.filter(id => !shownElsewhere.has(id))
+            : props.sortedItems;
+    return (
+        <section className="standalone-panel inv-panel">
+            <PanelHeader
+                {...props}
+                icon={<IconPack />}
+                title="Inventory"
+                optionsFor={{ id: 'inventory', label: 'Inventory' }}
+            />
+
+            {props.openPanelOptions === 'inventory' && (
+                <OptionTogglesPopover
+                    title="Inventory Options"
+                    rows={optionRows(pack)}
+                    options={options}
+                    onChange={props.onChangeOptions}
+                    onClose={() => props.setOpenPanelOptions(null)}
+                />
+            )}
+
+            <div className="p-body">
+                <div className="sec-kicker">
+                    <span>{props.locationTitle}</span>
+                    <span>{props.contextLabel}</span>
+                </div>
+
+                {options.showCounters && props.counters.length > 0 && <CountersGrid {...props} />}
+
+                {/* Game pack subscreen: counter cards and slot grids from the catalogue */}
+                {pack && options.showFieldManual !== false && gameState && (
+                    <InventoryLayouts
+                        catalogue={pack.catalogue}
+                        state={gameState}
+                        iconUrl={makeIconUrl(gameId, localIcons)}
+                        onAsk={props.onAsk}
+                        onOpenCounter={counterId =>
+                            props.onOpenSheet(
+                                pack.catalogue.collectibles.find(c => c.counter === counterId)
+                                    ?.id ?? null,
+                            )
+                        }
+                    />
+                )}
+
+                {options.showEquipment && (
+                    <EquipmentList
+                        items={visibleEquipItems}
+                        gameId={gameId}
+                        gameState={gameState}
+                        manifest={props.manifest}
+                        localIcons={localIcons}
+                    />
+                )}
+            </div>
+        </section>
+    );
+}

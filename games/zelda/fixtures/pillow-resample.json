@@ -1,0 +1,308 @@
+[
+  {
+    "seed": 1000,
+    "w": 256,
+    "h": 256,
+    "nw": 128,
+    "nh": 128,
+    "filter": "bilinear",
+    "sha256": "07e1f098b28d7756c4f22f99c7570e98b47f89e6366dc761fe514e191dfb217d"
+  },
+  {
+    "seed": 1000,
+    "w": 256,
+    "h": 256,
+    "nw": 128,
+    "nh": 128,
+    "filter": "lanczos",
+    "sha256": "ed411e31c177e9919778ca7ca71c5af07ad79ff94f4d798d97251cae217ab2ea"
+  },
+  {
+    "seed": 1001,
+    "w": 1024,
+    "h": 1024,
+    "nw": 128,
+    "nh": 128,
+    "filter": "bilinear",
+    "sha256": "561985aebec1173912a0164e0f017a56a514f3a4b04b0c6d2c7dafeb0dd36f33"
+  },
+  {
+    "seed": 1001,
+    "w": 1024,
+    "h": 1024,
+    "nw": 128,
+    "nh": 128,
+    "filter": "lanczos",
+    "sha256": "ef7ea4c8ee147ea59ed66415be4bcb44e690ad685f79669f963d095de9132cf2"
+  },
+  {
+    "seed": 1002,
+    "w": 512,
+    "h": 256,
+    "nw": 128,
+    "nh": 64,
+    "filter": "bilinear",
+    "sha256": "b7c5e2e633633e06a30705d1a6f60e93ecc6e9ae9f8a22b65c77c70625ffdd7c"
+  },
+  {
+    "seed": 1002,
+    "w": 512,
+    "h": 256,
+    "nw": 128,
+    "nh": 64,
+    "filter": "lanczos",
+    "sha256": "cc3f11bb1b3c16c5d7b1b3257de354fe2dd1da80f27774eb061ab619268a1208"
+  },
+  {
+    "seed": 1003,
+    "w": 32,
+    "h": 32,
+    "nw": 120,
+    "nh": 120,
+    "filter": "bilinear",
+    "sha256": "c08559535a7758dce0e3940b6503aaa53f368b0403ef8790543ab95937c2df0f"
+  },
+  {
+    "seed": 1003,
+    "w": 32,
+    "h": 32,
+    "nw": 120,
+    "nh": 120,
+    "filter": "lanczos",
+    "sha256": "7eee93b31736b6dc6f8e6d98447a42fd1b32b6444ccb0ee79dfe4e62eeba1126"
+  },
+  {
+    "seed": 1004,
+    "w": 64,
+    "h": 48,
+    "nw": 120,
+    "nh": 90,
+    "filter": "bilinear",
+    "sha256": "fbda6f3bc9f108aef0d8dce16cda21b599f176ffbf43d19a8e1eed3f49bbf900"
+  },
+  {
+    "seed": 1004,
+    "w": 64,
+    "h": 48,
+    "nw": 120,
+    "nh": 90,
+    "filter": "lanczos",
+    "sha256": "4aa497afa13a0ee426e12cafa68b7c2488644ba1b699d32b918f820540514887"
+  },
+  {
+    "seed": 1005,
+    "w": 128,
+    "h": 128,
+    "nw": 120,
+    "nh": 120,
+    "filter": "bilinear",
+    "sha256": "2308ecf0933bf707bded66823c9dc05efa8373ad8fcfac4f1be51be35e394ee1"
+  },
+  {
+    "seed": 1005,
+    "w": 128,
+    "h": 128,
+    "nw": 120,
+    "nh": 120,
+    "filter": "lanczos",
+    "sha256": "f7b6de2ba527260654090bf7a953f0a0a070d75f54929f285913bc4ca4964940"
+  },
+  {
+    "seed": 1006,
+    "w": 100,
+    "h": 37,
+    "nw": 13,
+    "nh": 61,
+    "filter": "bilinear",
+    "sha256": "1b53b706f6c11f8ee7fb6c78493dd5ce75c95af88b1868340a85835fbbf027aa"
+  },
+  {
+    "seed": 1006,
+    "w": 100,
+    "h": 37,
+    "nw": 13,
+    "nh": 61,
+    "filter": "lanczos",
+    "sha256": "bcd07723462f5d7ed07b804e2339f293ab8c684b21b653a3b29ae8a9d4a2cbe1"
+  },
+  {
+    "seed": 1007,
+    "w": 7,
+    "h": 5,
+    "nw": 128,
+    "nh": 128,
+    "filter": "bilinear",
+    "sha256": "f5d73222d9e2277a7d8c8804bdad63842d01171cb263f79edf359321e4ec8384"
+  },
+  {
+    "seed": 1007,
+    "w": 7,
+    "h": 5,
+    "nw": 128,
+    "nh": 128,
+    "filter": "lanczos",
+    "sha256": "886c6104203cb0a7be203ec2889b6609b1aef1f922b1b3ec91b29f3cea468fb0"
+  },
+  {
+    "seed": 1008,
+    "w": 300,
+    "h": 1,
+    "nw": 128,
+    "nh": 1,
+    "filter": "bilinear",
+    "sha256": "63c59a66803d5ca895194c2bb00d4e209f97d5d5e4007723809d81e6af0ad985"
+  },
+  {
+    "seed": 1008,
+    "w": 300,
+    "h": 1,
+    "nw": 128,
+    "nh": 1,
+    "filter": "lanczos",
+    "sha256": "3b8f07d9d1812ee2a77e187d3077636b27ffec76f3b0aec80225ecebb26b0745"
+  },
+  {
+    "seed": 1009,
+    "w": 1,
+    "h": 300,
+    "nw": 1,
+    "nh": 128,
+    "filter": "bilinear",
+    "sha256": "fdff76250f812df06400ae30bae4d38a7fd75146f67856b5e35ecb6162d0b9bd"
+  },
+  {
+    "seed": 1009,
+    "w": 1,
+    "h": 300,
+    "nw": 1,
+    "nh": 128,
+    "filter": "lanczos",
+    "sha256": "4115df67f0a326b621fb005cdd951259b3dbcebc7774955e16e062c0deb1f8ea"
+  },
+  {
+    "seed": 1010,
+    "w": 256,
+    "h": 256,
+    "nw": 256,
+    "nh": 128,
+    "filter": "bilinear",
+    "sha256": "ac1cb9c523121c38ebdc7198a2ba6917011c4bbb3bf2f2f68ea097d5104de0de"
+  },
+  {
+    "seed": 1010,
+    "w": 256,
+    "h": 256,
+    "nw": 256,
+    "nh": 128,
+    "filter": "lanczos",
+    "sha256": "510829eee895c3abe7c9d29dbb0907328fa0fa39dcbb953596ca95ae9e789ec6"
+  },
+  {
+    "seed": 1011,
+    "w": 256,
+    "h": 256,
+    "nw": 128,
+    "nh": 256,
+    "filter": "bilinear",
+    "sha256": "49dc395d07709f888370fd827f15a64941148a57f3ac44cb0ab924fe52d27269"
+  },
+  {
+    "seed": 1011,
+    "w": 256,
+    "h": 256,
+    "nw": 128,
+    "nh": 256,
+    "filter": "lanczos",
+    "sha256": "b381540ffd6da68d120d0cd1082889d7af6965b1eff94a19120c920e5ffc4242"
+  },
+  {
+    "seed": 1012,
+    "w": 128,
+    "h": 512,
+    "nw": 32,
+    "nh": 128,
+    "filter": "bilinear",
+    "sha256": "e70b5e50af8a89b9aea4720b69ff55bf18fa74ee0dbbf701f27e65465ab06477"
+  },
+  {
+    "seed": 1012,
+    "w": 128,
+    "h": 512,
+    "nw": 32,
+    "nh": 128,
+    "filter": "lanczos",
+    "sha256": "57a40b8412b539f3c68f8e1a0f14e8cd16df5c69d899f565ca5a694f33dd9ef8"
+  },
+  {
+    "seed": 1013,
+    "w": 8,
+    "h": 32,
+    "nw": 2,
+    "nh": 8,
+    "filter": "bilinear",
+    "sha256": "8ddcb60b29a574db276e9a60653c8fd7d534500e2c3c13aaa1adf1d9095e3757"
+  },
+  {
+    "seed": 1013,
+    "w": 8,
+    "h": 32,
+    "nw": 2,
+    "nh": 8,
+    "filter": "lanczos",
+    "sha256": "f1b09ef71604fe60a2c81648086fd55ee6bd3a42c68004db7495efa6a8b5a136"
+  },
+  {
+    "seed": 1014,
+    "w": 6,
+    "h": 30,
+    "nw": 2,
+    "nh": 7,
+    "filter": "bilinear",
+    "sha256": "69b8f19b61de29ee3f69054f0fe00ea9ca09fae52ff9010e8cdab0a1d1f1f692"
+  },
+  {
+    "seed": 1014,
+    "w": 6,
+    "h": 30,
+    "nw": 2,
+    "nh": 7,
+    "filter": "lanczos",
+    "sha256": "0587864a950d260e27a59646ad7b9051afa8d2a21a556d02e73a45fcae71a3a5"
+  },
+  {
+    "seed": 1015,
+    "w": 4,
+    "h": 16,
+    "nw": 1,
+    "nh": 4,
+    "filter": "bilinear",
+    "sha256": "89eb7121bed41fefb2f15854eeb342143ecfd7c13d0c8e63c5dfa19ca70fab98"
+  },
+  {
+    "seed": 1015,
+    "w": 4,
+    "h": 16,
+    "nw": 1,
+    "nh": 4,
+    "filter": "lanczos",
+    "sha256": "ab49be17ae458805e7e86693af566ffd05ba6aaf625b3b137f9dcea56e487451"
+  },
+  {
+    "seed": 1016,
+    "w": 256,
+    "h": 512,
+    "nw": 64,
+    "nh": 128,
+    "filter": "bilinear",
+    "sha256": "3d16741422a80ec7be7d3d540ec41bf32f119dfec0278842c7c75d2c09075e45"
+  },
+  {
+    "seed": 1016,
+    "w": 256,
+    "h": 512,
+    "nw": 64,
+    "nh": 128,
+    "filter": "lanczos",
+    "sha256": "8564de29ee5d3f0a6cd0c455595328c1de3c31d94cbebf2c31ba31e204a04c93"
+  }
+]

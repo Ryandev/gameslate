@@ -1,0 +1,96 @@
+import { GameStateSchema, type GameState } from '@gameslate/sdk';
+
+/*
+ * What changed between two samples of the same game in the same location, as the patch sent to
+ * connected screens. A new location (or game) sends state:full instead, so locationId never patches.
+ */
+
+/** Below these, movement is sensor noise and not worth a frame. */
+const POSITION_EPSILON = 0.25;
+const HEADING_EPSILON_DEG = 2;
+const ACTOR_EPSILON = 0.6;
+
+/*
+ * Fields compared below rather than by value. Everything else in GameState is compared by value and
+ * is discrete, so a field added to the schema is patched without touching this file.
+ */
+const COMPARED_SEPARATELY = new Set<keyof GameState>([
+    /* a new location sends state:full */
+    'locationId',
+    /* `asOf` changes every sample; it describes the sample, not the game */
+    'provenance',
+    'position',
+    'enemies',
+    'npcs',
+    /* changes continuously (MM clock), so it is a live frame, not a discrete one */
+    'counters',
+]);
+const DISCRETE_FIELDS = GameStateSchema.keyof().options.filter(k => !COMPARED_SEPARATELY.has(k));
+
+export interface StateDiff {
+    patch: Partial<GameState>;
+    /** Items, objectives, flags…: always delivered, and the last session is saved at once. */
+    discrete: boolean;
+    /** Movement and counters: may drop under backpressure (the next sample supersedes it). */
+    live: boolean;
+}
+
+const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+function setField<K extends keyof GameState>(patch: Partial<GameState>, k: K, v: GameState[K]) {
+    patch[k] = v;
+}
+
+function positionMoved(a: GameState['position'], b: GameState['position']): boolean {
+    if (a === null || b === null) return a !== b;
+    const raw = Math.abs(b.headingDeg - a.headingDeg) % 360;
+    const turned = raw > 180 ? 360 - raw : raw;
+    return (
+        Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) >= POSITION_EPSILON ||
+        turned >= HEADING_EPSILON_DEG ||
+        a.roomId !== b.roomId
+    );
+}
+
+type Actors = GameState['enemies'];
+type ActorChange = 'none' | 'moved' | 'changed';
+
+/** 'changed' when actors appear, leave or swap rooms; 'moved' when they only walk about. */
+function actorChange(a: Actors, b: Actors): ActorChange {
+    if (a === undefined || b === undefined) return a === b ? 'none' : 'changed';
+    if (a.length !== b.length) return 'changed';
+    let moved = false;
+    for (const [i, x] of a.entries()) {
+        const y = b[i];
+        if (!y || x.id !== y.id || x.roomId !== y.roomId) return 'changed';
+        if (Math.hypot(y.x - x.x, y.y - x.y, y.z - x.z) >= ACTOR_EPSILON) moved = true;
+    }
+    return moved ? 'moved' : 'none';
+}
+
+export function diffGameState(prev: GameState, next: GameState): StateDiff {
+    const patch: Partial<GameState> = {};
+    let discrete = false;
+    let live = false;
+    for (const k of DISCRETE_FIELDS) {
+        if (sameValue(prev[k], next[k])) continue;
+        setField(patch, k, next[k]);
+        discrete = true;
+    }
+    if (!sameValue(prev.counters, next.counters)) {
+        patch.counters = next.counters;
+        live = true;
+    }
+    if (positionMoved(prev.position, next.position)) {
+        patch.position = next.position;
+        live = true;
+    }
+    for (const k of ['enemies', 'npcs'] as const) {
+        const change = actorChange(prev[k], next[k]);
+        if (change === 'none') continue;
+        patch[k] = next[k];
+        if (change === 'changed') discrete = true;
+        else live = true;
+    }
+    return { patch, discrete, live };
+}

@@ -1,0 +1,525 @@
+# Driving an emulator for verification
+
+Status: proven live on 2026-11-30 (Mario Kart 64, Star Fox 64, Majora's Mask in Gopher64), and
+shipped as `gameslate drive`.
+
+```sh
+gameslate drive peek <pid> 0x800dc50c:4 0x800dc5a0:2   # guest values, read with the game frozen
+gameslate drive frame <pid> screen.png                 # what the game drew, from RDRAM
+gameslate drive press Return 120 Shift_L 9000          # keys (with hold times) into the focused window
+gameslate drive freeze <pid> / thaw <pid>
+```
+
+Its first real run found a bug a save state wouldn't have: at the start of a race Mario Kart's
+lap counter reads -1, and the plugin said lap 0 under a HUD showing LAP 1/3.
+
+## Why
+
+A plugin's reads are verified when a known moment of the game reads correctly. Last night's
+`verify-gameslate-plugin` skill assumed a person makes a save state at that moment. An agent has
+to reach the moment itself:
+
+1. pause the game;
+2. read what the plugin reports;
+3. read what's on screen;
+4. compare;
+5. resume, press buttons, wait;
+6. repeat.
+
+## What works
+
+| Step | How | Notes |
+|---|---|---|
+| **Pause / resume** | `SIGSTOP` / `SIGCONT` on the emulator process | Exact and emulator-independent. Memory stays readable through `/proc` while it's stopped. |
+| **Read the plugin's state** | A local daemon (`GAMESLATE_PLUGINS_DIR=<plugin>/dist`) and its WebSocket | The real attach path, unchanged. |
+| **Read the screen** | The frame the game drew, from RDRAM | libultra's `__osViCurr` points at the video context, whose `framep` (+4) is the framebuffer (RGBA5551, 320×240). It works whatever the emulator's window does: a WSLg grab of a GPU surface comes back black. Before libultra sets up video (Mario Party's first frames) there is no context: the snapshot then has no `screen.png`, and BizHawk's own `bizhawk.png` stands in. |
+| **Find `__osViCurr` without symbols** | Scan the first 4 MB for two adjacent words pointing at contexts 0x30 apart, just before them, each holding a framebuffer pointer | One unique hit in all three games. It matched the MK64 symbol map, and found SF64 and MM, which have no usable map. |
+| **Press buttons** | XTEST key events into Gopher64's window (its keys are SDL scancodes: Start = Return, A = Left Shift, B = Left Ctrl, Z = `z`, stick = arrows, d-pad = `w` `a` `s` `d`, C buttons = `i` `j` `k` `l`; from `~/.config/gopher64/config.json`. Some menus read only the d-pad: Kirby 64's ignore the stick) | Drove MK64 from the title to a Grand Prix race, and SF64 from the title to Corneria. |
+
+**Keys go to whichever window has the keyboard.** On 2026-11-30 a person alt-tabbing away from
+the emulator during a run received Return, arrow and Shift presses in their own window, and the
+route then misread the game's menus. `drive press --pid` now checks, before every key goes down
+and every 200 ms while one is held, that the focused window is the emulator's (or inside it). If
+it isn't, a press waits up to 30 s ("click it"), and a held key is let go at once and the run
+stops. Under WSLg a Windows app in front leaves X with no focused window, and the emulator can't
+take focus back by itself, so click the emulator once when it opens and leave it in front.
+
+### Press buttons without focus
+
+An unattended WSLg run never gives the emulator the keyboard, so XTEST routes stop at the first
+key. RetroArch's network RetroPad takes buttons over UDP instead: start RetroArch with an appended
+config of `network_remote_enable = "true"`, `network_remote_enable_user_p1 = "true"` and
+`pause_nonactive = "false"`, and press `pad:<BUTTON>` keys (`pad:START 120 pad:B 6000`;
+`packages/daemon/src/drive/retroarch-pad.ts`). With mupen64plus-next, RetroPad B is the N64's A.
+On 2026-12-01 this took Mario Kart 64 and F-Zero X from the title to a Grand Prix race with
+nobody at the machine. Sticks go the same way: `pad:LSTICK:<x>,<y>` (and `RSTICK`), each -1..1,
+sent as RETRO_DEVICE_ANALOG messages (input_remote.c stores them as int16 per axis).
+
+The first proof used a git-ignored harness and a Python `ctypes` key presser. Both are replaced
+by `gameslate drive`.
+
+## Replaying a TAS to known moments
+
+Tried on 2026-12-01 with Yoshi's Story (US) and Bobmario511's 100% work-in-progress `.bk2` from
+TASVideos (BizHawk 1.8.1, Mupen64Plus core), in RetroArch 1.22.2 + mupen64plus-next
+(`stable-cores`), unattended. **The tool works; that movie doesn't stay in sync.** Every menu
+choice lands (Story Mode, page 1 "Treasure Hunt", the Lucky Fruit roll stopped on the melon,
+green Yoshi), but in 1-1 Yoshi dawdles, takes hits (petals 8 → 2) and has 4 fruit by frame
+8310, which no 100% run does. The stick is the likely cause: the movie holds it at ±127/−128
+on 993 of those frames, this core can send ±119 at most, and the game reads the raw value
+(below). A run made with a different clamp (±79) diverged again, differently. So: use the
+replay's snapshots to find addresses by diffing real events, never as "frame N is event X".
+
+```sh
+gameslate drive tas <movie.bk2> <rom.z64> 2440,4000,6000 \
+    --retroarch ~/Apps/emulators/RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage \
+    --core ~/Apps/emulators/stable-cores/mupen64plus_next_libretro.so [--port 55361]
+gameslate drive ra --port 55361 READ_CORE_MEMORY 800f9390 4   # while one is paused
+```
+
+Each frame gets a snapshot in `~/.cache/gameslate/snapshots/<rom sha1>/<movie>/<frame>/`:
+`core.state` (RetroArch's state file), `save.srm` (EEPROM), `rdram.bin` (8 MB, big-endian,
+offset = guest address − 0x80000000) and `screen.png` (drawn from RDRAM). Snapshot X is the
+game after movie frames 0..X−1. A later run starts from the nearest usable snapshot, so "replay
+to X once, then X to Y" costs only X to Y (resumed runs matched a straight run from power-on
+byte for byte outside the framebuffers). Diff two `rdram.bin` files around an event to find
+what changed. The movie and the snapshots are other people's work and game data: fetch the
+movie on demand, keep both out of every repo.
+
+How it works, and the traps found on the way:
+
+- **Input is a RetroArch replay**, not the network RetroPad. 1.22.2's RetroPad takes one UDP
+  message per frame (one button or axis), so a frame changing three controls can't be sent. A
+  replay (`bsvmovie.c`) answers every input call of a frame from a table, so the conversion
+  (`drive/retroarch-replay.ts`) is exact for buttons: the RetroPad mask and each button (the
+  stable core asks button by button: with only the mask no press arrived, and the "TAS" was
+  really the attract-mode demo), C buttons as the right stick. The stick goes as
+  `round(v × 32768 / 120)`, exact for |v| ≤ 119 with core options `astick-deadzone = 0` and
+  `astick-sensitivity = 150` (its maximum); further out is clamped and counted. That matters:
+  Yoshi's Story saturates its steering at 67 (`pad_correct_stick`) but sums each frame's raw
+  change into its `press` stick (0x80074A68), and replaying one stretch at 67 instead of 79
+  left Yoshi elsewhere.
+- **parallel-n64 sends the stick exactly, but its timing is off.** `--core
+  …/parallel_n64_libretro.so` (also in `stable-cores`) has 200% sensitivity, so −128..127 all
+  arrive unchanged: replayed to frame 1560, the pad struct at 0x800F9390 reads stick 0x7F (127)
+  and, a frame after the movie's single 45, 0x2D. Zero frames clamped in the whole movie
+  (mupen64plus-next: 21319). But it boots slower: the game's own frame counter (0x800F7F78)
+  is 27 game frames behind mupen64plus-next's by movie frame 700 with glide64 and the HLE RSP
+  (188 behind by frame 1640 with angrylion), so the movie's A at frame
+  1614 (pick the level) doesn't take, and the run then picks the banana and light blue Yoshi
+  (with angrylion and its LLE RSP) or the melon and a different Yoshi (with glide64 and the HLE
+  RSP, matching BizHawk's settings; its frames don't reach RDRAM). It can't resume from a
+  snapshot either (its state failed to load as a replay's start), so every run plays from
+  power-on. Neither core replays this movie in sync.
+- Old BizHawk movies also have "A Up/Down/Left/Right" columns: the
+  stick at ±127.
+- **Every stretch is a fresh RetroArch** launched with `-P <replay>`: a replay pauses RetroArch
+  when it runs out, so the run stops on the exact frame. Starting a replay inside a running
+  RetroArch (`PLAY_REPLAY_SLOT`) misread valid files and then crashed it. Resuming from a
+  snapshot uses a version-2 replay, which carries the core state as its first checkpoint.
+- **RetroArch runs one frame with no input before a replay takes over.** From power-on that's
+  harmless (the game reads no pad for its first ~400 frames); resuming, it stands in for the
+  movie's next frame, so a run resumes only from snapshots at frames the movie leaves idle (a run
+  to a frame that holds input stops at the last idle one on the way).
+- **Resets are not replayed yet**: `planTasRun` refuses to cross one. RESET needs
+  `quit_press_twice = "false"` (otherwise one network RESET silently does nothing); then a state
+  taken in the frames after it hung the core when resumed (the console's NMI was still pending),
+  and after one FRAMEADVANCE RetroArch ignored SAVE_STATE, so there was no exact way to step past
+  the reset and keep a snapshot. The CPU's Count register advances 811092 a frame in Yoshi's
+  Story, a frame clock, but a soft reset moves it.
+- **The screen**: GLideN64 never copied frames to RDRAM and RetroArch's own screenshots came back
+  black under WSLg, so the tool sets **angrylion** (software, draws into RDRAM): the frame is in
+  every state. RetroArch's `READ_CORE_MEMORY` reads RDRAM while it's paused (words come back
+  little-endian, `drive/retroarch-command.ts` swaps them); avoid `GET_STATUS`, which crashed it.
+- **The emulator setup is part of sync**: the movie's sync settings say Core 2 (dynarec), PakType
+  1 (`NO_PAK` in BizHawk's enum), Rsp 0 (HLE), VideoPlugin 2 (Glide64mk2). The tool sets the
+  dynarec and no pak; angrylion forces the LLE parallel RSP, and the 2014 mupen64plus and
+  today's mupen64plus-next differ in ways no option reaches. Snapshots are kept per set of core
+  options. The tool writes its own RetroArch config and core options in
+  `~/.cache/gameslate/retroarch/`, so the player's are untouched, and runs one RetroArch at a
+  time there (two runs at once would share its files).
+
+## Replaying a TAS in BizHawk (its own emulator)
+
+Nearly every TASVideos N64 movie is a BizHawk `.bk2`; of the 105 published, 21 are on 2.9.1 or
+later, and 8 of those name the Ares64 core in their header (`Core`), the rest Mupen64Plus.
+Replaying in the movie's own emulator is the only way to stay in sync (RetroArch's cores drifted,
+above). `gameslate drive tas <movie.bk2> <rom> <frames> --emulator bizhawk` reads `emuVersion`
+from the header, installs that BizHawk (official TASEmulators/BizHawk release) into
+`%LOCALAPPDATA%\GameSlate\emulators\BizHawk-<version>`, and runs it with `--movie` and a
+generated `--lua` script that writes RDRAM, a state and a screenshot at each frame, then exits.
+`--watch 0x8016e0a4:4,0x8016d6a4:4` also snapshots whenever one of those values changes (a
+stage, a game state) and at the movie's end, so stage starts needn't be known in advance; the
+script's log of every change is kept beside the snapshots (`bizhawk-log.txt`). `--bizhawk
+<version>` runs another build when the movie's own can't run here.
+
+A run (and `drive m64`'s pass) refuses to start while any EmuHawk is running, and names its PIDs:
+two hung EmuHawks from earlier runs once kept WSL's interop timing out (`UtilAcceptVsock: accept4
+failed 110`). It never stops one itself, as it may be the player's. If a failed run can't stop
+its own BizHawk, the error adds the PID and the `Stop-Process` to end it to why the run stopped, and the snapshots it took are still kept.
+
+A run that stops early (BizHawk closed, a stall, the two-hour limit) keeps the snapshots it took
+and names the last one. `--resume <frame>` carries on from that snapshot's BizHawk state instead
+of replaying the movie from frame 0. The script checks the state landed on that frame inside the
+movie, and stops loud if not. Only frames after the kept one can be asked for (earlier ones are
+refused, not skipped), and only on BizHawk. A stopped run files its log with its snapshots; a
+resumed run's log goes beside it as `bizhawk-log-from-<frame>.txt`, and the snapshots it takes
+replace those of the same frames. A rerun without `--resume` starts from the beginning.
+
+A movie made for Jabo (`VideoPlugin` 3 in its `SyncSettings.json`, common on BizHawk 1.x) is
+refused: BizHawk 2.x has no Jabo and would stop at a dialog before the script ran. `--video
+gliden64` (or `angrylion`) replays a copy using that plugin instead, with every other file of the
+movie unchanged, and files its snapshots apart from the original's. The plugin only draws the
+frames, but a different one can still cost sync, so check the counts still rise (below).
+
+On Windows 11 24H2 the 1.x dynarec (`Core` 2) sits at frame 0: the script's log stops at
+`frame 0` (5014S) or before it, the run stops after 10 minutes, and when its log never passed
+frame 0 the error names the fix. `--cpu interpreter` replays a copy on `Core` 1, alone
+or with `--video` (Banjo-Kazooie's 3260M and Pokémon Stadium's 5014S both needed both).
+
+Run the bundled CLI, `node dist/gameslate.mjs drive …` (after `yarn build`):
+`packages/daemon/dist/cli.js` imports the sdk's TypeScript sources and stops at
+`ERR_MODULE_NOT_FOUND`. Movies from BizHawk 2.10+ list the stick as `#P1 Y Axis|P1 X Axis`
+(Kirby 64, TASVideos 7288M); the reader takes each axis by its LogKey name.
+
+**Proven on 2026-12-01: Star Fox 64 "Main Game" (TASVideos 7190, BizHawk 2.9.1)** replays in
+sync end to end, minimized, in about 30 minutes: `--watch 0x8016e0a4:4,0x8016d6a4:4` (stage,
+game state) snapshotted each stage start; BizHawk's mission cards read Mission No. 1-6 in the
+published route (Corneria, Meteo, Katina, Sector X, Sector Z, Area 6, then Venom 2 and
+Andross), our sf64 decoder's stage counter matched them, and at the movie's last frame (the
+escape, 202512) the HUD and the decoder both read ×3 lives and 14 hits. Loading the Katina
+snapshot's state during playback and playing to the next stage start gave RDRAM identical to
+the full run's (0 bytes differ).
+
+**Tried on 2026-12-03: Donkey Kong 64 "no levels early" (TASVideos 7165S, BizHawk 1.12.1).**
+- **Two controllers.** The movie connects P2 and presses Start on it, so the reader takes player 1 and
+  counts the frames other controllers are used (175). The RetroArch replay drives only player 1, so it
+  refuses such a movie; BizHawk plays the movie itself.
+- **The dynarec stalls.** On 2.9.1 the movie's own `Core` 2 sat at frame 0 for an hour. The script's
+  heartbeat logged "frame 0" on every advance (1.1 million lines), so the log grew and the stall
+  watchdog never fired; it now logs once per frame count. A copy with `Core` 1 ran at about 6300
+  frames a minute and stayed in sync through the Training Grounds and its barrels, then
+  lost a life and reached the game over at frame 10031. Use it up to there.
+- **Watch snapshots land on the load frame.** A `--watch` on the map fires on the frame the map
+  changes, when the screen is black and the player isn't placed. To see the map, replay again
+  with target frames a few hundred frames after each change; resumed runs start from the nearest
+  snapshot.
+
+**Proven on 2026-12-03: Mario Party "Mini-Game Island" (TASVideos 6114S, BizHawk 2.2.2).** Replayed on
+2.9.1 with `Core` 1 to its end (frame 125885). With `--watch` on the overlay id, its 268 snapshots
+put 40 mini-games at their own place. A snapshot before libultra sets up video (frame 23) has no
+`screen.png`, only BizHawk's screenshot.
+
+**Which of the N64 packs a TAS can check** (TASVideos, 2026-12-03). The tool replays BizHawk
+movies; a mupen64-rr movie (`.m64`: Diddy Kong Racing, GoldenEye, most of Super Mario 64) is
+converted first (`drive m64`, below).
+
+| Pack | Movie | BizHawk | Notes |
+|---|---|---|---|
+| Mario Party 3 | 5662M "Story Mode" (8696S) | 2.9.1, `Core` 1, from save RAM | proven; named Story Mode progress |
+| Super Smash Bros. | 6069M 1P Mode | 2.9.1 | proven (2842M is an `.m64`) |
+| Kirby 64 | 7288M "all shards" | 2.11 | |
+| Star Fox 64 | 7190 "Main Game" | 2.9.1 | proven |
+| Harvest Moon 64 | 7268M "Marriage" | 2.6.2 | |
+| Banjo-Kazooie | 3260M "100%" | 2.9.1, `Core` 1, `VideoPlugin` 4 | proven to Freezeezy Peak (frame ~312000 of 431515) |
+| Donkey Kong 64 | 7165S "no levels early" | 1.12.1 | in sync to frame ~10000 |
+| Mario Party | 6114S "Mini-Game Island" | 2.2.2 | proven |
+| Mario Kart 64, Paper Mario | 3243M; 2818M, 3506M | 1.9 to 1.11 | old: prove sync |
+| Quest 64, Wave Race 64, Conker, Dr. Mario 64 | none | | live runs only |
+
+### mupen64-rr movies (`drive m64`)
+
+```sh
+gameslate drive m64 <movie.m64> <rom> --out movie.bk2   # one BizHawk 2.9.1 pass
+#   --inexact allow   keep a .bk2 some of whose reads can't get their sample (then prove it syncs)
+gameslate drive tas movie.bk2 <rom> 5000,10000 --emulator bizhawk
+```
+
+A `.m64` holds one sample per controller read, a `.bk2` one input per frame. The pass runs the
+game in BizHawk: before each frame it sets the next unread sample, and after it counts the reads
+the frame made (`event.oninputpoll`), so a frame that read nothing keeps the sample for the next.
+The frames it played become the `.bk2`. A sample of exactly 0xC000 is mupen64-rr's movie reset,
+which reloads the ROM (`vr_reset_rom` in mupen64-rr-lua's `VCR.cpp`) at the read that takes it:
+the pass plays on the frames that read nothing, then replays the first frame that reads from a
+savestate as a power cycle, which RetroArch replays can't do. A pass with no ROM loaded after
+120 s, or a movie with no samples, is an error. The ROM must match the movie's CRC1 and
+country (a Japanese movie needs the Japanese ROM: Smash 2842M and SM64 7239M are). Only
+player 1 with no pak, from power-on, is read.
+
+Whether the result syncs depends on the game reading the pad as it did under mupen64-rr:
+
+- **Yoshi's Story 1982M (in sync to frame ~23000 of 38402):** it reads the pad every frame
+  under both emulators (38169 samples over 38380 VIs), and the conversion plays through Story
+  Mode's first pages and the first power cycle. After the second, the menu lands on Trial Mode:
+  the authors reset "right after the score menu" because the game saves there, and the save
+  under BizHawk evidently lands a few frames differently. A reset timed to a save is the limit.
+  Holding each reset to the game's next read changed nothing here (the game reads every frame,
+  so the power cycles land on the same frames 5204 … 30207), and the conversion needs
+  `--inexact allow`: frames 25515 and 27972 each read two different samples.
+- **F-Zero X 2467M (desyncs at boot):** BizHawk's core reads the pad all through the boot logo,
+  which mupen64-rr 8 didn't, so the movie's logo-skip mash is spent before the title takes
+  input, and the title-screen code (one button a read) never lands.
+
+The pass reports how many frames read the pad twice and were meant to see two different
+samples: BizHawk holds one input a frame, so those are where a desync can start. With any, it
+doesn't write `--out` unless `--inexact allow` says to, but keeps the pass's result beside it as
+`<out>.inexact.bk2`: the pass takes as long as the movie (40 minutes for Rocket's 1533M), so
+accepting it is a rename, not a second pass.
+
+**Tried on 2026-12-03: Banjo-Kazooie "100%" (3260M, BizHawk 1.10).**
+- **No Jabo in 2.x.** The movie asks for the dynarec (`Core` 2) and Jabo (`VideoPlugin` 3). BizHawk 2.x has no Jabo, so on 2.9.1 it stopped at a dialog and the script never started.
+- **The copy that ran** had `Core` 1 and `VideoPlugin` 4 (GLideN64). It played to the end, frame 431515, and held sync to about frame 312000: seven worlds, 700 notes, 75 jiggies. Then Banjo lost a life in Wozza's Cave and wandered Freezeezy Peak to the end. Look for the last frame where a run's counts still rise: the movie ends anyway.
+- **Screenshots.** GLideN64 left most of BizHawk's own screenshots black, so judge frames by `screen.png`, which is drawn from RDRAM.
+- **Resets.** The movie resets the console, and the emulator clears RAM there: those frames' dumps are all zeros. They're filed as reset frames with no screen. A run whose every dump is empty fails, because that means the script read the wrong memory.
+
+**Choosing a movie.** Prefer, in order: (1) glitchless, "100%" or standard categories that
+play the game as intended (levels, menus and the ending are the states GameSlate snapshots);
+(2) the newest BizHawk version; (3) the default core and plugin. Avoid ACE, wrong-warp and
+"game end glitch" categories: they skip content and are timing-fragile. Read the submission
+text (`tasvideos.org/<n>S`) for sync steps: Star Fox 64's RTA-timed 7400 "fully syncs on
+BizHawk 2.11.1" only after a TAStudio save-and-reload ritual, and a plain replay of it reached
+game over (lives lost at the Corneria boss from frame 20000), so the glitchless "Main Game"
+7190 (2.9.1, no stated steps) is the one to use.
+
+- **Windows only.** BizHawk's Mupen64Plus core throws on Linux from 2.9.1 (`N64.cs`), and the
+  Linux builds before that ship only its Windows DLLs. Linux 2.11.1 runs under Mono 6.8 but
+  loads N64 ROMs with that core first and shows "N64 load error" dialogs.
+- **Launch through WSL's loader.** Ubuntu's mono-complete registers a `cli` binfmt handler that
+  claims every `.exe` (`run-detectors: unable to find an interpreter for …powershell.exe`).
+  `/init /mnt/c/…/powershell.exe -NoProfile -Command …` reaches Windows regardless; the tool
+  starts EmuHawk with `Start-Process -PassThru`, watches its PID, and `Stop-Process`es exactly it.
+- **Arguments reach Windows without a shell.** The tool builds the `Start-Process` command with
+  every value as a single-quoted PowerShell string (`'` doubled) and passes it as one argv entry.
+  A hand-typed launch from bash once dropped the apostrophe in "Yoshi's Story", and BizHawk
+  opened with no game and no error.
+- **Which BizHawk**: the movie's own version (`emuVersion`), or 2.2.1 for older movies.
+  `--lua` arrived in 2.1.1, but 2.1.1's ArgParser lowercases the ROM argument (`ToLower()`),
+  which a case-sensitive path can't survive; 2.2.1 keeps its case. Yoshi's Story's movie is
+  1.8.1.
+- **BizHawk 2.2.1's Mupen64Plus/Glide64mk2 heap-crashes on Windows 11 24H2 (0xc0000374,
+  ntdll)**: without Lua it died in 30 s (APPCRASH in the Application log); with Lua it hung with
+  every window hidden. Try newer builds for 1.x movies.
+- **Old Mupen64Plus code fails on Windows 11 24H2.** Yoshi's Story's 1.8.1 movie asks for the
+  dynarec (`SyncSettings.json` `Core` 2) and Glide64mk2 (`VideoPlugin` 2). BizHawk 2.2.1
+  heap-crashed (0xc0000374), 2.3.3 crashed (0xc0000005 in mupen64plus.dll, then in ntdll), and
+  2.6.3 and 2.9.1 sat at frame 0. Changing the video plugin alone didn't help; a copy with
+  only `Core` set to 1 (the cached interpreter) ran on 2.9.1. **A copy with changed sync
+  settings is a deviation and must prove sync**: that one did (melon Lucky Fruit, 30 fruit with
+  petals held through 1-1, level clears, every reset crossed), where RetroArch's replay had
+  Yoshi losing petals with 4 fruit.
+- **No modal boxes**: before every run the tool writes `config.ini` with `LastWrittenFrom`
+  (2.3.3+ show a modal "Mismatched version in config file" without it), GDI+ display
+  (`DispMethod` 1; 1.9.2's OpenGL path failed with "Error compiling shader") and no sound. If the
+  script hasn't written its first line 3 minutes after launch, BizHawk is stopped. The display method doesn't touch
+  sync: Star Fox 64's 7400 logged identical lives, hits and shields under GDI+ and D3D11.
+- **Out of the way**: BizHawk starts minimized (`Start-Process -WindowStyle Minimized`) with
+  `RunInBackground` on; it emulated about 1000 frames per 4 s minimized. Before each run the
+  tool empties every `SaveRAM` folder of its BizHawk, so a movie starts from its own save RAM
+  (`StartsFromSaveRam`, `MovieSaveRam.bin`) or none, never an earlier run's.
+- **Prerequisites on Windows**: .NET 4.8 (Release ≥ 528040), the VC++ 2010 and 2015+ runtimes,
+  and the legacy DirectX 9 runtime (`d3dx9_43.dll`, the DirectX End-User Runtime; it needs
+  admin, so the user installs it).
+- **The ROM and movie are copied into the run folder** and deleted after (BizHawk 2.2.1 opened a
+  `\\wsl.localhost\…` ROM but never showed its window). The copies stay on the machine.
+- **A script error is silent.** BizHawk shows Lua errors only in its (hidden) Lua console and
+  keeps playing. On 2026-12-01 a byte watch (`0x800a4ad0:1`) called `memory.read_u8_be`, which
+  doesn't exist (bytes are `read_u8`), and the run sat at "movie PLAY" for 15 minutes; it was
+  first blamed on Smash's angrylion setting, and a deviation copy with another video plugin
+  stalled the same way. The script now tries its watched reads once and logs `error …` (the run
+  fails with it), logs `frame <n>` every 300 frames, and the run stops BizHawk when its log
+  hasn't grown for 10 minutes. Before calling a setting broken, look at the log's last line.
+- **Windows quirk**: BizHawk can make Game Bar ask "Get an app to open 'ms-gamingoverlay'". It's
+  harmless; dismiss it.
+
+## Finding an address from snapshots
+
+`gameslate drive find` ranks the RAM addresses that move in step with an event across a
+snapshot series (any folder of `<frame>/rdram.bin`, such as a `drive tas` run's):
+
+```sh
+D=~/.cache/gameslate/snapshots/<rom sha1>/<movie>-bizhawk-2.9.1
+gameslate drive find $D --at 4000,4700,7200 --values 10,19,30      # a count the screen shows
+gameslate drive find $D --values 0,0,1,1,?,2                        # one per snapshot, ? for any
+gameslate drive find $D --at 7200,9400,10000 --changes changed,same # moved, then held
+    [--decomp ~/Projects/decomps/<game>] [--objdump mips-linux-gnu-objdump] [--limit 20]
+```
+
+- **Candidates** are aligned 1, 2 and 4-byte values, big-endian, as a MIPS load reads them. A
+  `--values` match says whether it holds read unsigned, signed or either way; a narrower match
+  inside a wider one (a small count's low bytes) is folded into it as `also`.
+- **Ranked** by how few of the series' steps change it (a value that moves only with the event
+  beats a timer), then, with `--decomp`, the ones the game's code loads or stores, then wider
+  first. Each line shows the values at the queried snapshots.
+- **`--decomp`** takes the decomp's dir (its one `build/**/*.elf`) or an `.elf`. It disassembles
+  the build (`objdump -d`, binutils in `~/Apps/mips-binutils/usr/bin` with `LD_LIBRARY_PATH`
+  pointing at its `usr/lib/x86_64-linux-gnu`), follows `lui`/`addiu`/`ori` halves into each
+  load and store, and lists the functions touching each candidate, with the data symbol holding
+  it (`D_800F7EA0+0xB30`). It reads each function straight through, ignoring branches, so a hit
+  is a lead to read in the asm (or the C), not proof.
+- **Proven on 2026-12-01** against Yoshi's Story's 100% TAS snapshots: fruit and melons
+  (10 → 19 → 30) are the top two of three, the score (165 → 570 → 1395) the only match, and with
+  the decomp the level (u8 0x800F8DFD) ranks first and the page (u8 0x800F8DFC) second: the first
+  is a 16-bit copy at 0x800F9254 that `func_8006976C` reads, and the EEPROM buffers hold two more.
+  `find-run.test.ts` repeats this when the snapshots are on the machine (and the decomp with
+  `YS_DECOMP` and `MIPS_OBJDUMP`).
+- **Make the query sharp.** Three distinct values pin a count to one or two addresses; a 0/1 flag
+  over the whole series still leaves a dozen, and `--changes` over three snapshots leaves
+  ~100,000 (the framebuffers and the heap). Use more snapshots, prefer `--values`, and confirm
+  every candidate in the code before a plugin reads it.
+
+## Leads from cheat codes
+
+The N64's cheat devices (GameShark, Action Replay, Xploder; there was no N64 Game Genie) wrote
+plain guest addresses, and public lists exist for nearly every game, including those without a
+decomp. A code is a lead to a RAM value; `drive codes` reads every value a list names across a
+snapshot series, so the confirm step starts from a handful of addresses instead of 8 MB.
+
+```sh
+cat > $SCRATCH/cheats.txt <<'LIST'
+# Banjo-Kazooie US 1.0, from https://almarsguides.com/retro/walkthroughs/N64/Games/BanjoKazooie/Gameshark/Version1.0: leads only
+Infinite Health
+80385F83 0008
+Infinite Jiggies
+80385FCB 0063
+LIST
+gameslate drive codes $D $SCRATCH/cheats.txt [--at 4000,7200,9400]
+```
+
+- **The format**: a name line, then its code lines, `TTAAAAAA VVVV`: type byte, the low 24 bits
+  of a `0x80AAAAAA` address, a value. Read: `80`/`81` (8/16-bit write), `A0`/`A1` (the same,
+  uncached), `88`/`89` (written while the GameShark button is held), `D0`-`D3` (8/16-bit
+  "if equal / not equal": often the controller word, sometimes a game state), and `50nnss vvvv`
+  repeaters (nn writes, address step ss, value step vvvv kept to the write's width: "all items"
+  codes filling an array). A placeholder value (`00??`, `XXXX`, a "modifier" code the player fills
+  in) is read as an address with no value: those often name the level or mode.
+  Enablers (`DE`, `EE`, `FF`, `CC`) and boot writes (`F0`, `F1`) are listed as skipped; any
+  other type, or a mistyped line, throws.
+- **Each line printed** is the code, the value it names (`u16 0x80385F82`), what the code writes,
+  the value at each snapshot, and in how many of the series' steps it changes. "Never changes"
+  means the code patches game code (a value such as `2400` is a MIPS `addiu`), or the run didn't
+  reach it; a longer run tells them apart.
+- **Match the ROM.** Lists are per revision (BK's 1.1 codes sit 0xDE0 lower than 1.0's). Use the
+  list for the pinned build, and the snapshots' ROM sha1.
+- **Prefer Project64's lists**: `Config/Cheats/<game> (U) (V1.0).cht` in the project64/project64
+  repo, one file per revision, each naming its ROM by the header's CRC pair
+  (`[A4BF9306-BF0CDFD1-C:45]`). `drive codes` reads them as they are (`$Name` lines, codes, and
+  option lines such as `0C (12:00 PM - Noon)`, which it prints as what the values mean) and needs
+  `--rom <the snapshots' ROM>`. It refuses a ROM other than the one that made the snapshots (their
+  folder is `snapshots/<rom sha1>/`), and a list whose header CRC or country isn't that ROM's. On BK, the 1.1 list
+  against the 1.0 ROM fails with both CRCs; the 1.0 list's "Game 100% Complete" writes over
+  `0x803832C0`, the decomp's `jiggyscore`.
+- **An 8-bit code carrying more than a byte** (Doom 64 1.1's `8006338F FFFF`) is read as the byte
+  the device writes and printed `writes 255, listed as FFFF`: a hint the field is wider.
+- **The width is a guess.** A cheat writes the smallest width that works: BK's
+  `80385F83 0008` is the low byte of the s32 `D_80385F30[ITEM_14_HEALTH]`, at `0x80385F80`. Find
+  the field's real start and width with `drive find --values` over the same frames, or the code.
+- **Fixed addresses only.** GameShark has no pointer codes, so heap actors (enemies, often the
+  player's position) rarely have one: codes cover counters and flags, not maps.
+- **Record the source** (the list's URL) beside the address in `addresses.ts`, with the frames
+  that confirmed it. Copy addresses, not lists: a list is someone's compilation; an address is a
+  fact about the game.
+- **Proven on 2026-12-04** against Banjo-Kazooie US 1.0's TAS snapshots (19 frames to 21000): the
+  public 1.0 codes for notes, health, max health and jiggies are the low bytes of
+  `ITEM_C_NOTE`, `ITEM_14_HEALTH`, `ITEM_15_HEALTH_TOTAL` and `ITEM_26_JIGGY_TOTAL` in the decomp's
+  `D_80385F30`, the array the BK pack reads; health and max health read 5, then 6 by frame 21000
+  (the extra honeycombs). Notes and jiggies stayed 0 that early in the run, so `drive codes`
+  printed "never changes" for them: a run that short can't confirm them.
+
+### ScriptHawk modules and flag lists
+
+ScriptHawk (github.com/Isotarge/ScriptHawk, MIT) is a BizHawk Lua toolkit whose `games/*.lua`
+modules name each game's addresses per release, including heap pointers and whole flag lists that
+cheat codes never cover. `drive codes` reads two of its file shapes, and runs none of its Lua:
+
+- **A module's `Game.Memory` table** (`name = {0x3F2D39, 0x3F2E29}, -- Byte`): one lead per entry,
+  for the release given by `--version <number or name>` (the table's comment names the order,
+  `-- Version order: USA N64, Europe N64`). The trailing comment gives the type (`Byte`, `u16_be`,
+  `Float`, `Pointer`, with `s16`/`s8`/`int` read signed); an entry without one is read as u32 and
+  says so (its changes may then be a neighbour's). `nil`, or a missing column (a release that lacks
+  the value), is listed as skipped. A pointer is printed as its value: follow it with `drive peek`
+  or `drive find`. A float's changes are counted on the exact value, so a drift below the 6 digits
+  printed still counts.
+- **A flag list** (`dk64_flags.lua`: `{byte=0x30, bit=2, name="…", type="Progress"}`) at
+  `--flag-base <the block's address>`, which the module works out at run time (DK64:
+  `eeprom_copy_base` plus the EEPROM slot × 0x1AC). Each flag is read as its bit, and only flags set
+  somewhere in the run are listed, after a count of those never set.
+
+An option meant for another kind of file (`--rom` or `--flag-base` with a module, `--rom` or
+`--version` with a flag list) is refused rather than ignored.
+
+```sh
+gameslate drive codes $D sssv.lua --version USA
+gameslate drive codes $D dk64_flags.lua --flag-base 0x7ECEA8
+```
+
+Proven on 2026-12-04 against DK64's 7165S snapshots (US, slot 0 at `0x807ECEA8`): 5 of 2447 flags
+set, exactly what the movie does before its game over: the treehouse cutscene, the barrels
+spawning, the dive barrel (frame 7258) and vine barrel (8301) completed, and Cranky's Lab's
+caption. Like a cheat list, a module is a lead: copy the addresses you confirm, with the module and
+frames as the source, not the module.
+
+## Checking a game attaches, without the PC
+
+The PC runs each N64 game as `gameslate run -- /usr/bin/n64 <rom>` (RetroArch + mupen64plus-next).
+The same path runs here, so whether the core finds a game's RAM and the plugin reads it can be
+checked before a deploy (2026-12-05, Mario Tennis after its `ramAnchor`):
+
+```sh
+# a daemon of its own: another port, its own socket, and no direct attach, so only the wrapper reads
+GAMESLATE_PORT=4399 GAMESLATE_SOCK=/tmp/claude-1000/gst.sock GAMESLATE_DIRECT_ATTACH=0 \
+    node dist/gameslate.mjs daemon &
+GAMESLATE_SOCK=/tmp/claude-1000/gst.sock node dist/gameslate.mjs run -- \
+    ~/Apps/emulators/RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage --config <scratch>/retroarch.cfg \
+    -L ~/Apps/emulators/stable-cores/mupen64plus_next_libretro.so "<rom>"
+```
+
+Then read `ws://127.0.0.1:4399/ws`: the `hello` names `activeGameId` and `unsupportedBuild` (why a
+game that matched isn't read), and `state:full` the state. It uses `dist/plugins/` as built, so run
+`yarn build` (or `yarn verify`) after pinning a plugin. Notes:
+
+- The socket path must be short: a Unix socket's path is limited to 107 bytes, and a session's
+  scratch folder is longer (`listen EINVAL`).
+- Use a throwaway RetroArch config (`audio_enable = "false"`, `config_save_on_exit = "false"`), so
+  the player's own isn't touched. A window opens on the maintainer's desktop: say so first, close it after.
+- A game whose emulator keeps copies of its RAM can read "RAM is in 3 places" for the first
+  seconds, until the copy that changes shows itself (`LiveCopyPicker`); it then attaches.
+- `pkill -f <pattern>` also matches the shell running it (its command line has the pattern) and
+  kills it; kill by pid from `ps -eo pid,args | grep [p]attern` instead.
+
+## What didn't
+
+- **RetroArch's N64 core (mupen64plus-next) segfaulted on this machine** as its CPU core started,
+  with either renderer (28-29 November). The `stable-cores` build runs (2026-12-01), and its
+  **network RetroPad** drives a game with no window focus: `drive press pad:START` (see "Press
+  buttons without focus" below). Its frames don't reach RDRAM, so `drive frame` is black under
+  it: take frames from Gopher64.
+- **The QuickJS sandbox heap tops out near 1 GB**, the WebAssembly module's ceiling, whatever the
+  memory limit. That's relevant to asset jobs, not driving.
+
+## Decisions taken
+
+1. **Input without Python:** the daemon speaks X11 itself
+   (`packages/daemon/src/drive/x11-input.ts`): connection setup, `QueryExtension("XTEST")`,
+   `GetKeyboardMapping`, and XTEST `FakeInput`. That's about 200 lines with no dependency and no
+   install, and it reads `~/.Xauthority` when the display needs a cookie.
+2. **Where it lives:** `gameslate drive` in the daemon bundle, beside the N64 memory finder it
+   uses. The screen read is `packages/sources/src/n64-video.ts`.
+3. **Reaching known places without anyone playing:** a per-game script of inputs and checks, as
+   used for MK64 and SF64. For deeper moments:
+   - **TASVideos input recordings** replay from boot to documented frames, but can drift between
+     emulator versions;
+   - **battery saves** (`.eep`/`.sra`) are portable across emulators;
+   - **save states** are tied to one emulator version, so they're the last resort.
+
+## Next steps
+
+1. Done (10:27): `verify.json` `steps` (`press`, `until`, `waitFor`, `frame`), run by
+   `gameslate-plugin verify` on any emulator. `press` focuses the emulator's window first (by its
+   `_NET_WM_PID`); without that, keys went to whatever had focus.
+2. Routes for Star Fox 64 and Majora's Mask (MM needs a new file and the opening cutscene).
+3. Input that doesn't need focus: checked 2026-11-30, not available here. WSL2's kernel has no
+   `/dev/uinput` (no `/dev/input` at all), and Gopher64 takes input only from the keyboard and
+   real controllers (no netplay or socket input). What does work: with nobody typing, WSLg gives
+   a newly opened emulator window the keyboard, so routes run unattended (Paper Mario's opening
+   passed twice that way). A person typing in a Windows app takes it away again; `press` then
+   waits up to 30 s and stops rather than type elsewhere.

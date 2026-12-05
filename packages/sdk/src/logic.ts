@@ -1,0 +1,293 @@
+import type {
+    GameManifest,
+    HintGraph,
+    HintNode,
+    LocationMapConfig,
+    MapLayer,
+    ObjectiveMeta,
+} from './registry.js';
+import type { GameState, ObjectiveStatus, Position3D } from './types.js';
+
+const DIFFICULTY_RANK: Record<string, number> = {
+    easy: -1,
+    normal: 0,
+    master_quest: 1,
+    hard: 2,
+    agent: 0,
+    special_agent: 1,
+    perfect_agent: 2,
+    perfect_dark: 3,
+};
+
+export interface FilteredHint {
+    id: string;
+    reveals: string[];
+    isPlotSpoiler: boolean;
+    availableTiers: {
+        1: string;
+        2?: string;
+        3?: string;
+    };
+}
+
+interface HintContext {
+    state: GameState;
+    inventory: ReadonlySet<string>;
+    diffRank: number;
+    difficultyRanks: Record<string, number>;
+}
+
+const isComplete = (state: GameState, objectiveId: string) =>
+    state.objectives[objectiveId] === 'complete';
+
+/* Difficulty (or MM day/night) and Link's age gates. */
+function meetsGates(req: HintNode['requires'], ctx: HintContext): boolean {
+    const { state } = ctx;
+    if (req.difficulties && state.difficulty && !req.difficulties.includes(state.difficulty)) {
+        return false;
+    }
+    if (
+        req.minDifficulty !== undefined &&
+        ctx.diffRank < (ctx.difficultyRanks[req.minDifficulty] ?? 0)
+    ) {
+        return false;
+    }
+    return !req.age || Boolean(state.flags[`age_${req.age}`] || state.flags[`is_${req.age}`]);
+}
+
+/** The hint's prerequisites all hold in the current state. */
+function meetsRequirements(req: HintNode['requires'], ctx: HintContext): boolean {
+    const { state } = ctx;
+    if (!meetsGates(req, ctx)) return false;
+    return (
+        (req.objectivesIncomplete ?? []).every(id => !isComplete(state, id)) &&
+        (req.objectivesComplete ?? []).every(id => isComplete(state, id)) &&
+        (req.inventory ?? []).every(item => ctx.inventory.has(item)) &&
+        (req.flags ?? []).every(flag => Boolean(state.flags[flag]))
+    );
+}
+
+/** Something the player already has or has done rules the hint out. */
+function isExcluded(exc: HintNode['excludes'], ctx: HintContext): boolean {
+    return (
+        (exc.inventory ?? []).some(item => ctx.inventory.has(item)) ||
+        (exc.flags ?? []).some(flag => Boolean(ctx.state.flags[flag])) ||
+        (exc.objectivesComplete ?? []).some(id => isComplete(ctx.state, id))
+    );
+}
+
+/* Plot spoilers never go past tier 2, whatever the player asked for. */
+function availableTiersFor(node: HintNode, maxTier: 1 | 2 | 3): FilteredHint['availableTiers'] {
+    const effectiveTier = node.isPlotSpoiler && maxTier === 3 ? 2 : maxTier;
+    const tiers: FilteredHint['availableTiers'] = { 1: node.tiers['1'] };
+    if (effectiveTier >= 2) tiers[2] = node.tiers['2'];
+    if (effectiveTier >= 3 && node.tiers['3']) tiers[3] = node.tiers['3'];
+    return tiers;
+}
+
+/**
+ * Spoiler-safe-by-construction filter (C7):
+ * Evaluates hint conditions strictly on the client BEFORE constructing any LLM prompt,
+ * stripping higher tiers and excluding any hints whose prerequisites are not yet met.
+ */
+export function filterHintGraph(
+    graph: HintGraph,
+    state: GameState,
+    maxTier: 1 | 2 | 3,
+    opts: {
+        /** item locations randomised or not known yet (`variantShuffling` isn't `plain`): curated hints don't hold (C7) */
+        shuffled: boolean;
+        difficultyRanks?: Record<string, number> | undefined;
+    },
+): FilteredHint[] {
+    if (opts.shuffled) return [];
+    const difficultyRanks = opts.difficultyRanks ?? DIFFICULTY_RANK;
+    const ctx: HintContext = {
+        state,
+        inventory: new Set(state.inventory),
+        diffRank: state.difficulty ? (difficultyRanks[state.difficulty] ?? 0) : 0,
+        difficultyRanks,
+    };
+    return graph.hints
+        .filter(
+            node =>
+                node.locationIds.includes(state.locationId) &&
+                meetsRequirements(node.requires, ctx) &&
+                !isExcluded(node.excludes, ctx),
+        )
+        .map(node => ({
+            id: node.id,
+            reveals: node.reveals,
+            isPlotSpoiler: node.isPlotSpoiler,
+            availableTiers: availableTiersFor(node, maxTier),
+        }));
+}
+
+export interface LayerSelectionState {
+    layerId: string;
+    switchedAtMs: number;
+}
+
+type MapLayerConfig = LocationMapConfig['layers'][number];
+
+const inYRange = (l: MapLayerConfig, y: number) =>
+    l.yRange !== undefined && y >= l.yRange[0] && y <= l.yRange[1];
+
+/**
+ * Layers the player could be on: the one listing their room; among several, those whose height
+ * range holds them (else all of them); with no room match, any whose height range holds them;
+ * failing all that, every layer.
+ */
+function layerCandidates(
+    layers: readonly MapLayerConfig[],
+    position: Position3D,
+): readonly MapLayerConfig[] {
+    const roomId = position.roomId;
+    const roomMatches = roomId === undefined ? [] : layers.filter(l => l.rooms.includes(roomId));
+    if (roomMatches.length === 1) return roomMatches;
+    if (roomMatches.length > 1) {
+        const yMatches = roomMatches.filter(l => !l.yRange || inYRange(l, position.y));
+        return yMatches.length > 0 ? yMatches : roomMatches;
+    }
+    const yMatches = layers.filter(l => inYRange(l, position.y));
+    return yMatches.length > 0 ? yMatches : layers;
+}
+
+/**
+ * Room-first map layer selector with Y-range tiebreaking and hysteresis (H6, M6).
+ */
+export function selectMapLayer(
+    mapConfig: LocationMapConfig,
+    position: Position3D | null,
+    previous: LayerSelectionState | null,
+    nowMs: number,
+): LayerSelectionState {
+    const defaultLayer = [...mapConfig.layers].sort((a, b) => a.priority - b.priority)[0];
+    if (!defaultLayer) throw new Error('Map config has no layers: invalid registry data');
+    if (!position) {
+        return previous ?? { layerId: defaultLayer.id, switchedAtMs: nowMs };
+    }
+
+    const candidates = layerCandidates(mapConfig.layers, position);
+    const chosen = [...candidates].sort((a, b) => a.priority - b.priority)[0] ?? defaultLayer;
+
+    if (previous && previous.layerId !== chosen.id) {
+        if (nowMs - previous.switchedAtMs < mapConfig.hysteresisMs) {
+            return previous;
+        }
+    }
+
+    if (previous && previous.layerId === chosen.id) {
+        return previous;
+    }
+    return { layerId: chosen.id, switchedAtMs: nowMs };
+}
+
+export interface ProjectedPin {
+    u: number;
+    v: number;
+    screenHeadingDeg: number;
+}
+
+/**
+ * Projects 3D world position + heading onto 2D SVG map space with handedness sign (H6, M5).
+ */
+export function worldToMapPoint(layer: MapLayer, pos: Position3D): ProjectedPin {
+    const [a, b, tx, c, d, ty] = layer.affine;
+    const u = a * pos.x + b * pos.z + tx;
+    const v = c * pos.x + d * pos.z + ty;
+    const rawHeading = layer.headingSign * pos.headingDeg + layer.headingOffsetDeg;
+    const screenHeadingDeg = ((rawHeading % 360) + 360) % 360;
+    return { u, v, screenHeadingDeg };
+}
+
+/**
+ * Inverse 2D map-to-world projection: converts SVG (u, v) coordinates on a layer back into 3D world [x, y, z].
+ */
+export function mapPointToWorld(
+    layer: MapLayer,
+    u: number,
+    v: number,
+    fallbackY = 0,
+): [number, number, number] {
+    const [a, b, tx, c, d, ty] = layer.affine;
+    const det = a * d - b * c;
+    const y = layer.yRange ? 0.5 * (layer.yRange[0] + layer.yRange[1]) : fallbackY;
+    if (Math.abs(det) < 1e-9) {
+        return [0, Math.round(y * 10) / 10, 0];
+    }
+    const du = u - tx;
+    const dv = v - ty;
+    const x = (d * du - b * dv) / det;
+    const z = (-c * du + a * dv) / det;
+    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10];
+}
+
+/**
+ * Signed 2D triangle area helper for Layer-2 CI orientation tests (M7).
+ */
+export function signedTriangleArea2D(
+    p1: { x: number; y: number },
+    p2: { x: number; y: number },
+    p3: { x: number; y: number },
+): number {
+    return 0.5 * ((p2.x - p1.x) * (p3.y - p1.y) - (p3.x - p1.x) * (p2.y - p1.y));
+}
+
+/**
+ * Filters manifest objectives down to those active for the current difficulty.
+ */
+export function getActiveObjectivesForDifficulty(
+    manifest: GameManifest,
+    locationId: string,
+    difficulty?: string,
+) {
+    const loc = manifest.locations[locationId];
+    if (!loc?.objectives) return [];
+    const diffRanks = manifest.difficulties
+        ? Object.fromEntries(Object.entries(manifest.difficulties).map(([k, v]) => [k, v.rank]))
+        : DIFFICULTY_RANK;
+    const currentRank = difficulty ? (diffRanks[difficulty] ?? 0) : 0;
+    return loc.objectives.filter(o => {
+        if (o.difficulties && difficulty) {
+            return o.difficulties.includes(difficulty);
+        }
+        if (!o.minDifficulty) return true;
+        const reqRank = diffRanks[o.minDifficulty] ?? 0;
+        return currentRank >= reqRank;
+    });
+}
+
+/**
+ * Evaluates effective completion status for a stage goal, honoring direct `state.objectives[obj.id]`
+ * as well as live inventory/flag completion rules (`completedByItems` / `completedByFlags`) in non-randomizer runs.
+ */
+export function getObjectiveStatus(
+    obj: ObjectiveMeta,
+    state: GameState | null | undefined,
+    /** item locations randomised (`variantShuffling` is `shuffled`): holding an item proves nothing */
+    shuffled: boolean,
+): ObjectiveStatus {
+    if (!state) return 'incomplete';
+    const direct = state.objectives[obj.id];
+    if (direct === 'complete' || direct === 'failed') {
+        return direct;
+    }
+    if (!shuffled) {
+        if (
+            obj.completedByItems &&
+            obj.completedByItems.length > 0 &&
+            obj.completedByItems.every(id => state.inventory.includes(id))
+        ) {
+            return 'complete';
+        }
+        if (
+            obj.completedByFlags &&
+            obj.completedByFlags.length > 0 &&
+            obj.completedByFlags.every(fl => Boolean(state.flags[fl]))
+        ) {
+            return 'complete';
+        }
+    }
+    return direct ?? 'incomplete';
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.env.*
+# Yarn's generated install files (Plug'n'Play)
+.pnp.*
+.yarn/install-state.gz
+# frames from gameslate-plugin verify: game-derived, keep them local
+verify/*.png

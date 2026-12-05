@@ -1,0 +1,93 @@
+import { parentPort, Worker } from 'node:worker_threads';
+import { loadQuickJs } from '@gameslate/sdk/host';
+import { runAssetJob, type AssetJob, type JobEvent, type JobResult } from './job.js';
+import { builderCount, spawnBuilder } from './builder-worker.js';
+import { loadWebpEncoder } from './webp.js';
+
+/*
+ * Extraction runs in a worker thread, so a long build never blocks the daemon (or the live
+ * sandboxes on its thread). The worker is the daemon's own entry file started with a job in its
+ * workerData; cancelling sets a shared flag the job checks between assets.
+ */
+
+const JOB_KIND = 'gameslate-asset-job';
+
+interface WorkerJob {
+    kind: typeof JOB_KIND;
+    job: AssetJob;
+    cancelFlag: SharedArrayBuffer;
+    /** the daemon's entry file, which builder threads run too */
+    entryFile: string;
+}
+
+type WorkerMessage =
+    | { type: 'event'; event: JobEvent }
+    | { type: 'log'; line: string }
+    | { type: 'done'; result: JobResult }
+    | { type: 'error'; message: string };
+
+export function isAssetJobWorker(data: unknown): data is WorkerJob {
+    return typeof data === 'object' && data !== null && Reflect.get(data, 'kind') === JOB_KIND;
+}
+
+/** The worker side: run the job and report back. */
+export async function runAssetJobWorker(data: WorkerJob): Promise<void> {
+    const port = parentPort;
+    if (!port) throw new Error('not in a worker');
+    const post = (m: WorkerMessage) => port.postMessage(m);
+    const cancelled = new Int32Array(data.cancelFlag);
+    try {
+        const [quickJs, webp] = await Promise.all([loadQuickJs(), loadWebpEncoder()]);
+        const log = (line: string) => post({ type: 'log', line });
+        const result = await runAssetJob(
+            quickJs,
+            data.job,
+            {
+                onEvent: event => post({ type: 'event', event }),
+                isCancelled: () => Atomics.load(cancelled, 0) === 1,
+                log,
+            },
+            {
+                webp,
+                parallel: {
+                    count: builderCount(),
+                    spawn: () => spawnBuilder(data.entryFile, data.job, log),
+                },
+            },
+        );
+        post({ type: 'done', result });
+    } catch (e) {
+        post({ type: 'error', message: e instanceof Error ? e.message : String(e) });
+    }
+}
+
+export interface RunningJob {
+    done: Promise<JobResult>;
+    /** stop after the asset being built */
+    cancel(): void;
+}
+
+/** Starts a job in a worker running `entryFile` (the daemon's own entry). */
+export function startAssetJob(
+    entryFile: string,
+    job: AssetJob,
+    hooks: { onEvent: (e: JobEvent) => void; log: (line: string) => void },
+): RunningJob {
+    const cancelFlag = new SharedArrayBuffer(4);
+    const workerData: WorkerJob = { kind: JOB_KIND, job, cancelFlag, entryFile };
+    const worker = new Worker(entryFile, { workerData });
+    const done = new Promise<JobResult>((resolve, reject) => {
+        worker.on('message', (m: WorkerMessage) => {
+            if (m.type === 'event') hooks.onEvent(m.event);
+            else if (m.type === 'log') hooks.log(m.line);
+            else if (m.type === 'done') resolve(m.result);
+            else reject(new Error(m.message));
+        });
+        worker.on('error', reject);
+        /* after `done` this is a no-op; before it, a clean exit still means the job never finished */
+        worker.on('exit', code => {
+            reject(new Error(`the extraction worker stopped (exit ${code}) before finishing`));
+        });
+    }).finally(() => void worker.terminate());
+    return { done, cancel: () => Atomics.store(new Int32Array(cancelFlag), 0, 1) };
+}

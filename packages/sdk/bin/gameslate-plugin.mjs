@@ -1,0 +1,222 @@
+#!/usr/bin/env node
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import fs from 'node:fs';
+import { buildPlugin } from '../build/build-plugin.mjs';
+import { initPlugin } from '../build/init-plugin.mjs';
+
+/*
+ * gameslate-plugin build <pluginDir> --out <dir> [--tested-with <coreVersion> ...]
+ *     Builds a plugin folder into what the GameSlate core loads (see build/build-plugin.mjs).
+ * gameslate-plugin init <dir> --id <id> [--name <name>]
+ *     Scaffolds a new plugin repository: an example plugin, a sandbox test, CI.
+ * gameslate-plugin validate <builtDir> [--core-version <version>]
+ *     Checks a built plugin exactly as the core does before running it: manifest, contract,
+ *     hashes, then its live and asset code loaded in the core's own sandbox.
+ * gameslate-plugin verify <verify.json>
+ *     Runs the game to a known moment (RetroArch on a save state) and checks what a local
+ *     GameSlate daemon reports, and the emulator's own memory reads, against the file.
+ * gameslate-plugin addresses <spec.json> [--out <file.ts>]
+ *     A game's address table from its decompilation: symbols from its maps, struct offsets,
+ *     sizes and constants from a clang probe against its headers (src/host/addresses.ts).
+ * gameslate-plugin names <map or symbol file> …
+ *     Triage before writing a reader: how many symbols name the game, and its named globals.
+ */
+const { values, positionals } = parseArgs({
+    options: {
+        out: { type: 'string' },
+        'tested-with': { type: 'string', multiple: true },
+        'core-version': { type: 'string' },
+        id: { type: 'string' },
+        name: { type: 'string' },
+        readme: { type: 'string' },
+        built: { type: 'string' },
+        write: { type: 'boolean' },
+    },
+    allowPositionals: true,
+});
+const [command, dir] = positionals;
+const USAGE = [
+    'usage: gameslate-plugin init <dir> --id <id> [--name <name>]',
+    '       gameslate-plugin build <pluginDir> --out <dir> [--tested-with <version>]',
+    '       gameslate-plugin validate <builtDir> [--core-version <version>]',
+    '       gameslate-plugin verify <verify.json>',
+    '       gameslate-plugin addresses <spec.json> [--out <file.ts>]',
+    '       gameslate-plugin support <gamesDir> [--readme README.md] [--built <builtDir>] [--write]',
+    '       gameslate-plugin names <map or symbol file> …   does the decomp name the game? (triage)',
+].join('\n');
+
+async function validate(builtDir) {
+    const { inspectPlugin, loadQuickJs, readPluginManifest } = await import('../lib/host/index.js');
+    const read = readPluginManifest(builtDir);
+    if ('problem' in read) return [read.problem];
+    const { manifest } = read;
+    const coreVersion = values['core-version'] ?? manifest.testedWith[0] ?? '0.0.0';
+    const result = inspectPlugin(await loadQuickJs(), builtDir, manifest, {
+        coreVersion,
+        log: line => console.error(line),
+    });
+    if (typeof result === 'string') return [result];
+    const { live, assets, warnings } = result;
+    console.log(`${manifest.id} ${manifest.version} (contract ${manifest.sdkApi}): OK`);
+    console.log(`  packs:   ${live.packs.map(p => p.id).join(', ') || 'none'}`);
+    console.log(
+        `  sources: ${live.sources.map(s => `${s.gameId} (${s.supportedBuildIds.size} builds)`).join(', ') || 'none'}`,
+    );
+    console.log(`  assets:  ${assets?.games.join(', ') || 'none'}`);
+    for (const w of warnings) console.log(`  warning: ${w}`);
+    return [];
+}
+
+if (command === 'build' && dir && values.out) {
+    const built = await buildPlugin({
+        srcDir: path.resolve(dir),
+        outDir: path.resolve(values.out),
+        testedWith: values['tested-with'] ?? [],
+    });
+    console.log(`built ${built.id} ${built.version} -> ${values.out}`);
+} else if (command === 'init' && dir && values.id) {
+    const { SDK_API } = await import('../lib/index.js');
+    const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    initPlugin({
+        dir: path.resolve(dir),
+        id: values.id,
+        name: values.name ?? values.id,
+        sdkApi: SDK_API,
+        sdkVersion: pkg.version,
+        coreVersion: values['core-version'] ?? pkg.gameslate.testedCore,
+    });
+    console.log(`created ${dir}: yarn install && yarn check`);
+} else if (command === 'validate' && dir) {
+    const problems = await validate(path.resolve(dir));
+    for (const p of problems) console.error(`refused: ${p}`);
+    process.exit(problems.length ? 1 : 0);
+} else if (command === 'verify' && dir) {
+    const { expandEnv, runVerify, VerifySpecSchema } = await import('../lib/host/index.js');
+    const { verifyEffects } = await import('../build/verify-effects.mjs');
+    const file = path.resolve(dir);
+    const spec = VerifySpecSchema.parse(
+        expandEnv(JSON.parse(fs.readFileSync(file, 'utf8')), process.env),
+    );
+    const result = await runVerify(spec, verifyEffects(path.dirname(file)));
+    console.log(result.ok ? `${spec.game}: verified` : `${spec.game}: NOT verified`);
+    for (const p of result.problems) console.log(`  ${p}`);
+    for (const s of result.screenshots) console.log(`  screenshot: ${s}`);
+    process.exit(result.ok ? 0 : 1);
+} else if (command === 'addresses' && dir) {
+    const { addressModule, AddressSpecSchema, buildAddressTable, expandEnv } =
+        await import('../lib/host/index.js');
+    const { execFileSync } = await import('node:child_process');
+    const os = await import('node:os');
+    const specFile = path.resolve(dir);
+    const spec = AddressSpecSchema.parse(
+        expandEnv(JSON.parse(fs.readFileSync(specFile, 'utf8')), process.env),
+    );
+    const decomp = path.resolve(path.dirname(specFile), spec.decomp);
+    const table = buildAddressTable(spec, {
+        read: file => fs.readFileSync(path.join(decomp, file), 'utf8'),
+        compile: source => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-probe-'));
+            const probe = path.join(dir, 'probe.c');
+            fs.writeFileSync(probe, source);
+            const stubs = path.join(dir, 'stubs');
+            for (const h of spec.stubHeaders) {
+                fs.mkdirSync(path.dirname(path.join(stubs, h)), { recursive: true });
+                fs.writeFileSync(
+                    path.join(stubs, h),
+                    '/* stub: generated by the decomp build */\n',
+                );
+            }
+            /* after the decomp's own include paths: a real header wins over a stub */
+            const args = [
+                ...spec.clang.args,
+                ...(spec.stubHeaders.length ? ['-idirafter', stubs] : []),
+            ];
+            return execFileSync(spec.clang.binary, [...args, '-S', '-o', '-', probe], {
+                cwd: decomp,
+                encoding: 'utf8',
+                maxBuffer: 64 * 1024 * 1024,
+            });
+        },
+    });
+    const commit = (() => {
+        try {
+            return execFileSync('git', ['-C', decomp, 'rev-parse', '--short', 'HEAD'], {
+                encoding: 'utf8',
+            }).trim();
+        } catch {
+            return 'not a git checkout';
+        }
+    })();
+    const provenance = [
+        `Addresses from the ${path.basename(decomp)} decompilation (commit ${commit}), by`,
+        `gameslate-plugin addresses ${path.basename(specFile)}:`,
+        `- symbols from ${spec.symbolFiles.join(', ')}${spec.subtract ? `, less 0x${spec.subtract.toString(16)} (another revision)` : ''};`,
+        `- offsets, sizes and constants from a probe of ${spec.includes.join(', ') || 'no headers'},`,
+        `  compiled by ${spec.clang.binary} ${spec.clang.args.filter(a => !a.startsWith('-I')).join(' ')}.`,
+    ].join('\n');
+    const text = addressModule(table, provenance);
+    if (values.out) fs.writeFileSync(path.resolve(values.out), text);
+    else process.stdout.write(text);
+} else if (command === 'support' && dir) {
+    const {
+        inspectPlugin,
+        loadQuickJs,
+        readPluginManifest,
+        supportContextsFromPlugin,
+        verifyOrWriteSupportDocs,
+    } = await import('../lib/host/index.js');
+    const gamesDir = path.resolve(dir);
+    const topReadmePath = path.resolve(values.readme ?? 'README.md');
+    let expectedGameIds;
+    let codeByGame;
+    if (values.built) {
+        const builtDir = path.resolve(values.built);
+        const read = readPluginManifest(builtDir);
+        if ('problem' in read) {
+            console.error(`refused: ${read.problem}`);
+            process.exit(1);
+        }
+        expectedGameIds = read.manifest.games.map(g => g.id);
+        const coreVersion = values['core-version'] ?? read.manifest.testedWith[0] ?? '0.0.0';
+        const inspected = inspectPlugin(await loadQuickJs(), builtDir, read.manifest, {
+            coreVersion,
+            log: line => console.error(line),
+        });
+        if (typeof inspected === 'string') {
+            console.error(`refused: ${inspected}`);
+            process.exit(1);
+        }
+        codeByGame = supportContextsFromPlugin(inspected);
+    }
+    const { entries, problems } = verifyOrWriteSupportDocs({
+        gamesDir,
+        topReadmePath,
+        expectedGameIds,
+        codeByGame,
+        write: Boolean(values.write),
+    });
+    for (const p of problems) console.error(`refused: ${p}`);
+    if (problems.length === 0) {
+        console.log(
+            `support docs OK (${entries.length} games -> ${path.relative(process.cwd(), topReadmePath) || path.basename(topReadmePath)})`,
+        );
+    }
+    process.exit(problems.length ? 1 : 0);
+} else if (command === 'names' && dir) {
+    const { parseSymbolFile, triageNames } = await import('../lib/host/index.js');
+    const symbols = new Map(
+        positionals.slice(1).flatMap(f => [...parseSymbolFile(fs.readFileSync(f, 'utf8'))]),
+    );
+    const { placeholders, library, game } = triageNames(symbols);
+    console.log(
+        `${symbols.size} symbols: ${game.length} name the game, ${placeholders} placeholders (func_/D_), ${library} library`,
+    );
+    const globals = game.filter(n => /^g[A-Z_]/.test(n));
+    console.log(`globals (g…): ${globals.length ? globals.slice(0, 60).join(' ') : 'none'}`);
+    if (globals.length === 0)
+        console.log("No named globals: read the skill's first pitfall before writing a reader.");
+} else {
+    console.error(USAGE);
+    process.exit(1);
+}

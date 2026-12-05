@@ -1,0 +1,78 @@
+import * as esbuild from 'esbuild';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+const outDir = path.join(root, 'dist');
+fs.mkdirSync(outDir, { recursive: true });
+
+await esbuild.build({
+    absWorkingDir: root,
+    entryPoints: [path.join(root, 'packages/daemon/src/cli.ts')],
+    outfile: path.join(outDir, 'gameslate.mjs'),
+    bundle: true,
+    platform: 'node',
+    target: 'node20',
+    format: 'esm',
+    alias: {
+        '@gameslate/sdk/host': path.join(root, 'packages/sdk/src/host/index.ts'),
+        '@gameslate/sdk/plugin': path.join(root, 'packages/sdk/src/plugin/index.ts'),
+        '@gameslate/sdk': path.join(root, 'packages/sdk/src/index.ts'),
+        '@gameslate/sources': path.join(root, 'packages/sources/src/index.ts'),
+        /* explicit, so a Plug'n'Play manifest in a parent directory can't intercept resolution */
+        '@gameslate/games': path.join(root, 'games/index.ts'),
+        zod: path.join(root, 'node_modules/zod'),
+        ws: path.join(root, 'node_modules/ws'),
+        /* the sandbox's engine, by file: an alias can't follow package export maps */
+        'quickjs-emscripten-core': path.join(
+            root,
+            'node_modules/quickjs-emscripten-core/dist/index.mjs',
+        ),
+        '@jitl/quickjs-ffi-types': path.join(
+            root,
+            'node_modules/@jitl/quickjs-ffi-types/dist/index.mjs',
+        ),
+        '@jitl/quickjs-wasmfile-release-sync/emscripten-module': path.join(
+            root,
+            'node_modules/@jitl/quickjs-wasmfile-release-sync/dist/emscripten-module.mjs',
+        ),
+        '@jitl/quickjs-wasmfile-release-sync': path.join(
+            root,
+            'node_modules/@jitl/quickjs-wasmfile-release-sync/dist/index.mjs',
+        ),
+        /* the image writer's WebP encoder (Emscripten glue; its .wasm is copied below) */
+        '@jsquash/webp/codec/enc/webp_enc_simd.js': path.join(
+            root,
+            'node_modules/@jsquash/webp/codec/enc/webp_enc_simd.js',
+        ),
+    },
+    /* the plugin loader warns about plugins not tested with this version */
+    define: { __GAMESLATE_VERSION__: JSON.stringify(version) },
+    banner: {
+        js: [
+            '#!/usr/bin/env node',
+            "import { createRequire as __gsCreateRequire } from 'node:module';",
+            'const require = __gsCreateRequire(import.meta.url);',
+        ].join('\n'),
+    },
+});
+
+fs.chmodSync(path.join(outDir, 'gameslate.mjs'), 0o755);
+/* the plugin sandbox's engine; sandbox.ts looks for it next to the bundle */
+fs.copyFileSync(
+    path.join(root, 'node_modules/@jitl/quickjs-wasmfile-release-sync/dist/emscripten-module.wasm'),
+    path.join(outDir, 'quickjs.wasm'),
+);
+/* the image writer's WebP encoder; assets/webp.ts looks for it next to the bundle */
+fs.copyFileSync(
+    path.join(root, 'node_modules/@jsquash/webp/codec/enc/webp_enc_simd.wasm'),
+    path.join(outDir, 'webp_enc.wasm'),
+);
+/* Apache-2.0 asks that its licence travel with the code */
+fs.copyFileSync(
+    path.join(root, 'node_modules/@jsquash/webp/LICENSE'),
+    path.join(outDir, 'webp_enc.LICENSE'),
+);
+console.log('Bundled single-file daemon CLI -> dist/gameslate.mjs');

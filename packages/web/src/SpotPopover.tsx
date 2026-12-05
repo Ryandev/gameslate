@@ -1,0 +1,344 @@
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
+import type { GameState, MapLandmark, PinRule } from '@gameslate/sdk';
+import { IconChat, IconCheck, IconClose, IconRoute } from './icons.js';
+import { getLandmarkDoneState, type ReplyAction } from './llm.js';
+import type { MapPanelProps, SpotHintPayload } from './map-types.js';
+import type { NoteDraft } from './note-draft.js';
+
+/*
+ * The card that opens when a map pin (or the nudge highlight) is tapped: its hint, a second hint
+ * step, Ask AI with the reply and its buttons, and the pin's actions (route, done, edit/delete note).
+ */
+
+export interface SpotCardState {
+    payload: SpotHintPayload;
+    step2Open: boolean;
+    aiLoading: boolean;
+    aiReply: string | null;
+    aiActions?: ReplyAction[];
+}
+
+export interface SpotPopoverProps extends Pick<
+    MapPanelProps,
+    | 'onAskAiAboutSpot'
+    | 'onContinueNudgeInChat'
+    | 'onDeleteCustomPin'
+    | 'onPlotRouteToLandmark'
+    | 'onTogglePinDone'
+    | 'onTriggerWayfind'
+> {
+    spotCard: SpotCardState;
+    setSpotCard: Dispatch<SetStateAction<SpotCardState | null>>;
+    setNoteDraft: Dispatch<SetStateAction<NoteDraft | null>>;
+    noteTitleInputRef: MutableRefObject<HTMLInputElement | null>;
+    gameState: GameState | null;
+    manualDoneForGame: Set<string> | undefined;
+    pinRules: readonly PinRule[];
+    /** route through every remaining pin of this one's category, when there are several */
+    routeAll?: { label: string; count: number; onRoute: () => void } | null;
+    /** the pin with this id on the map (for a pin's links), if it's there */
+    resolvePin: (id: string) => MapLandmark | undefined;
+    /** open another pin's card (following a link) */
+    onOpenPin: (lm: MapLandmark) => void;
+}
+
+function spotPin(p: SpotPopoverProps) {
+    const spotLm = p.spotCard.payload.landmark;
+    return {
+        spotLm,
+        customPin: p.spotCard.payload.customPin,
+        spotDone: spotLm
+            ? getLandmarkDoneState(spotLm, p.gameState, p.manualDoneForGame, p.pinRules)
+            : null,
+    };
+}
+
+/* Ask AI inline; the answer lands only on the card it was asked from (another pin may be open). */
+async function askAiAboutSpot(p: SpotPopoverProps): Promise<void> {
+    const { spotCard, setSpotCard } = p;
+    setSpotCard(prev => (prev ? { ...prev, aiLoading: true } : prev));
+    const inlineAnswer = await p.onAskAiAboutSpot(
+        spotCard.payload.title,
+        spotCard.payload.landmark,
+    );
+    if (inlineAnswer === null) {
+        setSpotCard(null);
+        return;
+    }
+    const askedPayload = spotCard.payload;
+    setSpotCard(prev =>
+        prev && prev.payload === askedPayload
+            ? {
+                  ...prev,
+                  aiLoading: false,
+                  aiReply: inlineAnswer.text,
+                  aiActions: inlineAnswer.actions,
+              }
+            : prev,
+    );
+}
+
+/** The AI reply's buttons: wayfind to a pin, or continue the question in chat. */
+function ReplyButtons(props: SpotPopoverProps) {
+    const { spotCard, setSpotCard, onTriggerWayfind, onContinueNudgeInChat } = props;
+    return (
+        <>
+            {spotCard.aiActions && spotCard.aiActions.length > 0 && (
+                <div className="reply-actions nudge-suggestions">
+                    {spotCard.aiActions.map(act =>
+                        act.kind === 'waypoint' ? (
+                            <button
+                                key={act.id}
+                                type="button"
+                                className="reply-act-btn is-waypoint"
+                                onClick={() => {
+                                    setSpotCard(null);
+                                    onTriggerWayfind(act);
+                                }}
+                            >
+                                <IconRoute size={13} />
+                                <span>Wayfind: {act.targetName}</span>
+                            </button>
+                        ) : (
+                            <button
+                                key={act.id}
+                                type="button"
+                                className="reply-act-btn is-followup"
+                                onClick={() => {
+                                    setSpotCard(null);
+                                    onContinueNudgeInChat(act.prompt, act.tierOverride);
+                                }}
+                            >
+                                <IconChat size={13} />
+                                <span>{act.label}</span>
+                            </button>
+                        ),
+                    )}
+                </div>
+            )}
+        </>
+    );
+}
+
+/** "Opened by: Door Switch [Show] [Waypoint]": how this pin connects to others on the map. */
+function PinLinks(props: SpotPopoverProps) {
+    const lm = props.spotCard.payload.landmark;
+    const links = (lm?.links ?? []).flatMap(l => {
+        const target = props.resolvePin(l.to);
+        return target ? [{ label: l.label, target }] : [];
+    });
+    if (links.length === 0) return null;
+    return (
+        <ul className="pin-links">
+            {links.map(({ label, target }) => (
+                <li key={`${label}:${target.id}`}>
+                    <span className="pin-link-text">
+                        {label}: <strong>{target.label}</strong>
+                    </span>
+                    <button
+                        type="button"
+                        className="pin-link-btn"
+                        onClick={() => props.onOpenPin(target)}
+                    >
+                        Show
+                    </button>
+                    <button
+                        type="button"
+                        className="pin-link-btn"
+                        aria-label={`Waypoint to ${target.label}`}
+                        onClick={() => {
+                            props.onPlotRouteToLandmark(target);
+                            props.setSpotCard(null);
+                        }}
+                    >
+                        <IconRoute size={11} />
+                    </button>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/** Hint text (and the guided step), or the AI reply once asked. */
+function SpotBody(props: SpotPopoverProps) {
+    const { spotCard } = props;
+    return (
+        <div className="spot-body">
+            {!spotCard.aiReply && <p className="spot-hint-copy">{spotCard.payload.tier1}</p>}
+            {!spotCard.aiReply && <PinLinks {...props} />}
+            {spotCard.step2Open && spotCard.payload.tier2 && !spotCard.aiReply && (
+                <p className="spot-hint-copy step2">{spotCard.payload.tier2}</p>
+            )}
+            {spotCard.aiReply && (
+                <>
+                    <div className="spot-ai-reply">{spotCard.aiReply}</div>
+                    <ReplyButtons {...props} />
+                </>
+            )}
+        </div>
+    );
+}
+
+/** Edit or delete the player's own note. */
+function NoteActions(
+    props: SpotPopoverProps & { customPin: NonNullable<SpotHintPayload['customPin']> },
+) {
+    const { customPin, setSpotCard, setNoteDraft, noteTitleInputRef, onDeleteCustomPin } = props;
+    return (
+        <>
+            <button
+                type="button"
+                className="spot-action-btn"
+                onClick={() => {
+                    setSpotCard(null);
+                    setNoteDraft({
+                        id: customPin.id,
+                        layerId: customPin.layerId,
+                        u: customPin.u,
+                        v: customPin.v,
+                        world: customPin.world,
+                        label: customPin.label,
+                        note: customPin.note ?? '',
+                        createdAt: customPin.createdAt,
+                        isEdit: true,
+                    });
+                    window.setTimeout(() => noteTitleInputRef.current?.focus(), 40);
+                }}
+            >
+                Edit
+            </button>
+            <button
+                type="button"
+                className="spot-action-btn danger-btn"
+                onClick={() => {
+                    onDeleteCustomPin(customPin.id);
+                    setSpotCard(null);
+                }}
+            >
+                Delete
+            </button>
+        </>
+    );
+}
+
+/** "Route all Secrets (3)": one route through every remaining pin of this kind. */
+function RouteAllButton({
+    routeAll,
+    close,
+}: {
+    routeAll: SpotPopoverProps['routeAll'];
+    close: () => void;
+}) {
+    if (!routeAll) return null;
+    return (
+        <button
+            type="button"
+            className="spot-action-btn"
+            onClick={() => {
+                routeAll.onRoute();
+                close();
+            }}
+        >
+            <IconRoute size={12} />
+            <span>
+                Route all {routeAll.label} ({routeAll.count})
+            </span>
+        </button>
+    );
+}
+
+/** Done / undone, guided step, route, note edit/delete, Ask AI, dismiss. */
+function SpotActions(props: SpotPopoverProps) {
+    const { spotCard, setSpotCard, onPlotRouteToLandmark, onTogglePinDone } = props;
+    const { spotLm, customPin, spotDone } = spotPin(props);
+    return (
+        <div className="spot-actions">
+            {spotLm && !spotDone?.done && (
+                <button
+                    type="button"
+                    className="spot-action-btn done-toggle"
+                    onClick={() => {
+                        onTogglePinDone(spotLm, true);
+                        setSpotCard(null);
+                    }}
+                >
+                    <IconCheck size={12} />
+                    <span>Mark as done</span>
+                </button>
+            )}
+            {spotLm && spotDone?.manual && (
+                <button
+                    type="button"
+                    className="spot-action-btn"
+                    onClick={() => {
+                        onTogglePinDone(spotLm, false);
+                        setSpotCard(null);
+                    }}
+                >
+                    <span>Mark uncollected</span>
+                </button>
+            )}
+            {!spotCard.step2Open && spotCard.payload.tier2 && !spotCard.aiReply && (
+                <button
+                    type="button"
+                    className="spot-action-btn"
+                    onClick={() => setSpotCard({ ...spotCard, step2Open: true })}
+                >
+                    Guided step
+                </button>
+            )}
+            {spotLm && !spotDone?.done && (
+                <button
+                    type="button"
+                    className="spot-action-btn"
+                    onClick={() => onPlotRouteToLandmark(spotLm)}
+                >
+                    <IconRoute size={12} />
+                    <span>Mark route</span>
+                </button>
+            )}
+            <RouteAllButton routeAll={props.routeAll} close={() => setSpotCard(null)} />
+            {customPin && <NoteActions {...props} customPin={customPin} />}
+            <button
+                type="button"
+                className="spot-action-btn primary"
+                disabled={spotCard.aiLoading}
+                onClick={() => void askAiAboutSpot(props)}
+            >
+                {spotCard.aiLoading ? 'Asking…' : 'Ask AI'}
+            </button>
+            <button type="button" className="spot-action-btn" onClick={() => setSpotCard(null)}>
+                Dismiss
+            </button>
+        </div>
+    );
+}
+
+export function SpotPopover(props: SpotPopoverProps) {
+    const { spotCard, setSpotCard } = props;
+    const { spotDone } = spotPin(props);
+    return (
+        <div className="spot-popover" onClick={e => e.stopPropagation()}>
+            <div className="pop-title">
+                <span className="spot-title-wrap">
+                    <span>{spotCard.payload.title}</span>
+                    {spotDone?.done && (
+                        <span className="spot-status-pill">
+                            {spotDone.auto ? 'Opened' : 'Done'}
+                        </span>
+                    )}
+                </span>
+                <button
+                    type="button"
+                    className="close-hit-btn"
+                    aria-label="Close hint card"
+                    onClick={() => setSpotCard(null)}
+                >
+                    <IconClose />
+                </button>
+            </div>
+            <SpotBody {...props} />
+            <SpotActions {...props} />
+        </div>
+    );
+}

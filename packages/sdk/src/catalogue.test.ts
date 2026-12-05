@@ -1,0 +1,215 @@
+import { describe, expect, it } from 'vitest';
+import type { Catalogue } from './catalogue.js';
+import { checkCatalogue } from './catalogue.js';
+
+const valid: Catalogue = {
+    items: [
+        { id: 'song_lullaby', label: "Zelda's Lullaby" },
+        { id: 'kokiri_emerald', label: "Kokiri's Emerald" },
+    ],
+    counters: [
+        { id: 'skulltulas', label: 'Gold Skulltulas', max: 100 },
+        { id: 'wallet_tier', label: 'Wallet', display: { '0': '99', '1': '200', '2': '500' } },
+    ],
+    flagSets: ['gs'],
+    inventoryLayouts: [
+        {
+            kind: 'slotGrid',
+            id: 'quest',
+            title: 'Quest Status',
+            columns: 3,
+            slots: ['kokiri_emerald'],
+        },
+        { kind: 'counters', id: 'capacity', title: 'Capacity', counters: ['wallet_tier'] },
+    ],
+    missions: [
+        {
+            id: 'deku_tree',
+            title: 'Inside the Deku Tree',
+            group: 'main',
+            done: { has: 'kokiri_emerald' },
+        },
+        {
+            id: 'skulltula_house_10',
+            title: "Adult's Wallet",
+            group: 'side',
+            done: { counter: 'skulltulas', gte: 10 },
+            progress: { counter: 'skulltulas', target: 10 },
+            availableWhen: { mission: 'deku_tree' },
+        },
+    ],
+    collectibles: [
+        {
+            id: 'gs',
+            title: 'Gold Skulltulas',
+            noun: 'Gold Skulltula',
+            counter: 'skulltulas',
+            entries: [
+                {
+                    id: 'kf_1',
+                    name: 'Bean Patch',
+                    collectedBy: { bit: { set: 'gs', index: 12, mask: 1 } },
+                },
+            ],
+        },
+    ],
+    reference: [
+        {
+            id: 'songs',
+            title: 'Ocarina Songs',
+            entries: [
+                {
+                    id: 'lullaby',
+                    title: "Zelda's Lullaby",
+                    sequence: ['left', 'up', 'right'],
+                    revealWhen: { has: 'song_lullaby' },
+                },
+            ],
+        },
+    ],
+    chips: [{ id: 'next', label: 'Where next?', prompt: 'Where should I go next?' }],
+    pinRules: [],
+};
+
+describe('checkCatalogue', () => {
+    it('accepts a consistent catalogue', () => {
+        expect(checkCatalogue(valid)).toEqual([]);
+    });
+
+    it('allows any variant name when the pack declares no variants', () => {
+        const cat = {
+            ...valid,
+            missions: [{ id: 'm', title: 'M', group: 'main', done: { variant: 'anything' } }],
+        };
+        expect(checkCatalogue(cat)).toEqual([]);
+    });
+
+    it("reports an item count that isn't a counter", () => {
+        const cat = {
+            ...valid,
+            items: [...valid.items, { id: 'potion', label: 'Potion', count: 'potions' }],
+        };
+        expect(checkCatalogue(cat)).toEqual(['item potion.count: unknown counter "potions"']);
+        expect(
+            checkCatalogue({
+                ...cat,
+                counters: [...valid.counters, { id: 'potions', label: 'Potions' }],
+            }),
+        ).toEqual([]);
+    });
+
+    it.each([
+        [
+            'a collectible set totalled by an unknown counter',
+            { collectibles: [{ id: 'x', title: 'X', noun: 'X', counter: 'nope', entries: [] }] },
+            'collectibles x.counter: unknown counter "nope"',
+        ],
+        [
+            'a counter whose max is an unknown counter',
+            { counters: [...valid.counters, { id: 'hp', label: 'HP', max: 'nope' }] },
+            'counter hp.max: unknown counter "nope"',
+        ],
+    ])('reports %s', (_, over, problem) => {
+        expect(checkCatalogue({ ...valid, ...over })).toEqual([problem]);
+    });
+
+    it('reports schema problems with their path', () => {
+        const problems = checkCatalogue({ ...valid, items: [{ id: 'bad id!', label: 'x' }] });
+        expect(problems[0]).toMatch(/^schema: items\.0\.id/);
+    });
+
+    it.each([
+        [
+            'condition referencing an unknown item',
+            { ...valid, missions: [{ id: 'm', title: 'M', group: 'main', done: { has: 'nope' } }] },
+            'mission m.done: unknown item "nope"',
+        ],
+        [
+            'bit condition on an undeclared flag set',
+            {
+                ...valid,
+                collectibles: [
+                    {
+                        id: 'x',
+                        title: 'X',
+                        noun: 'X',
+                        entries: [
+                            {
+                                id: 'a',
+                                name: 'A',
+                                collectedBy: { bit: { set: 'chests', index: 0, mask: 1 } },
+                            },
+                        ],
+                    },
+                ],
+            },
+            'collectibles x/a: undeclared flag set "chests"',
+        ],
+        [
+            'layout slot that is not an item',
+            {
+                ...valid,
+                inventoryLayouts: [
+                    { kind: 'slotGrid', id: 'g', title: 'G', columns: 2, slots: ['ghost'] },
+                ],
+            },
+            'layout g: unknown item "ghost"',
+        ],
+        [
+            'progress on an unknown counter',
+            {
+                ...valid,
+                missions: [
+                    {
+                        id: 'm',
+                        title: 'M',
+                        group: 'side',
+                        done: { has: 'song_lullaby' },
+                        progress: { counter: 'nope', target: 3 },
+                    },
+                ],
+            },
+            'mission m.progress: unknown counter "nope"',
+        ],
+        [
+            'duplicate ids',
+            { ...valid, items: [...valid.items, { id: 'song_lullaby', label: 'again' }] },
+            'duplicate item id "song_lullaby"',
+        ],
+        [
+            'collectible set with no entries and no local source',
+            { ...valid, collectibles: [{ id: 'y', title: 'Y', noun: 'Y' }] },
+            'collectibles y: needs entries or a localSource',
+        ],
+        [
+            'mission dependency on an unknown mission',
+            {
+                ...valid,
+                missions: [{ id: 'm', title: 'M', group: 'main', done: { mission: 'ghost' } }],
+            },
+            'mission m.done: unknown mission "ghost"',
+        ],
+        [
+            'variant condition naming a variant the pack does not declare',
+            {
+                ...valid,
+                variants: [{ id: 'vanilla', label: 'Vanilla' }],
+                missions: [{ id: 'm', title: 'M', group: 'main', done: { variant: 'rando' } }],
+            },
+            'mission m.done: undeclared variant "rando"',
+        ],
+        [
+            'duplicate variant ids',
+            {
+                ...valid,
+                variants: [
+                    { id: 'vanilla', label: 'A' },
+                    { id: 'vanilla', label: 'B' },
+                ],
+            },
+            'duplicate variant id "vanilla"',
+        ],
+    ])('reports %s', (_name, cat, expected) => {
+        expect(checkCatalogue(cat)).toContain(expected);
+    });
+});

@@ -1,0 +1,409 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { loadQuickJs } from '@gameslate/sdk/host';
+import type { AssetOutputWire } from '@gameslate/sdk';
+import { runAssetJob, type JobEvent } from './job.js';
+
+/* The job against a hand-written asset guest; tests/sandbox-plugins.test.ts runs the real one. */
+
+let quickJs: QuickJSWASMModule;
+beforeAll(async () => {
+    quickJs = await loadQuickJs();
+});
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-job-'));
+
+/* builds a route graph per asset; asset "bad" throws; reports the first byte of each input */
+const GUEST = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: (gameId, inputs, pick) => {
+        const files = JSON.parse(inputs);
+        const first = new Uint8Array(__gsAssetsHost.inputRead(files[0].handle, 0, 1))[0];
+        return JSON.stringify({
+            assets: ['a', 'bad', 'c'].map(id => ({ id, label: id.toUpperCase() })),
+            notes: ['first byte ' + first + ', picked ' + pick],
+        });
+    },
+    buildAsset: (gameId, id) => {
+        if (id === 'bad') throw new Error('malformed');
+        return JSON.stringify([{ kind: 'nav', id, graph: { schemaVersion: 1, areas: [], links: [] } }]);
+    },
+};`;
+
+async function run(
+    opts: {
+        code?: string;
+        cancelAfter?: number;
+        dir?: string;
+        input?: number[];
+        coreVersion?: string;
+    } = {},
+) {
+    const dir = opts.dir ?? tmp();
+    const input = path.join(dir, 'input.bin');
+    fs.writeFileSync(input, Uint8Array.from(opts.input ?? [42, 1, 2]));
+    const out = path.join(dir, 'out');
+    const events: JobEvent[] = [];
+    const result = await runAssetJob(
+        quickJs,
+        {
+            coreVersion: opts.coreVersion ?? 'test',
+            pluginId: 'p',
+            gameId: 'g',
+            code: opts.code ?? GUEST,
+            inputs: [input],
+            pick: 'files',
+            outDir: out,
+        },
+        {
+            onEvent: e => events.push(e),
+            isCancelled: () => events.length > (opts.cancelAfter ?? Infinity),
+            log: () => {},
+        },
+    );
+    return { result, events, out, dir };
+}
+
+describe('runAssetJob', () => {
+    it('lists, builds each asset, and carries on past one that fails', async () => {
+        const { result, events, out } = await run();
+        expect(result).toEqual({ built: 2, upToDate: 0, failed: 1, cancelled: false });
+        expect(events[0]).toEqual({
+            kind: 'listed',
+            total: 3,
+            notes: ['first byte 42, picked files'],
+        });
+        expect(events.map(e => e.kind)).toEqual([
+            'listed',
+            'started',
+            'built',
+            'started',
+            'failed',
+            'started',
+            'built',
+        ]);
+        expect(events[4]).toMatchObject({ id: 'bad', error: expect.stringMatching(/malformed/) });
+        expect(
+            JSON.parse(fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8')).navs,
+        ).toEqual(['a', 'c']);
+    });
+
+    it("hands the plugin the core's named inputs (the game's registry data) under their names", async () => {
+        const dir = tmp();
+        const input = path.join(dir, 'game.bin');
+        const registry = path.join(dir, 'manifest.json');
+        fs.writeFileSync(input, Uint8Array.of(1));
+        fs.writeFileSync(registry, '{}');
+        const NAMES = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: (gameId, inputs) => JSON.stringify({
+        assets: [],
+        notes: JSON.parse(inputs).map(f => f.name + ' ' + f.size),
+    }),
+    buildAsset: () => '[]',
+};`;
+        const events: JobEvent[] = [];
+        await runAssetJob(
+            quickJs,
+            {
+                coreVersion: 'test',
+                pluginId: 'p',
+                gameId: 'g',
+                code: NAMES,
+                inputs: [input],
+                inputRoot: dir,
+                namedInputs: [{ path: registry, name: 'registry/manifest.json' }],
+                pick: 'folder',
+                outDir: path.join(dir, 'out'),
+            },
+            { onEvent: e => events.push(e), isCancelled: () => false, log: () => {} },
+        );
+        expect(events[0]).toMatchObject({ notes: ['game.bin 1', 'registry/manifest.json 2'] });
+    });
+
+    it('builds across several builders, finishing in any order, and writes everything once', async () => {
+        const dir = tmp();
+        const input = path.join(dir, 'input.bin');
+        fs.writeFileSync(input, Uint8Array.of(42));
+        const built: string[] = [];
+        const nav = (id: string): AssetOutputWire => ({
+            kind: 'nav',
+            id,
+            graph: { schemaVersion: 1, areas: [], links: [] },
+        });
+        /* each builder answers after a delay that reverses the queue order */
+        const spawn = () => ({
+            build: (id: string) =>
+                new Promise<{ outputs: AssetOutputWire[]; binaries: Uint8Array[] }>(
+                    (resolve, reject) =>
+                        setTimeout(
+                            () => {
+                                built.push(id);
+                                if (id === 'bad') reject(new Error('malformed'));
+                                else resolve({ outputs: [nav(id)], binaries: [] });
+                            },
+                            id === 'a' ? 30 : 5,
+                        ),
+                ),
+            isAlive: () => true,
+            close: () => undefined,
+        });
+        const events: JobEvent[] = [];
+        const result = await runAssetJob(
+            quickJs,
+            {
+                coreVersion: 'test',
+                pluginId: 'p',
+                gameId: 'g',
+                code: GUEST,
+                inputs: [input],
+                pick: 'files',
+                outDir: path.join(dir, 'out'),
+            },
+            { onEvent: e => events.push(e), isCancelled: () => false, log: () => {} },
+            { parallel: { count: 3, spawn } },
+        );
+        expect(result).toEqual({ built: 2, upToDate: 0, failed: 1, cancelled: false });
+        expect(built.sort()).toEqual(['a', 'bad', 'c']);
+        expect(events.filter(e => 'done' in e).map(e => ('done' in e ? e.done : 0))).toEqual([
+            1, 2, 3,
+        ]);
+        const index = JSON.parse(
+            fs.readFileSync(path.join(dir, 'out', 'assets-manifest.json'), 'utf8'),
+        );
+        expect(index.navs).toEqual(['a', 'c']);
+    });
+
+    /* Review fix: a dead thread never answered, so the job waited forever. */
+    it('carries on without a builder whose thread died, and fails what nobody is left to build', async () => {
+        const nav = (id: string): AssetOutputWire => ({
+            kind: 'nav',
+            id,
+            graph: { schemaVersion: 1, areas: [], links: [] },
+        });
+        /* builder 0 dies on its first asset; builder 1 (when there is one) builds normally */
+        const pool = (survivors: number) => {
+            let spawned = 0;
+            return () => {
+                const n = spawned++;
+                let alive = true;
+                return {
+                    build: (id: string) =>
+                        new Promise<{ outputs: AssetOutputWire[]; binaries: Uint8Array[] }>(
+                            (resolve, reject) =>
+                                setTimeout(() => {
+                                    if (n >= survivors) {
+                                        alive = false;
+                                        reject(new Error('a builder thread stopped (exit 1)'));
+                                    } else resolve({ outputs: [nav(id)], binaries: [] });
+                                }, 5),
+                        ),
+                    isAlive: () => alive,
+                    close: () => undefined,
+                };
+            };
+        };
+        const runWith = async (survivors: number) => {
+            const dir = tmp();
+            const input = path.join(dir, 'input.bin');
+            fs.writeFileSync(input, Uint8Array.of(42));
+            const events: JobEvent[] = [];
+            const result = await runAssetJob(
+                quickJs,
+                {
+                    coreVersion: 'test',
+                    pluginId: 'p',
+                    gameId: 'g',
+                    code: GUEST,
+                    inputs: [input],
+                    pick: 'files',
+                    outDir: path.join(dir, 'out'),
+                },
+                { onEvent: e => events.push(e), isCancelled: () => false, log: () => {} },
+                { parallel: { count: 2, spawn: pool(survivors) } },
+            );
+            return { result, events };
+        };
+        /* one of two survives: the dead one's asset fails, the survivor builds the other two */
+        expect((await runWith(1)).result).toEqual({
+            built: 2,
+            upToDate: 0,
+            failed: 1,
+            cancelled: false,
+        });
+        /* none survive: two fail as they die, the third because nobody is left */
+        const none = await runWith(0);
+        expect(none.result).toEqual({ built: 0, upToDate: 0, failed: 3, cancelled: false });
+        expect(none.events.at(-1)).toMatchObject({
+            error: 'no builder thread was left to build it',
+        });
+    });
+
+    it('starts no builder thread when everything is up to date', async () => {
+        const first = await run({ code: GUEST.replace("'bad', ", '') });
+        let spawned = 0;
+        const spawn = () => {
+            spawned++;
+            throw new Error('nothing needed building');
+        };
+        const result = await runAssetJob(
+            quickJs,
+            {
+                coreVersion: 'test',
+                pluginId: 'p',
+                gameId: 'g',
+                code: GUEST.replace("'bad', ", ''),
+                inputs: [path.join(first.dir, 'input.bin')],
+                pick: 'files',
+                outDir: first.out,
+            },
+            { onEvent: () => {}, isCancelled: () => false, log: () => {} },
+            { parallel: { count: 4, spawn } },
+        );
+        expect(result).toMatchObject({ built: 0, upToDate: 2 });
+        expect(spawned).toBe(0);
+    });
+
+    /* Regression: on the PC one MM map ran its sandbox out of memory, which switched the
+     * sandbox off, and the 79 assets after it failed with "switched off". */
+    it('gives the next asset a fresh sandbox after one breaks a sandbox limit', async () => {
+        const deep = GUEST.replace("['a', 'bad', 'c']", "['a', 'deep', 'c']").replace(
+            "if (id === 'bad') throw new Error('malformed');",
+            "if (id === 'deep') { const down = n => down(n + 1) + 1; down(0); }",
+        );
+        const { result, events } = await run({ code: deep });
+        expect(result).toEqual({ built: 2, upToDate: 0, failed: 1, cancelled: false });
+        expect(events.find(e => e.kind === 'failed')).toMatchObject({
+            id: 'deep',
+            error: expect.stringMatching(/maximum call stack/i),
+        });
+    });
+
+    it('stops between assets when cancelled, still writing the indexes', async () => {
+        const { result, out } = await run({ cancelAfter: 1 });
+        expect(result).toEqual({ built: 1, upToDate: 0, failed: 0, cancelled: true });
+        expect(fs.existsSync(path.join(out, 'assets-manifest.json'))).toBe(true);
+    });
+
+    it('gives the guest no paths and refuses reads past a file or over the limit', async () => {
+        const code = GUEST.replace(
+            'new Uint8Array(__gsAssetsHost.inputRead(files[0].handle, 0, 1))[0]',
+            "(() => { try { __gsAssetsHost.inputRead(files[0].handle, 2, 5); return 'read'; } catch (e) { return 'refused ' + JSON.stringify(Object.keys(files[0])); } })()",
+        );
+        const { events } = await run({ code });
+        expect(events[0]).toMatchObject({
+            notes: ['first byte refused ["handle","name","size"], picked files'],
+        });
+    });
+
+    it('skips what an earlier run built from the same code and inputs, keeping its outputs', async () => {
+        const first = await run();
+        const again = await run({ dir: first.dir });
+        /* "bad" failed last time, so it's tried again; what's up to date is reported first, as
+         * soon as the stamps are read, then the builds (which may run on several threads) */
+        expect(again.result).toEqual({ built: 0, upToDate: 2, failed: 1, cancelled: false });
+        expect(again.events.map(e => e.kind)).toEqual([
+            'listed',
+            'upToDate',
+            'upToDate',
+            'started',
+            'failed',
+        ]);
+        expect(
+            JSON.parse(fs.readFileSync(path.join(again.out, 'assets-manifest.json'), 'utf8')).navs,
+        ).toEqual(['a', 'c']);
+    });
+
+    it('rebuilds everything when an input file or the plugin code changes', async () => {
+        const first = await run();
+        expect((await run({ dir: first.dir, input: [43, 1, 2] })).result.built).toBe(2);
+        expect(
+            (await run({ dir: first.dir, input: [43, 1, 2], code: `${GUEST}\n` })).result.built,
+        ).toBe(2);
+        expect(
+            (await run({ dir: first.dir, input: [43, 1, 2], code: `${GUEST}\n` })).result.upToDate,
+        ).toBe(2);
+    });
+
+    it('finishes what a cancelled run left', async () => {
+        const first = await run({ cancelAfter: 1 });
+        expect((await run({ dir: first.dir })).result).toEqual({
+            built: 1,
+            upToDate: 1,
+            failed: 1,
+            cancelled: false,
+        });
+    });
+
+    /* Review fixes: a stamp is only good while its files are there, and for the same core. */
+    it('rebuilds an asset whose files were deleted, or after a core upgrade', async () => {
+        const first = await run();
+        fs.rmSync(path.join(first.out, 'navs', 'a.json'));
+        expect((await run({ dir: first.dir })).result).toMatchObject({ built: 1, upToDate: 1 });
+        fs.rmSync(path.join(first.out, 'assets-manifest.json'));
+        expect((await run({ dir: first.dir })).result).toMatchObject({ built: 2, upToDate: 0 });
+        expect((await run({ dir: first.dir, coreVersion: 'next' })).result).toMatchObject({
+            built: 2,
+        });
+    });
+
+    /* Review fixes: a skipped asset relied on the earlier index to stay listed, and entries were
+     * never removed. Each stamp now carries its asset's entries; a complete run lists exactly the
+     * plugin's current assets. */
+    describe('the asset index', () => {
+        const navs = (out: string): unknown =>
+            JSON.parse(fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8')).navs;
+        const listing = (ids: string[]) => GUEST.replace("['a', 'bad', 'c']", JSON.stringify(ids));
+
+        it('keeps up-to-date assets listed when another tool overwrote the index', async () => {
+            const first = await run();
+            fs.writeFileSync(path.join(first.out, 'assets-manifest.json'), '{}');
+            const again = await run({ dir: first.dir });
+            expect(again.result).toMatchObject({ upToDate: 2 });
+            expect(navs(again.out)).toEqual(['a', 'c']);
+        });
+
+        it("keeps a failed asset's last good build listed", async () => {
+            const allGood = GUEST.replace("if (id === 'bad') throw new Error('malformed');", '');
+            const first = await run({ code: allGood });
+            expect(navs(first.out)).toEqual(['a', 'bad', 'c']);
+            const again = await run({ dir: first.dir });
+            expect(again.result).toMatchObject({ built: 2, failed: 1 });
+            expect(navs(again.out)).toEqual(['a', 'bad', 'c']);
+        });
+
+        /* Review fix: after the stamps upgrade nothing recorded the entries, so a complete run
+         * dropped a good asset that happened to fail. */
+        it("keeps the earlier index on a run with older stamps, where entries aren't known", async () => {
+            const allGood = GUEST.replace("if (id === 'bad') throw new Error('malformed');", '');
+            const first = await run({ code: allGood });
+            fs.writeFileSync(
+                path.join(first.out, '.extract-stamps.json'),
+                '{"schemaVersion":2,"assets":{}}',
+            );
+            const again = await run({ dir: first.dir });
+            expect(again.result).toMatchObject({ failed: 1 });
+            expect(navs(again.out)).toEqual(['a', 'bad', 'c']);
+        });
+
+        it('drops an asset the plugin no longer lists', async () => {
+            const first = await run();
+            const again = await run({ dir: first.dir, code: listing(['a']) });
+            expect(navs(again.out)).toEqual(['a']);
+        });
+    });
+
+    it('treats stamps from an earlier version as none', async () => {
+        const first = await run();
+        fs.writeFileSync(
+            path.join(first.out, '.extract-stamps.json'),
+            '{"schemaVersion":1,"assets":{"a":"k"}}',
+        );
+        expect((await run({ dir: first.dir })).result).toMatchObject({ built: 2, upToDate: 0 });
+    });
+});

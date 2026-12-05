@@ -1,0 +1,19 @@
+{
+  "extends": "./tsconfig.strict.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "noEmit": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node"]
+  },
+  "include": [
+    "tests/**/*.ts",
+    "games/**/*.ts",
+    "games/**/*.tsx",
+    "tools/**/*.ts",
+    "vitest.config.ts",
+    "eslint.config.mjs"
+  ]
+}

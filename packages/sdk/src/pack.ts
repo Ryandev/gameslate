@@ -1,0 +1,64 @@
+import { z } from 'zod';
+import { CatalogueSchema } from './catalogue.js';
+import type { GameState } from './types.js';
+import type { PackViews, StatusStripView, TimelineView } from './views.js';
+
+/**
+ * A pack's data: everything the web app needs about one game that doesn't depend on the live
+ * state. The daemon serves it (`/api/packs/<gameId>`); shared code never branches on `id`.
+ */
+export const PackDataSchema = z.object({
+    id: z.string(),
+    title: z.string(),
+    catalogue: CatalogueSchema,
+    /** Scale of the game's world coordinates, for distances shown to the player and the AI. */
+    world: z.object({
+        unitsPerMeter: z.number().positive(),
+        /** true when +Z points north (Doom); otherwise +Z points south (the Zelda ports). */
+        northIsPositiveZ: z.boolean().optional(),
+    }),
+    /** Panels the game leaves out because they wouldn't help its player. */
+    panels: z
+        .object({
+            /** false: play has no space to map (a single-screen puzzle); the map panel isn't offered */
+            map: z.boolean().optional(),
+        })
+        .optional(),
+});
+export type PackData = z.infer<typeof PackDataSchema>;
+
+/**
+ * Everything about one game, as a plugin exports it (games/<id>/pack.ts): its data, plus code the
+ * daemon runs over the live state to produce `PackViews`.
+ */
+export interface GamePack extends PackData {
+    /** Facts about the live state for the AI prompt (plain sentences/phrases). */
+    describeState?: (state: GameState) => string[];
+    /** Optional UI extras that don't fit the generic catalogue (rendered by generic widgets). */
+    ui?: PackUi;
+}
+
+export interface PackUi {
+    statusStrip?: (state: GameState) => StatusStripView | null;
+    timelines?: (state: GameState) => TimelineView[];
+}
+
+/** The data part of a pack, without its code. */
+export function packToData(pack: GamePack): PackData {
+    return {
+        id: pack.id,
+        title: pack.title,
+        catalogue: pack.catalogue,
+        world: pack.world,
+        ...(pack.panels ? { panels: pack.panels } : {}),
+    };
+}
+
+/** Runs a pack's code over the live state. */
+export function packViewsFor(pack: GamePack, state: GameState): PackViews {
+    return {
+        facts: pack.describeState?.(state) ?? [],
+        statusStrip: pack.ui?.statusStrip?.(state) ?? null,
+        timelines: pack.ui?.timelines?.(state) ?? [],
+    };
+}

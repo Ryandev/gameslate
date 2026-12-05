@@ -1,0 +1,19 @@
+{
+  "//": "Preset plugins built in their own repositories: yarn build fetches each release, checks its sha256 and unpacks it into dist/plugins/<id>/.",
+  "plugins": [
+    {
+      "id": "idtech1",
+      "repo": "Ryandev/gameslate-idtech1",
+      "version": "0.1.1",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.1.1/idtech1-0.1.1.zip",
+      "sha256": "10ed0f7614d6ab51b32440922e83e6d58ef84bcf333b9273fee6fcc186b686ed"
+    },
+    {
+      "id": "n64",
+      "repo": "Ryandev/gameslate-n64",
+      "version": "0.41.0",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.41.0/n64-0.41.0.zip",
+      "sha256": "b38b33260544e48bb2c942778478589fdcc543bb247e55bd66d312478e363025"
+    }
+  ]
+}

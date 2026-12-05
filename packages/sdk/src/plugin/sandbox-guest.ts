@@ -1,0 +1,192 @@
+import {
+    Bytes,
+    SandboxInputFilesSchema,
+    SandboxMemoryInfoSchema,
+    packToData,
+    packViewsFor,
+    type GamePack,
+    type GameState,
+    type AssetOutput,
+    type AssetOutputWire,
+    type InputFile,
+    type SandboxAssetsGuestApi,
+    type SandboxAssetsHostApi,
+    type SandboxDescription,
+    type SandboxGuestApi,
+    type SandboxHostApi,
+    type SandboxMemoryInfo,
+} from '../index.js';
+import type {
+    AssetExtractor,
+    GameMemory,
+    GamePlugin,
+    PluginAssetsModule,
+    PluginModule,
+    PluginSession,
+} from './contract.js';
+
+/*
+ * The guest side of the plugin sandbox: runs inside QuickJS with the plugin's own code, and is the
+ * only thing the core calls. It turns the core's memory-read capability into a GameMemory, and the
+ * plugin's sessions, states and views into JSON (docs/plugin-architecture.md § The sandbox).
+ */
+
+declare global {
+    var __gs: SandboxGuestApi | undefined;
+    var __gsHost: SandboxHostApi | undefined;
+    var __gsAssets: SandboxAssetsGuestApi | undefined;
+    var __gsAssetsHost: SandboxAssetsHostApi | undefined;
+}
+
+function memoryFor(host: SandboxHostApi, handle: number, info: SandboxMemoryInfo): GameMemory {
+    return {
+        buildId: info.buildId,
+        commandLine: info.commandLine,
+        moduleBase: BigInt(info.moduleBase),
+        read: (address, byteLength) => {
+            const buf = host.read(handle, address.toString(), byteLength);
+            return buf ? new Bytes(new Uint8Array(buf)) : null;
+        },
+        isValidRange: (address, byteLength) =>
+            host.isValidRange(handle, address.toString(), byteLength),
+        resolveSymbol: name => {
+            const at = host.resolveSymbol(handle, name);
+            return at === null ? null : BigInt(at);
+        },
+        refreshMappings: () => host.refreshMappings(handle),
+        scan: signature => {
+            const at = host.scan(handle, JSON.stringify(signature));
+            return at === null ? null : BigInt(at);
+        },
+        log: message => {
+            host.log?.(handle, message);
+        },
+    };
+}
+
+function describe(plugin: PluginModule): SandboxDescription {
+    return {
+        id: plugin.id,
+        packs: plugin.packs.map(packToData),
+        sources: plugin.sources.map(s => ({
+            gameId: s.gameId,
+            stateSchemaVersion: s.stateSchemaVersion,
+            capabilities: [...s.capabilities],
+            supportedBuildIds: [...s.supportedBuildIds],
+            executableHints: [...s.executableHints],
+            ...(s.wrapperMayOmitStats ? { wrapperMayOmitStats: [...s.wrapperMayOmitStats] } : {}),
+            ...(s.unsupportedExecutables
+                ? { unsupportedExecutables: [...s.unsupportedExecutables] }
+                : {}),
+        })),
+    };
+}
+
+/* A state the core validated before handing it in. Re-checking it with zod here cost ~4 ms per
+ * call in the interpreter (most of a views call), so the guard only narrows its type. */
+function isStateShaped(value: unknown): value is GameState {
+    return typeof value === 'object' && value !== null && 'phase' in value && 'locationId' in value;
+}
+
+function trustedState(json: string): GameState {
+    const value: unknown = JSON.parse(json);
+    if (!isStateShaped(value)) throw new Error('the core sent no game state');
+    return value;
+}
+
+function find<T>(list: readonly T[], match: (t: T) => boolean, what: string): T {
+    const found = list.find(match);
+    if (!found) throw new Error(`no ${what}`);
+    return found;
+}
+
+/** Makes `plugin` callable by the core. A plugin bundle's entry calls this once. */
+export function exposeToHost(plugin: PluginModule): void {
+    const sessions = new Map<number, PluginSession>();
+    /* One game can have a source per kind of build (Ocarina of Time on PC and in an N64
+     * emulator): the one that verified this build. No other: its offsets would be guesses. */
+    const source = (gameId: string, buildId: string | null): GamePlugin =>
+        find(
+            plugin.sources,
+            s => s.gameId === gameId && buildId !== null && s.supportedBuildIds.has(buildId),
+            `source for ${gameId} that verified build ${buildId ?? '(none)'}`,
+        );
+    const pack = (gameId: string): GamePack =>
+        find(plugin.packs, p => p.id === gameId, `pack for ${gameId}`);
+    globalThis.__gs = {
+        describe: () => JSON.stringify(describe(plugin)),
+        createSession: (gameId, handle, memoryInfo) => {
+            const host = globalThis.__gsHost;
+            if (!host) throw new Error('the core gave no memory capability');
+            const info = SandboxMemoryInfoSchema.parse(JSON.parse(memoryInfo));
+            const session = source(gameId, info.buildId).createSession(
+                memoryFor(host, handle, info),
+            );
+            if (session) sessions.set(handle, session);
+            return session !== null;
+        },
+        poll: handle => {
+            const state = sessions.get(handle)?.poll() ?? null;
+            return state === null ? null : JSON.stringify(state);
+        },
+        closeSession: handle => {
+            sessions.get(handle)?.close();
+            sessions.delete(handle);
+        },
+        views: (gameId, state) => JSON.stringify(packViewsFor(pack(gameId), trustedState(state))),
+    };
+}
+
+/* the asset capabilities, which the core installs only in an asset sandbox */
+function assetsHost(): SandboxAssetsHostApi {
+    const host = globalThis.__gsAssetsHost;
+    if (!host) throw new Error('the core gave no input capability');
+    return host;
+}
+
+function inputFiles(host: SandboxAssetsHostApi, json: string): InputFile[] {
+    const files = SandboxInputFilesSchema.parse(JSON.parse(json));
+    return files.map(f => ({
+        name: f.name,
+        size: f.size,
+        read: (offset, length) => new Uint8Array(host.inputRead(f.handle, offset, length)),
+    }));
+}
+
+/* an exact-size copy, so only the output's own bytes cross */
+const bufferOf = (data: Uint8Array): ArrayBuffer => data.slice().buffer;
+
+function toWire(host: SandboxAssetsHostApi, out: AssetOutput): AssetOutputWire {
+    if (out.kind === 'mesh') return { ...out, data: host.emitBinary(bufferOf(out.data)) };
+    if (out.kind === 'image') return { ...out, pixels: host.emitBinary(bufferOf(out.pixels)) };
+    return out;
+}
+
+/** Makes a plugin's asset extractors callable by the core. An asset bundle's entry calls this. */
+export function exposeAssetsToHost(plugin: PluginAssetsModule): void {
+    const running = new Map<string, AssetExtractor>();
+    const extractor = (gameId: string): AssetExtractor => {
+        const existing = running.get(gameId);
+        if (existing) return existing;
+        const make = plugin.extractors.get(gameId);
+        if (!make) throw new Error(`no extractor for ${gameId}`);
+        const made = make();
+        running.set(gameId, made);
+        return made;
+    };
+    globalThis.__gsAssets = {
+        games: () => [...plugin.extractors.keys()],
+        listAssets: (gameId, inputs, pick) =>
+            JSON.stringify(
+                extractor(gameId).listAssets(
+                    inputFiles(assetsHost(), inputs),
+                    pick === 'folder' ? 'folder' : 'files',
+                ),
+            ),
+        buildAsset: (gameId, id, inputs) => {
+            const host = assetsHost();
+            const outputs = extractor(gameId).buildAsset(id, inputFiles(host, inputs));
+            return JSON.stringify(outputs.map(o => toWire(host, o)));
+        },
+    };
+}

@@ -1,0 +1,65 @@
+import type { GamePack } from '@gameslate/sdk';
+import type { GamePlugin, PluginModule } from '@gameslate/sdk/plugin';
+
+/*
+ * A starting point. A plugin only decodes: the core attaches to the game's process (matched by
+ * build id), hands this code its memory, and validates every state it returns.
+ */
+
+const GAME_ID = '{{id}}-game';
+
+const pack: GamePack = {
+    id: GAME_ID,
+    title: '{{name}}',
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: [],
+        counters: [{ id: 'health', label: 'Health', icon: 'heart' }],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+    },
+    describeState: state => [`${state.counters?.health ?? '?'} health`],
+};
+
+/* Where the game keeps the player's health: replace with offsets verified against the game. */
+const HEALTH_SYMBOL = 'player_health';
+
+const source: GamePlugin = {
+    gameId: GAME_ID,
+    stateSchemaVersion: 2,
+    capabilities: ['stats'],
+    /* the exact builds these reads were verified against (ELF/PE build id → label) */
+    supportedBuildIds: new Map([
+        ['0000000000000000000000000000000000000000', { region: 'example' }],
+    ]),
+    executableHints: ['{{id}}'],
+    createSession: memory => {
+        const at = memory.resolveSymbol(HEALTH_SYMBOL);
+        if (at === null) return null;
+        return {
+            poll: () => {
+                const health = memory.read(at, 4)?.readInt32LE(0);
+                if (health === undefined) return null;
+                return {
+                    phase: 'in_stage',
+                    provenance: { source: 'ram', asOf: Date.now() },
+                    locationId: 'unknown',
+                    position: null,
+                    inventory: [],
+                    objectives: {},
+                    flags: {},
+                    counters: { health },
+                };
+            },
+            close: () => {},
+        };
+    },
+};
+
+const plugin: PluginModule = { id: '{{id}}', packs: [pack], sources: [source] };
+export default plugin;

@@ -1,0 +1,71 @@
+import { useMemo } from 'react';
+import type { GameManifest, GameState } from '@gameslate/sdk';
+import { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
+
+/** What the manifest says about where the player is: the location, its objectives and labels.
+ * `packTitle` names the game when it has no registry entry yet. */
+export function useLocationInfo(
+    manifest: GameManifest | null,
+    gameState: GameState | null,
+    packTitle?: string,
+) {
+    const locationId = gameState?.locationId;
+    const difficulty = gameState?.difficulty;
+    const locMeta =
+        manifest && locationId !== undefined ? manifest.locations[locationId] : undefined;
+
+    const activeObjectives = useMemo(
+        () =>
+            manifest && locationId !== undefined
+                ? getActiveObjectivesForDifficulty(manifest, locationId, difficulty)
+                : [],
+        [manifest, locationId, difficulty],
+    );
+    const activeObjectiveIds = useMemo(
+        () => new Set(activeObjectives.map(o => o.id)),
+        [activeObjectives],
+    );
+    /** Objectives with a pin on this map (they can be spotlighted there). */
+    const pinnableObjectiveIds = useMemo(() => {
+        const ids = new Set<string>();
+        for (const layer of locMeta?.map?.layers ?? []) {
+            for (const lm of layer.landmarks) {
+                if (lm.kind !== 'calibration' && lm.requiresObjective)
+                    ids.add(lm.requiresObjective);
+            }
+        }
+        return ids;
+    }, [locMeta]);
+    const diffRanks = useMemo(
+        () =>
+            manifest?.difficulties
+                ? Object.fromEntries(
+                      Object.entries(manifest.difficulties).map(([k, v]) => [k, v.rank]),
+                  )
+                : undefined,
+        [manifest],
+    );
+
+    const locationTitle = locMeta?.name ?? manifest?.title ?? packTitle ?? 'GameSlate';
+    /** Age, difficulty or act: whichever the game has, for panel subtitles. */
+    const contextLabel = useMemo(() => {
+        if (!gameState) return '';
+        if (gameState.flags?.is_adult === true) return 'Adult';
+        if (gameState.flags?.is_adult === false) return 'Child';
+        const diff = gameState.difficulty
+            ? manifest?.difficulties?.[gameState.difficulty]
+            : undefined;
+        if (diff) return diff.label;
+        return locMeta?.act ?? '';
+    }, [gameState, manifest, locMeta]);
+
+    return {
+        locMeta,
+        activeObjectives,
+        activeObjectiveIds,
+        pinnableObjectiveIds,
+        diffRanks,
+        locationTitle,
+        contextLabel,
+    };
+}

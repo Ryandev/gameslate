@@ -1,0 +1,258 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isMainThread, workerData } from 'node:worker_threads';
+import { parseExtractArgs, runExtractJob } from './assets/extract-cli.js';
+import { isAssetBuilderWorker, runAssetBuilderWorker } from './assets/builder-worker.js';
+import { isAssetJobWorker, runAssetJobWorker } from './assets/job-worker.js';
+import type { AssetJob } from './assets/job.js';
+import { DirectAttach, DIRECT_POLL_MS } from './direct-attach.js';
+import { runDrive } from './drive/drive.js';
+import { runLaunchWrapper } from './launch-wrapper.js';
+import { PackCatalog } from './pack-views.js';
+import { offeredInputs, PluginControl, registryInputsFor } from './plugin-control.js';
+import { PluginSettings } from './plugin-settings.js';
+import { loadPlugins, type LoadedPlugins } from './plugin-loader.js';
+import { GameSlateDaemon, loadOrCreateDaemonConfig } from './server.js';
+
+declare const __GAMESLATE_VERSION__: string | undefined;
+/* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
+const CORE_VERSION = typeof __GAMESLATE_VERSION__ === 'string' ? __GAMESLATE_VERSION__ : 'dev';
+
+function defaultPaths() {
+    const uid = process.getuid ? process.getuid() : 1000;
+    const runtimeDir = process.env.XDG_RUNTIME_DIR ?? `/run/user/${uid}`;
+    const configDir = path.join(os.homedir(), '.config', 'gameslate');
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    // Outside the systemd unit (e.g. `gameslate extract-assets` run by hand) the env vars are unset:
+    // prefer a source checkout (packages/daemon/dist, or the dist/gameslate.mjs bundle), else the
+    // installed ~/.local/share/gameslate layout.
+    const installRoot = path.join(os.homedir(), '.local', 'share', 'gameslate');
+    const firstExisting = (...cands: string[]) => cands.find(c => fs.existsSync(c)) ?? cands[0];
+    const webDistDir =
+        process.env.GAMESLATE_WEB_DIR ??
+        firstExisting(
+            path.resolve(here, '../../web/dist'),
+            path.resolve(here, '../packages/web/dist'),
+            path.join(installRoot, 'web'),
+        );
+    const registryDir =
+        process.env.GAMESLATE_REGISTRY_DIR ??
+        firstExisting(
+            path.resolve(here, '../../../../gameslate-registry'),
+            path.resolve(here, '../../gameslate-registry'),
+            path.join(installRoot, 'registry'),
+        );
+    /* presets built with the core, then the player's own installs (later folders win) */
+    const pluginDirs = [
+        path.resolve(here, 'plugins'),
+        path.resolve(here, '../../../dist/plugins'),
+        path.join(installRoot, 'plugins'),
+        ...(process.env.GAMESLATE_PLUGINS_DIR ? [process.env.GAMESLATE_PLUGINS_DIR] : []),
+    ].filter((d, i, all) => all.indexOf(d) === i);
+    const localAssetsDir =
+        process.env.GAMESLATE_LOCAL_ASSETS_DIR ??
+        path.join(os.homedir(), '.local', 'share', 'gameslate', 'local-assets');
+    return {
+        port: Number(process.env.GAMESLATE_PORT ?? 4310),
+        configDir,
+        ipcSocketPath: process.env.GAMESLATE_SOCK ?? path.join(runtimeDir, 'gameslate.sock'),
+        webDistDir,
+        registryDir,
+        localAssetsDir,
+        pluginDirs,
+    };
+}
+
+/* a game by its id, or by an alias its plugin's manifest gives it (`oot`) */
+function resolveGame(plugins: LoadedPlugins, name: string) {
+    for (const { manifest } of plugins.plugins) {
+        const game = manifest.games.find(g => g.id === name || g.aliases?.includes(name));
+        if (game) return game;
+    }
+    return null;
+}
+
+type ExtractGame = NonNullable<ReturnType<typeof resolveGame>>;
+
+/* The job's inputs: the files or folder given, else the folder the plugin offers; or why not. */
+function extractInputs(
+    game: ExtractGame,
+    args: readonly string[],
+): (Pick<AssetJob, 'inputs' | 'inputRoot' | 'pick'> & { outDir?: string }) | string {
+    const subfolders = game.inputs.flatMap(i => i.subfolders ?? []);
+    const given = args.length ? parseExtractArgs(args, subfolders) : null;
+    if (typeof given === 'string') return given;
+    if (given?.inputs.length) return given;
+    const offered = offeredInputs(game);
+    if (!offered)
+        return `None of the folders the plugin offers for ${game.id} exist; give --input-dir.`;
+    return {
+        inputs: offered.inputs,
+        inputRoot: offered.dir,
+        pick: 'folder',
+        outDir: given?.outDir,
+    };
+}
+
+/* The game's after-assets step, when it has one: the exit code. */
+async function runAfterAssets(plugins: LoadedPlugins, gameId: string, outDir: string) {
+    const after = plugins.afterAssets.get(gameId);
+    if (!after) return 0;
+    try {
+        await after({ outDir });
+        return 0;
+    } catch (e) {
+        console.error(`after-assets step failed: ${e instanceof Error ? e.message : String(e)}`);
+        return 1;
+    }
+}
+
+/**
+ * `gameslate extract-assets <id|alias> [--input <file> ... | --input-dir <folder>] [--out-dir]`:
+ * a sandboxed extraction job, then the game's after-assets step. Without files, the folder its
+ * plugin offers (as the cog does). Returns the exit code.
+ */
+async function runExtractAssets(
+    args: readonly string[],
+    paths: ReturnType<typeof defaultPaths>,
+    plugins: LoadedPlugins,
+): Promise<number> {
+    const game = resolveGame(plugins, args[1] ?? '');
+    const assets = game ? plugins.assets.get(game.id) : undefined;
+    if (!game || !assets) {
+        console.error(`No plugin builds assets for "${args[1] ?? ''}".`);
+        return 1;
+    }
+    const inputs = extractInputs(game, args.slice(2));
+    if (typeof inputs === 'string') {
+        console.error(inputs);
+        return 1;
+    }
+    const { outDir = path.join(paths.localAssetsDir, game.id), ...from } = inputs;
+    const code = await runExtractJob(fileURLToPath(import.meta.url), {
+        coreVersion: CORE_VERSION,
+        pluginId: assets.pluginId,
+        gameId: game.id,
+        code: assets.code,
+        ...from,
+        namedInputs: registryInputsFor(paths.registryDir, game.id),
+        outDir,
+    });
+    return code === 0 ? runAfterAssets(plugins, game.id, outDir) : code;
+}
+
+/** The cog's plugin switches and jobs, over the player's saved settings. */
+function pluginControl(
+    paths: ReturnType<typeof defaultPaths>,
+    plugins: LoadedPlugins,
+    hooks: Pick<
+        ConstructorParameters<typeof PluginControl>[0],
+        'onLiveSources' | 'onAssetsUpdated'
+    >,
+): PluginControl {
+    return new PluginControl({
+        loaded: plugins,
+        settings: new PluginSettings(paths.configDir),
+        coreVersion: CORE_VERSION,
+        entryFile: fileURLToPath(import.meta.url),
+        localAssetsDir: paths.localAssetsDir,
+        registryDir: paths.registryDir,
+        log: line => console.error(line),
+        ...hooks,
+    });
+}
+
+async function main() {
+    const paths = defaultPaths();
+    const args = process.argv.slice(2);
+    const sub = args[0] ?? 'daemon';
+    if (sub === 'drive') process.exit(await runDrive(args.slice(1)));
+    const plugins = await loadPlugins(paths.pluginDirs, {
+        coreVersion: CORE_VERSION,
+        log: line => console.error(line),
+    });
+
+    if (sub === 'run') {
+        const sep = args.indexOf('--');
+        const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
+        const control = pluginControl(paths, plugins, {
+            onLiveSources: () => {},
+            onAssetsUpdated: () => {},
+        });
+        const code = await runLaunchWrapper(cmdArgs, paths.ipcSocketPath, control.liveSources());
+        process.exit(code);
+    }
+
+    if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
+
+    const { config, ipChangedFrom } = loadOrCreateDaemonConfig(paths.configDir);
+    const optToken = process.env.GAMESLATE_REQUIRE_TOKEN === '1' ? config.pairingToken : null;
+
+    if (sub === 'pair' || sub === 'status') {
+        const daemon = new GameSlateDaemon(paths, optToken);
+        const urls = daemon.getPairingUrls();
+        console.log('GameSlate LAN URLs:');
+        console.log(`  LAN IP (recommended): ${urls.lanUrl ?? urls.mdnsUrl}`);
+        console.log(`  mDNS alias:           ${urls.mdnsUrl}`);
+        return;
+    }
+
+    const daemon = new GameSlateDaemon(paths, optToken);
+    if (ipChangedFrom) {
+        console.warn(
+            `[WARN] Host LAN IP changed from ${ipChangedFrom} to ${config.lastKnownIp}! ` +
+                `Assign a router DHCP reservation or use the .local mDNS URL so browser storage stays on one origin.`,
+        );
+    }
+
+    daemon.setPacks(new PackCatalog(plugins.packs));
+    await daemon.start();
+    const urls = daemon.getPairingUrls();
+    console.log(`GameSlate daemon listening on port ${paths.port}`);
+    console.log(`  Pair phone: ${urls.lanUrl ?? urls.mdnsUrl}`);
+    console.log(`  mDNS alias: ${urls.mdnsUrl}`);
+    console.log(
+        `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
+    );
+
+    const direct: DirectAttach = new DirectAttach(daemon, [], line => console.log(line));
+    const control = pluginControl(paths, plugins, {
+        onLiveSources: sources => direct.setPlugins(sources),
+        onAssetsUpdated: gameId => daemon.announceAssetsUpdated(gameId),
+    });
+    direct.setPlugins(control.liveSources());
+    daemon.setPluginControl(control);
+    /* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and nothing reads a game directly
+     * (demo runs mustn't touch the machine's real games, such as an emulator left open) */
+    const directAttach = process.env.GAMESLATE_DIRECT_ATTACH !== '0';
+    if (directAttach) {
+        daemon.setBridgeStateEnricher((gameId, state) => direct.enrich(gameId, state));
+    }
+    const directPollTimer = directAttach
+        ? setInterval(() => direct.pollTick(), DIRECT_POLL_MS)
+        : undefined;
+
+    const shutdown = async () => {
+        clearInterval(directPollTimer);
+        direct.close(false);
+        await daemon.stop();
+        process.exit(0);
+    };
+    process.on('SIGINT', () => void shutdown());
+    process.on('SIGTERM', () => void shutdown());
+}
+
+/* the same file runs extraction jobs and their builder threads (assets/job-worker.ts, builder-worker.ts) */
+const job: unknown = isMainThread ? undefined : workerData;
+if (isAssetJobWorker(job)) {
+    void runAssetJobWorker(job);
+} else if (isAssetBuilderWorker(job)) {
+    void runAssetBuilderWorker(job);
+} else {
+    main().catch(err => {
+        console.error('Fatal GameSlate error:', err);
+        process.exit(1);
+    });
+}

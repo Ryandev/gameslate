@@ -1,0 +1,100 @@
+import { z } from 'zod';
+import { STORAGE_KEYS } from './appConfig.js';
+
+/*
+ * A page opened by IP address (a QR code, a typed address) stops working when the router hands
+ * the machine a new one. The app offers, once per origin, to move to the machine's .local name.
+ * Origins don't share localStorage, so the device's settings travel in the new URL's fragment
+ * (never sent to the server) and are stored, then stripped, on arrival.
+ */
+
+/** Set once the player has answered the offer, either way: it is never shown again here. */
+export const ASKED_KEY = 'gameslate.hostnameAsked';
+
+/* Settings that move with the player. Not the caches (last state) or the pins: the daemon keeps
+ * those and sends them on connect. */
+const CARRIED_KEYS = [
+    STORAGE_KEYS.pairingToken,
+    STORAGE_KEYS.panels,
+    STORAGE_KEYS.activePanel,
+    STORAGE_KEYS.mapOptions,
+    STORAGE_KEYS.inventoryOptions,
+    STORAGE_KEYS.missionsOptions,
+    STORAGE_KEYS.chatOptions,
+    STORAGE_KEYS.llmSettings,
+    STORAGE_KEYS.registryUrl,
+] as const;
+
+/* A name that doesn't resolve can hang until the browser gives up; this is the player's wait. */
+export const PING_TIMEOUT_MS = 4000;
+
+const CARRY_PARAM = 'carry';
+const CarriedSchema = z.record(z.enum(CARRIED_KEYS), z.string());
+const HostNamesSchema = z.object({ names: z.array(z.string().min(1)).min(1) });
+
+type Store = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** A non-loopback IPv4 or IPv6 address: the hosts the offer is for. */
+export function isLanIpHost(hostname: string): boolean {
+    const v4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname);
+    const v6 = hostname.includes(':');
+    const loopback = hostname.startsWith('127.') || hostname === '[::1]';
+    return (v4 || v6) && !loopback;
+}
+
+export function shouldOfferHostname(hostname: string, storage: Pick<Storage, 'getItem'>): boolean {
+    return isLanIpHost(hostname) && storage.getItem(ASKED_KEY) === null;
+}
+
+/** The daemon's names for this machine, best first. */
+export async function fetchHostNames(fetchFn: typeof fetch): Promise<string[]> {
+    const res = await fetchFn('/api/hostnames');
+    if (!res.ok) throw new Error(`/api/hostnames answered ${res.status}`);
+    return HostNamesSchema.parse(await res.json()).names;
+}
+
+/** The first name whose daemon answers from this device, or null when none does. */
+export async function findReachableName(
+    names: readonly string[],
+    origin: (name: string) => string,
+    fetchFn: typeof fetch,
+): Promise<string | null> {
+    for (const name of names) {
+        try {
+            const res = await fetchFn(`${origin(name)}/api/ping`, {
+                cache: 'no-store',
+                signal: AbortSignal.timeout(PING_TIMEOUT_MS),
+            });
+            if (res.ok) return name;
+        } catch {
+            /* Not reachable by this name (no mDNS on this device or network, the network
+             * permission refused, or timed out): the answer is "no", so try the next. */
+        }
+    }
+    return null;
+}
+
+/** `#carry=…` holding the settings this device has saved. */
+export function carryHash(storage: Pick<Storage, 'getItem'>): string {
+    const saved: Record<string, string> = {};
+    for (const key of CARRIED_KEYS) {
+        const value = storage.getItem(key);
+        if (value !== null) saved[key] = value;
+    }
+    return `#${new URLSearchParams({ [CARRY_PARAM]: JSON.stringify(saved) }).toString()}`;
+}
+
+/** Stores the settings a `#carry=…` brought; false when the hash carries none. */
+export function importCarried(hash: string, storage: Store): boolean {
+    const raw = new URLSearchParams(hash.replace(/^#/, '')).get(CARRY_PARAM);
+    if (raw === null) return false;
+    const carried = CarriedSchema.parse(JSON.parse(raw));
+    for (const [key, value] of Object.entries(carried)) storage.setItem(key, value);
+    return true;
+}
+
+/** At startup: stores settings a `#carry=…` brought and takes them out of the address bar. */
+export function applyCarriedSettings(): void {
+    if (!importCarried(window.location.hash, localStorage)) return;
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+}

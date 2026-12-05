@@ -1,0 +1,347 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { AssetOutputWire, ImagePurpose } from '@gameslate/sdk';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { loadWebpEncoder, type WebpEncoder } from './webp.js';
+import { AssetWriter, meshProblem } from './writer.js';
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-writer-'));
+const read = (dir: string, ...p: string[]) => fs.readFileSync(path.join(dir, ...p), 'utf8');
+
+function mesh(vertices: number, magic = 'GS3D'): Uint8Array {
+    const out = new Uint8Array(32 + vertices * 36);
+    out.set([...magic].map(c => c.charCodeAt(0)));
+    const v = new DataView(out.buffer);
+    v.setUint32(4, 1, true);
+    v.setUint32(8, vertices, true);
+    return out;
+}
+
+const floorplan: AssetOutputWire = {
+    kind: 'floorplan',
+    id: 'c.map01',
+    drawing: {
+        width: 10,
+        height: 20,
+        background: '#000000',
+        layers: [{ fill: '#112233', fillRule: 'evenodd', paths: ['M0 0L1 1Z'] }],
+    },
+};
+const landmark = (id: string) => ({ id, label: id, world: [0, 0, 0] as [number, number, number] });
+const location = (svg: string): AssetOutputWire => ({
+    kind: 'location',
+    id: 'c.map01',
+    location: {
+        name: 'Map 1',
+        map: {
+            viewBox: [10, 20],
+            hysteresisMs: 500,
+            layers: [
+                {
+                    id: 'c.map01',
+                    name: 'Map 1',
+                    priority: 1,
+                    rooms: [],
+                    svg,
+                    affine: [1, 0, 0, 0, 1, 0],
+                    headingOffsetDeg: 0,
+                    headingSign: 1,
+                    landmarks: ['a', 'b', 'c'].map(landmark),
+                },
+            ],
+        },
+    },
+});
+
+describe('AssetWriter', () => {
+    it('writes SVG from the drawing, an image as PNG, a mesh beside its atlas, and the indexes', () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game');
+        w.write([{ kind: 'image', id: 'c', width: 1, height: 1, pixels: 0 }], [new Uint8Array(4)]);
+        w.write(
+            [
+                floorplan,
+                location('maps/c.map01.svg'),
+                { kind: 'nav', id: 'c.map01', graph: { schemaVersion: 1, areas: [], links: [] } },
+                { kind: 'mesh', id: 'c.map01', data: 0, atlas: 'c' },
+            ],
+            [mesh(2)],
+        );
+        w.finish({ complete: true });
+        expect(read(dir, 'maps', 'c.map01.svg')).toContain('<g fill="#112233" fill-rule="evenodd"');
+        expect(
+            fs
+                .readFileSync(path.join(dir, 'atlases', 'c.png'))
+                .subarray(1, 4)
+                .toString(),
+        ).toBe('PNG');
+        expect(fs.statSync(path.join(dir, 'meshes', 'c.map01.png')).nlink).toBe(2);
+        expect(JSON.parse(read(dir, 'assets-manifest.json'))).toMatchObject({
+            meshes: ['c.map01'],
+            navs: ['c.map01'],
+            sources: ['game'],
+        });
+        expect(Object.keys(JSON.parse(read(dir, 'manifest.json')).locations as object)).toEqual([
+            'c.map01',
+        ]);
+    });
+
+    const nav = (id: string): AssetOutputWire => ({
+        kind: 'nav',
+        id,
+        graph: { schemaVersion: 1, areas: [], links: [] },
+    });
+
+    it('adds to what an earlier run left when cancelled', () => {
+        const dir = tmp();
+        const first = new AssetWriter(dir, 'game');
+        first.write([nav('a')], []);
+        first.finish({ complete: true });
+        const second = new AssetWriter(dir, 'game');
+        second.write([nav('b')], []);
+        second.finish({ complete: false });
+        expect(JSON.parse(read(dir, 'assets-manifest.json')).navs).toEqual(['a', 'b']);
+    });
+
+    /* Review fix: entries were only ever added, so a renamed or dropped asset stayed listed. */
+    it('lists exactly what a complete run wrote or kept, dropping the rest', () => {
+        const dir = tmp();
+        const first = new AssetWriter(dir, 'game');
+        const a = first.write([nav('a'), floorplan, location('maps/c.map01.svg')], []);
+        first.write([nav('gone')], []);
+        first.finish({ complete: true });
+        expect(a.index).toEqual({
+            entries: [{ list: 'navs', id: 'a' }],
+            locations: ['c.map01'],
+        });
+        const second = new AssetWriter(dir, 'game');
+        second.keep(a.index);
+        second.write([nav('b')], []);
+        second.finish({ complete: true });
+        expect(JSON.parse(read(dir, 'assets-manifest.json')).navs).toEqual(['a', 'b']);
+        const locations: Record<string, unknown> = JSON.parse(read(dir, 'manifest.json')).locations;
+        expect(Object.keys(locations)).toEqual(['c.map01']);
+        const third = new AssetWriter(dir, 'game');
+        third.finish({ complete: true });
+        expect(JSON.parse(read(dir, 'assets-manifest.json')).navs).toEqual([]);
+        expect(JSON.parse(read(dir, 'manifest.json')).locations).toEqual({});
+    });
+
+    it.each<[string, AssetOutputWire[], Uint8Array[], RegExp]>([
+        [
+            'a mesh that is not GS3D',
+            [{ kind: 'mesh', id: 'm', data: 0, atlas: 'c' }],
+            [mesh(1, 'EVIL')],
+            /not GS3D/,
+        ],
+        [
+            'a mesh whose atlas was never built',
+            [{ kind: 'mesh', id: 'm', data: 0, atlas: 'nope' }],
+            [mesh(1)],
+            /atlas nope/,
+        ],
+        [
+            'an image with the wrong number of bytes',
+            [{ kind: 'image', id: 'i', width: 2, height: 2, pixels: 0 }],
+            [new Uint8Array(4)],
+            /2×2/,
+        ],
+        [
+            'a location naming a floorplan it did not build',
+            [location('maps/other.svg')],
+            [],
+            /didn't build/,
+        ],
+        [
+            'output referring to data that was never handed over',
+            [{ kind: 'image', id: 'i', width: 1, height: 1, pixels: 3 }],
+            [],
+            /missing data/,
+        ],
+    ])('refuses %s, writing nothing of that asset', (_what, outputs, binaries, error) => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game');
+        expect(() => w.write([floorplan, ...outputs], binaries)).toThrow(error);
+        expect(fs.existsSync(path.join(dir, 'maps', 'c.map01.svg'))).toBe(false);
+    });
+
+    it('checks GS3D length against the vertex count', () => {
+        expect(meshProblem(mesh(3))).toBeNull();
+        expect(meshProblem(mesh(3).subarray(0, 50))).toMatch(/vertices/);
+    });
+
+    /* Regression: only the opaque count was read, so a mesh with translucent geometry (Zelda's
+     * water) was refused. */
+    it('counts the translucent vertices after the opaque ones', () => {
+        const withWater = new Uint8Array(32 + 5 * 36);
+        withWater.set([...'GS3D'].map(c => c.charCodeAt(0)));
+        const v = new DataView(withWater.buffer);
+        v.setUint32(4, 1, true);
+        v.setUint32(8, 3, true);
+        v.setUint32(12, 2, true);
+        expect(meshProblem(withWater)).toBeNull();
+        expect(meshProblem(withWater.subarray(0, 32 + 3 * 36))).toMatch(/vertices/);
+    });
+});
+
+describe('AssetWriter images by purpose and format', () => {
+    let webp: WebpEncoder;
+    beforeAll(async () => {
+        webp = await loadWebpEncoder();
+    });
+    const pixels = () => [Uint8Array.from({ length: 16 }, (_, i) => i * 16)];
+    const image = (id: string, purpose: ImagePurpose, quality: number | null): AssetOutputWire => ({
+        kind: 'image',
+        id,
+        width: 2,
+        height: 2,
+        pixels: 0,
+        purpose,
+        encoding:
+            quality === null ? { format: 'webp', lossless: true } : { format: 'webp', quality },
+    });
+    const isWebp = (file: string) => {
+        const b = fs.readFileSync(file);
+        return b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP';
+    };
+
+    it('puts each purpose in its folder, encodes WebP, and records the extension', () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game', webp);
+        w.write([image('room', 'map', null)], pixels());
+        w.write([image('sword', 'icon', null)], pixels());
+        w.write([image('deku', 'actor', 88)], pixels());
+        w.write(
+            [
+                image('room3d', 'atlas', 88),
+                { kind: 'mesh', id: 'room3d', data: 1, atlas: 'room3d' },
+            ],
+            [...pixels(), mesh(0)],
+        );
+        w.finish({ complete: true });
+        for (const f of [
+            'maps/room',
+            'icons/sword',
+            'actors/deku',
+            'atlases/room3d',
+            'meshes/room3d',
+        ]) {
+            expect(isWebp(path.join(dir, `${f}.webp`)), f).toBe(true);
+        }
+        expect(JSON.parse(read(dir, 'assets-manifest.json')).imageExt).toBe('webp');
+    });
+
+    it('returns the files each asset lives in, for its up-to-date stamp', () => {
+        const w = new AssetWriter(tmp(), 'game', webp);
+        expect(
+            w.write(
+                [{ kind: 'mesh', id: 'm', data: 1, atlas: 'a' }, image('a', 'atlas', null)],
+                [...pixels(), mesh(0)],
+            ).files,
+        ).toEqual(['assets-manifest.json', 'atlases/a.webp', 'meshes/m.bin', 'meshes/m.webp']);
+        /* a listed image needs the index too: a lost index must rebuild it */
+        expect(w.write([image('sword', 'icon', null)], pixels()).files).toEqual([
+            'assets-manifest.json',
+            'icons/sword.webp',
+        ]);
+    });
+
+    /* Review fixes: these three failed (or half-wrote) before. */
+    it("links a mesh to a WebP atlas an earlier asset built, in the game's format", () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game', webp);
+        w.write([image('c', 'atlas', 88)], pixels());
+        expect(
+            w.write([{ kind: 'mesh', id: 'm', data: 0, atlas: 'c' }], [mesh(0)]).files,
+        ).toContain('meshes/m.webp');
+        expect(isWebp(path.join(dir, 'meshes', 'm.webp'))).toBe(true);
+    });
+
+    it('writes the atlas before the mesh that links to it, and refuses a non-atlas image', () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game', webp);
+        const meshOf = (atlas: string): AssetOutputWire => ({
+            kind: 'mesh',
+            id: atlas,
+            data: 1,
+            atlas,
+        });
+        expect(() =>
+            w.write([meshOf('a'), image('a', 'atlas', null)], [...pixels(), mesh(0)]),
+        ).not.toThrow();
+        expect(() =>
+            w.write([meshOf('i'), image('i', 'icon', null)], [...pixels(), mesh(0)]),
+        ).toThrow(/an icon image/);
+        expect(fs.existsSync(path.join(dir, 'meshes', 'i.bin'))).toBe(false);
+    });
+
+    it("doesn't let an asset that failed set the game's image format", () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game', webp);
+        const broken: AssetOutputWire = { kind: 'mesh', id: 'm', data: 1, atlas: 'x' };
+        expect(() =>
+            w.write([image('x', 'atlas', null), broken], [...pixels(), mesh(0, 'NOPE')]),
+        ).toThrow();
+        const png = { kind: 'image', id: 'p', width: 2, height: 2, pixels: 0 } as const;
+        expect(() => w.write([png], pixels())).not.toThrow();
+        w.finish({ complete: true });
+        expect(JSON.parse(read(dir, 'assets-manifest.json')).imageExt).toBe('png');
+    });
+
+    it("refuses to mix formats in one game, this run's or an earlier one's", () => {
+        const dir = tmp();
+        const png = { kind: 'image', id: 'a', width: 2, height: 2, pixels: 0 } as const;
+        const lossless = { ...png, id: 'b', encoding: { format: 'webp', lossless: true } } as const;
+        const first = new AssetWriter(dir, 'game', webp);
+        first.write([png], pixels());
+        expect(() => first.write([lossless], pixels())).toThrow(/this game's images are png/);
+        first.finish({ complete: true });
+        expect(() => new AssetWriter(dir, 'game', webp).write([lossless], pixels())).toThrow(/png/);
+    });
+
+    /* Regression: the index was rewritten with only meshes and navs, and imageExt png, which
+     * dropped the lists the web app reads and pointed it at files that don't exist. An index
+     * without imageExt but with images means WebP (the web app's default), now written out. */
+    it("keeps an earlier index's lists (the retired Python renderer's) and its implied WebP while incomplete", () => {
+        const dir = tmp();
+        const python = { icons: ['sword'], actors: ['deku'], maps: ['room'], meshes: ['room'] };
+        fs.writeFileSync(path.join(dir, 'assets-manifest.json'), JSON.stringify(python));
+        const idle = new AssetWriter(dir, 'game', webp);
+        idle.finish({ complete: false });
+        expect(JSON.parse(read(dir, 'assets-manifest.json'))).toEqual({
+            ...python,
+            navs: [],
+            sources: ['game'],
+            imageExt: 'webp',
+        });
+
+        const png = {
+            kind: 'image',
+            id: 'a',
+            width: 2,
+            height: 2,
+            pixels: 0,
+            purpose: 'icon',
+        } as const;
+        expect(() => new AssetWriter(dir, 'game', webp).write([png], pixels())).toThrow(/webp/);
+        const w = new AssetWriter(dir, 'game', webp);
+        w.write([{ ...png, id: 'shield', encoding: { format: 'webp', lossless: true } }], pixels());
+        w.finish({ complete: false });
+        const index = JSON.parse(read(dir, 'assets-manifest.json'));
+        expect(index).toMatchObject({ ...python, icons: ['shield', 'sword'], imageExt: 'webp' });
+    });
+
+    it('refuses WebP without an encoder', () => {
+        const w = new AssetWriter(tmp(), 'game');
+        const img = {
+            kind: 'image',
+            id: 'a',
+            width: 2,
+            height: 2,
+            pixels: 0,
+            encoding: { format: 'webp', quality: 80 },
+        } as const;
+        expect(() => w.write([img], pixels())).toThrow(/no WebP encoder/);
+    });
+});

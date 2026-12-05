@@ -1,0 +1,523 @@
+# GameSlate plugins: a trusted core, sandboxed plugins
+
+Status: **proposed** (2026-11-28). Builds on `docs/architecture-v3.md`: a v3 game pack becomes a
+plugin that is installed at runtime instead of compiled in.
+
+## Why
+
+Every game is compiled into the daemon and the web app today (`games/index.ts`, `games/node.ts`).
+Adding one means a new release of everything. Packs can't live in their own repos (for takedown
+isolation, contributors, or per-family CI such as WAD tests on Freedoom), and the user can't add
+a game we didn't ship.
+
+**Goal:** a core (daemon and web app) that the user trusts, and plugins that the user does not have
+to trust. A plugin from any URL must be unable to do more than its declared features need, and
+never more than the core allows.
+
+## Words
+
+| Word | Meaning |
+|---|---|
+| **core** | The daemon and web app: attaching to games, memory reads, the sandbox, storage, UI. The only trusted code. |
+| **plugin** | One or more game packs from one source, e.g. an idTech 1 plugin (Doom, Heretic, Hexen) or a Build plugin (Blood, Duke 3D). Code and data, installed from a manifest URL. |
+| **feature** | Something a plugin offers for a game that the user can switch on or off: a schematic map, generated map assets, live position, inventory tracking, AI hints. |
+| **capability** | A function the core gives the sandbox (`readMemory`, `readInput`, ...). Plugins have no other way to affect the machine. |
+| **asset kind** | A typed asset the core knows how to validate, store and display: `floorplan`, `mesh`, `icon`, `actorToken`, `notes`. Defined in the sdk. |
+
+## Trust model
+
+- **The core is trusted.** It earns that by being open source, with minimal dependencies,
+  reproducible builds, signed releases and a capability interface small enough to audit on one
+  page.
+- **Plugins are not trusted, including ours.** First-party plugins go through exactly the same
+  manifest, sandbox and capabilities as anyone else's. They get no special privileges or code
+  path.
+- **Lint rules are not a security boundary.** They only bind code we write. Neither is Node's `vm`
+  or permission model: Node documents the permission model as a seat belt, not protection
+  against malicious code.
+
+## The plugin manifest
+
+A plugin is installed from a URL to its manifest. The core ships the manifests of our plugins as a
+preset list, hard-coded in the app with their hashes pinned, so a fresh install offers them on
+first boot. The user can remove presets and add any plugin by URL, third-party included, from day
+one.
+
+### What a plugin repo covers
+
+**A plugin repo is the largest unit that shares code.** Name it after that unit:
+
+- an **engine family** when the shared part is a data format: `gameslate-idtech1` (Doom, Doom II,
+  Final Doom, Heretic, Hexen, …: ~80% of the Doom pack is WAD and map handling that any of them
+  reuses);
+- a **port family** when the app is the shared engine: `gameslate-shipofharkinian` (OoT and MM
+  share libultraship and the decomp structures);
+- an **emulator platform**: `gameslate-gamecube`;
+- or a **single game** when nothing else shares its code.
+
+Inside, keep the three layers apart, because they generalise differently:
+
+```
+format/            data format: parsing, floorplans, meshes, route graphs, pins & links, extractor
+games/<game>/      content: catalogue, thing/special tables, campaigns
+ports/<port>/      live state: memory reader + offsets per verified build
+```
+
+The format layer works with the player's files whichever port they run (maps, 3D, routing even
+without live state); a port layer can serve several games (dsda-doom plays Doom, Heretic and
+Hexen), so game identity comes from what the process loaded (the IWAD), not the process, the same
+two-level matching as emulators.
+
+### Hosting on GitHub
+
+Each plugin is its own repo. A plugin can cover an engine family (`gameslate-idtech1`: Doom,
+Doom II, ...), a port family (`gameslate-shipofharkinian`: OoT and MM), an emulator
+(`gameslate-dolphin`: its games), or a single game. The manifest's `games` array covers any of
+these. Releases carry the manifest and artefacts as release assets:
+
+- **Pinned version:** `https://github.com/<owner>/gameslate-idtech1/releases/download/v1.4.0/manifest.json`.
+  Artefact URLs in that manifest point at the same release.
+- **Update channel:** `…/releases/latest/download/manifest.json`. The core checks it, shows what
+  changed (and any new permissions), and installs only with consent.
+- **Hashes, not GitHub, are the guarantee.** A maintainer can replace a release asset, so the
+  core trusts the SHA-256 in the manifest, never the URL alone.
+- The daemon does the fetching, so browser CORS rules don't apply.
+- The repo's GitHub Actions run the plugin's free-fixture tests (Freedoom for idTech 1) and build
+  the release, so artefacts come from CI rather than a developer's machine.
+
+```jsonc
+{
+  "id": "idtech1",
+  "name": "idTech 1 (Doom, Heretic, Hexen)",
+  "version": "1.4.0",
+  "sdkApi": 3,                       // the core refuses plugins built for an API it doesn't speak
+  "publisher": { "name": "GameSlate", "key": "ed25519:…" },   // optional signature: "verified publisher"
+  "artifacts": [
+    { "role": "code", "url": "https://…/idtech1-1.4.0.js", "sha256": "…" },
+    { "role": "data", "url": "https://…/idtech1-data-1.4.0.tar", "sha256": "…" }
+  ],
+  "games": [
+    {
+      "id": "doom",
+      "title": "Doom",
+      "match": { "processes": ["dsda-doom"], "buildIds": ["…"] },
+      "features": [
+        { "id": "map", "label": "Map", "kind": "map.schematic", "default": true, "needs": { "inputs": ["wad"] } },
+        { "id": "map-assets", "label": "Generate map textures", "kind": "assets", "default": false,
+          "needs": { "inputs": ["wad"], "assets": ["floorplan", "mesh"] }, "estimate": "about 40 MB, 1 minute" },
+        { "id": "live", "label": "Live position", "kind": "state.position", "default": true, "needs": { "memory": true } },
+        { "id": "inventory", "label": "Inventory", "kind": "state.inventory", "default": true, "needs": { "memory": true } }
+      ],
+      "inputs": [
+        { "id": "wad", "label": "Your IWAD", "accept": [".wad"], "discover": ["~/.local/share/doom/*.wad"] }
+      ],
+      "downloads": []                // declared, hashed downloads (e.g. SoH's pinned source); fetched by the core
+    }
+  ]
+}
+```
+
+Every artefact URL carries a SHA-256 hash, and the core refuses anything that doesn't match. A plugin
+can't change its code without changing its manifest.
+
+## Features, under the cog
+
+The features a plugin declares are what the user turns on and off, in the Settings panel (the cog),
+per game. It replaces today's scattered toggles (map layers, inventory, NPCs and enemies) with one
+model.
+
+- **Each feature names what it needs** (`needs`): memory reads, which inputs, which asset kinds,
+  which downloads. **Permissions are granted per feature.** A feature that is off grants nothing:
+  with "Generate map textures" off, the extractor never runs and never sees the WAD.
+- **Turning a feature on asks for exactly what it needs**, in plain words: "Read your Doom WAD to
+  draw maps. About 40 MB, 1 minute." Asset features show the size and time estimate, and offer
+  **Generate now**, **Regenerate** and **Delete assets**.
+- **Features degrade honestly.** A schematic map works without generated assets. If an asset
+  feature is off, the map shows what it has and says assets aren't generated, per `fail-loud.md`.
+- **An update that adds needs asks again.** New permissions are never granted silently.
+- **Feature kinds come from a fixed list in the sdk** (`map.schematic`, `assets`,
+  `state.position`, `state.inventory`, `missions`, `reference`, `ai.chips`, ...). The UI knows how
+  to render each kind, so plugins never ship UI code.
+
+## The sandbox
+
+Plugin code is a JavaScript bundle, written in TypeScript against the sdk. It runs in QuickJS
+compiled to WebAssembly (e.g. `quickjs-emscripten`), inside a worker thread.
+
+- **No ambient authority.** The sandbox has no file system, network, clock beyond what the core
+  passes, process access, or `require`. It can only call the capabilities below.
+- **Limits.** Memory cap per instance, an instruction or time budget per call, and the worker is
+  killed if a plugin hangs or exceeds a budget.
+- **One instance per plugin per job** (live decoding, or one extraction run). State lives only as
+  long as the instance.
+- **Heavy work** that is too slow in an interpreter (BSP or mesh building) can be compiled to
+  WebAssembly directly (Rust, AssemblyScript) against the same capabilities. The security model
+  doesn't change.
+
+### Capabilities
+
+This table is the whole attack surface. Every call is logged per plugin, and the user can view the
+log under the cog.
+
+| Capability | Available to | What the core enforces |
+|---|---|---|
+| `readMemory(addr, len)` | Features with `needs.memory` | Only the game process the core attached to, matched by the manifest's process names and build ids. Read-only. Size- and rate-limited. The plugin never sees a process id and never calls ptrace. |
+| `emitState(state)` | Live features | Validated against the `GameState` zod schema. String lengths and array sizes bounded. Invalid state is dropped and logged. |
+| `input.size(h)`, `input.read(h, offset, len)` | Features with `needs.inputs` | Handles exist only for inputs the manifest declares and the user picked or confirmed. Random access by range: no whole-file loads, no paths. |
+| `emitChunk(bytes)` | `buildAsset`, for large results | Write-only into the core-owned buffer for the asset being built. Counted against the asset's quota. |
+| `log(msg)`, `progress(done, total)` | All | Rate-limited, length-limited, shown as text (never HTML). |
+
+There is no network capability. Downloads are declared in the manifest with their hashes, shown to
+the user, fetched and checked by the core, and passed in as inputs.
+
+## Asset extraction
+
+Plugins describe and build assets. The core does all the file handling.
+
+```ts
+interface AssetExtractor {
+    /** What this plugin can build from these inputs: cheap, no heavy parsing. */
+    listAssets(inputs: InputSet): AssetDescriptor[]; // [{ id: 'e1m1', kind: 'floorplan', label: 'Hangar' }, ...]
+    /** Build one asset, returned as data in its kind's sdk schema (not as a file). */
+    buildAsset(id: string, inputs: InputSet): AssetResult;
+}
+```
+
+- **Plugins never write files.** The core picks every name and folder
+  (`~/.local/share/gameslate/local-assets/<plugin>/<game>/`), so there are no paths to gate.
+- **Plugins return data, not file formats.**
+  - A floorplan is geometry (layers, room polygons, affine), and the core writes the SVG. A plugin
+    can't smuggle markup.
+  - An image is raw RGBA pixels plus size, and the core encodes the WebP.
+  - A mesh is vertex and atlas data in the GS3D layout, checked by the core.
+  - Notes and catalogue data are JSON that must match their schema.
+- **The core validates each result** against its kind's schema and quota before storing it.
+- **One asset is one unit of work:**
+  - The UI shows progress ("37 of 120 floorplans") and Cancel stops between assets.
+  - A crashed run resumes where it stopped.
+  - A malformed map fails on its own and the run carries on.
+- **Incremental.** *Done (2026-11-29).* Each built asset is stamped with a key over the plugin's
+  asset code, the game, the input pick, every input file's name and sha256, and the core's output
+  layout version (`packages/daemon/src/assets/stamps.ts`, kept as `.extract-stamps.json` beside
+  the outputs). A rerun skips stamped assets ("Up to date" in the cog), retries failures and
+  finishes a cancelled run. The core can't see which inputs one asset reads, so any changed file
+  rebuilds every asset; finer keys need the plugin to declare per-asset inputs. Inputs over
+  256 MiB are known by size, modification time, inode and change time instead of their hash.
+  Each stamp also records the asset's index entries (2026-11-30). A complete run lists exactly the
+  plugin's current assets: a skipped one is listed from its stamp, and a renamed or dropped one
+  leaves the index. A failed rebuild keeps its last good build listed.
+- **Parallel.** *Done (2026-11-29).* Stale assets are built across up to 4 builder threads, each
+  with its own sandbox and a 10-minute budget per asset. One writer and one stamps file stay on
+  the job's thread. A builder thread that dies leaves the queue, and if all of them die the rest
+  fail instead of waiting. The cog names the assets in progress.
+- **On demand, optionally.** The core can build an asset the first time the UI needs it, so
+  extraction is a convenience rather than a required step.
+- **The instance lives for the whole run.** A plugin can parse an archive directory once in
+  `listAssets` and reuse it in every `buildAsset`.
+- **The same calls run in CI.** Each plugin repo's GitHub Actions feeds in its free fixtures
+  (Freedoom for idTech 1) and compares outputs with golden files. Commercial data and memory
+  offsets still need a real PC.
+
+## The UI and theming
+
+**Plugin code only decodes.** Code runs in the sandbox only where nothing else will do: reading
+game memory into `GameState`, and building assets. Everything else a plugin contributes is data,
+validated against a schema by the core:
+
+- **Catalogue data files:** items, missions, collectibles, pins, reference, AI chips.
+- **Derived views as declarative data where possible.** A status strip is a template over
+  counters ("{counter:clockTime}", progress = counter ÷ max); a timeline is entries with `when`
+  conditions. Today's `statusStrip` / `timelines` / `describeState` functions move to this, or
+  are emitted by the decoder as part of the state.
+- **A theme in the manifest** (below).
+
+**The UI is the core's.** Every game gets the same panels and options MM and OoT have today (map
+with its options, inventory, missions, reference, AI chat, status strip); a game's features decide
+which appear. A plugin can't design screens, add widgets or ship components. New widget kinds are
+core releases.
+
+**Theming: a little, so the app feels like an extension of the game.** Each game in the manifest
+may carry a `theme`:
+
+```jsonc
+"theme": {
+  "palette": { "accent": "#3b7d4f", "panel": "#f1efe4", "ink": "#1f241c" },   // a fixed set of token names
+  "dark": { "accent": "#6fbf86", "panel": "#161a14", "ink": "#e8eee4" },
+  "font": "serif-classic",                         // one of the fonts the core bundles
+  "background": { "url": "https://…/parchment.webp", "sha256": "…" },
+  "titleArt": { "url": "https://…/title.webp", "sha256": "…" },
+  "labels": { "missions": "Quest Log", "reference": "Bombers' Notebook" },
+  "map": { "floor": "#e4dccb", "wall": "#4a4336", "pin": "#3b7d4f" }
+}
+```
+
+How the core keeps this safe:
+
+- **Typed values only, never raw CSS.** Colours are parsed as colours, names come from a fixed
+  token list, and labels are plain text. Free-form CSS could load URLs or hide UI, so it isn't
+  accepted.
+- **Contrast is enforced.** A palette whose text would be unreadable is rejected or corrected.
+- **Images are fetched once, at install, by the core.** Each is checked against its hash, decoded
+  and re-encoded by the core (stripping anything but pixels), size-limited, and served from the
+  core. The browser never loads a plugin URL, so a URL can't change content later or track users.
+- **Fonts come from a set the core bundles.** Font files are a historically risky parser surface,
+  and a short curated list covers the look most games need.
+- **The user can always switch to the generic look** under the cog, per game.
+- **Licensing:** game logos, fonts and title art are copyrighted. A plugin repo may only carry
+  original or licensed art; game art comes from local extraction, like other game data.
+
+## Game state: declared, not assumed
+
+The core assumes no fields. A game's state is open-ended keys and values, and the plugin declares
+them in its manifest: each key's type (`number`, `string`, `boolean`, `vec3`, `list`, `bitset`) and,
+for display, its label, icon and maximum. The core validates every emitted state against that
+declaration.
+
+Core features that need a particular value find it through **roles** the plugin assigns, never
+through fixed field names:
+
+```jsonc
+"state": {
+  "keys": { "scene": "string", "player.pos": "vec3", "player.heading": "number", "rupees": "number" },
+  "roles": { "location": "scene", "position": "player.pos", "heading": "player.heading" }
+}
+```
+
+The map feature needs the `location` and `position` roles; without them the game simply has no
+live marker. Today's typed `GameState` fields (`position`, `locationId`, `inventory`, `phase`)
+become roles in the migration.
+
+### The path there (decided 2026-11-29, for review)
+
+An audit of where the core still assumes one game's state found three things: the deprecated
+`stats` bag (the web reads `health`, `magic`, `smallKeys`, `chestFlags`, `gsFlags*` from it), the
+`variant` field (an enum of Zelda's `vanilla` / `master_quest` / `randomizer`, and hint and
+objective logic checking for `'randomizer'`), and two Zelda-only pin fields (`chestFlag`,
+`gsFlag`) the web decodes from `stats`. The typed fields (`locationId`, `position`, `inventory`,
+`equipped`, `objectives`, `enemies`, `npcs`, `counters`, `flagSets`, `flags`) are already
+game-agnostic and are the core's vocabulary: they stay typed rather than becoming roles, until a
+game doesn't fit them.
+
+1. **Roles on counters, declared variants** (contract 3, additive). *Done (2026-11-29, sdk
+   0.3.5).* A counter may carry a `role` (`health`, `magic`, `armor`, `keys`) and a `format`
+   (`percent`: the value as a share of `max`, or of 1 when there's no max). A catalogue declares
+   its `variants` (`{ id, label, shuffled? }`), and `variant` in the state is a free string.
+   `variantShuffling(state, catalogue)` is `shuffled`, `plain` or `unknown` (the pack hasn't
+   loaded, or doesn't declare that variant): curated hints are withheld unless it's `plain`, and
+   only `shuffled` stops held items completing objectives or tells the AI items are shuffled.
+   When a pack declares variants, `checkCatalogue` refuses a `{ variant }` condition naming one it
+   doesn't declare, and each pack's tests check its decoder only emits declared ones. The AI
+   prompt and chips read health, magic and keys only through roles (`counterByRole`). Still to
+   move in step 2: the Inventory panel's key and collectible row (`inventoryCounters.ts`, on
+   `stats`), the Zelda pin fields (`llm.ts`), `games/zelda/chests.ts`'s `{ variant: 'randomizer' }`
+   (should follow the declared `shuffled` variants), and gameslate-idtech1's `health` counter
+   (the AI prompt shows it by its label; `role: 'health'` in its next release lets chips find it).
+2. **Contract 4.** `stats` goes; the Zelda pin fields become ordinary pin rules (`collectedBy` bit
+   conditions on declared flag sets) and the SoH check-notes are keyed by pin id. This needs the
+   registry data regenerated, so it lands with the registry's move into plugin repos.
+3. **Open keys** as described above, if and when a game needs state the typed vocabulary can't
+   hold.
+
+## Platforms: native processes and emulated consoles
+
+A game's memory layout belongs to the game, not to whatever runs it. A GameCube game uses the same
+console addresses (main RAM at `0x80000000`, big-endian) in any emulator. So:
+
+- **A plugin can target a console library** (`gameslate-gamecube`) and read console addresses.
+  Games are identified by what's in emulated memory (disc id and revision, e.g. `GALE01`), not by a
+  process build id.
+- **The core's platform shims map console addresses to the emulator's memory.** A shim knows how
+  one emulator build lays out the console's RAM in its own process, finds it, and translates
+  `readMemory` calls. Shims touch processes, so they're core code, trusted and reviewed. Adding an
+  emulator is a core change; adding a game for an existing console isn't.
+- **Native games** (ports such as SoH or dsda-doom) keep matching by process and build id.
+- **Closed-source games: signature scans** (issue #14, sdk 0.3.6). `memory.scan({ pattern,
+  offset, kind })` finds where a game keeps something by a byte pattern in its own executable
+  (`48 8B 05 ?? ?? ?? ??`, then `rip32` / `abs32` / `abs64` / `match`), so a plugin survives
+  patches and store versions instead of hard-coding addresses. The core validates the signature,
+  scans only the executable's mapped image (size-capped), requires exactly one match, and caches
+  the answer for the session. The plugin still never sees a pid or path. Optional on the
+  contract: absent on older cores and for emulators.
+- **N64, first shim** (`packages/sources/src/n64.ts`, 2026-11-29): RDRAM is found by the game's
+  own code (ROM 0x1000, which the boot code copies to the header's entry point) stored as
+  little-endian 32-bit words, so no emulator-specific offsets; it refuses to choose if the code
+  shows up twice. The game is named by its ROM header (`CZLE.2` = OoT US 1.2), read from the ROM
+  the emulator was started with. Checked live in Gopher64 with OoT US 1.2 (a 2 s scan; the
+  documented boot globals `osTvType` and `osMemSize` read NTSC and 8 MB). Wired into both attach
+  paths: the shipofharkinian plugin reads OoT US 1.2 (`CZLE.2`) and MM US (`NZSE.0`) with
+  offsets from decompilations built byte-identical to those ROMs, sharing the ports' packs.
+
+## Launching and memory access
+
+Today ChimeraOS only lets a parent process read a game's memory, so games launch through
+`gameslate run --`. Plugins declare how their games launch, so the core can set up the wrapper from
+the UI. Later, the daemon could hold `CAP_SYS_PTRACE` (granted once with `setcap`), so it can read
+a matched game without being its parent: no kernel code, no launch wrapper. A signed kernel-space
+reader was considered and dropped (2026-11-28).
+
+## Tooling for plugin authors
+
+- **A template repo** with the sdk, a GitHub Actions workflow that tests and builds the hashed
+  release and manifest, and a fixture test layout.
+- **Local development:** the core loads a plugin from a folder and reloads it on change.
+- **Done (sdk 0.3.4–0.3.7):** `gameslate-plugin init` scaffolds a repository (example plugin,
+  sandbox test with the pack contract check, CI) and puts two agent skills in `.claude/skills/`:
+  `build-gameslate-plugin` (state source, scaffold, memory addresses, tests, release) and
+  `verify-gameslate-plugin`. `gameslate-plugin validate <builtDir>` runs the core's own checks.
+  `gameslate-plugin verify <verify.json>` runs an emulator from a save state, then checks a local
+  daemon's state and the emulator's own memory reads (RetroArch `READ_CORE_RAM`) against the
+  file. RetroAchievements code notes are leads for N64 addresses (`docs/retroachievements-n64.md`).
+- **`gameslate plugin validate <folder|url>`:** checks the manifest against its schema, artefact
+  hashes and the `sdkApi`; loads the bundle in the sandbox; checks features against the functions
+  the bundle exports; validates fixture states against the declared keys; checks theme values,
+  contrast and images; and runs the plugin's fixture tests. The core runs the same checks at
+  install, and the CI template runs them on every release.
+
+## Versions
+
+- **`sdkApi`** is the contract version. A mismatch is refused: the plugin can't work.
+- **`testedWith`** lists the core versions the plugin was tested against. Outside that range the
+  core still installs and runs it, with a warning that it may not work.
+- Updates keep the previous version so the user can roll back, and a plugin that fails to load
+  never stops the core starting.
+
+## Threat model
+
+| Threat | Mitigation |
+|---|---|
+| Plugin reads or writes files, uses the network, starts processes | No such capabilities exist in the sandbox. |
+| Plugin reads another process's memory | `readMemory` only targets the attached, manifest-matched game. The plugin never chooses a process. |
+| Plugin writes outside its folder, or drops executable or hostile files | Plugins don't write. The core names, type-checks and quota-limits every output. SVGs are generated by the core. |
+| Tampered download or update | Every artefact is pinned by SHA-256 in the manifest. Optional publisher signatures. New permissions need fresh consent. |
+| Plugin hangs or exhausts memory | Per-call budgets and memory caps; the worker is killed. |
+| Hostile text (script in labels, prompt injection) | Text is rendered as text. Plugin text sent to the LLM is marked as data in the prompt. |
+| Sandbox escape (a QuickJS or V8 bug) | Pinned, updated engine versions. Defence in depth: the worker could also run in a separate OS-sandboxed process (bubblewrap or Landlock on Linux). |
+
+**Residual risks to state plainly in the UI:**
+
+- **Game memory can hold sensitive data** (a game process might hold Steam session data). A plugin
+  with memory access could copy what it reads into state strings, which reach the web app and,
+  with AI enabled, the LLM provider. Bounded strings and no network keep this small, but not zero.
+- **The core's validators and capabilities are now the security boundary.** Bugs there matter, so
+  they need tests and review like any other boundary code.
+
+## Migration
+
+The boundary is made real inside this repo first, then repos are split:
+
+1. **Plugin manifest and loader.** *Done (2026-11-28).* The daemon loads plugins at runtime from
+   plugin folders (`packages/daemon/src/plugin-loader.ts`): `PluginManifestSchema` in the sdk,
+   `games/plugins/<id>/` as the future repos' entry points, bundled by `scripts/bundle-plugins.mjs`
+   into `dist/plugins/<id>/` and synced by the deploy. Folders searched: next to the bundle, the
+   install's `plugins/`, then `GAMESLATE_PLUGINS_DIR` (later wins).
+2. **Web app stops importing `games/`.** *Done (2026-11-28).* Plugins export their packs; the
+   daemon serves each pack's data at `/api/packs/<gameId>` (`PackDataSchema`) and runs the pack's
+   code over the live state, streaming `pack:views` (AI facts, status strip, timelines) when they
+   change. The Bombers' Notebook timeline survived as a daemon-computed view. Until the sandbox,
+   the views are still arbitrary pack code (in the daemon now, not the browser).
+3. **Features under the cog.** *First cut done (2026-11-28).* The cog's Plugins section lists
+   each plugin with two switches, "read the live game" and "build maps from your game files"
+   (`<configDir>/plugins.json`, honoured by the daemon at once and by the launch wrapper at the
+   next launch). Finer features (position, inventory, …) wait for declared state keys (#5).
+4. **Sandbox and capabilities.** *Live code done (2026-11-28).* Each plugin's `live.js` (packs
+   and memory sources, built behind `exposeToHost`) runs in its own QuickJS runtime
+   (`packages/daemon/src/sandbox.ts`): 32 MB cap (the real plugins use about 3.5 MB), 250 ms per
+   call, 16 MB per read, and its only capabilities are memory reads on games the core attached
+   to. States, views and the plugin's description are validated before use. A plugin that runs
+   out of memory, is interrupted or overruns its budget is switched off until restart. The real
+   bundles decode identically to native (`tests/sandbox-plugins.test.ts`). Two gaps remain:
+   - Calls run on the daemon's thread, not a worker (a poll is well under 1 ms). A crafted
+     allocation pattern can stall the daemon for about 4 s before the cap stops it, once per
+     plugin. Extraction jobs (step 5) need a worker anyway; live calls can move there too.
+   - Extractors (`extract.mjs`) still run unsandboxed with Node until step 5.
+5. **Extractor jobs.** *Core and Doom done (2026-11-28); UI and Zelda to do.* A plugin's
+   `assets.js` (built behind `exposeAssetsToHost`) runs in its own QuickJS sandbox in a worker
+   thread (`packages/daemon/src/assets/`): 1 GB cap, 120 s per asset, ranged reads of the files
+   the core opened (no paths), and outputs as data: a floorplan is a drawing the core writes as
+   SVG (`floorplanToSvg`), an image is RGBA the core encodes as PNG, meshes are checked as GS3D,
+   route graphs and locations against their schemas. The core picks every file name and merges
+   the index files. A failed asset doesn't stop the run; cancel stops between assets. Doom's
+   extractor runs this way and writes byte-identical output to the old native extractor
+   (Freedoom 2: all 131 files), at about 10× the time (41 s vs 3.9 s for the whole IWAD; the
+   atlas alone takes 10 s). Still to do:
+   - ~~the jobs UI under the cog~~: done. Each game's manifest names where its files usually
+     are (`games[].inputs`, folders under `~`); the cog offers the ones that exist, starts the
+     job, shows progress and the result, and cancels. The phone never browses the PC.
+   - outputs keyed by input hash for incremental reruns;
+   - ~~the Python Zelda renderer, ported to TypeScript~~: done (2026-11-29). It's the
+     shipofharkinian plugin's asset code, with one asset per icon set, actor and map layer; jobs
+     build across builder threads, and the core hands it the game's registry manifest. SoH's
+     check-notes step still downloads SoH's source, so it stays an unsandboxed after-assets
+     step (the plugin's `extract.mjs`, `afterAssets`).
+6. **Pilot repo.** *Done (2026-11-28/29).* `@gameslate/sdk` is on npm (the contract, schemas and the
+   `gameslate-plugin` builder). Doom moved to
+   [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1): CI runs its tests and a
+   Freedoom 2 golden extraction; a `vX.Y.Z` tag releases `idtech1-X.Y.Z.zip`. The core installs
+   presets from `plugins.lock.json` (pinned version + sha256, `scripts/fetch-presets.mjs`), and
+   `ui:demo` covers Doom through that release. Still to do: installing third-party plugins from the
+   UI, and sandbox-vs-native checks in plugin repos (the sdk needs a sandbox host for that).
+7. **The rest,** grouped by engine family.
+
+Steps 1–5 are worth doing even if no repo is ever split.
+
+## Spike results (2026-11-28)
+
+The Doom pack's **unchanged** decoder (`games/doom/source.ts`) and floorplan extractor
+(`games/doom/tools/`) were bundled with esbuild into one 108 KB file and run in QuickJS
+(`quickjs-emscripten` 0.31, WebAssembly) behind the capabilities above. The same bundle also ran
+natively for comparison. Inputs: the fake dsda-doom process from `source.test.ts`, and
+`freedoom2.wad` (Freedoom 0.13.0, BSD; 32 maps, 29 MB).
+
+| Check | Result |
+|---|---|
+| Live decoding, 3,000 polls | Identical to native except `provenance.asOf` (the plugin calls `Date.now()`). |
+| Floorplans and locations | **32 of 32 identical** to the repo extractor's output (`extract-cli.ts`, native `Buffer`). |
+| Poll cost | 0.26 ms sandboxed vs 0.05 ms native (4.8×), worst 7.6 ms. At 10 Hz that's under 0.3% of one core. |
+| Extraction, whole IWAD | 3.1 s sandboxed vs 0.24 s native (12.6×). The slowest single map was 0.3 s. |
+| Bundle load | 19 ms. |
+| `require`, `process`, `fetch`, `std`/`os` | Not defined. |
+| `import('fs')` | Rejected: no module loader. |
+| `Function("return process")()` | `process` is not defined: no escape through the constructor. |
+| `readMemory` 1 GB | Refused by the core's size limit. Unmapped addresses return nothing. |
+| Infinite loop | Interrupted at its 200 ms budget. |
+| Memory bomb | Stopped at the 256 MB cap (after 3.6 s; caps should be lower). |
+| After the attacks | The same instance still polls correctly. |
+
+**Verdict: go.** Live decoding is cheap. Extraction is 12.6× slower than native, missing the 5×
+target, but 3 s for a whole IWAD in a background job is fine, and per-map times allow on-demand
+builds. The heavier Zelda mesh extraction should be measured before it's ported. If it's too
+slow, its extractor can be compiled to WebAssembly directly (Rust or AssemblyScript) against the
+same capabilities.
+
+**What the sdk needs, found by the spike:**
+
+- **No Node `Buffer` in plugin code.** Doom's decoder and WAD parser use it. The spike bundled a
+  polyfill (`buffer` 6.0.3); the sdk should give plugins `Uint8Array` / `DataView` helpers instead.
+- **Split `@gameslate/sources`.** Its pure helpers (`seqlockSample`, the `MemoryReader` type) are
+  exported alongside Node-only readers that import `node:fs`. Plugins need the pure part alone.
+- **The core provides time.** `asOf` should be stamped by the core when the poll runs, or read
+  through a clock capability, not by `Date.now()` in the plugin.
+- **Ranged input reads.** `readWad` takes the whole file, so the spike copied all 29 MB into the
+  sandbox in one `inputRead`. The WAD directory makes per-lump reads easy.
+- **Run each sandbox in a worker thread.** The spike ran QuickJS on the main thread; a long
+  `buildAsset` would block the daemon.
+- **The extractor wrapper was trivial.** `listAssets` / `buildAsset` took about 15 lines around the
+  existing code; only the file writing in `extract.ts` was dropped.
+
+## Open questions
+
+- **UI extensions beyond theming:** undecided until more games show what they need. Candidates: a
+  richer declarative widget (e.g. a schedule), or opt-in sandboxed iframe panels (contained, but a
+  browser can't stop an iframe leaking the state it's given via self-navigation or WebRTC).
+- **The plugin index:** do we host a browsable list of third-party plugins, or only accept URLs?
+
+Decided (2026-11-28): no assumed state fields (keys plus roles); console-library plugins with
+platform shims in the core; plugins declare how their games launch; the registry repo is retired
+and its data moves into plugin repos; plugin text is marked as data in AI prompts; a template
+repo, local plugin loading and a validator tool; `testedWith` warns rather than refuses.
+
+Parked (2026-11-28): MM's Bombers' Notebook timeline is dropped in the plugin refactor and
+comes back later as a nice-to-have, in whatever shape UI extensions take.
+
+Decided (2026-11-28): third-party plugins from day one; the preset list is hard-coded in the app,
+and the user can remove presets and add plugins by URL; plugins are GitHub repos with releases.

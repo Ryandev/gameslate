@@ -1,0 +1,12 @@
+{
+  "id": "perfect-dark",
+  "name": "Perfect Dark",
+  "version": "0.1.0",
+  "sdkApi": 3,
+  "games": [
+    {
+      "id": "perfect-dark",
+      "title": "Perfect Dark"
+    }
+  ]
+}

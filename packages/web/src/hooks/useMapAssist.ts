@@ -1,0 +1,148 @@
+import { useEffect, useState } from 'react';
+import type { CustomMapPin, PackData, GameState, MapLandmark, MapTrail } from '@gameslate/sdk';
+import type { ChatOptions, PanelVisibility } from '../appConfig.js';
+import type { CheckNotes } from '../checkNotes.js';
+import { findCheckNote } from '../checkNotes.js';
+import type { CompletionRequest, CompletionResult } from '../completion.js';
+import { errorText } from '../completion.js';
+import type { ReplyAction } from '../llm.js';
+import { cleanPersistedTurns } from '../llm.js';
+import type { NudgeCardState, SpotHintPayload } from '../map-types.js';
+import type { PinOnMap } from '../nudge.js';
+import { nudgeQuery, nudgeTrail, seedTurnsWithNudge, withNudgeWaypoint } from '../nudge.js';
+import type { SpotContext } from '../spotHint.js';
+import { buildSpotHint, spotQuestion } from '../spotHint.js';
+import type { Chat } from './useChat.js';
+import type { TrailState } from './useLiveSession.js';
+
+export interface NudgeDeps {
+    gameState: GameState | null;
+    /** the pin a nudge may highlight on this map, if any (see pickNudgeTarget) */
+    nudgeTarget: () => PinOnMap | null;
+    activeTrail: TrailState;
+    broadcastTrail: (trail: MapTrail | null) => void;
+    complete: (req: CompletionRequest) => Promise<CompletionResult>;
+    chat: Pick<Chat, 'chatTurns' | 'askCompanion' | 'showTurns'>;
+    panels: PanelVisibility;
+    updatePanels: (next: PanelVisibility) => void;
+    showChat: () => void;
+}
+
+/**
+ * The map's "Nudge" card: a short AI hint on what to do next, optionally pointing at one spot on
+ * this map, which can be sharpened, turned into a waypoint or continued in Chat.
+ */
+export function useNudge(deps: NudgeDeps) {
+    const [nudgeCard, setNudgeCard] = useState<NudgeCardState | null>(null);
+    const { activeTrail, broadcastTrail } = deps;
+    const clearNudgeTrail = () => {
+        if (activeTrail?.trail?.nudgeOnly) broadcastTrail(null);
+    };
+    useEffect(() => setNudgeCard(null), [deps.gameState?.locationId]);
+
+    const runMapNudge = async (tier: 1 | 2 = 1) => {
+        if (!deps.gameState) return;
+        if (tier === 1 && nudgeCard) {
+            setNudgeCard(null);
+            return clearNudgeTrail();
+        }
+        const target = deps.nudgeTarget();
+        if (target) broadcastTrail(nudgeTrail(target));
+        else clearNudgeTrail();
+        const title = tier === 1 ? 'Next Step Nudge' : 'Clearer Direction';
+        setNudgeCard({ title, text: 'Checking your live progress…', loading: true, tier });
+        try {
+            const res = await deps.complete({
+                prompt: nudgeQuery(tier),
+                tier,
+                priorTurns: [],
+                onPartial: text => {
+                    if (text) setNudgeCard({ title, text, loading: true, tier });
+                },
+                /* no focused pin: a nudge weighs the player's whole live progress */
+                fast: true,
+                skipActions: false,
+                multiWayfind: true,
+            });
+            const actions = withNudgeWaypoint(res.actions, target);
+            setNudgeCard({ title, text: res.cleanText, loading: false, tier, actions });
+        } catch (err) {
+            setNudgeCard({ title, text: `Error: ${errorText(err)}`, loading: false, tier });
+        }
+    };
+
+    const dismissNudge = () => {
+        setNudgeCard(null);
+        clearNudgeTrail();
+    };
+
+    const continueNudgeInChat = (followUpPrompt?: string, tierOverride?: 1 | 2 | 3) => {
+        const snapshot = nudgeCard;
+        setNudgeCard(null);
+        if (!deps.panels.chat) deps.updatePanels({ ...deps.panels, chat: true });
+        deps.showChat();
+        const seeded = seedTurnsWithNudge(cleanPersistedTurns(deps.chat.chatTurns), snapshot);
+        if (followUpPrompt)
+            void deps.chat.askCompanion(followUpPrompt, { tier: tierOverride, baseTurns: seeded });
+        else deps.chat.showTurns(seeded);
+    };
+
+    return {
+        nudgeCard,
+        closeNudgeCard: () => setNudgeCard(null),
+        runMapNudge,
+        dismissNudge,
+        continueNudgeInChat,
+    };
+}
+
+export interface SpotDeps {
+    spot: Omit<SpotContext, 'gameState'> & { gameState: GameState | null };
+    customPinsForLocation: CustomMapPin[];
+    checkNotes: CheckNotes | null;
+    locationTitle: string;
+    chatOptions: ChatOptions;
+    complete: (req: CompletionRequest) => Promise<CompletionResult>;
+    broadcastTrail: (trail: MapTrail | null) => void;
+    /** the pack's world scale and compass (absent for games without a pack) */
+    world: PackData['world'] | undefined;
+}
+
+/** What the map's spot card shows for a pin, and its "Ask AI" (a fresh question, not a chat turn). */
+export function spotCard(deps: SpotDeps) {
+    const getSpotHint = (lm: MapLandmark | null): SpotHintPayload | null => {
+        const { gameState } = deps.spot;
+        return gameState ? buildSpotHint({ ...deps.spot, gameState }, lm) : null;
+    };
+
+    const askAiAboutSpot = async (
+        title: string,
+        lm?: MapLandmark,
+    ): Promise<{ text: string; actions: ReplyAction[] }> => {
+        const prompt = spotQuestion({
+            title,
+            lm,
+            customPin: lm ? deps.customPinsForLocation.find(cp => cp.id === lm.id) : undefined,
+            locationTitle: deps.locationTitle,
+            note: findCheckNote(deps.checkNotes, deps.spot.gameState?.locationId, lm),
+            player: deps.spot.gameState?.position ?? null,
+            ...(deps.world ? { world: deps.world } : {}),
+        });
+        /* each pin is its own question: threading it onto Chat made a new pin read as a follow-up */
+        try {
+            const res = await deps.complete({
+                prompt,
+                tier: deps.chatOptions.hintTier,
+                priorTurns: [],
+                focusedLandmark: lm,
+                fast: Boolean(deps.chatOptions.fastMode),
+                skipActions: false,
+            });
+            if (res.trail) deps.broadcastTrail(res.trail);
+            return { text: res.cleanText, actions: res.actions };
+        } catch (err) {
+            return { text: `Error: ${errorText(err)}`, actions: [] };
+        }
+    };
+    return { getSpotHint, askAiAboutSpot };
+}

@@ -1,0 +1,58 @@
+---
+description: Naming, comments, simplicity, guards — the house style for all code
+---
+
+# Code quality
+
+Distilled from Workspace3's `code-quality.md`.
+
+## Principles
+
+- **Slim first.** Build the simplest thing that fully works. Add an abstraction, a check or a file
+  only when the simple version provably falls short. The expensive mistake is the unrequested
+  abstraction.
+- **Single responsibility.** If a function needs a comment to explain *what* it does, split it.
+- **Reference, don't copy.** Import from one source of truth. A copy that must exist (e.g. a table
+  mirrored between a TS pack and a Python tool) says why at its top and has a test that fails when
+  the copies drift.
+- **Constants over magic numbers.** Name them, with units: `timeoutMs`, `strideBytes`.
+
+## Names
+
+- Name the operation in plain words: verb + object (`readSceneFlags`, `markPinCollected`).
+- `get` throws when missing, `find` returns `undefined`.
+- Conversions name both sides: `snapshotToState`, `wadToFloorplan`.
+- One concept, one word. Don't call the same thing `landmark`, `pin` and `marker`. (Today: a
+  **pin** is a map marker; a **landmark** is its registry record. Keep it that way.)
+- A result is a union of plain words (`'collected' | 'missing' | 'untracked'`), not a boolean
+  pair.
+
+## Comments
+
+Explain *why*, never *what*. Use `/* */` style. No narration of the next line, no history essays,
+no comment longer than the code it explains. A workaround comment says what it works around and
+how to tell when it can be removed.
+
+## Guards
+
+- Validate untrusted input **once, at the boundary** (WebSocket messages, registry JSON,
+  check-notes JSON, IPC) with zod. After that, trust the types.
+- Don't guard what the type already guarantees.
+- Unexpected conditions fail loud (`fail-loud.md`).
+
+## Readable in one pass
+
+Signs a function needs restructuring: more than about 5 hops to reach the real work; a parameter
+that switches mode; two code paths doing the same job; data typed `unknown` where you need to see
+it. ESLint warns at complexity 15, 80 lines per function and 400 per file. These are capped
+warnings, so new code should come in under them.
+
+## No machine paths in tracked files
+
+A path or host that belongs to one machine (a home folder, the gaming PC's address, where a ROM
+or a decomp sits) comes from the environment or the git-ignored `.env.local`, read with
+`requireLocalEnv` (`tools/local-env.mjs`), which throws naming the variable when it's missing.
+Never a default: list the variable in `.env.local.example`. Verify specs use `${NAME}`s and
+paths relative to the spec. Tests use `/home/user/`. `tests/machine-paths.test.ts` fails on a
+home folder in tracked code or config. Why: until 2026-12-05 tools defaulted to one person's
+scratch folders and PC address, so they ran nowhere else and the repo couldn't go public.

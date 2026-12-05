@@ -1,0 +1,221 @@
+import type { ComponentType } from 'react';
+import type { PanelId, PanelVisibility } from '../appConfig.js';
+import {
+    IconBook,
+    IconChat,
+    IconCog,
+    IconCompass,
+    IconMap,
+    IconMissions,
+    IconPack,
+    IconSliders,
+} from '../icons.js';
+import type { NudgeCardState } from '../map-types.js';
+import type { RegistryStatus } from '../hooks/useRegistryData.js';
+
+/* The shell around the panels: tab bar, the all-hidden screen and the map's no-floorplan card. */
+
+const TAB_ICON: Record<PanelId, ComponentType> = {
+    map: IconMap,
+    inventory: IconPack,
+    missions: IconMissions,
+    reference: IconBook,
+    chat: IconChat,
+};
+const TAB_LABEL: Record<PanelId, string> = {
+    map: 'Map',
+    inventory: 'Inventory',
+    missions: 'Missions',
+    reference: 'Ref',
+    chat: 'Chat',
+};
+
+function CornerCog({ onOpenSettings }: { onOpenSettings: () => void }) {
+    return (
+        <div className="floating-corner-cog">
+            <button
+                type="button"
+                className="tool-btn icon-only"
+                aria-label="Global settings"
+                onClick={onOpenSettings}
+            >
+                <IconCog />
+            </button>
+        </div>
+    );
+}
+
+interface AllPanelsHiddenProps {
+    panels: PanelVisibility;
+    panelAvailable: (p: PanelId) => boolean;
+    onChangePanels: (next: PanelVisibility) => void;
+    onOpenSettings: () => void;
+}
+
+/** Every panel is switched off on this screen: offer them back (the cog stays reachable). */
+export function AllPanelsHidden({
+    panels,
+    panelAvailable,
+    onChangePanels,
+    onOpenSettings,
+}: AllPanelsHiddenProps) {
+    const show = (p: PanelId) => onChangePanels({ ...panels, [p]: true });
+    return (
+        <div className="empty-panels-screen">
+            <CornerCog onOpenSettings={onOpenSettings} />
+            <div className="empty-panels-card">
+                <h2>All panels hidden on this screen</h2>
+                <p>
+                    Choose a panel to show on this device, or open Settings in the top-right corner.
+                </p>
+                <div className="empty-restore-row">
+                    {panelAvailable('map') && (
+                        <button type="button" className="tool-btn" onClick={() => show('map')}>
+                            <IconMap />
+                            <span>Show Map</span>
+                        </button>
+                    )}
+                    <button type="button" className="tool-btn" onClick={() => show('inventory')}>
+                        <IconPack />
+                        <span>Show Inventory</span>
+                    </button>
+                    <button type="button" className="tool-btn" onClick={() => show('missions')}>
+                        <IconMissions />
+                        <span>Show Missions</span>
+                    </button>
+                    {panelAvailable('reference') && (
+                        <button
+                            type="button"
+                            className="tool-btn"
+                            onClick={() => show('reference')}
+                        >
+                            <IconBook />
+                            <span>Show Reference</span>
+                        </button>
+                    )}
+                    <button type="button" className="tool-btn" onClick={() => show('chat')}>
+                        <IconChat />
+                        <span>Show Chat</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+interface TopBarProps {
+    enabledPanels: readonly PanelId[];
+    currentPanel: PanelId;
+    onSelect: (panel: PanelId) => void;
+    locationTitle: string;
+    openPanelOptions: PanelId | null;
+    setOpenPanelOptions: (panel: PanelId | null) => void;
+    onOpenSettings: () => void;
+}
+
+/** With two or more panels on a screen: tabs, the panel's options toggle and the settings cog. */
+export function TopBar(props: TopBarProps) {
+    const { currentPanel, openPanelOptions } = props;
+    return (
+        <header className="fm-topbar">
+            <nav className="fm-panel-tabs" aria-label="Active Panel">
+                {props.enabledPanels.map(pid => {
+                    const Icon = TAB_ICON[pid];
+                    return (
+                        <button
+                            key={pid}
+                            type="button"
+                            className={`fm-tab ${currentPanel === pid ? 'active' : ''}`}
+                            onClick={() => props.onSelect(pid)}
+                        >
+                            <Icon />
+                            <span>{TAB_LABEL[pid]}</span>
+                        </button>
+                    );
+                })}
+            </nav>
+
+            <div className="fm-topbar-right">
+                <span className="fm-stage-caption">{props.locationTitle}</span>
+                {currentPanel !== 'reference' && (
+                    <button
+                        type="button"
+                        className={`tool-btn icon-only ${openPanelOptions === currentPanel ? 'active' : ''}`}
+                        aria-label={`${currentPanel} panel options`}
+                        title="Panel options"
+                        onClick={() =>
+                            props.setOpenPanelOptions(
+                                openPanelOptions === currentPanel ? null : currentPanel,
+                            )
+                        }
+                    >
+                        <IconSliders />
+                    </button>
+                )}
+                <button
+                    type="button"
+                    className="tool-btn icon-only"
+                    aria-label="Global settings"
+                    title="Panels, screens & pairing"
+                    onClick={props.onOpenSettings}
+                >
+                    <IconCog />
+                </button>
+            </div>
+        </header>
+    );
+}
+
+interface MapPlaceholderProps {
+    isSinglePanel: boolean;
+    onOpenSettings: () => void;
+    locationTitle: string;
+    /** the location's display name or id, when a game is running */
+    locationLabel: string | undefined;
+    hasGame: boolean;
+    /** whether this game's map data has loaded yet */
+    mapStatus: RegistryStatus;
+    nudgeCard: NudgeCardState | null;
+    onNudge: (tier: 1 | 2) => void;
+}
+
+function placeholderText(p: MapPlaceholderProps): string {
+    if (!p.hasGame) return 'Waiting for an active game session on your PC…';
+    if (p.mapStatus === 'loading') return 'Loading map…';
+    if (p.mapStatus === 'failed') {
+        return "Couldn't load this game's map data from the registry. It tries again when the PC reconnects.";
+    }
+    if (p.nudgeCard) return p.nudgeCard.text;
+    return `No floorplan is registered for "${p.locationLabel ?? ''}".`;
+}
+
+/** The Map panel for a location without a floorplan: the nudge still works, as text. */
+export function MapPlaceholder(props: MapPlaceholderProps) {
+    const { nudgeCard, onNudge } = props;
+    return (
+        <div className="empty-panels-screen">
+            {props.isSinglePanel && <CornerCog onOpenSettings={props.onOpenSettings} />}
+            <div className="empty-panels-card">
+                <h2>{props.locationTitle}</h2>
+                <p>{placeholderText(props)}</p>
+                {props.hasGame && props.mapStatus === 'ready' && (
+                    <div className="empty-restore-row">
+                        <button
+                            type="button"
+                            className={`tool-btn ${nudgeCard ? 'active' : ''}`}
+                            onClick={() => onNudge(1)}
+                        >
+                            <IconCompass />
+                            <span>{nudgeCard ? 'Hide Nudge' : 'Nudge'}</span>
+                        </button>
+                        {nudgeCard && nudgeCard.tier === 1 && !nudgeCard.loading && (
+                            <button type="button" className="tool-btn" onClick={() => onNudge(2)}>
+                                <span>Clearer direction</span>
+                            </button>
+                        )}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}

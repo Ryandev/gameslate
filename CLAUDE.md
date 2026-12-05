@@ -1,0 +1,82 @@
+# GameSlate
+
+A second-screen companion for PC games: a daemon on the gaming PC reads live game state and
+streams it to a React web app on phones and tablets (map, inventory, missions, reference, AI chat).
+Yarn 4 workspaces, TypeScript everywhere.
+
+**Always use `yarn`.** Never `npm`, `npx` or `pnpm`. Node lives at
+Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in non-interactive shells).
+
+## Quick reference
+
+| Task | Command |
+|---|---|
+| Everything a commit must pass | `yarn check` (typecheck + lint caps + prettier + tests) |
+| Everything a deploy must pass | `yarn verify` (check, build, `ui:demo`; stamps the tree) |
+| Typecheck | `yarn typecheck` |
+| Lint ratchet | `yarn lint:caps` (`--update` lowers caps after you fix warnings) |
+| Unit tests | `yarn test` · coverage: `yarn test:coverage` |
+| Offline UI check (no PC needed) | `yarn build && yarn ui:demo` |
+| Live UI check (PC on) | `node tools/ui-check.mjs` |
+| Build | `yarn build` |
+| Rebuild the registry (`../gameslate-registry`) | `yarn registry:build` (no diff expected unless data changed; inputs from `.env.local`, see `.env.local.example`) |
+| Publish the sdk (bump `packages/sdk/package.json` first) | `set -a && . ./.env.agent && set +a && cd packages/sdk && YARN_NPM_AUTH_TOKEN="$NPMJS_ACCESS_TOKEN" yarn npm publish --access public`, then tag `sdk-vX.Y.Z` (the git-ignored `.env.agent` holds the maintainer's npm token; never print it) |
+| Deploy to the gaming PC | `yarn verify && yarn deploy:chimeraos` (refuses an unverified tree; the PC is `GAMESLATE_PC` in `.env.local`) |
+
+## Before implementing
+
+1. Read the relevant `.claude/rules/` files, starting with `architecture.md`, `game-packs.md`,
+   `testing.md` and `code-quality.md`. Anything touching memory reads also needs
+   `memory-offsets.md`. Anything touching game data needs `data-licensing.md`.
+2. Find the most recent change of the same kind (`git log`) and follow its pattern.
+3. Game-specific behaviour goes in `games/<id>/` and nowhere else. Shared code reads behaviour
+   from the pack. ESLint flags game-id literals outside `games/`.
+
+## Key rules
+
+- **Refine as you go.** Every game added or fixed leaves the tools and skills better: what a
+  review, a route or a live run taught goes into the plugin skills
+  (`packages/sdk/template/claude/skills`, synced to the plugin repos) or into `gameslate drive` /
+  `gameslate-plugin`, in the same change. Brief agents to do the same (`game-packs.md`).
+- No `any`, no type assertions (`as`) outside tests. Validate untrusted input once, at the
+  boundary, with zod.
+- Use `debug` (`gameslate:<area>`) for logging in libraries, not `console.log`.
+- Tests live next to the code (`*.test.ts` / `*.test.tsx`). Every bug fix gets a regression test
+  that fails without the fix. Never weaken or skip a test to get green.
+- Fail loud: a fallback is only legitimate when the absent state is *expected* and the fallback
+  has a *real* value source (`.claude/rules/fail-loud.md`).
+- ESLint caps in `lint-caps.json` only go down.
+- Memory offsets are never guessed: pin a build id and verify with `offsetof` against the
+  game's source, or, for an N64 game with no usable decomp, against the screen across a TAS
+  replay's snapshots (`.claude/rules/memory-offsets.md`).
+- Data derived from games or unlicensed sources is generated on the player's PC and never
+  committed (`.claude/rules/data-licensing.md`).
+- Commits: `type(scope): description`, straight to `main` (no remotes yet), with the
+  co-author line from the session.
+
+## The gaming PC
+
+`$GAMESLATE_PC` in the git-ignored `.env.local` (ChimeraOS). It may be off: then verify offline (`yarn ui:demo`) and list
+what still needs the PC. To test, launch and quit games yourself with `gs-game` (but never close one the player is playing);
+deploying restarts only `gameslate.service`. See `.claude/rules/gaming-pc.md`.
+
+When the maintainer is away for a set time, keep working until they're back, and report a blocker the minute
+you hit it (`.claude/rules/unattended-work.md`).
+
+## When things go wrong
+
+When you produce wrong output and the user catches it, don't just apologise. Find the root
+cause, then propose a permanent fix: a rule in `.claude/rules/`, a test, or a doc. Ask whether
+to commit it now. Every failure should leave the project better.
+
+## Saving knowledge
+
+Default to the repo, not personal memory:
+- Team-wide guidance and gotchas → `CLAUDE.md` or `.claude/rules/`
+- How systems work, runbooks → `docs/`
+- Truly personal context → memory
+
+## Reviews
+
+`/review` runs the review lenses in `.claude/agents/review-*.md` over the current change. Use it
+before finishing any non-trivial change. `/add-game` scaffolds a new game pack.

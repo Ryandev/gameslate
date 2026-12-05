@@ -1,0 +1,396 @@
+import { z } from 'zod';
+import type { Condition } from './condition.js';
+import { collectReferences, ConditionSchema } from './condition.js';
+
+/*
+ * A pack's catalogue: the static, declarative half of the game contract
+ * (.claude/rules/game-packs.md). Every status in it is a Condition; the UI renders it without
+ * knowing which game it is.
+ */
+
+const Id = z.string().regex(/^[A-Za-z0-9_:.-]+$/, 'ids are letters, digits and _ : . - only');
+
+export const ItemSchema = z
+    .object({
+        id: Id,
+        label: z.string().min(1),
+        /** local-assets icon id (`/local-assets/<game>/icons/<icon>.webp`) */
+        icon: z.string().optional(),
+        category: z.string().optional(),
+        /** short text for slot fallbacks when no icon is extracted */
+        short: z.string().optional(),
+        /** where/how it's obtained, spoiler-light */
+        source: z.string().optional(),
+        /** a counter holding how many the player holds (potions in a pouch): its slot shows ×N */
+        count: Id.optional(),
+    })
+    .strict();
+export type CatalogueItem = z.infer<typeof ItemSchema>;
+
+export const CounterSchema = z
+    .object({
+        id: Id,
+        label: z.string().min(1),
+        icon: z.string().optional(),
+        /** fixed maximum, or another counter id holding it */
+        max: z.union([z.number(), Id]).optional(),
+        /** values → display text (e.g. wallet tier 0/1/2 → 99/200/500) */
+        display: z.record(z.string(), z.string()).optional(),
+        /** what core features know it as: the AI's health and magic, the "no small key" chip */
+        role: z.enum(['health', 'magic', 'armor', 'keys']).optional(),
+        /** `percent`: a 0..max bar (max defaults to 1), shown as a percentage. `duration`: whole
+         * milliseconds, shown as 1'23"456 (also in chips); any other value reads as unknown, and
+         * `display` doesn't apply */
+        format: z.enum(['number', 'percent', 'duration']).optional(),
+    })
+    .strict();
+export type CatalogueCounter = z.infer<typeof CounterSchema>;
+export type CounterRole = NonNullable<CatalogueCounter['role']>;
+
+/** A variant of the game the decoder can report (`state.variant`). */
+export const VariantSchema = z
+    .object({
+        id: Id,
+        label: z.string().min(1),
+        /** item locations are randomised: curated hints and item-based objective checks don't hold */
+        shuffled: z.boolean().optional(),
+    })
+    .strict();
+
+export const LayoutSchema = z.discriminatedUnion('kind', [
+    z
+        .object({
+            kind: z.literal('slotGrid'),
+            id: Id,
+            title: z.string(),
+            columns: z.number().int().min(1).max(12),
+            /** item ids in display order */
+            slots: z.array(Id).min(1),
+        })
+        .strict(),
+    z
+        .object({
+            kind: z.literal('counters'),
+            id: Id,
+            title: z.string(),
+            counters: z.array(Id).min(1),
+            /** leave out a counter the state doesn't have rather than show it as unknown (per-player
+             * counters a one-player game has no value for); a layout left empty is left out. A
+             * counter the decoder failed to read is hidden too, so use it only where absence means
+             * "doesn't apply" */
+            hideMissing: z.boolean().optional(),
+        })
+        .strict(),
+]);
+export type CatalogueLayout = z.infer<typeof LayoutSchema>;
+
+export const MissionStepSchema = z
+    .object({ id: Id, label: z.string().min(1), done: ConditionSchema })
+    .strict();
+
+export const MissionSchema = z
+    .object({
+        id: Id,
+        title: z.string().min(1),
+        group: z.enum(['main', 'side']),
+        /** heading this mission is shown under (e.g. "Spiritual Stones", "House of Skulltula") */
+        section: z.string().optional(),
+        location: z.string().optional(),
+        detail: z.string().optional(),
+        done: ConditionSchema,
+        /** shown only while this holds (e.g. adult-only quests) */
+        availableWhen: ConditionSchema.optional(),
+        progress: z
+            .object({ counter: Id, target: z.number().int().positive() })
+            .strict()
+            .optional(),
+        steps: z.array(MissionStepSchema).optional(),
+        /** prompt for the "Ask Guide" button */
+        ask: z.string().optional(),
+    })
+    .strict();
+export type CatalogueMission = z.infer<typeof MissionSchema>;
+
+export const ReferenceEntrySchema = z
+    .object({
+        id: Id,
+        title: z.string().min(1),
+        badge: z.string().optional(),
+        /** e.g. ocarina note glyphs: up/down/left/right/a */
+        sequence: z.array(z.string()).optional(),
+        notes: z.array(z.string()).optional(),
+        rows: z.array(z.object({ label: z.string(), detail: z.string() }).strict()).optional(),
+        /** hidden (or shown greyed under "show all") until this holds; absent = always shown */
+        revealWhen: ConditionSchema.optional(),
+    })
+    .strict();
+export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
+
+export const ReferenceSectionSchema = z
+    .object({
+        id: Id,
+        title: z.string().min(1),
+        badge: z.string().optional(),
+        defaultOpen: z.boolean().optional(),
+        entries: z.array(ReferenceEntrySchema).min(1),
+    })
+    .strict();
+export type ReferenceSection = z.infer<typeof ReferenceSectionSchema>;
+
+export const CollectibleEntrySchema = z
+    .object({
+        id: z.string().min(1),
+        name: z.string().min(1),
+        /** location id (registry) and a display name for grouping */
+        locationId: z.string().optional(),
+        locationName: z.string().optional(),
+        /** absent = this entry's state isn't tracked (shown as "not tracked", never "missing") */
+        collectedBy: ConditionSchema.optional(),
+        /** alternatives, each a list of requirements: [["Child", "a weapon", "at night"]] */
+        needs: z.array(z.array(z.string())).optional(),
+        /** map pin to wayfind to, when one exists */
+        pinId: z.string().optional(),
+    })
+    .strict();
+export type CollectibleEntry = z.infer<typeof CollectibleEntrySchema>;
+
+export const CollectibleSetSchema = z
+    .object({
+        id: Id,
+        title: z.string().min(1),
+        /** singular noun for prompts ("Gold Skulltula") */
+        noun: z.string().min(1),
+        icon: z.string().optional(),
+        /** counter that totals the set (opens the checklist from Inventory) */
+        counter: Id.optional(),
+        /** entries declared here… */
+        entries: z.array(CollectibleEntrySchema).optional(),
+        /** …or loaded at runtime from a locally generated file (`local-assets/<game>/<file>`) */
+        localSource: z.object({ file: z.string(), key: z.string() }).strict().optional(),
+    })
+    .strict();
+export type CollectibleSet = z.infer<typeof CollectibleSetSchema>;
+
+export const ChipSchema = z
+    .object({
+        id: Id,
+        label: z.string().min(1),
+        prompt: z.string().min(1),
+        when: ConditionSchema.optional(),
+    })
+    .strict();
+export type CatalogueChip = z.infer<typeof ChipSchema>;
+
+/**
+ * Status rules for registry map pins the pack knows more about than the registry does
+ * (e.g. "an Owl Statue here is activated when owl bit N is set"). A rule applies to every pin it
+ * matches; matching fields combine with AND.
+ */
+export const PinRuleSchema = z
+    .object({
+        id: Id,
+        match: z
+            .object({
+                at: z.string().min(1).optional(),
+                /* the pin's effective kind (objective, poi, npc, …) */
+                kind: z.string().min(1).optional(),
+                ids: z.array(z.string().min(1)).min(1).optional(),
+                label: z.string().min(1).optional(),
+                labelContains: z.string().min(1).optional(),
+            })
+            .strict()
+            .refine(m => Object.keys(m).length > 0, 'match needs at least one field'),
+        collectedBy: ConditionSchema.optional(),
+        /* e.g. an NPC that is only in this room on one day of the cycle */
+        hiddenWhen: ConditionSchema.optional(),
+        /* local-assets icon id drawn for the pin when it was extracted on the PC */
+        icon: Id.optional(),
+    })
+    .strict()
+    .refine(
+        r => r.collectedBy ?? r.hiddenWhen ?? r.icon,
+        'rule needs collectedBy, hiddenWhen or icon',
+    );
+export type PinRule = z.infer<typeof PinRuleSchema>;
+
+/** A kind of map pin the player can show or hide (e.g. Doom's ammo, health bonuses). */
+export const PinCategorySchema = z.object({
+    id: Id,
+    label: z.string(),
+    /** shown until the player says otherwise */
+    shownByDefault: z.boolean(),
+    /** the map glyph for its pins: key, weapon, health, armor, ammo, powerup, bonus, secret, door, switch, item */
+    icon: z.string().optional(),
+});
+export type PinCategory = z.infer<typeof PinCategorySchema>;
+
+export const CatalogueSchema = z
+    .object({
+        items: z.array(ItemSchema),
+        counters: z.array(CounterSchema),
+        /** flag sets the pack's decoder streams (bit conditions may only reference these) */
+        flagSets: z.array(Id),
+        inventoryLayouts: z.array(LayoutSchema),
+        missions: z.array(MissionSchema),
+        collectibles: z.array(CollectibleSetSchema),
+        reference: z.array(ReferenceSectionSchema),
+        chips: z.array(ChipSchema),
+        pinRules: z.array(PinRuleSchema),
+        /** pin categories the map's options let the player filter; pins name theirs */
+        pinCategories: z.array(PinCategorySchema).optional(),
+        /** the variants `state.variant` may name (vanilla, master quest, randomizer, …) */
+        variants: z.array(VariantSchema).optional(),
+    })
+    .strict();
+export type Catalogue = z.infer<typeof CatalogueSchema>;
+
+function duplicates(ids: string[]): string[] {
+    const seen = new Set<string>();
+    return ids.filter(id => (seen.has(id) ? true : (seen.add(id), false)));
+}
+
+interface KnownIds {
+    items: Set<string>;
+    counters: Set<string>;
+    missions: Set<string>;
+    flagSets: Set<string>;
+    /** null: the pack declares no variants, so any variant name is allowed */
+    variants: Set<string> | null;
+}
+
+type Site = [string, Condition];
+
+const siteIf = (where: string, cond: Condition | undefined): Site[] =>
+    cond ? [[where, cond]] : [];
+
+function missionSites(cat: Catalogue): Site[] {
+    return cat.missions.flatMap((m): Site[] => [
+        [`mission ${m.id}.done`, m.done],
+        ...siteIf(`mission ${m.id}.availableWhen`, m.availableWhen),
+        ...(m.steps ?? []).map((st): Site => [`mission ${m.id} step ${st.id}`, st.done]),
+    ]);
+}
+
+function pinRuleSites(cat: Catalogue): Site[] {
+    return cat.pinRules.flatMap((r): Site[] => [
+        ...siteIf(`pin rule ${r.id}.collectedBy`, r.collectedBy),
+        ...siteIf(`pin rule ${r.id}.hiddenWhen`, r.hiddenWhen),
+    ]);
+}
+
+/** Every place a condition appears, labelled for error messages. */
+function conditionSites(cat: Catalogue): Site[] {
+    const sites: Site[] = [...missionSites(cat), ...pinRuleSites(cat)];
+    for (const sec of cat.reference) {
+        for (const e of sec.entries) {
+            if (e.revealWhen) sites.push([`reference ${sec.id}/${e.id}`, e.revealWhen]);
+        }
+    }
+    for (const set of cat.collectibles) {
+        for (const e of set.entries ?? []) {
+            if (e.collectedBy) sites.push([`collectibles ${set.id}/${e.id}`, e.collectedBy]);
+        }
+    }
+    for (const chip of cat.chips) if (chip.when) sites.push([`chip ${chip.id}`, chip.when]);
+    return sites;
+}
+
+function checkConditionReferences(where: string, cond: Condition, known: KnownIds): string[] {
+    const refs = collectReferences(cond);
+    return [
+        ...refs.items
+            .filter(id => !known.items.has(id))
+            .map(id => `${where}: unknown item "${id}"`),
+        ...refs.counters
+            .filter(id => !known.counters.has(id))
+            .map(id => `${where}: unknown counter "${id}"`),
+        ...refs.missions
+            .filter(id => !known.missions.has(id))
+            .map(id => `${where}: unknown mission "${id}"`),
+        ...refs.flagSets
+            .filter(id => !known.flagSets.has(id))
+            .map(id => `${where}: undeclared flag set "${id}"`),
+        ...refs.variants
+            .filter(id => known.variants && !known.variants.has(id))
+            .map(id => `${where}: undeclared variant "${id}"`),
+    ];
+}
+
+function checkDuplicateIds(cat: Catalogue): string[] {
+    const groups: Array<[string, string[]]> = [
+        ['item', cat.items.map(i => i.id)],
+        ['counter', cat.counters.map(c => c.id)],
+        ['mission', cat.missions.map(m => m.id)],
+        ['collectible set', cat.collectibles.map(c => c.id)],
+        ['reference section', cat.reference.map(r => r.id)],
+        ['chip', cat.chips.map(c => c.id)],
+        ['pin rule', cat.pinRules.map(r => r.id)],
+        ['variant', (cat.variants ?? []).map(v => v.id)],
+    ];
+    return groups.flatMap(([what, ids]) => duplicates(ids).map(d => `duplicate ${what} id "${d}"`));
+}
+
+/* every place a catalogue names a counter by id, with where it says so */
+function counterReferences(cat: Catalogue): [string, string][] {
+    const refs: [string, string | undefined][] = [
+        ...cat.missions.map((m): [string, string | undefined] => [
+            `mission ${m.id}.progress`,
+            m.progress?.counter,
+        ]),
+        ...cat.collectibles.map((c): [string, string | undefined] => [
+            `collectibles ${c.id}.counter`,
+            c.counter,
+        ]),
+        ...cat.items.map((i): [string, string | undefined] => [`item ${i.id}.count`, i.count]),
+        ...cat.counters.map((c): [string, string | undefined] => [
+            `counter ${c.id}.max`,
+            typeof c.max === 'string' ? c.max : undefined,
+        ]),
+    ];
+    return refs.flatMap(([where, id]) => (id === undefined ? [] : [[where, id]]));
+}
+
+function checkStructure(cat: Catalogue, known: KnownIds): string[] {
+    const problems = counterReferences(cat)
+        .filter(([, id]) => !known.counters.has(id))
+        .map(([where, id]) => `${where}: unknown counter "${id}"`);
+    for (const set of cat.collectibles) {
+        if (!set.entries && !set.localSource)
+            problems.push(`collectibles ${set.id}: needs entries or a localSource`);
+    }
+    for (const layout of cat.inventoryLayouts) {
+        const [ids, pool, noun] =
+            layout.kind === 'slotGrid'
+                ? [layout.slots, known.items, 'item']
+                : [layout.counters, known.counters, 'counter'];
+        for (const id of ids.filter(x => !pool.has(x)))
+            problems.push(`layout ${layout.id}: unknown ${noun} "${id}"`);
+    }
+    return problems;
+}
+
+/**
+ * The pack contract check: schema-valid, ids unique, and every condition, layout slot and
+ * progress counter refers to something the catalogue declares. Returns problems (empty = ok).
+ */
+export function checkCatalogue(input: unknown): string[] {
+    const parsed = CatalogueSchema.safeParse(input);
+    if (!parsed.success) {
+        return parsed.error.issues.map(i => `schema: ${i.path.join('.')}: ${i.message}`);
+    }
+    const cat = parsed.data;
+    const known: KnownIds = {
+        items: new Set(cat.items.map(i => i.id)),
+        counters: new Set(cat.counters.map(c => c.id)),
+        missions: new Set(cat.missions.map(m => m.id)),
+        flagSets: new Set(cat.flagSets),
+        variants: cat.variants ? new Set(cat.variants.map(v => v.id)) : null,
+    };
+    return [
+        ...checkDuplicateIds(cat),
+        ...conditionSites(cat).flatMap(([where, cond]) =>
+            checkConditionReferences(where, cond, known),
+        ),
+        ...checkStructure(cat, known),
+    ];
+}

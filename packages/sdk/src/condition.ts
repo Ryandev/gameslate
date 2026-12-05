@@ -1,0 +1,174 @@
+import { z } from 'zod';
+import type { GameState } from './types.js';
+
+/**
+ * One condition language for everything a pack declares: mission done, collectible collected,
+ * reference entry revealed, AI chip shown. Evaluated only here, so status logic never ends up
+ * hand-written in widgets (docs/architecture-v3.md § Conditions).
+ */
+export type Condition =
+    | { has: string }
+    | { flag: string }
+    | { bit: { set: string; index: number; mask: number } }
+    | { counter: string; gte?: number; lte?: number }
+    | { mission: string }
+    | { at: string }
+    /* state.difficulty: a difficulty, or a phase of a game's clock (MM `day_1`) */
+    | { difficulty: string }
+    | { variant: string }
+    | { all: Condition[] }
+    | { any: Condition[] }
+    | { not: Condition };
+
+export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
+    z.union([
+        z.object({ has: z.string().min(1) }).strict(),
+        z.object({ flag: z.string().min(1) }).strict(),
+        z
+            .object({
+                bit: z
+                    .object({
+                        set: z.string().min(1),
+                        index: z.number().int().nonnegative(),
+                        mask: z.number().int().min(1).max(255),
+                    })
+                    .strict(),
+            })
+            .strict(),
+        z
+            .object({
+                counter: z.string().min(1),
+                gte: z.number().optional(),
+                lte: z.number().optional(),
+            })
+            .strict(),
+        z.object({ mission: z.string().min(1) }).strict(),
+        z.object({ at: z.string().min(1) }).strict(),
+        z.object({ difficulty: z.string().min(1) }).strict(),
+        z.object({ variant: z.string().min(1) }).strict(),
+        z.object({ all: z.array(ConditionSchema).min(1) }).strict(),
+        z.object({ any: z.array(ConditionSchema).min(1) }).strict(),
+        z.object({ not: ConditionSchema }).strict(),
+    ]),
+);
+
+/**
+ * `unknown` means the state needed to decide isn't streamed (an old bridge, an untracked flag
+ * set). It is never collapsed to `unmet`: showing "missing" for something the player has
+ * collected is the bug this prevents (.claude/rules/fail-loud.md).
+ */
+export type ConditionResult = 'met' | 'unmet' | 'unknown';
+
+export interface EvaluationContext {
+    /** Resolves `{ mission }` conditions. Missing → those conditions are `unknown`. */
+    missionStatus?: (missionId: string) => ConditionResult;
+}
+
+function fromBoolean(value: boolean): ConditionResult {
+    return value ? 'met' : 'unmet';
+}
+
+/** An optional state field: absent means "not streamed", so unknown rather than unmet. */
+function fromOptional(actual: string | undefined, expected: string): ConditionResult {
+    return actual === undefined ? 'unknown' : fromBoolean(actual === expected);
+}
+
+/** Counters fall back to legacy v1 `stats` so old launch wrappers keep working mid-migration. */
+export function readCounter(state: GameState, id: string): number | undefined {
+    return state.counters?.[id] ?? state.stats?.[id];
+}
+
+function evaluateAll(parts: Condition[], state: GameState, ctx: EvaluationContext) {
+    const results = parts.map(p => evaluate(p, state, ctx));
+    if (results.includes('unmet')) return 'unmet';
+    return results.includes('unknown') ? 'unknown' : 'met';
+}
+
+function evaluateAny(parts: Condition[], state: GameState, ctx: EvaluationContext) {
+    const results = parts.map(p => evaluate(p, state, ctx));
+    if (results.includes('met')) return 'met';
+    return results.includes('unknown') ? 'unknown' : 'unmet';
+}
+
+function evaluateCounter(
+    cond: { counter: string; gte?: number; lte?: number },
+    state: GameState,
+): ConditionResult {
+    const value = readCounter(state, cond.counter);
+    if (value === undefined) return 'unknown';
+    if (cond.gte !== undefined && value < cond.gte) return 'unmet';
+    if (cond.lte !== undefined && value > cond.lte) return 'unmet';
+    return 'met';
+}
+
+/** Leaf conditions read state directly; `null` means "not a leaf". */
+function evaluateLeaf(
+    cond: Condition,
+    state: GameState,
+    ctx: EvaluationContext,
+): ConditionResult | null {
+    if ('has' in cond) return fromBoolean(state.inventory.includes(cond.has));
+    if ('flag' in cond) {
+        const value = state.flags[cond.flag];
+        return value === undefined ? 'unknown' : fromBoolean(value);
+    }
+    if ('bit' in cond) {
+        const byte = state.flagSets?.[cond.bit.set]?.[cond.bit.index];
+        return byte === undefined ? 'unknown' : fromBoolean((byte & cond.bit.mask) !== 0);
+    }
+    if ('counter' in cond) return evaluateCounter(cond, state);
+    if ('mission' in cond) return ctx.missionStatus?.(cond.mission) ?? 'unknown';
+    if ('at' in cond) return fromBoolean(state.locationId === cond.at);
+    if ('difficulty' in cond) return fromOptional(state.difficulty, cond.difficulty);
+    if ('variant' in cond) return fromOptional(state.variant, cond.variant);
+    return null;
+}
+
+function negate(result: ConditionResult): ConditionResult {
+    if (result === 'unknown') return 'unknown';
+    return result === 'met' ? 'unmet' : 'met';
+}
+
+export function evaluate(
+    cond: Condition,
+    state: GameState,
+    ctx: EvaluationContext = {},
+): ConditionResult {
+    const leaf = evaluateLeaf(cond, state, ctx);
+    if (leaf !== null) return leaf;
+    if ('all' in cond) return evaluateAll(cond.all, state, ctx);
+    if ('any' in cond) return evaluateAny(cond.any, state, ctx);
+    if ('not' in cond) return negate(evaluate(cond.not, state, ctx));
+    throw new Error(`Unhandled condition shape: ${JSON.stringify(cond)}`);
+}
+
+/** Every id a condition refers to, for the pack contract check. */
+export interface ConditionReferences {
+    items: string[];
+    missions: string[];
+    counters: string[];
+    flagSets: string[];
+    variants: string[];
+}
+
+export function collectReferences(cond: Condition): ConditionReferences {
+    const out: ConditionReferences = {
+        items: [],
+        missions: [],
+        counters: [],
+        flagSets: [],
+        variants: [],
+    };
+    const walk = (c: Condition): void => {
+        if ('has' in c) out.items.push(c.has);
+        else if ('mission' in c) out.missions.push(c.mission);
+        else if ('counter' in c) out.counters.push(c.counter);
+        else if ('bit' in c) out.flagSets.push(c.bit.set);
+        else if ('variant' in c) out.variants.push(c.variant);
+        else if ('all' in c) c.all.forEach(walk);
+        else if ('any' in c) c.any.forEach(walk);
+        else if ('not' in c) walk(c.not);
+    };
+    walk(cond);
+    return out;
+}

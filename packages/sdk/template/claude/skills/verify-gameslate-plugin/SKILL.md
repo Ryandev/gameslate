@@ -1,0 +1,291 @@
+---
+name: verify-gameslate-plugin
+description: Verify a GameSlate plugin against the running game: load a known moment (an emulator save state), read what the plugin reports through a local GameSlate daemon, cross-check memory through the emulator, and screenshot both. Use before calling a build verified, after changing offsets, or when promoting a first-pass (unverified) pack.
+---
+
+# Verifying a GameSlate plugin
+
+Tests prove the decoder does what you think. Verifying proves what you think is true of the game.
+A plugin's build is **verified** when a known moment of the game reads correctly: the right
+location, counters that match the screen, and, for an emulated console, memory values the
+emulator itself agrees with.
+
+## 1. Pick moments the screen can confirm
+
+For each build, pick one to three moments with distinct, visible values: a town with an odd rupee
+count, a dungeon with keys, a menu. For each, write down what the screen shows. Include at least
+one moment that's **not** gameplay (title or file select), so "no save loaded" is checked too.
+
+## 2. Get to the moment
+
+**Drive the game yourself; don't wait for a person.** For an emulated console, this loop is
+proven, and GameSlate's `gameslate drive` does each step (`docs/emulator-driving.md`):
+
+```sh
+gameslate drive press Return 120          # keys, with hold times
+gameslate drive peek <pid> 0x800dc50c:4   # guest values, read frozen
+gameslate drive frame <pid> screen.png    # the screen the game drew
+```
+
+The steps:
+
+1. **Pause:** `SIGSTOP` the emulator process. `SIGCONT` resumes it. Memory stays readable while
+   it's stopped.
+2. **Read the plugin:** a local GameSlate daemon with your build reports the state over its
+   WebSocket (step 4 below).
+3. **Read the screen from the game's own memory**, not the window: libultra's `__osViCurr`
+   points at the video context, whose word at +4 is the framebuffer (RGBA5551, 320×240 for most
+   games). Without symbols, find `__osViCurr` as two adjacent words in the first 4 MB pointing at
+   two contexts 0x30 bytes apart that sit just before them, each holding a framebuffer pointer.
+   Grabbing an emulator's window can come back black (WSLg, GPU surfaces).
+4. **Press buttons:** XTEST key events into the emulator's window (Gopher64 maps Start to Return,
+   A to Left Shift, B to Left Ctrl, Z to `z`, the stick to the arrows). Those need the window to
+   have the keyboard, which an unattended WSLg run never gets. **RetroArch needs no focus:** its
+   network RetroPad takes `pad:` keys (`gameslate drive press pad:START 120 pad:B 6000`). Start it
+   with an appended config holding `network_remote_enable = "true"`,
+   `network_remote_enable_user_p1 = "true"` and `pause_nonactive = "false"`, and write the
+   route's `press` steps as `pad:` keys. With mupen64plus-next, RetroPad **B is the N64's A**
+   (confirms menus in Mario Kart 64 and F-Zero X, accelerates in F-Zero X) and RetroPad A is the
+   N64's B. gameslate-n64's `verify/mk64-gp-start-retroarch.json` (with
+   `verify/retroarch-pad.cfg`) is the worked example: it passed `gameslate-plugin verify` from
+   boot to a Grand Prix race with nobody at the machine.
+   The network RetroPad takes the **analog sticks** too: `pad:LSTICK:<x>,<y>` (and `RSTICK`,
+   the C buttons under mupen64plus-next), each -1..1 with +x right and +y down, held for the
+   hold time and then recentred. It moved Mario Kart 64's menu cursor live. Menus with an
+   analog cursor (GoldenEye's folders, missions and difficulties) can now be steered; a route
+   written before this, like `verify/ge-dam-start-retroarch.json`, may still pin whatever the
+   cursor rested on.
+
+Script the route per game as inputs plus checks, such as "Start until game state 4, hold A for
+9 s, expect place and lap". Prefer moments a route reaches from boot.
+
+- **Deeper moments:** TASVideos input recordings replay from boot to documented frames (check
+  that the replay arrived; they can drift between emulator versions). Battery saves
+  (`.eep`/`.sra`) work across emulators. A save state is the last resort: tied to one emulator
+  version, and it needs a person to make it. Keep saves and states out of the repo: they're game
+  data.
+- **Replaying a TAS (N64, BizHawk `.bk2`)**: `gameslate drive tas <movie.bk2> <rom> <frame>,…
+  --retroarch <AppImage> --core <…_libretro.so>` replays it in RetroArch, unattended, and
+  leaves a snapshot per frame in `~/.cache/gameslate/snapshots/` (state, EEPROM, `rdram.bin`,
+  `screen.png`); later runs start from the nearest one. Diff `rdram.bin` before and after an
+  event the screen shows (a fruit eaten, a hit) for candidate addresses, then confirm each in the
+  decomp. Before trusting a frame, prove the replay is in sync: check moments the run must hit
+  (a menu choice, a random roll it stops on, a count) in memory and on the screen, and compare
+  the game's own frame counter between cores. Limits: it stops before the movie's first reset;
+  `mupen64plus_next` (resumable, screens via angrylion) clamps sticks past ±119, which the game
+  can tell; `parallel_n64` sends −128..127 exactly (`--options <file>` sets its RSP/video) but
+  only plays from power-on, and booted slower than the movie expects. Neither kept Yoshi's
+  Story's 100% movie in sync (`docs/emulator-driving.md`), so use the snapshots for diffing real
+  events, not "frame N is event X". Fetch the movie on demand and keep it, and the snapshots,
+  out of every repo.
+- **Replay a TAS in BizHawk** when you can: `drive tas … --emulator bizhawk` runs the movie in its
+  own emulator (Windows BizHawk from WSL, version from the movie's header; an older movie needs
+  the nearest release that runs: 2.2.1's N64 plugins heap-crash on Windows 11 24H2), so it
+  should stay in sync where RetroArch's cores drift. Star Fox 64's glitchless 7190 played in
+  sync on 2.9.1. From WSL, start Windows
+  programs through `/init <exe>` (Mono's binfmt handler intercepts `.exe`s otherwise), never
+  through a shell-built command line (a lost apostrophe in a ROM name gave an empty window),
+  and tell the user before a window opens. A modal box stalls an unattended run: find one with
+  UI Automation or EnumWindows on the PID, and check the Application event log for APPCRASH.
+  Prove sync as above before using a frame. Pick the movie in this order: glitchless/100%/standard
+  categories that play the game as intended, the newest BizHawk, the default core and plugin;
+  avoid ACE, wrong-warp and game-end-glitch runs, and read the submission (`tasvideos.org/<n>S`)
+  for sync steps. On Windows 11 24H2 old Mupen64Plus code fails (the dynarec,
+  Glide64mk2): a movie that sits at frame 0 or crashes may run on `Core` 1 (interpreter):
+  `drive tas … --cpu interpreter` replays such a copy, but it is a deviation: prove sync (menu
+  picks, counts rising steadily, no lost health, level clears) before trusting any frame of it. A movie asking
+  for Jabo (`VideoPlugin` 3, gone in 2.x) is refused; `drive tas … --video gliden64` replays a
+  copy on another plugin (no hand-made zip needed): when GLideN64 (4) leaves BizHawk's
+  screenshots stale and `screen.png` comes out as noise (a framebuffer it misreads), use
+  `--video angrylion` (5), the software renderer: slower, but every screenshot is the frame
+  (Mario Tennis, 2026-12-05).
+- **Only a `.m64` (mupen64-rr)?** `drive m64 <movie.m64> <rom> --out movie.bk2` converts it with
+  one BizHawk pass that hands each pad read the next sample. It syncs where the game reads the pad
+  as it did under mupen64-rr: check the samples-per-VI first (Yoshi's Story 1982M, ~1 a VI,
+  synced to its second reset; F-Zero X 2467M reads during BizHawk's boot logo and desyncs at the
+  title). A reset timed to a save (to skip a cutscene) is where a conversion stops syncing: take
+  frames before it. The ROM must match the movie's CRC1 and country: many SM64 and Smash `.m64`s
+  are for the Japanese ROM. A frame that reads the pad twice for two different samples can't be
+  held in a `.bk2`: the conversion refuses unless `--inexact allow`, and then sync must be proven
+  past the first such frame it names.
+- **Naming an enum's values from a TAS** (an ability, a character, a fruit): the decomp often
+  proves the address and the numbering but not which value is which. Replay with `--watch
+  <addr>:<size>` and "-" for frames to log every change, then replay to a few hundred frames
+  after each value's first change and read the HUD (the change frame itself often predates the
+  HUD update). On 2026-12-03 this settled Kirby 64's base abilities (1 Burning, 2 Stone, 3 Ice …)
+  where the first table, written without it, had five of seven wrong. Never name values from
+  memory or from a sibling game's order.
+- **RetroArch** can load a state at start (`-e <slot>`), answers network commands and takes the
+  network RetroPad. Its mupen64plus-next core crashed on one dev machine with one build and ran
+  for an hour with another (`stable-cores`): check that it boots a game first. Under it,
+  `drive frame` comes back black (the renderer doesn't write the frame to RDRAM) and so do its own
+  screenshots under WSL: take frames from Gopher64, or check values with `peek` instead.
+  Navigating blind, poll the game's menu id (`gCurrentMenuId`) after each press so you know
+  which screen you're on. Its `RESET` network command did nothing on 1.22.2: to start over, quit
+  RetroArch and launch it again.
+- **No TAS for your build? Drive RetroArch and check against the game's own numbers.** Super
+  Mario 64 US had no `.bk2` (TASVideos' only one is the Japanese ROM). With the network RetroPad
+  and `drive ra READ_CORE_MEMORY` it was checked in minutes: title → file select → in level, the
+  spawn against the level script's `MARIO_POS`, Start for pause. For save bits nobody can earn
+  by pressing buttons blind, write known bits into the save buffer at file select (after the
+  boot load, before the file is entered), enter the file, and compare your count with the one
+  the game computes from them (SM64's `numStars`, shown on the HUD). Two traps: mupen64plus-next
+  answers `READ_CORE_MEMORY` and takes `WRITE_CORE_MEMORY` in host order (little-endian words),
+  so read and write aligned words and swap them (`retroarch-command.ts` does for reads); and in
+  JavaScript `0x8033bac6 & ~3` is negative, so align with `(a & ~3) >>> 0`. A second Start on
+  SM64's file select already enters file A: check the "in a level" pointer is still null before
+  writing.
+- **PC games:** a save file at that moment, loaded by hand. Then the tool only reads; leave
+  `retroarch` out of the spec.
+
+## 3. Write `verify.json`
+
+An emulator, the route to the moment (`steps`), and what the moment must read. This one passed on
+Mario Kart 64 on 2026-11-30: from boot to the start of a Grand Prix, untouched by a person. Each
+menu choice (1 player, Grand Prix, 50cc, Mushroom Cup) is pinned by the game's own menu variables
+(`gMainMenuSelection`, `gPlayerCount`, `gGameModeMenuColumn`, `gCupSelection` from the decomp's
+map), because the game saves the last choices.
+
+```json
+{
+  "game": "mario-kart-64",
+  "gameslate": "/path/to/gameslate/dist/gameslate.mjs",
+  "emulator": { "command": ["/path/to/gopher64", "/path/to/Mario Kart 64 (U).z64"] },
+  "steps": [
+    { "waitFor": { "peek": "0x800dc50c:4", "equals": 4 }, "timeoutMs": 60000, "everyMs": 2000 },
+    { "press": "Return", "holdMs": 120, "until": { "peek": "0x800dc50c:4", "equals": 0 } },
+    { "press": "Return", "holdMs": 120, "until": { "peek": "0x8018eded:1", "equals": 3 } },
+    { "press": "Left", "holdMs": 120, "until": { "peek": "0x8018edf3:1", "equals": 1 } },
+    { "press": "Shift_L", "holdMs": 120, "until": { "peek": "0x8018eded:1", "equals": 4 } },
+    { "press": "Up", "holdMs": 120, "until": { "peek": "0x800e86ac:1", "equals": 0 } },
+    { "press": "Shift_L", "holdMs": 120, "until": { "peek": "0x8018eded:1", "equals": 5 } },
+    { "press": "Up", "holdMs": 120, "until": { "peek": "0x800e86b0:1", "equals": 0 } },
+    { "press": "Shift_L", "holdMs": 120, "until": { "peek": "0x8018eded:1", "equals": 6 } },
+    { "press": "Return", "holdMs": 120, "until": { "peek": "0x8018edec:1", "equals": 1 } },
+    { "press": "Left", "holdMs": 120, "until": { "peek": "0x8018ee09:1", "equals": 0 } },
+    { "press": "Return", "holdMs": 120, "until": { "peek": "0x800dc50c:4", "equals": 4 } },
+    { "press": "Shift_L", "holdMs": 8000 },
+    { "frame": "mk64-gp-start.png" }
+  ],
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "luigi-raceway",
+    "variant": "grand_prix",
+    "difficulty": "50cc",
+    "counters": { "lap": 1, "place": { "min": 1, "max": 8 }, "raceTime": { "min": 0.1, "max": 5 } }
+  }
+}
+```
+
+- **Steps:**
+  - `press` sends a key to the emulator's window (focused first). With `until`, it repeats every
+    `everyMs` until the peeked value matches, up to `maxTries`. Given several keys
+    (`["Return", "Shift_L"]`), they take turns: menus differ in which button they take. Star
+    Fox 64's map needs Start to pick the planet and A through the briefing.
+  - `waitFor` waits on a check.
+  - `waitMs` pauses, for screens nothing in memory marks.
+  - `frame` saves the screen the game drew.
+  - A check is a peeked value (`{ "peek": "0x…:4", "equals": 4 }`) or the plugin's own state
+    (`{ "state": { "phase": "in_stage", "locationId": "lost_woods_intro" } }`), for moments
+    whose address moves.
+  - `"times": 3` needs that many matching reads in a row. Transitions can pass through a state
+    for an instant: MM's opening reads as gameplay between its shots.
+  - `press` with `until` presses again before every read, so `"times": 2` there means two
+    presses. On a toggle (a pause menu, GoldenEye's watch) the second press undoes the first:
+    use `"times": 1`, or press once and `waitFor` the state, with a `waitMs` while it animates.
+
+  The first step that can't do what it says stops the run and names itself.
+- **Pin every menu choice.** A route that presses Start until "racing" goes wherever the saved
+  cursors point; after one run in 2-player Versus, the next run raced there too. Wait for each menu
+  screen by its variable, then press a direction until the cursor variable reads your choice.
+- **Boot isn't the moment.** A state variable can already hold your target value during the boot
+  logo (MK64's game state reads 4, "racing", before the title), and keys are ignored there. Wait
+  for a value only the moment has, or for the attract demo after the logo.
+- **Guard against games that drive themselves.** Attract demos cycle through the same states
+  your route waits on: a route whose keys never arrived once "passed" every step on the demo. Make
+  `expect` specific enough that the demo can't match it (this course, this mode, this class).
+- Without `steps`, a `retroarch` block (binary, core, ROM, `stateSlot`) loads a save state
+  instead. That's the fallback when no route from boot is practical.
+- Paths are relative to the file. Keep one file per moment (`verify/<moment>.json`), next to the
+  tests. They hold no game data; the ROM, any state, and the frames stay on your machine
+  (git-ignore `verify/*.png`).
+- With RetroArch, `memory` reads each address through RetroArch (`READ_CORE_RAM`, RetroAchievements'
+  addressing; the tool converts a guest address for you) and requires it to equal the plugin's
+  counter. That second opinion catches a wrong offset that still looks plausible. Use it for at
+  least one value per struct the plugin reads (save, live game state).
+- Where only a game's parent may read its memory (ptrace_scope 1, as on ChimeraOS), add
+  `"launchPrefix": ["node", "<gameslate>/dist/gameslate.mjs", "run", "--"]` so the game starts
+  through GameSlate's launch wrapper.
+
+## 4. Run it
+
+**Keep the emulator's window in front.** Keys go to whichever window has the keyboard. `press`
+refuses to type into another window: it waits up to 30 s for you (or the person at the machine)
+to click the emulator, and stops the run if focus moves while a key is held. Under WSLg a Windows
+app in front leaves X with no focused window, so click the emulator once when it opens. Tell
+anyone at the machine before a run, and that a long route (Paper Mario's opening is several
+minutes of text) needs them to leave the keyboard alone throughout: sending a message to an agent
+puts their terminal in front and stalls the run.
+
+1. Build the plugin: `yarn check`.
+2. Start a local GameSlate daemon with your build:
+   `GAMESLATE_PLUGINS_DIR=$PWD/dist node <gameslate>/dist/gameslate.mjs`.
+   Beside a daemon that's already running, give yours its own `GAMESLATE_PORT`, a `HOME` holding
+   `.config/gameslate/config.json` (a `pairingToken`), and a short `GAMESLATE_SOCK`: a UNIX
+   socket path over 107 bytes fails with `EINVAL`, and a scratch folder's often is. Then set the
+   spec's `"daemon": { "url": "ws://localhost:<port>/ws" }`; `verify` reads 4310 otherwise.
+3. `yarn dlx -p @gameslate/sdk gameslate-plugin verify verify/<moment>.json`
+
+It starts the emulator (`emulator.command`, with `${NAME}` taken from the environment, so specs
+hold no local paths), runs the `steps` through `gameslate drive`, waits `settleMs`, then reads the
+daemon's next state for the game. It compares that state with `expect` (and, with RetroArch, the
+emulator's own reads with `memory`), saves the frames the steps asked for, and screenshots the
+GameSlate page if Playwright is installed. Then it stops the emulator. It exits 0 only when
+everything matched. Run it twice: a route that passes once can depend on what the last run saved.
+
+## 5. Look at the screenshots, and every tab
+
+The JSON checks what you predicted. The screenshots catch what you didn't: a pin in the wrong
+room, a counter shown under the wrong label, a menu reported as gameplay. Open both and compare
+them with the game's screen. Write down anything odd as a finding, even if the JSON passed.
+
+At the moment, `verify` also screenshots the web app's tabs when the spec has `ui`: a URL with
+its pairing token (`"ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}"` opens Map,
+Inventory, Missions and Ref in turn) or `{ "url": …, "tabs": ["Inventory"] }`. Look at each: the
+counters, the item lit in a grid, the mission list, the map's arrow against the game's minimap.
+A local daemon's token is in its config:
+`export GAMESLATE_TOKEN=$(node -p "require('$HOME/.config/gameslate/config.json').pairingToken")`
+(don't paste it anywhere else). To see extracted maps, run the daemon with `GAMESLATE_LOCAL_ASSETS_DIR` (and
+`GAMESLATE_REGISTRY_DIR` for a registry entry not deployed yet).
+"Couldn't load this game's map data from the registry" means the game has no registry entry yet.
+
+For values the route doesn't show, drive to them: Luigi Raceway's first row of item boxes is on
+the start straight, so holding A long enough fetches an item to check the held-item read.
+
+## 6. Record the result
+
+- In the README, list each verified build id with the date, the moments, and the emulator.
+- A failure is a finding about the offsets, never about the expectation. Don't loosen
+  `expect` to make it pass. Find which read is wrong; the `memory` checks usually say which.
+- An emulator that disagrees with the plugin on a value the screen confirms means the
+  translation is wrong, not the plugin. Check the size and the byte order: RetroAchievements'
+  N64 addresses are little-endian words, so a byte moves by `^3` and a 16-bit value by `^2`.
+
+## When the tool can't run
+
+- **RetroArch doesn't answer** (`didn't answer "READ_CORE_RAM …"`): network commands are off, or
+  the port is taken. Check the appended config.
+- **Stopping an emulator you started:** keep its PID (`… & echo $! > ra.pid`, then `kill $(cat
+  ra.pid)`). `pkill -f <pattern>` also matches the shell running that command line, so it kills
+  your own command and leaves the emulator running (twice on 2026-12-01).
+- **No state from the daemon:** is the daemon running with your plugin (its log lists the
+  plugins it loaded), and does `validate` pass? Does the ROM's build id match one in
+  `supportedBuildIds`? The daemon reports an unsupported build to the page.
+- **The game never starts** (the emulator idles at about 0% CPU): the display or GPU stack is
+  broken (seen in WSL). Restart it; that's not the plugin.
+- **"the game's RAM is in 2 places"**: two copies of the game's code both looked like live RAM.
+  The emulator's cartridge copy is rejected (the core checks for the ROM header in front of the
+  code first). Under RetroArch, Yoshi's Story also shows two full RAM copies, one in the heap and
+  one in a large mapping, both with a valid RAM size (2026-12-01, not yet resolved; MK64, F-Zero X,
+  Dr. Mario and GoldenEye don't). Verify such a game in Gopher64, and report the two addresses.

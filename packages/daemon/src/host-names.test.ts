@@ -1,0 +1,70 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hostNamesFor } from './host-names.js';
+import { GameSlateDaemon } from './server.js';
+
+describe('hostNamesFor', () => {
+    it("lists the machine's own .local name before the daemon's", () => {
+        expect(hostNamesFor('n64mini', 'gameslate-n64mini.local')).toEqual([
+            'n64mini.local',
+            'gameslate-n64mini.local',
+        ]);
+    });
+});
+
+describe('host routes on a running daemon', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-hostnames-'));
+    const port = 16310 + Math.floor(Math.random() * 500);
+    const base = `http://127.0.0.1:${port}`;
+    const daemon = new GameSlateDaemon(
+        {
+            port,
+            webDistDir: tmp,
+            registryDir: tmp,
+            configDir: tmp,
+            ipcSocketPath: path.join(tmp, 's.sock'),
+        },
+        'abc123',
+    );
+    beforeAll(() => daemon.start());
+    afterAll(async () => {
+        await daemon.stop();
+        fs.rmSync(tmp, { recursive: true, force: true });
+    });
+
+    it("/api/hostnames gives this machine's names, without the pairing token", async () => {
+        const res = await fetch(`${base}/api/hostnames`);
+        expect(res.status).toBe(200);
+        const host = os
+            .hostname()
+            .replace(/[^a-zA-Z0-9-]/g, '-')
+            .toLowerCase();
+        expect(await res.json()).toEqual({
+            names: [`${host}.local`, `gameslate-${host}.local`],
+        });
+    });
+
+    it('/api/ping answers any origin, so a page on the IP can reach it by name', async () => {
+        const res = await fetch(`${base}/api/ping`, {
+            headers: { Origin: 'http://192.168.1.20:4310' },
+        });
+        expect(res.status).toBe(200);
+        expect(res.headers.get('access-control-allow-origin')).toBe('*');
+        expect(await res.json()).toEqual({ ok: true });
+    });
+
+    it("/api/ping's preflight allows a private-network request", async () => {
+        const res = await fetch(`${base}/api/ping`, { method: 'OPTIONS' });
+        expect(res.status).toBe(204);
+        expect(res.headers.get('access-control-allow-origin')).toBe('*');
+        expect(res.headers.get('access-control-allow-private-network')).toBe('true');
+    });
+
+    it("the page's CSP lets it fetch a .local name", async () => {
+        fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>ok</p>');
+        const csp = (await fetch(`${base}/`)).headers.get('content-security-policy') ?? '';
+        expect(csp).toMatch(/connect-src [^;]*http:\/\/\*\.local:\*/);
+    });
+});

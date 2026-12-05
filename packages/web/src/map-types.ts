@@ -1,0 +1,110 @@
+import type {
+    CustomMapPin,
+    GameState,
+    LocationMapConfig,
+    MapLandmark,
+    MapTrail,
+    ObjectiveStatus,
+    PinCategory,
+    PinRule,
+    Position3D,
+    SpotlightTarget,
+} from '@gameslate/sdk';
+import type { ReplyAction } from './llm.js';
+
+/* The map panel's props and the shapes its parts share. */
+
+export interface MapOptions {
+    preferRenderedMaps?: boolean;
+    enable3dGestures?: boolean;
+    showUncollected: boolean;
+    showSecrets: boolean;
+    showCustomNotes?: boolean;
+    showNpcs?: boolean;
+    showEnemies?: boolean;
+    showEntryExits: boolean;
+    hideCompleted?: boolean;
+    showWalkedTrail: boolean;
+    /** Pins group into count bubbles below this zoom (1: never). */
+    groupPinsBelowZoom: number;
+    /** The player's choice per pin category, keyed `<gameId>:<categoryId>` (absent: the pack's default). */
+    pinCategories?: Record<string, boolean>;
+}
+
+export interface SpotHintPayload {
+    title: string;
+    tier1: string;
+    tier2?: string;
+    landmark?: MapLandmark;
+    customPin?: CustomMapPin;
+}
+
+export interface NudgeCardState {
+    title: string;
+    text: string;
+    loading: boolean;
+    tier: 1 | 2;
+    actions?: ReplyAction[];
+}
+
+export interface MapPanelProps {
+    registryBaseUrl: string;
+    gameId?: string | null;
+    localMapLayers?: Set<string>;
+    localMeshes?: Set<string>;
+    /** map floors with a navigation graph, for walkable routes */
+    localNavs?: Set<string>;
+    /** Local-assets revision (changes on every re-extraction) — appended to render URLs */
+    localAssetsRev?: string;
+    /** Format of the extracted images (renders, mesh atlases) */
+    localImageExt?: 'webp' | 'png';
+    localActors?: Set<string>;
+    localIcons?: Set<string>;
+    locationId: string;
+    mapConfig: LocationMapConfig;
+    positionRef: { current: Position3D | null };
+    trailRef: { current: Position3D[] };
+    roomId?: number;
+    yCoord?: number;
+    gameState: GameState | null;
+    manualDoneForGame: Set<string>;
+    /** the game pack's pin rules (status + presence); empty for games without a pack */
+    pinRules: readonly PinRule[];
+    /** pin categories the player can filter (the pack's); empty when it has none */
+    pinCategories: readonly PinCategory[];
+    /** world units per metre from the pack; undefined (no pack) hides distances */
+    unitsPerMeter: number | undefined;
+    customPinsForLocation: CustomMapPin[];
+    onUpsertCustomPin: (pin: CustomMapPin) => void;
+    onDeleteCustomPin: (pinId: string) => void;
+    onTogglePinDone: (lm: MapLandmark, done: boolean) => void;
+    onResetManualPins: () => void;
+    activeObjectiveIds: Set<string>;
+    objectives: Record<string, ObjectiveStatus>;
+    mapOptions: MapOptions;
+    onChangeMapOptions: (next: MapOptions) => void;
+    optionsOpen: boolean;
+    onToggleOptions: () => void;
+    standaloneSinglePanel: boolean;
+    onOpenGlobalSettings: () => void;
+    spotlight?: { target: SpotlightTarget | null; seq: number } | null;
+    activeTrail?: { trail: MapTrail | null; seq: number } | null;
+    nudgeCard?: NudgeCardState | null;
+    onDismissNudgeCard: () => void;
+    onUpgradeNudge: () => void;
+    onClearOverlay: () => void;
+    onRequestNudge: () => void;
+    onPlotRouteToLandmark: (lm: MapLandmark) => void;
+    /** one route through several pins, in visiting order */
+    onPlotRouteThrough: (pins: MapLandmark[], label: string) => void;
+    onTriggerWayfind: (action: Extract<ReplyAction, { kind: 'waypoint' }>) => void;
+    onContinueNudgeInChat: (followUpPrompt?: string, tierOverride?: 1 | 2 | 3) => void;
+    getSpotHint: (
+        lm: MapLandmark | null,
+        svgPoint?: { u: number; v: number },
+    ) => SpotHintPayload | null;
+    onAskAiAboutSpot: (
+        title: string,
+        lm?: MapLandmark,
+    ) => Promise<{ text: string; actions: ReplyAction[] } | null>;
+}

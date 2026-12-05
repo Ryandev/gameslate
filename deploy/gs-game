@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Start or stop a game on the PC for testing, the way the user would: through its Steam shortcut
+# (so N64 games run under the GameSlate wrapper). The maintainer allowed agents to do this (2026-12-01;
+# .claude/rules/gaming-pc.md).
+#   gs-game list            the non-Steam shortcuts: app id, name, game id
+#   gs-game launch <name>   start the shortcut whose name contains <name> (case-insensitive)
+#   gs-game quit            close the running emulator (RetroArch)
+set -euo pipefail
+shortcuts() {
+  python3 - <<'PY'
+import glob, os, re, struct
+for f in glob.glob(os.path.expanduser('~/.local/share/Steam/userdata/*/config/shortcuts.vdf')):
+    data = open(f, 'rb').read()
+    for m in re.finditer(rb'\x02appid\x00(....)\x01AppName\x00([^\x00]*)\x00', data, re.S | re.I):
+        appid = struct.unpack('<I', m.group(1))[0]
+        # Steam's 64-bit game id for a shortcut; past bash's signed arithmetic, so done here
+        print(appid, m.group(2).decode(errors='replace'), (appid << 32) | 0x02000000, sep='\t')
+PY
+}
+case "${1:-}" in
+  list) shortcuts ;;
+  launch)
+    name="${2:?usage: gs-game launch <name>}"
+    match=$(shortcuts | grep -iF -- "$name" || true)
+    [ "$(printf '%s\n' "$match" | grep -c .)" = 1 ] || { echo "need exactly one shortcut matching '$name':"; printf '%s\n' "$match"; exit 1; }
+    echo "launching $(cut -f2 <<<"$match") ($(cut -f1 <<<"$match"))"
+    DISPLAY="${DISPLAY:-:0}" steam -ifrunning "steam://rungameid/$(cut -f3 <<<"$match")" >/dev/null 2>&1 &
+    ;;
+  quit) pkill -x retroarch && echo "closed RetroArch" || echo "no RetroArch running" ;;
+  *) sed -n '2,8p' "$0"; exit 1 ;;
+esac

@@ -1,0 +1,249 @@
+import { Bytes, type GameState } from '../index.js';
+import type { GameMemory } from '../plugin/index.js';
+import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+
+/*
+ * The sandbox host against hand-written guest scripts: the protocol, what a plugin can't reach,
+ * and the limits. (tests/sandbox-plugins.test.ts runs the real plugin bundles.)
+ */
+
+let quickJs: QuickJSWASMModule;
+beforeAll(async () => {
+    quickJs = await loadQuickJs();
+});
+
+const state: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'here',
+    position: null,
+    inventory: [],
+    objectives: {},
+    flags: {},
+};
+
+const description = {
+    id: 'demo',
+    packs: [],
+    sources: [
+        {
+            gameId: 'g',
+            stateSchemaVersion: 2,
+            capabilities: ['location'],
+            supportedBuildIds: [['abc', { region: 'any' }]],
+            executableHints: ['game'],
+        },
+    ],
+};
+
+/* A guest whose poll runs `pollBody` (with `mem` the session's memory info and `h` its handle). */
+function guest(pollBody: string, extra = ''): string {
+    return `
+        ${extra}
+        const sessions = {};
+        globalThis.__gs = {
+            describe: () => ${JSON.stringify(JSON.stringify(description))},
+            createSession: (gameId, h, info) => { sessions[h] = JSON.parse(info); return true; },
+            poll: h => { const mem = sessions[h]; ${pollBody} },
+            closeSession: h => { delete sessions[h]; },
+            views: () => JSON.stringify({ facts: [], statusStrip: null, timelines: [] }),
+        };
+    `;
+}
+
+const memory = (over: Partial<GameMemory> = {}): GameMemory => ({
+    buildId: 'abc',
+    commandLine: ['game', '-x'],
+    moduleBase: 0x400000n,
+    read: (address, length) =>
+        new Bytes(Uint8Array.from({ length }, (_, i) => Number((address + BigInt(i)) & 0xffn))),
+    isValidRange: () => true,
+    resolveSymbol: name => (name === 'players' ? 0x1234n : null),
+    refreshMappings: () => undefined,
+    ...over,
+});
+
+function poll(code: string, mem = memory()) {
+    const lines: string[] = [];
+    const sandbox = new PluginSandbox(quickJs, code, 'demo', { log: l => lines.push(l) });
+    const [source] = sandbox.module(sandbox.describe()).sources;
+    const session = source?.createSession(mem);
+    return { state: session?.poll(), lines, session, sandbox };
+}
+
+const stateWith = (expr: string) =>
+    `return JSON.stringify({ ...${JSON.stringify(state)}, locationId: String(${expr}) });`;
+
+describe('PluginSandbox', () => {
+    it('describes the plugin, and polls a state through its memory capability', () => {
+        const code = guest(
+            stateWith(
+                '[new Uint8Array(__gsHost.read(h, "4096", 2)).join(","), __gsHost.resolveSymbol(h, "players"), mem.moduleBase, mem.commandLine.length].join("|")',
+            ),
+        );
+        const { state: got, sandbox } = poll(code);
+        expect(got?.locationId).toBe('0,1|4660|4194304|2');
+        const [source] = sandbox.module(sandbox.describe()).sources;
+        expect(source?.supportedBuildIds.get('abc')).toEqual({ region: 'any' });
+    });
+
+    it.each([
+        ['require', 'typeof require'],
+        ['process', 'typeof process'],
+        ['fetch', 'typeof fetch'],
+        ['the std and os modules', 'typeof std + typeof os'],
+        ['process via the Function constructor', 'Function("return typeof process")()'],
+    ])('gives the plugin no %s', (_what, expr) => {
+        expect(poll(guest(stateWith(expr))).state?.locationId).toMatch(/^(undefined)+$/);
+    });
+
+    it('has no module loader for import()', () => {
+        const code = guest(
+            stateWith('loaded'),
+            'let loaded = "none"; import("fs").then(() => { loaded = "fs"; }, () => { loaded = "refused"; });',
+        );
+        expect(poll(code).state?.locationId).not.toBe('fs');
+    });
+
+    it('refuses a memory read over the size limit', () => {
+        const code = guest(
+            `__gsHost.read(h, "0", ${SANDBOX_LIMITS.maxReadBytes + 1}); ${stateWith('"read"')}`,
+        );
+        const { state: got, lines } = poll(code);
+        expect(got).toBeNull();
+        expect(lines.join('\n')).toMatch(/over the limit/);
+    });
+
+    it('stops an endless loop at its time budget, then switches the plugin off', () => {
+        const code = guest(`if (mem.loop) { for (;;) {} } mem.loop = true; ${stateWith('"ok"')}`);
+        const sessionState = poll(code);
+        expect(sessionState.state?.locationId).toBe('ok');
+        const started = Date.now();
+        expect(sessionState.session?.poll()).toBeNull();
+        expect(Date.now() - started).toBeLessThan(SANDBOX_LIMITS.callMs * 4);
+        expect(sessionState.lines.join('\n')).toMatch(/interrupted/i);
+        /* a third poll doesn't run the plugin at all */
+        const again = Date.now();
+        expect(sessionState.session?.poll()).toBeNull();
+        expect(Date.now() - again).toBeLessThan(20);
+        expect(sessionState.lines.join('\n')).toMatch(/off until restart/);
+    });
+
+    /* Live, 2026-11-30: one stalled poll on a loaded machine switched a plugin off until the
+     * daemon restarted. The next session gets a fresh runtime, a few times an hour at most. */
+    it('gives the next session a fresh runtime after a limit, at most 3 times an hour', () => {
+        const code = guest(`if (mem.loop) { for (;;) {} } mem.loop = true; ${stateWith('"ok"')}`);
+        let now = 0;
+        const lines: string[] = [];
+        const sandbox = new PluginSandbox(quickJs, code, 'demo', {
+            log: l => lines.push(l),
+            now: () => now,
+        });
+        const [source] = sandbox.module(sandbox.describe()).sources;
+        /* a session whose second poll stalls; null once the plugin is off for good */
+        const stallOnce = () => {
+            const session = source?.createSession(memory());
+            if (!session) return null;
+            const first = session.poll()?.locationId;
+            session.poll();
+            return first;
+        };
+        expect(stallOnce()).toBe('ok');
+        for (let i = 0; i < 3; i++) expect(stallOnce()).toBe('ok');
+        expect(lines.filter(l => /restarted/.test(l))).toHaveLength(3);
+        expect(stallOnce()).toBeNull();
+        now += 61 * 60 * 1000;
+        expect(stallOnce()).toBe('ok');
+    });
+
+    it.each([
+        ['many small objects', 'const a = []; for (;;) a.push({ n: a.length });'],
+        ['doubling strings', 'let s = "x"; for (;;) s += s;'],
+        ['big native arrays', 'const a = []; for (;;) a.push(new Array(1e5).fill(1));'],
+    ])('stops a memory bomb (%s) and switches the plugin off', (_kind, body) => {
+        const { state: got, lines, session } = poll(guest(body));
+        expect(got).toBeNull();
+        expect(lines.join('\n')).toMatch(/out of memory|interrupted/i);
+        const again = Date.now();
+        expect(session?.poll()).toBeNull();
+        expect(Date.now() - again).toBeLessThan(20);
+    });
+
+    it("drops a state that doesn't match the schema", () => {
+        const { state: got, lines } = poll(guest('return JSON.stringify({ phase: "dancing" });'));
+        expect(got).toBeNull();
+        expect(lines.join('\n')).toMatch(/invalid state/);
+    });
+
+    it('rejects code that never exposes itself to the core', () => {
+        expect(() => new PluginSandbox(quickJs, '1 + 1', 'demo', { log: () => {} })).toThrow(
+            /didn't expose itself/,
+        );
+    });
+
+    it('refuses a description that fails its schema', () => {
+        const sandbox = new PluginSandbox(
+            quickJs,
+            'globalThis.__gs = { describe: () => "{\\"id\\": 3}" };',
+            'demo',
+            { log: () => {} },
+        );
+        expect(() => sandbox.describe()).toThrow();
+    });
+
+    /* Issue #14: signature scans go through the core, which checks the guest's signature first. */
+    describe('signature scans', () => {
+        it('returns the address the core found', () => {
+            const seen: unknown[] = [];
+            const mem = memory({
+                scan: sig => {
+                    seen.push(sig);
+                    return 0x7ff612345678n;
+                },
+            });
+            const { state: s } = poll(
+                guestScan('{"pattern":"48 8B 05 ?? ?? ?? ??","offset":3,"kind":"rip32"}'),
+                mem,
+            );
+            expect(s?.locationId).toBe(String(0x7ff612345678n));
+            expect(seen).toEqual([
+                { pattern: '48 8B 05 ?? ?? ?? ??', offset: 3, kind: 'rip32', instructionEnd: 0 },
+            ]);
+        });
+
+        it('refuses a malformed signature before scanning anything', () => {
+            let scanned = false;
+            const mem = memory({ scan: () => ((scanned = true), 1n) });
+            const { state: s } = poll(guestScan('{"pattern":"?? 8B","kind":"match"}'), mem);
+            expect(s?.locationId).toMatch(/^refused/);
+            expect(scanned).toBe(false);
+        });
+
+        it('says so when the memory has no scan (an emulator)', () => {
+            const { state: s } = poll(guestScan('{"pattern":"48","kind":"match"}'), memory());
+            expect(s?.locationId).toMatch(/not available/);
+        });
+    });
+
+    it('forwards guest debug logs to the core log, suppressing consecutive duplicates and clamping length', () => {
+        const code = guest(
+            `__gsHost.log(h, mem.msg || "mode=0xff"); __gsHost.log(h, mem.msg || "mode=0xff"); ${stateWith('"ok"')}`,
+        );
+        const { lines, session } = poll(code);
+        session?.poll();
+        expect(lines).toEqual(['[plugins] demo: g: mode=0xff']);
+        const long = poll(guest(`__gsHost.log(h, "x".repeat(800)); ${stateWith('"ok"')}`));
+        expect(long.lines[0]?.length).toBeLessThanOrEqual(530);
+    });
+});
+
+/* A guest whose poll reports what a scan returned (or why it was refused) as its location. */
+function guestScan(sigJson: string): string {
+    return guest(
+        stateWith(
+            `(() => { try { return __gsHost.scan(h, ${JSON.stringify(sigJson)}); } catch (e) { return 'refused: ' + e.message; } })()`,
+        ),
+    );
+}

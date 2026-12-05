@@ -1,0 +1,89 @@
+import { z } from 'zod';
+
+/*
+ * A plugin's manifest (docs/plugin-architecture.md): who it is, which contract it speaks, the
+ * core versions it was tested with, its code file and that file's hash, and the games it covers.
+ * The core refuses a plugin for another contract version or whose code doesn't match its hash.
+ */
+
+/**
+ * The plugin contract this core speaks; a plugin built for another can't work.
+ * 2: `code` is a sandbox script built with `exposeToHost`, and extractors are a separate file.
+ * 3: asset extractors are a sandbox script (`assets`, `exposeAssetsToHost`); `extract` is only
+ *    the Python renderer's hooks.
+ */
+export const SDK_API = 3;
+
+const Id = z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]*$/, 'plugin and game ids are lower-case words and dashes');
+/* a file next to the manifest, never a path out of the plugin's folder */
+const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file name');
+
+/* Hidden folders where games live; any other (`~/.ssh`, `~/.config/gameslate` with the pairing
+ * token) is refused, since a sandboxed plugin can read every file in an offered folder and show
+ * it in what it builds. */
+const GAME_DOT_FOLDERS = ['~/.var/app/', '~/.local/share/', '~/.steam/'];
+const OWN_FOLDER = '~/.local/share/gameslate';
+
+/** Why a manifest may not offer `folder`, or null. */
+export function homeFolderProblem(folder: string): string | null {
+    if (!/^~\/[^\0]+$/.test(folder)) return 'a folder under the home directory, starting with ~/';
+    const parts = folder.split('/');
+    if (parts.includes('..') || parts.includes('.')) return 'no "." or ".." in folders';
+    const prefix = GAME_DOT_FOLDERS.find(p => folder.startsWith(p));
+    const rest = prefix ? folder.slice(prefix.length) : folder.slice(2);
+    if (rest === '' || rest.split('/').some(p => p.startsWith('.')))
+        return `a game's folder: no hidden folders except under ${GAME_DOT_FOLDERS.join(', ')}`;
+    if (`${folder}/`.startsWith(`${OWN_FOLDER}/`)) return "not GameSlate's own folder";
+    return null;
+}
+
+/* A folder under the player's home (`~/...`) that a game's files may be in. */
+const HomeFolder = z.string().superRefine((p, ctx) => {
+    const problem = homeFolderProblem(p);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+});
+
+/** Where to find the files an extractor builds from, offered to the player to pick from. */
+const InputLocation = z.object({
+    label: z.string().min(1).max(100),
+    folders: z.array(HomeFolder).min(1).max(20),
+    /** folders inside the picked one whose files are inputs too, named `<subfolder>/<file>`
+     * (e.g. a port's `mods`) */
+    subfolders: z.array(FileName).max(10).optional(),
+});
+
+const CodeFile = z.object({
+    file: FileName,
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+export const PluginManifestSchema = z.object({
+    id: Id,
+    name: z.string().min(1),
+    version: z.string().regex(/^\d+\.\d+\.\d+$/, 'version is major.minor.patch'),
+    sdkApi: z.number().int().positive(),
+    /** core versions it was tested with; outside them it still loads, with a warning */
+    testedWith: z.array(z.string()).default([]),
+    /** the live code (packs and memory sources), run in the core's sandbox */
+    code: CodeFile,
+    /** asset extractors, run in the core's sandbox by extraction jobs */
+    assets: CodeFile.optional(),
+    /** steps that run unsandboxed after a game's extraction job (e.g. data fetched over the
+     * network); the Python renderer's hooks lived here too */
+    extract: CodeFile.optional(),
+    games: z
+        .array(
+            z.object({
+                id: Id,
+                title: z.string().min(1),
+                /** short names a player may type for it (`gameslate extract-assets oot`) */
+                aliases: z.array(Id).max(5).optional(),
+                /** where the player's own files for asset extraction usually are */
+                inputs: z.array(InputLocation).default([]),
+            }),
+        )
+        .min(1),
+});
+export type PluginManifest = z.infer<typeof PluginManifestSchema>;

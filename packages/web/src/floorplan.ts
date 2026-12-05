@@ -1,0 +1,217 @@
+/*
+ * Registry floorplans: the C1-safe SVG-to-vector-shapes parser the map draws with, re-inked for
+ * the printed field manual look, and the room polygons a tap or a nudge highlight is matched to.
+ */
+
+// Direction 1 · Printed Field Manual SVG color remapping (warm vellum + carbon architectural ink)
+const FIELD_MANUAL_SVG_COLORS: Record<string, string> = {
+    '#090d16': '#EAE5DA',
+    '#131c2e': '#DFD9CC',
+    '#0a192f': '#D6E3E1',
+    '#1e3a5f': '#AFC4C1',
+    '#0e1624': '#E2DDD1',
+    '#1c2a42': '#CBC4B4',
+    '#13263e': '#FCFBF7',
+    '#38bdf8': '#3A3630',
+    '#7dd3fc': '#22201D',
+    '#64748b': '#6E695F',
+};
+
+export interface ParsedPolygon {
+    pointsAttr: string;
+    pts: Array<[number, number]>;
+}
+
+export interface VectorShape {
+    kind: 'rect' | 'line' | 'polygon' | 'polyline' | 'circle' | 'path';
+    attrs: Record<string, string>;
+}
+
+export interface ParsedVectorFloorplan {
+    shapes: VectorShape[];
+    activePolys: ParsedPolygon[];
+}
+
+function mapSvgColor(raw: string | null | undefined): string | undefined {
+    if (!raw) return undefined;
+    const trimmed = raw.trim();
+    if (trimmed === 'none') return 'none';
+    if (/^#[0-9a-fA-F]{3,8}$/.test(trimmed)) {
+        return FIELD_MANUAL_SVG_COLORS[trimmed.toLowerCase()] ?? trimmed;
+    }
+    return undefined;
+}
+
+function cleanNumAttr(v: string | null): string | undefined {
+    if (v === null) return undefined;
+    const n = Number(v.trim());
+    return Number.isFinite(n) ? String(n) : undefined;
+}
+
+interface InheritedStyle {
+    fill?: string;
+    stroke?: string;
+    strokeWidth?: string;
+    opacity?: string;
+    lineJoin?: string;
+}
+
+/** An element's style over what its group passes down, re-inked for the field-manual look. */
+function styleOf(el: Element, inherited: InheritedStyle): InheritedStyle {
+    const rawSw = cleanNumAttr(el.getAttribute('stroke-width')) ?? inherited.strokeWidth;
+    const rawOp = cleanNumAttr(el.getAttribute('opacity')) ?? inherited.opacity;
+    return {
+        fill: mapSvgColor(el.getAttribute('fill')) ?? inherited.fill,
+        stroke: mapSvgColor(el.getAttribute('stroke')) ?? inherited.stroke,
+        /* legacy 1.5 active stroke -> 1.65 and 0.5 ghost opacity -> 0.7 for crisp vellum contrast */
+        strokeWidth: rawSw === '1.5' ? '1.65' : rawSw,
+        opacity: rawOp === '0.5' ? '0.7' : rawOp,
+        lineJoin: el.getAttribute('stroke-linejoin') === 'round' ? 'round' : inherited.lineJoin,
+    };
+}
+
+/** Presentation attributes for a drawn shape; strokes never scale with zoom. */
+function presentationAttrs(style: InheritedStyle): Record<string, string> {
+    const attrs: Record<string, string> = {};
+    if (style.fill) attrs.fill = style.fill;
+    if (style.stroke && style.stroke !== 'none') {
+        attrs.stroke = style.stroke;
+        attrs.strokeWidth = style.strokeWidth ?? '1.2';
+        attrs.vectorEffect = 'non-scaling-stroke';
+    }
+    if (style.opacity) attrs.opacity = style.opacity;
+    if (style.lineJoin) attrs.strokeLinejoin = style.lineJoin;
+    return attrs;
+}
+
+/* Numeric geometry attributes, all required (rect x/y default to 0). */
+function numbers(el: Element, names: readonly string[], defaults: Record<string, string> = {}) {
+    const out: Record<string, string> = {};
+    for (const name of names) {
+        const v = cleanNumAttr(el.getAttribute(name)) ?? defaults[name];
+        if (!v) return null;
+        out[name] = v;
+    }
+    return out;
+}
+
+const POINTS_RE = /^[0-9eE+.,\-\s]+$/;
+const PATH_RE = /^[MmLlHhVvCcSsQqTtAaZz0-9eE+.,\-\s]+$/;
+
+/** The geometry of one drawable element, or null when it's missing or not plain numbers. */
+function geometryOf(el: Element, kind: VectorShape['kind']): Record<string, string> | null {
+    switch (kind) {
+        case 'rect':
+            return numbers(el, ['x', 'y', 'width', 'height'], { x: '0', y: '0' });
+        case 'line':
+            return numbers(el, ['x1', 'y1', 'x2', 'y2']);
+        case 'circle':
+            return numbers(el, ['cx', 'cy', 'r']);
+        case 'polygon':
+        case 'polyline': {
+            const points = el.getAttribute('points')?.trim();
+            return points && POINTS_RE.test(points) ? { points } : null;
+        }
+        case 'path': {
+            const d = el.getAttribute('d')?.trim();
+            return d && PATH_RE.test(d) ? { d } : null;
+        }
+    }
+}
+
+const SHAPE_KINDS = new Set<string>(['rect', 'line', 'polygon', 'polyline', 'circle', 'path']);
+const isShapeKind = (tag: string): tag is VectorShape['kind'] => SHAPE_KINDS.has(tag);
+
+/* Groups pass their style down; anything that isn't a known shape (text, scripts...) is dropped. */
+function walkShapes(el: Element, inherited: InheritedStyle, into: VectorShape[]): void {
+    const tag = el.tagName.toLowerCase();
+    const style = styleOf(el, inherited);
+    if (tag === 'g' || tag === 'svg') {
+        for (const child of Array.from(el.children)) walkShapes(child, style, into);
+        return;
+    }
+    if (!isShapeKind(tag)) return;
+    const geometry = geometryOf(el, tag);
+    if (geometry) into.push({ kind: tag, attrs: { ...presentationAttrs(style), ...geometry } });
+}
+
+/**
+ * C1-safe XML -> pure geometric vector floorplan parser.
+ * Never uses `innerHTML` / `dangerouslySetInnerHTML`, strips any scripts/events/text clutter,
+ * and renders native `<svg>` vector primitives with `vector-effect="non-scaling-stroke"` so
+ * zooming up to 6× stays 100% razor-sharp on Retina screens!
+ */
+export function parseVectorFloorplan(rawSvg: string): ParsedVectorFloorplan | null {
+    if (/<script|<foreignObject|on[a-z]+\s*=|javascript:/i.test(rawSvg)) {
+        return null;
+    }
+    const activePolys = parseActivePolygons(rawSvg);
+    if (typeof DOMParser === 'undefined') {
+        return { shapes: [], activePolys };
+    }
+    const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+    const svgRoot = doc.querySelector('svg');
+    if (!svgRoot || doc.querySelector('parsererror')) {
+        return null;
+    }
+
+    const shapes: VectorShape[] = [];
+    walkShapes(svgRoot, {}, shapes);
+    return { shapes, activePolys };
+}
+
+function parseActivePolygons(svgText: string): ParsedPolygon[] {
+    const out: ParsedPolygon[] = [];
+    const activeGroupMatch = svgText.match(/<g fill="#13263e"[\s\S]*?<\/g>/i);
+    const scope = activeGroupMatch ? activeGroupMatch[0] : svgText;
+    const polyMatches = scope.matchAll(/<polygon\s+points="([^"]+)"/gi);
+    for (const m of polyMatches) {
+        const attr = m[1].trim();
+        const pts: Array<[number, number]> = [];
+        for (const pair of attr.split(/\s+/)) {
+            const [xs, ys] = pair.split(',');
+            const x = Number(xs);
+            const y = Number(ys);
+            if (Number.isFinite(x) && Number.isFinite(y)) {
+                pts.push([x, y]);
+            }
+        }
+        if (pts.length >= 3) {
+            out.push({ pointsAttr: attr, pts });
+        }
+    }
+    return out;
+}
+
+export function pointInPolygon(u: number, v: number, pts: Array<[number, number]>): boolean {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i];
+        const [xj, yj] = pts[j];
+        const intersect = yi > v !== yj > v && u < ((xj - xi) * (v - yi)) / (yj - yi + 1e-9) + xi;
+        if (intersect) inside = !inside;
+    }
+    return inside;
+}
+
+export function findContainingOrNearestPolygon(
+    u: number,
+    v: number,
+    polys: ParsedPolygon[],
+): ParsedPolygon | null {
+    for (const poly of polys) {
+        if (pointInPolygon(u, v, poly.pts)) return poly;
+    }
+    let best: ParsedPolygon | null = null;
+    let bestDist = Infinity;
+    for (const poly of polys) {
+        for (const [px, py] of poly.pts) {
+            const d = Math.hypot(px - u, py - v);
+            if (d < bestDist) {
+                bestDist = d;
+                best = poly;
+            }
+        }
+    }
+    return bestDist < 85 ? best : null;
+}

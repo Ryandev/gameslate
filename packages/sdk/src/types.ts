@@ -1,0 +1,322 @@
+import { z } from 'zod';
+import { PackViewsSchema } from './views.js';
+
+export const GameCapabilitySchema = z.enum([
+    'location',
+    'map_2d',
+    'objectives',
+    'inventory',
+    'stats',
+    'chat_chips',
+]);
+export type GameCapability = z.infer<typeof GameCapabilitySchema>;
+
+export const GamePhaseSchema = z.enum([
+    'title',
+    'menu',
+    'loading',
+    'cutscene',
+    'in_stage',
+    'paused',
+]);
+export type GamePhase = z.infer<typeof GamePhaseSchema>;
+
+export const ObjectiveStatusSchema = z.enum(['incomplete', 'complete', 'failed']);
+export type ObjectiveStatus = z.infer<typeof ObjectiveStatusSchema>;
+
+export const ObjectiveProgressSchema = z.object({
+    current: z.number().int().nonnegative(),
+    target: z.number().int().positive(),
+});
+export type ObjectiveProgress = z.infer<typeof ObjectiveProgressSchema>;
+
+export const Position3DSchema = z.object({
+    x: z.number().finite(),
+    y: z.number().finite(),
+    z: z.number().finite(),
+    headingDeg: z.number().finite(),
+    roomId: z.number().int().optional(),
+});
+export type Position3D = z.infer<typeof Position3DSchema>;
+
+export const EnemyActorSchema = z.object({
+    id: z.string(),
+    label: z.string(),
+    x: z.number().finite(),
+    y: z.number().finite(),
+    z: z.number().finite(),
+    headingDeg: z.number().finite().optional(),
+    roomId: z.number().int().optional(),
+});
+export type EnemyActor = z.infer<typeof EnemyActorSchema>;
+
+export const NpcActorSchema = EnemyActorSchema;
+export type NpcActor = z.infer<typeof NpcActorSchema>;
+
+export const ProvenanceSchema = z.object({
+    source: z.enum(['ram', 'save', 'socket']),
+    asOf: z.number(),
+    frame: z.number().int().optional(),
+});
+export type DataProvenance = z.infer<typeof ProvenanceSchema>;
+
+export const GameStateSchema = z.object({
+    phase: GamePhaseSchema,
+    provenance: ProvenanceSchema,
+    locationId: z.string(),
+    difficulty: z.string().optional(),
+    /** one of the pack's declared variants (catalogue `variants`) */
+    variant: z.string().min(1).optional(),
+    position: Position3DSchema.nullable(),
+    enemies: z.array(EnemyActorSchema).optional(),
+    npcs: z.array(NpcActorSchema).optional(),
+    /** @deprecated v1 bag of numbers; packs emit `counters` + `flagSets`. Kept while old wrappers run. */
+    stats: z.record(z.string(), z.number()).optional(),
+    /** v2: named numbers (hearts, keys, capacities) read by `{ counter }` conditions. */
+    counters: z.record(z.string(), z.number()).optional(),
+    /** v2: bitsets as byte arrays (e.g. `gs`, `chest:85`) read by `{ bit }` conditions. */
+    flagSets: z.record(z.string(), z.array(z.number().int().min(0).max(255))).optional(),
+    inventory: z.array(z.string()),
+    equipped: z.string().nullable().optional(),
+    objectives: z.record(z.string(), ObjectiveStatusSchema),
+    objectiveProgress: z.record(z.string(), ObjectiveProgressSchema).optional(),
+    flags: z.record(z.string(), z.boolean()),
+});
+export type GameState = z.infer<typeof GameStateSchema>;
+
+export const SessionEventSchema = z.object({
+    id: z.string(),
+    timestamp: z.number(),
+    gameId: z.string(),
+    kind: z.enum([
+        'stage_entered',
+        'objective_completed',
+        'objective_failed',
+        'item_gained',
+        'flag_triggered',
+    ]),
+    key: z.string(),
+    detail: z.string().optional(),
+});
+export type SessionEvent = z.infer<typeof SessionEventSchema>;
+
+// --- Sequenced Wire Protocol (H7, C4) ---
+
+export const SpotlightTargetSchema = z.object({
+    objectiveId: z.string().optional(),
+    landmarkId: z.string().optional(),
+    label: z.string().optional(),
+    clear: z.boolean().optional(),
+});
+export type SpotlightTarget = z.infer<typeof SpotlightTargetSchema>;
+
+export const MapTrailWaypointSchema = z.object({
+    landmarkId: z.string().optional(),
+    world: z.tuple([z.number(), z.number(), z.number()]),
+    label: z.string().optional(),
+    layerId: z.string().optional(),
+});
+export type MapTrailWaypoint = z.infer<typeof MapTrailWaypointSchema>;
+
+export const MapTrailSchema = z.object({
+    label: z.string(),
+    objectiveId: z.string().optional(),
+    nudgeOnly: z.boolean().optional(),
+    waypoints: z.array(MapTrailWaypointSchema),
+});
+export type MapTrail = z.infer<typeof MapTrailSchema>;
+
+export const ServerLlmTelemetrySchema = z.object({
+    requests: z.number().int().nonnegative(),
+    fastRequests: z.number().int().nonnegative(),
+    fallbacks: z.number().int().nonnegative(),
+    errors: z.number().int().nonnegative(),
+    lastModelUsed: z.string().optional(),
+    lastFallbackAt: z.number().optional(),
+});
+export type ServerLlmTelemetry = z.infer<typeof ServerLlmTelemetrySchema>;
+
+export const ServerLlmQuotaSchema = z.object({
+    status: z.enum(['unknown', 'allowed', 'warning', 'rate_limited']),
+    utilization5h: z.number().nonnegative().optional(),
+    reset5hAt: z.number().optional(),
+    utilization7d: z.number().nonnegative().optional(),
+    reset7dAt: z.number().optional(),
+    blockedUntil: z.number().optional(),
+    limitingWindow: z.string().optional(),
+    checkedAt: z.number().optional(),
+});
+export type ServerLlmQuota = z.infer<typeof ServerLlmQuotaSchema>;
+
+export const ServerLlmStatusSchema = z.object({
+    available: z.boolean(),
+    provider: z.string().optional(),
+    model: z.string().optional(),
+    account: z.string().optional(),
+    telemetry: ServerLlmTelemetrySchema.optional(),
+    quota: ServerLlmQuotaSchema.optional(),
+});
+export type ServerLlmStatus = z.infer<typeof ServerLlmStatusSchema>;
+
+export const CustomMapPinSchema = z.object({
+    id: z.string().min(1).max(80),
+    locationId: z.string().min(1).max(80),
+    layerId: z.string().min(1).max(80),
+    u: z.number().finite(),
+    v: z.number().finite(),
+    world: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
+    label: z.string().min(1).max(120),
+    note: z.string().max(400).optional(),
+    createdAt: z.number(),
+});
+export type CustomMapPin = z.infer<typeof CustomMapPinSchema>;
+
+export const ClientWsMessageSchema = z.discriminatedUnion('type', [
+    z.object({
+        type: z.literal('auth'),
+        token: z.string().optional(),
+        lastSessionId: z.string().optional(),
+        lastSeq: z.number().int().optional(),
+    }),
+    z.object({
+        type: z.literal('resync'),
+    }),
+    z.object({
+        type: z.literal('spotlight'),
+        objectiveId: z.string().optional(),
+        landmarkId: z.string().optional(),
+        label: z.string().optional(),
+        clear: z.boolean().optional(),
+    }),
+    z.object({
+        type: z.literal('trail'),
+        trail: MapTrailSchema.nullable(),
+    }),
+    z.object({
+        type: z.literal('pin:done'),
+        gameId: z.string(),
+        pinKey: z.string(),
+        done: z.boolean(),
+    }),
+    z.object({
+        type: z.literal('pin:resetGame'),
+        gameId: z.string(),
+    }),
+    z.object({
+        type: z.literal('pin:custom:upsert'),
+        gameId: z.string(),
+        pin: CustomMapPinSchema,
+    }),
+    z.object({
+        type: z.literal('pin:custom:delete'),
+        gameId: z.string(),
+        pinId: z.string(),
+    }),
+]);
+export type ClientWsMessage = z.infer<typeof ClientWsMessageSchema>;
+
+export const ServerWsMessageSchema = z.discriminatedUnion('type', [
+    /** A running game GameSlate can't read (e.g. an unverified build), or null once it's gone. */
+    z.object({ type: z.literal('game:unsupported'), detail: z.string().nullable() }),
+    z.object({
+        type: z.literal('hello'),
+        protocolVersion: z.literal(1),
+        sessionId: z.string(),
+        seq: z.number().int(),
+        hostname: z.string(),
+        activeGameId: z.string().nullable(),
+        stateSchemaVersion: z.number().int().nullable(),
+        unsupportedBuild: z.string().nullable().optional(),
+        connectedClients: z.number().int().nonnegative().optional(),
+        recentEvents: z.array(SessionEventSchema).optional(),
+        activeSpotlight: SpotlightTargetSchema.nullable().optional(),
+        activeTrail: MapTrailSchema.nullable().optional(),
+        completedPins: z.record(z.string(), z.array(z.string())).optional(),
+        customPins: z.record(z.string(), z.array(CustomMapPinSchema)).optional(),
+        serverLlm: ServerLlmStatusSchema.optional(),
+        lastSession: z
+            .object({
+                gameId: z.string(),
+                state: GameStateSchema,
+            })
+            .nullable()
+            .optional(),
+    }),
+    z.object({
+        type: z.literal('state:full'),
+        sessionId: z.string(),
+        seq: z.number().int(),
+        timestamp: z.number(),
+        gameId: z.string(),
+        stateSchemaVersion: z.number().int(),
+        capabilities: z.array(GameCapabilitySchema),
+        state: GameStateSchema,
+    }),
+    /** An extraction job wrote new local assets for this game: reload them. */
+    z.object({ type: z.literal('assets:updated'), gameId: z.string() }),
+    /** The running (or last) game's computed views, sent whenever they change. */
+    z.object({
+        type: z.literal('pack:views'),
+        gameId: z.string(),
+        views: PackViewsSchema,
+    }),
+    z.object({
+        type: z.literal('state:patch'),
+        sessionId: z.string(),
+        seq: z.number().int(),
+        baseSeq: z.number().int(),
+        timestamp: z.number(),
+        gameId: z.string(),
+        patch: GameStateSchema.partial(),
+    }),
+    z.object({
+        type: z.literal('event'),
+        sessionId: z.string(),
+        seq: z.number().int(),
+        event: SessionEventSchema,
+    }),
+    z.object({
+        type: z.literal('ui:spotlight'),
+        timestamp: z.number(),
+        target: SpotlightTargetSchema.nullable(),
+    }),
+    z.object({
+        type: z.literal('ui:trail'),
+        timestamp: z.number(),
+        trail: MapTrailSchema.nullable(),
+    }),
+    z.object({
+        type: z.literal('ui:completedPins'),
+        timestamp: z.number(),
+        completedPins: z.record(z.string(), z.array(z.string())),
+    }),
+    z.object({
+        type: z.literal('ui:customPins'),
+        timestamp: z.number(),
+        customPins: z.record(z.string(), z.array(CustomMapPinSchema)),
+    }),
+    z.object({
+        type: z.literal('game:stopped'),
+        sessionId: z.string(),
+        seq: z.number().int(),
+        timestamp: z.number(),
+        gameId: z.string(),
+    }),
+    z.object({
+        type: z.literal('heartbeat'),
+        sessionId: z.string(),
+        seq: z.number().int(),
+        timestamp: z.number(),
+        connectedClients: z.number().int().nonnegative().optional(),
+    }),
+    z.object({
+        type: z.literal('daemon:shutdown'),
+        timestamp: z.number(),
+    }),
+    z.object({
+        type: z.literal('error'),
+        code: z.enum(['unauthorized', 'bad_request']),
+        message: z.string(),
+    }),
+]);
+export type ServerWsMessage = z.infer<typeof ServerWsMessageSchema>;

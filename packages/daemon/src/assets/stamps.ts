@@ -1,0 +1,145 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { inputName } from '@gameslate/sdk/host';
+import { z } from 'zod';
+import { AssetIndexSchema, type AssetIndex } from './writer.js';
+
+/*
+ * What an earlier extraction already built, so a rerun skips it (docs/plugin-architecture.md §
+ * Asset extraction). An asset's key covers everything its outputs can depend on: the plugin's
+ * asset code, the game, how the inputs were picked, every input file's name and content, and the
+ * core's output layout. The core can't see which inputs one asset reads, so all of them count:
+ * change any file and every asset rebuilds. Kept next to the outputs, so deleting the folder
+ * forgets them too.
+ */
+
+const STAMPS_FILE = '.extract-stamps.json';
+/** Bump when the writer's output layout changes, so old outputs are rebuilt. */
+const OUTPUT_LAYOUT_VERSION = 1;
+const HASH_CHUNK_BYTES = 1 << 20;
+
+/* v3 records each asset's files and index entries; an older file (an earlier build) just means
+ * everything rebuilds */
+const StampSchema = z.object({
+    key: z.string(),
+    files: z.array(z.string()),
+    index: AssetIndexSchema,
+});
+const StampsSchema = z.object({
+    schemaVersion: z.literal(3),
+    assets: z.record(z.string(), StampSchema),
+});
+const OlderStampsSchema = z.object({ schemaVersion: z.union([z.literal(1), z.literal(2)]) });
+
+type Stamp = z.infer<typeof StampSchema>;
+
+/* the key of an asset whose last build failed: never up to date, but its earlier entries stand */
+const FAILED_KEY = '';
+
+/* Past this size an input is known by its size and modification time, not its contents: a
+ * texture pack can be tens of gigabytes (MM Reloaded 4K: 24 GB), and every run would read it all. */
+export const FULL_HASH_MAX_BYTES = 256 * 1024 * 1024;
+
+/** What identifies an input's contents for the run key. */
+export function fileIdentity(file: string, fullHashMaxBytes = FULL_HASH_MAX_BYTES): string {
+    const stat = fs.statSync(file);
+    /* inode and change time too: a copy that keeps size and mtime (`cp -p`, rsync -a, unzip)
+     * still gets a new inode or ctime, which nobody can set back */
+    return stat.size > fullHashMaxBytes
+        ? `size ${stat.size}, modified ${stat.mtimeMs}, inode ${stat.ino}, changed ${stat.ctimeMs}`
+        : sha256File(file);
+}
+
+function sha256File(file: string): string {
+    const hash = crypto.createHash('sha256');
+    const fd = fs.openSync(file, 'r');
+    try {
+        const chunk = Buffer.alloc(HASH_CHUNK_BYTES);
+        for (;;) {
+            const n = fs.readSync(fd, chunk, 0, chunk.length, null);
+            if (n === 0) break;
+            hash.update(chunk.subarray(0, n));
+        }
+    } finally {
+        fs.closeSync(fd);
+    }
+    return hash.digest('hex');
+}
+
+export interface StampInputs {
+    /** the writer's encoders (SVG, PNG) are core code: a new core rebuilds */
+    coreVersion: string;
+    code: string;
+    gameId: string;
+    pick: string;
+    inputs: readonly string[];
+    inputRoot?: string;
+    namedInputs?: ReadonlyArray<{ path: string; name: string }>;
+}
+
+/** The part of every asset's key shared by one run: code, game, pick and input contents. */
+export function runKey(run: StampInputs): string {
+    const hash = crypto.createHash('sha256');
+    hash.update(JSON.stringify([OUTPUT_LAYOUT_VERSION, run.coreVersion, run.gameId, run.pick]));
+    hash.update(crypto.createHash('sha256').update(run.code).digest('hex'));
+    const files = run.inputs
+        .map(p => [inputName(p, run.inputRoot), fileIdentity(p)] as const)
+        .concat((run.namedInputs ?? []).map(n => [n.name, fileIdentity(n.path)] as const))
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    hash.update(JSON.stringify(files));
+    return hash.digest('hex');
+}
+
+function readStamps(file: string): Record<string, Stamp> {
+    /* No stamps yet (first run, or the folder was cleared) is the normal start: build all. */
+    if (!fs.existsSync(file)) return {};
+    const json: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (OlderStampsSchema.safeParse(json).success) return {};
+    return StampsSchema.parse(json).assets;
+}
+
+export class AssetStamps {
+    private readonly assets: Record<string, Stamp>;
+    private readonly file: string;
+    /** whether the stamps record every asset's index entries (none yet, or an older file: no) */
+    readonly knowIndex: boolean;
+
+    constructor(
+        private readonly outDir: string,
+        private readonly key: string,
+    ) {
+        this.file = path.join(outDir, STAMPS_FILE);
+        this.assets = readStamps(this.file);
+        this.knowIndex = Object.keys(this.assets).length > 0;
+    }
+
+    /** true when an earlier run built this asset with the same key and its files are all there */
+    isUpToDate(assetId: string): boolean {
+        const stamp = this.assets[assetId];
+        return (
+            stamp?.key === this.key &&
+            stamp.files.every(f => fs.existsSync(path.join(this.outDir, f)))
+        );
+    }
+
+    /** The index entries an earlier run recorded for this asset (none if it never built). */
+    indexOf(assetId: string): AssetIndex {
+        return this.assets[assetId]?.index ?? { entries: [], locations: [] };
+    }
+
+    built(assetId: string, written: { files: string[]; index: AssetIndex }): void {
+        this.assets[assetId] = { key: this.key, ...written };
+    }
+
+    /** Rebuild it next time, but keep what it last built listed: one bad build hides nothing. */
+    failed(assetId: string): void {
+        const stamp = this.assets[assetId];
+        if (stamp) stamp.key = FAILED_KEY;
+    }
+
+    save(): void {
+        const stamps = { schemaVersion: 3, assets: this.assets };
+        fs.writeFileSync(this.file, `${JSON.stringify(stamps, null, 2)}\n`);
+    }
+}

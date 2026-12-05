@@ -1,0 +1,52 @@
+import type { Catalogue, PackData } from '@gameslate/sdk';
+import { collectReferences } from '@gameslate/sdk';
+import type { PanelId } from '../appConfig.js';
+
+/** Builds a local-assets icon URL when the icon was extracted on the PC, else null. */
+export type IconUrl = (iconId: string | undefined) => string | null;
+
+export function makeIconUrl(gameId: string | null, extracted: ReadonlySet<string>): IconUrl {
+    return iconId =>
+        gameId && iconId && extracted.has(iconId)
+            ? `/local-assets/${gameId}/icons/${iconId}.webp`
+            : null;
+}
+
+/** "Needs:" text from requirement alternatives; null when there is no data. */
+export function formatNeeds(needs: string[][] | undefined): string | null {
+    if (!needs) return null;
+    if (needs.length === 0) return "nothing special once you're in this area";
+    return needs.map(alt => alt.join(' · ')).join('  — or —  ');
+}
+
+/** Ask-the-AI callback shared by widgets (prompt goes to Chat). */
+export type AskGuide = (prompt: string) => void;
+
+export function packHasReference(pack: PackData | undefined): boolean {
+    return Boolean(pack && pack.catalogue.reference.length > 0);
+}
+
+/**
+ * Whether a game's pack offers a panel: Reference only when it has sections, the map unless the
+ * pack leaves it out. With no pack yet (no game), the map stays: it shows the waiting state.
+ */
+export function packOffersPanel(pack: PackData | undefined, panel: PanelId): boolean {
+    if (panel === 'reference') return packHasReference(pack);
+    if (panel === 'map') return pack?.panels?.map !== false;
+    return true;
+}
+
+/** Items a slot grid or a Reference entry already displays, so the plain item list can skip them. */
+export function itemsShownElsewhere(catalogue: Catalogue): Set<string> {
+    const ids = new Set<string>();
+    for (const layout of catalogue.inventoryLayouts) {
+        if (layout.kind === 'slotGrid') layout.slots.forEach(id => ids.add(id));
+    }
+    for (const section of catalogue.reference) {
+        for (const entry of section.entries) {
+            if (entry.revealWhen)
+                collectReferences(entry.revealWhen).items.forEach(id => ids.add(id));
+        }
+    }
+    return ids;
+}

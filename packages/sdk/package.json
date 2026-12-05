@@ -1,0 +1,75 @@
+{
+  "name": "@gameslate/sdk",
+  "version": "0.3.16",
+  "description": "Build plugins for GameSlate, the second-screen companion for PC games: the plugin contract, game-state and catalogue schemas, and the plugin builder.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "gameslate",
+    "game",
+    "companion",
+    "plugin",
+    "second-screen"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./plugin": "./src/plugin/index.ts",
+    "./build": {
+      "types": "./build/build-plugin.d.mts",
+      "default": "./build/build-plugin.mjs"
+    },
+    "./host": "./src/host/index.ts",
+    "./init": {
+      "types": "./build/init-plugin.d.mts",
+      "default": "./build/init-plugin.mjs"
+    }
+  },
+  "bin": {
+    "gameslate-plugin": "./bin/gameslate-plugin.mjs"
+  },
+  "files": [
+    "lib",
+    "build",
+    "bin",
+    "template",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./lib/index.d.ts",
+        "default": "./lib/index.js"
+      },
+      "./plugin": {
+        "types": "./lib/plugin/index.d.ts",
+        "default": "./lib/plugin/index.js"
+      },
+      "./build": {
+        "types": "./build/build-plugin.d.mts",
+        "default": "./build/build-plugin.mjs"
+      },
+      "./host": {
+        "types": "./lib/host/index.d.ts",
+        "default": "./lib/host/index.js"
+      },
+      "./init": {
+        "types": "./build/init-plugin.d.mts",
+        "default": "./build/init-plugin.mjs"
+      }
+    }
+  },
+  "scripts": {
+    "prepack": "yarn run -T tsc -p tsconfig.publish.json"
+  },
+  "dependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
+    "esbuild": "^0.24.0",
+    "quickjs-emscripten-core": "0.31.0",
+    "zod": "^3.24.1"
+  },
+  "gameslate": {
+    "testedCore": "2.3.0"
+  }
+}

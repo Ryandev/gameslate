@@ -1,0 +1,38 @@
+{
+  "game": "ship-of-harkinian",
+  "gameslate": "../../../dist/gameslate.mjs",
+  "emulator": {
+    "command": [
+      "${GOPHER64}",
+      "${N64_ROMS}/Legend of Zelda, The - Ocarina of Time (U) (V1.2) [!].v64"
+    ]
+  },
+  "steps": [
+    { "waitFor": { "state": { "phase": "title" } }, "timeoutMs": 90000, "everyMs": 3000 },
+    { "waitMs": 10000 },
+    { "press": "Return", "holdMs": 150 },
+    { "waitMs": 5000 },
+    { "press": "Return", "holdMs": 150 },
+    { "waitMs": 5000 },
+    { "press": "Shift_L", "holdMs": 150 },
+    { "waitMs": 2000 },
+    { "press": "Shift_L", "holdMs": 150 },
+    { "waitFor": { "state": { "phase": "cutscene" } }, "timeoutMs": 30000, "everyMs": 2000 },
+    {
+      "press": "Shift_L",
+      "holdMs": 120,
+      "everyMs": 1000,
+      "maxTries": 200,
+      "until": { "state": { "phase": "in_stage", "locationId": "links_house" }, "times": 3 }
+    },
+    { "frame": "oot-n64-links-house.png" }
+  ],
+  "daemon": { "url": "ws://localhost:4317/ws" },
+  "settleMs": 0,
+  "expect": {
+    "phase": "in_stage",
+    "locationId": "links_house",
+    "variant": "vanilla",
+    "counters": { "healthPct": 100, "heartContainers": 3, "rupees": 0 }
+  }
+}

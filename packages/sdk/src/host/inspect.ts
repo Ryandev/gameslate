@@ -1,0 +1,137 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import { PluginManifestSchema, SDK_API, type PluginManifest } from '../plugin-manifest.js';
+import type { SandboxDescription } from '../sandbox-protocol.js';
+import type { PluginModule } from '../plugin/index.js';
+import { AssetSandbox, InputSet } from './asset-sandbox.js';
+import { PluginSandbox } from './live-sandbox.js';
+
+/*
+ * Checks a built plugin folder exactly as the GameSlate core does before running it: the manifest
+ * against its schema, the contract version, each code file against its hash, then the live code
+ * and the asset code loaded in their sandboxes and checked against what the manifest declares.
+ * The core's loader and `gameslate-plugin validate` both use this.
+ */
+
+export type ManifestResult = { manifest: PluginManifest } | { problem: string };
+
+export function readPluginManifest(dir: string): ManifestResult {
+    let raw: unknown;
+    try {
+        raw = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    } catch (e) {
+        return {
+            problem: `unreadable manifest.json (${e instanceof Error ? e.message : String(e)})`,
+        };
+    }
+    const parsed = PluginManifestSchema.safeParse(raw);
+    if (parsed.success) return { manifest: parsed.data };
+    const issues = parsed.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ');
+    return { problem: `invalid manifest: ${issues}` };
+}
+
+/** Why a code file can't be trusted (missing, or not the file the manifest hashed), or null. */
+function codeProblem(dir: string, code: { file: string; sha256: string }): string | null {
+    const file = path.join(dir, code.file);
+    if (!fs.existsSync(file)) return `code file ${code.file} is missing`;
+    const sha = createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    return sha === code.sha256 ? null : `${code.file} doesn't match its hash`;
+}
+
+function describedProblem(manifest: PluginManifest, d: SandboxDescription): string | null {
+    if (d.id !== manifest.id) return `its code says it is ${d.id}`;
+    const games = new Set(manifest.games.map(g => g.id));
+    const stray = [...d.sources.map(s => s.gameId), ...d.packs.map(p => p.id)].filter(
+        id => !games.has(id),
+    );
+    return stray.length
+        ? `its code covers games its manifest doesn't list (${stray.join(', ')})`
+        : null;
+}
+
+export interface InspectedPlugin {
+    manifest: PluginManifest;
+    /** the live code running in its sandbox, as the core uses it */
+    live: PluginModule;
+    /** the asset code and the games it extracts for (jobs load it again per run) */
+    assets: { code: string; games: string[] } | null;
+    /** things that don't stop it loading (built for other core versions) */
+    warnings: string[];
+}
+
+export interface InspectOptions {
+    /** the core version it will run in; others it was tested with become a warning */
+    coreVersion: string;
+    log: (line: string) => void;
+}
+
+function loadLive(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    manifest: PluginManifest,
+    log: InspectOptions['log'],
+) {
+    const code = fs.readFileSync(path.join(dir, manifest.code.file), 'utf8');
+    const sandbox = new PluginSandbox(quickJs, code, manifest.id, { log });
+    try {
+        const description = sandbox.describe();
+        const problem = describedProblem(manifest, description);
+        if (!problem) return sandbox.module(description);
+        sandbox.dispose();
+        return problem;
+    } catch (e) {
+        sandbox.dispose();
+        throw e;
+    }
+}
+
+function loadAssets(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    manifest: PluginManifest,
+    log: InspectOptions['log'],
+) {
+    if (!manifest.assets) return null;
+    const code = fs.readFileSync(path.join(dir, manifest.assets.file), 'utf8');
+    const inputs = new InputSet([]);
+    const sandbox = new AssetSandbox(quickJs, { name: manifest.id, code, inputs, log });
+    try {
+        const games = sandbox.games();
+        const listed = new Set(manifest.games.map(g => g.id));
+        const stray = games.filter(g => !listed.has(g));
+        return stray.length
+            ? `its asset code covers games its manifest doesn't list (${stray.join(', ')})`
+            : { code, games };
+    } finally {
+        sandbox.dispose();
+        inputs.close();
+    }
+}
+
+/** Everything the core checks before running a plugin; the reason it can't, as a string. */
+export function inspectPlugin(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    manifest: PluginManifest,
+    opts: InspectOptions,
+): InspectedPlugin | string {
+    if (manifest.sdkApi !== SDK_API) {
+        return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API}`;
+    }
+    const bad = [manifest.code, manifest.assets, manifest.extract]
+        .flatMap(code => (code ? [codeProblem(dir, code)] : []))
+        .find(reason => reason !== null);
+    if (bad) return bad;
+    const warnings = manifest.testedWith.includes(opts.coreVersion)
+        ? []
+        : [
+              `${manifest.id} ${manifest.version} wasn't tested with core ${opts.coreVersion} (tested: ${manifest.testedWith.join(', ') || 'none'}); it may not work`,
+          ];
+    const live = loadLive(quickJs, dir, manifest, opts.log);
+    if (typeof live === 'string') return live;
+    const assets = loadAssets(quickJs, dir, manifest, opts.log);
+    if (typeof assets === 'string') return assets;
+    return { manifest, live, assets, warnings };
+}

@@ -1,0 +1,189 @@
+import type {
+    CollectibleEntry,
+    CollectibleSet,
+    CollectibleStatus,
+    GameState,
+} from '@gameslate/sdk';
+import { getCollectibleStatus } from '@gameslate/sdk';
+import { useState } from 'react';
+import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
+import { formatNeeds } from './common.js';
+
+export interface ChecklistSheetProps {
+    set: CollectibleSet;
+    entries: CollectibleEntry[];
+    state: GameState;
+    /** display name for a location id (falls back to the entry's own name) */
+    locationName: (entry: CollectibleEntry) => string;
+    currentLocationName: string | undefined;
+    /** returns a wayfind action when this entry has a pin on the current map */
+    findWayfind: (entry: CollectibleEntry) => (() => void) | null;
+    onAsk: (entry: CollectibleEntry, needsText: string | null) => void;
+    onClose: () => void;
+}
+
+interface Row {
+    entry: CollectibleEntry;
+    status: CollectibleStatus;
+}
+
+function groupRows(rows: Row[], name: (e: CollectibleEntry) => string, here: string | undefined) {
+    const groups = new Map<string, Row[]>();
+    for (const r of rows) {
+        const g = name(r.entry);
+        groups.set(g, [...(groups.get(g) ?? []), r]);
+    }
+    return [...groups.entries()].sort(([a], [b]) => (a === here ? -1 : b === here ? 1 : 0));
+}
+
+function ChecklistRow({ row, props }: { row: Row; props: ChecklistSheetProps }) {
+    const [open, setOpen] = useState(false);
+    const { entry, status } = row;
+    const needs = formatNeeds(entry.needs);
+    const wayfind = open ? props.findWayfind(entry) : null;
+    return (
+        <div
+            className={`collect-row ${status === 'collected' ? 'is-done' : ''} ${open ? 'is-open' : ''}`}
+        >
+            <button
+                type="button"
+                className="collect-row-head"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+            >
+                <span
+                    className={`collect-dot ${status === 'collected' ? 'got' : status === 'missing' ? 'missing' : 'unknown'}`}
+                >
+                    {status === 'collected' ? <IconCheck /> : null}
+                </span>
+                <span className="collect-name">{entry.name}</span>
+                {status === 'untracked' && (
+                    <span className="bomber-badge is-muted-pill">Not tracked</span>
+                )}
+            </button>
+            {open && (
+                <div className="collect-body">
+                    <p className="collect-needs">
+                        {needs ? `Needs: ${needs}` : 'No requirement data for this one.'}
+                    </p>
+                    <div className="bomber-actions">
+                        {wayfind && (
+                            <button type="button" className="tool-btn" onClick={wayfind}>
+                                <IconRoute size={13} />
+                                <span>Wayfind</span>
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            className="tool-btn"
+                            onClick={() => props.onAsk(entry, needs)}
+                        >
+                            <IconChat />
+                            <span>Ask in Chat</span>
+                        </button>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function ChecklistHeader(p: {
+    title: string;
+    got: number;
+    total: number;
+    untracked: number;
+    onClose: () => void;
+}) {
+    return (
+        <div className="modal-header">
+            <div>
+                <h2>{p.title}</h2>
+                <div className="collect-sub">
+                    {p.got}/{p.total} collected{p.untracked ? ` · ${p.untracked} not tracked` : ''}
+                </div>
+            </div>
+            <button
+                type="button"
+                className="tool-btn icon-only"
+                aria-label="Close checklist"
+                onClick={p.onClose}
+            >
+                <IconClose />
+            </button>
+        </div>
+    );
+}
+
+/** Checklist for any collectible set: grouped by area (current first), collected vs missing. */
+export function ChecklistSheet(props: ChecklistSheetProps) {
+    const [showAll, setShowAll] = useState(false);
+    const rows: Row[] = props.entries.map(entry => ({
+        entry,
+        status: getCollectibleStatus(entry, props.state),
+    }));
+    const got = rows.filter(r => r.status === 'collected').length;
+    const untracked = rows.filter(r => r.status === 'untracked').length;
+    const visible = rows.filter(r => showAll || r.status !== 'collected');
+    return (
+        <div className="settings-backdrop" onClick={props.onClose}>
+            <section
+                className="settings-modal collect-sheet"
+                role="dialog"
+                aria-label={`${props.set.noun} checklist`}
+                onClick={e => e.stopPropagation()}
+            >
+                <ChecklistHeader
+                    title={props.set.title}
+                    got={got}
+                    total={rows.length}
+                    untracked={untracked}
+                    onClose={props.onClose}
+                />
+                <div className="quickref-filter-bar">
+                    <span className="quickref-count-label">
+                        {showAll ? `All ${rows.length}` : `${visible.length} still to find`}
+                    </span>
+                    <div className="depth-pills" role="tablist" aria-label="Filter">
+                        <button
+                            type="button"
+                            className={`d-pill ${!showAll ? 'active' : ''}`}
+                            onClick={() => setShowAll(false)}
+                        >
+                            Missing
+                        </button>
+                        <button
+                            type="button"
+                            className={`d-pill ${showAll ? 'active' : ''}`}
+                            onClick={() => setShowAll(true)}
+                        >
+                            All
+                        </button>
+                    </div>
+                </div>
+                <div className="collect-groups">
+                    {visible.length === 0 && (
+                        <p className="empty-note">Nothing left to find. Nice work!</p>
+                    )}
+                    {groupRows(visible, props.locationName, props.currentLocationName).map(
+                        ([group, list]) => (
+                            <div key={group} className="collect-group">
+                                <div className="sec-kicker">
+                                    <span>{group}</span>
+                                    <span>
+                                        {group === props.currentLocationName
+                                            ? 'You are here'
+                                            : list.length}
+                                    </span>
+                                </div>
+                                {list.map(r => (
+                                    <ChecklistRow key={r.entry.id} row={r} props={props} />
+                                ))}
+                            </div>
+                        ),
+                    )}
+                </div>
+            </section>
+        </div>
+    );
+}

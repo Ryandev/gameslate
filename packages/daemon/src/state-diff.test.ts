@@ -1,0 +1,79 @@
+import type { GameState } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { diffGameState } from './state-diff.js';
+
+const pos = { x: 0, y: 0, z: 0, headingDeg: 0, roomId: 1 };
+const enemy = { id: 'e1', label: 'Guard', x: 0, y: 0, z: 0, roomId: 1 };
+const base: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'a',
+    position: pos,
+    inventory: [],
+    objectives: {},
+    flags: {},
+    enemies: [enemy],
+};
+const diff = (change: Partial<GameState>) => diffGameState(base, { ...base, ...change });
+
+describe('diffGameState', () => {
+    it('identical samples (apart from the sample time) give no patch', () => {
+        expect(diff({ provenance: { source: 'ram', asOf: 123 } })).toEqual({
+            patch: {},
+            discrete: false,
+            live: false,
+        });
+    });
+
+    it.each<[string, Partial<GameState>]>([
+        ['phase', { phase: 'paused' }],
+        ['difficulty', { difficulty: 'hard' }],
+        ['variant', { variant: 'randomizer' }],
+        ['equipped', { equipped: 'bow' }],
+        ['stats', { stats: { health: 1 } }],
+        ['inventory', { inventory: ['bow'] }],
+        ['objectives', { objectives: { o1: 'complete' } }],
+        ['flags', { flags: { f: true } }],
+        ['flagSets', { flagSets: { owls: [1] } }],
+    ])('%s is a discrete change', (_name, change) => {
+        expect(diff(change)).toEqual({ patch: change, discrete: true, live: false });
+    });
+
+    it('counters are a live change', () => {
+        const change = { counters: { clock_minutes: 361 } };
+        expect(diff(change)).toEqual({ patch: change, discrete: false, live: true });
+    });
+
+    it.each<[string, GameState['position'], boolean]>([
+        ['moved 0.25', { ...pos, x: 0.25 }, true],
+        ['jitter 0.2', { ...pos, x: 0.2 }, false],
+        ['turned 2°', { ...pos, headingDeg: 2 }, true],
+        ['turned 1°', { ...pos, headingDeg: 1 }, false],
+        ['359° is 1° from 0°', { ...pos, headingDeg: 359 }, false],
+        ['changed room', { ...pos, roomId: 2 }, true],
+        ['lost position', null, true],
+    ])('position: %s', (_name, position, patched) => {
+        const d = diff({ position });
+        expect(d.live).toBe(patched);
+        expect(d.discrete).toBe(false);
+        expect('position' in d.patch).toBe(patched);
+    });
+
+    it.each<[string, GameState['enemies'], 'none' | 'live' | 'discrete']>([
+        ['walked 0.6', [{ ...enemy, x: 0.6 }], 'live'],
+        ['jitter 0.5', [{ ...enemy, x: 0.5 }], 'none'],
+        ['changed room', [{ ...enemy, roomId: 2 }], 'discrete'],
+        ['replaced', [{ ...enemy, id: 'e2' }], 'discrete'],
+        ['one more', [enemy, { ...enemy, id: 'e2' }], 'discrete'],
+        ['gone', undefined, 'discrete'],
+    ])('enemies: %s', (_name, enemies, kind) => {
+        const d = diff({ enemies });
+        expect(d.discrete).toBe(kind === 'discrete');
+        expect(d.live).toBe(kind === 'live');
+        expect('enemies' in d.patch).toBe(kind !== 'none');
+    });
+
+    it('a new location is not patched (it sends state:full instead)', () => {
+        expect(diff({ locationId: 'b' }).patch).toEqual({});
+    });
+});

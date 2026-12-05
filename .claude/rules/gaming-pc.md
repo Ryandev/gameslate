@@ -1,0 +1,45 @@
+---
+description: Working with the gaming PC — access, deploy, verification, and what never to do
+---
+
+# The gaming PC
+
+- Host `$GAMESLATE_PC` from the git-ignored `.env.local` (ChimeraOS, Wi-Fi only; load it with
+  `set -a && . ./.env.local && set +a`). SSH keys are set up from the dev machine.
+  Machine docs live in the parent `gamingpc/README.md`.
+- **It may be off.** Check with `ping -c1 -W2 "${GAMESLATE_PC#*@}"`. When it's off, verify with
+  `yarn ui:demo`, and list what remains for the PC in the change (a runsheet: what to check, where, and how to make it show).
+- Deploy: `yarn verify && yarn deploy:chimeraos`. The deploy refuses unless `yarn verify` passed
+  on exactly this working tree (`tools/verify-stamp.mjs`): twice a deploy went out after a failed
+  `ui:demo` because a shell chain read grep's output instead of the exit code. It copies the
+  bundle, web app, plugins and registry, then restarts `gameslate.service`. It never touches
+  a running game.
+- Local assets: the cog's build button, or `extract-assets mm|oot|doom` on the PC (sandboxed, across
+  builder threads). A first Zelda build takes minutes (about 11 for OoT with the HD pack on the
+  dev machine); later runs rebuild only what changed. Safe to rerun.
+
+## Launching games to test
+
+The maintainer allowed it (2026-12-01): when testing needs a game running, start and stop it yourself with
+`ssh "$GAMESLATE_PC" .local/bin/gs-game launch|quit|list` (`deploy/gs-game`, installed by the
+deploy). It launches through the Steam shortcut, so N64 games run under the wrapper. First check
+nothing is running (`pgrep -x retroarch`, or a Steam game in `ps`): never close a game someone is
+playing. Why: on 2026-12-01 a 20-minute PC window was lost waiting for the maintainer to launch Dr. Mario.
+
+## Plugin releases
+
+The maintainer allowed it (2026-12-01): release a plugin version when it has new work, without asking. Bump
+`package.json` and `plugin/manifest.json`, commit through the check, push the `vX.Y.Z` tag, check
+the release asset's sha256, then pin it in `plugins.lock.json`.
+
+## Never, without asking
+
+- Quit or restart a game you didn't launch. Read state through the daemon or a headless browser.
+- Change home automation, SSH `authorized_keys`, or system config on the PC.
+
+## Known gotchas
+
+- Plugin changes reach a running game only after it's relaunched through the wrapper (ptrace).
+- Phones cache aggressively. `/local-assets` is served `no-cache` + ETag and URLs carry `?r=`.
+- "Homefront launched by itself" means a home-automation "launch last game" action (TS2 runs inside
+  Homefront's install). It isn't GameSlate. Check `journalctl | grep "Accepted publickey"`.

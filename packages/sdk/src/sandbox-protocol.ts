@@ -1,0 +1,108 @@
+import { z } from 'zod';
+import { PackDataSchema } from './pack.js';
+import { GameCapabilitySchema } from './types.js';
+
+/*
+ * What crosses the plugin sandbox's boundary (docs/plugin-architecture.md § The sandbox). The guest
+ * side (`exposeToHost` in @gameslate/sources) answers these calls with JSON; the core validates
+ * every answer against these schemas before it trusts it.
+ */
+
+/** A memory source as the guest describes it: everything but its code. */
+export const SandboxSourceSchema = z.object({
+    gameId: z.string().min(1),
+    stateSchemaVersion: z.number().int(),
+    capabilities: z.array(GameCapabilitySchema),
+    supportedBuildIds: z.array(
+        z.tuple([
+            z.string(),
+            z.object({
+                region: z.string(),
+                ramAnchor: z
+                    .object({
+                        romOffset: z.number().int().nonnegative().multipleOf(4),
+                        /* word-aligned (the search matches only there), its 64 bytes inside 8 MB of RAM */
+                        ramAddress: z
+                            .number()
+                            .int()
+                            .multipleOf(4)
+                            .gte(0x80000000)
+                            .lte(0x80800000 - 64),
+                    })
+                    .optional(),
+            }),
+        ]),
+    ),
+    executableHints: z.array(z.string()),
+    wrapperMayOmitStats: z.array(z.string()).optional(),
+    unsupportedExecutables: z
+        .array(z.object({ executable: z.string(), reason: z.string() }))
+        .optional(),
+});
+export type SandboxSource = z.infer<typeof SandboxSourceSchema>;
+
+export const SandboxDescriptionSchema = z.object({
+    id: z.string().min(1),
+    packs: z.array(PackDataSchema),
+    sources: z.array(SandboxSourceSchema),
+});
+export type SandboxDescription = z.infer<typeof SandboxDescriptionSchema>;
+
+/** What the guest learns about the game it's attached to (no pid, no path). */
+export const SandboxMemoryInfoSchema = z.object({
+    buildId: z.string().nullable(),
+    commandLine: z.array(z.string()),
+    /** decimal: bigints don't cross the boundary as JSON */
+    moduleBase: z.string().regex(/^\d+$/),
+});
+export type SandboxMemoryInfo = z.infer<typeof SandboxMemoryInfoSchema>;
+
+/** The functions the guest puts on `globalThis.__gs`; arguments and results are JSON text. */
+export interface SandboxGuestApi {
+    describe(): string;
+    /** true when the plugin started a session on memory handle `handle` */
+    createSession(gameId: string, handle: number, memoryInfo: string): boolean;
+    /** a GameState as JSON, or null when this poll has nothing */
+    poll(handle: number): string | null;
+    closeSession(handle: number): void;
+    /** the pack's views (PackViews) of a GameState given as JSON */
+    views(gameId: string, state: string): string;
+}
+
+/** The capabilities the core puts on `globalThis.__gsHost`: memory reads for one handle. */
+export interface SandboxHostApi {
+    read(handle: number, address: string, byteLength: number): ArrayBuffer | undefined;
+    isValidRange(handle: number, address: string, byteLength: number): boolean;
+    resolveSymbol(handle: number, name: string): string | null;
+    refreshMappings(handle: number): void;
+    /** a signature scan (JSON of a Signature); the address as a decimal string, or null */
+    scan(handle: number, signature: string): string | null;
+    /** a diagnostic line from the guest; consecutive duplicates per session are suppressed */
+    log?(handle: number, message: string): void;
+}
+
+/** A player's file as the asset guest sees it: a handle for `inputRead`, its name and size. */
+export const SandboxInputFileSchema = z.object({
+    handle: z.number().int().positive(),
+    name: z.string(),
+    size: z.number().int().nonnegative(),
+});
+export type SandboxInputFile = z.infer<typeof SandboxInputFileSchema>;
+export const SandboxInputFilesSchema = z.array(SandboxInputFileSchema);
+
+/** The asset guest's functions on `globalThis.__gsAssets`; arguments and results are JSON text. */
+export interface SandboxAssetsGuestApi {
+    /** the games it has extractors for */
+    games(): string[];
+    /** an AssetList for these files (SandboxInputFile[] as JSON), picked as `pick` (InputPick) */
+    listAssets(gameId: string, inputs: string, pick: string): string;
+    /** one asset's outputs (AssetOutputWire[] as JSON); binary data went out by `emitBinary` */
+    buildAsset(gameId: string, id: string, inputs: string): string;
+}
+
+/** The capabilities an asset guest gets on `globalThis.__gsAssetsHost`. */
+export interface SandboxAssetsHostApi {
+    inputRead(handle: number, offset: number, length: number): ArrayBuffer;
+    /** hands the core a block of output bytes; the index outputs refer to it by */
+    emitBinary(data: ArrayBuffer): number;
+}

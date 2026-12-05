@@ -1,0 +1,108 @@
+import fs from 'node:fs';
+import type http from 'node:http';
+import path from 'node:path';
+import { pipeline } from 'node:stream';
+import zlib from 'node:zlib';
+
+/*
+ * Sends a file the daemon serves (web app, registry, local assets), gzipped on the way when the
+ * device accepts it and the type isn't already compressed. Meshes, floorplans and the app bundle
+ * shrink several times over (a large Doom mesh: 14 MB to 2 MB), which matters to phones on Wi-Fi.
+ */
+
+export const MIME_TYPES: Record<string, string> = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.mjs': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.bin': 'application/octet-stream',
+    '.jpg': 'image/jpeg',
+    '.ico': 'image/x-icon',
+    '.woff2': 'font/woff2',
+    '.webmanifest': 'application/manifest+json',
+};
+
+/* Formats that are already compressed: gzipping them again costs time and saves nothing. */
+const PRECOMPRESSED = new Set(['.png', '.webp', '.jpg', '.woff2']);
+/* Below this, the gzip header and the CPU aren't worth it. */
+const MIN_GZIP_BYTES = 1024;
+
+/** A file's stats, or null when it has gone (re-extraction replaced it). */
+export function statOrNull(file: string): fs.Stats | null {
+    try {
+        return fs.statSync(file);
+    } catch {
+        return null;
+    }
+}
+
+/** Whether If-None-Match (one tag, a list, or `*`) names this ETag. */
+export function ifNoneMatchHas(header: string | undefined, etag: string): boolean {
+    if (!header) return false;
+    return header.split(',').some(t => {
+        const tag = t.trim();
+        return tag === '*' || tag === etag || tag.replace(/^W\//, '') === etag.replace(/^W\//, '');
+    });
+}
+
+export function mimeTypeFor(file: string): string {
+    return MIME_TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+}
+
+/** Whether the request's Accept-Encoding allows gzip (and doesn't refuse it with q=0). */
+export function acceptsGzip(acceptEncoding: string | string[] | undefined): boolean {
+    const header = Array.isArray(acceptEncoding)
+        ? acceptEncoding.join(',')
+        : (acceptEncoding ?? '');
+    return header
+        .split(',')
+        .map(part => part.trim().toLowerCase().split(';'))
+        .some(([coding, ...params]) => {
+            if (coding !== 'gzip' && coding !== '*') return false;
+            return !params.some(p => /^\s*q=0(\.0*)?\s*$/.test(p));
+        });
+}
+
+/* Re-extraction replaces files under the same name: one can vanish between the route's check and
+ * the read. That's a 404, and a failure mid-stream only ends that response, never the daemon. */
+const notFound = (res: http.ServerResponse) => {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not Found');
+};
+const endOnError = (res: http.ServerResponse) => (err: NodeJS.ErrnoException | null) => {
+    if (err && !res.destroyed) res.destroy(err);
+};
+
+/** Whether a compressible response varies by Accept-Encoding (for 304s that must say so too). */
+export function variesByEncoding(file: string, size: number): boolean {
+    return !PRECOMPRESSED.has(path.extname(file).toLowerCase()) && size >= MIN_GZIP_BYTES;
+}
+
+export function sendFile(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    file: string,
+    headers: Record<string, string>,
+): void {
+    const st = statOrNull(file);
+    if (!st) {
+        notFound(res);
+        return;
+    }
+    const size = st.size;
+    const compressible = variesByEncoding(file, size);
+    /* caches must keep the two encodings apart */
+    const vary = compressible ? { Vary: 'Accept-Encoding' } : {};
+    const type = { 'Content-Type': mimeTypeFor(file), ...headers, ...vary };
+    if (compressible && acceptsGzip(req.headers['accept-encoding'])) {
+        res.writeHead(200, { ...type, 'Content-Encoding': 'gzip' });
+        pipeline(fs.createReadStream(file), zlib.createGzip(), res, endOnError(res));
+        return;
+    }
+    res.writeHead(200, { ...type, 'Content-Length': String(size) });
+    pipeline(fs.createReadStream(file), res, endOnError(res));
+}

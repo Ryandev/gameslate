@@ -1,0 +1,203 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SDK_API } from '@gameslate/sdk';
+import { loadPlugins } from './plugin-loader.js';
+
+/* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
+ * one thing about it. */
+let seq = 0;
+const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+function writePlugin(
+    root: string,
+    opts: {
+        id?: string;
+        codeId?: string;
+        games?: string[];
+        sourceGames?: string[];
+        sdkApi?: number;
+        testedWith?: string[];
+        tamper?: boolean;
+        version?: string;
+        extract?: string;
+        assets?: string;
+        aliases?: string[];
+    } = {},
+): void {
+    const id = opts.id ?? 'demo';
+    const dir = path.join(root, `${id}-${seq++}`);
+    fs.mkdirSync(dir, { recursive: true });
+    const sources = (opts.sourceGames ?? ['demo-game']).map(gameId => ({
+        gameId,
+        stateSchemaVersion: 2,
+        capabilities: [],
+        supportedBuildIds: [],
+        executableHints: [],
+    }));
+    const description = { id: opts.codeId ?? id, packs: [], sources };
+    const code = `globalThis.__gs = { describe: () => ${JSON.stringify(JSON.stringify(description))} };\n`;
+    fs.writeFileSync(path.join(dir, 'live.js'), code);
+    if (opts.tamper) fs.appendFileSync(path.join(dir, 'live.js'), '// changed\n');
+    const manifest = {
+        id,
+        name: 'Demo',
+        version: opts.version ?? '1.0.0',
+        sdkApi: opts.sdkApi ?? SDK_API,
+        testedWith: opts.testedWith ?? ['9.9.9'],
+        code: { file: 'live.js', sha256: sha(code) },
+        ...(opts.extract ? { extract: { file: 'extract.mjs', sha256: sha(opts.extract) } } : {}),
+        ...(opts.assets ? { assets: { file: 'assets.js', sha256: sha(opts.assets) } } : {}),
+        games: (opts.games ?? ['demo-game']).map(g => ({
+            id: g,
+            title: g,
+            ...(opts.aliases ? { aliases: opts.aliases } : {}),
+        })),
+    };
+    if (opts.extract) fs.writeFileSync(path.join(dir, 'extract.mjs'), opts.extract);
+    if (opts.assets) fs.writeFileSync(path.join(dir, 'assets.js'), opts.assets);
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+}
+
+async function load(dirs: string[]) {
+    const lines: string[] = [];
+    const loaded = await loadPlugins(dirs, { coreVersion: '9.9.9', log: l => lines.push(l) });
+    return { loaded, lines, ids: loaded.plugins.map(p => p.manifest.id) };
+}
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-plugins-'));
+
+describe('loadPlugins', () => {
+    it('loads a valid plugin and its sources, without warnings', async () => {
+        const root = tmp();
+        writePlugin(root);
+        const { loaded, lines, ids } = await load([root]);
+        expect(ids).toEqual(['demo']);
+        expect(loaded.sources.map(s => s.gameId)).toEqual(['demo-game']);
+        expect(lines).toEqual([]);
+    });
+
+    it('refuses code that does not match its hash', async () => {
+        const root = tmp();
+        writePlugin(root, { tamper: true });
+        const { ids, lines } = await load([root]);
+        expect(ids).toEqual([]);
+        expect(lines.join('\n')).toMatch(/refused demo.*doesn't match its hash/);
+    });
+
+    it('refuses a plugin built for another contract version', async () => {
+        const root = tmp();
+        writePlugin(root, { sdkApi: SDK_API + 1 });
+        const { ids, lines } = await load([root]);
+        expect(ids).toEqual([]);
+        expect(lines.join('\n')).toMatch(/plugin contract/);
+    });
+
+    it('loads a plugin not tested with this core, with a warning', async () => {
+        const root = tmp();
+        writePlugin(root, { testedWith: ['1.0.0'] });
+        const { ids, lines } = await load([root]);
+        expect(ids).toEqual(['demo']);
+        expect(lines.join('\n')).toMatch(/wasn't tested with core 9\.9\.9/);
+    });
+
+    it('refuses code whose id differs from its manifest', async () => {
+        const root = tmp();
+        writePlugin(root, { codeId: 'other' });
+        const { ids, lines } = await load([root]);
+        expect(ids).toEqual([]);
+        expect(lines.join('\n')).toMatch(/says it is other/);
+    });
+
+    it("refuses code that reads games its manifest doesn't list", async () => {
+        const root = tmp();
+        writePlugin(root, { sourceGames: ['demo-game', 'sneaky'] });
+        const { ids, lines } = await load([root]);
+        expect(ids).toEqual([]);
+        expect(lines.join('\n')).toMatch(/sneaky/);
+    });
+
+    it('skips an invalid manifest and still loads the others', async () => {
+        const root = tmp();
+        writePlugin(root, { id: 'good' });
+        fs.mkdirSync(path.join(root, 'broken'));
+        fs.writeFileSync(path.join(root, 'broken', 'manifest.json'), '{"id": 3}');
+        const { ids, lines } = await load([root]);
+        expect(ids).toEqual(['good']);
+        expect(lines.join('\n')).toMatch(/invalid manifest/);
+    });
+
+    it('runs the live code in the sandbox, where Node is out of reach', async () => {
+        const root = tmp();
+        writePlugin(root);
+        const dir = fs.readdirSync(root)[0] ?? '';
+        const code = 'require("fs"); globalThis.__gs = {};\n';
+        fs.writeFileSync(path.join(root, dir, 'live.js'), code);
+        const manifestFile = path.join(root, dir, 'manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+        manifest.code.sha256 = sha(code);
+        fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+        const { ids, lines } = await load([root]);
+        expect(ids).toEqual([]);
+        expect(lines.join('\n')).toMatch(/'require' is not defined/);
+    });
+
+    it("records each game's sandboxed asset code, refusing games the manifest doesn't list", async () => {
+        const assets = (games: string[]) =>
+            `globalThis.__gsAssets = { games: () => ${JSON.stringify(games)} };`;
+        const good = tmp();
+        writePlugin(good, { assets: assets(['demo-game']) });
+        const { loaded } = await load([good]);
+        expect(loaded.assets.get('demo-game')?.pluginId).toBe('demo');
+        const stray = tmp();
+        writePlugin(stray, { assets: assets(['demo-game', 'sneaky']) });
+        expect((await load([stray])).lines.join('\n')).toMatch(/asset code covers games.*sneaky/);
+    });
+
+    it('loads the after-assets steps file, checked by its own hash and id', async () => {
+        const good = tmp();
+        writePlugin(good, {
+            extract:
+                'export default { id: "demo", afterAssets: new Map([["demo-game", async () => {}]]) };',
+        });
+        expect([...(await load([good])).loaded.afterAssets.keys()]).toEqual(['demo-game']);
+        const wrongId = tmp();
+        writePlugin(wrongId, { extract: 'export default { id: "other" };' });
+        expect((await load([wrongId])).lines.join('\n')).toMatch(/extractor code says it is other/);
+    });
+
+    it('lets a later folder override a plugin with the same id', async () => {
+        const presets = tmp();
+        const installed = tmp();
+        writePlugin(presets, { version: '1.0.0' });
+        writePlugin(installed, { version: '2.0.0' });
+        const { loaded } = await load([presets, path.join(presets, 'missing'), installed]);
+        expect(loaded.plugins.map(p => p.manifest.version)).toEqual(['2.0.0']);
+    });
+
+    /* Review fixes: the owner (switch, input folders) came from the first plugin claiming a game,
+     * its code from the last; an alias could hide another plugin's game; any plugin could replace
+     * another game's after-assets step. */
+    it('refuses a plugin whose game id or alias another plugin already provides', async () => {
+        const [a, b, c] = [tmp(), tmp(), tmp()];
+        writePlugin(a, { id: 'first', aliases: ['dg'] });
+        writePlugin(b, { id: 'same-game' });
+        writePlugin(c, { id: 'alias-is-id', games: ['dg'], sourceGames: ['dg'] });
+        const { ids, lines } = await load([a, b, c]);
+        expect(ids).toEqual(['first']);
+        expect(lines.join('\n')).toMatch(/refused same-game .*first already provides demo-game/);
+        expect(lines.join('\n')).toMatch(/refused alias-is-id .*first already provides dg/);
+    });
+
+    it("refuses an after-assets step for a game that isn't the plugin's", async () => {
+        const root = tmp();
+        writePlugin(root, {
+            extract:
+                'export default { id: "demo", afterAssets: new Map([["other-game", async () => {}]]) };',
+        });
+        const { ids, lines } = await load([root]);
+        expect(ids).toEqual([]);
+        expect(lines.join('\n')).toMatch(/after-assets steps name other-game/);
+    });
+});

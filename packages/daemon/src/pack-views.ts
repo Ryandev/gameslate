@@ -1,0 +1,55 @@
+import {
+    packToData,
+    packViewsFor,
+    type GamePack,
+    type GameState,
+    type PackData,
+    type ServerWsMessage,
+} from '@gameslate/sdk';
+
+type ViewsMessage = Extract<ServerWsMessage, { type: 'pack:views' }>;
+
+/*
+ * The packs the loaded plugins provide: their data for `/api/packs/<id>`, and their views of the
+ * live state, run here so the web app runs no game code.
+ */
+export class PackCatalog {
+    private readonly packs: ReadonlyMap<string, GamePack>;
+    private lastSent: string | null = null;
+    private readonly failing = new Set<string>();
+
+    constructor(packs: readonly GamePack[]) {
+        this.packs = new Map(packs.map(p => [p.id, p]));
+    }
+
+    findData(gameId: string): PackData | undefined {
+        const pack = this.packs.get(gameId);
+        return pack ? packToData(pack) : undefined;
+    }
+
+    /** The views message for this state; null for a game without a pack, or a pack whose code throws. */
+    viewsMessage(gameId: string, state: GameState): ViewsMessage | null {
+        const pack = this.packs.get(gameId);
+        if (!pack) return null;
+        try {
+            const views = packViewsFor(pack, state);
+            this.failing.delete(gameId);
+            return { type: 'pack:views', gameId, views };
+        } catch (e) {
+            /* a plugin's bug mustn't take the daemon down: no views until its code works again */
+            if (!this.failing.has(gameId)) console.error(`[plugins] ${gameId} views failed:`, e);
+            this.failing.add(gameId);
+            return null;
+        }
+    }
+
+    /** The views message when it differs from the last one this returned, else null. */
+    changedViewsMessage(gameId: string, state: GameState): ViewsMessage | null {
+        const msg = this.viewsMessage(gameId, state);
+        if (!msg) return null;
+        const encoded = JSON.stringify(msg);
+        if (encoded === this.lastSent) return null;
+        this.lastSent = encoded;
+        return msg;
+    }
+}

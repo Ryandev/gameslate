@@ -1,0 +1,233 @@
+import type { GameState, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
+import { describe, expect, it, vi } from 'vitest';
+import { pos, state } from '../testing/fixtures.js';
+import type { ConnCursor, LiveSink } from './liveMessages.js';
+import {
+    appendEvent,
+    handleServerMessage,
+    mergeRecentEvents,
+    patchState,
+    pushTrailPoint,
+} from './liveMessages.js';
+
+const ev = (id: string, gameId = 'g'): SessionEvent => ({
+    id,
+    timestamp: 0,
+    gameId,
+    kind: 'item_gained',
+    key: id,
+});
+
+function fakeSink(currentGameId: string | null = 'g') {
+    let gid = currentGameId;
+    const sink = {
+        setConnStatus: vi.fn(),
+        bumpRegistrySync: vi.fn(),
+        setGameRunning: vi.fn(),
+        setUnsupportedGame: vi.fn(),
+        setConnectedClients: vi.fn(),
+        setServerLlm: vi.fn(),
+        adoptSession: vi.fn((id: string) => {
+            gid = id;
+        }),
+        mergeEvents: vi.fn(),
+        appendEvent: vi.fn(),
+        showSpotlight: vi.fn(),
+        showTrail: vi.fn(),
+        setCompletedPins: vi.fn(),
+        setCustomPins: vi.fn(),
+        setPackViews: vi.fn(),
+        applyPatch: vi.fn(),
+        currentGameId: () => gid,
+        send: vi.fn(),
+    } satisfies LiveSink;
+    return sink;
+}
+
+const cursor = (over: Partial<ConnCursor> = {}): ConnCursor => ({
+    sessionId: 's1',
+    lastSeq: 10,
+    backoffMs: 5000,
+    ...over,
+});
+
+const hello = (
+    over: Partial<Extract<ServerWsMessage, { type: 'hello' }>> = {},
+): ServerWsMessage => ({
+    type: 'hello',
+    protocolVersion: 1,
+    sessionId: 's2',
+    seq: 3,
+    hostname: 'pc',
+    activeGameId: null,
+    stateSchemaVersion: null,
+    ...over,
+});
+
+describe('event lists', () => {
+    it('merges recent events for one game without duplicates, keeping the last 60', () => {
+        const prev = [ev('a'), ev('x', 'other')];
+        expect(mergeRecentEvents(prev, [ev('a'), ev('b')], 'g').map(e => e.id)).toEqual(['a', 'b']);
+        const many = Array.from({ length: 70 }, (_, i) => ev(`e${i}`));
+        expect(mergeRecentEvents([], many, 'g')).toHaveLength(60);
+    });
+
+    it('appends a live event once', () => {
+        const first = appendEvent([ev('a')], ev('b'));
+        expect(first).toEqual({ events: [ev('a'), ev('b')], added: true });
+        expect(appendEvent(first.events, ev('b')).added).toBe(false);
+    });
+});
+
+describe('patchState', () => {
+    const at = (roomId: number, y: number) => state({ position: pos(0, y, 0, roomId) });
+
+    it('keeps the shown state while the player only moves within a room and floor band', () => {
+        const prev = at(1, 0.5);
+        const { stored, shown } = patchState(prev, { position: pos(9, 1.5, 0, 1) });
+        expect(shown).toBe(prev);
+        expect(stored.position?.x).toBe(9);
+    });
+
+    it('shows the new state on a room change, a floor change or any other field', () => {
+        const prev = at(1, 0);
+        expect(patchState(prev, { position: pos(0, 0, 0, 2) }).shown).not.toBe(prev);
+        expect(patchState(prev, { position: pos(0, 4, 0, 1) }).shown).not.toBe(prev);
+        const withItem: Partial<GameState> = { inventory: ['bow'] };
+        expect(patchState(prev, withItem).shown.inventory).toEqual(['bow']);
+    });
+});
+
+describe('pushTrailPoint', () => {
+    it('adds a point only after a real step, and caps the trail', () => {
+        const trail = [pos(0, 0, 0)];
+        pushTrailPoint(trail, pos(1, 0, 1));
+        expect(trail).toHaveLength(1);
+        pushTrailPoint(trail, pos(3, 0, 0));
+        expect(trail).toHaveLength(2);
+        for (let i = 0; i < 300; i++) pushTrailPoint(trail, pos(10 * i, 0, 0));
+        expect(trail).toHaveLength(250);
+    });
+});
+
+describe('handleServerMessage', () => {
+    it('hello resets backoff, resumes the cursor and shows the last session when no game runs', () => {
+        const sink = fakeSink(null);
+        const cur = cursor();
+        handleServerMessage(
+            hello({
+                lastSession: { gameId: 'g2', state: state() },
+                recentEvents: [ev('a', 'g2'), ev('b', 'other')],
+                connectedClients: 0,
+            }),
+            cur,
+            sink,
+        );
+        expect(cur).toEqual({ sessionId: 's2', lastSeq: 3, backoffMs: 600 });
+        expect(sink.setConnStatus).toHaveBeenCalledWith('live');
+        expect(sink.setGameRunning).toHaveBeenCalledWith(false);
+        expect(sink.setConnectedClients).toHaveBeenCalledWith(1);
+        expect(sink.adoptSession).toHaveBeenCalledWith('g2', state());
+        expect(sink.mergeEvents).toHaveBeenCalledWith('g2', [ev('a', 'g2')]);
+    });
+
+    it('hello with a running game keeps its live state', () => {
+        const sink = fakeSink();
+        handleServerMessage(
+            hello({ activeGameId: 'g', lastSession: { gameId: 'g', state: state() } }),
+            cursor(),
+            sink,
+        );
+        expect(sink.adoptSession).not.toHaveBeenCalled();
+        expect(sink.setGameRunning).toHaveBeenCalledWith(true);
+    });
+
+    it("shows a game the daemon can't read, and clears it once a readable game streams", () => {
+        const sink = fakeSink();
+        handleServerMessage(
+            hello({ unsupportedBuild: 'Closed-source re-release' }),
+            cursor(),
+            sink,
+        );
+        expect(sink.setUnsupportedGame).toHaveBeenLastCalledWith('Closed-source re-release');
+        handleServerMessage({ type: 'game:unsupported', detail: null }, cursor(), sink);
+        expect(sink.setUnsupportedGame).toHaveBeenLastCalledWith(null);
+        handleServerMessage({ type: 'game:unsupported', detail: 'again' }, cursor(), sink);
+        handleServerMessage(
+            {
+                type: 'state:full',
+                sessionId: 's',
+                seq: 1,
+                timestamp: 0,
+                gameId: 'g',
+                stateSchemaVersion: 2,
+                capabilities: [],
+                state: state(),
+            },
+            cursor(),
+            sink,
+        );
+        expect(sink.setUnsupportedGame).toHaveBeenLastCalledWith(null);
+    });
+
+    it('asks for a resync on a gap instead of applying the patch', () => {
+        const sink = fakeSink();
+        const patch = (baseSeq: number): ServerWsMessage => ({
+            type: 'state:patch',
+            sessionId: 's1',
+            seq: baseSeq + 1,
+            baseSeq,
+            timestamp: 0,
+            gameId: 'g',
+            patch: { inventory: ['bow'] },
+        });
+        const cur = cursor();
+        handleServerMessage(patch(9), cur, sink);
+        expect(sink.send).toHaveBeenCalledWith({ type: 'resync' });
+        expect(sink.applyPatch).not.toHaveBeenCalled();
+        handleServerMessage(patch(10), cur, sink);
+        expect(sink.applyPatch).toHaveBeenCalledWith({ inventory: ['bow'] });
+        expect(cur.lastSeq).toBe(11);
+    });
+
+    it("hands the daemon's pack views to the session", () => {
+        const sink = fakeSink();
+        const views = { facts: ['day 1'], statusStrip: null, timelines: [] };
+        handleServerMessage({ type: 'pack:views', gameId: 'g', views }, cursor(), sink);
+        expect(sink.setPackViews).toHaveBeenCalledWith('g', views);
+    });
+
+    it("ignores another game's events", () => {
+        const sink = fakeSink('g');
+        const event = (gameId: string): ServerWsMessage => ({
+            type: 'event',
+            sessionId: 's1',
+            seq: 11,
+            event: ev('a', gameId),
+        });
+        handleServerMessage(event('other'), cursor(), sink);
+        expect(sink.appendEvent).not.toHaveBeenCalled();
+        handleServerMessage(event('g'), cursor(), sink);
+        expect(sink.appendEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('passes overlay changes from other screens through', () => {
+        const sink = fakeSink();
+        handleServerMessage({ type: 'ui:trail', timestamp: 0, trail: null }, cursor(), sink);
+        handleServerMessage(
+            { type: 'ui:completedPins', timestamp: 0, completedPins: { g: ['k'] } },
+            cursor(),
+            sink,
+        );
+        expect(sink.showTrail).toHaveBeenCalledWith(null);
+        expect(sink.setCompletedPins).toHaveBeenCalledWith({ g: ['k'] });
+    });
+
+    it('marks the session offline when the daemon shuts down, and unauthorized on a bad token', () => {
+        const sink = fakeSink();
+        handleServerMessage({ type: 'daemon:shutdown', timestamp: 0 }, cursor(), sink);
+        expect(sink.setConnStatus).toHaveBeenLastCalledWith('offline');
+        handleServerMessage({ type: 'error', code: 'unauthorized', message: 'no' }, cursor(), sink);
+        expect(sink.setConnStatus).toHaveBeenLastCalledWith('unauthorized');
+    });
+});

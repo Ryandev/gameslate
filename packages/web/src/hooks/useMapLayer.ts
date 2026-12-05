@@ -1,0 +1,42 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+    selectMapLayer,
+    type LayerSelectionState,
+    type LocationMapConfig,
+    type MapLayer,
+    type Position3D,
+} from '@gameslate/sdk';
+
+/**
+ * The floor the map shows: the one the player picked, else the one `selectMapLayer` puts them on
+ * (re-evaluated as their room or height changes), else the first.
+ */
+export function useMapLayer(
+    mapConfig: LocationMapConfig,
+    positionRef: { current: Position3D | null },
+    roomId: number | undefined,
+    yCoord: number | undefined,
+) {
+    const selectionRef = useRef<LayerSelectionState | null>(null);
+    const [manualLayerId, setManualLayerId] = useState<string | null>(null);
+    const [, forceLayerTick] = useState(0);
+
+    useEffect(() => {
+        const next = selectMapLayer(
+            mapConfig,
+            positionRef.current,
+            selectionRef.current,
+            Date.now(),
+        );
+        if (!selectionRef.current || selectionRef.current.layerId !== next.layerId) {
+            selectionRef.current = next;
+            forceLayerTick(n => n + 1);
+        }
+    }, [mapConfig, roomId, yCoord, positionRef]);
+
+    const activeLayer: MapLayer =
+        (manualLayerId ? mapConfig.layers.find(l => l.id === manualLayerId) : undefined) ??
+        mapConfig.layers.find(l => l.id === selectionRef.current?.layerId) ??
+        mapConfig.layers[0];
+    return { activeLayer, manualLayerId, setManualLayerId };
+}

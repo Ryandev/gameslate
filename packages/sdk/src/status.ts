@@ -1,0 +1,184 @@
+import type {
+    Catalogue,
+    CatalogueCounter,
+    CatalogueItem,
+    CatalogueLayout,
+    CounterRole,
+    CatalogueMission,
+    CollectibleEntry,
+    ReferenceEntry,
+} from './catalogue.js';
+import type { ConditionResult, EvaluationContext } from './condition.js';
+import { evaluate, readCounter } from './condition.js';
+import type { GameState } from './types.js';
+
+/*
+ * Evaluators the UI calls. They turn catalogue declarations + live state into display status,
+ * so widgets never contain per-game or per-item logic.
+ */
+
+/** Context whose `{ mission }` conditions resolve against this catalogue (cycles → unknown). */
+export function createEvaluationContext(catalogue: Catalogue, state: GameState): EvaluationContext {
+    const byId = new Map(catalogue.missions.map(m => [m.id, m]));
+    const cache = new Map<string, ConditionResult>();
+    const inProgress = new Set<string>();
+    const ctx: EvaluationContext = {
+        missionStatus: (id: string): ConditionResult => {
+            const cached = cache.get(id);
+            if (cached) return cached;
+            const mission = byId.get(id);
+            if (!mission || inProgress.has(id)) return 'unknown';
+            inProgress.add(id);
+            const result = evaluate(mission.done, state, ctx);
+            inProgress.delete(id);
+            cache.set(id, result);
+            return result;
+        },
+    };
+    return ctx;
+}
+
+export type MissionStatus = 'done' | 'active' | 'unknown';
+
+export function getMissionStatus(
+    mission: CatalogueMission,
+    state: GameState,
+    ctx: EvaluationContext,
+): MissionStatus {
+    const result = evaluate(mission.done, state, ctx);
+    if (result === 'met') return 'done';
+    return result === 'unmet' ? 'active' : 'unknown';
+}
+
+/** Missions shown now: availability unmet hides; unknown availability still shows. */
+export function isMissionAvailable(
+    mission: CatalogueMission,
+    state: GameState,
+    ctx: EvaluationContext,
+): boolean {
+    return !mission.availableWhen || evaluate(mission.availableWhen, state, ctx) !== 'unmet';
+}
+
+export function getMissionProgress(
+    mission: CatalogueMission,
+    state: GameState,
+): { current: number; target: number } | null {
+    if (!mission.progress) return null;
+    const current = readCounter(state, mission.progress.counter);
+    return current === undefined
+        ? null
+        : { current: Math.min(current, mission.progress.target), target: mission.progress.target };
+}
+
+export type Visibility = 'revealed' | 'hidden' | 'unknown';
+
+export function getReferenceVisibility(
+    entry: ReferenceEntry,
+    state: GameState,
+    ctx: EvaluationContext,
+): Visibility {
+    if (!entry.revealWhen) return 'revealed';
+    const result = evaluate(entry.revealWhen, state, ctx);
+    if (result === 'met') return 'revealed';
+    return result === 'unmet' ? 'hidden' : 'unknown';
+}
+
+export type CollectibleStatus = 'collected' | 'missing' | 'untracked';
+
+export function getCollectibleStatus(entry: CollectibleEntry, state: GameState): CollectibleStatus {
+    if (!entry.collectedBy) return 'untracked';
+    const result = evaluate(entry.collectedBy, state);
+    if (result === 'met') return 'collected';
+    return result === 'unmet' ? 'missing' : 'untracked';
+}
+
+export interface CounterView {
+    value: number;
+    text: string;
+    max: number | null;
+}
+
+/** Counter value + display text; null when the counter isn't streamed (unknown, not zero). */
+export function getCounterView(counter: CatalogueCounter, state: GameState): CounterView | null {
+    const value = readCounter(state, counter.id);
+    if (value === undefined) return null;
+    const max =
+        typeof counter.max === 'number'
+            ? counter.max
+            : counter.max
+              ? (readCounter(state, counter.max) ?? null)
+              : null;
+    if (counter.format === 'duration') {
+        /* a value that isn't whole milliseconds can't be shown as a time: unknown, not a crash
+         * mid-render (plugin state isn't schema-checked at the daemon, boundaries.ts) */
+        return isDuration(value) ? { value, text: formatDuration(value), max } : null;
+    }
+    if (counter.format === 'percent') {
+        /* no max declared: the value is already a 0..1 share. A declared max that's unread or
+         * not positive leaves the share unknown, so the counter isn't shown. */
+        const of = counter.max === undefined ? 1 : max;
+        if (of === null || of <= 0) return null;
+        return { value, text: `${Math.round((value / of) * 100)}%`, max: of };
+    }
+    const mapped = counter.display?.[String(value)];
+    const text = mapped ?? (max !== null ? `${value}/${max}` : String(value));
+    return { value, text, max };
+}
+
+const MS_PER_MINUTE = 60_000;
+const MS_PER_SECOND = 1000;
+
+const isDuration = (ms: number) => Number.isInteger(ms) && ms >= 0;
+
+/** Milliseconds as a race time: 83456 → 1'23"456. */
+export function formatDuration(ms: number): string {
+    if (!Number.isInteger(ms) || ms < 0)
+        throw new Error(`${ms} isn't a duration in whole milliseconds`);
+    const minutes = Math.floor(ms / MS_PER_MINUTE);
+    const seconds = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);
+    return `${minutes}'${String(seconds).padStart(2, '0')}"${String(ms % MS_PER_SECOND).padStart(3, '0')}`;
+}
+
+/** The counters a `counters` layout shows now: all of them, or with `hideMissing` those the state has. */
+export function layoutCounterIds(
+    layout: Extract<CatalogueLayout, { kind: 'counters' }>,
+    state: GameState,
+): string[] {
+    if (!layout.hideMissing) return layout.counters;
+    return layout.counters.filter(id => readCounter(state, id) !== undefined);
+}
+
+/** How many of an item the player holds, when the pack counts it and the state has the count. */
+export function findItemCount(item: CatalogueItem, state: GameState): number | undefined {
+    return item.count === undefined ? undefined : readCounter(state, item.count);
+}
+
+/** The pack's counter with this role and its value now, or undefined (no such counter, or unread). */
+export function counterByRole(
+    catalogue: Catalogue | undefined,
+    state: GameState,
+    role: CounterRole,
+): (CounterView & { counter: CatalogueCounter; fraction: number | null }) | undefined {
+    const counter = catalogue?.counters.find(c => c.role === role);
+    const view = counter && getCounterView(counter, state);
+    if (!counter || !view) return undefined;
+    return { ...view, counter, fraction: view.max ? view.value / view.max : null };
+}
+
+/**
+ * Whether item locations are randomised, so curated hints and item-based objective checks don't
+ * hold. A declared variant says so itself. With no catalogue yet (the pack is loading) or a
+ * variant it doesn't declare, it's `unknown`: withhold hints (no vanilla spoiler slips through),
+ * but don't call an item-completed objective incomplete or tell the AI items are shuffled.
+ */
+export function variantShuffling(
+    state: GameState,
+    catalogue: Catalogue | undefined,
+): VariantShuffling {
+    if (state.variant === undefined) return 'plain';
+    const declared = catalogue?.variants?.find(v => v.id === state.variant);
+    if (!declared) return 'unknown';
+    return declared.shuffled === true ? 'shuffled' : 'plain';
+}
+
+export type VariantShuffling = 'shuffled' | 'plain' | 'unknown';

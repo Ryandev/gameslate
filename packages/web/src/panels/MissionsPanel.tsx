@@ -1,0 +1,403 @@
+import type {
+    CustomMapPin,
+    GameManifest,
+    PackData,
+    TimelineView,
+    GameState,
+    MapLandmark,
+    MapTrail,
+    ObjectiveMeta,
+    SpotlightTarget,
+} from '@gameslate/sdk';
+import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@gameslate/sdk';
+import type { AskCompanion, MissionsOptions } from '../appConfig.js';
+import { humanizeId } from '../appConfig.js';
+import { IconMissions } from '../icons.js';
+import { MissionList, TimelineList } from '../widgets/MissionList.js';
+import type { PanelChromeProps } from './PanelChrome.js';
+import { OptionTogglesPopover, PanelHeader } from './PanelChrome.js';
+
+export type MissionsSubTab = 'main' | 'side';
+
+interface MissionsPanelProps extends PanelChromeProps {
+    pack: PackData | undefined;
+    /** the pack's timelines for the live state (e.g. the Bombers' Notebook), from the daemon */
+    timelines: readonly TimelineView[];
+    gameState: GameState | null;
+    manifest: GameManifest | null;
+    locationTitle: string;
+    contextLabel: string;
+    options: MissionsOptions;
+    onChangeOptions: (next: MissionsOptions) => void;
+    subTab: MissionsSubTab;
+    onChangeSubTab: (next: MissionsSubTab) => void;
+    activeObjectives: ObjectiveMeta[];
+    /** objectives with a pin on the current map */
+    pinnableObjectiveIds: Set<string>;
+    spotlight: { target: SpotlightTarget | null; seq: number } | null;
+    activeTrail: { trail: MapTrail | null; seq: number } | null;
+    sendSpotlight: (target: SpotlightTarget | null, switchToMapIfEnabled?: boolean) => void;
+    askCompanion: AskCompanion;
+    customPins: CustomMapPin[];
+    onPlotRouteToLandmark: (lm: MapLandmark) => void;
+}
+
+const OPTION_ROWS = [
+    ['hideCompletedSideQuests', 'Hide completed side quests'],
+    ['showPersonalNotes', 'Show personal field notes'],
+] as const;
+
+/** What an objective row shows, from the objective and the live state. */
+export function objectiveRowView({
+    obj,
+    gameState,
+    canPinBase,
+    locationTitle,
+    shuffled,
+}: Pick<ObjectiveRowProps, 'obj' | 'gameState' | 'canPinBase' | 'locationTitle' | 'shuffled'>) {
+    const status = getObjectiveStatus(obj, gameState, shuffled);
+    const prog = gameState?.objectiveProgress?.[obj.id];
+    return {
+        status,
+        prog,
+        remaining: prog ? Math.max(0, prog.target - prog.current) : 0,
+        pct:
+            prog && prog.target > 0
+                ? Math.min(100, Math.round((prog.current / prog.target) * 100))
+                : 0,
+        canPin: status !== 'complete' && canPinBase,
+        showBar: prog !== undefined && status === 'incomplete' && prog.current > 0,
+        askPrompt:
+            status === 'failed'
+                ? `Objective "${obj.label}" failed in ${locationTitle}. What caused that and how do I prevent it?`
+                : `How do I complete "${obj.label}" from where I am in ${locationTitle} right now?`,
+    };
+}
+
+interface ObjectiveRowProps {
+    obj: ObjectiveMeta;
+    gameState: GameState | null;
+    locationTitle: string;
+    canPinBase: boolean;
+    isPinned: boolean;
+    shuffled: boolean;
+    sendSpotlight: MissionsPanelProps['sendSpotlight'];
+    askCompanion: AskCompanion;
+}
+
+/* Done tag, an On Map pin toggle, or (when it can't be pinned) its status and Ask Guide. */
+function ObjectiveControl(
+    props: ObjectiveRowProps & { view: ReturnType<typeof objectiveRowView> },
+) {
+    const { obj, isPinned, view } = props;
+    if (view.status === 'complete') {
+        return (
+            <span className="goal-done-tag">
+                {view.prog ? `Done (${view.prog.target}/${view.prog.target})` : 'Done'}
+            </span>
+        );
+    }
+    if (view.canPin) {
+        return (
+            <button
+                type="button"
+                className={`goal-map-btn ${isPinned ? 'active' : ''}`}
+                onClick={() =>
+                    props.sendSpotlight(
+                        isPinned ? null : { objectiveId: obj.id, label: obj.label },
+                        true,
+                    )
+                }
+            >
+                {isPinned ? 'Pinned' : 'On Map'}
+            </button>
+        );
+    }
+    return (
+        <>
+            <span className="goal-open-tag">{view.status === 'failed' ? 'Failed' : 'Active'}</span>
+            <button
+                type="button"
+                className="bomber-ask-btn"
+                onClick={() => void props.askCompanion(view.askPrompt)}
+            >
+                Ask Guide
+            </button>
+        </>
+    );
+}
+
+function ObjectiveRow(props: ObjectiveRowProps) {
+    const { obj } = props;
+    const view = objectiveRowView(props);
+    const { prog } = view;
+    return (
+        <div className={`goal-item ${view.status === 'complete' ? 'is-done' : ''}`}>
+            <div className="goal-item-main">
+                <span>{obj.label}</span>
+                {prog && view.status !== 'complete' && (
+                    <span className="goal-prog-pill">
+                        {prog.current}/{prog.target} · {view.remaining} left
+                    </span>
+                )}
+            </div>
+            <div className="goal-item-right">
+                <ObjectiveControl {...props} view={view} />
+            </div>
+            {view.showBar && (
+                <div className="goal-prog-bar" aria-hidden="true">
+                    <div className="goal-prog-fill" style={{ width: `${view.pct}%` }} />
+                </div>
+            )}
+        </div>
+    );
+}
+
+function AreaObjectives(props: MissionsPanelProps) {
+    const { pack, gameState, locationTitle, activeObjectives, spotlight, activeTrail } = props;
+    const shuffled = gameState
+        ? variantShuffling(gameState, pack?.catalogue) === 'shuffled'
+        : false;
+    const doneCount = activeObjectives.filter(
+        o => getObjectiveStatus(o, gameState, shuffled) === 'complete',
+    ).length;
+    return (
+        <div>
+            <div className="sec-kicker">
+                <span>
+                    {pack && pack.catalogue.missions.length > 0
+                        ? 'Current Area Objectives'
+                        : 'Mission Objectives'}
+                </span>
+                <span>
+                    {activeObjectives.length > 0
+                        ? `${doneCount}/${activeObjectives.length}`
+                        : locationTitle}
+                </span>
+            </div>
+            {activeObjectives.length > 0 ? (
+                <div className="goal-list">
+                    {activeObjectives.map(obj => (
+                        <ObjectiveRow
+                            key={obj.id}
+                            obj={obj}
+                            gameState={gameState}
+                            locationTitle={locationTitle}
+                            shuffled={shuffled}
+                            canPinBase={props.pinnableObjectiveIds.has(obj.id)}
+                            isPinned={
+                                spotlight?.target?.objectiveId === obj.id ||
+                                activeTrail?.trail?.objectiveId === obj.id
+                            }
+                            sendSpotlight={props.sendSpotlight}
+                            askCompanion={props.askCompanion}
+                        />
+                    ))}
+                </div>
+            ) : (
+                <p className="empty-note">
+                    No stage-specific objectives in {locationTitle} — see the campaign tracker below
+                    or tap Ask Guide.
+                </p>
+            )}
+        </div>
+    );
+}
+
+function PersonalNotes(props: MissionsPanelProps) {
+    const { customPins, manifest, gameState } = props;
+    return (
+        <div>
+            <div className="sec-kicker">
+                <span>Personal Field Notes</span>
+                <span>{customPins.length} Saved</span>
+            </div>
+            <div className="goal-list">
+                {customPins.map(cp => {
+                    const cpLocName =
+                        manifest?.locations[cp.locationId]?.name ?? humanizeId(cp.locationId);
+                    const isHere = cp.locationId === gameState?.locationId;
+                    return (
+                        <div key={cp.id} className="goal-item">
+                            <div className="goal-item-main">
+                                <span>{cp.label}</span>
+                                <span className="sq-fairy-reward">
+                                    {cpLocName}
+                                    {cp.note ? ` · ${cp.note}` : ''}
+                                </span>
+                            </div>
+                            <div className="goal-item-right">
+                                {isHere && (
+                                    <button
+                                        type="button"
+                                        className="goal-map-btn"
+                                        onClick={() =>
+                                            props.onPlotRouteToLandmark({
+                                                id: cp.id,
+                                                label: cp.label,
+                                                world: cp.world,
+                                                kind: 'note',
+                                            })
+                                        }
+                                    >
+                                        On Map
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    className="bomber-ask-btn"
+                                    onClick={() =>
+                                        void props.askCompanion(
+                                            `Regarding my field note "${cp.label}"${
+                                                cp.note ? ` (${cp.note})` : ''
+                                            } in ${cpLocName}: can I resolve this with my current items?`,
+                                        )
+                                    }
+                                >
+                                    Ask Guide
+                                </button>
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}
+
+/** Whether the Side Quests tab has anything: the pack's timelines or side missions, or notes. */
+export function hasSideContent(p: {
+    pack: MissionsPanelProps['pack'];
+    timelines: MissionsPanelProps['timelines'];
+    showPersonalNotes: boolean;
+    customPinCount: number;
+}): boolean {
+    if (p.pack?.catalogue.missions.some(m => m.group === 'side')) return true;
+    if (p.timelines.length > 0) return true;
+    return p.showPersonalNotes && p.customPinCount > 0;
+}
+
+function SubTabs(props: {
+    subTab: MissionsSubTab;
+    onChange: (next: MissionsSubTab) => void;
+    sideEmpty: boolean;
+}) {
+    const tab = (id: MissionsSubTab, label: string, disabled = false) => (
+        <button
+            type="button"
+            role="tab"
+            aria-selected={props.subTab === id}
+            disabled={disabled}
+            title={disabled ? 'Nothing to show for this game' : undefined}
+            className={`inv-subtab ${props.subTab === id ? 'active' : ''}`}
+            onClick={() => props.onChange(id)}
+        >
+            <span>{label}</span>
+        </button>
+    );
+    return (
+        <div className="inv-subtabs" role="tablist" aria-label="Missions Views">
+            {tab('main', 'Main Quests')}
+            {tab('side', 'Side Quests', props.sideEmpty)}
+        </div>
+    );
+}
+
+function MissionsOptionsPopover(props: MissionsPanelProps) {
+    return (
+        <OptionTogglesPopover
+            title="Missions Options"
+            rows={OPTION_ROWS}
+            options={props.options}
+            onChange={props.onChangeOptions}
+            onClose={() => props.setOpenPanelOptions(null)}
+        />
+    );
+}
+
+type TabProps = MissionsPanelProps & {
+    ctx: ReturnType<typeof createEvaluationContext> | null;
+    onAsk: (prompt: string) => void;
+};
+
+function MainQuests(props: TabProps) {
+    const { pack, gameState, ctx, onAsk: ask } = props;
+    return (
+        <>
+            <AreaObjectives {...props} />
+            {pack && gameState && ctx && (
+                <MissionList
+                    missions={pack.catalogue.missions}
+                    group="main"
+                    state={gameState}
+                    ctx={ctx}
+                    hideDone={false}
+                    onAsk={ask}
+                />
+            )}
+        </>
+    );
+}
+
+function SideQuests(props: TabProps) {
+    const { pack, gameState, ctx, options, onAsk: ask } = props;
+    return (
+        <>
+            {props.timelines.map(t => (
+                <TimelineList key={t.id} timeline={t} onAsk={ask} />
+            ))}
+            {pack && gameState && ctx && (
+                <MissionList
+                    missions={pack.catalogue.missions}
+                    group="side"
+                    state={gameState}
+                    ctx={ctx}
+                    hideDone={options.hideCompletedSideQuests}
+                    onAsk={ask}
+                />
+            )}
+            {options.showPersonalNotes && props.customPins.length > 0 && (
+                <PersonalNotes {...props} />
+            )}
+        </>
+    );
+}
+
+/** Missions: stage objectives and main missions, or timelines, side missions and field notes. */
+export function MissionsPanel(props: MissionsPanelProps) {
+    const { pack, gameState } = props;
+    const ask = (prompt: string) => void props.askCompanion(prompt);
+    const ctx = pack && gameState ? createEvaluationContext(pack.catalogue, gameState) : null;
+    const sideEmpty = !hasSideContent({
+        pack,
+        timelines: props.timelines,
+        showPersonalNotes: props.options.showPersonalNotes,
+        customPinCount: props.customPins.length,
+    });
+    /* a remembered Side Quests choice falls back to Main Quests for a game without any */
+    const shown: MissionsSubTab = sideEmpty ? 'main' : props.subTab;
+    return (
+        <section className="standalone-panel inv-panel missions-panel">
+            <PanelHeader
+                {...props}
+                icon={<IconMissions />}
+                title="Missions"
+                optionsFor={{ id: 'missions', label: 'Missions' }}
+            />
+
+            {props.openPanelOptions === 'missions' && <MissionsOptionsPopover {...props} />}
+
+            <div className="p-body">
+                <div className="sec-kicker">
+                    <span>{props.locationTitle}</span>
+                    <span>{props.contextLabel}</span>
+                </div>
+
+                <SubTabs subTab={shown} onChange={props.onChangeSubTab} sideEmpty={sideEmpty} />
+
+                {shown === 'main' && <MainQuests {...props} ctx={ctx} onAsk={ask} />}
+                {shown === 'side' && <SideQuests {...props} ctx={ctx} onAsk={ask} />}
+            </div>
+        </section>
+    );
+}

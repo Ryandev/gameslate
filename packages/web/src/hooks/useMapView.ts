@@ -1,0 +1,185 @@
+import type React from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { resolveLayerSvgUrl, type MapLayer } from '@gameslate/sdk';
+import { spotlightFocus, trailDestination, waypointLayer, type FocusPoint } from '../map-focus.js';
+import { projectWorldToMap3D, type Camera3DAngles } from '../map-projection.js';
+import type { MapPanelProps } from '../map-types.js';
+import { useLatest } from './useLatest.js';
+import { useMapCamera } from './useMapCamera.js';
+import { useVectorFloorplan } from './useVectorFloorplan.js';
+
+const TOP_DOWN: Camera3DAngles = { yawDeg: 0, pitchDeg: 90 };
+/* Below these the view counts as turned or tilted (pins then project through the 3D camera). */
+const TURNED_YAW_DEG = 0.6;
+const TILTED_PITCH_DEG = 89.2;
+/* How close the camera zooms in on a focus target. */
+const SPOTLIGHT_ZOOM = 2.1;
+const TRAIL_ZOOM = 1.9;
+const NUDGE_ZOOM = 1.65;
+
+export type MapViewOptions = Pick<
+    MapPanelProps,
+    | 'mapConfig'
+    | 'gameId'
+    | 'registryBaseUrl'
+    | 'localMapLayers'
+    | 'localMeshes'
+    | 'standaloneSinglePanel'
+    | 'mapOptions'
+> & {
+    activeLayer: MapLayer;
+    setManualLayerId: (id: string | null) => void;
+    localAssetsRev: string;
+    localImageExt: 'webp' | 'png';
+    stageElRef: React.RefObject<HTMLDivElement | null>;
+    viewportElRef: React.RefObject<HTMLDivElement | null>;
+};
+
+/** Which base layers this floor has, and the URLs they load from. */
+export function baseLayerFor(o: MapViewOptions) {
+    const { activeLayer: layer, gameId } = o;
+    const hasRenderedLayer = Boolean(gameId && o.localMapLayers?.has(layer.id));
+    const hasMeshLayer = Boolean(gameId && o.localMeshes?.has(layer.id));
+    /* A textured view: a pre-rendered image, or a mesh drawn from above */
+    const hasTexturedView = hasRenderedLayer || hasMeshLayer;
+    const rev = o.localAssetsRev ? `?r=${o.localAssetsRev}` : '';
+    return {
+        rawSvgUrl: resolveLayerSvgUrl(o.registryBaseUrl, layer.svg),
+        renderedMapUrl: hasRenderedLayer
+            ? `/local-assets/${gameId}/maps/${layer.id}.${o.localImageExt}${rev}`
+            : null,
+        hasMeshLayer,
+        hasTexturedView,
+        showRendered3d: hasTexturedView && o.mapOptions.preferRenderedMaps !== false,
+    };
+}
+
+export const isTurnedOrTilted = (a: Camera3DAngles): boolean =>
+    Math.abs(a.yawDeg % 360) > TURNED_YAW_DEG || a.pitchDeg < TILTED_PITCH_DEG;
+
+/** The height the 3D view turns around: the mesh's centre once loaded, else the floor's middle. */
+const pivotYFor = (meshCenterY: number | null, layer: MapLayer): number =>
+    meshCenterY ?? (layer.yRange ? 0.5 * (layer.yRange[0] + layer.yRange[1]) : 0);
+
+/**
+ * How the map is viewed: the camera (pan, zoom, follow), the 3D angles, which base layer draws
+ * (mesh, pre-rendered image, vector or raw SVG) and the projection pins use.
+ */
+export function useMapView(o: MapViewOptions) {
+    const { activeLayer, mapConfig, mapOptions } = o;
+    const [vbW, vbH] = mapConfig.viewBox;
+    const [angles3d, setAngles3d] = useState<Camera3DAngles>(TOP_DOWN);
+    const angles3dRef = useRef<Camera3DAngles>(angles3d);
+    angles3dRef.current = angles3d;
+    const { camera, hudState } = useMapCamera({
+        stageElRef: o.stageElRef,
+        viewportElRef: o.viewportElRef,
+        vbW,
+        vbH,
+        layoutKey: o.standaloneSinglePanel,
+        onResetAngles: () => setAngles3d(TOP_DOWN),
+    });
+    /* The gesture handlers take these as refs; the camera's methods never change identity. */
+    const [recomputeStageGeometryRef] = useState(() => ({
+        current: camera.recomputeStageGeometry,
+    }));
+    const [zoomAroundPointRef] = useState(() => ({ current: camera.zoomAroundPoint }));
+    const [meshCenterY, setMeshCenterY] = useState<number | null>(null);
+    const gesturesEnabledRef = useRef<boolean>(mapOptions.enable3dGestures !== false);
+    gesturesEnabledRef.current = mapOptions.enable3dGestures !== false;
+
+    const base = baseLayerFor(o);
+    const { hasMeshLayer } = base;
+    const hasMeshRef = useRef<boolean>(false);
+    hasMeshRef.current = hasMeshLayer;
+
+    /* Floor auto-switches as the player moves: drop the previous floor's mesh pivot, and fall back
+     * to top-down if the new floor has no 3D mesh (pins would otherwise keep projecting with the
+     * tilt over a flat image). */
+    useEffect(() => {
+        setMeshCenterY(null);
+        if (!hasMeshLayer && angles3dRef.current.pitchDeg < 90) {
+            angles3dRef.current = { ...angles3dRef.current, pitchDeg: 90 };
+            setAngles3d(angles3dRef.current);
+        }
+    }, [activeLayer.id, hasMeshLayer]);
+
+    const isTiltedOrRotated = isTurnedOrTilted(angles3d);
+    const pivotY = pivotYFor(meshCenterY, activeLayer);
+    const pivotYRef = useRef(pivotY);
+    pivotYRef.current = pivotY;
+    const { plan: vectorFloorplan, roomPolygons } = useVectorFloorplan(base.rawSvgUrl);
+
+    const view3d = useMemo(
+        () => ({ layer: activeLayer, vbW, vbH, angles: angles3d, pivotY }),
+        [activeLayer, vbW, vbH, angles3d, pivotY],
+    );
+
+    const centerCameraOnWorld = ({ world, layer }: FocusPoint, minZoom: number) => {
+        if (layer.id !== activeLayer.id) o.setManualLayerId(layer.id);
+        const view = { layer, vbW, vbH, angles: angles3dRef.current, pivotY: pivotYRef.current };
+        const [x, y, z] = world;
+        const uv = projectWorldToMap3D(view, { x, y, z, headingDeg: 0 });
+        camera.centerOnMapPoint(uv.u, uv.v, minZoom);
+    };
+
+    /** A new place: top-down, no mesh pivot, zoomed out unless following the player. */
+    const resetForNewPlace = () => {
+        setMeshCenterY(null);
+        setAngles3d(TOP_DOWN);
+        camera.zoomOutUnlessFollowing();
+    };
+
+    return {
+        camera,
+        hudState,
+        angles3d,
+        setAngles3d,
+        angles3dRef,
+        pivotYRef,
+        gesturesEnabledRef,
+        hasMeshRef,
+        recomputeStageGeometryRef,
+        zoomAroundPointRef,
+        setMeshCenterY,
+        view3d,
+        isTiltedOrRotated,
+        base,
+        vectorFloorplan,
+        roomPolygons,
+        centerCameraOnWorld,
+        resetForNewPlace,
+    };
+}
+
+/** The camera follows a new spotlight or trail (their seq), reading everything else as it is now. */
+export function useFocusOnArrival(
+    opts: Pick<MapPanelProps, 'customPinsForLocation' | 'spotlight' | 'activeTrail'> & {
+        activeLayer: MapLayer;
+        layers: readonly MapLayer[];
+        centerCameraOnWorld: (focus: FocusPoint, minZoom: number) => void;
+    },
+) {
+    const focusRef = useLatest(opts);
+    const { spotlight, activeTrail } = opts;
+
+    /* Centre on a spotlight from another screen when it arrives */
+    useEffect(() => {
+        const { activeLayer, layers, customPinsForLocation, centerCameraOnWorld, spotlight } =
+            focusRef.current;
+        const focus = spotlight?.target
+            ? spotlightFocus(spotlight.target, activeLayer, layers, customPinsForLocation)
+            : null;
+        if (focus) centerCameraOnWorld(focus, SPOTLIGHT_ZOOM);
+    }, [spotlight?.seq, focusRef]);
+
+    /* Centre on the destination of an AI trail or nudge when it arrives */
+    useEffect(() => {
+        const { activeLayer, layers, centerCameraOnWorld, activeTrail } = focusRef.current;
+        const trail = activeTrail?.trail ?? null;
+        const dest = trailDestination(trail);
+        if (!trail || !dest) return;
+        const focus = { world: dest.world, layer: waypointLayer(dest, layers, activeLayer) };
+        centerCameraOnWorld(focus, trail.nudgeOnly ? NUDGE_ZOOM : TRAIL_ZOOM);
+    }, [activeTrail?.seq, focusRef]);
+}

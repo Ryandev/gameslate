@@ -1,0 +1,62 @@
+import type { HostSwitchState } from './hooks/useHostSwitch.js';
+
+/** The offer to move to the .local name, and how the check went. Nothing when hidden. */
+export function HostSwitchToast({
+    state,
+    onCheck,
+    onDismiss,
+}: {
+    state: HostSwitchState;
+    onCheck: () => void;
+    onDismiss: () => void;
+}) {
+    if (state.kind === 'hidden') return null;
+    const close = (
+        <button
+            type="button"
+            className="host-switch-close"
+            aria-label="Dismiss"
+            onClick={onDismiss}
+        >
+            ×
+        </button>
+    );
+    switch (state.kind) {
+        case 'offer':
+            return (
+                <div className="host-switch-toast" role="dialog">
+                    <p>
+                        Open GameSlate at <strong>{state.names[0]}</strong>? It keeps working if the
+                        IP address changes. Your browser may ask for permission to find devices on
+                        your network.
+                    </p>
+                    <button type="button" className="host-switch-check" onClick={onCheck}>
+                        Check
+                    </button>
+                    {close}
+                </div>
+            );
+        case 'checking':
+            return (
+                <div className="host-switch-toast" role="status">
+                    <p>Looking for {state.names[0]}…</p>
+                </div>
+            );
+        case 'found':
+            return (
+                <div className="host-switch-toast" role="status">
+                    <p>Found it, switching…</p>
+                </div>
+            );
+        case 'unreachable':
+            return (
+                <div className="host-switch-toast" role="status">
+                    <p>
+                        {state.names[0]} isn't reachable from this device. Staying on the IP
+                        address.
+                    </p>
+                    {close}
+                </div>
+            );
+    }
+}

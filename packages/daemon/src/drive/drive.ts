@@ -1,0 +1,381 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+    LinuxProcMemoryReader,
+    findViCurr,
+    n64MemoryOf,
+    readCommandLine,
+    readScreen,
+    romFromCommandLine,
+    type GameMemory,
+} from '@gameslate/sources';
+import { encodePng } from '../assets/png.js';
+import { readBk2 } from './bk2.js';
+import { movieForBizhawk } from './bk2-settings.js';
+import { convertM64 } from './m64-run.js';
+import { runCodes } from './codes-run.js';
+import { runFind } from './find-run.js';
+import { bizhawkVersionFor, movieOrigin, parseWatch } from './bizhawk.js';
+import { runBizhawkTas, windowsBizhawkHost } from './bizhawk-run.js';
+import { COMMAND_PORT, retroArchCommand } from './retroarch-command.js';
+import { padInput, pressPad } from './retroarch-pad.js';
+import { n64CoreOf, parseCoreOptions } from './n64-cores.js';
+import { bizhawkSnapshotRoot, coreOptionsFor, runTasTo, sha1, snapshotRoot } from './tas-run.js';
+import { X11Keyboard } from './x11-input.js';
+
+/*
+ * `gameslate drive …`: what an agent needs to verify a plugin against a running N64 emulator
+ * without a person (docs/emulator-driving.md). Freeze and resume the emulator, read the screen
+ * the game drew (from RDRAM), read guest values, and press keys in its window.
+ */
+
+const USAGE = [
+    'usage: gameslate drive freeze <pid> | thaw <pid>',
+    '       gameslate drive frame <pid> <out.png>       the screen, from RDRAM (frozen while read)',
+    '       gameslate drive peek <pid> <0xaddr:size> …  guest values (big-endian, signed)',
+    "       gameslate drive press [--pid <pid>] <key> [<holdMs>] …   keys (XTEST), into pid's window",
+    "         a key pad:<BUTTON> (pad:START, pad:B) goes to RetroArch's network RetroPad instead",
+    '       gameslate drive tas <movie.bk2> <rom> <frame>[,<frame>…] --retroarch <exe> --core <.so>',
+    '         [--options <core-options.cfg>] [--port <n>]   cores: parallel_n64, mupen64plus_next',
+    '       gameslate drive tas <movie.bk2> <rom> <frame>[,<frame>…] --emulator bizhawk',
+    "         the movie's own emulator (Windows BizHawk from WSL, fetched into %LOCALAPPDATA%\\GameSlate)",
+    '         [--watch 0x80xxxxxx:<1|2|4>,…]  also snapshot whenever one changes, and at the end ("-" for no frames)',
+    "         [--bizhawk <version>]  another BizHawk than the movie's (when its own can't run here)",
+    '         [--resume <frame>]  carry on from the state a stopped run kept at that frame',
+    '         [--video gliden64|angrylion]  replay a copy on that video plugin (a Jabo movie needs one: 2.x has no Jabo)',
+    '         [--cpu interpreter|dynarec]  replay a copy on that core (the 1.x dynarec sits at frame 0 on Windows 11 24H2)',
+    '         replay a BizHawk N64 movie in RetroArch to each frame; snapshot (state, save, RDRAM,',
+    '         screen) in ~/.cache/gameslate/snapshots/<rom sha1>/<movie>/<frame>/',
+    '       gameslate drive m64 <movie.m64> <rom> --out <movie.bk2> [--bizhawk <version>] [--inexact allow]   a mupen64 movie as a .bk2 (one BizHawk pass)',
+    '       gameslate drive ra [--port <n>] <COMMAND …>     a RetroArch network command, and its answer',
+    '       gameslate drive find <snapshot dir> --values 10,19,30 | --changes changed,same',
+    '         [--at <frame>,…] (default: every snapshot) [--limit <n>] [--decomp <dir|.elf>]',
+    '         [--objdump <mips objdump>]  RAM addresses (1/2/4 bytes, big-endian) whose values are',
+    '         these at those snapshots ("?" for any), or that change in exactly those steps; ranked,',
+    '         with the decomp functions that load or store each',
+    '       gameslate drive codes <snapshot dir> <cheats.txt|.cht|scripthawk.lua> [--at <frame>,…] [--rom <rom>] [--version <release>] [--flag-base <addr>]',
+    '         each RAM value a GameShark / Action Replay list names (80/81, A0/A1, 88/89, D0-D3,',
+    '         50 repeaters), read at those snapshots, with how often the series changes it; a',
+    "         Project64 .cht needs --rom, and refuses one its header CRC doesn't name",
+].join('\n');
+
+/* RAM is searched for in the background: a few seconds the first time */
+const ATTACH_TRIES = 120;
+const ATTACH_RETRY_MS = 500;
+
+async function attach(pid: number): Promise<GameMemory> {
+    const reader = LinuxProcMemoryReader.open(pid);
+    if (!reader) throw new Error(`can't read process ${pid}`);
+    const commandLine = readCommandLine(pid);
+    const rom = romFromCommandLine(commandLine);
+    if (!rom) throw new Error(`process ${pid} has no N64 ROM on its command line`);
+    const mem = {
+        regions: () => reader.readableRegions(),
+        read: (a: bigint, n: number) => reader.read(a, n),
+    };
+    for (let i = 0; i < ATTACH_TRIES; i++) {
+        const memory = n64MemoryOf(mem, rom, commandLine, { memPath: `/proc/${pid}/mem` });
+        if (memory) return memory;
+        await new Promise(resolve => setTimeout(resolve, ATTACH_RETRY_MS));
+    }
+    throw new Error(`no N64 RAM found in process ${pid} (has the game booted?)`);
+}
+
+/* runs `read` with the emulator stopped, so the frame and values are one moment */
+function frozen<T>(pid: number, read: () => T): T {
+    process.kill(pid, 'SIGSTOP');
+    try {
+        return read();
+    } finally {
+        process.kill(pid, 'SIGCONT');
+    }
+}
+
+/** One value: `0x8011acb4:2` (size 1, 2 or 4; read signed, big-endian). */
+export function parsePeek(spec: string): { address: bigint; size: 1 | 2 | 4 } {
+    const m = /^0x([0-9a-fA-F]{1,8}):([124])$/.exec(spec);
+    if (!m?.[1] || !m[2]) throw new Error(`"${spec}" isn't 0x<address>:<1|2|4>`);
+    const size = Number(m[2]);
+    return { address: BigInt(`0x${m[1]}`), size: size === 1 ? 1 : size === 2 ? 2 : 4 };
+}
+
+function peek(memory: GameMemory, spec: string): number {
+    const { address, size } = parsePeek(spec);
+    const buf = memory.read(address, size);
+    if (!buf) throw new Error(`can't read ${spec}`);
+    return size === 1 ? buf.readInt8(0) : size === 2 ? buf.readInt16BE(0) : buf.readInt32BE(0);
+}
+
+const DEFAULT_HOLD_MS = 100;
+
+/* Keys and their hold times, in order: `Return 120 Up` */
+function pressesOf(args: readonly string[]): Array<{ key: string; holdMs: number }> {
+    const presses: Array<{ key: string; holdMs: number }> = [];
+    for (let i = 0; i < args.length; i++) {
+        const hold = Number(args[i + 1]);
+        presses.push({
+            key: args[i] ?? '',
+            holdMs: Number.isFinite(hold) ? hold : DEFAULT_HOLD_MS,
+        });
+        if (Number.isFinite(hold)) i++;
+    }
+    return presses;
+}
+
+async function press(all: readonly string[]): Promise<void> {
+    const pid = all[0] === '--pid' ? Number(all[1]) : null;
+    const presses = pressesOf(pid === null ? all : all.slice(2));
+    /* the network pad needs no window, so the keyboard opens only for real keys */
+    const keys = presses.filter(p => padInput(p.key) === null);
+    const keyboard = keys.length > 0 ? await X11Keyboard.open() : null;
+    try {
+        if (keyboard && pid !== null) await keyboard.focusProcess(pid);
+        for (const { key, holdMs } of presses) {
+            const pad = padInput(key);
+            if (pad !== null) await pressPad(pad, holdMs);
+            else await keyboard?.press(key, holdMs);
+        }
+    } finally {
+        keyboard?.close();
+    }
+}
+
+/** `--name value` pairs out of args; the rest in order. */
+export function splitFlags(args: readonly string[]): {
+    flags: Map<string, string>;
+    rest: string[];
+} {
+    const flags = new Map<string, string>();
+    const rest: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+        const arg = args[i] ?? '';
+        if (arg.startsWith('--')) {
+            const value = args[i + 1];
+            if (value === undefined) throw new Error(`${arg} needs a value`);
+            flags.set(arg.slice(2), value);
+            i++;
+        } else rest.push(arg);
+    }
+    return { flags, rest };
+}
+
+function portOf(flags: ReadonlyMap<string, string>): number {
+    const port = Number(flags.get('port') ?? COMMAND_PORT);
+    if (!Number.isInteger(port) || port <= 0)
+        throw new Error(`--port ${flags.get('port')} isn't a port`);
+    return port;
+}
+
+/* a 100% N64 run is ~80k frames; BizHawk replays it unthrottled in well under this */
+const BIZHAWK_TIMEOUT_MS = 2 * 60 * 60 * 1000;
+
+export function resumeFrame(flag: string | undefined): number | undefined {
+    if (flag === undefined) return undefined;
+    if (!/^[1-9]\d*$/.test(flag)) throw new Error(`--resume ${flag} isn't a frame`);
+    return Number(flag);
+}
+
+/** The copy of the movie `--video` and `--cpu` ask for, or undefined to replay it as it is. */
+export function bizhawkMovieCopy(
+    movieFile: Buffer,
+    flags: ReadonlyMap<string, string>,
+): Buffer | undefined {
+    return movieForBizhawk(movieFile, { video: flags.get('video'), cpu: flags.get('cpu') });
+}
+
+async function tasInBizhawk(run: {
+    moviePath: string;
+    movieFile: Buffer;
+    header: ReadonlyMap<string, string>;
+    rom: string;
+    romSha1: string;
+    targets: number[];
+    flags: ReadonlyMap<string, string>;
+    log: (line: string) => void;
+}): Promise<number> {
+    const origin = movieOrigin(run.header);
+    const bizhawkVersion = run.flags.get('bizhawk') ?? bizhawkVersionFor(origin.version);
+    const copy = bizhawkMovieCopy(run.movieFile, run.flags);
+    const copyDir = copy && fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-movie-'));
+    try {
+        const moviePath = copyDir ? path.join(copyDir, 'movie.bk2') : run.moviePath;
+        if (copy) fs.writeFileSync(moviePath, copy);
+        const snaps = await runBizhawkTas({
+            bizhawkVersion,
+            host: windowsBizhawkHost,
+            header: run.header,
+            moviePath,
+            rom: run.rom,
+            frames: run.targets,
+            watches: (run.flags.get('watch') ?? '')
+                .split(',')
+                .filter(w => w !== '')
+                .map(parseWatch),
+            /* a copy on another video plugin or core keeps its own snapshots */
+            snapshotDir: bizhawkSnapshotRoot(
+                run.romSha1,
+                sha1(copy ?? run.movieFile),
+                bizhawkVersion,
+            ),
+            resumeFrom: resumeFrame(run.flags.get('resume')),
+            log: run.log,
+            timeoutMs: BIZHAWK_TIMEOUT_MS,
+        });
+        for (const [frame, dir] of snaps) process.stdout.write(`${frame}\t${dir}\n`);
+    } finally {
+        if (copyDir) fs.rmSync(copyDir, { recursive: true, force: true });
+    }
+    return 0;
+}
+
+/** the RetroArch replay drives player 1 only and can't cycle the power: dropping either desyncs */
+function refuseForRetroArch(movie: { otherPlayerFrames: number; powerFrames: number }): void {
+    if (movie.otherPlayerFrames > 0) {
+        throw new Error(
+            `the movie uses other controllers on ${movie.otherPlayerFrames} frames; the RetroArch replay drives only player 1: use --emulator bizhawk`,
+        );
+    }
+    if (movie.powerFrames > 0)
+        throw new Error(
+            `the movie cycles the power on ${movie.powerFrames} frames; the RetroArch replay can't: use --emulator bizhawk`,
+        );
+}
+
+/** The emulator `drive tas` replays on: RetroArch unless named. */
+function tasEmulator(flags: ReadonlyMap<string, string>): string {
+    const emulator = flags.get('emulator') ?? 'retroarch';
+    /* the RetroArch replay always starts from the movie's first frame */
+    if (flags.has('resume') && emulator !== 'bizhawk')
+        throw new Error('--resume needs --emulator bizhawk');
+    if (flags.has('video') && emulator !== 'bizhawk')
+        throw new Error('--video needs --emulator bizhawk');
+    if (flags.has('cpu') && emulator !== 'bizhawk')
+        throw new Error('--cpu needs --emulator bizhawk');
+    return emulator;
+}
+
+async function tas(args: readonly string[]): Promise<number> {
+    const { flags, rest } = splitFlags(args);
+    const [moviePath, rom, frameList] = rest;
+    if (!moviePath || !rom || !frameList) return usage();
+    const emulator = tasEmulator(flags);
+    const movieFile = fs.readFileSync(moviePath);
+    const movie = readBk2(movieFile);
+    const romSha1 = sha1(fs.readFileSync(rom));
+    const wanted = movie.header.get('SHA1')?.toLowerCase();
+    if (wanted !== romSha1)
+        throw new Error(`the movie wants a ROM with SHA1 ${wanted}; ${rom} is ${romSha1}`);
+    const targets = frameList === '-' ? [] : frameList.split(',').map(Number);
+    if (targets.some(f => !Number.isInteger(f) || f <= 0))
+        throw new Error(`"${frameList}" isn't a list of frames`);
+    const log = (line: string) => process.stderr.write(`${line}\n`);
+    if (emulator === 'bizhawk') {
+        return tasInBizhawk({
+            moviePath,
+            movieFile,
+            header: movie.header,
+            rom,
+            romSha1,
+            targets,
+            flags,
+            log,
+        });
+    }
+    if (emulator !== 'retroarch') throw new Error(`--emulator ${emulator}: retroarch or bizhawk`);
+    const retroarch = flags.get('retroarch');
+    const core = flags.get('core');
+    if (!retroarch || !core) return usage();
+    refuseForRetroArch(movie);
+    const optionsFile = flags.get('options');
+    const overrides = optionsFile ? parseCoreOptions(fs.readFileSync(optionsFile, 'utf8')) : {};
+    const coreOptions = coreOptionsFor(n64CoreOf(core), overrides);
+    const opts = {
+        retroarch,
+        core,
+        coreOptions,
+        rom,
+        frames: movie.frames,
+        snapshotDir: snapshotRoot(romSha1, sha1(movieFile), core, coreOptions),
+        port: portOf(flags),
+        log,
+    };
+    for (const frame of targets.sort((a, b) => a - b)) {
+        process.stdout.write(`${frame}\t${await runTasTo(opts, frame)}\n`);
+    }
+    return 0;
+}
+
+async function ra(args: readonly string[]): Promise<number> {
+    const { flags, rest } = splitFlags(args);
+    if (rest.length === 0) return usage();
+    const command = rest.join(' ');
+    /* only these answer; waiting on the others would time out */
+    const expectReply = /^(VERSION|READ_CORE_MEMORY|READ_CORE_RAM|GET_CONFIG_PARAM)\b/.test(
+        command,
+    );
+    const reply = await retroArchCommand(command, { port: portOf(flags), expectReply });
+    if (reply !== null) process.stdout.write(`${reply}\n`);
+    return 0;
+}
+
+function usage(): number {
+    console.error(USAGE);
+    return 1;
+}
+
+/** `m64 <movie.m64> <rom> --out <movie.bk2>`: a mupen64 movie as a `.bk2`. */
+async function m64(args: readonly string[]): Promise<number> {
+    const { flags, rest } = splitFlags(args);
+    const [movie, rom] = rest;
+    return rest.length === 2 && movie && rom ? convertM64(movie, rom, flags) : usage();
+}
+
+/** `find <dir>` or `codes <dir> <cheats.txt>`, over a snapshot series. */
+function searchSnapshots(command: 'find' | 'codes', args: readonly string[]): number {
+    const { flags, rest } = splitFlags(args);
+    const [dir, cheats] = rest;
+    if (command === 'find') return rest.length === 1 && dir ? runFind(dir, flags) : usage();
+    return rest.length === 2 && dir && cheats ? runCodes(dir, cheats, flags) : usage();
+}
+
+/** Runs one `drive` subcommand; the exit code. */
+export async function runDrive(args: readonly string[]): Promise<number> {
+    const [command, first, ...rest] = args;
+    const pid = Number(first);
+    switch (command) {
+        case 'freeze':
+        case 'thaw':
+            process.kill(pid, command === 'freeze' ? 'SIGSTOP' : 'SIGCONT');
+            return 0;
+        case 'frame': {
+            if (!rest[0]) break;
+            const memory = await attach(pid);
+            const viCurr = findViCurr(memory);
+            const screen = frozen(pid, () => readScreen(memory, viCurr));
+            fs.writeFileSync(rest[0], encodePng(screen));
+            process.stdout.write(`${screen.width}×${screen.height} -> ${rest[0]}\n`);
+            return 0;
+        }
+        case 'peek': {
+            const memory = await attach(pid);
+            const values = frozen(pid, () => rest.map(spec => [spec, peek(memory, spec)]));
+            process.stdout.write(`${JSON.stringify(Object.fromEntries(values))}\n`);
+            return 0;
+        }
+        case 'press':
+            if (!first) break;
+            await press([first, ...rest]);
+            return 0;
+        case 'tas':
+            return tas(args.slice(1));
+        case 'ra':
+            return ra(args.slice(1));
+        case 'find':
+        case 'codes':
+            return searchSnapshots(command, args.slice(1));
+        case 'm64':
+            return m64(args.slice(1));
+    }
+    return usage();
+}

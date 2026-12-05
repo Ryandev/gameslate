@@ -1,0 +1,25 @@
+{
+  "name": "@gameslate/daemon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "gameslate": "./dist/cli.js"
+  },
+  "dependencies": {
+    "@gameslate/sdk": "workspace:^",
+    "@gameslate/sources": "workspace:^",
+    "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
+    "@jsquash/webp": "1.5.0",
+    "debug": "^4",
+    "quickjs-emscripten-core": "0.31.0",
+    "ws": "^8.18.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/debug": "^4"
+  }
+}

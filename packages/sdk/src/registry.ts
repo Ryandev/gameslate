@@ -1,0 +1,204 @@
+import { z } from 'zod';
+import { ConditionSchema } from './condition.js';
+import { GameCapabilitySchema } from './types.js';
+
+// --- Registry Schemas (C1, C7, H6, H11) ---
+
+export const LandmarkKindSchema = z.enum([
+    'calibration',
+    'entry',
+    'objective',
+    'poi',
+    'npc',
+    'enemy',
+    'exit',
+    'note',
+]);
+export type LandmarkKind = z.infer<typeof LandmarkKindSchema>;
+
+export const LandmarkSchema = z.object({
+    id: z.string(),
+    label: z.string(),
+    world: z.tuple([z.number(), z.number(), z.number()]),
+    kind: LandmarkKindSchema.optional(),
+    spoilerFree: z.boolean().optional(),
+    requiresObjective: z.string().optional(),
+    chestFlag: z.number().int().min(0).max(31).optional(),
+    /** OoT Gold Skulltula token flag: byte `index` of gSaveContext.gsFlags, bit `mask` (from En_Sw params). */
+    gsFlag: z
+        .object({ index: z.number().int().min(0).max(23), mask: z.number().int().min(1).max(255) })
+        .optional(),
+    /** v3: generic collected test for this pin (replaces per-kind flags as packs migrate). */
+    collectedBy: ConditionSchema.optional(),
+    /** v3: the pin isn't there in this state (e.g. a Doom thing absent on the current skill). */
+    hiddenWhen: ConditionSchema.optional(),
+    /** Which of the pack's pin categories it is in (the player filters by these). */
+    category: z.string().optional(),
+    /** How this pin connects to others on the map, e.g. a switch "Opens" a door, a door is
+     * "Opened by" a switch: `to` is the other pin's id. Shown on the card and given to the AI. */
+    links: z.array(z.object({ label: z.string(), to: z.string() })).optional(),
+    /** A colour the pin is coded by (a locked door and its key), from a fixed palette. */
+    tint: z.enum(['red', 'blue', 'yellow', 'green', 'purple', 'orange', 'grey']).optional(),
+    /** What the pack knows about this spot, for the AI and the spot card: which one it is among
+     * similar pins, where it is relative to other pins, how it's reached (plain sentences). */
+    context: z.string().optional(),
+});
+export type MapLandmark = z.infer<typeof LandmarkSchema>;
+
+export const MapLayerSchema = z.object({
+    id: z.string(),
+    name: z.string(),
+    priority: z.number().int(),
+    rooms: z.array(z.number().int()),
+    yRange: z.tuple([z.number(), z.number()]).optional(),
+    svg: z.string(),
+    affine: z.tuple([z.number(), z.number(), z.number(), z.number(), z.number(), z.number()]),
+    headingOffsetDeg: z.number(),
+    headingSign: z.union([z.literal(1), z.literal(-1)]),
+    landmarks: z.array(LandmarkSchema).min(3),
+});
+export type MapLayer = z.infer<typeof MapLayerSchema>;
+
+export const LocationMapConfigSchema = z.object({
+    viewBox: z.tuple([z.number().positive(), z.number().positive()]),
+    hysteresisMs: z.number().int().nonnegative().default(500),
+    layers: z.array(MapLayerSchema).min(1),
+});
+export type LocationMapConfig = z.infer<typeof LocationMapConfigSchema>;
+
+export const ObjectiveMetaSchema = z.object({
+    id: z.string(),
+    label: z.string(),
+    minDifficulty: z.string().optional(),
+    difficulties: z.array(z.string()).optional(),
+    completedByItems: z.array(z.string()).optional(),
+    completedByFlags: z.array(z.string()).optional(),
+});
+export type ObjectiveMeta = z.infer<typeof ObjectiveMetaSchema>;
+
+export const LocationMetaSchema = z.object({
+    name: z.string(),
+    act: z.string().optional(),
+    objectives: z.array(ObjectiveMetaSchema).optional(),
+    map: LocationMapConfigSchema.optional(),
+});
+
+export const GameManifestSchema = z.object({
+    schemaVersion: z.literal(1),
+    gameId: z.string(),
+    requiresStateSchema: z.number().int(),
+    title: z.string(),
+    capabilities: z.array(GameCapabilitySchema),
+    difficulties: z
+        .record(z.string(), z.object({ label: z.string(), rank: z.number().int() }))
+        .optional(),
+    locations: z.record(z.string(), LocationMetaSchema),
+    items: z.record(z.string(), z.object({ name: z.string(), category: z.string() })),
+    chips: z
+        .array(
+            z.object({
+                id: z.string(),
+                label: z.string(),
+                prompt: z.string(),
+            }),
+        )
+        .optional(),
+});
+export type GameManifest = z.infer<typeof GameManifestSchema>;
+
+export const HintNodeSchema = z.object({
+    id: z.string(),
+    locationIds: z.array(z.string()),
+    requires: z.object({
+        minDifficulty: z.string().optional(),
+        difficulties: z.array(z.string()).optional(),
+        age: z.string().optional(),
+        objectivesIncomplete: z.array(z.string()).optional(),
+        objectivesComplete: z.array(z.string()).optional(),
+        inventory: z.array(z.string()).optional(),
+        flags: z.array(z.string()).optional(),
+    }),
+    excludes: z.object({
+        inventory: z.array(z.string()).optional(),
+        flags: z.array(z.string()).optional(),
+        objectivesComplete: z.array(z.string()).optional(),
+    }),
+    reveals: z.array(z.string()),
+    isPlotSpoiler: z.boolean(),
+    tiers: z.object({
+        '1': z.string(),
+        '2': z.string(),
+        '3': z.string().optional(),
+    }),
+});
+export type HintNode = z.infer<typeof HintNodeSchema>;
+
+export const HintGraphSchema = z.object({
+    schemaVersion: z.literal(1),
+    gameId: z.string(),
+    hints: z.array(HintNodeSchema),
+});
+export type HintGraph = z.infer<typeof HintGraphSchema>;
+
+export const RegistryIndexSchema = z.object({
+    schemaVersion: z.literal(1),
+    games: z.record(
+        z.string(),
+        z.object({
+            title: z.string(),
+            subtitle: z.string().optional(),
+            manifest: z.string(),
+            hints: z.string(),
+            nativeBuilds: z.array(
+                z.object({
+                    buildId: z.string(),
+                    region: z.string(),
+                    platform: z.string(),
+                    executableHint: z.string(),
+                }),
+            ),
+            romIds: z.array(z.string()).optional(),
+        }),
+    ),
+});
+export type RegistryIndex = z.infer<typeof RegistryIndexSchema>;
+
+/**
+ * Locations extracted on the player's PC from their own game files (`local-assets/<id>/manifest.json`),
+ * e.g. Doom maps from the player's WAD. Never committed (data-licensing.md).
+ */
+export const LocalManifestSchema = z.object({
+    schemaVersion: z.literal(1),
+    locations: z.record(z.string(), LocationMetaSchema),
+});
+export type LocalManifest = z.infer<typeof LocalManifestSchema>;
+
+/**
+ * Overlays local locations on the registry manifest. A local layer's `svg` is relative to the
+ * local-assets game dir, so it is rewritten to an absolute URL under `localBaseUrl`.
+ */
+export function mergeLocalManifest(
+    manifest: GameManifest,
+    local: LocalManifest,
+    localBaseUrl: string,
+): GameManifest {
+    const base = localBaseUrl.replace(/\/+$/, '');
+    const locations = { ...manifest.locations };
+    for (const [id, loc] of Object.entries(local.locations)) {
+        const map = loc.map && {
+            ...loc.map,
+            layers: loc.map.layers.map(l => ({
+                ...l,
+                svg: `${base}/${l.svg.replace(/^\/+/, '')}`,
+            })),
+        };
+        locations[id] = { ...locations[id], ...loc, ...(map ? { map } : {}) };
+    }
+    return { ...manifest, locations };
+}
+
+/** A layer's SVG URL: registry-relative, or already absolute (local overlays). */
+export function resolveLayerSvgUrl(registryBaseUrl: string, svg: string): string {
+    if (svg.startsWith('/') || /^[a-z]+:/i.test(svg)) return svg;
+    return `${registryBaseUrl.replace(/\/+$/, '')}/${svg}`;
+}

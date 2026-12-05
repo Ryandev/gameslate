@@ -1,0 +1,65 @@
+---
+description: How an unattended plan (an overnight /loop) keeps working when its next item is blocked
+---
+
+# Unattended work
+
+An unattended plan (a `/loop` while the maintainer is away, a `docs/overnight-*.md`, git-ignored) keeps a **ranked
+backlog of work that needs neither the gaming PC nor the maintainer**: features for games already built,
+tool refinements, tests, docs. Every pass takes the next backlog item. A pass may idle only if
+its log entry names, for **each** backlog item, why it is blocked.
+
+Why: on 2026-12-01 the overnight loop spent 02:15–06:15 pinging an asleep PC and reporting
+"nothing new", while the brief ("more features for existing games … refine the tools") had plenty
+left that needed neither. Waiting on something outside your control is not a reason to stop.
+
+- Write the backlog into the plan when the plan is written, and add to it as work turns up
+  (review notes not acted on, gaps a README admits, fields a decomp names that a plugin skips).
+- "The PC is off" blocks only PC items. Check for it, then move on.
+- Blocked on a decision (a permission, a publish)? Log it under "Needs you" once and take the
+  next item; don't re-report it every pass.
+- Log times come from `date` (or a commit's own time), never from a guess. On 2026-12-01 a log
+  ran 40 minutes ahead of the clock because entries were stamped by estimate.
+
+## "I'm away for an hour" is unattended work too
+
+When the maintainer says they're away for a time ("stepping out for 1hr", "back at 7"), the whole window is
+unattended work. Before anything else, write the backlog down and schedule wakeups
+(`ScheduleWakeup`) until the return time. Don't end the turn early with a summary: the report waits
+until they're back, or until every backlog item has a written reason it's blocked.
+
+Why: on 2026-12-01 "stepping out for 1hr, carry on" got 7 minutes of work (07:24-07:31), then a
+summary, then nothing until 08:30, the same day the overnight loop idled.
+
+## Report a blocker the minute you hit it
+
+When something blocks a task the maintainer is waiting on (a permission denial, a step only they can do), tell
+them at once and end the turn so they see it. Work on other things only after that. Why: on
+2026-12-01 a denied game launch was reported only after four minutes of other work, and their
+20-minute PC window ran out.
+
+## Say before a window appears
+
+Emulators started here open windows on the maintainer's Windows desktop (WSLg). Before starting one, tell
+them what it is and that it's a test, and close it when done. Why: on 2026-12-01 BizHawk error
+dialogs from a test run appeared on his screen with no warning, and they took them for a broken
+game.
+
+## Sharing the tree with agents
+
+- Agents and the lead working in one repo stage only the paths they changed (`git add <paths>`),
+  never `-A` or `.`. Why: on 2026-12-01 an agent's commit swept in the lead's unrelated files
+  under a message that didn't mention them.
+- When another agent's work in progress fails the shared tree's check (its README out of step,
+  say), don't commit past the hook and don't touch its files: make a temporary `git worktree` of
+  HEAD, copy in only your own changes, run the check and commit there, then move the branch to
+  that commit and reset the index for your paths only. Why: on 2026-12-05 the Doom 64 map was
+  ready while the Mario Golf map, half done in the same tree, failed the support check.
+- Never `git checkout -- <path>`, `git restore` or `git stash` a path in a shared tree: it throws
+  away another agent's unstaged edits with no warning. To drop your own change to a shared file,
+  edit it back by hand. To put a file in step with your commit, do it in your temporary worktree.
+  Why: on 2026-12-05 the Castlevania agent restored `tools/registry-specs.test.ts` after its commit
+  and erased the SSSV agent's edit to it.
+- While a long emulator run is going (a TAS replay through WSL's Windows interop), don't run heavy
+  work beside it (`yarn check`, builds, a second emulator): the interop call timed out under
+  load and the run was lost at Meteo.

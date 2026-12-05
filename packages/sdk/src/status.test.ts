@@ -1,0 +1,282 @@
+import { describe, expect, it } from 'vitest';
+import type { Catalogue } from './catalogue.js';
+import {
+    counterByRole,
+    createEvaluationContext,
+    findItemCount,
+    formatDuration,
+    getCollectibleStatus,
+    getCounterView,
+    getMissionProgress,
+    getMissionStatus,
+    getReferenceVisibility,
+    isMissionAvailable,
+    layoutCounterIds,
+    variantShuffling,
+} from './status.js';
+import type { GameState } from './types.js';
+
+const base: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'kokiri_forest',
+    position: null,
+    inventory: ['kokiri_emerald'],
+    objectives: {},
+    flags: {},
+    counters: { skulltulas: 4, wallet_tier: 1 },
+    flagSets: { gs: [0b01] },
+};
+
+const catalogue: Catalogue = {
+    items: [
+        { id: 'kokiri_emerald', label: 'E' },
+        { id: 'goron_ruby', label: 'R' },
+    ],
+    counters: [
+        { id: 'skulltulas', label: 'GS', max: 100 },
+        { id: 'wallet_tier', label: 'Wallet', display: { '1': '200' } },
+        { id: 'hearts', label: 'Hearts' },
+    ],
+    flagSets: ['gs'],
+    inventoryLayouts: [],
+    missions: [
+        { id: 'emerald', title: 'Emerald', group: 'main', done: { has: 'kokiri_emerald' } },
+        {
+            id: 'ruby',
+            title: 'Ruby',
+            group: 'main',
+            done: { has: 'goron_ruby' },
+            availableWhen: { mission: 'emerald' },
+        },
+        { id: 'loop_a', title: 'A', group: 'side', done: { mission: 'loop_b' } },
+        { id: 'loop_b', title: 'B', group: 'side', done: { mission: 'loop_a' } },
+        {
+            id: 'gs10',
+            title: 'Wallet',
+            group: 'side',
+            done: { counter: 'skulltulas', gte: 10 },
+            progress: { counter: 'skulltulas', target: 10 },
+        },
+    ],
+    collectibles: [],
+    reference: [],
+    chips: [],
+    pinRules: [],
+};
+
+function mission(id: string) {
+    const m = catalogue.missions.find(x => x.id === id);
+    if (!m) throw new Error(`fixture missing mission ${id}`);
+    return m;
+}
+
+describe('missions', () => {
+    const ctx = createEvaluationContext(catalogue, base);
+
+    it('derives done / active', () => {
+        expect(getMissionStatus(mission('emerald'), base, ctx)).toBe('done');
+        expect(getMissionStatus(mission('ruby'), base, ctx)).toBe('active');
+    });
+
+    it('resolves availability through other missions', () => {
+        expect(isMissionAvailable(mission('ruby'), base, ctx)).toBe(true);
+        const fresh = { ...base, inventory: [] };
+        expect(
+            isMissionAvailable(mission('ruby'), fresh, createEvaluationContext(catalogue, fresh)),
+        ).toBe(false);
+    });
+
+    it('treats a mission dependency cycle as unknown instead of recursing forever', () => {
+        expect(getMissionStatus(mission('loop_a'), base, ctx)).toBe('unknown');
+    });
+
+    it('reports progress clamped to the target', () => {
+        expect(getMissionProgress(mission('gs10'), base)).toEqual({ current: 4, target: 10 });
+        expect(
+            getMissionProgress(mission('gs10'), { ...base, counters: { skulltulas: 53 } }),
+        ).toEqual({ current: 10, target: 10 });
+        expect(getMissionProgress(mission('emerald'), base)).toBeNull();
+    });
+});
+
+describe('reference visibility', () => {
+    const ctx = createEvaluationContext(catalogue, base);
+    it.each([
+        ['always shown without a condition', undefined, 'revealed'],
+        ['revealed when met', { has: 'kokiri_emerald' }, 'revealed'],
+        ['hidden when unmet', { has: 'goron_ruby' }, 'hidden'],
+        ['unknown when the state is not streamed', { flag: 'learned' }, 'unknown'],
+    ] as const)('%s', (_n, revealWhen, expected) => {
+        expect(
+            getReferenceVisibility(
+                { id: 'e', title: 'E', ...(revealWhen ? { revealWhen } : {}) },
+                base,
+                ctx,
+            ),
+        ).toBe(expected);
+    });
+});
+
+describe('collectibles', () => {
+    it.each([
+        ['collected', { bit: { set: 'gs', index: 0, mask: 1 } }, 'collected'],
+        ['missing', { bit: { set: 'gs', index: 0, mask: 2 } }, 'missing'],
+        [
+            'untracked when the flag set is not streamed',
+            { bit: { set: 'chest:85', index: 0, mask: 1 } },
+            'untracked',
+        ],
+        ['untracked without a condition', undefined, 'untracked'],
+    ] as const)('%s', (_n, collectedBy, expected) => {
+        expect(
+            getCollectibleStatus(
+                { id: 'x', name: 'X', ...(collectedBy ? { collectedBy } : {}) },
+                base,
+            ),
+        ).toBe(expected);
+    });
+});
+
+describe('counters', () => {
+    const counter = (id: string) => {
+        const c = catalogue.counters.find(x => x.id === id);
+        if (!c) throw new Error(`fixture missing counter ${id}`);
+        return c;
+    };
+    it('formats value/max, mapped display, and unknown', () => {
+        expect(getCounterView(counter('skulltulas'), base)?.text).toBe('4/100');
+        expect(getCounterView(counter('wallet_tier'), base)?.text).toBe('200');
+        expect(getCounterView(counter('hearts'), base)).toBeNull();
+    });
+});
+
+describe('counter roles and formats', () => {
+    const withRoles: Catalogue = {
+        ...catalogue,
+        counters: [
+            { id: 'hp', label: 'Health', role: 'health', max: 200, format: 'percent' },
+            { id: 'small_keys', label: 'Keys', role: 'keys' },
+        ],
+    };
+    const state: GameState = { ...base, counters: { hp: 150, small_keys: 2 } };
+
+    it('formats a percent counter against its max', () => {
+        expect(counterByRole(withRoles, state, 'health')).toMatchObject({
+            text: '75%',
+            fraction: 0.75,
+        });
+    });
+
+    it('reads a percent counter with no max as a 0..1 share', () => {
+        const share: Catalogue['counters'][number] = {
+            id: 'hp',
+            label: 'Health',
+            format: 'percent',
+        };
+        expect(getCounterView(share, { ...base, counters: { hp: 0.4 } })?.text).toBe('40%');
+    });
+
+    /* Unknown is not 0: a max that isn't streamed, or is 0, gives no share at all. */
+    it('shows no percent when its max counter is unread or not positive', () => {
+        const ofCap: Catalogue['counters'][number] = {
+            id: 'mp',
+            label: 'Magic',
+            format: 'percent',
+            max: 'mpCap',
+        };
+        expect(getCounterView(ofCap, { ...base, counters: { mp: 24 } })).toBeNull();
+        expect(getCounterView(ofCap, { ...base, counters: { mp: 24, mpCap: 0 } })).toBeNull();
+        expect(getCounterView(ofCap, { ...base, counters: { mp: 24, mpCap: 48 } })?.text).toBe(
+            '50%',
+        );
+    });
+
+    it('finds a counter by role, and nothing when none has it or the value is absent', () => {
+        expect(counterByRole(withRoles, state, 'keys')?.text).toBe('2');
+        expect(counterByRole(withRoles, state, 'magic')).toBeUndefined();
+        expect(counterByRole(withRoles, base, 'health')).toBeUndefined();
+    });
+});
+
+describe('variantShuffling', () => {
+    const declared: Catalogue = {
+        ...catalogue,
+        variants: [
+            { id: 'vanilla', label: 'Vanilla' },
+            { id: 'randomizer', label: 'Randomizer', shuffled: true },
+        ],
+    };
+    it.each([
+        ['no variant in the state', undefined, declared, 'plain'],
+        ['a declared plain variant', 'vanilla', declared, 'plain'],
+        ['a declared shuffled variant', 'randomizer', declared, 'shuffled'],
+        /* Unknown is neither: hints are withheld, objectives aren't marked undone. */
+        ['a variant the pack does not declare', 'mystery', declared, 'unknown'],
+        ['a variant before the catalogue has loaded', 'vanilla', undefined, 'unknown'],
+    ] as const)('%s', (_name, variant, cat, expected) => {
+        const state: GameState = variant === undefined ? base : { ...base, variant };
+        expect(variantShuffling(state, cat)).toBe(expected);
+    });
+});
+
+describe('durations', () => {
+    it.each([
+        [0, `0'00"000`],
+        [999, `0'00"999`],
+        [83_456, `1'23"456`],
+        [600_000, `10'00"000`],
+    ])('shows %i ms as %s', (ms, text) => {
+        expect(formatDuration(ms)).toBe(text);
+    });
+
+    it.each([-1, 1.5, Number.NaN])('refuses %d ms', ms => {
+        expect(() => formatDuration(ms)).toThrow(/isn't a duration/);
+    });
+
+    it('formats a duration counter as a time, not a number', () => {
+        const record = { id: 'record', label: 'Record', format: 'duration' as const };
+        expect(getCounterView(record, { ...base, counters: { record: 83_456 } })).toEqual({
+            value: 83_456,
+            text: `1'23"456`,
+            max: null,
+        });
+        expect(getCounterView(record, { ...base, counters: {} })).toBeNull();
+        /* not whole milliseconds: unknown, so a card shows — rather than throwing mid-render */
+        expect(getCounterView(record, { ...base, counters: { record: 16.5 } })).toBeNull();
+        expect(getCounterView(record, { ...base, counters: { record: -1 } })).toBeNull();
+    });
+});
+
+describe('counters layouts', () => {
+    const layout = {
+        kind: 'counters' as const,
+        id: 'bottles',
+        title: 'Bottles',
+        counters: ['p1', 'p2', 'p3'],
+    };
+    const state = { ...base, counters: { p1: 4, p3: 0 } };
+
+    it('shows every counter, read or not, by default', () => {
+        expect(layoutCounterIds(layout, state)).toEqual(['p1', 'p2', 'p3']);
+    });
+
+    it('leaves out the counters the state lacks when asked, keeping a zero', () => {
+        expect(layoutCounterIds({ ...layout, hideMissing: true }, state)).toEqual(['p1', 'p3']);
+        expect(
+            layoutCounterIds({ ...layout, hideMissing: true }, { ...base, counters: {} }),
+        ).toEqual([]);
+    });
+});
+
+describe('item counts', () => {
+    const potion = { id: 'potion', label: 'Potion', count: 'potions' };
+    it.each([
+        ['counted and read', potion, { potions: 3 }, 3],
+        ['counted, holding none', potion, { potions: 0 }, 0],
+        ['counted but not read', potion, {}, undefined],
+        ['not counted', { id: 'sword', label: 'Sword' }, { potions: 3 }, undefined],
+    ])('%s', (_, item, counters, expected) => {
+        expect(findItemCount(item, { ...base, counters })).toBe(expected);
+    });
+});

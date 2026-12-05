@@ -1,0 +1,50 @@
+{
+  "phase": "paused",
+  "provenance": {
+    "source": "ram",
+    "asOf": 1795693674115,
+    "frame": 1036
+  },
+  "locationId": "chicago",
+  "difficulty": "agent",
+  "position": {
+    "x": 612,
+    "y": 159,
+    "z": 2506.1,
+    "headingDeg": 298.3,
+    "roomId": 102
+  },
+  "stats": {
+    "health": 1,
+    "shield": 0
+  },
+  "inventory": [
+    "unarmed",
+    "falcon2_scope"
+  ],
+  "equipped": "unarmed",
+  "objectives": {
+    "obj_0": "incomplete",
+    "obj_1": "incomplete",
+    "obj_2": "incomplete",
+    "obj_3": "incomplete",
+    "obj_4": "incomplete"
+  },
+  "flags": {
+    "tracerbug_spotted": false,
+    "mine_placed": false,
+    "mine_wasted": false,
+    "taxi_reprogrammed": false,
+    "tracerbug_placed": false,
+    "tracerbug_wasted": false,
+    "limo_destroyed": false,
+    "taxi_destroyed": false,
+    "robot_destroyed": false,
+    "in_elevator": false,
+    "alarm_sounded": false,
+    "limo_escaped": false,
+    "civilian_dead": false,
+    "elevator_sealed": false,
+    "diversion_created": false
+  }
+}

@@ -1,0 +1,93 @@
+import type { GameManifest, GameState, PackData } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { buildContextualChatPrompts } from './chat-chips.js';
+
+/* A pack with a magic meter and small keys declared by role; ids are deliberately not Zelda's. */
+const pack: PackData = {
+    id: 'test',
+    title: 'Test',
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: [],
+        counters: [
+            { id: 'mana', label: 'Mana', role: 'magic', max: 100, format: 'percent' },
+            { id: 'keys', label: 'Keys', role: 'keys' },
+        ],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+    },
+};
+
+const manifest = (locationId: string, name: string): GameManifest => ({
+    schemaVersion: 1,
+    gameId: 'test',
+    requiresStateSchema: 2,
+    title: 'Test',
+    capabilities: [],
+    items: {},
+    locations: {
+        [locationId]: {
+            name,
+            /* only the pin list matters to chips; the rest of a map config is drawing detail */
+            map: {
+                layers: [
+                    {
+                        id: 'f1',
+                        label: 'F1',
+                        landmarks: [
+                            {
+                                id: 'key_chest',
+                                label: 'Small Key Chest',
+                                kind: 'objective',
+                                world: [0, 0, 0],
+                            },
+                        ],
+                    },
+                ],
+            } as unknown as GameManifest['locations'][string]['map'],
+        },
+    },
+});
+
+const state = (locationId: string, counters: Record<string, number>): GameState => ({
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId,
+    position: null,
+    inventory: [],
+    objectives: {},
+    flags: {},
+    counters,
+});
+
+const chipIds = (locationId: string, name: string, counters: Record<string, number>) =>
+    buildContextualChatPrompts({
+        pack,
+        manifest: manifest(locationId, name),
+        state: state(locationId, counters),
+        chatCount: 0,
+        currentTier: 1,
+    }).map(c => c.id);
+
+describe('chips from counters declared by role', () => {
+    it('offers a magic refill in a boss fight when the magic-role counter is low', () => {
+        expect(chipIds('t_boss', 'Boss', { mana: 20 })).toContain('boss-low-magic');
+        expect(chipIds('t_boss', 'Boss', { mana: 80 })).not.toContain('boss-low-magic');
+    });
+
+    /* Unknown is not empty: no magic counter (no meter yet) never reads as "magic is low". */
+    it('offers no magic refill when the magic counter is absent', () => {
+        expect(chipIds('t_boss', 'Boss', {})).not.toContain('boss-low-magic');
+    });
+
+    it('asks where a Small Key is only when the keys-role counter is known to be 0', () => {
+        expect(chipIds('t_dungeon', 'Dungeon', { keys: 0 })).toContain('dungeon-small-key');
+        expect(chipIds('t_dungeon', 'Dungeon', { keys: 1 })).not.toContain('dungeon-small-key');
+        expect(chipIds('t_dungeon', 'Dungeon', {})).not.toContain('dungeon-small-key');
+    });
+});

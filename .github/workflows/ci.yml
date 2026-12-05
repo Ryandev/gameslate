@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout gameslate
+        uses: actions/checkout@v4
+        with:
+          path: gameslate
+
+      - name: Checkout sibling gameslate-registry (if available)
+        id: registry
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: ${{ github.repository_owner }}/gameslate-registry
+          path: gameslate-registry
+
+      - name: Setup Node.js 22 & Corepack (Yarn 4)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Enable Corepack & install dependencies
+        working-directory: gameslate
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Typecheck all workspaces
+        working-directory: gameslate
+        run: yarn typecheck
+
+      - name: Lint caps (warnings/errors may only go down)
+        working-directory: gameslate
+        run: yarn lint:caps
+
+      - name: Prettier
+        working-directory: gameslate
+        run: yarn format:check
+
+      - name: Build web SPA & daemon bundle
+        working-directory: gameslate
+        run: yarn build
+
+      - name: Run Vitest suite
+        if: steps.registry.outcome == 'success'
+        working-directory: gameslate
+        run: yarn test

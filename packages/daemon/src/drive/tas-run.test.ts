@@ -1,0 +1,89 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { MovieFrame, N64Button } from './bk2.js';
+import { nearestSnapshot, planTasRun, replayFrames, waypointBefore } from './tas-run.js';
+
+const idle = (): MovieFrame => ({ reset: false, pad: { x: 0, y: 0, buttons: new Set() } });
+const held = (button: N64Button): MovieFrame => ({
+    reset: false,
+    pad: { x: 0, y: 0, buttons: new Set([button]) },
+});
+
+/** n idle frames, with these frames changed */
+function movie(n: number, changes: Record<number, MovieFrame> = {}): MovieFrame[] {
+    return Array.from({ length: n }, (_, i) => changes[i] ?? idle());
+}
+
+describe('planning a TAS replay', () => {
+    it('plays from power-on straight to the frame', () => {
+        expect(planTasRun(movie(100), 0, 60)).toEqual({ from: 0, to: 60, resume: false });
+    });
+
+    it('resumes from a snapshot, standing in for its frame with the input-less one', () => {
+        const frames = movie(100, { 41: held('A') });
+        const play = planTasRun(frames, 40, 60);
+        expect(play).toEqual({ from: 40, to: 60, resume: true });
+        expect(replayFrames(frames, play)).toHaveLength(19);
+        expect(replayFrames(frames, play)[0]?.pad.buttons).toEqual(new Set(['A']));
+    });
+
+    it("refuses to resume where the movie holds input: RetroArch's first frame gets none", () => {
+        expect(() => planTasRun(movie(100, { 40: held('A') }), 40, 60)).toThrow(
+            /can't resume at frame 40/,
+        );
+        expect(() => planTasRun(movie(100), 40, 41)).toThrow(/one past the snapshot/);
+    });
+
+    it('stops before a reset rather than play past it', () => {
+        const frames = movie(400, { 50: { ...idle(), reset: true } });
+        expect(planTasRun(frames, 0, 50)).toEqual({ from: 0, to: 50, resume: false });
+        expect(() => planTasRun(frames, 0, 51)).toThrow(/resets at frame 50/);
+    });
+
+    it('refuses frames the movie lacks, or not after the start', () => {
+        expect(() => planTasRun(movie(10), 0, 11)).toThrow(/has 10 frames/);
+        expect(() => planTasRun(movie(10), 5, 5)).toThrow(/isn't after/);
+    });
+});
+
+describe('finding a snapshot to start from', () => {
+    let root = '';
+    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+    function snapshots(...frames: number[]): string {
+        root = fs.mkdtempSync(path.join(os.tmpdir(), 'tas-snapshots-'));
+        for (const f of frames) {
+            const dir = path.join(root, String(f).padStart(6, '0'));
+            fs.mkdirSync(dir);
+            fs.writeFileSync(path.join(dir, 'core.state'), 'state');
+        }
+        return root;
+    }
+
+    it('takes the latest neutral one before the frame, or the frame itself', () => {
+        const frames = movie(100, { 70: held('A') });
+        const dir = snapshots(20, 50, 70, 90);
+        expect(nearestSnapshot(dir, frames, 80)).toBe(50);
+        expect(nearestSnapshot(dir, frames, 90)).toBe(90);
+        expect(nearestSnapshot(dir, frames, 10)).toBe(0);
+        /* one frame past a snapshot can't be reached from it */
+        expect(nearestSnapshot(dir, frames, 51)).toBe(20);
+    });
+
+    it('starts from power-on without any snapshots', () => {
+        expect(nearestSnapshot(path.join(os.tmpdir(), 'no-such-gameslate-dir'), movie(10), 5)).toBe(
+            0,
+        );
+    });
+});
+
+describe('waypoints', () => {
+    it('stops at the last neutral frame before a target that holds input', () => {
+        const frames = movie(3000, { 2500: held('A'), 2499: held('A'), 2497: held('Z') });
+        expect(waypointBefore(frames, 0, 2500)).toBe(2498);
+        expect(waypointBefore(frames, 0, 2400)).toBeNull();
+        expect(waypointBefore(frames, 2000, 2500)).toBeNull();
+    });
+});

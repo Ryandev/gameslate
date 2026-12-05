@@ -1,0 +1,187 @@
+import type {
+    CustomMapPin,
+    FilteredHint,
+    PackData,
+    GameState,
+    HintGraph,
+    MapLandmark,
+    PinRule,
+    Position3D,
+} from '@gameslate/sdk';
+import { filterHintGraph } from '@gameslate/sdk';
+import type { CheckNote, CheckNotes } from './checkNotes.js';
+import { checkNoteTitle, findCheckNote, formatNeeds } from './checkNotes.js';
+import { getLandmarkDoneState } from './llm.js';
+import type { SpotHintPayload } from './map-types.js';
+
+/* What the map's spot card says about a pin before the player asks the AI anything. */
+
+export interface SpotContext {
+    gameState: GameState;
+    hintGraph: HintGraph | null;
+    diffRanks: Record<string, number> | undefined;
+    manualDoneForGame: Set<string>;
+    pinRules: readonly PinRule[];
+    checkNotes: CheckNotes | null;
+    /** the current location's display name, when the manifest has one */
+    locName: string | undefined;
+    activeObjectives: ReadonlyArray<{ id: string; label: string }>;
+    /** item locations randomised: curated hints don't hold */
+    shuffled: boolean;
+}
+
+/* The spot card's hints are capped at tier 2: tier 3 is only ever given in chat. */
+const SPOT_MAX_TIER = 2;
+
+function objectiveLine(ctx: SpotContext, lm: MapLandmark, objectiveId: string): string {
+    const label = ctx.activeObjectives.find(o => o.id === objectiveId)?.label ?? lm.label;
+    const prog = ctx.gameState.objectiveProgress?.[objectiveId];
+    const suffix = prog
+        ? ` (${prog.current}/${prog.target} done — ${Math.max(0, prog.target - prog.current)} remaining)`
+        : '';
+    return `Linked to stage goal: ${label}${suffix}.`;
+}
+
+/** The fallback first-tier text for a pin no registry hint covers, by what kind of pin it is. */
+function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string {
+    const where = ctx.locName ?? 'this area';
+    if (lm.kind === 'enemy') {
+        return `Enemy in ${where} — tap Ask AI for how to defeat ${lm.label} with your current gear, or Mark as done once cleared.`;
+    }
+    if (lm.kind === 'npc') {
+        return `NPC in ${where} — tap Ask AI for ${lm.label}'s quest, schedule, or reward, or Mark route to highlight them.`;
+    }
+    if (lm.requiresObjective) return objectiveLine(ctx, lm, lm.requiresObjective);
+    if (needsText) {
+        return `Needs: ${needsText}. Ask AI for how to reach it, or Mark route to highlight it.`;
+    }
+    if (lm.context) return cardContext(lm, lm.context);
+    return `${lm.label} in ${where} — tap Mark as done once opened, Mark route to highlight it, or Ask AI for how to reach it.`;
+}
+
+function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | undefined): string {
+    const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
+    if (done.auto) return `${lm.label} is already collected in your live game progress.`;
+    if (done.manual) {
+        return `You marked ${lm.label} as done. Tap "Mark uncollected" below if you still need it.`;
+    }
+    if (specific) return specific.availableTiers[1];
+    const note = findCheckNote(ctx.checkNotes, ctx.gameState.locationId, lm);
+    return pinLine(ctx, lm, formatNeeds(note?.needs));
+}
+
+/** The spot card for a pin, or for the area itself when no pin is selected. */
+export function buildSpotHint(ctx: SpotContext, lm: MapLandmark | null): SpotHintPayload {
+    const matched = ctx.hintGraph
+        ? filterHintGraph(ctx.hintGraph, ctx.gameState, SPOT_MAX_TIER, {
+              shuffled: ctx.shuffled,
+              difficultyRanks: ctx.diffRanks,
+          })
+        : [];
+    if (!lm) {
+        const title = ctx.locName ?? 'Sector Hint';
+        const tier1 =
+            matched[0]?.availableTiers[1] ?? `Explore ${title} with your current equipment.`;
+        return { title, tier1, tier2: matched[0]?.availableTiers[2], landmark: undefined };
+    }
+    const objectiveId = lm.requiresObjective;
+    const specific = objectiveId ? matched.find(h => h.id.includes(objectiveId)) : undefined;
+    const note = findCheckNote(ctx.checkNotes, ctx.gameState.locationId, lm);
+    return {
+        title: checkNoteTitle(lm, note),
+        tier1: pinTier1(ctx, lm, specific),
+        tier2: specific?.availableTiers[2],
+        landmark: lm,
+    };
+}
+
+export interface SpotQuestion {
+    title: string;
+    lm: MapLandmark | undefined;
+    customPin: CustomMapPin | undefined;
+    locationTitle: string;
+    note: CheckNote | null;
+    /** where the player is now, to say where the pin is from there */
+    player?: Position3D | null;
+    /** the pack's world scale and compass (absent: no distances) */
+    world?: PackData['world'];
+}
+
+const COMPASS = [
+    'north',
+    'north-east',
+    'east',
+    'south-east',
+    'south',
+    'south-west',
+    'west',
+    'north-west',
+];
+/* Height differences under this aren't worth mentioning (about a step). */
+const NOTABLE_RISE_M = 1.5;
+
+/** "about 12 m north-east of you, 3 m higher": in the game's own compass and scale. */
+export function whereFromPlayer(
+    player: Position3D,
+    target: readonly [number, number, number],
+    world: PackData['world'],
+): string {
+    const east = target[0] - player.x;
+    const north = (target[2] - player.z) * (world.northIsPositiveZ ? 1 : -1);
+    const metres = Math.hypot(east, north) / world.unitsPerMeter;
+    const rise = (target[1] - player.y) / world.unitsPerMeter;
+    const bearing = ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
+    const dir = COMPASS[Math.round(bearing / 45) % 8] ?? 'north';
+    const height =
+        Math.abs(rise) >= NOTABLE_RISE_M
+            ? `, ${Math.round(Math.abs(rise))} m ${rise > 0 ? 'higher' : 'lower'}`
+            : '';
+    return metres < 2
+        ? `right where you are${height}`
+        : `about ${Math.round(metres)} m ${dir} of you${height}`;
+}
+
+/** The question "Ask AI" sends for a pin: tailored to notes, enemies, NPCs and known needs. */
+export function spotQuestion(q: SpotQuestion): string {
+    const { title, lm, customPin, locationTitle, note } = q;
+    if (customPin) {
+        const detail = customPin.note ? ` (${customPin.note})` : '';
+        return `Regarding my personal map note "${customPin.label}"${detail} in ${locationTitle}: what item, condition, or route do I need here given my current progress?`;
+    }
+    if (!lm) return `What should I look for around ${title}?`;
+    if (lm.kind === 'enemy')
+        return `How do I defeat ${lm.label} in ${locationTitle} using my current inventory?`;
+    if (lm.kind === 'npc') {
+        return `What is ${lm.label}'s quest, schedule, or role here in ${locationTitle} given my current progress?`;
+    }
+    if (lm.context) return contextQuestion(lm, lm.context, locationTitle, q);
+    if (!note) return `How do I reach ${lm.label} from where I am right now?`;
+    const needs = formatNeeds(note.needs);
+    const needsHint = needs
+        ? ` The game's own logic says it needs: ${needs} (assuming I can already reach this part of the area). Explain where it is and how to use those.`
+        : '';
+    return `How do I get the ${checkNoteTitle(lm, note)} in ${locationTitle} from where I am right now?${needsHint}`;
+}
+
+/* A pin the pack has described: ask about exactly that one, with its facts and where it is from here. */
+function contextQuestion(
+    lm: MapLandmark,
+    context: string,
+    locationTitle: string,
+    q: SpotQuestion,
+): string {
+    const from =
+        q.player && q.world ? ` It's ${whereFromPlayer(q.player, lm.world, q.world)}.` : '';
+    return `How do I reach this ${lm.label} in ${locationTitle} from where I am right now?${from} The game's map data for this exact pin: ${context}`;
+}
+
+/* How many sentences of a secret's description the card shows: which one it is and where. How it
+ * opens stays for when the player asks (the AI gets all of it). */
+const SECRET_CARD_SENTENCES = 2;
+
+/** The pack's description of a pin, for its card; a secret's is cut before how it opens. */
+function cardContext(lm: MapLandmark, context: string): string {
+    if (lm.category !== 'secrets') return context;
+    const sentences = context.match(/[^.]+\.(?:\s|$)/g) ?? [context];
+    return sentences.slice(0, SECRET_CARD_SENTENCES).join('').trim();
+}

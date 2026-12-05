@@ -1,0 +1,16 @@
+{
+  "name": "@gameslate/sources",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@gameslate/sdk": "workspace:^",
+    "debug": "^4"
+  },
+  "devDependencies": {
+    "@types/debug": "^4"
+  }
+}

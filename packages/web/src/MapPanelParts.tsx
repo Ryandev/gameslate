@@ -1,0 +1,274 @@
+import type { MapLayer, NavLink } from '@gameslate/sdk';
+import type { NavMap } from './nav/navMap.js';
+import { getLandmarkDoneState } from './llm.js';
+import { BaseMap, baseMapKind, MapOverlay, RouteWaypoints } from './MapLayers.js';
+import { MapMarkers, type PinGrouping } from './MapMarkers.js';
+import { groupTapZoom } from './map-clusters.js';
+import { CameraTools, MapOptionsPopover, MapTopBar, RouteBanner } from './MapChrome.js';
+import type { MapPanelProps } from './map-types.js';
+import { NoteEditor } from './NoteEditor.js';
+import { NudgeCard } from './NudgeCard.js';
+import { routeAllFor } from './nav/routeAll.js';
+import { SpotPopover } from './SpotPopover.js';
+import { openPins, type MapPopovers } from './hooks/useMapPopovers.js';
+import type { MapElements } from './hooks/useMapRouting.js';
+import type { useMapView } from './hooks/useMapView.js';
+import type { useVisiblePins } from './hooks/useVisiblePins.js';
+
+/* The map panel's blocks, each drawn from the panel's props and what its hooks worked out. */
+
+/* Pins closer than this on screen group into a count bubble, below the player's chosen zoom. */
+const GROUP_RADIUS_PX = 40;
+
+/** How pins group at the current zoom, or null once zoomed in (or before the map has a size). */
+export function pinGrouping(
+    v: Pick<MapView, 'hudState' | 'camera' | 'view3d'>,
+    belowZoom: number,
+): PinGrouping | null {
+    const zoom = v.hudState.zoomPct / 100;
+    const viewportPx = v.camera.geomRef.current.vpW;
+    if (zoom >= belowZoom || viewportPx <= 0) return null;
+    return {
+        radius: (GROUP_RADIUS_PX * v.view3d.vbW) / (viewportPx * zoom),
+        onZoomTo: (u, x) => v.camera.centerOnMapPoint(u, x, groupTapZoom(belowZoom)),
+    };
+}
+
+type MapView = ReturnType<typeof useMapView>;
+type VisiblePins = ReturnType<typeof useVisiblePins>;
+
+export interface MapPartProps {
+    p: MapPanelProps;
+    activeLayer: MapLayer;
+    v: MapView;
+    pins: VisiblePins;
+    pop: MapPopovers;
+    el: MapElements;
+}
+
+/** The floor tabs and buttons along the top, and the options popover they open. */
+export function MapChromeLayer({
+    p,
+    activeLayer,
+    pop,
+    pins,
+    manualLayerId,
+    setManualLayerId,
+}: Pick<MapPartProps, 'p' | 'activeLayer' | 'pop' | 'pins'> & {
+    manualLayerId: string | null;
+    setManualLayerId: (id: string | null) => void;
+}) {
+    const { mapOptions, gameId } = p;
+    const setCategory = (id: string, shown: boolean) =>
+        p.onChangeMapOptions({
+            ...mapOptions,
+            pinCategories: { ...mapOptions.pinCategories, [`${gameId ?? ''}:${id}`]: shown },
+        });
+    return (
+        <>
+            <MapTopBar
+                floors={p.mapConfig.layers}
+                activeFloorId={activeLayer.id}
+                onSelectFloor={id => setManualLayerId(manualLayerId === id ? null : id)}
+                noteActive={Boolean(pop.noteDraft)}
+                onNote={pop.toggleNewNote}
+                nudgeActive={Boolean(p.nudgeCard || p.activeTrail?.trail?.nudgeOnly)}
+                onNudge={() => {
+                    pop.closeAll();
+                    p.onRequestNudge();
+                }}
+                standalone={p.standaloneSinglePanel}
+                optionsOpen={p.optionsOpen}
+                onToggleOptions={p.onToggleOptions}
+                onOpenSettings={p.onOpenGlobalSettings}
+            />
+            {p.optionsOpen && (
+                <MapOptionsPopover
+                    options={mapOptions}
+                    onChange={p.onChangeMapOptions}
+                    hasLocalMaps={(p.localMapLayers?.size ?? 0) > 0}
+                    markedPinCount={p.manualDoneForGame.size}
+                    categories={p.pinCategories.map(c => ({
+                        ...c,
+                        shown: pins.categoryShown(c.id),
+                    }))}
+                    onToggleCategory={setCategory}
+                    onResetMarkedPins={p.onResetManualPins}
+                    onClose={p.onToggleOptions}
+                />
+            )}
+        </>
+    );
+}
+
+/** The nudge card, the note editor, or a pin's spot card: at most one shows. */
+export function MapPopoverLayer({
+    p,
+    activeLayer,
+    pop,
+    pins,
+    nav,
+    canPass,
+}: Pick<MapPartProps, 'p' | 'activeLayer' | 'pop' | 'pins'> & {
+    nav: NavMap | null;
+    canPass: (l: NavLink) => boolean;
+}) {
+    const { gameState, manualDoneForGame, pinRules } = p;
+    const { spotCard, noteDraft } = pop;
+    return (
+        <>
+            {p.nudgeCard && !spotCard && (
+                <NudgeCard
+                    card={p.nudgeCard}
+                    trail={p.activeTrail?.trail ?? null}
+                    position={p.positionRef.current ?? gameState?.position ?? null}
+                    unitsPerMeter={p.unitsPerMeter}
+                    onTriggerWayfind={p.onTriggerWayfind}
+                    onContinueNudgeInChat={p.onContinueNudgeInChat}
+                    onUpgradeNudge={p.onUpgradeNudge}
+                    onDismissNudgeCard={p.onDismissNudgeCard}
+                />
+            )}
+            {noteDraft && (
+                <NoteEditor
+                    draft={noteDraft}
+                    setDraft={pop.setNoteDraft}
+                    titleInputRef={pop.noteTitleInputRef}
+                    onSubmit={pop.submitNoteDraft}
+                />
+            )}
+            {spotCard && !noteDraft && (
+                <SpotPopover
+                    spotCard={spotCard}
+                    setSpotCard={pop.setSpotCard}
+                    setNoteDraft={pop.setNoteDraft}
+                    noteTitleInputRef={pop.noteTitleInputRef}
+                    gameState={gameState}
+                    manualDoneForGame={manualDoneForGame}
+                    pinRules={pinRules}
+                    onAskAiAboutSpot={p.onAskAiAboutSpot}
+                    onContinueNudgeInChat={p.onContinueNudgeInChat}
+                    onDeleteCustomPin={p.onDeleteCustomPin}
+                    onPlotRouteToLandmark={p.onPlotRouteToLandmark}
+                    onTogglePinDone={p.onTogglePinDone}
+                    onTriggerWayfind={p.onTriggerWayfind}
+                    resolvePin={id => activeLayer.landmarks.find(l => l.id === id)}
+                    onOpenPin={pop.openSpotCardForLandmark}
+                    routeAll={routeAllFor({
+                        pin: spotCard.payload.landmark,
+                        open: openPins(pins.landmarks, gameState, manualDoneForGame, pinRules),
+                        categories: p.pinCategories,
+                        nav,
+                        canPass,
+                        from: p.positionRef.current,
+                        onRoute: p.onPlotRouteThrough,
+                    })}
+                />
+            )}
+        </>
+    );
+}
+
+/** The map itself: base layer (mesh, render, vector or raw SVG), overlays, route and pins. */
+export function MapViewport({ p, v, pins, pop, el }: Omit<MapPartProps, 'activeLayer'>) {
+    const { gameState, manualDoneForGame, pinRules, gameId } = p;
+    const tilted = v.isTiltedOrRotated;
+    const kind = baseMapKind({
+        hasMesh: v.base.hasMeshLayer,
+        tilted,
+        showRendered: v.base.showRendered3d,
+        pitchDeg: v.angles3d.pitchDeg,
+        hasRenderedUrl: Boolean(v.base.renderedMapUrl),
+        hasVector: v.vectorFloorplan !== null,
+    });
+    return (
+        <div ref={el.viewport} className="map-viewport">
+            <BaseMap
+                kind={kind}
+                view={v.view3d}
+                gameId={gameId}
+                assetRev={p.localAssetsRev ?? ''}
+                imageExt={p.localImageExt ?? 'webp'}
+                tilted={tilted}
+                renderedUrl={v.base.renderedMapUrl}
+                rawSvgUrl={v.base.rawSvgUrl}
+                plan={v.vectorFloorplan}
+                onCenterYLoaded={v.setMeshCenterY}
+            />
+            <MapOverlay
+                view={v.view3d}
+                landmarks={pins.landmarks}
+                nudgeHighlight={pins.nudgeHighlight}
+                walkedLineRef={el.walkedLine}
+                routePathRef={el.routePath}
+            />
+            <RouteWaypoints waypoints={pins.waypoints} view={v.view3d} />
+            <MapMarkers
+                view={v.view3d}
+                npcs={pins.actors.npcs}
+                enemies={pins.actors.enemies}
+                landmarks={pins.landmarks}
+                notes={pins.notes}
+                noteDraft={pop.noteDraft}
+                categories={p.pinCategories}
+                art={{ gameId, actors: p.localActors, icons: p.localIcons, gameState, pinRules }}
+                isSpotlit={pins.isSpotlighted}
+                doneState={lm => getLandmarkDoneState(lm, gameState, manualDoneForGame, pinRules)}
+                onOpen={pop.openSpotCardForLandmark}
+                playerPinRef={el.playerPin}
+                grouping={pinGrouping(v, p.mapOptions.groupPinsBelowZoom)}
+            />
+        </div>
+    );
+}
+
+/** The route banner (wayfinding compass and distance) and the camera tools. */
+export function MapBottomBar({
+    p,
+    v,
+    el,
+    bannerLabel,
+    wayfinding,
+    onCenter,
+}: Pick<MapPartProps, 'p' | 'v' | 'el'> & {
+    bannerLabel: string | null;
+    wayfinding: boolean;
+    onCenter: () => void;
+}) {
+    const { camera, hudState, base } = v;
+    return (
+        <div className="map-bar-bottom">
+            <div>
+                {bannerLabel && (
+                    <RouteBanner
+                        label={bannerLabel}
+                        wayfinding={wayfinding}
+                        arrowRef={el.wayfindArrow}
+                        distanceRef={el.wayfindDist}
+                        onCenter={onCenter}
+                        onClear={p.onClearOverlay}
+                    />
+                )}
+            </div>
+            <CameraTools
+                hasMeshLayer={base.hasMeshLayer}
+                isTiltedOrRotated={v.isTiltedOrRotated}
+                angles={v.angles3d}
+                setAngles={v.setAngles3d}
+                hasRenderedLayer={base.hasTexturedView}
+                showRendered3d={base.showRendered3d}
+                onToggleRendered={() =>
+                    p.onChangeMapOptions({
+                        ...p.mapOptions,
+                        preferRenderedMaps: !base.showRendered3d,
+                    })
+                }
+                follow={hudState.follow}
+                onToggleFollow={camera.toggleFollow}
+                zoomPct={hudState.zoomPct}
+                onZoom={factor => camera.zoomAroundPoint(camera.camRef.current.zoom * factor)}
+                onResetView={camera.resetView}
+            />
+        </div>
+    );
+}

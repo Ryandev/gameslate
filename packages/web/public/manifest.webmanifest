@@ -1,0 +1,16 @@
+{
+    "name": "GameSlate Field Manual",
+    "short_name": "GameSlate",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#F3F0E8",
+    "theme_color": "#F3F0E8",
+    "icons": [
+        {
+            "src": "/icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ]
+}

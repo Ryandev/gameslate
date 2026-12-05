@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { storedZip } from './m64-bk2.js';
+import { movieSyncSettings } from './bk2-settings.js';
+import { bizhawkMovieCopy, parsePeek, resumeFrame, runDrive, splitFlags } from './drive.js';
+
+describe('gameslate drive', () => {
+    it.each([
+        [undefined, undefined],
+        ['5000', 5000],
+    ])('reads --resume %s as %s', (flag, frame) => {
+        expect(resumeFrame(flag)).toBe(frame);
+    });
+
+    it.each(['0', '-5', '5.5', 'abc', '', '0x1000', '1e4', ' 5000'])(
+        'refuses --resume %j',
+        flag => {
+            expect(() => resumeFrame(flag)).toThrow(/isn't a frame/);
+        },
+    );
+
+    it('reads a peek as a guest address and a size of 1, 2 or 4', () => {
+        expect(parsePeek('0x8011acb4:2')).toEqual({ address: 0x8011acb4n, size: 2 });
+        expect(() => parsePeek('0x8011acb4:3')).toThrow(/isn't 0x<address>/);
+        expect(() => parsePeek('8011acb4:2')).toThrow(/isn't 0x<address>/);
+    });
+
+    it('refuses --resume on RetroArch, whose replay always starts from frame 0', async () => {
+        await expect(
+            runDrive(['tas', 'm.bk2', 'rom.z64', '7500', '--resume', '5000']),
+        ).rejects.toThrow(/--resume needs --emulator bizhawk/);
+    });
+
+    it('refuses --video on RetroArch, which would replay the movie unchanged', async () => {
+        await expect(
+            runDrive(['tas', 'm.bk2', 'rom.z64', '7500', '--video', 'gliden64']),
+        ).rejects.toThrow(/--video needs --emulator bizhawk/);
+    });
+
+    it('replays the copy --video and --cpu ask for on BizHawk', () => {
+        const movie = storedZip([
+            ['Header.txt', Buffer.from('MovieVersion BizHawk v2.0\n')],
+            ['SyncSettings.json', Buffer.from('{"o":{"Core":2,"VideoPlugin":3}}')],
+        ]);
+        const flags = splitFlags(['--video', 'angrylion', '--cpu', 'interpreter']).flags;
+        const copy = bizhawkMovieCopy(movie, flags);
+        if (!copy) throw new Error('expected a copy');
+        expect(movieSyncSettings(copy)).toEqual({ VideoPlugin: 5, Core: 1 });
+        expect(() => bizhawkMovieCopy(movie, splitFlags([]).flags)).toThrow(/Jabo/);
+    });
+
+    it('refuses --cpu on RetroArch, which would replay the movie unchanged', async () => {
+        await expect(
+            runDrive(['tas', 'm.bk2', 'rom.z64', '7500', '--cpu', 'interpreter']),
+        ).rejects.toThrow(/--cpu needs --emulator bizhawk/);
+    });
+
+    it('prints its usage for an unknown or incomplete command', async () => {
+        const errors: string[] = [];
+        const original = console.error;
+        console.error = (line: string) => errors.push(line);
+        try {
+            expect(await runDrive(['jump'])).toBe(1);
+            expect(await runDrive(['frame', '123'])).toBe(1);
+            expect(await runDrive(['codes', '/snapshots'])).toBe(1);
+            expect(await runDrive(['find', '/a', '/b'])).toBe(1);
+        } finally {
+            console.error = original;
+        }
+        expect(errors[0]).toMatch(/usage: gameslate drive/);
+    });
+
+    it('splits --flags from the arguments in order', () => {
+        const { flags, rest } = splitFlags(['movie.bk2', '--port', '55361', 'rom.z64', '2500']);
+        expect(Object.fromEntries(flags)).toEqual({ port: '55361' });
+        expect(rest).toEqual(['movie.bk2', 'rom.z64', '2500']);
+        expect(() => splitFlags(['--core'])).toThrow(/needs a value/);
+    });
+});

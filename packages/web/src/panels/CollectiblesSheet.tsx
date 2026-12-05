@@ -1,0 +1,72 @@
+import type {
+    CollectibleEntry,
+    CollectibleSet,
+    GameManifest,
+    GameState,
+    MapLandmark,
+} from '@gameslate/sdk';
+import type { AskCompanion, WaypointAction } from '../appConfig.js';
+import { ChecklistSheet } from '../widgets/ChecklistSheet.js';
+
+interface CollectiblesSheetProps {
+    set: CollectibleSet;
+    entries: CollectibleEntry[];
+    gameState: GameState;
+    manifest: GameManifest | null;
+    locationTitle: string;
+    hintTier: 1 | 2 | 3;
+    chatEnabled: boolean;
+    /** the pin on the current map that stands for this entry, if any */
+    collectiblePin: (entry: CollectibleEntry) => { lm: MapLandmark; layerId: string } | null;
+    onSetWaypoint: (action: WaypointAction) => void;
+    onShowChat: () => void;
+    askCompanion: AskCompanion;
+    onClose: () => void;
+}
+
+/** The checklist for one collectible set, with wayfind and ask-the-guide actions per entry. */
+export function CollectiblesSheet(props: CollectiblesSheetProps) {
+    const { set, gameState, manifest, locationTitle, collectiblePin } = props;
+    const locName = (e: CollectibleEntry) =>
+        (e.locationId && manifest?.locations?.[e.locationId]?.name) || e.locationName || e.name;
+    return (
+        <ChecklistSheet
+            set={set}
+            entries={props.entries}
+            state={gameState}
+            locationName={locName}
+            currentLocationName={manifest?.locations?.[gameState.locationId]?.name}
+            findWayfind={entry => {
+                const pin = collectiblePin(entry);
+                if (!pin) return null;
+                return () => {
+                    props.onClose();
+                    props.onSetWaypoint({
+                        kind: 'waypoint',
+                        id: `wp-${pin.lm.id}`,
+                        label: `Wayfind: ${entry.name}`,
+                        targetName: `${set.noun} · ${entry.name}`,
+                        landmarkId: pin.lm.id,
+                        world: pin.lm.world,
+                        layerId: pin.layerId,
+                    });
+                };
+            }}
+            onAsk={(entry, needs) => {
+                const here = entry.locationId === gameState.locationId;
+                const pin = here ? collectiblePin(entry) : null;
+                props.onClose();
+                if (props.chatEnabled) props.onShowChat();
+                void props.askCompanion(
+                    `I'm going for the ${set.noun} "${entry.name}" in ${locName(entry)}. ` +
+                        (needs ? `The game's own logic says it needs: ${needs}. ` : '') +
+                        (here
+                            ? `I'm in ${locationTitle} right now. Give me step-by-step directions to it from here and how to get it.`
+                            : `I'm currently in ${locationTitle}, a different area. Tell me the route to get to ${locName(entry)} from here (which exit to take first), then how to get it once I'm there.`),
+                    { tier: props.hintTier, landmark: pin?.lm, offMapTarget: !here },
+                );
+            }}
+            onClose={props.onClose}
+        />
+    );
+}

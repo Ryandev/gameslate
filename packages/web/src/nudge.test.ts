@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import type { ReplyAction } from './llm.js';
+import {
+    collectiblePinOnMap,
+    pickNudgeTarget,
+    routeWaypoints,
+    seedTurnsWithNudge,
+    withNudgeWaypoint,
+} from './nudge.js';
+import { oneLayerMap, pin, pos, state } from './testing/fixtures.js';
+
+const progress = (s = state()) => ({
+    state: s,
+    manualDone: new Set<string>(),
+    pinRules: [],
+    shuffled: false,
+});
+const obj = (id: string) => ({ id, label: id });
+
+describe('pickNudgeTarget', () => {
+    const map = oneLayerMap([
+        pin('door', { requiresObjective: 'open_door' }),
+        pin('key', { requiresObjective: 'get_key' }),
+        pin('loose_goal', { kind: 'objective' }),
+    ]);
+
+    it('points at the first incomplete objective that has a pin here', () => {
+        expect(pickNudgeTarget(map, [obj('get_key'), obj('open_door')], progress())?.lm.id).toBe(
+            'key',
+        );
+        const keyDone = state({ objectives: { get_key: 'complete' } });
+        expect(
+            pickNudgeTarget(map, [obj('get_key'), obj('open_door')], progress(keyDone))?.lm.id,
+        ).toBe('door');
+    });
+
+    it('falls back to any unfinished objective pin, and skips hand-marked ones', () => {
+        expect(pickNudgeTarget(map, [], progress())).toEqual({
+            lm: pin('loose_goal', { kind: 'objective' }),
+            layerId: 'f1',
+        });
+        const marked = { ...progress(), manualDone: new Set(['temple:loose_goal']) };
+        expect(pickNudgeTarget(map, [], marked)).toBeNull();
+    });
+});
+
+describe('nudge actions', () => {
+    const target = { lm: pin('key', { requiresObjective: 'get_key' }), layerId: 'f1' };
+    const ask: ReplyAction = { kind: 'followup', id: 'a', label: 'More?', prompt: 'more' };
+
+    it('leads with a waypoint to the highlighted pin unless the AI offered one', () => {
+        const merged = withNudgeWaypoint([ask], target);
+        expect(merged.map(a => a.id)).toEqual(['wp-key', 'a']);
+        expect(withNudgeWaypoint(merged, target).filter(a => a.kind === 'waypoint')).toHaveLength(
+            1,
+        );
+        expect(withNudgeWaypoint([ask], null)).toEqual([ask]);
+    });
+
+    it('shows at most six actions', () => {
+        expect(
+            withNudgeWaypoint(
+                Array.from({ length: 8 }, () => ask),
+                target,
+            ),
+        ).toHaveLength(6);
+    });
+});
+
+describe('routeWaypoints', () => {
+    it('starts at the player when their position is known', () => {
+        const to = { landmarkId: 'k', world: [1, 2, 3] as [number, number, number], label: 'Key' };
+        expect(routeWaypoints(pos(4, 5, 6), to)).toEqual([
+            { world: [4, 5, 6], label: 'Start' },
+            to,
+        ]);
+        expect(routeWaypoints(null, to)).toEqual([to]);
+    });
+});
+
+describe('seedTurnsWithNudge', () => {
+    const nudge = {
+        title: 'Nudge',
+        text: ' Try the east door. ',
+        loading: false,
+        tier: 1 as const,
+    };
+
+    it('adds the finished nudge as a question and answer', () => {
+        const turns = seedTurnsWithNudge([], nudge);
+        expect(turns.map(t => [t.role, t.content])).toEqual([
+            ['user', 'What should I focus on next from here?'],
+            ['assistant', 'Try the east door.'],
+        ]);
+    });
+
+    it("doesn't repeat it, or add one still loading", () => {
+        const once = seedTurnsWithNudge([], nudge);
+        expect(seedTurnsWithNudge(once, nudge)).toBe(once);
+        expect(seedTurnsWithNudge([], { ...nudge, loading: true })).toEqual([]);
+        expect(seedTurnsWithNudge([], null)).toEqual([]);
+    });
+});
+
+describe('collectiblePinOnMap', () => {
+    it('finds the pin for a collectible only on its own map', () => {
+        const collectedBy = { bit: { set: 'gs', index: 0, mask: 4 } };
+        const map = oneLayerMap([pin('gs1', { collectedBy })]);
+        const entry = { id: 'gs1', name: 'GS', locationId: 'temple', collectedBy };
+        expect(collectiblePinOnMap(map, 'temple', entry)?.lm.id).toBe('gs1');
+        expect(collectiblePinOnMap(map, 'field', entry)).toBeNull();
+        expect(collectiblePinOnMap(undefined, 'temple', entry)).toBeNull();
+    });
+});

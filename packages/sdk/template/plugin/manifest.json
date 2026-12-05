@@ -1,0 +1,7 @@
+{
+  "id": "{{id}}",
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "sdkApi": 0,
+  "games": [{ "id": "{{id}}-game", "title": "{{name}}" }]
+}

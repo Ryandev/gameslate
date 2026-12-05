@@ -1,0 +1,413 @@
+#!/usr/bin/env node
+/**
+ * Interactive Multi-Screen Demo Simulator (`yarn demo`):
+ * Starts the bundled GameSlate daemon on `:4310` (or `GAMESLATE_PORT`) and streams
+ * realistic 5 Hz player movement, multi-floor room transitions, inventory, and objectives
+ * so you can test Tablet Map Kiosk + Split Deck + Phone Hints side-by-side without launching a game.
+ *
+ * Usage:
+ *   yarn demo                          # defaults to timesplitters-2 (Oblask Dam, Siberia)
+ *   yarn demo perfect-dark             # Chicago — Stealth (Special Agent)
+ *   yarn demo ship-of-harkinian        # Water Temple (Adult Link)
+ *   yarn demo 2ship2harkinian          # Woodfall Temple
+ *   yarn demo doom                     # Freedoom E1M1 (map from tools/fixtures/doom-freedoom)
+ */
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const port = Number(process.env.GAMESLATE_PORT ?? 4310);
+const gameArg = (
+    process.argv[2] && !process.argv[2].startsWith('-') ? process.argv[2] : 'timesplitters-2'
+).toLowerCase();
+const onceCheck = process.argv.includes('--smoke');
+
+const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-demo-'));
+const cfgDir = path.join(tmpHome, '.config', 'gameslate');
+fs.mkdirSync(cfgDir, { recursive: true });
+const token = 'demotoken0123456789abcdef0123456';
+const sockPath = path.join(tmpHome, 'gameslate.sock');
+fs.writeFileSync(
+    path.join(cfgDir, 'config.json'),
+    JSON.stringify({ pairingToken: token }, null, 2),
+);
+/* Doom maps come from the player's WAD (local assets); the demo installs a Freedoom extraction. */
+if (gameArg === 'doom') {
+    fs.cpSync(
+        path.join(ROOT, 'tools/fixtures/doom-freedoom'),
+        path.join(tmpHome, '.local/share/gameslate/local-assets/doom'),
+        { recursive: true },
+    );
+}
+
+const daemon = spawn(process.execPath, [path.join(ROOT, 'dist/gameslate.mjs'), 'daemon'], {
+    env: {
+        ...process.env,
+        HOME: tmpHome,
+        GAMESLATE_PORT: String(port),
+        GAMESLATE_SOCK: sockPath,
+        /* hermetic: never attach to a real game running on this machine */
+        GAMESLATE_DIRECT_ATTACH: '0',
+        GAMESLATE_WEB_DIR: path.join(ROOT, 'packages/web/dist'),
+        GAMESLATE_REGISTRY_DIR: path.resolve(ROOT, '../gameslate-registry'),
+    },
+    stdio: 'inherit',
+});
+
+const cleanup = () => {
+    try {
+        daemon.kill('SIGTERM');
+    } catch {
+        /* Already exited. */
+    }
+    try {
+        fs.rmSync(tmpHome, { recursive: true, force: true });
+    } catch {
+        /* Best effort: a leftover temp dir is harmless. */
+    }
+};
+process.on('SIGINT', () => {
+    cleanup();
+    process.exit(0);
+});
+process.on('SIGTERM', () => {
+    cleanup();
+    process.exit(0);
+});
+
+for (let i = 0; i < 40; i++) {
+    try {
+        const r = await fetch(`http://127.0.0.1:${port}/healthz`);
+        if (r.ok && fs.existsSync(sockPath)) break;
+    } catch {
+        /* Not listening yet: keep polling. */
+    }
+    await new Promise(r => setTimeout(r, 100));
+}
+
+const baseUrl = `http://localhost:${port}`;
+console.log('\n================================================================');
+console.log(`GameSlate Multi-Screen Demo Running (${gameArg})`);
+console.log('Open two browser windows side-by-side to test live sync:');
+console.log(`  1. Tablet (Map Kiosk):   ${baseUrl}/#role=map-kiosk`);
+console.log(`  2. Tablet (Split Deck):  ${baseUrl}/#role=split`);
+console.log(`  3. Phone  (Hints Only):  ${baseUrl}/#role=hints`);
+console.log('================================================================\n');
+
+const ipc = net.createConnection(sockPath);
+await new Promise(r => ipc.once('connect', r));
+
+let tick = 0;
+function perfectDarkFrame(t) {
+    return {
+        type: 'bridge:state',
+        gameId: 'perfect-dark',
+        stateSchemaVersion: 1,
+        capabilities: ['location', 'map_2d', 'objectives', 'inventory', 'stats', 'chat_chips'],
+        state: {
+            phase: 'in_stage',
+            provenance: { source: 'ram', asOf: Date.now(), frame: tick * 12 },
+            locationId: 'chicago',
+            difficulty: 'special_agent',
+            position: {
+                x: 528 + Math.sin(t) * 650,
+                y: 77,
+                z: 2200 - Math.cos(t) * 900,
+                headingDeg: (((t * 57.3) % 360) + 360) % 360,
+                roomId: 103,
+            },
+            stats: { health: 0.9, shield: 0.5 },
+            counters: { healthPct: 90, shieldPct: 50 },
+            inventory: ['falcon2_scope', 'cmp150', 'reprogrammer', 'remote_mine'],
+            equipped: 'reprogrammer',
+            objectives: {
+                obj_0: 'complete',
+                obj_1: 'incomplete',
+                obj_2: 'incomplete',
+                obj_3: 'incomplete',
+                obj_4: 'incomplete',
+            },
+            flags: { taxi_reprogrammed: false, diversion_created: false },
+        },
+    };
+}
+
+/* The Water Temple demo save: what the OoT decoder reads, in v1 (stats) and v2 forms. */
+const SOH_SAVE = {
+    counters: {
+        healthPct: 85,
+        magicPct: 100,
+        rupees: 185,
+        smallKeys: 2,
+        skulltulas: 24,
+        heartContainers: 11,
+        heartPieces: 2,
+        bottlesOwned: 1,
+        quiverTier: 2,
+        bombBagTier: 2,
+        walletTier: 1,
+        bulletBagTier: 1,
+        isAdult: 1,
+    },
+    stats: {
+        health: 0.85,
+        magic: 1.0,
+        rupees: 185,
+        smallKeys: 2,
+        skulltulas: 24,
+        heartContainers: 11,
+        heartPieces: 2,
+        bottlesOwned: 1,
+        quiverTier: 2,
+        bombBagTier: 2,
+        walletTier: 1,
+        bulletBagTier: 1,
+        isAdult: 1,
+        // Collectible flags (see plugin): Deku Tree x4, Kokiri Forest x3, Water Temple Behind Gate + Central Pillar;
+        // PoH: Gerudo Fortress chest, Lake Hylia freestanding, Skull Kid (itemGetInf 22)
+        gsFlags0: 0x0f,
+        gsFlags1: 0x500,
+        gsFlags2: 0,
+        gsFlags3: 0x07,
+        gsFlags4: 0,
+        gsFlags5: 0,
+        sceneNum: 5,
+        sc93ch: 1,
+        sc87co: 1 << 30,
+        itemGetInf0: 0,
+        itemGetInf1: 1 << 6,
+        itemGetInf2: 0,
+        itemGetInf3: 0,
+    },
+    /* v2 flag sets (same collected items as the v1 keys above, as the OoT decoder emits them) */
+    flagSets: {
+        gs: [0x0f, 0, 0, 0, 0, 0x05, 0, 0, 0, 0, 0, 0, 0x07, ...Array(11).fill(0)],
+        chests: Array.from({ length: 101 * 4 }, (_, i) => (i === 93 * 4 ? 0x01 : 0)),
+        collect: Array.from({ length: 101 * 4 }, (_, i) => (i === 87 * 4 + 3 ? 0x40 : 0)),
+        itemGetInf: [0, 0, 0x40, 0, 0, 0, 0, 0],
+    },
+    inventory: [
+        'master_sword',
+        'hylian_shield',
+        'zora_tunic',
+        'iron_boots',
+        'hookshot',
+        'fairy_bow',
+        'kokiri_emerald',
+        'goron_ruby',
+        'zora_sapphire',
+        'medallion_light',
+        'medallion_forest',
+        'medallion_fire',
+        'song_lullaby',
+        'song_time',
+        'song_minuet',
+        'song_bolero',
+        'dins_fire',
+        'odd_potion',
+        'bombs',
+        'bottle',
+    ],
+};
+
+function sohFrame(t) {
+    return {
+        type: 'bridge:state',
+        gameId: 'ship-of-harkinian',
+        stateSchemaVersion: 1,
+        capabilities: ['location', 'map_2d', 'objectives', 'inventory', 'stats', 'chat_chips'],
+        state: {
+            phase: 'in_stage',
+            provenance: { source: 'ram', asOf: Date.now(), frame: tick * 12 },
+            variant: 'vanilla',
+            locationId: 'water_temple',
+            difficulty: 'normal',
+            position: {
+                x: Math.cos(t) * 280,
+                y: 460,
+                z: Math.sin(t) * 280,
+                headingDeg: (((t * 57.3 + 90) % 360) + 360) % 360,
+                roomId: 0,
+            },
+            ...SOH_SAVE,
+            equipped: 'master_sword',
+            objectives: { water_medallion: 'incomplete' },
+            flags: { is_adult: true },
+        },
+    };
+}
+
+function doomFrame(t) {
+    return {
+        type: 'bridge:state',
+        gameId: 'doom',
+        stateSchemaVersion: 1,
+        capabilities: ['location', 'map_2d', 'inventory', 'stats', 'chat_chips'],
+        state: {
+            phase: 'in_stage',
+            provenance: { source: 'ram', asOf: Date.now(), frame: tick * 7 },
+            locationId: 'freedoom1.e1m1',
+            difficulty: 'uv',
+            /* walking a loop around the start room (Doom map units; z is Doom's y) */
+            position: {
+                x: -300 + Math.cos(t) * 160,
+                y: 0,
+                z: 256 + Math.sin(t) * 60,
+                headingDeg: (((t * 57.3 + 90) % 360) + 360) % 360,
+            },
+            counters: {
+                health: 100,
+                armor: 0,
+                kills: 3,
+                killsTotal: 24,
+                items: 1,
+                itemsTotal: 12,
+                secrets: 0,
+                secretsTotal: 4,
+                secretsLeft: 4,
+                levelSeconds: Math.floor(tick / 5),
+                bullets: 42,
+                bulletsMax: 200,
+                shells: 0,
+                shellsMax: 50,
+                rockets: 0,
+                rocketsMax: 50,
+                cells: 0,
+                cellsMax: 300,
+            },
+            flagSets: { secrets: Array(64).fill(0) },
+            inventory: ['fist', 'pistol'],
+            equipped: 'pistol',
+            objectives: {},
+            flags: {},
+        },
+    };
+}
+
+function twoShipFrame(t) {
+    return {
+        type: 'bridge:state',
+        gameId: '2ship2harkinian',
+        stateSchemaVersion: 1,
+        capabilities: ['location', 'map_2d', 'objectives', 'inventory', 'stats', 'chat_chips'],
+        state: {
+            phase: 'in_stage',
+            provenance: { source: 'ram', asOf: Date.now(), frame: tick * 12 },
+            variant: 'vanilla',
+            locationId: 'woodfall_temple',
+            difficulty: 'day_1',
+            position: {
+                x: Math.cos(t) * 240,
+                y: 0,
+                z: Math.sin(t) * 240,
+                headingDeg: (((t * 57.3) % 360) + 360) % 360,
+                roomId: 1,
+            },
+            /* live actors near the middle of the map, so the live-marker checks have something to find */
+            enemies: [
+                {
+                    id: 'enemy_deku_baba_1',
+                    label: 'Deku Baba',
+                    x: 120,
+                    y: 0,
+                    z: -80,
+                    headingDeg: 90,
+                    roomId: 1,
+                },
+            ],
+            npcs: [{ id: 'npc_postman', label: 'Postman', x: -150, y: 0, z: 60, roomId: 1 }],
+            stats: { health: 0.75, magic: 0.8, rupees: 95, smallKeys: 1, strayFairies: 7 },
+            counters: {
+                healthPct: 75,
+                magicPct: 80,
+                rupees: 95,
+                smallKeys: 1,
+                strayFairies: 7,
+                fairiesWoodfall: 7,
+                fairiesSnowhead: 0,
+                fairiesGreatBay: 0,
+                fairiesStoneTower: 0,
+                heartContainers: 4,
+                heartPieces: 2,
+                bottlesOwned: 1,
+                walletTier: 0,
+                quiverTier: 1,
+                bombBagTier: 0,
+                clockMinutes: 6 * 60 + (tick % 600),
+            },
+            flagSets: { owls: [0x10, 0x00] },
+            inventory: ['ocarina_of_time', 'deku_mask', 'heros_bow', 'song_sonata', 'song_soaring'],
+            equipped: 'deku_mask',
+            objectives: { odolwa: 'incomplete' },
+            flags: { form_deku: true },
+        },
+    };
+}
+
+function ts2Frame(t) {
+    return {
+        type: 'bridge:state',
+        gameId: 'timesplitters-2',
+        stateSchemaVersion: 1,
+        capabilities: ['location', 'map_2d', 'objectives', 'inventory', 'stats', 'chat_chips'],
+        state: {
+            phase: 'in_stage',
+            provenance: { source: 'ram', asOf: Date.now(), frame: tick * 12 },
+            locationId: 'siberia',
+            difficulty: 'normal',
+            position: {
+                x: 6 + Math.cos(t) * 18,
+                y: 2.0,
+                z: -6 + Math.sin(t) * 18,
+                headingDeg: (((t * 57.3 + 90) % 360) + 360) % 360,
+            },
+            stats: { health: 0.92, shield: 0.6 },
+            counters: { healthPct: 92, shieldPct: 60 },
+            inventory: ['silenced_pistol', 'sniper_rifle', 'soviet_s47', 'temporal_uplink'],
+            equipped: 'soviet_s47',
+            objectives: {
+                obj_0: 'complete',
+                obj_1: 'incomplete',
+                obj_2: 'incomplete',
+                obj_3: 'incomplete',
+                obj_4: 'incomplete',
+                obj_5: 'incomplete',
+                obj_6: 'incomplete',
+                obj_7: 'incomplete',
+                obj_8: 'incomplete',
+                obj_9: 'incomplete',
+            },
+            flags: {},
+        },
+    };
+}
+
+/* One demo frame for the chosen game: its state at time t (seconds-ish). */
+function frameFor(t) {
+    if (gameArg.startsWith('perfect')) return perfectDarkFrame(t);
+    if (gameArg.includes('soh') || gameArg.includes('ship-of')) return sohFrame(t);
+    if (gameArg === 'doom') return doomFrame(t);
+    if (gameArg.includes('2ship')) return twoShipFrame(t);
+    return ts2Frame(t);
+}
+
+const emitFrame = () => {
+    const t = tick * 0.12;
+    tick++;
+    ipc.write(JSON.stringify(frameFor(t)) + '\n');
+};
+
+emitFrame();
+if (onceCheck) {
+    await new Promise(r => setTimeout(r, 250));
+    ipc.destroy();
+    cleanup();
+    process.exit(0);
+}
+
+setInterval(emitFrame, 200);

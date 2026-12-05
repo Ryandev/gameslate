@@ -1,0 +1,279 @@
+import type { QuickJSHandle, QuickJSWASMModule } from 'quickjs-emscripten-core';
+import {
+    SignatureSchema,
+    GameStateSchema,
+    PackViewsSchema,
+    SandboxDescriptionSchema,
+    type GamePack,
+    type GameState,
+    type PackViews,
+    type SandboxDescription,
+    type SandboxMemoryInfo,
+    type SandboxSource,
+} from '../index.js';
+import type { GameMemory, GamePlugin, PluginModule, PluginSession } from '../plugin/index.js';
+import { errorText, QuickJsGuest, type HostFunction } from './quickjs-guest.js';
+
+export { loadQuickJs } from './quickjs-guest.js';
+
+/*
+ * The live sandbox (docs/plugin-architecture.md § The sandbox): each plugin's live code (packs and
+ * memory sources) in its own QuickJS runtime. Its only capabilities are memory reads, for games
+ * the core has already attached to, and whatever comes back (states, views, its description) is
+ * validated before the core uses it.
+ *
+ * Calls run on the daemon's thread: a poll costs well under a millisecond (the spike measured
+ * 0.26 ms) and the budget bounds the worst case. A plugin that breaks a limit is switched off; the
+ * next game session it's asked for gets it a fresh runtime, a few times an hour at most. One
+ * stalled poll on a loaded machine (seen 2026-11-30, with an emulator at 270% CPU) then costs a
+ * session, not live reading for the rest of the day, and a runaway plugin still stalls the
+ * daemon only a few times an hour.
+ */
+
+/* fresh runtimes after a plugin broke a limit, per plugin, within RESTART_WINDOW_MS */
+const MAX_RESTARTS = 3;
+const RESTART_WINDOW_MS = 60 * 60 * 1000;
+
+export const SANDBOX_LIMITS = {
+    /* the real plugins use about 3.5 MB after loading */
+    memoryBytes: 32 * 1024 * 1024,
+    stackBytes: 1024 * 1024,
+    loadMs: 3000,
+    callMs: 250,
+    /** the largest single memory read a plugin may ask for */
+    maxReadBytes: 16 * 1024 * 1024,
+} as const;
+
+/** One plugin's live code in its own runtime. */
+export class PluginSandbox {
+    private guest: QuickJsGuest;
+    private readonly restarts: number[] = [];
+    private readonly log: (line: string) => void;
+    private readonly now: () => number;
+    private readonly memories = new Map<number, GameMemory>();
+    private readonly sessionGames = new Map<number, { gameId: string; lastLog: string | null }>();
+    private nextHandle = 1;
+    /* each state's views, so a pack's three view accessors cost one call */
+    private readonly viewsCache = new WeakMap<GameState, PackViews>();
+
+    constructor(
+        private readonly quickJs: QuickJSWASMModule,
+        private readonly code: string,
+        private readonly name: string,
+        opts: { log: (line: string) => void; now?: () => number },
+    ) {
+        this.log = opts.log;
+        this.now = opts.now ?? Date.now;
+        this.guest = this.newGuest();
+    }
+
+    private newGuest(): QuickJsGuest {
+        const { quickJs, code, name, log } = this;
+        return new QuickJsGuest(quickJs, {
+            name,
+            code,
+            file: 'live.js',
+            limits: SANDBOX_LIMITS,
+            apiGlobal: '__gs',
+            host: { __gsHost: this.memoryCapabilities() },
+            log,
+        });
+    }
+
+    /* A fresh runtime for a plugin that broke a limit, unless it has used up its restarts. Its
+     * old sessions die with the old runtime (they already failed every call). */
+    private restartIfSwitchedOff(): void {
+        if (!this.guest.switchedOff) return;
+        const now = this.now();
+        while (this.restarts.length && now - (this.restarts[0] ?? 0) > RESTART_WINDOW_MS)
+            this.restarts.shift();
+        if (this.restarts.length >= MAX_RESTARTS) return;
+        this.restarts.push(now);
+        this.guest.dispose();
+        this.memories.clear();
+        this.sessionGames.clear();
+        this.guest = this.newGuest();
+        this.log(`[plugins] ${this.name}: restarted after breaking a sandbox limit`);
+    }
+
+    describe(): SandboxDescription {
+        const raw = this.call('describe', []);
+        if (typeof raw !== 'string') throw new Error(`${this.name}: describe() returned no text`);
+        return SandboxDescriptionSchema.parse(JSON.parse(raw));
+    }
+
+    /** The plugin as the core uses it: sources and packs whose code runs in here. */
+    module(description: SandboxDescription): PluginModule {
+        return {
+            id: description.id,
+            sources: description.sources.map(s => this.source(s)),
+            packs: description.packs.map(data => this.pack(data)),
+        };
+    }
+
+    dispose(): void {
+        this.guest.dispose();
+    }
+
+    private call(fn: string, args: ReadonlyArray<string | number>): unknown {
+        return this.guest.call(fn, args);
+    }
+
+    private source(s: SandboxSource): GamePlugin {
+        return {
+            gameId: s.gameId,
+            stateSchemaVersion: s.stateSchemaVersion,
+            capabilities: s.capabilities,
+            supportedBuildIds: new Map(s.supportedBuildIds),
+            executableHints: s.executableHints,
+            ...(s.wrapperMayOmitStats ? { wrapperMayOmitStats: s.wrapperMayOmitStats } : {}),
+            ...(s.unsupportedExecutables
+                ? { unsupportedExecutables: s.unsupportedExecutables }
+                : {}),
+            createSession: memory => this.createSession(s.gameId, memory),
+        };
+    }
+
+    private pack(data: SandboxDescription['packs'][number]): GamePack {
+        const views = (state: GameState) => this.views(data.id, state);
+        return {
+            ...data,
+            describeState: state => views(state).facts,
+            ui: {
+                statusStrip: state => views(state).statusStrip,
+                timelines: state => views(state).timelines,
+            },
+        };
+    }
+
+    private createSession(gameId: string, memory: GameMemory): PluginSession | null {
+        this.restartIfSwitchedOff();
+        const handle = this.nextHandle++;
+        this.memories.set(handle, memory);
+        this.sessionGames.set(handle, { gameId, lastLog: null });
+        const info: SandboxMemoryInfo = {
+            buildId: memory.buildId,
+            commandLine: [...memory.commandLine],
+            moduleBase: memory.moduleBase.toString(),
+        };
+        let started = false;
+        try {
+            started = this.call('createSession', [gameId, handle, JSON.stringify(info)]) === true;
+        } catch (e) {
+            this.log(`[plugins] ${this.name}: ${gameId} session failed to start: ${errorText(e)}`);
+        }
+        if (!started) {
+            this.memories.delete(handle);
+            this.sessionGames.delete(handle);
+            return null;
+        }
+        let lastProblem: string | null = null;
+        const report = (problem: string) => {
+            if (problem !== lastProblem) this.log(`[plugins] ${this.name}: ${gameId}: ${problem}`);
+            lastProblem = problem;
+        };
+        return {
+            poll: () => {
+                try {
+                    const state = this.poll(handle);
+                    lastProblem = null;
+                    return state;
+                } catch (e) {
+                    report(errorText(e));
+                    return null;
+                }
+            },
+            close: () => {
+                try {
+                    this.call('closeSession', [handle]);
+                } catch (e) {
+                    report(`close failed: ${errorText(e)}`);
+                } finally {
+                    this.memories.delete(handle);
+                    this.sessionGames.delete(handle);
+                }
+            },
+        };
+    }
+
+    /** One poll's state, checked against the schema (a plugin can't hand the UI anything else). */
+    private poll(handle: number): GameState | null {
+        const raw = this.call('poll', [handle]);
+        if (raw === null) return null;
+        if (typeof raw !== 'string') throw new Error('poll returned no state text');
+        const parsed = GameStateSchema.safeParse(JSON.parse(raw));
+        if (!parsed.success) {
+            const issue = parsed.error.issues[0];
+            throw new Error(`invalid state (${issue?.path.join('.')}: ${issue?.message})`);
+        }
+        return parsed.data;
+    }
+
+    private views(gameId: string, state: GameState): PackViews {
+        const cached = this.viewsCache.get(state);
+        if (cached) return cached;
+        const raw = this.call('views', [gameId, JSON.stringify(state)]);
+        if (typeof raw !== 'string') throw new Error(`${this.name}: views returned no text`);
+        const views = PackViewsSchema.parse(JSON.parse(raw));
+        this.viewsCache.set(state, views);
+        return views;
+    }
+
+    private memory(handle: QuickJSHandle): GameMemory {
+        const memory = this.memories.get(this.guest.vm.getNumber(handle));
+        if (!memory) throw new Error('no such memory handle');
+        return memory;
+    }
+
+    /** `__gsHost`: the plugin's only capabilities, memory reads on the games it was given. */
+    private memoryCapabilities(): Record<string, HostFunction> {
+        const vm = () => this.guest.vm;
+        return {
+            read: (handle, address, length) => {
+                const memory = this.memory(handle);
+                const byteLength = vm().getNumber(length);
+                if (!Number.isInteger(byteLength) || byteLength <= 0) return vm().undefined;
+                if (byteLength > SANDBOX_LIMITS.maxReadBytes) {
+                    throw new Error(`a read of ${byteLength} bytes is over the limit`);
+                }
+                const bytes = memory.read(BigInt(vm().getString(address)), byteLength);
+                return bytes ? vm().newArrayBuffer(bytes.data.slice().buffer) : vm().undefined;
+            },
+            isValidRange: (handle, address, length) =>
+                this.memory(handle).isValidRange(
+                    BigInt(vm().getString(address)),
+                    vm().getNumber(length),
+                )
+                    ? vm().true
+                    : vm().false,
+            resolveSymbol: (handle, name) => {
+                const at = this.memory(handle).resolveSymbol(vm().getString(name));
+                return at === null ? vm().null : vm().newString(at.toString());
+            },
+            refreshMappings: handle => {
+                this.memory(handle).refreshMappings();
+            },
+            /* the guest's signature is untrusted: parsed here, before the core scans anything */
+            scan: (handle, signature) => {
+                const memory = this.memory(handle);
+                if (!memory.scan)
+                    throw new Error('signature scans are not available for this game');
+                const sig = SignatureSchema.parse(JSON.parse(vm().getString(signature)));
+                const at = memory.scan(sig);
+                return at === null ? vm().null : vm().newString(at.toString());
+            },
+            log: (handle, message) => {
+                const meta = this.sessionGames.get(vm().getNumber(handle));
+                if (!meta) return;
+                const clean = vm()
+                    .getString(message)
+                    .replace(/[\r\n]+/g, ' ')
+                    .slice(0, 500);
+                if (!clean || clean === meta.lastLog) return;
+                meta.lastLog = clean;
+                this.log(`[plugins] ${this.name}: ${meta.gameId}: ${clean}`);
+                this.memories.get(vm().getNumber(handle))?.log?.(clean);
+            },
+        };
+    }
+}

@@ -1,0 +1,109 @@
+import type { MapLayer } from '@gameslate/sdk';
+
+/*
+ * World <-> map-viewport projection under the 3D camera (yaw + pitch). At yaw 0 / pitch 90 it is the
+ * same as the sdk's flat worldToMapPoint; the WebGL vertex shader in mesh-gl.ts mirrors it.
+ */
+
+export interface Camera3DAngles {
+    /** Clockwise map rotation in degrees (0 = North up) */
+    yawDeg: number;
+    /** Camera elevation angle in degrees: 90 = pure top-down, 30 = steep 3D cutaway */
+    pitchDeg: number;
+}
+
+/** A floor layer as drawn: its viewBox size, the camera angles and the height it pivots about. */
+export interface MapView3D {
+    layer: MapLayer;
+    vbW: number;
+    vbH: number;
+    angles: Camera3DAngles;
+    pivotY?: number;
+}
+
+/**
+ * Projects a 3D world point `(x, y, z)` into `[0..vbW] x [0..vbH]` viewport coordinates
+ * under `(yawDeg, pitchDeg)`. At `yawDeg = 0, pitchDeg = 90`, this is identical to `worldToMapPoint`.
+ */
+export function projectWorldToMap3D(
+    view: MapView3D,
+    world: { x: number; y: number; z: number; headingDeg?: number },
+): { u: number; v: number; floorU: number; floorV: number; screenHeadingDeg: number } {
+    const { layer, vbW, vbH, angles, pivotY = 0 } = view;
+    const [a, b, tx, c, d, ty] = layer.affine;
+    const uBase = a * world.x + b * world.z + tx;
+    const vBase = c * world.x + d * world.z + ty;
+    const scaleUv = Math.hypot(a, c) || Math.hypot(b, d) || 0.25;
+
+    const pivotU = vbW * 0.5;
+    const pivotV = vbH * 0.5;
+    const du = uBase - pivotU;
+    const dv = vBase - pivotV;
+
+    const yawRad = (angles.yawDeg * Math.PI) / 180;
+    const pitchRad = (Math.max(25, Math.min(90, angles.pitchDeg)) * Math.PI) / 180;
+    const cy = Math.cos(yawRad);
+    const sy = Math.sin(yawRad);
+    const sp = Math.sin(pitchRad);
+    const cp = Math.cos(pitchRad);
+
+    const rx = du * cy + dv * sy;
+    const rz = -du * sy + dv * cy;
+    const hUv = (world.y - pivotY) * scaleUv;
+
+    const floorU = pivotU + rx;
+    const floorV = pivotV + rz * sp;
+    const u = floorU;
+    const v = floorV - hUv * cp;
+
+    const baseHeading =
+        (((layer.headingSign * (world.headingDeg ?? 0) + layer.headingOffsetDeg - angles.yawDeg) %
+            360) +
+            360) %
+        360;
+
+    return { u, v, floorU, floorV, screenHeadingDeg: baseHeading };
+}
+
+/**
+ * Inverse of `projectWorldToMap3D` onto horizontal plane `y = fallbackY` so tapping or
+ * long-pressing to drop a note works accurately even while rotated or tilted in 3D.
+ */
+export function unprojectMap3DToWorld(
+    view: MapView3D,
+    uScreen: number,
+    vScreen: number,
+    fallbackY = 0,
+): [number, number, number] {
+    const { layer, vbW, vbH, angles, pivotY = 0 } = view;
+    const [a, b, tx, c, d, ty] = layer.affine;
+    const scaleUv = Math.hypot(a, c) || Math.hypot(b, d) || 0.25;
+    const pivotU = vbW * 0.5;
+    const pivotV = vbH * 0.5;
+
+    const yawRad = (angles.yawDeg * Math.PI) / 180;
+    const pitchRad = (Math.max(25, Math.min(90, angles.pitchDeg)) * Math.PI) / 180;
+    const cy = Math.cos(yawRad);
+    const sy = Math.sin(yawRad);
+    const sp = Math.max(0.25, Math.sin(pitchRad));
+    const cp = Math.cos(pitchRad);
+
+    const hUv = (fallbackY - pivotY) * scaleUv;
+    const rx = uScreen - pivotU;
+    const rz = (vScreen - pivotV + hUv * cp) / sp;
+
+    const du = rx * cy - rz * sy;
+    const dv = rx * sy + rz * cy;
+    const uBase = pivotU + du;
+    const vBase = pivotV + dv;
+
+    const det = a * d - b * c;
+    if (Math.abs(det) < 1e-9) {
+        return [0, Math.round(fallbackY * 10) / 10, 0];
+    }
+    const duTx = uBase - tx;
+    const dvTy = vBase - ty;
+    const x = (d * duTx - b * dvTy) / det;
+    const z = (-c * duTx + a * dvTy) / det;
+    return [Math.round(x * 10) / 10, Math.round(fallbackY * 10) / 10, Math.round(z * 10) / 10];
+}

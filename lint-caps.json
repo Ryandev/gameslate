@@ -1,0 +1,30 @@
+{
+  "packages/sdk": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "packages/sources": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "packages/daemon": {
+    "errors": 0,
+    "warnings": 1
+  },
+  "packages/web": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "games": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "tools": {
+    "errors": 0,
+    "warnings": 4
+  },
+  "tests": {
+    "errors": 0,
+    "warnings": 1
+  }
+}
