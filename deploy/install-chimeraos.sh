@@ -9,16 +9,14 @@ if [ -z "${1:-}" ] && [ -z "${GAMESLATE_PC:-}" ] && [ -f "$ROOT_DIR/.env.local" 
   GAMESLATE_PC="$(sed -n 's/^GAMESLATE_PC=//p' "$ROOT_DIR/.env.local")"
 fi
 HOST="${1:-${GAMESLATE_PC:?pass the gaming PC as user@host, or set GAMESLATE_PC (see .env.local.example)}}"
-REGISTRY_DIR="$(cd "$ROOT_DIR/../gameslate-registry" && pwd)"
 NODE_VER="v22.14.0"
 
-echo "==> Syncing GameSlate bundle, web SPA, and bundled fallback registry to $HOST..."
-ssh "$HOST" 'mkdir -p ~/.local/share/gameslate/web ~/.local/share/gameslate/registry/games/perfect-dark/maps ~/.local/share/gameslate/registry/games/ship-of-harkinian/maps ~/.local/share/gameslate/registry/games/2ship2harkinian/maps ~/.local/share/gameslate/registry/games/timesplitters-2/maps ~/.local/bin ~/.config/systemd/user'
+echo "==> Syncing GameSlate bundle and web SPA to $HOST..."
+ssh "$HOST" 'mkdir -p ~/.local/share/gameslate/web ~/.local/bin ~/.config/systemd/user'
 
 scp "$ROOT_DIR/dist/gameslate.mjs" "$HOST:~/.local/share/gameslate/gameslate.mjs"
 scp "$ROOT_DIR/tools/harness/remote-agent.py" "$HOST:~/.local/share/gameslate/harness-agent.py"
 scp -r "$ROOT_DIR/packages/web/dist/"* "$HOST:~/.local/share/gameslate/web/"
-scp -r "$REGISTRY_DIR/"* "$HOST:~/.local/share/gameslate/registry/"
 scp "$ROOT_DIR/deploy/gameslate.service" "$HOST:~/.config/systemd/user/gameslate.service"
 
 echo "==> Configuring Node runtime, GameSlate CLI, Steam wrappers (PD + SoH + 2S2H + TS2), and systemd service on $HOST..."
@@ -39,7 +37,6 @@ fi
 cat <<'WRAP' > "$HOME/.local/bin/gameslate"
 #!/usr/bin/env bash
 export GAMESLATE_WEB_DIR="$HOME/.local/share/gameslate/web"
-export GAMESLATE_REGISTRY_DIR="$HOME/.local/share/gameslate/registry"
 exec "$HOME/.local/share/gameslate/node/bin/node" "$HOME/.local/share/gameslate/gameslate.mjs" "$@"
 WRAP
 chmod +x "$HOME/.local/bin/gameslate"

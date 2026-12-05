@@ -9,7 +9,7 @@ import path from 'node:path';
  * the git tree id of the working tree as it is (tracked edits and untracked, non-ignored files
  * included), built in a throwaway index: the same content gives the same key whether or not it's
  * committed, and any edit after verify makes the stamp stale. What actually ships is covered too:
- * the built bundles (git ignores them) and the registry checkout beside the repo, so a build
+ * the built bundles (git ignores them), plugins and their registry data included, so a build
  * from some other tree can't go out under this stamp.
  */
 
@@ -45,7 +45,7 @@ export function treeKey(repoRoot) {
     }
 }
 
-/* what deploy-chimeraos.mjs copies to the PC, besides the registry */
+/* what deploy-chimeraos.mjs copies to the PC (dist/plugins carries each game's registry data) */
 const SHIPPED_DIRS = ['dist', 'packages/web/dist'];
 
 function filesUnder(dir) {
@@ -57,7 +57,7 @@ function filesUnder(dir) {
         .sort();
 }
 
-/** A hash of the built bundles and the registry's tree: what the deploy copies. */
+/** A hash of the built bundles: what the deploy copies. */
 export function shippedKey(repoRoot) {
     const hash = createHash('sha256');
     for (const dir of SHIPPED_DIRS) {
@@ -66,8 +66,6 @@ export function shippedKey(repoRoot) {
             hash.update(fs.readFileSync(file));
         }
     }
-    const registry = path.resolve(repoRoot, '../gameslate-registry');
-    hash.update(fs.existsSync(path.join(registry, '.git')) ? treeKey(registry) : 'no registry');
     return hash.digest('hex');
 }
 
@@ -85,7 +83,7 @@ export function unverifiedReason(repoRoot, key) {
     const { tree, shipped } = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (tree !== key) return 'the tree changed since yarn verify last passed';
     if (shipped !== shippedKey(repoRoot)) {
-        return 'the build or the registry changed since yarn verify last passed';
+        return 'the build changed since yarn verify last passed';
     }
     return null;
 }

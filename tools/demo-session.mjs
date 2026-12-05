@@ -54,7 +54,6 @@ const daemon = spawn(process.execPath, [path.join(ROOT, 'dist/gameslate.mjs'), '
         /* hermetic: never attach to a real game running on this machine */
         GAMESLATE_DIRECT_ATTACH: '0',
         GAMESLATE_WEB_DIR: path.join(ROOT, 'packages/web/dist'),
-        GAMESLATE_REGISTRY_DIR: path.resolve(ROOT, '../gameslate-registry'),
     },
     stdio: 'inherit',
 });

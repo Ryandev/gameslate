@@ -27,7 +27,7 @@ import WebSocket from 'ws';
 import { requireLocalEnv, sshTargetHost } from './local-env.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REGISTRY_DIR = path.resolve(ROOT, '../gameslate-registry');
+const PLUGINS_DIR = path.join(ROOT, 'dist/plugins');
 const HARNESS_OUT_DIR = path.join(ROOT, '.harness');
 const TRAIL_FILE = path.join(HARNESS_OUT_DIR, 'trail.json');
 const REMOTE_AGENT_LOCAL = path.join(ROOT, 'tools/harness/remote-agent.py');
@@ -116,8 +116,15 @@ async function fetchLiveWsSnapshot(token) {
 }
 
 function renderMapOverlayComposite(framePath, outPath, gameId, state, trail) {
-    const manifestPath = path.join(REGISTRY_DIR, 'games', gameId, 'manifest.json');
-    if (!fs.existsSync(manifestPath)) return null;
+    /* the registry data of the built plugin that carries the game (yarn build) */
+    const registryDir = fs.existsSync(PLUGINS_DIR)
+        ? fs
+              .readdirSync(PLUGINS_DIR)
+              .map(id => path.join(PLUGINS_DIR, id, 'registry'))
+              .find(dir => fs.existsSync(path.join(dir, 'games', gameId, 'manifest.json')))
+        : undefined;
+    if (!registryDir) return null;
+    const manifestPath = path.join(registryDir, 'games', gameId, 'manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     const loc = manifest.locations?.[state.locationId];
     if (!loc?.map || !state.position) return null;
@@ -136,7 +143,7 @@ function renderMapOverlayComposite(framePath, outPath, gameId, state, trail) {
             if (ym.length > 0) layer = ym[0];
         }
     }
-    const svgPath = path.join(REGISTRY_DIR, layer.svg);
+    const svgPath = path.join(registryDir, layer.svg);
     if (!fs.existsSync(svgPath)) return null;
 
     const py = `

@@ -80,6 +80,6 @@ describe('the verify stamp (issue #10)', () => {
         writeStamp(dir, key);
         expect(unverifiedReason(dir, key)).toBeNull();
         fs.writeFileSync(path.join(dir, 'dist', 'gameslate.mjs'), 'built from another tree');
-        expect(unverifiedReason(dir, key)).toMatch(/build or the registry changed/);
+        expect(unverifiedReason(dir, key)).toMatch(/the build changed/);
     });
 });

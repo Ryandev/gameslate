@@ -3,11 +3,14 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findLocalEnv } from '../tools/local-env.mjs';
+import { installLocalPlugins, localPluginDirs } from '../tools/local-plugins.mjs';
 
 /*
  * Preset plugins that live in their own repositories (plugins.lock.json): downloads each pinned
  * release once into .cache/presets/, refuses it unless its sha256 matches the lock, and unpacks it
- * into dist/plugins/<id>/ beside the plugins built from games/plugins/.
+ * into dist/plugins/<id>/. Then the plugins built from local checkouts that
+ * GAMESLATE_LOCAL_PLUGINS names go over them (tools/local-plugins.mjs).
  */
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,3 +48,7 @@ for (const preset of lock.plugins) {
         `Preset plugin ${preset.id} ${preset.version} (${preset.repo}) -> dist/plugins/${preset.id}/`,
     );
 }
+
+installLocalPlugins(localPluginDirs(findLocalEnv('GAMESLATE_LOCAL_PLUGINS')), outRoot, line =>
+    console.log(line),
+);

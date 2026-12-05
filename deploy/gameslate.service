@@ -7,7 +7,6 @@ Type=simple
 WorkingDirectory=%h/.local/share/gameslate
 Environment=GAMESLATE_PORT=4310
 Environment=GAMESLATE_WEB_DIR=%h/.local/share/gameslate/web
-Environment=GAMESLATE_REGISTRY_DIR=%h/.local/share/gameslate/registry
 ExecStart=%h/.local/share/gameslate/node/bin/node %h/.local/share/gameslate/gameslate.mjs daemon
 Restart=on-failure
 RestartSec=3

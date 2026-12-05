@@ -9,7 +9,6 @@ import { requireLocalEnv } from './local-env.mjs';
 import { treeKey, unverifiedReason } from './verify-stamp.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const registryRoot = path.resolve(repoRoot, '../gameslate-registry');
 const host = requireLocalEnv(
     'GAMESLATE_PC',
     'the gaming PC as an ssh target, e.g. gamer@gaming-pc.local',
@@ -22,7 +21,7 @@ if (unverified) {
     process.exit(1);
 }
 
-console.log(`Syncing GameSlate daemon, web UI & registry to ${host}...`);
+console.log(`Syncing GameSlate daemon, web UI & plugins to ${host}...`);
 execFileSync(
     'rsync',
     [
@@ -35,7 +34,8 @@ execFileSync(
     ],
     { stdio: 'inherit' },
 );
-/* the preset plugins built with this core, each into its own folder (deploy-plugins.mjs) */
+/* the preset plugins built with this core, each into its own folder with its games' registry
+ * data (deploy-plugins.mjs) */
 for (const args of pluginRsyncs(
     path.join(repoRoot, 'dist/plugins'),
     `${host}:~/.local/share/gameslate/plugins`,
@@ -63,19 +63,6 @@ execFileSync(
     ],
     { stdio: 'inherit' },
 );
-if (fs.existsSync(registryRoot)) {
-    execFileSync(
-        'rsync',
-        [
-            '-az',
-            '--delete',
-            '--exclude=.git',
-            `${registryRoot}/`,
-            `${host}:~/.local/share/gameslate/registry/`,
-        ],
-        { stdio: 'inherit' },
-    );
-}
 
 // Provision server-side Claude 'team' token (mode 0600) if ~/.config/claude-tokens.json exists locally
 const tokensPath = path.join(os.homedir(), '.config', 'claude-tokens.json');
