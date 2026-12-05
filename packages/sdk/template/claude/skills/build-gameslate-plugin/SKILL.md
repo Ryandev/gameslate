@@ -1071,6 +1071,21 @@ the plugin repos) in the same change as the fix. The next game should not have t
   "exit" may be the player's start position, so check it. A pin whose object appears only on
   some difficulties gets `hiddenWhen`, built from the setup entry's per-difficulty flags
   (TS2, 2026-12-05).
+- **Name an actor from its code, and check its params first.** Six of Ship of Harkinian's chest
+  labels named the wrong item, and a dozen actor labels named the wrong character (an OoT
+  "Grog", a "Gerudo Fighter" that the code calls a thief). Take a chest's item from the decomp's
+  get-item enum, and an actor's name from its overlay Description or, without one, its Navi
+  enemy id (`NAVI_ENEMY_*`) and the type enum in its header; the `case`s in Init show where an
+  NPC stands. One actor id can be several characters (a father and his five sons, Goron types)
+  and its params can pick the variant (Keese types 0–1 are on fire): read the enum before
+  writing a params-based label, and pin each id to its enum name in a test (SoH, 2026-12-05).
+- **Give a pin status from an item only when owning it proves the pin.** An item that's sold,
+  consumed, burnt or traded on (a Deku Shield, Magic Beans, Bombchus, the Odd Mushroom) doesn't
+  show which chest it came from: use the chest's own flag, or leave the pin untracked. Check
+  how the game hands the item over before writing a "Chest" rule (OoT's Fire Arrows lie free at
+  Lake Hylia, Zelda gives the Light Arrows, MM's Link starts with his sword), and test that
+  every rule's label is one the pin-label table can produce: a rule no pin matches does
+  nothing and nothing reports it (SoH, 2026-12-05).
 - **Invented hints name the wrong tool, place and method.** Perfect Dark's hints were wrong on
   almost every mission: a Data Uplink on cleaning robots (two consoles start them), Mining
   Explosives on a hangar door (a technician's key card), a security "booth" with biometrics, a
