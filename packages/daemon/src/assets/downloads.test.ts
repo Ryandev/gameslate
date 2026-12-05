@@ -7,7 +7,9 @@ import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import {
     DOWNLOAD_MAX_BYTES,
     DownloadCache,
+    DownloadFailedError,
     downloadInputs,
+    downloadInputsOrReport,
     publicDownloadCache,
 } from './downloads.js';
 
@@ -126,5 +128,42 @@ describe('downloadInputs', () => {
         );
         expect(asked).toEqual(['a']);
         expect(inputs).toEqual([{ path: '/cache/a', name: 'downloads/a' }]);
+    });
+});
+
+/* Review fix: `gameslate extract-assets` turned a failed download into "Fatal GameSlate error"
+ * and a stack */
+describe('downloadInputsOrReport', () => {
+    const failing = { fileFor: () => Promise.reject(new Error('HTTP 404')) };
+
+    it('reports a failed download in one line naming it and why, and gives null', async () => {
+        const lines: string[] = [];
+        const inputs = await downloadInputsOrReport(failing, [download], l => lines.push(l));
+        expect(inputs).toBeNull();
+        expect(lines).toEqual([`Download source (${URL_A}) failed: HTTP 404`]);
+    });
+
+    it('gives the inputs when every download arrives', async () => {
+        const ok = { fileFor: () => Promise.resolve('/cache/1') };
+        expect(await downloadInputsOrReport(ok, [download], () => {})).toEqual([
+            { path: '/cache/1', name: 'downloads/source' },
+        ]);
+    });
+
+    it('still throws an error that is not a download failing', async () => {
+        const broken = {
+            fileFor: () => {
+                throw new TypeError('a bug');
+            },
+        };
+        await expect(downloadInputsOrReport(broken, [download], () => {})).rejects.toThrow(
+            TypeError,
+        );
+    });
+
+    it('names the download for the cog too', async () => {
+        await expect(downloadInputs(failing, [download])).rejects.toBeInstanceOf(
+            DownloadFailedError,
+        );
     });
 });

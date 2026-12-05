@@ -8,7 +8,7 @@ import { parseExtractArgs, runExtractJob } from './assets/extract-cli.js';
 import { isAssetBuilderWorker, runAssetBuilderWorker } from './assets/builder-worker.js';
 import { isAssetJobWorker, runAssetJobWorker } from './assets/job-worker.js';
 import type { AssetJob } from './assets/job.js';
-import { downloadInputs, publicDownloadCache } from './assets/downloads.js';
+import { downloadInputsOrReport, publicDownloadCache } from './assets/downloads.js';
 import { DirectAttach, DIRECT_POLL_MS } from './direct-attach.js';
 import { InstallRoutes } from './install/install-routes.js';
 import { readInstallState } from './install/install-state.js';
@@ -154,7 +154,10 @@ async function runExtractAssets(
         return 1;
     }
     const { outDir = path.join(paths.localAssetsDir, game.id), ...from } = inputs;
-    const downloaded = await downloadInputs(downloadCache(paths), game.downloads);
+    const downloaded = await downloadInputsOrReport(downloadCache(paths), game.downloads, line =>
+        console.error(line),
+    );
+    if (!downloaded) return 1;
     return runExtractJob(fileURLToPath(import.meta.url), {
         coreVersion: CORE_VERSION,
         pluginId: assets.pluginId,

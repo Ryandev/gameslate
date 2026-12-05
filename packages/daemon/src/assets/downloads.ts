@@ -58,17 +58,47 @@ export function publicDownloadCache(
     return new DownloadCache(dir, publicOnlyFetch(lookup, fetch, DOWNLOAD_TIMEOUT_MS), log);
 }
 
+/** A download that couldn't be fetched or failed its checks: the message names it and why. */
+export class DownloadFailedError extends Error {
+    constructor(d: PluginDownload, cause: unknown) {
+        const reason = cause instanceof Error ? cause.message : String(cause);
+        super(`Download ${d.id} (${d.url}) failed: ${reason}`, { cause });
+        this.name = 'DownloadFailedError';
+    }
+}
+
+type DownloadInput = { path: string; name: string };
+
 /** A job's inputs for a game's downloads, each fetched (or found cached) first; stops fetching
- * once `stopped` says the job was cancelled. */
+ * once `stopped` says the job was cancelled. A failure rejects with a DownloadFailedError. */
 export async function downloadInputs(
     cache: Pick<DownloadCache, 'fileFor'>,
     downloads: readonly PluginDownload[],
     stopped: () => boolean = () => false,
-): Promise<Array<{ path: string; name: string }>> {
-    const inputs: Array<{ path: string; name: string }> = [];
+): Promise<DownloadInput[]> {
+    const inputs: DownloadInput[] = [];
     for (const d of downloads) {
         if (stopped()) break;
-        inputs.push({ path: await cache.fileFor(d), name: downloadInputName(d.id) });
+        const file = await cache.fileFor(d).catch((e: unknown) => {
+            throw new DownloadFailedError(d, e);
+        });
+        inputs.push({ path: file, name: downloadInputName(d.id) });
     }
     return inputs;
+}
+
+/** For the CLI: the downloads' inputs, or null once a failed one is reported in one line (a
+ * player's network problem, not a bug: no stack). Any other error still throws. */
+export async function downloadInputsOrReport(
+    cache: Pick<DownloadCache, 'fileFor'>,
+    downloads: readonly PluginDownload[],
+    report: (line: string) => void,
+): Promise<DownloadInput[] | null> {
+    try {
+        return await downloadInputs(cache, downloads);
+    } catch (e) {
+        if (!(e instanceof DownloadFailedError)) throw e;
+        report(e.message);
+        return null;
+    }
 }
