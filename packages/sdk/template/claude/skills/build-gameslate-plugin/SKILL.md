@@ -966,6 +966,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   (TS2, 2026-12-05). Not in a worktree either: name the sources in the commit message only.
   `plugin/tracked-documents.test.ts` fails on a tracked PDF, HTML, Word, RTF, EPUB or TXT file
   outside licences and `fixtures/` (data-licensing rule, 2026-12-05).
+- **Pins need fact-checking as much as hints.** Seventeen TS2 pin labels named places the level
+  doesn't have: a "Dish Control Room" anchored on an oil drum, a "turret" that was a console.
+  Label a pin after what its anchor actually is, the model or object type of its setup entry
+  (`damfilecabinet`), not after the objective it helps with. A point called a "portal" or an
+  "exit" may be the player's start position, so check it. A pin whose object appears only on
+  some difficulties gets `hiddenWhen`, built from the setup entry's per-difficulty flags
+  (TS2, 2026-12-05).
 - **Invented hints name the wrong tool, place and method.** Perfect Dark's hints were wrong on
   almost every mission: a Data Uplink on cleaning robots (two consoles start them), Mining
   Explosives on a hangar door (a technician's key card), a security "booth" with biometrics, a
