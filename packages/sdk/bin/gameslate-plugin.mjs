@@ -158,6 +158,7 @@ if (command === 'build' && dir && values.out) {
         `gameslate-plugin addresses ${path.basename(specFile)}:`,
         `- symbols from ${spec.symbolFiles.join(', ')}${spec.subtract ? `, less 0x${spec.subtract.toString(16)} (another revision)` : ''};`,
         `- offsets, sizes and constants from a probe of ${spec.includes.join(', ') || 'no headers'},`,
+        ...spec.sourceTypes.map(s => `  with ${s.types.join(', ')} lifted from ${s.file},`),
         `  compiled by ${spec.clang.binary} ${spec.clang.args.filter(a => !a.startsWith('-I')).join(' ')}.`,
     ].join('\n');
     const text = addressModule(table, provenance);

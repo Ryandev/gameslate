@@ -90,7 +90,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
     `notes/<id>.json` for a pack's `localSource`.
 - **Next** (not yet published): `gameslate-plugin addresses` takes `statics`, file-static
   variables placed at their object's section base in the ld map plus the offset their accessor
-  shows (IDO keeps statics out of the map), each with its `evidence`.
+  shows (IDO keeps statics out of the map), each with its `evidence`. It also takes
+  `sourceTypes` (`[{ file, types }]`): types a decomp declares only in a `.c` file, lifted
+  into the probe at probe time so their `offsetof` and `sizeof` can be checked.
 - **0.3.9** (not yet published): `gameslate-plugin addresses` takes `expectSizes` and fails
   when the probe disagrees with a size the decomp states. `verify.json`'s `expect` also checks the inventory (`has`,
   `lacks`, `exactly`), the equipped item (`null` for nothing) and flags; a flag the state doesn't

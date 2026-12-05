@@ -173,6 +173,19 @@ A decomp that generates headers at build time (Paper Mario's `item_enum.h`) need
 list them in `"stubHeaders"` and the probe gets empty ones (a layout that really needs one still
 fails to compile). Constants come back signed.
 
+A struct the decomp declares only inside a `.c` file (Donkey Kong 64's `CollisionStaticTri` in
+`src/global/6AD90_collision.c`) can't be included, and its layout must still come from `offsetof`,
+not from typing it in. Name the file and the types instead:
+`"sourceTypes": [{ "file": "src/global/6AD90_collision.c", "types": ["CollisionStaticTri"] }]`.
+A type is a typedef's `Name` (`typedef struct|union|enum [Tag] { … } Name;`) or a tagged
+`struct|union|enum Tag` (`enum SurfaceKind { … };`, whose values `constants` can then name). At
+probe time the run lifts each declaration out of the file into the probe, after the `includes`
+(which must declare what it uses, such as `s16`), in the order listed. The spec holds only names,
+so no decomp code reaches the repo, whatever its licence. It fails naming the file and the type
+when the file doesn't declare it exactly once. The lift doesn't run the preprocessor: a macro the
+`.c` defines for itself (an array length) fails the compile, and a declaration under `#if 0`
+counts, so check the one it lifts is the one the build compiles.
+
 **Always list `"expectSizes"`** for the structs you read, from the decomp's `// size = 0x…`
 comments or a symbol's `size:` over its count: the run fails if the probe disagrees. And compile
 the probe in the C standard the game was built with (`-std=gnu89` for IDO and KMC GCC games):

@@ -1,8 +1,13 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     addressModule,
     AddressSpecSchema,
     buildAddressTable,
+    liftType,
     parseProbeAssembly,
     parseSectionBases,
     parseSymbolFile,
@@ -243,4 +248,172 @@ describe('triageNames', () => {
             ).game,
         ).toEqual([]);
     });
+});
+
+/* Donkey Kong 64's triangle structs are declared in the .c files that use them
+ * (src/global/6AD90_collision.c), so no header the probe can include has them. */
+const TRI_C = [
+    '#include "types.h"',
+    '/* not this one: typedef struct { u8 a; } Tri; */',
+    'typedef struct Tri Tri;',
+    'static const char *s = "} Tri; {";',
+    'typedef struct Tri {',
+    '    /* 0x00 */ s16 x[3]; // }',
+    '    union { u8 b; s16 h; } u;',
+    '    /* 0x08 */ u8 surface;',
+    '} Tri; // size = 0xA',
+    "typedef enum { MODE_A = '{', MODE_B } Mode;",
+    'enum SurfaceKind { SURFACE_SOLID, SURFACE_WATER };',
+    'struct Cell { u8 n; } sCell;',
+    'struct Cell *cellAt(int i) { return 0; }',
+    'void f(void) { Tri t; }',
+].join('\n');
+
+describe('typedefs lifted from a .c file', () => {
+    it('lifts the one typedef the file declares, past comments, literals and nested braces', () => {
+        expect(liftType(TRI_C, 'src/tri.c', 'Tri')).toBe(
+            TRI_C.slice(TRI_C.indexOf('typedef struct Tri {'), TRI_C.indexOf(' // size')),
+        );
+        expect(liftType(TRI_C, 'src/tri.c', 'Mode')).toBe(
+            "typedef enum { MODE_A = '{', MODE_B } Mode;",
+        );
+        expect(liftType(TRI_C, 'src/tri.c', 'enum SurfaceKind')).toBe(
+            'enum SurfaceKind { SURFACE_SOLID, SURFACE_WATER };',
+        );
+        expect(liftType(TRI_C, 'src/tri.c', 'struct Tri')).toBe(
+            liftType(TRI_C, 'src/tri.c', 'Tri'),
+        );
+    });
+
+    it('throws naming the file and the type when it is missing, doubled or unbalanced', () => {
+        expect(() => liftType(TRI_C, 'src/tri.c', 'Quad')).toThrow(
+            /src\/tri\.c declares no Quad to lift/,
+        );
+        /* a struct defined with a variable, or only named by a function, isn't a declaration */
+        expect(() => liftType(TRI_C, 'src/tri.c', 'struct Cell')).toThrow(
+            /declares no struct Cell/,
+        );
+        expect(() => liftType(`${TRI_C}\n${TRI_C}`, 'src/tri.c', 'Tri')).toThrow(
+            /src\/tri\.c declares Tri 2 times/,
+        );
+        expect(() => liftType('typedef struct { u8 a;', 'src/cut.c', 'Cut')).toThrow(
+            /src\/cut\.c: unbalanced braces/,
+        );
+    });
+
+    const base = { decomp: '.', symbolFiles: ['sym.txt'], clang: { args: [] } };
+
+    it('refuses a source file outside the decomp, a non-.c file or a bad type name', () => {
+        const parse = (file: string, types: string[]) =>
+            AddressSpecSchema.safeParse({ ...base, sourceTypes: [{ file, types }] }).success;
+        expect(parse('src/global/6AD90_collision.c', ['CollisionStaticTri'])).toBe(true);
+        expect(parse('/home/user/dk64/src/a.c', ['T'])).toBe(false);
+        expect(parse('src/../../a.c', ['T'])).toBe(false);
+        expect(parse('include/a.h', ['T'])).toBe(false);
+        expect(parse('src/a.c', [])).toBe(false);
+        expect(parse('src/a.c', ['enum SurfaceKind'])).toBe(true);
+        expect(parse('src/a.c', ['T.x'])).toBe(false);
+        expect(parse('src/a.c', ['class T'])).toBe(false);
+        expect(AddressSpecSchema.parse(base).sourceTypes).toEqual([]);
+    });
+
+    it('puts the lifted typedefs after the includes and before the probes', () => {
+        const spec = AddressSpecSchema.parse({
+            ...base,
+            includes: ['types.h'],
+            sourceTypes: [{ file: 'src/tri.c', types: ['Mode', 'Tri'] }],
+            sizes: ['Tri'],
+        });
+        const sources: string[] = [];
+        const read = (f: string) => (f === 'src/tri.c' ? TRI_C : '');
+        buildAddressTable(spec, {
+            read,
+            compile: src => {
+                sources.push(src);
+                return 'probe_0:\n\t.4byte\t10\n';
+            },
+        });
+        const [src = ''] = sources;
+        const at = (needle: string) => src.indexOf(needle);
+        expect(at('#include "types.h"')).toBeGreaterThan(-1);
+        expect(at('#include "types.h"')).toBeLessThan(at('} Mode;'));
+        expect(at('} Mode;')).toBeLessThan(at('} Tri;'));
+        expect(at('} Tri;')).toBeLessThan(at('probe_0'));
+        expect(() =>
+            buildAddressTable(
+                { ...spec, sourceTypes: [{ file: 'src/tri.c', types: ['Quad'] }] },
+                { read, compile: () => '' },
+            ),
+        ).toThrow(/src\/tri\.c declares no Quad to lift/);
+    });
+
+    /* the real thing: a tiny decomp on disk, compiled by clang for MIPS o32 as a spec would */
+    const clang = (() => {
+        try {
+            execFileSync('clang-18', ['--version'], { stdio: 'ignore' });
+            return true;
+        } catch {
+            return false;
+        }
+    })();
+    it.runIf(clang)(
+        'reports the offsets and size of a struct only a .c declares (clang-18)',
+        () => {
+            const decomp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-decomp-'));
+            try {
+                fs.mkdirSync(path.join(decomp, 'include'));
+                fs.mkdirSync(path.join(decomp, 'src'));
+                fs.writeFileSync(
+                    path.join(decomp, 'include', 'types.h'),
+                    'typedef signed short s16;\ntypedef unsigned char u8;\ntypedef float f32;\n',
+                );
+                fs.writeFileSync(
+                    path.join(decomp, 'src', 'tri.c'),
+                    [
+                        TRI_C,
+                        'typedef struct {',
+                        '    /* 0x00 */ u8 kind;',
+                        '    /* 0x04 */ f32 y;',
+                        '    /* 0x08 */ Tri tri;',
+                        '} TriIn; // size = 0x14',
+                    ].join('\n'),
+                );
+                const spec = AddressSpecSchema.parse({
+                    decomp,
+                    symbolFiles: ['sym.txt'],
+                    includes: ['types.h'],
+                    sourceTypes: [
+                        { file: 'src/tri.c', types: ['Tri', 'TriIn', 'enum SurfaceKind'] },
+                    ],
+                    clang: { args: ['--target=mips-unknown-linux-gnu', '-mabi=32', '-Iinclude'] },
+                    offsets: ['Tri.surface', 'Tri.u.h', 'TriIn.y', 'TriIn.tri.surface'],
+                    expectSizes: { Tri: '0xA', TriIn: '0x14' },
+                    constants: { SURFACE_WATER: 'SURFACE_WATER' },
+                });
+                const table = buildAddressTable(spec, {
+                    read: f =>
+                        f === 'sym.txt' ? '' : fs.readFileSync(path.join(decomp, f), 'utf8'),
+                    compile: source => {
+                        const probe = path.join(decomp, 'probe.c');
+                        fs.writeFileSync(probe, source);
+                        return execFileSync(
+                            'clang-18',
+                            [...spec.clang.args, '-S', '-o', '-', probe],
+                            { cwd: decomp, encoding: 'utf8' },
+                        );
+                    },
+                });
+                expect(table.offsets).toEqual({
+                    'Tri.surface': 8,
+                    'Tri.u.h': 6,
+                    'TriIn.y': 4,
+                    'TriIn.tri.surface': 0x10,
+                });
+                expect(table.sizes).toEqual({ Tri: 0xa, TriIn: 0x14 });
+                expect(table.constants).toEqual({ SURFACE_WATER: 1 });
+            } finally {
+                fs.rmSync(decomp, { recursive: true, force: true });
+            }
+        },
+    );
 });
