@@ -1,6 +1,6 @@
 ---
 name: review-pack-boundary
-description: Reviews a diff for game-specific knowledge leaking out of games/<id>/ into shared packages, and for missing contract extensions.
+description: Reviews a diff for game-specific knowledge leaking out of the plugin repos into the core's shared packages, and for missing contract extensions.
 tools: Read, Bash, Grep, Glob
 ---
 

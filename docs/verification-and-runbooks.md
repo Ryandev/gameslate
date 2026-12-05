@@ -1,5 +1,12 @@
 # Verification, Pre-Code Spikes & Runbooks (v2)
 
+> **Since 2026-12-05:** every game lives in a plugin repo (`gameslate-n64`, `-idtech1`,
+> `-perfectdark`, `-timesplitters2`, `-shipofharkinian`), and each plugin carries its registry data
+> (`plugin/registry/games/<id>/`), which the daemon serves at `/registry/games/<id>/`. The
+> `gameslate-registry` repo and the in-core `games/` folder are retired; see
+> `docs/plugin-architecture.md` (Migration). Where this document says otherwise, it describes
+> the design at the time.
+
 > Updated to address findings `C8`, `H8–H10`, `M7–M9`, and `L2` from [adversarial-review.md](adversarial-review.md).
 
 ---

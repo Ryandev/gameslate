@@ -57,7 +57,7 @@ export interface BuildSupport {
     ramAnchor?: N64RamAnchor;
 }
 
-/** A memory-read state source for one game. Packs export theirs from games/<id>/source.ts. */
+/** A memory-read state source for one game. A plugin lists its sources in its live.ts. */
 export interface GamePlugin {
     readonly gameId: string;
     readonly stateSchemaVersion: number;

@@ -1,5 +1,12 @@
 # State Extraction & Renderable Map Pipelines (v2)
 
+> **Since 2026-12-05:** every game lives in a plugin repo (`gameslate-n64`, `-idtech1`,
+> `-perfectdark`, `-timesplitters2`, `-shipofharkinian`), and each plugin carries its registry data
+> (`plugin/registry/games/<id>/`), which the daemon serves at `/registry/games/<id>/`. The
+> `gameslate-registry` repo and the in-core `games/` folder are retired; see
+> `docs/plugin-architecture.md` (Migration). Where this document says otherwise, it describes
+> the design at the time.
+
 > Updated to address findings `C5`, `C6`, `C9`, `H1–H6`, `H12`, `M2`, `M5`, `M6`, and `M11` from [adversarial-review.md](adversarial-review.md).
 
 ---

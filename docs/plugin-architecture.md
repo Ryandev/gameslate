@@ -5,7 +5,9 @@ plugin that is installed at runtime instead of compiled in.
 
 ## Why
 
-Every game is compiled into the daemon and the web app today (`games/index.ts`, `games/node.ts`).
+(Historical: when this was written, every game was compiled into the daemon and the web app
+(`games/index.ts`, `games/node.ts`). Since 2026-12-05 every game lives in a plugin repo; see
+Migration.)
 Adding one means a new release of everything. Packs can't live in their own repos (for takedown
 isolation, contributors, or per-family CI such as WAD tests on Freedoom), and the user can't add
 a game we didn't ship.
@@ -456,7 +458,19 @@ The boundary is made real inside this repo first, then repos are split:
    presets from `plugins.lock.json` (pinned version + sha256, `scripts/fetch-presets.mjs`), and
    `ui:demo` covers Doom through that release. Still to do: installing third-party plugins from the
    UI, and sandbox-vs-native checks in plugin repos (the sdk needs a sandbox host for that).
-7. **The rest,** grouped by engine family.
+7. **The rest,** grouped by engine family. *Done (2026-12-05).* gameslate-n64 holds the N64
+   games; Perfect Dark, TimeSplitters 2 and the two Zelda ports moved to gameslate-perfectdark,
+   gameslate-timesplitters2 and gameslate-shipofharkinian. The core has no `games/` folder and no
+   game code: its tests use hand-made games, and `GAMESLATE_LOCAL_PLUGINS` adds unreleased plugin
+   builds to `dist/plugins/`.
+8. **Registry retired.** *Done (2026-12-05).* Each plugin carries its games' registry data in
+   `registry/games/<gameId>/` (manifest, hints, schematic SVGs), checked by the sdk
+   (`inspectPluginRegistry`: schemas, an SVG tag allowlist, every layer's SVG present) and served
+   by the daemon at `/registry/games/<gameId>/` from the plugin that claims the game. The
+   `gameslate-registry` repo, `GAMESLATE_REGISTRY_DIR`, the deploy's registry copy and the
+   registry URL setting are gone; so are `index.json`, `channels.json` and `providers.json`,
+   which nothing read. Game text (objective labels) is never committed; data traced from a
+   game's own files stays git-ignored in its plugin repo until it's ruled on.
 
 Steps 1–5 are worth doing even if no repo is ever split.
 

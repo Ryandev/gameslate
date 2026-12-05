@@ -6,7 +6,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 
-/* Game ids may only appear inside games/<id>/ (and tests): shared code must stay game-agnostic. */
+/* Game ids belong in the plugin repos (and tests): the core must stay game-agnostic. */
 const GAME_ID_LITERAL =
     'Literal[value=/^(ship-of-harkinian|2ship2harkinian|perfect-dark|timesplitters-2|doom)$/]';
 
@@ -76,7 +76,7 @@ export default tseslint.config(
                 {
                     selector: GAME_ID_LITERAL,
                     message:
-                        'Game ids belong in games/<id>/. Shared code must read behaviour from the pack, not branch on a game id (docs/architecture-v3.md).',
+                        'Game ids belong in their plugin. Shared code must read behaviour from the pack, not branch on a game id (docs/architecture-v3.md).',
                 },
             ],
         },
@@ -90,73 +90,24 @@ export default tseslint.config(
                 {
                     selector: GAME_ID_LITERAL,
                     message:
-                        'Game ids belong in games/<id>/. Shared code must read behaviour from the pack, not branch on a game id (docs/architecture-v3.md).',
+                        'Game ids belong in their plugin. Shared code must read behaviour from the pack, not branch on a game id (docs/architecture-v3.md).',
                 },
             ],
         },
     },
     {
-        /* Packs and tests may name their own game. */
-        files: ['games/**', 'tests/**', '**/*.test.ts', '**/*.test.tsx', 'tools/**'],
+        /* Tests may name a game. */
+        files: ['tests/**', '**/*.test.ts', '**/*.test.tsx', 'tools/**'],
         rules: { 'no-restricted-syntax': 'off' },
     },
     {
-        /* Plugin code runs in the core's sandbox, which has no Node: read memory through
-         * GameMemory, files through InputFile, bytes with Bytes (docs/plugin-architecture.md).
-         * The exceptions are dev-machine tools: registry builders, test helpers, and the Python
-         * renderer's hooks (Zelda ports) until that renderer is ported. */
-        files: ['games/**/*.ts'],
-        ignores: [
-            'games/*/tools/build-*.ts',
-            'games/zelda/tools/**',
-            'games/ship-of-harkinian/tools/**',
-            'games/perfect-dark/tools/**',
-            'games/timesplitters-2/tools/**',
-            'games/shared/tools/**',
-            'games/*/fixtures/**',
-            '**/*.test.ts',
-        ],
-        rules: {
-            'no-restricted-globals': [
-                'error',
-                {
-                    name: 'Buffer',
-                    message: 'Plugins run without Node: use Bytes from @gameslate/sdk.',
-                },
-                { name: 'process', message: 'Plugins run without Node: no process access.' },
-            ],
-            'no-restricted-imports': [
-                'error',
-                {
-                    patterns: [{ group: ['node:*'], message: 'Plugins run without Node.' }],
-                },
-            ],
-            /* plugin code must decide identically natively and in QuickJS (tests compare them) */
-            'no-restricted-properties': [
-                'error',
-                {
-                    object: 'Math',
-                    property: 'hypot',
-                    message:
-                        'Math.hypot differs between JS engines in the last digit; use Math.sqrt(dx * dx + dy * dy) (not **).',
-                },
-            ],
-        },
-    },
-    {
-        /* Pack build tools and the gameslate command are CLIs: stdout is their output. */
+        /* The gameslate commands are CLIs: stdout is their output. */
         files: [
-            'games/*/tools/**',
             'packages/daemon/src/cli.ts',
             'packages/daemon/src/assets/extract-cli.ts',
             'packages/sdk/bin/**',
         ],
         rules: { 'no-console': 'off' },
-    },
-    {
-        /* Pure data tables (stage lists, item names) ported from the builders: size is the data. */
-        files: ['games/*/tools/data/**', 'games/*/data/**'],
-        rules: { 'max-lines': 'off' },
     },
     {
         files: ['**/*.test.ts', '**/*.test.tsx', 'tests/**'],

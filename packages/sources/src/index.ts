@@ -1,5 +1,5 @@
 /* The generic sources layer: ELF/PE parsing, /proc memory reads and the GamePlugin contract.
- * Game-specific plugins live in their pack (games/<id>/source.ts, grouped by games/plugins/<id>/plugin.ts). */
+ * Game-specific sources live in the plugin repos, each listed in its plugin's live.ts. */
 export * from './elf.js';
 export * from './pe.js';
 export * from './memory.js';

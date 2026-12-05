@@ -126,6 +126,42 @@ globalThis.__gsAssets = {
         expect(events[0]).toMatchObject({ notes: ['game.bin 1', 'registry/manifest.json 2'] });
     });
 
+    /* Regression: the Zelda job replaced a texture pack's HD icons with vanilla ones, since the
+     * plugin never saw the port's mods/ folder (now checked end to end in the plugin's repo). */
+    it('names inputs in subfolders of the picked folder by their path under it', async () => {
+        const dir = tmp();
+        fs.mkdirSync(path.join(dir, 'mods'));
+        const base = path.join(dir, 'game.o2r');
+        const pack = path.join(dir, 'mods', 'hd.o2r');
+        fs.writeFileSync(base, Uint8Array.of(1));
+        fs.writeFileSync(pack, Uint8Array.of(1, 2));
+        const NAMES = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: (gameId, inputs) => JSON.stringify({
+        assets: [],
+        notes: JSON.parse(inputs).map(f => f.name + ' ' + f.size),
+    }),
+    buildAsset: () => '[]',
+};`;
+        const events: JobEvent[] = [];
+        await runAssetJob(
+            quickJs,
+            {
+                coreVersion: 'test',
+                pluginId: 'p',
+                gameId: 'g',
+                code: NAMES,
+                inputs: [base, pack],
+                inputRoot: dir,
+                pick: 'folder',
+                outDir: path.join(dir, 'out'),
+            },
+            { onEvent: e => events.push(e), isCancelled: () => false, log: () => {} },
+        );
+        expect(events[0]).toMatchObject({ notes: ['game.o2r 1', 'mods/hd.o2r 2'] });
+    });
+
     it('builds across several builders, finishing in any order, and writes everything once', async () => {
         const dir = tmp();
         const input = path.join(dir, 'input.bin');

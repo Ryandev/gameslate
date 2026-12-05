@@ -1,8 +1,6 @@
 ---
 description: Reading game memory — build-id pinning, offsetof verification, ptrace, never guessing
 paths:
-    - 'games/**/offsets.ts'
-    - 'games/**/source*.ts'
     - 'packages/sources/**'
     - 'packages/sources/**'
 ---
@@ -35,7 +33,7 @@ The emulator is only the container: the core finds the console's RAM by the game
 
 - Offsets and addresses come from a decompilation build that is **byte-identical to the
   player's ROM**: compare the md5 of the decomp's output with the ROM. The probe compiles the
-  decomp's headers for MIPS o32 (`games/ship-of-harkinian/tools/probe-oot-n64.c`); globals come
+  decomp's headers for MIPS o32 (gameslate-shipofharkinian's `tools/probes/probe-oot-n64.c`); globals come
   from the build's symbol map.
 - **Check the region.** zeldaret/oot's Makefile builds `ntsc-1.2` as the Japanese ROM unless you
   pass `REGION=US`, and its own checksum step still says `OK`, against the JP checksum.

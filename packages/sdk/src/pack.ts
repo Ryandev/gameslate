@@ -28,7 +28,7 @@ export const PackDataSchema = z.object({
 export type PackData = z.infer<typeof PackDataSchema>;
 
 /**
- * Everything about one game, as a plugin exports it (games/<id>/pack.ts): its data, plus code the
+ * Everything about one game, as a plugin exports it from its live.ts: its data, plus code the
  * daemon runs over the live state to produce `PackViews`.
  */
 export interface GamePack extends PackData {

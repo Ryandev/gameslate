@@ -1,8 +1,8 @@
 ---
 description: What game data may be committed, what must be generated on the player's PC
 paths:
-    - 'games/**'
     - 'tools/**'
+    - 'packages/sdk/template/**'
 ---
 
 # Data licensing
@@ -11,8 +11,8 @@ GameSlate is public, so data goes in three tiers:
 
 | Tier | Where | Licence | What |
 |---|---|---|---|
-| Engine | `gameslate` repo | MIT | Code only: decoders, extractors, UI. **No game data.** |
-| Community data | `gameslate-registry` repo | CC-BY-4.0 | Simplified, *derivative* data: schematic SVG floorplans, pin positions/labels, hint prose, item names. |
+| Engine | `gameslate` repo | MIT | Code only: daemon, sdk, UI. **No game data, no game code.** |
+| Plugin | each plugin repo (`gameslate-n64`, …) | MIT | The game's code, plus `plugin/registry/games/<id>/`: simplified data *we produced*: schematic SVG floorplans, pins, affines, our own hint prose, item names. |
 | Local | `~/.local/share/gameslate/local-assets/<id>/` on the player's PC | n/a (never leaves the LAN) | Anything extracted from the player's own files or from sources without a clear licence: renders, meshes, icons, textures, Ship of Harkinian randomizer notes. |
 
 ## Rules
@@ -20,12 +20,20 @@ GameSlate is public, so data goes in three tiers:
 - **Ship the extractor, not the output.** Textures, models, icons, audio and full-fidelity
   geometry are always local tier.
 - **No licence means local tier.** Ship of Harkinian has no published licence, so data parsed from
-  its source (`games/ship-of-harkinian/tools/`, run by `gameslate extract-assets oot`) is generated
-  locally. The download is pinned to the exact SoH version the memory offsets were verified
+  its source (gameslate-shipofharkinian's extractor, run by `gameslate extract-assets oot`) is
+  generated locally. The download is pinned to the exact SoH version the memory offsets were verified
   against.
 - WADs, PAKs and VPKs belong to the player: extract locally, never commit them or their contents.
 - Freedoom (BSD) is fine to use for tests and fixtures. Say so where it's used.
-- The registry lives in a separate repo, so a takedown there can't take down the engine.
+- **Game text is the publisher's.** Objective labels, dialogue, title cards and other strings from
+  the game are never committed, not even in a registry manifest or quoted in hint prose: a plugin
+  numbers them ("Objective 1") and its extractor reads the real text from the player's files. Item,
+  place and character names are fine.
+- **Unclear data stays uncommitted.** Data traced from the game's own geometry or tables (floorplans
+  from collision meshes, spawn positions, room ids from level files) is kept git-ignored in the
+  plugin repo until Ryan rules on it; its tests say what they need.
+- Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
+  down the engine. (The separate `gameslate-registry` repo was retired on 2026-12-05.)
 
 ## Code from decomps and ports
 

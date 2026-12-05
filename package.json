@@ -5,20 +5,18 @@
   "type": "module",
   "packageManager": "yarn@4.14.1+sha512.64df448055b2d37ba269d7db535a469b8da93f8ef1140c25fd7a83c00a8fbaacb214ca0e02553b92a2c54cef78bb67d0b4817fab02001df0e24fac0faccc3b42",
   "workspaces": [
-    "packages/*",
-    "games"
+    "packages/*"
   ],
   "scripts": {
     "build:web": "yarn workspace @gameslate/web build",
-    "build:daemon": "node scripts/bundle-daemon.mjs && node scripts/bundle-plugins.mjs && node scripts/fetch-presets.mjs",
+    "build:daemon": "node scripts/bundle-daemon.mjs && node scripts/fetch-presets.mjs",
     "build": "yarn build:web && yarn build:daemon",
     "demo": "node tools/demo-session.mjs",
     "deploy:chimeraos": "node tools/deploy-chimeraos.mjs",
     "extract-assets": "node dist/gameslate.mjs extract-assets",
-    "registry:build": "vite-node games/perfect-dark/tools/build-registry.ts && vite-node games/perfect-dark/tools/build-hints.ts && vite-node games/timesplitters-2/tools/build-registry.ts && vite-node games/zelda/tools/build-registry.ts && prettier --write games/perfect-dark/data/stage-flags.ts",
     "pc": "node tools/pc.mjs",
     "test": "vitest run",
-    "typecheck": "tsc -b packages/sdk packages/sources packages/daemon games packages/web && tsc -p tests",
+    "typecheck": "tsc -b packages/sdk packages/sources packages/daemon packages/web && tsc -p tests",
     "ui:demo": "node tools/ui-check-demo.mjs",
     "lint": "eslint .",
     "lint:caps": "node tools/lint-caps.mjs",

@@ -7,7 +7,7 @@ paths:
 
 # TypeScript
 
-- New code (`packages/sdk`, `packages/sources`, `games/*`) compiles with `tsconfig.strict.json`:
+- New code (`packages/sdk`, `packages/sources`, plugin repos) compiles with `tsconfig.strict.json`:
   `noUncheckedIndexedAccess`, `noImplicitReturns`, `noFallthroughCasesInSwitch`,
   `noUnusedLocals`/`Parameters`, `isolatedModules`. Legacy packages adopt it as they're migrated.
 - No `any`, no `as` (except `as const`) outside tests. Narrow with zod, `in` checks or

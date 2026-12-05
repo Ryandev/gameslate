@@ -15,16 +15,12 @@
     "errors": 0,
     "warnings": 0
   },
-  "games": {
-    "errors": 0,
-    "warnings": 0
-  },
   "tools": {
     "errors": 0,
     "warnings": 4
   },
   "tests": {
     "errors": 0,
-    "warnings": 1
+    "warnings": 0
   }
 }

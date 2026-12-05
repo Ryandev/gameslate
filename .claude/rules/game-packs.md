@@ -1,13 +1,12 @@
 ---
 description: What a game pack must provide, the plugin→UI contract, conditions, and how to add a game
 paths:
-    - 'games/**'
     - 'packages/sdk/**'
 ---
 
 # Game packs
 
-A pack is everything about one game, in `games/<id>/`. The UI and daemon render any pack without
+A pack is everything about one game, in its plugin repo (`plugin/<id>/`). The UI and daemon render any pack without
 knowing which game it is.
 
 ## The contract: what every pack shares with the UI
@@ -33,31 +32,28 @@ means a new condition kind with a table test, not a special case in a widget.
 ## Files in a pack
 
 ```text
-games/<id>/
-  README.md          GameSupportSchema YAML frontmatter + 5 sections (builds, map, panels, gaps, verification)
-  pack.ts            GamePack: id, title, build-id match, createSession, catalogue, ai
-  decode.ts          raw snapshot → GameState (pure; tested with fixtures)
-  decode.test.ts
-  offsets.ts         memory layout, verified per memory-offsets.md (memory-read packs)
-  ids.ts             game enum values → GameState ids (scenes, items, difficulties)
-  data/              generated or large data tables (lint's max-lines is off here)
-  catalogue/*.ts     items, missions, collectibles, counters, reference
-  ai.ts              chips + describeState
-  source.ts          memory reader (GamePlugin), listed in a games/plugins/<id>/live.ts
-  tools/             registry builder (`build-registry.ts`, run by `yarn registry:build`) and
-                     local asset extractor (listed in its plugin's assets.ts → `gameslate extract-assets <id>`)
-  fixtures/          snapshot fixtures for tests
+plugin/
+  manifest.json      plugin id, version, the games it serves
+  live.ts            the packs and memory sources (bundled to live.js, run in QuickJS)
+  assets.ts          optional: local asset extractors (`gameslate extract-assets <id>`)
+  registry/games/<gameId>/   committed map data we produced: manifest.json, hints.json, maps/*.svg
+  <id>/
+    README.md        GameSupportSchema YAML frontmatter + 5 sections (builds, map, panels, gaps, verification)
+    pack.ts          GamePack: id, title, build-id match, createSession, catalogue, ai
+    decode.ts        raw snapshot → GameState (pure; tested with fixtures, beside it)
+    offsets.ts       memory layout, verified per memory-offsets.md (memory-read packs)
+    catalogue.ts     items, missions, collectibles, counters, reference
+    source.ts        memory reader (GamePlugin), listed in live.ts
+    fixtures/        snapshot fixtures for tests
+tools/               dev-machine builders (registry data), probes
 ```
 
-A pack reaches the app only through its plugin's `games/plugins/<id>/live.ts`, which runs in the
-daemon's QuickJS sandbox: no Node APIs, no `Buffer`, nothing but `GameMemory` reads (the bundle is
-built for a neutral platform, so a Node import fails the build). The daemon serves the pack's data
-and runs its code (`describeState`, `ui.statusStrip`, `ui.timelines`) in the sandbox over the
-live state; the web app never imports `games/`. `games/index.ts` remains for tests and tools.
-
-Registry builders emit byte-stable output. The Python-compat helpers in `games/shared/tools/`
-(`py.ts`, `py-math.ts`) exist because the builders were ported from Python byte-for-byte; new
-builders don't need them.
+`plugin/live.ts` runs in the daemon's QuickJS sandbox: no Node APIs, no `Buffer`, nothing but
+`GameMemory` reads (the bundle is built for a neutral platform, so a Node import fails the build).
+The daemon serves the pack's data and runs its code (`describeState`, `ui.statusStrip`,
+`ui.timelines`) in the sandbox over the live state; the web app never imports plugin code. The
+build skill (`packages/sdk/template/claude/skills/build-gameslate-plugin/SKILL.md`) is the full
+how-to.
 
 ## Adding a game
 
@@ -68,18 +64,16 @@ Use `/add-game`. Checklist:
 2. Write the decoder against fixtures *before* touching the real game.
 3. Write the catalogue. Every condition must reference ids that exist; the pack contract test
    checks this.
-4. Map data: a registry builder for committed simplified data, and/or a local extractor for
-   anything derived from the player's files (`data-licensing.md`). Doom is the worked example of a
+4. Map data: `plugin/registry/games/<gameId>/` for committed simplified data we produced, and/or a
+   local extractor for anything derived from the player's files (`data-licensing.md`). Doom is the worked example of a
    local extractor (`src/tools/assets.ts` in the gameslate-idtech1 repo: `listAssets` / `buildAsset`, returning data the
    core validates and writes).
 5. Add a demo state to `tools/demo-session.mjs` and per-game checks to `tools/ui-check-demo.mjs`
    so `yarn ui:demo` covers the pack.
-6. Write `games/<id>/README.md` with `GameSupportSchema` YAML frontmatter + the 5 required sections
+6. Write the game's `README.md` with `GameSupportSchema` YAML frontmatter + the 5 required sections
    (`## Builds & Asset Extraction`, `## Map`, `## Vitals, Inventory, Missions & Reference`,
-   `## Known Gaps`, `## Verification`), then run `yarn vite-node tools/game-support.ts --write` to
-   refresh the summary matrix in `games/README.md` (`games/packs.test.ts` cross-checks both against
-   the pack, sources and extractors). Plugin repos keep the same per-game `README.md` + parent
-   support matrix (`gameslate-plugin support <gamesDir> --built <distDir> --write`).
+   `## Known Gaps`, `## Verification`), then refresh the plugin's support matrix
+   (`gameslate-plugin support <gamesDir> --built <distDir> --write`).
 
 ## Each game makes the next one easier
 

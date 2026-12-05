@@ -24,7 +24,6 @@ const { metafile } = await esbuild.build({
         '@gameslate/sdk': path.join(root, 'packages/sdk/src/index.ts'),
         '@gameslate/sources': path.join(root, 'packages/sources/src/index.ts'),
         /* explicit, so a Plug'n'Play manifest in a parent directory can't intercept resolution */
-        '@gameslate/games': path.join(root, 'games/index.ts'),
         zod: path.join(root, 'node_modules/zod'),
         ws: path.join(root, 'node_modules/ws'),
         /* the sandbox's engine, by file: an alias can't follow package export maps */

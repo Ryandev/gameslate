@@ -1,5 +1,12 @@
 # System Architecture (v2)
 
+> **Since 2026-12-05:** every game lives in a plugin repo (`gameslate-n64`, `-idtech1`,
+> `-perfectdark`, `-timesplitters2`, `-shipofharkinian`), and each plugin carries its registry data
+> (`plugin/registry/games/<id>/`), which the daemon serves at `/registry/games/<id>/`. The
+> `gameslate-registry` repo and the in-core `games/` folder are retired; see
+> `docs/plugin-architecture.md` (Migration). Where this document says otherwise, it describes
+> the design at the time.
+
 > Updated to address findings `C1–C4`, `C7`, `H7`, `H11`, `H13`, `M1`, `M2`, `M4`, `M10`, and `M12` from [adversarial-review.md](adversarial-review.md).
 
 ---

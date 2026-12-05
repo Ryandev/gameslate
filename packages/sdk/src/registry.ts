@@ -140,29 +140,6 @@ export const HintGraphSchema = z.object({
 });
 export type HintGraph = z.infer<typeof HintGraphSchema>;
 
-export const RegistryIndexSchema = z.object({
-    schemaVersion: z.literal(1),
-    games: z.record(
-        z.string(),
-        z.object({
-            title: z.string(),
-            subtitle: z.string().optional(),
-            manifest: z.string(),
-            hints: z.string(),
-            nativeBuilds: z.array(
-                z.object({
-                    buildId: z.string(),
-                    region: z.string(),
-                    platform: z.string(),
-                    executableHint: z.string(),
-                }),
-            ),
-            romIds: z.array(z.string()).optional(),
-        }),
-    ),
-});
-export type RegistryIndex = z.infer<typeof RegistryIndexSchema>;
-
 /**
  * Locations extracted on the player's PC from their own game files (`local-assets/<id>/manifest.json`),
  * e.g. Doom maps from the player's WAD. Never committed (data-licensing.md).

@@ -19,7 +19,9 @@ Before writing code, decide how it will be tested. If a function is hard to test
   folder didn't show what it tested. The bundle takes only what `live.ts` imports, so tests in
   `plugin/` never ship (`template.test.ts` checks it).
 - Cross-package integration tests (daemon + plugins + registry) live in `tests/`.
-- Fixtures for a game live in `games/<id>/fixtures/`.
+- Fixtures for a game live in its plugin repo, in `plugin/<id>/fixtures/`. Core tests use
+  hand-made games (`tests/milestone1.test.ts`, `packages/web/src/testing/fixtures.ts`): the core
+  has no game data.
 
 ## Always test
 

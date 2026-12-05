@@ -10,10 +10,9 @@ GameSlate turns your phone into a live handheld slate (think Sheikah Slate / Pip
 
 ## Core Design Principles
 
-1. **Two-Repo Split (`gameslate` Engine vs `gameslate-registry` Data):**
-   - **`gameslate` (MIT):** 100% pure engine code — PC daemon, state-reader plugins, mobile web UI, and authoring tools. Zero game maps, icons, or guide prose.
-   - **`gameslate-registry` (CC-BY-4.0):** Separate public repository holding game manifests, simplified schematic SVG floorplans, item metadata, and gated hint graphs.
-   - The UI treats the Registry URL as a user-configurable list (like Homebrew taps / PopTracker packs), isolating the engine from content takedowns and enabling custom community packs. A known-good registry snapshot is also bundled with each daemon release as an offline fallback.
+1. **Engine vs Plugins:**
+   - **`gameslate` (MIT):** 100% engine code: PC daemon, sdk, mobile web UI. No game code, maps, icons or guide prose.
+   - **Plugin repos** (`gameslate-n64`, `gameslate-idtech1`, `gameslate-perfectdark`, `gameslate-timesplitters2`, `gameslate-shipofharkinian`): each game's decoder, catalogue and extractors, plus its registry data (`plugin/registry/games/<id>/`: manifest, simplified schematic SVG floorplans, gated hint graph) that the daemon serves at `/registry/games/<id>/`. A takedown of one game's plugin can't take down the engine. Anything derived from the player's own files is extracted on their PC and never committed.
 2. **Minimal, Auditable PC Daemon (Scoped Process Access, One Optional Outbound Call):**
    - Single headless Node.js process (`esbuild` bundle, zero GPU, negligible CPU).
    - **Optional server-side Claude proxy.** If `~/.config/gameslate/llm.json` exists (`{ provider: "anthropic", token, model? }`), the daemon holds that token and calls `api.anthropic.com` for the chat (`POST /api/llm/stream`, plus a quota pre-flight `GET /api/llm/quota`). Both endpoints require the same-origin pairing token. Without `llm.json` the daemon makes no outbound calls at all.
@@ -34,25 +33,15 @@ gameslate/                          # Repo 1: MIT Engine Monorepo (Yarn 4 worksp
 │   ├── daemon/                     # Headless Node.js service: build-id matcher, WS/HTTP, registry, local-assets, LLM proxy, CLI
 │   ├── sources/                    # Ways to read games: ELF/PE parsing, /proc reader, N64-in-emulator RAM, signature scans
 │   └── web/                        # Vite + React SPA: shell, panels, generic widgets, LLM client
-├── games/<id>/                     # One pack per game: catalogue, decoder, offsets, AI chips, build tools (see .claude/rules/game-packs.md)
-├── games/plugins/<id>/             # Plugins built here (live.js runs in a QuickJS sandbox); Doom lives in its own repo
-├── plugins.lock.json               # Preset plugins installed from their releases (sha256-pinned), e.g. idtech1
+├── plugins.lock.json               # Plugins installed from their releases (sha256-pinned); GAMESLATE_LOCAL_PLUGINS adds local builds
 ├── tools/                          # Deploy, UI checks (`yarn ui:demo`), demo session
 └── docs/                           # architecture-v3.md (current), architecture.md (v2 protocol/CSP), runbooks
 
-gameslate-registry/                 # Repo 2: CC-BY-4.0 Community Data Repo (separate GitHub repo)
-├── channels.json                   # Pinned release tags + SHA-256 manifest integrity hashes
-├── providers.json                  # Updatable LLM provider model IDs & defaults
-├── index.json                      # Canonical gameId directory + buildId / ROM ID cross-references
-└── games/
-    ├── perfect-dark/
-    │   ├── manifest.json           # declares requiresStateSchema, room-to-layer maps, items, objectives
-    │   ├── maps/                   # Simplified schematic architectural SVGs (linted XML subset)
-    │   └── hints.json              # Flag-gated 3-tier hint graph (no raw spoilers)
-    └── ship-of-harkinian/
-        ├── manifest.json
-        ├── maps/                   # Vanilla + Master Quest schematic dungeon layers
-        └── hints.json
+gameslate-<plugin>/                 # A plugin repo (MIT), built with `gameslate-plugin build`
+└── plugin/
+    ├── live.ts, assets.ts          # packs + memory sources (QuickJS sandbox), local asset extractors
+    ├── <game-id>/                  # decoder, catalogue, offsets, fixtures, tests
+    └── registry/games/<game-id>/   # manifest.json, hints.json, maps/*.svg (served by the daemon)
 ```
 
 ---

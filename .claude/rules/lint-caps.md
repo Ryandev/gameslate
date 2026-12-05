@@ -17,4 +17,3 @@ Workspace3's ratchet:
   previously failed to parse, which counts as one error per file) may raise a warning cap to the
   problems it reveals, in the same commit that fixes the config, and the commit message must say so.
 - When an area reaches 0 warnings for a rule across the repo, promote the rule to `error`.
-- `games/` started at zero and must stay at zero: packs are new code.

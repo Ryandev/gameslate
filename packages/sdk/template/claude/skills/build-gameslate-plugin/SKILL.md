@@ -331,7 +331,9 @@ Commit only simplified data you produced: schematic SVGs, pins, affines, locatio
 your own hint prose. Game text (objective and dialogue strings from the game's language files) is
 the publisher's: generate it on the player's PC with an asset extractor (a local
 `local-assets/<id>/manifest.json` merges over the registry). When you can't tell which side a
-file is on, ask before committing it.
+file is on (floorplans traced from the game's collision, spawn positions read from its level
+files), git-ignore `plugin/registry/` with a note saying why, and ask before committing it; tests
+that need it fail loudly on a fresh clone rather than skipping.
 
 The build also writes `THIRD_PARTY_LICENSES.txt` (the licence of every npm package the code
 bundles; a package without a licence file fails the build) and copies the repo's
@@ -876,3 +878,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   pkg@X.Y.Z` pins exactly (2026-12-05).
 - **A check names the statuses it means**, not `!== 'open'`: sdk 0.3.15 refused `puzzle_panel`
   maps that way (2026-12-05).
+- **Keep game text out of committed tables.** A builder that copies objective labels from the
+  game's language files into a committed table or manifest commits the publisher's text. Commit
+  ids only ("Objective 1", or the bank and entry number), and join the real labels by id from a
+  file on the player's PC or an asset extractor. Then grep your hint prose for quoted game strings:
+  Perfect Dark's hints quoted an objective verbatim, and MM's objective labels carried the boss
+  title cards (2026-12-05).

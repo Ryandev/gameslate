@@ -1,7 +1,0 @@
-{
-  "made": "tools/extract-zelda-local-assets.py render_layer_task, numpy 2.5.5, Pillow 13.0.0",
-  "map": "ed71618f124b76fc5e1ea1fe8d665c359e8a14777256218457afcfb61fbbd01a",
-  "atlas": "78bc41fe0157715b1d246b5cc6920a5cd51bd7822bbbfbf16472076b7e0ee0a6",
-  "mesh": "75f93f610c1cdf4d9cfc76fd1dc799d9522390ffba734cbdce51d42da45c1cfe",
-  "mapSize": [800, 1200]
-}

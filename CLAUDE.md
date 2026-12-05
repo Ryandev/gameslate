@@ -19,7 +19,7 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 | Offline UI check (no PC needed) | `yarn build && yarn ui:demo` |
 | Live UI check (PC on) | `node tools/ui-check.mjs` |
 | Build | `yarn build` |
-| Rebuild the registry (`../gameslate-registry`) | `yarn registry:build` (no diff expected unless data changed; inputs from `.env.local`, see `.env.local.example`) |
+| Use unreleased plugin builds (ui:demo, deploy) | set `GAMESLATE_LOCAL_PLUGINS` to their `dist/<id>` folders, then `yarn build` (see `.env.local.example`) |
 | Publish the sdk (bump `packages/sdk/package.json` first) | `set -a && . ./.env.agent && set +a && cd packages/sdk && YARN_NPM_AUTH_TOKEN="$NPMJS_ACCESS_TOKEN" yarn npm publish --access public`, then tag `sdk-vX.Y.Z` (the git-ignored `.env.agent` holds the maintainer's npm token; never print it) |
 | Deploy to the gaming PC | `yarn verify && yarn deploy:chimeraos` (refuses an unverified tree; the PC is `GAMESLATE_PC` in `.env.local`) |
 
@@ -29,8 +29,10 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
    `testing.md` and `code-quality.md`. Anything touching memory reads also needs
    `memory-offsets.md`. Anything touching game data needs `data-licensing.md`.
 2. Find the most recent change of the same kind (`git log`) and follow its pattern.
-3. Game-specific behaviour goes in `games/<id>/` and nowhere else. Shared code reads behaviour
-   from the pack. ESLint flags game-id literals outside `games/`.
+3. Game-specific behaviour goes in a plugin repo (`../gameslate-n64`, `-idtech1`, `-perfectdark`,
+   `-timesplitters2`, `-shipofharkinian`) and nowhere else, registry data included
+   (`plugin/registry/games/<id>/`). Shared code reads behaviour from the pack. ESLint flags
+   game-id literals in the core.
 
 ## Key rules
 

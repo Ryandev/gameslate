@@ -1,19 +1,19 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hint, hintGraph } from '../testing/fixtures.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useRegistryData } from './useRegistryData.js';
 
-const REGISTRY =
-    process.env.GAMESLATE_REGISTRY_DIR ??
-    path.resolve(__dirname, '../../../../../gameslate-registry');
-const manifest = fs.readFileSync(
-    path.join(REGISTRY, 'games/2ship2harkinian/manifest.json'),
-    'utf8',
-);
-
-const hints = fs.readFileSync(path.join(REGISTRY, 'games/2ship2harkinian/hints.json'), 'utf8');
+const manifest = JSON.stringify({
+    schemaVersion: 1,
+    gameId: 'g',
+    requiresStateSchema: 2,
+    title: 'Game',
+    capabilities: ['location'],
+    locations: { temple: { name: 'Temple' } },
+    items: {},
+});
+const hints = JSON.stringify(hintGraph(hint('h1', 'Look up.')));
 
 /* game g has a manifest (unless null), hints and an extraction with one icon; other games nothing */
 function stubFetch(manifestBody: string | null) {
