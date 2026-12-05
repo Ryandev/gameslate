@@ -59,7 +59,6 @@ export class GameSlateDaemon {
     private pendingDiscreteKey = '';
     private pendingDiscreteCount = 0;
     private committed: CommittedProgress = {
-        locationId: null,
         inventory: new Set<string>(),
         objectives: {},
     };
@@ -257,8 +256,9 @@ export class GameSlateDaemon {
     ): void {
         const now = Date.now();
         const live = this.live;
-        const isNewGame = live.activeGameId !== gameId || live.currentState === null;
-        const isNewLocation = !isNewGame && live.currentState!.locationId !== nextState.locationId;
+        const prev = live.activeGameId === gameId ? live.currentState : null;
+        const isNewGame = prev === null;
+        const isNewLocation = !isNewGame && prev.locationId !== nextState.locationId;
 
         /* Memory reads can tear: discrete progress must match on 2 consecutive samples (H4). */
         const discreteSig = JSON.stringify({
@@ -276,14 +276,14 @@ export class GameSlateDaemon {
         }
 
         const stabilizedState: GameState =
-            !isNewGame && !isNewLocation && this.pendingDiscreteCount < 2 && live.currentState
+            !isNewGame && !isNewLocation && this.pendingDiscreteCount < 2
                 ? {
                       ...nextState,
-                      inventory: live.currentState.inventory,
-                      objectives: live.currentState.objectives,
-                      objectiveProgress: live.currentState.objectiveProgress,
-                      flags: live.currentState.flags,
-                      flagSets: live.currentState.flagSets,
+                      inventory: prev.inventory,
+                      objectives: prev.objectives,
+                      objectiveProgress: prev.objectiveProgress,
+                      flags: prev.flags,
+                      flagSets: prev.flagSets,
                   }
                 : nextState;
 
@@ -298,11 +298,7 @@ export class GameSlateDaemon {
             this.emitSessionEvent(event),
         );
 
-        const {
-            patch,
-            discrete,
-            live: liveChange,
-        } = diffGameState(live.currentState!, stabilizedState);
+        const { patch, discrete, live: liveChange } = diffGameState(prev, stabilizedState);
         if (!discrete && !liveChange) return;
 
         const baseSeq = live.seq;

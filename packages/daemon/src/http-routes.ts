@@ -58,7 +58,7 @@ export function registryFile(registry: ReadonlyMap<string, string>, rel: string)
 function safeStaticFile(rootDir: string, urlPath: string): string | null {
     let decoded: string;
     try {
-        decoded = decodeURIComponent(urlPath.split('?')[0]);
+        decoded = decodeURIComponent(urlPath.split('?')[0] ?? '');
     } catch {
         return null; // malformed percent-encoding (e.g. `%E0`) must 404, not throw out of the handler
     }

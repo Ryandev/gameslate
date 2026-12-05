@@ -58,14 +58,12 @@ function sendChangedViews(
 
 /** The progress session events have been emitted for, as of the last committed sample. */
 export interface CommittedProgress {
-    locationId: string | null;
-    inventory: Set<string>;
-    objectives: Record<string, string>;
+    inventory: Set<GameState['inventory'][number]>;
+    objectives: GameState['objectives'];
 }
 
 export function committedProgressOf(state: GameState): CommittedProgress {
     return {
-        locationId: state.locationId,
         inventory: new Set(state.inventory),
         objectives: { ...state.objectives },
     };
