@@ -75,25 +75,27 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
-- **0.3.22** (not yet published): plugins may bundle WebAssembly. `gameslate-plugin build`
+- **0.3.24**: `gameslate-plugin addresses` takes `sourceTypes` (`[{ file, types }]`): types a
+  decomp declares only in a `.c` file, lifted into the probe at probe time so their `offsetof`
+  and `sizeof` can be checked. A declaration inside an `#if` region, or holding a preprocessor
+  line, is refused.
+- **0.3.22**: plugins may bundle WebAssembly. `gameslate-plugin build`
   copies `wasm/*.wasm` into the build and pins each in the manifest's `wasm`; code calls them with
   `wasmModule('<file>.wasm')` (`call`, `read`, `write`, `memoryBytes`). A module may import only
   `env.memory` and, in asset code, `gameslate.input_read`; the core caps its memory and stops a
   call at the time budget. `InputFile.handle` names an input to `input_read`. The build skill's
   "WebAssembly for hot loops" has the toolchain flags.
-- **0.3.19** (not yet published): no plugin code runs outside the sandbox.
+- **0.3.19**: no plugin code runs outside the sandbox.
   - `extract` (`afterAssets`, `pythonExtract`) is gone from the contract: the manifest schema is
     strict and refuses it, and `gameslate-plugin build` refuses an `extract.ts`;
   - games declare `downloads: [{ id, url, sha256 }]`, fetched by the core and read as the input
     `downloads/<id>`;
   - a `notes` asset output (`{ kind: 'notes', id, json }`, the text of one JSON object), written as
     `notes/<id>.json` for a pack's `localSource`.
-- **Next** (not yet published): `gameslate-plugin addresses` takes `statics`, file-static
-  variables placed at their object's section base in the ld map plus the offset their accessor
-  shows (IDO keeps statics out of the map), each with its `evidence`. It also takes
-  `sourceTypes` (`[{ file, types }]`): types a decomp declares only in a `.c` file, lifted
-  into the probe at probe time so their `offsetof` and `sizeof` can be checked.
-- **0.3.9** (not yet published): `gameslate-plugin addresses` takes `expectSizes` and fails
+- **Earlier 0.3** (version not recorded): `gameslate-plugin addresses` takes `statics`,
+  file-static variables placed at their object's section base in the ld map plus the offset
+  their accessor shows (IDO keeps statics out of the map), each with its `evidence`.
+- **0.3.9**: `gameslate-plugin addresses` takes `expectSizes` and fails
   when the probe disagrees with a size the decomp states. `verify.json`'s `expect` also checks the inventory (`has`,
   `lacks`, `exactly`), the equipped item (`null` for nothing) and flags; a flag the state doesn't
   report is a mismatch, not false.
