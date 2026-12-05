@@ -1,6 +1,6 @@
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 
-import type { PanelId } from './appConfig.js';
+import { REGISTRY_URL, type PanelId } from './appConfig.js';
 
 import { MapPanel } from './MapPanel.js';
 import { collectiblePinOnMap } from './nudge.js';
@@ -59,8 +59,6 @@ function SettingsModal({ m }: { m: AppModel }) {
             onChangeChatOptions={prefs.setChatOptions}
             showAdvancedAi={shell.showAdvancedAi}
             onToggleAdvancedAi={() => shell.setShowAdvancedAi(v => !v)}
-            registryUrl={prefs.registryUrl}
-            onChangeRegistryUrl={prefs.setRegistryUrl}
             plugins={plugins}
         />
     );
@@ -100,7 +98,7 @@ function MapSlot({ m, isSinglePanel }: { m: AppModel; isSinglePanel: boolean }) 
     } = m;
     return locMap ? (
         <MapPanel
-            registryBaseUrl={prefs.registryUrl}
+            registryBaseUrl={REGISTRY_URL}
             pinRules={pinRules}
             pinCategories={pinCategories}
             unitsPerMeter={pack?.world.unitsPerMeter}

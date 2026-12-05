@@ -23,7 +23,6 @@ function daemonWithFrames(): { daemon: GameSlateDaemon; frames: ServerWsMessage[
     const daemon = new GameSlateDaemon({
         port: 0,
         webDistDir: tmp,
-        registryDir: tmp,
         localAssetsDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),

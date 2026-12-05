@@ -10,6 +10,14 @@ import { loadPlugins } from './plugin-loader.js';
  * one thing about it. */
 let seq = 0;
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+function writeRegistry(dir: string, files: Record<string, object>): void {
+    for (const [rel, body] of Object.entries(files)) {
+        const file = path.join(dir, 'registry', rel);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(body));
+    }
+}
+
 function writePlugin(
     root: string,
     opts: {
@@ -24,6 +32,8 @@ function writePlugin(
         extract?: string;
         assets?: string;
         aliases?: string[];
+        /** files under registry/, as JSON */
+        registry?: Record<string, object>;
     } = {},
 ): void {
     const id = opts.id ?? 'demo';
@@ -57,6 +67,7 @@ function writePlugin(
     };
     if (opts.extract) fs.writeFileSync(path.join(dir, 'extract.mjs'), opts.extract);
     if (opts.assets) fs.writeFileSync(path.join(dir, 'assets.js'), opts.assets);
+    writeRegistry(dir, opts.registry ?? {});
     fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
 }
 
@@ -65,6 +76,16 @@ async function load(dirs: string[]) {
     const loaded = await loadPlugins(dirs, { coreVersion: '9.9.9', log: l => lines.push(l) });
     return { loaded, lines, ids: loaded.plugins.map(p => p.manifest.id) };
 }
+
+const gameManifest = (gameId: string) => ({
+    schemaVersion: 1,
+    gameId,
+    requiresStateSchema: 2,
+    title: gameId,
+    capabilities: [],
+    locations: {},
+    items: {},
+});
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-plugins-'));
 
@@ -199,5 +220,38 @@ describe('loadPlugins', () => {
         const { ids, lines } = await load([root]);
         expect(ids).toEqual([]);
         expect(lines.join('\n')).toMatch(/after-assets steps name other-game/);
+    });
+
+    it("serves each game's registry data from the plugin that carries it", async () => {
+        const root = tmp();
+        writePlugin(root, {
+            registry: { 'games/demo-game/manifest.json': gameManifest('demo-game') },
+        });
+        const { loaded, lines } = await load([root]);
+        expect(lines).toEqual([]);
+        const dir = loaded.plugins[0]?.dir ?? '';
+        expect(loaded.registry).toEqual(new Map([['demo-game', path.join(dir, 'registry')]]));
+    });
+
+    it('refuses a plugin whose registry data fails its checks', async () => {
+        const root = tmp();
+        writePlugin(root, { registry: { 'games/demo-game/manifest.json': gameManifest('other') } });
+        const { loaded, ids, lines } = await load([root]);
+        expect(ids).toEqual([]);
+        expect(loaded.registry.size).toBe(0);
+        expect(lines.join('\n')).toMatch(/refused demo.*manifest\.json says it is other/);
+    });
+
+    it("refuses a second plugin carrying the same game, keeping the first one's data", async () => {
+        const root = tmp();
+        const registry = { 'games/demo-game/manifest.json': gameManifest('demo-game') };
+        writePlugin(root, { id: 'first', registry });
+        writePlugin(root, { id: 'second', registry });
+        const { loaded, ids, lines } = await load([root]);
+        expect(ids).toEqual(['first']);
+        expect(lines.join('\n')).toMatch(/refused second.*first already provides demo-game/);
+        expect(loaded.registry.get('demo-game')).toBe(
+            path.join(loaded.plugins[0]?.dir ?? '', 'registry'),
+        );
     });
 });

@@ -45,8 +45,6 @@ interface GlobalSettingsModalProps {
     onChangeChatOptions: (next: ChatOptions) => void;
     showAdvancedAi: boolean;
     onToggleAdvancedAi: () => void;
-    registryUrl: string;
-    onChangeRegistryUrl: (next: string) => void;
     plugins: PluginsApi;
 }
 
@@ -320,13 +318,6 @@ function AdvancedAiFields(props: GlobalSettingsModalProps) {
                         ? 'Leave blank to use server Claude account'
                         : 'Optional browser API key'
                 }
-            />
-            <input
-                className="fm-input"
-                type="text"
-                value={props.registryUrl}
-                onChange={e => props.onChangeRegistryUrl(e.currentTarget.value.trim())}
-                placeholder="/registry"
             />
         </div>
     );

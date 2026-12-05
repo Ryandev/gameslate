@@ -72,10 +72,6 @@ export function useDevicePrefs(urlToken: string | undefined) {
         STORAGE_KEYS.pairingToken,
         () => urlToken ?? localStorage.getItem(STORAGE_KEYS.pairingToken) ?? '',
     );
-    const [registryUrl, setRegistryUrl] = useSavedString(
-        STORAGE_KEYS.registryUrl,
-        () => localStorage.getItem(STORAGE_KEYS.registryUrl) ?? '/registry',
-    );
     const { refOpen, toggleRefSection } = useRefOpen();
     return {
         mapOptions,
@@ -90,8 +86,6 @@ export function useDevicePrefs(urlToken: string | undefined) {
         setLlmSettings,
         pairingToken,
         setPairingToken,
-        registryUrl,
-        setRegistryUrl,
         refOpen,
         toggleRefSection,
     };

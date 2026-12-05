@@ -42,7 +42,6 @@ function daemonWithFrames(packs: PackCatalog, port = 0) {
     const daemon = new GameSlateDaemon({
         port,
         webDistDir: tmp,
-        registryDir: tmp,
         localAssetsDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),

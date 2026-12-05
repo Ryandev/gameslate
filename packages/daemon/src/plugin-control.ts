@@ -35,8 +35,6 @@ export interface PluginControlOptions {
     /** the daemon's own entry file, which jobs run in a worker */
     entryFile: string;
     localAssetsDir: string;
-    /** the registry (community map data): each game's manifest is an input to its extraction */
-    registryDir?: string;
     /** the memory sources the switches leave on, whenever they change */
     onLiveSources: (sources: GamePlugin[]) => void;
     /** a job wrote new assets for this game: screens reload them */
@@ -60,14 +58,21 @@ export function folderInputs(dir: string, subfolders: readonly string[]): string
 
 const expandHome = (folder: string): string => path.join(os.homedir(), folder.slice(2));
 
-/** The game's registry manifest as an extraction input, when there is one: renders must line up
- * with the maps and pins the web app shows. */
+/** The game's registry manifest as an extraction input, when its plugin carries one: renders
+ * must line up with the maps and pins the web app shows. */
 export function registryInputsFor(
-    registryDir: string | undefined,
+    registry: ReadonlyMap<string, string>,
     gameId: string,
 ): Array<{ path: string; name: string }> {
-    const file = registryDir ? path.join(registryDir, 'games', gameId, 'manifest.json') : null;
-    return file && fs.existsSync(file) ? [{ path: file, name: 'registry/manifest.json' }] : [];
+    const root = registry.get(gameId);
+    return root
+        ? [
+              {
+                  path: path.join(root, 'games', gameId, 'manifest.json'),
+                  name: 'registry/manifest.json',
+              },
+          ]
+        : [];
 }
 
 /** The first folder the plugin's manifest offers for a game that exists here, with its files. */
@@ -172,7 +177,7 @@ export class PluginControl {
                 gameId,
                 code: assets.code,
                 inputRoot: dir,
-                namedInputs: registryInputsFor(this.opts.registryDir, gameId),
+                namedInputs: registryInputsFor(this.opts.loaded.registry, gameId),
                 inputs,
                 pick: 'folder',
                 outDir: path.join(this.opts.localAssetsDir, gameId),

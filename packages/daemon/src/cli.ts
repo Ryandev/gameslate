@@ -37,13 +37,6 @@ function defaultPaths() {
             path.resolve(here, '../packages/web/dist'),
             path.join(installRoot, 'web'),
         );
-    const registryDir =
-        process.env.GAMESLATE_REGISTRY_DIR ??
-        firstExisting(
-            path.resolve(here, '../../../../gameslate-registry'),
-            path.resolve(here, '../../gameslate-registry'),
-            path.join(installRoot, 'registry'),
-        );
     /* presets built with the core, then the player's own installs (later folders win) */
     const pluginDirs = [
         path.resolve(here, 'plugins'),
@@ -59,7 +52,6 @@ function defaultPaths() {
         configDir,
         ipcSocketPath: process.env.GAMESLATE_SOCK ?? path.join(runtimeDir, 'gameslate.sock'),
         webDistDir,
-        registryDir,
         localAssetsDir,
         pluginDirs,
     };
@@ -137,7 +129,7 @@ async function runExtractAssets(
         gameId: game.id,
         code: assets.code,
         ...from,
-        namedInputs: registryInputsFor(paths.registryDir, game.id),
+        namedInputs: registryInputsFor(plugins.registry, game.id),
         outDir,
     });
     return code === 0 ? runAfterAssets(plugins, game.id, outDir) : code;
@@ -158,7 +150,6 @@ function pluginControl(
         coreVersion: CORE_VERSION,
         entryFile: fileURLToPath(import.meta.url),
         localAssetsDir: paths.localAssetsDir,
-        registryDir: paths.registryDir,
         log: line => console.error(line),
         ...hooks,
     });
@@ -208,6 +199,7 @@ async function main() {
     }
 
     daemon.setPacks(new PackCatalog(plugins.packs));
+    daemon.setRegistry(plugins.registry);
     await daemon.start();
     const urls = daemon.getPairingUrls();
     console.log(`GameSlate daemon listening on port ${paths.port}`);

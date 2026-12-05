@@ -46,7 +46,6 @@ export type { DaemonLlmConfigFile } from './llm-proxy.js';
 export interface DaemonOptions {
     port: number;
     webDistDir: string;
-    registryDir: string;
     localAssetsDir?: string;
     configDir: string;
     ipcSocketPath: string;
@@ -92,6 +91,15 @@ export function loadOrCreateDaemonConfig(configDir: string): {
     }
     fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
     return { config: cfg, ipChangedFrom };
+}
+
+/** A registry file (`games/<gameId>/…`) from the plugin that carries that game, or null. Rooted
+ * at that plugin's `registry/`, so a path can't reach another plugin's files. */
+export function registryFile(registry: ReadonlyMap<string, string>, rel: string): string | null {
+    const gameId = /^games\/([^/?]+)\//.exec(rel)?.[1];
+    const root = gameId === undefined ? undefined : registry.get(gameId);
+    if (gameId === undefined || root === undefined) return null;
+    return safeStaticFile(root, rel);
 }
 
 function safeStaticFile(rootDir: string, urlPath: string): string | null {
@@ -158,6 +166,7 @@ export class GameSlateDaemon {
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private packs = new PackCatalog([]);
+    private registry: ReadonlyMap<string, string> = new Map();
     private viewsAt = 0;
     private pluginControl: PluginControl | null = null;
     private viewsTimer: NodeJS.Timeout | null = null;
@@ -187,6 +196,11 @@ export class GameSlateDaemon {
     }
 
     /** The loaded plugins' packs: served to the web app, and their views run over the live state. */
+    /** Where each game's registry data is: its plugin's `registry/` folder (plugin-loader.ts). */
+    setRegistry(registry: ReadonlyMap<string, string>): void {
+        this.registry = registry;
+    }
+
     setPacks(packs: PackCatalog): void {
         this.packs = packs;
     }
@@ -599,11 +613,11 @@ export class GameSlateDaemon {
                 pathname.slice('/local-assets/'.length),
             );
         } else if (rawUrl.startsWith('/registry/')) {
-            /* Bundled offline fallback registry (H11). */
+            /* each game's map data, from the plugin that carries it (H11) */
             this.serveFile(
                 req,
                 res,
-                safeStaticFile(this.opts.registryDir, rawUrl.slice('/registry/'.length)),
+                registryFile(this.registry, rawUrl.slice('/registry/'.length)),
                 {
                     'Cache-Control': 'no-cache',
                 },

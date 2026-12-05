@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
 
-import { parseInitialUrlConfig } from '../appConfig.js';
+import { parseInitialUrlConfig, REGISTRY_URL } from '../appConfig.js';
 import { applyCarriedSettings } from '../hostSwitch.js';
 import { useCheckNotes } from '../checkNotes.js';
 import type { CompletionContext, CompletionRequest } from '../completion.js';
@@ -62,7 +62,7 @@ function useCore() {
         hintGraph,
         localAssets,
         status: registryStatus,
-    } = useRegistryData(gameId, prefs.registryUrl, registrySyncTick);
+    } = useRegistryData(gameId, REGISTRY_URL, registrySyncTick);
     const loc = useLocationInfo(manifest, gameState, pack?.title);
     const locMap = loc.locMeta?.map;
     const pins = useMapPins(live, flashToast);

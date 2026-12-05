@@ -1473,13 +1473,13 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             {
                 port,
                 webDistDir: tmpDir,
-                registryDir: REGISTRY_DIR,
                 localAssetsDir,
                 configDir: tmpDir,
                 ipcSocketPath: path.join(tmpDir, 'gs.sock'),
             },
             token,
         );
+        daemon.setRegistry(new Map([['perfect-dark', REGISTRY_DIR]]));
 
         await daemon.start();
         try {
@@ -1756,7 +1756,6 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
         const daemon1 = new GameSlateDaemon({
             port,
             webDistDir: tmpDir,
-            registryDir: REGISTRY_DIR,
             configDir: tmpDir,
             ipcSocketPath: path.join(tmpDir, 'gs1.sock'),
         });
@@ -1782,7 +1781,6 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
         const daemon2 = new GameSlateDaemon({
             port,
             webDistDir: tmpDir,
-            registryDir: REGISTRY_DIR,
             configDir: tmpDir,
             ipcSocketPath: path.join(tmpDir, 'gs2.sock'),
         });
@@ -1959,7 +1957,6 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             {
                 port,
                 webDistDir: tmpDir,
-                registryDir: REGISTRY_DIR,
                 configDir: tmpDir,
                 ipcSocketPath: path.join(tmpDir, 'gs-llm.sock'),
             },

@@ -22,7 +22,6 @@ describe('host routes on a running daemon', () => {
         {
             port,
             webDistDir: tmp,
-            registryDir: tmp,
             configDir: tmp,
             ipcSocketPath: path.join(tmp, 's.sock'),
         },

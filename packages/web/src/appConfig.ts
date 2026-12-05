@@ -58,6 +58,9 @@ export type AskCompanion = (promptText: string, opts?: AskOptions) => Promise<vo
 
 export type WaypointAction = Extract<ReplyAction, { kind: 'waypoint' }>;
 
+/** Where the daemon serves each game's registry data, from the plugin that carries it. */
+export const REGISTRY_URL = '/registry';
+
 export const PANEL_ORDER: PanelId[] = ['map', 'inventory', 'missions', 'reference', 'chat'];
 
 export const STORAGE_KEYS = {
@@ -69,7 +72,6 @@ export const STORAGE_KEYS = {
     missionsOptions: 'gameslate.missionsOptions',
     chatOptions: 'gameslate.chatOptions',
     llmSettings: 'gameslate.llmSettings',
-    registryUrl: 'gameslate.registryUrl',
     lastGameId: 'gameslate.lastGameId',
     lastState: 'gameslate.lastState',
     completedPins: 'gameslate.completedPins',

@@ -6,7 +6,7 @@ import { PluginManifestSchema } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { folderInputs, PluginControl } from './plugin-control.js';
+import { folderInputs, PluginControl, registryInputsFor } from './plugin-control.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginSettings } from './plugin-settings.js';
 
@@ -50,6 +50,7 @@ function loaded(after?: () => Promise<void>): LoadedPlugins {
         packs: [],
         sources: [source('g')],
         assets: new Map([['g', { pluginId: 'demo', code: '' }]]),
+        registry: new Map([['g', '/plugins/demo/registry']]),
         afterAssets: new Map(after ? [['g', after]] : []),
     };
 }
@@ -148,6 +149,36 @@ describe('PluginControl', () => {
 });
 
 describe('PluginControl jobs', () => {
+    it("hands the job its game's registry manifest, from the plugin that carries it", () => {
+        fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
+        const named: unknown[] = [];
+        const c = new PluginControl({
+            loaded: loaded(),
+            settings: new PluginSettings(path.join(home, '.config')),
+            coreVersion: '2.0.0',
+            entryFile: '/not-run-by-these-tests',
+            localAssetsDir: path.join(home, 'local-assets'),
+            onLiveSources: () => {},
+            onAssetsUpdated: () => {},
+            log: () => {},
+            startAssetJob: (_entry, job) => {
+                named.push(job.namedInputs);
+                return { done: new Promise(() => {}), cancel: () => {} };
+            },
+        });
+        c.setFeature('demo', 'assets', true);
+        expect(c.startJob('g', '~/games/g')).toBeNull();
+        expect(named).toEqual([
+            [
+                {
+                    path: '/plugins/demo/registry/games/g/manifest.json',
+                    name: 'registry/manifest.json',
+                },
+            ],
+        ]);
+        expect(registryInputsFor(new Map(), 'g')).toEqual([]);
+    });
+
     it('tracks the assets being built right now, across builder threads', () => {
         fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
         const c = new PluginControl({

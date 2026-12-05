@@ -22,7 +22,6 @@ const CARRIED_KEYS = [
     STORAGE_KEYS.missionsOptions,
     STORAGE_KEYS.chatOptions,
     STORAGE_KEYS.llmSettings,
-    STORAGE_KEYS.registryUrl,
 ] as const;
 
 /* A name that doesn't resolve can hang until the browser gives up; this is the player's wait. */

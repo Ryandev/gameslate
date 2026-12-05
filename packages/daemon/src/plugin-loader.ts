@@ -7,6 +7,7 @@ import {
     inspectPlugin,
     loadQuickJs,
     readPluginManifest,
+    REGISTRY_DIR,
     type InspectedPlugin,
 } from '@gameslate/sdk/host';
 import type { AfterAssetsContext, GamePlugin, PluginExtractModule } from '@gameslate/sources';
@@ -30,6 +31,8 @@ export interface LoadedPlugins {
     sources: GamePlugin[];
     /** each game's asset code (assets.js) and the plugin it's from, for extraction jobs */
     assets: Map<string, { pluginId: string; code: string }>;
+    /** each game's registry data: the `registry/` folder of the plugin that carries it */
+    registry: Map<string, string>;
     /** each game's after-assets step (a plugin's extract module) */
     afterAssets: Map<string, (ctx: AfterAssetsContext) => Promise<void>>;
 }
@@ -119,6 +122,7 @@ export async function loadPlugins(
         packs: [],
         sources: [],
         assets: new Map(),
+        registry: new Map(),
         afterAssets: new Map(),
     };
     const candidates = discover(dirs, opts.log);
@@ -143,6 +147,9 @@ export async function loadPlugins(
         for (const game of assets?.games ?? []) {
             if (assets) out.assets.set(game, { pluginId: manifest.id, code: assets.code });
         }
+        /* one plugin per game (claimProblem refuses a second), so one registry folder per game */
+        for (const game of loaded.inspected.registryGames)
+            out.registry.set(game, path.join(candidate.dir, REGISTRY_DIR));
         for (const [game, step] of loaded.extract?.afterAssets ?? [])
             out.afterAssets.set(game, step);
     }
