@@ -812,6 +812,17 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **A place that covers several maps can't get a drawing.** DK64's live reader groups 95
   unnamed maps as a world's "elsewhere"; plan for one place per map when a game has unnamed
   maps.
+- **A place name is a stated fact: two written sources, or the id.** Name a map only as far as
+  two written sources agree (decomp code or tables, a survey note, a recorded live run), cite both
+  beside the name, and otherwise name it by id ("map 0x38") while the live read supplies context.
+  Uncited player knowledge isn't a source: 33 of 44 names in DK64's first pass didn't survive
+  this. Slug unnamed places by id alone (`map-0c`), so a later name or ruling never changes a
+  slug; and a decomp's `.data` tables copied from the ROM (DK64's map → world table) are the
+  publisher's data, read live, not committed (DK64 review, 2026-12-05).
+- **A counter declared only for `describeState` also reaches the AI.** Shared code puts every
+  declared counter the state carries into LIVE_STATE (`readableCountersFor`): DK64's world counter
+  told the model the main menu was "a shop". Send such a counter only where its value means
+  something to the model, and throw in `describeState` where it must be present.
 - **Keep exploration tests out of a shared tree.** A `*.scratch.test.ts` broke another agent's
   check: explore from the scratchpad.
 - **Mirror modes: draw the course as built.** `roomId` means a room to shared code (layer
