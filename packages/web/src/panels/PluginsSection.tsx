@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import type { JobStatus, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
+import { AddPlugin, InstalledControls } from './PluginInstall.js';
 
 /*
  * The cog's Plugins section: one collapsible block per installed plugin, with its feature switches
- * and, for games it can build maps for, the folders found on the PC and the running job.
+ * and, for games it can build maps for, the folders found on the PC and the running job. Plugins
+ * added by URL show their source, updates and removal; presets can be hidden (PluginInstall.tsx).
  */
 
 const FINISHED_LABEL = { done: 'Done', failed: 'Failed', cancelled: 'Cancelled' } as const;
@@ -101,8 +103,13 @@ function GameMaps(props: {
     );
 }
 
-function PluginBlock(props: { plugin: PluginView; job: JobStatus | null; api: PluginsApi }) {
-    const { plugin, job, api } = props;
+function PluginBlock(props: {
+    plugin: PluginView;
+    job: JobStatus | null;
+    api: PluginsApi;
+    installError: string | null;
+}) {
+    const { plugin, job, api, installError } = props;
     const { live, assets } = plugin.features;
     /* opens when one of its games starts a job; only the player closes it (the result stays) */
     const [open, setOpen] = useState(false);
@@ -120,6 +127,7 @@ function PluginBlock(props: { plugin: PluginView; job: JobStatus | null; api: Pl
                 <span className="plugin-version">
                     {plugin.version}
                     {plugin.untested ? ' · not tested with this version' : ''}
+                    {plugin.installed?.update ? ' · update available' : ''}
                 </span>
             </summary>
             <div className="plugin-body">
@@ -143,6 +151,18 @@ function PluginBlock(props: { plugin: PluginView; job: JobStatus | null; api: Pl
                 {games.map(game => (
                     <GameMaps key={game.id} game={game} job={job} api={api} />
                 ))}
+                {/* with the install record damaged, whether this is a preset is unknown */}
+                {installError ? null : plugin.installed ? (
+                    <InstalledControls id={plugin.id} info={plugin.installed} api={api} />
+                ) : (
+                    <button
+                        type="button"
+                        className="text-link-btn"
+                        onClick={() => void api.setHidden(plugin.id, true)}
+                    >
+                        Hide (built in)
+                    </button>
+                )}
             </div>
         </details>
     );
@@ -158,9 +178,31 @@ export function PluginsSection(props: { api: PluginsApi }) {
             {error && <p className="plugin-job-note is-error">{error}</p>}
             {!data && !error && <p className="plugin-job-note">Loading…</p>}
             {data?.plugins.length === 0 && <p className="plugin-job-note">No plugins installed.</p>}
+            {data?.installError && <p className="plugin-job-note is-error">{data.installError}</p>}
             {data?.plugins.map(p => (
-                <PluginBlock key={p.id} plugin={p} job={data.job} api={props.api} />
+                <PluginBlock
+                    key={p.id}
+                    plugin={p}
+                    job={data.job}
+                    api={props.api}
+                    installError={data.installError}
+                />
             ))}
+            {data?.hidden.map(h => (
+                <div key={h.id} className="plugin-job-line">
+                    <span className="plugin-job-note">
+                        Hidden: {h.name} {h.version}
+                    </span>
+                    <button
+                        type="button"
+                        className="text-link-btn"
+                        onClick={() => void props.api.setHidden(h.id, false)}
+                    >
+                        Show
+                    </button>
+                </div>
+            ))}
+            {data && !data.installError && <AddPlugin api={props.api} />}
         </div>
     );
 }

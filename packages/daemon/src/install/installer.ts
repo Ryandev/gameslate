@@ -1,0 +1,402 @@
+import path from 'node:path';
+import createDebug from 'debug';
+import {
+    addedPermissions,
+    compareVersions,
+    pluginPermissions,
+    type InstalledInfo,
+    type PluginManifest,
+    type PluginPreview,
+} from '@gameslate/sdk';
+import { claimProblem } from '../plugin-loader.js';
+import {
+    downloadBundle,
+    fetchPluginSource,
+    sha256Of,
+    zipManifest,
+    zipMismatch,
+    type FetchFn,
+} from './fetch-plugin.js';
+import {
+    readInstallState,
+    writeInstallState,
+    type InstalledPlugin,
+    type InstallState,
+} from './install-state.js';
+import {
+    currentDir,
+    PLUGINS_SUBDIR,
+    removeFolders,
+    swapIn,
+    swapWithKept,
+    undoSwapIn,
+    unpackToStaging,
+} from './install-files.js';
+import { readZip } from './zip.js';
+
+/*
+ * Plugins the player adds by URL (docs/plugin-architecture.md, "Hosting on GitHub"). Layout under
+ * the install folder (`root`):
+ *   plugins/<id>/    the version in use: a plugin folder the loader reads after the presets
+ *   previous/<id>/   the version before the last update, kept for a rollback
+ *   staging/         a zip unpacks here, is checked, then renamed into plugins/
+ *   installed.json   sources, accepted versions and permissions, pending updates (install-state.ts)
+ * (the folder moves are install-files.ts). Updates: each manifest URL is re-read about hourly and
+ * when the cog opens. A newer version that asks for no new permissions installs itself once none
+ * of its games is running (when its auto-update switch is on); one that asks for more waits for
+ * the player's confirmation of exactly that version. A version that failed to install isn't tried
+ * again by itself. A new version that doesn't load is undone. Operations run one at a time.
+ */
+
+const log = createDebug('gameslate:install');
+
+export { PLUGINS_SUBDIR } from './install-files.js';
+
+export interface InstallerOptions {
+    /** the install folder (layout above) */
+    root: string;
+    fetch: FetchFn;
+    now: () => number;
+    /** the checks the loader runs on a plugin folder: why it can't load, or null */
+    inspect: (dir: string, manifest: PluginManifest) => string | null;
+    /** the plugins loaded now */
+    loaded: () => ReadonlyArray<{ manifest: PluginManifest; dir: string }>;
+    /** whether one of these games is running */
+    isRunning: (gameIds: readonly string[]) => boolean;
+    /** reloads the plugin folders after a change */
+    reload: () => Promise<void>;
+}
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export class PluginInstaller {
+    private state: InstallState = { plugins: {}, hidden: [] };
+    /** why the saved state couldn't be read: every change is refused until it's fixed */
+    readonly damaged: string | null = null;
+    private queue: Promise<unknown> = Promise.resolve();
+
+    constructor(private readonly opts: InstallerOptions) {
+        try {
+            this.state = readInstallState(opts.root);
+        } catch (e) {
+            this.damaged = errorText(e);
+            log('install state unreadable: %s', this.damaged);
+        }
+    }
+
+    /** The folder the loader reads installed plugins from. */
+    get pluginsDir(): string {
+        return path.join(this.opts.root, PLUGINS_SUBDIR);
+    }
+
+    hiddenIds(): ReadonlySet<string> {
+        return new Set(this.state.hidden);
+    }
+
+    private isInstalledDir(dir: string): boolean {
+        return path.dirname(path.resolve(dir)) === path.resolve(this.pluginsDir);
+    }
+
+    /** What the cog shows for a loaded plugin: null for a preset (loaded from another folder). */
+    info(id: string, dir: string): InstalledInfo | null {
+        const entry = this.state.plugins[id];
+        if (!entry || !this.isInstalledDir(dir)) return null;
+        const pending = entry.pending;
+        const automatic = this.installsItself(entry);
+        return {
+            url: entry.url,
+            updates: entry.kind === 'manifest',
+            autoUpdate: entry.autoUpdate,
+            previous: entry.previous?.version ?? null,
+            update: pending
+                ? {
+                      version: pending.manifest.version,
+                      sha256: pending.manifest.bundle?.sha256 ?? '',
+                      wants: pending.wants,
+                      automatic,
+                      waitingForGame: automatic && this.opts.isRunning(this.gamesOf(id, entry)),
+                  }
+                : null,
+            checkError: entry.checkError,
+        };
+    }
+
+    /* the games of the version in use and of the pending one: either may be running */
+    private gamesOf(id: string, entry: InstalledPlugin): string[] {
+        const loaded = this.opts.loaded().find(p => p.manifest.id === id)?.manifest.games ?? [];
+        const pending = entry.pending?.manifest.games ?? [];
+        return [...loaded, ...pending].map(g => g.id);
+    }
+
+    /** What `url` holds, for the player to confirm. Nothing is installed. */
+    preview(url: string): Promise<PluginPreview> {
+        return this.serial(async () => {
+            const fetched = await fetchPluginSource(this.opts.fetch, url);
+            const { manifest } = fetched;
+            const here = this.opts.loaded().find(p => p.manifest.id === manifest.id);
+            return {
+                url: fetched.url,
+                kind: fetched.kind,
+                id: manifest.id,
+                name: manifest.name,
+                version: manifest.version,
+                games: manifest.games.map(g => ({ id: g.id, title: g.title })),
+                permissions: pluginPermissions(manifest),
+                sha256: fetched.kind === 'manifest' ? fetched.bundle.sha256 : fetched.sha256,
+                checksum: fetched.kind === 'manifest' ? 'manifest' : fetched.checksum,
+                replaces: here
+                    ? {
+                          version: here.manifest.version,
+                          preset: this.info(here.manifest.id, here.dir) === null,
+                      }
+                    : null,
+            };
+        });
+    }
+
+    /** Installs what `url` holds, provided its zip is still the one the player confirmed. */
+    install(url: string, sha256: string): Promise<void> {
+        return this.serial(async () => {
+            const fetched = await fetchPluginSource(this.opts.fetch, url);
+            const confirmed = fetched.kind === 'manifest' ? fetched.bundle.sha256 : fetched.sha256;
+            if (confirmed !== sha256)
+                throw new Error('the plugin changed since you looked at it: look it up again');
+            const zip =
+                fetched.kind === 'manifest'
+                    ? await downloadBundle(this.opts.fetch, fetched.bundle)
+                    : fetched.zip;
+            const previous = this.state.plugins[fetched.manifest.id];
+            await this.activate(zip, fetched.kind === 'manifest' ? fetched.manifest : null, {
+                url: fetched.url,
+                kind: fetched.kind,
+                autoUpdate: previous?.autoUpdate ?? true,
+            });
+        });
+    }
+
+    /** Installs the pending update the player saw (its zip's sha256): refused if another
+     * version has been found since, whose permissions they haven't seen. */
+    update(id: string, sha256: string): Promise<void> {
+        return this.serial(async () => {
+            if (this.entry(id).pending?.manifest.bundle?.sha256 !== sha256)
+                throw new Error(`${id}'s update changed since you looked at it: look again`);
+            await this.applyPending(id);
+        });
+    }
+
+    /** Swaps the version in use with the one kept for a rollback. */
+    rollback(id: string): Promise<void> {
+        return this.serial(async () => {
+            const entry = this.entry(id);
+            if (!entry.previous) throw new Error(`${id} has no earlier version kept`);
+            swapWithKept(this.opts.root, id);
+            const { version, sha256, permissions } = entry;
+            this.save(id, {
+                ...entry,
+                ...entry.previous,
+                previous: { version, sha256, permissions },
+                skipVersion: version,
+                pending: null,
+            });
+            log('%s rolled back from %s to %s', id, version, entry.previous.version);
+            await this.opts.reload();
+        });
+    }
+
+    /** Deletes an installed plugin and the version kept for it. */
+    remove(id: string): Promise<void> {
+        return this.serial(async () => {
+            this.entry(id);
+            removeFolders(this.opts.root, id);
+            const { [id]: _removed, ...rest } = this.state.plugins;
+            this.write({ ...this.state, plugins: rest });
+            await this.opts.reload();
+        });
+    }
+
+    /** Hides a loaded preset (it isn't loaded any more) or shows a hidden one again. */
+    setHidden(id: string, hidden: boolean): Promise<void> {
+        return this.serial(async () => {
+            const preset = this.opts
+                .loaded()
+                .some(p => p.manifest.id === id && !this.isInstalledDir(p.dir));
+            if (hidden && !preset) throw new Error(`${id} isn't a built-in plugin in use`);
+            if (!hidden && !this.state.hidden.includes(id)) throw new Error(`${id} isn't hidden`);
+            const others = this.state.hidden.filter(h => h !== id);
+            this.write({ ...this.state, hidden: hidden ? [...others, id] : others });
+            await this.opts.reload();
+        });
+    }
+
+    setAutoUpdate(id: string, on: boolean): Promise<void> {
+        return this.serial(async () => {
+            this.save(id, { ...this.entry(id), autoUpdate: on });
+            if (on) await this.applyWaiting();
+        });
+    }
+
+    /** Re-reads every manifest URL, then installs the updates that may install themselves. */
+    checkForUpdates(): Promise<void> {
+        return this.serial(async () => {
+            for (const [id, entry] of Object.entries(this.state.plugins)) {
+                if (entry.kind === 'manifest') await this.check(id, entry);
+            }
+            await this.applyWaiting();
+        });
+    }
+
+    /** Installs the pending updates that may install themselves and whose games aren't running. */
+    applyWaitingUpdates(): Promise<void> {
+        return this.serial(() => this.applyWaiting());
+    }
+
+    private async applyWaiting(): Promise<void> {
+        for (const [id, entry] of Object.entries(this.state.plugins)) {
+            if (!this.installsItself(entry)) continue;
+            if (this.opts.isRunning(this.gamesOf(id, entry))) continue;
+            await this.applyPending(id).catch((e: unknown) => {
+                /* shown in the cog; not retried by itself until another version is published */
+                this.save(id, {
+                    ...this.entry(id),
+                    failedSha256: entry.pending?.manifest.bundle?.sha256 ?? null,
+                    checkError: `the update failed: ${errorText(e)}`,
+                });
+            });
+        }
+    }
+
+    private installsItself(entry: InstalledPlugin): boolean {
+        const pending = entry.pending;
+        return (
+            entry.autoUpdate &&
+            pending !== null &&
+            pending.wants.length === 0 &&
+            pending.manifest.version !== entry.skipVersion &&
+            pending.manifest.bundle?.sha256 !== entry.failedSha256
+        );
+    }
+
+    private async check(id: string, entry: InstalledPlugin): Promise<void> {
+        try {
+            const fetched = await fetchPluginSource(this.opts.fetch, entry.url);
+            if (fetched.kind !== 'manifest') throw new Error(`${entry.url} now serves a zip`);
+            const { manifest } = fetched;
+            if (manifest.id !== id) throw new Error(`${entry.url} now serves ${manifest.id}`);
+            const newer = compareVersions(manifest.version, entry.version) > 0;
+            const wants = addedPermissions(entry.permissions, pluginPermissions(manifest));
+            const failed = entry.failedSha256 === fetched.bundle.sha256;
+            this.save(id, {
+                ...entry,
+                pending: newer ? { manifest, bundleUrl: fetched.bundle.url, wants } : null,
+                checkError: failed ? entry.checkError : null,
+            });
+        } catch (e) {
+            log('update check for %s failed: %s', id, errorText(e));
+            this.save(id, { ...entry, checkError: errorText(e) });
+        }
+    }
+
+    private async applyPending(id: string): Promise<void> {
+        const entry = this.entry(id);
+        const pending = entry.pending;
+        if (!pending) throw new Error(`${id} has no update waiting`);
+        if (!pending.manifest.bundle) throw new Error(`${id}'s update names no zip`);
+        const zip = await downloadBundle(this.opts.fetch, {
+            url: pending.bundleUrl,
+            sha256: pending.manifest.bundle.sha256,
+        });
+        await this.activate(zip, pending.manifest, entry);
+    }
+
+    /** Checks a zip and makes it the version in use, keeping the one it replaces; undone when
+     * the reloaded core doesn't load it. */
+    private async activate(
+        zip: Buffer,
+        published: PluginManifest | null,
+        source: Pick<InstalledPlugin, 'url' | 'kind' | 'autoUpdate'>,
+    ): Promise<void> {
+        const files = readZip(zip);
+        const manifest = zipManifest(files);
+        const mismatch = published ? zipMismatch(published, manifest) : null;
+        if (mismatch) throw new Error(mismatch);
+        const others = this.opts.loaded().filter(p => p.manifest.id !== manifest.id);
+        const claimed = claimProblem(manifest, others);
+        if (claimed) throw new Error(claimed);
+        const staged = unpackToStaging(this.opts.root, files, manifest.id);
+        const before = this.state;
+        const was = before.plugins[manifest.id];
+        let kept: boolean;
+        try {
+            const problem = this.opts.inspect(staged.dir, manifest);
+            if (problem)
+                throw new Error(`${manifest.id} ${manifest.version} can't load: ${problem}`);
+            kept = swapIn(this.opts.root, staged.dir, manifest.id, was !== undefined);
+        } finally {
+            staged.cleanup();
+        }
+        this.save(manifest.id, {
+            ...source,
+            version: manifest.version,
+            sha256: sha256Of(zip),
+            permissions: pluginPermissions(manifest),
+            installedAt: this.opts.now(),
+            previous:
+                kept && was
+                    ? { version: was.version, sha256: was.sha256, permissions: was.permissions }
+                    : null,
+            skipVersion: null,
+            failedSha256: null,
+            pending: null,
+            checkError: null,
+        });
+        await this.opts.reload();
+        if (this.loadedHere(manifest)) {
+            log('installed %s %s from %s', manifest.id, manifest.version, source.url);
+            return;
+        }
+        undoSwapIn(this.opts.root, manifest.id, kept);
+        this.write(before);
+        await this.opts.reload();
+        throw new Error(
+            `${manifest.id} ${manifest.version} didn't load (the daemon's log says why)`,
+        );
+    }
+
+    /** Whether this version of the plugin is loaded from the install folder. */
+    private loadedHere(manifest: PluginManifest): boolean {
+        return this.opts
+            .loaded()
+            .some(
+                p =>
+                    p.manifest.id === manifest.id &&
+                    p.manifest.version === manifest.version &&
+                    path.resolve(p.dir) === path.resolve(currentDir(this.opts.root, manifest.id)),
+            );
+    }
+
+    private entry(id: string): InstalledPlugin {
+        const entry = this.state.plugins[id];
+        if (!entry) throw new Error(`${id} wasn't added by URL`);
+        return entry;
+    }
+
+    private save(id: string, entry: InstalledPlugin): void {
+        this.write({ ...this.state, plugins: { ...this.state.plugins, [id]: entry } });
+    }
+
+    private write(state: InstallState): void {
+        writeInstallState(this.opts.root, state);
+        this.state = state;
+    }
+
+    /** Runs `op` after every earlier one; refuses all of them while the saved state is damaged. */
+    private serial<T>(op: () => Promise<T>): Promise<T> {
+        const damaged = this.damaged;
+        const run = this.queue.then(() => {
+            if (damaged) throw new Error(`plugin installs are off: ${damaged}`);
+            return op();
+        });
+        this.queue = run.catch(() => undefined);
+        return run;
+    }
+}

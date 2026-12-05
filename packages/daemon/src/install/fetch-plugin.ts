@@ -1,0 +1,197 @@
+import { createHash } from 'node:crypto';
+import { PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { readZip, topFolder, type ZipFile } from './zip.js';
+
+/*
+ * Fetches what a player pasted under the cog's "Add plugin": a published manifest (preferred: it
+ * names the zip and its sha256, and is checked for updates) or a plain zip (validated the same
+ * way, its `.zip.sha256` used when one sits beside it). Everything fetched is untrusted: sizes are
+ * capped, the manifest is parsed with the sdk's schema, and the zip is refused unless its hash
+ * matches and its own manifest is the published one.
+ */
+
+export type FetchFn = (url: string) => Promise<Response>;
+
+const MANIFEST_MAX_BYTES = 256 * 1024;
+export const BUNDLE_MAX_BYTES = 64 * 1024 * 1024;
+const SIDECAR_MAX_BYTES = 1024;
+const HTTP_NOT_FOUND = 404;
+const ZIP_MAGIC = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+
+export const sha256Of = (data: Buffer): string => createHash('sha256').update(data).digest('hex');
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** `raw` (resolved against `base` when relative) as an https URL; throws for any other scheme. */
+export function httpsUrl(raw: string, base?: string): string {
+    let url: URL;
+    try {
+        url = base ? new URL(raw, base) : new URL(raw);
+    } catch {
+        throw new Error(`not a URL: ${raw}`);
+    }
+    if (url.protocol !== 'https:') throw new Error(`only https URLs are fetched, not ${url.href}`);
+    return url.href;
+}
+
+/** The response body, refusing more than `maxBytes` (counted as it arrives). */
+async function readCapped(resp: Response, maxBytes: number, what: string): Promise<Buffer> {
+    if (Number(resp.headers.get('content-length') ?? 0) > maxBytes)
+        throw new Error(`${what} is larger than ${maxBytes} bytes`);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    const reader = resp.body?.getReader();
+    if (!reader) return Buffer.alloc(0);
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        if (size > maxBytes) {
+            await reader.cancel();
+            throw new Error(`${what} is larger than ${maxBytes} bytes`);
+        }
+        chunks.push(value);
+    }
+    return Buffer.concat(chunks);
+}
+
+/** Downloads `url`; refused if redirects ended anywhere but https. */
+async function download(
+    fetchFn: FetchFn,
+    url: string,
+    maxBytes: number,
+    what: string,
+): Promise<{ body: Buffer }> {
+    const resp = await fetchFn(url).catch((e: unknown) => {
+        throw new Error(`couldn't fetch ${what} (${message(e)})`);
+    });
+    if (!resp.ok) throw new Error(`${what}: HTTP ${resp.status}`);
+    if (resp.url) httpsUrl(resp.url);
+    return { body: await readCapped(resp, maxBytes, what) };
+}
+
+export function parseManifest(raw: unknown, what: string): PluginManifest {
+    const parsed = PluginManifestSchema.safeParse(raw);
+    if (parsed.success) return parsed.data;
+    const issues = parsed.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ');
+    throw new Error(`${what} isn't a valid plugin manifest: ${issues}`);
+}
+
+/** The manifest inside a release zip (`<id>/manifest.json`), checked against its folder name. */
+export function zipManifest(files: readonly ZipFile[]): PluginManifest {
+    const top = topFolder(files);
+    const file = files.find(f => f.name === `${top}/manifest.json`);
+    if (!file) throw new Error(`the zip has no ${top}/manifest.json`);
+    let raw: unknown;
+    try {
+        raw = JSON.parse(file.data.toString('utf8'));
+    } catch (e) {
+        throw new Error(`the zip's manifest.json isn't JSON (${message(e)})`);
+    }
+    const manifest = parseManifest(raw, "the zip's manifest.json");
+    if (manifest.id !== top) throw new Error(`the zip's folder ${top} holds plugin ${manifest.id}`);
+    if (manifest.bundle) throw new Error("the zip's own manifest names a bundle");
+    return manifest;
+}
+
+/** Why the zip's own manifest isn't the published one (minus `bundle`), or null: the player
+ * confirmed the published one, so the zip may not ask for anything else. */
+export function zipMismatch(published: PluginManifest, inner: PluginManifest): string | null {
+    if (inner.id !== published.id || inner.version !== published.version)
+        return `the zip holds ${inner.id} ${inner.version}, the manifest says ${published.id} ${published.version}`;
+    const { bundle: _bundle, ...rest } = published;
+    return JSON.stringify(rest) === JSON.stringify(inner)
+        ? null
+        : "the zip's manifest differs from the published one";
+}
+
+export type Fetched =
+    | {
+          kind: 'manifest';
+          url: string;
+          /** the published manifest (with `bundle`) */
+          manifest: PluginManifest;
+          /** the zip's absolute URL and sha256 */
+          bundle: { url: string; sha256: string };
+      }
+    | {
+          kind: 'zip';
+          url: string;
+          /** the zip's own manifest */
+          manifest: PluginManifest;
+          zip: Buffer;
+          sha256: string;
+          checksum: 'sidecar' | 'none';
+      };
+
+/** The `.zip.sha256` beside a zip URL: its hash, or null when there is none (a 404). */
+async function sidecarHash(fetchFn: FetchFn, zipUrl: string): Promise<string | null> {
+    const url = `${zipUrl}.sha256`;
+    const resp = await fetchFn(url).catch((e: unknown) => {
+        throw new Error(`couldn't fetch ${url} (${message(e)})`);
+    });
+    if (resp.status === HTTP_NOT_FOUND) return null;
+    if (!resp.ok) throw new Error(`${url}: HTTP ${resp.status}`);
+    const text = (await readCapped(resp, SIDECAR_MAX_BYTES, url)).toString('utf8');
+    const hash = /^([0-9a-fA-F]{64})(\s|$)/.exec(text.trim())?.[1];
+    if (!hash) throw new Error(`${url} doesn't start with a sha256`);
+    return hash.toLowerCase();
+}
+
+/** What the URL holds: a published manifest naming its zip, or a zip (downloaded, its own
+ * manifest read). Throws, with the reason, for anything else. */
+export async function fetchPluginSource(fetchFn: FetchFn, rawUrl: string): Promise<Fetched> {
+    const url = httpsUrl(rawUrl.trim());
+    const { body } = await download(fetchFn, url, BUNDLE_MAX_BYTES, url);
+    if (body.subarray(0, ZIP_MAGIC.length).equals(ZIP_MAGIC)) {
+        const sha256 = sha256Of(body);
+        const published = await sidecarHash(fetchFn, url);
+        if (published && published !== sha256)
+            throw new Error(`the zip's sha256 is ${sha256}, its .sha256 file says ${published}`);
+        const manifest = zipManifest(readZip(body));
+        return {
+            kind: 'zip',
+            url,
+            manifest,
+            zip: body,
+            sha256,
+            checksum: published ? 'sidecar' : 'none',
+        };
+    }
+    if (body.length > MANIFEST_MAX_BYTES) throw new Error(`${url} is neither a zip nor a manifest`);
+    let raw: unknown;
+    try {
+        raw = JSON.parse(body.toString('utf8'));
+    } catch {
+        throw new Error(`${url} is neither a zip nor a plugin manifest`);
+    }
+    const manifest = parseManifest(raw, url);
+    if (!manifest.bundle)
+        throw new Error(
+            `${url} names no bundle: use the release's published manifest.json, or the zip's own URL`,
+        );
+    return {
+        kind: 'manifest',
+        url,
+        manifest,
+        bundle: {
+            /* against the URL given, not where redirects ended: GitHub sends a release asset on
+             * to a signed CDN URL, beside which the zip isn't. `latest/download/<zip>` and a
+             * pinned release's `download/vX/<zip>` both reach the zip; its hash pins it either way */
+            url: httpsUrl(manifest.bundle.url, url),
+            sha256: manifest.bundle.sha256,
+        },
+    };
+}
+
+/** Downloads a published manifest's zip; refused unless its sha256 is the manifest's. */
+export async function downloadBundle(
+    fetchFn: FetchFn,
+    bundle: { url: string; sha256: string },
+): Promise<Buffer> {
+    const { body } = await download(fetchFn, bundle.url, BUNDLE_MAX_BYTES, bundle.url);
+    const actual = sha256Of(body);
+    if (actual !== bundle.sha256)
+        throw new Error(`the zip's sha256 is ${actual}, the manifest says ${bundle.sha256}`);
+    return body;
+}

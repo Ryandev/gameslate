@@ -1,0 +1,86 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { insideFolder, type ZipFile } from './zip.js';
+
+/*
+ * The folder moves behind installs, updates and rollbacks (layout in installer.ts). Each move that
+ * can fail part-way puts back what it moved, so the version in use is never left in staging.
+ */
+
+export const PLUGINS_SUBDIR = 'plugins';
+const PREVIOUS_SUBDIR = 'previous';
+const STAGING_SUBDIR = 'staging';
+
+export const currentDir = (root: string, id: string) => path.join(root, PLUGINS_SUBDIR, id);
+export const keptDir = (root: string, id: string) => path.join(root, PREVIOUS_SUBDIR, id);
+
+/** Unpacks a release's files into a fresh staging folder; returns the plugin's folder in it and
+ * a cleanup that removes the staging folder. A failed unpack leaves nothing behind. */
+export function unpackToStaging(
+    root: string,
+    files: readonly ZipFile[],
+    id: string,
+): { dir: string; cleanup: () => void } {
+    const stagingRoot = path.join(root, STAGING_SUBDIR);
+    fs.mkdirSync(stagingRoot, { recursive: true });
+    const staging = fs.mkdtempSync(path.join(stagingRoot, `${id}-`));
+    const cleanup = () => fs.rmSync(staging, { recursive: true, force: true });
+    try {
+        for (const file of files) {
+            const target = insideFolder(staging, file.name);
+            fs.mkdirSync(path.dirname(target), { recursive: true });
+            fs.writeFileSync(target, file.data, { mode: 0o644, flag: 'wx' });
+        }
+    } catch (e) {
+        cleanup();
+        throw e;
+    }
+    return { dir: path.join(staging, id), cleanup };
+}
+
+/** Makes `staged` the version in use. With `keep`, the version it replaces moves to the kept
+ * folder (replacing an older one); returns whether one was kept. */
+export function swapIn(root: string, staged: string, id: string, keep: boolean): boolean {
+    const current = currentDir(root, id);
+    const kept = keptDir(root, id);
+    const keeping = keep && fs.existsSync(current);
+    if (keeping) {
+        fs.rmSync(kept, { recursive: true, force: true });
+        fs.mkdirSync(path.dirname(kept), { recursive: true });
+        fs.renameSync(current, kept);
+    } else fs.rmSync(current, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(current), { recursive: true });
+    fs.renameSync(staged, current);
+    return keeping;
+}
+
+/** Undoes `swapIn` after the new version failed to load: the kept version is in use again. */
+export function undoSwapIn(root: string, id: string, kept: boolean): void {
+    fs.rmSync(currentDir(root, id), { recursive: true, force: true });
+    if (kept) fs.renameSync(keptDir(root, id), currentDir(root, id));
+}
+
+/** Swaps the version in use with the kept one; refuses when either folder is missing. */
+export function swapWithKept(root: string, id: string): void {
+    const current = currentDir(root, id);
+    const kept = keptDir(root, id);
+    if (!fs.existsSync(current) || !fs.existsSync(kept))
+        throw new Error(`${id}: the version in use or the kept one is missing on disk`);
+    const swap = path.join(root, STAGING_SUBDIR, `${id}-swap`);
+    fs.mkdirSync(path.dirname(swap), { recursive: true });
+    fs.rmSync(swap, { recursive: true, force: true });
+    fs.renameSync(current, swap);
+    try {
+        fs.renameSync(kept, current);
+    } catch (e) {
+        fs.renameSync(swap, current);
+        throw e;
+    }
+    fs.renameSync(swap, kept);
+}
+
+/** Deletes a plugin's folders: the version in use and the kept one. */
+export function removeFolders(root: string, id: string): void {
+    fs.rmSync(currentDir(root, id), { recursive: true, force: true });
+    fs.rmSync(keptDir(root, id), { recursive: true, force: true });
+}

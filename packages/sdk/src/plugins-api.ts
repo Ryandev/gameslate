@@ -1,11 +1,42 @@
 import { z } from 'zod';
+import { PluginPermissionSchema } from './plugin-permissions.js';
 
 /*
  * The daemon's plugin API for the cog (GET /api/plugins and the switch and job endpoints): what's
- * installed, each plugin's feature switches, and the extraction job, if any.
+ * installed, each plugin's feature switches, and the extraction job, if any; and plugins added by
+ * URL (preview, install, updates, rollback, remove).
  */
 
 const Feature = z.object({ available: z.boolean(), on: z.boolean() });
+
+/** A plugin the player added by URL; a preset (built with the core) has none. */
+export const InstalledInfoSchema = z.object({
+    /** the manifest or zip URL it was added from */
+    url: z.string(),
+    /** false for a plain zip: there is no manifest to check for updates */
+    updates: z.boolean(),
+    autoUpdate: z.boolean(),
+    /** the version kept for a rollback */
+    previous: z.string().nullable(),
+    /** a newer version found at the URL, not installed yet */
+    update: z
+        .object({
+            version: z.string(),
+            /** its zip's sha256: confirming sends it back, so only this version installs */
+            sha256: z.string(),
+            /** permissions it asks for that this version doesn't have: it waits for consent */
+            wants: z.array(PluginPermissionSchema),
+            /** it installs itself (auto-update on, nothing new asked, not rolled back from, not
+             * failed before) */
+            automatic: z.boolean(),
+            /** it will install itself once no game from this plugin is running */
+            waitingForGame: z.boolean(),
+        })
+        .nullable(),
+    /** why the last update check or automatic update failed */
+    checkError: z.string().nullable(),
+});
+export type InstalledInfo = z.infer<typeof InstalledInfoSchema>;
 
 export const PluginViewSchema = z.object({
     id: z.string(),
@@ -13,6 +44,8 @@ export const PluginViewSchema = z.object({
     version: z.string(),
     /** built and tested with another core version */
     untested: z.boolean(),
+    /** null: a preset, which can be hidden but not removed */
+    installed: InstalledInfoSchema.nullable(),
     features: z.object({ live: Feature, assets: Feature }),
     games: z.array(
         z.object({
@@ -50,5 +83,30 @@ export type JobStatus = z.infer<typeof JobStatusSchema>;
 export const PluginsResponseSchema = z.object({
     plugins: z.array(PluginViewSchema),
     job: JobStatusSchema.nullable(),
+    /** presets the player hid: not loaded, offered to show again */
+    hidden: z.array(z.object({ id: z.string(), name: z.string(), version: z.string() })),
+    /** why plugins can't be added, updated or removed right now (the daemon's install record is
+     * damaged), or null */
+    installError: z.string().nullable(),
 });
 export type PluginsResponse = z.infer<typeof PluginsResponseSchema>;
+
+/** What a URL holds, shown for the player to confirm before anything is installed. */
+export const PluginPreviewSchema = z.object({
+    url: z.string(),
+    /** a published manifest (updates are checked), or a plain zip (no update checks) */
+    kind: z.enum(['manifest', 'zip']),
+    id: z.string(),
+    name: z.string(),
+    version: z.string(),
+    games: z.array(z.object({ id: z.string(), title: z.string() })),
+    permissions: z.array(PluginPermissionSchema),
+    /** the zip's sha256: the install refuses any other */
+    sha256: z.string(),
+    /** where that hash came from: the manifest, a `.zip.sha256` beside the zip, or only this
+     * download */
+    checksum: z.enum(['manifest', 'sidecar', 'none']),
+    /** the version of this plugin already here, if any */
+    replaces: z.object({ version: z.string(), preset: z.boolean() }).nullable(),
+});
+export type PluginPreview = z.infer<typeof PluginPreviewSchema>;

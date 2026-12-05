@@ -1,0 +1,38 @@
+name: Release
+
+# Tag vX.Y.Z (matching package.json and plugin/manifest.json) to publish the built plugin. The
+# release carries {{id}}-X.Y.Z.zip, its .sha256 and manifest.json, the published manifest naming
+# the zip and its sha256. Players add the plugin in GameSlate's settings by this URL, and their
+# GameSlate checks it for updates:
+#   https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: yarn install
+      - run: yarn typecheck && yarn test
+      - name: Check the tag matches the plugin's version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          test "$(node -p "require('./plugin/manifest.json').version")" = "$v"
+          test "$(node -p "require('./package.json').version")" = "$v"
+      - run: yarn build --release release && yarn validate
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME"
+          release/{{id}}-*.zip release/{{id}}-*.zip.sha256 release/manifest.json
+          --title "{{id}} $GITHUB_REF_NAME" --generate-notes

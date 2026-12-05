@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { PluginsResponseSchema, type PluginFeature, type PluginsResponse } from '@gameslate/sdk';
+import { z } from 'zod';
+import {
+    PluginPreviewSchema,
+    PluginsResponseSchema,
+    type PluginFeature,
+    type PluginPreview,
+    type PluginsResponse,
+} from '@gameslate/sdk';
 
 /*
  * The cog's view of the daemon's plugins: what's installed, the feature switches, and the
  * extraction job. Polled while the cog is open (quickly while a job runs); changes go to the
- * daemon with the pairing token.
+ * daemon with the pairing token. Opening the cog also asks the daemon to check plugins added by
+ * URL for updates.
  */
+
+const PreviewResponseSchema = z.object({ preview: PluginPreviewSchema });
 
 const JOB_POLL_MS = 1000;
 const IDLE_POLL_MS = 5000;
@@ -17,7 +27,19 @@ export interface PluginsApi {
     setFeature: (pluginId: string, feature: PluginFeature, on: boolean) => Promise<void>;
     startJob: (gameId: string, folder: string) => Promise<void>;
     cancelJob: () => Promise<void>;
+    /** what a URL holds, for the player to confirm; throws the daemon's reason */
+    preview: (url: string) => Promise<PluginPreview>;
+    /** throws the daemon's reason */
+    install: (url: string, sha256: string) => Promise<void>;
+    /** installs the pending update the player saw (its zip's sha256) */
+    update: (pluginId: string, sha256: string) => Promise<void>;
+    rollback: (pluginId: string) => Promise<void>;
+    remove: (pluginId: string) => Promise<void>;
+    setHidden: (pluginId: string, hidden: boolean) => Promise<void>;
+    setAutoUpdate: (pluginId: string, on: boolean) => Promise<void>;
 }
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 async function readError(resp: Response): Promise<string> {
     const body: unknown = await resp.json().catch(() => null);
@@ -28,7 +50,9 @@ async function readError(resp: Response): Promise<string> {
 
 export function usePlugins(open: boolean, pairingToken: string): PluginsApi {
     const [data, setData] = useState<PluginsResponse | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    /* a failed poll clears with the next good one; a failed action stays until the next action */
+    const [pollError, setPollError] = useState<string | null>(null);
+    const [actionError, setError] = useState<string | null>(null);
 
     const refresh = useCallback(async () => {
         const resp = await fetch('/api/plugins', { cache: 'no-store' });
@@ -42,8 +66,8 @@ export function usePlugins(open: boolean, pairingToken: string): PluginsApi {
         let stopped = false;
         const tick = () =>
             refresh().then(
-                () => !stopped && setError(null),
-                (e: unknown) => !stopped && setError(e instanceof Error ? e.message : String(e)),
+                () => !stopped && setPollError(null),
+                (e: unknown) => !stopped && setPollError(errorText(e)),
             );
         void tick();
         const timer = window.setInterval(() => void tick(), running ? JOB_POLL_MS : IDLE_POLL_MS);
@@ -53,23 +77,59 @@ export function usePlugins(open: boolean, pairingToken: string): PluginsApi {
         };
     }, [open, running, refresh]);
 
-    const post = useCallback(
-        async (url: string, body: object) => {
+    /* the response body; throws the daemon's reason, or the network's */
+    const request = useCallback(
+        async (url: string, body: object): Promise<unknown> => {
             const headers: Record<string, string> = { 'Content-Type': 'application/json' };
             if (pairingToken) headers['x-gameslate-token'] = pairingToken;
-            const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-            setError(resp.ok ? null : await readError(resp));
-            await refresh().catch(() => {});
+            try {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify(body),
+                });
+                if (!resp.ok) throw new Error(await readError(resp));
+                const result: unknown = await resp.json();
+                return result;
+            } finally {
+                await refresh().catch((e: unknown) => setPollError(errorText(e)));
+            }
         },
         [pairingToken, refresh],
     );
+    /* a switch or button: its problem is shown as the section's error */
+    const post = useCallback(
+        async (url: string, body: object) => {
+            try {
+                await request(url, body);
+                setError(null);
+            } catch (e) {
+                setError(errorText(e));
+            }
+        },
+        [request],
+    );
+
+    useEffect(() => {
+        if (open) void post('/api/plugins/check', {});
+    }, [open, post]);
 
     return {
         data,
-        error,
+        error: actionError ?? pollError,
         setFeature: (pluginId, feature, on) =>
             post('/api/plugins/feature', { pluginId, feature, on }),
         startJob: (gameId, folder) => post('/api/jobs/start', { gameId, folder }),
         cancelJob: () => post('/api/jobs/cancel', {}),
+        preview: async url =>
+            PreviewResponseSchema.parse(await request('/api/plugins/preview', { url })).preview,
+        install: async (url, sha256) => {
+            await request('/api/plugins/install', { url, sha256 });
+        },
+        update: (pluginId, sha256) => post('/api/plugins/update', { pluginId, sha256 }),
+        rollback: pluginId => post('/api/plugins/rollback', { pluginId }),
+        remove: pluginId => post('/api/plugins/remove', { pluginId }),
+        setHidden: (pluginId, hidden) => post('/api/plugins/hide', { pluginId, hidden }),
+        setAutoUpdate: (pluginId, on) => post('/api/plugins/auto-update', { pluginId, on }),
     };
 }

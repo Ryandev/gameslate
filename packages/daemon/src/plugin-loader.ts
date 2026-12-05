@@ -35,11 +35,18 @@ export interface LoadedPlugins {
     registry: Map<string, string>;
     /** each game's after-assets step (a plugin's extract module) */
     afterAssets: Map<string, (ctx: AfterAssetsContext) => Promise<void>>;
+    /** plugins found but not loaded because the player hid them */
+    hidden: Array<{ manifest: PluginManifest; dir: string }>;
 }
 
 export interface LoadOptions {
     coreVersion: string;
     log: (line: string) => void;
+    /** a plugin the player hid (a preset): found, listed as hidden, not loaded */
+    isHidden?: (candidate: { manifest: PluginManifest; dir: string }) => boolean;
+    /** the last load: a plugin whose folder and manifest are unchanged keeps its loaded code, so
+     * a reload after one plugin's install doesn't interrupt another's running game */
+    previous?: LoadedPlugins;
 }
 
 type Candidate = { manifest: PluginManifest; dir: string };
@@ -69,7 +76,11 @@ async function loadExtract(
     { manifest, dir }: Candidate,
     file: string,
 ): Promise<PluginExtractModule | string> {
-    const imported: unknown = await import(pathToFileURL(path.join(dir, file)).href);
+    /* keyed by the file's hash: Node caches a module per URL, and an update or rollback puts
+     * other code at the same path */
+    const url = pathToFileURL(path.join(dir, file));
+    url.searchParams.set('sha256', manifest.extract?.sha256 ?? '');
+    const imported: unknown = await import(url.href);
     const mod: unknown =
         typeof imported === 'object' && imported !== null
             ? Reflect.get(imported, 'default')
@@ -113,6 +124,61 @@ async function loadOne(
     return { inspected, extract };
 }
 
+/** `candidate`'s part of an earlier load, if its folder and manifest are unchanged. */
+function reusable(previous: LoadedPlugins | undefined, candidate: Candidate): LoadedPlugins | null {
+    const same = previous?.plugins.find(
+        p =>
+            p.dir === candidate.dir &&
+            JSON.stringify(p.manifest) === JSON.stringify(candidate.manifest),
+    );
+    if (!previous || !same) return null;
+    const games = new Set(same.manifest.games.map(g => g.id));
+    const ofGames = <T>(m: Map<string, T>) => new Map([...m].filter(([g]) => games.has(g)));
+    return {
+        plugins: [same],
+        packs: previous.packs.filter(p => games.has(p.id)),
+        sources: previous.sources.filter(s => games.has(s.gameId)),
+        assets: ofGames(previous.assets),
+        registry: ofGames(previous.registry),
+        afterAssets: ofGames(previous.afterAssets),
+        hidden: [],
+    };
+}
+
+function addLoaded(out: LoadedPlugins, part: LoadedPlugins): void {
+    out.plugins.push(...part.plugins);
+    out.packs.push(...part.packs);
+    out.sources.push(...part.sources);
+    for (const [game, value] of part.assets) out.assets.set(game, value);
+    for (const [game, value] of part.registry) out.registry.set(game, value);
+    for (const [game, value] of part.afterAssets) out.afterAssets.set(game, value);
+}
+
+/** The loaded parts of one plugin that passed `loadOne`. */
+function partOf(
+    candidate: Candidate,
+    loaded: { inspected: InspectedPlugin; extract: PluginExtractModule | null },
+): LoadedPlugins {
+    const { inspected, extract } = loaded;
+    const part: LoadedPlugins = {
+        plugins: [candidate],
+        packs: [...inspected.live.packs],
+        sources: [...inspected.live.sources],
+        assets: new Map(),
+        registry: new Map(),
+        afterAssets: new Map(extract?.afterAssets ?? []),
+        hidden: [],
+    };
+    for (const game of inspected.assets?.games ?? []) {
+        if (inspected.assets)
+            part.assets.set(game, { pluginId: candidate.manifest.id, code: inspected.assets.code });
+    }
+    /* one plugin per game (claimProblem refuses a second), so one registry folder per game */
+    for (const game of inspected.registryGames)
+        part.registry.set(game, path.join(candidate.dir, REGISTRY_DIR));
+    return part;
+}
+
 export async function loadPlugins(
     dirs: readonly string[],
     opts: LoadOptions,
@@ -124,13 +190,21 @@ export async function loadPlugins(
         assets: new Map(),
         registry: new Map(),
         afterAssets: new Map(),
+        hidden: [],
     };
-    const candidates = discover(dirs, opts.log);
+    const found = discover(dirs, opts.log);
+    out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);
+    const candidates = found.filter(c => !out.hidden.includes(c));
     if (candidates.length === 0) return out;
     const quickJs = await loadQuickJs();
     for (const candidate of candidates) {
         const { manifest } = candidate;
         const claimed = claimProblem(manifest, out.plugins);
+        const kept = claimed ? null : reusable(opts.previous, candidate);
+        if (kept) {
+            addLoaded(out, kept);
+            continue;
+        }
         const loaded =
             claimed ??
             (await loadOne(quickJs, candidate, opts).catch(
@@ -140,18 +214,7 @@ export async function loadPlugins(
             opts.log(`[plugins] refused ${manifest.id} ${manifest.version}: ${loaded}`);
             continue;
         }
-        out.plugins.push(candidate);
-        out.packs.push(...loaded.inspected.live.packs);
-        out.sources.push(...loaded.inspected.live.sources);
-        const assets = loaded.inspected.assets;
-        for (const game of assets?.games ?? []) {
-            if (assets) out.assets.set(game, { pluginId: manifest.id, code: assets.code });
-        }
-        /* one plugin per game (claimProblem refuses a second), so one registry folder per game */
-        for (const game of loaded.inspected.registryGames)
-            out.registry.set(game, path.join(candidate.dir, REGISTRY_DIR));
-        for (const [game, step] of loaded.extract?.afterAssets ?? [])
-            out.afterAssets.set(game, step);
+        addLoaded(out, partOf(candidate, loaded));
     }
     return out;
 }

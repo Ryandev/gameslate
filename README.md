@@ -55,10 +55,24 @@ You need a Linux PC (x86-64), and the phone on the same network.
    process do that. In Steam, set the game's launch options to
    `~/.local/bin/gameslate run -- %command%`. For N64 games on ChimeraOS, `n64-gameslate` does the
    same for the system's N64 launcher.
+6. The release has the plugins in the table above built in. To add another, open the settings (the
+   cog) on your phone, paste the plugin's manifest URL under "Add plugin" (for a GitHub release,
+   `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), check the games and
+   permissions it shows, and confirm. Added plugins live in `~/.local/share/gameslate/installed/`.
 
-GameSlate never reads the memory of games with anti-cheat, and it makes no network calls of its own.
-The one exception is the optional server-side Claude proxy: when `~/.config/gameslate/llm.json`
-holds a token, the daemon calls the Anthropic API for the chat.
+GameSlate never reads the memory of games with anti-cheat. The daemon fetches only these, over
+https, and sends nothing about you or your games:
+
+- **A plugin you add.** When you look up a URL under the settings' "Add plugin", it fetches that
+  URL (a plugin's `manifest.json`, or a zip and the `.zip.sha256` beside it). When you confirm,
+  it fetches the zip the manifest names.
+- **Updates for plugins you added by a manifest URL.** It re-reads each of those URLs a minute after
+  it starts, then hourly, and when you open the settings (at most once a minute). When a newer
+  version installs (by itself if it asks for no new permissions, else after you confirm), it fetches
+  that version's zip. A plugin added as a plain zip, and the plugins built into the release, are never
+  checked.
+- **The optional server-side Claude proxy:** when `~/.config/gameslate/llm.json` holds a token, the
+  daemon calls the Anthropic API for the chat.
 
 ## Develop
 

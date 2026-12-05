@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { PluginManifestSchema } from '@gameslate/sdk';
+import { PluginManifestSchema, PluginsResponseSchema } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -52,6 +52,7 @@ function loaded(after?: () => Promise<void>): LoadedPlugins {
         assets: new Map([['g', { pluginId: 'demo', code: '' }]]),
         registry: new Map([['g', '/plugins/demo/registry']]),
         afterAssets: new Map(after ? [['g', after]] : []),
+        hidden: [],
     };
 }
 
@@ -142,6 +143,36 @@ describe('PluginControl', () => {
             );
             expect((await post({ pluginId: 'demo', feature: 'live', on: false })).status).toBe(200);
             expect(c.list()[0]?.features.live.on).toBe(false);
+        } finally {
+            server.close();
+        }
+    });
+});
+
+describe('PluginControl after a reload', () => {
+    it('lists the reloaded plugins, the hidden presets, and hands on the live sources', async () => {
+        const seen: string[][] = [];
+        const c = control({ onLiveSources: s => seen.push(s.map(p => p.gameId)) });
+        const next = loaded();
+        const hiddenManifest = PluginManifestSchema.parse({
+            ...next.plugins[0]?.manifest,
+            id: 'hid',
+            name: 'Hidden preset',
+        });
+        c.setLoaded({ ...next, sources: [], hidden: [{ manifest: hiddenManifest, dir: '/p' }] });
+        expect(seen).toEqual([[]]);
+        const server = http.createServer((req, res) => {
+            if (!c.handle(req, res, req.url ?? '/', () => true)) res.writeHead(404).end();
+        });
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const port = (server.address() as { port: number }).port;
+        try {
+            const body = PluginsResponseSchema.parse(
+                await (await fetch(`http://127.0.0.1:${port}/api/plugins`)).json(),
+            );
+            expect(body.hidden).toEqual([{ id: 'hid', name: 'Hidden preset', version: '1.0.0' }]);
+            expect(body.plugins[0]?.installed).toBeNull();
+            expect(body.installError).toBeNull();
         } finally {
             server.close();
         }

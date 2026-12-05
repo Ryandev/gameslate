@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# yarn build --release release: the zip and published manifest the release workflow uploads
+release/
 .env
 .env.*
 # Yarn's generated install files (Plug'n'Play)

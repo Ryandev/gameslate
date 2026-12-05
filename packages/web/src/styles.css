@@ -3250,6 +3250,29 @@ select {
 .plugin-job-note.is-error {
     color: var(--accent-text);
 }
+/* plugins added by URL: the add field, the confirmation, an installed plugin's source */
+.plugin-add,
+.plugin-preview,
+.plugin-installed,
+.plugin-update {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.plugin-add .fm-input {
+    flex: 1;
+    min-width: 0;
+}
+.plugin-preview {
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+.plugin-permissions {
+    margin: 0;
+    padding-left: 18px;
+}
 
 /* Health and magic meters (counters with a vital role, any game) */
 .vitals-strip {

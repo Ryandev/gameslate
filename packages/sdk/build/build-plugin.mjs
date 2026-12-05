@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { renderLicences } from './third-party-licences.mjs';
+import { zipFolder } from './zip.mjs';
+
+export { zipEntries } from './zip.mjs';
 
 /*
  * Builds one plugin folder (manifest.json, live.ts, optionally assets.ts and extract.ts) into what
@@ -17,6 +20,13 @@ import { renderLicences } from './third-party-licences.mjs';
  *   registry/    the plugin's registry data, copied as it is (the core checks it on load:
  *                src/host/plugin-registry.ts; `gameslate-plugin validate` runs the same check)
  * Sandbox scripts are built for a neutral platform, so a Node API in them fails the build.
+ *
+ * With `release` (a folder), it also writes what a release uploads, side by side:
+ *   <id>-<version>.zip          the built folder, under <id>/
+ *   <id>-<version>.zip.sha256   its hash, in sha256sum's format
+ *   manifest.json               the published manifest: the built one plus `bundle`, naming the
+ *                               zip (relative to the URL players give for the manifest) and its sha256. A player adds
+ *                               the plugin by this file's URL, and the core checks for updates there.
  */
 
 const LIVE_FILE = 'live.js';
@@ -109,7 +119,14 @@ async function buildNode(srcDir, entry, outfile, alias) {
  * `alias` / `nodeAlias`: esbuild aliases for the sandbox and Node builds (a monorepo pointing at
  * sources). Returns the built manifest.
  */
-export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, nodeAlias = alias }) {
+export async function buildPlugin({
+    srcDir,
+    outDir,
+    testedWith,
+    alias = {},
+    nodeAlias = alias,
+    release,
+}) {
     const manifest = JSON.parse(fs.readFileSync(path.join(srcDir, 'manifest.json'), 'utf8'));
     fs.rmSync(outDir, { recursive: true, force: true });
     fs.mkdirSync(outDir, { recursive: true });
@@ -150,5 +167,23 @@ export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, node
     if (fs.existsSync(registry))
         fs.cpSync(registry, path.join(outDir, 'registry'), { recursive: true });
     fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(built, null, 4)}\n`);
+    if (release) writeRelease(outDir, built, release);
     return built;
+}
+
+/* The zip, its .sha256 and the published manifest naming both (see the top of this file). */
+function writeRelease(outDir, built, releaseDir) {
+    if (path.resolve(releaseDir) === path.resolve(outDir))
+        throw new Error('--release needs a folder other than --out (the zip is made from --out)');
+    const zipName = `${built.id}-${built.version}.zip`;
+    const zip = zipFolder(outDir, built.id);
+    const sha256 = createHash('sha256').update(zip).digest('hex');
+    fs.mkdirSync(releaseDir, { recursive: true });
+    fs.writeFileSync(path.join(releaseDir, zipName), zip);
+    fs.writeFileSync(path.join(releaseDir, `${zipName}.sha256`), `${sha256}  ${zipName}\n`);
+    const published = { ...built, bundle: { url: zipName, sha256 } };
+    fs.writeFileSync(
+        path.join(releaseDir, 'manifest.json'),
+        `${JSON.stringify(published, null, 4)}\n`,
+    );
 }

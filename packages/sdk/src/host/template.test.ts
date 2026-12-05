@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildPlugin } from '../../build/build-plugin.mjs';
 import { initPlugin } from '../../build/init-plugin.mjs';
-import { Bytes, checkCatalogue, SDK_API } from '../index.js';
+import { Bytes, checkCatalogue, PluginManifestSchema, SDK_API } from '../index.js';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from './index.js';
 
 /* `gameslate-plugin init`'s template must build and pass the core's checks as it stands. */
@@ -28,6 +29,10 @@ describe('the plugin template', () => {
         });
         expect(fs.existsSync(path.join(dir, '.gitignore'))).toBe(true);
         expect(fs.existsSync(path.join(dir, '.github/workflows/ci.yml'))).toBe(true);
+        /* the release uploads the zip, its hash and the published manifest players add by URL */
+        const releaseYml = fs.readFileSync(path.join(dir, '.github/workflows/release.yml'), 'utf8');
+        expect(releaseYml).toContain('yarn build --release release');
+        expect(releaseYml).toContain('release/manifest.json');
         expect(
             JSON.parse(fs.readFileSync(path.join(dir, 'plugin/manifest.json'), 'utf8')).sdkApi,
         ).toBe(SDK_API);
@@ -49,12 +54,30 @@ describe('the plugin template', () => {
         fs.writeFileSync(path.join(gameDir, 'manifest.json'), JSON.stringify(gameManifest));
         fs.writeFileSync(path.join(dir, 'THIRD_PARTY_NOTICES.md'), '# Notices\n');
         const out = path.join(dir, 'dist/demo');
+        const release = path.join(dir, 'release');
         await buildPlugin({
             srcDir: path.join(dir, 'plugin'),
             outDir: out,
             testedWith: ['2.3.0'],
             alias,
+            release,
         });
+        /* the published manifest is the built one plus the zip's name and hash */
+        const zip = fs.readFileSync(path.join(release, 'demo-0.1.0.zip'));
+        const zipSha = createHash('sha256').update(zip).digest('hex');
+        const published = PluginManifestSchema.parse(
+            JSON.parse(fs.readFileSync(path.join(release, 'manifest.json'), 'utf8')),
+        );
+        expect(published.bundle).toEqual({ url: 'demo-0.1.0.zip', sha256: zipSha });
+        const { bundle: _, ...rest } = published;
+        expect(rest).toEqual(
+            PluginManifestSchema.parse(
+                JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')),
+            ),
+        );
+        expect(fs.readFileSync(path.join(release, 'demo-0.1.0.zip.sha256'), 'utf8')).toBe(
+            `${zipSha}  demo-0.1.0.zip\n`,
+        );
         /* the test sits beside the code in plugin/, and the bundle takes only what live.ts reaches */
         expect(fs.existsSync(path.join(dir, 'plugin/live.test.ts'))).toBe(true);
         const built = fs.readdirSync(out, { recursive: true, encoding: 'utf8' });

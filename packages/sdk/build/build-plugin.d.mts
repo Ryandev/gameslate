@@ -9,6 +9,9 @@ export interface BuildPluginOptions {
     alias?: Record<string, string>;
     /** esbuild aliases for the Node build of extract.ts */
     nodeAlias?: Record<string, string>;
+    /** also write the release here: `<id>-<version>.zip`, its `.sha256`, and the published
+     * `manifest.json` whose `bundle` names the zip and its sha256 */
+    release?: string;
 }
 
 /** The built manifest (id, version, code hashes, …). */
@@ -19,3 +22,8 @@ export interface BuiltManifest {
 }
 
 export function buildPlugin(options: BuildPluginOptions): Promise<BuiltManifest>;
+
+/** A zip of these entries (deflated, sorted, fixed dates); `mode` is the unix mode, 0644 if absent. */
+export function zipEntries(
+    entries: Array<{ name: string; data: Uint8Array; mode?: number }>,
+): Buffer;

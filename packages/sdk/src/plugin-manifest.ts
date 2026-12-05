@@ -54,10 +54,20 @@ const InputLocation = z.object({
     subfolders: z.array(FileName).max(10).optional(),
 });
 
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/, 'a sha256 in lower-case hex');
+
 const CodeFile = z.object({
     file: FileName,
-    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    sha256: Sha256,
 });
+
+/** The release zip a published manifest names: its URL (absolute, or relative to the URL the
+ * player gave for the manifest, as `gameslate-plugin build --release` writes it) and its sha256. */
+export const PluginBundleSchema = z.object({
+    url: z.string().min(1).max(2000),
+    sha256: Sha256,
+});
+export type PluginBundle = z.infer<typeof PluginBundleSchema>;
 
 export const PluginManifestSchema = z.object({
     id: Id,
@@ -85,5 +95,9 @@ export const PluginManifestSchema = z.object({
             }),
         )
         .min(1),
+    /** only in a published manifest (`manifest.json` beside the release zip, which a player adds
+     * by URL): the zip it describes. The manifest inside the zip has none, since it can't carry
+     * its own zip's hash. */
+    bundle: PluginBundleSchema.optional(),
 });
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;

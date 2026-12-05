@@ -8,17 +8,27 @@ import { isAssetBuilderWorker, runAssetBuilderWorker } from './assets/builder-wo
 import { isAssetJobWorker, runAssetJobWorker } from './assets/job-worker.js';
 import type { AssetJob } from './assets/job.js';
 import { DirectAttach, DIRECT_POLL_MS } from './direct-attach.js';
+import { InstallRoutes } from './install/install-routes.js';
+import { readInstallState } from './install/install-state.js';
+import { PluginInstaller, PLUGINS_SUBDIR } from './install/installer.js';
 import { runDrive } from './drive/drive.js';
 import { runLaunchWrapper } from './launch-wrapper.js';
 import { PackCatalog } from './pack-views.js';
 import { offeredInputs, PluginControl, registryInputsFor } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
-import { loadPlugins, type LoadedPlugins } from './plugin-loader.js';
+import { loadPlugins, type LoadedPlugins, type LoadOptions } from './plugin-loader.js';
+import { inspectPlugin, loadQuickJs } from '@gameslate/sdk/host';
 import { GameSlateDaemon, loadOrCreateDaemonConfig } from './server.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
 /* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
 const CORE_VERSION = typeof __GAMESLATE_VERSION__ === 'string' ? __GAMESLATE_VERSION__ : 'dev';
+
+/* plugins added by URL: their manifests are re-read this often, and a download gives up after */
+const UPDATE_CHECK_MS = 60 * 60 * 1000;
+const FIRST_UPDATE_CHECK_MS = 60 * 1000;
+const WAITING_UPDATES_MS = 60 * 1000;
+const FETCH_TIMEOUT_MS = 60 * 1000;
 
 function defaultPaths() {
     const uid = process.getuid ? process.getuid() : 1000;
@@ -37,11 +47,15 @@ function defaultPaths() {
             path.resolve(here, '../packages/web/dist'),
             path.join(installRoot, 'web'),
         );
+    /* plugins the player added by URL (install/installer.ts) */
+    const installedRoot =
+        process.env.GAMESLATE_INSTALLED_DIR ?? path.join(installRoot, 'installed');
     /* presets built with the core, then the player's own installs (later folders win) */
     const pluginDirs = [
         path.resolve(here, 'plugins'),
         path.resolve(here, '../../../dist/plugins'),
         path.join(installRoot, 'plugins'),
+        path.join(installedRoot, PLUGINS_SUBDIR),
         ...(process.env.GAMESLATE_PLUGINS_DIR ? [process.env.GAMESLATE_PLUGINS_DIR] : []),
     ].filter((d, i, all) => all.indexOf(d) === i);
     const localAssetsDir =
@@ -54,7 +68,27 @@ function defaultPaths() {
         webDistDir,
         localAssetsDir,
         pluginDirs,
+        installedRoot,
     };
+}
+
+type Paths = ReturnType<typeof defaultPaths>;
+
+/** Whether a found plugin is a preset the player hid (one added by URL is never hidden). */
+function hiddenPresets(paths: Paths, hidden: ReadonlySet<string>): LoadOptions['isHidden'] {
+    const installed = path.resolve(paths.installedRoot, PLUGINS_SUBDIR);
+    return c => hidden.has(c.manifest.id) && path.dirname(path.resolve(c.dir)) !== installed;
+}
+
+/** The presets the player hid, from the install record. A damaged record hides none here; the
+ * daemon's cog reports it (PluginInstaller.damaged). */
+function savedHidden(paths: Paths): ReadonlySet<string> {
+    try {
+        return new Set(readInstallState(paths.installedRoot).hidden);
+    } catch (e) {
+        console.error(`[plugins] ${e instanceof Error ? e.message : String(e)}`);
+        return new Set();
+    }
 }
 
 /* a game by its id, or by an alias its plugin's manifest gives it (`oot`) */
@@ -141,7 +175,7 @@ function pluginControl(
     plugins: LoadedPlugins,
     hooks: Pick<
         ConstructorParameters<typeof PluginControl>[0],
-        'onLiveSources' | 'onAssetsUpdated'
+        'onLiveSources' | 'onAssetsUpdated' | 'install'
     >,
 ): PluginControl {
     return new PluginControl({
@@ -155,6 +189,61 @@ function pluginControl(
     });
 }
 
+/** Plugins added by URL: the installer, reloading the plugin folders into the daemon after a
+ * change (a plugin whose folder didn't change keeps its loaded code), and its routes. */
+async function pluginInstaller(
+    paths: Paths,
+    daemon: GameSlateDaemon,
+    control: () => PluginControl,
+): Promise<{ installer: PluginInstaller; routes: InstallRoutes }> {
+    const quickJs = await loadQuickJs();
+    const log = (line: string) => console.error(line);
+    const installer: PluginInstaller = new PluginInstaller({
+        root: paths.installedRoot,
+        fetch: url => fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }),
+        now: () => Date.now(),
+        inspect: (dir, manifest) => {
+            const inspected = inspectPlugin(quickJs, dir, manifest, {
+                coreVersion: CORE_VERSION,
+                log,
+            });
+            return typeof inspected === 'string' ? inspected : null;
+        },
+        loaded: () => control().manifests(),
+        isRunning: games => {
+            const active = daemon.activeGame();
+            return active !== null && games.includes(active);
+        },
+        reload: async () => {
+            const loaded = await loadPlugins(paths.pluginDirs, {
+                coreVersion: CORE_VERSION,
+                log,
+                isHidden: hiddenPresets(paths, installer.hiddenIds()),
+                previous: control().loadedPlugins(),
+            });
+            daemon.setPacks(new PackCatalog(loaded.packs));
+            daemon.setRegistry(loaded.registry);
+            control().setLoaded(loaded);
+            log(
+                `[plugins] reloaded: ${loaded.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
+            );
+        },
+    });
+    return { installer, routes: new InstallRoutes(installer, () => Date.now()) };
+}
+
+/** The update checks: soon after start, then hourly; pending automatic updates every minute. */
+function scheduleUpdates(installer: PluginInstaller): NodeJS.Timeout[] {
+    const report = (e: unknown) =>
+        console.error(`[plugins] updates: ${e instanceof Error ? e.message : String(e)}`);
+    const check = () => void installer.checkForUpdates().catch(report);
+    return [
+        setTimeout(check, FIRST_UPDATE_CHECK_MS),
+        setInterval(check, UPDATE_CHECK_MS),
+        setInterval(() => void installer.applyWaitingUpdates().catch(report), WAITING_UPDATES_MS),
+    ].map(t => t.unref());
+}
+
 async function main() {
     const paths = defaultPaths();
     const args = process.argv.slice(2);
@@ -163,6 +252,7 @@ async function main() {
     const plugins = await loadPlugins(paths.pluginDirs, {
         coreVersion: CORE_VERSION,
         log: line => console.error(line),
+        isHidden: hiddenPresets(paths, savedHidden(paths)),
     });
 
     if (sub === 'run') {
@@ -210,11 +300,14 @@ async function main() {
     );
 
     const direct: DirectAttach = new DirectAttach(daemon, [], line => console.log(line));
+    const install = await pluginInstaller(paths, daemon, () => control);
     const control = pluginControl(paths, plugins, {
         onLiveSources: sources => direct.setPlugins(sources),
         onAssetsUpdated: gameId => daemon.announceAssetsUpdated(gameId),
+        install,
     });
     direct.setPlugins(control.liveSources());
+    const updateTimers = scheduleUpdates(install.installer);
     daemon.setPluginControl(control);
     /* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and nothing reads a game directly
      * (demo runs mustn't touch the machine's real games, such as an emulator left open) */
@@ -228,6 +321,7 @@ async function main() {
 
     const shutdown = async () => {
         clearInterval(directPollTimer);
+        for (const t of updateTimers) clearTimeout(t);
         direct.close(false);
         await daemon.stop();
         process.exit(0);

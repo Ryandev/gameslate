@@ -456,8 +456,25 @@ The boundary is made real inside this repo first, then repos are split:
    [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1): CI runs its tests and a
    Freedoom 2 golden extraction; a `vX.Y.Z` tag releases `idtech1-X.Y.Z.zip`. The core installs
    presets from `plugins.lock.json` (pinned version + sha256, `scripts/fetch-presets.mjs`), and
-   `ui:demo` covers Doom through that release. Still to do: installing third-party plugins from the
-   UI, and sandbox-vs-native checks in plugin repos (the sdk needs a sandbox host for that).
+   `ui:demo` covers Doom through that release. Still to do: sandbox-vs-native checks in plugin
+   repos (the sdk needs a sandbox host for that).
+   *Installing by URL: done (2026-12-05, sdk 0.3.18).* The cog's "Add plugin" takes a published
+   manifest's URL (`gameslate-plugin build --release` writes it beside the zip, with
+   `bundle: { url, sha256 }`; a relative `url` resolves against the URL the player gave, since
+   GitHub redirects a release asset on to a CDN URL the zip isn't beside) or a plain zip's (its `.zip.sha256` used when present; no update checks). The daemon
+   shows the plugin's games and permissions (`pluginPermissions`: each game's memory, the folders its
+   asset code reads, and after-assets steps flagged as unsandboxed), then downloads the zip,
+   refuses a hash mismatch or a zip whose own manifest isn't the published one, checks it as the
+   loader would (and undoes the install if the reloaded core still refuses it), and unpacks it into `~/.local/share/gameslate/installed/plugins/<id>/` (a loader
+   folder after the presets), keeping the version it replaces in `previous/<id>/` for a rollback.
+   The zip reader refuses symlinks, absolute and `..` names, encryption, zip64, and more than
+   5,000 entries, 32 MiB per file or 128 MiB in all (`packages/daemon/src/install/`). Each manifest
+   URL is re-read a minute after start, hourly, and when the cog opens; a newer version asking for
+   the same or fewer permissions installs itself once none of its games is running (per-plugin
+   switch, on by default), and one asking for more waits for consent to exactly that version (the
+   confirmation carries its zip's sha256). A version that failed to install isn't retried by
+   itself, and a rollback skips the version it left, until a newer one appears. Presets can be hidden, not removed. A reload keeps the loaded
+   code of every plugin whose folder and manifest didn't change.
 7. **The rest,** grouped by engine family. *Done (2026-12-05).* gameslate-n64 holds the N64
    games; Perfect Dark, TimeSplitters 2 and the two Zelda ports moved to gameslate-perfectdark,
    gameslate-timesplitters2 and gameslate-shipofharkinian. The core has no `games/` folder and no

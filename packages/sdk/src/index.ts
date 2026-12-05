@@ -11,6 +11,7 @@ export * from './views.js';
 export * from './bytes.js';
 export * from './navigation.js';
 export * from './plugin-manifest.js';
+export * from './plugin-permissions.js';
 export * from './sandbox-protocol.js';
 export * from './assets.js';
 export * from './plugins-api.js';

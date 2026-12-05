@@ -1,0 +1,116 @@
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { render } from '../testing/render.js';
+import { usePlugins, type PluginsApi } from './usePlugins.js';
+
+const empty = { plugins: [], job: null, hidden: [], installError: null };
+const preview = {
+    url: 'https://example.com/manifest.json',
+    kind: 'manifest',
+    id: 'p',
+    name: 'P',
+    version: '1.0.0',
+    games: [],
+    permissions: [],
+    sha256: 'a'.repeat(64),
+    checksum: 'manifest',
+    replaces: null,
+};
+
+afterEach(() => vi.unstubAllGlobals());
+
+function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
+    const calls: Array<{ url: string; body: unknown; token: string | null }> = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string, init?: RequestInit) => {
+            const headers = new Headers(init?.headers);
+            const body = typeof init?.body === 'string' ? init.body : null;
+            calls.push({
+                url,
+                body: body === null ? null : JSON.parse(body),
+                token: headers.get('x-gameslate-token'),
+            });
+            const route = routes[url] ?? { status: 200, body: { ok: true } };
+            return Promise.resolve(
+                new Response(JSON.stringify(route.body), { status: route.status }),
+            );
+        }),
+    );
+    return calls;
+}
+
+async function mount(open: boolean): Promise<{ api: () => PluginsApi }> {
+    let latest: PluginsApi | null = null;
+    function Probe() {
+        latest = usePlugins(open, 'tok');
+        return null;
+    }
+    render(<Probe />);
+    await act(async () => {});
+    return {
+        api: () => {
+            if (!latest) throw new Error('not rendered');
+            return latest;
+        },
+    };
+}
+
+describe('usePlugins', () => {
+    it('asks the daemon to check for plugin updates when the cog opens, with the token', async () => {
+        const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
+        await mount(true);
+        expect(calls.filter(c => c.url === '/api/plugins/check')).toEqual([
+            { url: '/api/plugins/check', body: {}, token: 'tok' },
+        ]);
+    });
+
+    it('does not check while the cog is closed', async () => {
+        const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
+        await mount(false);
+        expect(calls).toEqual([]);
+    });
+
+    it("returns a preview, or throws the daemon's reason", async () => {
+        stubFetch({
+            '/api/plugins': { status: 200, body: empty },
+            '/api/plugins/preview': { status: 200, body: { preview } },
+        });
+        const { api } = await mount(true);
+        let got: unknown;
+        await act(async () => {
+            got = await api().preview(preview.url);
+        });
+        expect(got).toEqual(preview);
+        stubFetch({
+            '/api/plugins': { status: 200, body: empty },
+            '/api/plugins/preview': { status: 409, body: { error: 'only https URLs are fetched' } },
+        });
+        await act(async () => {
+            await expect(api().preview('http://x')).rejects.toThrow('only https URLs are fetched');
+        });
+    });
+
+    /* a failed action's reason stays shown; the next good poll doesn't clear it */
+    it('keeps an action error through the next poll', async () => {
+        stubFetch({
+            '/api/plugins': { status: 200, body: empty },
+            '/api/plugins/remove': { status: 409, body: { error: "p wasn't added by URL" } },
+        });
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        try {
+            const { api } = await mount(true);
+            await act(async () => {
+                await api().remove('p');
+            });
+            expect(api().error).toBe("p wasn't added by URL");
+            await act(async () => {
+                vi.advanceTimersByTime(5000);
+                await Promise.resolve();
+            });
+            expect(api().error).toBe("p wasn't added by URL");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});

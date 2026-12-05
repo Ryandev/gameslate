@@ -8,6 +8,8 @@ import type { GamePlugin } from '@gameslate/sources';
 import type { JobEvent } from './assets/job.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { readRequestBody } from './boundaries.js';
+import type { InstallRoutes } from './install/install-routes.js';
+import type { PluginInstaller } from './install/installer.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './plugin-settings.js';
 
@@ -15,7 +17,8 @@ import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
  * (read the live game, build maps from game files), and extraction jobs, one at a time, in a
  * worker. Jobs read only from folders the plugin's manifest names and that exist: the phone picks
- * from those, never browses the PC.
+ * from those, never browses the PC. Plugins added by URL (install/) are listed here too, with
+ * their source, updates and rollback; their routes are install/install-routes.ts.
  */
 
 const MAX_BODY_CHARS = 2000;
@@ -42,6 +45,8 @@ export interface PluginControlOptions {
     log: (line: string) => void;
     /** runs a job (a worker thread; tests pass a stand-in) */
     startAssetJob?: typeof startAssetJob;
+    /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
+    install?: { installer: PluginInstaller; routes: InstallRoutes };
 }
 
 /** A picked folder's files, and those of the subfolders its plugin names (missing ones skipped). */
@@ -92,20 +97,38 @@ export function offeredInputs(
 export class PluginControl {
     private job: { status: JobStatus; running: RunningJob | null } | null = null;
     private nextJobId = 1;
+    private loaded: LoadedPlugins;
 
-    constructor(private readonly opts: PluginControlOptions) {}
+    constructor(private readonly opts: PluginControlOptions) {
+        this.loaded = opts.loaded;
+    }
+
+    /** The plugins loaded again (an install, update, rollback or removal). */
+    setLoaded(loaded: LoadedPlugins): void {
+        this.loaded = loaded;
+        this.opts.onLiveSources(this.liveSources());
+    }
+
+    manifests(): LoadedPlugins['plugins'] {
+        return this.loaded.plugins;
+    }
+
+    loadedPlugins(): LoadedPlugins {
+        return this.loaded;
+    }
 
     /** The memory sources whose plugin has live reading switched on. */
     liveSources(): GamePlugin[] {
-        return this.opts.loaded.sources.filter(s => {
+        return this.loaded.sources.filter(s => {
             const owner = this.ownerOf(s.gameId);
             return owner ? this.opts.settings.isOn(owner.id, 'live') : false;
         });
     }
 
     list(): PluginView[] {
-        const { loaded, settings } = this.opts;
-        return loaded.plugins.map(({ manifest }) => {
+        const { loaded } = this;
+        const { settings } = this.opts;
+        return loaded.plugins.map(({ manifest, dir }) => {
             const ids = new Set(manifest.games.map(g => g.id));
             const hasAssets = manifest.games.some(g => loaded.assets.has(g.id));
             return {
@@ -113,6 +136,7 @@ export class PluginControl {
                 name: manifest.name,
                 version: manifest.version,
                 untested: !manifest.testedWith.includes(this.opts.coreVersion),
+                installed: this.opts.install?.installer.info(manifest.id, dir) ?? null,
                 features: {
                     live: {
                         available: loaded.sources.some(s => ids.has(s.gameId)),
@@ -134,7 +158,7 @@ export class PluginControl {
     }
 
     setFeature(pluginId: string, feature: PluginFeature, on: boolean): string | null {
-        if (!this.opts.loaded.plugins.some(p => p.manifest.id === pluginId)) {
+        if (!this.loaded.plugins.some(p => p.manifest.id === pluginId)) {
             return `no plugin ${pluginId}`;
         }
         this.opts.settings.set(pluginId, feature, on);
@@ -145,7 +169,7 @@ export class PluginControl {
     /** Starts building `gameId`'s assets from one of its offered folders; a reason if it can't. */
     startJob(gameId: string, folder: string): string | null {
         if (this.job?.status.state === 'running') return 'a job is already running';
-        const assets = this.opts.loaded.assets.get(gameId);
+        const assets = this.loaded.assets.get(gameId);
         const owner = this.ownerOf(gameId);
         if (!assets || !owner) return `nothing extracts assets for ${gameId}`;
         if (!this.opts.settings.isOn(owner.id, 'assets')) return 'map building is switched off';
@@ -177,7 +201,7 @@ export class PluginControl {
                 gameId,
                 code: assets.code,
                 inputRoot: dir,
-                namedInputs: registryInputsFor(this.opts.loaded.registry, gameId),
+                namedInputs: registryInputsFor(this.loaded.registry, gameId),
                 inputs,
                 pick: 'folder',
                 outDir: path.join(this.opts.localAssetsDir, gameId),
@@ -226,9 +250,19 @@ export class PluginControl {
             res.end(JSON.stringify(body));
         };
         if (pathname === '/api/plugins' && req.method === 'GET') {
-            reply(200, { plugins: this.list(), job: this.currentJob() });
+            reply(200, {
+                plugins: this.list(),
+                job: this.currentJob(),
+                hidden: this.loaded.hidden.map(({ manifest: m }) => ({
+                    id: m.id,
+                    name: m.name,
+                    version: m.version,
+                })),
+                installError: this.opts.install?.installer.damaged ?? null,
+            });
             return true;
         }
+        if (this.opts.install?.routes.handle(req, res, pathname, authorized)) return true;
         const posts: Record<string, (body: unknown) => string | null> = {
             '/api/plugins/feature': body => {
                 const r = FeatureRequestSchema.parse(body);
@@ -290,14 +324,13 @@ export class PluginControl {
     }
 
     private ownerOf(gameId: string): PluginManifest | undefined {
-        return this.opts.loaded.plugins.find(p => p.manifest.games.some(g => g.id === gameId))
-            ?.manifest;
+        return this.loaded.plugins.find(p => p.manifest.games.some(g => g.id === gameId))?.manifest;
     }
 
     /* A game's after-assets step (its plugin's, unsandboxed): whether it ran. A failure fails
      * the job, so the phone doesn't show success while serving the old step's output. */
     private async afterAssets(gameId: string, outDir: string): Promise<boolean> {
-        const step = this.opts.loaded.afterAssets.get(gameId);
+        const step = this.loaded.afterAssets.get(gameId);
         if (!step) return false;
         try {
             await step({ outDir });

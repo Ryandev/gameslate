@@ -181,6 +181,11 @@ export class GameSlateDaemon {
         this.broadcast({ type: 'game:unsupported', detail });
     }
 
+    /** The game streaming now, or null. */
+    activeGame(): string | null {
+        return this.activeGameId;
+    }
+
     hasIpcBridge(): boolean {
         return this.ipc.hasBridge();
     }

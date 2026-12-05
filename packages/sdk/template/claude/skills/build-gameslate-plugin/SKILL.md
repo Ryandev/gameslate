@@ -486,8 +486,28 @@ yarn check
 ```
 
 That's the typecheck, the tests, the build, then `validate dist/<id>`, which checks the built
-plugin exactly as the core will before running it. Then bump `version`, tag `vX.Y.Z`, and publish the release bundle. GameSlate installs presets from
-`plugins.lock.json` (an entry with the release URL and its sha256).
+plugin exactly as the core will before running it. Then bump `version` in `package.json` and
+`plugin/manifest.json`, and push a `vX.Y.Z` tag. `.github/workflows/release.yml` runs
+`yarn build --release release`, which writes three files beside each other and uploads them:
+
+- `<id>-X.Y.Z.zip`: the built plugin under `<id>/`, made by the build itself, so its hash is known;
+- `<id>-X.Y.Z.zip.sha256`;
+- `manifest.json`: the **published manifest**, the built one plus `bundle: { url, sha256 }`
+  naming the zip (by name, resolved against the URL the player gives) and its sha256. Upload it with every release:
+  without it, players can't add the plugin by URL or get updates.
+
+**How players get it.** In GameSlate's settings (the cog), "Add plugin" takes
+`https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`. The core shows the
+plugin's games and permissions, then downloads the zip, refuses it unless its sha256 matches, checks
+the zip's own manifest is the published one, and unpacks it. It re-reads that URL about hourly: a
+newer version that asks for **no new permissions** installs itself (once none of its games is
+running); one that asks for more (a new game's memory, a new folder, after-assets steps that run
+outside the sandbox) waits for the player to confirm. So adding a game or a folder in a release
+means every player is asked again: say why in the release notes. A plain zip URL works too
+(validated the same way, its `.zip.sha256` used when present), but gets no updates.
+
+GameSlate also builds a few plugins in as presets, from `plugins.lock.json` (the release URL and the
+zip's sha256).
 
 ## Pitfalls seen in real plugins
 

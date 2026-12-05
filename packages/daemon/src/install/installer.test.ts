@@ -1,0 +1,430 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readPluginManifest } from '@gameslate/sdk/host';
+import type { PluginManifest } from '@gameslate/sdk';
+import { fakeFetch, makeRelease, serve, type ReleaseOptions } from '../testing/plugin-release.js';
+import { STATE_FILE } from './install-state.js';
+import { PluginInstaller } from './installer.js';
+
+const BASE = 'https://github.com/o/gameslate-demo/releases';
+const LATEST = `${BASE}/latest/download/manifest.json`;
+
+let root = '';
+beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-install-'));
+});
+afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+/* An installer over a fake network; `latest` publishes a release at the latest-download URL.
+ * Reloading reads the installed folders back, as the daemon's loader would. */
+function setup(
+    opts: {
+        inspect?: (dir: string) => string | null;
+        others?: PluginManifest[];
+        /** a version the loader refuses (as for a broken after-assets module) */
+        refuse?: string;
+    } = {},
+) {
+    const routes = new Map<string, Buffer | string>();
+    const net = fakeFetch(routes);
+    let loaded: Array<{ manifest: PluginManifest; dir: string }> = [];
+    const world = { running: [] as string[], reloads: 0 };
+    const pluginsDir = path.join(root, 'plugins');
+    const reloadNow = () => {
+        world.reloads++;
+        const installed = fs.existsSync(pluginsDir)
+            ? fs.readdirSync(pluginsDir).flatMap(name => {
+                  const read = readPluginManifest(path.join(pluginsDir, name));
+                  return 'manifest' in read && read.manifest.version !== opts.refuse
+                      ? [{ manifest: read.manifest, dir: path.join(pluginsDir, name) }]
+                      : [];
+              })
+            : [];
+        loaded = [
+            ...(opts.others ?? []).map(m => ({ manifest: m, dir: '/presets/x' })),
+            ...installed,
+        ];
+    };
+    reloadNow();
+    const make = () =>
+        new PluginInstaller({
+            root,
+            fetch: net.fetch,
+            now: () => 1000,
+            inspect: dir => opts.inspect?.(dir) ?? null,
+            loaded: () => loaded,
+            isRunning: games => games.some(g => world.running.includes(g)),
+            reload: () => Promise.resolve(reloadNow()),
+        });
+    const latest = (o: ReleaseOptions = {}) => {
+        const release = makeRelease(o);
+        const tag = `${BASE}/download/v${release.manifest.version}`;
+        serve(routes, tag, release);
+        routes.set(
+            LATEST,
+            JSON.stringify({
+                ...release.published,
+                bundle: {
+                    ...release.published.bundle,
+                    url: `${tag}/${release.published.bundle?.url}`,
+                },
+            }),
+        );
+        return release;
+    };
+    return {
+        routes,
+        net,
+        world,
+        make,
+        latest,
+        installed: () => loaded.filter(p => p.dir.startsWith(root)),
+    };
+}
+
+const versionIn = (dir: string) => {
+    const read = readPluginManifest(dir);
+    return 'manifest' in read ? read.manifest.version : null;
+};
+
+const versionOn = (id = 'demo') => {
+    const read = readPluginManifest(path.join(root, 'plugins', id));
+    if ('problem' in read) throw new Error(read.problem);
+    return read.manifest.version;
+};
+
+async function installLatest(s: ReturnType<typeof setup>, o: ReleaseOptions = {}) {
+    s.latest(o);
+    const installer = s.make();
+    const preview = await installer.preview(LATEST);
+    await installer.install(LATEST, preview.sha256);
+    return installer;
+}
+
+describe('PluginInstaller: adding a plugin by URL', () => {
+    it('previews the plugin, its games and permissions without installing anything', async () => {
+        const s = setup();
+        s.latest({ folders: ['~/Games/Demo'] });
+        const preview = await s.make().preview(LATEST);
+        expect(preview).toMatchObject({
+            kind: 'manifest',
+            id: 'demo',
+            version: '1.0.0',
+            checksum: 'manifest',
+            replaces: null,
+            games: [{ id: 'demo-game', title: 'Game demo-game' }],
+        });
+        expect(preview.permissions.map(p => p.key)).toEqual([
+            'memory:demo-game',
+            'files:~/Games/Demo',
+        ]);
+        expect(fs.existsSync(path.join(root, 'plugins'))).toBe(false);
+        expect(s.net.requests).toEqual([LATEST]);
+    });
+
+    it('installs the zip, remembers the URL and reloads', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        expect(versionOn()).toBe('1.0.0');
+        expect(fs.readFileSync(path.join(root, 'plugins/demo/live.js'), 'utf8')).toContain(
+            'demo 1.0.0',
+        );
+        const saved = JSON.parse(fs.readFileSync(path.join(root, STATE_FILE), 'utf8'));
+        expect(saved.plugins.demo).toMatchObject({
+            url: LATEST,
+            kind: 'manifest',
+            version: '1.0.0',
+        });
+        expect(s.world.reloads).toBe(2);
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))).toMatchObject({
+            url: LATEST,
+            updates: true,
+            autoUpdate: true,
+            previous: null,
+        });
+        expect(fs.readdirSync(path.join(root, 'staging'))).toEqual([]);
+    });
+
+    it('refuses when the plugin changed since the player looked', async () => {
+        const s = setup();
+        s.latest();
+        const installer = s.make();
+        const preview = await installer.preview(LATEST);
+        s.latest({ version: '1.0.1' });
+        await expect(installer.install(LATEST, preview.sha256)).rejects.toThrow(/changed since/);
+        expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
+    });
+
+    it("refuses a zip that doesn't match the manifest's hash", async () => {
+        const s = setup();
+        const release = s.latest();
+        s.routes.set(`${BASE}/download/v1.0.0/demo-1.0.0.zip`, makeRelease({ games: ['x'] }).zip);
+        await expect(
+            s.make().install(LATEST, release.published.bundle?.sha256 ?? ''),
+        ).rejects.toThrow(/sha256/);
+        expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
+    });
+
+    it("refuses a zip whose own manifest isn't the published one", async () => {
+        const s = setup();
+        const release = makeRelease();
+        const other = makeRelease({ version: '1.0.1' });
+        /* the published manifest names a zip that holds another version */
+        const published = {
+            ...release.published,
+            bundle: { ...other.published.bundle, url: 'z.zip' },
+        };
+        s.routes.set(LATEST, JSON.stringify(published));
+        s.routes.set(`${BASE}/latest/download/z.zip`, other.zip);
+        await expect(s.make().install(LATEST, published.bundle.sha256 ?? '')).rejects.toThrow(
+            /the zip holds demo 1\.0\.1/,
+        );
+    });
+
+    it("refuses a plugin the core's checks refuse, or one claiming another plugin's game", async () => {
+        const broken = setup({ inspect: () => 'its code says it is other' });
+        await expect(installLatest(broken)).rejects.toThrow(/can't load: its code says/);
+        expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
+        expect(fs.readdirSync(path.join(root, 'staging'))).toEqual([]);
+        const owner = makeRelease({ id: 'owner', games: ['demo-game'] }).manifest;
+        await expect(installLatest(setup({ others: [owner] }))).rejects.toThrow(
+            /owner already provides demo-game/,
+        );
+    });
+
+    it('installs a plain zip, using no update checks', async () => {
+        const s = setup();
+        const release = makeRelease();
+        const zipUrl = 'https://example.com/demo.zip';
+        s.routes.set(zipUrl, release.zip);
+        const installer = s.make();
+        const preview = await installer.preview(zipUrl);
+        expect([preview.kind, preview.checksum]).toEqual(['zip', 'none']);
+        await installer.install(zipUrl, preview.sha256);
+        expect(versionOn()).toBe('1.0.0');
+        s.net.requests.length = 0;
+        await installer.checkForUpdates();
+        expect(s.net.requests).toEqual([]);
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.updates).toBe(false);
+    });
+});
+
+describe('PluginInstaller: updates', () => {
+    it('installs a newer version with the same permissions by itself', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.1.0');
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))).toMatchObject({
+            previous: '1.0.0',
+            update: null,
+        });
+    });
+
+    it('installs one asking for fewer permissions by itself too', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { games: ['a', 'b'] });
+        s.latest({ version: '1.1.0', games: ['a'] });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.1.0');
+    });
+
+    it("waits while one of the plugin's games runs, then installs", async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0' });
+        s.world.running = ['demo-game'];
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.update).toMatchObject({
+            version: '1.1.0',
+            wants: [],
+            waitingForGame: true,
+        });
+        s.world.running = [];
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.1.0');
+    });
+
+    it('holds a version asking for more permissions until the player confirms', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0', games: ['demo-game', 'new-game'] });
+        await installer.checkForUpdates();
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
+        expect(update?.wants.map(p => p.label)).toEqual([
+            "Read Game new-game's memory while it runs",
+        ]);
+        expect(update?.waitingForGame).toBe(false);
+        expect(update?.automatic).toBe(false);
+        await installer.update('demo', update?.sha256 ?? '');
+        expect(versionOn()).toBe('1.1.0');
+    });
+
+    /* Review fix: the player confirmed 1.1, a check found 1.2 (more permissions) before the tap
+     * reached the daemon, and the tap installed 1.2 */
+    it('installs only the update the player saw', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        await installer.setAutoUpdate('demo', false);
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        const seen = installer.info('demo', path.join(root, 'plugins/demo'))?.update?.sha256 ?? '';
+        s.latest({ version: '1.2.0', folders: ['~/Games/Demo'] });
+        await installer.checkForUpdates();
+        await expect(installer.update('demo', seen)).rejects.toThrow(/changed since you looked/);
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    /* Review fix: a broken automatic update was downloaded again every minute */
+    it('does not retry a failed automatic update until another is published', async () => {
+        const s = setup({
+            inspect: dir => (dir.includes('demo') && versionIn(dir) === '1.1.0' ? 'broken' : null),
+        });
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toMatch(
+            /broken/,
+        );
+        s.net.requests.length = 0;
+        await installer.applyWaitingUpdates();
+        await installer.checkForUpdates();
+        expect(s.net.requests).toEqual([LATEST]);
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toMatch(
+            /broken/,
+        );
+        s.latest({ version: '1.1.1' });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.1.1');
+    });
+
+    /* Review fix: a version the loader refused (its after-assets module, say) stayed installed
+     * but vanished from the cog, with no Remove or rollback */
+    it('undoes an update the core then refuses to load', async () => {
+        const s = setup({ refuse: '1.1.0' });
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        expect(s.installed().map(p => p.manifest.version)).toEqual(['1.0.0']);
+        const info = installer.info('demo', path.join(root, 'plugins/demo'));
+        expect(info?.checkError).toMatch(/didn't load/);
+        expect(info?.previous).toBeNull();
+    });
+
+    it('leaves updates for the player when auto-update is off', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        await installer.setAutoUpdate('demo', false);
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.update?.version).toBe(
+            '1.1.0',
+        );
+    });
+
+    it('ignores the same or an older version, and reports a failed check', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { version: '1.2.0' });
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.2.0');
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.update).toBeNull();
+        s.routes.delete(LATEST);
+        await installer.checkForUpdates();
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toMatch(
+            /HTTP 404/,
+        );
+    });
+});
+
+describe('PluginInstaller: rollback, remove, hide', () => {
+    it('rolls back to the kept version, and does not reinstall the one it left', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        await installer.rollback('demo');
+        expect(versionOn()).toBe('1.0.0');
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.previous).toBe('1.1.0');
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        /* still offered, for the player to choose */
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.update?.version).toBe(
+            '1.1.0',
+        );
+        s.latest({ version: '1.2.0' });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.2.0');
+    });
+
+    it('refuses a rollback with no earlier version', async () => {
+        const installer = await installLatest(setup());
+        await expect(installer.rollback('demo')).rejects.toThrow(/no earlier version/);
+    });
+
+    /* Review fix: a rollback whose kept folder had gone left the version in use in staging */
+    it('refuses a rollback whose kept folder is gone, leaving the version in use', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        fs.rmSync(path.join(root, 'previous/demo'), { recursive: true });
+        await expect(installer.rollback('demo')).rejects.toThrow(/missing on disk/);
+        expect(versionOn()).toBe('1.1.0');
+    });
+
+    it('keeps no earlier version when its folder was already gone', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        fs.rmSync(path.join(root, 'plugins/demo'), { recursive: true });
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.1.0');
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.previous).toBeNull();
+    });
+
+    it('removes an installed plugin and its kept version', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0' });
+        await installer.checkForUpdates();
+        await installer.remove('demo');
+        expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
+        expect(fs.existsSync(path.join(root, 'previous/demo'))).toBe(false);
+        expect(s.installed()).toEqual([]);
+        await expect(installer.remove('demo')).rejects.toThrow(/wasn't added by URL/);
+    });
+
+    it('hides a preset and shows it again, and nothing else', async () => {
+        const s = setup({ others: [makeRelease({ id: 'n64', games: ['mk64'] }).manifest] });
+        const installer = s.make();
+        await expect(installer.setHidden('other', true)).rejects.toThrow(/isn't a built-in/);
+        await expect(installer.setHidden('n64', false)).rejects.toThrow(/isn't hidden/);
+        await installer.setHidden('n64', true);
+        expect([...installer.hiddenIds()]).toEqual(['n64']);
+        expect([...s.make().hiddenIds()]).toEqual(['n64']);
+        await installer.setHidden('n64', false);
+        expect([...installer.hiddenIds()]).toEqual([]);
+        expect(s.world.reloads).toBe(3);
+    });
+
+    it('is a preset, not an install, when the loaded copy comes from another folder', async () => {
+        const installer = await installLatest(setup());
+        expect(installer.info('demo', '/presets/demo')).toBeNull();
+    });
+
+    it('refuses every change while its record is damaged', async () => {
+        fs.writeFileSync(path.join(root, STATE_FILE), '{"plugins": 1}');
+        const installer = setup().make();
+        expect(installer.damaged).toMatch(/installed\.json is damaged/);
+        await expect(installer.setHidden('x', true)).rejects.toThrow(/plugin installs are off/);
+    });
+});

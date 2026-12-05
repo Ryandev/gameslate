@@ -6,8 +6,9 @@ import { buildPlugin } from '../build/build-plugin.mjs';
 import { initPlugin } from '../build/init-plugin.mjs';
 
 /*
- * gameslate-plugin build <pluginDir> --out <dir> [--tested-with <coreVersion> ...]
+ * gameslate-plugin build <pluginDir> --out <dir> [--tested-with <coreVersion> ...] [--release <dir>]
  *     Builds a plugin folder into what the GameSlate core loads (see build/build-plugin.mjs).
+ *     --release also writes the release zip, its .sha256 and the published manifest.json.
  * gameslate-plugin init <dir> --id <id> [--name <name>]
  *     Scaffolds a new plugin repository: an example plugin, a sandbox test, CI.
  * gameslate-plugin validate <builtDir> [--core-version <version>]
@@ -25,6 +26,7 @@ import { initPlugin } from '../build/init-plugin.mjs';
 const { values, positionals } = parseArgs({
     options: {
         out: { type: 'string' },
+        release: { type: 'string' },
         'tested-with': { type: 'string', multiple: true },
         'core-version': { type: 'string' },
         id: { type: 'string' },
@@ -38,7 +40,7 @@ const { values, positionals } = parseArgs({
 const [command, dir] = positionals;
 const USAGE = [
     'usage: gameslate-plugin init <dir> --id <id> [--name <name>]',
-    '       gameslate-plugin build <pluginDir> --out <dir> [--tested-with <version>]',
+    '       gameslate-plugin build <pluginDir> --out <dir> [--tested-with <version>] [--release <dir>]',
     '       gameslate-plugin validate <builtDir> [--core-version <version>]',
     '       gameslate-plugin verify <verify.json>',
     '       gameslate-plugin addresses <spec.json> [--out <file.ts>]',
@@ -74,8 +76,10 @@ if (command === 'build' && dir && values.out) {
         srcDir: path.resolve(dir),
         outDir: path.resolve(values.out),
         testedWith: values['tested-with'] ?? [],
+        release: values.release ? path.resolve(values.release) : undefined,
     });
     console.log(`built ${built.id} ${built.version} -> ${values.out}`);
+    if (values.release) console.log(`release (zip, .sha256, manifest.json) -> ${values.release}`);
 } else if (command === 'init' && dir && values.id) {
     const { SDK_API } = await import('../lib/index.js');
     const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));

@@ -188,6 +188,26 @@ describe('loadPlugins', () => {
         expect((await load([wrongId])).lines.join('\n')).toMatch(/extractor code says it is other/);
     });
 
+    /* Review fix: Node caches a module per URL, so an update or rollback that put new
+     * after-assets code at the same path kept running the old code */
+    it('loads after-assets code again when it changes at the same path', async () => {
+        const root = tmp();
+        const v1 =
+            'export default { id: "demo", afterAssets: new Map([["demo-game", async () => {}]]) };';
+        writePlugin(root, { extract: v1 });
+        const first = await load([root]);
+        const dir = first.loaded.plugins[0]?.dir ?? '';
+        const v2 = 'export default { id: "demo", afterAssets: new Map() };';
+        fs.writeFileSync(path.join(dir, 'extract.mjs'), v2);
+        const file = path.join(dir, 'manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+        fs.writeFileSync(
+            file,
+            JSON.stringify({ ...manifest, extract: { file: 'extract.mjs', sha256: sha(v2) } }),
+        );
+        expect([...(await load([root])).loaded.afterAssets.keys()]).toEqual([]);
+    });
+
     it('lets a later folder override a plugin with the same id', async () => {
         const presets = tmp();
         const installed = tmp();
@@ -253,5 +273,38 @@ describe('loadPlugins', () => {
         expect(loaded.registry.get('demo-game')).toBe(
             path.join(loaded.plugins[0]?.dir ?? '', 'registry'),
         );
+    });
+
+    it('lists a plugin the player hid instead of loading it', async () => {
+        const presets = tmp();
+        writePlugin(presets, { id: 'shown', games: ['a'], sourceGames: ['a'] });
+        writePlugin(presets, { id: 'hidden', games: ['b'], sourceGames: ['b'] });
+        const loaded = await loadPlugins([presets], {
+            coreVersion: '9.9.9',
+            log: () => {},
+            isHidden: c => c.manifest.id === 'hidden',
+        });
+        expect(loaded.plugins.map(p => p.manifest.id)).toEqual(['shown']);
+        expect(loaded.hidden.map(p => p.manifest.id)).toEqual(['hidden']);
+        expect(loaded.sources.map(s => s.gameId)).toEqual(['a']);
+    });
+
+    /* a reload after one plugin's install mustn't replace another's sources, which would drop
+     * the session of a game it is reading */
+    it('keeps the loaded code of a plugin whose folder and manifest are unchanged', async () => {
+        const root = tmp();
+        writePlugin(root, { id: 'kept', games: ['a'], sourceGames: ['a'] });
+        writePlugin(root, { id: 'changed', games: ['b'], sourceGames: ['b'] });
+        const opts = { coreVersion: '9.9.9', log: () => {} };
+        const first = await loadPlugins([root], opts);
+        const changedDir = first.plugins.find(p => p.manifest.id === 'changed')?.dir ?? '';
+        const manifestFile = path.join(changedDir, 'manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+        fs.writeFileSync(manifestFile, JSON.stringify({ ...manifest, version: '1.0.1' }));
+        const second = await loadPlugins([root], { ...opts, previous: first });
+        const sourceOf = (l: typeof first, g: string) => l.sources.find(s => s.gameId === g);
+        expect(sourceOf(second, 'a')).toBe(sourceOf(first, 'a'));
+        expect(sourceOf(second, 'b')).not.toBe(sourceOf(first, 'b'));
+        expect(second.plugins.map(p => p.manifest.version).sort()).toEqual(['1.0.0', '1.0.1']);
     });
 });
