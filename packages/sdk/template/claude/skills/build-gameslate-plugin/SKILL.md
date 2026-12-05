@@ -701,6 +701,15 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Take level and map ids from the decomp's enums, not the ROM's tables.** Diddy Kong Racing's
   `include/asset_enums.h` names all 65 level headers (`ASSET_LEVEL_*`), and `addresses` copies
   them as constants: the place table is then source code, with nothing game-derived committed.
+- **Find a ROM's script table by the command that loads it.** Super Mario 64's level-script
+  segment isn't named in any header: scan the ROM on 4-byte steps for the load command's bytes
+  and require every hit to agree, so another ROM fails loud instead of reading hand-copied
+  linker numbers. Read a variable-length stream (SM64 collision, whose special-object records
+  vary by a table in the game's code) only as far as you need, and record what that leaves out
+  as a gap (its water boxes). When one place spans several levels (the Bowser arenas share
+  their course), fold the level into `roomId` (level × 8 + area) and test that each level's
+  rooms appear on its own place only. A level script's start position is a free projection
+  check: a live read at the level start must equal it (SM64, 2026-12-05).
 - **Dump the real "empty" record before you write the empty check.** A review asked for Wave Race
   64's "no ground" to be "all eight header words zero"; Port Blue's header has zero extents but
   still names an 8 x 6 grid, so that check would have thrown on a real course. Match the empty
