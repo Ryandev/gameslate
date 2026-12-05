@@ -39,9 +39,12 @@ describe('builder thread deadline', () => {
     });
 
     it('leaves a thread that answers in time alone, after the deadline too', async () => {
-        const b = spawn(ANSWERS, 300);
+        /* The deadline counts from the first build, thread start-up included: 300 ms timed out
+         * under a loaded full check (2026-12-05), so this thread gets room to start. */
+        const answersDeadlineMs = 1500;
+        const b = spawn(ANSWERS, answersDeadlineMs);
         await expect(b.build('a')).resolves.toEqual({ outputs: [], binaries: [] });
-        await new Promise(r => setTimeout(r, 500));
+        await new Promise(r => setTimeout(r, answersDeadlineMs + 200));
         expect(b.isAlive()).toBe(true);
         await expect(b.build('b')).resolves.toEqual({ outputs: [], binaries: [] });
     });
