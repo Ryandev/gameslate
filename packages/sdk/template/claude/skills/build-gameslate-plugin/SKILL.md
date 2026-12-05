@@ -710,6 +710,25 @@ the plugin repos) in the same change as the fix. The next game should not have t
   their course), fold the level into `roomId` (level × 8 + area) and test that each level's
   rooms appear on its own place only. A level script's start position is a free projection
   check: a live read at the level start must equal it (SM64, 2026-12-05).
+- **A table no symbol names: find it by its shape, strictly.** Diddy Kong Racing's asset lookup
+  table is found by its layout; require exactly one match and that its sections end past the
+  table, or a count word followed by zeros passes as a table of empty sections. Follow the
+  decomp's spawn call to the object map it really spawns (`track_spawn_objects(…, 0)` reads
+  `unkBA`, not `collectables`), and check the header width (`sizeof(uintptr_t)` words put
+  entries at byte 16). Water batches are often flagged no-collision: keep them by the water
+  render flag or surface type, or the lakes vanish. Before trusting a decomp function's flag
+  test, count each category (surface type × flags) over the ROM: that census showed DKR's lakes
+  are water-render batches flagged no-collision, and its `UNK_F` "water" a hidden height cap,
+  which a fix drawn from the functions alone would have got wrong. Every start the ROM gives makes a
+  projection check for every track: measure the height gap first (DKR's is 0–50, Smokey starts
+  in the air) (DKR, 2026-12-05).
+- **Mirror modes: draw the course as built.** `roomId` means a room to shared code (layer
+  choice, actor filters, AI prompts: "I'm in Room 1"), so never use it for a mode. Where the
+  game mirrors its world (Mario Kart 64's Extra cups), the reader negates x and the heading
+  back; where it mirrors only the screen (DKR), positions already fit the map as built. Showing
+  a mirrored map would need a contract field, not a second layer per race (DKR review,
+  2026-12-05). A new `map_2d` goes in the source's capabilities, `registry-specs.ts` and the
+  manifest together, or the support step refuses `map.status: partial`.
 - **Dump the real "empty" record before you write the empty check.** A review asked for Wave Race
   64's "no ground" to be "all eight header words zero"; Port Blue's header has zero extents but
   still names an 8 x 6 grid, so that check would have thrown on a real course. Match the empty
