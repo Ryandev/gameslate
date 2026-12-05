@@ -29,9 +29,11 @@ GameSlate is public, so data goes in three tiers:
   the game are never committed, not even in a registry manifest or quoted in hint prose: a plugin
   numbers them ("Objective 1") and its extractor reads the real text from the player's files. Item,
   place and character names are fine.
-- **Unclear data stays uncommitted.** Data traced from the game's own geometry or tables (floorplans
-  from collision meshes, spawn positions, room ids from level files) is kept git-ignored in the
-  plugin repo until Ryan rules on it; its tests say what they need.
+- **Data traced from the game is local tier.** Floorplans traced from collision or level geometry,
+  their affines, spawn and exit positions, and room ids from level files are built by the plugin's
+  extractor on the player's PC, never committed (the maintainer's call, 2026-12-05). Tests that need
+  them are gated on the input's env var; the rest use hand-made fixtures. A new kind of data whose
+  tier is unclear stays git-ignored until the maintainer rules on it.
 - Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
   down the engine. (The separate `gameslate-registry` repo was retired on 2026-12-05.)
 

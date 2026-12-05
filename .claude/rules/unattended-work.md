@@ -53,8 +53,10 @@ game.
 - When another agent's work in progress fails the shared tree's check (its README out of step,
   say), don't commit past the hook and don't touch its files: make a temporary `git worktree` of
   HEAD, copy in only your own changes, run the check and commit there, then move the branch to
-  that commit and reset the index for your paths only. Why: on 2026-12-05 the Doom 64 map was
-  ready while the Mario Golf map, half done in the same tree, failed the support check.
+  that commit and reset the index for your paths only. Move it only from the commit you built on:
+  `git update-ref refs/heads/main <new> <base>`; if that's refused, rebase, re-check, retry. Why: on 2026-12-05 the Doom 64 map was
+  ready while the Mario Golf map, half done in the same tree, failed the support check. Later that
+  day an agent's plain `update-ref` dropped a commit that landed during its check.
 - Never `git checkout -- <path>`, `git restore` or `git stash` a path in a shared tree: it throws
   away another agent's unstaged edits with no warning. To drop your own change to a shared file,
   edit it back by hand. To put a file in step with your commit, do it in your temporary worktree.
