@@ -114,6 +114,7 @@ function startDaemon(token: string | null, scope: TokenScope) {
                 registry: new Map(),
                 hidden: [],
                 refused: [],
+                sandboxes: new Map(),
             },
             settings: new PluginSettings(tmp),
             coreVersion: '2.0.0',

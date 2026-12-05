@@ -20,8 +20,13 @@ import { runLaunchWrapper } from './launch-wrapper.js';
 import { PackCatalog } from './pack-views.js';
 import { offeredInputs, PluginControl, registryInputsFor } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
-import { loadPlugins, type LoadedPlugins } from './plugin-loader.js';
-import { inspectPlugin, loadQuickJs } from '@gameslate/sdk/host';
+import {
+    disposeReplaced,
+    inspectForInstall,
+    loadPlugins,
+    type LoadedPlugins,
+} from './plugin-loader.js';
+import { loadQuickJs } from '@gameslate/sdk/host';
 import { GameSlateDaemon, loadOrCreateDaemonConfig } from './server.js';
 import { extraAllowedHosts } from './host-allowlist.js';
 
@@ -203,28 +208,25 @@ async function pluginInstaller(
         root: paths.installedRoot,
         fetch: publicFetch(),
         now: () => Date.now(),
-        inspect: (dir, manifest) => {
-            const inspected = inspectPlugin(quickJs, dir, manifest, {
-                coreVersion: CORE_VERSION,
-                log,
-            });
-            return typeof inspected === 'string' ? inspected : null;
-        },
+        inspect: (dir, manifest) =>
+            inspectForInstall(quickJs, dir, manifest, { coreVersion: CORE_VERSION, log }),
         loaded: () => control().manifests(),
         isRunning: games => {
             const active = daemon.activeGame();
             return active !== null && games.includes(active);
         },
         reload: async () => {
+            const previous = control().loadedPlugins();
             const loaded = await loadPlugins(paths.pluginDirs, {
                 coreVersion: CORE_VERSION,
                 log,
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
-                previous: control().loadedPlugins(),
+                previous,
             });
             daemon.setPacks(new PackCatalog(loaded.packs, loaded.assets.keys()));
             daemon.setRegistry(loaded.registry);
             control().setLoaded(loaded);
+            disposeReplaced(previous, loaded);
             log(
                 `[plugins] reloaded: ${loaded.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
             );

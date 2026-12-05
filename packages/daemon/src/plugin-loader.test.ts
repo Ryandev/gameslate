@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SDK_API, type GamePack } from '@gameslate/sdk';
-import { loadPlugins } from './plugin-loader.js';
+import { loadQuickJs, PluginSandbox, readPluginManifest } from '@gameslate/sdk/host';
+import { disposeReplaced, inspectForInstall, loadPlugins } from './plugin-loader.js';
 
 /* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
  * one thing about it. */
@@ -328,5 +329,64 @@ describe('loadPlugins', () => {
         expect(second.registry).toEqual(first.registry);
         expect(second.assets.get('a')).toBe(first.assets.get('a'));
         expect(second.registry.size + second.assets.size).toBe(2);
+    });
+
+    /* Review fix: a replaced plugin's sandbox (a few MB) was never freed, until restart */
+    it('frees the sandbox of a plugin a reload replaced or dropped, and only those', async () => {
+        const root = tmp();
+        writePlugin(root, { id: 'kept', games: ['a'], sourceGames: ['a'] });
+        writePlugin(root, { id: 'changed', games: ['b'], sourceGames: ['b'] });
+        writePlugin(root, { id: 'gone', games: ['c'], sourceGames: ['c'] });
+        const opts = { coreVersion: '9.9.9', log: () => {} };
+        const first = await loadPlugins([root], opts);
+        const dirOf = (id: string) => first.plugins.find(p => p.manifest.id === id)?.dir ?? '';
+        const manifestFile = path.join(dirOf('changed'), 'manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+        fs.writeFileSync(manifestFile, JSON.stringify({ ...manifest, version: '1.0.1' }));
+        fs.rmSync(dirOf('gone'), { recursive: true });
+        const spies = new Map(
+            [...first.sandboxes].map(([id, sandbox]) => [id, vi.spyOn(sandbox, 'dispose')]),
+        );
+        const second = await loadPlugins([root], { ...opts, previous: first });
+        expect(second.sandboxes.get('kept')).toBe(first.sandboxes.get('kept'));
+        disposeReplaced(first, second);
+        expect(spies.get('kept')).not.toHaveBeenCalled();
+        expect(spies.get('changed')).toHaveBeenCalledOnce();
+        expect(spies.get('gone')).toHaveBeenCalledOnce();
+        disposeReplaced(second, second);
+        expect(spies.get('kept')).not.toHaveBeenCalled();
+    });
+
+    /* Review fix: the sandbox `inspectPlugin` made for an install's checks was never freed */
+    it("frees the installer's inspection sandbox at once", async () => {
+        const root = tmp();
+        writePlugin(root);
+        const dispose = vi.spyOn(PluginSandbox.prototype, 'dispose');
+        try {
+            const dir = fs.readdirSync(root).map(d => path.join(root, d))[0] ?? '';
+            const read = readPluginManifest(dir);
+            if ('problem' in read) throw new Error(read.problem);
+            const opts = { coreVersion: '9.9.9', log: () => {} };
+            expect(inspectForInstall(await loadQuickJs(), dir, read.manifest, opts)).toBeNull();
+            expect(dispose).toHaveBeenCalledOnce();
+        } finally {
+            dispose.mockRestore();
+        }
+    });
+
+    it('frees the live sandbox of a plugin refused for its asset code', async () => {
+        const root = tmp();
+        writePlugin(root, {
+            assets: 'globalThis.__gsAssets = { games: () => ["demo-game", "sneaky"] };',
+        });
+        const dispose = vi.spyOn(PluginSandbox.prototype, 'dispose');
+        try {
+            const { ids, loaded } = await load([root]);
+            expect(ids).toEqual([]);
+            expect(loaded.sandboxes.size).toBe(0);
+            expect(dispose).toHaveBeenCalledOnce();
+        } finally {
+            dispose.mockRestore();
+        }
     });
 });

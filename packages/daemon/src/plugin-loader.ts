@@ -8,6 +8,7 @@ import {
     readPluginManifest,
     REGISTRY_DIR,
     type InspectedPlugin,
+    type InspectOptions,
 } from '@gameslate/sdk/host';
 import type { GamePlugin } from '@gameslate/sources';
 
@@ -37,6 +38,9 @@ export interface LoadedPlugins {
     hidden: Array<{ manifest: PluginManifest; dir: string }>;
     /** plugins found but not loaded, with the reason (shown in the cog) */
     refused: RefusedPlugin[];
+    /** each loaded plugin's live sandbox, by plugin id, freed once a reload replaces it
+     * (`disposeReplaced`) */
+    sandboxes: Map<string, { dispose: () => void }>;
 }
 
 export interface LoadOptions {
@@ -133,6 +137,7 @@ function reusable(previous: LoadedPlugins | undefined, candidate: Candidate): Lo
         registry: ofGames(previous.registry),
         hidden: [],
         refused: [],
+        sandboxes: new Map([...previous.sandboxes].filter(([id]) => id === same.manifest.id)),
     };
 }
 
@@ -142,6 +147,7 @@ function addLoaded(out: LoadedPlugins, part: LoadedPlugins): void {
     out.sources.push(...part.sources);
     for (const [game, value] of part.assets) out.assets.set(game, value);
     for (const [game, value] of part.registry) out.registry.set(game, value);
+    for (const [id, sandbox] of part.sandboxes) out.sandboxes.set(id, sandbox);
 }
 
 /** The loaded parts of one plugin that passed `loadOne`. */
@@ -154,6 +160,7 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
         registry: new Map(),
         hidden: [],
         refused: [],
+        sandboxes: new Map([[candidate.manifest.id, inspected]]),
     };
     for (const game of inspected.assets?.games ?? []) {
         if (inspected.assets)
@@ -177,6 +184,7 @@ export async function loadPlugins(
         registry: new Map(),
         hidden: [],
         refused: [],
+        sandboxes: new Map(),
     };
     const { found, refused } = discover(dirs, opts.log);
     out.refused = refused;
@@ -201,4 +209,27 @@ export async function loadPlugins(
         addLoaded(out, partOf(candidate, loaded));
     }
     return out;
+}
+
+/** Frees the sandboxes of `previous` that `next` doesn't use (plugins updated, removed or
+ * hidden). Call it once the daemon runs on `next`: a sandbox in use must not be freed. */
+export function disposeReplaced(previous: LoadedPlugins, next: LoadedPlugins): void {
+    const kept = new Set(next.sandboxes.values());
+    for (const sandbox of previous.sandboxes.values()) {
+        if (!kept.has(sandbox)) sandbox.dispose();
+    }
+}
+
+/** For the installer: why the plugin in `dir` can't run, or null. Its sandbox is freed at once,
+ * since only the reload that follows runs it. */
+export function inspectForInstall(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    manifest: PluginManifest,
+    opts: InspectOptions,
+): string | null {
+    const inspected = inspectPlugin(quickJs, dir, manifest, opts);
+    if (typeof inspected === 'string') return inspected;
+    inspected.dispose();
+    return null;
 }

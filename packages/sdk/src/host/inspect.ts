@@ -63,6 +63,9 @@ export interface InspectedPlugin {
     registryGames: string[];
     /** things that don't stop it loading (built for other core versions) */
     warnings: string[];
+    /** frees the live code's sandbox (a few MB): call it once the plugin is no longer used, or
+     * right away when it was only inspected */
+    dispose: () => void;
 }
 
 export interface InspectOptions {
@@ -82,7 +85,7 @@ function loadLive(
     try {
         const description = sandbox.describe();
         const problem = describedProblem(manifest, description);
-        if (!problem) return sandbox.module(description);
+        if (!problem) return { module: sandbox.module(description), sandbox };
         sandbox.dispose();
         return problem;
     } catch (e) {
@@ -137,7 +140,23 @@ export function inspectPlugin(
           ];
     const live = loadLive(quickJs, dir, manifest, opts.log);
     if (typeof live === 'string') return live;
-    const assets = loadAssets(quickJs, dir, manifest, opts.log);
-    if (typeof assets === 'string') return assets;
-    return { manifest, live, assets, registryGames: registry.games, warnings };
+    let assets: ReturnType<typeof loadAssets>;
+    try {
+        assets = loadAssets(quickJs, dir, manifest, opts.log);
+    } catch (e) {
+        live.sandbox.dispose();
+        throw e;
+    }
+    if (typeof assets === 'string') {
+        live.sandbox.dispose();
+        return assets;
+    }
+    return {
+        manifest,
+        live: live.module,
+        assets,
+        registryGames: registry.games,
+        warnings,
+        dispose: () => live.sandbox.dispose(),
+    };
 }

@@ -57,6 +57,7 @@ function loaded(downloads: unknown[] = []): LoadedPlugins {
         registry: new Map([['g', '/plugins/demo/registry']]),
         hidden: [],
         refused: [{ name: 'other', version: '1.0.0', reason: 'demo already provides g' }],
+        sandboxes: new Map(),
     };
 }
 
