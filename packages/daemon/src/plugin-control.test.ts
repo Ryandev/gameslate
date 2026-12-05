@@ -56,6 +56,7 @@ function loaded(downloads: unknown[] = []): LoadedPlugins {
         assets: new Map([['g', { pluginId: 'demo', code: '' }]]),
         registry: new Map([['g', '/plugins/demo/registry']]),
         hidden: [],
+        refused: [{ name: 'other', version: '1.0.0', reason: 'demo already provides g' }],
     };
 }
 
@@ -144,7 +145,11 @@ describe('PluginControl', () => {
         const post = (body: object) =>
             fetch(url('/api/plugins/feature'), { method: 'POST', body: JSON.stringify(body) });
         try {
-            expect((await fetch(url('/api/plugins'))).status).toBe(200);
+            const list = await fetch(url('/api/plugins'));
+            expect(list.status).toBe(200);
+            expect(PluginsResponseSchema.parse(await list.json()).refused).toEqual([
+                { name: 'other', version: '1.0.0', reason: 'demo already provides g' },
+            ]);
             expect((await post({ pluginId: 'demo', feature: 'live', on: false })).status).toBe(403);
             authorised = true;
             expect((await post({ pluginId: 'demo', feature: 'nonsense', on: false })).status).toBe(

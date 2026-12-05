@@ -279,6 +279,7 @@ export class PluginControl {
                     name: m.name,
                     version: m.version,
                 })),
+                refused: this.loaded.refused,
                 installError: this.opts.install?.installer.damaged ?? null,
             });
             return true;

@@ -46,7 +46,7 @@ const job = (over: Partial<JobStatus>): JobStatus => ({
 
 function api(over: Partial<PluginsApi> = {}): PluginsApi {
     return {
-        data: { plugins: [plugin], job: null, hidden: [], installError: null },
+        data: { plugins: [plugin], job: null, hidden: [], refused: [], installError: null },
         error: null,
         setFeature: vi.fn(async () => {}),
         startJob: vi.fn(async () => {}),
@@ -74,7 +74,7 @@ describe('PluginsSection', () => {
 
     it('shows a running job with progress and cancel, and no second build', () => {
         const a = api({
-            data: { plugins: [plugin], job: job({}), hidden: [], installError: null },
+            data: { plugins: [plugin], job: job({}), hidden: [], refused: [], installError: null },
         });
         const r = render(<PluginsSection api={a} />);
         expect(r.text()).toContain('Building 5 of 33: Doom II: MAP05');
@@ -94,7 +94,13 @@ describe('PluginsSection', () => {
         const r = render(
             <PluginsSection
                 api={api({
-                    data: { plugins: [plugin], job: done, hidden: [], installError: null },
+                    data: {
+                        plugins: [plugin],
+                        job: done,
+                        hidden: [],
+                        refused: [],
+                        installError: null,
+                    },
                 })}
             />,
         );
@@ -110,7 +116,15 @@ describe('PluginsSection', () => {
         };
         const r = render(
             <PluginsSection
-                api={api({ data: { plugins: [off], job: null, hidden: [], installError: null } })}
+                api={api({
+                    data: {
+                        plugins: [off],
+                        job: null,
+                        hidden: [],
+                        refused: [],
+                        installError: null,
+                    },
+                })}
             />,
         );
         expect(r.button('Build maps')).toBeUndefined();
@@ -126,7 +140,13 @@ describe('PluginsSection', () => {
                 root.render(
                     <PluginsSection
                         api={api({
-                            data: { plugins: [plugin], job: j, hidden: [], installError: null },
+                            data: {
+                                plugins: [plugin],
+                                job: j,
+                                hidden: [],
+                                refused: [],
+                                installError: null,
+                            },
                         })}
                     />,
                 ),
@@ -143,6 +163,7 @@ const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): Plugi
     plugins,
     job: null,
     hidden: [],
+    refused: [],
     installError: null,
     ...over,
 });
@@ -346,6 +367,17 @@ describe('PluginsSection: plugins added by URL', () => {
         expect(r.text()).toContain('Hidden: Nintendo 64 0.43.0');
         r.click(r.button('Show'));
         expect(a.setHidden).toHaveBeenCalledWith('n64', false);
+    });
+
+    /* Review fix: a plugin the daemon refused showed only in the journal */
+    it('lists the plugins the daemon refused, with the reason', () => {
+        const refused = [
+            { name: 'pd', version: '0.2.0', reason: 'n64 already provides perfect-dark' },
+            { name: 'broken', version: null, reason: 'invalid manifest: id Required' },
+        ];
+        const r = render(<PluginsSection api={api({ data: data([plugin], { refused }) })} />);
+        expect(r.text()).toContain('Not loaded: pd 0.2.0: n64 already provides perfect-dark');
+        expect(r.text()).toContain('Not loaded: broken: invalid manifest: id Required');
     });
 
     it("says why plugins can't be added while the install record is damaged", () => {

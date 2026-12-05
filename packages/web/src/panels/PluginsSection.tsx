@@ -202,6 +202,12 @@ export function PluginsSection(props: { api: PluginsApi }) {
                     </button>
                 </div>
             ))}
+            {data?.refused.map(r => (
+                <p key={`${r.name} ${r.version ?? ''}`} className="plugin-job-note is-error">
+                    Not loaded: {r.name}
+                    {r.version ? ` ${r.version}` : ''}: {r.reason}
+                </p>
+            ))}
             {data && !data.installError && <AddPlugin api={props.api} />}
         </div>
     );

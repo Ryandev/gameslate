@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import type { GamePack, PluginManifest } from '@gameslate/sdk';
+import type { GamePack, PluginManifest, RefusedPlugin } from '@gameslate/sdk';
 import {
     inspectPlugin,
     loadQuickJs,
@@ -15,8 +15,9 @@ import type { GamePlugin } from '@gameslate/sources';
  * Loads plugins from plugin folders (docs/plugin-architecture.md): each `<dir>/<plugin>/` holds a
  * manifest.json and the code file it names. A plugin for another contract version, or whose code
  * doesn't match the manifest's hash, is refused; one tested with other core versions loads with
- * a warning. A plugin that fails never stops the core: it's reported and skipped. Folders later in
- * the list override earlier ones (a player's install over the presets).
+ * a warning. A plugin that fails never stops the core: it's skipped and listed, with the reason,
+ * in the cog (`refused`). Folders later in the list override earlier ones (a player's install
+ * over the presets).
  *
  * The checks and the sandboxes are the sdk's (`@gameslate/sdk/host`, the same ones plugin repos
  * test with): live code (packs and memory sources) runs in a QuickJS sandbox per plugin.
@@ -34,6 +35,8 @@ export interface LoadedPlugins {
     registry: Map<string, string>;
     /** plugins found but not loaded because the player hid them */
     hidden: Array<{ manifest: PluginManifest; dir: string }>;
+    /** plugins found but not loaded, with the reason (shown in the cog) */
+    refused: RefusedPlugin[];
 }
 
 export interface LoadOptions {
@@ -48,20 +51,27 @@ export interface LoadOptions {
 
 type Candidate = { manifest: PluginManifest; dir: string };
 
-/** Every plugin folder's manifest; for one id, the last folder wins. */
-function discover(dirs: readonly string[], log: LoadOptions['log']): Candidate[] {
+/** Every plugin folder's manifest (for one id, the last folder wins), and the folders whose
+ * manifest can't be read. */
+function discover(
+    dirs: readonly string[],
+    log: LoadOptions['log'],
+): { found: Candidate[]; refused: RefusedPlugin[] } {
     const byId = new Map<string, Candidate>();
+    const refused: RefusedPlugin[] = [];
     for (const root of dirs) {
         if (!fs.existsSync(root)) continue;
         for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
             if (!entry.isDirectory()) continue;
             const dir = path.join(root, entry.name);
             const read = readPluginManifest(dir);
-            if ('problem' in read) log(`[plugins] ${dir}: ${read.problem}`);
-            else byId.set(read.manifest.id, { manifest: read.manifest, dir });
+            if ('problem' in read) {
+                log(`[plugins] ${dir}: ${read.problem}`);
+                refused.push({ name: entry.name, version: null, reason: read.problem });
+            } else byId.set(read.manifest.id, { manifest: read.manifest, dir });
         }
     }
-    return [...byId.values()];
+    return { found: [...byId.values()], refused };
 }
 
 /* The names a manifest's games answer to: ids and aliases. */
@@ -122,6 +132,7 @@ function reusable(previous: LoadedPlugins | undefined, candidate: Candidate): Lo
         assets: ofGames(previous.assets),
         registry: ofGames(previous.registry),
         hidden: [],
+        refused: [],
     };
 }
 
@@ -142,6 +153,7 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
         assets: new Map(),
         registry: new Map(),
         hidden: [],
+        refused: [],
     };
     for (const game of inspected.assets?.games ?? []) {
         if (inspected.assets)
@@ -164,8 +176,10 @@ export async function loadPlugins(
         assets: new Map(),
         registry: new Map(),
         hidden: [],
+        refused: [],
     };
-    const found = discover(dirs, opts.log);
+    const { found, refused } = discover(dirs, opts.log);
+    out.refused = refused;
     out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);
     const candidates = found.filter(c => !out.hidden.includes(c));
     if (candidates.length === 0) return out;
@@ -181,6 +195,7 @@ export async function loadPlugins(
         const loaded = claimed ?? loadSafely(quickJs, candidate, opts);
         if (typeof loaded === 'string') {
             opts.log(`[plugins] refused ${manifest.id} ${manifest.version}: ${loaded}`);
+            out.refused.push({ name: manifest.id, version: manifest.version, reason: loaded });
             continue;
         }
         addLoaded(out, partOf(candidate, loaded));

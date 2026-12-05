@@ -81,11 +81,23 @@ export const JobStatusSchema = z.object({
 });
 export type JobStatus = z.infer<typeof JobStatusSchema>;
 
+/** A plugin the core found but refused to load (bad manifest, failed checks, a game another
+ * plugin already provides). */
+export const RefusedPluginSchema = z.object({
+    /** its id, or its folder's name when its manifest can't be read */
+    name: z.string(),
+    version: z.string().nullable(),
+    reason: z.string(),
+});
+export type RefusedPlugin = z.infer<typeof RefusedPluginSchema>;
+
 export const PluginsResponseSchema = z.object({
     plugins: z.array(PluginViewSchema),
     job: JobStatusSchema.nullable(),
     /** presets the player hid: not loaded, offered to show again */
     hidden: z.array(z.object({ id: z.string(), name: z.string(), version: z.string() })),
+    /** plugins found but not loaded, with the reason */
+    refused: z.array(RefusedPluginSchema),
     /** why plugins can't be added, updated or removed right now (the daemon's install record is
      * damaged), or null */
     installError: z.string().nullable(),

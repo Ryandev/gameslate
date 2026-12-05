@@ -110,9 +110,12 @@ describe('loadPlugins', () => {
     it('refuses code that does not match its hash', async () => {
         const root = tmp();
         writePlugin(root, { tamper: true });
-        const { ids, lines } = await load([root]);
+        const { loaded, ids, lines } = await load([root]);
         expect(ids).toEqual([]);
         expect(lines.join('\n')).toMatch(/refused demo.*doesn't match its hash/);
+        expect(loaded.refused).toEqual([
+            { name: 'demo', version: '1.0.0', reason: expect.stringMatching(/match its hash/) },
+        ]);
     });
 
     it('refuses a plugin built for another contract version', async () => {
@@ -152,9 +155,13 @@ describe('loadPlugins', () => {
         writePlugin(root, { id: 'good' });
         fs.mkdirSync(path.join(root, 'broken'));
         fs.writeFileSync(path.join(root, 'broken', 'manifest.json'), '{"id": 3}');
-        const { ids, lines } = await load([root]);
+        const { loaded, ids, lines } = await load([root]);
         expect(ids).toEqual(['good']);
         expect(lines.join('\n')).toMatch(/invalid manifest/);
+        /* Review fix: a refused plugin showed only in the journal; the cog lists it */
+        expect(loaded.refused).toEqual([
+            { name: 'broken', version: null, reason: expect.stringMatching(/invalid manifest/) },
+        ]);
     });
 
     it('runs the live code in the sandbox, where Node is out of reach', async () => {
@@ -222,8 +229,12 @@ describe('loadPlugins', () => {
         writePlugin(a, { id: 'first', aliases: ['dg'] });
         writePlugin(b, { id: 'same-game' });
         writePlugin(c, { id: 'alias-is-id', games: ['dg'], sourceGames: ['dg'] });
-        const { ids, lines } = await load([a, b, c]);
+        const { loaded, ids, lines } = await load([a, b, c]);
         expect(ids).toEqual(['first']);
+        expect(loaded.refused.map(r => r.reason)).toEqual([
+            'first already provides demo-game',
+            'first already provides dg',
+        ]);
         expect(lines.join('\n')).toMatch(/refused same-game .*first already provides demo-game/);
         expect(lines.join('\n')).toMatch(/refused alias-is-id .*first already provides dg/);
     });

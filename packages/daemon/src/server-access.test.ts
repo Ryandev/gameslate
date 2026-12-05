@@ -113,6 +113,7 @@ function startDaemon(token: string | null, scope: TokenScope) {
                 assets: new Map(),
                 registry: new Map(),
                 hidden: [],
+                refused: [],
             },
             settings: new PluginSettings(tmp),
             coreVersion: '2.0.0',
