@@ -75,7 +75,8 @@ function discover(
             } else byId.set(read.manifest.id, { manifest: read.manifest, dir });
         }
     }
-    return { found: [...byId.values()], refused };
+    /* a broken folder another folder's plugin of that id overrides isn't missing */
+    return { found: [...byId.values()], refused: refused.filter(r => !byId.has(r.name)) };
 }
 
 /* The names a manifest's games answer to: ids and aliases. */

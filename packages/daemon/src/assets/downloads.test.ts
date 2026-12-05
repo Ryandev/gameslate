@@ -134,13 +134,15 @@ describe('downloadInputs', () => {
 /* Review fix: `gameslate extract-assets` turned a failed download into "Fatal GameSlate error"
  * and a stack */
 describe('downloadInputsOrReport', () => {
-    const failing = { fileFor: () => Promise.reject(new Error('HTTP 404')) };
+    const failing = {
+        fileFor: () => Promise.reject(new DownloadFailedError(download, `${URL_A}: HTTP 404`)),
+    };
 
     it('reports a failed download in one line naming it and why, and gives null', async () => {
         const lines: string[] = [];
         const inputs = await downloadInputsOrReport(failing, [download], l => lines.push(l));
         expect(inputs).toBeNull();
-        expect(lines).toEqual([`Download source (${URL_A}) failed: HTTP 404`]);
+        expect(lines).toEqual([`Download source failed: ${URL_A}: HTTP 404`]);
     });
 
     it('gives the inputs when every download arrives', async () => {
@@ -161,9 +163,19 @@ describe('downloadInputsOrReport', () => {
         );
     });
 
-    it('names the download for the cog too', async () => {
-        await expect(downloadInputs(failing, [download])).rejects.toBeInstanceOf(
-            DownloadFailedError,
+    it('names the download when the fetch or its hash fails, but not a disk failure', async () => {
+        const { cache: c } = cache([]);
+        await expect(c.fileFor(download)).rejects.toThrow(
+            new DownloadFailedError(download, `${URL_A}: HTTP 404`),
         );
+        const wrong = cache([[URL_A, Buffer.from('other bytes')]]).cache;
+        await expect(wrong.fileFor(download)).rejects.toBeInstanceOf(DownloadFailedError);
+        const { cache: full } = cache([[URL_A, body]]);
+        vi.spyOn(fs, 'renameSync').mockImplementation(() => {
+            throw new Error('disk full');
+        });
+        const err = await full.fileFor(download).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(Error);
+        expect(err).not.toBeInstanceOf(DownloadFailedError);
     });
 });

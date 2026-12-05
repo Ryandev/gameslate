@@ -335,12 +335,7 @@ describe('PluginControl jobs with downloads', () => {
         expect(c.startJob('g', '~/games/g')).toBeNull();
         await settle();
         expect(jobs).toEqual([]);
-        expect(c.currentJob()).toMatchObject({
-            state: 'failed',
-            error: expect.stringMatching(
-                /^Download \S+ \(https:\/\/\S+\) failed: sha256 mismatch$/,
-            ),
-        });
+        expect(c.currentJob()).toMatchObject({ state: 'failed', error: 'sha256 mismatch' });
     });
 
     it('stops a job cancelled while its downloads are fetched, before it starts', async () => {

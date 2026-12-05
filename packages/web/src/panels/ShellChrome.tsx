@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { ServedPackData } from '@gameslate/sdk';
 import type { PanelId, PanelVisibility } from '../appConfig.js';
 import {
     IconBook,
@@ -12,6 +13,7 @@ import {
 } from '../icons.js';
 import type { NudgeCardState } from '../map-types.js';
 import type { RegistryStatus } from '../hooks/useRegistryData.js';
+import type { Extraction } from '../session/registryData.js';
 
 /* The shell around the panels: tab bar, the all-hidden screen and the map's no-floorplan card. */
 
@@ -182,12 +184,17 @@ interface MapPlaceholderProps {
     onNudge: (tier: 1 | 2) => void;
 }
 
-export type MapBuild = 'not-offered' | 'not-built' | 'built';
+export type MapBuild = 'not-offered' | 'not-built' | 'built' | 'unknown';
 
-/** What the map panel says about building maps, given the pack and the local assets. */
-export function mapBuildFor(buildsAssets: boolean | undefined, assetsBuilt: boolean): MapBuild {
-    if (!buildsAssets) return 'not-offered';
-    return assetsBuilt ? 'built' : 'not-built';
+/** What the map panel says about building maps, given the game's pack (undefined: none, or not
+ * loaded) and whether an extraction has run. */
+export function mapBuildFor(
+    pack: Pick<ServedPackData, 'buildsAssets'> | undefined,
+    extraction: Extraction,
+): MapBuild {
+    if (!pack) return 'unknown';
+    if (!pack.buildsAssets) return 'not-offered';
+    return extraction;
 }
 
 function noMapText(p: MapPlaceholderProps): string {
@@ -202,6 +209,8 @@ function noMapText(p: MapPlaceholderProps): string {
             );
         case 'built':
             return `No map of ${place} was built from your game files.`;
+        case 'unknown':
+            return `No map of ${place} is loaded.`;
     }
 }
 

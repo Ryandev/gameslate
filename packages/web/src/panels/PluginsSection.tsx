@@ -202,8 +202,9 @@ export function PluginsSection(props: { api: PluginsApi }) {
                     </button>
                 </div>
             ))}
-            {data?.refused.map(r => (
-                <p key={`${r.name} ${r.version ?? ''}`} className="plugin-job-note is-error">
+            {data?.refused.map((r, i) => (
+                /* two folders may share a name: the list has no other key */
+                <p key={i} className="plugin-job-note is-error">
                     Not loaded: {r.name}
                     {r.version ? ` ${r.version}` : ''}: {r.reason}
                 </p>

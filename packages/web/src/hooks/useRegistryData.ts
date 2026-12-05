@@ -72,4 +72,5 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
     };
 }
 
-const NO_LOCAL_ASSETS = emptyLocalAssets();
+/* while this game's are loading */
+const NO_LOCAL_ASSETS = emptyLocalAssets('unknown');

@@ -149,7 +149,7 @@ function MapSlot({ m, isSinglePanel }: { m: AppModel; isSinglePanel: boolean }) 
             locationLabel={loc.locMeta?.name ?? gameState?.locationId}
             hasGame={gameState !== null}
             mapStatus={m.registryStatus}
-            mapBuild={mapBuildFor(pack?.buildsAssets, localAssets.built)}
+            mapBuild={mapBuildFor(pack, localAssets.extraction)}
             nudgeCard={nudge.nudgeCard}
             onNudge={tier => void nudge.runMapNudge(tier)}
         />

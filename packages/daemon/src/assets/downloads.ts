@@ -19,6 +19,15 @@ export const DOWNLOAD_MAX_BYTES = 64 * 1024 * 1024;
 /* per request, the body included: 64 MB must arrive over the PC's Wi-Fi */
 const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
+/** A download that couldn't be fetched or failed its checks (not a disk failure saving it):
+ * the message names it, and the reason names its URL. */
+export class DownloadFailedError extends Error {
+    constructor(d: PluginDownload, reason: string) {
+        super(`Download ${d.id} failed: ${reason}`);
+        this.name = 'DownloadFailedError';
+    }
+}
+
 export class DownloadCache {
     constructor(
         private readonly dir: string,
@@ -31,10 +40,18 @@ export class DownloadCache {
         const file = path.join(this.dir, d.sha256);
         if (fs.existsSync(file)) return file;
         this.log(`[downloads] fetching ${d.url}`);
-        const { body } = await download(this.fetchFn, d.url, DOWNLOAD_MAX_BYTES, d.url);
+        const { body } = await download(this.fetchFn, d.url, DOWNLOAD_MAX_BYTES, d.url).catch(
+            (e: unknown) => {
+                throw new DownloadFailedError(d, e instanceof Error ? e.message : String(e));
+            },
+        );
         const actual = sha256Of(body);
         if (actual !== d.sha256)
-            throw new Error(`${d.url} has sha256 ${actual}, the plugin pins ${d.sha256}`);
+            throw new DownloadFailedError(
+                d,
+                `${d.url} has sha256 ${actual}, the plugin pins ${d.sha256}`,
+            );
+        /* a failure from here on is the PC's disk, not the download: it isn't a DownloadFailedError */
         fs.mkdirSync(this.dir, { recursive: true });
         /* written whole, then renamed: a file under its hash's name is always the checked bytes */
         const partial = `${file}.${randomUUID()}.partial`;
@@ -58,19 +75,10 @@ export function publicDownloadCache(
     return new DownloadCache(dir, publicOnlyFetch(lookup, fetch, DOWNLOAD_TIMEOUT_MS), log);
 }
 
-/** A download that couldn't be fetched or failed its checks: the message names it and why. */
-export class DownloadFailedError extends Error {
-    constructor(d: PluginDownload, cause: unknown) {
-        const reason = cause instanceof Error ? cause.message : String(cause);
-        super(`Download ${d.id} (${d.url}) failed: ${reason}`, { cause });
-        this.name = 'DownloadFailedError';
-    }
-}
-
 type DownloadInput = { path: string; name: string };
 
 /** A job's inputs for a game's downloads, each fetched (or found cached) first; stops fetching
- * once `stopped` says the job was cancelled. A failure rejects with a DownloadFailedError. */
+ * once `stopped` says the job was cancelled. */
 export async function downloadInputs(
     cache: Pick<DownloadCache, 'fileFor'>,
     downloads: readonly PluginDownload[],
@@ -79,10 +87,7 @@ export async function downloadInputs(
     const inputs: DownloadInput[] = [];
     for (const d of downloads) {
         if (stopped()) break;
-        const file = await cache.fileFor(d).catch((e: unknown) => {
-            throw new DownloadFailedError(d, e);
-        });
-        inputs.push({ path: file, name: downloadInputName(d.id) });
+        inputs.push({ path: await cache.fileFor(d), name: downloadInputName(d.id) });
     }
     return inputs;
 }

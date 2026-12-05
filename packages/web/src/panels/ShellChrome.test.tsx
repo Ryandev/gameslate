@@ -58,6 +58,11 @@ describe('MapPlaceholder', () => {
         expect(text('built')).toContain('No map of "Forest" was built from your game files.');
     });
 
+    /* review fix: a pack not loaded, or local assets that couldn't be fetched, aren't "none" */
+    it("claims nothing when it can't tell", () => {
+        expect(text('unknown')).toContain('No map of "Forest" is loaded.');
+    });
+
     it('says no floorplan is registered for a game that builds none', () => {
         expect(text('not-offered')).toContain('No floorplan is registered for "Forest".');
     });
@@ -65,11 +70,12 @@ describe('MapPlaceholder', () => {
 
 describe('mapBuildFor', () => {
     it.each([
-        [undefined, false, 'not-offered'],
-        [false, true, 'not-offered'],
-        [true, false, 'not-built'],
-        [true, true, 'built'],
-    ] as const)('buildsAssets %s, built %s: %s', (builds, built, expected) => {
-        expect(mapBuildFor(builds, built)).toBe(expected);
+        [undefined, 'built', 'unknown'],
+        [{ buildsAssets: false }, 'built', 'not-offered'],
+        [{ buildsAssets: true }, 'not-built', 'not-built'],
+        [{ buildsAssets: true }, 'built', 'built'],
+        [{ buildsAssets: true }, 'unknown', 'unknown'],
+    ] as const)('pack %o, extraction %s: %s', (pack, extraction, expected) => {
+        expect(mapBuildFor(pack, extraction)).toBe(expected);
     });
 });

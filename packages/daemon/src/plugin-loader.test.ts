@@ -165,6 +165,16 @@ describe('loadPlugins', () => {
         ]);
     });
 
+    it("doesn't list a broken folder that another folder's plugin of that id overrides", async () => {
+        const [presets, installed] = [tmp(), tmp()];
+        fs.mkdirSync(path.join(presets, 'good'));
+        fs.writeFileSync(path.join(presets, 'good', 'manifest.json'), '{"id": 3}');
+        writePlugin(installed, { id: 'good' });
+        const { loaded, ids } = await load([presets, installed]);
+        expect(ids).toEqual(['good']);
+        expect(loaded.refused).toEqual([]);
+    });
+
     it('runs the live code in the sandbox, where Node is out of reach', async () => {
         const root = tmp();
         writePlugin(root);
@@ -374,11 +384,12 @@ describe('loadPlugins', () => {
         }
     });
 
-    it('frees the live sandbox of a plugin refused for its asset code', async () => {
+    it.each([
+        ['covers a game its manifest lacks', '() => ["demo-game", "sneaky"]'],
+        ['throws', '() => { throw new Error("x"); }'],
+    ])('frees the live sandbox of a plugin whose asset code %s', async (_case, games) => {
         const root = tmp();
-        writePlugin(root, {
-            assets: 'globalThis.__gsAssets = { games: () => ["demo-game", "sneaky"] };',
-        });
+        writePlugin(root, { assets: `globalThis.__gsAssets = { games: ${games} };` });
         const dispose = vi.spyOn(PluginSandbox.prototype, 'dispose');
         try {
             const { ids, loaded } = await load([root]);

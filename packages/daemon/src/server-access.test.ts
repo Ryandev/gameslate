@@ -65,30 +65,59 @@ function greetedWithoutToken(port: number): Promise<boolean> {
     });
 }
 
-type Reply = { type: string; code?: string; message?: string; completedPins?: unknown };
+type Reply = {
+    type: string;
+    code?: string;
+    message?: string;
+    completedPins?: unknown;
+    customPins?: unknown;
+    target?: unknown;
+    trail?: unknown;
+};
 
-/** Opens a screen (sending `auth` with `token` unless it's undefined), marks a pin done, and
- * returns the daemon's answer: the error, or the new done marks. */
-function markPinDone(port: number, token: string | undefined): Promise<Reply[]> {
+const PIN_DONE = { type: 'pin:done', gameId: 'g', pinKey: 'k', done: true } as const;
+const CUSTOM_PIN = {
+    id: 'p1',
+    locationId: 'here',
+    layerId: 'f1',
+    u: 0,
+    v: 0,
+    world: [0, 0, 0] as [number, number, number],
+    label: 'Mine',
+    createdAt: 0,
+};
+
+/** Opens a screen, sends `auth` with each of `tokens` in turn, then `change`, and returns the
+ * daemon's errors and ui:* answers up to the one of type `until`. */
+function sendChange(
+    port: number,
+    tokens: readonly string[],
+    change: object,
+    until: string,
+): Promise<Reply[]> {
     return new Promise((resolve, reject) => {
         const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
         const replies: Reply[] = [];
         ws.on('open', () => {
-            if (token !== undefined) ws.send(JSON.stringify({ type: 'auth', token }));
-            ws.send(JSON.stringify({ type: 'pin:done', gameId: 'g', pinKey: 'k', done: true }));
+            for (const token of tokens) ws.send(JSON.stringify({ type: 'auth', token }));
+            ws.send(JSON.stringify(change));
         });
         ws.on('message', (raw: Buffer) => {
             const reply = JSON.parse(raw.toString('utf8')) as Reply;
-            if (reply.type !== 'error' && reply.type !== 'ui:completedPins') return;
+            if (reply.type !== 'error' && !reply.type.startsWith('ui:')) return;
             replies.push(reply);
-            if (reply.type === 'ui:completedPins') {
+            if (reply.type === until) {
                 ws.close();
-                resolve(replies);
+                resolve([...replies]);
             }
         });
         ws.on('error', reject);
     });
 }
+
+/** Marks a pin done (after `auth` with `token`, unless undefined): the daemon's answers. */
+const markPinDone = (port: number, token: string | undefined): Promise<Reply[]> =>
+    sendChange(port, token === undefined ? [] : [token], PIN_DONE, 'ui:completedPins');
 
 function startDaemon(token: string | null, scope: TokenScope) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-access-'));
@@ -199,7 +228,39 @@ describe('changes over the WebSocket, when the token guards only changes', () =>
         ]);
     });
 
+    it('refuses an unpaired spotlight, putting back the shared one', async () => {
+        const spotlight = { type: 'spotlight', landmarkId: 'l1' };
+        expect(await sendChange(d.port, [], spotlight, 'ui:spotlight')).toEqual([
+            { type: 'error', code: 'not_paired', message: NOT_PAIRED },
+            expect.objectContaining({ type: 'ui:spotlight', target: null }),
+        ]);
+        const trail = { type: 'trail', trail: null };
+        expect(await sendChange(d.port, [], trail, 'ui:trail')).toEqual([
+            expect.objectContaining({ code: 'not_paired' }),
+            expect.objectContaining({ type: 'ui:trail', trail: null }),
+        ]);
+    });
+
+    it('refuses an unpaired custom pin, putting back the saved ones', async () => {
+        const upsert = { type: 'pin:custom:upsert', gameId: 'g', pin: CUSTOM_PIN };
+        const replies = await sendChange(d.port, [], upsert, 'ui:customPins');
+        expect(replies[0]).toMatchObject({ code: 'not_paired' });
+        expect(replies.at(-1)).toMatchObject({ type: 'ui:customPins', customPins: {} });
+    });
+
+    it('unpairs a screen that sends a wrong token after the right one', async () => {
+        const replies = await sendChange(
+            d.port,
+            [TOKEN, 'abc123abc124'],
+            PIN_DONE,
+            'ui:completedPins',
+        );
+        expect(replies[0]).toMatchObject({ code: 'not_paired' });
+    });
+
     it.each([
+        [PIN_DONE],
+        [{ type: 'pin:custom:upsert', gameId: 'g', pin: CUSTOM_PIN }],
         [{ type: 'pin:resetGame', gameId: 'g' }],
         [{ type: 'pin:custom:delete', gameId: 'g', pinId: 'p' }],
         [{ type: 'spotlight', clear: true }],

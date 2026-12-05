@@ -20,11 +20,15 @@ export interface LocalAssets {
     imageExt: 'webp' | 'png';
     /** changes whenever an extraction rewrites the manifest, to bust cached images */
     rev: string;
-    /** an extraction has run: its assets-manifest.json is there */
-    built: boolean;
+    /** whether an extraction has run (its assets-manifest.json is there), or unknown when the
+     * file couldn't be fetched */
+    extraction: Extraction;
 }
 
-export const emptyLocalAssets = (): LocalAssets => ({
+export type Extraction = 'built' | 'not-built' | 'unknown';
+
+/** No local assets: none extracted yet (`not-built`), or none known (loading, a failed fetch). */
+export const emptyLocalAssets = (extraction: Exclude<Extraction, 'built'>): LocalAssets => ({
     icons: new Set(),
     actors: new Set(),
     maps: new Set(),
@@ -33,7 +37,7 @@ export const emptyLocalAssets = (): LocalAssets => ({
     sources: [],
     imageExt: 'webp',
     rev: '',
-    built: false,
+    extraction,
 });
 
 const names = z.array(z.string()).catch([]);
@@ -61,7 +65,7 @@ export function parseAssetsManifest(raw: unknown, etag: string | null): LocalAss
         sources: a.sources ?? [],
         imageExt: a.imageExt ?? 'webp',
         rev: (etag ?? '').replace(/[^a-zA-Z0-9]/g, ''),
-        built: true,
+        extraction: 'built',
     };
 }
 
@@ -92,9 +96,14 @@ async function applyManifest(
     );
 }
 
+/** 404: nothing extracted yet, which is normal. No answer or another failure: unknown. */
+const HTTP_NOT_FOUND = 404;
+
 async function applyLocalAssets(aResp: Response | null, sink: RegistrySink) {
     if (!aResp?.ok) {
-        if (!sink.isCancelled()) sink.setLocalAssets(emptyLocalAssets());
+        const known = aResp?.status === HTTP_NOT_FOUND;
+        if (!sink.isCancelled())
+            sink.setLocalAssets(emptyLocalAssets(known ? 'not-built' : 'unknown'));
         return;
     }
     const raw: unknown = await aResp.json().catch(() => null);

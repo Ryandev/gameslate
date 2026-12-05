@@ -880,8 +880,11 @@ export class GameSlateDaemon {
     private refuseChange(ws: WebSocket, msg: ScreenMessage): void {
         this.sendTo(ws, { type: 'error', code: 'not_paired', message: NOT_PAIRED });
         const now = Date.now();
-        if (msg.type === 'spotlight' || msg.type === 'trail') {
+        if (msg.type === 'spotlight') {
             this.sendTo(ws, { type: 'ui:spotlight', timestamp: now, target: this.activeSpotlight });
+            return;
+        }
+        if (msg.type === 'trail') {
             this.sendTo(ws, { type: 'ui:trail', timestamp: now, trail: this.activeTrail });
             return;
         }
