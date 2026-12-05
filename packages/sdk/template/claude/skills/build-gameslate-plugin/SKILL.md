@@ -849,3 +849,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   to the cache (2026-12-05).
 - **Env-var names for ROM-gated tests are per game:** `BH_ROM` was taken by Body Harvest when
   Bomberman Hero needed one (2026-12-05).
+- **A mutation never uses an empty replacement.** Reverting it matches the empty string at offset
+  0 and corrupts the file. Replace with a comment, and byte-compare with a backup afterwards
+  (2026-12-05).
+- **After an sdk publish, npm lags several minutes.** `yarn up` says "No candidates found" until
+  `yarn cache clean --mirror`, even once npm serves it. Write the range as `^X.Y.Z`: `yarn up
+  pkg@X.Y.Z` pins exactly (2026-12-05).
+- **A check names the statuses it means**, not `!== 'open'`: sdk 0.3.15 refused `puzzle_panel`
+  maps that way (2026-12-05).
