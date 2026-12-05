@@ -748,6 +748,30 @@ the plugin repos) in the same change as the fix. The next game should not have t
   (MP1, 2026-12-05).
 - **Bound a map by every place the game can put a player**, not just what's drawn: invisible
   event spots and the standoff of a waiting player (MP1's ±60, from a table in `.data`).
+- **An asset-table entry of size 0 means "missing".** Its offset points at the next entry's
+  data, so following it reads another level (two of Conker's levels showed the same spawns).
+  Return null, with a regression test whose size-0 entry points at real data (Conker,
+  2026-12-05).
+- **Collision from display lists: port the game's walker exactly**, quirks included: Conker's
+  G_VTX fills slots from `first` up to `count`, not `first + count`; G_TRI1 slots are 7 bits,
+  G_TRI2/TRI4 5 bits. Prove each with a golden only the right width passes, and set the bits a
+  neighbouring field's wrong mask would pick up, or mask mutations survive. Check the game's
+  array sizes against the data (`verts[31]` against 32-vertex loads) and say which reading
+  you take.
+- **Band a painter's-order drawing by height, not by colour runs.** A layer per run of one
+  colour made 324 layers on one Conker level; height bands with one layer per colour each
+  don't blow up.
+- **A game's "no data" fallback is rarely a fact about the level.** Conker's spawn fallback
+  reads the first record of a block every level shares: refuse the level instead, and show by
+  census that no supported level hits it. Likewise check where water lives (props and zones,
+  not the mesh's materials) before claiming it's drawn, and when walls are resolved in
+  hand-written asm, say the wall threshold is a drawing choice.
+- **Code that follows a decomp's routines step by step is derived from it**, even with no lines
+  copied: give each such file the `/*! Derived from … */` header so the notice ships in the
+  bundle. A notices test that checks wording must slice out that decomp's own section, or
+  another section's "Derived from it:" hides the mutation (Conker review, 2026-12-05).
+- **`listAssets` stays cheap** by reading only the asset table, through word-aligned windows
+  converted per window to big-endian (z64/v64/n64), never the whole ROM.
 - **Keep exploration tests out of a shared tree.** A `*.scratch.test.ts` broke another agent's
   check: explore from the scratchpad.
 - **Mirror modes: draw the course as built.** `roomId` means a room to shared code (layer
