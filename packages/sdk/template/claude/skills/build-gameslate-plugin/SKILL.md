@@ -334,8 +334,11 @@ A plugin carries its games' committed map data in `plugin/registry/games/<gameId
 into the bundle, and the core serves it at `/registry/games/<gameId>/…`. `gameslate-plugin
 validate` and the core's loader refuse a plugin whose registry carries a game its manifest doesn't
 list, a file outside that layout, a file failing its schema, a layer naming a missing SVG, or an
-SVG with anything but `svg g path polygon polyline rect circle line text title`. Two plugins
-carrying the same game stop the core.
+SVG with anything but `svg g path polygon polyline rect circle line text title`. Of two plugins
+carrying the same game (id or alias), the second is refused. Every refused plugin is listed in
+the cog as "Not loaded: <id> <version>: <reason>": look there first when a deployed plugin is
+missing. A game whose plugin has asset code tells the player, on a place without a map, that its
+maps aren't built yet and to press "Build maps" in the cog, until an extraction has run.
 
 Commit only simplified data you produced: schematic SVGs, pins, affines, location and item names,
 your own hint prose. Game text (objective and dialogue strings from the game's language files) is
