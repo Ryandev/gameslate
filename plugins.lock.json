@@ -4,16 +4,23 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.2.0",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.2.0/idtech1-0.2.0.zip",
-      "sha256": "dacf3415e614d65ffbf64416dc960a036eaa9d0c31ece25a03c92db8d847a591"
+      "version": "0.3.0",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.3.0/idtech1-0.3.0.zip",
+      "sha256": "0b7618733948ff5ed58fe461ae79353bc570539122b63c0763fdbe5eb14c5ea5"
     },
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.43.0",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.43.0/n64-0.43.0.zip",
-      "sha256": "ddce9613cc1844b8f3374a91440b095eee3770f032829e65dc5173f33c99a8bd"
+      "version": "0.44.0",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.44.0/n64-0.44.0.zip",
+      "sha256": "cc93c72a4293e7475c4a6def19c10fee953c44292a1f1a15a45c70247047539f"
+    },
+    {
+      "id": "shipofharkinian",
+      "repo": "Ryandev/gameslate-shipofharkinian",
+      "version": "0.1.0",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.1.0/shipofharkinian-0.1.0.zip",
+      "sha256": "01b97f8a33e8cce297dc0bf5596d86e2f5c10336fa6641c614393afba90acd9b"
     }
   ]
 }

@@ -26,6 +26,8 @@ const { metafile } = await esbuild.build({
         /* explicit, so a Plug'n'Play manifest in a parent directory can't intercept resolution */
         zod: path.join(root, 'node_modules/zod'),
         ws: path.join(root, 'node_modules/ws'),
+        debug: path.join(root, 'node_modules/debug'),
+        ms: path.join(root, 'node_modules/ms'),
         /* the sandbox's engine, by file: an alias can't follow package export maps */
         'quickjs-emscripten-core': path.join(
             root,
