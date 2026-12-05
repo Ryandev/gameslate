@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# The gameslate command: the bundle under the Node runtime installed beside it
+# (~/.local/share/gameslate/node), so it runs where no system Node is on PATH (Steam, systemd).
+DIR="$HOME/.local/share/gameslate"
+export GAMESLATE_WEB_DIR="$DIR/web"
+exec "$DIR/node/bin/node" "$DIR/gameslate.mjs" "$@"

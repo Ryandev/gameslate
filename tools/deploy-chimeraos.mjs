@@ -47,6 +47,7 @@ execFileSync(
     'rsync',
     [
         '-az',
+        path.join(repoRoot, 'deploy/gameslate'),
         path.join(repoRoot, 'deploy/n64-gameslate'),
         path.join(repoRoot, 'deploy/gs-game'),
         `${host}:~/.local/bin/`,

@@ -18,6 +18,7 @@ scp "$ROOT_DIR/dist/gameslate.mjs" "$HOST:~/.local/share/gameslate/gameslate.mjs
 scp "$ROOT_DIR/tools/harness/remote-agent.py" "$HOST:~/.local/share/gameslate/harness-agent.py"
 scp -r "$ROOT_DIR/packages/web/dist/"* "$HOST:~/.local/share/gameslate/web/"
 scp "$ROOT_DIR/deploy/gameslate.service" "$HOST:~/.config/systemd/user/gameslate.service"
+scp "$ROOT_DIR/deploy/gameslate" "$HOST:~/.local/bin/gameslate"
 
 echo "==> Configuring Node runtime, GameSlate CLI, Steam wrappers (PD + SoH + 2S2H + TS2), and systemd service on $HOST..."
 ssh "$HOST" "NODE_VER='$NODE_VER' bash -s" <<'REMOTE'
@@ -34,11 +35,6 @@ if [ ! -x "$HOME/.local/share/gameslate/node/bin/node" ]; then
   rm -f "node-${NODE_VER}-linux-x64.tar.xz"
 fi
 
-cat <<'WRAP' > "$HOME/.local/bin/gameslate"
-#!/usr/bin/env bash
-export GAMESLATE_WEB_DIR="$HOME/.local/share/gameslate/web"
-exec "$HOME/.local/share/gameslate/node/bin/node" "$HOME/.local/share/gameslate/gameslate.mjs" "$@"
-WRAP
 chmod +x "$HOME/.local/bin/gameslate"
 
 install_elf_wrapper() {
