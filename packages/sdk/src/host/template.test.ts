@@ -129,6 +129,15 @@ describe('the plugin template', () => {
         },
     );
 
+    it("gives every new plugin repo the core's tracked-documents test, unchanged", () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+        initPlugin({ ...opts, dir, id: 'p' });
+        expect(fs.readFileSync(path.join(dir, 'plugin/tracked-documents.test.ts'), 'utf8')).toBe(
+            fs.readFileSync(path.join(ROOT, 'tests/tracked-documents.test.ts'), 'utf8'),
+        );
+    });
+
     it('refuses a bad id or a folder that is not empty', () => {
         const base = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-'));
         const opts = { name: 'x', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };

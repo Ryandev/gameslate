@@ -351,7 +351,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
    game collides with, apply the same filters (section flags that drop flat or upright triangles,
    vertices flagged "no collision"), keep floors facing up by winding, and colour by surface type.
    Shade by height and draw higher floors later so bridges sit over roads.
-4. **Location ids are asset ids:** lower-case words, dots and dashes, **no underscores**. The
+4. **Location ids are asset ids:** lower case, digits, `.`, `_` and `-`, starting with a letter or
+   digit (`AssetIdSchema`; its message says "dots and dashes", but `g5_building` is valid). The
    `locationId` the live reader reports must equal them.
 5. **Place the player:** the layer's affine maps world x/z onto the drawing exactly as it was
    drawn. Find the heading convention live: drive straight, then steer one way, and compare the
@@ -904,3 +905,97 @@ the plugin repos) in the same change as the fix. The next game should not have t
   file on the player's PC or an asset extractor. Then grep your hint prose for quoted game strings:
   Perfect Dark's hints quoted an objective verbatim, and MM's objective labels carried the boss
   title cards (2026-12-05).
+- **A floorplan drawing is not an SVG.** It has no text, no fill opacity, and fills and strokes are
+  separate layers (every stroke above every fill). Porting a hand-written SVG drops its title,
+  needs a group's opacity blended into the fill colour by hand, and shows outlines a later fill
+  used to cover. Check the port against the old output by geometry (each polygon's points), not
+  by bytes (TS2, 2026-12-05).
+- **A local location replaces the registry's fields one level deep** (`{ ...registry, ...local }`),
+  and `name` is required. Leave `objectives` out of it to keep the registry's numbered ones; send
+  them only with the real labels and every difficulty rule (TS2, 2026-12-05).
+- **Read archives by range, and know inputs by their contents.** A pak's names and directory may
+  sit at its end (TS2's P8CK): read the header and that tail, then only the entries you build
+  from, so `listAssets` stays cheap on a 20 MB pak. Match a file by its magic and the entries it
+  holds, not by the name a dump tool gave it (`_gs_tmp_l_20_ST.pak` is `l_20_ST.pak`) (2026-12-05).
+- **Files the game ships encrypted can't be inputs.** Homefront keeps TS2's level paks inside an
+  encrypted `lsao_cached.pak`, so the extractor takes paks the player has extracted, and its
+  "nothing found" note and the README say where they come from (2026-12-05).
+- **Objective text may live in the executable, not the level files.** TS2's Story paks hold no
+  strings; the labels are in `TimeSplitters2.exe`'s `.data` string table. Search the exe too
+  before reporting the text missing (2026-12-05).
+- **Expected pixels in tests follow the port's rounding.** A Python-faithful port rounds half to
+  even (401.25 → 401.2): write the expected numbers out rather than computing them with
+  `Math.round` (2026-12-05).
+- **Run a mutation's test green first.** A test that already fails "kills" every mutant: a TS2
+  test asserting the wrong note passed a mutation run until the full check caught it (2026-12-05).
+- **An extractor is only offered from `plugin/assets.ts`.** The build looks for that file (default
+  export: `{ id, extractors: new Map([[gameId, factory]]) }`); a game's `assets.ts` elsewhere is
+  never bundled, and `validate` prints `assets: none`. Perfect Dark's objective-text extractor sat
+  unoffered for a release, blamed on underscores in its ids, which were valid (2026-12-05).
+- **Read a level's setup from the ROM's binary, not the decomp's C text.** Text heuristics drift
+  from what the game does: Perfect Dark's `tag(id, n)` names the prop `n` commands on from the tag
+  (`setup.c`), not the next `PAD_` within a few lines, which put 563 tags on the wrong pad, and
+  text skips `#if VERSION` blocks (an Escape guard that exists only before NTSC 1.0) and literal
+  ids. Size each command from the engine's own length table, check the result against the C text
+  on every stage once, and explain each difference (2026-12-05).
+- **Generate opcode tables from the engine, not the macros.** Perfect Dark's `g_CommandLengths`
+  has `#if VERSION` entries and a ternary, and four `commands.h` macros disagree with it in size;
+  the engine's length wins, the macro gives only operand roles, and a variable-length command
+  (`print`, 0x00b5) is sized by scanning to its terminator. Fail loud on an unknown opcode rather
+  than guessing a length (2026-12-05).
+- **One background can serve several stages, under another stage's code.** Mr. Blonde's Revenge
+  uses Defection's `ame` pads under setup code `wax`: name pads by number from the file the stage
+  loads, not by the setup's `PAD_WAX_…` names (the old text builder lost its spawn) (2026-12-05).
+- **Check hint facts against a walkthrough, and test hints for quoted labels.** Generated hint prose
+  invents plausible detail: TS2's Siberia hints had the filing cabinets burnt by shooting "red fuel
+  drums" in "four rooms", where the game has five cabinets you open and burn with timed mines,
+  and a dish "console" where you stick a mine on the dish. Write each fact from a walkthrough
+  (a GameFAQs FAQ, often mirrored as PDFs on video-games-museum.com; the Wayback Machine serves
+  pages that refuse fetches; StrategyWiki answers 403), in your own words, and name it in the
+  commit. Add a test, gated on the local labels file, that fails when a hint holds a label whole,
+  a quoted multi-word piece of one, or a five-word run of one; pin its matcher on made-up labels
+  so it runs everywhere (TS2, 2026-12-05).
+- **Fact-check every level's hints, not only the one caught.** The other nine TS2 levels were
+  invented the same way: a getaway car behind the club (it comes down the street early on), a
+  Jacque who drops the crystal (it sits on the altar), a "police precinct" upload (it's a
+  computer inside the lab), fire against Stone Golems (trapdoors and grenades). Walkthroughs
+  split by difficulty (bomb, poster and golem counts, where the crystal is), so say which
+  difficulty a fact holds for, or leave the number out. Drop `obj_N` ids from hint text: the
+  player never sees them. Then compare the hints with the walkthrough texts and reword any run
+  of six or more words they share; keep the texts in a scratch folder, never in the repo
+  (TS2, 2026-12-05). Not in a worktree either: name the sources in the commit message only.
+  `plugin/tracked-documents.test.ts` fails on a tracked PDF, HTML, Word, RTF, EPUB or TXT file
+  outside licences and `fixtures/` (data-licensing rule, 2026-12-05).
+- **Invented hints name the wrong tool, place and method.** Perfect Dark's hints were wrong on
+  almost every mission: a Data Uplink on cleaning robots (two consoles start them), Mining
+  Explosives on a hangar door (a technician's key card), a security "booth" with biometrics, a
+  saucer-hangar medpack, made-up `X=…, Z=…` coordinates. Never put coordinates or button names
+  in hint prose unless the plugin's own data supplies them. A game's briefings are often in its
+  language banks; the decomp's extracted text lets you check them locally, but cite a public
+  copy (the LP Archive shows PD's). When no walkthrough covers a level (PD's Pelagic II), write
+  only what the briefing says and keep it vague. Run the run-comparison after every rewrite:
+  writing from a walkthrough copies its phrases (PD's first rewrite shared 41 six-word runs with
+  its sources, against 6 before). Where an extractor already reads the labels from the player's
+  file, the quoted-label test can call it directly, gated on the input's env var (PD, 2026-12-05).
+- **Build every published pin from the inputs; don't carry old ones forward.** The Zelda builder
+  copied 201 MM exits, grottos and Pieces of Heart from the previous manifest because nothing
+  made them; once the maps moved into the extractor there was no previous manifest. Each came
+  from the scene: a collision polygon's surface names an exit index into the scene's exit list
+  (the entrance there names the destination), and a collectible actor's params name a Piece of
+  Heart. Compare the rebuild with the published pins by id, label and position, and explain each
+  one you can't derive (one was placed by hand on a moving platform) (2026-12-05).
+- **Collision has no rooms.** Sort a floor into a room by where the room's own meshes are: the
+  smallest room whose drawn extent holds the floor's centre, else the nearest. A floor under a
+  water box isn't water when the box is a puddle a unit deep; count it as submerged only below
+  wading depth (Zelda, 2026-12-05).
+- **Frame each pin on a layer that shows it.** Grottos are separate layers, each framed on its own
+  room; an exit placed by height alone landed on another grotto's frame, thousands of pixels off
+  screen. Pick among the layers whose frame holds the pin, then by height (Zelda, 2026-12-05).
+- **`describe.skipIf` still runs the describe body.** Work done there (opening the gated input)
+  throws on a fresh clone before the skip applies. Build gated data lazily inside the tests.
+- **Round as the published data did.** Means of integer corners land exactly on .x5; JavaScript's
+  `Math.round` goes up where Python's `round` goes to even, and 4 of 189 exit pins moved by 0.1.
+- **When a hint correction disagrees with the game's code, the code wins.** A reviewer said MM's
+  barn defence starts at 2 AM; the invasion actor runs from `CLOCK_TIME(2, 30)`. Check timings and
+  rewards in the decomp (the Oceanside Spider House's wallet is chosen by the day it's paid out),
+  then name a walkthrough that agrees (2026-12-05).

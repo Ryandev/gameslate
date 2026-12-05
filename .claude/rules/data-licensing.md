@@ -37,6 +37,20 @@ GameSlate is public, so data goes in three tiers:
 - Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
   down the engine. (The separate `gameslate-registry` repo was retired on 2026-12-05.)
 
+## Walkthroughs and guides
+
+- Walkthroughs, FAQs and briefings downloaded to fact-check hints (GameFAQs PDFs, BellaOnline or
+  LP Archive pages, HTML, TXT) stay in the agent's scratchpad: never in a repo or a worktree,
+  never committed.
+- Hint prose is in our own words. Before committing, compare it with its sources and reword any
+  run of 6 or more words they share.
+- Name the sources in the commit message only.
+
+Why: on 2026-12-05 an agent saved about 40 walkthroughs into a worktree of the core. None were
+committed, but nothing would have stopped it. `tests/tracked-documents.test.ts` (and the plugin
+template's copy, `plugin/tracked-documents.test.ts`) fails on any tracked PDF, HTML, Word, RTF,
+EPUB or TXT file outside a short allowlist.
+
 ## Code from decomps and ports
 
 GameSlate and its plugins are MIT. Before porting code (a decoder, a parser) from a decomp or a

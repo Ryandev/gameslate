@@ -1,0 +1,68 @@
+import { execFileSync } from 'node:child_process';
+import { describe, expect, it } from 'vitest';
+
+/*
+ * No walkthroughs, FAQs or briefings in the repo (.claude/rules/data-licensing.md): they are other
+ * people's text, read for fact-checking and kept in a scratch folder. This fails on any tracked
+ * document-type file outside a short allowlist.
+ *
+ * The same file is the core's `tests/tracked-documents.test.ts` and the plugin template's
+ * `plugin/tracked-documents.test.ts`; the template test fails when they differ.
+ */
+const DOCUMENT = /\.(pdf|html?|docx?|rtf|epub|txt)$/i;
+const ALLOWED: RegExp[] = [
+    /* the core web app's entry page */
+    /^packages\/web\/index\.html$/,
+    /* licence and notice texts, which must travel with what they cover */
+    /(^|\/)(LICENSE|COPYING|THIRD_PARTY)[^/]*\.txt$/i,
+    /(^|\/)OFL\.txt$/,
+    /* golden test fixtures (a parser's expected text output) */
+    /(^|\/)fixtures\/.*\.txt$/,
+];
+
+/** Tracked paths that look like a document someone else wrote. */
+export function findDocuments(paths: string[]): string[] {
+    return paths.filter(p => DOCUMENT.test(p) && !ALLOWED.some(allowed => allowed.test(p)));
+}
+
+function trackedPaths(): string[] {
+    const root = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+        cwd: import.meta.dirname,
+        encoding: 'utf8',
+    }).trim();
+    return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+        .split('\0')
+        .filter(Boolean);
+}
+
+describe('tracked documents', () => {
+    it('the allowlist spares licences, fixtures and the web entry page, and nothing else', () => {
+        expect(
+            findDocuments([
+                'packages/web/index.html',
+                'LICENSE.txt',
+                'tools/fixtures/doom/COPYING-freedoom.txt',
+                'packages/web/public/fonts/OFL.txt',
+                'dist/THIRD_PARTY_LICENSES.txt',
+                'plugin/soh/fixtures/tiny/check-notes.golden.txt',
+                'plugin/live.ts',
+                'README.md',
+            ]),
+        ).toEqual([]);
+        expect(
+            findDocuments([
+                'x.pdf',
+                'docs/guide.txt',
+                'plugin/ts2/siberia-faq.TXT',
+                'scratch/bellaonline.htm',
+                'plugin/index.html',
+                'briefing.docx',
+                'notes.rtf',
+                'book.epub',
+            ]),
+        ).toHaveLength(8);
+    });
+    it('no walkthrough, FAQ or briefing is tracked', () => {
+        expect(findDocuments(trackedPaths())).toEqual([]);
+    });
+});
