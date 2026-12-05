@@ -118,6 +118,14 @@ every player confirm the update. The core (and `validate`) refuses live code tha
 the manifest doesn't list. A manifest without `builds` still loads, with a permission naming only
 the game; declare them anyway, since that leniency is for releases built before 0.3.21.
 
+Read each name from the build itself, never from memory. An N64 ROM's name is its header's own
+title (bytes `0x20`-`0x33`, trimmed), which often differs from the box: `STARFOX64`,
+`CASTLEVANIA2`, `Silicon Valley`. For a revision you have no ROM of (one the decomp builds but
+nobody has dumped here), use the decomp's own name for that ROM and say so in the commit. And
+`validate` checks only one way (every build the code matches is listed): add a test that the
+manifest lists no build that no source matches, since a stray build still asks every player
+(gameslate-n64's `plugin/manifest.test.ts`).
+
 **Memory is read only from games launched through GameSlate.** The core reads a process only
 when it descends from a `gameslate run --` launch wrapper that is connected to the daemon
 (Steam launch options `~/.local/bin/gameslate run -- %command%`, or `n64-gameslate` for

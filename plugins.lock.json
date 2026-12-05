@@ -4,37 +4,37 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.3.0",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.3.0/idtech1-0.3.0.zip",
-      "sha256": "0b7618733948ff5ed58fe461ae79353bc570539122b63c0763fdbe5eb14c5ea5"
+      "version": "0.4.0",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.4.0/idtech1-0.4.0.zip",
+      "sha256": "ab0289bff2070e3cc8329a20599b16e9ab9ca32f7375f7be41caaa82dc9f422b"
     },
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.44.0",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.44.0/n64-0.44.0.zip",
-      "sha256": "cc93c72a4293e7475c4a6def19c10fee953c44292a1f1a15a45c70247047539f"
+      "version": "0.45.0",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.45.0/n64-0.45.0.zip",
+      "sha256": "5a6b1294f2cd6a94a4c441e2b0072b364e1cec5dd0d5da10d1c0a8335e8ac668"
     },
     {
       "id": "perfect-dark",
       "repo": "Ryandev/gameslate-perfectdark",
-      "version": "0.1.0",
-      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.1.0/perfect-dark-0.1.0.zip",
-      "sha256": "52306dd2bb384cd7faf0d163983ca7e3c35ec856428f2e9313b12aa32558f8d6"
+      "version": "0.2.0",
+      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.2.0/perfect-dark-0.2.0.zip",
+      "sha256": "0ea5d742bd0e54ae75bb99f690370597ea5afd97b9a1cfd69e32cb6210872b23"
     },
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.1.0",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.1.0/shipofharkinian-0.1.0.zip",
-      "sha256": "01b97f8a33e8cce297dc0bf5596d86e2f5c10336fa6641c614393afba90acd9b"
+      "version": "0.2.0",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.2.0/shipofharkinian-0.2.0.zip",
+      "sha256": "ce1a8e46b70cf0990cda59c4f640a8c87c81d56c0d47bcc02f0eeca496abf421"
     },
     {
       "id": "timesplitters-2",
       "repo": "Ryandev/gameslate-timesplitters2",
-      "version": "0.1.0",
-      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.1.0/timesplitters-2-0.1.0.zip",
-      "sha256": "3372541c1bfe34168bb018881b51ea1da94ce49796c06c1add8cfd5a8627b0cf"
+      "version": "0.2.0",
+      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.2.0/timesplitters-2-0.2.0.zip",
+      "sha256": "628d7e5f91300203466819946630618e1b863e081cec6ca3274289d045f04332"
     }
   ]
 }
