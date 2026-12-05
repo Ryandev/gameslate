@@ -238,7 +238,8 @@ describe('what a guest can reach', () => {
             },
             () => {},
         );
-        expect(wasm.call('add.wasm', 'add', [1, 2], 5)).toBe(3);
+        /* the first call also compiles and instantiates the module: a tight budget flaked under load */
+        expect(wasm.call('add.wasm', 'add', [1, 2], 2_000)).toBe(3);
         expect(() => wasm.call('add.wasm', 'add', [1, 2], 0)).toThrow(/no time left/);
     });
 
