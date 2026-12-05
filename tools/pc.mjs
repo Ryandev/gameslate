@@ -115,34 +115,35 @@ async function fetchLiveWsSnapshot(token) {
     });
 }
 
-function renderMapOverlayComposite(framePath, outPath, gameId, state, trail) {
-    /* the registry data of the built plugin that carries the game (yarn build) */
-    const registryDir = fs.existsSync(PLUGINS_DIR)
-        ? fs
-              .readdirSync(PLUGINS_DIR)
-              .map(id => path.join(PLUGINS_DIR, id, 'registry'))
-              .find(dir => fs.existsSync(path.join(dir, 'games', gameId, 'manifest.json')))
-        : undefined;
+/* the registry data of the built plugin that carries the game (yarn build) */
+function findRegistryDir(gameId) {
+    if (!fs.existsSync(PLUGINS_DIR)) return undefined;
+    return fs
+        .readdirSync(PLUGINS_DIR)
+        .map(id => path.join(PLUGINS_DIR, id, 'registry'))
+        .find(dir => fs.existsSync(path.join(dir, 'games', gameId, 'manifest.json')));
+}
+
+/* the layer holding the player's room; several share it, the one whose height range holds them */
+function chooseLayer(layers, position) {
+    if (position.roomId === undefined) return layers[0];
+    const inRoom = layers.filter(l => l.rooms.includes(position.roomId));
+    if (inRoom.length <= 1) return inRoom[0] ?? layers[0];
+    const atHeight = inRoom.filter(
+        l => !l.yRange || (position.y >= l.yRange[0] && position.y <= l.yRange[1]),
+    );
+    return atHeight[0] ?? layers[0];
+}
+
+function renderMapOverlayComposite({ framePath, outPath, gameId, state, trail }) {
+    const registryDir = findRegistryDir(gameId);
     if (!registryDir) return null;
     const manifestPath = path.join(registryDir, 'games', gameId, 'manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     const loc = manifest.locations?.[state.locationId];
     if (!loc?.map || !state.position) return null;
 
-    // Choose room-first layer
-    let layer = loc.map.layers[0];
-    if (state.position.roomId !== undefined) {
-        const rm = loc.map.layers.filter(l => l.rooms.includes(state.position.roomId));
-        if (rm.length === 1) layer = rm[0];
-        else if (rm.length > 1) {
-            const ym = rm.filter(
-                l =>
-                    !l.yRange ||
-                    (state.position.y >= l.yRange[0] && state.position.y <= l.yRange[1]),
-            );
-            if (ym.length > 0) layer = ym[0];
-        }
-    }
+    const layer = chooseLayer(loc.map.layers, state.position);
     const svgPath = path.join(registryDir, layer.svg);
     if (!fs.existsSync(svgPath)) return null;
 
@@ -205,17 +206,19 @@ comp.save(out_path, quality=90)
     return r.status === 0 ? outPath : null;
 }
 
-async function doObserve(withOverlay) {
+/* the game's screen right now, copied here; null when the harness has no frame */
+function fetchFrame() {
     const frameRes = JSON.parse(sshRun('python3 ~/.local/share/gameslate/harness-agent.py frame'));
-    let localFrame = null;
-    if (frameRes.ok) {
-        localFrame = path.join(HARNESS_OUT_DIR, 'latest.jpg');
-        execFileSync('scp', ['-q', `${HOST}:${frameRes.framePath}`, localFrame]);
-    }
+    if (!frameRes.ok) return null;
+    const localFrame = path.join(HARNESS_OUT_DIR, 'latest.jpg');
+    execFileSync('scp', ['-q', `${HOST}:${frameRes.framePath}`, localFrame]);
+    return localFrame;
+}
 
-    const token = getRemotePairingToken();
-    const wsSnap = await fetchLiveWsSnapshot(token);
+const TRAIL_MAX = 200;
 
+/* the positions seen since the last launch, with `pos` added (and saved) when there is one */
+function extendTrail(pos) {
     let trail = [];
     if (fs.existsSync(TRAIL_FILE)) {
         try {
@@ -224,137 +227,135 @@ async function doObserve(withOverlay) {
             console.warn(`Ignoring unreadable ${TRAIL_FILE}: ${e.message}`);
         }
     }
-
-    const pos = wsSnap.full?.state?.position ?? null;
-    if (pos) {
-        trail.push(pos);
-        if (trail.length > 200) trail = trail.slice(-200);
-        fs.writeFileSync(TRAIL_FILE, JSON.stringify(trail, null, 2));
-    }
-
-    let compositeFile = null;
-    if (withOverlay && localFrame && wsSnap.full?.gameId && wsSnap.full?.state) {
-        const outComp = path.join(HARNESS_OUT_DIR, 'latest_composite.jpg');
-        compositeFile = renderMapOverlayComposite(
-            localFrame,
-            outComp,
-            wsSnap.full.gameId,
-            wsSnap.full.state,
-            trail.length > 0 ? trail : pos ? [pos] : [],
-        );
-    }
-
-    const summary = {
-        frame: localFrame,
-        composite: compositeFile,
-        daemonActiveGameId: wsSnap.hello?.activeGameId ?? null,
-        unsupportedBuild: wsSnap.hello?.unsupportedBuild ?? null,
-        gameState: wsSnap.full?.state ?? null,
-    };
-    console.log(JSON.stringify(summary, null, 2));
+    if (!pos) return trail;
+    trail = [...trail, pos].slice(-TRAIL_MAX);
+    fs.writeFileSync(TRAIL_FILE, JSON.stringify(trail, null, 2));
+    return trail;
 }
 
+function daemonSummary({ hello, full }) {
+    return {
+        daemonActiveGameId: hello?.activeGameId ?? null,
+        unsupportedBuild: hello?.unsupportedBuild ?? null,
+        gameState: full?.state ?? null,
+    };
+}
+
+async function doObserve(withOverlay) {
+    const localFrame = fetchFrame();
+    const wsSnap = await fetchLiveWsSnapshot(getRemotePairingToken());
+    const full = wsSnap.full;
+    const trail = extendTrail(full?.state?.position ?? null);
+    const composite =
+        withOverlay && localFrame && full?.gameId && full?.state
+            ? renderMapOverlayComposite({
+                  framePath: localFrame,
+                  outPath: path.join(HARNESS_OUT_DIR, 'latest_composite.jpg'),
+                  gameId: full.gameId,
+                  state: full.state,
+                  trail,
+              })
+            : null;
+    printJson({ frame: localFrame, composite, ...daemonSummary(wsSnap) });
+}
+
+const harness = cmd => sshRun(`python3 ~/.local/share/gameslate/harness-agent.py ${cmd}`);
+const printJson = v => console.log(JSON.stringify(v, null, 2));
+const forgetTrail = () => fs.existsSync(TRAIL_FILE) && fs.unlinkSync(TRAIL_FILE);
+
+function cmdStatus() {
+    const daemonActive = sshRun('systemctl --user is-active gameslate.service || true');
+    printJson({
+        host: HOST,
+        gameslateService: daemonActive,
+        harness: JSON.parse(harness('status')),
+    });
+}
+
+async function cmdLaunch(args, opts) {
+    const target = args[1];
+    if (!target) {
+        console.error(
+            'Usage: yarn pc launch <perfect-dark|soh|2ship|ts2> [--stage <n>] [--uinput] [--observe] [--overlay]',
+        );
+        process.exit(2);
+    }
+    forgetTrail();
+    const stageIdx = args.indexOf('--stage');
+    const flags = [
+        stageIdx !== -1 ? `--stage ${Number(args[stageIdx + 1])}` : '',
+        opts.has('--force') ? '--force' : '',
+        opts.has('--uinput') ? '--uinput' : '',
+    ];
+    const parsed = JSON.parse(harness(`start --preset ${target} ${flags.join(' ')}`));
+    printJson(parsed);
+    if (!parsed.ok) process.exit(1);
+    if (opts.observe) {
+        await new Promise(r => setTimeout(r, 2500));
+        await doObserve(opts.overlay);
+    }
+}
+
+async function cmdAct(args, opts) {
+    const steps = args.slice(1).filter(a => !a.startsWith('--'));
+    if (steps.length === 0) {
+        console.error('Usage: yarn pc act <step1> [step2 ...] [--observe] [--overlay]');
+        process.exit(2);
+    }
+    const quoted = steps.map(s => `'${s.replace(/'/g, "'\\''")}'`).join(' ');
+    const parsed = JSON.parse(harness(`act ${quoted}`));
+    if (!parsed.ok) {
+        console.error(JSON.stringify(parsed, null, 2));
+        process.exit(1);
+    }
+    if (opts.observe) await doObserve(opts.overlay);
+    else printJson(parsed);
+}
+
+async function cmdCaptureFixture(args) {
+    const label = args[1] ?? `capture-${Date.now()}`;
+    const wsSnap = await fetchLiveWsSnapshot(getRemotePairingToken());
+    if (!wsSnap.full) {
+        console.error('No active game state available to capture.');
+        process.exit(1);
+    }
+    const fixDir = path.join(ROOT, 'tests', 'fixtures', wsSnap.full.gameId);
+    fs.mkdirSync(fixDir, { recursive: true });
+    const outFile = path.join(fixDir, `${label}.golden.json`);
+    fs.writeFileSync(outFile, JSON.stringify(wsSnap.full.state, null, 2) + '\n');
+    console.log(`Saved sanitized golden fixture -> ${outFile}`);
+}
+
+function cmdQuit() {
+    forgetTrail();
+    printJson(JSON.parse(harness('quit')));
+}
+
+const COMMANDS = {
+    status: cmdStatus,
+    launch: cmdLaunch,
+    act: cmdAct,
+    observe: (_args, opts) => doObserve(opts.overlay),
+    'capture-fixture': cmdCaptureFixture,
+    quit: cmdQuit,
+};
+
 async function main() {
-    const rawArgs = process.argv.slice(2);
-    const sub = rawArgs[0] ?? 'status';
-    const hasFlag = f => rawArgs.includes(f);
-    const withObserve = hasFlag('--observe') || hasFlag('--overlay');
-    const withOverlay = hasFlag('--overlay');
-
+    const args = process.argv.slice(2);
+    const sub = args[0] ?? 'status';
+    const overlay = args.includes('--overlay');
+    const opts = {
+        has: f => args.includes(f),
+        overlay,
+        observe: overlay || args.includes('--observe'),
+    };
+    const command = Object.hasOwn(COMMANDS, sub) ? COMMANDS[sub] : undefined;
+    if (!command) {
+        console.error(`Unknown subcommand: ${sub}`);
+        process.exit(2);
+    }
     ensureRemoteAgentSynced();
-
-    if (sub === 'status') {
-        const daemonActive = sshRun('systemctl --user is-active gameslate.service || true');
-        const harnessStatus = JSON.parse(
-            sshRun('python3 ~/.local/share/gameslate/harness-agent.py status'),
-        );
-        console.log(
-            JSON.stringify(
-                { host: HOST, gameslateService: daemonActive, harness: harnessStatus },
-                null,
-                2,
-            ),
-        );
-        return;
-    }
-
-    if (sub === 'launch') {
-        const target = rawArgs[1];
-        if (!target) {
-            console.error(
-                'Usage: yarn pc launch <perfect-dark|soh|2ship|ts2> [--stage <n>] [--uinput] [--observe] [--overlay]',
-            );
-            process.exit(2);
-        }
-        if (fs.existsSync(TRAIL_FILE)) fs.unlinkSync(TRAIL_FILE);
-        const stageIdx = rawArgs.indexOf('--stage');
-        const stageArg = stageIdx !== -1 ? `--stage ${Number(rawArgs[stageIdx + 1])}` : '';
-        const forceArg = hasFlag('--force') ? '--force' : '';
-        const uinputArg = hasFlag('--uinput') ? '--uinput' : '';
-        const out = sshRun(
-            `python3 ~/.local/share/gameslate/harness-agent.py start --preset ${target} ${stageArg} ${forceArg} ${uinputArg}`,
-        );
-        const parsed = JSON.parse(out);
-        console.log(JSON.stringify(parsed, null, 2));
-        if (!parsed.ok) process.exit(1);
-        if (withObserve) {
-            await new Promise(r => setTimeout(r, 2500));
-            await doObserve(withOverlay);
-        }
-        return;
-    }
-
-    if (sub === 'act') {
-        const steps = rawArgs.slice(1).filter(a => !a.startsWith('--'));
-        if (steps.length === 0) {
-            console.error('Usage: yarn pc act <step1> [step2 ...] [--observe] [--overlay]');
-            process.exit(2);
-        }
-        const quoted = steps.map(s => `'${s.replace(/'/g, "'\\''")}'`).join(' ');
-        const out = sshRun(`python3 ~/.local/share/gameslate/harness-agent.py act ${quoted}`);
-        const parsed = JSON.parse(out);
-        if (!parsed.ok) {
-            console.error(JSON.stringify(parsed, null, 2));
-            process.exit(1);
-        }
-        if (withObserve) {
-            await doObserve(withOverlay);
-        } else {
-            console.log(JSON.stringify(parsed, null, 2));
-        }
-        return;
-    }
-
-    if (sub === 'observe') {
-        await doObserve(withOverlay);
-        return;
-    }
-
-    if (sub === 'capture-fixture') {
-        const label = rawArgs[1] ?? `capture-${Date.now()}`;
-        const token = getRemotePairingToken();
-        const wsSnap = await fetchLiveWsSnapshot(token);
-        if (!wsSnap.full) {
-            console.error('No active game state available to capture.');
-            process.exit(1);
-        }
-        const fixDir = path.join(ROOT, 'tests', 'fixtures', wsSnap.full.gameId);
-        fs.mkdirSync(fixDir, { recursive: true });
-        const outFile = path.join(fixDir, `${label}.golden.json`);
-        fs.writeFileSync(outFile, JSON.stringify(wsSnap.full.state, null, 2) + '\n');
-        console.log(`Saved sanitized golden fixture -> ${outFile}`);
-        return;
-    }
-
-    if (sub === 'quit') {
-        if (fs.existsSync(TRAIL_FILE)) fs.unlinkSync(TRAIL_FILE);
-        const out = sshRun('python3 ~/.local/share/gameslate/harness-agent.py quit');
-        console.log(JSON.stringify(JSON.parse(out), null, 2));
-        return;
-    }
-
-    console.error(`Unknown subcommand: ${sub}`);
-    process.exit(2);
+    await command(args, opts);
 }
 
 main().catch(err => {
