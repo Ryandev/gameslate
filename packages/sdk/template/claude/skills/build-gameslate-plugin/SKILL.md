@@ -759,8 +759,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   array sizes against the data (`verts[31]` against 32-vertex loads) and say which reading
   you take.
 - **Band a painter's-order drawing by height, not by colour runs.** A layer per run of one
-  colour made 324 layers on one Conker level; height bands with one layer per colour each
-  don't blow up.
+  colour made 324 layers on one Conker level and passed the 99-layer cap on DK64's Jungle
+  Japes; a fixed number of height bands, each drawn water, then ground, then hazard, don't
+  blow up.
 - **A game's "no data" fallback is rarely a fact about the level.** Conker's spawn fallback
   reads the first record of a block every level shares: refuse the level instead, and show by
   census that no supported level hits it. Likewise check where water lives (props and zones,
@@ -772,6 +773,26 @@ the plugin repos) in the same change as the fix. The next game should not have t
   another section's "Derived from it:" hides the mutation (Conker review, 2026-12-05).
 - **`listAssets` stays cheap** by reading only the asset table, through word-aligned windows
   converted per window to big-endian (z64/v64/n64), never the whole ROM.
+- **A decomp's copy of a standard library is not the decomp's to license.** DK64's decomp
+  (CC0) reconstructs gzip 1.2.4 (GPL) for its boot loader; a header reader written from it
+  carried gzip's flag names and step order into MIT code. Read standard formats from their
+  RFC, reuse the repo's licensed inflater, and when an agent has already read the GPL copy, have
+  a fresh agent rewrite it from a prose spec. A census of the ROM keeps that spec small: every
+  DK64 stream has FLG 0 or FNAME, so accept those and throw on the rest (DK64 review,
+  2026-12-05).
+- **Classify triangles on the stored integers, before scaling.** Dividing first turns an exact
+  zero cross product into rounding noise, so edge-on faces slip into the floors (DK64).
+- **Check a known-wet map before trusting the floors for water.** DK64 keeps water as rectangles
+  in the map file, apart from the collision mesh. Asset tables can redirect one entry to
+  another's data (bit 31 in DK64): follow redirects with a hop limit, and test a loop.
+- **Confirm a sine table's period from the disassembly** (4096 steps in DK64) before setting a
+  heading offset and sign, and test the arrow against the direction of movement.
+- **ROM-gated tests assert structure, not ROM counts or ids.** "Which spawns have no floor" or
+  "216 maps have files" read from the ROM are derived data; instead assert bounds and shapes,
+  such as the unreadable map ids forming one run at the end (DK64 review).
+- **A place that covers several maps can't get a drawing.** DK64's live reader groups 95
+  unnamed maps as a world's "elsewhere"; plan for one place per map when a game has unnamed
+  maps.
 - **Keep exploration tests out of a shared tree.** A `*.scratch.test.ts` broke another agent's
   check: explore from the scratchpad.
 - **Mirror modes: draw the course as built.** `roomId` means a room to shared code (layer
