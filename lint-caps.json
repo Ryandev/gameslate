@@ -9,7 +9,7 @@
   },
   "packages/daemon": {
     "errors": 0,
-    "warnings": 1
+    "warnings": 0
   },
   "packages/web": {
     "errors": 0,
