@@ -2,14 +2,16 @@ import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { renderLicences } from '../tools/third-party-licences.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const outDir = path.join(root, 'dist');
 fs.mkdirSync(outDir, { recursive: true });
 
-await esbuild.build({
+const { metafile } = await esbuild.build({
     absWorkingDir: root,
+    metafile: true,
     entryPoints: [path.join(root, 'packages/daemon/src/cli.ts')],
     outfile: path.join(outDir, 'gameslate.mjs'),
     bundle: true,
@@ -74,5 +76,12 @@ fs.copyFileSync(
 fs.copyFileSync(
     path.join(root, 'node_modules/@jsquash/webp/LICENSE'),
     path.join(outDir, 'webp_enc.LICENSE'),
+);
+fs.writeFileSync(
+    path.join(outDir, 'THIRD_PARTY_LICENSES.txt'),
+    renderLicences(
+        'Packages bundled into gameslate.mjs, with their licences.',
+        Object.keys(metafile.inputs).map(input => path.resolve(root, input)),
+    ),
 );
 console.log('Bundled single-file daemon CLI -> dist/gameslate.mjs');

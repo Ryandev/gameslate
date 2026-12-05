@@ -1,8 +1,27 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { renderLicences } from '../../tools/third-party-licences.mjs';
+
+/* MIT and friends ask that their notice travel with the code: list what the bundle includes */
+function thirdPartyLicences(): Plugin {
+    return {
+        name: 'gameslate-third-party-licences',
+        apply: 'build',
+        generateBundle(_options, bundle) {
+            const modules = Object.values(bundle).flatMap(chunk =>
+                chunk.type === 'chunk' ? chunk.moduleIds : [],
+            );
+            this.emitFile({
+                type: 'asset',
+                fileName: 'THIRD_PARTY_LICENSES.txt',
+                source: renderLicences('Packages bundled into the GameSlate web app.', modules),
+            });
+        },
+    };
+}
 
 export default defineConfig({
-    plugins: [react()],
+    plugins: [react(), thirdPartyLicences()],
     build: {
         outDir: 'dist',
         emptyOutDir: true,

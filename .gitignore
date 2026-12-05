@@ -39,3 +39,6 @@ coverage/
 docs/overnight-*.md
 docs/pc-runsheet.md
 docs/local/
+
+# packed by tools/package-release.mjs
+release/
