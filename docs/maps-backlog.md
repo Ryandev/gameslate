@@ -16,7 +16,7 @@ Every game gets a map (`.claude/rules/game-packs.md`). Status per game, updated 
 | Yoshi's Story | yes (Yoshi via `D_800F8828`, with `areaId` & facing) | Shy Guys, stage enemies, Melons, Special Hearts, Miss Warps | yes (`yoshis-story/*`: 24 courses / 120 `CMPR` tile-collision rooms) | done |
 | Super Smash Bros. | no | the other fighters | no | open (stage layouts) |
 | Mario Party 3 | yes (P1 via `clink`/`cidx` & `Object.coords`) | P2–P4 & active Millennium Star | yes (`mario-party-3/*`: all 14 Party & Duel `masu` board space graphs) | done |
-| Super Mario 64 | yes (Mario via `gMarioStates[0]`, with heading) | no | no | open (each level's collision data from the ROM, as Wave Race 64's terrain) |
+| Super Mario 64 | yes (Mario via `gMarioStates[0]`, with heading; area via `gCurrAreaIndex` as `roomId`) | no | yes (`super-mario-64/*`: 27 places / 45 areas from each level script's `TERRAIN` collision, floors by height, lava & quicksand, walls, Mario's start) | partial (n64 unreleased, ea1b096; castle grounds start checked against the 2026-12-03 live read, courses not yet live; water boxes and object platforms not drawn; no other actors) |
 | Diddy Kong Racing | yes (the racer via `gRacersByPort[0]`, with heading; rivals too) | no | no | open (each track's collision data from the ROM, as Wave Race 64's terrain) |
 | Banjo-Kazooie | yes (Banjo via `sPlayerPosition`, with `yaw_deg`) | no | no | open (each map's collision data from the ROM, as Wave Race 64's terrain) |
 | Conker's Bad Fur Day | yes (Conker via `movement_obj[0]`, with `langle`) | no | no | open (each level's collision data from the ROM, as Wave Race 64's terrain) |
