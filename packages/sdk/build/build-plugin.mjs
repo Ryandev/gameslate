@@ -10,6 +10,8 @@ import path from 'node:path';
  *   live.js      live.ts's default export behind `exposeToHost`, for the core's QuickJS sandbox
  *   assets.js    assets.ts's default export behind `exposeAssetsToHost`, for extraction jobs
  *   extract.mjs  extract.ts, Node code the core runs unsandboxed (legacy hooks; avoid)
+ *   registry/    the plugin's registry data, copied as it is (the core checks it on load:
+ *                src/host/plugin-registry.ts; `gameslate-plugin validate` runs the same check)
  * Sandbox scripts are built for a neutral platform, so a Node API in them fails the build.
  */
 
@@ -122,6 +124,9 @@ export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, node
         await buildNode(srcDir, 'extract.ts', out, nodeAlias);
         built.extract = { file: EXTRACT_FILE, sha256: hashOf(out) };
     }
+    const registry = path.join(srcDir, 'registry');
+    if (fs.existsSync(registry))
+        fs.cpSync(registry, path.join(outDir, 'registry'), { recursive: true });
     fs.writeFileSync(path.join(outDir, 'manifest.json'), `${JSON.stringify(built, null, 4)}\n`);
     return built;
 }

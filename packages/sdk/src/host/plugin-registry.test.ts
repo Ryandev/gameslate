@@ -1,0 +1,148 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { PluginManifest } from '../plugin-manifest.js';
+import { inspectPluginRegistry, svgProblem } from './plugin-registry.js';
+
+const MANIFEST = {
+    id: 'p',
+    games: [{ id: 'g' }, { id: 'h' }],
+} as unknown as PluginManifest;
+
+const SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g><polygon points="0,0 1,1 0,1"/><text>A &amp; B</text></g></svg>';
+
+const landmark = (id: string) => ({ id, label: id, world: [0, 0, 0] });
+function gameManifest(gameId: string, svg = `games/${gameId}/maps/a.svg`) {
+    return {
+        schemaVersion: 1,
+        gameId,
+        requiresStateSchema: 2,
+        title: 'G',
+        capabilities: ['location'],
+        locations: {
+            room: {
+                name: 'Room',
+                map: {
+                    viewBox: [10, 10],
+                    layers: [
+                        {
+                            id: 'l',
+                            name: 'L',
+                            priority: 0,
+                            rooms: [],
+                            svg,
+                            affine: [1, 0, 0, 0, 1, 0],
+                            headingOffsetDeg: 0,
+                            headingSign: 1,
+                            landmarks: [landmark('a'), landmark('b'), landmark('c')],
+                        },
+                    ],
+                },
+            },
+        },
+        items: {},
+    };
+}
+
+/** A plugin folder with these files under registry/ (string: text, object: JSON, null: none). */
+function pluginDir(files: Record<string, string | object | null>): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-reg-'));
+    for (const [rel, body] of Object.entries(files)) {
+        if (body === null) continue;
+        const file = path.join(dir, 'registry', rel);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body));
+    }
+    return dir;
+}
+
+const GOOD = {
+    'games/g/manifest.json': gameManifest('g'),
+    'games/g/hints.json': { schemaVersion: 1, gameId: 'g', hints: [] },
+    'games/g/maps/a.svg': SVG,
+};
+
+describe('inspectPluginRegistry', () => {
+    it('is empty for a plugin with no registry folder', () => {
+        expect(
+            inspectPluginRegistry(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-reg-')), MANIFEST),
+        ).toEqual({ games: [] });
+    });
+
+    it('lists the games whose data passes every check', () => {
+        expect(
+            inspectPluginRegistry(
+                pluginDir({
+                    ...GOOD,
+                    'games/h/manifest.json': gameManifest('h'),
+                    'games/h/maps/a.svg': SVG,
+                }),
+                MANIFEST,
+            ),
+        ).toEqual({ games: ['g', 'h'] });
+    });
+
+    it.each([
+        [
+            'a game the manifest does not list',
+            { 'games/x/manifest.json': gameManifest('x') },
+            /carries x/,
+        ],
+        ['a stray top-level file', { 'index.json': {} }, /unexpected index\.json/],
+        ['a stray file in a game', { 'games/g/notes.txt': 'x' }, /unexpected notes\.txt/],
+        ['a non-SVG in maps/', { 'games/g/maps/a.png': 'x' }, /unexpected maps\/a\.png/],
+        ['a missing manifest', { 'games/g/manifest.json': null }, /manifest\.json: unreadable/],
+        [
+            'a manifest failing its schema',
+            { 'games/g/manifest.json': { gameId: 'g' } },
+            /manifest\.json: schemaVersion/,
+        ],
+        [
+            'a manifest for another game',
+            { 'games/g/manifest.json': gameManifest('h') },
+            /says it is h/,
+        ],
+        [
+            'hints failing their schema',
+            { 'games/g/hints.json': { gameId: 'g' } },
+            /hints\.json: schemaVersion/,
+        ],
+        [
+            'hints for another game',
+            { 'games/g/hints.json': { schemaVersion: 1, gameId: 'h', hints: [] } },
+            /hints\.json says it is h/,
+        ],
+        [
+            'a layer naming a missing SVG',
+            { 'games/g/manifest.json': gameManifest('g', 'games/g/maps/b.svg') },
+            /names games\/g\/maps\/b\.svg/,
+        ],
+        [
+            "a layer naming another game's SVG",
+            { 'games/g/manifest.json': gameManifest('g', 'games/h/maps/a.svg') },
+            /isn't in its maps/,
+        ],
+        [
+            'an unsafe SVG',
+            { 'games/g/maps/a.svg': '<svg><script>x</script></svg>' },
+            /maps\/a\.svg has a <script> tag/,
+        ],
+    ])('refuses %s', (_, change, problem) => {
+        expect(inspectPluginRegistry(pluginDir({ ...GOOD, ...change }), MANIFEST)).toMatch(problem);
+    });
+});
+
+describe('svgProblem', () => {
+    it('passes shapes and text', () => expect(svgProblem(SVG)).toBeNull());
+    it.each([
+        ['<svg onload="x()"></svg>', /on\[a-z\]/],
+        ['<svg><a href="javascript:x"></a></svg>', /javascript/],
+        ['<svg><image href="x.png"/></svg>', /href/],
+        ['<svg><foreignObject/></svg>', /<foreignObject> tag/],
+        ['<svg><style>x</style></svg>', /<style> tag/],
+        ['<!DOCTYPE svg [<!ENTITY x "y">]><svg/>', /DOCTYPE/],
+        ['<svg><text>A & B</text></svg>', /bare &/],
+    ])('refuses %s', (svg, problem) => expect(svgProblem(svg)).toMatch(problem));
+});

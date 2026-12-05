@@ -256,9 +256,10 @@ Inventory, Missions and Ref in turn) or `{ "url": …, "tabs": ["Inventory"] }`.
 counters, the item lit in a grid, the mission list, the map's arrow against the game's minimap.
 A local daemon's token is in its config:
 `export GAMESLATE_TOKEN=$(node -p "require('$HOME/.config/gameslate/config.json').pairingToken")`
-(don't paste it anywhere else). To see extracted maps, run the daemon with `GAMESLATE_LOCAL_ASSETS_DIR` (and
-`GAMESLATE_REGISTRY_DIR` for a registry entry not deployed yet).
-"Couldn't load this game's map data from the registry" means the game has no registry entry yet.
+(don't paste it anywhere else). To see extracted maps, run the daemon with `GAMESLATE_LOCAL_ASSETS_DIR`; a registry entry
+not deployed yet comes with the plugin build (`GAMESLATE_PLUGINS_DIR` pointing at your `dist/`).
+"Couldn't load this game's map data from the registry" means the plugin carries no
+`registry/games/<id>/manifest.json` for the game.
 
 For values the route doesn't show, drive to them: Luigi Raceway's first row of item boxes is on
 the start straight, so holding A long enough fetches an item to check the held-item read.

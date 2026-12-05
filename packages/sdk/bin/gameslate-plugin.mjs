@@ -57,13 +57,14 @@ async function validate(builtDir) {
         log: line => console.error(line),
     });
     if (typeof result === 'string') return [result];
-    const { live, assets, warnings } = result;
+    const { live, assets, registryGames, warnings } = result;
     console.log(`${manifest.id} ${manifest.version} (contract ${manifest.sdkApi}): OK`);
     console.log(`  packs:   ${live.packs.map(p => p.id).join(', ') || 'none'}`);
     console.log(
         `  sources: ${live.sources.map(s => `${s.gameId} (${s.supportedBuildIds.size} builds)`).join(', ') || 'none'}`,
     );
     console.log(`  assets:  ${assets?.games.join(', ') || 'none'}`);
+    console.log(`  registry: ${registryGames.join(', ') || 'none'}`);
     for (const w of warnings) console.log(`  warning: ${w}`);
     return [];
 }

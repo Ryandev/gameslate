@@ -1,0 +1,130 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { z } from 'zod';
+import type { PluginManifest } from '../plugin-manifest.js';
+import { GameManifestSchema, HintGraphSchema, type GameManifest } from '../registry.js';
+
+/*
+ * A plugin's registry data: the committed, simplified map data for its games, served by the core
+ * at `/registry/games/<gameId>/…` (docs/plugin-architecture.md). In a plugin folder and in its
+ * build it is
+ *
+ *   registry/games/<gameId>/manifest.json   GameManifestSchema (a layer's `svg` is
+ *                                           `games/<gameId>/maps/<file>.svg`)
+ *   registry/games/<gameId>/hints.json      HintGraphSchema, optional
+ *   registry/games/<gameId>/maps/*.svg      schematic floorplans, from a fixed set of tags
+ *
+ * Nothing else. It is untrusted input, so the core checks it here before serving any of it.
+ */
+
+export const REGISTRY_DIR = 'registry';
+
+/* Shapes and text only: the web app draws these, so no script, links, styles or embedded content. */
+const SVG_TAGS = new Set([
+    'svg',
+    'g',
+    'path',
+    'polygon',
+    'polyline',
+    'rect',
+    'circle',
+    'line',
+    'text',
+    'title',
+]);
+const UNSAFE_SVG = [/\son[a-z]+\s*=/i, /javascript:/i, /<!DOCTYPE/i, /<!ENTITY/i, /href\s*=/i];
+const BARE_AMPERSAND = /&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/;
+
+/** Why an SVG can't be served (a tag outside the set, a script hook, a bare `&`), or null. */
+export function svgProblem(text: string): string | null {
+    const unsafe = UNSAFE_SVG.find(re => re.test(text));
+    if (unsafe) return `matches ${unsafe.source}`;
+    if (BARE_AMPERSAND.test(text)) return 'has a bare &';
+    for (const m of text.matchAll(/<\/?([a-zA-Z][\w:.-]*)/g)) {
+        const tag = m[1] ?? '';
+        if (!SVG_TAGS.has(tag)) return `has a <${tag}> tag`;
+    }
+    return null;
+}
+
+function readJson<O, I>(file: string, schema: z.ZodType<O, z.ZodTypeDef, I>): O | string {
+    let raw: unknown;
+    try {
+        raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (e) {
+        return `unreadable (${e instanceof Error ? e.message : String(e)})`;
+    }
+    const parsed = schema.safeParse(raw);
+    if (parsed.success) return parsed.data;
+    return parsed.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ');
+}
+
+const entriesOf = (dir: string) => fs.readdirSync(dir, { withFileTypes: true });
+
+/** Why a game's maps can't be served (an unsafe SVG, a layer naming one that isn't there), or null. */
+function mapsProblem(dir: string, manifest: GameManifest): string | null {
+    const mapsDir = path.join(dir, 'maps');
+    const maps = fs.existsSync(mapsDir) ? entriesOf(mapsDir) : [];
+    for (const e of maps) {
+        if (!e.isFile() || !e.name.endsWith('.svg')) return `unexpected maps/${e.name}`;
+        const problem = svgProblem(fs.readFileSync(path.join(mapsDir, e.name), 'utf8'));
+        if (problem) return `maps/${e.name} ${problem}`;
+    }
+    const svgs = new Set(maps.map(e => `games/${manifest.gameId}/maps/${e.name}`));
+    for (const [locationId, location] of Object.entries(manifest.locations)) {
+        const missing = location.map?.layers.find(layer => !svgs.has(layer.svg));
+        if (missing) {
+            return `${locationId}'s layer ${missing.id} names ${missing.svg}, which isn't in its maps/`;
+        }
+    }
+    return null;
+}
+
+/** Why one game's folder can't be served, or null. */
+function gameProblem(gamesDir: string, gameId: string): string | null {
+    const dir = path.join(gamesDir, gameId);
+    const stray = entriesOf(dir)
+        .filter(e =>
+            e.isDirectory() ? e.name !== 'maps' : !['manifest.json', 'hints.json'].includes(e.name),
+        )
+        .map(e => e.name);
+    if (stray.length) return `unexpected ${stray.join(', ')}`;
+    const manifest = readJson(path.join(dir, 'manifest.json'), GameManifestSchema);
+    if (typeof manifest === 'string') return `manifest.json: ${manifest}`;
+    if (manifest.gameId !== gameId) return `manifest.json says it is ${manifest.gameId}`;
+    if (fs.existsSync(path.join(dir, 'hints.json'))) {
+        const hints = readJson(path.join(dir, 'hints.json'), HintGraphSchema);
+        if (typeof hints === 'string') return `hints.json: ${hints}`;
+        if (hints.gameId !== gameId) return `hints.json says it is ${hints.gameId}`;
+    }
+    return mapsProblem(dir, manifest);
+}
+
+/**
+ * The games a built (or source) plugin folder carries registry data for, or why it can't be used:
+ * a game its manifest doesn't list, a file that fails its schema, an SVG outside the safe set.
+ */
+export function inspectPluginRegistry(
+    dir: string,
+    manifest: PluginManifest,
+): { games: string[] } | string {
+    const root = path.join(dir, REGISTRY_DIR);
+    if (!fs.existsSync(root)) return { games: [] };
+    const stray = entriesOf(root)
+        .filter(e => !(e.isDirectory() && e.name === 'games'))
+        .map(e => e.name);
+    if (stray.length) return `registry: unexpected ${stray.join(', ')}`;
+    const gamesDir = path.join(root, 'games');
+    const listed = new Set(manifest.games.map(g => g.id));
+    const games: string[] = [];
+    for (const e of entriesOf(gamesDir)) {
+        if (!e.isDirectory()) return `registry: unexpected games/${e.name}`;
+        if (!listed.has(e.name)) {
+            return `registry: carries ${e.name}, which its manifest doesn't list`;
+        }
+        const problem = gameProblem(gamesDir, e.name);
+        if (problem) return `registry/games/${e.name}: ${problem}`;
+        games.push(e.name);
+    }
+    return { games: games.sort() };
+}

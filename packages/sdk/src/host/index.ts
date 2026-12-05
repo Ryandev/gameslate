@@ -6,6 +6,7 @@ export * from './quickjs-guest.js';
 export * from './live-sandbox.js';
 export * from './asset-sandbox.js';
 export * from './inspect.js';
+export * from './plugin-registry.js';
 export * from './verify.js';
 export * from './addresses.js';
 export * from './udp-ports.js';

@@ -34,6 +34,19 @@ describe('the plugin template', () => {
         expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).toContain(
             '"@gameslate/sdk": "^9.9.9"',
         );
+        /* registry data the plugin carries is copied into the build as it is */
+        const gameDir = path.join(dir, 'plugin/registry/games/demo-game');
+        fs.mkdirSync(gameDir, { recursive: true });
+        const gameManifest = {
+            schemaVersion: 1,
+            gameId: 'demo-game',
+            requiresStateSchema: 2,
+            title: 'Demo',
+            capabilities: ['location'],
+            locations: {},
+            items: {},
+        };
+        fs.writeFileSync(path.join(gameDir, 'manifest.json'), JSON.stringify(gameManifest));
         const out = path.join(dir, 'dist/demo');
         await buildPlugin({
             srcDir: path.join(dir, 'plugin'),
@@ -57,6 +70,7 @@ describe('the plugin template', () => {
         });
         if (typeof plugin === 'string') throw new Error(plugin);
         expect(plugin.warnings).toEqual([]);
+        expect(plugin.registryGames).toEqual(['demo-game']);
         const session = plugin.live.sources[0]?.createSession({
             buildId: '0000000000000000000000000000000000000000',
             commandLine: [],

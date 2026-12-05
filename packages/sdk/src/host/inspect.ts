@@ -7,11 +7,13 @@ import type { SandboxDescription } from '../sandbox-protocol.js';
 import type { PluginModule } from '../plugin/index.js';
 import { AssetSandbox, InputSet } from './asset-sandbox.js';
 import { PluginSandbox } from './live-sandbox.js';
+import { inspectPluginRegistry } from './plugin-registry.js';
 
 /*
  * Checks a built plugin folder exactly as the GameSlate core does before running it: the manifest
  * against its schema, the contract version, each code file against its hash, then the live code
- * and the asset code loaded in their sandboxes and checked against what the manifest declares.
+ * and the asset code loaded in their sandboxes and checked against what the manifest declares,
+ * and the registry data it carries against its schemas (plugin-registry.ts).
  * The core's loader and `gameslate-plugin validate` both use this.
  */
 
@@ -57,6 +59,8 @@ export interface InspectedPlugin {
     live: PluginModule;
     /** the asset code and the games it extracts for (jobs load it again per run) */
     assets: { code: string; games: string[] } | null;
+    /** the games it carries registry data for (`registry/games/<gameId>/`) */
+    registryGames: string[];
     /** things that don't stop it loading (built for other core versions) */
     warnings: string[];
 }
@@ -124,6 +128,8 @@ export function inspectPlugin(
         .flatMap(code => (code ? [codeProblem(dir, code)] : []))
         .find(reason => reason !== null);
     if (bad) return bad;
+    const registry = inspectPluginRegistry(dir, manifest);
+    if (typeof registry === 'string') return registry;
     const warnings = manifest.testedWith.includes(opts.coreVersion)
         ? []
         : [
@@ -133,5 +139,5 @@ export function inspectPlugin(
     if (typeof live === 'string') return live;
     const assets = loadAssets(quickJs, dir, manifest, opts.log);
     if (typeof assets === 'string') return assets;
-    return { manifest, live, assets, warnings };
+    return { manifest, live, assets, registryGames: registry.games, warnings };
 }

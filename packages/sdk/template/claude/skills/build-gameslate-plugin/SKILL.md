@@ -316,6 +316,23 @@ Every image of a game uses one format. In the sandbox:
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
 
+### Registry data: what the plugin commits
+
+A plugin carries its games' committed map data in `plugin/registry/games/<gameId>/` (sdk 0.3.17):
+`manifest.json` (`GameManifestSchema`), optional `hints.json` (`HintGraphSchema`) and
+`maps/*.svg`, which a layer names as `games/<gameId>/maps/<file>.svg`. The build copies the folder
+into the bundle, and the core serves it at `/registry/games/<gameId>/…`. `gameslate-plugin
+validate` and the core's loader refuse a plugin whose registry carries a game its manifest doesn't
+list, a file outside that layout, a file failing its schema, a layer naming a missing SVG, or an
+SVG with anything but `svg g path polygon polyline rect circle line text title`. Two plugins
+carrying the same game stop the core.
+
+Commit only simplified data you produced: schematic SVGs, pins, affines, location and item names,
+your own hint prose. Game text (objective and dialogue strings from the game's language files) is
+the publisher's: generate it on the player's PC with an asset extractor (a local
+`local-assets/<id>/manifest.json` merges over the registry). When you can't tell which side a
+file is on, ask before committing it.
+
 ### Maps from a ROM (Mario Kart 64 in gameslate-n64 is the worked example)
 
 1. **Follow the game's own load path** in the decomp: the table that names each level's data
@@ -336,13 +353,11 @@ Every image of a game uses one format. In the sandbox:
    player back on the unmirrored map.
 6. **Look at it.** Render the SVGs (`rsvg-convert -w 500 map.svg -o map.png`) and compare with
    the game's own minimap.
-7. **A game needs a registry entry** (`gameslate-registry/games/<id>/manifest.json`: title,
+7. **A game needs a registry entry** (`plugin/registry/games/<id>/manifest.json`: title,
    capabilities with `map_2d`, difficulties, item names; locations empty) before the web app shows
-   extracted maps. Doom's is the pattern. Don't hand-edit `index.json` and `channels.json`: write a
-   spec (id, title, subtitle, romIds, capabilities, locations) from the plugin's own data and run
-   the gameslate repo's `yarn vite-node tools/registry-add-game.ts <spec.json>`, which writes the
-   manifest, keeps any hints, sets the index entry and rehashes channels with the registry
-   builders' own writers (gameslate-n64's `tools/registry-specs.ts` writes its specs).
+   extracted maps. Doom's (gameslate-idtech1) is the pattern; gameslate-n64's
+   `tools/registry-specs.ts` writes its games' entries from the plugin's own data, and a test fails
+   when the committed files drift from it. See "Registry data" below.
 8. **No mesh traced? Map what the game itself navigates by.** Wave Race 64's course meshes sit in
    unsplit MIO0 blobs, but its buoy and AI node lists are plain 8-byte records (x, z, type,
    angle) in a raw course file, one list per difficulty: they give the course's shape, the start
