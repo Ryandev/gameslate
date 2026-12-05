@@ -41,7 +41,7 @@ function useCore() {
     const shell = useShellState();
     const { toastMsg, flashToast } = useToast();
     const { serverLlm, setServerLlm } = useServerLlm();
-    const live = useLiveSession(prefs.pairingToken, setServerLlm);
+    const live = useLiveSession(prefs.pairingToken, setServerLlm, flashToast);
     const { gameId, gameState, registrySyncTick } = live;
     useServerQuotaRefresh({
         serverLlm,

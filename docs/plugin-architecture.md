@@ -550,7 +550,8 @@ The boundary is made real inside this repo first, then repos are split:
    code of every plugin whose folder and manifest didn't change. Every fetch is https to a public
    address: each redirect is followed by the daemon and checked again, and names resolving to
    loopback, link-local or private addresses are refused (`install/public-host.ts`). The cog's
-   plugin routes, the asset jobs and the server-side chat need the pairing token whatever
+   plugin routes, the asset jobs, the server-side chat and the WebSocket's changes (pins, custom
+   pins, spotlight, trail) need the pairing token whatever
    `GAMESLATE_REQUIRE_TOKEN` says (that variable now only decides whether viewing needs it too),
    and the daemon answers only to its own names and addresses (`host-allowlist.ts`, plus
    `GAMESLATE_ALLOWED_HOSTS`), against DNS rebinding.

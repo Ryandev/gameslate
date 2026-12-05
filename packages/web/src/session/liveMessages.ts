@@ -48,6 +48,8 @@ export interface LiveSink {
     setCustomPins: (pins: Record<string, CustomMapPin[]>) => void;
     applyPatch: (patch: Partial<GameState>) => void;
     currentGameId: () => string | null;
+    /** The daemon refused this screen's change, saying why (it isn't paired). */
+    showRefusal: (message: string) => void;
     send: (payload: object) => void;
 }
 
@@ -220,6 +222,7 @@ export function handleServerMessage(
     switch (msg.type) {
         case 'error':
             if (msg.code === 'unauthorized') sink.setConnStatus('unauthorized');
+            if (msg.code === 'not_paired') sink.showRefusal(msg.message);
             return;
         case 'hello':
             return onHello(msg, cursor, sink);

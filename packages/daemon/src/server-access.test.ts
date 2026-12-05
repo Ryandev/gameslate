@@ -7,7 +7,7 @@ import WebSocket from 'ws';
 import { NOT_PAIRED } from './install/install-routes.js';
 import { PluginControl } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
-import { GameSlateDaemon, type TokenScope } from './server.js';
+import { changesSharedState, GameSlateDaemon, type TokenScope } from './server.js';
 
 /* Who may do what: the pairing token guards every change (installing a plugin runs its code)
  * whatever GAMESLATE_REQUIRE_TOKEN says, and the daemon answers only to its own names. */
@@ -62,6 +62,31 @@ function greetedWithoutToken(port: number): Promise<boolean> {
             }
         });
         ws.on('error', () => resolve(false));
+    });
+}
+
+type Reply = { type: string; code?: string; message?: string; completedPins?: unknown };
+
+/** Opens a screen (sending `auth` with `token` unless it's undefined), marks a pin done, and
+ * returns the daemon's answer: the error, or the new done marks. */
+function markPinDone(port: number, token: string | undefined): Promise<Reply[]> {
+    return new Promise((resolve, reject) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+        const replies: Reply[] = [];
+        ws.on('open', () => {
+            if (token !== undefined) ws.send(JSON.stringify({ type: 'auth', token }));
+            ws.send(JSON.stringify({ type: 'pin:done', gameId: 'g', pinKey: 'k', done: true }));
+        });
+        ws.on('message', (raw: Buffer) => {
+            const reply = JSON.parse(raw.toString('utf8')) as Reply;
+            if (reply.type !== 'error' && reply.type !== 'ui:completedPins') return;
+            replies.push(reply);
+            if (reply.type === 'ui:completedPins') {
+                ws.close();
+                resolve(replies);
+            }
+        });
+        ws.on('error', reject);
     });
 }
 
@@ -147,6 +172,45 @@ describe('the pairing token, when it guards only changes', () => {
     });
 });
 
+/* Review fix: pins and custom pins changed over the WebSocket without the token, unlike HTTP */
+describe('changes over the WebSocket, when the token guards only changes', () => {
+    const d = startDaemon(TOKEN, 'changes');
+    beforeAll(() => d.start());
+    afterAll(() => d.stop());
+
+    it('refuses a screen without the token, saying how to pair, and puts its pins back', async () => {
+        expect(await markPinDone(d.port, undefined)).toEqual([
+            { type: 'error', code: 'not_paired', message: NOT_PAIRED },
+            expect.objectContaining({ type: 'ui:completedPins', completedPins: {} }),
+        ]);
+    });
+
+    it('refuses a wrong token the same way, without closing the screen', async () => {
+        const replies = await markPinDone(d.port, 'abc123abc124');
+        expect(replies[0]).toMatchObject({ code: 'not_paired' });
+        expect(replies[1]).toMatchObject({ completedPins: {} });
+    });
+
+    it('accepts the change from a paired screen', async () => {
+        expect(await markPinDone(d.port, TOKEN)).toEqual([
+            expect.objectContaining({ type: 'ui:completedPins', completedPins: { g: ['k'] } }),
+        ]);
+    });
+
+    it.each([
+        [{ type: 'pin:resetGame', gameId: 'g' }],
+        [{ type: 'pin:custom:delete', gameId: 'g', pinId: 'p' }],
+        [{ type: 'spotlight', clear: true }],
+        [{ type: 'trail', trail: null }],
+    ] as const)('counts %o as a change', msg => {
+        expect(changesSharedState(msg)).toBe(true);
+    });
+
+    it('lets an unpaired screen ask for a resync', () => {
+        expect(changesSharedState({ type: 'resync' })).toBe(false);
+    });
+});
+
 describe('the pairing token, when it guards everything', () => {
     const d = startDaemon(TOKEN, 'everything');
     beforeAll(() => d.start());
@@ -180,6 +244,11 @@ describe('a daemon with no token', () => {
             headers: { 'x-gameslate-token': '' },
         });
         expect(res.status).toBe(403);
+    });
+
+    it('refuses every change over the WebSocket', async () => {
+        const replies = await markPinDone(d.port, '');
+        expect(replies[0]).toMatchObject({ code: 'not_paired' });
     });
 });
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import {
     CustomMapPinSchema,
@@ -22,6 +22,7 @@ import {
     pushTrailPoint,
 } from '../session/liveMessages.js';
 import { openLiveSocket } from '../session/liveSocket.js';
+import { useLatest } from './useLatest.js';
 
 /* A counter that changes on every send, so sending the same overlay again still re-shows it. */
 export type SpotlightState = { target: SpotlightTarget | null; seq: number } | null;
@@ -80,6 +81,7 @@ interface SessionSetters {
     setActiveTrail: Dispatch<SetStateAction<TrailState>>;
     setCompletedPins: (pins: CompletedPins) => void;
     setCustomPins: (pins: CustomPins) => void;
+    showRefusal: (message: string) => void;
 }
 
 function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send'> {
@@ -130,6 +132,7 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
             });
         },
         currentGameId: () => refs.gameIdRef.current,
+        showRefusal: s.showRefusal,
     };
 }
 
@@ -235,17 +238,43 @@ function useCleanMapPerLocation(
     }, [locationId, setSpotlight, setActiveTrail, trailRef, positionRef]);
 }
 
-/**
- * The live link to the daemon: game state and events, who else is connected, and the shared map
- * overlays (spotlight, trail, done/custom pins).
- */
-export function useLiveSession(pairingToken: string, setServerLlm: (s: ServerLlmStatus) => void) {
+/** The link's own status: connected or not, how many screens, whether a game runs. */
+function useLinkStatus() {
     const [connStatus, setConnStatus] = useState<ConnStatus>('connecting');
     const [connectedClients, setConnectedClients] = useState(1);
     const [isGameRunning, setIsGameRunning] = useState(false);
     const [unsupportedGame, setUnsupportedGame] = useState<string | null>(null);
     const [registrySyncTick, setRegistrySyncTick] = useState(0);
+    /* one object for the life of the screen: the socket effect depends on it */
+    const setters = useMemo(
+        () => ({
+            setConnStatus,
+            setConnectedClients,
+            setIsGameRunning,
+            setUnsupportedGame,
+            setRegistrySyncTick,
+        }),
+        [],
+    );
+    return {
+        status: { connStatus, connectedClients, isGameRunning, unsupportedGame, registrySyncTick },
+        setters,
+    };
+}
+
+/**
+ * The live link to the daemon: game state and events, who else is connected, and the shared map
+ * overlays (spotlight, trail, done/custom pins).
+ */
+export function useLiveSession(
+    pairingToken: string,
+    setServerLlm: (s: ServerLlmStatus) => void,
+    showRefusal: (message: string) => void,
+) {
+    const link = useLinkStatus();
     const wsRef = useRef<WebSocket | null>(null);
+    /* the toast function changes every render; the socket opens once per token */
+    const showRefusalRef = useLatest(showRefusal);
     const session = useGameSession();
     const shared = useSharedMapState();
     const { setGameId, setGameState, setPackViews, setEvents, gameIdRef, positionRef, trailRef } =
@@ -257,11 +286,7 @@ export function useLiveSession(pairingToken: string, setServerLlm: (s: ServerLlm
     useEffect(() => {
         const sink = sessionSink(
             {
-                setConnStatus,
-                setRegistrySyncTick,
-                setIsGameRunning,
-                setUnsupportedGame,
-                setConnectedClients,
+                ...link.setters,
                 setServerLlm,
                 setGameId,
                 setGameState,
@@ -271,6 +296,7 @@ export function useLiveSession(pairingToken: string, setServerLlm: (s: ServerLlm
                 setActiveTrail,
                 setCompletedPins,
                 setCustomPins,
+                showRefusal: message => showRefusalRef.current(message),
             },
             { gameIdRef, positionRef, trailRef },
         );
@@ -279,11 +305,12 @@ export function useLiveSession(pairingToken: string, setServerLlm: (s: ServerLlm
             sink,
             onSocket: ws => (wsRef.current = ws),
             onDisconnected: () =>
-                setConnStatus(prev => (prev === 'unauthorized' ? prev : 'offline')),
+                link.setters.setConnStatus(prev => (prev === 'unauthorized' ? prev : 'offline')),
         });
         /* every dependency but the token is a stable setter or ref: the socket opens once per token */
     }, [
         pairingToken,
+        link.setters,
         setServerLlm,
         setGameId,
         setGameState,
@@ -296,15 +323,12 @@ export function useLiveSession(pairingToken: string, setServerLlm: (s: ServerLlm
         gameIdRef,
         positionRef,
         trailRef,
+        showRefusalRef,
     ]);
 
     const actions = overlayActions(wsRef, setSpotlight, setActiveTrail);
     return {
-        connStatus,
-        connectedClients,
-        isGameRunning,
-        unsupportedGame,
-        registrySyncTick,
+        ...link.status,
         gameId: session.gameId,
         gameState: session.gameState,
         packViews: session.packViews,

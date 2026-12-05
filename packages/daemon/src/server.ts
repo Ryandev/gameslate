@@ -33,6 +33,7 @@ import { DaemonConfigFileSchema, wsFrameText, reportHandlerError } from './bound
 import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
 import { handleHostRoutes, hostNamesFor } from './host-names.js';
 import { allowedHosts, interfaceAddresses, isAllowedHost } from './host-allowlist.js';
+import { NOT_PAIRED } from './install/install-routes.js';
 import {
     ifNoneMatchHas,
     mimeTypeFor,
@@ -130,7 +131,28 @@ function safeStaticFile(rootDir: string, urlPath: string): string | null {
 
 interface AuthedClient {
     ws: WebSocket;
+    /** may view: sees state and broadcasts */
     authed: boolean;
+    /** presented the pairing token, so may change what other screens see and the saved pins */
+    paired: boolean;
+}
+
+type ScreenMessage = Exclude<ClientWsMessage, { type: 'auth' }>;
+
+/** Whether a screen's message changes shared state (saved pins and their notes, or the overlays
+ * every screen shows), which needs the pairing token like every change over HTTP. */
+export function changesSharedState(msg: ScreenMessage): boolean {
+    switch (msg.type) {
+        case 'resync':
+            return false;
+        case 'spotlight':
+        case 'trail':
+        case 'pin:done':
+        case 'pin:resetGame':
+        case 'pin:custom:upsert':
+        case 'pin:custom:delete':
+            return true;
+    }
 }
 
 export class GameSlateDaemon {
@@ -605,9 +627,14 @@ export class GameSlateDaemon {
     /** True when no token is configured, else whether the request carries it. */
     private hasToken(req: http.IncomingMessage): boolean {
         if (!this.pairingToken) return true;
-        const provided = String(req.headers['x-gameslate-token'] ?? '');
+        return this.tokenMatches(String(req.headers['x-gameslate-token'] ?? ''));
+    }
+
+    /** Constant-time comparison with the pairing token; false when none is configured. */
+    private tokenMatches(provided: string | undefined): boolean {
+        if (!this.pairingToken) return false;
         const expected = Buffer.from(this.pairingToken, 'utf8');
-        const actual = Buffer.from(provided, 'utf8');
+        const actual = Buffer.from(provided ?? '', 'utf8');
         return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
     }
 
@@ -827,9 +854,7 @@ export class GameSlateDaemon {
         token: string | undefined,
         authTimeout: NodeJS.Timeout | null,
     ): void {
-        const expected = Buffer.from(this.pairingToken ?? '', 'utf8');
-        const actual = Buffer.from(token ?? '', 'utf8');
-        if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
+        if (!this.tokenMatches(token)) {
             this.sendTo(client.ws, {
                 type: 'error',
                 code: 'unauthorized',
@@ -841,14 +866,32 @@ export class GameSlateDaemon {
         if (authTimeout) clearTimeout(authTimeout);
         if (client.authed) return;
         client.authed = true;
+        client.paired = true;
         this.sendWelcomeToClient(client.ws);
     }
 
+    /** A screen allowed to view presents the token so it may also change things; a wrong or
+     * stale one leaves it viewing (its changes are refused, saying how to pair). */
+    private pairViewer(client: AuthedClient, token: string | undefined): void {
+        client.paired = this.tokenMatches(token);
+    }
+
+    /** Refuses an unpaired screen's change and puts back the state it already changed locally. */
+    private refuseChange(ws: WebSocket, msg: ScreenMessage): void {
+        this.sendTo(ws, { type: 'error', code: 'not_paired', message: NOT_PAIRED });
+        const now = Date.now();
+        if (msg.type === 'spotlight' || msg.type === 'trail') {
+            this.sendTo(ws, { type: 'ui:spotlight', timestamp: now, target: this.activeSpotlight });
+            this.sendTo(ws, { type: 'ui:trail', timestamp: now, trail: this.activeTrail });
+            return;
+        }
+        const { completedPins, customPins } = this.store;
+        this.sendTo(ws, { type: 'ui:completedPins', timestamp: now, completedPins });
+        this.sendTo(ws, { type: 'ui:customPins', timestamp: now, customPins });
+    }
+
     /** Messages from an authenticated screen. */
-    private handleClientMessage(
-        ws: WebSocket,
-        msg: Exclude<ClientWsMessage, { type: 'auth' }>,
-    ): void {
+    private handleClientMessage(ws: WebSocket, msg: ScreenMessage): void {
         switch (msg.type) {
             case 'resync':
                 this.sendFullState(ws);
@@ -931,7 +974,7 @@ export class GameSlateDaemon {
 
     private handleWsConnection(ws: WebSocket): void {
         const isTokenRequired = this.pairingToken !== null && this.tokenScope === 'everything';
-        const client: AuthedClient = { ws, authed: !isTokenRequired };
+        const client: AuthedClient = { ws, authed: !isTokenRequired, paired: false };
         this.clients.add(client);
 
         // Zero-token LAN mode (same-origin checked at HTTP upgrade): welcome immediately!
@@ -959,7 +1002,12 @@ export class GameSlateDaemon {
                 const msg = parsed.data;
                 if (msg.type === 'auth') {
                     if (isTokenRequired) this.authenticate(client, msg.token, authTimeout);
-                } else if (client.authed) {
+                    else this.pairViewer(client, msg.token);
+                } else if (!client.authed) {
+                    return;
+                } else if (changesSharedState(msg) && !client.paired) {
+                    this.refuseChange(ws, msg);
+                } else {
                     this.handleClientMessage(ws, msg);
                 }
             } catch (e) {

@@ -315,7 +315,8 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
     }),
     z.object({
         type: z.literal('error'),
-        code: z.enum(['unauthorized', 'bad_request']),
+        /** not_paired: a screen that may view, without the pairing token, tried a change */
+        code: z.enum(['unauthorized', 'bad_request', 'not_paired']),
         message: z.string(),
     }),
 ]);

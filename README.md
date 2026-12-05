@@ -51,8 +51,8 @@ You need a Linux PC (x86-64), and the phone on the same network.
 3. Copy `bin/gameslate` and `bin/n64-gameslate` into `~/.local/bin`.
 4. Start it: `~/.local/bin/gameslate daemon`. It prints the link to open on your phone
    (`http://<pc>:4310/#token=…`; `gameslate pair` prints it again). Open that exact link: its
-   token pairs the phone, and only a paired screen may add plugins, build maps or use the
-   server-side chat. The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
+   token pairs the phone, and only a paired screen may add plugins, build maps, use the
+   server-side chat, or change pins and what the other screens show (spotlight, route). The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
    addresses; list any other name you reach it by in `GAMESLATE_ALLOWED_HOSTS` (comma separated).
    To start it at login, copy `gameslate.service` into `~/.config/systemd/user/` and run
    `systemctl --user enable --now gameslate`.

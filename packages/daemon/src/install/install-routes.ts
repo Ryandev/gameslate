@@ -17,7 +17,7 @@ import type { PluginInstaller } from './installer.js';
  */
 
 const MAX_BODY_CHARS = 4000;
-/** The 403 for a screen without the pairing token (server.ts `allowsChange`). */
+/** The refusal for a screen without the pairing token (server.ts `allowsChange`, `refuseChange`). */
 export const NOT_PAIRED =
     "this screen isn't paired: open the pairing link `gameslate pair` prints on the PC";
 /* the cog opening again within this doesn't fetch again */
