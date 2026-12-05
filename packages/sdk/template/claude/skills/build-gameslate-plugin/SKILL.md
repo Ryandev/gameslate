@@ -722,6 +722,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   which a fix drawn from the functions alone would have got wrong. Every start the ROM gives makes a
   projection check for every track: measure the height gap first (DKR's is 0–50, Smokey starts
   in the air) (DKR, 2026-12-05).
+- **Detect a ROM's byte order from its first word, never its extension.** A `.v64` file can hold
+  z64 bytes (BK, 2026-12-05).
+- **Rare's indicator-byte streams** (`file_isNextByteExpected`): copy the held-back byte
+  exactly; a list's indicator may be missing when its count is 0; a count can be narrower than
+  its byte (6 bits in BK's setup files), so refuse larger values. offsetof can't pin a
+  bitfield: confirm it by disassembling the accessor (`llvm-objdump -d`) and place it relative
+  to a pinned neighbouring field (BK, 2026-12-05).
+- **Exit pins: read the spawn function first.** Some exits never place the player (BK's 0x65),
+  some use hard-coded positions (0x80 and up): neither gets a pin. Keep duplicate exit nodes
+  with unique ids (a `Map` keeps the last, not the one the game uses). Many exits drop the
+  player in from above: check every exit lands over a drawn floor in plan, and most on the
+  ground, not ±N units for all. The player's wall and ceiling queries pass through water, so
+  draw only water faces that point up (BK, 2026-12-05).
 - **Mirror modes: draw the course as built.** `roomId` means a room to shared code (layer
   choice, actor filters, AI prompts: "I'm in Room 1"), so never use it for a mode. Where the
   game mirrors its world (Mario Kart 64's Extra cups), the reader negates x and the heading
