@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import dns from 'node:dns/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,15 +11,18 @@ import type { AssetJob } from './assets/job.js';
 import { DirectAttach, DIRECT_POLL_MS } from './direct-attach.js';
 import { InstallRoutes } from './install/install-routes.js';
 import { readInstallState } from './install/install-state.js';
+import { hiddenPresets } from './install/install-files.js';
 import { PluginInstaller, PLUGINS_SUBDIR } from './install/installer.js';
+import { publicOnlyFetch } from './install/public-host.js';
 import { runDrive } from './drive/drive.js';
 import { runLaunchWrapper } from './launch-wrapper.js';
 import { PackCatalog } from './pack-views.js';
 import { offeredInputs, PluginControl, registryInputsFor } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
-import { loadPlugins, type LoadedPlugins, type LoadOptions } from './plugin-loader.js';
+import { loadPlugins, type LoadedPlugins } from './plugin-loader.js';
 import { inspectPlugin, loadQuickJs } from '@gameslate/sdk/host';
 import { GameSlateDaemon, loadOrCreateDaemonConfig } from './server.js';
+import { extraAllowedHosts } from './host-allowlist.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
 /* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
@@ -73,12 +77,6 @@ function defaultPaths() {
 }
 
 type Paths = ReturnType<typeof defaultPaths>;
-
-/** Whether a found plugin is a preset the player hid (one added by URL is never hidden). */
-function hiddenPresets(paths: Paths, hidden: ReadonlySet<string>): LoadOptions['isHidden'] {
-    const installed = path.resolve(paths.installedRoot, PLUGINS_SUBDIR);
-    return c => hidden.has(c.manifest.id) && path.dirname(path.resolve(c.dir)) !== installed;
-}
 
 /** The presets the player hid, from the install record. A damaged record hides none here; the
  * daemon's cog reports it (PluginInstaller.damaged). */
@@ -200,7 +198,11 @@ async function pluginInstaller(
     const log = (line: string) => console.error(line);
     const installer: PluginInstaller = new PluginInstaller({
         root: paths.installedRoot,
-        fetch: url => fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }),
+        fetch: publicOnlyFetch(
+            async host => (await dns.lookup(host, { all: true })).map(a => a.address),
+            fetch,
+            FETCH_TIMEOUT_MS,
+        ),
         now: () => Date.now(),
         inspect: (dir, manifest) => {
             const inspected = inspectPlugin(quickJs, dir, manifest, {
@@ -218,7 +220,7 @@ async function pluginInstaller(
             const loaded = await loadPlugins(paths.pluginDirs, {
                 coreVersion: CORE_VERSION,
                 log,
-                isHidden: hiddenPresets(paths, installer.hiddenIds()),
+                isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
                 previous: control().loadedPlugins(),
             });
             daemon.setPacks(new PackCatalog(loaded.packs));
@@ -252,7 +254,7 @@ async function main() {
     const plugins = await loadPlugins(paths.pluginDirs, {
         coreVersion: CORE_VERSION,
         log: line => console.error(line),
-        isHidden: hiddenPresets(paths, savedHidden(paths)),
+        isHidden: hiddenPresets(paths.installedRoot, savedHidden(paths)),
     });
 
     if (sub === 'run') {
@@ -269,10 +271,16 @@ async function main() {
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
     const { config, ipChangedFrom } = loadOrCreateDaemonConfig(paths.configDir);
-    const optToken = process.env.GAMESLATE_REQUIRE_TOKEN === '1' ? config.pairingToken : null;
+    /* The token always guards changes (installing plugins runs their code); with
+     * GAMESLATE_REQUIRE_TOKEN=1 it guards viewing too. */
+    const tokenScope = process.env.GAMESLATE_REQUIRE_TOKEN === '1' ? 'everything' : 'changes';
+    const daemonOptions = {
+        ...paths,
+        extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
+    };
 
     if (sub === 'pair' || sub === 'status') {
-        const daemon = new GameSlateDaemon(paths, optToken);
+        const daemon = new GameSlateDaemon(daemonOptions, config.pairingToken, tokenScope);
         const urls = daemon.getPairingUrls();
         console.log('GameSlate LAN URLs:');
         console.log(`  LAN IP (recommended): ${urls.lanUrl ?? urls.mdnsUrl}`);
@@ -280,7 +288,7 @@ async function main() {
         return;
     }
 
-    const daemon = new GameSlateDaemon(paths, optToken);
+    const daemon = new GameSlateDaemon(daemonOptions, config.pairingToken, tokenScope);
     if (ipChangedFrom) {
         console.warn(
             `[WARN] Host LAN IP changed from ${ipChangedFrom} to ${config.lastKnownIp}! ` +

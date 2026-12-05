@@ -48,9 +48,13 @@ You need a Linux PC (x86-64), and the phone on the same network.
    binary) into `~/.local/share/gameslate/node`, so that `~/.local/share/gameslate/node/bin/node`
    exists. GameSlate brings its own Node because gaming distributions often have none.
 3. Copy `bin/gameslate` and `bin/n64-gameslate` into `~/.local/bin`.
-4. Start it: `~/.local/bin/gameslate daemon`. It prints the address to open on your phone
-   (`http://<pc>:4310`). To start it at login, copy `gameslate.service` into
-   `~/.config/systemd/user/` and run `systemctl --user enable --now gameslate`.
+4. Start it: `~/.local/bin/gameslate daemon`. It prints the link to open on your phone
+   (`http://<pc>:4310/#token=…`; `gameslate pair` prints it again). Open that exact link: its
+   token pairs the phone, and only a paired screen may add plugins, build maps or use the
+   server-side chat. The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
+   addresses; list any other name you reach it by in `GAMESLATE_ALLOWED_HOSTS` (comma separated).
+   To start it at login, copy `gameslate.service` into `~/.config/systemd/user/` and run
+   `systemctl --user enable --now gameslate`.
 5. Launch games through GameSlate, so it may read their memory: Linux lets only a game's parent
    process do that. In Steam, set the game's launch options to
    `~/.local/bin/gameslate run -- %command%`. For N64 games on ChimeraOS, `n64-gameslate` does the
@@ -61,7 +65,8 @@ You need a Linux PC (x86-64), and the phone on the same network.
    permissions it shows, and confirm. Added plugins live in `~/.local/share/gameslate/installed/`.
 
 GameSlate never reads the memory of games with anti-cheat. The daemon fetches only these, over
-https, and sends nothing about you or your games:
+https from public addresses (never your local network, redirects included), and sends nothing
+about you or your games:
 
 - **A plugin you add.** When you look up a URL under the settings' "Add plugin", it fetches that
   URL (a plugin's `manifest.json`, or a zip and the `.zip.sha256` beside it). When you confirm,

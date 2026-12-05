@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { privateHostProblem } from './public-host.js';
 import { readZip, topFolder, type ZipFile } from './zip.js';
 
 /*
@@ -10,7 +11,11 @@ import { readZip, topFolder, type ZipFile } from './zip.js';
  * matches and its own manifest is the published one.
  */
 
+/** Fetches one URL and returns its response, a redirect included: `get` follows redirects
+ * itself, so each hop is checked (the real one is public-host.ts `publicOnlyFetch`). */
 export type FetchFn = (url: string) => Promise<Response>;
+
+const MAX_REDIRECTS = 5;
 
 const MANIFEST_MAX_BYTES = 256 * 1024;
 export const BUNDLE_MAX_BYTES = 64 * 1024 * 1024;
@@ -22,7 +27,8 @@ export const sha256Of = (data: Buffer): string => createHash('sha256').update(da
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** `raw` (resolved against `base` when relative) as an https URL; throws for any other scheme. */
+/** `raw` (resolved against `base` when relative) as an https URL on the public internet;
+ * throws for any other scheme and for local hosts. */
 export function httpsUrl(raw: string, base?: string): string {
     let url: URL;
     try {
@@ -31,7 +37,26 @@ export function httpsUrl(raw: string, base?: string): string {
         throw new Error(`not a URL: ${raw}`);
     }
     if (url.protocol !== 'https:') throw new Error(`only https URLs are fetched, not ${url.href}`);
+    const local = privateHostProblem(url.hostname);
+    if (local) throw new Error(`only public URLs are fetched: ${local}`);
     return url.href;
+}
+
+const isRedirect = (status: number) => status >= 300 && status < 400 && status !== 304;
+
+/** `url`'s response after redirects, each hop checked by `httpsUrl`. */
+async function get(fetchFn: FetchFn, url: string, what: string): Promise<Response> {
+    let at = httpsUrl(url);
+    for (let hops = 0; ; hops++) {
+        const resp = await fetchFn(at).catch((e: unknown) => {
+            throw new Error(`couldn't fetch ${what} (${message(e)})`);
+        });
+        if (!isRedirect(resp.status)) return resp;
+        const location = resp.headers.get('location');
+        if (!location) throw new Error(`${what}: HTTP ${resp.status} without a Location`);
+        if (hops >= MAX_REDIRECTS) throw new Error(`${what}: more than ${MAX_REDIRECTS} redirects`);
+        at = httpsUrl(location, at);
+    }
 }
 
 /** The response body, refusing more than `maxBytes` (counted as it arrives). */
@@ -55,24 +80,31 @@ async function readCapped(resp: Response, maxBytes: number, what: string): Promi
     return Buffer.concat(chunks);
 }
 
-/** Downloads `url`; refused if redirects ended anywhere but https. */
+/** Downloads `url`, following redirects (`get`). */
 async function download(
     fetchFn: FetchFn,
     url: string,
     maxBytes: number,
     what: string,
 ): Promise<{ body: Buffer }> {
-    const resp = await fetchFn(url).catch((e: unknown) => {
-        throw new Error(`couldn't fetch ${what} (${message(e)})`);
-    });
+    const resp = await get(fetchFn, url, what);
     if (!resp.ok) throw new Error(`${what}: HTTP ${resp.status}`);
-    if (resp.url) httpsUrl(resp.url);
     return { body: await readCapped(resp, maxBytes, what) };
+}
+
+/** Refuses a plugin with an `extract` module: it runs outside the sandbox, which only a preset
+ * built with the core may do (docs/plugin-architecture.md, "Closing the sandbox", item 1). */
+function refuseUnsandboxed(manifest: PluginManifest): PluginManifest {
+    if (manifest.extract)
+        throw new Error(
+            `${manifest.name} runs code outside the sandbox (an extract module): plugins added by URL can't`,
+        );
+    return manifest;
 }
 
 export function parseManifest(raw: unknown, what: string): PluginManifest {
     const parsed = PluginManifestSchema.safeParse(raw);
-    if (parsed.success) return parsed.data;
+    if (parsed.success) return refuseUnsandboxed(parsed.data);
     const issues = parsed.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ');
     throw new Error(`${what} isn't a valid plugin manifest: ${issues}`);
 }
@@ -127,9 +159,7 @@ export type Fetched =
 /** The `.zip.sha256` beside a zip URL: its hash, or null when there is none (a 404). */
 async function sidecarHash(fetchFn: FetchFn, zipUrl: string): Promise<string | null> {
     const url = `${zipUrl}.sha256`;
-    const resp = await fetchFn(url).catch((e: unknown) => {
-        throw new Error(`couldn't fetch ${url} (${message(e)})`);
-    });
+    const resp = await get(fetchFn, url, url);
     if (resp.status === HTTP_NOT_FOUND) return null;
     if (!resp.ok) throw new Error(`${url}: HTTP ${resp.status}`);
     const text = (await readCapped(resp, SIDECAR_MAX_BYTES, url)).toString('utf8');

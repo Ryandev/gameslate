@@ -14,9 +14,11 @@ import { z } from 'zod';
  */
 export const SDK_API = 3;
 
-const Id = z
+/** A plugin or game id. `constructor` passes it: records keyed by id use `Object.hasOwn`. */
+export const PluginIdSchema = z
     .string()
     .regex(/^[a-z0-9][a-z0-9-]*$/, 'plugin and game ids are lower-case words and dashes');
+const Id = PluginIdSchema;
 /* a file next to the manifest, never a path out of the plugin's folder */
 const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file name');
 
@@ -54,12 +56,18 @@ const InputLocation = z.object({
     subfolders: z.array(FileName).max(10).optional(),
 });
 
-const Sha256 = z.string().regex(/^[0-9a-f]{64}$/, 'a sha256 in lower-case hex');
+export const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'a sha256 in lower-case hex');
+const Sha256 = Sha256Schema;
 
 const CodeFile = z.object({
     file: FileName,
     sha256: Sha256,
 });
+
+/** major.minor.patch, the only form `compareVersions` orders. */
+export const PluginVersionSchema = z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/, 'version is major.minor.patch');
 
 /** The release zip a published manifest names: its URL (absolute, or relative to the URL the
  * player gave for the manifest, as `gameslate-plugin build --release` writes it) and its sha256. */
@@ -72,7 +80,7 @@ export type PluginBundle = z.infer<typeof PluginBundleSchema>;
 export const PluginManifestSchema = z.object({
     id: Id,
     name: z.string().min(1),
-    version: z.string().regex(/^\d+\.\d+\.\d+$/, 'version is major.minor.patch'),
+    version: PluginVersionSchema,
     sdkApi: z.number().int().positive(),
     /** core versions it was tested with; outside them it still loads, with a warning */
     testedWith: z.array(z.string()).default([]),

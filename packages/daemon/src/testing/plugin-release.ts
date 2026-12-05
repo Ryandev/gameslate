@@ -15,6 +15,8 @@ export interface ReleaseOptions {
     games?: string[];
     /** with an asset extractor reading these folders */
     folders?: string[];
+    /** with an after-assets module (code outside the sandbox) */
+    extract?: boolean;
 }
 
 export interface Release {
@@ -30,6 +32,7 @@ export function makeRelease(opts: ReleaseOptions = {}): Release {
     const version = opts.version ?? '1.0.0';
     const live = `/* ${id} ${version} */\n`;
     const assets = '/* assets */\n';
+    const extract = `export default { id: ${JSON.stringify(id)} };\n`;
     const manifest: PluginManifest = {
         id,
         name: `Demo ${id}`,
@@ -38,6 +41,7 @@ export function makeRelease(opts: ReleaseOptions = {}): Release {
         testedWith: ['9.9.9'],
         code: { file: 'live.js', sha256: sha256(live) },
         ...(opts.folders ? { assets: { file: 'assets.js', sha256: sha256(assets) } } : {}),
+        ...(opts.extract ? { extract: { file: 'extract.mjs', sha256: sha256(extract) } } : {}),
         games: (opts.games ?? ['demo-game']).map(g => ({
             id: g,
             title: `Game ${g}`,
@@ -48,6 +52,7 @@ export function makeRelease(opts: ReleaseOptions = {}): Release {
         { name: `${id}/manifest.json`, data: Buffer.from(JSON.stringify(manifest)) },
         { name: `${id}/live.js`, data: Buffer.from(live) },
         ...(opts.folders ? [{ name: `${id}/assets.js`, data: Buffer.from(assets) }] : []),
+        ...(opts.extract ? [{ name: `${id}/extract.mjs`, data: Buffer.from(extract) }] : []),
     ]);
     const zipName = `${id}-${version}.zip`;
     return {
@@ -57,30 +62,33 @@ export function makeRelease(opts: ReleaseOptions = {}): Release {
     };
 }
 
-/** A fetch over a table of URLs (absent: 404), counting the requests. */
-export function fakeFetch(routes: Map<string, Buffer | string>): {
+/** What a fake URL answers: a body, or a redirect to `location` (absolute or relative). */
+export type FakeRoute = Buffer | string | { location: string };
+
+/** A fetch over a table of URLs (absent: 404), counting the requests. Like the real one
+ * (`publicOnlyFetch`) it doesn't follow redirects. */
+export function fakeFetch(routes: Map<string, FakeRoute>): {
     fetch: (url: string) => Promise<Response>;
     requests: string[];
 } {
     const requests: string[] = [];
+    const answer = (route: FakeRoute | undefined): Response => {
+        if (route === undefined) return new Response('not found', { status: 404 });
+        if (typeof route === 'string') return new Response(route, { status: 200 });
+        if (Buffer.isBuffer(route)) return new Response(new Uint8Array(route), { status: 200 });
+        return new Response(null, { status: 302, headers: { location: route.location } });
+    };
     return {
         requests,
         fetch: url => {
             requests.push(url);
-            const body = routes.get(url);
-            return Promise.resolve(
-                body === undefined
-                    ? new Response('not found', { status: 404 })
-                    : new Response(typeof body === 'string' ? body : new Uint8Array(body), {
-                          status: 200,
-                      }),
-            );
+            return Promise.resolve(answer(routes.get(url)));
         },
     };
 }
 
 /** Serves `release` the way a GitHub release does: `<base>/manifest.json` beside its zip. */
-export function serve(routes: Map<string, Buffer | string>, base: string, release: Release): void {
+export function serve(routes: Map<string, FakeRoute>, base: string, release: Release): void {
     routes.set(`${base}/manifest.json`, JSON.stringify(release.published));
     routes.set(`${base}/${release.manifest.id}-${release.manifest.version}.zip`, release.zip);
 }

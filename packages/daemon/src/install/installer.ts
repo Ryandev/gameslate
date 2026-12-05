@@ -99,7 +99,7 @@ export class PluginInstaller {
 
     /** What the cog shows for a loaded plugin: null for a preset (loaded from another folder). */
     info(id: string, dir: string): InstalledInfo | null {
-        const entry = this.state.plugins[id];
+        const entry = this.find(id);
         if (!entry || !this.isInstalledDir(dir)) return null;
         const pending = entry.pending;
         const automatic = this.installsItself(entry);
@@ -111,7 +111,7 @@ export class PluginInstaller {
             update: pending
                 ? {
                       version: pending.manifest.version,
-                      sha256: pending.manifest.bundle?.sha256 ?? '',
+                      sha256: pending.bundle.sha256,
                       wants: pending.wants,
                       automatic,
                       waitingForGame: automatic && this.opts.isRunning(this.gamesOf(id, entry)),
@@ -165,7 +165,7 @@ export class PluginInstaller {
                 fetched.kind === 'manifest'
                     ? await downloadBundle(this.opts.fetch, fetched.bundle)
                     : fetched.zip;
-            const previous = this.state.plugins[fetched.manifest.id];
+            const previous = this.find(fetched.manifest.id);
             await this.activate(zip, fetched.kind === 'manifest' ? fetched.manifest : null, {
                 url: fetched.url,
                 kind: fetched.kind,
@@ -178,7 +178,7 @@ export class PluginInstaller {
      * version has been found since, whose permissions they haven't seen. */
     update(id: string, sha256: string): Promise<void> {
         return this.serial(async () => {
-            if (this.entry(id).pending?.manifest.bundle?.sha256 !== sha256)
+            if (this.entry(id).pending?.bundle.sha256 !== sha256)
                 throw new Error(`${id}'s update changed since you looked at it: look again`);
             await this.applyPending(id);
         });
@@ -252,13 +252,14 @@ export class PluginInstaller {
 
     private async applyWaiting(): Promise<void> {
         for (const [id, entry] of Object.entries(this.state.plugins)) {
-            if (!this.installsItself(entry)) continue;
+            if (!entry.pending || !this.installsItself(entry)) continue;
             if (this.opts.isRunning(this.gamesOf(id, entry))) continue;
+            const failedSha256 = entry.pending.bundle.sha256;
             await this.applyPending(id).catch((e: unknown) => {
                 /* shown in the cog; not retried by itself until another version is published */
                 this.save(id, {
                     ...this.entry(id),
-                    failedSha256: entry.pending?.manifest.bundle?.sha256 ?? null,
+                    failedSha256,
                     checkError: `the update failed: ${errorText(e)}`,
                 });
             });
@@ -272,7 +273,7 @@ export class PluginInstaller {
             pending !== null &&
             pending.wants.length === 0 &&
             pending.manifest.version !== entry.skipVersion &&
-            pending.manifest.bundle?.sha256 !== entry.failedSha256
+            pending.bundle.sha256 !== entry.failedSha256
         );
     }
 
@@ -287,7 +288,7 @@ export class PluginInstaller {
             const failed = entry.failedSha256 === fetched.bundle.sha256;
             this.save(id, {
                 ...entry,
-                pending: newer ? { manifest, bundleUrl: fetched.bundle.url, wants } : null,
+                pending: newer ? { manifest, bundle: fetched.bundle, wants } : null,
                 checkError: failed ? entry.checkError : null,
             });
         } catch (e) {
@@ -300,11 +301,7 @@ export class PluginInstaller {
         const entry = this.entry(id);
         const pending = entry.pending;
         if (!pending) throw new Error(`${id} has no update waiting`);
-        if (!pending.manifest.bundle) throw new Error(`${id}'s update names no zip`);
-        const zip = await downloadBundle(this.opts.fetch, {
-            url: pending.bundleUrl,
-            sha256: pending.manifest.bundle.sha256,
-        });
+        const zip = await downloadBundle(this.opts.fetch, pending.bundle);
         await this.activate(zip, pending.manifest, entry);
     }
 
@@ -324,7 +321,7 @@ export class PluginInstaller {
         if (claimed) throw new Error(claimed);
         const staged = unpackToStaging(this.opts.root, files, manifest.id);
         const before = this.state;
-        const was = before.plugins[manifest.id];
+        const was = this.find(manifest.id);
         let kept: boolean;
         try {
             const problem = this.opts.inspect(staged.dir, manifest);
@@ -374,8 +371,13 @@ export class PluginInstaller {
             );
     }
 
+    /* own keys only: an id like `constructor` must not find Object.prototype's */
+    private find(id: string): InstalledPlugin | undefined {
+        return Object.hasOwn(this.state.plugins, id) ? this.state.plugins[id] : undefined;
+    }
+
     private entry(id: string): InstalledPlugin {
-        const entry = this.state.plugins[id];
+        const entry = this.find(id);
         if (!entry) throw new Error(`${id} wasn't added by URL`);
         return entry;
     }

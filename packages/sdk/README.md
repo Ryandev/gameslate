@@ -47,8 +47,9 @@ For a release, `--release <dir>` also writes `<id>-<version>.zip`, its `.sha256`
 `manifest.json` naming the zip and its sha256 (`bundle`). Upload all three: players add the plugin in
 GameSlate's settings by the manifest's URL (for GitHub,
 `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), and GameSlate checks it
-for updates. An update asking for new permissions (another game's memory, another folder, steps
-outside the sandbox) waits for the player's consent; any other installs itself.
+for updates. An update asking for new permissions (another game's memory, another folder) waits for
+the player's consent; any other installs itself. A plugin with an `extract` module (code outside the
+sandbox) can't be added by URL: GameSlate refuses it.
 
 For closed-source games, `memory.scan({ pattern: '48 8B 05 ?? ?? ?? ??', offset: 3, kind: 'rip32' })`
 finds an address by a byte pattern in the game's own code (once per session, exactly one match),

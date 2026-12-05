@@ -18,10 +18,7 @@ export function PermissionList(props: { permissions: readonly PluginPermission[]
     return (
         <ul className="plugin-permissions">
             {props.permissions.map(p => (
-                <li
-                    key={p.key}
-                    className={p.danger ? 'plugin-job-note is-error' : 'plugin-job-note'}
-                >
+                <li key={p.key} className="plugin-job-note">
                     {p.label}
                 </li>
             ))}

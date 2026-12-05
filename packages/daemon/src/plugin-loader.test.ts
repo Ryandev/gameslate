@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SDK_API } from '@gameslate/sdk';
+import { SDK_API, type GamePack } from '@gameslate/sdk';
 import { loadPlugins } from './plugin-loader.js';
 
 /* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
@@ -306,5 +306,33 @@ describe('loadPlugins', () => {
         expect(sourceOf(second, 'a')).toBe(sourceOf(first, 'a'));
         expect(sourceOf(second, 'b')).not.toBe(sourceOf(first, 'b'));
         expect(second.plugins.map(p => p.manifest.version).sort()).toEqual(['1.0.0', '1.0.1']);
+    });
+
+    it("keeps an unchanged plugin's packs, registry, asset code and after-assets steps", async () => {
+        const root = tmp();
+        writePlugin(root, {
+            id: 'kept',
+            games: ['a'],
+            sourceGames: ['a'],
+            assets: 'globalThis.__gsAssets = { games: () => ["a"] };',
+            extract:
+                'export default { id: "kept", afterAssets: new Map([["a", async () => {}]]) };',
+            registry: { 'games/a/manifest.json': gameManifest('a') },
+        });
+        const opts = { coreVersion: '9.9.9', log: () => {} };
+        const first = await loadPlugins([root], opts);
+        const pack = { id: 'a' } as GamePack;
+        first.packs.push(pack);
+        /* a fresh load of this folder would now fail: only reuse keeps its parts */
+        const dir = first.plugins[0]?.dir ?? '';
+        for (const f of ['live.js', 'assets.js', 'extract.mjs', 'registry'])
+            fs.rmSync(path.join(dir, f), { recursive: true });
+        const second = await loadPlugins([root], { ...opts, previous: first });
+        expect(second.plugins.map(p => p.manifest.id)).toEqual(['kept']);
+        expect(second.packs).toEqual([pack]);
+        expect(second.registry).toEqual(first.registry);
+        expect(second.assets.get('a')).toBe(first.assets.get('a'));
+        expect(second.afterAssets.get('a')).toBe(first.afterAssets.get('a'));
+        expect(second.registry.size + second.assets.size + second.afterAssets.size).toBe(3);
     });
 });

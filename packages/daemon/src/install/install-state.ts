@@ -1,7 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { PluginManifestSchema, PluginPermissionSchema } from '@gameslate/sdk';
+import {
+    PluginBundleSchema,
+    PluginIdSchema,
+    PluginManifestSchema,
+    PluginPermissionSchema,
+    PluginVersionSchema,
+    Sha256Schema,
+} from '@gameslate/sdk';
 
 /*
  * What the daemon remembers about plugins the player added by URL (`installed.json` in the install
@@ -9,11 +16,9 @@ import { PluginManifestSchema, PluginPermissionSchema } from '@gameslate/sdk';
  * for a rollback, and an update found but not installed yet. Also the presets the player hid.
  */
 
-const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
-
 const AcceptedSchema = z.object({
-    version: z.string(),
-    sha256: Sha256,
+    version: PluginVersionSchema,
+    sha256: Sha256Schema,
     /** permission keys and labels as the player accepted them */
     permissions: z.array(PluginPermissionSchema),
 });
@@ -25,26 +30,26 @@ export const InstalledPluginSchema = AcceptedSchema.extend({
     installedAt: z.number(),
     previous: AcceptedSchema.nullable(),
     /** the version a rollback stepped back from: not reinstalled automatically */
-    skipVersion: z.string().nullable(),
-    /** a newer version found at the URL: its published manifest, the zip's absolute URL, and the
+    skipVersion: PluginVersionSchema.nullable(),
+    /** a newer version found at the URL: its published manifest, its zip (absolute URL), and the
      * permissions it adds */
     pending: z
         .object({
             manifest: PluginManifestSchema,
-            bundleUrl: z.string(),
+            bundle: PluginBundleSchema,
             wants: z.array(PluginPermissionSchema),
         })
         .nullable(),
     checkError: z.string().nullable(),
     /** the zip of an update that failed to install by itself: not tried again by itself */
-    failedSha256: z.string().nullable().default(null),
+    failedSha256: Sha256Schema.nullable().default(null),
 });
 export type InstalledPlugin = z.infer<typeof InstalledPluginSchema>;
 
 export const InstallStateSchema = z.object({
-    plugins: z.record(z.string(), InstalledPluginSchema),
+    plugins: z.record(PluginIdSchema, InstalledPluginSchema),
     /** preset ids the player hid */
-    hidden: z.array(z.string()),
+    hidden: z.array(PluginIdSchema),
 });
 export type InstallState = z.infer<typeof InstallStateSchema>;
 

@@ -8,7 +8,7 @@ import type { GamePlugin } from '@gameslate/sources';
 import type { JobEvent } from './assets/job.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { readRequestBody } from './boundaries.js';
-import type { InstallRoutes } from './install/install-routes.js';
+import { NOT_PAIRED, type InstallRoutes } from './install/install-routes.js';
 import type { PluginInstaller } from './install/installer.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './plugin-settings.js';
@@ -280,7 +280,7 @@ export class PluginControl {
         const post = posts[pathname];
         if (!post || req.method !== 'POST') return false;
         if (!authorized()) {
-            reply(403, { error: 'Forbidden' });
+            reply(403, { error: NOT_PAIRED });
             return true;
         }
         void readRequestBody(req, MAX_BODY_CHARS).then(body => {

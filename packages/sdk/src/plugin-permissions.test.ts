@@ -24,11 +24,12 @@ describe('pluginPermissions', () => {
         expect(keys.map(p => p.key)).toEqual(['memory:a', 'files:~/Games/A']);
     });
 
-    it('flags after-assets steps as running outside the sandbox', () => {
+    /* "Closing the sandbox" item 1: such a plugin is refused, never asked about */
+    it('names nothing for after-assets steps', () => {
         const perms = pluginPermissions(
             manifest({ extract: { file: 'extract.mjs', sha256: sha } }),
         );
-        expect(perms.find(p => p.key === 'unsandboxed')?.danger).toBe(true);
+        expect(perms.map(p => p.key)).toEqual(['memory:a']);
     });
 });
 
@@ -56,5 +57,10 @@ describe('compareVersions', () => {
         ['2.0.0', '1.9.9', 1],
     ])('%s vs %s is %i', (a, b, want) => {
         expect(compareVersions(a, b)).toBe(want);
+    });
+
+    it.each([['1.x.0'], ['1.0'], ['v1.0.0'], ['']])('throws on %j rather than guess', bad => {
+        expect(() => compareVersions(bad, '1.0.0')).toThrow(/major.minor.patch/);
+        expect(() => compareVersions('1.0.0', bad)).toThrow(/major.minor.patch/);
     });
 });

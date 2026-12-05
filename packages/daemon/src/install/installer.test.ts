@@ -4,7 +4,13 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readPluginManifest } from '@gameslate/sdk/host';
 import type { PluginManifest } from '@gameslate/sdk';
-import { fakeFetch, makeRelease, serve, type ReleaseOptions } from '../testing/plugin-release.js';
+import {
+    fakeFetch,
+    makeRelease,
+    serve,
+    type FakeRoute,
+    type ReleaseOptions,
+} from '../testing/plugin-release.js';
 import { STATE_FILE } from './install-state.js';
 import { PluginInstaller } from './installer.js';
 
@@ -27,7 +33,7 @@ function setup(
         refuse?: string;
     } = {},
 ) {
-    const routes = new Map<string, Buffer | string>();
+    const routes = new Map<string, FakeRoute>();
     const net = fakeFetch(routes);
     let loaded: Array<{ manifest: PluginManifest; dir: string }> = [];
     const world = { running: [] as string[], reloads: 0 };
@@ -194,6 +200,61 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         );
     });
 
+    it('says what a preview would replace: a built-in plugin or an installed one', async () => {
+        const preset = setup({ others: [makeRelease().manifest] });
+        preset.latest({ version: '1.1.0' });
+        expect((await preset.make().preview(LATEST)).replaces).toEqual({
+            version: '1.0.0',
+            preset: true,
+        });
+        fs.rmSync(root, { recursive: true, force: true });
+        root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-install-'));
+        const s = setup();
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0' });
+        expect((await installer.preview(LATEST)).replaces).toEqual({
+            version: '1.0.0',
+            preset: false,
+        });
+    });
+
+    it('leaves no folder and no record when the core refuses a first install', async () => {
+        const s = setup({ refuse: '1.0.0' });
+        await expect(installLatest(s)).rejects.toThrow(/didn't load/);
+        expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
+        expect(fs.existsSync(path.join(root, 'previous/demo'))).toBe(false);
+        const saved = JSON.parse(fs.readFileSync(path.join(root, STATE_FILE), 'utf8'));
+        expect(saved.plugins).toEqual({});
+        expect(s.installed()).toEqual([]);
+    });
+
+    it('keeps auto-update off when the player adds the same plugin again', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        await installer.setAutoUpdate('demo', false);
+        s.latest({ version: '1.1.0' });
+        const preview = await installer.preview(LATEST);
+        await installer.install(LATEST, preview.sha256);
+        expect(versionOn()).toBe('1.1.0');
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.autoUpdate).toBe(false);
+    });
+
+    /* Review fix: the record of installs was a plain object, so `constructor` found
+     * Object.prototype's and a first install of a plugin by that id kept a broken "previous" */
+    it("treats an id like `constructor` as any other, not as the record's prototype", async () => {
+        const s = setup();
+        const installer = s.make();
+        await expect(installer.rollback('constructor')).rejects.toThrow(/wasn't added by URL/);
+        expect(installer.info('constructor', path.join(root, 'plugins/constructor'))).toBeNull();
+        await installLatest(s, { id: 'constructor', games: ['c-game'] });
+        const again = s.make();
+        expect(again.damaged).toBeNull();
+        expect(again.info('constructor', path.join(root, 'plugins/constructor'))).toMatchObject({
+            previous: null,
+            autoUpdate: true,
+        });
+    });
+
     it('installs a plain zip, using no update checks', async () => {
         const s = setup();
         const release = makeRelease();
@@ -343,6 +404,62 @@ describe('PluginInstaller: updates', () => {
             /HTTP 404/,
         );
     });
+
+    it('reports a URL that now serves a zip, or another plugin, and installs neither', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        s.routes.set(LATEST, makeRelease({ version: '1.1.0' }).zip);
+        await installer.checkForUpdates();
+        const info = () => installer.info('demo', path.join(root, 'plugins/demo'));
+        expect(info()?.checkError).toMatch(/now serves a zip/);
+        s.latest({ id: 'other', version: '2.0.0' });
+        await installer.checkForUpdates();
+        expect(info()?.checkError).toMatch(/now serves other/);
+        expect(info()?.update).toBeNull();
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    /* "Closing the sandbox" item 1: with extract refused, no update (automatic or confirmed)
+     * can bring in code outside the sandbox */
+    it('refuses an update that adds an extract module, keeping the version in use', async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        s.latest({ version: '1.1.0', extract: true });
+        await installer.checkForUpdates();
+        const info = installer.info('demo', path.join(root, 'plugins/demo'));
+        expect(info?.checkError).toMatch(/outside the sandbox/);
+        expect(info?.update).toBeNull();
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    it('refuses to preview or install a plugin with an extract module', async () => {
+        const s = setup();
+        s.latest({ extract: true });
+        const installer = s.make();
+        await expect(installer.preview(LATEST)).rejects.toThrow(/outside the sandbox/);
+        await expect(installer.install(LATEST, 'a'.repeat(64))).rejects.toThrow(
+            /outside the sandbox/,
+        );
+        expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
+    });
+
+    it("saves a pending update with its zip's absolute URL and sha256", async () => {
+        const s = setup();
+        const installer = await installLatest(s);
+        await installer.setAutoUpdate('demo', false);
+        /* the manifest names its zip relative to itself, as `--release` writes it */
+        const release = makeRelease({ version: '1.1.0' });
+        s.routes.set(LATEST, JSON.stringify(release.published));
+        await installer.checkForUpdates();
+        const saved = JSON.parse(fs.readFileSync(path.join(root, STATE_FILE), 'utf8'));
+        expect(saved.plugins.demo.pending.bundle).toEqual({
+            url: `${BASE}/latest/download/demo-1.1.0.zip`,
+            sha256: release.published.bundle?.sha256,
+        });
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.update?.sha256).toBe(
+            release.published.bundle?.sha256,
+        );
+    });
 });
 
 describe('PluginInstaller: rollback, remove, hide', () => {
@@ -419,6 +536,20 @@ describe('PluginInstaller: rollback, remove, hide', () => {
     it('is a preset, not an install, when the loaded copy comes from another folder', async () => {
         const installer = await installLatest(setup());
         expect(installer.info('demo', '/presets/demo')).toBeNull();
+    });
+
+    it.each([
+        ['a version compareVersions cannot order', { version: '1.x' }],
+        ['a skipped version of another form', { skipVersion: 'latest' }],
+        ['a failed sha256 that is not one', { failedSha256: 'abc' }],
+    ])('counts a record with %s as damaged', async (_what, change) => {
+        const s = setup();
+        await installLatest(s);
+        const file = path.join(root, STATE_FILE);
+        const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+        saved.plugins.demo = { ...saved.plugins.demo, ...change };
+        fs.writeFileSync(file, JSON.stringify(saved));
+        expect(s.make().damaged).toMatch(/installed\.json is damaged/);
     });
 
     it('refuses every change while its record is damaged', async () => {

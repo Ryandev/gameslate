@@ -14,6 +14,16 @@ const STAGING_SUBDIR = 'staging';
 export const currentDir = (root: string, id: string) => path.join(root, PLUGINS_SUBDIR, id);
 export const keptDir = (root: string, id: string) => path.join(root, PREVIOUS_SUBDIR, id);
 
+/** The loader's `isHidden`: a found plugin is hidden when the player hid its id and it is a
+ * preset (one added by URL, under `<root>/plugins/`, is never hidden). */
+export function hiddenPresets(
+    root: string,
+    hidden: ReadonlySet<string>,
+): (found: { manifest: { id: string }; dir: string }) => boolean {
+    const installed = path.resolve(root, PLUGINS_SUBDIR);
+    return c => hidden.has(c.manifest.id) && path.dirname(path.resolve(c.dir)) !== installed;
+}
+
 /** Unpacks a release's files into a fresh staging folder; returns the plugin's folder in it and
  * a cleanup that removes the staging folder. A failed unpack leaves nothing behind. */
 export function unpackToStaging(

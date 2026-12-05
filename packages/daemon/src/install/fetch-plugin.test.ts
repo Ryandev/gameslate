@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { fakeFetch, makeRelease, serve } from '../testing/plugin-release.js';
-import { downloadBundle, fetchPluginSource, httpsUrl, zipMismatch } from './fetch-plugin.js';
+import { fakeFetch, makeRelease, serve, type FakeRoute } from '../testing/plugin-release.js';
+import { zipEntries } from '../../../sdk/build/zip.mjs';
+import {
+    downloadBundle,
+    fetchPluginSource,
+    httpsUrl,
+    zipManifest,
+    zipMismatch,
+} from './fetch-plugin.js';
+import { readZip } from './zip.js';
 
 const BASE = 'https://github.com/o/gameslate-demo/releases/download/v1.0.0';
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
@@ -26,26 +34,53 @@ describe('fetchPluginSource: a published manifest', () => {
      * isn't; resolving against the end of the redirects broke every install from latest/ */
     it('resolves the zip against the URL given, not where redirects ended', async () => {
         const release = makeRelease();
-        const redirected = () => {
-            const resp = new Response(JSON.stringify(release.published));
-            Object.defineProperty(resp, 'url', {
-                value: 'https://release-assets.githubusercontent.com/asset/123/abc?X-Amz-Signature=x',
-            });
-            return Promise.resolve(resp);
-        };
         const latest = 'https://github.com/o/gameslate-demo/releases/latest/download';
-        const fetched = await fetchPluginSource(redirected, `${latest}/manifest.json`);
+        const cdn = 'https://release-assets.githubusercontent.com/asset/123/abc?X-Amz-Signature=x';
+        const routes = new Map<string, FakeRoute>([
+            [`${latest}/manifest.json`, { location: cdn }],
+            [cdn, JSON.stringify(release.published)],
+        ]);
+        const fetched = await fetchPluginSource(fakeFetch(routes).fetch, `${latest}/manifest.json`);
         expect(fetched.kind === 'manifest' && fetched.bundle.url).toBe(`${latest}/demo-1.0.0.zip`);
     });
 
-    it('refuses redirects that end outside https', async () => {
-        const toHttp = () => {
-            const resp = new Response('{}');
-            Object.defineProperty(resp, 'url', { value: 'http://example.com/manifest.json' });
-            return Promise.resolve(resp);
-        };
-        await expect(fetchPluginSource(toHttp, `${BASE}/manifest.json`)).rejects.toThrow(
-            /only https/,
+    /* Review fix: redirects were followed by fetch before any check, so an https URL could lead
+     * the daemon to http or to a machine on the player's network */
+    it.each([
+        ['http://example.com/manifest.json', /only https/],
+        ['https://127.0.0.1/manifest.json', /local network address/],
+        ['https://192.168.1.1/manifest.json', /local network address/],
+        ['https://[fe80::1]/manifest.json', /local network address/],
+        ['https://localhost/manifest.json', /is this machine/],
+        ['https://router.local/manifest.json', /local network name/],
+    ])('refuses a redirect to %s', async (to, why) => {
+        const routes = new Map<string, FakeRoute>([
+            [`${BASE}/manifest.json`, { location: to }],
+            [to, JSON.stringify(makeRelease().published)],
+        ]);
+        const { fetch, requests } = fakeFetch(routes);
+        await expect(fetchPluginSource(fetch, `${BASE}/manifest.json`)).rejects.toThrow(why);
+        expect(requests).toEqual([`${BASE}/manifest.json`]);
+    });
+
+    it('follows a relative Location, up to five hops', async () => {
+        const release = makeRelease();
+        const routes = new Map<string, FakeRoute>([
+            [`${BASE}/m5`, JSON.stringify(release.published)],
+        ]);
+        for (let i = 0; i < 5; i++) routes.set(`${BASE}/m${i}`, { location: `m${i + 1}` });
+        const fetched = await fetchPluginSource(fakeFetch(routes).fetch, `${BASE}/m0`);
+        expect(fetched.manifest.id).toBe('demo');
+        routes.set(`${BASE}/m6`, { location: 'm0' });
+        await expect(fetchPluginSource(fakeFetch(routes).fetch, `${BASE}/m6`)).rejects.toThrow(
+            /more than 5 redirects/,
+        );
+    });
+
+    it('refuses a redirect without a Location', async () => {
+        const bare = () => Promise.resolve(new Response(null, { status: 301 }));
+        await expect(fetchPluginSource(bare, `${BASE}/manifest.json`)).rejects.toThrow(
+            /HTTP 301 without a Location/,
         );
     });
 
@@ -139,6 +174,26 @@ describe('fetchPluginSource: a plain zip', () => {
             );
         await expect(fetchPluginSource(failing, zipUrl)).rejects.toThrow(/HTTP 500/);
     });
+
+    it("refuses a .sha256 that doesn't start with a hash", async () => {
+        const routes = new Map<string, FakeRoute>([
+            [zipUrl, release.zip],
+            [`${zipUrl}.sha256`, `demo-1.0.0.zip  ${sha(release.zip)}\n`],
+        ]);
+        await expect(fetchPluginSource(fakeFetch(routes).fetch, zipUrl)).rejects.toThrow(
+            /doesn't start with a sha256/,
+        );
+    });
+
+    it('checks where the .sha256 redirects to, like any other request', async () => {
+        const routes = new Map<string, FakeRoute>([
+            [zipUrl, release.zip],
+            [`${zipUrl}.sha256`, { location: 'http://example.com/demo.zip.sha256' }],
+        ]);
+        await expect(fetchPluginSource(fakeFetch(routes).fetch, zipUrl)).rejects.toThrow(
+            /only https/,
+        );
+    });
 });
 
 describe('downloadBundle', () => {
@@ -173,8 +228,61 @@ describe('zipMismatch', () => {
 
 describe('httpsUrl', () => {
     it('resolves a relative URL against its base', () => {
-        expect(httpsUrl('a.zip', 'https://h/x/manifest.json')).toBe('https://h/x/a.zip');
+        expect(httpsUrl('a.zip', 'https://h.example/x/manifest.json')).toBe(
+            'https://h.example/x/a.zip',
+        );
         expect(() => httpsUrl('file:///etc/passwd')).toThrow(/only https/);
         expect(() => httpsUrl('not a url')).toThrow(/not a URL/);
+    });
+});
+
+describe('zipManifest', () => {
+    const entry = (name: string, data: string) => ({ name, data: Buffer.from(data) });
+    const { manifest, published } = makeRelease();
+    const read = (...entries: { name: string; data: Buffer }[]) =>
+        zipManifest(readZip(zipEntries(entries)));
+
+    it.each([
+        ['no <top>/manifest.json', [entry('demo/live.js', '')], /has no demo\/manifest\.json/],
+        ['a manifest that is not JSON', [entry('demo/manifest.json', '{')], /isn't JSON/],
+        [
+            'a folder named for another plugin',
+            [entry('other/manifest.json', JSON.stringify(manifest))],
+            /folder other holds plugin demo/,
+        ],
+        [
+            'an inner manifest naming a bundle',
+            [entry('demo/manifest.json', JSON.stringify(published))],
+            /names a bundle/,
+        ],
+    ])('refuses %s', (_what, entries, why) => {
+        expect(() => read(...entries)).toThrow(why);
+    });
+
+    it("reads the plugin's own manifest", () => {
+        expect(read(entry('demo/manifest.json', JSON.stringify(manifest)))).toEqual(manifest);
+    });
+});
+
+/* "Closing the sandbox" item 1: an extract module runs as plain Node, so only a preset built
+ * with the core may have one */
+describe('a plugin with an extract module', () => {
+    const release = makeRelease({ extract: true });
+
+    it('is refused at its published manifest', async () => {
+        const routes = new Map<string, FakeRoute>();
+        serve(routes, BASE, release);
+        await expect(
+            fetchPluginSource(fakeFetch(routes).fetch, `${BASE}/manifest.json`),
+        ).rejects.toThrow(/Demo demo runs code outside the sandbox.*added by URL can't/);
+    });
+
+    it('is refused as a plain zip, and inside a zip', async () => {
+        const zipUrl = `${BASE}/demo.zip`;
+        const routes = new Map<string, FakeRoute>([[zipUrl, release.zip]]);
+        await expect(fetchPluginSource(fakeFetch(routes).fetch, zipUrl)).rejects.toThrow(
+            /outside the sandbox/,
+        );
+        expect(() => zipManifest(readZip(release.zip))).toThrow(/outside the sandbox/);
     });
 });

@@ -165,8 +165,8 @@ const preview: PluginPreview = {
     version: '1.0.0',
     games: [{ id: 'mk64', title: 'Mario Kart 64' }],
     permissions: [
-        { key: 'memory:mk64', label: "Read Mario Kart 64's memory while it runs", danger: false },
-        { key: 'unsandboxed', label: 'Run code outside the sandbox', danger: true },
+        { key: 'memory:mk64', label: "Read Mario Kart 64's memory while it runs" },
+        { key: 'files:~/Games/N64', label: 'Read your game files in ~/Games/N64 to build maps' },
     ],
     sha256: 'a'.repeat(64),
     checksum: 'manifest',
@@ -203,8 +203,8 @@ describe('PluginsSection: plugins added by URL', () => {
         expect(r.text()).toContain('Nintendo 64');
         expect(r.text()).toContain('Games: Mario Kart 64');
         expect(r.text()).toContain("Read Mario Kart 64's memory while it runs");
-        const danger = [...r.container.querySelectorAll('li.is-error')].map(li => li.textContent);
-        expect(danger).toEqual(['Run code outside the sandbox']);
+        const listed = [...r.container.querySelectorAll('.plugin-permissions li')];
+        expect(listed.map(li => li.textContent)).toEqual(preview.permissions.map(p => p.label));
         expect(r.text()).toContain('Updates come from this address.');
         await clickAsync(r.button('Install'));
         expect(a.install).toHaveBeenCalledWith(preview.url, preview.sha256);
@@ -223,10 +223,26 @@ describe('PluginsSection: plugins added by URL', () => {
         expect(r.button('Install')).toBeUndefined();
     });
 
+    it.each([
+        [{ version: '0.9.0', preset: true }, 'Replaces the built-in 0.9.0.'],
+        [{ version: '0.9.1', preset: false }, 'Replaces the installed 0.9.1.'],
+        [null, null],
+    ])('says what the plugin replaces: %j', async (replaces, line) => {
+        const a = api({
+            data: data([]),
+            preview: vi.fn(() => Promise.resolve({ ...preview, replaces })),
+        });
+        const r = render(<PluginsSection api={a} />);
+        type(r.container.querySelector('input[type="url"]'), preview.url);
+        await clickAsync(r.button('Look up'));
+        const said = [...r.container.querySelectorAll('.plugin-job-note')]
+            .map(p => p.textContent ?? '')
+            .filter(t => t.startsWith('Replaces'));
+        expect(said).toEqual(line ? [line] : []);
+    });
+
     it('asks before an update that wants more, naming what it wants', () => {
-        const wants = [
-            { key: 'memory:b', label: "Read Game B's memory while it runs", danger: false },
-        ];
+        const wants = [{ key: 'memory:b', label: "Read Game B's memory while it runs" }];
         const update = { version: '1.1.0', sha256: 'b'.repeat(64), wants, automatic: false };
         const info = installedInfo({ update: { ...update, waitingForGame: false } });
         const a = api({ data: data([{ ...plugin, installed: info }]) });

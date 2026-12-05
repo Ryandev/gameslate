@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Sha256Schema } from './plugin-manifest.js';
 import { PluginPermissionSchema } from './plugin-permissions.js';
 
 /*
@@ -23,7 +24,7 @@ export const InstalledInfoSchema = z.object({
         .object({
             version: z.string(),
             /** its zip's sha256: confirming sends it back, so only this version installs */
-            sha256: z.string(),
+            sha256: Sha256Schema,
             /** permissions it asks for that this version doesn't have: it waits for consent */
             wants: z.array(PluginPermissionSchema),
             /** it installs itself (auto-update on, nothing new asked, not rolled back from, not
@@ -102,7 +103,7 @@ export const PluginPreviewSchema = z.object({
     games: z.array(z.object({ id: z.string(), title: z.string() })),
     permissions: z.array(PluginPermissionSchema),
     /** the zip's sha256: the install refuses any other */
-    sha256: z.string(),
+    sha256: Sha256Schema,
     /** where that hash came from: the manifest, a `.zip.sha256` beside the zip, or only this
      * download */
     checksum: z.enum(['manifest', 'sidecar', 'none']),

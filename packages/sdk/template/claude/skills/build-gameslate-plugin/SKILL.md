@@ -502,8 +502,10 @@ plugin exactly as the core will before running it. Then bump `version` in `packa
 plugin's games and permissions, then downloads the zip, refuses it unless its sha256 matches, checks
 the zip's own manifest is the published one, and unpacks it. It re-reads that URL about hourly: a
 newer version that asks for **no new permissions** installs itself (once none of its games is
-running); one that asks for more (a new game's memory, a new folder, after-assets steps that run
-outside the sandbox) waits for the player to confirm. So adding a game or a folder in a release
+running); one that asks for more (a new game's memory, a new folder) waits for the player to
+confirm. A plugin with an `extract` module (after-assets steps, outside the sandbox) is refused
+outright, at "Add plugin" and as an update: only presets built with the core keep one, until
+fixed downloads replace it (docs/plugin-architecture.md, "Closing the sandbox"). So adding a game or a folder in a release
 means every player is asked again: say why in the release notes. A plain zip URL works too
 (validated the same way, its `.zip.sha256` used when present), but gets no updates.
 

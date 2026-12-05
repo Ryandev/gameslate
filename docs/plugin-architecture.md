@@ -513,8 +513,9 @@ The boundary is made real inside this repo first, then repos are split:
    manifest's URL (`gameslate-plugin build --release` writes it beside the zip, with
    `bundle: { url, sha256 }`; a relative `url` resolves against the URL the player gave, since
    GitHub redirects a release asset on to a CDN URL the zip isn't beside) or a plain zip's (its `.zip.sha256` used when present; no update checks). The daemon
-   shows the plugin's games and permissions (`pluginPermissions`: each game's memory, the folders its
-   asset code reads, and after-assets steps flagged as unsandboxed), then downloads the zip,
+   refuses a plugin with an `extract` module ("Closing the sandbox", item 1), shows the plugin's
+   games and permissions (`pluginPermissions`: each game's memory and the folders its asset code
+   reads), then downloads the zip,
    refuses a hash mismatch or a zip whose own manifest isn't the published one, checks it as the
    loader would (and undoes the install if the reloaded core still refuses it), and unpacks it into `~/.local/share/gameslate/installed/plugins/<id>/` (a loader
    folder after the presets), keeping the version it replaces in `previous/<id>/` for a rollback.
@@ -525,7 +526,13 @@ The boundary is made real inside this repo first, then repos are split:
    switch, on by default), and one asking for more waits for consent to exactly that version (the
    confirmation carries its zip's sha256). A version that failed to install isn't retried by
    itself, and a rollback skips the version it left, until a newer one appears. Presets can be hidden, not removed. A reload keeps the loaded
-   code of every plugin whose folder and manifest didn't change.
+   code of every plugin whose folder and manifest didn't change. Every fetch is https to a public
+   address: each redirect is followed by the daemon and checked again, and names resolving to
+   loopback, link-local or private addresses are refused (`install/public-host.ts`). The cog's
+   plugin routes, the asset jobs and the server-side chat need the pairing token whatever
+   `GAMESLATE_REQUIRE_TOKEN` says (that variable now only decides whether viewing needs it too),
+   and the daemon answers only to its own names and addresses (`host-allowlist.ts`, plus
+   `GAMESLATE_ALLOWED_HOSTS`), against DNS rebinding.
 7. **The rest,** grouped by engine family. *Done (2026-12-05).* gameslate-n64 holds the N64
    games; Perfect Dark, TimeSplitters 2 and the two Zelda ports moved to gameslate-perfectdark,
    gameslate-timesplitters2 and gameslate-shipofharkinian. The core has no `games/` folder and no

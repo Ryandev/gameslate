@@ -1,5 +1,6 @@
 import type http from 'node:http';
 import { z } from 'zod';
+import { PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
 import { readRequestBody } from '../boundaries.js';
 import type { PluginInstaller } from './installer.js';
 
@@ -16,11 +17,14 @@ import type { PluginInstaller } from './installer.js';
  */
 
 const MAX_BODY_CHARS = 4000;
+/** The 403 for a screen without the pairing token (server.ts `allowsChange`). */
+export const NOT_PAIRED =
+    "this screen isn't paired: open the pairing link `gameslate pair` prints on the PC";
 /* the cog opening again within this doesn't fetch again */
 const CHECK_THROTTLE_MS = 60_000;
 
 const Url = z.string().min(1).max(2000);
-const Id = z.object({ pluginId: z.string() });
+const Id = z.object({ pluginId: PluginIdSchema });
 
 type Route = (installer: PluginInstaller, body: unknown) => Promise<unknown>;
 
@@ -29,12 +33,12 @@ const ROUTES: Record<string, Route> = {
         preview: await i.preview(z.object({ url: Url }).parse(body).url),
     }),
     '/api/plugins/install': async (i, body) => {
-        const r = z.object({ url: Url, sha256: z.string() }).parse(body);
+        const r = z.object({ url: Url, sha256: Sha256Schema }).parse(body);
         await i.install(r.url, r.sha256);
         return { ok: true };
     },
     '/api/plugins/update': async (i, body) => {
-        const r = Id.extend({ sha256: z.string() }).parse(body);
+        const r = Id.extend({ sha256: Sha256Schema }).parse(body);
         await i.update(r.pluginId, r.sha256);
         return { ok: true };
     },
@@ -93,7 +97,7 @@ export class InstallRoutes {
             res.end(JSON.stringify(body));
         };
         if (!authorized()) {
-            reply(403, { error: 'Forbidden' });
+            reply(403, { error: NOT_PAIRED });
             return true;
         }
         void readRequestBody(req, MAX_BODY_CHARS)

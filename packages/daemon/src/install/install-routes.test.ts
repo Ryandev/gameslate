@@ -5,8 +5,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PluginPreviewSchema } from '@gameslate/sdk';
 import { readPluginManifest } from '@gameslate/sdk/host';
-import { fakeFetch, makeRelease, serve } from '../testing/plugin-release.js';
-import { InstallRoutes } from './install-routes.js';
+import { fakeFetch, makeRelease, serve, type FakeRoute } from '../testing/plugin-release.js';
+import { InstallRoutes, NOT_PAIRED } from './install-routes.js';
 import { PluginInstaller } from './installer.js';
 
 const BASE = 'https://example.com/releases/v1.0.0';
@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 async function start() {
-    const routes = new Map<string, Buffer | string>();
+    const routes = new Map<string, FakeRoute>();
     serve(routes, BASE, makeRelease());
     const net = fakeFetch(routes);
     const installer = new PluginInstaller({
@@ -90,9 +90,43 @@ describe('InstallRoutes', () => {
         });
         expect((await post('/api/plugins/rollback', { pluginId: 'demo' })).status).toBe(409);
         auth.ok = false;
-        expect((await post('/api/plugins/preview', { url: `${BASE}/manifest.json` })).status).toBe(
-            403,
-        );
+        expect(await post('/api/plugins/preview', { url: `${BASE}/manifest.json` })).toEqual({
+            status: 403,
+            body: { error: NOT_PAIRED },
+        });
+    });
+
+    /* Review fix: `constructor` found Object.prototype's in installed.json's record, and
+     * `__proto__` could replace the record's prototype */
+    it.each([['__proto__'], ['Demo'], ['../demo'], ['']])(
+        'refuses the plugin id %j before the installer sees it',
+        async pluginId => {
+            const { post } = await start();
+            for (const route of ['rollback', 'remove', 'hide', 'auto-update', 'update']) {
+                const body = { pluginId, hidden: true, on: true, sha256: '0'.repeat(64) };
+                expect((await post(`/api/plugins/${route}`, body)).status).toBe(400);
+            }
+        },
+    );
+
+    it('refuses a sha256 that is not 64 lower-case hex digits', async () => {
+        const { post } = await start();
+        const url = `${BASE}/manifest.json`;
+        for (const sha256 of ['', 'F'.repeat(64), '0'.repeat(63)]) {
+            expect((await post('/api/plugins/install', { url, sha256 })).status).toBe(400);
+            expect((await post('/api/plugins/update', { pluginId: 'demo', sha256 })).status).toBe(
+                400,
+            );
+        }
+    });
+
+    it('refuses an oversized body with a 413', async () => {
+        const { post } = await start();
+        const url = `${BASE}/${'a'.repeat(5000)}`;
+        expect(await post('/api/plugins/preview', { url })).toEqual({
+            status: 413,
+            body: { error: 'too large' },
+        });
     });
 
     it('checks for updates when the cog opens, at most once a minute', async () => {

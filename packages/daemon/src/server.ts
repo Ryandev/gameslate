@@ -32,6 +32,7 @@ import type { DaemonConfigFile, IpcMessageParsed } from './boundaries.js';
 import { DaemonConfigFileSchema, wsFrameText, reportHandlerError } from './boundaries.js';
 import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
 import { handleHostRoutes, hostNamesFor } from './host-names.js';
+import { allowedHosts, interfaceAddresses, isAllowedHost } from './host-allowlist.js';
 import {
     ifNoneMatchHas,
     mimeTypeFor,
@@ -49,7 +50,13 @@ export interface DaemonOptions {
     localAssetsDir?: string;
     configDir: string;
     ipcSocketPath: string;
+    /** Host names to answer to besides this machine's own (`GAMESLATE_ALLOWED_HOSTS`). */
+    extraHosts?: readonly string[];
 }
+
+/** What the pairing token guards: every screen and request, or only the requests that change
+ * the PC (installing plugins, building assets, spending the server's LLM quota). */
+export type TokenScope = 'everything' | 'changes';
 
 /** The settings screen refreshes the quota more eagerly than a chat does. */
 const SETTINGS_QUOTA_MAX_AGE_MS = 60_000;
@@ -129,6 +136,7 @@ interface AuthedClient {
 export class GameSlateDaemon {
     private readonly opts: DaemonOptions;
     private readonly pairingToken: string | null;
+    private readonly tokenScope: TokenScope;
     private readonly hostname: string;
     private readonly mdnsFqdn: string;
     private readonly store: PlayerStore;
@@ -214,10 +222,15 @@ export class GameSlateDaemon {
         this.bridgeStateEnricher = fn;
     }
 
-    constructor(opts: DaemonOptions, pairingToken: string | null = null) {
+    constructor(
+        opts: DaemonOptions,
+        pairingToken: string | null = null,
+        tokenScope: TokenScope = 'everything',
+    ) {
         this.opts = opts;
         this.pairingToken =
             pairingToken && pairingToken.trim().length > 0 ? pairingToken.trim() : null;
+        this.tokenScope = tokenScope;
         this.hostname = os
             .hostname()
             .replace(/[^a-zA-Z0-9-]/g, '-')
@@ -248,6 +261,11 @@ export class GameSlateDaemon {
         this.httpServer.on('upgrade', (req, socket, head) => {
             const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
             if (url.pathname !== '/ws') {
+                socket.destroy();
+                return;
+            }
+            if (!this.allowsHost(req)) {
+                socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
                 socket.destroy();
                 return;
             }
@@ -549,7 +567,29 @@ export class GameSlateDaemon {
         });
     }
 
-    private verifySameOriginAndToken(req: http.IncomingMessage): boolean {
+    /** Whether the request names this machine (see host-allowlist.ts). */
+    private allowsHost(req: http.IncomingMessage): boolean {
+        const hosts = allowedHosts(
+            [this.hostname, `${this.hostname}.local`, this.mdnsFqdn],
+            interfaceAddresses(),
+            this.opts.extraHosts ?? [],
+        );
+        return isAllowedHost(req.headers.host, hosts);
+    }
+
+    /** May this request read what the token guards? (Only changes, in the `changes` scope.) */
+    private allowsView(req: http.IncomingMessage): boolean {
+        return this.tokenScope === 'changes'
+            ? this.sameOrigin(req)
+            : this.sameOrigin(req) && this.hasToken(req);
+    }
+
+    /** May this request change the PC? Always needs the token: none configured, none allowed. */
+    private allowsChange(req: http.IncomingMessage): boolean {
+        return this.pairingToken !== null && this.sameOrigin(req) && this.hasToken(req);
+    }
+
+    private sameOrigin(req: http.IncomingMessage): boolean {
         const origin = req.headers.origin;
         const hostHeader = req.headers.host;
         if (origin && hostHeader) {
@@ -559,15 +599,16 @@ export class GameSlateDaemon {
                 return false;
             }
         }
-        if (this.pairingToken) {
-            const provided = String(req.headers['x-gameslate-token'] ?? '');
-            const expected = Buffer.from(this.pairingToken, 'utf8');
-            const actual = Buffer.from(provided, 'utf8');
-            if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
-                return false;
-            }
-        }
         return true;
+    }
+
+    /** True when no token is configured, else whether the request carries it. */
+    private hasToken(req: http.IncomingMessage): boolean {
+        if (!this.pairingToken) return true;
+        const provided = String(req.headers['x-gameslate-token'] ?? '');
+        const expected = Buffer.from(this.pairingToken, 'utf8');
+        const actual = Buffer.from(provided, 'utf8');
+        return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
     }
 
     /** Packs and the cog's plugin and job routes; false when the path is none of them. */
@@ -580,13 +621,21 @@ export class GameSlateDaemon {
             this.servePack(res, decodeURIComponent(pathname.slice('/api/packs/'.length)));
             return true;
         }
-        const authorized = () => this.verifySameOriginAndToken(req);
+        const authorized = () => this.allowsChange(req);
         return this.pluginControl?.handle(req, res, pathname, authorized) ?? false;
     }
 
     private handleHttp(req: http.IncomingMessage, res: http.ServerResponse): void {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Referrer-Policy', 'no-referrer');
+        if (!this.allowsHost(req)) {
+            res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end(
+                "GameSlate answers only to this machine's own names and addresses. " +
+                    'Add another name to GAMESLATE_ALLOWED_HOSTS.',
+            );
+            return;
+        }
         const rawUrl = req.url ?? '/';
         const pathname = rawUrl.split('?')[0] ?? '/';
         if (this.handlePluginApi(req, res, pathname)) return;
@@ -605,7 +654,7 @@ export class GameSlateDaemon {
         } else if (pathname === '/api/llm/quota' && req.method === 'GET') {
             void this.serveQuota(req, res);
         } else if (pathname === '/api/llm/stream' && req.method === 'POST') {
-            if (this.verifySameOriginAndToken(req)) void this.llm.handleStream(req, res);
+            if (this.allowsChange(req)) void this.llm.handleStream(req, res);
             else {
                 res.writeHead(403, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ error: 'Forbidden' }));
@@ -633,7 +682,7 @@ export class GameSlateDaemon {
     }
 
     private async serveQuota(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-        if (!this.verifySameOriginAndToken(req)) {
+        if (!this.allowsView(req)) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: 'Forbidden' }));
             return;
@@ -881,7 +930,7 @@ export class GameSlateDaemon {
     }
 
     private handleWsConnection(ws: WebSocket): void {
-        const isTokenRequired = this.pairingToken !== null;
+        const isTokenRequired = this.pairingToken !== null && this.tokenScope === 'everything';
         const client: AuthedClient = { ws, authed: !isTokenRequired };
         this.clients.add(client);
 
