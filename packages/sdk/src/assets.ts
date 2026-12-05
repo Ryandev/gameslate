@@ -179,4 +179,7 @@ export interface InputFile {
     readonly name: string;
     readonly size: number;
     read(offset: number, length: number): Uint8Array;
+    /** what the plugin's WebAssembly passes to `gameslate.input_read` to read this file straight
+     * into its memory. Set by the core; a test's hand-made input has none. */
+    readonly handle?: number;
 }

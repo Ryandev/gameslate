@@ -149,6 +149,7 @@ function inputFiles(host: SandboxAssetsHostApi, json: string): InputFile[] {
     return files.map(f => ({
         name: f.name,
         size: f.size,
+        handle: f.handle,
         read: (offset, length) => new Uint8Array(host.inputRead(f.handle, offset, length)),
     }));
 }

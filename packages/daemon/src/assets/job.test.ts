@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { loadQuickJs } from '@gameslate/sdk/host';
+import { loadQuickJs, type WasmFile } from '@gameslate/sdk/host';
 import type { AssetOutputWire } from '@gameslate/sdk';
 import { runAssetJob, type JobEvent } from './job.js';
 
@@ -41,6 +41,7 @@ async function run(
         dir?: string;
         input?: number[];
         coreVersion?: string;
+        wasm?: WasmFile[];
     } = {},
 ) {
     const dir = opts.dir ?? tmp();
@@ -55,6 +56,7 @@ async function run(
             pluginId: 'p',
             gameId: 'g',
             code: opts.code ?? GUEST,
+            wasm: opts.wasm,
             inputs: [input],
             pick: 'files',
             outDir: out,
@@ -68,7 +70,24 @@ async function run(
     return { result, events, out, dir };
 }
 
+/* (module (func (export "add") (param i32 i32) (result i32) (i32.add (local.get 0) (local.get 1))))
+ * The sdk's tests assemble their modules (src/host/testing/wasm-modules.ts); that helper isn't
+ * published, so the daemon keeps its one module's bytes here. */
+const ADD_WASM = Uint8Array.from([
+    0, 97, 115, 109, 1, 0, 0, 0, 1, 7, 1, 96, 2, 127, 127, 1, 127, 3, 2, 1, 0, 7, 7, 1, 3, 97, 100,
+    100, 0, 0, 10, 9, 1, 7, 0, 32, 0, 32, 1, 106, 11,
+]);
+
 describe('runAssetJob', () => {
+    it("gives the asset code the plugin's WebAssembly", async () => {
+        const code = GUEST.replace(
+            "notes: ['first byte ' + first",
+            "notes: ['sum ' + __gsWasm.call('add.wasm', 'add', first, 1)",
+        );
+        const { events } = await run({ code, wasm: [{ file: 'add.wasm', bytes: ADD_WASM }] });
+        expect(events[0]).toMatchObject({ kind: 'listed', notes: ['sum 43, picked files'] });
+    });
+
     it('lists, builds each asset, and carries on past one that fails', async () => {
         const { result, events, out } = await run();
         expect(result).toEqual({ built: 2, upToDate: 0, failed: 1, cancelled: false });

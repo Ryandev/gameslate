@@ -11,3 +11,4 @@ export * from './verify.js';
 export * from './addresses.js';
 export * from './udp-ports.js';
 export * from './game-support.js';
+export * from './wasm-host.js';

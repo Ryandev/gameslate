@@ -36,6 +36,7 @@ cd gameslate-mygame && yarn install && yarn check
 manifest.json   id, name, version, sdkApi, games (where their files usually are, and any downloads)
 live.ts         default export: { id, packs, sources }: game data and memory readers
 assets.ts       optional, default export: { id, extractors }: maps and meshes from the player's files
+wasm/*.wasm     optional: WebAssembly modules for hot loops, built by the repo's own toolchain
 ```
 
 ```bash
@@ -74,6 +75,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.22** (not yet published): plugins may bundle WebAssembly. `gameslate-plugin build`
+  copies `wasm/*.wasm` into the build and pins each in the manifest's `wasm`; code calls them with
+  `wasmModule('<file>.wasm')` (`call`, `read`, `write`, `memoryBytes`). A module may import only
+  `env.memory` and, in asset code, `gameslate.input_read`; the core caps its memory and stops a
+  call at the time budget. `InputFile.handle` names an input to `input_read`. The build skill's
+  "WebAssembly for hot loops" has the toolchain flags.
 - **0.3.19** (not yet published): no plugin code runs outside the sandbox.
   - `extract` (`afterAssets`, `pythonExtract`) is gone from the contract: the manifest schema is
     strict and refuses it, and `gameslate-plugin build` refuses an `extract.ts`;

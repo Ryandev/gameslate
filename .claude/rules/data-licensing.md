@@ -58,7 +58,9 @@ port, read its licence:
 
 - **MIT, BSD, CC0:** port it, keep the notice in the repo's `THIRD_PARTY_NOTICES.md`, and give
   each derived file a `/*! Derived from <repo> (<licence>, <copyright>) */` header. esbuild keeps
-  `/*!` comments in the bundle, which is the copy that's distributed.
+  `/*!` comments in the bundle, which is the copy that's distributed. A WebAssembly module keeps no
+  comments, so for code compiled into one (and every library linked into it) the notice that
+  ships is the plugin repo's `THIRD_PARTY_NOTICES.md`, which the build copies.
 - **GPL or no licence:** don't port code, however the comments are worded. Its addresses, struct
   layouts and constants are facts and may be used. For code, use a clean room: one agent writes a
   prose spec from the source (no code) and builds the routine as a black-box binary; a second

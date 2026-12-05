@@ -13,6 +13,7 @@ import {
 } from '../index.js';
 import type { GameMemory, GamePlugin, PluginModule, PluginSession } from '../plugin/index.js';
 import { errorText, QuickJsGuest, type HostFunction } from './quickjs-guest.js';
+import type { WasmFile } from './wasm-host.js';
 
 export { loadQuickJs } from './quickjs-guest.js';
 
@@ -42,6 +43,8 @@ export const SANDBOX_LIMITS = {
     callMs: 250,
     /** the largest single memory read a plugin may ask for */
     maxReadBytes: 16 * 1024 * 1024,
+    /** each WebAssembly module's memory (live code's modules import nothing else) */
+    wasmMemoryBytes: 16 * 1024 * 1024,
 } as const;
 
 /** One plugin's live code in its own runtime. */
@@ -50,6 +53,7 @@ export class PluginSandbox {
     private readonly restarts: number[] = [];
     private readonly log: (line: string) => void;
     private readonly now: () => number;
+    private readonly wasm: readonly WasmFile[];
     private readonly memories = new Map<number, GameMemory>();
     private readonly sessionGames = new Map<number, { gameId: string; lastLog: string | null }>();
     private nextHandle = 1;
@@ -60,10 +64,11 @@ export class PluginSandbox {
         private readonly quickJs: QuickJSWASMModule,
         private readonly code: string,
         private readonly name: string,
-        opts: { log: (line: string) => void; now?: () => number },
+        opts: { log: (line: string) => void; now?: () => number; wasm?: readonly WasmFile[] },
     ) {
         this.log = opts.log;
         this.now = opts.now ?? Date.now;
+        this.wasm = opts.wasm ?? [];
         this.guest = this.newGuest();
     }
 
@@ -76,6 +81,12 @@ export class PluginSandbox {
             limits: SANDBOX_LIMITS,
             apiGlobal: '__gs',
             host: { __gsHost: this.memoryCapabilities() },
+            wasm: {
+                modules: this.wasm,
+                functions: () => ({}),
+                maxMemoryBytes: SANDBOX_LIMITS.wasmMemoryBytes,
+                maxReadBytes: SANDBOX_LIMITS.maxReadBytes,
+            },
             log,
         });
     }

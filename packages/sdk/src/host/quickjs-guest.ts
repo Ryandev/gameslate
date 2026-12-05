@@ -12,12 +12,15 @@ import {
     type QuickJSRuntime,
     type QuickJSWASMModule,
 } from 'quickjs-emscripten-core';
+import type { SandboxWasmHostApi } from '../sandbox-protocol.js';
+import { WasmInstances, type WasmSetup } from './wasm-host.js';
 
 /*
  * One piece of plugin code in its own QuickJS runtime (WebAssembly): no file system, network,
  * process or module loader, only the host functions the caller installs. Every call has a time
  * budget and the runtime a memory cap. A guest that runs out of memory, is interrupted or overruns
- * its budget is switched off for good: its next call fails at once.
+ * its budget is switched off for good: its next call fails at once. A plugin's WebAssembly modules
+ * (wasm-host.ts) are reached through `__gsWasm`, within the same budget.
  */
 
 const WASM_FILE = 'quickjs.wasm';
@@ -59,6 +62,8 @@ export class QuickJsGuest {
     private readonly runtime: QuickJSRuntime;
     private readonly api: QuickJSHandle;
     private disabled: string | null = null;
+    /* when the guest call running now must end (Date.now() time) */
+    private deadline = 0;
     /* runaway guest recursion exhausts the host's stack mid-call and leaves the runtime holding
      * objects it can't account for: freeing it then aborts the whole QuickJS module */
     private corrupted = false;
@@ -74,6 +79,8 @@ export class QuickJsGuest {
             apiGlobal: string;
             /** host functions, by global object name (the guest's only capabilities) */
             host: Record<string, Record<string, HostFunction>>;
+            /** the plugin's WebAssembly modules and what they may import */
+            wasm?: WasmSetup;
             log: (line: string) => void;
         },
     ) {
@@ -83,6 +90,7 @@ export class QuickJsGuest {
         this.vm = this.runtime.newContext();
         try {
             for (const [global, fns] of Object.entries(opts.host)) this.install(global, fns);
+            if (opts.wasm) this.install('__gsWasm', this.wasmFunctions(opts.wasm));
             this.withBudget(opts.limits.loadMs, () => {
                 const loaded = this.vm.evalCode(opts.code, `${opts.name}/${opts.file}`);
                 if (loaded.error) throw this.guestError('loading', loaded.error);
@@ -160,8 +168,52 @@ export class QuickJsGuest {
         return value;
     }
 
+    /* The guest's way into its WebAssembly: numbers and byte ranges, each call within what is
+     * left of the guest call's budget. A module that overruns it switches the guest off, even if
+     * the guest catches the error. */
+    private wasmFunctions(setup: WasmSetup): Record<string, HostFunction> {
+        const vm = this.vm;
+        const wasm = new WasmInstances(setup, reason => this.disable(reason));
+        const left = () => this.deadline - Date.now();
+        const text = (h: QuickJSHandle) => {
+            if (vm.typeof(h) !== 'string')
+                throw new Error('a WebAssembly file is named by a string');
+            return vm.getString(h);
+        };
+        /* quickjs-emscripten reports anything but an ArrayBuffer as out of memory */
+        const arrayBuffer = (h: QuickJSHandle) => {
+            try {
+                return vm.getArrayBuffer(h);
+            } catch {
+                throw new Error('WebAssembly write takes an ArrayBuffer');
+            }
+        };
+        const num = (h: QuickJSHandle) => {
+            if (vm.typeof(h) !== 'number') throw new Error('WebAssembly takes only numbers');
+            return vm.getNumber(h);
+        };
+        return {
+            call: (file, fn, ...args) => {
+                const result = wasm.call(text(file), text(fn), args.map(num), left());
+                return result === undefined ? undefined : vm.newNumber(result);
+            },
+            read: (file, ptr, length) =>
+                vm.newArrayBuffer(wasm.read(text(file), num(ptr), num(length), left()).buffer),
+            write: (file, ptr, data) => {
+                const bytes = arrayBuffer(data);
+                try {
+                    wasm.write(text(file), num(ptr), bytes.value, left());
+                } finally {
+                    bytes.dispose();
+                }
+            },
+            memoryBytes: file => vm.newNumber(wasm.memoryBytes(text(file), left())),
+        } satisfies { [K in keyof SandboxWasmHostApi]: HostFunction };
+    }
+
     private withBudget<T>(ms: number, run: () => T): T {
-        this.runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + ms));
+        this.deadline = Date.now() + ms;
+        this.runtime.setInterruptHandler(shouldInterruptAfterDeadline(this.deadline));
         try {
             return run();
         } finally {

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { inputName } from '@gameslate/sdk/host';
+import { inputName, type WasmFile } from '@gameslate/sdk/host';
 import { z } from 'zod';
 import { AssetIndexSchema, type AssetIndex } from './writer.js';
 
@@ -71,6 +71,7 @@ export interface StampInputs {
     /** the writer's encoders (SVG, PNG) are core code: a new core rebuilds */
     coreVersion: string;
     code: string;
+    wasm?: readonly WasmFile[];
     gameId: string;
     pick: string;
     inputs: readonly string[];
@@ -83,6 +84,8 @@ export function runKey(run: StampInputs): string {
     const hash = crypto.createHash('sha256');
     hash.update(JSON.stringify([OUTPUT_LAYOUT_VERSION, run.coreVersion, run.gameId, run.pick]));
     hash.update(crypto.createHash('sha256').update(run.code).digest('hex'));
+    for (const { file, bytes } of run.wasm ?? [])
+        hash.update(`${file}:${crypto.createHash('sha256').update(bytes).digest('hex')}`);
     const files = run.inputs
         .map(p => [inputName(p, run.inputRoot), fileIdentity(p)] as const)
         .concat((run.namedInputs ?? []).map(n => [n.name, fileIdentity(n.path)] as const))

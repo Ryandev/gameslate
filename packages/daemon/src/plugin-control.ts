@@ -212,6 +212,7 @@ export class PluginControl {
             pluginId: owner.id,
             gameId,
             code: assets.code,
+            wasm: assets.wasm,
             inputRoot: dir,
             namedInputs: registryInputsFor(this.loaded.registry, gameId),
             inputs,

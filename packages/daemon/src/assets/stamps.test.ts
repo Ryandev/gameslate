@@ -32,4 +32,12 @@ describe('runKey', () => {
         expect(runKey({ ...run, inputs: [path.join(dir, 'mods/x.o2r')] })).not.toBe(top);
         expect(mod).not.toBe(top);
     });
+
+    /* the module is the plugin's code too: a new build of it rebuilds every asset */
+    it("changes with the plugin's WebAssembly", () => {
+        const run = { coreVersion: 'v', code: 'c', gameId: 'g', pick: 'files', inputs: [] };
+        const wasm = (byte: number) => [{ file: 'm.wasm', bytes: Uint8Array.of(0, 97, 115, byte) }];
+        expect(runKey({ ...run, wasm: wasm(1) })).not.toBe(runKey({ ...run, wasm: wasm(2) }));
+        expect(runKey({ ...run, wasm: wasm(1) })).not.toBe(runKey(run));
+    });
 });

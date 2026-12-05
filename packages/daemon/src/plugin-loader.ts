@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import type { GamePack, PluginManifest, RefusedPlugin } from '@gameslate/sdk';
 import {
+    type WasmFile,
     inspectPlugin,
     loadQuickJs,
     readPluginManifest,
@@ -30,8 +31,9 @@ export interface LoadedPlugins {
     plugins: Array<{ manifest: PluginManifest; dir: string }>;
     packs: GamePack[];
     sources: GamePlugin[];
-    /** each game's asset code (assets.js) and the plugin it's from, for extraction jobs */
-    assets: Map<string, { pluginId: string; code: string }>;
+    /** each game's asset code (assets.js), its WebAssembly and the plugin it's from, for
+     * extraction jobs */
+    assets: Map<string, { pluginId: string; code: string; wasm: WasmFile[] }>;
     /** each game's registry data: the `registry/` folder of the plugin that carries it */
     registry: Map<string, string>;
     /** plugins found but not loaded because the player hid them */
@@ -165,7 +167,11 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
     };
     for (const game of inspected.assets?.games ?? []) {
         if (inspected.assets)
-            part.assets.set(game, { pluginId: candidate.manifest.id, code: inspected.assets.code });
+            part.assets.set(game, {
+                pluginId: candidate.manifest.id,
+                code: inspected.assets.code,
+                wasm: inspected.assets.wasm,
+            });
     }
     /* one plugin per game (claimProblem refuses a second), so one registry folder per game */
     for (const game of inspected.registryGames)

@@ -1,0 +1,297 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { ASSET_LIMITS, assetWasmFunctions, InputSet } from './asset-sandbox.js';
+import { loadQuickJs, QuickJsGuest, type GuestLimits } from './quickjs-guest.js';
+import {
+    addModule,
+    funcrefModule,
+    growModule,
+    i64Module,
+    importingModule,
+    ownMemoryModule,
+    paletteModule,
+    sharedMemoryModule,
+    spinModule,
+    twoMemoriesModule,
+} from './testing/wasm-modules.js';
+import {
+    WASM_MAX_MODULE_BYTES,
+    WASM_PAGE_BYTES,
+    WasmInstances,
+    wasmModuleProblem,
+    type WasmFile,
+} from './wasm-host.js';
+
+/*
+ * A plugin's WebAssembly behind the sandbox's bridge: what a module may import, its memory cap,
+ * the time budget, and what a guest can reach through it. Guests here are hand-written scripts
+ * calling `__gsWasm` with asset code's capabilities (wasm-plugin.test.ts runs a built plugin).
+ */
+
+let quickJs: QuickJSWASMModule;
+beforeAll(async () => {
+    quickJs = await loadQuickJs();
+});
+
+const LIMITS: GuestLimits = {
+    memoryBytes: 64 << 20,
+    stackBytes: 1 << 20,
+    loadMs: 1000,
+    callMs: 300,
+};
+const ASSET_ALLOWED = new Set(['input_read']);
+
+/** A guest whose `run()` evaluates `body`, with `modules` bundled and `inputs` open. */
+function guest(
+    body: string,
+    modules: WasmFile[],
+    opts: { inputs?: InputSet; maxMemoryBytes?: number } = {},
+) {
+    const lines: string[] = [];
+    const inputs = opts.inputs ?? new InputSet([]);
+    const g = new QuickJsGuest(quickJs, {
+        name: 'demo',
+        code: `globalThis.__gsTest = { run: () => { ${body} } };`,
+        file: 'assets.js',
+        limits: LIMITS,
+        apiGlobal: '__gsTest',
+        host: {},
+        wasm: {
+            modules,
+            functions: assetWasmFunctions(inputs),
+            maxMemoryBytes: opts.maxMemoryBytes ?? ASSET_LIMITS.wasmMemoryBytes,
+            maxReadBytes: 1024,
+        },
+        log: l => lines.push(l),
+    });
+    return { g, lines, run: () => g.call('run', []) };
+}
+
+const mod = (file: string, bytes: Uint8Array<ArrayBuffer>): WasmFile => ({ file, bytes });
+
+describe('the import allow-list', () => {
+    it('accepts env.memory and the capabilities the sandbox offers', () => {
+        expect(wasmModuleProblem(paletteModule({ min: 1 }), ASSET_ALLOWED, 1 << 30)).toBeNull();
+        expect(wasmModuleProblem(addModule(), new Set(), 1 << 30)).toBeNull();
+    });
+
+    it.each([
+        ['a WASI call', importingModule('wasi_snapshot_preview1', 'fd_write')],
+        ['an env function', importingModule('env', 'eval')],
+        ['a capability under another module', importingModule('env', 'input_read')],
+        ['an unknown capability', importingModule('gameslate', 'spawn')],
+        ['a global', importingModule('env', 'g', 'global')],
+    ])('refuses %s', (_, bytes) => {
+        expect(wasmModuleProblem(bytes, ASSET_ALLOWED, 1 << 30)).toMatch(
+            /imports .*; a module may import only env\.memory, input_read/,
+        );
+    });
+
+    it("refuses a capability the sandbox doesn't offer (live code's modules import none)", () => {
+        expect(wasmModuleProblem(paletteModule({ min: 1 }), new Set(), 1 << 30)).toMatch(
+            /imports gameslate\.input_read/,
+        );
+    });
+
+    it('refuses a module at instantiation when its imports are outside the allow-list', () => {
+        const { run } = guest(`return __gsWasm.call('bad.wasm', 'f');`, [
+            mod('bad.wasm', importingModule('env', 'eval')),
+        ]);
+        expect(run).toThrow(/bad\.wasm: it imports env\.eval/);
+    });
+
+    it('refuses a module importing env.memory twice, and one over the size limit', () => {
+        expect(wasmModuleProblem(twoMemoriesModule(), ASSET_ALLOWED, 1 << 30)).toMatch(
+            /imports env\.memory twice/,
+        );
+        expect(
+            wasmModuleProblem(new Uint8Array(WASM_MAX_MODULE_BYTES + 1), ASSET_ALLOWED, 1 << 30),
+        ).toMatch(/over \d+ bytes/);
+    });
+
+    it('refuses what is not WebAssembly, and memories the core cannot cap', () => {
+        expect(wasmModuleProblem(new Uint8Array([1, 2, 3]), ASSET_ALLOWED, 1 << 30)).toMatch(
+            /not a valid WebAssembly module/,
+        );
+        expect(wasmModuleProblem(ownMemoryModule(), ASSET_ALLOWED, 1 << 30)).toMatch(
+            /defines its own memory/,
+        );
+        expect(wasmModuleProblem(sharedMemoryModule(), ASSET_ALLOWED, 1 << 30)).toMatch(
+            /shared or 64-bit/,
+        );
+        expect(
+            wasmModuleProblem(growModule({ min: 17 }), ASSET_ALLOWED, 16 * WASM_PAGE_BYTES),
+        ).toMatch(/starts with more memory/);
+    });
+});
+
+describe('the memory cap', () => {
+    it('fails a memory.grow past the sandbox maximum, and allows one within it', () => {
+        const { run } = guest(
+            `return [__gsWasm.call('grow.wasm', 'grow', 3), __gsWasm.call('grow.wasm', 'grow', 1),
+                     __gsWasm.call('grow.wasm', 'pages')];`,
+            [mod('grow.wasm', growModule({ min: 1 }))],
+            { maxMemoryBytes: 4 * WASM_PAGE_BYTES },
+        );
+        /* 1 → 4 pages succeeds (returns the old size); a fifth page fails with -1 */
+        expect(run()).toEqual([1, -1, 4]);
+    });
+
+    /* binaryen (AssemblyScript) writes function imports before the memory: its limits are read
+     * past them */
+    it('reads the memory limits after a function import', () => {
+        const files = [mod('grow.wasm', growModule({ min: 2, max: 3 }, true))];
+        expect(wasmModuleProblem(files[0]!.bytes, ASSET_ALLOWED, 1 << 30)).toBeNull();
+        const { run } = guest(
+            `return [__gsWasm.memoryBytes('grow.wasm'), __gsWasm.call('grow.wasm', 'grow', 2),
+                     __gsWasm.call('grow.wasm', 'grow', 1)];`,
+            files,
+        );
+        expect(run()).toEqual([2 * WASM_PAGE_BYTES, -1, 2]);
+    });
+
+    it("keeps a module's own smaller maximum", () => {
+        const { run } = guest(`return __gsWasm.call('grow.wasm', 'grow', 2);`, [
+            mod('grow.wasm', growModule({ min: 1, max: 2 })),
+        ]);
+        expect(run()).toBe(-1);
+    });
+});
+
+describe('the time budget', () => {
+    it('stops a module that never returns and switches the guest off', () => {
+        const { g, run, lines } = guest(`return __gsWasm.call('spin.wasm', 'spin');`, [
+            mod('spin.wasm', spinModule()),
+        ]);
+        const started = Date.now();
+        expect(run).toThrow(/spin\.wasm spin ran past its \d+ ms budget and was stopped/);
+        expect(Date.now() - started).toBeLessThan(LIMITS.callMs + 1000);
+        expect(g.switchedOff).toBe(true);
+        expect(lines.join('\n')).toMatch(/broke a sandbox limit/);
+        expect(run).toThrow(/switched off/);
+    });
+
+    it('switches the guest off even when its code catches the stop', () => {
+        const { g, run } = guest(
+            `try { __gsWasm.call('spin.wasm', 'spin'); } catch (e) { return 'caught'; }`,
+            [mod('spin.wasm', spinModule())],
+        );
+        expect(run()).toBe('caught');
+        expect(g.switchedOff).toBe(true);
+    });
+
+    it('stops a start function that never returns', () => {
+        const { run } = guest(`return __gsWasm.memoryBytes('spin.wasm');`, [
+            mod('spin.wasm', spinModule(true)),
+        ]);
+        expect(run).toThrow(/ran past its \d+ ms budget/);
+    });
+});
+
+describe('what a guest can reach', () => {
+    it('reaches only exported functions, by own name', () => {
+        const files = [mod('add.wasm', addModule())];
+        expect(guest(`return __gsWasm.call('add.wasm', 'add', 2, 3);`, files).run()).toBe(5);
+        for (const name of ['constructor', '__proto__', 'toString', 'missing'])
+            expect(guest(`return __gsWasm.call('add.wasm', '${name}');`, files).run).toThrow(
+                /exports no function/,
+            );
+        expect(guest(`return __gsWasm.call('other.wasm', 'add');`, files).run).toThrow(
+            /bundles no WebAssembly module other\.wasm/,
+        );
+    });
+
+    it('passes only numbers in and out: no host object crosses', () => {
+        const files = [mod('add.wasm', addModule()), mod('ref.wasm', funcrefModule())];
+        expect(guest(`return __gsWasm.call('ref.wasm', 'f');`, files).run).toThrow(
+            /returned something other than a number/,
+        );
+        expect(guest(`return __gsWasm.call('add.wasm', 'add', {}, 1);`, files).run).toThrow(
+            /only numbers/,
+        );
+        expect(
+            guest(`return __gsWasm.call({ toString() { return 'add.wasm'; } }, 'add');`, files).run,
+        ).toThrow(/named by a string/);
+        expect(
+            guest(`return [typeof WebAssembly, Object.keys(__gsWasm).sort().join()];`, files).run(),
+        ).toEqual(['undefined', 'call,memoryBytes,read,write']);
+    });
+
+    it('gives an i64 result as a number when a number holds it exactly', () => {
+        const files = [mod('i64.wasm', i64Module())];
+        expect(guest(`return __gsWasm.call('i64.wasm', 'small');`, files).run()).toBe(42);
+        expect(guest(`return __gsWasm.call('i64.wasm', 'huge');`, files).run).toThrow(
+            /other than a number/,
+        );
+    });
+
+    it('refuses a call when the budget has no time left', () => {
+        const wasm = new WasmInstances(
+            {
+                modules: [mod('add.wasm', addModule())],
+                functions: () => ({}),
+                maxMemoryBytes: 0,
+                maxReadBytes: 0,
+            },
+            () => {},
+        );
+        expect(wasm.call('add.wasm', 'add', [1, 2], 5)).toBe(3);
+        expect(() => wasm.call('add.wasm', 'add', [1, 2], 0)).toThrow(/no time left/);
+    });
+
+    it('copies byte ranges in and out, and refuses one past the end of memory', () => {
+        const files = [mod('grow.wasm', growModule({ min: 1 }))];
+        const { run } = guest(
+            `__gsWasm.write('grow.wasm', 100, new Uint8Array([7, 8, 9]).buffer);
+             return Array.from(new Uint8Array(__gsWasm.read('grow.wasm', 99, 5)));`,
+            files,
+        );
+        expect(run()).toEqual([0, 7, 8, 9, 0]);
+        expect(guest(`__gsWasm.read('grow.wasm', ${WASM_PAGE_BYTES - 2}, 3);`, files).run).toThrow(
+            /past the end of grow\.wasm's memory/,
+        );
+        expect(guest(`__gsWasm.read('grow.wasm', 0, 1025);`, files).run).toThrow(
+            /read of 1025 bytes is over the limit/,
+        );
+        for (const [ptr, length] of [
+            [-1, 1],
+            [1.5, 1],
+            [0, -1],
+        ])
+            expect(guest(`__gsWasm.read('grow.wasm', ${ptr}, ${length});`, files).run).toThrow(
+                /whole-number pointer/,
+            );
+        expect(guest(`__gsWasm.write('grow.wasm', 0, new Uint8Array([1]));`, files).run).toThrow(
+            /write takes an ArrayBuffer/,
+        );
+    });
+
+    it("reads an input straight into the module's memory, within its bounds", () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-wasm-'));
+        const file = path.join(dir, 'in.bin');
+        fs.writeFileSync(file, Uint8Array.of(10, 20, 30, 40));
+        const inputs = new InputSet([file]);
+        const files = [mod('p.wasm', paletteModule({ min: 1 }))];
+        const read = guest(
+            `__gsWasm.call('p.wasm', 'load', 1, 1, 3, 8);
+             return Array.from(new Uint8Array(__gsWasm.read('p.wasm', 8, 3)));`,
+            files,
+            { inputs },
+        );
+        expect(read.run()).toEqual([20, 30, 40]);
+        const past = guest(`__gsWasm.call('p.wasm', 'load', 1, 2, 3, 0);`, files, { inputs });
+        expect(past.run).toThrow(/a read past the end of in\.bin/);
+        const outside = guest(
+            `__gsWasm.call('p.wasm', 'load', 1, 0, 4, ${WASM_PAGE_BYTES - 2});`,
+            files,
+            {
+                inputs,
+            },
+        );
+        expect(outside.run).toThrow(/input_read past the end of the module's memory/);
+        inputs.close();
+    });
+});

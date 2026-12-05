@@ -1,6 +1,12 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import type { AssetDescriptor, InputPick } from '@gameslate/sdk';
-import { AssetSandbox, errorText, InputSet, type BuiltAsset } from '@gameslate/sdk/host';
+import {
+    AssetSandbox,
+    errorText,
+    InputSet,
+    type BuiltAsset,
+    type WasmFile,
+} from '@gameslate/sdk/host';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
 import { AssetWriter } from './writer.js';
@@ -21,6 +27,8 @@ export interface AssetJob {
     gameId: string;
     /** the plugin's asset code (assets.js), already checked against its manifest */
     code: string;
+    /** the plugin's WebAssembly modules, already checked against its manifest */
+    wasm?: readonly WasmFile[];
     inputs: readonly string[];
     /** the folder the player picked: inputs are named relative to it (`mods/x.o2r`) */
     inputRoot?: string;
@@ -78,7 +86,13 @@ function openSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string)
     try {
         return {
             inputs,
-            sandbox: new AssetSandbox(quickJs, { name: job.pluginId, code: job.code, inputs, log }),
+            sandbox: new AssetSandbox(quickJs, {
+                name: job.pluginId,
+                code: job.code,
+                wasm: job.wasm,
+                inputs,
+                log,
+            }),
         };
     } catch (e) {
         inputs.close();

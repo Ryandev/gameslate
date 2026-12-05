@@ -53,7 +53,7 @@ function loaded(downloads: unknown[] = []): LoadedPlugins {
         plugins: [{ manifest, dir: '/nowhere' }],
         packs: [],
         sources: [source('g')],
-        assets: new Map([['g', { pluginId: 'demo', code: '' }]]),
+        assets: new Map([['g', { pluginId: 'demo', code: '', wasm: [] }]]),
         registry: new Map([['g', '/plugins/demo/registry']]),
         hidden: [],
         refused: [{ name: 'other', version: '1.0.0', reason: 'demo already provides g' }],

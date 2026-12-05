@@ -1,0 +1,273 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { buildPlugin, MAX_WASM_BYTES, MAX_WASM_MODULES } from '../../build/build-plugin.mjs';
+import { MAX_WASM_MODULES as SCHEMA_MAX_WASM_MODULES, SDK_API } from '../index.js';
+import { AssetSandbox, InputSet } from './asset-sandbox.js';
+import { inspectPlugin, loadQuickJs, readPluginManifest } from './index.js';
+import { importingModule, paletteModule } from './testing/wasm-modules.js';
+import { WASM_MAX_MODULE_BYTES } from './wasm-host.js';
+
+/*
+ * A plugin bundling WebAssembly, end to end: `gameslate-plugin build` copies and hashes its
+ * module, the core's checks refuse a tampered or over-reaching one, and its asset code calls the
+ * module through the real sandbox. The demonstration hot path (palette indices to RGBA, the loop
+ * behind every indexed texture) runs both ways, so the speed-up is measured, not assumed.
+ */
+
+const ROOT = path.resolve(__dirname, '../../../..');
+const alias = {
+    '@gameslate/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
+    '@gameslate/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
+    zod: path.join(ROOT, 'node_modules/zod'),
+};
+
+const WIDTH = 1024;
+const HEIGHT = 1024;
+const PIXELS = WIDTH * HEIGHT;
+/* palette at 0, indices after it, RGBA after them: 1 KB + 1 MB + 4 MB fits in 96 pages */
+const MODULE_PAGES = 96;
+
+const ASSETS_TS = `
+import { wasmModule, type InputFile, type PluginAssetsModule } from '@gameslate/sdk/plugin';
+
+const file = (inputs: readonly InputFile[], name: string): InputFile => {
+    const found = inputs.find(f => f.name === name);
+    if (!found) throw new Error('no ' + name);
+    return found;
+};
+
+function expandInInterpreter(inputs: readonly InputFile[]): Uint8Array {
+    const pixels = file(inputs, 'pixels.bin');
+    const indices = pixels.read(0, pixels.size);
+    const palette = new Uint32Array(file(inputs, 'palette.bin').read(0, 1024).buffer);
+    const out = new Uint32Array(indices.length);
+    for (let i = 0; i < indices.length; i++) out[i] = palette[indices[i] ?? 0] ?? 0;
+    return new Uint8Array(out.buffer);
+}
+
+function expandInWasm(inputs: readonly InputFile[]): Uint8Array {
+    const m = wasmModule('palette.wasm');
+    const pixels = file(inputs, 'pixels.bin');
+    if (pixels.handle === undefined) throw new Error('no input handle');
+    const src = 1024;
+    const dst = src + pixels.size;
+    m.write(0, file(inputs, 'palette.bin').read(0, 1024));
+    m.call('load', pixels.handle, 0, pixels.size, src);
+    m.call('expand', src, pixels.size, 0, dst);
+    return m.read(dst, pixels.size * 4);
+}
+
+const plugin: PluginAssetsModule = {
+    id: 'wasm-demo',
+    extractors: new Map([
+        [
+            'demo-game',
+            () => ({
+                listAssets: () => ({ assets: [], notes: [] }),
+                buildAsset: (id: string, inputs: readonly InputFile[]) => [
+                    {
+                        kind: 'image' as const,
+                        id,
+                        width: ${WIDTH},
+                        height: ${HEIGHT},
+                        pixels: id === 'wasm' ? expandInWasm(inputs) : expandInInterpreter(inputs),
+                    },
+                ],
+            }),
+        ],
+    ]),
+};
+export default plugin;
+`;
+
+const LIVE_TS = `export default { id: 'wasm-demo', packs: [], sources: [] };\n`;
+
+let quickJs: QuickJSWASMModule;
+let built: string;
+let inputsDir: string;
+
+beforeAll(async () => {
+    quickJs = await loadQuickJs();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-wasm-plugin-'));
+    const src = path.join(dir, 'plugin');
+    fs.mkdirSync(path.join(src, 'wasm'), { recursive: true });
+    fs.writeFileSync(
+        path.join(src, 'manifest.json'),
+        JSON.stringify({
+            id: 'wasm-demo',
+            name: 'Wasm demo',
+            version: '0.1.0',
+            sdkApi: SDK_API,
+            code: { file: 'live.js', sha256: '0'.repeat(64) },
+            games: [{ id: 'demo-game', title: 'Demo' }],
+        }),
+    );
+    fs.writeFileSync(path.join(src, 'live.ts'), LIVE_TS);
+    fs.writeFileSync(path.join(src, 'assets.ts'), ASSETS_TS);
+    fs.writeFileSync(path.join(src, 'wasm/palette.wasm'), paletteModule({ min: MODULE_PAGES }));
+    built = path.join(dir, 'dist/wasm-demo');
+    await buildPlugin({ srcDir: src, outDir: built, testedWith: ['2.3.0'], alias });
+    /* synthetic pixels and palette: no game data */
+    inputsDir = path.join(dir, 'inputs');
+    fs.mkdirSync(inputsDir);
+    const pixels = new Uint8Array(PIXELS);
+    for (let i = 0; i < PIXELS; i++) pixels[i] = (i * 31 + (i >> 10)) & 0xff;
+    const palette = new Uint8Array(1024);
+    for (let i = 0; i < 1024; i++) palette[i] = (i * 7) & 0xff;
+    fs.writeFileSync(path.join(inputsDir, 'pixels.bin'), pixels);
+    fs.writeFileSync(path.join(inputsDir, 'palette.bin'), palette);
+}, 60_000);
+
+/** A copy of the built plugin with `change` applied, and the core's verdict on it. */
+function inspectChanged(change: (dir: string) => void): string | null {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-wasm-changed-'));
+    fs.cpSync(built, dir, { recursive: true });
+    change(dir);
+    const read = readPluginManifest(dir);
+    if ('problem' in read) return read.problem;
+    const inspected = inspectPlugin(quickJs, dir, read.manifest, {
+        coreVersion: '2.3.0',
+        log: () => {},
+    });
+    if (typeof inspected === 'string') return inspected;
+    inspected.dispose();
+    return null;
+}
+
+describe('a plugin with WebAssembly', () => {
+    it("is built under the loader's limits", () => {
+        expect([MAX_WASM_MODULES, MAX_WASM_BYTES]).toEqual([
+            SCHEMA_MAX_WASM_MODULES,
+            WASM_MAX_MODULE_BYTES,
+        ]);
+    });
+
+    it('is built with its module copied and pinned in the manifest', () => {
+        const manifest: unknown = JSON.parse(
+            fs.readFileSync(path.join(built, 'manifest.json'), 'utf8'),
+        );
+        const bytes = fs.readFileSync(path.join(built, 'palette.wasm'));
+        expect(manifest).toMatchObject({
+            wasm: [
+                { file: 'palette.wasm', sha256: createHash('sha256').update(bytes).digest('hex') },
+            ],
+        });
+        expect(inspectChanged(() => {})).toBeNull();
+    });
+
+    it('is refused when a module differs from its hash', () => {
+        const problem = inspectChanged(dir => {
+            const file = path.join(dir, 'palette.wasm');
+            const bytes = fs.readFileSync(file);
+            const at = bytes.length - 2;
+            bytes.writeUInt8(bytes.readUInt8(at) ^ 1, at);
+            fs.writeFileSync(file, bytes);
+        });
+        expect(problem).toBe("palette.wasm doesn't match its hash");
+    });
+
+    it('is refused when a module imports outside the allow-list, even with a matching hash', () => {
+        const problem = inspectChanged(dir => {
+            const bytes = importingModule('wasi_snapshot_preview1', 'fd_write');
+            fs.writeFileSync(path.join(dir, 'palette.wasm'), bytes);
+            const manifestFile = path.join(dir, 'manifest.json');
+            const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+            manifest.wasm[0].sha256 = createHash('sha256').update(bytes).digest('hex');
+            fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+        });
+        expect(problem).toMatch(/^palette\.wasm: it imports wasi_snapshot_preview1\.fd_write/);
+    });
+
+    it('is refused when live-only code bundles a module importing an asset capability', () => {
+        const problem = inspectChanged(dir => {
+            const manifestFile = path.join(dir, 'manifest.json');
+            const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+            delete manifest.assets;
+            fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+        });
+        expect(problem).toMatch(/^palette\.wasm: it imports gameslate\.input_read/);
+    });
+
+    it.each([
+        [
+            'a module that is not WebAssembly',
+            'x.wasm',
+            /wasm\/x\.wasm is not a valid WebAssembly module/,
+        ],
+        [
+            'anything but a built module',
+            'notes.txt',
+            /wasm\/notes\.txt: the folder holds only built modules/,
+        ],
+        [
+            'a manifest listing wasm with no folder',
+            null,
+            /lists wasm, but there is no wasm\/ folder/,
+        ],
+    ])('is refused at build time: %s', async (_, file, problem) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-wasm-bad-'));
+        /* the built manifest, which lists wasm */
+        fs.writeFileSync(
+            path.join(dir, 'manifest.json'),
+            fs.readFileSync(path.join(built, 'manifest.json')),
+        );
+        fs.writeFileSync(path.join(dir, 'live.ts'), LIVE_TS);
+        if (file) {
+            fs.mkdirSync(path.join(dir, 'wasm'));
+            fs.writeFileSync(path.join(dir, 'wasm', file), 'not wasm');
+        }
+        await expect(
+            buildPlugin({ srcDir: dir, outDir: path.join(dir, 'out'), testedWith: [], alias }),
+        ).rejects.toThrow(problem);
+    });
+
+    it('builds the same pixels through its module, several times faster than the interpreter', () => {
+        const read = readPluginManifest(built);
+        if ('problem' in read) throw new Error(read.problem);
+        const inspected = inspectPlugin(quickJs, built, read.manifest, {
+            coreVersion: '2.3.0',
+            log: () => {},
+        });
+        if (typeof inspected === 'string') throw new Error(inspected);
+        if (!inspected.assets) throw new Error('the asset code was not loaded');
+        const inputs = new InputSet(
+            [path.join(inputsDir, 'pixels.bin'), path.join(inputsDir, 'palette.bin')],
+            inputsDir,
+        );
+        const sandbox = new AssetSandbox(quickJs, {
+            name: 'wasm-demo',
+            code: inspected.assets.code,
+            wasm: inspected.assets.wasm,
+            inputs,
+            log: () => {},
+        });
+        const timed = (id: string) => {
+            const started = performance.now();
+            const out = sandbox.build('demo-game', id);
+            return { ms: performance.now() - started, pixels: out.binaries[0] };
+        };
+        try {
+            timed('wasm'); /* instantiates the module */
+            const js = timed('js');
+            /* the best of three, so one GC pause can't fail the comparison */
+            const [wasm] = [timed('wasm'), timed('wasm'), timed('wasm')].sort(
+                (a, b) => a.ms - b.ms,
+            );
+            if (!wasm) throw new Error('no WebAssembly run');
+            /* Buffer.equals: toEqual walks 4 MB element by element for seconds */
+            expect(js.pixels && wasm.pixels && Buffer.from(js.pixels).equals(wasm.pixels)).toBe(
+                true,
+            );
+            expect(wasm.pixels?.length).toBe(PIXELS * 4);
+            expect(js.ms / wasm.ms).toBeGreaterThan(3);
+        } finally {
+            sandbox.dispose();
+            inputs.close();
+            inspected.dispose();
+        }
+    }, 60_000);
+});

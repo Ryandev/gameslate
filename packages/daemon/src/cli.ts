@@ -185,6 +185,7 @@ async function runExtractAssets(
         pluginId: assets.pluginId,
         gameId: game.id,
         code: assets.code,
+        wasm: assets.wasm,
         ...from,
         namedInputs: [...registryInputsFor(plugins.registry, game.id), ...downloaded],
         outDir,

@@ -5,15 +5,17 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { PluginManifestSchema, SDK_API, type PluginManifest } from '../plugin-manifest.js';
 import type { SandboxDescription } from '../sandbox-protocol.js';
 import type { PluginModule } from '../plugin/index.js';
-import { AssetSandbox, InputSet } from './asset-sandbox.js';
-import { PluginSandbox } from './live-sandbox.js';
+import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asset-sandbox.js';
+import { PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { wasmImportNames, wasmModuleProblem, type WasmFile } from './wasm-host.js';
 import { inspectPluginRegistry } from './plugin-registry.js';
 
 /*
  * Checks a built plugin folder exactly as the GameSlate core does before running it: the manifest
- * against its schema, the contract version, each code file against its hash, then the live code
- * and the asset code loaded in their sandboxes and checked against what the manifest declares,
- * and the registry data it carries against its schemas (plugin-registry.ts).
+ * against its schema, the contract version, each code file and WebAssembly module against its
+ * hash (and each module against the import allow-list, wasm-host.ts), then the live code and the
+ * asset code loaded in their sandboxes and checked against what the manifest declares, and the
+ * registry data it carries against its schemas (plugin-registry.ts).
  * The core's loader and `gameslate-plugin validate` both use this.
  */
 
@@ -34,12 +36,51 @@ export function readPluginManifest(dir: string): ManifestResult {
     return { problem: `invalid manifest: ${issues}` };
 }
 
-/** Why a code file can't be trusted (missing, or not the file the manifest hashed), or null. */
-function codeProblem(dir: string, code: { file: string; sha256: string }): string | null {
+/** A code file's bytes, or why it can't be trusted (missing, or not the file the manifest
+ * hashed). */
+function pinnedFile(
+    dir: string,
+    code: { file: string; sha256: string },
+): Uint8Array<ArrayBuffer> | string {
     const file = path.join(dir, code.file);
     if (!fs.existsSync(file)) return `code file ${code.file} is missing`;
-    const sha = createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-    return sha === code.sha256 ? null : `${code.file} doesn't match its hash`;
+    const bytes = new Uint8Array(fs.readFileSync(file));
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    return sha === code.sha256 ? bytes : `${code.file} doesn't match its hash`;
+}
+
+function codeProblem(dir: string, code: { file: string; sha256: string }): string | null {
+    const pinned = pinnedFile(dir, code);
+    return typeof pinned === 'string' ? pinned : null;
+}
+
+/* What the plugin's modules may import and how much memory they may start with: asset code's
+ * allow-list when it has asset code (live code's is empty), checked again per sandbox when a
+ * module is instantiated. */
+function wasmAllowance(manifest: PluginManifest) {
+    if (!manifest.assets)
+        return { allowed: new Set<string>(), maxMemoryBytes: SANDBOX_LIMITS.wasmMemoryBytes };
+    const none = new InputSet([]);
+    try {
+        const allowed = wasmImportNames(assetWasmFunctions(none));
+        return { allowed, maxMemoryBytes: ASSET_LIMITS.wasmMemoryBytes };
+    } finally {
+        none.close();
+    }
+}
+
+/** The plugin's WebAssembly modules, each matching its hash and the allow-list, or why not. */
+function loadWasm(dir: string, manifest: PluginManifest): WasmFile[] | string {
+    const { allowed, maxMemoryBytes } = wasmAllowance(manifest);
+    const modules: WasmFile[] = [];
+    for (const entry of manifest.wasm ?? []) {
+        const bytes = pinnedFile(dir, entry);
+        if (typeof bytes === 'string') return bytes;
+        const problem = wasmModuleProblem(bytes, allowed, maxMemoryBytes);
+        if (problem) return `${entry.file}: ${problem}`;
+        modules.push({ file: entry.file, bytes });
+    }
+    return modules;
 }
 
 function describedProblem(manifest: PluginManifest, d: SandboxDescription): string | null {
@@ -78,8 +119,9 @@ export interface InspectedPlugin {
     manifest: PluginManifest;
     /** the live code running in its sandbox, as the core uses it */
     live: PluginModule;
-    /** the asset code and the games it extracts for (jobs load it again per run) */
-    assets: { code: string; games: string[] } | null;
+    /** the asset code, its WebAssembly, and the games it extracts for (jobs load it again per
+     * run) */
+    assets: { code: string; wasm: WasmFile[]; games: string[] } | null;
     /** the games it carries registry data for (`registry/games/<gameId>/`) */
     registryGames: string[];
     /** things that don't stop it loading (built for other core versions) */
@@ -99,10 +141,10 @@ function loadLive(
     quickJs: QuickJSWASMModule,
     dir: string,
     manifest: PluginManifest,
-    log: InspectOptions['log'],
+    { wasm, log }: { wasm: readonly WasmFile[]; log: InspectOptions['log'] },
 ) {
     const code = fs.readFileSync(path.join(dir, manifest.code.file), 'utf8');
-    const sandbox = new PluginSandbox(quickJs, code, manifest.id, { log });
+    const sandbox = new PluginSandbox(quickJs, code, manifest.id, { log, wasm });
     try {
         const description = sandbox.describe();
         const problem = describedProblem(manifest, description);
@@ -119,19 +161,19 @@ function loadAssets(
     quickJs: QuickJSWASMModule,
     dir: string,
     manifest: PluginManifest,
-    log: InspectOptions['log'],
+    { wasm, log }: { wasm: WasmFile[]; log: InspectOptions['log'] },
 ) {
     if (!manifest.assets) return null;
     const code = fs.readFileSync(path.join(dir, manifest.assets.file), 'utf8');
     const inputs = new InputSet([]);
-    const sandbox = new AssetSandbox(quickJs, { name: manifest.id, code, inputs, log });
+    const sandbox = new AssetSandbox(quickJs, { name: manifest.id, code, inputs, log, wasm });
     try {
         const games = sandbox.games();
         const listed = new Set(manifest.games.map(g => g.id));
         const stray = games.filter(g => !listed.has(g));
         return stray.length
             ? `its asset code covers games its manifest doesn't list (${stray.join(', ')})`
-            : { code, games };
+            : { code, wasm, games };
     } finally {
         sandbox.dispose();
         inputs.close();
@@ -152,6 +194,8 @@ export function inspectPlugin(
         .flatMap(code => (code ? [codeProblem(dir, code)] : []))
         .find(reason => reason !== null);
     if (bad) return bad;
+    const wasm = loadWasm(dir, manifest);
+    if (typeof wasm === 'string') return wasm;
     const registry = inspectPluginRegistry(dir, manifest);
     if (typeof registry === 'string') return registry;
     const warnings = manifest.testedWith.includes(opts.coreVersion)
@@ -159,11 +203,11 @@ export function inspectPlugin(
         : [
               `${manifest.id} ${manifest.version} wasn't tested with core ${opts.coreVersion} (tested: ${manifest.testedWith.join(', ') || 'none'}); it may not work`,
           ];
-    const live = loadLive(quickJs, dir, manifest, opts.log);
+    const live = loadLive(quickJs, dir, manifest, { wasm, log: opts.log });
     if (typeof live === 'string') return live;
     let assets: ReturnType<typeof loadAssets>;
     try {
-        assets = loadAssets(quickJs, dir, manifest, opts.log);
+        assets = loadAssets(quickJs, dir, manifest, { wasm, log: opts.log });
     } catch (e) {
         live.sandbox.dispose();
         throw e;

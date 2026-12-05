@@ -1,0 +1,309 @@
+import vm from 'node:vm';
+
+/*
+ * A plugin's own WebAssembly modules ("Closing the sandbox" item 3 in
+ * docs/plugin-architecture.md), for work too slow in the QuickJS interpreter. The host's V8
+ * compiles and runs them, and the plugin's QuickJS code calls their exports with numbers and
+ * copies byte ranges in and out of their memory (quickjs-guest.ts bridges the two).
+ *
+ * What keeps them as boxed in as the QuickJS code:
+ * - Imports: a module may import only `env.memory` and the sandbox's capabilities as functions
+ *   from `gameslate` (the allow-list). No WASI, no other function, table or global: checked with
+ *   `WebAssembly.Module.imports` when the plugin loads and again when the module is instantiated.
+ * - Memory: the core owns it. A module that defines its own memory is refused (its maximum
+ *   couldn't be enforced); the one it imports is created with the sandbox's maximum, so a
+ *   `memory.grow` past it returns -1.
+ * - Time: every call, and the instantiation (a start function), runs under the guest call's
+ *   deadline in a `vm` script with a timeout, whose watchdog stops V8 mid-loop. A module that was
+ *   stopped is never called again and its guest is switched off.
+ * - Values: only numbers cross; an export that returns anything else (a function reference) is
+ *   refused, so no host object reaches the guest.
+ */
+
+export const WASM_PAGE_BYTES = 64 * 1024;
+/** the one memory a module may import: what wasm-ld (Rust, C) and AssemblyScript name it with
+ * --import-memory */
+const MEMORY_MODULE = 'env';
+const MEMORY_NAME = 'memory';
+/** the module the sandbox's capabilities are imported from */
+export const WASM_HOST_MODULE = 'gameslate';
+/** the largest module a plugin may bundle */
+export const WASM_MAX_MODULE_BYTES = 8 * 1024 * 1024;
+
+export interface WasmFile {
+    file: string;
+    bytes: Uint8Array<ArrayBuffer>;
+}
+
+/** A sandbox's capabilities as functions a module imports from `gameslate`, given a view of
+ * the module's memory as it is now (memory.grow replaces the buffer). */
+export type WasmHostFunctions = (
+    memory: () => Uint8Array,
+) => Record<string, WebAssembly.ImportValue>;
+
+export interface WasmSetup {
+    modules: readonly WasmFile[];
+    functions: WasmHostFunctions;
+    /** the most memory one module's instance may have */
+    maxMemoryBytes: number;
+    /** the largest range one `read` copies out to the guest */
+    maxReadBytes: number;
+}
+
+/** The function names a sandbox's modules may import from `gameslate`. */
+export const wasmImportNames = (functions: WasmHostFunctions): ReadonlySet<string> =>
+    new Set(Object.keys(functions(() => new Uint8Array(0))));
+
+interface MemoryLimits {
+    minPages: number;
+    maxPages: number | null;
+}
+
+/* A cursor over a module's bytes: LEB128 numbers and names. */
+class ModuleReader {
+    pos = 8; /* past the magic number and version */
+
+    constructor(readonly bytes: Uint8Array) {}
+
+    byte(): number {
+        const byte = this.bytes[this.pos++];
+        if (byte === undefined) throw new Error('a read past the end of the module');
+        return byte;
+    }
+
+    u32(): number {
+        let result = 0;
+        for (let shift = 0; ; shift += 7) {
+            const byte = this.byte();
+            result += (byte & 0x7f) * 2 ** shift;
+            if (byte < 0x80) return result;
+        }
+    }
+
+    skipName(): void {
+        const length = this.u32();
+        this.pos += length;
+    }
+}
+
+type ImportedMemory = MemoryLimits | 'unsupported' | null;
+
+/* The import section's memory, if any. Only called on imports that passed the allow-list, so
+ * they are functions and memories only. */
+function importedMemory(r: ModuleReader): ImportedMemory {
+    for (let n = r.u32(); n > 0; n--) {
+        r.skipName();
+        r.skipName();
+        const kind = r.byte();
+        if (kind === 0) r.u32();
+        else if (kind !== 2) throw new Error(`an import of kind ${kind} got past the allow-list`);
+        else {
+            const flags = r.byte();
+            /* 0: min only; 1: min and max; anything else is shared or 64-bit */
+            if (flags !== 0 && flags !== 1) return 'unsupported';
+            const minPages = r.u32();
+            /* one memory at most: the allow-list has one name and refuses it twice */
+            return { minPages, maxPages: flags === 1 ? r.u32() : null };
+        }
+    }
+    return null;
+}
+
+/* What the binary says about memory, which `WebAssembly.Module` doesn't reflect: whether it
+ * defines one, and the limits of the one it imports. */
+function memoryLayout(bytes: Uint8Array): { defines: boolean; imported: ImportedMemory } {
+    const r = new ModuleReader(bytes);
+    let defines = false;
+    let imported: ImportedMemory = null;
+    while (r.pos < bytes.length) {
+        const id = r.byte();
+        const size = r.u32();
+        const end = r.pos + size;
+        if (id === 5) defines = r.u32() > 0;
+        if (id === 2) imported = importedMemory(r);
+        r.pos = end;
+    }
+    return { defines, imported };
+}
+
+/**
+ * Why `bytes` can't run in a sandbox whose capabilities are `allowed` (function names imported
+ * from `gameslate`) and whose modules get at most `maxMemoryBytes`, or null.
+ */
+export function wasmModuleProblem(
+    bytes: Uint8Array<ArrayBuffer>,
+    allowed: ReadonlySet<string>,
+    maxMemoryBytes: number,
+): string | null {
+    const checked = checkedModule(bytes, allowed, maxMemoryBytes);
+    return typeof checked === 'string' ? checked : null;
+}
+
+/* The compiled module, or why it can't run (see wasmModuleProblem). */
+function checkedModule(
+    bytes: Uint8Array<ArrayBuffer>,
+    allowed: ReadonlySet<string>,
+    maxMemoryBytes: number,
+): WebAssembly.Module | string {
+    if (bytes.byteLength > WASM_MAX_MODULE_BYTES)
+        return `it is over ${WASM_MAX_MODULE_BYTES} bytes`;
+    if (!WebAssembly.validate(bytes)) return 'it is not a valid WebAssembly module';
+    const compiled = new WebAssembly.Module(bytes);
+    const seen = new Set<string>();
+    for (const imp of WebAssembly.Module.imports(compiled)) {
+        const name = `${imp.module}.${imp.name}`;
+        const isMemory =
+            imp.module === MEMORY_MODULE && imp.name === MEMORY_NAME && imp.kind === 'memory';
+        const isCapability =
+            imp.module === WASM_HOST_MODULE && allowed.has(imp.name) && imp.kind === 'function';
+        if (!isMemory && !isCapability) {
+            const list = [`${MEMORY_MODULE}.${MEMORY_NAME}`, ...allowed].join(', ');
+            return `it imports ${name} (${imp.kind}); a module may import only ${list}`;
+        }
+        if (seen.has(name)) return `it imports ${name} twice`;
+        seen.add(name);
+    }
+    const layout = memoryLayout(bytes);
+    if (layout.defines)
+        return 'it defines its own memory: import env.memory instead (link with --import-memory)';
+    if (layout.imported === 'unsupported') return 'its memory is shared or 64-bit';
+    if (layout.imported && layout.imported.minPages * WASM_PAGE_BYTES > maxMemoryBytes)
+        return `it starts with more memory than a module may have (${maxMemoryBytes} bytes)`;
+    return compiled;
+}
+
+const TIMED_CALL = new vm.Script('__gsRun()');
+const TIMEOUT_CODE = 'ERR_SCRIPT_EXECUTION_TIMEOUT';
+
+interface Instance {
+    exports: WebAssembly.Exports;
+    memory: WebAssembly.Memory | null;
+}
+
+/** One sandbox's modules, instantiated when first used and called within a time budget. */
+export class WasmInstances {
+    private readonly instances = new Map<string, Instance>();
+    /* the timed script's global object: createContext makes this object the context */
+    private readonly global: { __gsRun?: () => void } = {};
+    private readonly context = vm.createContext(this.global);
+    private stopped: string | null = null;
+    private readonly allowed: ReadonlySet<string>;
+
+    constructor(
+        private readonly setup: WasmSetup,
+        /** called once when a module overran its budget and was stopped */
+        private readonly onStopped: (reason: string) => void,
+    ) {
+        this.allowed = wasmImportNames(setup.functions);
+    }
+
+    /** Calls export `fn` of `file` with numbers; its number result (undefined for none). */
+    call(file: string, fn: string, args: readonly number[], ms: number): number | undefined {
+        return this.timed(ms, `${file} ${fn}`, () => {
+            const { exports } = this.instance(file);
+            const exported = exports[fn];
+            /* an exports object has no prototype, so only its own names are found */
+            if (typeof exported !== 'function')
+                throw new Error(`${file} exports no function ${fn}`);
+            return numberResult(file, fn, Reflect.apply(exported, undefined, args));
+        });
+    }
+
+    /** A copy of `length` bytes of `file`'s memory from `ptr`. */
+    read(file: string, ptr: number, length: number, ms: number): Uint8Array {
+        /* the copy lands in the interpreter's heap outside its memory limit, like an input read */
+        if (length > this.setup.maxReadBytes)
+            throw new Error(`a WebAssembly read of ${length} bytes is over the limit`);
+        return this.timed(ms, file, () => this.range(file, ptr, length).slice());
+    }
+
+    write(file: string, ptr: number, bytes: Uint8Array, ms: number): void {
+        this.timed(ms, file, () => this.range(file, ptr, bytes.length).set(bytes));
+    }
+
+    memoryBytes(file: string, ms: number): number {
+        return this.timed(ms, file, () => this.memoryOf(file).buffer.byteLength);
+    }
+
+    private memoryOf(file: string): WebAssembly.Memory {
+        const { memory } = this.instance(file);
+        if (!memory) throw new Error(`${file} has no memory (it imports no env.memory)`);
+        return memory;
+    }
+
+    private range(file: string, ptr: number, length: number): Uint8Array {
+        const memory = new Uint8Array(this.memoryOf(file).buffer);
+        if (!Number.isInteger(ptr) || !Number.isInteger(length) || ptr < 0 || length < 0)
+            throw new Error('a memory range needs a whole-number pointer and length');
+        if (ptr + length > memory.length)
+            throw new Error(`a range past the end of ${file}'s memory`);
+        return memory.subarray(ptr, ptr + length);
+    }
+
+    private instance(file: string): Instance {
+        const existing = this.instances.get(file);
+        if (existing) return existing;
+        const found = this.setup.modules.find(m => m.file === file);
+        if (!found) throw new Error(`the plugin bundles no WebAssembly module ${file}`);
+        const { maxMemoryBytes } = this.setup;
+        const compiled = checkedModule(found.bytes, this.allowed, maxMemoryBytes);
+        if (typeof compiled === 'string') throw new Error(`${file}: ${compiled}`);
+        const limits = memoryLayout(found.bytes).imported;
+        if (limits === 'unsupported') throw new Error(`${file}: its memory is shared or 64-bit`);
+        const capPages = Math.floor(maxMemoryBytes / WASM_PAGE_BYTES);
+        const memory = limits
+            ? new WebAssembly.Memory({
+                  initial: limits.minPages,
+                  maximum: Math.min(capPages, limits.maxPages ?? capPages),
+              })
+            : null;
+        const view = () => {
+            if (!memory) throw new Error(`${file} has no memory (it imports no env.memory)`);
+            return new Uint8Array(memory.buffer);
+        };
+        const imports: WebAssembly.Imports = {
+            [MEMORY_MODULE]: memory ? { [MEMORY_NAME]: memory } : {},
+            [WASM_HOST_MODULE]: this.setup.functions(view),
+        };
+        const instance = new WebAssembly.Instance(compiled, imports);
+        const made = { exports: instance.exports, memory };
+        this.instances.set(file, made);
+        return made;
+    }
+
+    /* `run` with a watchdog: past `ms` V8 is stopped wherever it is, even inside a loop with no
+     * calls in it, and the error comes back here */
+    private timed<T>(ms: number, what: string, run: () => T): T {
+        if (this.stopped) throw new Error(`WebAssembly is switched off: ${this.stopped}`);
+        const timeout = Math.ceil(ms);
+        if (timeout < 1) throw new Error(`no time left in the budget for ${what}`);
+        const results: Array<{ value: T }> = [];
+        this.global.__gsRun = () => {
+            results.push({ value: run() });
+        };
+        try {
+            TIMED_CALL.runInContext(this.context, { timeout });
+        } catch (e) {
+            /* Node marks its watchdog's error by this code (checked by shape: the error can come
+             * from another realm) */
+            if (typeof e === 'object' && e !== null && 'code' in e && e.code === TIMEOUT_CODE) {
+                this.stopped = `${what} ran past its ${timeout} ms budget and was stopped`;
+                this.instances.clear();
+                this.onStopped(this.stopped);
+                throw new Error(this.stopped);
+            }
+            throw e;
+        } finally {
+            this.global.__gsRun = undefined;
+        }
+        const [result] = results;
+        if (!result) throw new Error(`${what} returned nothing`);
+        return result.value;
+    }
+}
+
+function numberResult(file: string, fn: string, value: unknown): number | undefined {
+    if (typeof value === 'number' || value === undefined) return value;
+    if (typeof value === 'bigint' && Number.isSafeInteger(Number(value))) return Number(value);
+    throw new Error(`${file} ${fn} returned something other than a number`);
+}

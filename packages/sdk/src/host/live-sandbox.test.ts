@@ -3,6 +3,7 @@ import type { GameMemory } from '../plugin/index.js';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { addModule, paletteModule } from './testing/wasm-modules.js';
 
 /*
  * The sandbox host against hand-written guest scripts: the protocol, what a plugin can't reach,
@@ -87,6 +88,26 @@ describe('PluginSandbox', () => {
         expect(got?.locationId).toBe('0,1|4660|4194304|2');
         const [source] = sandbox.module(sandbox.describe()).sources;
         expect(source?.supportedBuildIds.get('abc')).toEqual({ region: 'any' });
+    });
+
+    /* live code may bundle WebAssembly too, with no capability imports: memory reads stay with
+     * the QuickJS code */
+    it('calls its WebAssembly, and refuses a module that imports an asset capability', () => {
+        const run = (bytes: Uint8Array<ArrayBuffer>) => {
+            const lines: string[] = [];
+            const code = guest(stateWith('__gsWasm.call("m.wasm", "add", 40, 2)'));
+            const wasm = [{ file: 'm.wasm', bytes }];
+            const sandbox = new PluginSandbox(quickJs, code, 'demo', {
+                log: l => lines.push(l),
+                wasm,
+            });
+            const [source] = sandbox.module(sandbox.describe()).sources;
+            return { state: source?.createSession(memory())?.poll(), lines };
+        };
+        expect(run(addModule()).state?.locationId).toBe('42');
+        const refused = run(paletteModule({ min: 1 }));
+        expect(refused.state).toBeNull();
+        expect(refused.lines.join('\n')).toMatch(/m\.wasm: it imports gameslate\.input_read/);
     });
 
     it.each([

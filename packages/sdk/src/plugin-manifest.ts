@@ -130,6 +130,21 @@ const CodeFile = z.object({
     sha256: Sha256,
 });
 
+/** How many WebAssembly modules one plugin may bundle (each gets its own capped memory). */
+export const MAX_WASM_MODULES = 4;
+
+/**
+ * A WebAssembly module the plugin bundles ("Closing the sandbox" item 3): its code calls the
+ * module's exports through `wasmModule(file)` and the core runs it with no imports but the
+ * sandbox's allow-list (src/host/wasm-host.ts).
+ */
+export const WasmFileSchema = z
+    .object({
+        file: FileName.regex(/\.wasm$/, 'a WebAssembly module is a .wasm file'),
+        sha256: Sha256,
+    })
+    .strict();
+
 /** major.minor.patch, the only form `compareVersions` orders. */
 export const PluginVersionSchema = z
     .string()
@@ -155,6 +170,15 @@ export const PluginManifestSchema = z
         code: CodeFile,
         /** asset extractors, run in the core's sandbox by extraction jobs */
         assets: CodeFile.optional(),
+        /** WebAssembly modules the live and asset code may call, pinned like the code files */
+        wasm: z
+            .array(WasmFileSchema)
+            .max(MAX_WASM_MODULES)
+            .refine(
+                ws => new Set(ws.map(w => w.file)).size === ws.length,
+                'each WebAssembly file is listed once',
+            )
+            .optional(),
         games: z
             .array(
                 z

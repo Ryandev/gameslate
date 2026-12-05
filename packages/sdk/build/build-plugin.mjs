@@ -1,3 +1,4 @@
+/* global WebAssembly */
 import * as esbuild from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -13,6 +14,10 @@ export { zipEntries } from './zip.mjs';
  * core loads, with a manifest carrying each code file's hash:
  *   live.js      live.ts's default export behind `exposeToHost`, for the core's QuickJS sandbox
  *   assets.js    assets.ts's default export behind `exposeAssetsToHost`, for extraction jobs
+ *   *.wasm       the plugin's WebAssembly modules, copied from its `wasm/` folder (built there by
+ *                the plugin repo's own toolchain) and listed in the manifest's `wasm` with their
+ *                hashes; the code calls them through `wasmModule('<file>.wasm')`. An invalid
+ *                module fails the build; the core checks its imports when it loads the plugin.
  *   THIRD_PARTY_LICENSES.txt  the licence of every npm package the code files bundle (one
  *                without a licence file fails the build), and THIRD_PARTY_NOTICES.md copied from
  *                the plugin's repository (beside its plugin folder) when it has one
@@ -33,6 +38,12 @@ const LIVE_FILE = 'live.js';
 const ASSETS_FILE = 'assets.js';
 const LICENCES_FILE = 'THIRD_PARTY_LICENSES.txt';
 const NOTICES_FILE = 'THIRD_PARTY_NOTICES.md';
+const WASM_DIR = 'wasm';
+/* the loader's limits (MAX_WASM_MODULES in src/plugin-manifest.ts, WASM_MAX_MODULE_BYTES in
+ * src/host/wasm-host.ts; wasm-plugin.test.ts checks they agree), so a build the core would
+ * refuse fails here */
+export const MAX_WASM_MODULES = 4;
+export const MAX_WASM_BYTES = 8 * 1024 * 1024;
 
 /*
  * Resolves bare imports (`@gameslate/sdk`, `earcut`) the way Node does, from the importing file's
@@ -90,6 +101,38 @@ async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
     return inputsOf(srcDir, result);
 }
 
+/* Copies the plugin's prebuilt WebAssembly modules into the build; their manifest entries. The
+ * folder holds built modules only, so a misnamed one fails here rather than when code calls it. */
+function copyWasm(srcDir, outDir, manifest) {
+    const dir = path.join(srcDir, WASM_DIR);
+    if (!fs.existsSync(dir)) {
+        if (manifest.wasm)
+            throw new Error(
+                `manifest.json lists wasm, but there is no ${WASM_DIR}/ folder to build it from`,
+            );
+        return [];
+    }
+    const files = fs.readdirSync(dir).sort();
+    const stray = files.find(f => !/^[A-Za-z0-9_][A-Za-z0-9_.-]*\.wasm$/.test(f));
+    if (stray)
+        throw new Error(
+            `${WASM_DIR}/${stray}: the folder holds only built modules, named like palette.wasm`,
+        );
+    if (files.length > MAX_WASM_MODULES)
+        throw new Error(
+            `${WASM_DIR}/ holds ${files.length} modules; a plugin may bundle ${MAX_WASM_MODULES}`,
+        );
+    return files.map(file => {
+        const bytes = fs.readFileSync(path.join(dir, file));
+        if (bytes.length > MAX_WASM_BYTES)
+            throw new Error(`${WASM_DIR}/${file} is over ${MAX_WASM_BYTES} bytes`);
+        if (!WebAssembly.validate(bytes))
+            throw new Error(`${WASM_DIR}/${file} is not a valid WebAssembly module`);
+        fs.writeFileSync(path.join(outDir, file), bytes);
+        return { file, sha256: createHash('sha256').update(bytes).digest('hex') };
+    });
+}
+
 /**
  * Builds `srcDir` into `outDir` (replaced). `testedWith`: the core versions it was tested with.
  * `alias`: esbuild aliases for the sandbox builds (a monorepo pointing at sources). Returns the
@@ -113,6 +156,9 @@ export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, rele
         alias,
     });
     const built = { ...manifest, testedWith, code: { file: LIVE_FILE, sha256: hashOf(live) } };
+    const wasm = copyWasm(srcDir, outDir, manifest);
+    if (wasm.length) built.wasm = wasm;
+    else delete built.wasm;
     if (fs.existsSync(path.join(srcDir, 'assets.ts'))) {
         const out = path.join(outDir, ASSETS_FILE);
         bundled.push(

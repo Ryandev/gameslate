@@ -10,11 +10,14 @@ import {
     type SandboxInputFile,
 } from '../index.js';
 import { QuickJsGuest, type HostFunction } from './quickjs-guest.js';
+import type { WasmFile, WasmHostFunctions } from './wasm-host.js';
 
 /*
  * A plugin's asset code in its own QuickJS runtime, for one extraction run. Its capabilities:
  * ranged reads of the files the core opened for this run, and handing back output bytes. No
- * paths, no writes: the job's writer validates and stores what comes back.
+ * paths, no writes: the job's writer validates and stores what comes back. Its WebAssembly
+ * modules get one capability, `gameslate.input_read`, which reads an input range straight into
+ * the module's memory.
  */
 
 export const ASSET_LIMITS = {
@@ -32,7 +35,28 @@ export const ASSET_LIMITS = {
     maxReadBytes: 64 * 1024 * 1024,
     /** all output bytes of one asset */
     maxOutputBytes: 256 * 1024 * 1024,
+    /** each WebAssembly module's memory, beside the interpreter's */
+    wasmMemoryBytes: 1024 * 1024 * 1024,
 } as const;
+
+/** What asset code's WebAssembly may import from `gameslate`: an input range read into its
+ * memory, `input_read(handle: i32, offset: i64, length: i32, ptr: i32)`. */
+export function assetWasmFunctions(inputs: InputSet): WasmHostFunctions {
+    return memory => ({
+        input_read: (handle: unknown, offset: unknown, length: unknown, ptr: unknown) => {
+            if (typeof handle !== 'number' || typeof length !== 'number' || typeof ptr !== 'number')
+                throw new Error('input_read takes (i32 handle, i64 offset, i32 length, i32 ptr)');
+            if (typeof offset !== 'bigint' && typeof offset !== 'number')
+                throw new Error('input_read takes (i32 handle, i64 offset, i32 length, i32 ptr)');
+            const view = memory();
+            const at = ptr >>> 0;
+            const count = length >>> 0;
+            if (at + count > view.length)
+                throw new Error("input_read past the end of the module's memory");
+            inputs.readInto(handle, Number(offset), view.subarray(at, at + count));
+        },
+    });
+}
 
 /** The player's files for one run, opened by the core and read by range. */
 /** An input's name as the plugin sees it: relative to the folder the player picked (`mods/x.o2r`),
@@ -74,6 +98,19 @@ export class InputSet {
     }
 
     read(handle: number, offset: number, length: number): Uint8Array {
+        this.checkedFile(handle, offset, length);
+        const out = new Uint8Array(length);
+        this.readInto(handle, offset, out);
+        return out;
+    }
+
+    /** Reads `target.length` bytes from `offset` into `target` (a WebAssembly module's memory). */
+    readInto(handle: number, offset: number, target: Uint8Array): void {
+        const file = this.checkedFile(handle, offset, target.length);
+        fs.readSync(file.fd, target, 0, target.length, offset);
+    }
+
+    private checkedFile(handle: number, offset: number, length: number) {
         const file = this.files[handle - 1];
         if (!file) throw new Error('no such input');
         if (!Number.isInteger(offset) || !Number.isInteger(length) || offset < 0 || length < 0) {
@@ -83,9 +120,7 @@ export class InputSet {
             throw new Error(`an input read of ${length} bytes is over the limit`);
         }
         if (offset + length > file.size) throw new Error(`a read past the end of ${file.name}`);
-        const out = new Uint8Array(length);
-        fs.readSync(file.fd, out, 0, length, offset);
-        return out;
+        return file;
     }
 
     close(): void {
@@ -110,9 +145,16 @@ export class AssetSandbox {
 
     constructor(
         quickJs: QuickJSWASMModule,
-        opts: { name: string; code: string; inputs: InputSet; log: (line: string) => void },
+        opts: {
+            name: string;
+            code: string;
+            inputs: InputSet;
+            log: (line: string) => void;
+            /** the plugin's WebAssembly modules, checked against its manifest */
+            wasm?: readonly WasmFile[];
+        },
     ) {
-        const { name, code, log } = opts;
+        const { name, code, log, wasm = [] } = opts;
         this.name = name;
         this.inputs = opts.inputs;
         this.guest = new QuickJsGuest(quickJs, {
@@ -122,6 +164,12 @@ export class AssetSandbox {
             limits: ASSET_LIMITS,
             apiGlobal: '__gsAssets',
             host: { __gsAssetsHost: this.capabilities() },
+            wasm: {
+                modules: wasm,
+                functions: assetWasmFunctions(opts.inputs),
+                maxMemoryBytes: ASSET_LIMITS.wasmMemoryBytes,
+                maxReadBytes: ASSET_LIMITS.maxReadBytes,
+            },
             log,
         });
     }

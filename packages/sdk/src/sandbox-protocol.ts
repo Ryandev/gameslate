@@ -106,3 +106,16 @@ export interface SandboxAssetsHostApi {
     /** hands the core a block of output bytes; the index outputs refer to it by */
     emitBinary(data: ArrayBuffer): number;
 }
+
+/** The core's bridge to the plugin's own WebAssembly modules, on `globalThis.__gsWasm` (in both
+ * sandboxes, when the manifest lists modules). Modules are named by their file name. */
+export interface SandboxWasmHostApi {
+    /** calls an export with numbers; its number result, or undefined for none */
+    call(file: string, fn: string, ...args: number[]): number | undefined;
+    /** a copy of `length` bytes of the module's memory from `ptr` */
+    read(file: string, ptr: number, length: number): ArrayBuffer;
+    /** copies `data` into the module's memory at `ptr` */
+    write(file: string, ptr: number, data: ArrayBuffer): void;
+    /** the module's memory size now, in bytes */
+    memoryBytes(file: string): number;
+}

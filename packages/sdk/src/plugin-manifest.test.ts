@@ -113,6 +113,28 @@ describe('the manifest', () => {
     });
 });
 
+/* "Closing the sandbox" item 3: modules pinned like code, a bounded number of capped memories */
+describe("the manifest's WebAssembly", () => {
+    const wasm = (file: string) => ({ file, sha256: sha });
+
+    it('takes modules pinned by sha256', () => {
+        expect(PluginManifestSchema.parse(manifest({ wasm: [wasm('a.wasm')] })).wasm).toEqual([
+            wasm('a.wasm'),
+        ]);
+    });
+
+    it.each([
+        ['a file that is not .wasm', [wasm('a.js')], /\.wasm file/],
+        ['a path', [wasm('../a.wasm')], /plain file name/],
+        ['a file listed twice', [wasm('a.wasm'), wasm('a.wasm')], /listed once/],
+        ['more than four', ['a', 'b', 'c', 'd', 'e'].map(f => wasm(`${f}.wasm`)), /at most 4/],
+        ['a loose field', [{ ...wasm('a.wasm'), imports: [] }], /Unrecognized key/],
+        ['a bad hash', [{ file: 'a.wasm', sha256: 'ABC' }], /sha256/],
+    ])('refuses %s', (_, list, problem) => {
+        expect(issues(manifest({ wasm: list })).join()).toMatch(problem);
+    });
+});
+
 describe('downloadUrlProblem', () => {
     it('accepts an exact https URL', () => {
         expect(

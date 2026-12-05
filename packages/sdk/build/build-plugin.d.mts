@@ -25,3 +25,7 @@ export function buildPlugin(options: BuildPluginOptions): Promise<BuiltManifest>
 export function zipEntries(
     entries: Array<{ name: string; data: Uint8Array; mode?: number }>,
 ): Buffer;
+
+/** The loader's limits on a plugin's WebAssembly, checked at build time too. */
+export const MAX_WASM_MODULES: number;
+export const MAX_WASM_BYTES: number;
