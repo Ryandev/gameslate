@@ -78,6 +78,55 @@ describe('pluginPermissions', () => {
     });
 });
 
+/* "Closing the sandbox" item 4: the permission names what is read, and other match data asks again */
+describe('memory permissions', () => {
+    const withBuilds = (builds: Array<{ id: string; name: string }>) =>
+        pluginPermissions(manifest({ games: [{ id: 'a', title: 'Game A', builds }] })).filter(p =>
+            p.key.startsWith('memory:'),
+        );
+    const pal = { id: '0925a5f6c1d2e3f4', name: 'pd.pal.x86_64' };
+
+    it('names each build by its executable or ROM, and says it must be launched through GameSlate', () => {
+        expect(withBuilds([pal, { id: 'CZLE.2', name: 'THE LEGEND OF ZELDA' }])).toEqual([
+            {
+                key: 'memory:a:0925a5f6c1d2e3f4#pd.pal.x86_64',
+                label: 'Read the memory of pd.pal.x86_64 (Game A, build 0925a5f6…), when you launch it through GameSlate',
+            },
+            {
+                key: 'memory:a:CZLE.2#THE LEGEND OF ZELDA',
+                label: 'Read the memory of THE LEGEND OF ZELDA (Game A, build CZLE.2), when you launch it through GameSlate',
+            },
+        ]);
+    });
+
+    it('names only the game for a manifest from before builds were declared', () => {
+        expect(pluginPermissions(manifest())[0]).toEqual({
+            key: 'memory:a',
+            label: "Read Game A's memory while it runs, when you launch it through GameSlate",
+        });
+    });
+
+    it.each([
+        ['another build id', [{ ...pal, id: 'ffffffffffffffff' }]],
+        ['another name for the same build', [{ ...pal, name: 'firefox' }]],
+        ['an extra build', [pal, { id: 'CZLE.2', name: 'ZELDA' }]],
+    ])('asks again for %s', (_, next) => {
+        expect(addedPermissions(withBuilds([pal]), withBuilds(next))).toHaveLength(1);
+    });
+
+    it('asks nothing for the same builds, or fewer', () => {
+        expect(addedPermissions(withBuilds([pal]), withBuilds([pal]))).toEqual([]);
+        expect(addedPermissions(withBuilds([pal]), withBuilds([]))).toEqual([]);
+    });
+
+    it('asks once when a plugin first declares its builds', () => {
+        const before = pluginPermissions(manifest());
+        expect(addedPermissions(before, withBuilds([pal])).map(p => p.key)).toEqual([
+            'memory:a:0925a5f6c1d2e3f4#pd.pal.x86_64',
+        ]);
+    });
+});
+
 describe('addedPermissions', () => {
     const before = pluginPermissions(manifest());
     it('is empty for the same or fewer permissions', () => {

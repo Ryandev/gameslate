@@ -66,7 +66,8 @@ export interface GamePlugin {
     readonly executableHints: readonly string[];
     /**
      * Stats a launch wrapper from an older bundle may not send. While any is missing, the daemon
-     * fills them (and flags) from its own direct read of the game, without a relaunch.
+     * fills them (and flags) from its own direct read of the game, without a relaunch, provided
+     * the wrapper introduced itself (cores after 2.3.0; older wrappers send no `bridge:hello`).
      */
     readonly wrapperMayOmitStats?: readonly string[];
     /**

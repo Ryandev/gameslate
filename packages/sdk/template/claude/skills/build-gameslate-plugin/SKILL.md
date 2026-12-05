@@ -97,12 +97,33 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 ## 4. Memory addresses, verified
 
 **Pin the build.** List the exact builds you verified in the source's `supportedBuildIds` (a
-`Map` from build id to `{ region }` on the `GamePlugin` in `live.ts`, not in the manifest):
+`Map` from build id to `{ region }` on the `GamePlugin` in `live.ts`):
 
 - ELF or PE build id for PC games;
 - `CODE.version` from the ROM header for N64 (e.g. `CZLE.2`).
 
 An unknown build means refuse to attach, never "try the nearest offsets".
+
+**Declare the same builds in the manifest** (sdk 0.3.21), each with what the player knows it as,
+the executable's file name or the ROM's title:
+
+```json
+"games": [{ "id": "perfect-dark", "title": "Perfect Dark",
+            "builds": [{ "id": "0925a5f6…", "name": "pd.pal.x86_64" }] }]
+```
+
+Each build is a permission ("Read the memory of pd.pal.x86_64 (Perfect Dark, build 0925a5f6…),
+when you launch it through GameSlate"), keyed by id and name: adding a build or renaming one makes
+every player confirm the update. The core (and `validate`) refuses live code that matches a build
+the manifest doesn't list. A manifest without `builds` still loads, with a permission naming only
+the game; declare them anyway, since that leniency is for releases built before 0.3.21.
+
+**Memory is read only from games launched through GameSlate.** The core reads a process only
+when it descends from a `gameslate run --` launch wrapper that is connected to the daemon
+(Steam launch options `~/.local/bin/gameslate run -- %command%`, or `n64-gameslate` for
+ChimeraOS's N64 launcher). A game started any other way shows "Launch <game> through GameSlate
+to read it" in the app instead. Test live runs that way too: `gameslate-plugin verify` starts
+the emulator through the spec's `gameslate` wrapper by default.
 
 **Open-source ports.** Compile a probe against the game's headers: print `sizeof` of a big struct
 (it must equal what the shipped build uses) and the `offsetof` of each field. Put each value in
@@ -515,11 +536,12 @@ plugin exactly as the core will before running it. Then bump `version` in `packa
 plugin's games and permissions, then downloads the zip, refuses it unless its sha256 matches, checks
 the zip's own manifest is the published one, and unpacks it. It re-reads that URL about hourly: a
 newer version that asks for **no new permissions** installs itself (once none of its games is
-running); one that asks for more (a new game's memory, a new folder) waits for the player to
-confirm. A manifest naming an `extract` module (code outside the sandbox, removed in sdk 0.3.19)
+running); one that asks for more (a new game's memory, a new or renamed build, a new folder)
+waits for the player to confirm. A manifest naming an `extract` module (code outside the sandbox, removed in sdk 0.3.19)
 fails the schema everywhere, presets included (docs/plugin-architecture.md, "Closing the
 sandbox"). So adding a game, a folder or a download in a release
-means every player is asked again: say why in the release notes. A plain zip URL works too
+means every player is asked again: say why in the release notes. So does a new build in
+`builds`, or a changed build id or name. A plain zip URL works too
 (validated the same way, its `.zip.sha256` used when present), but gets no updates.
 
 GameSlate also builds a few plugins in as presets, from `plugins.lock.json` (the release URL and the

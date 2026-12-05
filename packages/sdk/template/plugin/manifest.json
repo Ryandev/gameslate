@@ -3,5 +3,11 @@
   "name": "{{name}}",
   "version": "0.1.0",
   "sdkApi": 0,
-  "games": [{ "id": "{{id}}-game", "title": "{{name}}" }]
+  "games": [
+    {
+      "id": "{{id}}-game",
+      "title": "{{name}}",
+      "builds": [{ "id": "0000000000000000000000000000000000000000", "name": "{{id}}" }]
+    }
+  ]
 }

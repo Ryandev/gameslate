@@ -1,16 +1,10 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { descendantPids, parentPidFromStat } from './launch-wrapper.js';
-
-describe('parentPidFromStat', () => {
-    it.each([
-        ['1234 (wine64) S 1200 1234 1234 0', 1200],
-        ['77 (Game (Proton) x) R 5 77', 5],
-        ['broken', null],
-        ['9 (x) S notanumber', null],
-    ])('%j → %j', (stat, ppid) => {
-        expect(parentPidFromStat(stat)).toBe(ppid);
-    });
-});
+import { LaunchWrapperIpc } from './ipc-server.js';
+import { readProcStat } from './launch-descent.js';
+import { descendantPids, runLaunchWrapper } from './launch-wrapper.js';
 
 describe('descendantPids', () => {
     it('walks the whole tree breadth first (Proton: steam → reaper → wine → game)', () => {
@@ -22,5 +16,49 @@ describe('descendantPids', () => {
         ]);
         expect(descendantPids(1, children)).toEqual([2, 3, 4, 5]);
         expect(descendantPids(5, children)).toEqual([]);
+    });
+});
+
+/* "Closing the sandbox" item 4: the daemon reads only a connected wrapper's descendants, so the
+ * wrapper introduces itself on every connection, including after the daemon restarts. */
+describe('runLaunchWrapper', () => {
+    const until = async (what: string, check: () => boolean) => {
+        for (let i = 0; i < 250 && !check(); i++) await new Promise(r => setTimeout(r, 20));
+        if (!check()) throw new Error(`timed out waiting for ${what}`);
+    };
+    /* the wrapped `sleep`: this process's child running it */
+    const sleepChild = () =>
+        fs
+            .readdirSync(`/proc/${process.pid}/task`)
+            .flatMap(t =>
+                fs.readFileSync(`/proc/${process.pid}/task/${t}/children`, 'utf8').split(' '),
+            )
+            .filter(pid => pid.trim() !== '')
+            .map(Number)
+            .find(pid => fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').startsWith('sleep\0'));
+
+    it('introduces itself to the daemon, and again after the daemon restarts', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsrun-'));
+        const sock = path.join(dir, 's');
+        const handlers = { onMessage: () => {}, onGameGone: () => {} };
+        const me = { pid: process.pid, startTime: readProcStat(process.pid)?.startTime };
+        let ipc = new LaunchWrapperIpc(sock, handlers);
+        await ipc.start();
+        const run = runLaunchWrapper(['sleep', '60'], sock, []);
+        try {
+            await until('the hello', () => ipc.wrappers().length > 0);
+            expect(ipc.wrappers()).toEqual([me]);
+            await ipc.stop();
+            ipc = new LaunchWrapperIpc(sock, handlers);
+            await ipc.start();
+            /* no game found, so nothing to send: it reconnects by itself */
+            await until('the hello after a restart', () => ipc.wrappers().length > 0);
+            expect(ipc.wrappers()).toEqual([me]);
+        } finally {
+            process.kill(sleepChild() ?? 0, 'SIGTERM');
+            await run;
+            await ipc.stop();
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 });

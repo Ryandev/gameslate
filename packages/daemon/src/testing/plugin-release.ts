@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { SDK_API, type PluginManifest } from '@gameslate/sdk';
+import { SDK_API, type GameBuild, type PluginManifest } from '@gameslate/sdk';
 import { zipEntries } from '../../../sdk/build/zip.mjs';
 
 /*
@@ -18,6 +18,8 @@ export interface ReleaseOptions {
     /** with an older contract's `extract` module (code outside the sandbox), which no manifest
      * may name any more */
     extract?: boolean;
+    /** the builds each game declares it reads ({ id, name }) */
+    builds?: GameBuild[];
 }
 
 export interface Release {
@@ -49,6 +51,7 @@ export function makeRelease(opts: ReleaseOptions = {}): Release {
             title: `Game ${g}`,
             inputs: opts.folders ? [{ label: 'Files', folders: opts.folders }] : [],
             downloads: [],
+            ...(opts.builds ? { builds: opts.builds } : {}),
         })),
     };
     const unknownKeys = opts.extract

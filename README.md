@@ -44,7 +44,9 @@ You need a Linux PC (x86-64), and the phone on the same network.
 
 1. Download `gameslate-<version>.tar.gz` from the
    [releases](https://github.com/Ryandev/gameslate/releases), check it against the `.sha256`
-   beside it, and unpack its contents into `~/.local/share/gameslate`.
+   beside it, and unpack it into `~/.local/share/gameslate` (the archive holds a
+   `gameslate-<version>/` folder, which `--strip-components=1` drops):
+   `mkdir -p ~/.local/share/gameslate && tar xzf gameslate-<version>.tar.gz --strip-components=1 -C ~/.local/share/gameslate`.
 2. Unpack Node.js 22 or newer ([nodejs.org](https://nodejs.org/en/download), the Linux x64
    binary) into `~/.local/share/gameslate/node`, so that `~/.local/share/gameslate/node/bin/node`
    exists. GameSlate brings its own Node because gaming distributions often have none.
@@ -56,10 +58,13 @@ You need a Linux PC (x86-64), and the phone on the same network.
    addresses; list any other name you reach it by in `GAMESLATE_ALLOWED_HOSTS` (comma separated).
    To start it at login, copy `gameslate.service` into `~/.config/systemd/user/` and run
    `systemctl --user enable --now gameslate`.
-5. Launch games through GameSlate, so it may read their memory: Linux lets only a game's parent
-   process do that. In Steam, set the game's launch options to
-   `~/.local/bin/gameslate run -- %command%`. For N64 games on ChimeraOS, `n64-gameslate` does the
-   same for the system's N64 launcher.
+5. Launch games through GameSlate: it reads the memory only of games started through its
+   launch wrapper, and adding the wrapper to a game is your consent to read that game (a plugin
+   can never reach another program, such as your browser). In Steam, set the game's launch
+   options to `~/.local/bin/gameslate run -- %command%`. For N64 games on ChimeraOS,
+   `n64-gameslate` does the same for the system's N64 launcher. A game GameSlate knows but you
+   started another way isn't read: the app says "Launch <game> through GameSlate to read it",
+   with that launch option.
 6. The release has the plugins in the table above built in. To add another, open the settings (the
    cog) on your phone, paste the plugin's manifest URL under "Add plugin" (for a GitHub release,
    `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), check the games and

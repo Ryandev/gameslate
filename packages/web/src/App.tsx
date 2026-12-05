@@ -17,6 +17,7 @@ import { StatusStrip } from './widgets/StatusStrip.js';
 import { VitalsStrip } from './widgets/VitalsStrip.js';
 import { vitalsFor } from './vitals.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
+import { UnreadGameBanner } from './UnreadGameBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 
 function SettingsModal({ m }: { m: AppModel }) {
@@ -375,12 +376,7 @@ export function App() {
                 />
             )}
 
-            {/* A game is running that GameSlate can't read: say so instead of showing nothing */}
-            {m.live.unsupportedGame && !m.live.isGameRunning ? (
-                <div className="unsupported-game" role="status">
-                    {m.live.unsupportedGame}
-                </div>
-            ) : null}
+            <UnreadGameBanner detail={m.live.unsupportedGame} gameRunning={m.live.isGameRunning} />
 
             {/* Pack status strip (e.g. MM's 3-day clock), computed by the pack */}
             {strip ? <StatusStrip view={strip} /> : null}

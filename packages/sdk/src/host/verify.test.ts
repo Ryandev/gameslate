@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '../types.js';
 import {
+    launchPrefixFor,
     expandEnv,
     readCoreRamCommand,
     runVerify,
@@ -329,5 +330,26 @@ describe('verify', () => {
             ),
         ).toEqual({ emulator: { command: ['/emu/gopher64', '/roms/mk64.z64'] }, n: 3 });
         expect(() => expandEnv({ a: '${MISSING}' }, env)).toThrow(/\$\{MISSING\}, which isn't set/);
+    });
+});
+
+/* "Closing the sandbox" item 4: a bare emulator is never read, so verify launches through GameSlate */
+describe('launchPrefixFor', () => {
+    it("runs the emulator through the spec's GameSlate by default", () => {
+        expect(launchPrefixFor([], '/home/user/gs/dist/gameslate.mjs', '/usr/bin/node')).toEqual([
+            '/usr/bin/node',
+            '/home/user/gs/dist/gameslate.mjs',
+            'run',
+            '--',
+        ]);
+    });
+    it("keeps the spec's own prefix", () => {
+        expect(launchPrefixFor(['wrap', '--'], '/home/user/gs.mjs', 'node')).toEqual([
+            'wrap',
+            '--',
+        ]);
+    });
+    it('refuses to start an emulator GameSlate could never read', () => {
+        expect(() => launchPrefixFor([], undefined, 'node')).toThrow(/launched through it/);
     });
 });

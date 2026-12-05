@@ -25,10 +25,11 @@ import {
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
 import { PlayerStore } from './player-store.js';
-import { LaunchWrapperIpc } from './ipc-server.js';
+import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
+import type { KnownWrapper } from './launch-descent.js';
 import { LlmProxy } from './llm-proxy.js';
 import { diffGameState } from './state-diff.js';
-import type { DaemonConfigFile, IpcMessageParsed } from './boundaries.js';
+import type { DaemonConfigFile } from './boundaries.js';
 import { DaemonConfigFileSchema, wsFrameText, reportHandlerError } from './boundaries.js';
 import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
 import { handleHostRoutes, hostNamesFor } from './host-names.js';
@@ -218,6 +219,15 @@ export class GameSlateDaemon {
 
     hasIpcBridge(): boolean {
         return this.ipc.hasBridge();
+    }
+
+    /** The launch wrappers connected now, whose descendants alone may be read. */
+    launchWrappers(): KnownWrapper[] {
+        return this.ipc.wrappers();
+    }
+
+    hasUnintroducedWrapper(): boolean {
+        return this.ipc.hasUnintroduced();
     }
 
     /** The cog's plugin switches and extraction jobs (/api/plugins, /api/jobs). */
@@ -1035,7 +1045,7 @@ export class GameSlateDaemon {
     }
 
     /** One launch-wrapper message (already validated by the IPC server). */
-    private handleIpcMessage(msg: IpcMessageParsed): void {
+    private handleIpcMessage(msg: WrapperMessage): void {
         if (msg.type === 'bridge:state') {
             const state = this.bridgeStateEnricher
                 ? this.bridgeStateEnricher(msg.gameId, msg.state)

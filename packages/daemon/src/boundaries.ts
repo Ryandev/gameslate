@@ -234,6 +234,8 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
     }),
     z.object({ type: z.literal('bridge:unsupported'), detail: z.string().min(1) }),
     z.object({ type: z.literal('bridge:stopped'), gameId: z.string().min(1) }),
+    /* a wrapper's first message on each connection: the daemon reads only its descendants */
+    z.object({ type: z.literal('bridge:hello'), pid: z.number().int().gt(1) }),
 ]);
 export type IpcMessage = z.input<typeof IpcMessageSchema>;
 export type IpcMessageParsed = z.output<typeof IpcMessageSchema>;

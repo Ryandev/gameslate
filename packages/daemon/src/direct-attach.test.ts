@@ -38,12 +38,13 @@ describe('DirectAttach.enrich', () => {
         /* an empty /proc: each scan is counted and costs nothing */
         const scans = vi.spyOn(fs, 'readdirSync').mockReturnValue([]);
         const daemon = {
+            activeGame: () => 'g',
+            hasUnintroducedWrapper: () => false,
             hasIpcBridge: () => true,
-            ingestGameState: () => {},
-            ingestGameStopped: () => {},
+            launchWrappers: () => [],
             reportUnsupported: () => {},
         };
-        const direct = new DirectAttach(daemon, [plugin], () => {});
+        const direct = new DirectAttach(daemon, [plugin], { titleOf: () => 'G', log: () => {} });
         const procScans = () => scans.mock.calls.filter(([p]) => p === '/proc').length;
         /* ten minutes of wrapper messages, five a second */
         for (let i = 0; i < 10 * 60 * 5; i++) {

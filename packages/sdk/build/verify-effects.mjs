@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import dgram from 'node:dgram';
 import fs from 'node:fs';
 import path from 'node:path';
-import { firstBusyUdpPort, RETROARCH_UDP_PORTS } from '../lib/host/index.js';
+import { firstBusyUdpPort, launchPrefixFor, RETROARCH_UDP_PORTS } from '../lib/host/index.js';
 
 /*
  * The real effects of `gameslate-plugin verify` (src/host/verify.ts has the steps and their
@@ -57,9 +57,8 @@ function started(child, stop) {
     });
 }
 
-/* The emulator's own pid: the child, or the launch wrapper's child when there's a prefix. */
-function emulatorPid(child, wrapped) {
-    if (!wrapped) return child.pid;
+/* The emulator's own pid: the launch wrapper's child. */
+function emulatorPid(child) {
     const children = `/proc/${child.pid}/task/${child.pid}/children`;
     const pid = Number(fs.readFileSync(children, 'utf8').trim().split(/\s+/)[0]);
     if (!pid) throw new Error('the launch wrapper started no emulator');
@@ -68,12 +67,16 @@ function emulatorPid(child, wrapped) {
 
 async function launchEmulator(spec, at, log) {
     const { command, launchPrefix } = spec.emulator;
-    const [first, ...rest] = [...launchPrefix, ...command];
+    const prefix = launchPrefixFor(launchPrefix, gameslatePath(spec, at), process.execPath);
+    const [first, ...rest] = [...prefix, ...command];
     const child = spawn(first, rest, { stdio: 'ignore', cwd: at('.') });
     log(`started ${path.basename(command[0])} (pid ${child.pid})`);
     await started(child, null);
-    return { pid: emulatorPid(child, launchPrefix.length > 0), stop: () => child.kill('SIGTERM') };
+    return { pid: emulatorPid(child), stop: () => child.kill('SIGTERM') };
 }
+
+/* the spec's dist/gameslate.mjs, resolved beside the spec */
+const gameslatePath = (spec, at) => (spec.gameslate ? at(spec.gameslate) : undefined);
 
 /* a `gameslate drive` command; a frame's file goes beside the spec */
 function drive(spec, at, args) {
@@ -98,7 +101,8 @@ function launchRetroArch(spec, at, log) {
     if (!ra) return Promise.resolve({ stop: () => undefined });
     const args = ['-L', at(ra.core), at(ra.rom), '-e', String(ra.stateSlot)];
     if (ra.config) args.push('--appendconfig', at(ra.config));
-    const [first, ...rest] = [...ra.launchPrefix, at(ra.binary), ...args];
+    const prefix = launchPrefixFor(ra.launchPrefix, gameslatePath(spec, at), process.execPath);
+    const [first, ...rest] = [...prefix, at(ra.binary), ...args];
     const child = spawn(first, rest, { stdio: 'ignore' });
     log(`started RetroArch (pid ${child.pid}) on state slot ${ra.stateSlot}`);
     return new Promise((resolve, reject) => {

@@ -33,7 +33,8 @@ const source: GamePlugin = {
     gameId: GAME_ID,
     stateSchemaVersion: 2,
     capabilities: ['stats'],
-    /* the exact builds these reads were verified against (ELF/PE build id → label) */
+    /* the exact builds these reads were verified against (ELF/PE build id → label); each is
+     * also in the manifest's `builds`, with the executable's name, or the core refuses it */
     supportedBuildIds: new Map([
         ['0000000000000000000000000000000000000000', { region: 'example' }],
     ]),

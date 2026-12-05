@@ -109,6 +109,23 @@ function resolveGame(plugins: LoadedPlugins, name: string) {
 
 type ExtractGame = NonNullable<ReturnType<typeof resolveGame>>;
 
+/** The daemon's look at running games; `control` is read only once the daemon runs. */
+function newDirectAttach(daemon: GameSlateDaemon, control: () => PluginControl): DirectAttach {
+    return new DirectAttach(daemon, [], {
+        titleOf: gameId => gameTitle(control().manifests(), gameId),
+        log: line => console.log(line),
+    });
+}
+
+/* Sources only cover games their manifest lists (the loader refuses others), so a miss is a bug. */
+function gameTitle(plugins: LoadedPlugins['plugins'], gameId: string): string {
+    for (const { manifest } of plugins) {
+        const game = manifest.games.find(g => g.id === gameId);
+        if (game) return game.title;
+    }
+    throw new Error(`no loaded plugin lists the game ${gameId}`);
+}
+
 /* The job's inputs: the files or folder given, else the folder the plugin offers; or why not. */
 function extractInputs(
     game: ExtractGame,
@@ -308,7 +325,7 @@ async function main() {
         `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
     );
 
-    const direct: DirectAttach = new DirectAttach(daemon, [], line => console.log(line));
+    const direct: DirectAttach = newDirectAttach(daemon, () => control);
     const install = await pluginInstaller(paths, daemon, () => control);
     const control = pluginControl(paths, plugins, {
         onLiveSources: sources => direct.setPlugins(sources),
@@ -318,8 +335,8 @@ async function main() {
     direct.setPlugins(control.liveSources());
     const updateTimers = scheduleUpdates(install.installer);
     daemon.setPluginControl(control);
-    /* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and nothing reads a game directly
-     * (demo runs mustn't touch the machine's real games, such as an emulator left open) */
+    /* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
+     * stats nor reports games running outside one (demo runs mustn't touch the machine's games) */
     const directAttach = process.env.GAMESLATE_DIRECT_ATTACH !== '0';
     if (directAttach) {
         daemon.setBridgeStateEnricher((gameId, state) => direct.enrich(gameId, state));
@@ -331,7 +348,7 @@ async function main() {
     const shutdown = async () => {
         clearInterval(directPollTimer);
         for (const t of updateTimers) clearTimeout(t);
-        direct.close(false);
+        direct.close();
         await daemon.stop();
         process.exit(0);
     };

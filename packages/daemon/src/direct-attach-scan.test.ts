@@ -1,10 +1,14 @@
 import fs from 'node:fs';
+import type { GameState } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { KnownWrapper, ProcStat } from './launch-descent.js';
 
-/* Review fix: one matching process that couldn't be read (an emulator whose RAM wasn't found, a
- * wrapper script with the ROM on its command line) threw out of the scan, so later processes were
- * never tried and the player was never told. */
+/*
+ * "Closing the sandbox" item 4: the daemon reads memory only from a game descended from a
+ * connected launch wrapper. A fake /proc: the wrapper is 20, its game 40; 50 runs outside it;
+ * 103 is a launch wrapper's own process (this daemon's script with the ROM after it).
+ */
 
 const plugin: GamePlugin = {
     gameId: 'oot',
@@ -15,60 +19,284 @@ const plugin: GamePlugin = {
     createSession: () => null,
 };
 
-vi.mock('./process-match.js', () => ({ matchPluginForPid: () => ({ plugin, n64Rom: {} }) }));
+let match: { plugin?: GamePlugin; n64Rom?: object; unsupportedDetail?: string } = {};
+const opened: number[] = [];
+const closed: number[] = [];
+let failsToOpen = new Set<number>();
+
+/* a match per pid, where a test needs processes to differ */
+let matchOf: ((pid: number) => typeof match) | null = null;
+vi.mock('./process-match.js', () => ({
+    matchPluginForPid: (pid: number) => (matchOf ? matchOf(pid) : match),
+}));
 vi.mock('@gameslate/sources', () => ({
-    /* 103 is a launch wrapper: this daemon's own script, with the game's ROM after it */
     readCommandLine: (pid: number) =>
         pid === 103
             ? ['node', process.argv[1], 'run', '--', 'emu', 'game.z64']
             : ['emu', 'game.z64'],
-    LinuxProcMemoryReader: { open: (pid: number) => ({ pid }) },
+    LinuxProcMemoryReader: {
+        open: (pid: number) => {
+            opened.push(pid);
+            return { pid };
+        },
+    },
     openPluginSession: (_p: unknown, reader: { pid: number }) => {
-        if (reader.pid === 101) throw new Error("the game's RAM is in 2 places");
-        return { poll: () => null, close: () => {} };
+        if (failsToOpen.has(reader.pid)) throw new Error("the game's RAM is in 2 places");
+        return { poll: () => fresh, close: () => void closed.push(reader.pid) };
     },
 }));
 
-const { DirectAttach, isGameSlateProcess } = await import('./direct-attach.js');
+const { DirectAttach, isGameSlateProcess, launchThroughGameSlate } =
+    await import('./direct-attach.js');
 
-describe('DirectAttach scan', () => {
-    it('tries the next process when one fails to attach, and reports why', () => {
-        let pids = ['101', '102'];
-        vi.spyOn(fs, 'readdirSync').mockImplementation(((p: string) =>
-            p === '/proc' ? pids : []) as unknown as typeof fs.readdirSync);
-        vi.spyOn(fs, 'statSync').mockReturnValue({ uid: process.getuid?.() ?? 0 } as fs.Stats);
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-        const lines: string[] = [];
-        const unsupported: Array<string | null> = [];
-        const daemon = {
-            hasIpcBridge: () => false,
-            ingestGameState: () => {},
-            ingestGameStopped: () => {},
-            reportUnsupported: (r: string | null) => unsupported.push(r),
-        };
-        const direct = new DirectAttach(daemon, [plugin], line => lines.push(line));
+/* a wrapper's state missing npcs, which the daemon's own read fills */
+const wrapperState: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'here',
+    position: null,
+    inventory: [],
+    objectives: {},
+    flags: {},
+    enemies: [],
+};
+const fresh: GameState = { ...wrapperState, npcs: [] };
+
+const wrapper: KnownWrapper = { pid: 20, startTime: '200' };
+let tree: Record<number, [number, number] | undefined> = {};
+const readStat = (pid: number): ProcStat | null => {
+    const e = tree[pid];
+    return e ? { ppid: e[0], startTime: String(e[1]) } : null;
+};
+
+function setup(opts: {
+    bridge: boolean;
+    wrappers: KnownWrapper[];
+    pids: string[];
+    active?: string | null;
+    /** a connected wrapper that hasn't sent `bridge:hello` (an older bundle's) */
+    unintroduced?: boolean;
+}) {
+    vi.spyOn(fs, 'readdirSync').mockImplementation(((p: string) =>
+        p === '/proc' ? opts.pids : []) as unknown as typeof fs.readdirSync);
+    vi.spyOn(fs, 'statSync').mockReturnValue({ uid: process.getuid?.() ?? 0 } as fs.Stats);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const notices: Array<string | null> = [];
+    const lines: string[] = [];
+    const daemon = {
+        activeGame: () => opts.active ?? null,
+        hasIpcBridge: () => opts.bridge,
+        hasUnintroducedWrapper: () => opts.unintroduced ?? false,
+        launchWrappers: () => opts.wrappers,
+        reportUnsupported: (r: string | null) => notices.push(r),
+    };
+    const direct = new DirectAttach(
+        daemon,
+        [plugin],
+        {
+            titleOf: id => (id === 'oot' ? 'Ocarina of Time' : 'unknown'),
+            log: line => lines.push(line),
+        },
+        readStat,
+    );
+    return { direct, notices, lines, daemon: opts };
+}
+
+beforeEach(() => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    match = { plugin };
+    matchOf = null;
+    opened.length = 0;
+    closed.length = 0;
+    failsToOpen = new Set();
+    tree = { 1: [0, 1], 10: [1, 100], 20: [10, 200], 40: [20, 400], 50: [1, 500], 103: [20, 1030] };
+});
+afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+});
+
+describe('a game running outside a launch wrapper', () => {
+    it('is never opened, and the player is told how to launch it through GameSlate', () => {
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
-        expect(lines).toEqual(['Attached directly to oot (PID 102)']);
-        pids = ['101'];
-        new DirectAttach(daemon, [plugin], line => lines.push(line)).pollTick();
-        expect(unsupported).toEqual(["oot: the game's RAM is in 2 places"]);
+        expect(opened).toEqual([]);
+        expect(notices).toEqual([
+            'Launch Ocarina of Time through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%',
+        ]);
     });
 
-    it("never attaches to GameSlate's own launch wrapper, which carries the ROM and RAM copies", () => {
-        vi.spyOn(fs, 'readdirSync').mockImplementation(((p: string) =>
-            p === '/proc' ? ['103', '102'] : []) as unknown as typeof fs.readdirSync);
-        vi.spyOn(fs, 'statSync').mockReturnValue({ uid: process.getuid?.() ?? 0 } as fs.Stats);
-        const lines: string[] = [];
-        const daemon = {
-            hasIpcBridge: () => false,
-            ingestGameState: () => {},
-            ingestGameStopped: () => {},
-            reportUnsupported: () => {},
-        };
-        new DirectAttach(daemon, [plugin], line => lines.push(line)).pollTick();
-        expect(lines).toEqual(['Attached directly to oot (PID 102)']);
+    it('names the N64 launcher for an emulated game', () => {
+        match = { plugin, n64Rom: {} };
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(notices[0]).toMatch(/use ~\/\.local\/bin\/n64-gameslate\)$/);
     });
 
+    it.each([
+        [
+            'a build no plugin reads',
+            { unsupportedDetail: 'x.exe (buildId 1 not in table)' },
+            'x.exe (buildId 1 not in table)',
+        ],
+        ['nothing to read', {}, null],
+    ])('reports %s as before', (_, found, want) => {
+        match = found;
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(notices).toEqual([want]);
+    });
+
+    it('is reported while a wrapper is connected, if it runs outside every wrapper', () => {
+        const { direct, notices } = setup({
+            bridge: true,
+            wrappers: [wrapper],
+            pids: ['40', '50'],
+        });
+        direct.pollTick();
+        expect(opened).toEqual([]);
+        expect(notices).toEqual([
+            expect.stringMatching(/^Launch Ocarina of Time through GameSlate/),
+        ]);
+    });
+
+    it("leaves a connected wrapper's own game, and its reports, to the wrapper", () => {
+        const { direct, notices } = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
+        direct.pollTick();
+        match = { unsupportedDetail: 'x.exe (buildId 1 not in table)' };
+        vi.advanceTimersByTime(2000);
+        setup({ bridge: true, wrappers: [wrapper], pids: ['50'] });
+        direct.pollTick();
+        expect(notices).toEqual([]);
+    });
+
+    it('is named over a build no plugin reads, wherever it is in /proc', () => {
+        matchOf = pid => (pid === 45 ? { unsupportedDetail: 'x.exe (buildId 1)' } : { plugin });
+        tree[45] = [1, 450];
+        const s = setup({ bridge: false, wrappers: [], pids: ['45', '50'] });
+        s.direct.pollTick();
+        expect(s.notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time/)]);
+    });
+
+    it('clears its own notice once the game is relaunched through a wrapper', () => {
+        const s = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        s.direct.pollTick();
+        s.daemon.bridge = true;
+        s.daemon.wrappers = [wrapper];
+        s.daemon.pids = ['40'];
+        vi.advanceTimersByTime(2000);
+        s.direct.pollTick();
+        vi.advanceTimersByTime(2000);
+        s.direct.pollTick();
+        expect(s.notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time/), null]);
+    });
+
+    it("isn't claimed while a wrapper that never introduced itself may have launched it", () => {
+        const s = setup({ bridge: true, wrappers: [], pids: ['50'], unintroduced: true });
+        s.direct.pollTick();
+        expect(s.notices).toEqual([]);
+    });
+
+    it("says the scan failed, rather than leave an old notice up, when /proc can't be read", () => {
+        const s = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        vi.mocked(fs.readdirSync).mockImplementation(() => {
+            throw new Error('EACCES');
+        });
+        s.direct.pollTick();
+        expect(s.notices).toEqual(["GameSlate couldn't check the running games: EACCES"]);
+    });
+
+    it('says nothing while a game streams', () => {
+        const { direct, notices } = setup({
+            bridge: false,
+            wrappers: [],
+            pids: ['50'],
+            active: 'oot',
+        });
+        direct.pollTick();
+        expect(notices).toEqual([]);
+    });
+
+    it("isn't filled into a wrapper's state, even when it matches the wrapper's game", () => {
+        const { direct } = setup({ bridge: true, wrappers: [wrapper], pids: ['50'] });
+        expect(direct.enrich('oot', wrapperState)).toBe(wrapperState);
+        expect(opened).toEqual([]);
+    });
+});
+
+describe("filling a wrapper's state from its own game", () => {
+    it('reads the game descended from the connected wrapper', () => {
+        const { direct, lines } = setup({ bridge: true, wrappers: [wrapper], pids: ['50', '40'] });
+        expect(direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(opened).toEqual([40]);
+        expect(lines).toEqual(["Attached directly to oot (PID 40) to fill its wrapper's stats"]);
+    });
+
+    it("never opens GameSlate's own launch wrapper, which carries the ROM and RAM copies", () => {
+        setup({ bridge: true, wrappers: [wrapper], pids: ['103', '40'] }).direct.enrich(
+            'oot',
+            wrapperState,
+        );
+        expect(opened).toEqual([40]);
+    });
+
+    it('tries the next descendant when one fails to open', () => {
+        failsToOpen = new Set([40]);
+        tree[41] = [20, 410];
+        const { direct } = setup({ bridge: true, wrappers: [wrapper], pids: ['40', '41'] });
+        expect(direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(opened).toEqual([40, 41]);
+    });
+
+    it.each<[string, (s: ReturnType<typeof setup>) => void]>([
+        ['its wrapper disconnects', s => (s.daemon.wrappers = [])],
+        ['its wrapper exits and the game is reparented', () => (tree[40] = [10, 400])],
+        ['its pid is reused by another process', () => (tree[40] = [20, 401])],
+    ])('stops reading when %s', (_, change) => {
+        const s = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
+        expect(s.direct.enrich('oot', wrapperState)).toEqual(fresh);
+        change(s);
+        expect(s.direct.enrich('oot', wrapperState)).toBe(wrapperState);
+    });
+
+    it("keeps the wrapper's state, reading nothing, when descent can't be proved", () => {
+        tree = { 1: [0, 1], 40: [41, 400], 41: [40, 410] };
+        const s = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
+        expect(s.direct.enrich('oot', wrapperState)).toBe(wrapperState);
+        expect(opened).toEqual([]);
+    });
+
+    it('drops its session when descent stops being provable, and keeps the state', () => {
+        const s = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
+        expect(s.direct.enrich('oot', wrapperState)).toEqual(fresh);
+        tree[40] = [41, 400];
+        tree[41] = [40, 410];
+        expect(s.direct.enrich('oot', wrapperState)).toBe(wrapperState);
+        expect(closed).toEqual([40]);
+    });
+
+    it('drops a session once no wrapper is connected', () => {
+        const s = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
+        s.direct.enrich('oot', wrapperState);
+        s.daemon.bridge = false;
+        s.daemon.wrappers = [];
+        s.direct.pollTick();
+        /* closed at once, not left open until a wrapper next sends state */
+        expect(closed).toEqual([40]);
+        s.daemon.bridge = true;
+        expect(s.direct.enrich('oot', wrapperState)).toBe(wrapperState);
+    });
+});
+
+describe('launchThroughGameSlate', () => {
+    it('shows the Steam launch option', () => {
+        expect(launchThroughGameSlate('Perfect Dark', false)).toBe(
+            'Launch Perfect Dark through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%',
+        );
+    });
+});
+
+describe('isGameSlateProcess', () => {
     it.each([
         ['a launch wrapper', ['node', '/x/gameslate.mjs', 'run', '--', 'emu', 'g.z64'], true],
         ['the emulator', ['emu', 'g.z64'], false],

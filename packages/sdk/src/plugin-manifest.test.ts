@@ -86,6 +86,31 @@ describe('the manifest', () => {
             issues(manifest({}, { downloads: [{ ...download, url: long.slice(0, -1) }] })),
         ).toEqual([]);
     });
+
+    it('takes the builds a game is read from, and leaves them out when not declared', () => {
+        const builds = [{ id: 'CZLE.2', name: 'THE LEGEND OF ZELDA' }];
+        expect(PluginManifestSchema.parse(manifest({}, { builds })).games[0]?.builds).toEqual(
+            builds,
+        );
+        expect(PluginManifestSchema.parse(manifest()).games[0]?.builds).toBeUndefined();
+    });
+
+    it.each([
+        [
+            'a repeated build id',
+            [
+                { id: 'a', name: 'x' },
+                { id: 'a', name: 'y' },
+            ],
+            /unique/,
+        ],
+        ['a build id with a separator', [{ id: 'a#b', name: 'x' }], /build id/],
+        ['a name with a newline', [{ id: 'a', name: 'x\ny' }], /control/],
+        ['an empty name', [{ id: 'a', name: '' }], /at least 1/],
+        ['a loose field', [{ id: 'a', name: 'x', path: '/proc' }], /Unrecognized key/],
+    ])('refuses %s', (_, builds, problem) => {
+        expect(issues(manifest({}, { builds })).join()).toMatch(problem);
+    });
 });
 
 describe('downloadUrlProblem', () => {

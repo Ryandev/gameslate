@@ -103,6 +103,28 @@ export type PluginDownload = z.infer<typeof PluginDownloadSchema>;
 /** The input name a download reaches the asset code under. */
 export const downloadInputName = (id: string): string => `downloads/${id}`;
 
+/**
+ * A build of a game that the plugin's live code reads memory from: the id its source matches
+ * (an ELF or PE build id, or an N64 ROM's code and version such as `CZLE.2`) and what the player
+ * knows it as (the executable's file name, or the ROM's title). Each is a permission, keyed by
+ * both, so a plugin that starts matching another process asks first ("Closing the sandbox" item 4).
+ * When a game lists its builds, the core refuses live code that matches one it doesn't list.
+ */
+export const GameBuildSchema = z
+    .object({
+        id: z
+            .string()
+            .regex(/^[A-Za-z0-9._-]{1,128}$/, 'a build id: letters, digits, ".", "_" or "-"'),
+        name: z
+            .string()
+            .min(1)
+            .max(100)
+            /* shown to the player in a permission: one plain line */
+            .regex(/^[^\p{Cc}]+$/u, 'a name without control characters'),
+    })
+    .strict();
+export type GameBuild = z.infer<typeof GameBuildSchema>;
+
 const CodeFile = z.object({
     file: FileName,
     sha256: Sha256,
@@ -152,6 +174,16 @@ export const PluginManifestSchema = z
                                 "a game's download ids are unique",
                             )
                             .default([]),
+                        /** the builds its live code reads memory from. Absent in manifests from
+                         * before sdk 0.3.21: then the permission names only the game. */
+                        builds: z
+                            .array(GameBuildSchema)
+                            .max(50)
+                            .refine(
+                                bs => new Set(bs.map(b => b.id)).size === bs.length,
+                                "a game's build ids are unique",
+                            )
+                            .optional(),
                     })
                     /* a misspelt key (`download`) is refused, not dropped with what it declared */
                     .strict(),

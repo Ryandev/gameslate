@@ -2,9 +2,13 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { IpcMessageSchema, reportHandlerError, type IpcMessageParsed } from './boundaries.js';
+import { readProcStat, type KnownWrapper, type ReadProcStat } from './launch-descent.js';
+
+/** What a wrapper streams; its `bridge:hello` is the IPC server's own business. */
+export type WrapperMessage = Exclude<IpcMessageParsed, { type: 'bridge:hello' }>;
 
 export interface IpcHandlers {
-    onMessage: (msg: IpcMessageParsed) => void;
+    onMessage: (msg: WrapperMessage) => void;
     /** A wrapper disconnected after streaming this game: the game has stopped. */
     onGameGone: (gameId: string) => void;
 }
@@ -16,15 +20,39 @@ export interface IpcHandlers {
 export class LaunchWrapperIpc {
     private server: net.Server | null = null;
     private readonly connections = new Set<net.Socket>();
+    /* the wrapper each connection introduced itself as */
+    private readonly introduced = new Map<net.Socket, KnownWrapper>();
 
     constructor(
         private readonly socketPath: string,
         private readonly handlers: IpcHandlers,
+        private readonly readStat: ReadProcStat = readProcStat,
     ) {}
 
     /** True while any wrapper is connected (the daemon's own /proc reader then stands aside). */
     hasBridge(): boolean {
         return this.connections.size > 0;
+    }
+
+    /**
+     * The wrappers connected now: only their descendants may be read. The socket is the user's
+     * own (0600 in a 0700 folder), so a pid sent here comes from the player's own processes;
+     * plugins have no sockets. Its start time is taken now, so a reused pid isn't trusted later.
+     */
+    wrappers(): KnownWrapper[] {
+        return [...this.introduced.values()];
+    }
+
+    /** A connected wrapper hasn't said who it is (one from before `bridge:hello`, or one whose
+     * hello is still on its way): what it launched is unknown. */
+    hasUnintroduced(): boolean {
+        return this.connections.size > this.introduced.size;
+    }
+
+    private introduce(conn: net.Socket, pid: number): void {
+        const stat = this.readStat(pid);
+        /* the wrapper exited before its hello was read: nothing of it to read */
+        if (stat) this.introduced.set(conn, { pid, startTime: stat.startTime });
     }
 
     async start(): Promise<void> {
@@ -54,6 +82,7 @@ export class LaunchWrapperIpc {
         if (!server) return;
         for (const sock of this.connections) sock.destroy();
         this.connections.clear();
+        this.introduced.clear();
         await new Promise<void>(r => server.close(() => r()));
         this.server = null;
         try {
@@ -80,8 +109,10 @@ export class LaunchWrapperIpc {
                 }
                 return;
             }
-            if (parsed.data.type === 'bridge:state') streamedGameId = parsed.data.gameId;
-            this.handlers.onMessage(parsed.data);
+            const msg = parsed.data;
+            if (msg.type === 'bridge:hello') return this.introduce(conn, msg.pid);
+            if (msg.type === 'bridge:state') streamedGameId = msg.gameId;
+            this.handlers.onMessage(msg);
         };
         conn.on('data', chunk => {
             buffer += chunk.toString('utf8');
@@ -100,6 +131,7 @@ export class LaunchWrapperIpc {
         });
         conn.on('close', () => {
             this.connections.delete(conn);
+            this.introduced.delete(conn);
             if (streamedGameId) this.handlers.onGameGone(streamedGameId);
         });
     }

@@ -20,12 +20,12 @@ function writeRegistry(dir: string, files: Record<string, object>): void {
 }
 
 /* live code that describes itself as `id`, with a source for each game */
-function tinyLiveCode(id: string, sourceGames = ['demo-game']): string {
+function tinyLiveCode(id: string, sourceGames = ['demo-game'], buildIds: string[] = []): string {
     const sources = sourceGames.map(gameId => ({
         gameId,
         stateSchemaVersion: 2,
         capabilities: [],
-        supportedBuildIds: [],
+        supportedBuildIds: buildIds.map(b => [b, { region: 'us' }]),
         executableHints: [],
     }));
     const description = { id, packs: [], sources };
@@ -39,6 +39,10 @@ function writePlugin(
         codeId?: string;
         games?: string[];
         sourceGames?: string[];
+        /** build ids the live code matches */
+        codeBuilds?: string[];
+        /** build ids the manifest declares for each game (absent: none declared) */
+        builds?: string[];
         sdkApi?: number;
         testedWith?: string[];
         tamper?: boolean;
@@ -56,7 +60,7 @@ function writePlugin(
     const id = opts.id ?? 'demo';
     const dir = path.join(root, `${id}-${seq++}`);
     fs.mkdirSync(dir, { recursive: true });
-    const code = opts.code ?? tinyLiveCode(opts.codeId ?? id, opts.sourceGames);
+    const code = opts.code ?? tinyLiveCode(opts.codeId ?? id, opts.sourceGames, opts.codeBuilds);
     fs.writeFileSync(path.join(dir, 'live.js'), code);
     if (opts.tamper) fs.appendFileSync(path.join(dir, 'live.js'), '// changed\n');
     const manifest = {
@@ -72,6 +76,7 @@ function writePlugin(
             id: g,
             title: g,
             ...(opts.aliases ? { aliases: opts.aliases } : {}),
+            ...(opts.builds ? { builds: opts.builds.map(b => ({ id: b, name: `${b}.exe` })) } : {}),
         })),
     };
     if (opts.extract) fs.writeFileSync(path.join(dir, 'extract.mjs'), opts.extract);
@@ -133,6 +138,22 @@ describe('loadPlugins', () => {
         const { ids, lines } = await load([root]);
         expect(ids).toEqual(['demo']);
         expect(lines.join('\n')).toMatch(/wasn't tested with core 9\.9\.9/);
+    });
+
+    /* "Closing the sandbox" item 4: what is read is what the player agreed to */
+    it.each([
+        ['declared', ['aaaa'], ['aaaa'], ['demo']],
+        ['from a manifest that declares no builds', ['aaaa'], undefined, ['demo']],
+        ['not declared', ['aaaa', 'bbbb'], ['aaaa'], []],
+        ['declared as none', ['aaaa'], [], []],
+    ])('loads code matching builds %s, or refuses it', async (_, codeBuilds, builds, want) => {
+        const root = tmp();
+        writePlugin(root, { codeBuilds, ...(builds ? { builds } : {}) });
+        const { ids, loaded } = await load([root]);
+        expect(ids).toEqual(want);
+        if (want.length === 0) {
+            expect(loaded.refused[0]?.reason).toMatch(/reads builds its manifest doesn't list/);
+        }
     });
 
     it('refuses code whose id differs from its manifest', async () => {

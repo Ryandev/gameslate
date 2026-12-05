@@ -17,10 +17,7 @@ export const PluginPermissionSchema = z.object({
 export type PluginPermission = z.infer<typeof PluginPermissionSchema>;
 
 export function pluginPermissions(manifest: PluginManifest): PluginPermission[] {
-    const memory = manifest.games.map(g => ({
-        key: `memory:${g.id}`,
-        label: `Read ${g.title}'s memory while it runs`,
-    }));
+    const memory = manifest.games.flatMap(memoryPermissions);
     /* the offered folders are read only by asset code */
     const folders = manifest.assets
         ? [...new Set(manifest.games.flatMap(g => g.inputs.flatMap(i => i.folders)))].map(f => ({
@@ -38,6 +35,29 @@ export function pluginPermissions(manifest: PluginManifest): PluginPermission[] 
         ),
     );
     return [...memory, ...folders, ...[...downloads].map(([key, label]) => ({ key, label }))];
+}
+
+const BUILD_ID_SHOWN = 8;
+
+/* One per build, keyed by its id and name: matching another process, or calling a build by
+ * another name, asks again. A manifest from before builds were declared names only the game. */
+function memoryPermissions(game: PluginManifest['games'][number]): PluginPermission[] {
+    if (!game.builds) {
+        return [
+            {
+                key: `memory:${game.id}`,
+                label: `Read ${game.title}'s memory while it runs, when you launch it through GameSlate`,
+            },
+        ];
+    }
+    return game.builds.map(b => ({
+        key: `memory:${game.id}:${b.id}#${b.name}`,
+        label: `Read the memory of ${b.name} (${game.title}, build ${shortBuildId(b.id)}), when you launch it through GameSlate`,
+    }));
+}
+
+function shortBuildId(id: string): string {
+    return id.length > BUILD_ID_SHOWN ? `${id.slice(0, BUILD_ID_SHOWN)}…` : id;
 }
 
 /* host and path, as the player reads a link ("example.com/a/b.tar.gz") */

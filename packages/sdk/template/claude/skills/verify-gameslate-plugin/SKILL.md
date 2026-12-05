@@ -214,9 +214,10 @@ map), because the game saves the last choices.
   addressing; the tool converts a guest address for you) and requires it to equal the plugin's
   counter. That second opinion catches a wrong offset that still looks plausible. Use it for at
   least one value per struct the plugin reads (save, live game state).
-- Where only a game's parent may read its memory (ptrace_scope 1, as on ChimeraOS), add
-  `"launchPrefix": ["node", "<gameslate>/dist/gameslate.mjs", "run", "--"]` so the game starts
-  through GameSlate's launch wrapper.
+- GameSlate reads memory only from games launched through it, so the emulator starts through
+  the launch wrapper of the spec's `gameslate` (`node <gameslate> run -- <emulator>`). A spec
+  without `gameslate` needs its own `"launchPrefix"`; an emulator started bare is never read
+  (the daemon shows "Launch <game> through GameSlate to read it").
 
 ## 4. Run it
 

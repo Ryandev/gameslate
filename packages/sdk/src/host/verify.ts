@@ -91,8 +91,8 @@ export const VerifySpecSchema = z.object({
             core: z.string(),
             rom: z.string(),
             stateSlot: z.number().int().min(0).max(999),
-            /** run RetroArch through this (`["node", "<gameslate>/dist/gameslate.mjs", "run", "--"]`)
-             * where only a game's parent may read its memory (ptrace_scope 1, ChimeraOS) */
+            /** run RetroArch through this; by default GameSlate's launch wrapper (`gameslate`
+             * `run --`), since GameSlate reads only games launched through it */
             launchPrefix: z.array(z.string()).default([]),
             /** a config appended to RetroArch's, which must turn network commands on */
             config: z.string().optional(),
@@ -103,7 +103,7 @@ export const VerifySpecSchema = z.object({
     emulator: z
         .object({
             command: z.array(z.string()).min(1),
-            /** as for RetroArch: through GameSlate's launch wrapper where only a parent may read */
+            /** as for RetroArch: by default through GameSlate's launch wrapper */
             launchPrefix: z.array(z.string()).default([]),
         })
         .optional(),
@@ -142,6 +142,25 @@ export const VerifySpecSchema = z.object({
 });
 export type VerifySpec = z.infer<typeof VerifySpecSchema>;
 type MemoryCheck = VerifySpec['memory'][number];
+
+/**
+ * What the emulator is started through: the spec's own prefix, else GameSlate's launch wrapper
+ * (`node <gameslate> run --`). GameSlate reads memory only from games launched through it
+ * ("Closing the sandbox" item 4), so an emulator started bare would never be read.
+ */
+export function launchPrefixFor(
+    launchPrefix: readonly string[],
+    gameslate: string | undefined,
+    nodePath: string,
+): string[] {
+    if (launchPrefix.length > 0) return [...launchPrefix];
+    if (gameslate === undefined) {
+        throw new Error(
+            'GameSlate reads only games launched through it: give "gameslate" (its dist/gameslate.mjs) or a "launchPrefix"',
+        );
+    }
+    return [nodePath, gameslate, 'run', '--'];
+}
 
 /**
  * `${NAME}` in any string of a spec, from the environment, so a spec can be shared without one

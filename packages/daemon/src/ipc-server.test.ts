@@ -3,8 +3,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { IpcMessageParsed } from './boundaries.js';
-import { LaunchWrapperIpc } from './ipc-server.js';
+import type { ProcStat } from './launch-descent.js';
+import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 
 const state = { locationId: 'a', inventory: [], objectives: {}, flags: {} };
 
@@ -19,12 +19,16 @@ async function started() {
     /* Short path: Unix socket paths are limited to ~100 bytes. */
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsipc-'));
     const sock = path.join(dir, 's');
-    const messages: IpcMessageParsed[] = [];
+    const messages: WrapperMessage[] = [];
     const gone: string[] = [];
-    ipc = new LaunchWrapperIpc(sock, {
-        onMessage: m => messages.push(m),
-        onGameGone: g => gone.push(g),
-    });
+    /* a fake /proc: pid 4242 is a wrapper started at tick 777; others have exited */
+    const readStat = (pid: number): ProcStat | null =>
+        pid === 4242 ? { ppid: 1, startTime: '777' } : null;
+    ipc = new LaunchWrapperIpc(
+        sock,
+        { onMessage: m => messages.push(m), onGameGone: g => gone.push(g) },
+        readStat,
+    );
     await ipc.start();
     const conn = net.createConnection(sock);
     await new Promise(r => conn.once('connect', r));
@@ -73,6 +77,37 @@ describe('LaunchWrapperIpc', () => {
         await settle();
         expect(gone).toEqual(['g']);
         expect(ipc?.hasBridge()).toBe(false);
+    });
+
+    /* "Closing the sandbox" item 4: only a connected wrapper's descendants are read */
+    it('knows a wrapper by its hello, pinned to its start time, until it disconnects', async () => {
+        const { conn, messages } = await started();
+        conn.write(JSON.stringify({ type: 'bridge:hello', pid: 4242 }) + '\n');
+        await settle();
+        expect(ipc?.wrappers()).toEqual([{ pid: 4242, startTime: '777' }]);
+        expect(ipc?.hasUnintroduced()).toBe(false);
+        expect(messages).toEqual([]);
+        conn.end();
+        await settle();
+        expect(ipc?.wrappers()).toEqual([]);
+    });
+
+    it('knows no wrapper that sent no hello (one from an older bundle)', async () => {
+        const { conn } = await started();
+        conn.write(JSON.stringify({ type: 'bridge:state', gameId: 'g', state }) + '\n');
+        await settle();
+        expect(ipc?.wrappers()).toEqual([]);
+        expect(ipc?.hasUnintroduced()).toBe(true);
+    });
+
+    it('knows no wrapper whose pid has exited', async () => {
+        const { conn } = await started();
+        conn.write(JSON.stringify({ type: 'bridge:hello', pid: 5000 }) + '\n');
+        conn.write(JSON.stringify({ type: 'bridge:state', gameId: 'g', state }) + '\n');
+        await settle();
+        expect(ipc?.hasBridge()).toBe(true);
+        expect(ipc?.wrappers()).toEqual([]);
+        expect(ipc?.hasUnintroduced()).toBe(true);
     });
 
     it('stop removes the socket file', async () => {

@@ -9,17 +9,10 @@ import {
     type PluginSession,
 } from '@gameslate/sources';
 import type { IpcMessage } from './boundaries.js';
+import { procStatFromText } from './launch-descent.js';
 import { matchPluginForPid } from './process-match.js';
 
 const POLL_MS = 200;
-
-/** `ppid` from a `/proc/<pid>/stat` line (the command name in parentheses may contain spaces). */
-export function parentPidFromStat(stat: string): number | null {
-    const rparen = stat.lastIndexOf(')');
-    if (rparen === -1) return null;
-    const ppid = Number(stat.slice(rparen + 2).split(' ')[1]);
-    return Number.isInteger(ppid) ? ppid : null;
-}
 
 /** Every descendant of rootPid, breadth first, given each process's children. */
 export function descendantPids(rootPid: number, children: ReadonlyMap<number, number[]>): number[] {
@@ -48,7 +41,7 @@ function readChildrenMap(): Map<number, number[]> {
         const pid = Number(entry);
         let ppid: number | null;
         try {
-            ppid = parentPidFromStat(fs.readFileSync(`/proc/${pid}/stat`, 'utf8'));
+            ppid = procStatFromText(fs.readFileSync(`/proc/${pid}/stat`, 'utf8'))?.ppid ?? null;
         } catch {
             /* The process exited mid-scan. */
             continue;
@@ -59,12 +52,21 @@ function readChildrenMap(): Map<number, number[]> {
     return children;
 }
 
-/** The wrapper's connection to the daemon; reconnects on the next send after a daemon restart. */
+/**
+ * The wrapper's connection to the daemon. It introduces itself on every connection (the daemon
+ * reads only its descendants), and reconnects on the next tick after a daemon restart.
+ */
 class DaemonLink {
     private sock: net.Socket | null = null;
+    private connecting = false;
 
     constructor(private readonly socketPath: string) {
         this.connect();
+    }
+
+    /** Reconnects if the daemon restarted, even while nothing is sent (no game found yet). */
+    keepConnected(): void {
+        if (!this.sock) this.connect();
     }
 
     send(msg: IpcMessage): void {
@@ -82,17 +84,20 @@ class DaemonLink {
     }
 
     private connect(): void {
-        if (this.sock) return;
+        if (this.sock || this.connecting) return;
+        this.connecting = true;
         const sock = net.createConnection(this.socketPath);
         sock.on('connect', () => {
+            this.connecting = false;
             this.sock = sock;
+            this.send({ type: 'bridge:hello', pid: process.pid });
         });
         sock.on('error', () => {
-            this.sock?.destroy();
-            this.sock = null;
+            sock.destroy();
         });
         sock.on('close', () => {
-            this.sock = null;
+            this.connecting = false;
+            if (this.sock === sock) this.sock = null;
         });
     }
 }
@@ -213,6 +218,7 @@ export async function runLaunchWrapper(
     const link = new DaemonLink(socketPath);
     const game = new WrappedGame(plugins, link);
     const timer = setInterval(() => {
+        link.keepConnected();
         if (child.pid) game.tick(child.pid);
     }, POLL_MS);
 

@@ -8,6 +8,7 @@ import {
     type PluginSession,
 } from '@gameslate/sources';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from './enrich-bridge-state.js';
+import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
 import { matchPluginForPid } from './process-match.js';
 import type { GameSlateDaemon } from './server.js';
 
@@ -35,6 +36,25 @@ const ENRICH_SCAN_INTERVAL_MS = 1500;
  */
 const ENRICH_MAX_INTERVAL_MS = 60_000;
 
+/** The Steam launch option that runs a game through GameSlate (README, install step 5). */
+export const STEAM_LAUNCH_OPTION = '~/.local/bin/gameslate run -- %command%';
+const N64_LAUNCHER = '~/.local/bin/n64-gameslate';
+
+/**
+ * What the player is told about a game GameSlate can read but didn't launch: memory is read only
+ * from games launched through GameSlate ("Closing the sandbox" item 4).
+ */
+export function launchThroughGameSlate(title: string, n64Rom: boolean): string {
+    const steam = `Launch ${title} through GameSlate to read it: in Steam, set its launch options to ${STEAM_LAUNCH_OPTION}`;
+    return n64Rom ? `${steam} (for ChimeraOS's N64 launcher, use ${N64_LAUNCHER})` : steam;
+}
+
+/** A game that runs but isn't read, and what the player is told. */
+interface UnreadGame {
+    kind: 'not-launched' | 'unsupported';
+    notice: string;
+}
+
 function logIfNew(previous: string | null, what: string, e: unknown): string {
     const message = e instanceof Error ? e.message : String(e);
     if (message !== previous) console.error(`${what}: ${message}`);
@@ -42,40 +62,53 @@ function logIfNew(previous: string | null, what: string, e: unknown): string {
 }
 
 /**
- * Reads a game straight from `/proc/<pid>/mem` when it is the daemon's own user. Covers
- * Wine/Proton (`PR_SET_PTRACER_ANY`) and games started outside `gameslate run --`, and stands
- * aside whenever a launch wrapper is streaming instead.
+ * The daemon's own look at the user's processes. It reads memory only from a game descended from
+ * a launch wrapper that is connected now and introduced itself (`launch-descent.ts`), and only to
+ * fill stats an older wrapper (from a bundle before a daemon upgrade) leaves out, live, without
+ * restarting the game. A wrapper from before `bridge:hello` (core 2.3.0 and older) isn't known,
+ * so its game is filled only once relaunched.
  *
- * It also fills stats an older wrapper (from a bundle before a daemon upgrade) leaves out, live,
- * without restarting the game.
+ * While no wrapper is connected, it tells the player about a game it would read if it had been
+ * launched through GameSlate, or one it can't read at all, instead of showing nothing.
  */
 export class DirectAttach {
-    private pid: number | null = null;
+    private attached: { pid: number; startTime: string } | null = null;
     private plugin: GamePlugin | null = null;
     private session: PluginSession | null = null;
     private lastScanAt = 0;
     private lastAttachError: string | null = null;
+    /* whether the notice up now is this scan's "Launch <game> through GameSlate" */
+    private launchNoticeShown = false;
     private enrichInterval = { gameId: '', ms: ENRICH_SCAN_INTERVAL_MS };
     private readonly myUid = process.getuid ? process.getuid() : -1;
 
     constructor(
         private readonly daemon: Pick<
             GameSlateDaemon,
-            'hasIpcBridge' | 'ingestGameState' | 'ingestGameStopped' | 'reportUnsupported'
+            | 'activeGame'
+            | 'hasIpcBridge'
+            | 'hasUnintroducedWrapper'
+            | 'launchWrappers'
+            | 'reportUnsupported'
         >,
         private plugins: readonly GamePlugin[],
-        /** Where attach notices go (the gameslate command's stdout). */
-        private readonly log: (line: string) => void,
+        private readonly host: {
+            /** A game's title, as the player knows it (its plugin's manifest). */
+            titleOf: (gameId: string) => string;
+            /** Where attach notices go (the gameslate command's stdout). */
+            log: (line: string) => void;
+        },
+        private readonly readStat: ReadProcStat = readProcStat,
     ) {}
 
     /** The memory sources it may attach with (the cog's switches changed); drops a session whose
      * source was switched off. */
     setPlugins(plugins: readonly GamePlugin[]): void {
         this.plugins = plugins;
-        if (this.plugin && !plugins.includes(this.plugin)) this.close(true);
+        if (this.plugin && !plugins.includes(this.plugin)) this.close();
     }
 
-    close(notifyStopped: boolean): void {
+    close(): void {
         if (this.session) {
             try {
                 this.session.close();
@@ -84,43 +117,62 @@ export class DirectAttach {
             }
             this.session = null;
         }
-        if (notifyStopped && this.plugin && !this.daemon.hasIpcBridge()) {
-            this.daemon.ingestGameStopped(this.plugin.gameId);
-        }
-        this.pid = null;
+        this.attached = null;
         this.plugin = null;
     }
 
-    /** One timer tick: poll the attached game, or look for one. Idle while a wrapper streams. */
+    /**
+     * One timer tick while no game streams: say what runs that can't be read. While a wrapper is
+     * connected, its own reports stand, and only a game outside every wrapper is added (a Proton
+     * game whose process escaped the wrapper's tree shows here rather than as silence).
+     */
     pollTick(): void {
-        if (this.daemon.hasIpcBridge()) return;
-        if (this.session && this.pid !== null && this.plugin) {
-            if (!fs.existsSync(`/proc/${this.pid}`)) {
-                this.close(true);
-                return;
-            }
-            const st = this.session.poll();
-            if (st) {
-                this.daemon.ingestGameState(
-                    this.plugin.gameId,
-                    this.plugin.stateSchemaVersion,
-                    this.plugin.capabilities,
-                    st,
-                );
-            }
-            return;
-        }
+        const bridge = this.daemon.hasIpcBridge();
+        /* its wrapper disconnected: nothing of it may be read any more */
+        if (!bridge && this.session) this.close();
+        if (this.daemon.activeGame() !== null) return;
         const now = Date.now();
         if (now - this.lastScanAt < SCAN_INTERVAL_MS) return;
         this.lastScanAt = now;
-        this.tryAttach();
+        let found: UnreadGame | null;
+        try {
+            found = this.unreadGame();
+        } catch (e) {
+            /* a timer's throw would stop the daemon: say so, rather than leave an old notice up */
+            const message = logIfNew(this.lastAttachError, 'Process scan failed', e);
+            this.lastAttachError = message;
+            this.daemon.reportUnsupported(`GameSlate couldn't check the running games: ${message}`);
+            return;
+        }
+        if (!bridge) {
+            this.launchNoticeShown = found?.kind === 'not-launched';
+            this.daemon.reportUnsupported(found?.notice ?? null);
+            return;
+        }
+        /* a wrapper from before `bridge:hello` may have launched it: unknown, so not claimed */
+        if (found?.kind === 'not-launched' && !this.daemon.hasUnintroducedWrapper()) {
+            this.launchNoticeShown = true;
+            this.daemon.reportUnsupported(found.notice);
+        } else if (this.launchNoticeShown) {
+            /* its own notice, gone stale (the game was relaunched through a wrapper); a
+             * wrapper's own reports are left alone */
+            this.launchNoticeShown = false;
+            this.daemon.reportUnsupported(null);
+        }
     }
 
     /** The wrapper's state, with stats an older wrapper omits filled from a direct read. */
     enrich(gameId: string, state: GameState): GameState {
         const mayOmit = this.plugins.find(p => p.gameId === gameId)?.wrapperMayOmitStats ?? [];
         if (!bridgeStateNeedsEnrich(state, mayOmit).any) return state;
-        this.ensureSessionFor(gameId);
+        try {
+            this.ensureSessionFor(gameId);
+        } catch (e) {
+            /* descent couldn't be proved (wrapperOf threw): read nothing, keep the wrapper's state */
+            this.lastAttachError = logIfNew(this.lastAttachError, 'Direct attach failed', e);
+            this.close();
+            return state;
+        }
         if (this.session && this.plugin?.gameId === gameId) {
             const fresh = this.session.poll();
             if (fresh) return enrichBridgeState(state, fresh, mayOmit);
@@ -128,11 +180,39 @@ export class DirectAttach {
         return state;
     }
 
+    /* The first game found that can't be read, and why: launched outside GameSlate, or a build
+     * no plugin reads. Games a connected wrapper launched are its own to report. */
+    private unreadGame(): UnreadGame | null {
+        const wrappers = this.daemon.launchWrappers();
+        let unsupported: string | null = null;
+        for (const pid of this.ownProcessIds()) {
+            if (wrapperOf(pid, wrappers, this.readStat) !== null) continue;
+            const { plugin, n64Rom, unsupportedDetail } = matchPluginForPid(pid, this.plugins);
+            if (plugin) {
+                const title = this.host.titleOf(plugin.gameId);
+                return {
+                    kind: 'not-launched',
+                    notice: launchThroughGameSlate(title, n64Rom !== undefined),
+                };
+            }
+            unsupported ??= unsupportedDetail ?? null;
+        }
+        return unsupported === null ? null : { kind: 'unsupported', notice: unsupported };
+    }
+
+    /* The attached process is the one it attached to, and its wrapper is still connected. */
+    private stillLaunched(): boolean {
+        const at = this.attached;
+        if (!at) return false;
+        return (
+            this.readStat(at.pid)?.startTime === at.startTime &&
+            wrapperOf(at.pid, this.daemon.launchWrappers(), this.readStat) !== null
+        );
+    }
+
     /** Drops a session whose game exited and attaches to this game, backing off while it fails. */
     private ensureSessionFor(gameId: string): void {
-        if (this.session && this.pid !== null && !fs.existsSync(`/proc/${this.pid}`)) {
-            this.close(false);
-        }
+        if (this.session && !this.stillLaunched()) this.close();
         if (this.session && this.plugin?.gameId === gameId) return;
         if (this.enrichInterval.gameId !== gameId) {
             this.enrichInterval = { gameId, ms: ENRICH_SCAN_INTERVAL_MS };
@@ -140,23 +220,21 @@ export class DirectAttach {
         const now = Date.now();
         if (now - this.lastScanAt < this.enrichInterval.ms) return;
         this.lastScanAt = now;
-        if (this.session) this.close(false);
+        if (this.session) this.close();
         const attached = this.tryAttach(gameId);
         this.enrichInterval.ms = attached
             ? ENRICH_SCAN_INTERVAL_MS
             : Math.min(this.enrichInterval.ms * 2, ENRICH_MAX_INTERVAL_MS);
     }
 
-    private tryAttach(onlyGameId?: string): boolean {
+    private tryAttach(gameId: string): boolean {
         try {
-            let unsupported: string | null = null;
+            const wrappers = this.daemon.launchWrappers();
             for (const pid of this.ownProcessIds()) {
-                const outcome = this.attachTo(pid, onlyGameId);
-                if (outcome === true) return true;
-                unsupported ??= outcome;
+                /* only what a connected wrapper launched; anything else is never opened */
+                if (wrapperOf(pid, wrappers, this.readStat) === null) continue;
+                if (this.attachTo(pid, gameId)) return true;
             }
-            /* A full scan (not a per-game enrich) tells the player when their game can't be read */
-            if (!onlyGameId) this.daemon.reportUnsupported(unsupported);
         } catch (e) {
             /* Usually a plugin bug in createSession; retried every scan, so log each new one once. */
             this.lastAttachError = logIfNew(this.lastAttachError, 'Direct attach failed', e);
@@ -181,31 +259,30 @@ export class DirectAttach {
         });
     }
 
-    /** true when attached; otherwise why this process can't be read (null: it isn't a game). */
-    private attachTo(pid: number, onlyGameId?: string): true | string | null {
-        const { plugin, peExePath, n64Rom, unsupportedDetail } = matchPluginForPid(
-            pid,
-            this.plugins,
-        );
-        if (!plugin || (onlyGameId && plugin.gameId !== onlyGameId))
-            return unsupportedDetail ?? null;
+    /** Whether it attached to `pid`, a descendant of a connected wrapper, as `gameId`. */
+    private attachTo(pid: number, gameId: string): boolean {
+        const { plugin, peExePath, n64Rom } = matchPluginForPid(pid, this.plugins);
+        if (plugin?.gameId !== gameId) return false;
+        const startTime = this.readStat(pid)?.startTime;
+        if (startTime === undefined) return false;
         const reader = LinuxProcMemoryReader.open(pid, peExePath);
-        if (!reader) return null;
+        if (!reader) return false;
         let created: ReturnType<typeof openPluginSession>;
         try {
             created = openPluginSession(plugin, reader, n64Rom);
         } catch (e) {
             /* One process that matched but can't be read (an emulator's RAM not found, or found
-             * twice; a wrapper script with the ROM on its command line) mustn't end the scan:
-             * the next pid may be the game. The player is told why. */
+             * twice) mustn't end the scan: the next pid may be the game. */
             this.lastAttachError = logIfNew(this.lastAttachError, 'Direct attach failed', e);
-            return `${plugin.gameId}: ${e instanceof Error ? e.message : String(e)}`;
+            return false;
         }
-        if (!created) return null;
-        this.pid = pid;
+        if (!created) return false;
+        this.attached = { pid, startTime };
         this.plugin = plugin;
         this.session = created;
-        this.log(`Attached directly to ${plugin.gameId} (PID ${pid})`);
+        this.host.log(
+            `Attached directly to ${plugin.gameId} (PID ${pid}) to fill its wrapper's stats`,
+        );
         return true;
     }
 }

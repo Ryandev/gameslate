@@ -48,8 +48,29 @@ function describedProblem(manifest: PluginManifest, d: SandboxDescription): stri
     const stray = [...d.sources.map(s => s.gameId), ...d.packs.map(p => p.id)].filter(
         id => !games.has(id),
     );
-    return stray.length
-        ? `its code covers games its manifest doesn't list (${stray.join(', ')})`
+    if (stray.length)
+        return `its code covers games its manifest doesn't list (${stray.join(', ')})`;
+    return undeclaredBuilds(manifest, d);
+}
+
+/* The builds a source matches are what the player consented to read: a source may match only
+ * builds its game's manifest entry lists (a manifest from before builds were declared lists none,
+ * and is not checked). */
+function undeclaredBuilds(manifest: PluginManifest, d: SandboxDescription): string | null {
+    const declared = new Map(
+        manifest.games.flatMap(g =>
+            g.builds ? [[g.id, new Set(g.builds.map(b => b.id))] as const] : [],
+        ),
+    );
+    const undeclared = d.sources.flatMap(s => {
+        const builds = declared.get(s.gameId);
+        if (!builds) return [];
+        return s.supportedBuildIds
+            .filter(([id]) => !builds.has(id))
+            .map(([id]) => `${s.gameId} ${id}`);
+    });
+    return undeclared.length
+        ? `its code reads builds its manifest doesn't list (${undeclared.join(', ')})`
         : null;
 }
 

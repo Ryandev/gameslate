@@ -687,6 +687,8 @@ select {
     color: var(--accent-text);
     font-size: 13px;
     line-height: 1.35;
+    /* the launch option it may show is one long word on a phone */
+    overflow-wrap: anywhere;
 }
 
 .mm-moonfall-strip {
