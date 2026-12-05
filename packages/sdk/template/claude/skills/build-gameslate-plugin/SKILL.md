@@ -735,6 +735,21 @@ the plugin repos) in the same change as the fix. The next game should not have t
   player in from above: check every exit lands over a drawn floor in plan, and most on the
   ground, not ±N units for all. The player's wall and ceiling queries pass through water, so
   draw only water faces that point up (BK, 2026-12-05).
+- **Draw links the game makes, never links you guess.** Mario Party's first map joined board
+  chains to the nearest space within 500 units and drew the joins as paths; a fork could show a
+  road the board doesn't have, and a link it didn't find looked like a dead end. Read the joins
+  from the board code; where you can't, mark the loose end "not read" rather than drawing or
+  hiding it (fail-loud, MP1 review, 2026-12-05).
+- **Reusing a sibling game's decoder: compare the routines instruction by instruction.** Walk
+  both ROMs' functions to `jr ra`; if only `lui`/`addiu` address halves and `jal` targets differ,
+  it's the same algorithm (decoding thousands of files only shows it doesn't crash). Move the
+  shared decoder out of the first game's folder so no pack imports another. A table only asm
+  names can be pinned by scanning the ROM for `jal <fn>` and the `addiu a1,zero,imm` beside it
+  (MP1, 2026-12-05).
+- **Bound a map by every place the game can put a player**, not just what's drawn: invisible
+  event spots and the standoff of a waiting player (MP1's ±60, from a table in `.data`).
+- **Keep exploration tests out of a shared tree.** A `*.scratch.test.ts` broke another agent's
+  check: explore from the scratchpad.
 - **Mirror modes: draw the course as built.** `roomId` means a room to shared code (layer
   choice, actor filters, AI prompts: "I'm in Room 1"), so never use it for a mode. Where the
   game mirrors its world (Mario Kart 64's Extra cups), the reader negates x and the heading
