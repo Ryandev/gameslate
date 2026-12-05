@@ -333,6 +333,10 @@ the publisher's: generate it on the player's PC with an asset extractor (a local
 `local-assets/<id>/manifest.json` merges over the registry). When you can't tell which side a
 file is on, ask before committing it.
 
+The build also writes `THIRD_PARTY_LICENSES.txt` (the licence of every npm package the code
+bundles; a package without a licence file fails the build) and copies the repo's
+`THIRD_PARTY_NOTICES.md` into the plugin, so a release carries the notices of what it ships.
+
 ### Maps from a ROM (Mario Kart 64 in gameslate-n64 is the worked example)
 
 1. **Follow the game's own load path** in the decomp: the table that names each level's data

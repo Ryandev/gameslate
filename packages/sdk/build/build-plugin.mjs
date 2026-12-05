@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { renderLicences } from './third-party-licences.mjs';
 
 /*
  * Builds one plugin folder (manifest.json, live.ts, optionally assets.ts and extract.ts) into what
@@ -10,6 +11,9 @@ import path from 'node:path';
  *   live.js      live.ts's default export behind `exposeToHost`, for the core's QuickJS sandbox
  *   assets.js    assets.ts's default export behind `exposeAssetsToHost`, for extraction jobs
  *   extract.mjs  extract.ts, Node code the core runs unsandboxed (legacy hooks; avoid)
+ *   THIRD_PARTY_LICENSES.txt  the licence of every npm package the code files bundle (one
+ *                without a licence file fails the build), and THIRD_PARTY_NOTICES.md copied from
+ *                the plugin's repository (beside its plugin folder) when it has one
  *   registry/    the plugin's registry data, copied as it is (the core checks it on load:
  *                src/host/plugin-registry.ts; `gameslate-plugin validate` runs the same check)
  * Sandbox scripts are built for a neutral platform, so a Node API in them fails the build.
@@ -18,6 +22,8 @@ import path from 'node:path';
 const LIVE_FILE = 'live.js';
 const ASSETS_FILE = 'assets.js';
 const EXTRACT_FILE = 'extract.mjs';
+const LICENCES_FILE = 'THIRD_PARTY_LICENSES.txt';
+const NOTICES_FILE = 'THIRD_PARTY_NOTICES.md';
 
 /*
  * Resolves bare imports (`@gameslate/sdk`, `earcut`) the way Node does, from the importing file's
@@ -43,8 +49,12 @@ const nodeResolution = {
 const hashOf = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 /* a sandbox script: `entry`'s default export handed to the sdk's `expose` function */
+/* the absolute paths of the modules an esbuild result bundled */
+const inputsOf = (srcDir, result) =>
+    Object.keys(result.metafile.inputs).map(input => path.resolve(srcDir, input));
+
 async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
-    await esbuild.build({
+    const result = await esbuild.build({
         absWorkingDir: srcDir,
         stdin: {
             contents: [
@@ -65,12 +75,14 @@ async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
         target: 'es2022',
         alias,
         plugins: Object.keys(alias).length ? [] : [nodeResolution],
+        metafile: true,
         logLevel: 'warning',
     });
+    return inputsOf(srcDir, result);
 }
 
 async function buildNode(srcDir, entry, outfile, alias) {
-    await esbuild.build({
+    const result = await esbuild.build({
         absWorkingDir: srcDir,
         entryPoints: [path.join(srcDir, entry)],
         outfile,
@@ -86,8 +98,10 @@ async function buildNode(srcDir, entry, outfile, alias) {
                 'const require = __gsCreateRequire(import.meta.url);',
             ].join('\n'),
         },
+        metafile: true,
         logLevel: 'warning',
     });
+    return inputsOf(srcDir, result);
 }
 
 /**
@@ -100,7 +114,7 @@ export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, node
     fs.rmSync(outDir, { recursive: true, force: true });
     fs.mkdirSync(outDir, { recursive: true });
     const live = path.join(outDir, LIVE_FILE);
-    await buildSandboxed({
+    const bundled = await buildSandboxed({
         srcDir,
         entry: 'live.ts',
         expose: 'exposeToHost',
@@ -110,20 +124,28 @@ export async function buildPlugin({ srcDir, outDir, testedWith, alias = {}, node
     const built = { ...manifest, testedWith, code: { file: LIVE_FILE, sha256: hashOf(live) } };
     if (fs.existsSync(path.join(srcDir, 'assets.ts'))) {
         const out = path.join(outDir, ASSETS_FILE);
-        await buildSandboxed({
-            srcDir,
-            entry: 'assets.ts',
-            expose: 'exposeAssetsToHost',
-            outfile: out,
-            alias,
-        });
+        bundled.push(
+            ...(await buildSandboxed({
+                srcDir,
+                entry: 'assets.ts',
+                expose: 'exposeAssetsToHost',
+                outfile: out,
+                alias,
+            })),
+        );
         built.assets = { file: ASSETS_FILE, sha256: hashOf(out) };
     }
     if (fs.existsSync(path.join(srcDir, 'extract.ts'))) {
         const out = path.join(outDir, EXTRACT_FILE);
-        await buildNode(srcDir, 'extract.ts', out, nodeAlias);
+        bundled.push(...(await buildNode(srcDir, 'extract.ts', out, nodeAlias)));
         built.extract = { file: EXTRACT_FILE, sha256: hashOf(out) };
     }
+    fs.writeFileSync(
+        path.join(outDir, LICENCES_FILE),
+        renderLicences(`${manifest.id} ${manifest.version}: third-party licences`, bundled),
+    );
+    const notices = path.join(srcDir, '..', NOTICES_FILE);
+    if (fs.existsSync(notices)) fs.copyFileSync(notices, path.join(outDir, NOTICES_FILE));
     const registry = path.join(srcDir, 'registry');
     if (fs.existsSync(registry))
         fs.cpSync(registry, path.join(outDir, 'registry'), { recursive: true });

@@ -47,6 +47,7 @@ describe('the plugin template', () => {
             items: {},
         };
         fs.writeFileSync(path.join(gameDir, 'manifest.json'), JSON.stringify(gameManifest));
+        fs.writeFileSync(path.join(dir, 'THIRD_PARTY_NOTICES.md'), '# Notices\n');
         const out = path.join(dir, 'dist/demo');
         await buildPlugin({
             srcDir: path.join(dir, 'plugin'),
@@ -71,6 +72,14 @@ describe('the plugin template', () => {
         if (typeof plugin === 'string') throw new Error(plugin);
         expect(plugin.warnings).toEqual([]);
         expect(plugin.registryGames).toEqual(['demo-game']);
+        /* the bundled packages' licences, and the repo's notices, travel with the build */
+        const licences = fs.readFileSync(path.join(out, 'THIRD_PARTY_LICENSES.txt'), 'utf8');
+        expect(licences).toMatch(/^demo 0\.1\.0: third-party licences\n/);
+        expect(licences).toMatch(/\nzod \d+\.\d+\.\d+\n/);
+        expect(licences).toContain('MIT License');
+        expect(fs.readFileSync(path.join(out, 'THIRD_PARTY_NOTICES.md'), 'utf8')).toBe(
+            '# Notices\n',
+        );
         const session = plugin.live.sources[0]?.createSession({
             buildId: '0000000000000000000000000000000000000000',
             commandLine: [],
