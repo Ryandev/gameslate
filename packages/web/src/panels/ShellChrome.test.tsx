@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PanelId } from '../appConfig.js';
 import { render } from '../testing/render.js';
-import { AllPanelsHidden } from './ShellChrome.js';
+import { AllPanelsHidden, MapPlaceholder, mapBuildFor, type MapBuild } from './ShellChrome.js';
 
 const NONE_ON = { map: false, inventory: false, missions: false, reference: false, chat: false };
 
@@ -28,5 +28,48 @@ describe('AllPanelsHidden', () => {
         const page = shown(() => true);
         expect(page.button('Show Map')).toBeDefined();
         expect(page.button('Show Reference')).toBeDefined();
+    });
+});
+
+describe('MapPlaceholder', () => {
+    const text = (mapBuild: MapBuild) =>
+        render(
+            <MapPlaceholder
+                isSinglePanel={false}
+                onOpenSettings={() => undefined}
+                locationTitle="Forest"
+                locationLabel="Forest"
+                hasGame
+                mapStatus="ready"
+                mapBuild={mapBuild}
+                nudgeCard={null}
+                onNudge={() => undefined}
+            />,
+        ).text();
+
+    /* Review fix: games whose maps are built on the PC said "No floorplan is registered" before
+     * the player had built any, as if the game had no map */
+    it('says the maps are not built yet, and where to build them', () => {
+        expect(text('not-built')).toMatch(/none are built yet.*cog.*Build maps/);
+        expect(text('not-built')).not.toMatch(/registered/);
+    });
+
+    it('says no map was built for this place once some are', () => {
+        expect(text('built')).toContain('No map of "Forest" was built from your game files.');
+    });
+
+    it('says no floorplan is registered for a game that builds none', () => {
+        expect(text('not-offered')).toContain('No floorplan is registered for "Forest".');
+    });
+});
+
+describe('mapBuildFor', () => {
+    it.each([
+        [undefined, false, 'not-offered'],
+        [false, true, 'not-offered'],
+        [true, false, 'not-built'],
+        [true, true, 'built'],
+    ] as const)('buildsAssets %s, built %s: %s', (builds, built, expected) => {
+        expect(mapBuildFor(builds, built)).toBe(expected);
     });
 });

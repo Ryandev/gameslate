@@ -65,7 +65,7 @@ describe('pack views', () => {
     it("runs the pack's code over the state and sends its views only when they change", () => {
         vi.useFakeTimers({ now: 1_000_000 });
         try {
-            const { daemon, frames } = daemonWithFrames(new PackCatalog([pack]));
+            const { daemon, frames } = daemonWithFrames(new PackCatalog([pack], []));
             daemon.ingestGameState('g', 2, ['location'], state(3));
             daemon.ingestGameState('g', 2, ['location'], {
                 ...state(3),
@@ -94,7 +94,7 @@ describe('pack views', () => {
                     return [`${s.counters?.hearts ?? 0} hearts, ${s.inventory.length} items`];
                 },
             };
-            const { daemon, frames } = daemonWithFrames(new PackCatalog([counted]));
+            const { daemon, frames } = daemonWithFrames(new PackCatalog([counted], []));
             const at = (x: number, inventory: string[] = []): GameState => ({
                 ...state(3),
                 inventory,
@@ -119,7 +119,7 @@ describe('pack views', () => {
     });
 
     it('sends nothing for a game without a pack', () => {
-        const { daemon, frames } = daemonWithFrames(new PackCatalog([]));
+        const { daemon, frames } = daemonWithFrames(new PackCatalog([], []));
         daemon.ingestGameState('g', 2, ['location'], state(3));
         expect(views(frames)).toEqual([]);
     });
@@ -132,7 +132,7 @@ describe('pack views', () => {
             },
         };
         const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-        const { daemon, frames } = daemonWithFrames(new PackCatalog([broken]));
+        const { daemon, frames } = daemonWithFrames(new PackCatalog([broken], []));
         daemon.ingestGameState('g', 2, ['location'], state(3));
         daemon.ingestGameState('g', 2, ['location'], state(4));
         expect(views(frames)).toEqual([]);
@@ -144,9 +144,22 @@ describe('pack views', () => {
 
 describe('PackCatalog data', () => {
     it("serves a pack's data without its code", () => {
-        const data = new PackCatalog([pack]).findData('g');
-        expect(data && Object.keys(data).sort()).toEqual(['catalogue', 'id', 'title', 'world']);
-        expect(new PackCatalog([pack]).findData('other')).toBeUndefined();
+        const data = new PackCatalog([pack], []).findData('g');
+        expect(data && Object.keys(data).sort()).toEqual([
+            'buildsAssets',
+            'catalogue',
+            'id',
+            'title',
+            'world',
+        ]);
+        expect(new PackCatalog([pack], []).findData('other')).toBeUndefined();
+    });
+
+    /* Review fix: a game whose maps are built on the PC said "No floorplan is registered" before
+     * the player had built any; the app needs to know the game builds them */
+    it("says whether a loaded plugin's asset code builds the game's assets", () => {
+        expect(new PackCatalog([pack], ['g']).findData('g')?.buildsAssets).toBe(true);
+        expect(new PackCatalog([pack], ['other']).findData('g')?.buildsAssets).toBe(false);
     });
 });
 
@@ -155,7 +168,7 @@ describe('/api/packs', () => {
 
     it("serves a covered game's pack data, and 404 for any other", async () => {
         const port = 16300 + Math.floor(Math.random() * 400);
-        const { daemon } = daemonWithFrames(new PackCatalog([pack]), port);
+        const { daemon } = daemonWithFrames(new PackCatalog([pack], []), port);
         await daemon.start();
         try {
             const ok = await fetch(`http://127.0.0.1:${port}/api/packs/g`);

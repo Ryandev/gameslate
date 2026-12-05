@@ -3,7 +3,7 @@ import {
     packViewsFor,
     type GamePack,
     type GameState,
-    type PackData,
+    type ServedPackData,
     type ServerWsMessage,
 } from '@gameslate/sdk';
 
@@ -15,16 +15,20 @@ type ViewsMessage = Extract<ServerWsMessage, { type: 'pack:views' }>;
  */
 export class PackCatalog {
     private readonly packs: ReadonlyMap<string, GamePack>;
+    private readonly assetGameIds: ReadonlySet<string>;
     private lastSent: string | null = null;
     private readonly failing = new Set<string>();
 
-    constructor(packs: readonly GamePack[]) {
+    /** `assetGameIds`: the games a loaded plugin's asset code builds from the player's files. */
+    constructor(packs: readonly GamePack[], assetGameIds: Iterable<string>) {
         this.packs = new Map(packs.map(p => [p.id, p]));
+        this.assetGameIds = new Set(assetGameIds);
     }
 
-    findData(gameId: string): PackData | undefined {
+    findData(gameId: string): ServedPackData | undefined {
         const pack = this.packs.get(gameId);
-        return pack ? packToData(pack) : undefined;
+        if (!pack) return undefined;
+        return { ...packToData(pack), buildsAssets: this.assetGameIds.has(gameId) };
     }
 
     /** The views message for this state; null for a game without a pack, or a pack whose code throws. */

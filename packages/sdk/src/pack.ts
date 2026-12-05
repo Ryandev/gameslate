@@ -27,6 +27,14 @@ export const PackDataSchema = z.object({
 });
 export type PackData = z.infer<typeof PackDataSchema>;
 
+/** A pack's data as the daemon serves it, with what the core knows about the game. */
+export const ServedPackDataSchema = PackDataSchema.extend({
+    /** a loaded plugin's asset code builds this game's maps and assets from the player's own
+     * files (the cog's build button) */
+    buildsAssets: z.boolean(),
+});
+export type ServedPackData = z.infer<typeof ServedPackDataSchema>;
+
 /**
  * Everything about one game, as a plugin exports it from its live.ts: its data, plus code the
  * daemon runs over the live state to produce `PackViews`.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAssetsManifest } from './registryData.js';
+import { emptyLocalAssets, parseAssetsManifest } from './registryData.js';
 
 describe('parseAssetsManifest', () => {
     it('reads the extracted asset names and turns the ETag into a cache-busting rev', () => {
@@ -13,6 +13,8 @@ describe('parseAssetsManifest', () => {
         expect(assets?.sources).toEqual(['mods/hd.o2r']);
         expect(assets?.rev).toBe('Wabc123');
         expect(assets?.imageExt).toBe('webp');
+        expect(assets?.built).toBe(true);
+        expect(emptyLocalAssets().built).toBe(false);
         expect(
             parseAssetsManifest({ meshes: ['doom.e1m1'], imageExt: 'png' }, null)?.imageExt,
         ).toBe('png');

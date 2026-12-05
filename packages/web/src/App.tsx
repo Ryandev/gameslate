@@ -12,7 +12,7 @@ import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
 import type { PanelChromeProps } from './panels/PanelChrome.js';
 import { ReferencePanel } from './panels/ReferencePanel.js';
-import { AllPanelsHidden, MapPlaceholder, TopBar } from './panels/ShellChrome.js';
+import { AllPanelsHidden, MapPlaceholder, mapBuildFor, TopBar } from './panels/ShellChrome.js';
 import { StatusStrip } from './widgets/StatusStrip.js';
 import { VitalsStrip } from './widgets/VitalsStrip.js';
 import { vitalsFor } from './vitals.js';
@@ -149,6 +149,7 @@ function MapSlot({ m, isSinglePanel }: { m: AppModel; isSinglePanel: boolean }) 
             locationLabel={loc.locMeta?.name ?? gameState?.locationId}
             hasGame={gameState !== null}
             mapStatus={m.registryStatus}
+            mapBuild={mapBuildFor(pack?.buildsAssets, localAssets.built)}
             nudgeCard={nudge.nudgeCard}
             onNudge={tier => void nudge.runMapNudge(tier)}
         />

@@ -20,6 +20,8 @@ export interface LocalAssets {
     imageExt: 'webp' | 'png';
     /** changes whenever an extraction rewrites the manifest, to bust cached images */
     rev: string;
+    /** an extraction has run: its assets-manifest.json is there */
+    built: boolean;
 }
 
 export const emptyLocalAssets = (): LocalAssets => ({
@@ -31,6 +33,7 @@ export const emptyLocalAssets = (): LocalAssets => ({
     sources: [],
     imageExt: 'webp',
     rev: '',
+    built: false,
 });
 
 const names = z.array(z.string()).catch([]);
@@ -58,6 +61,7 @@ export function parseAssetsManifest(raw: unknown, etag: string | null): LocalAss
         sources: a.sources ?? [],
         imageExt: a.imageExt ?? 'webp',
         rev: (etag ?? '').replace(/[^a-zA-Z0-9]/g, ''),
+        built: true,
     };
 }
 

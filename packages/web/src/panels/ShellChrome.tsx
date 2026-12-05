@@ -175,8 +175,34 @@ interface MapPlaceholderProps {
     hasGame: boolean;
     /** whether this game's map data has loaded yet */
     mapStatus: RegistryStatus;
+    /** whether this game's maps are built on the PC from the player's files, and if so whether
+     * any have been */
+    mapBuild: MapBuild;
     nudgeCard: NudgeCardState | null;
     onNudge: (tier: 1 | 2) => void;
+}
+
+export type MapBuild = 'not-offered' | 'not-built' | 'built';
+
+/** What the map panel says about building maps, given the pack and the local assets. */
+export function mapBuildFor(buildsAssets: boolean | undefined, assetsBuilt: boolean): MapBuild {
+    if (!buildsAssets) return 'not-offered';
+    return assetsBuilt ? 'built' : 'not-built';
+}
+
+function noMapText(p: MapPlaceholderProps): string {
+    const place = `"${p.locationLabel ?? ''}"`;
+    switch (p.mapBuild) {
+        case 'not-offered':
+            return `No floorplan is registered for ${place}.`;
+        case 'not-built':
+            return (
+                "This game's maps are built on your PC from your own game files, and none are " +
+                'built yet: open the cog (⚙) and press "Build maps".'
+            );
+        case 'built':
+            return `No map of ${place} was built from your game files.`;
+    }
 }
 
 function placeholderText(p: MapPlaceholderProps): string {
@@ -186,7 +212,7 @@ function placeholderText(p: MapPlaceholderProps): string {
         return "Couldn't load this game's map data from the registry. It tries again when the PC reconnects.";
     }
     if (p.nudgeCard) return p.nudgeCard.text;
-    return `No floorplan is registered for "${p.locationLabel ?? ''}".`;
+    return noMapText(p);
 }
 
 /** The Map panel for a location without a floorplan: the nudge still works, as text. */

@@ -219,7 +219,7 @@ async function pluginInstaller(
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
                 previous: control().loadedPlugins(),
             });
-            daemon.setPacks(new PackCatalog(loaded.packs));
+            daemon.setPacks(new PackCatalog(loaded.packs, loaded.assets.keys()));
             daemon.setRegistry(loaded.registry);
             control().setLoaded(loaded);
             log(
@@ -292,7 +292,7 @@ async function main() {
         );
     }
 
-    daemon.setPacks(new PackCatalog(plugins.packs));
+    daemon.setPacks(new PackCatalog(plugins.packs, plugins.assets.keys()));
     daemon.setRegistry(plugins.registry);
     await daemon.start();
     const urls = daemon.getPairingUrls();

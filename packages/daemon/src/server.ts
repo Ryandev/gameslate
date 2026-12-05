@@ -195,7 +195,7 @@ export class GameSlateDaemon {
     private wss: WebSocketServer | null = null;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
-    private packs = new PackCatalog([]);
+    private packs = new PackCatalog([], []);
     private registry: ReadonlyMap<string, string> = new Map();
     private viewsAt = 0;
     private pluginControl: PluginControl | null = null;
