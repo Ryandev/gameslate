@@ -26,8 +26,8 @@ Games come in plugins. Each is its own repository, released separately and insta
 | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) | 28 Nintendo 64 games in RetroArch: Mario Kart 64, Super Mario 64, GoldenEye 007, Star Fox 64, Banjo-Kazooie, Donkey Kong 64, Paper Mario and more (see its support table) |
 | [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1) | Doom, Doom II, Final Doom, SIGIL and more, in dsda-doom |
 | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) | Ocarina of Time (Ship of Harkinian) and Majora's Mask (2 Ship 2 Harkinian) |
-| gameslate-perfectdark | Perfect Dark (the PC port) |
-| gameslate-timesplitters2 | TimeSplitters 2 (TS2 Redux, under Proton) |
+| [gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark) | Perfect Dark (the PC port) |
+| [gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) | TimeSplitters 2 (TS2 Redux, under Proton) |
 
 Nothing from a game is committed to any of these repositories. Maps, icons and anything else
 taken from a game are built on your PC from your own files: use the build button in the app's
