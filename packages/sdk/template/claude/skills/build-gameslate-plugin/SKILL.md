@@ -1046,8 +1046,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   drums" in "four rooms", where the game has five cabinets you open and burn with timed mines,
   and a dish "console" where you stick a mine on the dish. Write each fact from a walkthrough
   (a GameFAQs FAQ, often mirrored as PDFs on video-games-museum.com; the Wayback Machine serves
-  pages that refuse fetches; StrategyWiki answers 403), in your own words, and name it in the
-  commit. Add a test, gated on the local labels file, that fails when a hint holds a label whole,
+  pages that refuse fetches; StrategyWiki answers 403; zeldadungeon.net blocks automated fetches
+  behind a bot challenge, but Zelda Wiki serves wikitext at
+  `https://zeldawiki.wiki/wiki/<Page>?action=raw`, following a `#REDIRECT` stub to its target),
+  in your own words, and name it in the commit. Add a test, gated on the local labels file, that
+  fails when a hint holds a label whole,
   a quoted multi-word piece of one, or a five-word run of one; pin its matcher on made-up labels
   so it runs everywhere (TS2, 2026-12-05).
 - **Fact-check every level's hints, not only the one caught.** The other nine TS2 levels were
