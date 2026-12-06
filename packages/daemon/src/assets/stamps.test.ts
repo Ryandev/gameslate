@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fileIdentity, runKey } from './stamps.js';
+import { AssetStamps, fileIdentity, runKey } from './stamps.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-stamps-'));
 
@@ -39,5 +39,27 @@ describe('runKey', () => {
         const wasm = (byte: number) => [{ file: 'm.wasm', bytes: Uint8Array.of(0, 97, 115, byte) }];
         expect(runKey({ ...run, wasm: wasm(1) })).not.toBe(runKey({ ...run, wasm: wasm(2) }));
         expect(runKey({ ...run, wasm: wasm(1) })).not.toBe(runKey(run));
+    });
+});
+
+describe('AssetStamps', () => {
+    const written = { files: [], index: { entries: [], locations: [], notes: [] } };
+
+    it('saves by asset id, whatever order the assets finished in', () => {
+        const saved = (order: string[]) => {
+            const dir = tmp();
+            const stamps = new AssetStamps(dir, 'k');
+            for (const id of order) stamps.built(id, written);
+            stamps.save();
+            return fs.readFileSync(path.join(dir, '.extract-stamps.json'), 'utf8');
+        };
+        expect(saved(['b', 'c', 'a'])).toBe(saved(['a', 'b', 'c']));
+    });
+
+    it('refuses the files of an asset it has no stamp for', () => {
+        const stamps = new AssetStamps(tmp(), 'k');
+        stamps.built('a', { ...written, files: ['atlases/a.png'] });
+        expect(stamps.getFiles('a')).toEqual(['atlases/a.png']);
+        expect(() => stamps.getFiles('b')).toThrow('b has no stamp');
     });
 });

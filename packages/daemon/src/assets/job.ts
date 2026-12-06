@@ -166,11 +166,13 @@ function storeHeld(run: Run): void {
 /* held assets whose atlas the run never wrote: its asset failed, or isn't listed, or the run was
  * cancelled first. Each fails, keeping its last good build listed, so every started asset ends. */
 function failHeld(run: Run): void {
-    const why = run.result.cancelled
-        ? 'the run was cancelled first'
-        : run.failedIds.length
-          ? `assets that failed this run: ${run.failedIds.join(', ')}`
-          : 'no asset of this run wrote it';
+    const reasons = [
+        ...(run.result.cancelled ? ['the run was cancelled first'] : []),
+        ...(run.failedIds.length
+            ? [`assets that failed this run: ${run.failedIds.join(', ')}`]
+            : []),
+    ];
+    const why = reasons.length ? reasons.join('; ') : 'no asset of this run wrote it';
     for (const { asset, atlases } of run.held.splice(0))
         fail(run, asset, `${asset.id}: its atlas ${atlases.join(', ')} was never written (${why})`);
 }
@@ -225,7 +227,7 @@ export async function runAssetJob(
             }
             run.result.upToDate++;
             run.writer.keep(run.stamps.indexOf(asset.id));
-            run.writer.keepFiles(run.stamps.filesOf(asset.id));
+            run.writer.keepFiles(run.stamps.getFiles(asset.id));
             hooks.onEvent({ kind: 'upToDate', ...asset, done: doneCount(run), total: run.total });
         }
         const count = Math.min(parallel?.count ?? 1, queue.length);

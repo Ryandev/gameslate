@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { AssetOutputWire, ImagePurpose } from '@gameslate/sdk';
+import { LocalManifestSchema, type AssetOutputWire, type ImagePurpose } from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 import { AssetWriter, meshProblem } from './writer.js';
@@ -200,6 +200,29 @@ describe('AssetWriter', () => {
         next.write([{ kind: 'notes', id: 'b', json }], []);
         next.finish({ complete: true });
         expect(fs.readdirSync(path.join(dir, 'notes')).sort()).toEqual(['a.json', 'b.json']);
+    });
+
+    /* backlog 23: locations went in the order builder threads finished, so reruns reordered them */
+    it('writes locations by id, whatever order their assets finished in', () => {
+        const place = (id: string): AssetOutputWire => ({
+            kind: 'location',
+            id,
+            location: { name: id },
+        });
+        const manifestAfter = (order: string[]) => {
+            const dir = tmp();
+            const w = new AssetWriter(dir, 'game');
+            for (const id of order) w.write([place(id)], []);
+            w.finish({ complete: true });
+            return read(dir, 'manifest.json');
+        };
+        const forwards = manifestAfter(['a.map01', 'b.map02', 'c.map03']);
+        expect(manifestAfter(['c.map03', 'a.map01', 'b.map02'])).toBe(forwards);
+        expect(Object.keys(LocalManifestSchema.parse(JSON.parse(forwards)).locations)).toEqual([
+            'a.map01',
+            'b.map02',
+            'c.map03',
+        ]);
     });
 
     it('checks GS3D length against the vertex count', () => {
@@ -420,6 +443,17 @@ describe('AssetWriter images by purpose and format', () => {
             const w = new AssetWriter(dir, 'game');
             w.keepFiles(['atlases/c.png', 'meshes/x.bin']);
             expect(w.missingAtlases([meshOn('c')])).toEqual([]);
+        });
+
+        /* review fix: with the index lost, meshes looked for c.png beside a kept c.webp */
+        it("takes the game's format from a kept atlas when the index is gone", () => {
+            const dir = tmp();
+            fs.mkdirSync(path.join(dir, 'atlases'), { recursive: true });
+            fs.writeFileSync(path.join(dir, 'atlases', 'c.webp'), 'kept');
+            const w = new AssetWriter(dir, 'game', webp);
+            w.keepFiles(['atlases/c.webp']);
+            expect(w.missingAtlases([meshOn('c')])).toEqual([]);
+            expect(w.write([meshOn('c')], [mesh(0)]).files).toContain('meshes/m.webp');
         });
 
         it('none once the same writer wrote the atlas, in WebP too', () => {

@@ -34,6 +34,8 @@ const OlderStampsSchema = z.object({ schemaVersion: z.union([z.literal(1), z.lit
 
 type Stamp = z.infer<typeof StampSchema>;
 
+const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : a > b ? 1 : 0);
+
 /* the key of an asset whose last build failed: never up to date, but its earlier entries stand */
 const FAILED_KEY = '';
 
@@ -131,9 +133,11 @@ export class AssetStamps {
         return this.assets[assetId]?.index ?? { entries: [], locations: [], notes: [] };
     }
 
-    /** The files an earlier run recorded for this asset (none if it never built). */
-    filesOf(assetId: string): readonly string[] {
-        return this.assets[assetId]?.files ?? [];
+    /** The files an earlier run recorded for an asset it built (one that's up to date). */
+    getFiles(assetId: string): readonly string[] {
+        const stamp = this.assets[assetId];
+        if (!stamp) throw new Error(`${assetId} has no stamp`);
+        return stamp.files;
     }
 
     built(assetId: string, written: { files: string[]; index: AssetIndex }): void {
@@ -147,7 +151,9 @@ export class AssetStamps {
     }
 
     save(): void {
-        const stamps = { schemaVersion: 3, assets: this.assets };
+        /* by id, not by the order builder threads finished in, so a rerun writes the same file */
+        const assets = Object.fromEntries(Object.entries(this.assets).sort(byKey));
+        const stamps = { schemaVersion: 3, assets };
         fs.writeFileSync(this.file, `${JSON.stringify(stamps, null, 2)}\n`);
     }
 }

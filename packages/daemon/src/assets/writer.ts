@@ -237,9 +237,18 @@ export class AssetWriter {
         });
     }
 
-    /** An up-to-date asset's files: its atlases stand, so meshes built this run may link them. */
+    /**
+     * An up-to-date asset's files: its atlases stand, so meshes built this run may link them. A
+     * kept atlas also gives the game's image format when the asset index that records it is gone.
+     */
     keepFiles(files: readonly string[]): void {
-        for (const f of files) if (f.startsWith(`${IMAGE_FOLDERS.atlas}/`)) this.atlases.add(f);
+        for (const f of files) {
+            if (!f.startsWith(`${IMAGE_FOLDERS.atlas}/`)) continue;
+            this.atlases.add(f);
+            const ext = path.extname(f).slice(1);
+            if (this.imageFormat === null && (ext === 'png' || ext === 'webp'))
+                this.imageFormat = ext;
+        }
     }
 
     /** Lists an asset this run didn't write (up to date, or failed after an earlier build). */
@@ -263,9 +272,13 @@ export class AssetWriter {
                   Object.entries(earlier).filter(([id]) => this.keptLocations.has(id)),
               )
             : earlier;
+        /* by id, not by the order builder threads finished in, so a rerun writes the same file */
+        const locations = Object.entries({ ...kept, ...this.locations }).sort(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+        );
         const manifest = LocalManifestSchema.parse({
             schemaVersion: 1,
-            locations: { ...kept, ...this.locations },
+            locations: Object.fromEntries(locations),
         });
         fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
         if (complete) this.removeStaleNotes();

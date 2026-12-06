@@ -326,8 +326,8 @@ globalThis.__gsAssets = {
 
         /*
          * Lists the plan's ids in order, over `builders` threads. The `last` asset's build answers
-         * only once every other asset's has been answered and taken by the job (a macrotask
-         * later), so it always finishes last.
+         * only once every asset listed before it has been answered and taken by the job (a
+         * macrotask later), so it finishes after them.
          */
         async function runOrdered(
             plan: Record<string, Built | 'fails'>,
@@ -345,7 +345,7 @@ globalThis.__gsAssets = {
             const dir = opts.dir ?? tmp();
             const input = path.join(dir, 'input.bin');
             fs.writeFileSync(input, Uint8Array.of(42));
-            let othersLeft = ids.filter(id => id !== last).length;
+            let othersLeft = ids.indexOf(last);
             let release = () => {};
             const othersDone = new Promise<void>(resolve => {
                 release = () => setTimeout(resolve, 0);
@@ -353,7 +353,7 @@ globalThis.__gsAssets = {
             const spawn = () => ({
                 build: async (id: string): Promise<Built> => {
                     if (id === last) await othersDone;
-                    else if (--othersLeft === 0) release();
+                    else if (ids.indexOf(id) < ids.indexOf(last) && --othersLeft === 0) release();
                     const built = plan[id];
                     if (built === undefined || built === 'fails') throw new Error('malformed');
                     return built;
@@ -389,10 +389,16 @@ globalThis.__gsAssets = {
 
         it("is written once the atlas is, and holding it doesn't hold up its builder", async () => {
             /* two builders, three assets: the atlas is only built if a held map frees its builder */
-            const { result, events, out } = await runOrdered({
-                ...MAPS_AND_ATLAS,
-                'atlas.c': atlas(),
-            });
+            /* a held map that kept its builder would leave the atlas unbuilt and the job waiting */
+            const { result, events, out } = await Promise.race([
+                runOrdered({ ...MAPS_AND_ATLAS, 'atlas.c': atlas() }),
+                new Promise<never>((_, reject) =>
+                    setTimeout(
+                        () => reject(new Error('a held map held up its builder: no atlas built')),
+                        2000,
+                    ),
+                ),
+            ]);
             expect(result).toEqual({ built: 3, upToDate: 0, failed: 0, cancelled: false });
             expect(events.slice(1).map(e => `${e.kind} ${'id' in e ? e.id : ''}`)).toEqual([
                 'started c.map01',
@@ -486,6 +492,31 @@ globalThis.__gsAssets = {
                 fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8'),
             );
             expect(index.meshes).toEqual(['c.map01', 'c.map02']);
+            /* the held maps weren't stamped built: the same key with a working atlas rebuilds them */
+            const third = await runOrdered(plan, { dir, coreVersion: 'v2' });
+            expect(third.result).toEqual({ built: 3, upToDate: 0, failed: 0, cancelled: false });
+        });
+
+        it('keeps the earlier index when a rerun is cancelled with maps held', async () => {
+            const plan = { ...MAPS_AND_ATLAS, 'atlas.c': atlas() };
+            const { dir, out } = await runOrdered(plan, { coreVersion: 'v1' });
+            const rerun = await runOrdered(plan, { dir, coreVersion: 'v2', cancelAfterStarts: 2 });
+            expect(rerun.result).toEqual({ built: 0, upToDate: 0, failed: 2, cancelled: true });
+            const index = JSON.parse(
+                fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8'),
+            );
+            expect(index.meshes).toEqual(['c.map01', 'c.map02']);
+        });
+
+        it('names the failed assets too when a cancel ends a held asset', async () => {
+            const { result, failure } = await runOrdered(
+                { ...MAPS_AND_ATLAS, 'atlas.c': 'fails', 'atlas.z': atlas('z') },
+                { builders: 1, cancelAfterStarts: 3 },
+            );
+            expect(result).toEqual({ built: 0, upToDate: 0, failed: 3, cancelled: true });
+            expect(failure('c.map01')).toBe(
+                'c.map01: its atlas c was never written (the run was cancelled first; assets that failed this run: atlas.c)',
+            );
         });
 
         it('links an atlas an up-to-date asset keeps', async () => {
