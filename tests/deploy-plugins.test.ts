@@ -19,4 +19,12 @@ describe('deploy: plugins', () => {
         /* a --delete onto the plugins folder itself would remove the PC's other plugins */
         expect(calls.some(c => c.includes(`${remote}/`))).toBe(false);
     });
+
+    it('compares files by checksum, since release zips give every file the same date', () => {
+        const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'plugins-'));
+        fs.mkdirSync(path.join(dist, 'n64'));
+        const calls = pluginRsyncs(dist, 'pc:~/.local/share/gameslate/plugins');
+        expect(calls).toHaveLength(1);
+        expect(calls.every(c => c.includes('--checksum'))).toBe(true);
+    });
 });
