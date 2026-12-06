@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ASSET_LIMITS } from '@gameslate/sdk/host';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILD_DEADLINE_MS, spawnBuilder } from './builder-worker.js';
 import type { AssetBuilder, AssetJob } from './job.js';
 
@@ -15,38 +15,69 @@ function entry(body: string): string {
 }
 
 const HANGS = entry(`parentPort.on('message', () => {}); setInterval(() => {}, 1000);`);
-const ANSWERS = entry(
-    `parentPort.on('message', id => parentPort.postMessage({ type: 'built', id, outputs: [], binaries: [] }));`,
-);
+/* holds every id it's sent and answers them all once it's sent 'release' */
+const ANSWERS_ON_RELEASE = entry(`const held = [];
+parentPort.on('message', id => {
+    held.push(id);
+    if (id === 'release') held.splice(0).forEach(i => parentPort.postMessage({ type: 'built', id: i, outputs: [], binaries: [] }));
+});`);
 const job = { gameId: 'g' } as unknown as AssetJob;
+const NOTHING_BUILT = { outputs: [], binaries: [] };
 
+/* Watches a promise without awaiting it, so a test can ask whether it has settled yet. */
+function track(p: Promise<unknown>): { settled: () => boolean } {
+    let settled = false;
+    p.then(
+        () => (settled = true),
+        () => (settled = true),
+    );
+    return { settled: () => settled };
+}
+
+/*
+ * The deadline's clock is faked, so machine load can't move it: until a test advances it, no
+ * deadline fires however slowly a thread starts or answers. The threads themselves run in real
+ * time. (A real 1.5 s deadline failed under a loaded full check: backlog item 46.)
+ */
 describe('builder thread deadline', () => {
+    const deadlineMs = 10_000;
     const started: AssetBuilder[] = [];
-    afterEach(() => started.splice(0).forEach(b => b.close()));
-    const spawn = (file: string, deadlineMs: number) => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => {
+        started.splice(0).forEach(b => b.close());
+        vi.useRealTimers();
+    });
+    const spawn = (file: string) => {
         const b = spawnBuilder(file, job, () => {}, deadlineMs);
         started.push(b);
         return b;
     };
 
-    it('stops a thread whose asset never finishes, naming the asset', async () => {
-        const b = spawn(HANGS, 300);
-        await expect(b.build('map.e1m1')).rejects.toThrow(
-            /asset map\.e1m1 didn't finish within 0 s: its builder thread was stopped/,
+    it('stops a thread whose asset never finishes, at the deadline and not before', async () => {
+        const b = spawn(HANGS);
+        const built = b.build('map.e1m1');
+        const watched = track(built);
+        await vi.advanceTimersByTimeAsync(deadlineMs - 1);
+        expect(watched.settled()).toBe(false);
+        expect(b.isAlive()).toBe(true);
+        await vi.advanceTimersByTimeAsync(1);
+        await expect(built).rejects.toThrow(
+            /asset map\.e1m1 didn't finish within 10 s: its builder thread was stopped/,
         );
         expect(b.isAlive()).toBe(false);
         await expect(b.build('map.e1m2')).rejects.toThrow(/didn't finish/);
     });
 
     it('leaves a thread that answers in time alone, after the deadline too', async () => {
-        /* The deadline counts from the first build, thread start-up included: 300 ms timed out
-         * under a loaded full check (2026-12-05), so this thread gets room to start. */
-        const answersDeadlineMs = 1500;
-        const b = spawn(ANSWERS, answersDeadlineMs);
-        await expect(b.build('a')).resolves.toEqual({ outputs: [], binaries: [] });
-        await new Promise(r => setTimeout(r, answersDeadlineMs + 200));
+        const b = spawn(ANSWERS_ON_RELEASE);
+        const built = b.build('a');
+        await vi.advanceTimersByTimeAsync(deadlineMs - 1);
         expect(b.isAlive()).toBe(true);
-        await expect(b.build('b')).resolves.toEqual({ outputs: [], binaries: [] });
+        await expect(b.build('release')).resolves.toEqual(NOTHING_BUILT);
+        await expect(built).resolves.toEqual(NOTHING_BUILT);
+        await vi.advanceTimersByTimeAsync(deadlineMs * 2);
+        expect(b.isAlive()).toBe(true);
+        await expect(b.build('release')).resolves.toEqual(NOTHING_BUILT);
     });
 
     it("gives the sandbox's own budget the first say", () => {
