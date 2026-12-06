@@ -1589,3 +1589,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and bit numbering, as from an unlicensed decomp (data-licensing.md). A spawn's save index can name the bit as well
   as the stage (Kirby's `saveToEeprom` is stage ordinal × 3 + bit): census it on the ROM so a pin
   never guesses a bit (gameslate-n64, 2026-12-06).
+- **A spawn-list mark can mean "out", not "gone".** Yoshi's Story writes -1 over a placed
+  entry's word when its actor spawns and writes the word back when the actor leaves the screen,
+  so -1 covers a live actor as well as an eaten fruit. Eaten is -1 with no live, unkilled actor
+  pointing back at the entry (`Actor + 0x1D8`). The game spawns before it writes -1 and writes
+  the word back before it kills, so read the list, then the pool, then the list again, and call
+  an entry gone only when both lists say -1: read once, a melon coming on or going off screen
+  flickers eaten. Count an actor that is spawned but not yet listed as holding its entry. When the
+  object's behaviour is an overlay the decomp leaves unsplit, take its ROM range from the unit
+  header and scan it for `jal`s into main. That lists every way out: Yoshi's fruit overlay has
+  one of its own, which writes the word back, and eating it is Yoshi's code (gameslate-n64,
+  2026-12-06).
