@@ -873,8 +873,28 @@ the plugin repos) in the same change as the fix. The next game should not have t
   slot before lowering the count and never clears the old one, so a just-counted slot can hold a
   stale copy of a live actor under an unchanged header. Treat two used slots that share a unique
   field (the marker pointer) as a torn sample. Log a give-up with `GameMemory.log`: plugin code
-  can't import `debug`.
+  can't import `debug`. A fixed array with no count (Conker's `movement_obj[26]`) is one read of
+  its declared size: confirm the size from the linker (the next symbol's address), not from a
+  loop's literal. When the spawn code writes the model last and the clear starts at `type`, a torn
+  slot can't show a named actor in a stale place, so the name table is itself the guard. Throw
+  only after impossible samples on several polls in a row: an emulator paused mid-routine shows
+  the same half-written slot to every retry within one poll; a poll that skips the read (a menu)
+  ends the run. A used slot isn't a live character: read the kill, split and remove paths and
+  drop the dying states (Conker's `effect_killAndSplitActor` leaves a spinning-down victim plus
+  a copy, two dots for one kill), attached parts, and a mount while it's ridden. Check the loops'
+  bound against the array's size: Conker's last slot is an overflow scratch slot that never gets
+  cleared. The daemon holds a list that's
+  absent for a single poll, so a one-poll give-up doesn't blink the dots.
   In play with nothing there, send empty lists: a missing list reads as "not tracked".
+- **A decomp's enum can name the wrong actor.** DK64's `ACTOR_DOGADON` (294) is K. Rool's Tiny
+  round; Dogadon is 236, and its boss overlay names and boss model enums are shuffled too. Settle
+  each name by where the ROM's placements put it (a boss sits only on its own map), and check
+  every lead's names (ScriptHawk's too) the same way.
+- **Two compressed members back to back.** DK64's global segment is code then data, packed one
+  after the other: inflate the whole ROM range and check the size equals VRAM to BSS start.
+  Inflating only the first member silently drops `.data`.
+- **`at += readThatMovesAt()` loses the call's own advance:** JavaScript reads `at` before the
+  call runs. Assign the result first.
 - **Collision that isn't a display list.** A game can collide with more than the level mesh: read
   the function that builds its collision maps (Conker's `level_buildCollisionTris` builds map 2
   from every placed object's model), not a "list N" label in notes. Port each filter it applies
