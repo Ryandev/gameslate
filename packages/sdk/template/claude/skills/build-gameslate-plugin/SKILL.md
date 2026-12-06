@@ -823,11 +823,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   declared counter the state carries into LIVE_STATE (`readableCountersFor`): DK64's world counter
   told the model the main menu was "a shop". Send such a counter only where its value means
   something to the model, and throw in `describeState` where it must be present.
-- **Never spread a map-sized array into a call.** QuickJS refuses more than 65535 arguments
-  where Node takes far more, so `Math.min(...xs)` passes vitest and fails in the sandbox (DK64's
-  Frantic Factory once object floors were added). Use a loop, which throws on an empty list or a
-  non-finite value, and after any change that grows the geometry run `gameslate extract-assets
-  <game>` (the core's `dist/gameslate.mjs` with `GAMESLATE_PLUGINS_DIR=<plugin>/dist`) (2026-12-06).
+- **Never spread a data-sized array into a call.** QuickJS refuses more than 65535 arguments
+  where Node takes far more, so `Math.min(...xs)`, `push(...xs)` or `String.fromCharCode(...bytes)`
+  over a map's or a file's worth of data passes vitest and fails in the sandbox (DK64's Frantic
+  Factory once object floors were added). Fold and append with a loop (gameslate-n64's
+  `plugin/arrays.ts`: `extent` throws on no values or a non-finite one, which the spreads silently
+  turned into ±Infinity or NaN pixels; `append` replaces `push(...)`). A spread is fine only when
+  the code fixes its length (a triangle's corners, four header bytes), and a tuple reads better as
+  plain arguments. Keep them out with a test that parses what `live.ts` and `assets.ts` import and
+  fails on any argument spread, `fn.apply(x, list)` or `Reflect.apply`, except one marked
+  `/* spread-ok: <why> */` on the line above its statement (gameslate-n64's
+  `plugin/spread-limit.test.ts`). After any change
+  that grows the geometry, run `gameslate extract-assets <game> --input <rom> --out-dir <scratch>`
+  (the core's `dist/gameslate.mjs` with `GAMESLATE_PLUGINS_DIR=<plugin>/dist`) (2026-12-06).
 - **Follow every source the floor or water query asks.** DK64's floor query merges the map mesh,
   placed models and actor boxes; Conker's water height comes from water props, trigger-zone
   volumes and surface type 8 at once. Port the game's query, not one of its sources, and say in
