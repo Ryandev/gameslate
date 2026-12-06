@@ -18,7 +18,20 @@ one moment that's **not** gameplay (title or file select), so "no save loaded" i
 
 ## 2. Get to the moment
 
-**Drive the game yourself; don't wait for a person.** For an emulated console, this loop is
+**Get there in this order: a TAS replay here, the attract demos on the PC, then a short list for a
+person.** Don't play a game by screenshot → input → screenshot: it can't reasonably be played
+that way, and on 2026-12-06 SM64 sat in its attract mode while an agent tried (the PC's RetroArch
+had no network pad, so its presses went nowhere). Instead:
+
+1. **TAS replays in the emulator on the dev machine** (`drive tas`, below) reach deep moments
+   frame-exactly. Use them for anything past the title.
+2. **Attract demos on the PC:** launch the game with `gs-game`, send no input, and sample the
+   daemon's state and position while the demos play. SM64's demos alone covered seven courses.
+3. **A person** proves the rest with a few quick sanity checks: panel, label as the UI writes it,
+   expected value, and how to reach it in under a minute.
+
+Scripted routes from boot to a menu or a first race (`verify/*-retroarch.json`) are still fine:
+they are fixed inputs, not play. For an emulated console, the driving loop they use is
 proven, and GameSlate's `gameslate drive` does each step (`docs/emulator-driving.md`):
 
 ```sh

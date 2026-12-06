@@ -26,6 +26,11 @@ deploy). It launches through the Steam shortcut, so N64 games run under the wrap
 nothing is running (`pgrep -x retroarch`, or a Steam game in `ps`): never close a game someone is
 playing. Why: on 2026-12-01 a 20-minute PC window was lost waiting for the maintainer to launch Dr. Mario.
 
+On the PC, check a game from its **attract demos**: launch it, send no input, sample the state.
+Don't play it by screenshot and keypress (the maintainer, 2026-12-06): reach deeper moments with a TAS
+replay in the emulator on the dev machine, and leave the rest to a short sanity list for the maintainer
+(the verify skill, §2).
+
 ## Plugin releases
 
 The maintainer allowed it (2026-12-01): release a plugin version when it has new work, without asking. Bump

@@ -47,12 +47,11 @@ them at once and end the turn so they see it. Work on other things only after th
 2026-12-01 a denied game launch was reported only after four minutes of other work, and their
 20-minute PC window ran out.
 
-## Say before a window appears
+## Emulator windows here
 
-Emulators started here open windows on the maintainer's Windows desktop (WSLg). Before starting one, tell
-them what it is and that it's a test, and close it when done. Why: on 2026-12-01 BizHawk error
-dialogs from a test run appeared on his screen with no warning, and they took them for a broken
-game.
+The maintainer allows the emulator on the dev machine (2026-12-06): TAS replays here are the way to
+reach deep moments (verify skill, §2). Close its windows when the run is done. Why: on 2026-12-01
+BizHawk error dialogs left open from a test run were taken for a broken game.
 
 ## Sharing the tree with agents
 
