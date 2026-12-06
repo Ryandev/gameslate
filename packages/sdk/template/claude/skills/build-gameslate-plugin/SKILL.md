@@ -854,6 +854,38 @@ the plugin repos) in the same change as the fix. The next game should not have t
   (`@gameslate/sdk/host`). After a change that grows the geometry, run `gameslate extract-assets
   <game> --input <rom> --out-dir <scratch>` (the core's `dist/gameslate.mjs` with
   `GAMESLATE_PLUGINS_DIR=<plugin>/dist`).
+- **Reading a game's actor list.** A list that grows with `realloc` has no fixed size: cap the read
+  at a pool every entry must take from (Banjo-Kazooie's 0xE0-entry marker pool, one per actor) and
+  refuse a count above it. Read only the used slots, and test the size of every read by wrapping
+  `memory.read` (a mutation that read the whole capacity passed every result-based test; a guard
+  that only skips a big read outside play survives the same way). Check
+  an id → name table against the ROM's placements (count the setup files' props by id) to catch a
+  wrong id and find ids only code spawns. When the game removes an actor by moving its last one
+  into the freed slot, a slot index isn't a stable id: key on something that stays put (the
+  actor's pooled marker pointer). The pointer, header and slot reads aren't one instant: the game
+  bumps the count before it writes the new slot and can `realloc` the array between your reads.
+  Re-read the pointer and header after the slots and retry a few times; if it never settles, leave
+  `enemies`/`npcs` out for that tick (unknown, not none) rather than throw away the whole poll.
+  A header that matches before and after doesn't catch a slot the game hasn't written yet, so
+  retry on an impossible value too (a bad count, a NaN position, an id past the enum). Throw only
+  when it stays impossible across steady samples: that's not a tear. Read the game's remove
+  routine as well as its add: Banjo-Kazooie's `__actor_free` copies the last actor into the freed
+  slot before lowering the count and never clears the old one, so a just-counted slot can hold a
+  stale copy of a live actor under an unchanged header. Treat two used slots that share a unique
+  field (the marker pointer) as a torn sample. Log a give-up with `GameMemory.log`: plugin code
+  can't import `debug`.
+  In play with nothing there, send empty lists: a missing list reads as "not tracked".
+- **Pointers into a segment loaded at run time** (SM64's behaviour scripts in segment 0x13): read
+  where the game's segment table says the segment was loaded and match offsets within it against
+  the map's segmented symbols, never fixed virtual addresses. When variants share one script
+  (Koopa and Koopa the Quick), read the init branch and test the parameter exactly: the tiny
+  Koopa's value is also above the race base.
+- **Take a field's order from the code that uses the data**, not from the loader's names: SM64's
+  `load_environmental_regions` names unused fields loX, hiX, loZ, hiZ, but `find_water_level`
+  reads loX, loZ, hiX, hiZ.
+- **A static table no symbol names** can be found in the player's ROM by its shape and sentinels
+  (null first and last entries): require exactly one match, keep the sentinels, and keep the first
+  entry for an id, as the game's own search does. Nothing from it is committed.
 - **Never build a long string with `+=` a piece at a time.** QuickJS copies the whole string on
   every `+=`, so it is quadratic where Node is linear: a 1 MB string a byte at a time took 147 s
   in the sandbox (the sdk's own `Bytes#toString` did this until 0.3.26). Push the pieces into an
