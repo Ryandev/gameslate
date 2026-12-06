@@ -87,6 +87,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.25**: `extent` and `append` fold and append by loop; `gameslate-plugin build` refuses a
+  call whose argument count is an array's length (a spread argument, `.apply`, `Reflect.apply`,
+  `Reflect.construct`) unless a `/* spread-ok: <why> */` marker sits above its statement: the
+  sandbox refuses more than 65535 arguments. The sdk now depends on `typescript` (the check
+  parses the plugin's source).
 - **0.3.24**: `gameslate-plugin addresses` takes `sourceTypes` (`[{ file, types }]`): types a
   decomp declares only in a `.c` file, lifted into the probe at probe time so their `offsetof`
   and `sizeof` can be checked. A declaration inside an `#if` region, or holding a preprocessor
