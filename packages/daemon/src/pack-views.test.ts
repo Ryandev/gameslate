@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { GamePack, GameState, ServerWsMessage } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NO_MISSION_LABELS } from './mission-labels.js';
+import { NO_MISSION_LABELS, type ExtractedLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { GameSlateDaemon } from './server.js';
 
@@ -174,6 +174,12 @@ describe('PackCatalog data', () => {
     });
 });
 
+/* labels as the reader returns them, each from one file */
+const extracted = (labels: Record<string, string>): ExtractedLabels => ({
+    labels,
+    fileOf: new Map(Object.keys(labels).map(id => [id, 'labels/old.json'])),
+});
+
 describe('PackCatalog mission labels', () => {
     const starred: GamePack = {
         ...pack,
@@ -184,20 +190,20 @@ describe('PackCatalog mission labels', () => {
                 { id: 's2', title: 'Star 2', group: 'main', done: { flag: 'b' } },
             ],
         },
-        describeState: (_s, c) => [`act: ${c.missionTitle('s1')}`],
+        describeState: (_s, c) => [`act: ${c?.missionTitle('s1') ?? 'no context'}`],
     };
     const labelled = (labels: Record<string, string>) =>
-        new PackCatalog([starred], [], () => labels);
+        new PackCatalog([starred], [], () => extracted(labels));
 
     /* one place for every consumer: the Missions panel reads the served pack, the AI the views */
     it('serves the extracted titles, and gives them to the pack code that writes the AI facts', () => {
-        const catalog = labelled({ s1: 'Big Bob-omb on the Summit' });
+        const catalog = labelled({ s1: 'Lantern Peak Climb' });
         expect(catalog.findData('g')?.catalogue.missions.map(m => m.title)).toEqual([
-            'Big Bob-omb on the Summit',
+            'Lantern Peak Climb',
             'Star 2',
         ]);
         expect(catalog.viewsMessage('g', state(3))?.views.facts).toEqual([
-            'act: Big Bob-omb on the Summit',
+            'act: Lantern Peak Climb',
         ]);
     });
 
@@ -210,8 +216,43 @@ describe('PackCatalog mission labels', () => {
         expect(catalog.viewsMessage('g', state(3))?.views.facts).toEqual(['act: Star 1']);
     });
 
-    it("throws for a label naming a mission the pack doesn't have", () => {
-        expect(() => labelled({ s9: 'x' }).findData('g')).toThrow(/s9/);
+    /* a plugin update that drops or renames a mission leaves the player's old labels behind:
+     * the pack still serves, its labels unapplied, and the problem says which file and what to do */
+    it('serves committed titles beside the problem when labels name missions the pack lacks', () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            const catalog = labelled({ s1: 'Lantern Peak', s9: 'Gone' });
+            const data = catalog.findData('g');
+            expect(data?.catalogue.missions.map(m => m.title)).toEqual(['Star 1', 'Star 2']);
+            expect(data?.missionLabelsProblem).toMatch(/labels\/old\.json labels s9.*rebuilt/);
+            expect(catalog.viewsMessage('g', state(3))?.views.facts).toEqual(['act: Star 1']);
+            /* its own line, naming the file, once, and not blamed on the plugin's code */
+            expect(err).toHaveBeenCalledTimes(1);
+            expect(String(err.mock.calls[0]?.[0])).toMatch(/^\[labels\] g: .*labels\/old\.json/);
+        } finally {
+            err.mockRestore();
+        }
+    });
+
+    it("reports a labels file that can't be read, with the views still running", () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            const broken = new PackCatalog([starred], [], () => {
+                throw new Error('/x/labels/bad.json is not JSON');
+            });
+            expect(broken.findData('g')?.missionLabelsProblem).toMatch(
+                /^\/x\/labels\/bad\.json is not JSON\. .*rebuilt/,
+            );
+            expect(broken.viewsMessage('g', state(3))?.views.facts).toEqual(['act: Star 1']);
+            expect(err).toHaveBeenCalledTimes(1);
+            expect(String(err.mock.calls[0]?.[0])).toMatch(/\[labels\] g: \/x\/labels\/bad\.json/);
+        } finally {
+            err.mockRestore();
+        }
+    });
+
+    it('says nothing of labels when they are fine', () => {
+        expect(labelled({ s1: 'x' }).findData('g')).not.toHaveProperty('missionLabelsProblem');
     });
 });
 
@@ -243,7 +284,10 @@ describe('/api/packs', () => {
                 missions: [{ id: 's1', title: 'Star 1', group: 'main', done: { flag: 'a' } }],
             },
         };
-        const { daemon } = daemonWithFrames(new PackCatalog([starred], [], () => labels), port);
+        const { daemon } = daemonWithFrames(
+            new PackCatalog([starred], [], () => extracted(labels)),
+            port,
+        );
         await daemon.start();
         try {
             const url = `http://127.0.0.1:${port}/api/packs/g`;
@@ -253,31 +297,13 @@ describe('/api/packs', () => {
             expect(etag).not.toBe('');
             const again = await fetch(url, { headers: { 'If-None-Match': etag } });
             expect(again.status).toBe(304);
-            labels = { s1: 'Big Bob-omb' };
+            labels = { s1: 'Lantern Peak' };
             const rebuilt = await fetch(url, { headers: { 'If-None-Match': etag } });
             expect(rebuilt.status).toBe(200);
             expect(await rebuilt.json()).toMatchObject({
-                catalogue: { missions: [{ title: 'Big Bob-omb' }] },
+                catalogue: { missions: [{ title: 'Lantern Peak' }] },
             });
         } finally {
-            await daemon.stop();
-        }
-    });
-
-    it('fails with 500 and the reason when the labels are broken', async () => {
-        const port = 16300 + Math.floor(Math.random() * 400);
-        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const { daemon } = daemonWithFrames(new PackCatalog([pack], [], () => ({ s9: 'x' })), port);
-        await daemon.start();
-        try {
-            const res = await fetch(`http://127.0.0.1:${port}/api/packs/g`);
-            expect(res.status).toBe(500);
-            expect(await res.json()).toEqual({
-                error: "g: labels for missions the pack doesn't have: s9",
-            });
-            expect(err).toHaveBeenCalled();
-        } finally {
-            err.mockRestore();
             await daemon.stop();
         }
     });

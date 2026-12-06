@@ -27,9 +27,9 @@ const catalogue: Catalogue = {
 
 describe('applyMissionLabels', () => {
     it('puts each label over its mission title and keeps the rest of the mission', () => {
-        const out = applyMissionLabels(catalogue, { 'c1.s2': 'Shoot to the Island' });
-        expect(out.missions.map(m => m.title)).toEqual(['Star 1', 'Shoot to the Island']);
-        expect(out.missions[1]).toEqual({ ...catalogue.missions[1], title: 'Shoot to the Island' });
+        const out = applyMissionLabels(catalogue, { 'c1.s2': 'Over the Reef' });
+        expect(out.missions.map(m => m.title)).toEqual(['Star 1', 'Over the Reef']);
+        expect(out.missions[1]).toEqual({ ...catalogue.missions[1], title: 'Over the Reef' });
     });
 
     /* the player hasn't built yet: the committed, numbered title is the real value */
@@ -45,12 +45,12 @@ describe('applyMissionLabels', () => {
 });
 
 describe('createPackViewContext', () => {
-    const context = createPackViewContext(catalogue, { 'c1.s1': 'Big Bob-omb' });
+    const context = createPackViewContext(catalogue, { 'c1.s1': 'Lantern Peak' });
 
     it('names a mission by its label, else its catalogue title', () => {
-        expect(context.missionTitle('c1.s1')).toBe('Big Bob-omb');
+        expect(context.missionTitle('c1.s1')).toBe('Lantern Peak');
         expect(context.missionTitle('c1.s2')).toBe('Star 2');
-        expect(context.missionLabels).toEqual({ 'c1.s1': 'Big Bob-omb' });
+        expect(context.missionLabels).toEqual({ 'c1.s1': 'Lantern Peak' });
     });
 
     it('throws for a mission id the catalogue does not have', () => {

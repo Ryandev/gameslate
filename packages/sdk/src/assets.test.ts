@@ -25,15 +25,15 @@ const labels = (missions: unknown) =>
 
 describe('labels outputs', () => {
     it('take mission ids to one-line titles', () => {
-        expect(labels({ 'bob.1': 'Big Bob-omb on the Summit', 'castle:2': 'Star 2' }).success).toBe(
-            true,
-        );
+        expect(labels({ 'peak.1': 'Lantern Peak Climb', 'castle:2': 'Star 2' }).success).toBe(true);
     });
 
     it.each([
         ['an empty title', { a: '' }],
         ['a title over the length cap', { a: 'x'.repeat(MISSION_LABEL_MAX_CHARS + 1) }],
         ['a title with a line break', { a: 'one\ntwo' }],
+        ['a title with a Unicode line separator', { a: 'one\u2028two' }],
+        ['a title with a Unicode paragraph separator', { a: 'one\u2029two' }],
         ['a title that is not text', { a: 3 }],
         ['an id a catalogue could not have', { 'a b': 'x' }],
         [

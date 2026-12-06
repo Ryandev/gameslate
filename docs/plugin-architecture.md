@@ -207,10 +207,16 @@ interface AssetExtractor {
     { <missionId>: <title> } }`), written as `labels/<id>.json`. The daemon merges a game's labels
     files and puts them over the catalogue's committed titles, both in `/api/packs/<id>` and in the
     context the pack's `describeState` gets (`context.missionTitle(id)`), so the app and the AI
-    agree. No labels yet keeps the committed titles; a broken file, two files labelling one
-    mission, or a label for a mission the pack doesn't have fails the pack (500) and its views.
-    Like notes, a complete run deletes the labels no current asset built or kept
-    (`packages/sdk/src/mission-labels.ts`, `packages/daemon/src/mission-labels.ts`).
+    agree. No labels yet keeps the committed titles. A broken file, two files labelling one
+    mission, or labels for a mission the pack doesn't have (a plugin update renamed it) are never
+    applied: the pack is served with its committed titles and a `missionLabelsProblem` naming the
+    file and asking for a rebuild, which the app shows as a banner, and the daemon logs it under
+    `[labels]`. Like notes, a complete run deletes the labels no current asset built or kept
+    (`packages/sdk/src/mission-labels.ts`, `packages/daemon/src/mission-labels.ts`). A core from
+    before sdk 0.3.31 doesn't know the kind and refuses the whole asset's result, so a plugin
+    returns labels from an asset of their own. (Letting an old core skip kinds it doesn't know
+    would need the core to declare its kinds to the guest, a new protocol field, and the guest to
+    drop the rest with a note; only cores from then on would benefit.)
 - **The core validates each result** against its kind's schema and quota before storing it.
 - **One asset is one unit of work:**
   - The UI shows progress ("37 of 120 floorplans") and Cancel stops between assets.

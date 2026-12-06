@@ -56,6 +56,22 @@ describe('AssetStamps', () => {
         expect(saved(['b', 'c', 'a'])).toBe(saved(['a', 'b', 'c']));
     });
 
+    /* a stamps file from before notes, or before labels, still loads: those lists are empty */
+    it('reads a v3 stamp written before notes and labels existed', () => {
+        const dir = tmp();
+        const old = { key: 'k', files: ['maps/a.svg'], index: { entries: [], locations: ['a'] } };
+        fs.writeFileSync(
+            path.join(dir, '.extract-stamps.json'),
+            JSON.stringify({ schemaVersion: 3, assets: { a: old } }),
+        );
+        expect(new AssetStamps(dir, 'k').indexOf('a')).toEqual({
+            entries: [],
+            locations: ['a'],
+            notes: [],
+            labels: [],
+        });
+    });
+
     it('refuses the files of an asset it has no stamp for', () => {
         const stamps = new AssetStamps(tmp(), 'k');
         stamps.built('a', { ...written, files: ['atlases/a.png'] });

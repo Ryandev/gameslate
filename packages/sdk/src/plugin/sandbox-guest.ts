@@ -96,7 +96,8 @@ function trustedState(json: string): GameState {
 }
 
 /* Labels the core read and checked (mission-labels.ts); a core before sdk 0.3.31 sends none, and
- * then the catalogue's titles are the ones it shows too. */
+ * then the catalogue's titles are the ones it shows too. Like the state, they are only narrowed
+ * here, not re-parsed with zod: the core validated them, and this runs on every views call. */
 function trustedLabels(json: string | undefined): MissionLabels {
     if (json === undefined) return {};
     const value: unknown = JSON.parse(json);

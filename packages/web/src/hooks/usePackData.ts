@@ -4,7 +4,8 @@ import { ServedPackDataSchema, type ServedPackData } from '@gameslate/sdk';
 /*
  * The current game's pack (catalogue, pin categories, world scale), served by the daemon from the
  * plugin that covers the game. A game no plugin covers has none, which is normal: the app shows
- * its registry map only.
+ * its registry map only. A pack that couldn't be fetched or fails its schema is an error the app
+ * shows, not a game without a pack.
  */
 
 export async function fetchPackData(gameId: string): Promise<ServedPackData | null> {
@@ -17,25 +18,35 @@ export async function fetchPackData(gameId: string): Promise<ServedPackData | nu
     return parsed.data;
 }
 
-/** The pack for `gameId`, or undefined while loading, without one, or if it couldn't be fetched. */
-export function usePackData(gameId: string | null, syncTick: number): ServedPackData | undefined {
-    const [loaded, setLoaded] = useState<ServedPackData | null>(null);
+export interface PackLoad {
+    /** undefined while loading, without a pack, or when it couldn't be fetched */
+    pack: ServedPackData | undefined;
+    /** why the pack couldn't be fetched, or null */
+    error: string | null;
+}
+
+type Loaded = { gameId: string; pack: ServedPackData | null; error: string | null };
+
+/** The pack for `gameId`, and why it couldn't be fetched when it couldn't. */
+export function usePackData(gameId: string | null, syncTick: number): PackLoad {
+    const [loaded, setLoaded] = useState<Loaded | null>(null);
     useEffect(() => {
         if (!gameId) return;
         let cancelled = false;
         fetchPackData(gameId).then(
             pack => {
-                if (!cancelled) setLoaded(pack);
+                if (!cancelled) setLoaded({ gameId, pack, error: null });
             },
             (e: unknown) => {
-                /* the daemon validated it at load, so this is a broken install: say so */
                 console.error('[gameslate]', e);
-                if (!cancelled) setLoaded(null);
+                const error = e instanceof Error ? e.message : String(e);
+                if (!cancelled) setLoaded({ gameId, pack: null, error });
             },
         );
         return () => {
             cancelled = true;
         };
     }, [gameId, syncTick]);
-    return loaded && loaded.id === gameId ? loaded : undefined;
+    if (!loaded || loaded.gameId !== gameId) return { pack: undefined, error: null };
+    return { pack: loaded.pack ?? undefined, error: loaded.error };
 }

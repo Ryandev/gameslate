@@ -211,7 +211,7 @@ describe('AssetWriter', () => {
     it('writes mission labels to labels/<id>.json as a labels file, outside the indexes', () => {
         const dir = tmp();
         const w = new AssetWriter(dir, 'game');
-        const missions = { 'bob.1': 'Big Bob-omb on the Summit' };
+        const missions = { 'peak.1': 'Lantern Peak Climb' };
         const written = w.write([{ kind: 'labels', id: 'stars', missions }], []);
         expect(written).toEqual({
             files: ['labels/stars.json'],

@@ -32,6 +32,15 @@ import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 const NO_PIN_RULES: readonly PinRule[] = [];
 const NO_PIN_CATEGORIES: readonly PinCategory[] = [];
 
+/** The current game's pack (or why it couldn't be loaded) and its pin rules and categories. */
+function usePack(gameId: string | null, registrySyncTick: number) {
+    const packLoad = usePackData(gameId, registrySyncTick);
+    const { pack } = packLoad;
+    const pinRules = pack?.catalogue.pinRules ?? NO_PIN_RULES;
+    const pinCategories = pack?.catalogue.pinCategories ?? NO_PIN_CATEGORIES;
+    return { packLoad, pack, pinRules, pinCategories };
+}
+
 /** Session, prefs, navigation, the current pack, its registry data and the player's pins. */
 function useCore() {
     const initialUrl = useMemo(() => {
@@ -52,9 +61,7 @@ function useCore() {
         settingsOpen: shell.showGlobalSettings,
     });
 
-    const pack = usePackData(gameId, registrySyncTick);
-    const pinRules = pack?.catalogue.pinRules ?? NO_PIN_RULES;
-    const pinCategories = pack?.catalogue.pinCategories ?? NO_PIN_CATEGORIES;
+    const { packLoad, pack, pinRules, pinCategories } = usePack(gameId, registrySyncTick);
     const { mapOptions } = prefs;
     /* Chips, the nudge and the AI honour the map's category toggles: a hidden spoiler is never offered. */
     const categoryShown = useMemo(
@@ -97,6 +104,7 @@ function useCore() {
         gameState,
         registrySyncTick,
         pack,
+        packLoad,
         pinRules,
         pinCategories,
         categoryShown,
@@ -320,6 +328,7 @@ export function useAppModel() {
         gameId: m.gameId,
         gameState: m.gameState,
         pack: m.pack,
+        packLoad: m.packLoad,
         packViews: m.live.packViews,
         pinRules: m.pinRules,
         pinCategories: m.pinCategories,

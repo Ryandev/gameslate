@@ -7,7 +7,7 @@ import {
     type ServedPackData,
     type ServerWsMessage,
 } from '@gameslate/sdk';
-import type { MissionLabelSource } from './mission-labels.js';
+import { missionLabelsFor, type MissionLabelSource } from './mission-labels.js';
 
 type ViewsMessage = Extract<ServerWsMessage, { type: 'pack:views' }>;
 
@@ -21,6 +21,8 @@ export class PackCatalog {
     private readonly assetGameIds: ReadonlySet<string>;
     private lastSent: string | null = null;
     private readonly failing = new Set<string>();
+    /* the labels problem last logged per game, so a problem is logged once, not every poll */
+    private readonly labelsReported = new Map<string, string | null>();
 
     /** `assetGameIds`: the games a loaded plugin's asset code builds from the player's files. */
     constructor(
@@ -32,16 +34,28 @@ export class PackCatalog {
         this.assetGameIds = new Set(assetGameIds);
     }
 
-    /** The pack as served, its mission titles labelled; throws when the labels are broken. */
+    /** The pack as served, its mission titles labelled, or why the labels aren't shown. */
     findData(gameId: string): ServedPackData | undefined {
         const pack = this.packs.get(gameId);
         if (!pack) return undefined;
         const data = packToData(pack);
+        const { labels, problem } = this.labelsFor(pack);
         return {
             ...data,
-            catalogue: applyMissionLabels(data.catalogue, this.missionLabels(gameId)),
+            catalogue: applyMissionLabels(data.catalogue, labels),
             buildsAssets: this.assetGameIds.has(gameId),
+            ...(problem ? { missionLabelsProblem: problem } : {}),
         };
+    }
+
+    /* broken or stale labels are the player's build, not the plugin: their own log line */
+    private labelsFor(pack: GamePack) {
+        const result = missionLabelsFor(pack.catalogue, () => this.missionLabels(pack.id));
+        if (result.problem !== (this.labelsReported.get(pack.id) ?? null)) {
+            if (result.problem) console.error(`[labels] ${pack.id}: ${result.problem}`);
+            this.labelsReported.set(pack.id, result.problem);
+        }
+        return result;
     }
 
     /** The views message for this state; null for a game without a pack, or a pack whose code throws. */
@@ -49,7 +63,7 @@ export class PackCatalog {
         const pack = this.packs.get(gameId);
         if (!pack) return null;
         try {
-            const views = packViewsFor(pack, state, this.missionLabels(gameId));
+            const views = packViewsFor(pack, state, this.labelsFor(pack).labels);
             this.failing.delete(gameId);
             return { type: 'pack:views', gameId, views };
         } catch (e) {

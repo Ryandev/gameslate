@@ -359,11 +359,23 @@ read from the player's files:
 Keys are the catalogue's mission ids; each title is one line of 1 to 200 characters, at most
 5000 per output. The core writes `labels/<id>.json`, and the daemon puts the labels over the
 titles it serves, so the Missions panel shows them after a build with no change to the pack.
-For the AI, `describeState(state, context)` names a mission with `context.missionTitle(id)`
-(the label, else the committed title): never from a table of names of your own. A label for a
-mission id the pack doesn't have fails the whole pack, so build ids and catalogue ids from one
-table. Objective labels of a registry location aren't missions: return them as the `objectives`
-of a `location` output, which merges over the registry's numbered ones.
+
+- **For the AI**, name a mission with the context's `missionTitle(id)` (the label, else the
+  committed title), never from a table of names of your own. The core always passes the
+  context; your own tests may not, so default it:
+  `describeState: (state, context = noLabelsContext(catalogue)) => [...]`.
+- **Build label ids and catalogue ids from one table.** Labels naming a mission the pack doesn't
+  have are never applied: the pack serves its committed titles and the app shows a banner naming
+  the labels file and asking for a rebuild.
+- **Renaming or dropping a mission id needs players to rebuild** the game's assets (the cog's
+  Build button). Until they do, their old labels are refused as above. Say so in the release
+  notes.
+- **Labels need a core with sdk 0.3.31 or later** (core 2.3.0 doesn't have them). An older core
+  refuses the whole result of an asset that returns one, maps included, so return labels from
+  an asset of their own, never one that also builds maps or locations.
+- Objective labels of a registry location aren't missions: return them as the `objectives` of a
+  `location` output, which merges over the registry's numbered ones (it replaces the whole list,
+  so carry each objective's difficulty fields too).
 
 Images have a `purpose` (`atlas`, `map`, `icon`, `actor`, which picks the folder) and an `encoding`:
 

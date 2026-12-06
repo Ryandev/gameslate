@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PackDataSchema, packToData, packViewsFor, type GamePack } from './pack.js';
+import { noLabelsContext } from './mission-labels.js';
 import type { GameState } from './types.js';
 
 const pack: GamePack = {
@@ -48,27 +49,34 @@ describe('packViewsFor', () => {
         objectives: {},
         flags: {},
     };
+    const catalogue = {
+        ...pack.catalogue,
+        missions: [
+            { id: 'm1', title: 'Star 1', group: 'main' as const, done: { flag: 'a' } },
+            { id: 'm2', title: 'Star 2', group: 'main' as const, done: { flag: 'b' } },
+        ],
+    };
+    /* hooks as the build skill writes them: the context defaults for callers without one */
     const titled: GamePack = {
         ...pack,
-        catalogue: {
-            ...pack.catalogue,
-            missions: [
-                { id: 'm1', title: 'Star 1', group: 'main', done: { flag: 'a' } },
-                { id: 'm2', title: 'Star 2', group: 'main', done: { flag: 'b' } },
-            ],
-        },
-        describeState: (_s, c) => [`act: ${c.missionTitle('m1')}`, `next: ${c.missionTitle('m2')}`],
+        catalogue,
+        describeState: (_s, c = noLabelsContext(catalogue)) => [
+            `act: ${c.missionTitle('m1')}`,
+            `next: ${c.missionTitle('m2')}`,
+        ],
         ui: {
-            statusStrip: (_s, c) => ({ label: c.missionTitle('m1') }),
-            timelines: (_s, c) => [{ id: 't', title: c.missionTitle('m2'), entries: [] }],
+            statusStrip: (_s, c = noLabelsContext(catalogue)) => ({ label: c.missionTitle('m1') }),
+            timelines: (_s, c = noLabelsContext(catalogue)) => [
+                { id: 't', title: c.missionTitle('m2'), entries: [] },
+            ],
         },
     };
 
     /* the AI hears the title the Missions panel shows */
     it("gives the pack's code the extracted titles, the catalogue's where none was extracted", () => {
-        const views = packViewsFor(titled, state, { m1: 'Big Bob-omb on the Summit' });
-        expect(views.facts).toEqual(['act: Big Bob-omb on the Summit', 'next: Star 2']);
-        expect(views.statusStrip).toEqual({ label: 'Big Bob-omb on the Summit' });
+        const views = packViewsFor(titled, state, { m1: 'Lantern Peak Climb' });
+        expect(views.facts).toEqual(['act: Lantern Peak Climb', 'next: Star 2']);
+        expect(views.statusStrip).toEqual({ label: 'Lantern Peak Climb' });
         expect(views.timelines[0]?.title).toBe('Star 2');
     });
 
@@ -78,6 +86,13 @@ describe('packViewsFor', () => {
 
     it('refuses labels for a mission the pack does not have', () => {
         expect(() => packViewsFor(titled, state, { m9: 'x' })).toThrow(/m9/);
+    });
+
+    /* sdk 0.3.31 is a patch: a plugin's tests written before it must still compile and pass */
+    it('still takes the calls a plugin made before 0.3.31', () => {
+        expect(packViewsFor(titled, state).facts).toEqual(['act: Star 1', 'next: Star 2']);
+        expect(titled.describeState?.(state)).toEqual(['act: Star 1', 'next: Star 2']);
+        expect(titled.ui?.statusStrip?.(state)).toEqual({ label: 'Star 1' });
     });
 
     it('still runs a pack whose describeState takes only the state', () => {

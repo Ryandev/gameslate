@@ -18,6 +18,7 @@ import { VitalsStrip } from './widgets/VitalsStrip.js';
 import { vitalsFor } from './vitals.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
+import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 
 function SettingsModal({ m }: { m: AppModel }) {
@@ -377,6 +378,7 @@ export function App() {
             )}
 
             <UnreadGameBanner detail={m.live.unsupportedGame} gameRunning={m.live.isGameRunning} />
+            <PackProblemBanner load={m.packLoad} />
 
             {/* Pack status strip (e.g. MM's 3-day clock), computed by the pack */}
             {strip ? <StatusStrip view={strip} /> : null}

@@ -13,12 +13,13 @@ import { CatalogueIdSchema, type Catalogue } from './catalogue.js';
 export const MISSION_LABEL_MAX_CHARS = 200;
 export const MISSION_LABELS_MAX = 5000;
 
-/* one line: a label is a row's title and is quoted to the AI */
+/* one line (no control characters or Unicode line/paragraph separators): a label is a row's
+ * title and is quoted to the AI */
 const MissionLabelSchema = z
     .string()
     .min(1)
     .max(MISSION_LABEL_MAX_CHARS)
-    .regex(/^[^\p{Cc}]+$/u, 'a label is one line of text');
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u, 'a label is one line of text');
 
 /** Mission id → the title to show for it. */
 export const MissionLabelsSchema = z
@@ -35,10 +36,15 @@ export const MissionLabelsFileSchema = z
     .strict();
 export type MissionLabelsFile = z.infer<typeof MissionLabelsFileSchema>;
 
-/** Throws naming the labels whose mission the catalogue doesn't have: a stale or wrong build. */
-export function checkMissionLabels(catalogue: Catalogue, labels: MissionLabels): void {
+/** The labelled mission ids the catalogue doesn't have: labels built for another version. */
+export function unknownMissionLabels(catalogue: Catalogue, labels: MissionLabels): string[] {
     const known = new Set(catalogue.missions.map(m => m.id));
-    const unknown = Object.keys(labels).filter(id => !known.has(id));
+    return Object.keys(labels).filter(id => !known.has(id));
+}
+
+/** Throws naming the labels whose mission the catalogue doesn't have. */
+export function checkMissionLabels(catalogue: Catalogue, labels: MissionLabels): void {
+    const unknown = unknownMissionLabels(catalogue, labels);
     if (unknown.length > 0) {
         throw new Error(`labels for missions the pack doesn't have: ${unknown.join(', ')}`);
     }
@@ -59,7 +65,11 @@ export function applyMissionLabels(catalogue: Catalogue, labels: MissionLabels):
     };
 }
 
-/** What a pack's code (`describeState`, `ui.statusStrip`, `ui.timelines`) gets beside the state. */
+/**
+ * What a pack's code (`describeState`, `ui.statusStrip`, `ui.timelines`) gets beside the state.
+ * The core always passes one; a caller from before sdk 0.3.31 (a plugin's own tests) may not, so
+ * a hook that names missions defaults it: `(state, context = noLabelsContext(catalogue)) => …`.
+ */
 export interface PackViewContext {
     /** the labels extracted on the player's PC, by mission id (empty before a build) */
     readonly missionLabels: Readonly<MissionLabels>;
@@ -83,4 +93,9 @@ export function createPackViewContext(
             return title;
         },
     };
+}
+
+/** The context with no labels: every mission by its committed title. */
+export function noLabelsContext(catalogue: Catalogue): PackViewContext {
+    return createPackViewContext(catalogue, {});
 }

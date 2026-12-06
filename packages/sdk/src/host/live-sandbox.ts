@@ -7,6 +7,7 @@ import {
     type GamePack,
     type GameState,
     type MissionLabels,
+    type PackViewContext,
     type PackViews,
     type SandboxDescription,
     type SandboxMemoryInfo,
@@ -47,6 +48,10 @@ export const SANDBOX_LIMITS = {
     /** each WebAssembly module's memory (live code's modules import nothing else) */
     wasmMemoryBytes: 16 * 1024 * 1024,
 } as const;
+
+/* the daemon always passes a context; a caller without one (a test) means no labels */
+const labelsOf = (context: PackViewContext | undefined): MissionLabels =>
+    context?.missionLabels ?? {};
 
 /** One plugin's live code in its own runtime. */
 export class PluginSandbox {
@@ -151,10 +156,10 @@ export class PluginSandbox {
             this.views(data.id, state, labels);
         return {
             ...data,
-            describeState: (state, context) => views(state, context.missionLabels).facts,
+            describeState: (state, context) => views(state, labelsOf(context)).facts,
             ui: {
-                statusStrip: (state, context) => views(state, context.missionLabels).statusStrip,
-                timelines: (state, context) => views(state, context.missionLabels).timelines,
+                statusStrip: (state, context) => views(state, labelsOf(context)).statusStrip,
+                timelines: (state, context) => views(state, labelsOf(context)).timelines,
             },
         };
     }

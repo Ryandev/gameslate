@@ -37,6 +37,10 @@ export const ServedPackDataSchema = PackDataSchema.extend({
     /** a loaded plugin's asset code builds this game's maps and assets from the player's own
      * files (the cog's build button) */
     buildsAssets: z.boolean(),
+    /** why the mission labels extracted on this PC aren't shown (a labels file that is broken,
+     * or built for another version of the pack): the titles are the committed ones until the
+     * player rebuilds the game's assets */
+    missionLabelsProblem: z.string().optional(),
 });
 export type ServedPackData = z.infer<typeof ServedPackDataSchema>;
 
@@ -47,14 +51,14 @@ export type ServedPackData = z.infer<typeof ServedPackDataSchema>;
 export interface GamePack extends PackData {
     /** Facts about the live state for the AI prompt (plain sentences/phrases). Name a mission
      * with `context.missionTitle(id)`, so the AI sees the title the app shows. */
-    describeState?: (state: GameState, context: PackViewContext) => string[];
+    describeState?: (state: GameState, context?: PackViewContext) => string[];
     /** Optional UI extras that don't fit the generic catalogue (rendered by generic widgets). */
     ui?: PackUi;
 }
 
 export interface PackUi {
-    statusStrip?: (state: GameState, context: PackViewContext) => StatusStripView | null;
-    timelines?: (state: GameState, context: PackViewContext) => TimelineView[];
+    statusStrip?: (state: GameState, context?: PackViewContext) => StatusStripView | null;
+    timelines?: (state: GameState, context?: PackViewContext) => TimelineView[];
 }
 
 /** The data part of a pack, without its code. */
@@ -68,11 +72,12 @@ export function packToData(pack: GamePack): PackData {
     };
 }
 
-/** Runs a pack's code over the live state, with the mission labels extracted for its game. */
+/** Runs a pack's code over the live state, with the mission labels extracted for its game (none:
+ * the committed titles, as in a plugin's own tests). */
 export function packViewsFor(
     pack: GamePack,
     state: GameState,
-    missionLabels: MissionLabels,
+    missionLabels: MissionLabels = {},
 ): PackViews {
     const context = createPackViewContext(pack.catalogue, missionLabels);
     return {

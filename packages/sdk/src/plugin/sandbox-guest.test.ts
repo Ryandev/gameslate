@@ -106,15 +106,15 @@ describe('views', () => {
             chips: [],
             pinRules: [],
         },
-        describeState: (_s, c) => [c.missionTitle('s1')],
+        describeState: (_s, c) => [c?.missionTitle('s1') ?? 'no context'],
     });
     const facts = (json: string) =>
         z.object({ facts: z.array(z.string()) }).parse(JSON.parse(json)).facts;
 
     it("hands the pack's code the labels the core sent", () => {
         exposeToHost({ id: 'n64', packs: [titled()], sources: [] });
-        const out = globalThis.__gs?.views('sm', state, JSON.stringify({ s1: 'Big Bob-omb' }));
-        expect(facts(out ?? '')).toEqual(['Big Bob-omb']);
+        const out = globalThis.__gs?.views('sm', state, JSON.stringify({ s1: 'Lantern Peak' }));
+        expect(facts(out ?? '')).toEqual(['Lantern Peak']);
     });
 
     /* a core before sdk 0.3.31 sends no labels: its app shows the catalogue titles too */
@@ -129,6 +129,7 @@ describe('views', () => {
             /not text/,
         );
         expect(() => globalThis.__gs?.views('sm', state, '["x"]')).toThrow(/not text/);
+        expect(() => globalThis.__gs?.views('sm', state, 'null')).toThrow(/not text/);
     });
 });
 

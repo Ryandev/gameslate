@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import path from 'node:path';
-import type { ServedPackData } from '@gameslate/sdk';
 import type { WebSocket, WebSocketServer } from 'ws';
 import { allowsChange, allowsHost, allowsView, type AccessPolicy } from './access.js';
 import { handleHostRoutes, hostNamesFor } from './host-names.js';
@@ -261,10 +260,8 @@ function serveWebApp(
     );
 }
 
-/**
- * A game's pack data; 404 for a game no loaded plugin covers, 500 when its extracted labels are
- * broken. A rebuild changes the labels in it, so devices revalidate every time (a 304 by ETag).
- */
+/** A game's pack data; 404 for a game no loaded plugin covers. A rebuild changes the labels in
+ * it, so devices revalidate every time (a 304 by ETag). */
 function servePack(
     packs: PackCatalog,
     req: http.IncomingMessage,
@@ -272,16 +269,7 @@ function servePack(
     gameId: string,
 ): void {
     const json = { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' };
-    let data: ServedPackData | undefined;
-    try {
-        data = packs.findData(gameId);
-    } catch (e) {
-        const error = `${gameId}: ${e instanceof Error ? e.message : String(e)}`;
-        console.error(`[packs] ${error}`);
-        res.writeHead(500, json);
-        res.end(JSON.stringify({ error }));
-        return;
-    }
+    const data = packs.findData(gameId);
     if (!data) {
         res.writeHead(404, json);
         res.end(JSON.stringify({ error: `No plugin provides ${gameId}` }));
