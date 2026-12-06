@@ -185,7 +185,15 @@ describe('handleServerMessage', () => {
             sink,
         );
         expect(sink.setGameRunning).toHaveBeenLastCalledWith(false);
+        /* the quit game's state stays: nothing replaces or clears it */
         expect(sink.adoptSession).toHaveBeenCalledTimes(1);
+        expect(sink.applyPatch).not.toHaveBeenCalled();
+        expect(sink.setPackViews).not.toHaveBeenCalled();
+        expect(sink.mergeEvents).not.toHaveBeenCalled();
+        expect(sink.showSpotlight).not.toHaveBeenCalled();
+        expect(sink.showTrail).not.toHaveBeenCalled();
+        expect(sink.setCompletedPins).not.toHaveBeenCalled();
+        expect(sink.setCustomPins).not.toHaveBeenCalled();
     });
 
     it("shows a game the daemon can't read, and clears it once a readable game streams", () => {

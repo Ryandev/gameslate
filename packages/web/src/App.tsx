@@ -22,6 +22,17 @@ import { lastPlayedTitle, NoGameBanner } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 
+function lastPlayedOf(m: AppModel): string | null {
+    return lastPlayedTitle({
+        connStatus: m.live.connStatus,
+        gameRunning: m.live.isGameRunning,
+        gameId: m.gameId,
+        gameState: m.gameState,
+        manifestTitle: m.manifest?.title,
+        packTitle: m.pack?.title,
+    });
+}
+
 function SettingsModal({ m }: { m: AppModel }) {
     const {
         prefs,
@@ -363,12 +374,7 @@ export function App() {
         : (nav.enabledPanels[0] ?? 'map');
     const strip = m.packViews?.statusStrip ?? null;
     const vitals = vitalsFor(m.pack, m.gameState);
-    const lastPlayed = lastPlayedTitle({
-        connStatus: m.live.connStatus,
-        gameRunning: m.live.isGameRunning,
-        gameId: m.gameState ? m.gameId : null,
-        title: m.manifest?.title ?? m.pack?.title,
-    });
+    const lastPlayed = lastPlayedOf(m);
 
     return (
         <div className={`fm-shell ${isSinglePanel ? 'is-single-shell' : 'is-tabbed-shell'}`}>

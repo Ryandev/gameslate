@@ -7,7 +7,7 @@
  *     hiding Ref in Settings removes the tab
  *   - Doom: map from local assets (Freedoom fixture) with pins, level-stats strip, weapon grid,
  *     pack chat chips (a chip answers offline and the turn survives a reload)
- *   - every game: no "No game running" banner while it runs; once it quits, the banner and the
+ *   - every game: no "No game streaming" banner while it runs; once it quits, the banner and the
  *     last game marked "Last played"
  * Screenshots land in `.harness/demo-*.png`.
  */
@@ -16,7 +16,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import { chromium, errors as playwrightErrors } from 'playwright';
 import {
     checkLiveMarker,
     checkMapGestures,
@@ -58,7 +58,7 @@ async function startDemo(game) {
 }
 
 async function stopDemo(child) {
-    /* a demo that already exited (it failed to start) never sends 'exit' again */
+    /* a demo that already exited (it crashed during the check) sends no further 'exit' */
     if (child.exitCode === null && child.signalCode === null) {
         child.kill('SIGTERM');
         await new Promise(r => child.once('exit', r));
@@ -74,17 +74,18 @@ async function stopDemo(child) {
     }
 }
 
-/* No banner while the game runs; once it quits, "No game running" and the game as last played. */
+/* No banner while the game streams; once it quits, "No game streaming" and the game as last played. */
 async function checkGameQuits(page, game, demo) {
     expect(game, (await page.locator('.no-game').count()) === 0, 'no-game banner while live');
     demo.kill('SIGUSR1');
     try {
         await page.waitForSelector('.no-game', { timeout: 5000 });
-    } catch {
-        return expect(game, false, 'no "No game running" banner after the game quit');
+    } catch (err) {
+        if (!(err instanceof playwrightErrors.TimeoutError)) throw err;
+        return expect(game, false, 'no "No game streaming" banner after the game quit');
     }
     const text = await page.locator('.no-game').innerText();
-    expect(game, text.includes('No game running.'), `no-game banner said "${text}"`);
+    expect(game, text.includes('No game streaming.'), `no-game banner said "${text}"`);
     expect(game, text.includes('Last played:'), `no-game banner said "${text}"`);
 }
 
@@ -442,13 +443,15 @@ try {
         process.env.GAMESLATE_DEMO_GAMES ?? '2ship2harkinian,ship-of-harkinian,doom'
     ).split(',');
     for (const game of games) {
-        const demo = await startDemo(game);
+        /* a demo that won't start is this game's failure; the other games still run */
+        let demo = null;
         try {
+            demo = await startDemo(game);
             await checkGame(browser, game, demo);
         } catch (err) {
             failures.push(`[${game}] ${err.message}`);
         } finally {
-            await stopDemo(demo);
+            if (demo) await stopDemo(demo);
         }
     }
 } finally {
