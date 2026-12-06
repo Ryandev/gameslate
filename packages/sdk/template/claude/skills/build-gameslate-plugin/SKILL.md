@@ -1065,6 +1065,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   so `has` reads "not done"; a `{ bit }` on the streamed slot reads unknown.
 - **A pin helper spreads its spec** (`...spec`), never `category: spec.category` by hand, or the
   pin-categories scan can't see the category (gameslate-n64, 2026-12-06).
+- **Labels from the same ROM as the maps want a lazy cache per table.** SM64's `star-names` asset
+  built the level table too until each table was read on first use: a labels-only asset parsed
+  every level script, and a test ROM holding only the act-name table couldn't be built.
 - **A ROM table's length comes from its declared size,** not the gap to the next symbol; check the
   gap is rows × stride exactly. And give hubs one meaning everywhere: DK64's lobbies are DK Isles
   for the save grid, so the chips must say so too.
