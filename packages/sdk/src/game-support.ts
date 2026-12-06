@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { checkLimitationsSection } from './game-support-limitations.js';
 import { parseSupportYaml } from './game-support-yaml.js';
 import type { GameCapability } from './types.js';
 import type { GamePack } from './pack.js';
@@ -18,7 +19,7 @@ export const REQUIRED_SUPPORT_HEADINGS = [
     '## Builds & Asset Extraction',
     '## Map',
     '## Vitals, Inventory, Missions & Reference',
-    '## Known Gaps',
+    '## Limitations',
     '## Verification',
 ] as const;
 
@@ -132,6 +133,7 @@ export function parseGameSupportReadme(markdown: string): {
             lastPos = hm.index;
         }
     }
+    checkLimitationsSection(body, problems);
     return { support: parsed.data, body, problems };
 }
 

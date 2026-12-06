@@ -7,6 +7,7 @@ import {
     SUPPORT_TABLE_END,
     SUPPORT_TABLE_START,
 } from './game-support.js';
+import { checkLimitationsSection } from './game-support-limitations.js';
 import type { SupportCodeContext } from './game-support.js';
 import type { PinRule } from './catalogue.js';
 import type { GamePack } from './pack.js';
@@ -78,13 +79,13 @@ Room floorplans.
 
 HP and gold.
 
-## Known Gaps
+## Limitations
 
-None.
+- **Not supported:** nothing known beyond the builds listed above.
 
 ## Verification
 
-Verified live.
+- Verified live: a bullet past Limitations is not one of its bullets.
 `;
 
 const SAMPLE_PACK: GamePack = {
@@ -104,7 +105,129 @@ const SAMPLE_PACK: GamePack = {
     },
 };
 
+const withLimitations = (section: string): string =>
+    SAMPLE_README.replace(
+        /## Limitations\n[\s\S]*?\n## Verification/,
+        `## Limitations\n\n${section}\n\n## Verification`,
+    );
+
+const LABELS = '**Not tracked:**, **Not shown:**, **Can be wrong:**, **Not supported:**';
+
 describe('game-support', () => {
+    /* 2026-12-06: the maintainer asked for a player-facing Limitations section with a fixed shape */
+    it.each([
+        {
+            rule: 'a missing section is reported once, without a shape problem',
+            readme: SAMPLE_README.replace('## Limitations', '## Known Gaps'),
+            expected: ['missing required section "## Limitations"'],
+        },
+        {
+            rule: 'a section with no bullets',
+            readme: withLimitations('None.'),
+            expected: [`section "## Limitations" has no bullets: start each with ${LABELS}`],
+        },
+        {
+            rule: 'a top-level bullet with no known label',
+            readme: withLimitations('- **Not tracked:** red coins.\n- **Missing:** the JP build.'),
+            expected: [
+                `"## Limitations" bullet 2 doesn't start with ${LABELS}: "**Missing:** the JP build."`,
+            ],
+        },
+        {
+            rule: 'labels out of order',
+            readme: withLimitations(
+                '- **Not tracked:** red coins.\n- **Not supported:** the JP build.\n- **Not shown:** blue coins.',
+            ),
+            expected: [
+                `"## Limitations" bullet 3 (**Not shown:**) comes after **Not supported:**: keep the labels in the order ${LABELS}`,
+            ],
+        },
+        {
+            rule: 'nested bullets, continuation lines and repeated labels are free',
+            readme: withLimitations(
+                [
+                    '- **Not tracked:** 36 of the 111 1-up pins:',
+                    '    - the hidden 1-ups',
+                    '    - the pole 1-ups (no mark)',
+                    '- **Not tracked:** cannons read unknown',
+                    '  before a save file is chosen.',
+                    '- **Can be wrong:** a 1-up box reads collected once opened.',
+                    '- **Not supported:** the JP build.',
+                ].join('\n'),
+            ),
+            expected: [],
+        },
+        {
+            rule: 'a bullet indented 1 to 3 spaces is still top level',
+            readme: withLimitations('- **Not tracked:** red coins.\n - **Missing:** the JP build.'),
+            expected: [
+                `"## Limitations" bullet 2 doesn't start with ${LABELS}: "**Missing:** the JP build."`,
+            ],
+        },
+        {
+            rule: 'a numbered item is a bullet too',
+            readme: withLimitations('1. **Bad:** a\n- **Not tracked:** red coins.'),
+            expected: [`"## Limitations" bullet 1 doesn't start with ${LABELS}: "**Bad:** a"`],
+        },
+        {
+            rule: 'a label with nothing after it',
+            readme: withLimitations('- **Not tracked:**'),
+            expected: [`"## Limitations" bullet 1 (**Not tracked:**) says nothing after its label`],
+        },
+        {
+            rule: 'a heading or bullet inside a code fence neither ends the section nor counts',
+            readme: withLimitations(
+                '- **Not tracked:** red coins.\n```\n## not a heading\n- not a bullet\n```\n- **Bad:** b',
+            ),
+            expected: [`"## Limitations" bullet 2 doesn't start with ${LABELS}: "**Bad:** b"`],
+        },
+        {
+            rule: 'a divider is not a bullet; * and + bullets are',
+            readme: withLimitations(
+                '* **Not tracked:** red coins.\n\n* * *\n\n+ **Not shown:** blue coins.',
+            ),
+            expected: [],
+        },
+        {
+            rule: 'prose between bullets is allowed',
+            readme: withLimitations(
+                'Most of the game is tracked.\n\n- **Not supported:** the JP build.',
+            ),
+            expected: [],
+        },
+        {
+            rule: 'an unknown label does not reset the order',
+            readme: withLimitations(
+                '- **Not supported:** the JP build.\n- **Bad:** b\n- **Not tracked:** red coins.',
+            ),
+            expected: [
+                `"## Limitations" bullet 2 doesn't start with ${LABELS}: "**Bad:** b"`,
+                `"## Limitations" bullet 3 (**Not tracked:**) comes after **Not supported:**: keep the labels in the order ${LABELS}`,
+            ],
+        },
+        {
+            rule: "a bullet under the next ## heading is not the section's",
+            readme: SAMPLE_README.replace(
+                '## Verification\n',
+                '## Verification\n\n- **Bad:** not ours\n',
+            ),
+            expected: [],
+        },
+    ])('Limitations: $rule', ({ readme, expected }) => {
+        expect(parseGameSupportReadme(readme).problems).toEqual(expected);
+    });
+
+    it('checks a Limitations section that ends the README', () => {
+        const problems: string[] = [];
+        checkLimitationsSection(
+            '# Game\n\n## Limitations\n\n- **Not tracked:** a\n- **Bad:** b\n',
+            problems,
+        );
+        expect(problems).toEqual([
+            `"## Limitations" bullet 2 doesn't start with ${LABELS}: "**Bad:** b"`,
+        ]);
+    });
+
     it('parses valid YAML frontmatter, checks section order, and agrees with matching pack & source', () => {
         const { support, problems } = parseGameSupportReadme(SAMPLE_README);
         expect(problems).toEqual([]);
@@ -132,9 +255,9 @@ describe('game-support', () => {
 
     it('flags missing headings and drift between README frontmatter and code', () => {
         const { support, problems } = parseGameSupportReadme(
-            SAMPLE_README.replace('## Known Gaps', '## Oops'),
+            SAMPLE_README.replace('## Limitations', '## Oops'),
         );
-        expect(problems).toEqual(['missing required section "## Known Gaps"']);
+        expect(problems).toEqual(['missing required section "## Limitations"']);
         const drift = checkSupportAgainstCode(
             {
                 ...support,

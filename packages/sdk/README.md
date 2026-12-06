@@ -90,6 +90,14 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.32**: the per-game README's `## Known Gaps` section is now `## Limitations`, and the
+  support check refuses one with no bullets, a top-level bullet that doesn't start with
+  `**Not tracked:**`, `**Not shown:**`, `**Can be wrong:**` or `**Not supported:**`, or those
+  labels out of order (the build skill, §7, says what goes under each). `QuickJsGuest` and
+  `PluginSandbox` (from `@gameslate/sdk/host`) take an optional `now: () => number` clock, in
+  milliseconds, that their time budgets are kept by, so a test can drive the budget on its own
+  clock. Left out, it is `performance.now()`: monotonic, so a step of the wall clock (WSL, NTP)
+  can't interrupt a healthy plugin.
 - **0.3.27**: \`runInSandbox(code, dir, budgetMs)\` from \`@gameslate/sdk/build\`, for tests: bundles
   \`code\` and runs it in QuickJS as the core does, so a cost only the sandbox has (a string built
   by \`+=\`) fails a test instead of a player's build.

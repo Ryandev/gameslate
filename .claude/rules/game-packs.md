@@ -72,7 +72,7 @@ Use `/add-game`. Checklist:
    so `yarn ui:demo` covers the pack.
 6. Write the game's `README.md` with `GameSupportSchema` YAML frontmatter + the 5 required sections
    (`## Builds & Asset Extraction`, `## Map`, `## Vitals, Inventory, Missions & Reference`,
-   `## Known Gaps`, `## Verification`), then refresh the plugin's support matrix
+   `## Limitations`, `## Verification`), then refresh the plugin's support matrix
    (`gameslate-plugin support <gamesDir> --built <distDir> --write`).
 
 ## Each game makes the next one easier

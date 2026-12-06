@@ -630,8 +630,22 @@ Mario Party 3 filed them under `collectiblesOrItems` and Body Harvest under `obj
 1. `## Builds & Asset Extraction`
 2. `## Map`
 3. `## Vitals, Inventory, Missions & Reference`
-4. `## Known Gaps`
+4. `## Limitations`
 5. `## Verification`
+
+`## Limitations` is written for the player: what they'll see that is incomplete or can be wrong,
+with the developer detail (the reason, the address, the decomp symbol) after the player sentence
+in the same bullet. Every top-level bullet starts with one of `**Not tracked:**` (shown, but its
+done or collected state isn't read; give counts and say which), `**Not shown:**` (in the game,
+nowhere in the app), `**Can be wrong:**` (when it misreads, and what the player sees) or
+`**Not supported:**` (builds, regions, modes, menus), in that order; leave out a label with
+nothing under it. Nested bullets are fine. The support check refuses an empty section, an
+unknown label and labels out of order; a game with nothing to say writes
+`- **Not supported:** nothing known beyond the builds listed above.` Take the facts from the
+code, not memory: pin categories and landmark kinds with no `collectedBy` (or one only some pins
+get), missions and counters with no condition the state can satisfy, the caveats in `## Map` and
+`## Vitals...`, and `supportedBuildIds` and the frontmatter's `false`/`none` entries. Until
+0.3.32 this section was `## Known Gaps`, free-form (the maintainer, 2026-12-06).
 
 Keep `<!-- gameslate:support-table:start -->` … `<!-- gameslate:support-table:end -->` in the
 repo's top-level `README.md` and run:
@@ -1134,7 +1148,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Follow every source the floor or water query asks.** DK64's floor query merges the map mesh,
   placed models and actor boxes; Conker's water height comes from water props, trigger-zone
   volumes and surface type 8 at once. Port the game's query, not one of its sources, and say in
-  Known Gaps which sources are built at run time (animated bones, actor floors, scripted water)
+  Limitations which sources are built at run time (animated bones, actor floors, scripted water)
   and so aren't drawn.
 - **A trigger volume isn't a surface.** Port its contains-test exactly (Conker's
   `zone_isOutside`: thresholds, integer truncation, rotation order), draw the floors it holds as
@@ -1398,7 +1412,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   real hole it looks like (2026-12-05).
 - **`position` needs a heading.** The sdk's position requires `headingDeg` (0.3.14). An actor
   with no heading in memory can't be the position; send it as an `enemies`/`npcs` dot and say so
-  in Known Gaps rather than inventing an angle (2026-12-05).
+  in Limitations rather than inventing an angle (2026-12-05).
 - **Changing a README's frontmatter changes the root support table.** Run
   `gameslate-plugin support plugin --built dist/<repo> --write` after editing `npcs`, `enemies` or
   capabilities, or the check refuses (2026-12-05).
@@ -1632,7 +1646,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   actor pool. A reader that scans only the main pool calls the entry eaten while the melon is
   still out. Scan every pool an actor can live in, and stream nothing when one can't be read. A
   holder that spawns its prize with no entry leaves no record at all: pin it with no collected
-  state and say so in Known Gaps. And a prize still attached as its holder's child dies with it:
+  state and say so in Limitations. And a prize still attached as its holder's child dies with it:
   a kill that takes the children and puts no entry back leaves "out, no actor" for a prize
   nobody took. Track a holder only when every way it ends (its overlay's kills and the main
   code's) leaves its prize free or puts the entry back; Yoshi's Shy Guys didn't pass, the
@@ -1643,7 +1657,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   through `RUNTIMEBITFLAG_REMOVE`, which `objFree` never clears, so taken is "prop NULL without
   REMOVE", or "prop parented to Bond's" for what the game hands him (keys, tagged objects). List
   every caller of the free routine and of the flag's setters before trusting the split, and say
-  in Known Gaps which frees leave no mark (a crate freed with its gun inside). "No object" is
+  in Limitations which frees leave no mark (a crate freed with its gun inside). "No object" is
   also "never set up": find a field the setup writes with the object and the free leaves alone
   (GoldenEye's `obj->model`) and give no flag without it. And list who reuses a freed record:
   GoldenEye's `weaponCreate`, out of slots, writes a new weapon over a setup record, so tell a

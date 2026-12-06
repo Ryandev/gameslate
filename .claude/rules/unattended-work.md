@@ -34,7 +34,7 @@ summary, then nothing until 08:30, the same day the overnight loop idled.
 ## Check an item isn't done before briefing it
 
 A backlog line can be stale. Before writing an agent's brief, read the target's own record:
-`git log --oneline -- <path>` for the pack or file, and the pack README's Map and Known Gaps.
+`git log --oneline -- <path>` for the pack or file, and the pack README's Map and Limitations.
 Why: on 2026-12-05 item 2's chest work was briefed after `107ced1` had already decided it, and on
 2026-12-06 Wave Race 64's shoreline was briefed from a `docs/maps-backlog.md` line that had gone
 stale when the terrain landed on 2026-12-03. Both runs cost an agent's time to find the work done.
