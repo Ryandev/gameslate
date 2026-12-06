@@ -813,6 +813,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   And `1 << (marker->id + 6)` for a Jinjo is a shift by 96..100, which MIPS `sllv` takes mod 32
   (C calls it undefined): read the compiled shift with `objdump -dr` before mapping a value to a
   bit (BK, 2026-12-06).
+- **A switch's bit is not its effect's, and not every progress bit stays set.** Banjo-Kazooie's
+  lair water switch sets its "pressed" bit when hit, but the water level's bit only at the map
+  change that ends its cutscene (`func_802D6114`), and the third level's bit is cleared again
+  after 30 seconds or on leaving its rooms; a world's entrance bit is set when its lobby next
+  loads, after an unnamed bit (0x28 + world) its opening cutscene sets. Show the effect's bit,
+  grep every writer of it (clears included) before calling it progress, and check the order
+  across a TAS replay's snapshots (BK, 2026-12-06).
 - **Exit pins: read the spawn function first.** Some exits never place the player (BK's 0x65),
   some use hard-coded positions (0x80 and up): neither gets a pin. Keep duplicate exit nodes
   with unique ids (a `Map` keeps the last, not the one the game uses). Many exits drop the
