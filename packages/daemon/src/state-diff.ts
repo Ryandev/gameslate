@@ -1,4 +1,9 @@
-import { GameStateSchema, type GameState } from '@gameslate/sdk';
+import {
+    GameStateSchema,
+    OptionalStateFieldSchema,
+    type GameState,
+    type OptionalStateField,
+} from '@gameslate/sdk';
 
 /*
  * What changed between two samples of the same game in the same location, as the patch sent to
@@ -29,6 +34,11 @@ const DISCRETE_FIELDS = GameStateSchema.keyof().options.filter(k => !COMPARED_SE
 
 export interface StateDiff {
     patch: Partial<GameState>;
+    /**
+     * Fields present before and absent now. JSON drops an `undefined` in the patch, and a client
+     * merging the patch would keep the old value, so a removal is sent by name instead.
+     */
+    removed: OptionalStateField[];
     /** Items, objectives, flags…: always delivered, and the last session is saved at once. */
     discrete: boolean;
     /** Movement and counters: may drop under backpressure (the next sample supersedes it). */
@@ -92,5 +102,11 @@ export function diffGameState(prev: GameState, next: GameState): StateDiff {
         if (change === 'changed') discrete = true;
         else live = true;
     }
-    return { patch, discrete, live };
+    const removed = OptionalStateFieldSchema.options.filter(
+        k => prev[k] !== undefined && next[k] === undefined,
+    );
+    for (const k of removed) delete patch[k];
+    /* a pack stopping to report a field is a fact, not a sample to drop under backpressure */
+    if (removed.length > 0) discrete = true;
+    return { patch, removed, discrete, live };
 }

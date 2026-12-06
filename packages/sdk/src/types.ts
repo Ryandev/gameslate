@@ -84,6 +84,24 @@ export const GameStateSchema = z.object({
 });
 export type GameState = z.infer<typeof GameStateSchema>;
 
+/*
+ * The GameState fields a pack may leave out ("not tracked / not streamed"). A state:patch names the
+ * ones that went from present to absent in `removed`, since JSON has no way to send `undefined`.
+ * Mirrors the schema's optional fields; types.test.ts fails when they drift.
+ */
+export const OptionalStateFieldSchema = z.enum([
+    'difficulty',
+    'variant',
+    'enemies',
+    'npcs',
+    'stats',
+    'counters',
+    'flagSets',
+    'equipped',
+    'objectiveProgress',
+]);
+export type OptionalStateField = z.infer<typeof OptionalStateFieldSchema>;
+
 export const SessionEventSchema = z.object({
     id: z.string(),
     timestamp: z.number(),
@@ -268,6 +286,8 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         timestamp: z.number(),
         gameId: z.string(),
         patch: GameStateSchema.partial(),
+        /** fields the pack stopped reporting: the client deletes them (absent = none removed) */
+        removed: z.array(OptionalStateFieldSchema).optional(),
     }),
     z.object({
         type: z.literal('event'),

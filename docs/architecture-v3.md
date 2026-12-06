@@ -88,6 +88,12 @@ The existing fields stay: `phase`, `locationId`, `position`, `enemies`, `npcs`, 
 `stats` is kept as an alias of `counters` during the migration, so old wrappers still running on
 the PC keep working until the game is relaunched. It is removed once all packs emit v2.
 
+An optional field that is absent means "not tracked / not streamed", not empty: no actor dots, no
+counter. So when a pack stops reporting one within a location, connected screens must drop it too.
+A `state:patch` carries only what changed, and JSON cannot send `undefined`, so the patch names
+such fields in `removed` (`OptionalStateFieldSchema`) and the screen deletes them. A key missing from
+`patch` means unchanged; a key in `removed` means now absent. A new location sends `state:full`.
+
 ## Layout
 
 ```text

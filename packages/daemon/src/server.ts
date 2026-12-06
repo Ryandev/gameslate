@@ -298,7 +298,7 @@ export class GameSlateDaemon {
             this.emitSessionEvent(event),
         );
 
-        const { patch, discrete, live: liveChange } = diffGameState(prev, stabilizedState);
+        const { patch, removed, discrete, live: liveChange } = diffGameState(prev, stabilizedState);
         if (!discrete && !liveChange) return;
 
         const baseSeq = live.seq;
@@ -315,6 +315,7 @@ export class GameSlateDaemon {
                 timestamp: now,
                 gameId,
                 patch,
+                ...(removed.length > 0 ? { removed } : {}),
             },
             !discrete, // live-only frames can drop on backpressure; a gap triggers a resync (H7)
         );

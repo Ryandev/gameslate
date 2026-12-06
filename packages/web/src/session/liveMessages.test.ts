@@ -85,17 +85,34 @@ describe('patchState', () => {
 
     it('keeps the shown state while the player only moves within a room and floor band', () => {
         const prev = at(1, 0.5);
-        const { stored, shown } = patchState(prev, { position: pos(9, 1.5, 0, 1) });
+        const { stored, shown } = patchState(prev, { position: pos(9, 1.5, 0, 1) }, []);
         expect(shown).toBe(prev);
         expect(stored.position?.x).toBe(9);
     });
 
+    it('shows the new state when a step comes with a removal', () => {
+        const enemy = { id: 'e1', label: 'Guard', x: 0, y: 0, z: 0, roomId: 1 };
+        const prev = { ...at(1, 0.5), enemies: [enemy] };
+        const { shown } = patchState(prev, { position: pos(9, 1.5, 0, 1) }, ['enemies']);
+        expect(shown).not.toBe(prev);
+        expect('enemies' in shown).toBe(false);
+    });
+
     it('shows the new state on a room change, a floor change or any other field', () => {
         const prev = at(1, 0);
-        expect(patchState(prev, { position: pos(0, 0, 0, 2) }).shown).not.toBe(prev);
-        expect(patchState(prev, { position: pos(0, 4, 0, 1) }).shown).not.toBe(prev);
+        expect(patchState(prev, { position: pos(0, 0, 0, 2) }, []).shown).not.toBe(prev);
+        expect(patchState(prev, { position: pos(0, 4, 0, 1) }, []).shown).not.toBe(prev);
         const withItem: Partial<GameState> = { inventory: ['bow'] };
-        expect(patchState(prev, withItem).shown.inventory).toEqual(['bow']);
+        expect(patchState(prev, withItem, []).shown.inventory).toEqual(['bow']);
+    });
+
+    it('deletes the fields a patch removes, so stale actors and counters leave the screen', () => {
+        const enemy = { id: 'e1', label: 'Guard', x: 0, y: 0, z: 0, roomId: 1 };
+        const prev = state({ enemies: [enemy], counters: { hearts: 3 } });
+        const { stored, shown } = patchState(prev, {}, ['enemies', 'counters']);
+        expect('enemies' in stored).toBe(false);
+        expect('counters' in stored).toBe(false);
+        expect(shown).toBe(stored);
     });
 });
 
@@ -187,8 +204,27 @@ describe('handleServerMessage', () => {
         expect(sink.send).toHaveBeenCalledWith({ type: 'resync' });
         expect(sink.applyPatch).not.toHaveBeenCalled();
         handleServerMessage(patch(10), cur, sink);
-        expect(sink.applyPatch).toHaveBeenCalledWith({ inventory: ['bow'] });
+        expect(sink.applyPatch).toHaveBeenCalledWith({ inventory: ['bow'] }, []);
         expect(cur.lastSeq).toBe(11);
+    });
+
+    it("passes a patch's removed fields to the session", () => {
+        const sink = fakeSink();
+        handleServerMessage(
+            {
+                type: 'state:patch',
+                sessionId: 's1',
+                seq: 11,
+                baseSeq: 10,
+                timestamp: 0,
+                gameId: 'g',
+                patch: {},
+                removed: ['npcs'],
+            },
+            cursor(),
+            sink,
+        );
+        expect(sink.applyPatch).toHaveBeenCalledWith({}, ['npcs']);
     });
 
     it("hands the daemon's pack views to the session", () => {

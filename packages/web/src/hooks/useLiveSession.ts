@@ -119,14 +119,14 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         showTrail: trail => s.setActiveTrail(bumpTrail(trail)),
         setCompletedPins: s.setCompletedPins,
         setCustomPins: s.setCustomPins,
-        applyPatch: patch => {
+        applyPatch: (patch, removed) => {
             if ('position' in patch) {
                 refs.positionRef.current = patch.position ?? null;
                 pushTrailPoint(refs.trailRef.current, patch.position);
             }
             s.setGameState(prev => {
                 if (!prev) return prev;
-                const { stored, shown } = patchState(prev, patch);
+                const { stored, shown } = patchState(prev, patch, removed);
                 localStorage.setItem(STORAGE_KEYS.lastState, JSON.stringify(stored));
                 return shown;
             });

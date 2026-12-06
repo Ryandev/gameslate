@@ -115,6 +115,7 @@ Living-room Wi-Fi stalls and mobile screen locks will silently drop TCP streams 
 2. **Server → Client (`hello`):** `{ "type": "hello", "protocolVersion": 1, "sessionId": "9b1deb4d...", "seq": 1, "activeGameId": "perfect-dark", "stateSchemaVersion": 1 }`
 3. **Server → Client (`state:full`):** Full state snapshot + `phase` (`"menu" | "loading" | "cutscene" | "in_stage" | "paused"`) + data provenance (`source: "ram" | "save"`, `asOf`).
 4. **Server → Client (`state:patch`):** Carries `seq` and `baseSeq`. If `baseSeq !== client.lastSeq`, client requests `{ "type": "resync" }` to receive a fresh `state:full`.
+   - **Absent fields:** a key missing from `patch` is unchanged. An optional field the pack stopped reporting (it went from present to absent) is named in the patch's `removed` list, and the client deletes it; see `docs/architecture-v3.md` (State v2).
    - **Backpressure:** If `ws.bufferedAmount > 32768`, position patches coalesce (latest-wins); discrete inventory/objective updates are never dropped.
 5. **Server → Client (`event`):** Append-only timestamped transitions (`stage_entered`, `item_gained`, `objective_completed`) persisted to phone `IndexedDB` so *"Catch me up — what was I doing?"* has real session history.
 6. **App-Level Heartbeat:** Server emits `{ "type": "heartbeat", "ts": ... }` every 2s. Client reconnects with jittered backoff if 5s pass with silence, and reconnects immediately on `visibilitychange === "visible"` or `online`.

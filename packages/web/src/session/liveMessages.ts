@@ -2,6 +2,7 @@ import type {
     CustomMapPin,
     GameState,
     MapTrail,
+    OptionalStateField,
     PackViews,
     Position3D,
     ServerLlmStatus,
@@ -46,7 +47,7 @@ export interface LiveSink {
     showTrail: (trail: MapTrail | null) => void;
     setCompletedPins: (pins: Record<string, string[]>) => void;
     setCustomPins: (pins: Record<string, CustomMapPin[]>) => void;
-    applyPatch: (patch: Partial<GameState>) => void;
+    applyPatch: (patch: Partial<GameState>, removed: OptionalStateField[]) => void;
     currentGameId: () => string | null;
     /** The daemon refused this screen's change, saying why (it isn't paired). */
     showRefusal: (message: string) => void;
@@ -82,16 +83,19 @@ export function appendEvent(
 }
 
 /**
- * A state patch applied. `stored` is always the new state (persisted); `shown` stays the previous
- * object when only the position moved within the same room and floor band, so the panels don't
- * re-render on every step (the map reads the live position from a ref).
+ * A state patch applied, and the fields it removed deleted. `stored` is always the new state
+ * (persisted); `shown` stays the previous object when only the position moved within the same room
+ * and floor band, so the panels don't re-render on every step (the map reads the live position
+ * from a ref).
  */
 export function patchState(
     prev: GameState,
     patch: Partial<GameState>,
+    removed: OptionalStateField[],
 ): { stored: GameState; shown: GameState } {
     const next: GameState = { ...prev, ...patch };
-    const keys = Object.keys(patch);
+    for (const k of removed) delete next[k];
+    const keys = [...Object.keys(patch), ...removed];
     const onlyPosition = keys.length === 1 && keys[0] === 'position';
     const sameSpot =
         prev.position?.roomId === next.position?.roomId &&
@@ -155,7 +159,8 @@ function onPatch(
         return;
     }
     cursor.lastSeq = msg.seq;
-    sink.applyPatch(msg.patch);
+    /* no `removed`: the pack still reports every field it did */
+    sink.applyPatch(msg.patch, msg.removed ?? []);
 }
 
 const OVERLAY_TYPES: ReadonlySet<ServerWsMessage['type']> = new Set([

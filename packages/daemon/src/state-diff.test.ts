@@ -20,6 +20,7 @@ describe('diffGameState', () => {
     it('identical samples (apart from the sample time) give no patch', () => {
         expect(diff({ provenance: { source: 'ram', asOf: 123 } })).toEqual({
             patch: {},
+            removed: [],
             discrete: false,
             live: false,
         });
@@ -36,12 +37,12 @@ describe('diffGameState', () => {
         ['flags', { flags: { f: true } }],
         ['flagSets', { flagSets: { owls: [1] } }],
     ])('%s is a discrete change', (_name, change) => {
-        expect(diff(change)).toEqual({ patch: change, discrete: true, live: false });
+        expect(diff(change)).toEqual({ patch: change, removed: [], discrete: true, live: false });
     });
 
     it('counters are a live change', () => {
         const change = { counters: { clock_minutes: 361 } };
-        expect(diff(change)).toEqual({ patch: change, discrete: false, live: true });
+        expect(diff(change)).toEqual({ patch: change, removed: [], discrete: false, live: true });
     });
 
     it.each<[string, GameState['position'], boolean]>([
@@ -65,12 +66,27 @@ describe('diffGameState', () => {
         ['changed room', [{ ...enemy, roomId: 2 }], 'discrete'],
         ['replaced', [{ ...enemy, id: 'e2' }], 'discrete'],
         ['one more', [enemy, { ...enemy, id: 'e2' }], 'discrete'],
-        ['gone', undefined, 'discrete'],
+        ['emptied', [], 'discrete'],
     ])('enemies: %s', (_name, enemies, kind) => {
         const d = diff({ enemies });
         expect(d.discrete).toBe(kind === 'discrete');
         expect(d.live).toBe(kind === 'live');
         expect('enemies' in d.patch).toBe(kind !== 'none');
+        expect(d.removed).toEqual([]);
+    });
+
+    /* JSON drops an `undefined` value, so a removal must be named or clients keep the old one */
+    it.each<[string, Partial<GameState>, GameState]>([
+        ['enemies', { enemies: undefined }, base],
+        ['npcs', { npcs: undefined }, { ...base, npcs: [enemy] }],
+        ['counters', { counters: undefined }, { ...base, counters: { hearts: 3 } }],
+        ['variant', { variant: undefined }, { ...base, variant: 'randomizer' }],
+        ['flagSets', { flagSets: undefined }, { ...base, flagSets: { owls: [1] } }],
+    ])('%s going absent is a named, discrete removal', (field, change, prev) => {
+        const d = diffGameState(prev, { ...prev, ...change });
+        expect(d.removed).toEqual([field]);
+        expect(field in d.patch).toBe(false);
+        expect(d.discrete).toBe(true);
     });
 
     it('a new location is not patched (it sends state:full instead)', () => {
