@@ -131,6 +131,11 @@ export class AssetStamps {
         return this.assets[assetId]?.index ?? { entries: [], locations: [], notes: [] };
     }
 
+    /** The files an earlier run recorded for this asset (none if it never built). */
+    filesOf(assetId: string): readonly string[] {
+        return this.assets[assetId]?.files ?? [];
+    }
+
     built(assetId: string, written: { files: string[]; index: AssetIndex }): void {
         this.assets[assetId] = { key: this.key, ...written };
     }

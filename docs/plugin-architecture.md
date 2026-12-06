@@ -224,7 +224,10 @@ interface AssetExtractor {
   fail instead of waiting. The cog names the assets in progress.
   Threads finish in any order, so an asset whose mesh links to an atlas another asset builds is
   held, built, until that atlas is written (2026-12-06: Freedoom 2's first build lost two maps
-  to the race). If the atlas never comes, the asset fails naming it and the run's failed assets.
+  to the race). Only an atlas this run wrote, or one an up-to-date asset keeps, counts: one merely
+  left on disk may belong to an asset that is rebuilding or failing. If the atlas never comes
+  (its asset failed or isn't listed, or the run was cancelled), the held asset fails, keeping its
+  last good build listed, and the next run rebuilds it.
   Any failed asset fails the run: `extract-assets` exits 1 and the cog says Failed.
 - **On demand, optionally.** The core can build an asset the first time the UI needs it, so
   extraction is a convenience rather than a required step.

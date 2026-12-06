@@ -380,4 +380,53 @@ describe('AssetWriter images by purpose and format', () => {
         } as const;
         expect(() => w.write([img], pixels())).toThrow(/no WebP encoder/);
     });
+
+    /* which atlases a mesh must wait for (job.ts holds the asset until they're written) */
+    describe('missingAtlases', () => {
+        const meshOn = (atlas: string): AssetOutputWire => ({
+            kind: 'mesh',
+            id: 'm',
+            data: 0,
+            atlas,
+        });
+        const atlasImage: AssetOutputWire = {
+            kind: 'image',
+            id: 'c',
+            width: 1,
+            height: 1,
+            pixels: 1,
+        };
+
+        it('none for an atlas in the same asset', () => {
+            expect(
+                new AssetWriter(tmp(), 'game').missingAtlases([meshOn('c'), atlasImage]),
+            ).toEqual([]);
+        });
+
+        it('the atlas when nothing wrote it, even with a file left on disk by an earlier run', () => {
+            const dir = tmp();
+            const w = new AssetWriter(dir, 'game');
+            expect(w.missingAtlases([meshOn('c')])).toEqual(['c']);
+            /* that file's asset may be rebuilding, or have failed: it can't be trusted */
+            fs.writeFileSync(path.join(dir, 'atlases', 'c.png'), 'old');
+            expect(w.missingAtlases([meshOn('c')])).toEqual(['c']);
+            expect(() => w.write([meshOn('c')], [mesh(0)])).toThrow(/its atlas c isn't built/);
+        });
+
+        it('none for an atlas an up-to-date asset keeps', () => {
+            const dir = tmp();
+            fs.mkdirSync(path.join(dir, 'atlases'), { recursive: true });
+            fs.writeFileSync(path.join(dir, 'atlases', 'c.png'), 'kept');
+            const w = new AssetWriter(dir, 'game');
+            w.keepFiles(['atlases/c.png', 'meshes/x.bin']);
+            expect(w.missingAtlases([meshOn('c')])).toEqual([]);
+        });
+
+        it('none once the same writer wrote the atlas, in WebP too', () => {
+            const w = new AssetWriter(tmp(), 'game', webp);
+            w.write([image('c', 'atlas', 88)], pixels());
+            expect(w.missingAtlases([meshOn('c')])).toEqual([]);
+            expect(w.missingAtlases([meshOn('d')])).toEqual(['d']);
+        });
+    });
 });

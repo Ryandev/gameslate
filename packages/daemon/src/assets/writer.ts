@@ -54,8 +54,9 @@ const IMAGE_FOLDERS: Record<ImagePurpose, string> = {
 const formatOf = (o: ImageOutput): ImageFormat => o.encoding?.format ?? 'png';
 const imageFile = (o: ImageOutput) =>
     `${IMAGE_FOLDERS[o.purpose ?? 'atlas']}/${o.id}.${formatOf(o)}`;
+const atlasFile = (id: string, format: ImageFormat) => `${IMAGE_FOLDERS.atlas}/${id}.${format}`;
 
-/** A mesh's atlas: its image in the same asset, else one an earlier asset built (in `fallback`,
+/** A mesh's atlas: its image in the same asset, else one another asset built (in `fallback`,
  * the game's format). An image built for another purpose isn't an atlas. */
 function atlasOf(
     mesh: { id: string; atlas: string },
@@ -137,7 +138,7 @@ function namesIn(value: unknown, key: IndexList): string[] {
     return Array.isArray(list) ? list.filter((m): m is string => typeof m === 'string') : [];
 }
 
-/* Images first: a mesh links to its atlas, which must already be on disk. */
+/* Images first: a mesh links to its atlas, which must already be written. */
 const WRITE_ORDER: Record<AssetOutputWire['kind'], number> = {
     image: 0,
     floorplan: 0,
@@ -178,6 +179,11 @@ export class AssetWriter {
     private readonly before: unknown;
     /** the game's image format: an earlier run's, until this run writes an image */
     private imageFormat: ImageFormat | null;
+    /**
+     * Atlas files a mesh may link to: written by this run, or kept with an up-to-date asset. One
+     * merely on disk may be stale (its asset is being rebuilt, or failed, or is gone).
+     */
+    private readonly atlases = new Set<string>();
 
     constructor(
         private readonly outDir: string,
@@ -218,18 +224,22 @@ export class AssetWriter {
     }
 
     /**
-     * The atlases one asset's meshes link to that aren't on disk yet: another asset builds each,
-     * and builder threads can finish that one after this one, so the job holds this asset until
-     * they're written (job.ts).
+     * The atlases one asset's meshes link to that this run hasn't written or kept: another asset
+     * builds each, and builder threads can finish that one after this one, so the job holds this
+     * asset until they're written (job.ts).
      */
     missingAtlases(outputs: readonly AssetOutputWire[]): string[] {
         const format = assetFormat(outputs, this.imageFormat) ?? 'png';
         return outputs.flatMap(o => {
             if (o.kind !== 'mesh') return [];
             const { format: ext, inAsset } = atlasOf(o, outputs, format);
-            const onDisk = fs.existsSync(path.join(this.outDir, 'atlases', `${o.atlas}.${ext}`));
-            return inAsset || onDisk ? [] : [o.atlas];
+            return inAsset || this.atlases.has(atlasFile(o.atlas, ext)) ? [] : [o.atlas];
         });
+    }
+
+    /** An up-to-date asset's files: its atlases stand, so meshes built this run may link them. */
+    keepFiles(files: readonly string[]): void {
+        for (const f of files) if (f.startsWith(`${IMAGE_FOLDERS.atlas}/`)) this.atlases.add(f);
     }
 
     /** Lists an asset this run didn't write (up to date, or failed after an earlier build). */
@@ -338,8 +348,8 @@ export class AssetWriter {
                 const problem = meshProblem(data);
                 if (problem) throw new Error(`${o.id}: mesh is ${problem}`);
                 const { format: ext, inAsset } = atlasOf(o, all, format);
-                const atlas = at('atlases', `${o.atlas}.${ext}`);
-                if (!inAsset && !fs.existsSync(atlas))
+                const atlas = at(atlasFile(o.atlas, ext));
+                if (!inAsset && !this.atlases.has(atlasFile(o.atlas, ext)))
                     throw new Error(`${o.id}: its atlas ${o.atlas} isn't built`);
                 return () => {
                     fs.writeFileSync(at('meshes', `${o.id}.bin`), data);
@@ -369,6 +379,7 @@ export class AssetWriter {
                 const list = LISTED[o.purpose ?? 'atlas'];
                 return () => {
                     fs.writeFileSync(at(imageFile(o)), bytes);
+                    if ((o.purpose ?? 'atlas') === 'atlas') this.atlases.add(imageFile(o));
                     if (!list) return [imageFile(o)];
                     this.lists[list].add(o.id);
                     /* listed: its stamp needs the index too, so a lost index rebuilds it */

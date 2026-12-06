@@ -163,17 +163,16 @@ function storeHeld(run: Run): void {
     }
 }
 
-/* held assets whose atlas no asset of the run wrote: it failed, or the plugin doesn't list it */
+/* held assets whose atlas the run never wrote: its asset failed, or isn't listed, or the run was
+ * cancelled first. Each fails, keeping its last good build listed, so every started asset ends. */
 function failHeld(run: Run): void {
-    const failed = run.failedIds.length
-        ? `failed this run: ${run.failedIds.join(', ')}`
-        : 'no asset of this run built it';
+    const why = run.result.cancelled
+        ? 'the run was cancelled first'
+        : run.failedIds.length
+          ? `assets that failed this run: ${run.failedIds.join(', ')}`
+          : 'no asset of this run wrote it';
     for (const { asset, atlases } of run.held.splice(0))
-        fail(
-            run,
-            asset,
-            `${asset.id}: its atlas ${atlases.join(', ')} was never built (${failed})`,
-        );
+        fail(run, asset, `${asset.id}: its atlas ${atlases.join(', ')} was never written (${why})`);
 }
 
 function fail(run: Run, asset: AssetDescriptor, error: string): void {
@@ -226,6 +225,7 @@ export async function runAssetJob(
             }
             run.result.upToDate++;
             run.writer.keep(run.stamps.indexOf(asset.id));
+            run.writer.keepFiles(run.stamps.filesOf(asset.id));
             hooks.onEvent({ kind: 'upToDate', ...asset, done: doneCount(run), total: run.total });
         }
         const count = Math.min(parallel?.count ?? 1, queue.length);
@@ -233,10 +233,8 @@ export async function runAssetJob(
             builders.push(parallel ? parallel.spawn() : localBuilder(quickJs, job, hooks.log));
         if (queue.length) {
             await Promise.all(builders.map(b => drain(run, queue, b)));
-            if (!run.result.cancelled) {
-                failRemaining(run, queue);
-                failHeld(run);
-            }
+            if (!run.result.cancelled) failRemaining(run, queue);
+            failHeld(run);
         }
         /* without recorded entries (first run, or older stamps) a failed asset's earlier listing
          * isn't known, so the run adds to the earlier index rather than replacing it */
