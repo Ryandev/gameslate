@@ -69,14 +69,17 @@ validates it and writes every file.
 The sandbox refuses a call of more than 65535 arguments, where Node (and so vitest) takes far more:
 `Math.min(...xs)`, `out.push(...items)` or `String.fromCharCode(...bytes)` over a map's worth of
 data passes the tests and fails in the core. So `gameslate-plugin build` refuses a spread argument,
-`x.apply(t, list)`, `Reflect.apply(fn, t, list)` and `Reflect.construct(C, list)` (a list that isn't
-an array literal) in the plugin's own code, naming the file and line. Fold and append by loop with
+and `x.apply(t, list)` (also `x['apply']`, `apply.call`), `Reflect.apply(fn, t, list)` and
+`Reflect.construct(C, list)` with a list that isn't an array literal, in the plugin's own code,
+naming the file and line; a file it can't parse fails the build too. Fold and append by loop with
 `extent(values, what)` (`{ min, max }`; throws on no values or a non-finite one) and
 `append(into, items)` from `@gameslate/sdk`. A spread whose length the code fixes (four header
-bytes, a triangle's corners) stays with `/* spread-ok: <why> */` on the line above its statement;
-the marker covers that statement and an enclosing one starting on the same line, not a loop body
-on later lines. A marker needs a reason and must mark something. Dependencies under `node_modules`
-aren't checked (they can't be marked).
+bytes, a triangle's corners) stays with `/* spread-ok: <why> */` on the line directly above its
+statement (a function, class, `export default` or class property counts as one). The marker covers
+the calls that start on that statement's first line, including those of a statement nested there
+(`for (…) f(...p)`), and nothing on later lines: not a loop body, not a multi-line arrow's body. A
+marker needs a reason and must mark something. Dependencies under `node_modules` aren't checked
+(they can't be marked).
 
 A file the asset code needs from the web (a port's source at a pinned commit) is a download in the
 game's manifest entry: `downloads: [{ id, url, sha256 }]`, an exact https URL. The core fetches it
@@ -89,8 +92,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 - **0.3.25**: `extent` and `append` fold and append by loop; `gameslate-plugin build` refuses a
   call whose argument count is an array's length (a spread argument, `.apply`, `Reflect.apply`,
-  `Reflect.construct`) unless a `/* spread-ok: <why> */` marker sits above its statement: the
-  sandbox refuses more than 65535 arguments. The sdk now depends on `typescript` (the check
+  `Reflect.construct`) unless a `/* spread-ok: <why> */` marker sits directly above its
+  statement: the sandbox refuses more than 65535 arguments. The sdk now depends on `typescript` (the check
   parses the plugin's source).
 - **0.3.24**: `gameslate-plugin addresses` takes `sourceTypes` (`[{ file, types }]`): types a
   decomp declares only in a `.c` file, lifted into the probe at probe time so their `offsetof`

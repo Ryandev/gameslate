@@ -39,6 +39,14 @@ describe('spreadProblems', () => {
         ],
         ['Reflect.apply', 'Reflect.apply(Math.max, null, xs);', ['t.ts:1: Reflect.apply']],
         ['Reflect.construct', 'Reflect.construct(Date, parts);', ['t.ts:1: Reflect.construct']],
+        ["['apply']", "f['apply'](t, xs);", ['t.ts:1: .apply with an argument list']],
+        [
+            'Function.prototype.apply.call',
+            'Function.prototype.apply.call(f, t, xs);',
+            ['t.ts:1: .apply.call with an argument list'],
+        ],
+        ['a parenthesised Reflect', '(Reflect).apply(f, t, xs);', ['t.ts:1: Reflect.apply']],
+        ['a parenthesised .apply', '(f.apply)(t, xs);', ['t.ts:1: .apply with an argument list']],
         [
             'a spread on a later line of the call',
             lines('f(', '  a,', '  ...xs,', ');'),
@@ -56,6 +64,8 @@ describe('spreadProblems', () => {
         ['.apply with an array literal', 'f.apply(null, [a, b]);'],
         ['.apply with only a this', 'f.apply(null);'],
         ['Reflect.apply with an array literal', 'Reflect.apply(f, null, [a, b]);'],
+        ['Reflect.construct with an array literal', 'Reflect.construct(Date, [y, m]);'],
+        ['.call on something else', 'f.call(t, xs);'],
         ['a plain call', 'f(xs);'],
         ['the marker form in a string', "f(xs, '/* spread-ok: no */');"],
     ])('ignores %s', (_, text) => {
@@ -80,6 +90,24 @@ describe('spreadProblems', () => {
         ],
         ['without the colon', lines('/* spread-ok three corners */', 'g(...corners);')],
         [
+            'a one-line function',
+            lines('/* spread-ok: a pair */', 'function low(p) { return Math.min(...p); }'),
+        ],
+        ['a class', lines('/* spread-ok: a pair */', 'class Low { low = Math.min(...p); }')],
+        [
+            'a class property',
+            lines('class Low {', '    /* spread-ok: a pair */', '    low = Math.min(...p);', '}'),
+        ],
+        ['an export default', lines('/* spread-ok: a pair */', 'export default Math.min(...p);')],
+        [
+            'an arrow on one line',
+            lines('/* spread-ok: a pair */', 'const lows = ps.map(p => Math.min(...p));'),
+        ],
+        [
+            'under another comment',
+            lines('/** the lowest */', '/* spread-ok: a pair */', 'g(...pair);'),
+        ],
+        [
             'in plain JavaScript, two sites one marker',
             lines('/* spread-ok: two */', 'g(...pair, ...pair);'),
         ],
@@ -87,8 +115,7 @@ describe('spreadProblems', () => {
         expect(spreadProblems('t.js', text)).toEqual([]);
     });
 
-    /* gameslate-n64's guard (plugin/spread-limit.test.ts) reads markers the same way */
-    it('covers the marked statement and one enclosing it on the same line, and only those', () => {
+    it('covers calls on the first line of the marked statement and of one enclosing it there, and only those', () => {
         const text = lines(
             '/* spread-ok: three corners */',
             'const low = Math.min(...ys);',
@@ -96,11 +123,70 @@ describe('spreadProblems', () => {
             '/* spread-ok: the loop header only */',
             'for (let i = Math.min(...xs); i < 3; i++)',
             '    f(...zs);',
-            '/* spread-ok: an [x, y] pair */',
-            '',
-            'Math.min(...xy);',
+            '/* spread-ok: the map, not the arrow body */',
+            'const lows = ps.map(p =>',
+            '    Math.min(...p.all));',
+            '/* spread-ok: a one-line arrow */',
+            'const highs = ps.map(p => Math.max(...p));',
         );
-        expect(sites(text)).toEqual(['t.ts:3: a spread argument', 't.ts:6: a spread argument']);
+        expect(sites(text)).toEqual([
+            't.ts:3: a spread argument',
+            't.ts:6: a spread argument',
+            't.ts:7: a spread-ok marker that marks no spread, .apply or Reflect call: it goes on the line directly above the statement',
+            't.ts:9: a spread argument',
+        ]);
+    });
+
+    it.each([
+        ['a blank line', lines('/* spread-ok: a pair */', '', 'g(...pair);'), 3],
+        [
+            'another comment',
+            lines('/* spread-ok: a pair */', '/** the lowest */', 'g(...pair);'),
+            3,
+        ],
+        ['being on its line', '/* spread-ok: a pair */ g(...pair);', 1],
+    ])('refuses a marker set apart from its statement by %s', (_, text, spreadLine) => {
+        expect(new Set(sites(text))).toEqual(
+            new Set([
+                `t.ts:1: a spread-ok marker that marks no spread, .apply or Reflect call: it goes on the line directly above the statement`,
+                `t.ts:${spreadLine}: a spread argument`,
+            ]),
+        );
+    });
+
+    it('reports one missing reason for a marked statement with two spreads', () => {
+        expect(spreadProblems('t.ts', lines('/* spread-ok: */', 'g(...a, ...b);'))).toEqual([
+            't.ts:1: a spread-ok marker needs a reason: /* spread-ok: <why it stays small> */',
+        ]);
+    });
+
+    it.each([
+        ['TSX', 'a.tsx', 'const e = <div>{f(...xs)}</div>;', ['a.tsx:1: a spread argument']],
+        ['JSX', 'a.jsx', 'const e = <div>{f(...xs)}</div>;', ['a.jsx:1: a spread argument']],
+        [
+            'TS generics in a .mts',
+            'a.mts',
+            'const m = id<number[]>(...xs);',
+            ['a.mts:1: a spread argument'],
+        ],
+    ])('reads %s by its extension', (_, file, text, expected) => {
+        expect(spreadProblems(file, text).map(p => p.split(`: ${LIMIT}`)[0])).toEqual(expected);
+    });
+
+    it('throws, naming the file and line, on code it cannot parse', () => {
+        expect(() => spreadProblems('t.ts', lines('f(xs);', 'const = g(...xs);'))).toThrow(
+            /^t\.ts:2: the spread check can't parse it: /,
+        );
+        /* JSX in a .ts file is a misparse, not an empty result */
+        expect(() => spreadProblems('t.ts', 'const e = <div>{f(...xs)}</div>;')).toThrow(
+            /^t\.ts:1: the spread check can't parse it/,
+        );
+    });
+
+    it('refuses a file it cannot read as a script', () => {
+        expect(() => spreadProblems('notes.txt', 'f(...xs);')).toThrow(
+            'notes.txt: not a script the spread check can read',
+        );
     });
 
     it.each([
@@ -109,7 +195,7 @@ describe('spreadProblems', () => {
     ])('refuses a marker %s, and leaves the spread unmarked', (_, text) => {
         expect(sites(text)).toEqual([
             't.ts:1: a spread argument',
-            't.ts:1: a spread-ok marker that marks no spread, .apply or Reflect call: it goes on the line above the statement',
+            't.ts:1: a spread-ok marker that marks no spread, .apply or Reflect call: it goes on the line directly above the statement',
         ]);
     });
 
@@ -125,7 +211,7 @@ describe('spreadProblems', () => {
 
     it('refuses a marker that marks nothing', () => {
         expect(spreadProblems('t.ts', lines('/* spread-ok: was a pair */', 'f(xs);'))).toEqual([
-            't.ts:1: a spread-ok marker that marks no spread, .apply or Reflect call: it goes on the line above the statement',
+            't.ts:1: a spread-ok marker that marks no spread, .apply or Reflect call: it goes on the line directly above the statement',
         ]);
     });
 
@@ -137,8 +223,31 @@ describe('spreadProblems', () => {
 
     it('says what to do instead', () => {
         expect(spreadProblems('t.ts', 'Math.min(...xs);')).toEqual([
-            "t.ts:1: a spread argument: the sandbox refuses a call of more than 65535 arguments: fold or append by loop (extent, append from '@gameslate/sdk'), or mark a statement whose spread stays small with /* spread-ok: <why> */ on the line above",
+            "t.ts:1: a spread argument: the sandbox refuses a call of more than 65535 arguments: fold or append by loop (extent, append from '@gameslate/sdk'), or mark a statement whose spread stays small with /* spread-ok: <why> */ on the line directly above",
         ]);
+    });
+});
+
+/* The sdk's guest code reaches every plugin's bundle from node_modules, which the build doesn't
+ * read, so it is held to the rule here. The host side runs in Node, not the sandbox. */
+describe("the sdk's own code", () => {
+    const SRC = path.join(ROOT, 'packages/sdk/src');
+    const shipped = (dir: string): string[] =>
+        fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+            const file = path.join(dir, entry.name);
+            if (entry.isDirectory())
+                return ['host', 'testing'].includes(entry.name) ? [] : shipped(file);
+            return /\.ts$/.test(entry.name) && !/\.test\.ts$/.test(entry.name) ? [file] : [];
+        });
+
+    it('passes the check', () => {
+        const files = shipped(SRC);
+        expect(files.map(f => path.relative(SRC, f))).toEqual(
+            expect.arrayContaining(['index.ts', 'arrays.ts', 'plugin/wasm.ts']),
+        );
+        expect(
+            files.flatMap(f => spreadProblems(path.relative(SRC, f), fs.readFileSync(f, 'utf8'))),
+        ).toEqual([]);
     });
 });
 
