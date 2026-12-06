@@ -875,6 +875,16 @@ the plugin repos) in the same change as the fix. The next game should not have t
   field (the marker pointer) as a torn sample. Log a give-up with `GameMemory.log`: plugin code
   can't import `debug`.
   In play with nothing there, send empty lists: a missing list reads as "not tracked".
+- **Collision that isn't a display list.** A game can collide with more than the level mesh: read
+  the function that builds its collision maps (Conker's `level_buildCollisionTris` builds map 2
+  from every placed object's model), not a "list N" label in notes. Port each filter it applies
+  (status bits, inactive flags), and take the placement matrix from the collision code even when
+  it's hand-written asm; it should multiply out to the render path's C matrix. When a placement
+  defers a field to a table in the game's data segment (Conker's `gGroupedObjectDefaults`),
+  unpack that segment from the player's ROM, check its size against the linker layout, confirm
+  every entry once in a scratch test against the decomp's table, and never commit it. Check the
+  new geometry by counting spawn points on a drawn floor with and without it: the count should
+  rise, and a flipped rotation sign should lower it.
 - **Pointers into a segment loaded at run time** (SM64's behaviour scripts in segment 0x13): read
   where the game's segment table says the segment was loaded and match offsets within it against
   the map's segmented symbols, never fixed virtual addresses. When variants share one script
