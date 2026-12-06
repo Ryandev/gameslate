@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { checkSpreadLimit } from './spread-limit.mjs';
 import { renderLicences } from './third-party-licences.mjs';
 import { zipFolder } from './zip.mjs';
 
@@ -24,7 +25,9 @@ export { zipEntries } from './zip.mjs';
  *   registry/    the plugin's registry data, copied as it is (the core checks it on load:
  *                src/host/plugin-registry.ts; `gameslate-plugin validate` runs the same check)
  * Sandbox scripts are built for a neutral platform, so a Node API in them fails the build. No plugin
- * code runs outside the sandbox: an `extract.ts` (the old unsandboxed hooks) fails the build.
+ * code runs outside the sandbox: an `extract.ts` (the old unsandboxed hooks) fails the build. A
+ * call whose argument count is an array's length (`f(...xs)`, `.apply`) fails it too, unless its
+ * site is marked as staying small: the sandbox refuses more than 65535 (spread-limit.mjs).
  *
  * With `release` (a folder), it also writes what a release uploads, side by side:
  *   <id>-<version>.zip          the built folder, under <id>/
@@ -68,11 +71,22 @@ const nodeResolution = {
 
 const hashOf = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
-/* a sandbox script: `entry`'s default export handed to the sdk's `expose` function */
+const SANDBOX_ENTRY = 'sandbox-entry.ts';
+
 /* the absolute paths of the modules an esbuild result bundled */
 const inputsOf = (srcDir, result) =>
     Object.keys(result.metafile.inputs).map(input => path.resolve(srcDir, input));
 
+/* the absolute paths of the modules that put code into the bundle (an output's inputs: a module
+ * only imported for what tree shaking dropped isn't one), without the generated entry */
+const contributorsOf = (srcDir, result) =>
+    Object.values(result.metafile.outputs).flatMap(output =>
+        Object.keys(output.inputs)
+            .filter(input => input !== SANDBOX_ENTRY)
+            .map(input => path.resolve(srcDir, input)),
+    );
+
+/* a sandbox script: `entry`'s default export handed to the sdk's `expose` function */
 async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
     const result = await esbuild.build({
         absWorkingDir: srcDir,
@@ -83,7 +97,7 @@ async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
                 `${expose}(plugin);`,
             ].join('\n'),
             resolveDir: srcDir,
-            sourcefile: 'sandbox-entry.ts',
+            sourcefile: SANDBOX_ENTRY,
             loader: 'ts',
         },
         outfile,
@@ -98,6 +112,7 @@ async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
         metafile: true,
         logLevel: 'warning',
     });
+    checkSpreadLimit(contributorsOf(srcDir, result), path.dirname(srcDir));
     return inputsOf(srcDir, result);
 }
 

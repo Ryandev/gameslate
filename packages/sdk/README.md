@@ -66,6 +66,18 @@ no file system, no network. Read the game through `GameMemory`, the player's fil
 `InputFile`, and bytes with `Bytes`. Return data (states, drawings, pixels, meshes, notes); the core
 validates it and writes every file.
 
+The sandbox refuses a call of more than 65535 arguments, where Node (and so vitest) takes far more:
+`Math.min(...xs)`, `out.push(...items)` or `String.fromCharCode(...bytes)` over a map's worth of
+data passes the tests and fails in the core. So `gameslate-plugin build` refuses a spread argument,
+`x.apply(t, list)`, `Reflect.apply(fn, t, list)` and `Reflect.construct(C, list)` (a list that isn't
+an array literal) in the plugin's own code, naming the file and line. Fold and append by loop with
+`extent(values, what)` (`{ min, max }`; throws on no values or a non-finite one) and
+`append(into, items)` from `@gameslate/sdk`. A spread whose length the code fixes (four header
+bytes, a triangle's corners) stays with `/* spread-ok: <why> */` on the line above its statement;
+the marker covers that statement and an enclosing one starting on the same line, not a loop body
+on later lines. A marker needs a reason and must mark something. Dependencies under `node_modules`
+aren't checked (they can't be marked).
+
 A file the asset code needs from the web (a port's source at a pinned commit) is a download in the
 game's manifest entry: `downloads: [{ id, url, sha256 }]`, an exact https URL. The core fetches it
 when a build for that game starts, checks the hash, and hands it to `listAssets` / `buildAsset` as

@@ -8,6 +8,7 @@ export * from './pins.js';
 export * from './chips.js';
 export * from './pack.js';
 export * from './views.js';
+export * from './arrays.js';
 export * from './bytes.js';
 export * from './navigation.js';
 export * from './plugin-manifest.js';

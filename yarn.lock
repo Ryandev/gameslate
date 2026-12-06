@@ -951,6 +951,7 @@ __metadata:
     "@jitl/quickjs-wasmfile-release-sync": "npm:0.31.0"
     esbuild: "npm:^0.24.0"
     quickjs-emscripten-core: "npm:0.31.0"
+    typescript: "npm:^5.7.2"
     zod: "npm:^3.24.1"
   bin:
     gameslate-plugin: ./bin/gameslate-plugin.mjs

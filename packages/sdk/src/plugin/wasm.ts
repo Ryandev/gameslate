@@ -33,8 +33,10 @@ export function wasmModule(file: string): WasmModule {
         if (!bridge) throw new Error('the core gave no WebAssembly capability');
         return bridge;
     };
+    /* spread-ok: a WebAssembly export's parameters, a handful of numbers */
+    const call: WasmModule['call'] = (fn, ...args) => host().call(file, fn, ...args);
     return {
-        call: (fn, ...args) => host().call(file, fn, ...args),
+        call,
         read: (ptr, length) => new Uint8Array(host().read(file, ptr, length)),
         /* an exact-size copy, so only these bytes cross */
         write: (ptr, bytes) => host().write(file, ptr, bytes.slice().buffer),
