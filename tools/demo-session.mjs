@@ -86,12 +86,20 @@ process.on('SIGTERM', () => {
     process.exit(0);
 });
 
-for (let i = 0; i < 40; i++) {
+/* Room for a loaded machine: on 2026-12-06 the daemon took over 4 s to start beside other
+ * agents' checks, and the demo connected to a socket that wasn't there yet, orphaning it. */
+const DAEMON_START_LIMIT_MS = 30000;
+const startedAt = Date.now();
+for (;;) {
     try {
         const r = await fetch(`http://127.0.0.1:${port}/healthz`);
         if (r.ok && fs.existsSync(sockPath)) break;
     } catch {
         /* Not listening yet: keep polling. */
+    }
+    if (Date.now() - startedAt > DAEMON_START_LIMIT_MS) {
+        cleanup();
+        throw new Error(`the demo daemon did not start within ${DAEMON_START_LIMIT_MS} ms`);
     }
     await new Promise(r => setTimeout(r, 100));
 }
@@ -416,4 +424,9 @@ if (onceCheck) {
     process.exit(0);
 }
 
-setInterval(emitFrame, 200);
+const frameTimer = setInterval(emitFrame, 200);
+/* `ui:demo` checks the screen after the game quits: SIGUSR1 quits it, the daemon staying up */
+process.on('SIGUSR1', () => {
+    clearInterval(frameTimer);
+    ipc.write(JSON.stringify({ type: 'bridge:stopped', gameId: frameFor(0).gameId }) + '\n');
+});

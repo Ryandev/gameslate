@@ -344,6 +344,11 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             const tabletCustomAfterDel = lastMsg(received, 'ui:customPins');
             expect(tabletCustomAfterDel.customPins[OTHER]).toBeUndefined();
 
+            /* the game quitting tells every screen that no game runs now */
+            daemon.ingestGameStopped(GAME);
+            await framesArrived(received, 'game:stopped', 1);
+            expect(lastMsg(received, 'game:stopped').gameId).toBe(GAME);
+
             phoneWs.close();
             goodWs.close();
 

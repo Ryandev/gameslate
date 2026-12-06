@@ -13,11 +13,15 @@ export function render(ui: ReactElement): {
     button: (name: string | RegExp) => HTMLButtonElement | undefined;
     text: () => string;
     click: (el: HTMLElement | undefined) => void;
+    /** renders new props into the same root, as a parent's re-render would */
+    rerender: (next: ReactElement) => void;
 } {
     const container = document.createElement('div');
-    act(() => createRoot(container).render(ui));
+    const root = createRoot(container);
+    act(() => root.render(ui));
     return {
         container,
+        rerender: next => act(() => root.render(next)),
         button: name =>
             [...container.querySelectorAll('button')].find(b => {
                 const label = b.textContent?.trim() ?? '';

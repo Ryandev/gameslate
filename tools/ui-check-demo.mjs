@@ -7,6 +7,8 @@
  *     hiding Ref in Settings removes the tab
  *   - Doom: map from local assets (Freedoom fixture) with pins, level-stats strip, weapon grid,
  *     pack chat chips (a chip answers offline and the turn survives a reload)
+ *   - every game: no "No game running" banner while it runs; once it quits, the banner and the
+ *     last game marked "Last played"
  * Screenshots land in `.harness/demo-*.png`.
  */
 
@@ -42,7 +44,8 @@ async function startDemo(game) {
         env: { ...process.env, GAMESLATE_PORT: String(PORT) },
         stdio: 'ignore',
     });
-    for (let i = 0; i < 80; i++) {
+    /* 30 s: room for a loaded machine (the demo waits as long for its daemon) */
+    for (let i = 0; i < 300; i++) {
         try {
             if ((await fetch(`http://127.0.0.1:${PORT}/healthz`)).ok) return child;
         } catch {
@@ -55,8 +58,11 @@ async function startDemo(game) {
 }
 
 async function stopDemo(child) {
-    child.kill('SIGTERM');
-    await new Promise(r => child.once('exit', r));
+    /* a demo that already exited (it failed to start) never sends 'exit' again */
+    if (child.exitCode === null && child.signalCode === null) {
+        child.kill('SIGTERM');
+        await new Promise(r => child.once('exit', r));
+    }
     // The demo's daemon child shuts down asynchronously; wait until the port is free.
     for (let i = 0; i < 50; i++) {
         try {
@@ -68,7 +74,21 @@ async function stopDemo(child) {
     }
 }
 
-async function checkGame(browser, game) {
+/* No banner while the game runs; once it quits, "No game running" and the game as last played. */
+async function checkGameQuits(page, game, demo) {
+    expect(game, (await page.locator('.no-game').count()) === 0, 'no-game banner while live');
+    demo.kill('SIGUSR1');
+    try {
+        await page.waitForSelector('.no-game', { timeout: 5000 });
+    } catch {
+        return expect(game, false, 'no "No game running" banner after the game quit');
+    }
+    const text = await page.locator('.no-game').innerText();
+    expect(game, text.includes('No game running.'), `no-game banner said "${text}"`);
+    expect(game, text.includes('Last played:'), `no-game banner said "${text}"`);
+}
+
+async function checkGame(browser, game, demo) {
     const ctx = await browser.newContext({
         viewport: { width: 360, height: 780 },
         deviceScaleFactor: 2,
@@ -129,6 +149,7 @@ async function checkGame(browser, game) {
     await checkMapNotes(page, game, expect);
     await checkMapGestures(page, game, expect);
     await checkLiveMarker(page, game, expect);
+    await checkGameQuits(page, game, demo);
 
     expect(game, errors.length === 0, `page errors: ${errors.join(' | ')}`);
     await ctx.close();
@@ -423,7 +444,7 @@ try {
     for (const game of games) {
         const demo = await startDemo(game);
         try {
-            await checkGame(browser, game);
+            await checkGame(browser, game, demo);
         } catch (err) {
             failures.push(`[${game}] ${err.message}`);
         } finally {

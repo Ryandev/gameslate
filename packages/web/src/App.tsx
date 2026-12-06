@@ -18,6 +18,7 @@ import { VitalsStrip } from './widgets/VitalsStrip.js';
 import { vitalsFor } from './vitals.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
+import { lastPlayedTitle, NoGameBanner } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 
@@ -362,6 +363,12 @@ export function App() {
         : (nav.enabledPanels[0] ?? 'map');
     const strip = m.packViews?.statusStrip ?? null;
     const vitals = vitalsFor(m.pack, m.gameState);
+    const lastPlayed = lastPlayedTitle({
+        connStatus: m.live.connStatus,
+        gameRunning: m.live.isGameRunning,
+        gameId: m.gameState ? m.gameId : null,
+        title: m.manifest?.title ?? m.pack?.title,
+    });
 
     return (
         <div className={`fm-shell ${isSinglePanel ? 'is-single-shell' : 'is-tabbed-shell'}`}>
@@ -371,6 +378,7 @@ export function App() {
                     currentPanel={currentPanel}
                     onSelect={setActivePanel}
                     locationTitle={loc.locationTitle}
+                    lastPlayed={lastPlayed !== null}
                     openPanelOptions={nav.openPanelOptions}
                     setOpenPanelOptions={nav.setOpenPanelOptions}
                     onOpenSettings={openSettings}
@@ -378,6 +386,12 @@ export function App() {
             )}
 
             <UnreadGameBanner detail={m.live.unsupportedGame} gameRunning={m.live.isGameRunning} />
+            <NoGameBanner
+                connStatus={m.live.connStatus}
+                gameRunning={m.live.isGameRunning}
+                gameUnread={m.live.unsupportedGame !== null}
+                lastPlayed={lastPlayed}
+            />
             <PackProblemBanner load={m.packLoad} />
 
             {/* Pack status strip (e.g. MM's 3-day clock), computed by the pack */}

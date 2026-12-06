@@ -61,6 +61,9 @@ export type WaypointAction = Extract<ReplyAction, { kind: 'waypoint' }>;
 /** Where the daemon serves each game's registry data, from the plugin that carries it. */
 export const REGISTRY_URL = '/registry';
 
+/** The README's install steps, which end with launching a game through GameSlate. */
+export const SETUP_URL = 'https://github.com/Ryandev/gameslate#install';
+
 export const PANEL_ORDER: PanelId[] = ['map', 'inventory', 'missions', 'reference', 'chat'];
 
 export const STORAGE_KEYS = {

@@ -679,7 +679,8 @@ select {
 
 /* --- Persistent Majora's Mask Termina Clock & Moonfall Strip --- */
 
-.unsupported-game {
+.unsupported-game,
+.no-game {
     padding: 8px max(14px, env(safe-area-inset-right, 14px)) 8px
         max(14px, env(safe-area-inset-left, 14px));
     background: var(--accent-soft);
@@ -689,6 +690,15 @@ select {
     line-height: 1.35;
     /* the launch option it may show is one long word on a phone */
     overflow-wrap: anywhere;
+}
+
+.no-game p {
+    margin: 0;
+}
+
+.no-game a {
+    color: inherit;
+    text-decoration: underline;
 }
 
 .mm-moonfall-strip {

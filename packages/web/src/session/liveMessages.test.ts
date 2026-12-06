@@ -160,6 +160,34 @@ describe('handleServerMessage', () => {
         expect(sink.setGameRunning).toHaveBeenCalledWith(true);
     });
 
+    it('a game that starts is running, and one that quits is not, its state kept on screen', () => {
+        const sink = fakeSink(null);
+        handleServerMessage(hello(), cursor(), sink);
+        expect(sink.setGameRunning).toHaveBeenLastCalledWith(false);
+        handleServerMessage(
+            {
+                type: 'state:full',
+                sessionId: 's2',
+                seq: 4,
+                timestamp: 0,
+                gameId: 'g',
+                stateSchemaVersion: 2,
+                capabilities: [],
+                state: state(),
+            },
+            cursor(),
+            sink,
+        );
+        expect(sink.setGameRunning).toHaveBeenLastCalledWith(true);
+        handleServerMessage(
+            { type: 'game:stopped', sessionId: 's2', seq: 5, timestamp: 0, gameId: 'g' },
+            cursor(),
+            sink,
+        );
+        expect(sink.setGameRunning).toHaveBeenLastCalledWith(false);
+        expect(sink.adoptSession).toHaveBeenCalledTimes(1);
+    });
+
     it("shows a game the daemon can't read, and clears it once a readable game streams", () => {
         const sink = fakeSink();
         handleServerMessage(

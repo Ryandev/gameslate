@@ -110,6 +110,8 @@ interface TopBarProps {
     currentPanel: PanelId;
     onSelect: (panel: PanelId) => void;
     locationTitle: string;
+    /** the state shown is the last game's, not a running one */
+    lastPlayed: boolean;
     openPanelOptions: PanelId | null;
     setOpenPanelOptions: (panel: PanelId | null) => void;
     onOpenSettings: () => void;
@@ -138,7 +140,11 @@ export function TopBar(props: TopBarProps) {
             </nav>
 
             <div className="fm-topbar-right">
-                <span className="fm-stage-caption">{props.locationTitle}</span>
+                <span className="fm-stage-caption">
+                    {props.lastPlayed
+                        ? `Last played · ${props.locationTitle}`
+                        : props.locationTitle}
+                </span>
                 {currentPanel !== 'reference' && (
                     <button
                         type="button"
