@@ -3,7 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { PluginManifest } from '../plugin-manifest.js';
-import { inspectPluginRegistry, svgProblem } from './plugin-registry.js';
+import type { Catalogue } from '../catalogue.js';
+import {
+    inspectPluginRegistry,
+    registryPinCategoryProblems,
+    svgProblem,
+} from './plugin-registry.js';
 
 const MANIFEST = {
     id: 'p',
@@ -13,8 +18,17 @@ const MANIFEST = {
 const SVG =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><g><polygon points="0,0 1,1 0,1"/><text>A &amp; B</text></g></svg>';
 
-const landmark = (id: string) => ({ id, label: id, world: [0, 0, 0] });
-function gameManifest(gameId: string, svg = `games/${gameId}/maps/a.svg`) {
+const landmark = (id: string, category?: string) => ({
+    id,
+    label: id,
+    world: [0, 0, 0],
+    ...(category === undefined ? {} : { category }),
+});
+function gameManifest(
+    gameId: string,
+    svg = `games/${gameId}/maps/a.svg`,
+    landmarks = [landmark('a'), landmark('b'), landmark('c')],
+) {
     return {
         schemaVersion: 1,
         gameId,
@@ -36,7 +50,7 @@ function gameManifest(gameId: string, svg = `games/${gameId}/maps/a.svg`) {
                             affine: [1, 0, 0, 0, 1, 0],
                             headingOffsetDeg: 0,
                             headingSign: 1,
-                            landmarks: [landmark('a'), landmark('b'), landmark('c')],
+                            landmarks,
                         },
                     ],
                 },
@@ -131,6 +145,38 @@ describe('inspectPluginRegistry', () => {
         ],
     ])('refuses %s', (_, change, problem) => {
         expect(inspectPluginRegistry(pluginDir({ ...GOOD, ...change }), MANIFEST)).toMatch(problem);
+    });
+});
+
+describe('registryPinCategoryProblems', () => {
+    const pack = (id: string, pinCategories?: Catalogue['pinCategories']) => ({
+        id,
+        catalogue: { pinCategories } as Catalogue,
+    });
+    const KEYS = [{ id: 'keys', label: 'Keys', shownByDefault: true }];
+    const dir = pluginDir({
+        ...GOOD,
+        'games/g/manifest.json': gameManifest('g', undefined, [
+            landmark('a', 'keys'),
+            landmark('b', 'secrets'),
+            landmark('c'),
+        ]),
+    });
+
+    it('passes pins whose categories the pack declares, or that have none', () => {
+        const declared = [{ id: 'secrets', label: 'Secrets', shownByDefault: false }, ...KEYS];
+        expect(registryPinCategoryProblems(dir, ['g'], [pack('g', declared)])).toEqual([]);
+    });
+
+    it.each([
+        ['an undeclared category', [pack('g', KEYS)], ['secrets']],
+        ['a pack with no pinCategories', [pack('g')], ['keys', 'secrets']],
+        ['a game with no pack', [pack('h', KEYS)], ['keys', 'secrets']],
+    ])('names each category for %s, which the loader still accepts', (_, packs, categories) => {
+        expect(inspectPluginRegistry(dir, MANIFEST)).toEqual({ games: ['g'] });
+        const problems = registryPinCategoryProblems(dir, ['g'], packs);
+        expect(problems).toHaveLength(categories.length);
+        categories.forEach((c, i) => expect(problems[i]).toMatch(`g: 1 pin in category "${c}"`));
     });
 });
 

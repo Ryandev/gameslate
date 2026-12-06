@@ -5,6 +5,7 @@ export * from './condition.js';
 export * from './catalogue.js';
 export * from './status.js';
 export * from './pins.js';
+export * from './pin-categories.js';
 export * from './chips.js';
 export * from './pack.js';
 export * from './views.js';

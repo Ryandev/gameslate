@@ -13,7 +13,9 @@ import { initPlugin } from '../build/init-plugin.mjs';
  *     Scaffolds a new plugin repository: an example plugin, a sandbox test, CI.
  * gameslate-plugin validate <builtDir> [--core-version <version>]
  *     Checks a built plugin exactly as the core does before running it: manifest, contract,
- *     hashes, then its live and asset code loaded in the core's own sandbox.
+ *     hashes, then its live and asset code loaded in the core's own sandbox. Then the author's
+ *     own checks, which the core doesn't refuse a plugin over: registry pins in a category their
+ *     pack doesn't declare.
  * gameslate-plugin verify <verify.json>
  *     Runs the game to a known moment (RetroArch on a save state) and checks what a local
  *     GameSlate daemon reports, and the emulator's own memory reads, against the file.
@@ -49,7 +51,8 @@ const USAGE = [
 ].join('\n');
 
 async function validate(builtDir) {
-    const { inspectPlugin, loadQuickJs, readPluginManifest } = await import('../lib/host/index.js');
+    const { inspectPlugin, loadQuickJs, readPluginManifest, registryPinCategoryProblems } =
+        await import('../lib/host/index.js');
     const read = readPluginManifest(builtDir);
     if ('problem' in read) return [read.problem];
     const { manifest } = read;
@@ -60,6 +63,8 @@ async function validate(builtDir) {
     });
     if (typeof result === 'string') return [result];
     const { live, assets, registryGames, warnings } = result;
+    const pinProblems = registryPinCategoryProblems(builtDir, registryGames, live.packs);
+    if (pinProblems.length) return pinProblems;
     console.log(`${manifest.id} ${manifest.version} (contract ${manifest.sdkApi}): OK`);
     console.log(`  packs:   ${live.packs.map(p => p.id).join(', ') || 'none'}`);
     console.log(

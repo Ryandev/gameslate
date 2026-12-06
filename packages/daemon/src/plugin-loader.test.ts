@@ -211,6 +211,37 @@ describe('loadPlugins', () => {
         expect(lines.join('\n')).toMatch(/'require' is not defined/);
     });
 
+    it("hands each game's asset jobs the pin categories its pack declares", async () => {
+        const root = tmp();
+        const pinCategories = [{ id: 'keys', label: 'Keys', shownByDefault: true }];
+        const catalogue = Object.fromEntries(
+            ['items', 'counters', 'flagSets', 'inventoryLayouts', 'missions', 'collectibles']
+                .concat(['reference', 'chips', 'pinRules'])
+                .map(k => [k, []]),
+        );
+        const pack = (id: string, extra: object) => ({
+            id,
+            title: id,
+            world: { unitsPerMeter: 1 },
+            catalogue: { ...catalogue, ...extra },
+        });
+        const description = {
+            id: 'demo',
+            packs: [pack('a', { pinCategories }), pack('b', {})],
+            sources: [],
+        };
+        writePlugin(root, {
+            games: ['a', 'b', 'c'],
+            code: `globalThis.__gs = { describe: () => ${JSON.stringify(JSON.stringify(description))} };\n`,
+            assets: `globalThis.__gsAssets = { games: () => ['a', 'b', 'c'] };`,
+        });
+        const { loaded } = await load([root]);
+        expect(loaded.assets.get('a')?.pinCategories).toEqual(pinCategories);
+        /* a pack declaring none, and a game with no pack */
+        expect(loaded.assets.get('b')).toMatchObject({ pinCategories: undefined });
+        expect(loaded.assets.get('c')).toMatchObject({ pinCategories: undefined });
+    });
+
     it("records each game's sandboxed asset code, refusing games the manifest doesn't list", async () => {
         const assets = (games: string[]) =>
             `globalThis.__gsAssets = { games: () => ${JSON.stringify(games)} };`;

@@ -30,10 +30,33 @@ describe('parseExtractArgs', () => {
 describe('exitCodeOf', () => {
     /* Regression (2026-12-06): Freedoom 2's first build failed 2 of 33 assets and exited 0. */
     it('is 0 only when every asset was built or up to date, and there was one', () => {
-        const run = { built: 31, upToDate: 2, failed: 0, cancelled: false };
+        const run = {
+            built: 31,
+            upToDate: 2,
+            failed: 0,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        };
         expect(exitCodeOf(run)).toBe(0);
         expect(exitCodeOf({ ...run, failed: 2 })).toBe(1);
         expect(exitCodeOf({ ...run, cancelled: true })).toBe(1);
-        expect(exitCodeOf({ built: 0, upToDate: 0, failed: 0, cancelled: false })).toBe(1);
+        expect(
+            exitCodeOf({
+                built: 0,
+                upToDate: 0,
+                failed: 0,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            }),
+        ).toBe(1);
+    });
+
+    /* the map is written, but a plugin author's build check must hear about it (pin-categories.ts) */
+    it('is 1 when the pins name a category the pack does not declare', () => {
+        const run = { built: 1, upToDate: 0, failed: 0, cancelled: false };
+        expect(exitCodeOf({ ...run, undeclaredPinCategories: [] })).toBe(0);
+        expect(exitCodeOf({ ...run, undeclaredPinCategories: ['g: 1 pin in category "x"'] })).toBe(
+            1,
+        );
     });
 });

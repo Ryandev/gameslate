@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import type { GamePack, PluginManifest, RefusedPlugin } from '@gameslate/sdk';
+import type { GamePack, PinCategory, PluginManifest, RefusedPlugin } from '@gameslate/sdk';
 import {
     type WasmFile,
     inspectPlugin,
@@ -27,13 +27,22 @@ import type { GamePlugin } from '@gameslate/sources';
  * plugin code runs anywhere else.
  */
 
+/** What an extraction job for one game needs from its plugin. */
+export interface GameAssets {
+    pluginId: string;
+    code: string;
+    wasm: WasmFile[];
+    /** its pack's `catalogue.pinCategories` (absent: the pack declares none, or there's no pack) */
+    pinCategories: PinCategory[] | undefined;
+}
+
 export interface LoadedPlugins {
     plugins: Array<{ manifest: PluginManifest; dir: string }>;
     packs: GamePack[];
     sources: GamePlugin[];
     /** each game's asset code (assets.js), its WebAssembly and the plugin it's from, for
-     * extraction jobs */
-    assets: Map<string, { pluginId: string; code: string; wasm: WasmFile[] }>;
+     * extraction jobs, with the pin categories its pack declares (to check extracted pins) */
+    assets: Map<string, GameAssets>;
     /** each game's registry data: the `registry/` folder of the plugin that carries it */
     registry: Map<string, string>;
     /** plugins found but not loaded because the player hid them */
@@ -171,6 +180,8 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
                 pluginId: candidate.manifest.id,
                 code: inspected.assets.code,
                 wasm: inspected.assets.wasm,
+                pinCategories: inspected.live.packs.find(p => p.id === game)?.catalogue
+                    .pinCategories,
             });
     }
     /* one plugin per game (claimProblem refuses a second), so one registry folder per game */

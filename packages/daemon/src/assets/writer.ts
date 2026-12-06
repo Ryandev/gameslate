@@ -261,9 +261,9 @@ export class AssetWriter {
     /**
      * Writes the index files. A complete run lists exactly what the plugin's current assets
      * built or kept, so renamed and dropped assets leave the index; a cancelled one adds to what
-     * the earlier index had.
+     * the earlier index had. Returns the locations manifest it wrote.
      */
-    finish({ complete }: { complete: boolean }): void {
+    finish({ complete }: { complete: boolean }): LocalManifest {
         const manifestFile = path.join(this.outDir, MANIFEST);
         const previous = readJson(manifestFile);
         const earlier = previous === undefined ? {} : LocalManifestSchema.parse(previous).locations;
@@ -299,6 +299,7 @@ export class AssetWriter {
             path.join(this.outDir, ASSETS_MANIFEST),
             `${JSON.stringify(assets, null, 2)}\n`,
         );
+        return manifest;
     }
 
     /* a pack reads its notes by name, so one no current asset builds would show an old run's */

@@ -1,5 +1,10 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import type { AssetDescriptor, InputPick } from '@gameslate/sdk';
+import {
+    undeclaredPinCategories,
+    type AssetDescriptor,
+    type InputPick,
+    type PinCategory,
+} from '@gameslate/sdk';
 import {
     AssetSandbox,
     errorText,
@@ -37,6 +42,9 @@ export interface AssetJob {
     namedInputs?: ReadonlyArray<{ path: string; name: string }>;
     pick: InputPick;
     outDir: string;
+    /** the game's pack's `catalogue.pinCategories` (absent: it declares none), which the
+     * pins it extracts are checked against */
+    pinCategories: readonly PinCategory[] | undefined;
 }
 
 export type JobEvent =
@@ -53,6 +61,9 @@ export interface JobResult {
     upToDate: number;
     failed: number;
     cancelled: boolean;
+    /** a line per category the written map's pins name that the pack doesn't declare: written
+     * anyway (the pins draw, with no toggle), reported for the plugin's author */
+    undeclaredPinCategories: string[];
 }
 
 /** How a run ended. Any failed asset fails it: `extract-assets` exits 1, the cog says Failed. */
@@ -214,7 +225,13 @@ export async function runAssetJob(
             hooks,
             writer: new AssetWriter(job.outDir, job.gameId, webp),
             stamps: new AssetStamps(job.outDir, runKey(job)),
-            result: { built: 0, upToDate: 0, failed: 0, cancelled: false },
+            result: {
+                built: 0,
+                upToDate: 0,
+                failed: 0,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            },
             total: assets.length,
             held: [],
             failedIds: [],
@@ -240,7 +257,14 @@ export async function runAssetJob(
         }
         /* without recorded entries (first run, or older stamps) a failed asset's earlier listing
          * isn't known, so the run adds to the earlier index rather than replacing it */
-        run.writer.finish({ complete: !run.result.cancelled && run.stamps.knowIndex });
+        const written = run.writer.finish({
+            complete: !run.result.cancelled && run.stamps.knowIndex,
+        });
+        run.result.undeclaredPinCategories = undeclaredPinCategories(
+            job.gameId,
+            written.locations,
+            job.pinCategories,
+        );
         run.stamps.save();
         return run.result;
     } finally {

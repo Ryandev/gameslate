@@ -53,7 +53,9 @@ function loaded(downloads: unknown[] = []): LoadedPlugins {
         plugins: [{ manifest, dir: '/nowhere' }],
         packs: [],
         sources: [source('g')],
-        assets: new Map([['g', { pluginId: 'demo', code: '', wasm: [] }]]),
+        assets: new Map([
+            ['g', { pluginId: 'demo', code: '', wasm: [], pinCategories: undefined }],
+        ]),
         registry: new Map([['g', '/plugins/demo/registry']]),
         hidden: [],
         refused: [{ name: 'other', version: '1.0.0', reason: 'demo already provides g' }],
@@ -66,10 +68,17 @@ function control(
         onLiveSources?: (s: GamePlugin[]) => void;
         result?: JobResult;
         onAssetsUpdated?: (gameId: string) => void;
+        log?: (line: string) => void;
     } = {},
 ) {
     const configDir = path.join(home, '.config');
-    const result = opts.result ?? { built: 1, upToDate: 0, failed: 0, cancelled: false };
+    const result = opts.result ?? {
+        built: 1,
+        upToDate: 0,
+        failed: 0,
+        cancelled: false,
+        undeclaredPinCategories: [],
+    };
     return new PluginControl({
         loaded: loaded(),
         startAssetJob: () => ({ done: Promise.resolve(result), cancel: () => {} }),
@@ -80,7 +89,7 @@ function control(
         localAssetsDir: path.join(home, 'local-assets'),
         onLiveSources: opts.onLiveSources ?? (() => {}),
         onAssetsUpdated: opts.onAssetsUpdated ?? (() => {}),
-        log: () => {},
+        log: opts.log ?? (() => {}),
     });
 }
 
@@ -259,14 +268,26 @@ describe('PluginControl jobs', () => {
 
     it('announces new assets, and reports a cancelled run as cancelled', async () => {
         const updated: string[] = [];
-        const nothing = { built: 0, upToDate: 3, failed: 0, cancelled: false };
+        const nothing = {
+            built: 0,
+            upToDate: 3,
+            failed: 0,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        };
         expect(
             await finishedJob(
                 control({ result: nothing, onAssetsUpdated: id => updated.push(id) }),
             ),
         ).toMatchObject({ state: 'done' });
         expect(updated).toEqual([]);
-        const cancelled = { built: 1, upToDate: 0, failed: 0, cancelled: true };
+        const cancelled = {
+            built: 1,
+            upToDate: 0,
+            failed: 0,
+            cancelled: true,
+            undeclaredPinCategories: [],
+        };
         expect(
             await finishedJob(
                 control({ result: cancelled, onAssetsUpdated: id => updated.push(id) }),
@@ -278,13 +299,36 @@ describe('PluginControl jobs', () => {
     /* the cog reports a run with a failed asset the way extract-assets does (exit 1) */
     it('reports a run with a failed asset as failed, keeping what it built', async () => {
         const updated: string[] = [];
-        const partial = { built: 31, upToDate: 0, failed: 2, cancelled: false };
+        const partial = {
+            built: 31,
+            upToDate: 0,
+            failed: 2,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        };
         expect(
             await finishedJob(
                 control({ result: partial, onAssetsUpdated: id => updated.push(id) }),
             ),
         ).toMatchObject({ state: 'failed' });
         expect(updated).toEqual(['g']);
+    });
+});
+
+/* the plugin author's problem, not the player's: the map stands, the daemon's log says why */
+describe('PluginControl pin categories', () => {
+    it('logs pins in a category the pack does not declare, and the run is still done', async () => {
+        const lines: string[] = [];
+        const result = {
+            built: 1,
+            upToDate: 0,
+            failed: 0,
+            cancelled: false,
+            undeclaredPinCategories: ['g: 1 pin in category "x"'],
+        };
+        const c = control({ result, log: line => lines.push(line) });
+        expect(await finishedJob(c)).toMatchObject({ state: 'done' });
+        expect(lines).toEqual(['pin category: g: 1 pin in category "x"']);
     });
 });
 
@@ -312,7 +356,13 @@ describe('PluginControl jobs with downloads', () => {
             startAssetJob: (_entry, job) => {
                 jobs.push({ namedInputs: job.namedInputs });
                 return {
-                    done: Promise.resolve({ built: 1, upToDate: 0, failed: 0, cancelled: false }),
+                    done: Promise.resolve({
+                        built: 1,
+                        upToDate: 0,
+                        failed: 0,
+                        cancelled: false,
+                        undeclaredPinCategories: [],
+                    }),
                     cancel: () => {},
                 };
             },

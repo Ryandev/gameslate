@@ -927,9 +927,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   so a spoiler can't be hidden. Write it as `PIN_CATEGORIES.<key>` from the game's
   `pin-categories.ts`, which the pack's declarations read too, never as an expression; shared
   builders (`topdown.ts`) set none. `plugin/pin-categories.test.ts` refuses anything else, and a
-  map test checks the built pins' categories. Mark spoilers `shownByDefault: false`. Renaming an
-  id leaves maps built by earlier releases on the old id until the player rebuilds them
-  (gameslate-n64, 2026-12-06).
+  map test checks the built pins' categories. The core checks too: `gameslate-plugin validate`
+  refuses registry pins in an undeclared category, and `extract-assets` writes extracted ones
+  but prints each category and exits 1, so run it on a real build before a release. Mark spoilers
+  `shownByDefault: false`. Renaming an id leaves maps built by earlier releases on the old id
+  until the player rebuilds them (gameslate-n64, 2026-12-06).
 - **Tables loaded back to back: walk them exactly as the loader does.** Body Harvest's
   `loadLevelData` skips 4 bytes after one table and aligns to 16 before the packed blocks; apply
   the loader's own sanity checks (a first byte, a magic word) at each step, and confirm the walk

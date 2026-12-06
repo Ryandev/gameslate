@@ -218,6 +218,7 @@ export class PluginControl {
             gameId,
             code: assets.code,
             wasm: assets.wasm,
+            pinCategories: assets.pinCategories,
             inputRoot: dir,
             namedInputs: registryInputsFor(this.loaded.registry, gameId),
             inputs,
@@ -253,6 +254,8 @@ export class PluginControl {
         delete status.current;
         delete status.building;
         if (result.built > 0) this.opts.onAssetsUpdated(spec.gameId);
+        /* the plugin author's to fix, not the player's: the map is written and the pins draw */
+        for (const line of result.undeclaredPinCategories) this.opts.log(`pin category: ${line}`);
         status.state = runOutcome(result);
     }
 

@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { z } from 'zod';
+import type { GamePack } from '../pack.js';
+import { undeclaredPinCategories } from '../pin-categories.js';
 import type { PluginManifest } from '../plugin-manifest.js';
 import { GameManifestSchema, HintGraphSchema, type GameManifest } from '../registry.js';
 
@@ -127,4 +129,24 @@ export function inspectPluginRegistry(
         games.push(e.name);
     }
     return { games: games.sort() };
+}
+
+/**
+ * Registry pins in a category their game's pack doesn't declare, one line per category
+ * (`undeclaredPinCategories`), for `gameslate-plugin validate`. `games` are the ones
+ * `inspectPluginRegistry` passed. The core's loader doesn't refuse these (the pins still draw,
+ * and a whole plugin shouldn't fail to load over a toggle), so the author hears it here.
+ */
+export function registryPinCategoryProblems(
+    dir: string,
+    games: readonly string[],
+    packs: readonly Pick<GamePack, 'id' | 'catalogue'>[],
+): string[] {
+    return games.flatMap(gameId => {
+        const file = path.join(dir, REGISTRY_DIR, 'games', gameId, 'manifest.json');
+        const manifest = readJson(file, GameManifestSchema);
+        if (typeof manifest === 'string') throw new Error(`${file}: ${manifest}`);
+        const pack = packs.find(p => p.id === gameId);
+        return undeclaredPinCategories(gameId, manifest.locations, pack?.catalogue.pinCategories);
+    });
 }

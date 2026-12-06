@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadQuickJs, type WasmFile } from '@gameslate/sdk/host';
-import type { AssetOutputWire } from '@gameslate/sdk';
+import { LocalManifestSchema, type AssetOutputWire, type PinCategory } from '@gameslate/sdk';
 import { runAssetJob, type JobEvent } from './job.js';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 
@@ -43,6 +43,7 @@ async function run(
         input?: number[];
         coreVersion?: string;
         wasm?: WasmFile[];
+        pinCategories?: PinCategory[];
     } = {},
 ) {
     const dir = opts.dir ?? tmp();
@@ -57,6 +58,7 @@ async function run(
             pluginId: 'p',
             gameId: 'g',
             code: opts.code ?? GUEST,
+            pinCategories: opts.pinCategories,
             wasm: opts.wasm,
             inputs: [input],
             pick: 'files',
@@ -91,7 +93,13 @@ describe('runAssetJob', () => {
 
     it('lists, builds each asset, and carries on past one that fails', async () => {
         const { result, events, out } = await run();
-        expect(result).toEqual({ built: 2, upToDate: 0, failed: 1, cancelled: false });
+        expect(result).toEqual({
+            built: 2,
+            upToDate: 0,
+            failed: 1,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        });
         expect(events[0]).toEqual({
             kind: 'listed',
             total: 3,
@@ -133,6 +141,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
+                pinCategories: undefined,
                 gameId: 'g',
                 code: NAMES,
                 inputs: [input],
@@ -170,6 +179,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
+                pinCategories: undefined,
                 gameId: 'g',
                 code: NAMES,
                 inputs: [base, pack],
@@ -215,6 +225,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
+                pinCategories: undefined,
                 gameId: 'g',
                 code: GUEST,
                 inputs: [input],
@@ -224,7 +235,13 @@ globalThis.__gsAssets = {
             { onEvent: e => events.push(e), isCancelled: () => false, log: () => {} },
             { parallel: { count: 3, spawn } },
         );
-        expect(result).toEqual({ built: 2, upToDate: 0, failed: 1, cancelled: false });
+        expect(result).toEqual({
+            built: 2,
+            upToDate: 0,
+            failed: 1,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        });
         expect(built.sort()).toEqual(['a', 'bad', 'c']);
         expect(events.filter(e => 'done' in e).map(e => ('done' in e ? e.done : 0))).toEqual([
             1, 2, 3,
@@ -274,6 +291,7 @@ globalThis.__gsAssets = {
                 {
                     coreVersion: 'test',
                     pluginId: 'p',
+                    pinCategories: undefined,
                     gameId: 'g',
                     code: GUEST,
                     inputs: [input],
@@ -291,10 +309,17 @@ globalThis.__gsAssets = {
             upToDate: 0,
             failed: 1,
             cancelled: false,
+            undeclaredPinCategories: [],
         });
         /* none survive: two fail as they die, the third because nobody is left */
         const none = await runWith(0);
-        expect(none.result).toEqual({ built: 0, upToDate: 0, failed: 3, cancelled: false });
+        expect(none.result).toEqual({
+            built: 0,
+            upToDate: 0,
+            failed: 3,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        });
         expect(none.events.at(-1)).toMatchObject({
             error: 'no builder thread was left to build it',
         });
@@ -369,6 +394,7 @@ globalThis.__gsAssets = {
                 {
                     coreVersion: opts.coreVersion ?? 'test',
                     pluginId: 'p',
+                    pinCategories: undefined,
                     gameId: 'g',
                     code: GUEST.replace("['a', 'bad', 'c']", JSON.stringify(ids)),
                     inputs: [input],
@@ -399,7 +425,13 @@ globalThis.__gsAssets = {
                     ),
                 ),
             ]);
-            expect(result).toEqual({ built: 3, upToDate: 0, failed: 0, cancelled: false });
+            expect(result).toEqual({
+                built: 3,
+                upToDate: 0,
+                failed: 0,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            });
             expect(events.slice(1).map(e => `${e.kind} ${'id' in e ? e.id : ''}`)).toEqual([
                 'started c.map01',
                 'started c.map02',
@@ -421,7 +453,13 @@ globalThis.__gsAssets = {
                 { ...MAPS_AND_ATLAS, 'atlas.c': atlas('c', 88) },
                 { webp },
             );
-            expect(result).toEqual({ built: 3, upToDate: 0, failed: 0, cancelled: false });
+            expect(result).toEqual({
+                built: 3,
+                upToDate: 0,
+                failed: 0,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            });
             expect(fs.statSync(path.join(out, 'atlases', 'c.webp')).nlink).toBe(3);
             expect(fs.existsSync(path.join(out, 'meshes', 'c.map01.webp'))).toBe(true);
         });
@@ -439,7 +477,13 @@ globalThis.__gsAssets = {
                 { second: map('m2', 'y'), first, 'atlas.x': atlas('x') },
                 { last: 'atlas.x' },
             );
-            expect(result).toEqual({ built: 3, upToDate: 0, failed: 0, cancelled: false });
+            expect(result).toEqual({
+                built: 3,
+                upToDate: 0,
+                failed: 0,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            });
             expect(events.filter(e => e.kind === 'built').map(e => e.id)).toEqual([
                 'atlas.x',
                 'first',
@@ -449,7 +493,13 @@ globalThis.__gsAssets = {
 
         it("fails, naming the run's failed assets, when the atlas asset failed", async () => {
             const { result, failure } = await runOrdered({ ...MAPS_AND_ATLAS, 'atlas.c': 'fails' });
-            expect(result).toEqual({ built: 0, upToDate: 0, failed: 3, cancelled: false });
+            expect(result).toEqual({
+                built: 0,
+                upToDate: 0,
+                failed: 3,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            });
             expect(failure('c.map01')).toBe(
                 'c.map01: its atlas c was never written (assets that failed this run: atlas.c)',
             );
@@ -457,7 +507,13 @@ globalThis.__gsAssets = {
 
         it('fails when no asset of the run builds the atlas', async () => {
             const { result, failure } = await runOrdered({ 'c.map01': map('c.map01') });
-            expect(result).toEqual({ built: 0, upToDate: 0, failed: 1, cancelled: false });
+            expect(result).toEqual({
+                built: 0,
+                upToDate: 0,
+                failed: 1,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            });
             expect(failure('c.map01')).toBe(
                 'c.map01: its atlas c was never written (no asset of this run wrote it)',
             );
@@ -469,7 +525,13 @@ globalThis.__gsAssets = {
                 { ...MAPS_AND_ATLAS, 'atlas.c': atlas() },
                 { cancelAfterStarts: 2 },
             );
-            expect(result).toEqual({ built: 0, upToDate: 0, failed: 2, cancelled: true });
+            expect(result).toEqual({
+                built: 0,
+                upToDate: 0,
+                failed: 2,
+                cancelled: true,
+                undeclaredPinCategories: [],
+            });
             expect(events.at(-1)).toMatchObject({ done: 2 });
             expect(failure('c.map02')).toBe(
                 'c.map02: its atlas c was never written (the run was cancelled first)',
@@ -485,7 +547,13 @@ globalThis.__gsAssets = {
                 { ...plan, 'atlas.c': 'fails' },
                 { dir, coreVersion: 'v2' },
             );
-            expect(rerun.result).toEqual({ built: 0, upToDate: 0, failed: 3, cancelled: false });
+            expect(rerun.result).toEqual({
+                built: 0,
+                upToDate: 0,
+                failed: 3,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            });
             expect(rerun.failure('c.map01')).toMatch(/was never written/);
             /* the last good build stays listed, and the next run rebuilds it */
             const index = JSON.parse(
@@ -494,14 +562,26 @@ globalThis.__gsAssets = {
             expect(index.meshes).toEqual(['c.map01', 'c.map02']);
             /* the held maps weren't stamped built: the same key with a working atlas rebuilds them */
             const third = await runOrdered(plan, { dir, coreVersion: 'v2' });
-            expect(third.result).toEqual({ built: 3, upToDate: 0, failed: 0, cancelled: false });
+            expect(third.result).toEqual({
+                built: 3,
+                upToDate: 0,
+                failed: 0,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            });
         });
 
         it('keeps the earlier index when a rerun is cancelled with maps held', async () => {
             const plan = { ...MAPS_AND_ATLAS, 'atlas.c': atlas() };
             const { dir, out } = await runOrdered(plan, { coreVersion: 'v1' });
             const rerun = await runOrdered(plan, { dir, coreVersion: 'v2', cancelAfterStarts: 2 });
-            expect(rerun.result).toEqual({ built: 0, upToDate: 0, failed: 2, cancelled: true });
+            expect(rerun.result).toEqual({
+                built: 0,
+                upToDate: 0,
+                failed: 2,
+                cancelled: true,
+                undeclaredPinCategories: [],
+            });
             const index = JSON.parse(
                 fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8'),
             );
@@ -513,7 +593,13 @@ globalThis.__gsAssets = {
                 { ...MAPS_AND_ATLAS, 'atlas.c': 'fails', 'atlas.z': atlas('z') },
                 { builders: 1, cancelAfterStarts: 3 },
             );
-            expect(result).toEqual({ built: 0, upToDate: 0, failed: 3, cancelled: true });
+            expect(result).toEqual({
+                built: 0,
+                upToDate: 0,
+                failed: 3,
+                cancelled: true,
+                undeclaredPinCategories: [],
+            });
             expect(failure('c.map01')).toBe(
                 'c.map01: its atlas c was never written (the run was cancelled first; assets that failed this run: atlas.c)',
             );
@@ -524,7 +610,13 @@ globalThis.__gsAssets = {
             const { dir, out } = await runOrdered(plan);
             fs.rmSync(path.join(out, 'meshes', 'c.map01.bin'));
             const rerun = await runOrdered(plan, { dir });
-            expect(rerun.result).toEqual({ built: 1, upToDate: 2, failed: 0, cancelled: false });
+            expect(rerun.result).toEqual({
+                built: 1,
+                upToDate: 2,
+                failed: 0,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            });
             expect(fs.statSync(path.join(out, 'atlases', 'c.png')).nlink).toBe(3);
         });
     });
@@ -541,6 +633,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
+                pinCategories: undefined,
                 gameId: 'g',
                 code: GUEST.replace("'bad', ", ''),
                 inputs: [path.join(first.dir, 'input.bin')],
@@ -562,7 +655,13 @@ globalThis.__gsAssets = {
             "if (id === 'deep') { const down = n => down(n + 1) + 1; down(0); }",
         );
         const { result, events } = await run({ code: deep });
-        expect(result).toEqual({ built: 2, upToDate: 0, failed: 1, cancelled: false });
+        expect(result).toEqual({
+            built: 2,
+            upToDate: 0,
+            failed: 1,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        });
         expect(events.find(e => e.kind === 'failed')).toMatchObject({
             id: 'deep',
             error: expect.stringMatching(/maximum call stack/i),
@@ -571,7 +670,13 @@ globalThis.__gsAssets = {
 
     it('stops between assets when cancelled, still writing the indexes', async () => {
         const { result, out } = await run({ cancelAfter: 1 });
-        expect(result).toEqual({ built: 1, upToDate: 0, failed: 0, cancelled: true });
+        expect(result).toEqual({
+            built: 1,
+            upToDate: 0,
+            failed: 0,
+            cancelled: true,
+            undeclaredPinCategories: [],
+        });
         expect(fs.existsSync(path.join(out, 'assets-manifest.json'))).toBe(true);
     });
 
@@ -591,7 +696,13 @@ globalThis.__gsAssets = {
         const again = await run({ dir: first.dir });
         /* "bad" failed last time, so it's tried again; what's up to date is reported first, as
          * soon as the stamps are read, then the builds (which may run on several threads) */
-        expect(again.result).toEqual({ built: 0, upToDate: 2, failed: 1, cancelled: false });
+        expect(again.result).toEqual({
+            built: 0,
+            upToDate: 2,
+            failed: 1,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        });
         expect(again.events.map(e => e.kind)).toEqual([
             'listed',
             'upToDate',
@@ -612,12 +723,24 @@ globalThis.__gsAssets = {
             `return JSON.stringify([{ kind: 'notes', id, json: ${JSON.stringify(json)} }]);`,
         );
         const first = await run({ code });
-        expect(first.result).toEqual({ built: 2, upToDate: 0, failed: 1, cancelled: false });
+        expect(first.result).toEqual({
+            built: 2,
+            upToDate: 0,
+            failed: 1,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        });
         const notes = (out: string, id: string) =>
             fs.readFileSync(path.join(out, 'notes', `${id}.json`), 'utf8');
         expect(notes(first.out, 'a')).toBe(json);
         const again = await run({ code, dir: first.dir });
-        expect(again.result).toEqual({ built: 0, upToDate: 2, failed: 1, cancelled: false });
+        expect(again.result).toEqual({
+            built: 0,
+            upToDate: 2,
+            failed: 1,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        });
         expect(notes(again.out, 'c')).toBe(json);
     });
 
@@ -639,6 +762,7 @@ globalThis.__gsAssets = {
             upToDate: 1,
             failed: 1,
             cancelled: false,
+            undeclaredPinCategories: [],
         });
     });
 
@@ -707,5 +831,55 @@ globalThis.__gsAssets = {
             '{"schemaVersion":1,"assets":{"a":"k"}}',
         );
         expect((await run({ dir: first.dir })).result).toMatchObject({ built: 2, upToDate: 0 });
+    });
+});
+
+describe('pin categories', () => {
+    /* one map whose pins are a key, a secret and one with no category */
+    const PIN_GUEST = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({ assets: [{ id: 'm1', label: 'M1' }], notes: [] }),
+    buildAsset: () => {
+        const pin = (id, category) => ({ id, label: id.toUpperCase(), world: [0, 0, 0], category });
+        return JSON.stringify([
+            { kind: 'floorplan', id: 'm1', drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+            { kind: 'location', id: 'm1', location: { name: 'M1', map: { viewBox: [1, 1], layers: [{
+                id: 'floor', name: 'Floor', priority: 0, rooms: [], svg: 'maps/m1.svg',
+                affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+                landmarks: [pin('a', 'keys'), pin('b', 'secrets'), pin('c')],
+            }] } } },
+        ]);
+    },
+};`;
+    const category = (id: string) => ({ id, label: id, shownByDefault: true });
+    const pinsWritten = (out: string) =>
+        LocalManifestSchema.parse(
+            JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')),
+        ).locations.m1?.map?.layers[0]?.landmarks;
+
+    it.each<[string, PinCategory[] | undefined, string[]]>([
+        ['every category declared', [category('keys'), category('secrets')], []],
+        ['one undeclared', [category('keys')], ['secrets']],
+        ['a pack with no pinCategories', undefined, ['keys', 'secrets']],
+    ])('%s: writes the map and reports each undeclared category', async (_, declared, missing) => {
+        const { result, out } = await run({ code: PIN_GUEST, pinCategories: declared });
+        expect(result).toMatchObject({ built: 1, failed: 0 });
+        expect(pinsWritten(out)).toHaveLength(3);
+        expect(result.undeclaredPinCategories).toEqual(
+            missing.map((c): unknown => expect.stringMatching(`^g: 1 pin in category "${c}"`)),
+        );
+    });
+
+    it('names the pin, and still reports it once the map is up to date', async () => {
+        const first = await run({ code: PIN_GUEST, pinCategories: [category('keys')] });
+        expect(first.result.undeclaredPinCategories[0]).toContain('(first: "B" (b) in m1/floor)');
+        const again = await run({
+            dir: first.dir,
+            code: PIN_GUEST,
+            pinCategories: [category('keys')],
+        });
+        expect(again.result).toMatchObject({ built: 0, upToDate: 1 });
+        expect(again.result.undeclaredPinCategories).toHaveLength(1);
     });
 });
