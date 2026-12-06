@@ -94,6 +94,7 @@ export class PluginSandbox {
                 maxReadBytes: SANDBOX_LIMITS.maxReadBytes,
             },
             log,
+            now: this.now,
         });
     }
 

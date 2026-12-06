@@ -79,9 +79,12 @@ function countingMemory() {
     return { mem, count: () => reads };
 }
 
-function poll(code: string, mem = memory()) {
+function poll(code: string, mem = memory(), now?: () => number) {
     const lines: string[] = [];
-    const sandbox = new PluginSandbox(quickJs, code, 'demo', { log: l => lines.push(l) });
+    const sandbox = new PluginSandbox(quickJs, code, 'demo', {
+        log: l => lines.push(l),
+        ...(now ? { now } : {}),
+    });
     const [source] = sandbox.module(sandbox.describe()).sources;
     const session = source?.createSession(mem);
     return { state: session?.poll(), lines, session, sandbox };
@@ -200,12 +203,18 @@ describe('PluginSandbox', () => {
             `__gsHost.read(h, "0", 1); if (mem.loop) { for (;;) {} } mem.loop = true; ${stateWith('"ok"')}`,
         );
         const reads = countingMemory();
-        const sessionState = poll(code, reads.mem);
+        /* a clock that moves a millisecond each time it's read, so the budget is spent by the
+         * sandbox's own checks and machine load can't stretch it (1963 ms against a 1000 ms
+         * wall-clock bound in a loaded full check, 2026-12-06) */
+        let clock = 0;
+        const sessionState = poll(code, reads.mem, () => ++clock);
         expect(sessionState.state?.locationId).toBe('ok');
-        const started = Date.now();
+        const started = clock;
         expect(sessionState.session?.poll()).toBeNull();
-        expect(Date.now() - started).toBeLessThan(SANDBOX_LIMITS.callMs * 4);
         expect(sessionState.lines.join('\n')).toMatch(/interrupted/i);
+        /* stopped once its clock passed the budget: not before, and not by the overrun check */
+        expect(clock - started).toBeGreaterThan(SANDBOX_LIMITS.callMs);
+        expect(clock - started).toBeLessThan(SANDBOX_LIMITS.callMs + 10);
         /* a third poll doesn't run the plugin at all: it makes no read. A wall-clock bound failed
          * under load (31 ms against 20 in a full check, 2026-12-06), so count instead. */
         const before = reads.count();
@@ -218,11 +227,12 @@ describe('PluginSandbox', () => {
      * daemon restarted. The next session gets a fresh runtime, a few times an hour at most. */
     it('gives the next session a fresh runtime after a limit, at most 3 times an hour', () => {
         const code = guest(`if (mem.loop) { for (;;) {} } mem.loop = true; ${stateWith('"ok"')}`);
+        /* a millisecond a read, so each stall ends at its budget whatever the machine's load */
         let now = 0;
         const lines: string[] = [];
         const sandbox = new PluginSandbox(quickJs, code, 'demo', {
             log: l => lines.push(l),
-            now: () => now,
+            now: () => ++now,
         });
         const [source] = sandbox.module(sandbox.describe()).sources;
         /* a session whose second poll stalls; null once the plugin is off for good */

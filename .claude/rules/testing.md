@@ -63,6 +63,21 @@ tests, which kept gameslate-n64's CI green on nothing until 2026-12-01.
 - Never change an assertion to match broken behaviour.
 - Golden fixtures are never reformatted. Prettier ignores `tests/fixtures`.
 
+## Time under load
+
+A full check runs while emulators, builds and other agents load the machine, so a test can't
+assert on the wall clock, and a budget the test isn't about can't be tight.
+
+- To test a time budget, inject the clock (`now`, fake timers) and assert on what the budget
+  did: stopped, at which clock reading, by which check. A real watchdog you can't fake (Node's
+  `vm` timeout) is asserted by the budget it was given, not by how long it took.
+- A test about something else gets a budget with room for a loaded machine (seconds, not the
+  production 250 ms); the budget is proved by its own test, on an injected clock.
+
+Why: on 2026-12-05 and 06 the endless-loop test (1963 ms against a 1000 ms bound), the builder
+deadline (2 s) and the WebAssembly reach test (300 ms, first call compiling) failed in loaded
+full checks and passed on rerun, blocking commits and deploys.
+
 ## Coverage
 
 Aim for 60% on new code. `yarn test:coverage` reports it. Floors are set per package as packages

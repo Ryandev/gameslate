@@ -6,7 +6,6 @@ import releaseSync from '@jitl/quickjs-wasmfile-release-sync';
 import {
     newQuickJSWASMModuleFromVariant,
     newVariant,
-    shouldInterruptAfterDeadline,
     type QuickJSContext,
     type QuickJSHandle,
     type QuickJSRuntime,
@@ -62,8 +61,9 @@ export class QuickJsGuest {
     private readonly runtime: QuickJSRuntime;
     private readonly api: QuickJSHandle;
     private disabled: string | null = null;
-    /* when the guest call running now must end (Date.now() time) */
+    /* when the guest call running now must end, by `now` */
     private deadline = 0;
+    private readonly now: () => number;
     /* runaway guest recursion exhausts the host's stack mid-call and leaves the runtime holding
      * objects it can't account for: freeing it then aborts the whole QuickJS module */
     private corrupted = false;
@@ -82,8 +82,11 @@ export class QuickJsGuest {
             /** the plugin's WebAssembly modules and what they may import */
             wasm?: WasmSetup;
             log: (line: string) => void;
+            /** the clock the budgets are kept by (milliseconds); a test passes its own */
+            now?: () => number;
         },
     ) {
+        this.now = opts.now ?? Date.now;
         this.runtime = quickJs.newRuntime();
         this.runtime.setMemoryLimit(opts.limits.memoryBytes);
         this.runtime.setMaxStackSize(opts.limits.stackBytes);
@@ -111,7 +114,7 @@ export class QuickJsGuest {
     /** Calls a guest function within the budget; its JSON-able result, dumped to the host. */
     call(fn: string, args: ReadonlyArray<string | number>): unknown {
         if (this.disabled) throw new Error(`${this.opts.name} is switched off: ${this.disabled}`);
-        const started = Date.now();
+        const started = this.now();
         try {
             return this.withBudget(this.opts.limits.callMs, () => this.callGuest(fn, args));
         } catch (e) {
@@ -121,7 +124,7 @@ export class QuickJsGuest {
                 this.disable(message);
             throw e;
         } finally {
-            const ms = Date.now() - started;
+            const ms = this.now() - started;
             const budget = this.opts.limits.callMs;
             if (!this.disabled && ms > budget * 2) {
                 this.disable(`${fn} took ${ms} ms (budget ${budget} ms)`);
@@ -174,7 +177,7 @@ export class QuickJsGuest {
     private wasmFunctions(setup: WasmSetup): Record<string, HostFunction> {
         const vm = this.vm;
         const wasm = new WasmInstances(setup, reason => this.disable(reason));
-        const left = () => this.deadline - Date.now();
+        const left = () => this.deadline - this.now();
         const text = (h: QuickJSHandle) => {
             if (vm.typeof(h) !== 'string')
                 throw new Error('a WebAssembly file is named by a string');
@@ -212,8 +215,9 @@ export class QuickJsGuest {
     }
 
     private withBudget<T>(ms: number, run: () => T): T {
-        this.deadline = Date.now() + ms;
-        this.runtime.setInterruptHandler(shouldInterruptAfterDeadline(this.deadline));
+        const deadline = this.now() + ms;
+        this.deadline = deadline;
+        this.runtime.setInterruptHandler(() => this.now() > deadline);
         try {
             return run();
         } finally {
