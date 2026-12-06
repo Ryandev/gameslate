@@ -6,6 +6,7 @@ import type {
     MapLayer,
     ObjectiveMeta,
 } from './registry.js';
+import type { ConditionResult } from './condition.js';
 import type { GameState, ObjectiveStatus, Position3D } from './types.js';
 
 const DIFFICULTY_RANK: Record<string, number> = {
@@ -260,6 +261,23 @@ export function getActiveObjectivesForDifficulty(
     });
 }
 
+/** An objective's status, or `unknown` when only items could complete it and the inventory isn't
+ * read now: unknown, not "incomplete". */
+export type ObjectiveView = ObjectiveStatus | 'unknown';
+
+/* whether the objective's items complete it: an unread inventory can't say */
+function itemsComplete(obj: ObjectiveMeta, state: GameState): ConditionResult | 'none' {
+    if (!obj.completedByItems || obj.completedByItems.length === 0) return 'none';
+    const held = state.inventory;
+    if (!held) return 'unknown';
+    return obj.completedByItems.every(id => held.includes(id)) ? 'met' : 'unmet';
+}
+
+const flagsComplete = (obj: ObjectiveMeta, state: GameState) =>
+    obj.completedByFlags !== undefined &&
+    obj.completedByFlags.length > 0 &&
+    obj.completedByFlags.every(fl => Boolean(state.flags[fl]));
+
 /**
  * Evaluates effective completion status for a stage goal, honoring direct `state.objectives[obj.id]`
  * as well as live inventory/flag completion rules (`completedByItems` / `completedByFlags`) in non-randomizer runs.
@@ -269,27 +287,12 @@ export function getObjectiveStatus(
     state: GameState | null | undefined,
     /** item locations randomised (`variantShuffling` is `shuffled`): holding an item proves nothing */
     shuffled: boolean,
-): ObjectiveStatus {
+): ObjectiveView {
     if (!state) return 'incomplete';
     const direct = state.objectives[obj.id];
-    if (direct === 'complete' || direct === 'failed') {
-        return direct;
-    }
-    if (!shuffled) {
-        if (
-            obj.completedByItems &&
-            obj.completedByItems.length > 0 &&
-            obj.completedByItems.every(id => state.inventory?.includes(id) === true)
-        ) {
-            return 'complete';
-        }
-        if (
-            obj.completedByFlags &&
-            obj.completedByFlags.length > 0 &&
-            obj.completedByFlags.every(fl => Boolean(state.flags[fl]))
-        ) {
-            return 'complete';
-        }
-    }
-    return direct ?? 'incomplete';
+    if (direct === 'complete' || direct === 'failed') return direct;
+    if (shuffled) return direct ?? 'incomplete';
+    const byItems = itemsComplete(obj, state);
+    if (byItems === 'met' || flagsComplete(obj, state)) return 'complete';
+    return byItems === 'unknown' ? 'unknown' : (direct ?? 'incomplete');
 }

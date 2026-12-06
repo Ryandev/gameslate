@@ -65,7 +65,8 @@ export function objectiveRowView({
             prog && prog.target > 0
                 ? Math.min(100, Math.round((prog.current / prog.target) * 100))
                 : 0,
-        canPin: status !== 'complete' && canPinBase,
+        /* an objective that may be done (unknown) shows "Not tracked", not a map pin to chase */
+        canPin: (status === 'incomplete' || status === 'failed') && canPinBase,
         showBar: prog !== undefined && status === 'incomplete' && prog.current > 0,
         askPrompt:
             status === 'failed'
@@ -84,6 +85,8 @@ interface ObjectiveRowProps {
     sendSpotlight: MissionsPanelProps['sendSpotlight'];
     askCompanion: AskCompanion;
 }
+
+const OPEN_TAG = { failed: 'Failed', unknown: 'Not tracked', incomplete: 'Active' } as const;
 
 /* Done tag, an On Map pin toggle, or (when it can't be pinned) its status and Ask Guide. */
 function ObjectiveControl(
@@ -115,7 +118,7 @@ function ObjectiveControl(
     }
     return (
         <>
-            <span className="goal-open-tag">{view.status === 'failed' ? 'Failed' : 'Active'}</span>
+            <span className="goal-open-tag">{OPEN_TAG[view.status]}</span>
             <button
                 type="button"
                 className="bomber-ask-btn"
@@ -127,7 +130,7 @@ function ObjectiveControl(
     );
 }
 
-function ObjectiveRow(props: ObjectiveRowProps) {
+export function ObjectiveRow(props: ObjectiveRowProps) {
     const { obj } = props;
     const view = objectiveRowView(props);
     const { prog } = view;

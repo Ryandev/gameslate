@@ -77,6 +77,26 @@ describe('emitDiscreteEvents', () => {
         expect(events.map(e => e.key)).toEqual(['bow']);
     });
 
+    describe('an inventory that is unread at a location change or a new game', () => {
+        const { inventory: _read, ...unread } = base;
+        const gains = (committed: ReturnType<typeof committedProgressOf>, inventory: string[]) => {
+            const events: SessionEvent[] = [];
+            const state = { ...base, inventory };
+            emitDiscreteEvents(committed, { gameId: 'g', state, now: 1 }, e => events.push(e));
+            return events.map(e => e.key);
+        };
+        it('keeps the progress before the change, so reading it again announces nothing', () => {
+            const entered = committedProgressOf(unread, committedProgressOf(base));
+            expect(gains(entered, ['sword'])).toEqual([]);
+            expect(gains(entered, ['sword', 'bow'])).toEqual(['bow']);
+        });
+        it('takes the first read of a new game as its baseline, not a burst of gains', () => {
+            const fresh = committedProgressOf(unread);
+            expect(gains(fresh, ['sword', 'shield'])).toEqual([]);
+            expect(gains(fresh, ['sword', 'shield', 'bow'])).toEqual(['bow']);
+        });
+    });
+
     it('reports each gain once: the committed progress takes it in', () => {
         const committed = committedProgressOf(base);
         const events: SessionEvent[] = [];

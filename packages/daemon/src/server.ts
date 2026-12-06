@@ -62,10 +62,7 @@ export class GameSlateDaemon {
     private pendingDiscreteCount = 0;
     /* Actor lists absent for one sample, shown from the sample before (actor-gap.ts) */
     private readonly actorGap = new Set<ActorField>();
-    private committed: CommittedProgress = {
-        inventory: new Set<string>(),
-        objectives: {},
-    };
+    private committed: CommittedProgress = { inventory: undefined, objectives: {} };
 
     private httpServer: http.Server | null = null;
     private readonly ipc: LaunchWrapperIpc;
@@ -365,7 +362,10 @@ export class GameSlateDaemon {
         live.unsupportedBuild = null;
         this.store.recordSession(gameId, stabilizedState, true);
 
-        this.committed = committedProgressOf(stabilizedState);
+        this.committed = committedProgressOf(
+            stabilizedState,
+            isNewGame ? undefined : this.committed,
+        );
 
         live.seq++;
         this.broadcast({

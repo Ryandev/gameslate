@@ -51,14 +51,13 @@ export function inventoryCountersFor(state: GameState | null): InventoryCounter[
 }
 
 /** Inventory ids as the panel lists them: the equipped item first when the player asks for it.
- * Undefined when the game's inventory isn't read now; no game yet holds nothing. */
+ * Undefined when no inventory is read: no game yet, or the game isn't reporting it now. */
 export function itemsInDisplayOrder(
     state: GameState | null,
     equippedFirst: boolean,
 ): string[] | undefined {
-    if (!state) return [];
-    const items = state.inventory;
+    const items = state?.inventory;
     if (!items || !equippedFirst) return items;
-    const rank = (id: string) => (state.equipped === id ? 0 : 1);
+    const rank = (id: string) => (state?.equipped === id ? 0 : 1);
     return [...items].sort((a, b) => rank(a) - rank(b));
 }

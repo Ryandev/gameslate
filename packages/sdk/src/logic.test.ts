@@ -55,17 +55,24 @@ describe('filterHintGraph and the inventory', () => {
 });
 
 describe('getObjectiveStatus by items', () => {
-    const obj = { id: 'light', label: 'Light the cave', completedByItems: ['lamp'] };
-    it.each<[string, GameState, string]>([
+    const obj = {
+        id: 'light',
+        label: 'Light the cave',
+        completedByItems: ['lamp'],
+        completedByFlags: ['lit'],
+    };
+    it.each<[string, GameState, string, boolean?]>([
         ['held', held, 'complete'],
         ['not held', { ...held, inventory: [] }, 'incomplete'],
-        ['inventory not read: items prove nothing', unread, 'incomplete'],
+        ['inventory not read: unknown, not incomplete', unread, 'unknown'],
+        ['not read, but its flags complete it', { ...unread, flags: { lit: true } }, 'complete'],
+        ['not read, in a shuffled run items never count', unread, 'incomplete', true],
         [
             'not read, but the game says complete',
             { ...unread, objectives: { light: 'complete' } },
             'complete',
         ],
-    ])('%s', (_name, state, expected) => {
-        expect(getObjectiveStatus(obj, state, false)).toBe(expected);
+    ])('%s', (_name, state, expected, shuffled = false) => {
+        expect(getObjectiveStatus(obj, state, shuffled)).toBe(expected);
     });
 });

@@ -98,3 +98,34 @@ describe('ingestGameState patches', () => {
         expect(patches(frames)).toEqual([]);
     });
 });
+
+describe('ingestGameState item events with an unread inventory', () => {
+    afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    const { inventory: _read, ...unread } = base;
+    const gained = (frames: ServerWsMessage[]) =>
+        frames.flatMap(f =>
+            f.type === 'event' && f.event.kind === 'item_gained' ? [f.event.key] : [],
+        );
+    /* a sample is taken twice: discrete changes wait for two samples that agree */
+    const ingestTwice = (daemon: GameSlateDaemon, state: GameState) => {
+        daemon.ingestGameState('g', 2, ['location'], state);
+        daemon.ingestGameState('g', 2, ['location'], state);
+    };
+
+    it('announces only what is new since before a location change it was unread across', () => {
+        const { daemon, frames } = daemonWithFrames();
+        ingestTwice(daemon, base);
+        ingestTwice(daemon, { ...unread, locationId: 'loading' });
+        ingestTwice(daemon, { ...base, locationId: 'loading', inventory: ['sword', 'bow'] });
+        expect(gained(frames)).toEqual(['bow']);
+    });
+
+    it('takes the first read of a game that started unread as its baseline', () => {
+        const { daemon, frames } = daemonWithFrames();
+        ingestTwice(daemon, unread);
+        ingestTwice(daemon, { ...base, inventory: ['sword', 'shield'] });
+        expect(gained(frames)).toEqual([]);
+        ingestTwice(daemon, { ...base, inventory: ['sword', 'shield', 'bow'] });
+        expect(gained(frames)).toEqual(['bow']);
+    });
+});

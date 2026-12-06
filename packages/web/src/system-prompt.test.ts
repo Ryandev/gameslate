@@ -54,6 +54,7 @@ const liveState = (prompt: string) =>
     JSON.parse(prompt.slice(prompt.indexOf('LIVE_STATE:\n') + 12).split('\n\n')[0] ?? '{}') as {
         counters: Record<string, string>;
         inventory: unknown;
+        stageObjectives: { status: string }[];
     };
 
 describe('system prompt live state', () => {
@@ -106,6 +107,24 @@ describe('system prompt live state', () => {
         const { inventory: _read, ...unread } = state;
         expect(inventoryOf(state)).toEqual([]);
         expect(inventoryOf(unread)).toBe('not read right now (unknown, not empty)');
+    });
+
+    it("tells the AI an objective only items complete is unknown while the inventory isn't read", () => {
+        const withLamp: GameManifest = {
+            ...manifest,
+            locations: {
+                town: {
+                    name: 'Town',
+                    objectives: [{ id: 'light', label: 'Light it', completedByItems: ['lamp'] }],
+                },
+            },
+        };
+        const { inventory: _read, ...unread } = state;
+        const statusOf = (s: GameState) =>
+            liveState(buildSpoilerSafeSystemPrompt({ ...base, manifest: withLamp, state: s }))
+                .stageObjectives[0]?.status;
+        expect(statusOf(state)).toBe('incomplete');
+        expect(statusOf(unread)).toBe('unknown');
     });
 
     /* A counter is only readable through the catalogue that names it and says how to show it. */

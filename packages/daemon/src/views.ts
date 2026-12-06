@@ -58,15 +58,37 @@ function sendChangedViews(
 
 /** The progress session events have been emitted for, as of the last committed sample. */
 export interface CommittedProgress {
-    inventory: Set<string>;
+    /** undefined: not read since the game started, so the first read is the baseline */
+    inventory: Set<string> | undefined;
     objectives: GameState['objectives'];
 }
 
-export function committedProgressOf(state: GameState): CommittedProgress {
+/** The progress as of entering a location. An inventory unread there keeps `previous`'s (none on
+ * a new game), so reading it again doesn't announce every item held. */
+export function committedProgressOf(
+    state: GameState,
+    previous?: CommittedProgress,
+): CommittedProgress {
     return {
-        inventory: new Set(state.inventory),
+        inventory: state.inventory ? new Set(state.inventory) : previous?.inventory,
         objectives: { ...state.objectives },
     };
+}
+
+function emitItemsGained(
+    committed: CommittedProgress,
+    inventory: readonly string[],
+    emitItem: (item: string) => void,
+): void {
+    if (!committed.inventory) {
+        committed.inventory = new Set(inventory);
+        return;
+    }
+    for (const item of inventory) {
+        if (committed.inventory.has(item)) continue;
+        committed.inventory.add(item);
+        emitItem(item);
+    }
 }
 
 /** Session events for items gained and objectives finished since the last committed sample. */
@@ -77,17 +99,16 @@ export function emitDiscreteEvents(
 ): void {
     const { gameId, state, now } = sample;
     /* an unread inventory gains nothing; items held before it went unread aren't re-announced */
-    for (const item of state.inventory ?? []) {
-        if (!committed.inventory.has(item)) {
-            committed.inventory.add(item);
+    if (state.inventory) {
+        emitItemsGained(committed, state.inventory, item =>
             emit({
                 id: crypto.randomBytes(6).toString('hex'),
                 timestamp: now,
                 gameId,
                 kind: 'item_gained',
                 key: item,
-            });
-        }
+            }),
+        );
     }
     for (const [objKey, status] of Object.entries(state.objectives)) {
         if (committed.objectives[objKey] !== status) {

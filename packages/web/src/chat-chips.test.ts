@@ -139,3 +139,37 @@ describe('chips read a kind-less pin as the map draws it', () => {
         expect(ids).not.toContain('poi-boss_chest');
     });
 });
+
+describe('objective chips', () => {
+    const lampChips = (s: GameState) =>
+        buildContextualChatPrompts({
+            pack,
+            manifest: {
+                ...manifest('cave', 'Cave'),
+                locations: {
+                    cave: {
+                        name: 'Cave',
+                        objectives: [
+                            { id: 'light', label: 'Light it', completedByItems: ['lamp'] },
+                        ],
+                    },
+                },
+            },
+            state: s,
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+        }).map(c => c.id);
+
+    it('asks how to finish an objective only when it is known to be open', () => {
+        expect(lampChips(baseState({ locationId: 'cave', inventory: [] }))).toContain(
+            'obj-inc-light',
+        );
+        expect(lampChips(baseState({ locationId: 'cave', inventory: ['lamp'] }))).not.toContain(
+            'obj-inc-light',
+        );
+        /* an unread inventory can't say the lamp isn't held: the objective may be done */
+        const { inventory: _read, ...unread } = baseState({ locationId: 'cave' });
+        expect(lampChips(unread)).not.toContain('obj-inc-light');
+    });
+});

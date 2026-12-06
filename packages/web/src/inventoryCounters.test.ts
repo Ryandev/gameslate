@@ -29,9 +29,21 @@ describe('inventory counters', () => {
         expect(itemsInDisplayOrder(s, false)).toEqual(['bow', 'sword', 'shield']);
     });
 
+    it.each([
+        [true, 'Yes', false],
+        [false, '—', true],
+    ])(
+        'reads the boss key from its flag (%s) while the inventory is unread',
+        (flag, value, muted) => {
+            const { inventory: _read, ...unread } = state({ flags: { has_boss_key: flag } });
+            const bossKey = inventoryCountersFor(unread).find(c => c.label === 'Boss Key');
+            expect(bossKey).toMatchObject({ value, muted });
+        },
+    );
+
     it("lists no items, rather than none held, while the game's inventory isn't read", () => {
         const { inventory: _read, ...unread } = state({ inventory: ['sword'] });
         expect(itemsInDisplayOrder(unread, true)).toBeUndefined();
-        expect(itemsInDisplayOrder(null, true)).toEqual([]);
+        expect(itemsInDisplayOrder(null, true)).toBeUndefined();
     });
 });

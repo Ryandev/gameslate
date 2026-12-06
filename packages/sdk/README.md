@@ -99,7 +99,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   missing, and a patch removes it by name. An empty array still means "holds nothing". Chip text
   fills a `format: 'percent'` counter as its card shows it (`{counter:fuel}` → `25%`), not its
   raw value. A plugin that reads `state.inventory` in its own code (`describeState`, a decoder)
-  now handles it being absent; one that leaves it out needs a core from this version or later.
+  now handles it being absent. **A plugin that leaves `inventory` out needs a core built on sdk
+  >= 0.3.35, deployed with it:** an older core's sandbox parses plugin state with
+  `GameStateSchema` and rejects the state, and an older web tab rejects a patch with
+  `removed: ['inventory']`.
 - **0.3.34**: `gameslate-plugin build` refuses a type assertion other than `as const` in the
   plugin's own bundled code (not tests, `.d.ts` or `node_modules`), naming file:line.
 - **0.3.33**: the Limitations check nests as Markdown does: an item indented as far as its

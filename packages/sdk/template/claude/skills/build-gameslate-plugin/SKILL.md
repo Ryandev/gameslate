@@ -80,7 +80,9 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   reads unknown and a slot grid shows "Not tracked"; `[]` draws every slot missing. Read
   `state.inventory` in your own code as possibly absent (`state.inventory?.includes(id)`), and
   don't turn absent into "holds nothing" there either (Body Harvest, Doom 64 and Banjo-Kazooie
-  sent `[]` at menus until 2026-12-06).
+  sent `[]` at menus until 2026-12-06). Leaving `inventory` out needs a core on sdk >= 0.3.35,
+  deployed together: an older core rejects the state (its sandbox parses it with
+  `GameStateSchema`), so pin the plugin only in a core that has the change.
 - Give counters a `role` (`health`, `magic`, `armor`, `keys`) so shared UI finds them.
 - Use `format: 'percent'` with a `max` for meters. A chip's `{counter:id}` fills it as the card
   shows it (`25%`, sdk >= 0.3.35), so don't write the raw value or your own `%` around it.
