@@ -1,5 +1,9 @@
 # Plan: every game to 4/5
 
+**Decided (the maintainer, 2026-12-06, evening): finish N64 support first.** TimeSplitters 2 drops in
+priority until the N64 exploration games are at 4. Bomberman Hero counts as exploration for now
+(queued last; the maintainer may re-tier it).
+
 **Decided (the maintainer, 2026-12-06): effort goes where a second screen helps the player.** The
 flat "every game to 4" target is replaced by tiers:
 
