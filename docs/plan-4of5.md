@@ -1,6 +1,23 @@
 # Plan: every game to 4/5
 
-The maintainer's target (2026-12-04): every supported game reaches 4 out of 5. Where a map doesn't help
+**Decided (the maintainer, 2026-12-06): effort goes where a second screen helps the player.** The
+flat "every game to 4" target is replaced by tiers:
+
+- **Exploration and collecting** (Zelda ×2, SM64, Banjo-Kazooie, DK64, Conker, Paper Mario,
+  Quest 64, GoldenEye, Perfect Dark, TimeSplitters 2, Doom, Doom 64, Body Harvest, SSSV,
+  Castlevania, Kirby 64, Yoshi's Story, Harvest Moon 64): the full 4, then 5. Everything a player
+  hunts is pinned, with its collected state.
+- **Board and party** (Mario Party, Mario Party 3): the board facts a player checks (star, bank,
+  standings) with chips. No minigame maps.
+- **Sports, racing, fighting, puzzle** (Mario Golf, Mario Tennis, Wave Race 64, F-Zero X, Mario
+  Kart 64, Diddy Kong Racing, Smash, Pokémon Stadium, Puzzle League, Dr. Mario): correct place and
+  phase plus what exists today. No new map or progress work: the TV already shows what matters.
+
+Why: on 2026-12-06 the next batch to 4 was Mario Golf, Wave Race 64 and the Mario Parties, where a
+hole map or trophy list adds little to what the screen shows, while the exploration games still
+had 2s.
+
+The earlier target (2026-12-04), kept for history: every supported game reaches 4 out of 5. Where a map doesn't help
 the player (Dr. Mario's bottle), the game skips the map panel rather than drawing one.
 
 ## What's left (2026-12-04, evening)
