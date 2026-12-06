@@ -79,8 +79,12 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   the list isn't read: at menus, on a load, before a file is chosen (sdk >= 0.3.35). Then `{ has }`
   reads unknown and a slot grid shows "Not tracked"; `[]` draws every slot missing. Read
   `state.inventory` in your own code as possibly absent (`state.inventory?.includes(id)`), and
-  don't turn absent into "holds nothing" there either (Body Harvest, Doom 64 and Banjo-Kazooie
-  sent `[]` at menus until 2026-12-06). Leaving `inventory` out needs a core on sdk >= 0.3.35,
+  don't turn absent into "holds nothing" there either (sixteen n64 packs sent `[]` at menus until
+  2026-12-06, and twelve that read no item list at all sent it in every state: a pack with no
+  item list leaves the key out everywhere). Pin "left out" in a test
+  with `expect(state).not.toHaveProperty('inventory')`: `toEqual` passes an absent key against
+  `inventory: undefined`, and `toMatchObject({ inventory: undefined })` fails on an absent key, so
+  neither says what you mean. Leaving `inventory` out needs a core on sdk >= 0.3.35,
   deployed together: an older core rejects the state (its sandbox parses it with
   `GameStateSchema`), so pin the plugin only in a core that has the change.
 - Give counters a `role` (`health`, `magic`, `armor`, `keys`) so shared UI finds them.
