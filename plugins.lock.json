@@ -4,23 +4,23 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.4.0",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.4.0/idtech1-0.4.0.zip",
-      "sha256": "ab0289bff2070e3cc8329a20599b16e9ab9ca32f7375f7be41caaa82dc9f422b"
+      "version": "0.5.0",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.5.0/idtech1-0.5.0.zip",
+      "sha256": "8e2451509ef5257401dfc08cc178e9048d1399c1ec45721f6bbc43e875136eae"
     },
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.55.0",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.55.0/n64-0.55.0.zip",
-      "sha256": "4abdc1ea26bb0e38709c5863896938797c4dbc7083b058ff2f981fca1cbdf89b"
+      "version": "0.56.0",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.56.0/n64-0.56.0.zip",
+      "sha256": "76f33888c9e92f02de1ad84c31f8747a733aab4ee1a07e76d34cd6bef6f6ac8c"
     },
     {
       "id": "perfect-dark",
       "repo": "Ryandev/gameslate-perfectdark",
-      "version": "0.2.1",
-      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.2.1/perfect-dark-0.2.1.zip",
-      "sha256": "f454e9b00b5db5fc566861e13c689525307d7b0bbdbff3b3d564cfb6e8715c17"
+      "version": "0.2.2",
+      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.2.2/perfect-dark-0.2.2.zip",
+      "sha256": "ca1baf028fd79b238ab2b2bba3c00679fb6e18cafd076239c4502b674fd2f084"
     },
     {
       "id": "shipofharkinian",
@@ -32,9 +32,9 @@
     {
       "id": "timesplitters-2",
       "repo": "Ryandev/gameslate-timesplitters2",
-      "version": "0.2.0",
-      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.2.0/timesplitters-2-0.2.0.zip",
-      "sha256": "628d7e5f91300203466819946630618e1b863e081cec6ca3274289d045f04332"
+      "version": "0.2.1",
+      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.2.1/timesplitters-2-0.2.1.zip",
+      "sha256": "1c97f4430c4687e5070177831885a227353096f1a96145c63f7db1df1f650e8e"
     }
   ]
 }
