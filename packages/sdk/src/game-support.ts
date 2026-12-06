@@ -171,8 +171,9 @@ function checkPinsAgainstRegistry(
         for (const layer of location.map?.layers ?? []) {
             for (const pin of layer.landmarks) {
                 if (effectiveLandmarkKind(pin) !== 'poi' || isTrackedPin(pin)) continue;
-                /* the raw pin, as the app's collected check gets it (web llm.ts) */
-                if (rules.some(r => pinRuleMatchesAt(r, pin, locationId))) continue;
+                /* rules see the effective kind, as the app's collected check passes it (web llm.ts) */
+                const ref = { ...pin, kind: effectiveLandmarkKind(pin) };
+                if (rules.some(r => pinRuleMatchesAt(r, ref, locationId))) continue;
                 plain.push(`"${pin.label}" (${pin.id}) in ${locationId}/${layer.id}`);
             }
         }

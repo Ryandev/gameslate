@@ -1,6 +1,6 @@
 import { type GameState, type MapLandmark } from '@gameslate/sdk';
 import type { PinRule } from '@gameslate/sdk';
-import { isPinCollected, isPinHidden } from '@gameslate/sdk';
+import { effectiveLandmarkKind, isPinCollected, isPinHidden } from '@gameslate/sdk';
 import { z } from 'zod';
 
 /* Saved on this device and read back through these schemas (appConfig.loadJson). */
@@ -55,6 +55,9 @@ export function makePinKey(locationId: string | undefined, landmarkId: string): 
     return `${locationId ?? ''}:${landmarkId}`;
 }
 
+/* pin rules match the kind the map draws (PinRule.match.kind), not only a stated one */
+const withEffectiveKind = (lm: MapLandmark) => ({ ...lm, kind: effectiveLandmarkKind(lm) });
+
 export function isLandmarkAlreadyCollected(
     lm: MapLandmark,
     state: GameState | null | undefined,
@@ -78,7 +81,7 @@ export function isLandmarkAlreadyCollected(
             return true;
         }
     }
-    return isPinCollected(lm, pinRules, state);
+    return isPinCollected(withEffectiveKind(lm), pinRules, state);
 }
 
 /** The pack says this pin isn't there right now (e.g. an NPC on another day of the cycle). */
@@ -87,7 +90,7 @@ export function isLandmarkHidden(
     state: GameState | null | undefined,
     pinRules: readonly PinRule[],
 ): boolean {
-    return Boolean(state && isPinHidden(lm, pinRules, state));
+    return Boolean(state && isPinHidden(withEffectiveKind(lm), pinRules, state));
 }
 
 export function getLandmarkDoneState(

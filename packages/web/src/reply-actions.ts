@@ -1,4 +1,5 @@
 import {
+    effectiveLandmarkKind,
     selectMapLayer,
     worldToMapPoint,
     type CustomMapPin,
@@ -91,7 +92,7 @@ function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameStat
     const pinRules: readonly PinRule[] = ctx.pack?.catalogue.pinRules ?? [];
     for (const layer of map.layers) {
         for (const lm of layer.landmarks) {
-            const kind = lm.kind ?? (lm.id.startsWith('ref_') ? 'calibration' : 'poi');
+            const kind = effectiveLandmarkKind(lm);
             if (kind === 'calibration') continue;
             if (ctx.offMapTarget && kind !== 'exit' && kind !== 'entry') continue;
             if (isLandmarkHidden(lm, state, pinRules)) continue;

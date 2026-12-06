@@ -17,11 +17,9 @@ export const LandmarkKindSchema = z.enum([
 export type LandmarkKind = z.infer<typeof LandmarkKindSchema>;
 
 /**
- * A pin's kind with the registry default applied, as the map draws it (the web's `pinKind` in
- * pinVisibility.ts, the first to move onto this): `ref_` ids are calibration points, then a pin
- * that waits on an objective is an objective, a spoiler-free one an entry, the rest points of
- * interest. The chat and reply copies (chat-chips, system-prompt, map-focus, reply-actions) skip
- * the objective and entry steps, so they disagree with the map for those pins.
+ * A pin's kind with the registry default applied: the one default the map, chat, replies, pin
+ * rules and the support check all use. `ref_` ids are calibration points, then a pin that waits
+ * on an objective is an objective, a spoiler-free one an entry, the rest points of interest.
  */
 export function effectiveLandmarkKind(
     pin: Pick<MapLandmark, 'id' | 'kind' | 'requiresObjective' | 'spoilerFree'>,

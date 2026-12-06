@@ -8,7 +8,7 @@ import type {
     Position3D,
 } from '@gameslate/sdk';
 import type { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
-import { getObjectiveStatus } from '@gameslate/sdk';
+import { effectiveLandmarkKind, getObjectiveStatus } from '@gameslate/sdk';
 import type { DisplayTurn } from './appConfig.js';
 import { pinMatchesEntry } from './widgets/pins.js';
 import type { ReplyAction } from './llm.js';
@@ -59,7 +59,7 @@ export function pickNudgeTarget(
     { state, manualDone, pinRules, shuffled, categoryShown }: PinProgress,
 ): PinOnMap | null {
     const open = (lm: MapLandmark) =>
-        lm.kind !== 'calibration' &&
+        effectiveLandmarkKind(lm) !== 'calibration' &&
         inShownCategory(lm, categoryShown) &&
         !getLandmarkDoneState(lm, state, manualDone, pinRules).done;
     for (const obj of objectives) {
@@ -67,6 +67,8 @@ export function pickNudgeTarget(
         const pin = findPinOnMap(map, lm => lm.requiresObjective === obj.id && open(lm));
         if (pin) return pin;
     }
+    /* the stated kind: a pin that is an objective only by its requiresObjective was matched
+     * above, or waits on an objective that isn't active */
     return findPinOnMap(map, lm => lm.kind === 'objective' && open(lm));
 }
 

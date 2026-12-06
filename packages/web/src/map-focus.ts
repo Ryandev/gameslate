@@ -5,6 +5,7 @@ import type {
     MapTrail,
     SpotlightTarget,
 } from '@gameslate/sdk';
+import { effectiveLandmarkKind } from '@gameslate/sdk';
 
 /*
  * What the map centres on or highlights for a spotlight (a pin shown from another screen) or an
@@ -18,8 +19,7 @@ export interface FocusPoint {
     layer: MapLayer;
 }
 
-const isCalibration = (lm: MapLandmark) =>
-    (lm.kind ?? (lm.id.startsWith('ref_') ? 'calibration' : 'poi')) === 'calibration';
+const isCalibration = (lm: MapLandmark) => effectiveLandmarkKind(lm) === 'calibration';
 
 const isTarget = (lm: MapLandmark, target: SpotlightTarget) =>
     Boolean(

@@ -327,13 +327,13 @@ describe('game-support', () => {
                 1,
             ],
             [
-                /* the app's collected check gets the raw pin, so a kind rule misses it */
+                /* the app's collected check matches rules on the effective kind */
                 "a kind-less pin with a kind: 'poi' rule, and false",
                 () =>
                     problemsFor(false, locations(pin({ kind: undefined })), [
                         rule({ kind: 'poi' }),
                     ]),
-                1,
+                0,
             ],
             [
                 'a kind-less ref_ calibration pin and false',

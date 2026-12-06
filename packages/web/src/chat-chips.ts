@@ -1,4 +1,5 @@
 import {
+    effectiveLandmarkKind,
     counterByRole,
     getActiveChips,
     getActiveObjectivesForDifficulty,
@@ -143,7 +144,10 @@ function objectiveChips(
 /* Uncollected progression chests, a Small Key when the player has none, named chests in towns. */
 function pinChips(list: ChipList, { state, locName, uncollected, catalogue }: Scene): void {
     const progression = uncollected.filter(
-        lm => lm.kind === 'objective' && !lm.requiresObjective && lm.label !== 'Small Key Chest',
+        lm =>
+            effectiveLandmarkKind(lm) === 'objective' &&
+            !lm.requiresObjective &&
+            lm.label !== 'Small Key Chest',
     );
     for (const ch of progression.slice(0, 2)) {
         list.push({
@@ -165,7 +169,9 @@ function pinChips(list: ChipList, { state, locName, uncollected, catalogue }: Sc
     }
     const namedChests = uncollected.filter(
         lm =>
-            lm.kind === 'poi' && /Chest/i.test(lm.label) && !/Compass|Dungeon Map/i.test(lm.label),
+            effectiveLandmarkKind(lm) === 'poi' &&
+            /Chest/i.test(lm.label) &&
+            !/Compass|Dungeon Map/i.test(lm.label),
     );
     for (const poi of namedChests.slice(0, 2)) {
         if (list.count >= ROOM_FOR_GENERAL) break;
@@ -219,7 +225,7 @@ function uncollectedPins(scene: Omit<Scene, 'uncollected'>, p: ChipParams): MapL
     const pinRules = p.pack?.catalogue.pinRules ?? [];
     return (manifest.locations[state.locationId]?.map?.layers ?? []).flatMap(l =>
         l.landmarks.filter(lm => {
-            const kind = lm.kind ?? (lm.id.startsWith('ref_') ? 'calibration' : 'poi');
+            const kind = effectiveLandmarkKind(lm);
             return (
                 kind !== 'calibration' &&
                 kind !== 'enemy' &&

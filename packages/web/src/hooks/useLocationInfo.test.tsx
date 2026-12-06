@@ -1,5 +1,6 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameManifest, GameState } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import { oneLayerMap, pin, state as fixtureState } from '../testing/fixtures.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useLocationInfo } from './useLocationInfo.js';
 
@@ -32,5 +33,30 @@ describe('useLocationInfo title', () => {
         const hook = renderHook(() => useLocationInfo(null, state));
         expect(hook.result.current.locationTitle).toBe('GameSlate');
         hook.unmount();
+    });
+});
+
+describe('useLocationInfo pinnable objectives', () => {
+    /* Regression: a kind-less ref_ pin counted, though the map never draws calibration pins */
+    it('counts an objective pin the map draws, not a ref_ calibration pin', () => {
+        const manifest: GameManifest = {
+            schemaVersion: 1,
+            gameId: 'game',
+            requiresStateSchema: 2,
+            title: 'Game',
+            capabilities: [],
+            locations: {
+                temple: {
+                    name: 'Temple',
+                    map: oneLayerMap([
+                        pin('door', { requiresObjective: 'open_door' }),
+                        pin('ref_bell', { requiresObjective: 'ring_bell' }),
+                    ]),
+                },
+            },
+            items: {},
+        };
+        const hook = renderHook(() => useLocationInfo(manifest, fixtureState()));
+        expect([...hook.result.current.pinnableObjectiveIds]).toEqual(['open_door']);
     });
 });

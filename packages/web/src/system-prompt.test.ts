@@ -194,3 +194,34 @@ describe('system prompt pins skip a category the player does not show', () => {
         expect(prompt.includes('"supply_cache"')).toBe(c.offered);
     });
 });
+
+describe('system prompt pins carry the kind the map draws them as', () => {
+    /* Regression: a kind-less pin was listed as a poi whatever the map drew it as */
+    it('lists a kind-less pin waiting on an objective as an objective, a spoiler-free one as an entry', () => {
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest: {
+                ...manifest,
+                locations: {
+                    town: {
+                        name: 'Town',
+                        objectives: [{ id: 'ring_bell', label: 'Ring the bell' }],
+                        map: oneLayerMap([
+                            pin('bell', { requiresObjective: 'ring_bell' }),
+                            pin('gate', { spoilerFree: true }),
+                        ]),
+                    },
+                },
+            },
+            hintGraph: null,
+            state,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+        });
+        const pins = JSON.parse(
+            prompt.slice(prompt.indexOf('MAP_LANDMARKS:\n') + 15).split('\n')[0] ?? '[]',
+        ) as Array<{ id: string; kind: string }>;
+        expect(pins.find(p => p.id === 'bell')?.kind).toBe('objective');
+        expect(pins.find(p => p.id === 'gate')?.kind).toBe('entry');
+    });
+});

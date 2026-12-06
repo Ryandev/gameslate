@@ -1,3 +1,4 @@
+import { effectiveLandmarkKind } from '@gameslate/sdk';
 import type { GameState, MapLandmark, PackData, PinRule } from '@gameslate/sdk';
 import { getLandmarkDoneState, isLandmarkHidden } from './llm.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
@@ -57,14 +58,6 @@ export function inShownCategory(lm: MapLandmark, categoryShown: CategoryShown): 
     return lm.category === undefined || categoryShown(lm.category);
 }
 
-/** A pin's kind, defaulted from its id and fields when the registry doesn't say. */
-export function pinKind(lm: MapLandmark): string {
-    if (lm.kind) return lm.kind;
-    if (lm.id.startsWith('ref_')) return 'calibration';
-    if (lm.requiresObjective) return 'objective';
-    return lm.spoilerFree ? 'entry' : 'poi';
-}
-
 /* Static actor pins are named `act_r<room>_…`. */
 function pinRoom(lm: MapLandmark): number | undefined {
     const m = /^act_r(\d+)_/.exec(lm.id);
@@ -91,7 +84,7 @@ function isEnemyVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
 }
 
 export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
-    const kind = pinKind(lm);
+    const kind = effectiveLandmarkKind(lm);
     if (kind === 'calibration') return false;
     if (ctx.isSpotlighted(lm)) return true;
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules).done;

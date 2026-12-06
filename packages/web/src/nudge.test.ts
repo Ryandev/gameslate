@@ -46,6 +46,14 @@ describe('pickNudgeTarget', () => {
     });
 });
 
+describe('pickNudgeTarget reads a kind-less pin as the map draws it', () => {
+    /* Regression: a kind-less ref_ pin was not calibration here, so a nudge could point at it */
+    it('never points at a ref_ calibration pin, even one tied to an objective', () => {
+        const map = oneLayerMap([pin('ref_door', { requiresObjective: 'open_door' })]);
+        expect(pickNudgeTarget(map, [obj('open_door')], progress())).toBeNull();
+    });
+});
+
 describe('pickNudgeTarget skips pins from a category the player does not show', () => {
     it.each(PIN_CATEGORY_CASES)('$name: offered $offered', c => {
         const goal = pin('goal', { kind: 'objective', ...c.category });

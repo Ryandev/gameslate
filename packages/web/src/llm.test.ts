@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getLandmarkDoneState, stripTrailTagForDisplay } from './llm.js';
+import { getLandmarkDoneState, isLandmarkHidden, stripTrailTagForDisplay } from './llm.js';
 import { pin, state } from './testing/fixtures.js';
 
 describe('getLandmarkDoneState', () => {
@@ -33,6 +33,24 @@ describe('getLandmarkDoneState', () => {
             auto: false,
             manual: true,
         });
+    });
+
+    /* Regression: rules got the raw pin, so a kind rule missed a pin the map draws as that kind */
+    it('matches a kind rule against the kind the map draws a kind-less pin as', () => {
+        const rules = [{ id: 'pois', match: { kind: 'poi' }, collectedBy: { flag: 'seen' } }];
+        const seen = state({ flags: { seen: true } });
+        expect(getLandmarkDoneState(pin('sign'), seen, new Set(), rules).done).toBe(true);
+        const gate = pin('gate', { requiresObjective: 'open_gate' });
+        expect(getLandmarkDoneState(gate, seen, new Set(), rules).done).toBe(false);
+    });
+});
+
+describe('isLandmarkHidden', () => {
+    it('matches a kind rule against the kind the map draws a kind-less pin as', () => {
+        const rules = [{ id: 'entries', match: { kind: 'entry' }, hiddenWhen: { flag: 'night' } }];
+        const night = state({ flags: { night: true } });
+        expect(isLandmarkHidden(pin('door', { spoilerFree: true }), night, rules)).toBe(true);
+        expect(isLandmarkHidden(pin('sign'), night, rules)).toBe(false);
     });
 });
 

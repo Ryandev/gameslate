@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import {
+    effectiveLandmarkKind,
     findPinIcon,
     type CustomMapPin,
     type EnemyActor,
@@ -13,7 +14,6 @@ import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark } from './MapPins.js';
 import type { NoteDraft } from './note-draft.js';
 import { glyphFor } from './map-glyphs.js';
-import { pinKind } from './pinVisibility.js';
 import { clusterPins, type PinCluster } from './map-clusters.js';
 
 /*
@@ -62,7 +62,7 @@ function LandmarkPin(props: {
         z: lm.world[2],
         headingDeg: 0,
     });
-    const kind = pinKind(lm);
+    const kind = effectiveLandmarkKind(lm);
     return (
         <MapPinButton
             lm={lm}
@@ -106,7 +106,7 @@ export function layoutLandmarks({
     grouping: Pick<PinGrouping, 'radius'> | null;
 }): { singles: MapLandmark[]; clusters: PinCluster[] } {
     const isPriority = (lm: MapLandmark) => {
-        const kind = pinKind(lm);
+        const kind = effectiveLandmarkKind(lm);
         const glyph = glyphFor(lm, kind, categories)?.glyph;
         return (
             isSpotlit(lm) ||

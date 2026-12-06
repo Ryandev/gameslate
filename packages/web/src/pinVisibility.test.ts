@@ -1,6 +1,6 @@
-import { effectiveLandmarkKind, type MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { isPinVisible, pinKind, type PinVisibilityContext } from './pinVisibility.js';
+import { isPinVisible, type PinVisibilityContext } from './pinVisibility.js';
 
 const lm = (over: Partial<MapLandmark>): MapLandmark => ({
     id: 'p1',
@@ -31,20 +31,6 @@ const ctx = (over: Partial<PinVisibilityContext> = {}): PinVisibilityContext => 
 });
 const opts = (over: Partial<PinVisibilityContext['mapOptions']>) => ({
     mapOptions: { ...ctx().mapOptions, ...over },
-});
-
-describe('pinKind', () => {
-    it.each([
-        [{ kind: 'npc' }, 'npc'],
-        [{ id: 'ref_a' }, 'calibration'],
-        [{ requiresObjective: 'o' }, 'objective'],
-        [{ spoilerFree: true }, 'entry'],
-        [{}, 'poi'],
-    ] as Array<[Partial<MapLandmark>, string]>)('%j → %s', (over, kind) => {
-        expect(pinKind(lm(over))).toBe(kind);
-        /* the sdk's copy, which the support check uses, must draw the same line */
-        expect(effectiveLandmarkKind(lm(over))).toBe(kind);
-    });
 });
 
 describe('isPinVisible', () => {

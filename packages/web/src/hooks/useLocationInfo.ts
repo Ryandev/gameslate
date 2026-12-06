@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { GameManifest, GameState } from '@gameslate/sdk';
-import { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
+import { effectiveLandmarkKind, getActiveObjectivesForDifficulty } from '@gameslate/sdk';
 
 /** What the manifest says about where the player is: the location, its objectives and labels.
  * `packTitle` names the game when it has no registry entry yet. */
@@ -30,7 +30,7 @@ export function useLocationInfo(
         const ids = new Set<string>();
         for (const layer of locMeta?.map?.layers ?? []) {
             for (const lm of layer.landmarks) {
-                if (lm.kind !== 'calibration' && lm.requiresObjective)
+                if (effectiveLandmarkKind(lm) !== 'calibration' && lm.requiresObjective)
                     ids.add(lm.requiresObjective);
             }
         }

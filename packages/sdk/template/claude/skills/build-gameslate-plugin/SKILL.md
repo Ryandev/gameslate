@@ -583,7 +583,8 @@ collected: a `collectedBy`, a `chestFlag` or `gsFlag`, or a pack `pinRules` entr
 vehicles, signposts and shops; required from sdk 0.3.29). A pin with no `kind` takes the one the
 map draws it as (`effectiveLandmarkKind`): calibration for a `ref_` id, else objective with a
 `requiresObjective`, else entry when `spoilerFree`, else poi. A pack rule matching on `kind`
-sees only a kind the pin states, so it misses kind-less pins. `npc`, `enemy`, `entry` and
+sees that effective kind too, in the app and the support check, so `match: { kind: 'poi' }`
+covers kind-less poi pins. `npc`, `enemy`, `entry` and
 `note` pins have no pins flag. The other three, `autoHideCollected`, `customNotes` and
 `wayfinding`, are map features, not kinds of pin. The support check refuses
 `pointsOfInterest: false` when the built plugin's registry has such a poi pin; otherwise the

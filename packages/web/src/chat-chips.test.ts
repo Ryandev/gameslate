@@ -112,3 +112,30 @@ describe('chips skip pins from a category the player does not show', () => {
         expect(ids.includes('chest-target')).toBe(c.offered);
     });
 });
+
+describe('chips read a kind-less pin as the map draws it', () => {
+    /* Regression: a kind-less pin was never a poi here, though the map draws a plain one as poi */
+    it('offers a plain kind-less chest as a named chest, not one waiting on an objective', () => {
+        const ids = buildContextualChatPrompts({
+            pack,
+            manifest: {
+                ...manifest('temple', 'Temple'),
+                locations: {
+                    temple: {
+                        name: 'Temple',
+                        map: oneLayerMap([
+                            pin('side_chest', { label: 'Side Chest' }),
+                            pin('boss_chest', { label: 'Boss Chest', requiresObjective: 'boss' }),
+                        ]),
+                    },
+                },
+            },
+            state: baseState(),
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+        }).map(chip => chip.id);
+        expect(ids).toContain('poi-side_chest');
+        expect(ids).not.toContain('poi-boss_chest');
+    });
+});

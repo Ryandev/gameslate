@@ -1,4 +1,5 @@
 import {
+    effectiveLandmarkKind,
     filterHintGraph,
     getActiveObjectivesForDifficulty,
     getCounterView,
@@ -103,7 +104,7 @@ function mapLandmarksFor(
     if (loc?.map) {
         for (const layer of loc.map.layers) {
             for (const lm of layer.landmarks) {
-                const kind = lm.kind ?? (lm.id.startsWith('ref_') ? 'calibration' : 'poi');
+                const kind = effectiveLandmarkKind(lm);
                 if (kind === 'calibration' || kind === 'enemy') continue;
                 if (lm.requiresObjective && !activeObjSet.has(lm.requiresObjective)) continue;
                 if (getLandmarkDoneState(lm, state, manualDoneForGame, pinRules).done) continue;

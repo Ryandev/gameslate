@@ -161,3 +161,41 @@ describe('reply waypoints skip pins from a category the player does not show', (
         expect(r.trail?.waypoints.map(w => w.label)).toContain('Supply Cache');
     });
 });
+
+describe('reply waypoints read a kind-less pin as the map draws it', () => {
+    /* Regression: a kind-less pin was a poi here, so it ranked and filtered unlike its map kind */
+    it('ranks a kind-less pin waiting on an objective as an objective in Map Nudge', () => {
+        const pois = ['Well', 'Statue', 'Bench', 'Shrine'].map((label, i) =>
+            pin(`poi${i}`, { label, kind: 'poi', world: [-300, 0, 100 * i] }),
+        );
+        const throne = pin('throne', {
+            label: 'Throne',
+            requiresObjective: 'sit',
+            world: [300, 0, 0],
+        });
+        const r = resolveTrailFromReplyOrQuery({
+            replyText: 'Look around this room.',
+            userQuery: 'Give me a directional nudge',
+            manifest: manifest([...palacePins, ...pois, throne]),
+            state: atPalace,
+            maxTier: 1,
+            multiWayfind: true,
+            categoryShown: showAll,
+        });
+        expect(waypointTargets(r)[0]).toBe('Throne');
+    });
+
+    it('offers a kind-less spoiler-free pin as an entrance when the target is in another area', () => {
+        const gate = pin('gate', { label: 'Palace Gate', spoilerFree: true, world: [0, 0, 400] });
+        const r = resolveTrailFromReplyOrQuery({
+            replyText: 'Leave the palace and head to the Northern Woods.',
+            userQuery: 'Route me to the Northern Woods.',
+            manifest: manifest([...palacePins, gate]),
+            state: atPalace,
+            maxTier: 2,
+            offMapTarget: true,
+            categoryShown: showAll,
+        });
+        expect(waypointTargets(r)).toContain('Palace Gate');
+    });
+});
