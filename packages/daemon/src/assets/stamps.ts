@@ -130,7 +130,7 @@ export class AssetStamps {
 
     /** The index entries an earlier run recorded for this asset (none if it never built). */
     indexOf(assetId: string): AssetIndex {
-        return this.assets[assetId]?.index ?? { entries: [], locations: [], notes: [] };
+        return this.assets[assetId]?.index ?? { entries: [], locations: [], notes: [], labels: [] };
     }
 
     /** The files an earlier run recorded for an asset it built (one that's up to date). */

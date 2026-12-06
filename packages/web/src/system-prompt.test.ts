@@ -74,7 +74,7 @@ describe('system prompt live state', () => {
     });
 
     it("passes the pack's facts about the state, computed as the daemon does", () => {
-        const facts = packViewsFor(testPack, state).facts;
+        const facts = packViewsFor(testPack, state, {}).facts;
         const prompt = buildSpoilerSafeSystemPrompt({
             ...base,
             pack: testData,

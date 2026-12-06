@@ -28,7 +28,10 @@ GameSlate is public, so data goes in three tiers:
 - **Game text is the publisher's.** Objective labels, dialogue, title cards and other strings from
   the game are never committed, not even in a registry manifest or quoted in hint prose: a plugin
   numbers them ("Objective 1") and its extractor reads the real text from the player's files. Item,
-  place and character names are fine.
+  place and character names are fine. Where the real text goes: a catalogue mission's title, a
+  `labels` asset output (`packages/sdk/src/mission-labels.ts`, which the daemon serves over the
+  committed title and hands to `describeState`); a registry location's objective labels, the
+  `objectives` of a `location` output (the local manifest merges over the registry's).
 - **Data traced from the game is local tier.** Floorplans traced from collision or level geometry,
   their affines, spawn and exit positions, and room ids from level files are built by the plugin's
   extractor on the player's PC, never committed (the maintainer's call, 2026-12-05). Tests that need

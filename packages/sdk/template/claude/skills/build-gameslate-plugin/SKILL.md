@@ -344,8 +344,26 @@ Anything with a place to move through, a track or a board still gets one.
 
 - `listAssets(inputs, pick)` must be cheap: name what can be built.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
-  (GS3D), image, and notes (the text of one JSON object, written as `notes/<id>.json` for a
-  pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`).
+  (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
+  pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
+  and labels (below).
+
+**Mission titles that are the game's text** (sdk 0.3.31). Commit the catalogue's missions with
+numbered titles (`{ id: 'bob.1', title: 'Star 1', … }`) and have one asset return the real names
+read from the player's files:
+
+```ts
+{ kind: 'labels', id: 'star-names', missions: { 'bob.1': '…', 'bob.2': '…' } }
+```
+
+Keys are the catalogue's mission ids; each title is one line of 1 to 200 characters, at most
+5000 per output. The core writes `labels/<id>.json`, and the daemon puts the labels over the
+titles it serves, so the Missions panel shows them after a build with no change to the pack.
+For the AI, `describeState(state, context)` names a mission with `context.missionTitle(id)`
+(the label, else the committed title): never from a table of names of your own. A label for a
+mission id the pack doesn't have fails the whole pack, so build ids and catalogue ids from one
+table. Objective labels of a registry location aren't missions: return them as the `objectives`
+of a `location` output, which merges over the registry's numbered ones.
 
 Images have a `purpose` (`atlas`, `map`, `icon`, `actor`, which picks the folder) and an `encoding`:
 
@@ -1396,7 +1414,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Keep game text out of committed tables.** A builder that copies objective labels from the
   game's language files into a committed table or manifest commits the publisher's text. Commit
   ids only ("Objective 1", or the bank and entry number), and join the real labels by id from a
-  file on the player's PC or an asset extractor. Then grep your hint prose for quoted game strings:
+  file on the player's PC or an asset extractor (a `labels` output for mission titles, a
+  `location` output's `objectives` for a place's objectives: §5). Then grep your hint prose for quoted game strings:
   Perfect Dark's hints quoted an objective verbatim, and MM's objective labels carried the boss
   title cards (2026-12-05).
 - **A floorplan drawing is not an SVG.** It has no text, no fill opacity, and fills and strokes are

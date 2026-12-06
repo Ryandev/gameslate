@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { GamePack, GameState, ServerWsMessage } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { GameSlateDaemon } from './server.js';
 
@@ -65,7 +66,9 @@ describe('pack views', () => {
     it("runs the pack's code over the state and sends its views only when they change", () => {
         vi.useFakeTimers({ now: 1_000_000 });
         try {
-            const { daemon, frames } = daemonWithFrames(new PackCatalog([pack], []));
+            const { daemon, frames } = daemonWithFrames(
+                new PackCatalog([pack], [], NO_MISSION_LABELS),
+            );
             daemon.ingestGameState('g', 2, ['location'], state(3));
             daemon.ingestGameState('g', 2, ['location'], {
                 ...state(3),
@@ -94,7 +97,9 @@ describe('pack views', () => {
                     return [`${s.counters?.hearts ?? 0} hearts, ${s.inventory.length} items`];
                 },
             };
-            const { daemon, frames } = daemonWithFrames(new PackCatalog([counted], []));
+            const { daemon, frames } = daemonWithFrames(
+                new PackCatalog([counted], [], NO_MISSION_LABELS),
+            );
             const at = (x: number, inventory: string[] = []): GameState => ({
                 ...state(3),
                 inventory,
@@ -119,7 +124,7 @@ describe('pack views', () => {
     });
 
     it('sends nothing for a game without a pack', () => {
-        const { daemon, frames } = daemonWithFrames(new PackCatalog([], []));
+        const { daemon, frames } = daemonWithFrames(new PackCatalog([], [], NO_MISSION_LABELS));
         daemon.ingestGameState('g', 2, ['location'], state(3));
         expect(views(frames)).toEqual([]);
     });
@@ -132,7 +137,9 @@ describe('pack views', () => {
             },
         };
         const err = vi.spyOn(console, 'error').mockImplementation(() => {});
-        const { daemon, frames } = daemonWithFrames(new PackCatalog([broken], []));
+        const { daemon, frames } = daemonWithFrames(
+            new PackCatalog([broken], [], NO_MISSION_LABELS),
+        );
         daemon.ingestGameState('g', 2, ['location'], state(3));
         daemon.ingestGameState('g', 2, ['location'], state(4));
         expect(views(frames)).toEqual([]);
@@ -144,7 +151,7 @@ describe('pack views', () => {
 
 describe('PackCatalog data', () => {
     it("serves a pack's data without its code", () => {
-        const data = new PackCatalog([pack], []).findData('g');
+        const data = new PackCatalog([pack], [], NO_MISSION_LABELS).findData('g');
         expect(data && Object.keys(data).sort()).toEqual([
             'buildsAssets',
             'catalogue',
@@ -152,14 +159,59 @@ describe('PackCatalog data', () => {
             'title',
             'world',
         ]);
-        expect(new PackCatalog([pack], []).findData('other')).toBeUndefined();
+        expect(new PackCatalog([pack], [], NO_MISSION_LABELS).findData('other')).toBeUndefined();
     });
 
     /* Review fix: a game whose maps are built on the PC said "No floorplan is registered" before
      * the player had built any; the app needs to know the game builds them */
     it("says whether a loaded plugin's asset code builds the game's assets", () => {
-        expect(new PackCatalog([pack], ['g']).findData('g')?.buildsAssets).toBe(true);
-        expect(new PackCatalog([pack], ['other']).findData('g')?.buildsAssets).toBe(false);
+        expect(new PackCatalog([pack], ['g'], NO_MISSION_LABELS).findData('g')?.buildsAssets).toBe(
+            true,
+        );
+        expect(
+            new PackCatalog([pack], ['other'], NO_MISSION_LABELS).findData('g')?.buildsAssets,
+        ).toBe(false);
+    });
+});
+
+describe('PackCatalog mission labels', () => {
+    const starred: GamePack = {
+        ...pack,
+        catalogue: {
+            ...pack.catalogue,
+            missions: [
+                { id: 's1', title: 'Star 1', group: 'main', done: { flag: 'a' } },
+                { id: 's2', title: 'Star 2', group: 'main', done: { flag: 'b' } },
+            ],
+        },
+        describeState: (_s, c) => [`act: ${c.missionTitle('s1')}`],
+    };
+    const labelled = (labels: Record<string, string>) =>
+        new PackCatalog([starred], [], () => labels);
+
+    /* one place for every consumer: the Missions panel reads the served pack, the AI the views */
+    it('serves the extracted titles, and gives them to the pack code that writes the AI facts', () => {
+        const catalog = labelled({ s1: 'Big Bob-omb on the Summit' });
+        expect(catalog.findData('g')?.catalogue.missions.map(m => m.title)).toEqual([
+            'Big Bob-omb on the Summit',
+            'Star 2',
+        ]);
+        expect(catalog.viewsMessage('g', state(3))?.views.facts).toEqual([
+            'act: Big Bob-omb on the Summit',
+        ]);
+    });
+
+    it('serves the catalogue titles before any build', () => {
+        const catalog = labelled({});
+        expect(catalog.findData('g')?.catalogue.missions.map(m => m.title)).toEqual([
+            'Star 1',
+            'Star 2',
+        ]);
+        expect(catalog.viewsMessage('g', state(3))?.views.facts).toEqual(['act: Star 1']);
+    });
+
+    it("throws for a label naming a mission the pack doesn't have", () => {
+        expect(() => labelled({ s9: 'x' }).findData('g')).toThrow(/s9/);
     });
 });
 
@@ -168,7 +220,7 @@ describe('/api/packs', () => {
 
     it("serves a covered game's pack data, and 404 for any other", async () => {
         const port = 16300 + Math.floor(Math.random() * 400);
-        const { daemon } = daemonWithFrames(new PackCatalog([pack], []), port);
+        const { daemon } = daemonWithFrames(new PackCatalog([pack], [], NO_MISSION_LABELS), port);
         await daemon.start();
         try {
             const ok = await fetch(`http://127.0.0.1:${port}/api/packs/g`);
@@ -176,6 +228,56 @@ describe('/api/packs', () => {
             expect(await ok.json()).toMatchObject({ id: 'g', title: 'Game' });
             expect((await fetch(`http://127.0.0.1:${port}/api/packs/nope`)).status).toBe(404);
         } finally {
+            await daemon.stop();
+        }
+    });
+
+    /* phones cache hard: the pack is revalidated every time, so a rebuild's labels show */
+    it('answers a pack the device already has with 304, and a relabelled one in full', async () => {
+        const port = 16300 + Math.floor(Math.random() * 400);
+        let labels: Record<string, string> = {};
+        const starred: GamePack = {
+            ...pack,
+            catalogue: {
+                ...pack.catalogue,
+                missions: [{ id: 's1', title: 'Star 1', group: 'main', done: { flag: 'a' } }],
+            },
+        };
+        const { daemon } = daemonWithFrames(new PackCatalog([starred], [], () => labels), port);
+        await daemon.start();
+        try {
+            const url = `http://127.0.0.1:${port}/api/packs/g`;
+            const first = await fetch(url);
+            expect(first.headers.get('cache-control')).toBe('no-cache');
+            const etag = first.headers.get('etag') ?? '';
+            expect(etag).not.toBe('');
+            const again = await fetch(url, { headers: { 'If-None-Match': etag } });
+            expect(again.status).toBe(304);
+            labels = { s1: 'Big Bob-omb' };
+            const rebuilt = await fetch(url, { headers: { 'If-None-Match': etag } });
+            expect(rebuilt.status).toBe(200);
+            expect(await rebuilt.json()).toMatchObject({
+                catalogue: { missions: [{ title: 'Big Bob-omb' }] },
+            });
+        } finally {
+            await daemon.stop();
+        }
+    });
+
+    it('fails with 500 and the reason when the labels are broken', async () => {
+        const port = 16300 + Math.floor(Math.random() * 400);
+        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { daemon } = daemonWithFrames(new PackCatalog([pack], [], () => ({ s9: 'x' })), port);
+        await daemon.start();
+        try {
+            const res = await fetch(`http://127.0.0.1:${port}/api/packs/g`);
+            expect(res.status).toBe(500);
+            expect(await res.json()).toEqual({
+                error: "g: labels for missions the pack doesn't have: s9",
+            });
+            expect(err).toHaveBeenCalled();
+        } finally {
+            err.mockRestore();
             await daemon.stop();
         }
     });

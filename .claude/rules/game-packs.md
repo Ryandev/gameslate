@@ -13,7 +13,7 @@ knowing which game it is.
 
 | Area | What the pack declares | Status comes from |
 |---|---|---|
-| **Missions** | `main` / `side` groups: id, title, location, steps, optional progress counter | `done` condition |
+| **Missions** | `main` / `side` groups: id, title, location, steps, optional progress counter. A title that is the game's own text is committed numbered ("Star 1") and the extractor returns the real one as a `labels` output; the daemon puts it over the title in `/api/packs/<id>` and in `describeState`'s context (sdk 0.3.31) | `done` condition |
 | **Inventory** | items (id, label, icon, category, optional `count` counter shown as ×N on its slot) + layouts (`slotGrid`, `counters`; a `counters` layout with `hideMissing` leaves out counters the state lacks) | `has` / counters in state |
 | **Map** | registry floorplans + pins, or `local-assets/<id>/manifest.json` locations extracted from the player's own files (merged over the registry); pins may carry `collectedBy` and `hiddenWhen` | conditions |
 | **Pin rules** | `pinRules`: match pins by `at` / `ids` / `label` / `labelContains`; `collectedBy` (e.g. owl bits) and `hiddenWhen` (NPCs that move by day) | conditions (only a definite `met` counts) |
@@ -21,7 +21,7 @@ knowing which game it is.
 | **Counters** | hearts, keys, capacities: label, icon, value, optional max; `role` (`health`, `magic`, `armor`, `keys`) is how shared code finds them, `format: 'percent'` shows value/max, `format: 'duration'` shows whole milliseconds as 1'23"456, in chips too (sdk 0.3.13) | `counters` in state |
 | **Variants** | `variants`: `{ id, label, shuffled? }` for every `variant` the decoder emits; `shuffled` withholds curated hints | `variant` in state |
 | **Reference** | sections → entries (title, notes/rows) | `revealWhen` condition (absent = always shown) |
-| **AI** | chips (`when` + label/prompt with `{location}`, `{difficulty}`, `{counter:id}`; a chip whose value is missing is dropped), `describeState(state)` facts → `progressFacts` in the prompt | conditions |
+| **AI** | chips (`when` + label/prompt with `{location}`, `{difficulty}`, `{counter:id}`; a chip whose value is missing is dropped), `describeState(state, context)` facts → `progressFacts` in the prompt; name a mission with `context.missionTitle(id)` so the AI says what the panel shows | conditions |
 
 ## Conditions
 

@@ -65,8 +65,9 @@ export interface SandboxGuestApi {
     /** a GameState as JSON, or null when this poll has nothing */
     poll(handle: number): string | null;
     closeSession(handle: number): void;
-    /** the pack's views (PackViews) of a GameState given as JSON */
-    views(gameId: string, state: string): string;
+    /** the pack's views (PackViews) of a GameState given as JSON, with the game's extracted
+     * mission labels (MissionLabels as JSON; a core before sdk 0.3.31 sends none) */
+    views(gameId: string, state: string, missionLabels?: string): string;
 }
 
 /** The capabilities the core puts on `globalThis.__gsHost`: memory reads for one handle. */

@@ -17,6 +17,7 @@ import { PluginInstaller, PLUGINS_SUBDIR } from './install/installer.js';
 import { publicOnlyFetch } from './install/public-host.js';
 import { runDrive } from './drive/drive.js';
 import { runLaunchWrapper } from './launch-wrapper.js';
+import { localMissionLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { assetJobFor, offeredInputs, PluginControl } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
@@ -99,6 +100,15 @@ function savedHidden(paths: Paths): ReadonlySet<string> {
 }
 
 /* a game by its id, or by an alias its plugin's manifest gives it (`oot`) */
+/** The loaded packs, served with the mission labels extracted on this PC. */
+function packCatalogOf(plugins: LoadedPlugins, paths: Paths): PackCatalog {
+    return new PackCatalog(
+        plugins.packs,
+        plugins.assets.keys(),
+        localMissionLabels(paths.localAssetsDir),
+    );
+}
+
 function resolveGame(plugins: LoadedPlugins, name: string) {
     for (const { manifest } of plugins.plugins) {
         const game = manifest.games.find(g => g.id === name || g.aliases?.includes(name));
@@ -243,7 +253,7 @@ async function pluginInstaller(
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
                 previous,
             });
-            daemon.setPacks(new PackCatalog(loaded.packs, loaded.assets.keys()));
+            daemon.setPacks(packCatalogOf(loaded, paths));
             daemon.setRegistry(loaded.registry);
             control().setLoaded(loaded);
             disposeReplaced(previous, loaded);
@@ -317,7 +327,7 @@ async function main() {
         );
     }
 
-    daemon.setPacks(new PackCatalog(plugins.packs, plugins.assets.keys()));
+    daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry);
     await daemon.start();
     const urls = daemon.getPairingUrls();

@@ -203,6 +203,14 @@ interface AssetExtractor {
     `localSource` to read (OoT's check notes). Text, not an object, so the order of number-like
     keys survives. A pack reads notes by name, so a complete run deletes the notes no current
     asset built or kept.
+  - Labels are mission titles read from the player's files (`{ kind: 'labels', id, missions:
+    { <missionId>: <title> } }`), written as `labels/<id>.json`. The daemon merges a game's labels
+    files and puts them over the catalogue's committed titles, both in `/api/packs/<id>` and in the
+    context the pack's `describeState` gets (`context.missionTitle(id)`), so the app and the AI
+    agree. No labels yet keeps the committed titles; a broken file, two files labelling one
+    mission, or a label for a mission the pack doesn't have fails the pack (500) and its views.
+    Like notes, a complete run deletes the labels no current asset built or kept
+    (`packages/sdk/src/mission-labels.ts`, `packages/daemon/src/mission-labels.ts`).
 - **The core validates each result** against its kind's schema and quota before storing it.
 - **One asset is one unit of work:**
   - The UI shows progress ("37 of 120 floorplans") and Cancel stops between assets.

@@ -91,6 +91,51 @@ const stateWith = (expr: string) =>
     `return JSON.stringify({ ...${JSON.stringify(state)}, locationId: String(${expr}) });`;
 
 describe('PluginSandbox', () => {
+    /* the AI's facts must name missions as the app does: the labels cross into the sandbox */
+    it("passes the game's mission labels to the pack's views, calling again when they change", () => {
+        const pack = {
+            id: 'g',
+            title: 'G',
+            world: { unitsPerMeter: 1 },
+            catalogue: {
+                items: [],
+                counters: [],
+                flagSets: [],
+                inventoryLayouts: [],
+                missions: [],
+                collectibles: [],
+                reference: [],
+                chips: [],
+                pinRules: [],
+            },
+        };
+        const code = `
+            let calls = 0;
+            globalThis.__gs = {
+                describe: () => ${JSON.stringify(JSON.stringify({ ...description, packs: [pack] }))},
+                createSession: () => false,
+                poll: () => null,
+                closeSession: () => undefined,
+                views: (gameId, state, labels) => JSON.stringify({
+                    facts: [String(++calls), labels],
+                    statusStrip: null,
+                    timelines: [],
+                }),
+            };
+        `;
+        const sandbox = new PluginSandbox(quickJs, code, 'demo', { log: () => undefined });
+        const [sandboxed] = sandbox.module(sandbox.describe()).packs;
+        const context = (labels: Record<string, string>) => ({
+            missionLabels: labels,
+            missionTitle: () => '',
+        });
+        const facts = (labels: Record<string, string>) =>
+            sandboxed?.describeState?.(state, context(labels));
+        expect(facts({ m: 'One' })).toEqual(['1', '{"m":"One"}']);
+        expect(facts({ m: 'One' })).toEqual(['1', '{"m":"One"}']);
+        expect(facts({ m: 'Two' })).toEqual(['2', '{"m":"Two"}']);
+    });
+
     it('describes the plugin, and polls a state through its memory capability', () => {
         const code = guest(
             stateWith(

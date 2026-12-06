@@ -37,7 +37,9 @@ rule enforces it.
 A pack's catalogue answers six questions. The UI renders all of them **without knowing which game it is**.
 
 1. **Missions**: `main` and `side` groups. Each mission has an id, title, location, optional
-   steps, and a `done` condition, plus optional `progress` (current/target from a counter).
+   steps, and a `done` condition, plus optional `progress` (current/target from a counter). A
+   title that is the game's own text is committed numbered and replaced by the extractor's
+   `labels` output on the player's PC (`docs/plugin-architecture.md` § Asset extraction).
 2. **Inventory**: items (id, label, icon id, category, slot) plus layouts (`slotGrid` such as
    "Masks 6×4" or "Quest Status 3×3", and `list`). Owned, equipped and count all come from state.
 3. **Map**: locations → floors → pins come from the registry, as today. Each pin may carry
@@ -53,7 +55,8 @@ A pack's catalogue answers six questions. The UI renders all of them **without k
    Lullaby" is `revealWhen: { has: "song_lullaby" }`. An entry without the condition is always shown.
 
 Plus **AI context**: a pack declares chips (each with a `when` condition and a prompt template) and
-a `describeState(state)` function returning facts for the prompt. The UI's AI code stays generic.
+a `describeState(state, context)` function returning facts for the prompt (`context.missionTitle(id)`
+gives the title the app shows). The UI's AI code stays generic.
 
 ## Conditions
 
@@ -127,7 +130,7 @@ interface GamePack {
   match: { buildIds: Record<string, string>; executables: string[] };  // which binary
   createSession(io: SourceIO): Session | null;   // memory/console/mod/save
   catalogue: Catalogue;                          // the six answers above
-  ai?: { chips: Chip[]; describeState(s: GameState): string[] };
+  ai?: { chips: Chip[]; describeState(s: GameState, c: PackViewContext): string[] };
 }
 ```
 

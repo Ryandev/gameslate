@@ -8,7 +8,11 @@ import { collectReferences, ConditionSchema } from './condition.js';
  * knowing which game it is.
  */
 
-const Id = z.string().regex(/^[A-Za-z0-9_:.-]+$/, 'ids are letters, digits and _ : . - only');
+/** A catalogue id: an item, counter, mission, … */
+export const CatalogueIdSchema = z
+    .string()
+    .regex(/^[A-Za-z0-9_:.-]+$/, 'ids are letters, digits and _ : . - only');
+const Id = CatalogueIdSchema;
 
 export const ItemSchema = z
     .object({

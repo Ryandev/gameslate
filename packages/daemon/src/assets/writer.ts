@@ -6,6 +6,7 @@ import {
     type AssetOutputWire,
     type ImagePurpose,
     type LocalManifest,
+    type MissionLabelsFile,
 } from '@gameslate/sdk';
 import { z } from 'zod';
 import { encodePng } from './png.js';
@@ -91,18 +92,33 @@ function assetFormat(
 
 /* What an asset's outputs add to the indexes (floorplans and atlases are reached through others). */
 function indexOfOutputs(outputs: readonly AssetOutputWire[]): AssetIndex {
-    const index: AssetIndex = { entries: [], locations: [], notes: [] };
+    const index: AssetIndex = { entries: [], locations: [], notes: [], labels: [] };
     for (const o of outputs) {
         if (o.kind === 'location') index.locations.push(o.id);
         else if (o.kind === 'nav') index.entries.push({ list: 'navs', id: o.id });
         else if (o.kind === 'mesh') index.entries.push({ list: 'meshes', id: o.id });
         else if (o.kind === 'notes') index.notes.push(o.id);
+        else if (o.kind === 'labels') index.labels.push(o.id);
         else if (o.kind === 'image') {
             const list = LISTED[o.purpose ?? 'atlas'];
             if (list) index.entries.push({ list, id: o.id });
         }
     }
     return index;
+}
+
+/* the file the daemon reads back (packages/daemon/src/mission-labels.ts) */
+function labelsFileText(missions: MissionLabelsFile['missions']): string {
+    const file: MissionLabelsFile = { schemaVersion: 1, missions };
+    return `${JSON.stringify(file)}\n`;
+}
+
+/* Notes and labels are read by folder or by name, not through an index, so a file no current
+ * asset builds would show an old run's. */
+function removeStale(dir: string, current: ReadonlySet<string>): void {
+    for (const file of fs.readdirSync(dir)) {
+        if (!current.has(path.basename(file, '.json'))) fs.rmSync(path.join(dir, file));
+    }
 }
 
 function readJson(file: string): unknown {
@@ -121,6 +137,8 @@ export const AssetIndexSchema = z.object({
     /* notes files: read by a fixed path, not listed, so a complete run deletes the ones no asset
      * built or kept (a stamp from before notes existed has none) */
     notes: z.array(z.string()).default([]),
+    /* labels files: likewise (a stamp from before labels existed has none) */
+    labels: z.array(z.string()).default([]),
 });
 export type AssetIndex = z.infer<typeof AssetIndexSchema>;
 /* Images listed by purpose (atlases are reached through their meshes). */
@@ -146,6 +164,7 @@ const WRITE_ORDER: Record<AssetOutputWire['kind'], number> = {
     nav: 1,
     mesh: 2,
     notes: 0,
+    labels: 0,
 };
 
 /* every layer of a location must name a floorplan the same asset builds */
@@ -167,6 +186,8 @@ export class AssetWriter {
     private readonly keptLocations = new Set<string>();
     /** notes this run wrote or kept */
     private readonly notes = new Set<string>();
+    /** labels files this run wrote or kept */
+    private readonly labels = new Set<string>();
     private readonly lists: Record<IndexList, Set<string>> = {
         icons: new Set(),
         actors: new Set(),
@@ -190,7 +211,8 @@ export class AssetWriter {
         gameId: string,
         private readonly webp: WebpEncoder | null = null,
     ) {
-        for (const dir of ['maps', 'navs', 'meshes', 'notes', ...Object.values(IMAGE_FOLDERS)]) {
+        const dirs = ['maps', 'navs', 'meshes', 'notes', 'labels', ...Object.values(IMAGE_FOLDERS)];
+        for (const dir of dirs) {
             fs.mkdirSync(path.join(outDir, dir), { recursive: true });
         }
         this.before = readJson(path.join(outDir, ASSETS_MANIFEST));
@@ -256,6 +278,7 @@ export class AssetWriter {
         for (const { list, id } of index.entries) this.lists[list].add(id);
         for (const id of index.locations) this.keptLocations.add(id);
         for (const id of index.notes) this.notes.add(id);
+        for (const id of index.labels) this.labels.add(id);
     }
 
     /**
@@ -281,7 +304,10 @@ export class AssetWriter {
             locations: Object.fromEntries(locations),
         });
         fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
-        if (complete) this.removeStaleNotes();
+        if (complete) {
+            removeStale(path.join(this.outDir, 'notes'), this.notes);
+            removeStale(path.join(this.outDir, 'labels'), this.labels);
+        }
         const lists = Object.fromEntries(
             ALL_LISTS.map(key => [
                 key,
@@ -300,14 +326,6 @@ export class AssetWriter {
             `${JSON.stringify(assets, null, 2)}\n`,
         );
         return manifest;
-    }
-
-    /* a pack reads its notes by name, so one no current asset builds would show an old run's */
-    private removeStaleNotes(): void {
-        const dir = path.join(this.outDir, 'notes');
-        for (const file of fs.readdirSync(dir)) {
-            if (!this.notes.has(path.basename(file, '.json'))) fs.rmSync(path.join(dir, file));
-        }
     }
 
     /* Every image of a game in one format: the web app reads a single extension per game. */
@@ -382,6 +400,12 @@ export class AssetWriter {
                     return [`notes/${o.id}.json`];
                 };
             }
+            case 'labels':
+                return () => {
+                    fs.writeFileSync(at('labels', `${o.id}.json`), labelsFileText(o.missions));
+                    this.labels.add(o.id);
+                    return [`labels/${o.id}.json`];
+                };
             case 'image': {
                 const pixels = this.binary(binaries, o.pixels);
                 if (pixels.length !== o.width * o.height * 4) {

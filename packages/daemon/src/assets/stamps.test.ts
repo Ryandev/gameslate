@@ -43,7 +43,7 @@ describe('runKey', () => {
 });
 
 describe('AssetStamps', () => {
-    const written = { files: [], index: { entries: [], locations: [], notes: [] } };
+    const written = { files: [], index: { entries: [], locations: [], notes: [], labels: [] } };
 
     it('saves by asset id, whatever order the assets finished in', () => {
         const saved = (order: string[]) => {

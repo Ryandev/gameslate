@@ -11,6 +11,7 @@ import type { KnownWrapper } from './launch-descent.js';
 import { newLiveSession } from './live-session.js';
 import { LlmProxy } from './llm-proxy.js';
 import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
+import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
 import { PlayerStore } from './player-store.js';
@@ -69,7 +70,7 @@ export class GameSlateDaemon {
     private httpServer: http.Server | null = null;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
-    private packs = new PackCatalog([], []);
+    private packs = new PackCatalog([], [], NO_MISSION_LABELS);
     private registry: ReadonlyMap<string, string> = new Map();
     private pluginControl: PluginControl | null = null;
     private readonly viewsSchedule: ViewsSchedule = { at: 0, timer: null };

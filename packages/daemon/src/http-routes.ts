@@ -1,7 +1,9 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import path from 'node:path';
+import type { ServedPackData } from '@gameslate/sdk';
 import type { WebSocket, WebSocketServer } from 'ws';
 import { allowsChange, allowsHost, allowsView, type AccessPolicy } from './access.js';
 import { handleHostRoutes, hostNamesFor } from './host-names.js';
@@ -119,7 +121,7 @@ function handlePluginApi(
     pathname: string,
 ): boolean {
     if (pathname.startsWith('/api/packs/') && req.method === 'GET') {
-        servePack(ctx.packs, res, decodeURIComponent(pathname.slice('/api/packs/'.length)));
+        servePack(ctx.packs, req, res, decodeURIComponent(pathname.slice('/api/packs/'.length)));
         return true;
     }
     const authorized = () => allowsChange(ctx.policy, req);
@@ -259,12 +261,39 @@ function serveWebApp(
     );
 }
 
-/** A game's pack data; 404 for a game no loaded plugin covers. */
-function servePack(packs: PackCatalog, res: http.ServerResponse, gameId: string): void {
-    const data = packs.findData(gameId);
-    res.writeHead(data ? 200 : 404, {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-cache',
-    });
-    res.end(JSON.stringify(data ?? { error: `No plugin provides ${gameId}` }));
+/**
+ * A game's pack data; 404 for a game no loaded plugin covers, 500 when its extracted labels are
+ * broken. A rebuild changes the labels in it, so devices revalidate every time (a 304 by ETag).
+ */
+function servePack(
+    packs: PackCatalog,
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    gameId: string,
+): void {
+    const json = { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' };
+    let data: ServedPackData | undefined;
+    try {
+        data = packs.findData(gameId);
+    } catch (e) {
+        const error = `${gameId}: ${e instanceof Error ? e.message : String(e)}`;
+        console.error(`[packs] ${error}`);
+        res.writeHead(500, json);
+        res.end(JSON.stringify({ error }));
+        return;
+    }
+    if (!data) {
+        res.writeHead(404, json);
+        res.end(JSON.stringify({ error: `No plugin provides ${gameId}` }));
+        return;
+    }
+    const body = JSON.stringify(data);
+    const etag = `"${crypto.createHash('sha1').update(body).digest('hex')}"`;
+    if (ifNoneMatchHas(req.headers['if-none-match'], etag)) {
+        res.writeHead(304, { ...json, ETag: etag });
+        res.end();
+        return;
+    }
+    res.writeHead(200, { ...json, ETag: etag });
+    res.end(body);
 }

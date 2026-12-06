@@ -6,6 +6,7 @@ import {
     SandboxDescriptionSchema,
     type GamePack,
     type GameState,
+    type MissionLabels,
     type PackViews,
     type SandboxDescription,
     type SandboxMemoryInfo,
@@ -58,7 +59,7 @@ export class PluginSandbox {
     private readonly sessionGames = new Map<number, { gameId: string; lastLog: string | null }>();
     private nextHandle = 1;
     /* each state's views, so a pack's three view accessors cost one call */
-    private readonly viewsCache = new WeakMap<GameState, PackViews>();
+    private readonly viewsCache = new WeakMap<GameState, { labels: string; views: PackViews }>();
 
     constructor(
         private readonly quickJs: QuickJSWASMModule,
@@ -146,13 +147,14 @@ export class PluginSandbox {
     }
 
     private pack(data: SandboxDescription['packs'][number]): GamePack {
-        const views = (state: GameState) => this.views(data.id, state);
+        const views = (state: GameState, labels: MissionLabels) =>
+            this.views(data.id, state, labels);
         return {
             ...data,
-            describeState: state => views(state).facts,
+            describeState: (state, context) => views(state, context.missionLabels).facts,
             ui: {
-                statusStrip: state => views(state).statusStrip,
-                timelines: state => views(state).timelines,
+                statusStrip: (state, context) => views(state, context.missionLabels).statusStrip,
+                timelines: (state, context) => views(state, context.missionLabels).timelines,
             },
         };
     }
@@ -220,13 +222,14 @@ export class PluginSandbox {
         return parsed.data;
     }
 
-    private views(gameId: string, state: GameState): PackViews {
+    private views(gameId: string, state: GameState, missionLabels: MissionLabels): PackViews {
+        const labels = JSON.stringify(missionLabels);
         const cached = this.viewsCache.get(state);
-        if (cached) return cached;
-        const raw = this.call('views', [gameId, JSON.stringify(state)]);
+        if (cached?.labels === labels) return cached.views;
+        const raw = this.call('views', [gameId, JSON.stringify(state), labels]);
         if (typeof raw !== 'string') throw new Error(`${this.name}: views returned no text`);
         const views = PackViewsSchema.parse(JSON.parse(raw));
-        this.viewsCache.set(state, views);
+        this.viewsCache.set(state, { labels, views });
         return views;
     }
 

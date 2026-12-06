@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { LocalManifestSchema, type AssetOutputWire, type ImagePurpose } from '@gameslate/sdk';
+import {
+    LocalManifestSchema,
+    MissionLabelsFileSchema,
+    type AssetOutputWire,
+    type ImagePurpose,
+} from '@gameslate/sdk';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 import { AssetWriter, meshProblem } from './writer.js';
@@ -115,6 +120,7 @@ describe('AssetWriter', () => {
             entries: [{ list: 'navs', id: 'a' }],
             locations: ['c.map01'],
             notes: [],
+            labels: [],
         });
         const second = new AssetWriter(dir, 'game');
         second.keep(a.index);
@@ -175,7 +181,7 @@ describe('AssetWriter', () => {
         const written = w.write([{ kind: 'notes', id: 'check-notes', json }], []);
         expect(written).toEqual({
             files: ['notes/check-notes.json'],
-            index: { entries: [], locations: [], notes: ['check-notes'] },
+            index: { entries: [], locations: [], notes: ['check-notes'], labels: [] },
         });
         expect(read(dir, 'notes', 'check-notes.json')).toBe(json);
     });
@@ -200,6 +206,36 @@ describe('AssetWriter', () => {
         next.write([{ kind: 'notes', id: 'b', json }], []);
         next.finish({ complete: true });
         expect(fs.readdirSync(path.join(dir, 'notes')).sort()).toEqual(['a.json', 'b.json']);
+    });
+
+    it('writes mission labels to labels/<id>.json as a labels file, outside the indexes', () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game');
+        const missions = { 'bob.1': 'Big Bob-omb on the Summit' };
+        const written = w.write([{ kind: 'labels', id: 'stars', missions }], []);
+        expect(written).toEqual({
+            files: ['labels/stars.json'],
+            index: { entries: [], locations: [], notes: [], labels: ['stars'] },
+        });
+        expect(
+            MissionLabelsFileSchema.parse(JSON.parse(read(dir, 'labels', 'stars.json'))),
+        ).toEqual({ schemaVersion: 1, missions });
+    });
+
+    /* a labels file left from an asset the plugin no longer builds would put old titles up */
+    it('deletes labels no asset built or kept, on a complete run only', () => {
+        const dir = tmp();
+        const labels = (id: string): AssetOutputWire => ({ kind: 'labels', id, missions: {} });
+        const first = new AssetWriter(dir, 'game');
+        const a = first.write([labels('a')], []);
+        first.write([labels('b')], []);
+        first.finish({ complete: true });
+        new AssetWriter(dir, 'game').finish({ complete: false });
+        expect(fs.readdirSync(path.join(dir, 'labels')).sort()).toEqual(['a.json', 'b.json']);
+        const next = new AssetWriter(dir, 'game');
+        next.keep(a.index);
+        next.finish({ complete: true });
+        expect(fs.readdirSync(path.join(dir, 'labels'))).toEqual(['a.json']);
     });
 
     /* backlog 23: locations went in the order builder threads finished, so reruns reordered them */

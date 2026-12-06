@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { InputFile } from '../index.js';
+import { z } from 'zod';
+import type { GamePack, InputFile } from '../index.js';
 import type { AssetExtractor, GamePlugin } from './contract.js';
 import { exposeAssetsToHost, exposeToHost } from './sandbox-guest.js';
 
@@ -85,6 +86,49 @@ describe('exposeToHost', () => {
         globalThis.__gs?.createSession('ys', 9, info('NYSE.0'));
         globalThis.__gs?.poll(9);
         expect(logged).toEqual([[9, 'unknown mode 0x7f']]);
+    });
+});
+
+describe('views', () => {
+    const state = JSON.stringify({ phase: 'in_stage', locationId: 'here' });
+    const titled = (): GamePack => ({
+        id: 'sm',
+        title: 'Stars',
+        world: { unitsPerMeter: 1 },
+        catalogue: {
+            items: [],
+            counters: [],
+            flagSets: [],
+            inventoryLayouts: [],
+            missions: [{ id: 's1', title: 'Star 1', group: 'main', done: { flag: 'a' } }],
+            collectibles: [],
+            reference: [],
+            chips: [],
+            pinRules: [],
+        },
+        describeState: (_s, c) => [c.missionTitle('s1')],
+    });
+    const facts = (json: string) =>
+        z.object({ facts: z.array(z.string()) }).parse(JSON.parse(json)).facts;
+
+    it("hands the pack's code the labels the core sent", () => {
+        exposeToHost({ id: 'n64', packs: [titled()], sources: [] });
+        const out = globalThis.__gs?.views('sm', state, JSON.stringify({ s1: 'Big Bob-omb' }));
+        expect(facts(out ?? '')).toEqual(['Big Bob-omb']);
+    });
+
+    /* a core before sdk 0.3.31 sends no labels: its app shows the catalogue titles too */
+    it("uses the catalogue's titles when the core sends no labels", () => {
+        exposeToHost({ id: 'n64', packs: [titled()], sources: [] });
+        expect(facts(globalThis.__gs?.views('sm', state) ?? '')).toEqual(['Star 1']);
+    });
+
+    it('refuses labels that are not text', () => {
+        exposeToHost({ id: 'n64', packs: [titled()], sources: [] });
+        expect(() => globalThis.__gs?.views('sm', state, JSON.stringify({ s1: 3 }))).toThrow(
+            /not text/,
+        );
+        expect(() => globalThis.__gs?.views('sm', state, '["x"]')).toThrow(/not text/);
     });
 });
 

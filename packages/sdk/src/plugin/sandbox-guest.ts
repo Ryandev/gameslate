@@ -9,6 +9,7 @@ import {
     type AssetOutput,
     type AssetOutputWire,
     type InputFile,
+    type MissionLabels,
     type SandboxAssetsGuestApi,
     type SandboxAssetsHostApi,
     type SandboxDescription,
@@ -94,6 +95,24 @@ function trustedState(json: string): GameState {
     return value;
 }
 
+/* Labels the core read and checked (mission-labels.ts); a core before sdk 0.3.31 sends none, and
+ * then the catalogue's titles are the ones it shows too. */
+function trustedLabels(json: string | undefined): MissionLabels {
+    if (json === undefined) return {};
+    const value: unknown = JSON.parse(json);
+    if (!isStringRecord(value)) throw new Error('the core sent mission labels that are not text');
+    return value;
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        !Array.isArray(value) &&
+        Object.values(value).every(v => typeof v === 'string')
+    );
+}
+
 function find<T>(list: readonly T[], match: (t: T) => boolean, what: string): T {
     const found = list.find(match);
     if (!found) throw new Error(`no ${what}`);
@@ -133,7 +152,8 @@ export function exposeToHost(plugin: PluginModule): void {
             sessions.get(handle)?.close();
             sessions.delete(handle);
         },
-        views: (gameId, state) => JSON.stringify(packViewsFor(pack(gameId), trustedState(state))),
+        views: (gameId, state, labels) =>
+            JSON.stringify(packViewsFor(pack(gameId), trustedState(state), trustedLabels(labels))),
     };
 }
 

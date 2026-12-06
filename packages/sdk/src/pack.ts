@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { CatalogueSchema } from './catalogue.js';
+import {
+    createPackViewContext,
+    type MissionLabels,
+    type PackViewContext,
+} from './mission-labels.js';
 import type { GameState } from './types.js';
 import type { PackViews, StatusStripView, TimelineView } from './views.js';
 
@@ -40,15 +45,16 @@ export type ServedPackData = z.infer<typeof ServedPackDataSchema>;
  * daemon runs over the live state to produce `PackViews`.
  */
 export interface GamePack extends PackData {
-    /** Facts about the live state for the AI prompt (plain sentences/phrases). */
-    describeState?: (state: GameState) => string[];
+    /** Facts about the live state for the AI prompt (plain sentences/phrases). Name a mission
+     * with `context.missionTitle(id)`, so the AI sees the title the app shows. */
+    describeState?: (state: GameState, context: PackViewContext) => string[];
     /** Optional UI extras that don't fit the generic catalogue (rendered by generic widgets). */
     ui?: PackUi;
 }
 
 export interface PackUi {
-    statusStrip?: (state: GameState) => StatusStripView | null;
-    timelines?: (state: GameState) => TimelineView[];
+    statusStrip?: (state: GameState, context: PackViewContext) => StatusStripView | null;
+    timelines?: (state: GameState, context: PackViewContext) => TimelineView[];
 }
 
 /** The data part of a pack, without its code. */
@@ -62,11 +68,16 @@ export function packToData(pack: GamePack): PackData {
     };
 }
 
-/** Runs a pack's code over the live state. */
-export function packViewsFor(pack: GamePack, state: GameState): PackViews {
+/** Runs a pack's code over the live state, with the mission labels extracted for its game. */
+export function packViewsFor(
+    pack: GamePack,
+    state: GameState,
+    missionLabels: MissionLabels,
+): PackViews {
+    const context = createPackViewContext(pack.catalogue, missionLabels);
     return {
-        facts: pack.describeState?.(state) ?? [],
-        statusStrip: pack.ui?.statusStrip?.(state) ?? null,
-        timelines: pack.ui?.timelines?.(state) ?? [],
+        facts: pack.describeState?.(state, context) ?? [],
+        statusStrip: pack.ui?.statusStrip?.(state, context) ?? null,
+        timelines: pack.ui?.timelines?.(state, context) ?? [],
     };
 }
