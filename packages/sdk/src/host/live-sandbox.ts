@@ -14,7 +14,7 @@ import {
     type SandboxSource,
 } from '../index.js';
 import type { GameMemory, GamePlugin, PluginModule, PluginSession } from '../plugin/index.js';
-import { errorText, QuickJsGuest, type HostFunction } from './quickjs-guest.js';
+import { errorText, monotonicMs, QuickJsGuest, type HostFunction } from './quickjs-guest.js';
 import type { WasmFile } from './wasm-host.js';
 
 export { loadQuickJs } from './quickjs-guest.js';
@@ -73,7 +73,7 @@ export class PluginSandbox {
         opts: { log: (line: string) => void; now?: () => number; wasm?: readonly WasmFile[] },
     ) {
         this.log = opts.log;
-        this.now = opts.now ?? Date.now;
+        this.now = opts.now ?? monotonicMs;
         this.wasm = opts.wasm ?? [];
         this.guest = this.newGuest();
     }

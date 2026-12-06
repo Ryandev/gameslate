@@ -52,6 +52,9 @@ export interface GuestLimits {
 
 export type HostFunction = (...args: QuickJSHandle[]) => QuickJSHandle | void;
 
+/* Budgets are kept on a monotonic clock: WSL and NTP step the wall clock, and a step
+ * forward interrupted a healthy plugin's load (2026-12-06). */
+export const monotonicMs = (): number => performance.now();
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const CORRUPTED_GUESTS: QuickJsGuest[] = [];
@@ -82,11 +85,11 @@ export class QuickJsGuest {
             /** the plugin's WebAssembly modules and what they may import */
             wasm?: WasmSetup;
             log: (line: string) => void;
-            /** the clock the budgets are kept by (milliseconds); a test passes its own */
+            /** the clock the budgets are kept by (milliseconds, monotonic by default); a test passes its own */
             now?: () => number;
         },
     ) {
-        this.now = opts.now ?? Date.now;
+        this.now = opts.now ?? monotonicMs;
         this.runtime = quickJs.newRuntime();
         this.runtime.setMemoryLimit(opts.limits.memoryBytes);
         this.runtime.setMaxStackSize(opts.limits.stackBytes);

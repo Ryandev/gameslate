@@ -1,7 +1,7 @@
 import { Bytes, type GameState } from '../index.js';
 import type { GameMemory } from '../plugin/index.js';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
 import { addModule, paletteModule } from './testing/wasm-modules.js';
 
@@ -198,7 +198,7 @@ describe('PluginSandbox', () => {
         expect(lines.join('\n')).toMatch(/over the limit/);
     });
 
-    /* the daemon's path: no clock given, so the budget is kept by Date.now. No time bound: load
+    /* the daemon's path: no clock given, so the budget is kept by performance.now. No time bound: load
      * can stretch the stop, not prevent it. The loop grows an array slowly, so a guest the clock
      * fails to stop ends at the memory cap seconds later and fails here, not hanging the run
      * (vitest can't time out a synchronous test). */
@@ -210,6 +210,21 @@ describe('PluginSandbox', () => {
         expect(first?.locationId).toBe('ok');
         expect(session?.poll()).toBeNull();
         expect(lines.join('\n')).toMatch(/off until restart: .*interrupted/i);
+    });
+
+    /* A load "interrupted" in a full check whose test took 1049 ms against a 3000 ms budget
+     * (2026-12-06): WSL had stepped the wall clock. The daemon's budgets must not see that. */
+    it('keeps its budgets on a clock the wall clock stepping does not move', () => {
+        let wall = Date.now();
+        const step = vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
+        try {
+            const { state: got, session, lines } = poll(guest(stateWith('"ok"')));
+            expect(got?.locationId).toBe('ok');
+            expect(session?.poll()?.locationId).toBe('ok');
+            expect(lines.join('\n')).not.toMatch(/interrupted|took/i);
+        } finally {
+            step.mockRestore();
+        }
     });
 
     it('stops an endless loop at its time budget, then switches the plugin off', () => {
