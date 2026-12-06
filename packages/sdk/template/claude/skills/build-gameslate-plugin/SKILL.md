@@ -823,6 +823,31 @@ the plugin repos) in the same change as the fix. The next game should not have t
   declared counter the state carries into LIVE_STATE (`readableCountersFor`): DK64's world counter
   told the model the main menu was "a shop". Send such a counter only where its value means
   something to the model, and throw in `describeState` where it must be present.
+- **Never spread a map-sized array into a call.** QuickJS refuses more than 65535 arguments
+  where Node takes far more, so `Math.min(...xs)` passes vitest and fails in the sandbox (DK64's
+  Frantic Factory once object floors were added). Use a loop, which throws on an empty list or a
+  non-finite value, and after any change that grows the geometry run `gameslate extract-assets
+  <game>` (the core's `dist/gameslate.mjs` with `GAMESLATE_PLUGINS_DIR=<plugin>/dist`) (2026-12-06).
+- **Follow every source the floor or water query asks.** DK64's floor query merges the map mesh,
+  placed models and actor boxes; Conker's water height comes from water props, trigger-zone
+  volumes and surface type 8 at once. Port the game's query, not one of its sources, and say in
+  Known Gaps which sources are built at run time (animated bones, actor floors, scripted water)
+  and so aren't drawn.
+- **A trigger volume isn't a surface.** Port its contains-test exactly (Conker's
+  `zone_isOutside`: thresholds, integer truncation, rotation order), draw the floors it holds as
+  water rather than its outline, check whether overlaps resolve last-wins or highest-wins, and
+  check any pre-filter the caller applies (a bounds box that rotates when the test doesn't).
+  Recolour floors under water as water, so a band painter can't hide a pond under ground of the
+  same band.
+- **Prove a rotation's sign at a non-90° angle, axes combined.** A 90° turn or one axis lets a
+  sign error through, and a ROM check over mostly unrotated objects can't see it: derive order and
+  sign from the game's matrix chain (row vectors, `guMtxCatF` is a × b), pin per-axis goldens,
+  order goldens and an independent matrix oracle. Use the SDK's documented conventions, not the
+  decomp's copy of libultra, which is Nintendo's code.
+- **Read the spawn function before blaming a spawn with no floor.** DK64's "nothing under"
+  spawns were doorway walk-ins (the kong walks 50 units along its yaw): test the walk's end over
+  a floor instead of raising a cap.
+- **Padded record files:** accept a zero tail shorter than one record, refuse anything else.
 - **Keep exploration tests out of a shared tree.** A `*.scratch.test.ts` broke another agent's
   check: explore from the scratchpad.
 - **Mirror modes: draw the course as built.** `roomId` means a room to shared code (layer
