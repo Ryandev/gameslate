@@ -39,6 +39,16 @@ export const InstalledInfoSchema = z.object({
 });
 export type InstalledInfo = z.infer<typeof InstalledInfoSchema>;
 
+/** Whether a game's maps are built on the PC (`local-assets/<id>/manifest.json`), by the cog or
+ * by `extract-assets`. Unknown when the daemon couldn't tell: never shown as "not built". */
+export const MapsBuiltSchema = z.discriminatedUnion('state', [
+    /** `at`: when the manifest was last written (ISO 8601) */
+    z.object({ state: z.literal('built'), at: z.string().datetime() }),
+    z.object({ state: z.literal('none') }),
+    z.object({ state: z.literal('unknown'), reason: z.string() }),
+]);
+export type MapsBuilt = z.infer<typeof MapsBuiltSchema>;
+
 export const PluginViewSchema = z.object({
     id: z.string(),
     name: z.string(),
@@ -54,6 +64,7 @@ export const PluginViewSchema = z.object({
             title: z.string(),
             /** folders the player can build this game's maps from (only those that exist) */
             sources: z.array(z.object({ label: z.string(), folder: z.string() })),
+            maps: MapsBuiltSchema,
         }),
     ),
 });
@@ -101,6 +112,8 @@ export const PluginsResponseSchema = z.object({
     /** why plugins can't be added, updated or removed right now (the daemon's install record is
      * damaged), or null */
     installError: z.string().nullable(),
+    /** the request carried the pairing token: this screen may build maps and change plugins */
+    paired: z.boolean(),
 });
 export type PluginsResponse = z.infer<typeof PluginsResponseSchema>;
 

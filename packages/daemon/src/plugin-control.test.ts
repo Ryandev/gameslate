@@ -10,7 +10,13 @@ import {
 import type { GamePlugin } from '@gameslate/sources';
 import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assetJobFor, folderInputs, PluginControl, registryInputsFor } from './plugin-control.js';
+import {
+    assetJobFor,
+    folderInputs,
+    PluginControl,
+    readMapsBuilt,
+    registryInputsFor,
+} from './plugin-control.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginSettings } from './plugin-settings.js';
 
@@ -178,11 +184,16 @@ describe('PluginControl', () => {
         try {
             const list = await fetch(url('/api/plugins'));
             expect(list.status).toBe(200);
-            expect(PluginsResponseSchema.parse(await list.json()).refused).toEqual([
+            const unpaired = PluginsResponseSchema.parse(await list.json());
+            expect(unpaired.refused).toEqual([
                 { name: 'other', version: '1.0.0', reason: 'demo already provides g' },
             ]);
+            /* an unpaired screen is told up front, before a tap fails */
+            expect(unpaired.paired).toBe(false);
             expect((await post({ pluginId: 'demo', feature: 'live', on: false })).status).toBe(403);
             authorised = true;
+            const paired = await fetch(url('/api/plugins'));
+            expect(PluginsResponseSchema.parse(await paired.json()).paired).toBe(true);
             expect((await post({ pluginId: 'demo', feature: 'nonsense', on: false })).status).toBe(
                 400,
             );
@@ -191,6 +202,41 @@ describe('PluginControl', () => {
         } finally {
             server.close();
         }
+    });
+});
+
+/* Maps built from the CLI, or before the daemon restarted, offered "Build maps" (2026-12-06) */
+describe('readMapsBuilt', () => {
+    it("says when a game's maps were built, from its locations manifest", () => {
+        const dir = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
+        const at = new Date('2026-12-06T14:02:00.000Z');
+        fs.utimesSync(path.join(dir, 'manifest.json'), at, at);
+        expect(readMapsBuilt(dir)).toEqual({ state: 'built', at: at.toISOString() });
+    });
+
+    it('says none are built when there is no manifest, or no folder', () => {
+        expect(readMapsBuilt(path.join(home, 'local-assets', 'g'))).toEqual({ state: 'none' });
+        fs.mkdirSync(path.join(home, 'local-assets', 'g'), { recursive: true });
+        expect(readMapsBuilt(path.join(home, 'local-assets', 'g'))).toEqual({ state: 'none' });
+    });
+
+    it('leaves it unknown, with the reason, when the folder cannot be read', () => {
+        fs.mkdirSync(path.join(home, 'local-assets'), { recursive: true });
+        fs.writeFileSync(path.join(home, 'local-assets', 'g'), 'not a folder');
+        expect(readMapsBuilt(path.join(home, 'local-assets', 'g'))).toMatchObject({
+            state: 'unknown',
+            reason: expect.stringContaining('ENOTDIR'),
+        });
+    });
+
+    it('is listed with each game', () => {
+        const c = control();
+        expect(c.list()[0]?.games[0]?.maps).toEqual({ state: 'none' });
+        fs.mkdirSync(path.join(home, 'local-assets', 'g'), { recursive: true });
+        fs.writeFileSync(path.join(home, 'local-assets', 'g', 'manifest.json'), '{}');
+        expect(c.list()[0]?.games[0]?.maps).toMatchObject({ state: 'built' });
     });
 });
 

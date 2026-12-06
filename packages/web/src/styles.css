@@ -3230,11 +3230,33 @@ select {
     align-items: center;
     gap: 10px;
 }
-.plugin-source-text {
+.plugin-source-row {
     display: flex;
     flex-direction: column;
+    gap: 4px;
+}
+.plugin-source > .plugin-source-folder {
     min-width: 0;
     overflow-wrap: anywhere;
+}
+/* a build starting or running: the tapped button stays, disabled, with this */
+.btn-spinner {
+    width: 10px;
+    height: 10px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: btn-spin 0.8s linear infinite;
+}
+@keyframes btn-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .btn-spinner {
+        animation-duration: 2.4s;
+    }
 }
 .plugin-job-line {
     display: flex;

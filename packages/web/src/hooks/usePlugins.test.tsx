@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 
-const empty = { plugins: [], job: null, hidden: [], refused: [], installError: null };
+const empty = { plugins: [], job: null, hidden: [], refused: [], installError: null, paired: true };
 const preview = {
     url: 'https://example.com/manifest.json',
     kind: 'manifest',
@@ -63,6 +63,30 @@ describe('usePlugins', () => {
         expect(calls.filter(c => c.url === '/api/plugins/check')).toEqual([
             { url: '/api/plugins/check', body: {}, token: 'tok' },
         ]);
+    });
+
+    /* the daemon answers whether this screen is paired, so it needs the token on the list too */
+    it('lists the plugins with the token', async () => {
+        const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
+        await mount(true);
+        const lists = calls.filter(c => c.url === '/api/plugins');
+        expect(lists.length).toBeGreaterThan(0);
+        expect(lists.every(c => c.token === 'tok')).toBe(true);
+    });
+
+    /* 2026-12-06: a refused build showed at the top of the section, out of view of the tap */
+    it("throws a refused build's reason to the row, not the section", async () => {
+        stubFetch({
+            '/api/plugins': { status: 200, body: empty },
+            '/api/jobs/start': { status: 403, body: { error: "this screen isn't paired" } },
+        });
+        const { api } = await mount(true);
+        await act(async () => {
+            await expect(api().startJob('g', '~/games')).rejects.toThrow(
+                "this screen isn't paired",
+            );
+        });
+        expect(api().error).toBeNull();
     });
 
     it('does not check while the cog is closed', async () => {

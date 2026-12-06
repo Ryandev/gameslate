@@ -10,7 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
-import { jobSummary, PluginsSection } from './PluginsSection.js';
+import { jobSummary, mapsStatus, PluginsSection } from './PluginsSection.js';
 
 const plugin: PluginView = {
     id: 'idtech1',
@@ -24,6 +24,7 @@ const plugin: PluginView = {
             id: 'doom',
             title: 'Doom',
             sources: [{ label: 'Steam DOOM + DOOM II', folder: '~/Steam/rerelease' }],
+            maps: { state: 'none' },
         },
     ],
 };
@@ -46,7 +47,14 @@ const job = (over: Partial<JobStatus>): JobStatus => ({
 
 function api(over: Partial<PluginsApi> = {}): PluginsApi {
     return {
-        data: { plugins: [plugin], job: null, hidden: [], refused: [], installError: null },
+        data: {
+            plugins: [plugin],
+            job: null,
+            hidden: [],
+            refused: [],
+            installError: null,
+            paired: true,
+        },
         error: null,
         setFeature: vi.fn(async () => {}),
         startJob: vi.fn(async () => {}),
@@ -74,11 +82,22 @@ describe('PluginsSection', () => {
 
     it('shows a running job with progress and cancel, and no second build', () => {
         const a = api({
-            data: { plugins: [plugin], job: job({}), hidden: [], refused: [], installError: null },
+            data: {
+                plugins: [plugin],
+                job: job({}),
+                hidden: [],
+                refused: [],
+                installError: null,
+                paired: true,
+            },
         });
         const r = render(<PluginsSection api={a} />);
         expect(r.text()).toContain('Building 5 of 33: Doom II: MAP05');
         expect(r.button('Build maps')).toBeUndefined();
+        /* the tapped row keeps its button, disabled, with a spinner */
+        const building = r.button('Building…');
+        expect(building?.disabled).toBe(true);
+        expect(building?.querySelector('.btn-spinner')).not.toBeNull();
         r.click(r.button('Cancel'));
         expect(a.cancelJob).toHaveBeenCalled();
     });
@@ -100,13 +119,13 @@ describe('PluginsSection', () => {
                         hidden: [],
                         refused: [],
                         installError: null,
+                        paired: true,
                     },
                 })}
             />,
         );
         expect(r.text()).toContain('Done: 32 built, 1 failed');
         expect(r.text()).toContain('XNOD');
-        expect(r.button('Rebuild')).toBeDefined();
     });
 
     it('hides the folders while map building is switched off', () => {
@@ -123,6 +142,7 @@ describe('PluginsSection', () => {
                         hidden: [],
                         refused: [],
                         installError: null,
+                        paired: true,
                     },
                 })}
             />,
@@ -146,6 +166,7 @@ describe('PluginsSection', () => {
                                 hidden: [],
                                 refused: [],
                                 installError: null,
+                                paired: true,
                             },
                         })}
                     />,
@@ -165,7 +186,110 @@ const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): Plugi
     hidden: [],
     refused: [],
     installError: null,
+    paired: true,
     ...over,
+});
+
+/* 2026-12-06: maps built earlier or from the CLI still offered "Build maps"; a tap gave no sign
+ * it was taken; a failed tap's reason showed at the top of the section, out of view; and the Build
+ * list named games by the manifest's "Your … ROM" label, in manifest order */
+describe('PluginsSection: building maps', () => {
+    const game = (over: Partial<PluginView['games'][number]>) => ({ ...plugin.games[0], ...over });
+    const withGames = (games: PluginView['games'], over: Partial<PluginsResponse> = {}) =>
+        api({ data: data([{ ...plugin, games }], over) });
+    const builtAt = '2026-12-06T14:02:00.000Z';
+
+    it.each([
+        [{ state: 'built', at: builtAt } as const, 'Rebuild maps', /^Maps built .+/],
+        [{ state: 'none' } as const, 'Build maps', /^No maps built yet$/],
+        [
+            { state: 'unknown', reason: 'EACCES: permission denied' } as const,
+            'Build maps',
+            /^Can't tell whether maps are built: EACCES: permission denied$/,
+        ],
+    ])('says whether the maps are built: %j', (maps, button, status) => {
+        const r = render(<PluginsSection api={withGames([game({ maps })])} />);
+        expect(r.button(button)?.disabled).toBe(false);
+        const notes = [...r.container.querySelectorAll('.plugin-game .plugin-job-note')];
+        expect(notes.map(n => n.textContent).filter(t => status.test(t ?? ''))).toHaveLength(1);
+        /* unknown is never shown as not built */
+        if (maps.state !== 'none') expect(r.text()).not.toContain('No maps built yet');
+    });
+
+    it('formats when the maps were built', () => {
+        expect(mapsStatus({ state: 'built', at: builtAt })).toBe(
+            `Maps built ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(builtAt))}`,
+        );
+    });
+
+    it('turns the tapped button into a disabled spinner at once, and takes one tap', () => {
+        const a = api({ startJob: vi.fn(() => new Promise<void>(() => {})) });
+        const r = render(<PluginsSection api={a} />);
+        r.click(r.button('Build maps'));
+        const building = r.button('Building…');
+        expect(building?.disabled).toBe(true);
+        expect(building?.querySelector('.btn-spinner')).not.toBeNull();
+        r.click(building);
+        expect(a.startJob).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows a failed build's reason beside the row that was tapped", async () => {
+        const two = game({
+            sources: [
+                { label: 'Your ROM', folder: '~/Emulation/roms/n64' },
+                { label: 'Your ROM', folder: '~/Games/N64' },
+            ],
+        });
+        const a = withGames([two]);
+        const failing = api({
+            ...a,
+            startJob: vi.fn(() => Promise.reject(new Error('a job is already running'))),
+        });
+        const r = render(<PluginsSection api={failing} />);
+        const [, second] = [...r.container.querySelectorAll('.plugin-source-row')];
+        await clickAsync(second?.querySelector('button') ?? undefined);
+        expect(failing.startJob).toHaveBeenCalledWith('doom', '~/Games/N64');
+        expect(second?.querySelector('[role="alert"]')?.textContent).toBe(
+            'a job is already running',
+        );
+        expect(r.container.querySelectorAll('[role="alert"]')).toHaveLength(1);
+        expect(r.button('Building…')).toBeUndefined();
+    });
+
+    it('tells an unpaired screen up front, with the steps, and offers no build', () => {
+        const a = api({ data: data([plugin], { paired: false }) });
+        const r = render(<PluginsSection api={a} />);
+        expect(r.text()).toContain("This screen isn't paired");
+        expect(r.text()).toContain('gameslate pair');
+        expect(r.text()).toContain(`this page is ${window.location.host}`);
+        expect(r.button('Build maps')).toBeUndefined();
+        expect(r.button('Pair this screen to build')?.disabled).toBe(true);
+        expect(render(<PluginsSection api={api()} />).text()).not.toContain("isn't paired");
+    });
+
+    it('names each game plainly, sorted by title, with the folder each row builds from', () => {
+        const paper = game({
+            id: 'pm',
+            title: 'Paper Mario',
+            sources: [
+                { label: 'Your Paper Mario (US) ROM: .z64, .v64 or .n64', folder: '~/a' },
+                { label: 'Your Paper Mario (US) ROM: .z64, .v64 or .n64', folder: '~/b' },
+            ],
+        });
+        const banjo = game({
+            id: 'bk',
+            title: 'Banjo-Kazooie',
+            sources: [{ label: 'Your Banjo-Kazooie ROM', folder: '~/a' }],
+        });
+        const r = render(<PluginsSection api={withGames([paper, banjo])} />);
+        const titles = [...r.container.querySelectorAll('.plugin-game > .sec-kicker')];
+        expect(titles.map(t => t.textContent)).toEqual(['Banjo-Kazooie', 'Paper Mario']);
+        const folders = [
+            ...r.container.querySelectorAll('.plugin-source-row .plugin-source-folder'),
+        ];
+        expect(folders.map(f => f.textContent)).toEqual(['~/a', '~/a', '~/b']);
+        expect(r.text()).not.toContain('Your ');
+    });
 });
 
 const installedInfo = (over: Partial<InstalledInfo> = {}): InstalledInfo => ({

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { JobStatus, PluginView } from '@gameslate/sdk';
+import type { JobStatus, MapsBuilt, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
@@ -60,20 +60,82 @@ function JobProgress(props: { job: JobStatus; onCancel: () => void }) {
     );
 }
 
-function GameMaps(props: {
-    game: PluginView['games'][number];
-    job: JobStatus | null;
-    api: PluginsApi;
+type Game = PluginView['games'][number];
+
+const BUILT_AT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** Whether the game's maps are built, as the daemon read it: unknown is never "not built". */
+export function mapsStatus(maps: MapsBuilt): string {
+    switch (maps.state) {
+        case 'built':
+            return `Maps built ${BUILT_AT.format(new Date(maps.at))}`;
+        case 'none':
+            return 'No maps built yet';
+        case 'unknown':
+            return `Can't tell whether maps are built: ${maps.reason}`;
+    }
+}
+
+function BuildButton(props: {
+    game: Game;
+    paired: boolean;
+    /** this row's build is starting or running */
+    working: boolean;
+    /** another build is starting or running */
+    blocked: boolean;
+    onBuild: () => void;
 }) {
+    if (props.working) {
+        return (
+            <button type="button" className="spot-action-btn primary" disabled aria-busy="true">
+                <span className="btn-spinner" aria-hidden="true" />
+                Building…
+            </button>
+        );
+    }
+    const label = !props.paired
+        ? 'Pair this screen to build'
+        : props.game.maps.state === 'built'
+          ? 'Rebuild maps'
+          : 'Build maps';
+    return (
+        <button
+            type="button"
+            className="spot-action-btn primary"
+            disabled={props.blocked || !props.paired}
+            onClick={props.onBuild}
+        >
+            {label}
+        </button>
+    );
+}
+
+function GameMaps(props: { game: Game; job: JobStatus | null; paired: boolean; api: PluginsApi }) {
     const { game, job, api } = props;
-    const busy = job?.state === 'running';
+    /* the folder tapped, from the tap until the daemon answers: feedback at once */
+    const [starting, setStarting] = useState<string | null>(null);
+    const [failed, setFailed] = useState<{ folder: string; error: string } | null>(null);
     const ours = job?.gameId === game.id ? job : null;
-    const buildingThis = busy && ours !== null;
+    const runningFolder = job?.state === 'running' ? job.folder : null;
+    const build = (folder: string) => {
+        setStarting(folder);
+        setFailed(null);
+        api.startJob(game.id, folder).then(
+            () => setStarting(null),
+            (e: unknown) => {
+                setStarting(null);
+                setFailed({ folder, error: e instanceof Error ? e.message : String(e) });
+            },
+        );
+    };
     return (
         <div className="plugin-game">
             <div className="sec-kicker">
-                <span>{game.title}: maps from your game files</span>
+                <span>{game.title}</span>
             </div>
+            <p className={`plugin-job-note${game.maps.state === 'unknown' ? ' is-error' : ''}`}>
+                {mapsStatus(game.maps)}
+            </p>
             {game.sources.length === 0 && (
                 <p className="plugin-job-note">
                     No game files found in the usual places. Build them on the PC with{' '}
@@ -81,20 +143,24 @@ function GameMaps(props: {
                 </p>
             )}
             {game.sources.map(source => (
-                <div key={source.folder} className="plugin-source">
-                    <div className="plugin-source-text">
-                        <span>{source.label}</span>
+                <div key={source.folder} className="plugin-source-row">
+                    <div className="plugin-source">
                         <span className="plugin-source-folder">{source.folder}</span>
+                        <BuildButton
+                            game={game}
+                            paired={props.paired}
+                            working={
+                                starting === source.folder ||
+                                (ours !== null && runningFolder === source.folder)
+                            }
+                            blocked={starting !== null || runningFolder !== null}
+                            onBuild={() => build(source.folder)}
+                        />
                     </div>
-                    {!buildingThis && (
-                        <button
-                            type="button"
-                            className="spot-action-btn primary"
-                            disabled={busy}
-                            onClick={() => void api.startJob(game.id, source.folder)}
-                        >
-                            {ours?.state === 'done' ? 'Rebuild' : 'Build maps'}
-                        </button>
+                    {failed?.folder === source.folder && (
+                        <p className="plugin-job-note is-error" role="alert">
+                            {failed.error}
+                        </p>
                     )}
                 </div>
             ))}
@@ -103,11 +169,23 @@ function GameMaps(props: {
     );
 }
 
+/** The pairing steps, shown up front: each address (IP or .local name) is paired on its own. */
+function NotPaired() {
+    return (
+        <p className="plugin-job-note is-error" role="status">
+            This screen isn&apos;t paired, so it can&apos;t build maps or change plugins. On the PC,
+            run <code>gameslate pair</code> and open the link it prints on this screen. Each address
+            is paired separately: this page is {window.location.host}.
+        </p>
+    );
+}
+
 function PluginBlock(props: {
     plugin: PluginView;
     job: JobStatus | null;
     api: PluginsApi;
     installError: string | null;
+    paired: boolean;
 }) {
     const { plugin, job, api, installError } = props;
     const { live, assets } = plugin.features;
@@ -118,7 +196,9 @@ function PluginBlock(props: {
         if (running) setOpen(true);
     }, [running]);
     const games = assets.on
-        ? plugin.games.filter(g => g.sources.length > 0 || job?.gameId === g.id)
+        ? plugin.games
+              .filter(g => g.sources.length > 0 || job?.gameId === g.id)
+              .sort((a, b) => a.title.localeCompare(b.title))
         : [];
     return (
         <details className="plugin-block" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
@@ -149,7 +229,7 @@ function PluginBlock(props: {
                     <p className="plugin-job-note">Takes effect the next time the game starts.</p>
                 )}
                 {games.map(game => (
-                    <GameMaps key={game.id} game={game} job={job} api={api} />
+                    <GameMaps key={game.id} game={game} job={job} paired={props.paired} api={api} />
                 ))}
                 {/* with the install record damaged, whether this is a preset is unknown */}
                 {installError ? null : plugin.installed ? (
@@ -179,6 +259,7 @@ export function PluginsSection(props: { api: PluginsApi }) {
             {!data && !error && <p className="plugin-job-note">Loading…</p>}
             {data?.plugins.length === 0 && <p className="plugin-job-note">No plugins installed.</p>}
             {data?.installError && <p className="plugin-job-note is-error">{data.installError}</p>}
+            {data && !data.paired && <NotPaired />}
             {data?.plugins.map(p => (
                 <PluginBlock
                     key={p.id}
@@ -186,6 +267,7 @@ export function PluginsSection(props: { api: PluginsApi }) {
                     job={data.job}
                     api={props.api}
                     installError={data.installError}
+                    paired={data.paired}
                 />
             ))}
             {data?.hidden.map(h => (

@@ -25,6 +25,7 @@ export interface PluginsApi {
     /** the last request's problem, shown to the player */
     error: string | null;
     setFeature: (pluginId: string, feature: PluginFeature, on: boolean) => Promise<void>;
+    /** throws the daemon's reason, for the row that was tapped */
     startJob: (gameId: string, folder: string) => Promise<void>;
     cancelJob: () => Promise<void>;
     /** what a URL holds, for the player to confirm; throws the daemon's reason */
@@ -48,6 +49,14 @@ async function readError(resp: Response): Promise<string> {
     return message || `HTTP ${resp.status}`;
 }
 
+/* with the token on every request, reads too: the list says whether this screen is paired */
+const tokenHeaders = (token: string): Record<string, string> =>
+    token ? { 'x-gameslate-token': token } : {};
+const listRequest = (token: string): RequestInit => ({
+    cache: 'no-store',
+    headers: tokenHeaders(token),
+});
+
 export function usePlugins(open: boolean, pairingToken: string): PluginsApi {
     const [data, setData] = useState<PluginsResponse | null>(null);
     /* a failed poll clears with the next good one; a failed action stays until the next action */
@@ -55,10 +64,10 @@ export function usePlugins(open: boolean, pairingToken: string): PluginsApi {
     const [actionError, setError] = useState<string | null>(null);
 
     const refresh = useCallback(async () => {
-        const resp = await fetch('/api/plugins', { cache: 'no-store' });
+        const resp = await fetch('/api/plugins', listRequest(pairingToken));
         if (!resp.ok) throw new Error(await readError(resp));
         setData(PluginsResponseSchema.parse(await resp.json()));
-    }, []);
+    }, [pairingToken]);
 
     const running = data?.job?.state === 'running';
     useEffect(() => {
@@ -80,8 +89,7 @@ export function usePlugins(open: boolean, pairingToken: string): PluginsApi {
     /* the response body; throws the daemon's reason, or the network's */
     const request = useCallback(
         async (url: string, body: object): Promise<unknown> => {
-            const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-            if (pairingToken) headers['x-gameslate-token'] = pairingToken;
+            const headers = { 'Content-Type': 'application/json', ...tokenHeaders(pairingToken) };
             try {
                 const resp = await fetch(url, {
                     method: 'POST',
@@ -119,7 +127,9 @@ export function usePlugins(open: boolean, pairingToken: string): PluginsApi {
         error: actionError ?? pollError,
         setFeature: (pluginId, feature, on) =>
             post('/api/plugins/feature', { pluginId, feature, on }),
-        startJob: (gameId, folder) => post('/api/jobs/start', { gameId, folder }),
+        startJob: async (gameId, folder) => {
+            await request('/api/jobs/start', { gameId, folder });
+        },
         cancelJob: () => post('/api/jobs/cancel', {}),
         preview: async url =>
             PreviewResponseSchema.parse(await request('/api/plugins/preview', { url })).preview,
