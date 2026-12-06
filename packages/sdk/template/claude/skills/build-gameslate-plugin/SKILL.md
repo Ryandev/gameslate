@@ -579,12 +579,12 @@ in order. Four `map.pins` flags each name a kind of pin, so set the one that fit
 the nearest: `exits` (`kind: 'exit'` pins), `collectiblesOrItems` (pins with a `collectedBy`, on
 the pin or from a pack `pinRules` entry), `objectives` (`kind: 'objective'` pins) and
 `pointsOfInterest` (`kind: 'poi'` pins with no `collectedBy`, such as vehicles, signposts and
-shops; required from sdk 0.3.29). Registry pins have no other "done" state. `npc`, `enemy`,
+shops; a pin with no `kind` counts as one, as the map draws it, unless its id starts `ref_`;
+required from sdk 0.3.29). Registry pins have no other "done" state. `npc`, `enemy`,
 `entry` and `note` pins have no pins flag. The other three, `autoHideCollected`, `customNotes`
 and `wayfinding`, are map features, not kinds of pin. The support check refuses
-`pointsOfInterest: false` when the built plugin's registry has a `kind: 'poi'` pin with no
-`collectedBy`; otherwise the flags are self-declared, because pins extracted on the player's PC
-never reach the built plugin. Until 0.3.29 there was no flag for plain points of interest, and
+`pointsOfInterest: false` when the built plugin's registry has such a pin; otherwise the
+flags are self-declared, because pins extracted on the player's PC never reach the built plugin. Until 0.3.29 there was no flag for plain points of interest, and
 Mario Party 3 filed them under `collectiblesOrItems` and Body Harvest under `objectives`
 (2026-12-06). The headings:
 

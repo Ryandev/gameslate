@@ -3,7 +3,7 @@ import { parseSupportYaml } from './game-support-yaml.js';
 import type { GameCapability } from './types.js';
 import type { GamePack } from './pack.js';
 import { pinRuleMatchesAt } from './pins.js';
-import type { GameManifest } from './registry.js';
+import { effectiveLandmarkKind, type GameManifest } from './registry.js';
 
 /*
  * Per-game README support specification: YAML frontmatter + required Markdown sections, validated
@@ -163,15 +163,16 @@ function checkPinsAgainstRegistry(
     for (const [locationId, location] of Object.entries(ctx.registryLocations)) {
         for (const layer of location.map?.layers ?? []) {
             for (const pin of layer.landmarks) {
-                if (pin.kind !== 'poi' || pin.collectedBy) continue;
-                if (rules.some(r => pinRuleMatchesAt(r, pin, locationId))) continue;
+                const kind = effectiveLandmarkKind(pin);
+                if (kind !== 'poi' || pin.collectedBy) continue;
+                if (rules.some(r => pinRuleMatchesAt(r, { ...pin, kind }, locationId))) continue;
                 plain.push(`"${pin.label}" (${pin.id}) in ${locationId}/${layer.id}`);
             }
         }
     }
     if (plain.length > 0) {
         problems.push(
-            `map.pins.pointsOfInterest is false but the registry has ${plain.length} kind 'poi' pin${plain.length === 1 ? '' : 's'} with no collectedBy (first: ${plain[0]})`,
+            `map.pins.pointsOfInterest is false but the registry has ${plain.length} poi pin${plain.length === 1 ? '' : 's'} (kind 'poi' or none) with no collectedBy (first: ${plain[0]})`,
         );
     }
 }

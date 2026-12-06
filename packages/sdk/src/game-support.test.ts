@@ -300,6 +300,16 @@ describe('game-support', () => {
                 () => problemsFor(false, locations(pin({ kind: 'objective' }))),
                 0,
             ],
+            [
+                'a kind-less pin and false',
+                () => problemsFor(false, locations(pin({ kind: undefined }))),
+                1,
+            ],
+            [
+                'a kind-less ref_ calibration pin and false',
+                () => problemsFor(false, locations(pin({ id: 'ref_a', kind: undefined }))),
+                0,
+            ],
             ['no registry and false', () => problemsFor(false, undefined), 0],
         ])('%s', (_name, check, count) => {
             const problems = check();

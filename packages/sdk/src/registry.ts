@@ -16,6 +16,13 @@ export const LandmarkKindSchema = z.enum([
 ]);
 export type LandmarkKind = z.infer<typeof LandmarkKindSchema>;
 
+/** A pin's kind with the registry default applied: a kind-less pin is a calibration point when
+ * its id starts `ref_`, otherwise a point of interest. The web app still spells this out inline
+ * (chat-chips, system-prompt, map-focus, reply-actions); this is the one to move them to. */
+export function effectiveLandmarkKind(pin: { id: string; kind?: LandmarkKind }): LandmarkKind {
+    return pin.kind ?? (pin.id.startsWith('ref_') ? 'calibration' : 'poi');
+}
+
 export const LandmarkSchema = z.object({
     id: z.string(),
     label: z.string(),
