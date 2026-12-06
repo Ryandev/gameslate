@@ -21,6 +21,7 @@ import {
     WAYPOINT_TAG_GLOBAL_RE,
     type ReplyAction,
 } from './llm.js';
+import { inShownCategory, type CategoryShown } from './pinVisibility.js';
 
 /*
  * An AI reply turned into what the map and chat show: the route it marks ([[TRAIL:…]], a focused pin,
@@ -45,6 +46,8 @@ export interface ReplyContext {
     offMapTarget?: boolean;
     /** Pin rules + AI facts; absent for games without a pack yet. */
     pack?: PackData;
+    /** whether pins of this category may be offered (`categoryOfferedFor`); a tapped pin always is */
+    categoryShown: CategoryShown;
 }
 
 export interface ReplyResult {
@@ -84,12 +87,7 @@ const NUDGE_KIND_SCORE: Record<string, number> = {
 };
 const NUDGE_DEFAULT_KIND_SCORE = 26;
 
-function addLandmarkTargets(
-    map: LocationMap,
-    ctx: ReplyContext,
-    state: GameState,
-    into: Targets,
-): void {
+function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameState, into: Targets) {
     const pinRules: readonly PinRule[] = ctx.pack?.catalogue.pinRules ?? [];
     for (const layer of map.layers) {
         for (const lm of layer.landmarks) {
@@ -97,6 +95,8 @@ function addLandmarkTargets(
             if (kind === 'calibration') continue;
             if (ctx.offMapTarget && kind !== 'exit' && kind !== 'entry') continue;
             if (isLandmarkHidden(lm, state, pinRules)) continue;
+            const tapped = lm.id === ctx.focusedLandmark?.id;
+            if (!tapped && !inShownCategory(lm, ctx.categoryShown)) continue;
             into.set(lm.id, {
                 id: lm.id,
                 label: lm.label,

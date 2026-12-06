@@ -11,7 +11,7 @@ import {
     variantShuffling,
 } from '@gameslate/sdk';
 import { getLandmarkDoneState, nextTier, shortenChipText } from './llm.js';
-import { inShownCategory } from './pinVisibility.js';
+import { inShownCategory, type CategoryShown } from './pinVisibility.js';
 
 /*
  * The 3-4 suggested questions above the chat composer, from the player's room, boss fight,
@@ -37,8 +37,8 @@ export interface ChipParams {
     chatCount: number;
     currentTier: 1 | 2 | 3;
     manualDoneForGame?: Set<string>;
-    /** whether the player shows this pin category (`categoryShownFor`): hidden ones stay unoffered */
-    categoryShown: (category: string) => boolean;
+    /** whether pins of this category may be offered (`categoryOfferedFor`) */
+    categoryShown: CategoryShown;
 }
 
 const MAX_CHIPS = 4;

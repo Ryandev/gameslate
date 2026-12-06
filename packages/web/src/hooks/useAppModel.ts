@@ -24,7 +24,7 @@ import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.
 import { buildContextualChatPrompts } from '../chat-chips.js';
 
 import { pickNudgeTarget } from '../nudge.js';
-import { categoryShownFor } from '../pinVisibility.js';
+import { categoryOfferedFor } from '../pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 
@@ -56,10 +56,10 @@ function useCore() {
     const pinRules = pack?.catalogue.pinRules ?? NO_PIN_RULES;
     const pinCategories = pack?.catalogue.pinCategories ?? NO_PIN_CATEGORIES;
     const { mapOptions } = prefs;
-    /* Chips and the nudge honour the map's category toggles, so a hidden spoiler is never offered. */
+    /* Chips, the nudge and the AI honour the map's category toggles: a hidden spoiler is never offered. */
     const categoryShown = useMemo(
-        () => categoryShownFor({ gameId, mapOptions, pinCategories }),
-        [gameId, mapOptions, pinCategories],
+        () => categoryOfferedFor({ gameId, mapOptions, pack }),
+        [gameId, mapOptions, pack],
     );
     const nav = usePanelNav(initialUrl.panels, pack);
     const { panels, setActivePanel } = nav;
@@ -154,6 +154,7 @@ function useChatAndNudge({
         serverLlm,
         pairingToken: prefs.pairingToken,
         onQuotaUpdate: quota => setServerLlm(prev => ({ ...prev, quota })),
+        categoryShown,
     };
     const complete = (req: CompletionRequest) => runCompletion(completionCtx, req);
 

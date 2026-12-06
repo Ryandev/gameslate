@@ -57,6 +57,17 @@ describe('pickNudgeTarget skips pins from a category the player does not show', 
     });
 });
 
+describe('pickNudgeTarget skips the pin of an active objective in a category the player does not show', () => {
+    it.each(PIN_CATEGORY_CASES)('$name: offered $offered', c => {
+        const goal = pin('goal', { requiresObjective: 'o1', ...c.category });
+        const target = pickNudgeTarget(oneLayerMap([goal]), [obj('o1')], {
+            ...progress(),
+            categoryShown: categoryShownForCase(c),
+        });
+        expect(target?.lm.id === 'goal').toBe(c.offered);
+    });
+});
+
 describe('nudge actions', () => {
     const target = { lm: pin('key', { requiresObjective: 'get_key' }), layerId: 'f1' };
     const ask: ReplyAction = { kind: 'followup', id: 'a', label: 'More?', prompt: 'more' };

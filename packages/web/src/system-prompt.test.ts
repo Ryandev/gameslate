@@ -7,7 +7,8 @@ import {
 } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
-import { packData } from './testing/fixtures.js';
+import { oneLayerMap, packData, pin } from './testing/fixtures.js';
+import { categoryShownForCase, PIN_CATEGORY_CASES } from './testing/pinCategoryCases.js';
 
 /* The AI prompt over a made-up pack and its registry data, shaped as the daemon serves them. */
 const base = packData({
@@ -55,7 +56,14 @@ const liveState = (prompt: string) =>
     };
 
 describe('system prompt live state', () => {
-    const base = { manifest, hintGraph: null, state, recentEvents: [], maxTier: 2 as const };
+    const base = {
+        manifest,
+        hintGraph: null,
+        state,
+        recentEvents: [],
+        maxTier: 2 as const,
+        categoryShown: () => true,
+    };
 
     /* Regression: counters were read only from v1 `stats` under Zelda names, so v2 packs (which
      * stream `counters`) showed the model no rupees, keys or wallet at all. */
@@ -98,7 +106,14 @@ describe('system prompt live state', () => {
 });
 
 describe('system prompt map pins', () => {
-    const base = { manifest, hintGraph: null, state, recentEvents: [], maxTier: 2 as const };
+    const base = {
+        manifest,
+        hintGraph: null,
+        state,
+        recentEvents: [],
+        maxTier: 2 as const,
+        categoryShown: () => true,
+    };
     const pin = {
         id: 'secret_86',
         label: 'Secret',
@@ -135,6 +150,7 @@ describe('system prompt style', () => {
             state,
             recentEvents: [],
             maxTier: 2,
+            categoryShown: () => true,
         });
         expect(prompt).toContain('Never read coordinates out to the player');
     });
@@ -148,6 +164,7 @@ describe('system prompt pin links', () => {
             state,
             recentEvents: [],
             maxTier: 2,
+            categoryShown: () => true,
             focusedLandmark: {
                 id: 'door_12',
                 label: 'Secret Door',
@@ -157,5 +174,23 @@ describe('system prompt pin links', () => {
         });
         expect(prompt).toContain('Its links: Opened by switch_40.');
         expect(prompt).toContain('follow its links to the pin that does it');
+    });
+});
+
+describe('system prompt pins skip a category the player does not show', () => {
+    it.each(PIN_CATEGORY_CASES)('$name: listed $offered', c => {
+        const cache = pin('supply_cache', { kind: 'poi', ...c.category });
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest: {
+                ...manifest,
+                locations: { town: { name: 'Town', map: oneLayerMap([cache]) } },
+            },
+            hintGraph: null,
+            state,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: categoryShownForCase(c),
+        });
+        expect(prompt.includes('"supply_cache"')).toBe(c.offered);
     });
 });

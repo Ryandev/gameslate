@@ -1,4 +1,4 @@
-import type { GameState, MapLandmark, PinRule } from '@gameslate/sdk';
+import type { GameState, MapLandmark, PackData, PinRule } from '@gameslate/sdk';
 import { getLandmarkDoneState, isLandmarkHidden } from './llm.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
@@ -19,21 +19,41 @@ export interface PinVisibilityContext {
     activeObjectiveIds: ReadonlySet<string>;
     isSpotlighted: (lm: MapLandmark) => boolean;
     /** whether the player shows this pin category (the pack's default until they choose) */
-    categoryShown: (category: string) => boolean;
+    categoryShown: CategoryShown;
 }
 
-/** Whether a pin category shows: the player's choice for this game, else the pack's default. */
+/** Whether the player shows pins of a category. */
+export type CategoryShown = (category: string) => boolean;
+
+/**
+ * Whether a pin category shows on the map: the player's choice for this game, else the pack's
+ * default. A category the pack doesn't declare shows: n64's Star Fox 64 and Wave Race 64 asset
+ * pins carry categories (`rings`, `Buoys`…) that the pack never lists.
+ */
 export function categoryShownFor(
     p: Pick<MapPanelProps, 'mapOptions' | 'gameId' | 'pinCategories'>,
-) {
+): CategoryShown {
     return (id: string): boolean =>
         p.mapOptions.pinCategories?.[`${p.gameId ?? ''}:${id}`] ??
         p.pinCategories.find(c => c.id === id)?.shownByDefault ??
         true;
 }
 
+/**
+ * Which categories chips, the nudge and the AI may offer pins from. Until the pack has loaded
+ * (or when it failed to), its defaults are unknown, and unknown isn't "shown": a spoiler
+ * category would leak, so no categorised pin is offered.
+ */
+export function categoryOfferedFor(
+    p: Pick<MapPanelProps, 'mapOptions' | 'gameId'> & { pack: PackData | undefined },
+): CategoryShown {
+    const { pack } = p;
+    if (!pack) return () => false;
+    return categoryShownFor({ ...p, pinCategories: pack.catalogue.pinCategories ?? [] });
+}
+
 /** Whether a pin's category is shown; a pin without a category always is. */
-export function inShownCategory(lm: MapLandmark, categoryShown: (category: string) => boolean) {
+export function inShownCategory(lm: MapLandmark, categoryShown: CategoryShown): boolean {
     return lm.category === undefined || categoryShown(lm.category);
 }
 

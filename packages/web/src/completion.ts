@@ -17,6 +17,7 @@ import type { ChatOptions } from './appConfig.js';
 import type { ChatTurn, LlmSettings, ReplyAction } from './llm.js';
 import { stripTrailTagForDisplay } from './llm.js';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
+import type { CategoryShown } from './pinVisibility.js';
 import { resolveTrailFromReplyOrQuery } from './reply-actions.js';
 import {
     formatQuotaWait,
@@ -44,6 +45,8 @@ export interface CompletionContext {
     serverLlm: ServerLlmStatus;
     pairingToken: string;
     onQuotaUpdate: (quota: ServerLlmQuota) => void;
+    /** whether pins of this category may be offered (`categoryOfferedFor`) */
+    categoryShown: CategoryShown;
 }
 
 export interface CompletionRequest {
@@ -114,6 +117,7 @@ function resolveReply(ctx: CompletionContext, req: CompletionRequest, replyText:
         customPinsForGame: ctx.customPinsForGame,
         multiWayfind: req.multiWayfind,
         offMapTarget: req.offMapTarget,
+        categoryShown: ctx.categoryShown,
     });
 }
 
@@ -209,6 +213,7 @@ async function liveReply(
         focusedLandmark: req.focusedLandmark,
         manualDoneForGame: ctx.manualDoneForGame,
         customPinsForGame: ctx.customPinsForGame,
+        categoryShown: ctx.categoryShown,
     });
     let raw: string;
     try {

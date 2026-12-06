@@ -21,6 +21,7 @@ function ctx(over: Partial<CompletionContext> = {}): CompletionContext {
         serverLlm: { available: false },
         pairingToken: '',
         onQuotaUpdate: vi.fn(),
+        categoryShown: () => true,
         ...over,
     };
 }

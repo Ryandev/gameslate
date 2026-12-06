@@ -15,6 +15,7 @@ import {
     type SessionEvent,
 } from '@gameslate/sdk';
 import { getLandmarkDoneState, isLandmarkHidden, makePinKey } from './llm.js';
+import { inShownCategory, type CategoryShown } from './pinVisibility.js';
 
 /*
  * The system prompt for the AI companion: spoiler and hint-style rules, then the player's live
@@ -36,6 +37,8 @@ export interface SystemPromptParams {
     pack?: PackData;
     /** the pack's facts about the live state, computed by the daemon */
     progressFacts?: readonly string[];
+    /** whether pins of this category may be listed (`categoryOfferedFor`): a hidden spoiler isn't */
+    categoryShown: CategoryShown;
 }
 
 type LocationMap = NonNullable<GameManifest['locations'][string]['map']>;
@@ -86,7 +89,8 @@ function promptLandmark(lm: MapLandmark, kind: string, floor: string): PromptLan
     };
 }
 
-/* Pins worth routing to: not calibration or enemies, for an active objective, not done or hidden.
+/* Pins worth routing to: not calibration or enemies, for an active objective, not done or hidden,
+ * not in a category the player hides.
  * Live NPCs are added once per label. */
 function mapLandmarksFor(
     p: SystemPromptParams,
@@ -104,6 +108,7 @@ function mapLandmarksFor(
                 if (lm.requiresObjective && !activeObjSet.has(lm.requiresObjective)) continue;
                 if (getLandmarkDoneState(lm, state, manualDoneForGame, pinRules).done) continue;
                 if (isLandmarkHidden(lm, state, pinRules)) continue;
+                if (!inShownCategory(lm, p.categoryShown)) continue;
                 mapLandmarks.push(promptLandmark(lm, kind, layer.name));
             }
         }

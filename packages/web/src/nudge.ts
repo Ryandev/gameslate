@@ -14,7 +14,7 @@ import { pinMatchesEntry } from './widgets/pins.js';
 import type { ReplyAction } from './llm.js';
 import type { NudgeCardState } from './map-types.js';
 import { getLandmarkDoneState } from './llm.js';
-import { inShownCategory } from './pinVisibility.js';
+import { inShownCategory, type CategoryShown } from './pinVisibility.js';
 
 export type LocationMap = LocationMapConfig;
 export type ActiveObjective = ReturnType<typeof getActiveObjectivesForDifficulty>[number];
@@ -49,8 +49,8 @@ export interface PinProgress {
     shuffled: boolean;
     manualDone: Set<string>;
     pinRules: readonly PinRule[];
-    /** whether the player shows this pin category (`categoryShownFor`): never nudge to a hidden one */
-    categoryShown: (category: string) => boolean;
+    /** whether pins of this category may be offered (`categoryOfferedFor`): never nudge to a hidden one */
+    categoryShown: CategoryShown;
 }
 
 export function pickNudgeTarget(

@@ -2,6 +2,7 @@ import type { GameManifest, MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { resolveTrailFromReplyOrQuery, type ReplyResult } from './reply-actions.js';
 import { oneLayerMap, pin, pos, state } from './testing/fixtures.js';
+import { categoryShownForCase, PIN_CATEGORY_CASES } from './testing/pinCategoryCases.js';
 
 /* A made-up game: the player is in a palace with two exits, a fountain and a guard. */
 function manifest(landmarks: MapLandmark[]): GameManifest {
@@ -26,6 +27,7 @@ const palacePins = [
     pin('guard', { label: 'Guard', kind: 'npc', world: [20, 0, 260] }),
 ];
 const atPalace = state({ position: pos(0, 0, 220) });
+const showAll = () => true;
 
 const waypointTargets = (r: ReplyResult) =>
     r.actions.flatMap(a => (a.kind === 'waypoint' ? [a.targetName] : []));
@@ -44,6 +46,7 @@ describe('resolveTrailFromReplyOrQuery', () => {
             manifest: manifest([...palacePins, witch]),
             state: atPalace,
             maxTier: 2,
+            categoryShown: showAll,
         });
         expect(r.cleanText).toBe('The witch here needs medicine from the potion shop.');
         expect(waypointTargets(r)).toContain('Witch');
@@ -62,6 +65,7 @@ describe('resolveTrailFromReplyOrQuery', () => {
             manifest: manifest(palacePins),
             state: atPalace,
             maxTier: 1,
+            categoryShown: showAll,
             multiWayfind: true,
         });
         const targets = waypointTargets(r);
@@ -81,6 +85,7 @@ describe('resolveTrailFromReplyOrQuery', () => {
                 npcs: [{ id: 'live_npc_seed', label: 'Seed Seller', x: 540, y: -40, z: 120 }],
             },
             maxTier: 1,
+            categoryShown: showAll,
         });
         expect(waypointTargets(r)).toContain('Seed Seller');
     });
@@ -93,6 +98,7 @@ describe('resolveTrailFromReplyOrQuery', () => {
             manifest: manifest([...palacePins, spider]),
             state: atPalace,
             maxTier: 2 as const,
+            categoryShown: showAll,
         };
         const everyTarget = (r: ReplyResult) => [
             ...(r.trail?.waypoints ?? []).map(w => w.label),
@@ -102,5 +108,56 @@ describe('resolveTrailFromReplyOrQuery', () => {
         const offMap = resolveTrailFromReplyOrQuery({ ...ctx, offMapTarget: true });
         expect(everyTarget(offMap)).not.toContain('Golden Spider');
         expect(everyTarget(offMap)).toContain('Exit to Southern Swamp');
+    });
+});
+
+describe('reply waypoints skip pins from a category the player does not show', () => {
+    const cache = (c: (typeof PIN_CATEGORY_CASES)[number]) =>
+        pin('cache', {
+            label: 'Supply Cache',
+            kind: 'objective',
+            world: [200, 0, -200],
+            ...c.category,
+        });
+
+    it.each(PIN_CATEGORY_CASES)('Map Nudge, $name: offered $offered', c => {
+        const r = resolveTrailFromReplyOrQuery({
+            replyText: 'Look around this room.',
+            userQuery: 'Give me a directional nudge',
+            manifest: manifest([...palacePins, cache(c)]),
+            state: atPalace,
+            maxTier: 1,
+            multiWayfind: true,
+            categoryShown: categoryShownForCase(c),
+        });
+        expect(waypointTargets(r).includes('Supply Cache')).toBe(c.offered);
+    });
+
+    it.each(PIN_CATEGORY_CASES)('chat reply naming it, $name: offered $offered', c => {
+        const r = resolveTrailFromReplyOrQuery({
+            replyText:
+                'The Supply Cache is ahead.\n[[WAYPOINT:cache|Set waypoint to Supply Cache]]',
+            userQuery: 'Where is the Supply Cache?',
+            manifest: manifest([...palacePins, cache(c)]),
+            state: atPalace,
+            maxTier: 2,
+            categoryShown: categoryShownForCase(c),
+        });
+        const routed = [...(r.trail?.waypoints ?? []).map(w => w.label), ...waypointTargets(r)];
+        expect(routed.includes('Supply Cache')).toBe(c.offered);
+    });
+
+    it('still routes to a hidden-category pin the player tapped', () => {
+        const hidden = PIN_CATEGORY_CASES[0];
+        const r = resolveTrailFromReplyOrQuery({
+            replyText: 'It is ahead. [[TRAIL:cache|Route to Supply Cache]]',
+            userQuery: 'How do I reach this?',
+            manifest: manifest([...palacePins, cache(hidden)]),
+            state: atPalace,
+            maxTier: 2,
+            focusedLandmark: cache(hidden),
+            categoryShown: categoryShownForCase(hidden),
+        });
+        expect(r.trail?.waypoints.map(w => w.label)).toContain('Supply Cache');
     });
 });
