@@ -756,6 +756,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   its byte (6 bits in BK's setup files), so refuse larger values. offsetof can't pin a
   bitfield: confirm it by disassembling the accessor (`llvm-objdump -d`) and place it relative
   to a pinned neighbouring field (BK, 2026-12-05).
+- **One save, two bit orders; and a C shift past 31 wraps.** Banjo-Kazooie's jiggies sit at
+  byte `(id - 1) / 8`, bit `id & 7`, but its progress bits at byte `index / 8`, bit `index & 7`:
+  take each array's indexing from its own accessor, and test a bit that only the right one
+  passes. Multi-bit fields in a bit array (`getNBits`) can straddle bytes: test one that does.
+  And `1 << (marker->id + 6)` for a Jinjo is a shift by 96..100, which MIPS `sllv` takes mod 32
+  (C calls it undefined): read the compiled shift with `objdump -dr` before mapping a value to a
+  bit (BK, 2026-12-06).
 - **Exit pins: read the spawn function first.** Some exits never place the player (BK's 0x65),
   some use hard-coded positions (0x80 and up): neither gets a pin. Keep duplicate exit nodes
   with unique ids (a `Map` keeps the last, not the one the game uses). Many exits drop the
