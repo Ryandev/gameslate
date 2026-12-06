@@ -1082,9 +1082,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   holds at most 100 layers. Skip translucent layers (decals and shadows blend over the ground:
   BoB's shadow discs, intensity 0 with soft alpha, came out as opaque black squares), carry
   uniform scales (`GEO_SCALE`) down to the vertices and refuse a moved list rather than drop it,
-  and give a texture with nothing opaque no colour. Levels built from objects get only a fallback
-  colour until their models are run too. Render before and after to the scratchpad and look
-  (SM64, 2026-12-06).
+  and give a texture with nothing opaque no colour. Scenery a level places as static objects is
+  part of the look: run each one's model where it spawns, turned by its angles (SM64's
+  `bhvStaticObject`: the castle's tower, most of Rainbow Ride and the Bowser stages showed the
+  fallback grey until it was), and leave out billboards (sprites turned to the camera have no
+  footprint). Find a large drawn triangle's floor by more than its centre: SM64's castle roof is
+  two triangles whose centres lie under the tower. When a floor looks wrong, first read its fill:
+  the fallback's shades mean no colour was found, anything else a colour found and shaded. Render
+  before and after to the scratchpad and look (SM64, 2026-12-06).
 - **Game text is read from the ROM, never committed.** Act, objective and menu names live in the
   ROM: read them on the player's PC from the game's own table and charset (SM64's
   `seg2_act_name_table`), number them in committed code ("Star 4"), use made-up names in tests,
