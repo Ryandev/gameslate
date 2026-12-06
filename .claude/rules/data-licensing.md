@@ -42,6 +42,10 @@ GameSlate is public, so data goes in three tiers:
   fact like a memory offset or flag number: commit it, with a test gated on the ROM that checks the
   copy. Gameplay values from the same tables (start cash, payouts, prices) are local tier: read them
   on the player's PC or leave them out.
+- **Decided (the maintainer, 2026-12-06): game rules stated as text may be committed.** A carry
+  limit, a health maximum or a cap a code doubles (Banjo-Kazooie's eggs 100/200, feathers 50/100)
+  is a rule the player reads off the screen, not a copied asset. Copied assets (graphics, models,
+  audio, text dumps) and the gameplay tables above stay local.
 - Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
   down the engine. (The separate `gameslate-registry` repo was retired on 2026-12-05.)
 

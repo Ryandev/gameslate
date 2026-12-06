@@ -70,6 +70,9 @@ BizHawk error dialogs left open from a test run were taken for a broken game.
   edit it back by hand. To put a file in step with your commit, do it in your temporary worktree.
   Why: on 2026-12-05 the Castlevania agent restored `tools/registry-specs.test.ts` after its commit
   and erased the SSSV agent's edit to it.
+- Stop a process by the PID its own script recorded, never by pattern (`pkill -f`): agents
+  run the same commands in their worktrees. Why: on 2026-12-06 a `pkill -f "vitest.*gameslate/"`
+  meant for one check could have killed every agent's test run.
 - While a long emulator run is going (a TAS replay through WSL's Windows interop), don't run heavy
   work beside it (`yarn check`, builds, a second emulator): the interop call timed out under
   load and the run was lost at Meteo.
