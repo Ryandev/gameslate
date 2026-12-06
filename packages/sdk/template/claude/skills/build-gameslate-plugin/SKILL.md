@@ -1578,3 +1578,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   a `hiddenWhen` reads unknown and the pin shows. Build an expected bitset in a test from a list
   of bits, not from `toString(2)`: that string puts the highest bit first, and a README
   misnumbered two bits this way (gameslate-n64, 2026-12-06).
+- **Find when a save bit is written before you document a "saved at stage end" gap.** Kirby 64's
+  README said a shard showed only once the stage saved on exit; the pickup routine calls the save
+  helper (`func_800B9CB4`) at once, so the bits are live mid-visit. When the decomp leaves the
+  helper as asm, disassemble it from the ROM (`llvm-objcopy-18 -I binary -O elf32-tradbigmips` on
+  the slice, then `llvm-objdump-18 -d --adjust-vma=<vram>`), find its callers by searching the ROM
+  for its `jal` word (`0x0C000000 | (addr & 0x0FFFFFFF) >> 2`, word-aligned), and watch the bytes
+  change mid-stage across a TAS replay's snapshots. The routine is the publisher's code: keep the
+  listing in your scratchpad, never in a repo or worktree, and take from it only addresses, offsets
+  and bit numbering, as from an unlicensed decomp (data-licensing.md). A spawn's save index can name the bit as well
+  as the stage (Kirby's `saveToEeprom` is stage ordinal × 3 + bit): census it on the ROM so a pin
+  never guesses a bit (gameslate-n64, 2026-12-06).
