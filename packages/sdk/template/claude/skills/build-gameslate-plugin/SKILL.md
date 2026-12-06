@@ -848,8 +848,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   beside the name, and otherwise name it by id ("map 0x38") while the live read supplies context.
   Uncited player knowledge isn't a source: 33 of 44 names in DK64's first pass didn't survive
   this. Slug unnamed places by id alone (`map-0c`), so a later name or ruling never changes a
-  slug; and a decomp's `.data` tables copied from the ROM (DK64's map → world table) are the
-  publisher's data, read live, not committed (DK64 review, 2026-12-05).
+  slug; and a decomp's `.data` tables copied from the ROM: those that only map ids (DK64's map → world,
+  Conker's scene → task) may be committed with a ROM-gated test, but gameplay values (start cash,
+  prices) are read live, not committed (`data-licensing.md`, decided 2026-12-06).
 - **A counter declared only for `describeState` also reaches the AI.** Shared code puts every
   declared counter the state carries into LIVE_STATE (`readableCountersFor`): DK64's world counter
   told the model the main menu was "a shop". Send such a counter only where its value means
@@ -963,6 +964,80 @@ the plugin repos) in the same change as the fix. The next game should not have t
   fact behind one is missing: a Doom secret with no pin to place it by dropped its "where"
   sentence, so a two-sentence card showed how it opens. A sentence ends at `.`, `?` or `!`
   before a space.
+- **A collected state that lasts one visit lives in the spawn list, not the save.** SM64 keeps
+  no save bit for a red coin or a secret: collecting one deactivates it, and the unload marks
+  its macro list entry in RAM (`RESPAWN_INFO_DONT_RESPAWN` in the params word's high byte) until
+  the area reloads. Read it through the game's pointer to the *current* area's list (check the
+  area's own index against the one the reader reports, else untracked), name the flag by room
+  and position (the same point in another area is another coin), test the whole byte, not a
+  bit of it, and tie the preset ids the reader keeps to the extractor's behaviours in a ROM
+  test. Leave a pin with no such record uncollected and say so (gameslate-n64, 2026-12-06).
+- **Save bits that run across maps need a game-wide index.** DK64 numbers a coloured banana's
+  bit as 0x320 plus every counted model of the worlds before its own, of the maps before its own
+  in that world and of its setup before it (a lobby counts as DK Isles); balloons count from
+  0x26B across every map's actor list. Read every map's setup once per extractor, pass the index
+  in (a hand-made ROM test passes an empty one), and census it on the ROM: the bits must run
+  unbroken up to the game's own total (`gModelCountTotal`, 1700). It costs: the sandbox build
+  went from 13 s to 60 s, one index per builder thread (gameslate-n64, 2026-12-06).
+- **Bits a game reads as words aren't byte-addressed flags.** DK64's model bits go through
+  `eepromReadBitfield` as big-endian u32s, so bit *n* is byte `(n >> 5) * 4 + 3 - ((n & 31) >> 3)`
+  of the slot, while its file flags are byte `n >> 3`. Give each its own helper and test a bit in
+  each byte of a word.
+- **Find a packed segment's data member, then prove the split.** DK64's global segment is two
+  gzip members back to back (code, then data); take the one gzip magic inside it as the second
+  member and refuse it unless the two trailers' ISIZEs add up to bss − vram. The data then sits at
+  vram + the code's size, and the code never needs inflating.
+- **A save item as a mission step is its slot bit, not `has`.** Off a file the inventory is `[]`,
+  so `{ has }` reads "to do" where the truth is unknown; a `{ bit }` on the streamed slot is
+  unknown until a file is loaded. And a pin helper must spread its spec into the landmark: a
+  `category: spec.category` fails the pin-categories scan, which accepts only a literal or
+  `PIN_CATEGORIES.<key>`.
+- **Colour floors from the game's own textures, not shades of one hue.** Walk the area's geo
+  layout for the display lists it draws in place, run them (vertices, triangles, the texture
+  and light state), give each texture its alpha-weighted mean colour, and draw each up-facing
+  drawn triangle over the collision floor it lies on (within a few dozen units: decals sit just
+  above). Keep the height bands (drawn low to high, darker below), let a hazard (lava, water,
+  gas) override a texture, and merge colours into a small palette by covered area: a drawing
+  holds at most 100 layers. Skip translucent layers (decals and shadows blend over the ground:
+  BoB's shadow discs, intensity 0 with soft alpha, came out as opaque black squares), carry
+  uniform scales (`GEO_SCALE`) down to the vertices and refuse a moved list rather than drop it,
+  and give a texture with nothing opaque no colour. Levels built from objects get only a fallback
+  colour until their models are run too. Render before and after to the scratchpad and look
+  (SM64, 2026-12-06).
+- **Game text is read from the ROM, never committed.** Act, objective and menu names live in the
+  ROM: read them on the player's PC from the game's own table and charset (SM64's
+  `seg2_act_name_table`), number them in committed code ("Star 4"), use made-up names in tests,
+  and let a ROM test check counts only (the maintainer's call, 2026-12-06).
+- **Read the spawner's test, not just its mask.** SM64's plain `OBJECT` writes acts 0x1F, which
+  `level_cmd_place_object` treats as "every act" (`|| acts == 0x1F`), so a plain bit test hid
+  act-6 objects. Mirror the game's masks on parameters too (`& 0x1F` on SM64's star index).
+- **Rebuild a scene graph's nesting as the engine does.** An opened node's children hang under the
+  last node made at that depth (a stack per depth, like SM64's `gCurGraphNodeList`), not under the
+  last command read, and an unbalanced close throws.
+- **A chapter or scene menu is not one file's progress.** Conker's Chapters menu lists the best
+  save the EEPROM scan found, and outside a slot the task bits belong to the chosen scene: gate
+  progress on the save slot in use (gameslate-n64, 2026-12-06).
+- **An array behind a pointer that moves:** read the pointer on each side of the bytes and read
+  again if it moved (Conker's `script_reallocTaskDoneBits`).
+- **Show the HUD's number, not the stored counter.** Read the HUD's draw function: Conker's cash is
+  scaled during the lava race and offset in cutscenes, and the "Heist" gap a README named was
+  really the race.
+- **Save bits that count across maps need a game-wide index.** DK64's coloured bananas and coins
+  take one bit each in a run that counts every map before this one, so the extractor reads every
+  map's setup once per builder (a build went from 13 s to 60 s). Pin the run against the game's
+  own total (`gModelCountTotal`) in a ROM test.
+- **Bits a game reads as big-endian words are not byte-addressed flags.** DK64's
+  `eepromReadBitfield` takes bit n lowest-first inside a big-endian u32: build the test buffer the
+  way that function reads it, cite the line, and don't test the formula against itself.
+- **Find a packed segment's data member by its one gzip magic, then prove the split** with the
+  members' ISIZE sum against the segment's size (DK64's global data).
+- **A save item as a mission step is its slot bit, not `has`.** Off a file the inventory is `[]`,
+  so `has` reads "not done"; a `{ bit }` on the streamed slot reads unknown.
+- **A pin helper spreads its spec** (`...spec`), never `category: spec.category` by hand, or the
+  pin-categories scan can't see the category (gameslate-n64, 2026-12-06).
+- **A ROM table's length comes from its declared size,** not the gap to the next symbol; check the
+  gap is rows × stride exactly. And give hubs one meaning everywhere: DK64's lobbies are DK Isles
+  for the save grid, so the chips must say so too.
 - **An "exit" node may be where the player arrives, not what sends them on.** Banjo-Kazooie's
   numbered entrance markers are arrival spots; the ways out are separate trigger boxes whose
   destination comes from the warp function table the box's id selects. Read the code that fires
