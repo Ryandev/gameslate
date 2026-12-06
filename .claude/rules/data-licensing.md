@@ -34,6 +34,11 @@ GameSlate is public, so data goes in three tiers:
   extractor on the player's PC, never committed (the maintainer's call, 2026-12-05). Tests that need
   them are gated on the input's env var; the rest use hand-made fixtures. A new kind of data whose
   tier is unclear stays git-ignored until the maintainer rules on it.
+- **Decided (the maintainer, 2026-12-06): ids commit, values don't.** A ROM table that only says
+  which bit, map or slot means what (Conker's scene → task id and level, DK64's map → world) is a
+  fact like a memory offset or flag number: commit it, with a test gated on the ROM that checks the
+  copy. Gameplay values from the same tables (start cash, payouts, prices) are local tier: read them
+  on the player's PC or leave them out.
 - Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
   down the engine. (The separate `gameslate-registry` repo was retired on 2026-12-05.)
 
