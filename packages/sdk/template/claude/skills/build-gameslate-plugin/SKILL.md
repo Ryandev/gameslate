@@ -51,6 +51,10 @@ Each manifest game has:
 - optional `inputs[]`, only for asset extractors: a `label`, the `folders` under `~` where the
   player's files usually are, and `subfolders` whose files count too, such as a port's `mods/`.
   Hidden folders are refused except under `~/.var/app`, `~/.local/share` and `~/.steam`.
+  Every game your assets module extracts needs them: the app offers Build only for a game with
+  input folders. Super Mario 64, Diddy Kong Racing, Banjo-Kazooie, Conker and Donkey Kong 64 had
+  extractors but no inputs, so players couldn't build their maps (2026-12-06). A manifest test
+  that walks `assets.extractors` catches it (gameslate-n64's `plugin/manifest.test.ts`).
 
 The build fills in the code files' hashes. Never edit those by hand.
 
