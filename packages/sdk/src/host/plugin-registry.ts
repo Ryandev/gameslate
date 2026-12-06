@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { z } from 'zod';
 import type { GamePack } from '../pack.js';
-import { undeclaredPinCategories } from '../pin-categories.js';
+import { declaredPinCategories, undeclaredPinCategories } from '../pin-categories.js';
 import type { PluginManifest } from '../plugin-manifest.js';
 import { GameManifestSchema, HintGraphSchema, type GameManifest } from '../registry.js';
 
@@ -146,7 +146,7 @@ export function registryPinCategoryProblems(
         const file = path.join(dir, REGISTRY_DIR, 'games', gameId, 'manifest.json');
         const manifest = readJson(file, GameManifestSchema);
         if (typeof manifest === 'string') throw new Error(`${file}: ${manifest}`);
-        const pack = packs.find(p => p.id === gameId);
-        return undeclaredPinCategories(gameId, manifest.locations, pack?.catalogue.pinCategories);
+        const declared = declaredPinCategories(packs, gameId);
+        return undeclaredPinCategories(gameId, manifest.locations, declared);
     });
 }

@@ -1,4 +1,5 @@
 import type { PinCategory } from './catalogue.js';
+import type { GamePack } from './pack.js';
 import type { GameManifest } from './registry.js';
 
 /*
@@ -9,16 +10,28 @@ import type { GameManifest } from './registry.js';
  * them (`extract-assets` exits 1).
  */
 
+/** The pin categories a game declares: its pack's (a pack without `pinCategories` declares
+ * none), or 'no pack' when no loaded pack is for the game. */
+export type DeclaredPinCategories = readonly PinCategory[] | 'no pack';
+
+export function declaredPinCategories(
+    packs: readonly Pick<GamePack, 'id' | 'catalogue'>[],
+    gameId: string,
+): DeclaredPinCategories {
+    const pack = packs.find(p => p.id === gameId);
+    return pack ? (pack.catalogue.pinCategories ?? []) : 'no pack';
+}
+
 /**
- * One line per category that `locations`' pins name and the game's `catalogue.pinCategories`
- * (absent when the pack declares none) doesn't, naming the game, how many pins and the first.
+ * One line per category that `locations`' pins name and the game doesn't declare, naming the
+ * game, how many pins and the first.
  */
 export function undeclaredPinCategories(
     gameId: string,
     locations: GameManifest['locations'],
-    pinCategories: readonly Pick<PinCategory, 'id'>[] | undefined,
+    declared: DeclaredPinCategories,
 ): string[] {
-    const known = new Set(pinCategories?.map(c => c.id));
+    const known = new Set(declared === 'no pack' ? [] : declared.map(c => c.id));
     const found = new Map<string, { count: number; first: string }>();
     for (const [locationId, location] of Object.entries(locations)) {
         for (const layer of location.map?.layers ?? []) {
@@ -34,8 +47,12 @@ export function undeclaredPinCategories(
             }
         }
     }
+    const why =
+        declared === 'no pack'
+            ? 'but no loaded pack is for this game to declare it'
+            : "which the pack's catalogue.pinCategories doesn't declare";
     return [...found].map(
         ([category, { count, first }]) =>
-            `${gameId}: ${count} pin${count === 1 ? '' : 's'} in category "${category}", which the pack's catalogue.pinCategories doesn't declare, so the player can't hide them (first: ${first})`,
+            `${gameId}: ${count} pin${count === 1 ? '' : 's'} in category "${category}", ${why}, so the player can't hide them (first: ${first})`,
     );
 }

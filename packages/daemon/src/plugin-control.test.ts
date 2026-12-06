@@ -2,11 +2,15 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { PluginManifestSchema, PluginsResponseSchema } from '@gameslate/sdk';
+import {
+    PluginManifestSchema,
+    PluginsResponseSchema,
+    type DeclaredPinCategories,
+} from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { folderInputs, PluginControl, registryInputsFor } from './plugin-control.js';
+import { assetJobFor, folderInputs, PluginControl, registryInputsFor } from './plugin-control.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginSettings } from './plugin-settings.js';
 
@@ -31,6 +35,8 @@ const source = (gameId: string): GamePlugin => ({
 
 const SOURCE = { id: 'source', url: 'https://example.com/source.tgz', sha256: 'b'.repeat(64) };
 
+const PIN_CATEGORIES = [{ id: 'keys', label: 'Keys', shownByDefault: true }];
+
 function loaded(downloads: unknown[] = []): LoadedPlugins {
     const manifest = PluginManifestSchema.parse({
         id: 'demo',
@@ -54,7 +60,7 @@ function loaded(downloads: unknown[] = []): LoadedPlugins {
         packs: [],
         sources: [source('g')],
         assets: new Map([
-            ['g', { pluginId: 'demo', code: '', wasm: [], pinCategories: undefined }],
+            ['g', { pluginId: 'demo', code: '', wasm: [], pinCategories: PIN_CATEGORIES }],
         ]),
         registry: new Map([['g', '/plugins/demo/registry']]),
         hidden: [],
@@ -324,7 +330,9 @@ describe('PluginControl pin categories', () => {
             upToDate: 0,
             failed: 0,
             cancelled: false,
-            undeclaredPinCategories: ['g: 1 pin in category "x"'],
+            undeclaredPinCategories: [
+                { from: 'current' as const, line: 'g: 1 pin in category "x"' },
+            ],
         };
         const c = control({ result, log: line => lines.push(line) });
         expect(await finishedJob(c)).toMatchObject({ state: 'done' });
@@ -336,7 +344,7 @@ describe('PluginControl pin categories', () => {
 describe('PluginControl jobs with downloads', () => {
     function withDownloads(fileFor: (d: { id: string }) => Promise<string>) {
         fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
-        const jobs: Array<{ namedInputs: unknown }> = [];
+        const jobs: Array<{ namedInputs: unknown; pinCategories: unknown }> = [];
         const fetched: string[] = [];
         const c = new PluginControl({
             loaded: loaded([SOURCE]),
@@ -354,7 +362,7 @@ describe('PluginControl jobs with downloads', () => {
             onAssetsUpdated: () => {},
             log: () => {},
             startAssetJob: (_entry, job) => {
-                jobs.push({ namedInputs: job.namedInputs });
+                jobs.push({ namedInputs: job.namedInputs, pinCategories: job.pinCategories });
                 return {
                     done: Promise.resolve({
                         built: 1,
@@ -387,6 +395,7 @@ describe('PluginControl jobs with downloads', () => {
                     },
                     { path: '/cache/bbbb', name: 'downloads/source' },
                 ],
+                pinCategories: PIN_CATEGORIES,
             },
         ]);
         expect(c.currentJob()).toMatchObject({ state: 'done' });
@@ -434,5 +443,54 @@ describe('folderInputs', () => {
             path.join('mods', 'hd.o2r'),
             'oot.o2r',
         ]);
+    });
+});
+
+describe('assetJobFor', () => {
+    const assets = (pinCategories: DeclaredPinCategories) => ({
+        pluginId: 'demo',
+        code: 'code',
+        wasm: [],
+        pinCategories,
+    });
+    const job = (pinCategories: DeclaredPinCategories, registry = new Map<string, string>()) =>
+        assetJobFor({
+            coreVersion: '2.0.0',
+            gameId: 'g',
+            assets: assets(pinCategories),
+            registry,
+            from: { inputs: ['/in/a.wad'], inputRoot: '/in', pick: 'folder' },
+            downloaded: [{ path: '/cache/x', name: 'downloads/x' }],
+            outDir: '/out/g',
+        });
+
+    it.each<[string, DeclaredPinCategories]>([
+        ["the pack's categories", PIN_CATEGORIES],
+        ['a pack declaring none', []],
+        ['no pack', 'no pack'],
+    ])('hands the job %s', (_, declared) => {
+        expect(job(declared).pinCategories).toEqual(declared);
+    });
+
+    it('names the registry manifest before the downloads', () => {
+        expect(job([], new Map([['g', '/plugins/demo/registry']]))).toEqual({
+            coreVersion: '2.0.0',
+            pluginId: 'demo',
+            gameId: 'g',
+            code: 'code',
+            wasm: [],
+            pinCategories: [],
+            inputs: ['/in/a.wad'],
+            inputRoot: '/in',
+            pick: 'folder',
+            namedInputs: [
+                {
+                    path: '/plugins/demo/registry/games/g/manifest.json',
+                    name: 'registry/manifest.json',
+                },
+                { path: '/cache/x', name: 'downloads/x' },
+            ],
+            outDir: '/out/g',
+        });
     });
 });

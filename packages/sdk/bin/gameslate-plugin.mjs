@@ -15,7 +15,7 @@ import { initPlugin } from '../build/init-plugin.mjs';
  *     Checks a built plugin exactly as the core does before running it: manifest, contract,
  *     hashes, then its live and asset code loaded in the core's own sandbox. Then the author's
  *     own checks, which the core doesn't refuse a plugin over: registry pins in a category their
- *     pack doesn't declare.
+ *     pack doesn't declare (src/host/validate.ts).
  * gameslate-plugin verify <verify.json>
  *     Runs the game to a known moment (RetroArch on a save state) and checks what a local
  *     GameSlate daemon reports, and the emulator's own memory reads, against the file.
@@ -50,32 +50,6 @@ const USAGE = [
     '       gameslate-plugin names <map or symbol file> …   does the decomp name the game? (triage)',
 ].join('\n');
 
-async function validate(builtDir) {
-    const { inspectPlugin, loadQuickJs, readPluginManifest, registryPinCategoryProblems } =
-        await import('../lib/host/index.js');
-    const read = readPluginManifest(builtDir);
-    if ('problem' in read) return [read.problem];
-    const { manifest } = read;
-    const coreVersion = values['core-version'] ?? manifest.testedWith[0] ?? '0.0.0';
-    const result = inspectPlugin(await loadQuickJs(), builtDir, manifest, {
-        coreVersion,
-        log: line => console.error(line),
-    });
-    if (typeof result === 'string') return [result];
-    const { live, assets, registryGames, warnings } = result;
-    const pinProblems = registryPinCategoryProblems(builtDir, registryGames, live.packs);
-    if (pinProblems.length) return pinProblems;
-    console.log(`${manifest.id} ${manifest.version} (contract ${manifest.sdkApi}): OK`);
-    console.log(`  packs:   ${live.packs.map(p => p.id).join(', ') || 'none'}`);
-    console.log(
-        `  sources: ${live.sources.map(s => `${s.gameId} (${s.supportedBuildIds.size} builds)`).join(', ') || 'none'}`,
-    );
-    console.log(`  assets:  ${assets?.games.join(', ') || 'none'}`);
-    console.log(`  registry: ${registryGames.join(', ') || 'none'}`);
-    for (const w of warnings) console.log(`  warning: ${w}`);
-    return [];
-}
-
 if (command === 'build' && dir && values.out) {
     const built = await buildPlugin({
         srcDir: path.resolve(dir),
@@ -98,8 +72,13 @@ if (command === 'build' && dir && values.out) {
     });
     console.log(`created ${dir}: yarn install && yarn check`);
 } else if (command === 'validate' && dir) {
-    const problems = await validate(path.resolve(dir));
-    for (const p of problems) console.error(`refused: ${p}`);
+    const { validatePlugin } = await import('../lib/host/index.js');
+    const { report, problems } = await validatePlugin(path.resolve(dir), {
+        coreVersion: values['core-version'],
+        log: line => console.error(line),
+    });
+    for (const line of report) console.log(line);
+    for (const p of problems) console.error(p);
     process.exit(problems.length ? 1 : 0);
 } else if (command === 'verify' && dir) {
     const { expandEnv, runVerify, VerifySpecSchema } = await import('../lib/host/index.js');

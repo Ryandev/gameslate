@@ -4,7 +4,11 @@ import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadQuickJs, type WasmFile } from '@gameslate/sdk/host';
-import { LocalManifestSchema, type AssetOutputWire, type PinCategory } from '@gameslate/sdk';
+import {
+    LocalManifestSchema,
+    type AssetOutputWire,
+    type DeclaredPinCategories,
+} from '@gameslate/sdk';
 import { runAssetJob, type JobEvent } from './job.js';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 
@@ -43,7 +47,7 @@ async function run(
         input?: number[];
         coreVersion?: string;
         wasm?: WasmFile[];
-        pinCategories?: PinCategory[];
+        pinCategories?: DeclaredPinCategories;
     } = {},
 ) {
     const dir = opts.dir ?? tmp();
@@ -58,7 +62,7 @@ async function run(
             pluginId: 'p',
             gameId: 'g',
             code: opts.code ?? GUEST,
-            pinCategories: opts.pinCategories,
+            pinCategories: opts.pinCategories ?? [],
             wasm: opts.wasm,
             inputs: [input],
             pick: 'files',
@@ -141,7 +145,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
-                pinCategories: undefined,
+                pinCategories: [],
                 gameId: 'g',
                 code: NAMES,
                 inputs: [input],
@@ -179,7 +183,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
-                pinCategories: undefined,
+                pinCategories: [],
                 gameId: 'g',
                 code: NAMES,
                 inputs: [base, pack],
@@ -225,7 +229,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
-                pinCategories: undefined,
+                pinCategories: [],
                 gameId: 'g',
                 code: GUEST,
                 inputs: [input],
@@ -291,7 +295,7 @@ globalThis.__gsAssets = {
                 {
                     coreVersion: 'test',
                     pluginId: 'p',
-                    pinCategories: undefined,
+                    pinCategories: [],
                     gameId: 'g',
                     code: GUEST,
                     inputs: [input],
@@ -394,7 +398,7 @@ globalThis.__gsAssets = {
                 {
                     coreVersion: opts.coreVersion ?? 'test',
                     pluginId: 'p',
-                    pinCategories: undefined,
+                    pinCategories: [],
                     gameId: 'g',
                     code: GUEST.replace("['a', 'bad', 'c']", JSON.stringify(ids)),
                     inputs: [input],
@@ -633,7 +637,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
-                pinCategories: undefined,
+                pinCategories: [],
                 gameId: 'g',
                 code: GUEST.replace("'bad', ", ''),
                 inputs: [path.join(first.dir, 'input.bin')],
@@ -853,33 +857,85 @@ globalThis.__gsAssets = {
     },
 };`;
     const category = (id: string) => ({ id, label: id, shownByDefault: true });
+    const location = (id: string, pinCategory: string) => ({
+        name: id,
+        map: {
+            viewBox: [1, 1],
+            layers: [
+                {
+                    id: 'floor',
+                    name: 'Floor',
+                    priority: 0,
+                    rooms: [],
+                    svg: `maps/${id}.svg`,
+                    affine: [1, 0, 0, 0, 1, 0],
+                    headingOffsetDeg: 0,
+                    headingSign: 1,
+                    landmarks: ['x', 'y', 'z'].map(p => ({
+                        id: p,
+                        label: p,
+                        world: [0, 0, 0],
+                        category: pinCategory,
+                    })),
+                },
+            ],
+        },
+    });
     const pinsWritten = (out: string) =>
         LocalManifestSchema.parse(
             JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')),
         ).locations.m1?.map?.layers[0]?.landmarks;
 
-    it.each<[string, PinCategory[] | undefined, string[]]>([
+    it.each<[string, DeclaredPinCategories, string[]]>([
         ['every category declared', [category('keys'), category('secrets')], []],
         ['one undeclared', [category('keys')], ['secrets']],
-        ['a pack with no pinCategories', undefined, ['keys', 'secrets']],
+        ['a pack declaring none', [], ['keys', 'secrets']],
+        ['no pack', 'no pack', ['keys', 'secrets']],
     ])('%s: writes the map and reports each undeclared category', async (_, declared, missing) => {
         const { result, out } = await run({ code: PIN_GUEST, pinCategories: declared });
         expect(result).toMatchObject({ built: 1, failed: 0 });
         expect(pinsWritten(out)).toHaveLength(3);
         expect(result.undeclaredPinCategories).toEqual(
-            missing.map((c): unknown => expect.stringMatching(`^g: 1 pin in category "${c}"`)),
+            missing.map(c => ({
+                from: 'current',
+                line: expect.stringMatching(`^g: 1 pin in category "${c}"`) as unknown,
+            })),
         );
     });
 
     it('names the pin, and still reports it once the map is up to date', async () => {
         const first = await run({ code: PIN_GUEST, pinCategories: [category('keys')] });
-        expect(first.result.undeclaredPinCategories[0]).toContain('(first: "B" (b) in m1/floor)');
+        expect(first.result.undeclaredPinCategories[0]?.line).toContain(
+            '(first: "B" (b) in m1/floor)',
+        );
         const again = await run({
             dir: first.dir,
             code: PIN_GUEST,
             pinCategories: [category('keys')],
         });
         expect(again.result).toMatchObject({ built: 0, upToDate: 1 });
-        expect(again.result.undeclaredPinCategories).toHaveLength(1);
+        /* kept as up to date: the same asset code built it, so it's still the pack's to fix */
+        expect(again.result.undeclaredPinCategories).toMatchObject([{ from: 'current' }]);
+    });
+
+    /* Review fix: a map an older release built, kept by a run without stamps, was blamed on the
+     * current pack's catalogue (a renamed category, say). */
+    it("tells a map an earlier build left apart from this plugin's own", async () => {
+        const dir = tmp();
+        const out = path.join(dir, 'out');
+        const seeded = { schemaVersion: 1, locations: { old: location('old', 'Buoys') } };
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(seeded));
+        const declared = [category('keys'), category('secrets')];
+        const { result } = await run({ dir, code: PIN_GUEST, pinCategories: declared });
+        expect(pinsWritten(out)).toHaveLength(3);
+        expect(result.undeclaredPinCategories).toEqual([
+            {
+                from: 'earlier build',
+                line: expect.stringMatching(
+                    /^g: 3 pins in category "Buoys".*in a map an earlier build left/,
+                ) as unknown,
+            },
+        ]);
     });
 });

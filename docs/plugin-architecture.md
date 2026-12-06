@@ -388,10 +388,11 @@ games the player never launched through GameSlate.
   sandbox test with the pack contract check, CI) and puts two agent skills in `.claude/skills/`:
   `build-gameslate-plugin` (state source, scaffold, memory addresses, tests, release) and
   `verify-gameslate-plugin`. `gameslate-plugin validate <builtDir>` runs the core's own checks,
-  then the author's: registry pins in a category their pack's `catalogue.pinCategories` doesn't
-  declare. The loader doesn't refuse those (the pins draw, just without a toggle), and an
-  extraction writes such pins but reports each category (`extract-assets` exits 1, the daemon
-  logs it), so the author hears and the player's map stands.
+  then, from sdk 0.3.28, the author's: registry pins in a category their pack's
+  `catalogue.pinCategories` doesn't declare. The loader doesn't refuse those (the pins draw, just
+  without a toggle), and an extraction writes such pins but reports each category
+  (`extract-assets` exits 1 for pins the current asset code built, the daemon logs it), so the
+  author hears and the player's map stands.
   `gameslate-plugin verify <verify.json>` runs an emulator from a save state, then checks a local
   daemon's state and the emulator's own memory reads (RetroArch `READ_CORE_RAM`) against the
   file. RetroAchievements code notes are leads for N64 addresses (`docs/retroachievements-n64.md`).

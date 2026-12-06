@@ -169,15 +169,21 @@ describe('registryPinCategoryProblems', () => {
     });
 
     it.each([
-        ['an undeclared category', [pack('g', KEYS)], ['secrets']],
-        ['a pack with no pinCategories', [pack('g')], ['keys', 'secrets']],
-        ['a game with no pack', [pack('h', KEYS)], ['keys', 'secrets']],
-    ])('names each category for %s, which the loader still accepts', (_, packs, categories) => {
-        expect(inspectPluginRegistry(dir, MANIFEST)).toEqual({ games: ['g'] });
-        const problems = registryPinCategoryProblems(dir, ['g'], packs);
-        expect(problems).toHaveLength(categories.length);
-        categories.forEach((c, i) => expect(problems[i]).toMatch(`g: 1 pin in category "${c}"`));
-    });
+        ['an undeclared category', [pack('g', KEYS)], ['secrets'], /pinCategories doesn't/],
+        ['a pack with no pinCategories', [pack('g')], ['keys', 'secrets'], /pinCategories doesn't/],
+        ['a game with no pack', [pack('h', KEYS)], ['keys', 'secrets'], /no loaded pack/],
+    ])(
+        'names each category for %s, which the loader still accepts',
+        (_, packs, categories, why) => {
+            expect(inspectPluginRegistry(dir, MANIFEST)).toEqual({ games: ['g'] });
+            const problems = registryPinCategoryProblems(dir, ['g'], packs);
+            expect(problems).toHaveLength(categories.length);
+            categories.forEach((c, i) => {
+                expect(problems[i]).toMatch(`g: 1 pin in category "${c}"`);
+                expect(problems[i]).toMatch(why);
+            });
+        },
+    );
 });
 
 describe('svgProblem', () => {

@@ -2,8 +2,9 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
     undeclaredPinCategories,
     type AssetDescriptor,
+    type DeclaredPinCategories,
     type InputPick,
-    type PinCategory,
+    type LocalManifest,
 } from '@gameslate/sdk';
 import {
     AssetSandbox,
@@ -42,9 +43,9 @@ export interface AssetJob {
     namedInputs?: ReadonlyArray<{ path: string; name: string }>;
     pick: InputPick;
     outDir: string;
-    /** the game's pack's `catalogue.pinCategories` (absent: it declares none), which the
-     * pins it extracts are checked against */
-    pinCategories: readonly PinCategory[] | undefined;
+    /** the pin categories the game's pack declares, which the pins it extracts are checked
+     * against */
+    pinCategories: DeclaredPinCategories;
 }
 
 export type JobEvent =
@@ -62,11 +63,15 @@ export interface JobResult {
     failed: number;
     cancelled: boolean;
     /** a line per category the written map's pins name that the pack doesn't declare: written
-     * anyway (the pins draw, with no toggle), reported for the plugin's author */
-    undeclaredPinCategories: string[];
+     * anyway (the pins draw, with no toggle), reported for the plugin's author. `current`: in
+     * maps this plugin's asset code built (this run, or kept as up to date); `earlier build`: in
+     * maps an earlier build left (kept after a failure, or by a run without stamps), which a
+     * rebuild replaces */
+    undeclaredPinCategories: Array<{ from: 'current' | 'earlier build'; line: string }>;
 }
 
-/** How a run ended. Any failed asset fails it: `extract-assets` exits 1, the cog says Failed. */
+/** How a run ended. Any failed asset fails it: `extract-assets` exits 1, the cog says Failed.
+ * Undeclared pin categories don't: they set only `extract-assets`' exit code (exitCodeOf). */
 export function runOutcome(r: JobResult): 'done' | 'failed' | 'cancelled' {
     if (r.cancelled) return 'cancelled';
     return r.failed > 0 ? 'failed' : 'done';
@@ -100,6 +105,8 @@ interface Run {
     /** built, waiting for an atlas another asset builds (store) */
     held: Held[];
     failedIds: string[];
+    /** locations this plugin's asset code built: written this run, or kept as up to date */
+    current: Set<string>;
 }
 
 interface Held {
@@ -155,7 +162,9 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
             run.held.push({ asset, built, atlases });
             return false;
         }
-        run.stamps.built(asset.id, run.writer.write(built.outputs, built.binaries));
+        const written = run.writer.write(built.outputs, built.binaries);
+        run.stamps.built(asset.id, written);
+        for (const id of written.index.locations) run.current.add(id);
     } catch (e) {
         fail(run, asset, errorText(e));
         return false;
@@ -204,6 +213,25 @@ function failRemaining(run: Run, queue: AssetDescriptor[]) {
 
 const doneCount = (run: Run) => run.result.built + run.result.upToDate + run.result.failed;
 
+/* Undeclared categories in the written map, told apart by who built the pins: this plugin's
+ * asset code points at its pack's catalogue; an earlier build's maps only need rebuilding. */
+function pinCategoryReport(run: Run, written: LocalManifest): JobResult['undeclaredPinCategories'] {
+    const { gameId, pinCategories } = run.job;
+    const locations = Object.entries(written.locations);
+    const part = (current: boolean) =>
+        Object.fromEntries(locations.filter(([id]) => run.current.has(id) === current));
+    return [
+        ...undeclaredPinCategories(gameId, part(true), pinCategories).map(line => ({
+            from: 'current' as const,
+            line,
+        })),
+        ...undeclaredPinCategories(gameId, part(false), pinCategories).map(line => ({
+            from: 'earlier build' as const,
+            line: `${line}; in a map an earlier build left, which rebuilding it replaces`,
+        })),
+    ];
+}
+
 /**
  * Runs a job: lists in the job's own sandbox, skips assets already up to date, and builds the
  * rest in that sandbox or, with `parallel`, across builder threads (each with its own sandbox).
@@ -235,6 +263,7 @@ export async function runAssetJob(
             total: assets.length,
             held: [],
             failedIds: [],
+            current: new Set(),
         };
         const queue: AssetDescriptor[] = [];
         for (const asset of assets) {
@@ -243,7 +272,9 @@ export async function runAssetJob(
                 continue;
             }
             run.result.upToDate++;
-            run.writer.keep(run.stamps.indexOf(asset.id));
+            const index = run.stamps.indexOf(asset.id);
+            run.writer.keep(index);
+            for (const id of index.locations) run.current.add(id);
             run.writer.keepFiles(run.stamps.getFiles(asset.id));
             hooks.onEvent({ kind: 'upToDate', ...asset, done: doneCount(run), total: run.total });
         }
@@ -260,11 +291,7 @@ export async function runAssetJob(
         const written = run.writer.finish({
             complete: !run.result.cancelled && run.stamps.knowIndex,
         });
-        run.result.undeclaredPinCategories = undeclaredPinCategories(
-            job.gameId,
-            written.locations,
-            job.pinCategories,
-        );
+        run.result.undeclaredPinCategories = pinCategoryReport(run, written);
         run.stamps.save();
         return run.result;
     } finally {

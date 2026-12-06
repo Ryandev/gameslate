@@ -82,16 +82,19 @@ export async function runExtractJob(entryFile: string, job: AssetJob): Promise<n
     console.log(
         `${result.built} built, ${result.upToDate} up to date, ${result.failed} failed${result.cancelled ? ', cancelled' : ''} → ${job.outDir}`,
     );
-    for (const line of result.undeclaredPinCategories) console.error(`pin category: ${line}`);
+    for (const u of result.undeclaredPinCategories) console.error(`pin category: ${u.line}`);
     return exitCodeOf(result);
 }
 
 /**
  * 0 only for a run that finished with every asset built or up to date, and at least one, and
- * whose pins name only categories the pack declares (the map is written either way; the exit
- * code is how a plugin author's build check hears about it).
+ * whose pins from the plugin's current asset code name only categories the pack declares (the
+ * map is written either way; the exit code is how a plugin author's build check hears about
+ * it). Pins in maps an earlier build left are reported but don't count: the current plugin
+ * didn't make them, and the next build of those maps replaces them.
  */
 export function exitCodeOf(result: JobResult): number {
     const built = runOutcome(result) === 'done' && result.built + result.upToDate > 0;
-    return built && result.undeclaredPinCategories.length === 0 ? 0 : 1;
+    const undeclared = result.undeclaredPinCategories.some(u => u.from === 'current');
+    return built && !undeclared ? 0 : 1;
 }

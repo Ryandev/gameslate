@@ -18,7 +18,7 @@ import { publicOnlyFetch } from './install/public-host.js';
 import { runDrive } from './drive/drive.js';
 import { runLaunchWrapper } from './launch-wrapper.js';
 import { PackCatalog } from './pack-views.js';
-import { offeredInputs, PluginControl, registryInputsFor } from './plugin-control.js';
+import { assetJobFor, offeredInputs, PluginControl } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
 import {
     disposeReplaced,
@@ -180,17 +180,18 @@ async function runExtractAssets(
         console.error(line),
     );
     if (!downloaded) return 1;
-    return runExtractJob(fileURLToPath(import.meta.url), {
-        coreVersion: CORE_VERSION,
-        pluginId: assets.pluginId,
-        gameId: game.id,
-        code: assets.code,
-        wasm: assets.wasm,
-        pinCategories: assets.pinCategories,
-        ...from,
-        namedInputs: [...registryInputsFor(plugins.registry, game.id), ...downloaded],
-        outDir,
-    });
+    return runExtractJob(
+        fileURLToPath(import.meta.url),
+        assetJobFor({
+            coreVersion: CORE_VERSION,
+            gameId: game.id,
+            assets,
+            registry: plugins.registry,
+            from,
+            downloaded,
+            outDir,
+        }),
+    );
 }
 
 /** The cog's plugin switches and jobs, over the player's saved settings. */

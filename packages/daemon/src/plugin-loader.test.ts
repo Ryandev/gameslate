@@ -238,8 +238,8 @@ describe('loadPlugins', () => {
         const { loaded } = await load([root]);
         expect(loaded.assets.get('a')?.pinCategories).toEqual(pinCategories);
         /* a pack declaring none, and a game with no pack */
-        expect(loaded.assets.get('b')).toMatchObject({ pinCategories: undefined });
-        expect(loaded.assets.get('c')).toMatchObject({ pinCategories: undefined });
+        expect(loaded.assets.get('b')?.pinCategories).toEqual([]);
+        expect(loaded.assets.get('c')?.pinCategories).toBe('no pack');
     });
 
     it("records each game's sandboxed asset code, refusing games the manifest doesn't list", async () => {

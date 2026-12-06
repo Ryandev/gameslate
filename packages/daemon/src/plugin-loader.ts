@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import type { GamePack, PinCategory, PluginManifest, RefusedPlugin } from '@gameslate/sdk';
+import {
+    declaredPinCategories,
+    type DeclaredPinCategories,
+    type GamePack,
+    type PluginManifest,
+    type RefusedPlugin,
+} from '@gameslate/sdk';
 import {
     type WasmFile,
     inspectPlugin,
@@ -32,8 +38,8 @@ export interface GameAssets {
     pluginId: string;
     code: string;
     wasm: WasmFile[];
-    /** its pack's `catalogue.pinCategories` (absent: the pack declares none, or there's no pack) */
-    pinCategories: PinCategory[] | undefined;
+    /** the pin categories its pack declares, which extracted pins are checked against */
+    pinCategories: DeclaredPinCategories;
 }
 
 export interface LoadedPlugins {
@@ -180,8 +186,7 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
                 pluginId: candidate.manifest.id,
                 code: inspected.assets.code,
                 wasm: inspected.assets.wasm,
-                pinCategories: inspected.live.packs.find(p => p.id === game)?.catalogue
-                    .pinCategories,
+                pinCategories: declaredPinCategories(inspected.live.packs, game),
             });
     }
     /* one plugin per game (claimProblem refuses a second), so one registry folder per game */

@@ -16,7 +16,7 @@ import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { readRequestBody } from './boundaries.js';
 import { NOT_PAIRED, type InstallRoutes } from './install/install-routes.js';
 import type { PluginInstaller } from './install/installer.js';
-import type { LoadedPlugins } from './plugin-loader.js';
+import type { GameAssets, LoadedPlugins } from './plugin-loader.js';
 import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './plugin-settings.js';
 
 /*
@@ -87,6 +87,29 @@ export function registryInputsFor(
               },
           ]
         : [];
+}
+
+/** An extraction job for one game, as the cog and `extract-assets` both start it. */
+export function assetJobFor(o: {
+    coreVersion: string;
+    gameId: string;
+    assets: GameAssets;
+    registry: ReadonlyMap<string, string>;
+    from: Pick<AssetJob, 'inputs' | 'inputRoot' | 'pick'>;
+    downloaded: ReadonlyArray<{ path: string; name: string }>;
+    outDir: string;
+}): AssetJob {
+    return {
+        coreVersion: o.coreVersion,
+        pluginId: o.assets.pluginId,
+        gameId: o.gameId,
+        code: o.assets.code,
+        wasm: o.assets.wasm,
+        pinCategories: o.assets.pinCategories,
+        ...o.from,
+        namedInputs: [...registryInputsFor(o.registry, o.gameId), ...o.downloaded],
+        outDir: o.outDir,
+    };
 }
 
 /** The first folder the plugin's manifest offers for a game that exists here, with its files. */
@@ -212,19 +235,17 @@ export class PluginControl {
         };
         const job: ActiveJob = { status, running: null, cancelled: false };
         this.job = job;
-        void this.runJob(job, game.downloads, {
+        const spec = assetJobFor({
             coreVersion: this.opts.coreVersion,
-            pluginId: owner.id,
             gameId,
-            code: assets.code,
-            wasm: assets.wasm,
-            pinCategories: assets.pinCategories,
-            inputRoot: dir,
-            namedInputs: registryInputsFor(this.loaded.registry, gameId),
-            inputs,
-            pick: 'folder',
+            assets,
+            registry: this.loaded.registry,
+            from: { inputs, inputRoot: dir, pick: 'folder' },
+            /* fetched once the job starts (runJob) */
+            downloaded: [],
             outDir: path.join(this.opts.localAssetsDir, gameId),
-        }).catch((e: unknown) => {
+        });
+        void this.runJob(job, game.downloads, spec).catch((e: unknown) => {
             /* a fetch cancelled meanwhile ends as the player asked, whatever it failed with */
             status.state = job.cancelled ? 'cancelled' : 'failed';
             status.error = e instanceof Error ? e.message : String(e);
@@ -255,7 +276,7 @@ export class PluginControl {
         delete status.building;
         if (result.built > 0) this.opts.onAssetsUpdated(spec.gameId);
         /* the plugin author's to fix, not the player's: the map is written and the pins draw */
-        for (const line of result.undeclaredPinCategories) this.opts.log(`pin category: ${line}`);
+        for (const u of result.undeclaredPinCategories) this.opts.log(`pin category: ${u.line}`);
         status.state = runOutcome(result);
     }
 

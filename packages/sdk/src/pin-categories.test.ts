@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { PinCategory } from './catalogue.js';
-import { undeclaredPinCategories } from './pin-categories.js';
+import type { Catalogue, PinCategory } from './catalogue.js';
+import {
+    declaredPinCategories,
+    undeclaredPinCategories,
+    type DeclaredPinCategories,
+} from './pin-categories.js';
 import type { GameManifest } from './registry.js';
 
 const pin = (id: string, category?: string) => ({
@@ -40,10 +44,11 @@ function locations(...pins: ReturnType<typeof pin>[]): GameManifest['locations']
 const KEYS: PinCategory[] = [{ id: 'keys', label: 'Keys', shownByDefault: true }];
 
 describe('undeclaredPinCategories', () => {
-    it.each<[string, ReturnType<typeof pin>[], PinCategory[] | undefined, string[]]>([
+    it.each<[string, ReturnType<typeof pin>[], DeclaredPinCategories, string[]]>([
         ['a declared category', [pin('a', 'keys'), pin('b', 'keys')], KEYS, []],
         ['pins with no category', [pin('a'), pin('b')], KEYS, []],
-        ['no category, and a pack with no pinCategories', [pin('a')], undefined, []],
+        ['no category, and a pack declaring none', [pin('a')], [], []],
+        ['no category, and no pack', [pin('a')], 'no pack', []],
         [
             'an undeclared category, once per category with its count and first pin',
             [pin('a', 'keys'), pin('b', 'secrets'), pin('c', 'secrets'), pin('d', 'doors')],
@@ -54,20 +59,34 @@ describe('undeclaredPinCategories', () => {
             ],
         ],
         [
-            'a category, and a pack with no pinCategories',
+            'a category, and no pack for the game',
             [pin('a', 'keys')],
-            undefined,
+            'no pack',
             [
-                'g: 1 pin in category "keys", which the pack\'s catalogue.pinCategories doesn\'t declare, so the player can\'t hide them (first: "A" (a) in room/floor)',
+                'g: 1 pin in category "keys", but no loaded pack is for this game to declare it, so the player can\'t hide them (first: "A" (a) in room/floor)',
             ],
         ],
         [
             'a category, and a pack declaring none',
             [pin('a', 'keys')],
             [],
-            [expect.stringContaining('category "keys"')],
+            [expect.stringContaining('category "keys", which the pack')],
         ],
     ])('%s', (_, pins, declared, expected) => {
         expect(undeclaredPinCategories('g', locations(...pins), declared)).toEqual(expected);
+    });
+});
+
+describe('declaredPinCategories', () => {
+    const pack = (id: string, pinCategories?: PinCategory[]) => ({
+        id,
+        catalogue: { pinCategories } as Catalogue,
+    });
+    it.each<[string, ReturnType<typeof pack>[], DeclaredPinCategories]>([
+        ["the game's pack's", [pack('h'), pack('g', KEYS)], KEYS],
+        ['none, for a pack without pinCategories', [pack('g')], []],
+        ['no pack, when none is for the game', [pack('h', KEYS)], 'no pack'],
+    ])('is %s', (_, packs, expected) => {
+        expect(declaredPinCategories(packs, 'g')).toEqual(expected);
     });
 });

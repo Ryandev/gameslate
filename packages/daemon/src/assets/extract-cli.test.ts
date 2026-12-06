@@ -55,8 +55,12 @@ describe('exitCodeOf', () => {
     it('is 1 when the pins name a category the pack does not declare', () => {
         const run = { built: 1, upToDate: 0, failed: 0, cancelled: false };
         expect(exitCodeOf({ ...run, undeclaredPinCategories: [] })).toBe(0);
-        expect(exitCodeOf({ ...run, undeclaredPinCategories: ['g: 1 pin in category "x"'] })).toBe(
+        const line = 'g: 1 pin in category "x"';
+        expect(exitCodeOf({ ...run, undeclaredPinCategories: [{ from: 'current', line }] })).toBe(
             1,
         );
+        /* an earlier build's map: reported, but not the current plugin's doing */
+        const earlier = { from: 'earlier build' as const, line };
+        expect(exitCodeOf({ ...run, undeclaredPinCategories: [earlier] })).toBe(0);
     });
 });
