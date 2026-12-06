@@ -904,7 +904,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   unpack that segment from the player's ROM, check its size against the linker layout, confirm
   every entry once in a scratch test against the decomp's table, and never commit it. Check the
   new geometry by counting spawn points on a drawn floor with and without it: the count should
-  rise, and a flipped rotation sign should lower it.
+  rise, and a flipped rotation sign should lower it. That count can be blind to rotation: markers
+  often sit at a prop's centre, where turning it moves nothing (a flipped roll left Banjo-Kazooie's
+  count unchanged). Pin the rotation with unit rows computed from the game's own matrix steps, and
+  pin which maps gain floors, not only the total. Look for code that moves placed props after load
+  (BK's `func_803515EC`): those are drawn only where they start.
 - **Pointers into a segment loaded at run time** (SM64's behaviour scripts in segment 0x13): read
   where the game's segment table says the segment was loaded and match offsets within it against
   the map's segmented symbols, never fixed virtual addresses. When variants share one script
