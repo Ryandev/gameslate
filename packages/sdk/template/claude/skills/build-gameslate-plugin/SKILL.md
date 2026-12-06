@@ -1600,6 +1600,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and bit numbering, as from an unlicensed decomp (data-licensing.md). A spawn's save index can name the bit as well
   as the stage (Kirby's `saveToEeprom` is stage ordinal × 3 + bit): census it on the ROM so a pin
   never guesses a bit (gameslate-n64, 2026-12-06).
+- **When placed spawns fall short of the game's count, the code spawns the rest.** Kirby 64's
+  entity lists place 49 of its 66 shards; the other 17 come from code. Search the ROM for `jal`s
+  to the spawn routine (Kirby's `func_800FCD14`: 11 callers) and to the save helper, and read
+  each caller's save-index argument: an instruction immediate (Adeleine, the minibosses' drop) or
+  a table row the routine indexes (the enemy-wave rooms' ovl18 table, row = the room entity's
+  id). Read those values from the ROM in the extractor, checking each instruction word's top
+  half, and census the total: every index once (gameslate-n64, 2026-12-06).
 - **A spawn-list mark can mean "out", not "gone".** Yoshi's Story writes -1 over a placed
   entry's word when its actor spawns and writes the word back when the actor leaves the screen,
   so -1 covers a live actor as well as an eaten fruit. Eaten is -1 with no live, unkilled actor
