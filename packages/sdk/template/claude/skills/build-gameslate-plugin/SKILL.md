@@ -823,19 +823,25 @@ the plugin repos) in the same change as the fix. The next game should not have t
   declared counter the state carries into LIVE_STATE (`readableCountersFor`): DK64's world counter
   told the model the main menu was "a shop". Send such a counter only where its value means
   something to the model, and throw in `describeState` where it must be present.
-- **Never spread a data-sized array into a call.** QuickJS refuses more than 65535 arguments
-  where Node takes far more, so `Math.min(...xs)`, `push(...xs)` or `String.fromCharCode(...bytes)`
-  over a map's or a file's worth of data passes vitest and fails in the sandbox (DK64's Frantic
-  Factory once object floors were added). Fold and append with a loop (gameslate-n64's
-  `plugin/arrays.ts`: `extent` throws on no values or a non-finite one, which the spreads silently
-  turned into ±Infinity or NaN pixels; `append` replaces `push(...)`). A spread is fine only when
-  the code fixes its length (a triangle's corners, four header bytes), and a tuple reads better as
-  plain arguments. Keep them out with a test that parses what `live.ts` and `assets.ts` import and
-  fails on any argument spread, `fn.apply(x, list)` or `Reflect.apply`, except one marked
-  `/* spread-ok: <why> */` on the line above its statement (gameslate-n64's
-  `plugin/spread-limit.test.ts`). After any change
-  that grows the geometry, run `gameslate extract-assets <game> --input <rom> --out-dir <scratch>`
-  (the core's `dist/gameslate.mjs` with `GAMESLATE_PLUGINS_DIR=<plugin>/dist`) (2026-12-06).
+- **The 65535-argument limit.** The core's QuickJS sandbox refuses a call of more than 65535
+  arguments; Node allows far more, so `Math.min(...xs)`, `out.push(...items)` and
+  `String.fromCharCode(...bytes)` over map-sized data pass vitest and throw in the sandbox (DK64's
+  Frantic Factory, 2026-12-06). `gameslate-plugin build` (sdk >= 0.3.25) reads your own code (what
+  `live.ts` and `assets.ts` bundle, not `node_modules`) and refuses, naming file:line, a spread
+  argument to any call or `new`, and `x.apply(t, list)`, `x['apply'](t, list)`,
+  `Function.prototype.apply.call(f, t, list)`, `Reflect.apply` and `Reflect.construct` unless the
+  list is an array literal without spreads; a file it can't parse fails too. Fold with
+  `extent(values, 'corner xs')` (it throws on no values or a non-finite one, so a bad frame fails
+  loud) and append with `append(into, items)`, both from `@gameslate/sdk`. When the length is fixed,
+  prefer plain arguments (`f(p[0], p[1], p[2])`). Otherwise put `/* spread-ok: <why it stays small>
+  */` on the line directly above the statement (a function, class, `export default` or class
+  property counts); it covers only calls that start on that statement's first line, never a loop
+  body or a multi-line arrow's body below, and the build refuses an empty reason or a marker that
+  marks nothing. Decode text in chunks of at most 0x2000 bytes (marked) or by loop. Dependencies
+  aren't checked: if one handles map-sized arrays, test a big input in the sandbox
+  (`@gameslate/sdk/host`). After a change that grows the geometry, run `gameslate extract-assets
+  <game> --input <rom> --out-dir <scratch>` (the core's `dist/gameslate.mjs` with
+  `GAMESLATE_PLUGINS_DIR=<plugin>/dist`).
 - **Follow every source the floor or water query asks.** DK64's floor query merges the map mesh,
   placed models and actor boxes; Conker's water height comes from water props, trigger-zone
   volumes and surface type 8 at once. Port the game's query, not one of its sources, and say in
