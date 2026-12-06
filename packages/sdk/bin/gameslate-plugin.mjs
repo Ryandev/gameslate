@@ -182,7 +182,7 @@ if (command === 'build' && dir && values.out) {
             console.error(`refused: ${inspected}`);
             process.exit(1);
         }
-        codeByGame = supportContextsFromPlugin(inspected);
+        codeByGame = supportContextsFromPlugin(inspected, builtDir);
     }
     const { entries, problems } = verifyOrWriteSupportDocs({
         gamesDir,

@@ -8,7 +8,9 @@ import {
     SUPPORT_TABLE_START,
 } from './game-support.js';
 import type { SupportCodeContext } from './game-support.js';
+import type { PinRule } from './catalogue.js';
 import type { GamePack } from './pack.js';
+import type { GameManifest, MapLandmark as Landmark } from './registry.js';
 
 const SAMPLE_README = `---
 gameId: sample-game
@@ -212,6 +214,100 @@ describe('game-support', () => {
         } else {
             expect(() => parseGameSupportReadme(readme)).toThrow(/map\.pins\.pointsOfInterest/);
         }
+    });
+
+    describe('pointsOfInterest against the registry', () => {
+        const pin = (extra: Partial<Landmark>): Landmark => ({
+            id: 'bank',
+            label: 'Koopa Bank',
+            world: [0, 0, 0],
+            kind: 'poi',
+            ...extra,
+        });
+        const locations = (landmark: Landmark): GameManifest['locations'] => ({
+            board: {
+                name: 'Board',
+                map: {
+                    viewBox: [10, 10],
+                    hysteresisMs: 500,
+                    layers: [
+                        {
+                            id: 'l',
+                            name: 'L',
+                            priority: 0,
+                            rooms: [],
+                            svg: 'games/sample-game/maps/a.svg',
+                            affine: [1, 0, 0, 0, 1, 0],
+                            headingOffsetDeg: 0,
+                            headingSign: 1,
+                            landmarks: [landmark],
+                        },
+                    ],
+                },
+            },
+        });
+        const collected = { flag: 'got' };
+        const problemsFor = (
+            pointsOfInterest: boolean,
+            registryLocations: GameManifest['locations'] | undefined,
+            pinRules: PinRule[] = [],
+        ) => {
+            const { support } = parseGameSupportReadme(SAMPLE_README);
+            return checkSupportAgainstCode(
+                {
+                    ...support,
+                    map: { ...support.map, pins: { ...support.map.pins, pointsOfInterest } },
+                },
+                {
+                    pack: { ...SAMPLE_PACK, catalogue: { ...SAMPLE_PACK.catalogue, pinRules } },
+                    sources: [
+                        {
+                            capabilities: ['location', 'map_2d', 'objectives'],
+                            supportedBuildIds: new Map([['N64E.0', { region: 'us' }]]),
+                        },
+                    ],
+                    hasAssetExtractor: true,
+                    ...(registryLocations && { registryLocations }),
+                },
+            ).filter(p => p.includes('pointsOfInterest'));
+        };
+
+        const rule = (at: string): PinRule => ({
+            id: 'r',
+            match: { at, ids: ['bank'] },
+            collectedBy: collected,
+        });
+        it.each([
+            ['a poi pin and false', () => problemsFor(false, locations(pin({}))), 1],
+            ['a poi pin and true', () => problemsFor(true, locations(pin({}))), 0],
+            [
+                'a poi pin with collectedBy and false',
+                () => problemsFor(false, locations(pin({ collectedBy: collected }))),
+                0,
+            ],
+            [
+                'a poi pin a pack rule collects, and false',
+                () => problemsFor(false, locations(pin({})), [rule('board')]),
+                0,
+            ],
+            [
+                'a poi pin a rule for another location collects, and false',
+                () => problemsFor(false, locations(pin({})), [rule('elsewhere')]),
+                1,
+            ],
+            [
+                'an objective pin and false',
+                () => problemsFor(false, locations(pin({ kind: 'objective' }))),
+                0,
+            ],
+            ['no registry and false', () => problemsFor(false, undefined), 0],
+        ])('%s', (_name, check, count) => {
+            const problems = check();
+            expect(problems).toHaveLength(count);
+            if (count) {
+                expect(problems[0]).toMatch(/"Koopa Bank" \(bank\) in board\/l/);
+            }
+        });
     });
 
     it('names points of interest in the pins cell only when the flag is set', () => {

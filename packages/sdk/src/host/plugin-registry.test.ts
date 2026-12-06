@@ -6,6 +6,7 @@ import type { PluginManifest } from '../plugin-manifest.js';
 import type { Catalogue } from '../catalogue.js';
 import {
     inspectPluginRegistry,
+    readRegistryManifest,
     registryPinCategoryProblems,
     svgProblem,
 } from './plugin-registry.js';
@@ -184,6 +185,22 @@ describe('registryPinCategoryProblems', () => {
             });
         },
     );
+});
+
+describe('readRegistryManifest', () => {
+    it('reads a game manifest the registry check passed', () => {
+        const dir = pluginDir(GOOD);
+        expect(
+            readRegistryManifest(dir, 'g').locations['room']?.map?.layers[0]?.landmarks,
+        ).toHaveLength(3);
+    });
+
+    it('throws, naming the file, when it no longer parses', () => {
+        const dir = pluginDir({ 'games/g/manifest.json': { gameId: 'g' } });
+        expect(() => readRegistryManifest(dir, 'g')).toThrow(
+            /games\/g\/manifest\.json: schemaVersion/,
+        );
+    });
 });
 
 describe('svgProblem', () => {

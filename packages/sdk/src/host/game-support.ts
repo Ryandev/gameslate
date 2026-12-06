@@ -8,6 +8,7 @@ import {
     type SupportCodeContext,
 } from '../game-support.js';
 import type { InspectedPlugin } from './inspect.js';
+import { readRegistryManifest } from './plugin-registry.js';
 
 export interface LoadedSupportEntry {
     gameId: string;
@@ -51,11 +52,14 @@ function discoverGameIds(gamesDir: string): string[] {
         .sort();
 }
 
-/** Builds `SupportCodeContext` map from an `InspectedPlugin` loaded by `inspectPlugin`. */
+/** Builds `SupportCodeContext` map from an `InspectedPlugin` that `inspectPlugin` loaded from
+ * `builtDir`. */
 export function supportContextsFromPlugin(
-    inspected: InspectedPlugin,
+    inspected: Pick<InspectedPlugin, 'live' | 'assets' | 'registryGames'>,
+    builtDir: string,
 ): Map<string, SupportCodeContext> {
     const assetGames = new Set(inspected.assets?.games ?? []);
+    const registryGames = new Set(inspected.registryGames);
     const map = new Map<string, SupportCodeContext>();
     for (const pack of inspected.live.packs) {
         const sources = inspected.live.sources.filter(s => s.gameId === pack.id);
@@ -63,6 +67,9 @@ export function supportContextsFromPlugin(
             pack,
             sources,
             hasAssetExtractor: assetGames.has(pack.id),
+            ...(registryGames.has(pack.id) && {
+                registryLocations: readRegistryManifest(builtDir, pack.id).locations,
+            }),
         });
     }
     return map;

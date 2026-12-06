@@ -131,6 +131,15 @@ export function inspectPluginRegistry(
     return { games: games.sort() };
 }
 
+/** A game's registry manifest from a plugin folder `inspectPluginRegistry` passed; throws if it
+ * no longer parses. */
+export function readRegistryManifest(dir: string, gameId: string): GameManifest {
+    const file = path.join(dir, REGISTRY_DIR, 'games', gameId, 'manifest.json');
+    const manifest = readJson(file, GameManifestSchema);
+    if (typeof manifest === 'string') throw new Error(`${file}: ${manifest}`);
+    return manifest;
+}
+
 /**
  * Registry pins in a category their game's pack doesn't declare, one line per category
  * (`undeclaredPinCategories`), for `gameslate-plugin validate`. `games` are the ones
@@ -143,9 +152,7 @@ export function registryPinCategoryProblems(
     packs: readonly Pick<GamePack, 'id' | 'catalogue'>[],
 ): string[] {
     return games.flatMap(gameId => {
-        const file = path.join(dir, REGISTRY_DIR, 'games', gameId, 'manifest.json');
-        const manifest = readJson(file, GameManifestSchema);
-        if (typeof manifest === 'string') throw new Error(`${file}: ${manifest}`);
+        const manifest = readRegistryManifest(dir, gameId);
         const declared = declaredPinCategories(packs, gameId);
         return undeclaredPinCategories(gameId, manifest.locations, declared);
     });

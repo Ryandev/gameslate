@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { parseSupportYaml } from './game-support-yaml.js';
 import type { GameCapability } from './types.js';
 import type { GamePack } from './pack.js';
+import { pinRuleMatchesAt } from './pins.js';
+import type { GameManifest } from './registry.js';
 
 /*
  * Per-game README support specification: YAML frontmatter + required Markdown sections, validated
@@ -142,6 +144,36 @@ export interface SupportCodeContext {
     hasAssetExtractor: boolean;
     /** Optional explicit timeline check (omitted for sandboxed packs whose `ui.timelines` is a host proxy). */
     hasTimelines?: boolean;
+    /** The game's registry locations from the built plugin; omitted when it carries none. */
+    registryLocations?: GameManifest['locations'];
+}
+
+/*
+ * One way only: pins extracted on the player's PC never reach the built plugin, so a game with no
+ * plain poi pin in its registry may still have them and `pointsOfInterest: true` can't be refused.
+ */
+function checkPinsAgainstRegistry(
+    support: GameSupport,
+    ctx: SupportCodeContext,
+    problems: string[],
+): void {
+    if (support.map.pins.pointsOfInterest || !ctx.registryLocations) return;
+    const rules = ctx.pack.catalogue.pinRules.filter(r => r.collectedBy !== undefined);
+    const plain: string[] = [];
+    for (const [locationId, location] of Object.entries(ctx.registryLocations)) {
+        for (const layer of location.map?.layers ?? []) {
+            for (const pin of layer.landmarks) {
+                if (pin.kind !== 'poi' || pin.collectedBy) continue;
+                if (rules.some(r => pinRuleMatchesAt(r, pin, locationId))) continue;
+                plain.push(`"${pin.label}" (${pin.id}) in ${locationId}/${layer.id}`);
+            }
+        }
+    }
+    if (plain.length > 0) {
+        problems.push(
+            `map.pins.pointsOfInterest is false but the registry has ${plain.length} kind 'poi' pin${plain.length === 1 ? '' : 's'} with no collectedBy (first: ${plain[0]})`,
+        );
+    }
 }
 
 function checkMapAgainstCode(
@@ -246,6 +278,7 @@ export function checkSupportAgainstCode(support: GameSupport, ctx: SupportCodeCo
         if (!actualBuilds.has(b)) problems.push(`README build "${b}" is not in supportedBuildIds`);
     }
     checkMapAgainstCode(support, ctx, problems);
+    checkPinsAgainstRegistry(support, ctx, problems);
     checkPanelsAgainstCode(support, ctx, problems);
     return problems;
 }
@@ -299,16 +332,23 @@ function liveMapCell(m: GameSupport['map']): string {
     return parts.length > 0 ? parts.join(', ') : '—';
 }
 
+/* every flag, in the order the cell lists them */
+const PIN_LABEL: Record<keyof GameSupport['map']['pins'], string> = {
+    exits: 'exits',
+    collectiblesOrItems: 'items',
+    objectives: 'objectives',
+    pointsOfInterest: 'POIs',
+    autoHideCollected: 'auto-hide',
+    wayfinding: 'wayfind',
+    customNotes: 'notes',
+};
+
+const isPinFlag = (key: string): key is keyof typeof PIN_LABEL => key in PIN_LABEL;
+
 function pinsCell(p: GameSupport['map']['pins']): string {
-    const parts = [
-        p.exits ? 'exits' : '',
-        p.collectiblesOrItems ? 'items' : '',
-        p.objectives ? 'objectives' : '',
-        p.pointsOfInterest ? 'POIs' : '',
-        p.autoHideCollected ? 'auto-hide' : '',
-        p.wayfinding ? 'wayfind' : '',
-        p.customNotes ? 'notes' : '',
-    ].filter(Boolean);
+    const parts = Object.entries(PIN_LABEL)
+        .filter(([flag]) => isPinFlag(flag) && p[flag])
+        .map(([, label]) => label);
     return parts.length > 0 ? parts.join(', ') : '—';
 }
 

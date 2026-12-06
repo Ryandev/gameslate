@@ -19,14 +19,20 @@ export interface PinRef {
     hiddenWhen?: Condition;
 }
 
-function ruleMatches(rule: PinRule, pin: PinRef, state: GameState): boolean {
+/** Whether `rule` matches `pin` while the player is at `locationId` (a pin's own location, for
+ * a check that has no live state). */
+export function pinRuleMatchesAt(rule: PinRule, pin: PinRef, locationId: string): boolean {
     const { at, kind, ids, label, labelContains } = rule.match;
-    if (at !== undefined && state.locationId !== at) return false;
+    if (at !== undefined && locationId !== at) return false;
     if (kind !== undefined && pin.kind !== kind) return false;
     if (ids !== undefined && !ids.includes(pin.id)) return false;
     if (label !== undefined && pin.label !== label) return false;
     if (labelContains !== undefined && !pin.label.includes(labelContains)) return false;
     return true;
+}
+
+function ruleMatches(rule: PinRule, pin: PinRef, state: GameState): boolean {
+    return pinRuleMatchesAt(rule, pin, state.locationId);
 }
 
 /** Only a definite `met` counts: an unstreamed flag must not mark a pin collected. */
