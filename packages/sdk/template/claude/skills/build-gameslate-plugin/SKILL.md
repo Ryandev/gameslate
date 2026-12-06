@@ -718,6 +718,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Check each RE address note against a snapshot before using it.** DOOM64-RE's notes were right
   for `gamemap` and `players[]`, but its `totalkills`/`totalitems`/`totalsecret` addresses read 0
   all through MAP01, a level full of monsters. One note being right says nothing about the next.
+- **A wrong RE address is found where the code writes the value.** Doom 64's real totals were in
+  the functions that count them: `P_SpawnMobj` loads `lui 0x8006; addiu 0x3398`, then `lw`,
+  `addiu 1`, `sw` under its `MF_COUNTKILL` test. A ~40-line Python decoder of `lui`/`addiu`/`lw`/
+  `sw` over a snapshot's `rdram.bin` at the RE's function address is enough when no disassembler
+  is installed. Then check the value against the level's own data (THINGS on the snapshot's skill
+  gave 55 kills, as RAM did). A neighbour the RE does place right (`end_time`, just before) backs
+  it up. Key per-level flags and flag sets by the level (`map-01-…`), so another level's map pins
+  read unknown, not this level's state.
 - **Don't take a threshold from a game message without reading its condition.** Doom 64's
   "medikit that you REALLY need" tests health after the medikit is added, so it never shows; a
   chip citing it as "the game's own 25" cited a bug. A health chip also wants `gte: 1`: a dead
