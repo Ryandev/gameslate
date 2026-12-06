@@ -68,7 +68,7 @@ export function pickNudgeTarget(
         if (pin) return pin;
     }
     /* the stated kind: a pin that is an objective only by its requiresObjective was matched
-     * above, or waits on an objective that isn't active */
+     * above, or its objective is inactive (not for this difficulty) or already complete */
     return findPinOnMap(map, lm => lm.kind === 'objective' && open(lm));
 }
 

@@ -218,6 +218,7 @@ describe('system prompt pins carry the kind the map draws them as', () => {
             maxTier: 2,
             categoryShown: () => true,
         });
+        expect(prompt).toContain('MAP_LANDMARKS:\n');
         const pins = JSON.parse(
             prompt.slice(prompt.indexOf('MAP_LANDMARKS:\n') + 15).split('\n')[0] ?? '[]',
         ) as Array<{ id: string; kind: string }>;

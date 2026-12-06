@@ -20,6 +20,8 @@ export type LandmarkKind = z.infer<typeof LandmarkKindSchema>;
  * A pin's kind with the registry default applied: the one default the map, chat, replies, pin
  * rules and the support check all use. `ref_` ids are calibration points, then a pin that waits
  * on an objective is an objective, a spoiler-free one an entry, the rest points of interest.
+ * One reader keeps the stated kind on purpose: the web's Map Nudge fallback (nudge.ts
+ * `pickNudgeTarget`), so a pin waiting on an inactive or complete objective isn't nudged to.
  */
 export function effectiveLandmarkKind(
     pin: Pick<MapLandmark, 'id' | 'kind' | 'requiresObjective' | 'spoilerFree'>,
