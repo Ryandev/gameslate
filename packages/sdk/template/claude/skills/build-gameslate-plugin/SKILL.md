@@ -1600,3 +1600,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   header and scan it for `jal`s into main. That lists every way out: Yoshi's fruit overlay has
   one of its own, which writes the word back, and eating it is Yoshi's code (gameslate-n64,
   2026-12-06).
+- **"Freed" is "taken" only when every other way to free the object leaves a mark.** GoldenEye
+  frees body armour and an untagged gun when Bond takes it (`objFree` sets `obj->prop` to NULL),
+  and frees a destroyed object, a detonated mine and a recycled projectile the same way. Those go
+  through `RUNTIMEBITFLAG_REMOVE`, which `objFree` never clears, so taken is "prop NULL without
+  REMOVE", or "prop parented to Bond's" for what the game hands him (keys, tagged objects). List
+  every caller of the free routine and of the flag's setters before trusting the split, and say
+  in Known Gaps which frees leave no mark (a crate freed with its gun inside). "No object" is
+  also "never set up": find a field the setup writes with the object and the free leaves alone
+  (GoldenEye's `obj->model`) and give no flag without it. And list who reuses a freed record:
+  GoldenEye's `weaponCreate`, out of slots, writes a new weapon over a setup record, so tell a
+  reused record by the fields the setup gave it (model number, pad), keep taken taken for the
+  visit, and forget it when the stage unloads. Pin only what the
+  pickup routine accepts: GoldenEye's map pinned 44 `PROPFLAG_UNCOLLECTABLE` grenades, the
+  stages' scripted explosions, as Hand Grenades. Offsets the probe gives for a struct that
+  `inherits` another are short by the parent's size (clang drops the member): add it, and check
+  the result in the compiled code (gameslate-n64, 2026-12-06).
