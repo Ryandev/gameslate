@@ -40,6 +40,9 @@ beforeAll(async () => {
  * gets room for a loaded machine, as its first WebAssembly call also compiles the module:
  * 300 ms ran out under a loaded full check (backlog item 60). */
 const BUDGET_UNDER_TEST_MS = 300;
+/* a budget under test, on a clock that stays put: the guest's start-up spends none of it, so the
+ * module's watchdog gets all of it (its own stop runs on real time) */
+const UNDER_TEST = { callMs: BUDGET_UNDER_TEST_MS, now: () => 0 };
 const LIMITS: GuestLimits = {
     memoryBytes: 64 << 20,
     stackBytes: 1 << 20,
@@ -52,7 +55,7 @@ const ASSET_ALLOWED = new Set(['input_read']);
 function guest(
     body: string,
     modules: WasmFile[],
-    opts: { inputs?: InputSet; maxMemoryBytes?: number; callMs?: number } = {},
+    opts: { inputs?: InputSet; maxMemoryBytes?: number; callMs?: number; now?: () => number } = {},
 ) {
     const lines: string[] = [];
     const inputs = opts.inputs ?? new InputSet([]);
@@ -70,6 +73,7 @@ function guest(
             maxReadBytes: 1024,
         },
         log: l => lines.push(l),
+        ...(opts.now ? { now: opts.now } : {}),
     });
     return { g, lines, run: () => g.call('run', []) };
 }
@@ -166,18 +170,31 @@ describe('the memory cap', () => {
 });
 
 describe('the time budget', () => {
+    /* asset code's path: no clock given, so the budget is kept by Date.now. No time bound: load
+     * can stretch the stop, not prevent it. The loop grows an array slowly, so a guest the clock
+     * fails to stop ends at the memory cap seconds later and fails here, not hanging the run
+     * (vitest can't time out a synchronous test). */
+    it('stops a guest loop by the real clock when none is given', () => {
+        const { g, run } = guest(
+            'const a = []; for (;;) { for (let i = 0; i < 20; i++) {} a.push(0); }',
+            [],
+            { callMs: BUDGET_UNDER_TEST_MS },
+        );
+        expect(run).toThrow(/interrupted/);
+        expect(g.switchedOff).toBe(true);
+    });
+
     it('stops a module that never returns and switches the guest off', () => {
         const { g, run, lines } = guest(
             `return __gsWasm.call('spin.wasm', 'spin');`,
             [mod('spin.wasm', spinModule())],
-            { callMs: BUDGET_UNDER_TEST_MS },
+            UNDER_TEST,
         );
-        /* the module's watchdog gets what's left of the guest's budget, no more: the message
-         * names it (a wall-clock bound on the stop is machine load's to break) */
+        /* the module's watchdog gets what's left of the guest's budget: the message names it (a
+         * wall-clock bound on the stop is machine load's to break) */
         expect(run).toThrow(/spin\.wasm spin ran past its \d+ ms budget and was stopped/);
         const budgetMs = Number(/ran past its (\d+) ms budget/.exec(lines.join('\n'))?.[1]);
-        expect(budgetMs).toBeGreaterThan(0);
-        expect(budgetMs).toBeLessThanOrEqual(BUDGET_UNDER_TEST_MS);
+        expect(budgetMs).toBe(BUDGET_UNDER_TEST_MS);
         expect(g.switchedOff).toBe(true);
         expect(lines.join('\n')).toMatch(/broke a sandbox limit/);
         expect(run).toThrow(/switched off/);
@@ -187,7 +204,7 @@ describe('the time budget', () => {
         const { g, run } = guest(
             `try { __gsWasm.call('spin.wasm', 'spin'); } catch (e) { return 'caught'; }`,
             [mod('spin.wasm', spinModule())],
-            { callMs: BUDGET_UNDER_TEST_MS },
+            UNDER_TEST,
         );
         expect(run()).toBe('caught');
         expect(g.switchedOff).toBe(true);
@@ -197,7 +214,7 @@ describe('the time budget', () => {
         const { run } = guest(
             `return __gsWasm.memoryBytes('spin.wasm');`,
             [mod('spin.wasm', spinModule(true))],
-            { callMs: BUDGET_UNDER_TEST_MS },
+            UNDER_TEST,
         );
         expect(run).toThrow(/ran past its \d+ ms budget/);
     });

@@ -198,6 +198,20 @@ describe('PluginSandbox', () => {
         expect(lines.join('\n')).toMatch(/over the limit/);
     });
 
+    /* the daemon's path: no clock given, so the budget is kept by Date.now. No time bound: load
+     * can stretch the stop, not prevent it. The loop grows an array slowly, so a guest the clock
+     * fails to stop ends at the memory cap seconds later and fails here, not hanging the run
+     * (vitest can't time out a synchronous test). */
+    it('stops an endless loop by the real clock when none is given', () => {
+        const code = guest(
+            `if (mem.loop) { const a = []; for (;;) { for (let i = 0; i < 20; i++) {} a.push(0); } } mem.loop = true; ${stateWith('"ok"')}`,
+        );
+        const { state: first, session, lines } = poll(code);
+        expect(first?.locationId).toBe('ok');
+        expect(session?.poll()).toBeNull();
+        expect(lines.join('\n')).toMatch(/off until restart: .*interrupted/i);
+    });
+
     it('stops an endless loop at its time budget, then switches the plugin off', () => {
         const code = guest(
             `__gsHost.read(h, "0", 1); if (mem.loop) { for (;;) {} } mem.loop = true; ${stateWith('"ok"')}`,
