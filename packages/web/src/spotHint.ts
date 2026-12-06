@@ -5,6 +5,7 @@ import type {
     GameState,
     HintGraph,
     MapLandmark,
+    ObjectiveMeta,
     PinCategory,
     PinRule,
     Position3D,
@@ -21,6 +22,8 @@ export interface SpotContext {
     gameState: GameState;
     hintGraph: HintGraph | null;
     diffRanks: Record<string, number> | undefined;
+    /** the manifest's objectives (`objectivesById`) */
+    objectives: ReadonlyMap<string, ObjectiveMeta>;
     manualDoneForGame: Set<string>;
     pinRules: readonly PinRule[];
     /**
@@ -83,6 +86,7 @@ export function buildSpotHint(ctx: SpotContext, lm: MapLandmark | null): SpotHin
         ? filterHintGraph(ctx.hintGraph, ctx.gameState, SPOT_MAX_TIER, {
               shuffled: ctx.shuffled,
               difficultyRanks: ctx.diffRanks,
+              objectives: ctx.objectives,
           })
         : [];
     if (!lm) {

@@ -4,6 +4,7 @@ import {
     getActiveObjectivesForDifficulty,
     getCounterView,
     getObjectiveStatus,
+    objectivesById,
     variantShuffling,
     selectMapLayer,
     type CustomMapPin,
@@ -12,6 +13,8 @@ import {
     type GameState,
     type HintGraph,
     type MapLandmark,
+    type ObjectiveMeta,
+    type ObjectiveView,
     type PinRule,
     type SessionEvent,
 } from '@gameslate/sdk';
@@ -74,6 +77,21 @@ function stageObjectives(manifest: GameManifest, state: GameState, shuffled: boo
                 : {}),
         };
     });
+}
+
+/* The game's objectives as far as the state says: those it reports, and those its items or
+ * flags complete (an emerald held completes the Deku Tree). */
+function allObjectiveStatuses(
+    objectives: ReadonlyMap<string, ObjectiveMeta>,
+    state: GameState,
+    shuffled: boolean,
+): Record<string, ObjectiveView> {
+    const out: Record<string, ObjectiveView> = { ...state.objectives };
+    for (const o of objectives.values()) {
+        if (o.completedByItems?.length || o.completedByFlags?.length)
+            out[o.id] = getObjectiveStatus(o, state, shuffled);
+    }
+    return out;
 }
 
 /** A pin as the prompt lists it, with what the pack says about it and its links. */
@@ -243,7 +261,10 @@ function directiveLines(p: SystemPromptParams, landmarkCount: number): string[] 
 /** What the player has and where they are, as the model reads it. */
 function liveState(
     p: SystemPromptParams,
-    activeObjectives: ReturnType<typeof stageObjectives>,
+    objectives: {
+        stage: ReturnType<typeof stageObjectives>;
+        all: Record<string, ObjectiveView>;
+    },
     diffLabel: string | undefined,
 ) {
     const { manifest, state, recentEvents, pack } = p;
@@ -267,8 +288,8 @@ function liveState(
         inventory: inventoryNames,
         counters: readableCounters,
         flags: state.flags,
-        allObjectivesStatus: state.objectives,
-        stageObjectives: activeObjectives,
+        allObjectivesStatus: objectives.all,
+        stageObjectives: objectives.stage,
         ...(state.enemies && state.enemies.length > 0
             ? { activeEnemiesInArea: state.enemies.slice(0, 12).map(e => e.label) }
             : {}),
@@ -320,6 +341,7 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
     const { manifest, hintGraph, state, maxTier, pack } = params;
     const shuffling = variantShuffling(state, pack?.catalogue);
     const activeObjectives = stageObjectives(manifest, state, shuffling === 'shuffled');
+    const objectives = objectivesById(manifest);
     const diffRanks = manifest.difficulties
         ? Object.fromEntries(Object.entries(manifest.difficulties).map(([k, v]) => [k, v.rank]))
         : undefined;
@@ -327,6 +349,7 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
         ? filterHintGraph(hintGraph, state, maxTier, {
               shuffled: shuffling !== 'plain',
               difficultyRanks: diffRanks,
+              objectives,
           })
         : [];
     const mapLandmarks = mapLandmarksFor(
@@ -344,7 +367,18 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
         ...directiveLines(params, mapLandmarks.length),
         ``,
         `LIVE_STATE:`,
-        JSON.stringify(liveState(params, activeObjectives, diffLabel), null, 2),
+        JSON.stringify(
+            liveState(
+                params,
+                {
+                    stage: activeObjectives,
+                    all: allObjectiveStatuses(objectives, state, shuffling === 'shuffled'),
+                },
+                diffLabel,
+            ),
+            null,
+            2,
+        ),
         ...referenceLines(params, { mapLandmarks, otherLocationNotes, allowedHints }),
     ].join('\n');
 }

@@ -88,6 +88,33 @@ export const LayoutSchema = z.discriminatedUnion('kind', [
 ]);
 export type CatalogueLayout = z.infer<typeof LayoutSchema>;
 
+/**
+ * A cell of the Inventory panel's top row ("Key & token counters"). A cell whose value the state
+ * doesn't have (the counter unread, the condition unknown) is left out of the row.
+ */
+export const CounterRowCellSchema = z.discriminatedUnion('kind', [
+    z
+        .object({
+            kind: z.literal('count'),
+            /** the counter shown, two digits and muted at zero; its icon is the counter's */
+            counter: Id,
+            /** the cell's label when it isn't the counter's ("Small Key" for "Small Keys") */
+            label: z.string().min(1).optional(),
+        })
+        .strict(),
+    z
+        .object({
+            kind: z.literal('held'),
+            id: Id,
+            label: z.string().min(1),
+            icon: z.string().optional(),
+            /** met: "Yes"; unmet: "—", muted */
+            held: ConditionSchema,
+        })
+        .strict(),
+]);
+export type CounterRowCell = z.infer<typeof CounterRowCellSchema>;
+
 export const MissionStepSchema = z
     .object({ id: Id, label: z.string().min(1), done: ConditionSchema })
     .strict();
@@ -266,6 +293,8 @@ export const CatalogueSchema = z
         /** flag sets the pack's decoder streams (bit and byte conditions may only reference these) */
         flagSets: z.array(Id),
         inventoryLayouts: z.array(LayoutSchema),
+        /** the Inventory panel's top row of key and token counts, in order (sdk 0.3.36) */
+        counterRow: z.array(CounterRowCellSchema).optional(),
         missions: z.array(MissionSchema),
         collectibles: z.array(CollectibleSetSchema),
         reference: z.array(ReferenceSectionSchema),
@@ -327,6 +356,9 @@ function conditionSites(cat: Catalogue): Site[] {
         }
     }
     for (const chip of cat.chips) if (chip.when) sites.push([`chip ${chip.id}`, chip.when]);
+    for (const cell of cat.counterRow ?? []) {
+        if (cell.kind === 'held') sites.push([`counter row ${cell.id}`, cell.held]);
+    }
     return sites;
 }
 
@@ -361,6 +393,10 @@ function checkDuplicateIds(cat: Catalogue): string[] {
         ['chip', cat.chips.map(c => c.id)],
         ['pin rule', cat.pinRules.map(r => r.id)],
         ['variant', (cat.variants ?? []).map(v => v.id)],
+        [
+            'counter row cell',
+            (cat.counterRow ?? []).map(c => (c.kind === 'held' ? c.id : c.counter)),
+        ],
     ];
     return groups.flatMap(([what, ids]) => duplicates(ids).map(d => `duplicate ${what} id "${d}"`));
 }
@@ -380,6 +416,10 @@ function counterReferences(cat: Catalogue): [string, string][] {
         ...cat.counters.map((c): [string, string | undefined] => [
             `counter ${c.id}.max`,
             typeof c.max === 'string' ? c.max : undefined,
+        ]),
+        ...(cat.counterRow ?? []).map((c): [string, string | undefined] => [
+            'counter row',
+            c.kind === 'count' ? c.counter : undefined,
         ]),
     ];
     return refs.flatMap(([where, id]) => (id === undefined ? [] : [[where, id]]));

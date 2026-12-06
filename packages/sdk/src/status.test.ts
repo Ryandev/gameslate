@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Catalogue } from './catalogue.js';
 import {
     counterByRole,
+    counterRowViews,
     createEvaluationContext,
     findItemCount,
     formatDuration,
@@ -278,5 +279,77 @@ describe('item counts', () => {
         ['not counted', { id: 'sword', label: 'Sword' }, { potions: 3 }, undefined],
     ])('%s', (_, item, counters, expected) => {
         expect(findItemCount(item, { ...base, counters })).toBe(expected);
+    });
+});
+
+describe('counter row', () => {
+    const row: Catalogue = {
+        ...catalogue,
+        counters: [
+            ...catalogue.counters,
+            { id: 'keys', label: 'Keys', icon: 'key' },
+            { id: 'coins', label: 'Coins' },
+        ],
+        counterRow: [
+            { kind: 'count', counter: 'keys', label: 'Key' },
+            {
+                kind: 'held',
+                id: 'big_key',
+                label: 'Big Key',
+                icon: 'big_key',
+                held: { flag: 'big' },
+            },
+            { kind: 'count', counter: 'coins' },
+        ],
+    };
+    const cells = (counters: Record<string, number>, flags: Record<string, boolean>) =>
+        counterRowViews(row, { ...base, counters, flags }).map(c => [
+            c.label,
+            c.value,
+            c.muted,
+            c.icon,
+            c.counter,
+        ]);
+
+    it.each<[string, Record<string, number>, Record<string, boolean>, unknown[]]>([
+        [
+            'counts two digits, muted at zero; held says Yes',
+            { keys: 0, coins: 7 },
+            { big: true },
+            [
+                ['Key', '00', true, 'key', 'keys'],
+                ['Big Key', 'Yes', false, 'big_key', undefined],
+                ['Coins', '07', false, undefined, 'coins'],
+            ],
+        ],
+        [
+            'not held: a muted dash; a count past two digits stays whole',
+            { keys: 3, coins: 150 },
+            { big: false },
+            [
+                ['Key', '03', false, 'key', 'keys'],
+                ['Big Key', '—', true, 'big_key', undefined],
+                ['Coins', '150', false, undefined, 'coins'],
+            ],
+        ],
+        /* unknown is not false: a cell the state can't fill is left out, never "—" or "00" */
+        ['nothing read: an empty row', {}, {}, []],
+        ['only the coins read', { coins: 2 }, {}, [['Coins', '02', false, undefined, 'coins']]],
+    ])('%s', (_name, counters, flags, expected) => {
+        expect(cells(counters, flags)).toEqual(expected);
+    });
+
+    it('is empty for a pack that declares none', () => {
+        expect(counterRowViews(catalogue, base)).toEqual([]);
+    });
+
+    it('throws on a counter the catalogue lacks (checkCatalogue refuses it first)', () => {
+        const broken: Catalogue = {
+            ...catalogue,
+            counterRow: [{ kind: 'count', counter: 'nope' }],
+        };
+        expect(() => counterRowViews(broken, { ...base, counters: { nope: 1 } })).toThrow(
+            /unknown counter "nope"/,
+        );
     });
 });

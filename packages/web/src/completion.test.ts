@@ -14,6 +14,7 @@ function ctx(over: Partial<CompletionContext> = {}): CompletionContext {
         gameState: state(),
         events: [],
         diffRanks: undefined,
+        objectives: new Map(),
         manualDoneForGame: new Set(),
         customPinsForGame: [],
         chatOptions: { hintTier: 2, drawMapTrails: true },
@@ -26,7 +27,7 @@ function ctx(over: Partial<CompletionContext> = {}): CompletionContext {
     };
 }
 
-const NO_PACK = { diffRanks: undefined, catalogue: undefined };
+const NO_PACK = { diffRanks: undefined, catalogue: undefined, objectives: new Map() };
 
 describe('offlineHintText', () => {
     it('joins the matching hints at the asked tier', () => {

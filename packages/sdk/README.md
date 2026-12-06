@@ -94,6 +94,16 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.36**: a catalogue's `counterRow` declares the Inventory panel's top row of key and
+  token counts (the core no longer guesses it from Zelda counter names): `{ kind: 'count',
+  counter, label? }` shows a counter in two digits, muted at zero, with the counter's icon, and
+  opens the collectible set it totals; `{ kind: 'held', id, label, icon?, held }` shows "Yes" or
+  a muted "—" by a condition. A cell the state can't fill is left out. `filterHintGraph` takes
+  the manifest's objectives (`objectivesById(manifest)`), so a hint gated on an objective that
+  a registry `completedByItems` / `completedByFlags` completes reads it as the Missions panel
+  does, and as neither done nor not done while the inventory is unread: a decoder needn't
+  report objectives an item decides. **A plugin that declares `counterRow` needs a core built
+  on sdk >= 0.3.36:** an older core's catalogue schema refuses the field.
 - **0.3.35**: `GameState.inventory` is optional: leave it out when the list isn't read (a menu,
   a load), and `{ has }` reads unknown, a slot grid shows its slots "Not tracked" rather than
   missing, and a patch removes it by name. An empty array still means "holds nothing". Chip text

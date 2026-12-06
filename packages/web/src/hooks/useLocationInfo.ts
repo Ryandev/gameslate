@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
 import type { GameManifest, GameState } from '@gameslate/sdk';
-import { effectiveLandmarkKind, getActiveObjectivesForDifficulty } from '@gameslate/sdk';
+import {
+    effectiveLandmarkKind,
+    getActiveObjectivesForDifficulty,
+    objectivesById,
+} from '@gameslate/sdk';
 
 /** What the manifest says about where the player is: the location, its objectives and labels.
  * `packTitle` names the game when it has no registry entry yet. */
@@ -46,6 +50,9 @@ export function useLocationInfo(
         [manifest],
     );
 
+    /* every objective the game declares, whose items and flags complete it (hints read them) */
+    const objectives = useMemo(() => objectivesById(manifest ?? { locations: {} }), [manifest]);
+
     const locationTitle = locMeta?.name ?? manifest?.title ?? packTitle ?? 'GameSlate';
     /** Age, difficulty or act: whichever the game has, for panel subtitles. */
     const contextLabel = useMemo(() => {
@@ -65,6 +72,7 @@ export function useLocationInfo(
         activeObjectiveIds,
         pinnableObjectiveIds,
         diffRanks,
+        objectives,
         locationTitle,
         contextLabel,
     };

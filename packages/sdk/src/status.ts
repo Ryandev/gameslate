@@ -4,6 +4,7 @@ import type {
     CatalogueItem,
     CatalogueLayout,
     CounterRole,
+    CounterRowCell,
     CatalogueMission,
     CollectibleEntry,
     ReferenceEntry,
@@ -151,6 +152,60 @@ export function layoutCounterIds(
 /** How many of an item the player holds, when the pack counts it and the state has the count. */
 export function findItemCount(item: CatalogueItem, state: GameState): number | undefined {
     return item.count === undefined ? undefined : readCounter(state, item.count);
+}
+
+/** A counter row cell as the Inventory panel shows it. */
+export interface CounterRowView {
+    label: string;
+    value: string;
+    muted: boolean;
+    icon: string | undefined;
+    /** the counter it shows, for a `count` cell (opens the collectible set it totals) */
+    counter: string | undefined;
+}
+
+const HELD_TEXT = { met: 'Yes', unmet: '—' } as const;
+const COUNT_DIGITS = 2;
+
+function counterRowView(
+    cell: CounterRowCell,
+    catalogue: Catalogue,
+    state: GameState,
+): CounterRowView | null {
+    switch (cell.kind) {
+        case 'count': {
+            const value = readCounter(state, cell.counter);
+            if (value === undefined) return null;
+            const counter = catalogue.counters.find(c => c.id === cell.counter);
+            if (!counter) throw new Error(`counter row: unknown counter "${cell.counter}"`);
+            return {
+                label: cell.label ?? counter.label,
+                value: String(value).padStart(COUNT_DIGITS, '0'),
+                muted: value === 0,
+                icon: counter.icon,
+                counter: counter.id,
+            };
+        }
+        case 'held': {
+            const result = evaluate(cell.held, state);
+            if (result === 'unknown') return null;
+            return {
+                label: cell.label,
+                value: HELD_TEXT[result],
+                muted: result === 'unmet',
+                icon: cell.icon,
+                counter: undefined,
+            };
+        }
+    }
+}
+
+/** The pack's counter row as it stands now: cells whose value the state lacks are left out. */
+export function counterRowViews(catalogue: Catalogue, state: GameState): CounterRowView[] {
+    return (catalogue.counterRow ?? []).flatMap(cell => {
+        const view = counterRowView(cell, catalogue, state);
+        return view ? [view] : [];
+    });
 }
 
 /** The pack's counter with this role and its value now, or undefined (no such counter, or unread). */

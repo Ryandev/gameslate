@@ -8,6 +8,7 @@ function ctx(over: Partial<SpotContext> = {}): SpotContext {
         gameState: state(),
         hintGraph: null,
         diffRanks: undefined,
+        objectives: new Map(),
         shuffled: false,
         manualDoneForGame: new Set(),
         pinRules: [],

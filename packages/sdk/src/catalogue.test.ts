@@ -109,6 +109,26 @@ describe('checkCatalogue', () => {
             { counters: [...valid.counters, { id: 'hp', label: 'HP', max: 'nope' }] },
             'counter hp.max: unknown counter "nope"',
         ],
+        [
+            'a counter row cell showing an unknown counter',
+            { counterRow: [{ kind: 'count', counter: 'nope' }] },
+            'counter row: unknown counter "nope"',
+        ],
+        [
+            'a counter row cell held by an unknown item',
+            { counterRow: [{ kind: 'held', id: 'k', label: 'K', held: { has: 'nope' } }] },
+            'counter row k: unknown item "nope"',
+        ],
+        [
+            'a counter row showing a counter twice',
+            {
+                counterRow: [
+                    { kind: 'count', counter: 'skulltulas' },
+                    { kind: 'count', counter: 'skulltulas', label: 'GS' },
+                ],
+            },
+            'duplicate counter row cell id "skulltulas"',
+        ],
     ])('reports %s', (_, over, problem) => {
         expect(checkCatalogue({ ...valid, ...over })).toEqual([problem]);
     });

@@ -12,6 +12,8 @@ export interface InventoryCounter {
     value: string;
     muted?: boolean;
     iconId?: string;
+    /** the catalogue counter it shows: opens the collectible set that counter totals */
+    counterId?: string;
 }
 
 interface InventoryPanelProps extends PanelChromeProps {
@@ -145,10 +147,8 @@ function CountersGrid(props: InventoryPanelProps) {
                             : null
                     }
                     sheetSet={
-                        props.collectiblesReady
-                            ? pack?.catalogue.collectibles.find(
-                                  set => set.icon !== undefined && set.icon === c.iconId,
-                              )
+                        props.collectiblesReady && c.counterId !== undefined
+                            ? pack?.catalogue.collectibles.find(set => set.counter === c.counterId)
                             : undefined
                     }
                     onOpenSheet={props.onOpenSheet}

@@ -1,53 +1,20 @@
-import type { GameState } from '@gameslate/sdk';
+import type { Catalogue, GameState } from '@gameslate/sdk';
+import { counterRowViews } from '@gameslate/sdk';
 import type { InventoryCounter } from './panels/InventoryPanel.js';
 
-/** Most counters before Rupees is left out, so the counter row stays one line. */
-const RUPEES_IF_FEWER_THAN = 3;
-
-const twoDigits = (n: number) => String(n).padStart(2, '0');
-
-/** The key and collectible counters the Inventory panel shows for this state. */
-export function inventoryCountersFor(state: GameState | null): InventoryCounter[] {
-    if (!state) return [];
-    const st = state.stats ?? {};
-    const out: InventoryCounter[] = [];
-    if (st.smallKeys !== undefined) {
-        out.push({
-            label: 'Small Key',
-            value: twoDigits(st.smallKeys),
-            muted: st.smallKeys === 0,
-            iconId: 'small_key',
-        });
-    }
-    if (state.flags?.has_boss_key !== undefined) {
-        const hasBossKey =
-            state.inventory?.includes('boss_key') === true || Boolean(state.flags.has_boss_key);
-        out.push({
-            label: 'Boss Key',
-            value: hasBossKey ? 'Yes' : '—',
-            muted: !hasBossKey,
-            iconId: 'boss_key',
-        });
-    }
-    if (st.skulltulas !== undefined) {
-        out.push({
-            label: 'Skulltulas',
-            value: twoDigits(st.skulltulas),
-            muted: st.skulltulas === 0,
-            iconId: 'gold_skulltula',
-        });
-    }
-    if (st.strayFairies !== undefined) {
-        out.push({
-            label: 'Stray Fairies',
-            value: twoDigits(st.strayFairies),
-            muted: st.strayFairies === 0,
-        });
-    }
-    if (st.rupees !== undefined && out.length < RUPEES_IF_FEWER_THAN) {
-        out.push({ label: 'Rupees', value: String(st.rupees) });
-    }
-    return out;
+/** The key and token counters the Inventory panel shows for this state: the pack's counter row. */
+export function inventoryCountersFor(
+    catalogue: Catalogue | undefined,
+    state: GameState | null,
+): InventoryCounter[] {
+    if (!catalogue || !state) return [];
+    return counterRowViews(catalogue, state).map(view => ({
+        label: view.label,
+        value: view.value,
+        muted: view.muted,
+        ...(view.icon !== undefined ? { iconId: view.icon } : {}),
+        ...(view.counter !== undefined ? { counterId: view.counter } : {}),
+    }));
 }
 
 /** Inventory ids as the panel lists them: the equipped item first when the player asks for it.

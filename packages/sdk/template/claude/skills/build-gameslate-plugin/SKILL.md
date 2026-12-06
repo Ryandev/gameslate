@@ -98,6 +98,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 - Use `format: 'duration'` for times kept in milliseconds (shown as 1'23"456), give an item
   `count` (a counter id) when the player holds several, and set `hideMissing` on a `counters`
   layout whose counters exist only in some modes (Dr. Mario's other bottles). Needs sdk 0.3.13.
+- The Inventory panel's top row of key and token counts is the catalogue's `counterRow` (sdk
+  0.3.36): `count` cells name a counter, `held` cells a condition (a boss key's flag). Nothing
+  shows there unless the pack declares it.
+- An objective a held item completes goes in the registry objective's `completedByItems` (or a
+  flag's in `completedByFlags`), not in the decoder's `objectives`: the sdk then reads it as
+  unknown while the inventory is unread (the title), and not at all in a shuffled variant.
+  Report in `objectives` only what the game itself records.
 
 **What to put in a pack** (Mario Kart 64 and Star Fox 64 in gameslate-n64 are worked examples):
 

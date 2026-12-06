@@ -8,6 +8,7 @@ import type {
     HintGraph,
     MapLandmark,
     MapTrail,
+    ObjectiveMeta,
     ServerLlmQuota,
     ServerLlmStatus,
     SessionEvent,
@@ -38,6 +39,8 @@ export interface CompletionContext {
     gameState: GameState | null;
     events: SessionEvent[];
     diffRanks: Record<string, number> | undefined;
+    /** the manifest's objectives (`objectivesById`) */
+    objectives: ReadonlyMap<string, ObjectiveMeta>;
     manualDoneForGame: Set<string>;
     customPinsForGame: CustomMapPin[];
     chatOptions: ChatOptions;
@@ -74,13 +77,18 @@ export function offlineHintText(
     hintGraph: HintGraph | null,
     state: GameState | null,
     tier: HintTier,
-    pack: { diffRanks: Record<string, number> | undefined; catalogue: Catalogue | undefined },
+    pack: {
+        diffRanks: Record<string, number> | undefined;
+        catalogue: Catalogue | undefined;
+        objectives: ReadonlyMap<string, ObjectiveMeta>;
+    },
 ): string | null {
     const matched =
         hintGraph && state
             ? filterHintGraph(hintGraph, state, tier, {
                   shuffled: variantShuffling(state, pack.catalogue) !== 'plain',
                   difficultyRanks: pack.diffRanks,
+                  objectives: pack.objectives,
               })
             : [];
     if (matched.length === 0) return null;
@@ -140,6 +148,7 @@ function rateLimitedReply(ctx: CompletionContext, req: CompletionRequest, reason
     const hint = offlineHintText(ctx.hintGraph, ctx.gameState, req.tier, {
         diffRanks: ctx.diffRanks,
         catalogue: ctx.pack?.catalogue,
+        objectives: ctx.objectives,
     });
     const resolved = resolveReply(ctx, req, hint ?? '');
     const cleanText = hint ? `${hint}\n\n—\n${reason}` : reason;
@@ -155,6 +164,7 @@ function offlineReply(ctx: CompletionContext, req: CompletionRequest) {
         offlineHintText(ctx.hintGraph, ctx.gameState, req.tier, {
             diffRanks: ctx.diffRanks,
             catalogue: ctx.pack?.catalogue,
+            objectives: ctx.objectives,
         }) ?? 'No gated hint matched your current flags yet.';
     const resolved = resolveReply(ctx, req, hint);
     return shapeResult(ctx, req, { ...resolved, metaNote: 'Offline Field Manual hint' });

@@ -55,6 +55,7 @@ const liveState = (prompt: string) =>
         counters: Record<string, string>;
         inventory: unknown;
         stageObjectives: { status: string }[];
+        allObjectivesStatus: Record<string, string>;
     };
 
 describe('system prompt live state', () => {
@@ -125,6 +126,27 @@ describe('system prompt live state', () => {
                 .stageObjectives[0]?.status;
         expect(statusOf(state)).toBe('incomplete');
         expect(statusOf(unread)).toBe('unknown');
+    });
+
+    it("lists the game's objectives its items decide, wherever they are, beside the state's own", () => {
+        const elsewhere: GameManifest = {
+            ...manifest,
+            locations: {
+                town: { name: 'Town' },
+                cave: {
+                    name: 'Cave',
+                    objectives: [{ id: 'light', label: 'Light it', completedByItems: ['lamp'] }],
+                },
+            },
+        };
+        const allOf = (s: GameState) =>
+            liveState(buildSpoilerSafeSystemPrompt({ ...base, manifest: elsewhere, state: s }))
+                .allObjectivesStatus;
+        const { inventory: _read, ...unread } = state;
+        const reported = { ...state, objectives: { boss: 'failed' as const } };
+        expect(allOf({ ...state, inventory: ['lamp'] })).toEqual({ light: 'complete' });
+        expect(allOf(reported)).toEqual({ boss: 'failed', light: 'incomplete' });
+        expect(allOf(unread)).toEqual({ light: 'unknown' });
     });
 
     /* A counter is only readable through the catalogue that names it and says how to show it. */

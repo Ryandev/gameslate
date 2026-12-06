@@ -37,10 +37,44 @@ interface HintContext {
     inventory: ReadonlySet<string> | undefined;
     diffRank: number;
     difficultyRanks: Record<string, number>;
+    objectives: ReadonlyMap<string, ObjectiveMeta>;
 }
 
-const isComplete = (state: GameState, objectiveId: string) =>
-    state.objectives[objectiveId] === 'complete';
+/* hints are only offered in unshuffled runs, so an objective's items count */
+const objectiveStatus = (ctx: HintContext, id: string): ObjectiveView =>
+    getObjectiveStatus(ctx.objectives.get(id) ?? { id, label: id }, ctx.state, false);
+/* an objective that might be complete (its items unread) is not known incomplete */
+const isKnownIncomplete = (ctx: HintContext, id: string) => {
+    const status = objectiveStatus(ctx, id);
+    return status !== 'complete' && status !== 'unknown';
+};
+const mayBeComplete = (ctx: HintContext, id: string) => !isKnownIncomplete(ctx, id);
+const isComplete = (ctx: HintContext, id: string) => objectiveStatus(ctx, id) === 'complete';
+
+/**
+ * Every objective the manifest's locations declare, by id: locations that share an id share the
+ * objective, so they must agree on what completes it.
+ */
+export function objectivesById(
+    manifest: Pick<GameManifest, 'locations'>,
+): Map<string, ObjectiveMeta> {
+    const out = new Map<string, ObjectiveMeta>();
+    for (const [locationId, loc] of Object.entries(manifest.locations)) {
+        for (const obj of loc.objectives ?? []) {
+            const seen = out.get(obj.id);
+            if (seen && completionRule(seen) !== completionRule(obj)) {
+                throw new Error(
+                    `objective "${obj.id}" at ${locationId} is completed differently elsewhere`,
+                );
+            }
+            if (!seen) out.set(obj.id, obj);
+        }
+    }
+    return out;
+}
+
+const completionRule = (obj: ObjectiveMeta) =>
+    JSON.stringify([obj.completedByItems ?? [], obj.completedByFlags ?? []]);
 
 /* Difficulty (or MM day/night) and Link's age gates. */
 function meetsGates(req: HintNode['requires'], ctx: HintContext): boolean {
@@ -62,8 +96,8 @@ function meetsRequirements(req: HintNode['requires'], ctx: HintContext): boolean
     const { state } = ctx;
     if (!meetsGates(req, ctx)) return false;
     return (
-        (req.objectivesIncomplete ?? []).every(id => !isComplete(state, id)) &&
-        (req.objectivesComplete ?? []).every(id => isComplete(state, id)) &&
+        (req.objectivesIncomplete ?? []).every(id => isKnownIncomplete(ctx, id)) &&
+        (req.objectivesComplete ?? []).every(id => isComplete(ctx, id)) &&
         (req.inventory ?? []).every(item => ctx.inventory?.has(item) === true) &&
         (req.flags ?? []).every(flag => Boolean(state.flags[flag]))
     );
@@ -75,7 +109,7 @@ function isExcluded(exc: HintNode['excludes'], ctx: HintContext): boolean {
     return (
         (exc.inventory ?? []).some(item => ctx.inventory?.has(item) !== false) ||
         (exc.flags ?? []).some(flag => Boolean(ctx.state.flags[flag])) ||
-        (exc.objectivesComplete ?? []).some(id => isComplete(ctx.state, id))
+        (exc.objectivesComplete ?? []).some(id => mayBeComplete(ctx, id))
     );
 }
 
@@ -101,6 +135,8 @@ export function filterHintGraph(
         /** item locations randomised or not known yet (`variantShuffling` isn't `plain`): curated hints don't hold (C7) */
         shuffled: boolean;
         difficultyRanks?: Record<string, number> | undefined;
+        /** the manifest's objectives (`objectivesById`), whose items and flags complete them */
+        objectives: ReadonlyMap<string, ObjectiveMeta>;
     },
 ): FilteredHint[] {
     if (opts.shuffled) return [];
@@ -110,6 +146,7 @@ export function filterHintGraph(
         inventory: state.inventory && new Set(state.inventory),
         diffRank: state.difficulty ? (difficultyRanks[state.difficulty] ?? 0) : 0,
         difficultyRanks,
+        objectives: opts.objectives,
     };
     return graph.hints
         .filter(

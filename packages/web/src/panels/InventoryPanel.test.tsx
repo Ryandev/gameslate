@@ -1,5 +1,6 @@
-import type { PackData } from '@gameslate/sdk';
+import type { GameState, PackData } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import { inventoryCountersFor } from '../inventoryCounters.js';
 import { packData, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { InventoryPanel } from './InventoryPanel.js';
@@ -72,4 +73,160 @@ describe('InventoryPanel equipment list', () => {
         });
         expect(renderEquipment(undefined, swordGrid).count).toBe('Not tracked');
     });
+});
+
+/*
+ * The key and token row, from two made-up packs shaped like the Zelda ports' (a dungeon game with
+ * one collectible counter, and one with a second): what each cell shows is the pack's data.
+ */
+const zeldaCounters = [
+    { id: 'smallKeys', label: 'Small Keys', icon: 'small_key', role: 'keys' as const },
+    { id: 'skulltulas', label: 'Gold Skulltulas', icon: 'gold_skulltula', max: 100 },
+    { id: 'strayFairies', label: 'Stray Fairies', max: 15 },
+    { id: 'rupees', label: 'Rupees' },
+];
+const bossKey = {
+    kind: 'held' as const,
+    id: 'boss_key',
+    label: 'Boss Key',
+    icon: 'boss_key',
+    held: { flag: 'has_boss_key' },
+};
+const oneTokenPack = packData({
+    counters: zeldaCounters,
+    collectibles: [
+        {
+            id: 'gold_skulltulas',
+            title: 'Gold Skulltulas',
+            noun: 'Gold Skulltula',
+            icon: 'gold_skulltula',
+            counter: 'skulltulas',
+            entries: [],
+        },
+    ],
+    counterRow: [
+        { kind: 'count', counter: 'smallKeys', label: 'Small Key' },
+        bossKey,
+        { kind: 'count', counter: 'skulltulas', label: 'Skulltulas' },
+    ],
+});
+const twoTokenPack = packData({
+    counters: zeldaCounters,
+    counterRow: [
+        { kind: 'count', counter: 'smallKeys', label: 'Small Key' },
+        bossKey,
+        { kind: 'count', counter: 'skulltulas', label: 'Skulltulas' },
+        { kind: 'count', counter: 'strayFairies' },
+    ],
+});
+
+function renderCounterRow(pack: PackData, gameState: GameState) {
+    const { container } = render(
+        <InventoryPanel
+            isSinglePanel={false}
+            openPanelOptions={null}
+            setOpenPanelOptions={noop}
+            onOpenGlobalSettings={noop}
+            pack={pack}
+            gameId="game"
+            gameState={gameState}
+            manifest={null}
+            localIcons={new Set(['small_key', 'boss_key', 'gold_skulltula'])}
+            collectiblesReady
+            options={{ showCounters: true, showEquipment: false, equippedFirst: false }}
+            onChangeOptions={noop}
+            locationTitle="Temple"
+            contextLabel=""
+            counters={inventoryCountersFor(pack.catalogue, gameState)}
+            sortedItems={gameState.inventory}
+            onOpenSheet={noop}
+            onAsk={noop}
+        />,
+    );
+    return [...container.querySelectorAll('.counters-grid .counter-cell')].map(cell => [
+        cell.querySelector('.counter-val')?.textContent,
+        cell.querySelector('.counter-lbl')?.textContent,
+        cell.querySelector('.counter-val')?.classList.contains('is-muted'),
+        cell.querySelector('img')?.getAttribute('src')?.replace('/local-assets/game/icons/', ''),
+        cell.getAttribute('aria-label'),
+    ]);
+}
+
+describe('InventoryPanel key and token row', () => {
+    const icon = (id: string) => `${id}.webp`;
+    const read = (over: Partial<GameState>) => state({ inventory: [], ...over });
+    const { inventory: _unread, ...title } = state();
+
+    it.each<[string, PackData, GameState, unknown[]]>([
+        [
+            'a dungeon, boss key held',
+            oneTokenPack,
+            read({
+                counters: { smallKeys: 2, skulltulas: 24, rupees: 185 },
+                flags: { has_boss_key: true },
+            }),
+            [
+                ['02', 'Small Key', false, icon('small_key'), null],
+                ['Yes', 'Boss Key', false, icon('boss_key'), null],
+                ['24', 'Skulltulas', false, icon('gold_skulltula'), 'Gold Skulltula checklist'],
+            ],
+        ],
+        [
+            'no keys, no boss key, no tokens: muted',
+            oneTokenPack,
+            read({
+                counters: { smallKeys: 0, skulltulas: 0, rupees: 0 },
+                flags: { has_boss_key: false },
+            }),
+            [
+                ['00', 'Small Key', true, icon('small_key'), null],
+                ['—', 'Boss Key', true, icon('boss_key'), null],
+                ['00', 'Skulltulas', true, icon('gold_skulltula'), 'Gold Skulltula checklist'],
+            ],
+        ],
+        [
+            'the second game outside a Spider House: no Skulltulas cell',
+            twoTokenPack,
+            read({
+                counters: { smallKeys: 1, strayFairies: 7, rupees: 95 },
+                flags: { has_boss_key: false },
+            }),
+            [
+                ['01', 'Small Key', false, icon('small_key'), null],
+                ['—', 'Boss Key', true, icon('boss_key'), null],
+                ['07', 'Stray Fairies', false, undefined, null],
+            ],
+        ],
+        [
+            'the second game in a Spider House',
+            twoTokenPack,
+            read({
+                counters: { smallKeys: 0, skulltulas: 12, strayFairies: 0, rupees: 95 },
+                flags: { has_boss_key: false },
+            }),
+            [
+                ['00', 'Small Key', true, icon('small_key'), null],
+                ['—', 'Boss Key', true, icon('boss_key'), null],
+                ['12', 'Skulltulas', false, icon('gold_skulltula'), null],
+                ['00', 'Stray Fairies', true, undefined, null],
+            ],
+        ],
+        /* the title screen reads no save: nothing to show, not zeros */
+        ['nothing read', oneTokenPack, title, []],
+    ])('%s', (_name, pack, gameState, cells) => {
+        expect(renderCounterRow(pack, gameState)).toEqual(cells);
+    });
+});
+
+it("opens the checklist of the set its counter totals, whatever the set's icon", () => {
+    const pack = packData({
+        counters: [{ id: 'coins', label: 'Coins', icon: 'coin' }],
+        collectibles: [
+            { id: 'all_coins', title: 'Coins', noun: 'Coin', counter: 'coins', entries: [] },
+        ],
+        counterRow: [{ kind: 'count', counter: 'coins' }],
+    });
+    expect(renderCounterRow(pack, state({ counters: { coins: 3 } }))).toEqual([
+        ['03', 'Coins', false, undefined, 'Coin checklist'],
+    ]);
 });

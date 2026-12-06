@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { filterHintGraph, getObjectiveStatus } from './logic.js';
-import type { HintGraph, HintNode } from './registry.js';
+import { filterHintGraph, getObjectiveStatus, objectivesById } from './logic.js';
+import type { GameManifest, HintGraph, HintNode, ObjectiveMeta } from './registry.js';
 import type { GameState } from './types.js';
 
 const held: GameState = {
@@ -38,7 +38,7 @@ const graph: HintGraph = {
 };
 
 const hintIds = (state: GameState) =>
-    filterHintGraph(graph, state, 2, { shuffled: false }).map(h => h.id);
+    filterHintGraph(graph, state, 2, { shuffled: false, objectives: new Map() }).map(h => h.id);
 
 describe('filterHintGraph and the inventory', () => {
     it.each<[string, GameState, string[]]>([
@@ -74,5 +74,81 @@ describe('getObjectiveStatus by items', () => {
         ],
     ])('%s', (_name, state, expected, shuffled = false) => {
         expect(getObjectiveStatus(obj, state, shuffled)).toBe(expected);
+    });
+});
+
+/* Hints gated on an objective that a held item completes: the sdk decides it from the item, as
+ * the Missions panel does, so a decoder needn't report it. */
+describe('filterHintGraph and item-completed objectives', () => {
+    const light: ObjectiveMeta = { id: 'light', label: 'Light it', completedByItems: ['lamp'] };
+    const objectives = new Map([[light.id, light]]);
+    const gated: HintGraph = {
+        ...graph,
+        hints: [
+            hint('until_lit', { requires: { objectivesIncomplete: ['light'] } }),
+            hint('once_lit', { requires: { objectivesComplete: ['light'] } }),
+            hint('not_after_lit', { excludes: { objectivesComplete: ['light'] } }),
+        ],
+    };
+    const ids = (state: GameState, objs: ReadonlyMap<string, ObjectiveMeta> = objectives) =>
+        filterHintGraph(gated, state, 2, { shuffled: false, objectives: objs }).map(h => h.id);
+
+    it.each<[string, GameState, string[]]>([
+        ['its item held: complete', held, ['once_lit']],
+        [
+            'its item not held: incomplete',
+            { ...held, inventory: [] },
+            ['until_lit', 'not_after_lit'],
+        ],
+        /* unknown is neither: no hint that needs it done, or not done, or that it might spoil */
+        ['the inventory unread: neither', unread, []],
+        [
+            'the game says complete',
+            { ...held, inventory: [], objectives: { light: 'complete' } },
+            ['once_lit'],
+        ],
+    ])('%s', (_name, state, expected) => {
+        expect(ids(state)).toEqual(expected);
+    });
+
+    it('reads only what the state says of an objective the manifest lacks', () => {
+        expect(ids(held, new Map())).toEqual(['until_lit', 'not_after_lit']);
+        expect(ids({ ...held, objectives: { light: 'complete' } }, new Map())).toEqual([
+            'once_lit',
+        ]);
+    });
+});
+
+describe('objectivesById', () => {
+    const manifest = (
+        cave: ObjectiveMeta[],
+        hill: ObjectiveMeta[],
+    ): Pick<GameManifest, 'locations'> => ({
+        locations: {
+            cave: { name: 'Cave', objectives: cave },
+            hill: { name: 'Hill', objectives: hill },
+            town: { name: 'Town' },
+        },
+    });
+    const lamp: ObjectiveMeta = { id: 'light', label: 'Light it', completedByItems: ['lamp'] };
+
+    it("gathers every location's objectives; a shared id is one objective", () => {
+        const byId = objectivesById(
+            manifest(
+                [lamp],
+                [
+                    { ...lamp, label: 'Light the hill' },
+                    { id: 'climb', label: 'Climb' },
+                ],
+            ),
+        );
+        expect([...byId.keys()]).toEqual(['light', 'climb']);
+        expect(byId.get('light')?.completedByItems).toEqual(['lamp']);
+    });
+
+    it('refuses a shared id that two locations complete differently', () => {
+        expect(() =>
+            objectivesById(manifest([lamp], [{ ...lamp, completedByItems: ['torch'] }])),
+        ).toThrow(/objective "light" at hill is completed differently elsewhere/);
     });
 });

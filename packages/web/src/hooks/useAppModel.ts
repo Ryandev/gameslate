@@ -155,6 +155,7 @@ function useChatAndNudge({
         gameState,
         events: live.events,
         diffRanks: loc.diffRanks,
+        objectives: loc.objectives,
         manualDoneForGame: pins.manualDoneForGame,
         customPinsForGame: pins.customPinsForGame,
         chatOptions: prefs.chatOptions,
@@ -237,6 +238,7 @@ function useMapAssistants({
             gameState,
             hintGraph,
             diffRanks: loc.diffRanks,
+            objectives: loc.objectives,
             manualDoneForGame: pins.manualDoneForGame,
             pinRules,
             /* unknown until the pack loads: a category's card cut is unknown too */
@@ -276,7 +278,10 @@ function useDerivedViews({
     categoryShown,
     chat,
 }: ReturnType<typeof useCore> & ReturnType<typeof useAssistants>) {
-    const inventoryCounters = useMemo(() => inventoryCountersFor(gameState), [gameState]);
+    const inventoryCounters = useMemo(
+        () => inventoryCountersFor(pack?.catalogue, gameState),
+        [pack, gameState],
+    );
     const chatCount = chat.chatTurns.length;
     const { hintTier } = prefs.chatOptions;
     const manualDone = pins.manualDoneForGame;
