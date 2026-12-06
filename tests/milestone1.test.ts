@@ -36,6 +36,20 @@ function lastMsg<T extends WsMsg['type']>(msgs: readonly WsMsg[], type: T): WsMs
     if (!found) throw new Error(`no ${type} frame received`);
     return found;
 }
+/* Waits for the frame itself, not a fixed sleep: a 60 ms sleep missed a frame in a loaded full
+ * check (2026-12-06). The timeout only bounds a frame that never comes. */
+const FRAME_TIMEOUT_MS = 5000;
+async function framesArrived(
+    msgs: readonly WsMsg[],
+    type: WsMsg['type'],
+    count: number,
+): Promise<void> {
+    const deadline = Date.now() + FRAME_TIMEOUT_MS;
+    while (framesOf(msgs, type).length < count) {
+        if (Date.now() > deadline) throw new Error(`no ${type} frame received`);
+        await new Promise(r => setTimeout(r, 5));
+    }
+}
 /* Upstream stubs see only string URLs from the daemon, but accept everything fetch does. */
 const requestUrl = (input: string | URL | Request): string =>
     typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -209,7 +223,8 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
                 position: { x: 528, y: 77, z: 3450, headingDeg: 180, roomId: 103 },
             });
 
-            await new Promise(r => setTimeout(r, 80));
+            await framesArrived(received, 'state:patch', 1);
+            await framesArrived(received, 'event', 1);
 
             // 5. Connect a second screen (Phone joining mid-session alongside Tablet):
             //    - receives `connectedClients: 2` and daemon-buffered `recentEvents`
@@ -249,7 +264,8 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
                     },
                 }),
             );
-            await new Promise(r => setTimeout(r, 60));
+            await framesArrived(received, 'ui:spotlight', 1);
+            await framesArrived(received, 'ui:trail', 1);
 
             const tabletSpot = firstMsg(received, 'ui:spotlight');
             expect(tabletSpot).toBeDefined();
@@ -271,7 +287,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
                     done: true,
                 }),
             );
-            await new Promise(r => setTimeout(r, 60));
+            await framesArrived(received, 'ui:completedPins', 1);
 
             const tabletPins = firstMsg(received, 'ui:completedPins');
             expect(tabletPins).toBeDefined();
@@ -290,6 +306,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             expect(roundtripUv.u).toBeCloseTo(420, 0);
             expect(roundtripUv.v).toBeCloseTo(310, 0);
 
+            const customBefore = framesOf(received, 'ui:customPins').length;
             phoneWs.send(
                 JSON.stringify({
                     type: 'pin:custom:upsert',
@@ -307,7 +324,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
                     },
                 }),
             );
-            await new Promise(r => setTimeout(r, 60));
+            await framesArrived(received, 'ui:customPins', customBefore + 1);
 
             const tabletCustom = lastMsg(received, 'ui:customPins');
             expect(tabletCustom).toBeDefined();
@@ -322,7 +339,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
                     pinId: 'note_hookshot_1',
                 }),
             );
-            await new Promise(r => setTimeout(r, 60));
+            await framesArrived(received, 'ui:customPins', customBefore + 2);
 
             const tabletCustomAfterDel = lastMsg(received, 'ui:customPins');
             expect(tabletCustomAfterDel.customPins[OTHER]).toBeUndefined();
