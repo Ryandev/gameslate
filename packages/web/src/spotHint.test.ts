@@ -154,7 +154,9 @@ describe('spotQuestion for a pin with map data', () => {
                 id: 'secret_86',
                 label: 'Secret',
                 world: [320, 0, 320],
-                context: 'Secret 2 of 3 (sector 86).',
+                category: 'secrets',
+                context:
+                    "Secret 2 of 3 (sector 86). It's west of the Shotgun. Through a hidden door: press Use on it.",
             },
             customPin: undefined,
             locationTitle: 'E1M1',
@@ -165,6 +167,8 @@ describe('spotQuestion for a pin with map data', () => {
         expect(q).toContain('this Secret in E1M1');
         expect(q).toContain('about 14 m north-east of you');
         expect(q).toContain('Secret 2 of 3 (sector 86).');
+        /* the card may cut how it opens; the AI gets it */
+        expect(q).toContain('Through a hidden door: press Use on it.');
     });
 });
 
@@ -192,5 +196,38 @@ describe('spot card text from the map data', () => {
     ])("%s of a pin's context", (_, category, card) => {
         const lm = pin('p', { category, context: CONTEXT });
         expect(buildSpotHint(ctx({ pinCategories }), lm).tier1).toBe(card);
+    });
+
+    /* unknown pack: how much a category shows is unknown, so its pins' context may be a spoiler */
+    it.each([
+        [
+            'a categorised pin shows no context',
+            'hidden_rooms',
+            'p in Forest Temple — tap Mark as done',
+        ],
+        ['a pin with no category shows it all', undefined, CONTEXT],
+    ])('while the pack is unknown, %s', (_, category, start) => {
+        const lm = pin('p', { category, context: CONTEXT });
+        const card = buildSpotHint(ctx({ pinCategories: undefined }), lm).tier1;
+        expect(card.startsWith(start)).toBe(true);
+        if (category) expect(card).not.toContain('Hidden room');
+    });
+
+    it.each([
+        ['a decimal', 'About 5.5 m west. Press Use.', 1, 'About 5.5 m west.'],
+        [
+            'no trailing full stop',
+            'In sector 9. Press Use on it',
+            2,
+            'In sector 9. Press Use on it',
+        ],
+        ['a question mark', 'Hear that? Shoot the wall.', 1, 'Hear that?'],
+        ['an exclamation mark', 'Look up! A ledge. Jump.', 2, 'Look up! A ledge.'],
+        ['more sentences asked for than there are', 'In sector 9. West.', 5, 'In sector 9. West.'],
+        ['no full stop at all', 'In sector 9 behind the wall', 1, 'In sector 9 behind the wall'],
+    ])('cuts after whole sentences, with %s', (_, context, cardSentences, card) => {
+        const categories = [{ id: 'c', label: 'C', shownByDefault: true, cardSentences }];
+        const lm = pin('p', { category: 'c', context });
+        expect(buildSpotHint(ctx({ pinCategories: categories }), lm).tier1).toBe(card);
     });
 });

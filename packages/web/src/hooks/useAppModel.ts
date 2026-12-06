@@ -199,7 +199,6 @@ function useMapAssistants({
     gameState,
     pack,
     pinRules,
-    pinCategories,
     nav,
     setActivePanel,
     hintGraph,
@@ -232,7 +231,8 @@ function useMapAssistants({
             diffRanks: loc.diffRanks,
             manualDoneForGame: pins.manualDoneForGame,
             pinRules,
-            pinCategories,
+            /* unknown until the pack loads: a category's card cut is unknown too */
+            pinCategories: pack ? (pack.catalogue.pinCategories ?? []) : undefined,
             checkNotes,
             locName: loc.locMeta?.name,
             activeObjectives: loc.activeObjectives,

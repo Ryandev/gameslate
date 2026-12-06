@@ -23,8 +23,11 @@ export interface SpotContext {
     diffRanks: Record<string, number> | undefined;
     manualDoneForGame: Set<string>;
     pinRules: readonly PinRule[];
-    /** the pack's pin categories: one may cut its pins' context short on the card */
-    pinCategories: readonly PinCategory[];
+    /**
+     * the pack's pin categories: one may cut its pins' context short on the card. Undefined while
+     * the pack is unknown (loading, or its fetch failed), so how much a category shows is too.
+     */
+    pinCategories: readonly PinCategory[] | undefined;
     checkNotes: CheckNotes | null;
     /** the current location's display name, when the manifest has one */
     locName: string | undefined;
@@ -58,7 +61,8 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
     if (needsText) {
         return `Needs: ${needsText}. Ask AI for how to reach it, or Mark route to highlight it.`;
     }
-    if (lm.context) return cardContext(lm.context, findCardSentences(ctx.pinCategories, lm));
+    const context = cardContext(ctx.pinCategories, lm);
+    if (context) return context;
     return `${lm.label} in ${where} — tap Mark as done once opened, Mark route to highlight it, or Ask AI for how to reach it.`;
 }
 
@@ -178,18 +182,24 @@ function contextQuestion(
     return `How do I reach this ${lm.label} in ${locationTitle} from where I am right now?${from} The game's map data for this exact pin: ${context}`;
 }
 
-/* How many sentences of a pin's context its card shows, from its category. A category the pack
- * doesn't declare cuts nothing: some packs' asset pins carry categories they never list. */
-function findCardSentences(
-    categories: readonly PinCategory[],
+/**
+ * A pin's context as its card shows it: cut to its category's `cardSentences`. A category the pack
+ * doesn't declare cuts nothing (some packs' asset pins carry categories they never list). While
+ * the pack is unknown, a categorised pin's context is withheld: it may be a spoiler the pack cuts.
+ */
+function cardContext(
+    categories: readonly PinCategory[] | undefined,
     lm: MapLandmark,
-): number | undefined {
-    return categories.find(c => c.id === lm.category)?.cardSentences;
+): string | undefined {
+    if (lm.context === undefined || lm.category === undefined) return lm.context;
+    if (!categories) return undefined;
+    const sentences = categories.find(c => c.id === lm.category)?.cardSentences;
+    return sentences === undefined ? lm.context : firstSentences(lm.context, sentences);
 }
 
-/** The pack's description of a pin, for its card: the first `sentences`, or all of it. */
-function cardContext(context: string, sentences: number | undefined): string {
-    if (sentences === undefined) return context;
-    const parts = context.match(/[^.]+\.(?:\s|$)/g) ?? [context];
-    return parts.slice(0, sentences).join('').trim();
+/* A sentence ends at `.`, `?` or `!` before a space or the end, so "5.5 m" stays whole. */
+const SENTENCE_BREAK = /(?<=[.?!])\s+/;
+
+function firstSentences(text: string, count: number): string {
+    return text.trim().split(SENTENCE_BREAK).slice(0, count).join(' ');
 }

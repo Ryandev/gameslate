@@ -936,7 +936,10 @@ the plugin repos) in the same change as the fix. The next game should not have t
   until the player rebuilds them (gameslate-n64, 2026-12-06). When a category's pin `context`
   ends with the answer (how a secret opens), set its `cardSentences` (sdk 0.3.28) to the leading
   sentences the spot card may show; the AI still gets all of it. The core keys on no category
-  id (Doom's `secrets`, 2026-12-06).
+  id (Doom's `secrets`, 2026-12-06). Emit those leading sentences for every pin, even when the
+  fact behind one is missing: a Doom secret with no pin to place it by dropped its "where"
+  sentence, so a two-sentence card showed how it opens. A sentence ends at `.`, `?` or `!`
+  before a space.
 - **Tables loaded back to back: walk them exactly as the loader does.** Body Harvest's
   `loadLevelData` skips 4 bytes after one table and aligns to 16 before the packed blocks; apply
   the loader's own sanity checks (a first byte, a magic word) at each step, and confirm the walk
