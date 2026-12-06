@@ -72,6 +72,32 @@ describe('AssetStamps', () => {
         });
     });
 
+    /* on 2026-12-06 a run over an empty folder emptied Super Mario 64's manifest.json; every map
+     * file was still there, so the rebuild called 27 of 28 assets up to date and left the map blank */
+    it('rebuilds an asset whose locations are gone from manifest.json, though its files remain', () => {
+        const dir = tmp();
+        fs.mkdirSync(path.join(dir, 'maps'));
+        fs.writeFileSync(path.join(dir, 'maps/a.svg'), '<svg/>');
+        const stamp = {
+            key: 'k',
+            files: ['manifest.json', 'maps/a.svg'],
+            index: { entries: [], locations: ['a'] },
+        };
+        fs.writeFileSync(
+            path.join(dir, '.extract-stamps.json'),
+            JSON.stringify({ schemaVersion: 3, assets: { a: stamp } }),
+        );
+        const manifest = (locations: Record<string, unknown>) =>
+            fs.writeFileSync(
+                path.join(dir, 'manifest.json'),
+                JSON.stringify({ schemaVersion: 1, locations }),
+            );
+        manifest({});
+        expect(new AssetStamps(dir, 'k').isUpToDate('a')).toBe(false);
+        manifest({ a: { name: 'A' } });
+        expect(new AssetStamps(dir, 'k').isUpToDate('a')).toBe(true);
+    });
+
     it('refuses the files of an asset it has no stamp for', () => {
         const stamps = new AssetStamps(tmp(), 'k');
         stamps.built('a', { ...written, files: ['atlases/a.png'] });

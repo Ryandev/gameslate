@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { LocalManifestSchema } from '@gameslate/sdk';
 import { inputName, type WasmFile } from '@gameslate/sdk/host';
 import { z } from 'zod';
 import { AssetIndexSchema, type AssetIndex } from './writer.js';
@@ -96,6 +97,16 @@ export function runKey(run: StampInputs): string {
     return hash.digest('hex');
 }
 
+/* Location ids are kept only in manifest.json, not in their own files: a run that rewrote it
+ * without them leaves every map file in place, so the files alone can't say they're listed. */
+function listedLocations(outDir: string): ReadonlySet<string> {
+    const file = path.join(outDir, 'manifest.json');
+    /* none yet (first run) lists nothing; any asset with locations then rebuilds */
+    if (!fs.existsSync(file)) return new Set();
+    const manifest = LocalManifestSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
+    return new Set(Object.keys(manifest.locations));
+}
+
 function readStamps(file: string): Record<string, Stamp> {
     /* No stamps yet (first run, or the folder was cleared) is the normal start: build all. */
     if (!fs.existsSync(file)) return {};
@@ -107,6 +118,7 @@ function readStamps(file: string): Record<string, Stamp> {
 export class AssetStamps {
     private readonly assets: Record<string, Stamp>;
     private readonly file: string;
+    private readonly locations: ReadonlySet<string>;
     /** whether the stamps record every asset's index entries (none yet, or an older file: no) */
     readonly knowIndex: boolean;
 
@@ -116,15 +128,18 @@ export class AssetStamps {
     ) {
         this.file = path.join(outDir, STAMPS_FILE);
         this.assets = readStamps(this.file);
+        this.locations = listedLocations(outDir);
         this.knowIndex = Object.keys(this.assets).length > 0;
     }
 
-    /** true when an earlier run built this asset with the same key and its files are all there */
+    /** true when an earlier run built this asset with the same key, its files are all there and
+     * manifest.json still lists its locations */
     isUpToDate(assetId: string): boolean {
         const stamp = this.assets[assetId];
         return (
             stamp?.key === this.key &&
-            stamp.files.every(f => fs.existsSync(path.join(this.outDir, f)))
+            stamp.files.every(f => fs.existsSync(path.join(this.outDir, f))) &&
+            stamp.index.locations.every(id => this.locations.has(id))
         );
     }
 
