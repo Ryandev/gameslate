@@ -576,15 +576,19 @@ Every game ships a `<game>/README.md` (`plugin/<game-id>/README.md` in a multi-g
 `assetSource`, `geometry`, `layers`, `controls`, live `player`/`actors`, `pins`; and `panels` for
 vitals, inventory, missions, reference, timelines, and AI) followed by the five required headings
 in order. Four `map.pins` flags each name a kind of pin, so set the one that fits rather than
-the nearest: `exits` (`kind: 'exit'` pins), `collectiblesOrItems` (pins with a `collectedBy`, on
-the pin or from a pack `pinRules` entry), `objectives` (`kind: 'objective'` pins) and
-`pointsOfInterest` (`kind: 'poi'` pins with no `collectedBy`, such as vehicles, signposts and
-shops; a pin with no `kind` counts as one, as the map draws it, unless its id starts `ref_`;
-required from sdk 0.3.29). Registry pins have no other "done" state. `npc`, `enemy`,
-`entry` and `note` pins have no pins flag. The other three, `autoHideCollected`, `customNotes`
-and `wayfinding`, are map features, not kinds of pin. The support check refuses
-`pointsOfInterest: false` when the built plugin's registry has such a pin; otherwise the
-flags are self-declared, because pins extracted on the player's PC never reach the built plugin. Until 0.3.29 there was no flag for plain points of interest, and
+the nearest: `exits` (`kind: 'exit'` pins), `collectiblesOrItems` (pins the app can mark
+collected: a `collectedBy`, a `chestFlag` or `gsFlag`, or a pack `pinRules` entry with a
+`collectedBy` that matches the pin), `objectives` (`kind: 'objective'` pins) and
+`pointsOfInterest` (`kind: 'poi'` pins with none of those and no `requiresObjective`, such as
+vehicles, signposts and shops; required from sdk 0.3.29). A pin with no `kind` takes the one the
+map draws it as (`effectiveLandmarkKind`): calibration for a `ref_` id, else objective with a
+`requiresObjective`, else entry when `spoilerFree`, else poi. A pack rule matching on `kind`
+sees only a kind the pin states, so it misses kind-less pins. `npc`, `enemy`, `entry` and
+`note` pins have no pins flag. The other three, `autoHideCollected`, `customNotes` and
+`wayfinding`, are map features, not kinds of pin. The support check refuses
+`pointsOfInterest: false` when the built plugin's registry has such a poi pin; otherwise the
+flags are self-declared, because pins extracted on the player's PC never reach the built plugin.
+Until 0.3.29 there was no flag for plain points of interest, and
 Mario Party 3 filed them under `collectiblesOrItems` and Body Harvest under `objectives`
 (2026-12-06). The headings:
 

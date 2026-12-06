@@ -3,7 +3,7 @@ import { parseSupportYaml } from './game-support-yaml.js';
 import type { GameCapability } from './types.js';
 import type { GamePack } from './pack.js';
 import { pinRuleMatchesAt } from './pins.js';
-import { effectiveLandmarkKind, type GameManifest } from './registry.js';
+import { effectiveLandmarkKind, type GameManifest, type MapLandmark } from './registry.js';
 
 /*
  * Per-game README support specification: YAML frontmatter + required Markdown sections, validated
@@ -148,6 +148,13 @@ export interface SupportCodeContext {
     registryLocations?: GameManifest['locations'];
 }
 
+/* a pin the app can mark collected or done from its own fields (web llm.ts `isLandmarkCollected`) */
+const isTrackedPin = (pin: MapLandmark): boolean =>
+    pin.collectedBy !== undefined ||
+    pin.requiresObjective !== undefined ||
+    pin.chestFlag !== undefined ||
+    pin.gsFlag !== undefined;
+
 /*
  * One way only: pins extracted on the player's PC never reach the built plugin, so a game with no
  * plain poi pin in its registry may still have them and `pointsOfInterest: true` can't be refused.
@@ -163,16 +170,16 @@ function checkPinsAgainstRegistry(
     for (const [locationId, location] of Object.entries(ctx.registryLocations)) {
         for (const layer of location.map?.layers ?? []) {
             for (const pin of layer.landmarks) {
-                const kind = effectiveLandmarkKind(pin);
-                if (kind !== 'poi' || pin.collectedBy) continue;
-                if (rules.some(r => pinRuleMatchesAt(r, { ...pin, kind }, locationId))) continue;
+                if (effectiveLandmarkKind(pin) !== 'poi' || isTrackedPin(pin)) continue;
+                /* the raw pin, as the app's collected check gets it (web llm.ts) */
+                if (rules.some(r => pinRuleMatchesAt(r, pin, locationId))) continue;
                 plain.push(`"${pin.label}" (${pin.id}) in ${locationId}/${layer.id}`);
             }
         }
     }
     if (plain.length > 0) {
         problems.push(
-            `map.pins.pointsOfInterest is false but the registry has ${plain.length} poi pin${plain.length === 1 ? '' : 's'} (kind 'poi' or none) with no collectedBy (first: ${plain[0]})`,
+            `map.pins.pointsOfInterest is false but the registry has ${plain.length} poi pin${plain.length === 1 ? '' : 's'} with nothing to mark them collected or done (first: ${plain[0]})`,
         );
     }
 }

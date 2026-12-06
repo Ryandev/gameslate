@@ -1,4 +1,4 @@
-import type { MapLandmark } from '@gameslate/sdk';
+import { effectiveLandmarkKind, type MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { isPinVisible, pinKind, type PinVisibilityContext } from './pinVisibility.js';
 
@@ -40,9 +40,11 @@ describe('pinKind', () => {
         [{ requiresObjective: 'o' }, 'objective'],
         [{ spoilerFree: true }, 'entry'],
         [{}, 'poi'],
-    ] as Array<[Partial<MapLandmark>, string]>)('%j → %s', (over, kind) =>
-        expect(pinKind(lm(over))).toBe(kind),
-    );
+    ] as Array<[Partial<MapLandmark>, string]>)('%j → %s', (over, kind) => {
+        expect(pinKind(lm(over))).toBe(kind);
+        /* the sdk's copy, which the support check uses, must draw the same line */
+        expect(effectiveLandmarkKind(lm(over))).toBe(kind);
+    });
 });
 
 describe('isPinVisible', () => {

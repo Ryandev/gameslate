@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameManifest, LocalManifest } from './registry.js';
-import { mergeLocalManifest, resolveLayerSvgUrl } from './registry.js';
+import { effectiveLandmarkKind, mergeLocalManifest, resolveLayerSvgUrl } from './registry.js';
 
 const layer = {
     id: 'e1m1',
@@ -56,4 +56,18 @@ describe('resolveLayerSvgUrl', () => {
         ['/local-assets/g/maps/e1m1.svg', '/local-assets/g/maps/e1m1.svg'],
         ['https://x/y.svg', 'https://x/y.svg'],
     ])('%s', (svg, url) => expect(resolveLayerSvgUrl('/registry/', svg)).toBe(url));
+});
+
+describe('effectiveLandmarkKind', () => {
+    it.each([
+        ['an explicit kind, over the ref_ prefix', { id: 'ref_a', kind: 'npc' as const }, 'npc'],
+        ['a ref_ id, over an objective', { id: 'ref_a', requiresObjective: 'o' }, 'calibration'],
+        [
+            'a pin waiting on an objective',
+            { id: 'a', requiresObjective: 'o', spoilerFree: true },
+            'objective',
+        ],
+        ['a spoiler-free pin', { id: 'a', spoilerFree: true }, 'entry'],
+        ['a plain pin', { id: 'a' }, 'poi'],
+    ])('%s', (_name, pin, kind) => expect(effectiveLandmarkKind(pin)).toBe(kind));
 });

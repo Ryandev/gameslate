@@ -224,28 +224,21 @@ describe('game-support', () => {
             kind: 'poi',
             ...extra,
         });
-        const locations = (landmark: Landmark): GameManifest['locations'] => ({
-            board: {
-                name: 'Board',
-                map: {
-                    viewBox: [10, 10],
-                    hysteresisMs: 500,
-                    layers: [
-                        {
-                            id: 'l',
-                            name: 'L',
-                            priority: 0,
-                            rooms: [],
-                            svg: 'games/sample-game/maps/a.svg',
-                            affine: [1, 0, 0, 0, 1, 0],
-                            headingOffsetDeg: 0,
-                            headingSign: 1,
-                            landmarks: [landmark],
-                        },
-                    ],
-                },
-            },
+        const layer = (id: string, landmarks: Landmark[]) => ({
+            id,
+            name: id,
+            priority: 0,
+            rooms: [],
+            svg: 'games/sample-game/maps/a.svg',
+            affine: [1, 0, 0, 0, 1, 0] as [number, number, number, number, number, number],
+            headingOffsetDeg: 0,
+            headingSign: 1 as const,
+            landmarks,
         });
+        const board = (...layers: ReturnType<typeof layer>[]): GameManifest['locations'] => ({
+            board: { name: 'Board', map: { viewBox: [10, 10], hysteresisMs: 500, layers } },
+        });
+        const locations = (...landmarks: Landmark[]) => board(layer('l', landmarks));
         const collected = { flag: 'got' };
         const problemsFor = (
             pointsOfInterest: boolean,
@@ -272,10 +265,14 @@ describe('game-support', () => {
             ).filter(p => p.includes('pointsOfInterest'));
         };
 
-        const rule = (at: string): PinRule => ({
+        const rule = (match: PinRule['match'], collects = true): PinRule => ({
             id: 'r',
-            match: { at, ids: ['bank'] },
-            collectedBy: collected,
+            match,
+            ...(collects && { collectedBy: collected }),
+        });
+        const hubAndTwoLayers = (): GameManifest['locations'] => ({
+            hub: { name: 'Hub' },
+            ...board(layer('l1', [pin({ kind: 'objective' })]), layer('l2', [pin({})])),
         });
         it.each([
             ['a poi pin and false', () => problemsFor(false, locations(pin({}))), 1],
@@ -286,13 +283,37 @@ describe('game-support', () => {
                 0,
             ],
             [
+                'a poi pin with a chestFlag and false',
+                () => problemsFor(false, locations(pin({ chestFlag: 3 }))),
+                0,
+            ],
+            [
+                'a poi pin with a gsFlag and false',
+                () => problemsFor(false, locations(pin({ gsFlag: { index: 0, mask: 1 } }))),
+                0,
+            ],
+            [
+                'a poi pin waiting on an objective, and false',
+                () => problemsFor(false, locations(pin({ requiresObjective: 'o' }))),
+                0,
+            ],
+            [
                 'a poi pin a pack rule collects, and false',
-                () => problemsFor(false, locations(pin({})), [rule('board')]),
+                () =>
+                    problemsFor(false, locations(pin({})), [rule({ at: 'board', ids: ['bank'] })]),
                 0,
             ],
             [
                 'a poi pin a rule for another location collects, and false',
-                () => problemsFor(false, locations(pin({})), [rule('elsewhere')]),
+                () =>
+                    problemsFor(false, locations(pin({})), [
+                        rule({ at: 'elsewhere', ids: ['bank'] }),
+                    ]),
+                1,
+            ],
+            [
+                'a poi pin a rule matches with no collectedBy (icon only), and false',
+                () => problemsFor(false, locations(pin({})), [rule({ ids: ['bank'] }, false)]),
                 1,
             ],
             [
@@ -306,8 +327,28 @@ describe('game-support', () => {
                 1,
             ],
             [
+                /* the app's collected check gets the raw pin, so a kind rule misses it */
+                "a kind-less pin with a kind: 'poi' rule, and false",
+                () =>
+                    problemsFor(false, locations(pin({ kind: undefined })), [
+                        rule({ kind: 'poi' }),
+                    ]),
+                1,
+            ],
+            [
                 'a kind-less ref_ calibration pin and false',
                 () => problemsFor(false, locations(pin({ id: 'ref_a', kind: undefined }))),
+                0,
+            ],
+            [
+                'a kind-less spoilerFree pin (an entry) and false',
+                () => problemsFor(false, locations(pin({ kind: undefined, spoilerFree: true }))),
+                0,
+            ],
+            [
+                'a kind-less pin waiting on an objective, and false',
+                () =>
+                    problemsFor(false, locations(pin({ kind: undefined, requiresObjective: 'o' }))),
                 0,
             ],
             ['no registry and false', () => problemsFor(false, undefined), 0],
@@ -315,8 +356,25 @@ describe('game-support', () => {
             const problems = check();
             expect(problems).toHaveLength(count);
             if (count) {
-                expect(problems[0]).toMatch(/"Koopa Bank" \(bank\) in board\/l/);
+                expect(problems[0]).toMatch(
+                    /has 1 poi pin with .* \(first: "Koopa Bank" \(bank\) in board\/l\)/,
+                );
             }
+        });
+
+        it('looks past a location with no map and a layer with none, to the second layer', () => {
+            const problems = problemsFor(false, hubAndTwoLayers());
+            expect(problems).toHaveLength(1);
+            expect(problems[0]).toMatch(/has 1 poi pin .*in board\/l2\)/);
+        });
+
+        it('counts every poi pin and names the first', () => {
+            const problems = problemsFor(
+                false,
+                locations(pin({}), pin({ id: 'shop', label: 'Shop' })),
+            );
+            expect(problems).toHaveLength(1);
+            expect(problems[0]).toMatch(/has 2 poi pins .*\(first: "Koopa Bank" \(bank\)/);
         });
     });
 
@@ -334,6 +392,23 @@ describe('game-support', () => {
             ]);
         expect(row(true)).toContain('| exits, POIs, notes |');
         expect(row(false)).toContain('| exits, notes |');
+    });
+
+    it('lists every pins flag, in order, when all are set', () => {
+        const { support } = parseGameSupportReadme(SAMPLE_README);
+        const pins = {
+            exits: true,
+            collectiblesOrItems: true,
+            objectives: true,
+            pointsOfInterest: true,
+            autoHideCollected: true,
+            customNotes: true,
+            wayfinding: true,
+        };
+        const table = renderSupportTable([
+            { support: { ...support, map: { ...support.map, pins } }, readmeRelPath: 'r' },
+        ]);
+        expect(table).toContain('| exits, items, objectives, POIs, auto-hide, wayfind, notes |');
     });
 
     it('renders and splices the top-level support matrix table deterministically', () => {

@@ -16,11 +16,20 @@ export const LandmarkKindSchema = z.enum([
 ]);
 export type LandmarkKind = z.infer<typeof LandmarkKindSchema>;
 
-/** A pin's kind with the registry default applied: a kind-less pin is a calibration point when
- * its id starts `ref_`, otherwise a point of interest. The web app still spells this out inline
- * (chat-chips, system-prompt, map-focus, reply-actions); this is the one to move them to. */
-export function effectiveLandmarkKind(pin: { id: string; kind?: LandmarkKind }): LandmarkKind {
-    return pin.kind ?? (pin.id.startsWith('ref_') ? 'calibration' : 'poi');
+/**
+ * A pin's kind with the registry default applied, as the map draws it (the web's `pinKind` in
+ * pinVisibility.ts, the first to move onto this): `ref_` ids are calibration points, then a pin
+ * that waits on an objective is an objective, a spoiler-free one an entry, the rest points of
+ * interest. The chat and reply copies (chat-chips, system-prompt, map-focus, reply-actions) skip
+ * the objective and entry steps, so they disagree with the map for those pins.
+ */
+export function effectiveLandmarkKind(
+    pin: Pick<MapLandmark, 'id' | 'kind' | 'requiresObjective' | 'spoilerFree'>,
+): LandmarkKind {
+    if (pin.kind) return pin.kind;
+    if (pin.id.startsWith('ref_')) return 'calibration';
+    if (pin.requiresObjective) return 'objective';
+    return pin.spoilerFree ? 'entry' : 'poi';
 }
 
 export const LandmarkSchema = z.object({
