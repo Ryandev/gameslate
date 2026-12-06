@@ -1,4 +1,5 @@
 import type { GameState } from '@gameslate/sdk';
+import { useState } from 'react';
 import { SETUP_URL } from './appConfig.js';
 import type { ConnStatus } from './session/liveMessages.js';
 
@@ -20,10 +21,21 @@ export function streamStatus(connStatus: ConnStatus, gameRunning: boolean): Stre
     }
 }
 
+/**
+ * The stream status, held at the last known one while a reconnect attempt is connecting: offline,
+ * each attempt passes through 'connecting', and the "Last played" line would blink off per attempt.
+ * Unknown only until a first status is known.
+ */
+export function useStreamStatus(connStatus: ConnStatus, gameRunning: boolean): StreamStatus {
+    const now = streamStatus(connStatus, gameRunning);
+    const [known, setKnown] = useState<StreamStatus>('unknown');
+    if (now !== 'unknown' && now !== known) setKnown(now);
+    return now === 'unknown' ? known : now;
+}
+
 /** The title of the game on screen when it isn't streaming (its last state); null otherwise. */
 export function lastPlayedTitle(s: {
-    connStatus: ConnStatus;
-    gameRunning: boolean;
+    stream: StreamStatus;
     /** the last game's id, remembered even when none of its state is on screen */
     gameId: string | null;
     gameState: GameState | null;
@@ -31,7 +43,7 @@ export function lastPlayedTitle(s: {
     packTitle: string | undefined;
 }): string | null {
     if (!s.gameId || !s.gameState) return null;
-    if (streamStatus(s.connStatus, s.gameRunning) !== 'not-streaming') return null;
+    if (s.stream !== 'not-streaming') return null;
     return s.manifestTitle ?? s.packTitle ?? s.gameId;
 }
 
@@ -41,19 +53,19 @@ export function lastPlayedTitle(s: {
  * screen is the one last played.
  */
 export function NoGameBanner({
+    stream,
     connStatus,
-    gameRunning,
     gameUnread,
     lastPlayed,
 }: {
+    stream: StreamStatus;
     connStatus: ConnStatus;
-    gameRunning: boolean;
     /* a game runs that the daemon can't read: UnreadGameBanner says why */
     gameUnread: boolean;
     /** the title of the game whose state is on screen, or null when none is */
     lastPlayed: string | null;
 }) {
-    if (streamStatus(connStatus, gameRunning) !== 'not-streaming') return null;
+    if (stream !== 'not-streaming') return null;
     const noGame = connStatus === 'live' && !gameUnread;
     if (!noGame && !lastPlayed) return null;
     return (

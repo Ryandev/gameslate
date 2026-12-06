@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { SETUP_URL } from './appConfig.js';
-import { lastPlayedTitle, NoGameBanner, streamStatus, type StreamStatus } from './NoGameBanner.js';
+import {
+    lastPlayedTitle,
+    NoGameBanner,
+    streamStatus,
+    useStreamStatus,
+    type StreamStatus,
+} from './NoGameBanner.js';
 import { TopBar } from './panels/ShellChrome.js';
 import type { ConnStatus } from './session/liveMessages.js';
 import { state } from './testing/fixtures.js';
@@ -17,15 +23,23 @@ const banner = (
         gameUnread: boolean;
         lastPlayed: string | null;
     }> = {},
-) => (
-    <NoGameBanner
-        connStatus="live"
-        gameRunning={false}
-        gameUnread={false}
-        lastPlayed="Test Game"
-        {...over}
-    />
-);
+) => {
+    const p = {
+        connStatus: 'live' as const,
+        gameRunning: false,
+        gameUnread: false,
+        lastPlayed: 'Test Game',
+        ...over,
+    };
+    return (
+        <NoGameBanner
+            stream={streamStatus(p.connStatus, p.gameRunning)}
+            connStatus={p.connStatus}
+            gameUnread={p.gameUnread}
+            lastPlayed={p.lastPlayed}
+        />
+    );
+};
 
 const topBar = (lastPlayed: boolean) => (
     <TopBar
@@ -55,8 +69,7 @@ describe('streamStatus', () => {
 
 describe('lastPlayedTitle', () => {
     const base: Parameters<typeof lastPlayedTitle>[0] = {
-        connStatus: 'live',
-        gameRunning: false,
+        stream: 'not-streaming',
         gameId: 'test-game',
         gameState: state(),
         manifestTitle: 'Test Game',
@@ -74,15 +87,14 @@ describe('lastPlayedTitle', () => {
             { ...base, manifestTitle: undefined, packTitle: undefined },
             'test-game',
         ],
-        ['nothing while the game streams', { ...base, gameRunning: true }, null],
-        ['nothing while connecting', { ...base, connStatus: 'connecting' as const }, null],
+        ['nothing while the game streams', { ...base, stream: 'streaming' as const }, null],
+        ['nothing while the status is unknown', { ...base, stream: 'unknown' as const }, null],
         ['nothing when no game is remembered', { ...base, gameId: null }, null],
         [
             'nothing when a game id is remembered but no state is on screen',
             { ...base, gameState: null },
             null,
         ],
-        ['the title while offline', { ...base, connStatus: 'offline' as const }, 'Test Game'],
     ])('gives %s', (_, s, want) => {
         expect(lastPlayedTitle(s)).toBe(want);
     });
@@ -126,6 +138,57 @@ describe('while connecting', () => {
     it('says nothing until the daemon answers, though a game may be streaming', () => {
         expect(render(banner({ connStatus: 'connecting' })).text()).toBe('');
         expect(render(banner({ connStatus: 'connecting', gameRunning: true })).text()).toBe('');
+    });
+});
+
+describe('useStreamStatus', () => {
+    /* the App's wiring: one held status feeds the banner and the "Last played" title */
+    function Screen({ conn, running }: { conn: ConnStatus; running: boolean }) {
+        const stream = useStreamStatus(conn, running);
+        const lastPlayed = lastPlayedTitle({
+            stream,
+            gameId: 'test-game',
+            gameState: state(),
+            manifestTitle: 'Test Game',
+            packTitle: undefined,
+        });
+        return (
+            <NoGameBanner
+                stream={stream}
+                connStatus={conn}
+                gameUnread={false}
+                lastPlayed={lastPlayed}
+            />
+        );
+    }
+    const screen = (conn: ConnStatus, running = false) => <Screen conn={conn} running={running} />;
+
+    it('says nothing on first load until a status is known', () => {
+        expect(render(screen('connecting', true)).text()).toBe('');
+        expect(render(screen('connecting', false)).text()).toBe('');
+    });
+
+    it('keeps "Last played" through each reconnect attempt while offline', () => {
+        const r = render(screen('connecting'));
+        r.rerender(screen('offline'));
+        expect(r.text()).toBe(LAST_PLAYED);
+        for (let attempt = 0; attempt < 3; attempt++) {
+            r.rerender(screen('connecting'));
+            expect(r.text()).toBe(LAST_PLAYED);
+            r.rerender(screen('offline'));
+            expect(r.text()).toBe(LAST_PLAYED);
+        }
+    });
+
+    it('holds a streaming game through a reconnect, then follows the daemon', () => {
+        const r = render(screen('live', true));
+        r.rerender(screen('connecting'));
+        expect(r.text()).toBe('');
+        r.rerender(screen('live', false));
+        expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
+        /* only the daemon can say no game streams; the held status keeps the last game marked */
+        r.rerender(screen('connecting'));
+        expect(r.text()).toBe(LAST_PLAYED);
     });
 });
 

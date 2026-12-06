@@ -18,14 +18,18 @@ import { VitalsStrip } from './widgets/VitalsStrip.js';
 import { vitalsFor } from './vitals.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
-import { lastPlayedTitle, NoGameBanner } from './NoGameBanner.js';
+import {
+    lastPlayedTitle,
+    NoGameBanner,
+    useStreamStatus,
+    type StreamStatus,
+} from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 
-function lastPlayedOf(m: AppModel): string | null {
+function lastPlayedOf(m: AppModel, stream: StreamStatus): string | null {
     return lastPlayedTitle({
-        connStatus: m.live.connStatus,
-        gameRunning: m.live.isGameRunning,
+        stream,
         gameId: m.gameId,
         gameState: m.gameState,
         manifestTitle: m.manifest?.title,
@@ -336,6 +340,7 @@ export function App() {
     const { toastMsg, nav, panels, setActivePanel, loc, openSettings } = m;
     const settingsModal = <SettingsModal m={m} />;
     const hostSwitch = useHostSwitch();
+    const stream = useStreamStatus(m.live.connStatus, m.live.isGameRunning);
     const toast = (
         <>
             {toastMsg && <div className="floating-toast">{toastMsg}</div>}
@@ -374,7 +379,7 @@ export function App() {
         : (nav.enabledPanels[0] ?? 'map');
     const strip = m.packViews?.statusStrip ?? null;
     const vitals = vitalsFor(m.pack, m.gameState);
-    const lastPlayed = lastPlayedOf(m);
+    const lastPlayed = lastPlayedOf(m, stream);
 
     return (
         <div className={`fm-shell ${isSinglePanel ? 'is-single-shell' : 'is-tabbed-shell'}`}>
@@ -393,8 +398,8 @@ export function App() {
 
             <UnreadGameBanner detail={m.live.unsupportedGame} gameRunning={m.live.isGameRunning} />
             <NoGameBanner
+                stream={stream}
                 connStatus={m.live.connStatus}
-                gameRunning={m.live.isGameRunning}
                 gameUnread={m.live.unsupportedGame !== null}
                 lastPlayed={lastPlayed}
             />
