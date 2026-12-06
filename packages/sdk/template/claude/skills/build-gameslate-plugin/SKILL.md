@@ -1744,3 +1744,17 @@ the plugin repos) in the same change as the fix. The next game should not have t
   stages' scripted explosions, as Hand Grenades. Offsets the probe gives for a struct that
   `inherits` another are short by the parent's size (clang drops the member): add it, and check
   the result in the compiled code (gameslate-n64, 2026-12-06).
+- **Placed objects may sit in a slot the game can name.** SSSV spawns a level's n-th placed
+  object into `objects[MAX_OBJECTS - n]` of a pool reset at load (the game's own lookup relies on
+  it), so "is placement n still out" is one slot read, with no record of its own. Check the slot
+  still holds that placement before trusting it: a freed slot is reused by script spawns. Stream a
+  fingerprint of the slot's start position (1..255, 0 for empty) per placement, and let the pin
+  test equality with its own fingerprint, built from `bit` conditions (each set bit, plus `not`
+  of the clear ones) (gameslate-n64, 2026-12-06).
+- **A camera that follows an object, not the player, marks a scripted level.** SSSV's camera
+  follows the player (`followType` 1) everywhere but Evo's Escape, where it follows a rig object
+  and the script drives the animals from the controller: no variable names the animal steered,
+  so its position is a blocker, not a search (gameslate-n64, 2026-12-06).
+- **A decomp's maximum beats a cheat tool's.** ScriptHawk gave SSSV's energy maximum as 0x82; the
+  decomp sets 0x7F for every species and clamps to it. Read the setter before committing a max
+  (gameslate-n64, 2026-12-06).
