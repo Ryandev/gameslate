@@ -922,6 +922,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and size (take that transform from the spawner, `obj_init_animobject`, not the child's init).
   Paired doors make a ROM check that sees rotation: closed halves must meet, and a flipped sign,
   the wrong angle unit or the wrong size opens a gap (DKR, 2026-12-06).
+- **Declare every pin `category` in the pack's `catalogue.pinCategories`.** An undeclared one still
+  draws and is still offered by chips, the nudge and the AI, but the player gets no toggle for it,
+  so a spoiler can't be hidden. Write it as `PIN_CATEGORIES.<key>` from the game's
+  `pin-categories.ts`, which the pack's declarations read too, never as an expression; shared
+  builders (`topdown.ts`) set none. `plugin/pin-categories.test.ts` refuses anything else, and a
+  map test checks the built pins' categories. Mark spoilers `shownByDefault: false`. Renaming an
+  id leaves maps built by earlier releases on the old id until the player rebuilds them
+  (gameslate-n64, 2026-12-06).
 - **Tables loaded back to back: walk them exactly as the loader does.** Body Harvest's
   `loadLevelData` skips 4 bytes after one table and aligns to 16 before the packed blocks; apply
   the loader's own sanity checks (a first byte, a magic word) at each step, and confirm the walk
@@ -1017,7 +1025,12 @@ the plugin repos) in the same change as the fix. The next game should not have t
   decomp's routine as a black-box test binary on the dev machine. A second agent, which never
   opens the source, implements from the spec and must match the binary's output on every real
   input. Why: on 2026-12-05 the Doom 64 decompressor was ported step by step from DOOM64-RE, and
-  had to be rewritten clean before the repo could be published.
+  had to be rewritten clean before the repo could be published. A parser for a data format counts
+  too: if you read the game's parser to learn the format, you can't then write ours. On 2026-12-06
+  Body Harvest's mission-stream reader, written by the agent that had read the unlicensed
+  `missions.c` for "facts only", came out function by function and error by error from the C.
+  Plan the split before anyone opens such code: it's the spec agent's, and someone else writes the
+  reader.
 - **Implement a game's decompressor at the game's widths, and check it on every file.** Doom 64's
   map compression is adaptive Huffman whose counts are C `short`s, rescaled only when the root
   count *equals* 2000. In MAP07 the root steps past 2000, the counts climb to 32767 and wrap, and
