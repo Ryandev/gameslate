@@ -24,9 +24,24 @@ that way, and on 2026-12-06 SM64 sat in its attract mode while an agent tried (t
 had no network pad, so its presses went nowhere). Instead:
 
 1. **TAS replays in the emulator on the dev machine** (`drive tas`, below) reach deep moments
-   frame-exactly. Use them for anything past the title.
+   frame-exactly. Use them for anything past the title. To check a pack on them, run its own
+   source over each snapshot's `rdram.bin` in a scratch vitest file (an `rdramMemory` like Mario
+   Golf's `source.test.ts`, the pack's build id) and project each state's `position`, `enemies`
+   and `npcs` through the layer's affine onto the map `extract-assets` built; set the drawing
+   beside `screen.png` for a few frames. `--watch` keeps snapshotting to the movie's end: once you
+   have the frames you need, `Stop-Process` its BizHawk and the snapshots taken stay.
 2. **Attract demos on the PC:** launch the game with `gs-game`, send no input, and sample the
    daemon's state and position while the demos play. SM64's demos alone covered seven courses.
+   Packs report a demo as `menu` or `cutscene` with no position, so read the same addresses
+   straight from RAM over RetroArch's command port (55355) with a small sampler on the PC, and
+   project them onto the drawn map. The PC's RetroArch (1.20) answers `READ_CORE_RAM`
+   (RetroAchievements addressing, little-endian words), not `READ_CORE_MEMORY` ("no memory map
+   defined"); `SCREENSHOT` saves the screen into `screenshot_directory` a few seconds later, for
+   comparing markers with the screen. Skip a slot whose floats read NaN (mid-write), and expect
+   one stale sample at a change of level (DKR's map id moves a poll before its racers).
+   Smash's How to Play and two VS demos, DKR's six attract races and three BK demos all
+   sampled this way on 2026-12-06. Never `pkill -f` a pattern your own ssh command line
+   contains: bracket a letter (`"gs-sampl[e]"`).
 3. **A person** proves the rest with a few quick sanity checks: panel, label as the UI writes it,
    expected value, and how to reach it in under a minute.
 
