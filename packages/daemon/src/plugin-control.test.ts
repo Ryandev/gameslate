@@ -274,6 +274,18 @@ describe('PluginControl jobs', () => {
         ).toMatchObject({ state: 'cancelled' });
         expect(updated).toEqual(['g']);
     });
+
+    /* the cog reports a run with a failed asset the way extract-assets does (exit 1) */
+    it('reports a run with a failed asset as failed, keeping what it built', async () => {
+        const updated: string[] = [];
+        const partial = { built: 31, upToDate: 0, failed: 2, cancelled: false };
+        expect(
+            await finishedJob(
+                control({ result: partial, onAssetsUpdated: id => updated.push(id) }),
+            ),
+        ).toMatchObject({ state: 'failed' });
+        expect(updated).toEqual(['g']);
+    });
 });
 
 /* "Closing the sandbox" item 2: files from the web come in through the core, per job */

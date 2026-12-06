@@ -16,7 +16,8 @@ import { AssetWriter } from './writer.js';
  * ask the plugin's sandboxed asset code what it can build, build each asset (in turn, or across
  * builder threads) and store it.
  * A malformed asset fails on its own and the run carries on; cancelling stops between assets; the
- * index files are written at the end with whatever was built. An asset an earlier run already
+ * index files are written at the end with whatever was built. An asset whose mesh links to an
+ * atlas another asset builds is written once that atlas is (threads finish in any order). An asset an earlier run already
  * built from the same code and inputs is skipped (stamps.ts).
  */
 
@@ -54,6 +55,12 @@ export interface JobResult {
     cancelled: boolean;
 }
 
+/** How a run ended. Any failed asset fails it: `extract-assets` exits 1, the cog says Failed. */
+export function runOutcome(r: JobResult): 'done' | 'failed' | 'cancelled' {
+    if (r.cancelled) return 'cancelled';
+    return r.failed > 0 ? 'failed' : 'done';
+}
+
 /** Something that builds one asset (the job's own sandbox, or a builder thread). */
 /** Builder threads: how many, and how to start one. */
 export type Parallel = { count: number; spawn: () => AssetBuilder };
@@ -79,6 +86,16 @@ interface Run {
     stamps: AssetStamps;
     result: JobResult;
     total: number;
+    /** built, waiting for an atlas another asset builds (store) */
+    held: Held[];
+    failedIds: string[];
+}
+
+interface Held {
+    asset: AssetDescriptor;
+    built: BuiltAsset;
+    /** the atlases it was missing when it was held */
+    atlases: string[];
 }
 
 function openSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string) => void) {
@@ -107,44 +124,70 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
             run.result.cancelled = true;
             return;
         }
-        let event: JobEvent;
         run.hooks.onEvent({ kind: 'started', id: asset.id, label: asset.label });
         try {
             const built = await builder.build(asset.id);
-            run.stamps.built(asset.id, run.writer.write(built.outputs, built.binaries));
-            run.result.built++;
-            event = { kind: 'built', ...asset, done: doneCount(run), total: run.total };
+            if (store(run, asset, built)) storeHeld(run);
         } catch (e) {
-            run.result.failed++;
-            run.writer.keep(run.stamps.indexOf(asset.id));
-            run.stamps.failed(asset.id);
-            event = {
-                kind: 'failed',
-                ...asset,
-                error: errorText(e),
-                done: doneCount(run),
-                total: run.total,
-            };
+            fail(run, asset, errorText(e));
         }
-        run.hooks.onEvent(event);
         if (!builder.isAlive()) return;
     }
 }
 
+/* Writes a built asset unless a mesh of it links to an atlas another asset hasn't written yet
+ * (builder threads finish in any order); then it's held, and false. */
+function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
+    try {
+        const atlases = run.writer.missingAtlases(built.outputs);
+        if (atlases.length) {
+            run.held.push({ asset, built, atlases });
+            return false;
+        }
+        run.stamps.built(asset.id, run.writer.write(built.outputs, built.binaries));
+    } catch (e) {
+        fail(run, asset, errorText(e));
+        return false;
+    }
+    run.result.built++;
+    run.hooks.onEvent({ kind: 'built', ...asset, done: doneCount(run), total: run.total });
+    return true;
+}
+
+/* after a write, the held assets whose atlases it may have been */
+function storeHeld(run: Run): void {
+    let stored = true;
+    while (stored) {
+        const held = run.held.splice(0);
+        stored = held.map(h => store(run, h.asset, h.built)).some(Boolean);
+    }
+}
+
+/* held assets whose atlas no asset of the run wrote: it failed, or the plugin doesn't list it */
+function failHeld(run: Run): void {
+    const failed = run.failedIds.length
+        ? `failed this run: ${run.failedIds.join(', ')}`
+        : 'no asset of this run built it';
+    for (const { asset, atlases } of run.held.splice(0))
+        fail(
+            run,
+            asset,
+            `${asset.id}: its atlas ${atlases.join(', ')} was never built (${failed})`,
+        );
+}
+
+function fail(run: Run, asset: AssetDescriptor, error: string): void {
+    run.result.failed++;
+    run.failedIds.push(asset.id);
+    run.writer.keep(run.stamps.indexOf(asset.id));
+    run.stamps.failed(asset.id);
+    run.hooks.onEvent({ kind: 'failed', ...asset, error, done: doneCount(run), total: run.total });
+}
+
 /* what's left when every builder died: failed, so the job ends instead of waiting forever */
 function failRemaining(run: Run, queue: AssetDescriptor[]) {
-    for (let asset = queue.shift(); asset; asset = queue.shift()) {
-        run.result.failed++;
-        run.writer.keep(run.stamps.indexOf(asset.id));
-        run.stamps.failed(asset.id);
-        run.hooks.onEvent({
-            kind: 'failed',
-            ...asset,
-            error: 'no builder thread was left to build it',
-            done: doneCount(run),
-            total: run.total,
-        });
-    }
+    for (let asset = queue.shift(); asset; asset = queue.shift())
+        fail(run, asset, 'no builder thread was left to build it');
 }
 
 const doneCount = (run: Run) => run.result.built + run.result.upToDate + run.result.failed;
@@ -172,6 +215,8 @@ export async function runAssetJob(
             stamps: new AssetStamps(job.outDir, runKey(job)),
             result: { built: 0, upToDate: 0, failed: 0, cancelled: false },
             total: assets.length,
+            held: [],
+            failedIds: [],
         };
         const queue: AssetDescriptor[] = [];
         for (const asset of assets) {
@@ -188,7 +233,10 @@ export async function runAssetJob(
             builders.push(parallel ? parallel.spawn() : localBuilder(quickJs, job, hooks.log));
         if (queue.length) {
             await Promise.all(builders.map(b => drain(run, queue, b)));
-            if (!run.result.cancelled) failRemaining(run, queue);
+            if (!run.result.cancelled) {
+                failRemaining(run, queue);
+                failHeld(run);
+            }
         }
         /* without recorded entries (first run, or older stamps) a failed asset's earlier listing
          * isn't known, so the run adds to the earlier index rather than replacing it */

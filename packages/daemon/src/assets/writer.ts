@@ -217,6 +217,21 @@ export class AssetWriter {
         return { files, index: indexOfOutputs(outputs) };
     }
 
+    /**
+     * The atlases one asset's meshes link to that aren't on disk yet: another asset builds each,
+     * and builder threads can finish that one after this one, so the job holds this asset until
+     * they're written (job.ts).
+     */
+    missingAtlases(outputs: readonly AssetOutputWire[]): string[] {
+        const format = assetFormat(outputs, this.imageFormat) ?? 'png';
+        return outputs.flatMap(o => {
+            if (o.kind !== 'mesh') return [];
+            const { format: ext, inAsset } = atlasOf(o, outputs, format);
+            const onDisk = fs.existsSync(path.join(this.outDir, 'atlases', `${o.atlas}.${ext}`));
+            return inAsset || onDisk ? [] : [o.atlas];
+        });
+    }
+
     /** Lists an asset this run didn't write (up to date, or failed after an earlier build). */
     keep(index: AssetIndex): void {
         for (const { list, id } of index.entries) this.lists[list].add(id);

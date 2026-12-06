@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import type { InputPick } from '@gameslate/sdk';
-import type { AssetJob, JobEvent } from './job.js';
+import { runOutcome, type AssetJob, type JobEvent, type JobResult } from './job.js';
 import { folderInputs } from '../plugin-control.js';
 import { startAssetJob } from './job-worker.js';
 
@@ -82,5 +82,10 @@ export async function runExtractJob(entryFile: string, job: AssetJob): Promise<n
     console.log(
         `${result.built} built, ${result.upToDate} up to date, ${result.failed} failed${result.cancelled ? ', cancelled' : ''} → ${job.outDir}`,
     );
-    return result.built + result.upToDate > 0 && !result.cancelled ? 0 : 1;
+    return exitCodeOf(result);
+}
+
+/** 0 only for a run that finished with every asset built or up to date, and at least one. */
+export function exitCodeOf(result: JobResult): number {
+    return runOutcome(result) === 'done' && result.built + result.upToDate > 0 ? 0 : 1;
 }

@@ -222,6 +222,10 @@ interface AssetExtractor {
   with its own sandbox and a 10-minute budget per asset. One writer and one stamps file stay on
   the job's thread. A builder thread that dies leaves the queue, and if all of them die the rest
   fail instead of waiting. The cog names the assets in progress.
+  Threads finish in any order, so an asset whose mesh links to an atlas another asset builds is
+  held, built, until that atlas is written (2026-12-06: Freedoom 2's first build lost two maps
+  to the race). If the atlas never comes, the asset fails naming it and the run's failed assets.
+  Any failed asset fails the run: `extract-assets` exits 1 and the cog says Failed.
 - **On demand, optionally.** The core can build an asset the first time the UI needs it, so
   extraction is a convenience rather than a required step.
 - **The instance lives for the whole run.** A plugin can parse an archive directory once in

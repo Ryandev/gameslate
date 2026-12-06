@@ -353,7 +353,12 @@ Images have a `purpose` (`atlas`, `map`, `icon`, `actor`, which picks the folder
 - `{ format: 'webp', lossless: true }`;
 - `{ format: 'webp', quality: 88 }`.
 
-Every image of a game uses one format. In the sandbox:
+Every image of a game uses one format. A mesh may link to an atlas another asset builds (one
+atlas per campaign): the core writes the mesh once the atlas is written, whatever order the builder
+threads finish in. Test a first build into an empty out-dir: `extract-assets` exits 1 if any asset
+failed, so a race or a missing atlas can't pass as a partial success.
+
+In the sandbox:
 
 - **No `TextDecoder`, `TextEncoder` or `Buffer`.** Decode Latin-1 and ASCII with `new
   Bytes(data).toString('latin1', start, end)` (sdk >= 0.3.26 is fast at any length), and UTF-8 by

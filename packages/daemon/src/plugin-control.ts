@@ -11,7 +11,7 @@ import {
 } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import { downloadInputs, type DownloadCache } from './assets/downloads.js';
-import type { AssetJob, JobEvent } from './assets/job.js';
+import { runOutcome, type AssetJob, type JobEvent } from './assets/job.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { readRequestBody } from './boundaries.js';
 import { NOT_PAIRED, type InstallRoutes } from './install/install-routes.js';
@@ -253,7 +253,7 @@ export class PluginControl {
         delete status.current;
         delete status.building;
         if (result.built > 0) this.opts.onAssetsUpdated(spec.gameId);
-        status.state = result.cancelled ? 'cancelled' : 'done';
+        status.state = runOutcome(result);
     }
 
     cancelJob(): void {

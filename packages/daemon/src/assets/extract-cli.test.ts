@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseExtractArgs } from './extract-cli.js';
+import { exitCodeOf, parseExtractArgs } from './extract-cli.js';
 
 describe('parseExtractArgs', () => {
     /* Review fix: an empty or mistyped folder fell through to the plugin's offered folder. */
@@ -24,5 +24,16 @@ describe('parseExtractArgs', () => {
             outDir: '/tmp/out',
         });
         expect(parseExtractArgs([])).toMatch(/usage/);
+    });
+});
+
+describe('exitCodeOf', () => {
+    /* Regression (2026-12-06): Freedoom 2's first build failed 2 of 33 assets and exited 0. */
+    it('is 0 only when every asset was built or up to date, and there was one', () => {
+        const run = { built: 31, upToDate: 2, failed: 0, cancelled: false };
+        expect(exitCodeOf(run)).toBe(0);
+        expect(exitCodeOf({ ...run, failed: 2 })).toBe(1);
+        expect(exitCodeOf({ ...run, cancelled: true })).toBe(1);
+        expect(exitCodeOf({ built: 0, upToDate: 0, failed: 0, cancelled: false })).toBe(1);
     });
 });

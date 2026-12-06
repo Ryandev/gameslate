@@ -299,6 +299,101 @@ globalThis.__gsAssets = {
         });
     });
 
+    /* Regression (2026-12-06, Freedoom 2's first build): builder threads finished maps before the
+     * atlas they link to, and the maps failed with "its atlas freedoom2 isn't built". */
+    describe('a mesh whose atlas another asset builds', () => {
+        type Built = { outputs: AssetOutputWire[]; binaries: Uint8Array[] };
+        const GS3D_EMPTY = Uint8Array.from([71, 83, 51, 68, 1, ...new Array<number>(27).fill(0)]);
+        const map = (id: string): Built => ({
+            outputs: [{ kind: 'mesh', id, data: 0, atlas: 'c' }],
+            binaries: [GS3D_EMPTY],
+        });
+        const atlas: Built = {
+            outputs: [{ kind: 'image', id: 'c', width: 1, height: 1, pixels: 0 }],
+            binaries: [Uint8Array.of(1, 2, 3, 255)],
+        };
+        /* maps listed first, each on its own builder; the atlas build answers only once both maps
+         * have been answered and handed on, so it always finishes last */
+        async function runOrdered(ids: string[], atlasBuild: 'slow' | 'fails') {
+            const dir = tmp();
+            const input = path.join(dir, 'input.bin');
+            fs.writeFileSync(input, Uint8Array.of(42));
+            const listing = GUEST.replace("['a', 'bad', 'c']", JSON.stringify(ids));
+            let mapsLeft = ids.filter(id => id !== 'atlas.c').length;
+            let release = () => {};
+            /* a macrotask later, so the job has taken the maps' answers first */
+            const mapsDone = new Promise<void>(resolve => {
+                release = () => setTimeout(resolve, 0);
+            });
+            const spawn = () => ({
+                build: async (id: string): Promise<Built> => {
+                    if (id !== 'atlas.c') {
+                        if (--mapsLeft === 0) release();
+                        return map(id);
+                    }
+                    await mapsDone;
+                    if (atlasBuild === 'fails') throw new Error('malformed');
+                    return atlas;
+                },
+                isAlive: () => true,
+                close: () => undefined,
+            });
+            const events: JobEvent[] = [];
+            const out = path.join(dir, 'out');
+            const result = await runAssetJob(
+                quickJs,
+                {
+                    coreVersion: 'test',
+                    pluginId: 'p',
+                    gameId: 'g',
+                    code: listing,
+                    inputs: [input],
+                    pick: 'files',
+                    outDir: out,
+                },
+                { onEvent: e => events.push(e), isCancelled: () => false, log: () => {} },
+                { parallel: { count: ids.length, spawn } },
+            );
+            return { result, events, out };
+        }
+
+        it('is written once the atlas is, without waiting to build', async () => {
+            const { result, events, out } = await runOrdered(
+                ['c.map01', 'c.map02', 'atlas.c'],
+                'slow',
+            );
+            expect(result).toEqual({ built: 3, upToDate: 0, failed: 0, cancelled: false });
+            /* all three were building at once: holding a map doesn't hold up its builder */
+            expect(events.slice(1, 4).map(e => e.kind)).toEqual(['started', 'started', 'started']);
+            expect(events.filter(e => e.kind === 'built').map(e => e.id)).toEqual([
+                'atlas.c',
+                'c.map01',
+                'c.map02',
+            ]);
+            expect(fs.statSync(path.join(out, 'atlases', 'c.png')).nlink).toBe(3);
+            const index = JSON.parse(
+                fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8'),
+            );
+            expect(index.meshes).toEqual(['c.map01', 'c.map02']);
+        });
+
+        it('fails, naming the atlas asset, when that asset failed', async () => {
+            const { result, events } = await runOrdered(['c.map01', 'c.map02', 'atlas.c'], 'fails');
+            expect(result).toEqual({ built: 0, upToDate: 0, failed: 3, cancelled: false });
+            expect(events.find(e => e.kind === 'failed' && e.id === 'c.map01')).toMatchObject({
+                error: 'c.map01: its atlas c was never built (failed this run: atlas.c)',
+            });
+        });
+
+        it('fails when no asset of the run builds the atlas', async () => {
+            const { result, events } = await runOrdered(['c.map01'], 'slow');
+            expect(result).toEqual({ built: 0, upToDate: 0, failed: 1, cancelled: false });
+            expect(events.at(-1)).toMatchObject({
+                error: 'c.map01: its atlas c was never built (no asset of this run built it)',
+            });
+        });
+    });
+
     it('starts no builder thread when everything is up to date', async () => {
         const first = await run({ code: GUEST.replace("'bad', ", '') });
         let spawned = 0;
