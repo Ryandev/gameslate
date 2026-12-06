@@ -904,11 +904,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   unpack that segment from the player's ROM, check its size against the linker layout, confirm
   every entry once in a scratch test against the decomp's table, and never commit it. Check the
   new geometry by counting spawn points on a drawn floor with and without it: the count should
-  rise, and a flipped rotation sign should lower it. That count can be blind to rotation: markers
+  rise. Pin it exactly rather than asserting that a wrong rotation lowers it: in SM64 a negated
+  yaw *raised* it (points from other acts landed on the misturned object). That count can also
+  be blind to rotation: markers
   often sit at a prop's centre, where turning it moves nothing (a flipped roll left Banjo-Kazooie's
   count unchanged). Pin the rotation with unit rows computed from the game's own matrix steps, and
   pin which maps gain floors, not only the total. Look for code that moves placed props after load
-  (BK's `func_803515EC`): those are drawn only where they start.
+  (BK's `func_803515EC`): those are drawn only where they start. An object's collision pose can
+  come from its behaviour as well as its placement: walk the script's data commands (scale,
+  position and angle writes, a `GOTO` into the middle of another script), read every native init
+  function a collision behaviour calls (match it by linker-map address), and refuse a pose write
+  you can't follow, but only for objects that have a model. Two unnamed static tables from one
+  `.c` file sit back to back in its `.data`: find the one with sentinels by shape, take the other
+  by offset, and confirm against the `.o`'s `.data` size.
 - **Pointers into a segment loaded at run time** (SM64's behaviour scripts in segment 0x13): read
   where the game's segment table says the segment was loaded and match offsets within it against
   the map's segmented symbols, never fixed virtual addresses. When variants share one script
