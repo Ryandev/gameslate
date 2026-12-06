@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildPlugin } from '../../build/build-plugin.mjs';
-import { checkSpreadLimit, spreadProblems } from '../../build/spread-limit.mjs';
+import { findUnboundedCalls, spreadProblems } from '../../build/spread-limit.mjs';
 
 /* The build refuses calls the sandbox would refuse past 65535 arguments (build/spread-limit.mjs). */
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -251,7 +251,7 @@ describe("the sdk's own code", () => {
     });
 });
 
-describe('checkSpreadLimit', () => {
+describe('findUnboundedCalls', () => {
     it("reads the plugin's own code, not its dependencies or data", () => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-spread-'));
         const write = (file: string, text: string) => {
@@ -265,7 +265,7 @@ describe('checkSpreadLimit', () => {
             /* a text file bundled with esbuild's text loader */
             write('plugin/notes.txt', 'f(...xs);'),
         ];
-        expect(() => checkSpreadLimit(modules, root)).toThrow(
+        expect(findUnboundedCalls(modules, root)).toMatch(
             new RegExp(
                 `^plugin code calls with an unbounded argument count:\n  plugin/own\\.js:1: a spread argument: [^\n]*$`,
             ),

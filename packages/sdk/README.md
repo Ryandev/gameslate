@@ -81,6 +81,10 @@ the calls that start on that statement's first line, including those of a statem
 marker needs a reason and must mark something. Dependencies under `node_modules` aren't checked
 (they can't be marked).
 
+The build also refuses a type assertion (`x as T`, `<T>x`) in that same code, naming the file and
+line, as the core's ESLint does: `as const` is the one allowed. Narrow the value, or parse it with
+zod. Tests and `.d.ts` files aren't read.
+
 A file the asset code needs from the web (a port's source at a pinned commit) is a download in the
 game's manifest entry: `downloads: [{ id, url, sha256 }]`, an exact https URL. The core fetches it
 when a build for that game starts, checks the hash, and hands it to `listAssets` / `buildAsset` as
@@ -90,6 +94,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.34**: `gameslate-plugin build` refuses a type assertion other than `as const` in the
+  plugin's own bundled code (not tests, `.d.ts` or `node_modules`), naming file:line.
 - **0.3.33**: the Limitations check nests as Markdown does: an item indented as far as its
   parent's text (2 spaces under `- `, as Prettier writes it) is nested, not a top-level bullet
   (0.3.32 read 1-3 spaces as top level and refused 2-space nesting).

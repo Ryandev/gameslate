@@ -187,16 +187,15 @@ export function spreadProblems(file, text) {
 const CODE = /\.([cm]?[jt]sx?)$/;
 
 /**
- * Throws, listing every problem, when the plugin code in `modules` (absolute paths) calls with an
- * unbounded argument count. Files are named relative to `baseDir`.
+ * What to tell the author when the plugin code in `modules` (absolute paths) calls with an
+ * unbounded argument count: a heading and every problem, or undefined. Files are named relative
+ * to `baseDir`.
  */
-export function checkSpreadLimit(modules, baseDir) {
+export function findUnboundedCalls(modules, baseDir) {
     const own = modules.filter(m => CODE.test(m) && !m.split(path.sep).includes('node_modules'));
     const problems = own.flatMap(m =>
         spreadProblems(path.relative(baseDir, m), fs.readFileSync(m, 'utf8')),
     );
-    if (problems.length)
-        throw new Error(
-            `plugin code calls with an unbounded argument count:\n${problems.map(p => `  ${p}`).join('\n')}`,
-        );
+    if (problems.length === 0) return undefined;
+    return `plugin code calls with an unbounded argument count:\n${problems.map(p => `  ${p}`).join('\n')}`;
 }

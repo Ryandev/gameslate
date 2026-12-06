@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { checkSpreadLimit } from './spread-limit.mjs';
+import { findUnboundedCalls } from './spread-limit.mjs';
+import { findTypeAssertions } from './type-assertions.mjs';
 import { renderLicences } from './third-party-licences.mjs';
 import { zipFolder } from './zip.mjs';
 
@@ -28,7 +29,8 @@ export { zipEntries } from './zip.mjs';
  * Sandbox scripts are built for a neutral platform, so a Node API in them fails the build. No plugin
  * code runs outside the sandbox: an `extract.ts` (the old unsandboxed hooks) fails the build. A
  * call whose argument count is an array's length (`f(...xs)`, `.apply`) fails it too, unless its
- * site is marked as staying small: the sandbox refuses more than 65535 (spread-limit.mjs).
+ * site is marked as staying small: the sandbox refuses more than 65535 (spread-limit.mjs). So does
+ * a type assertion other than `as const` (type-assertions.mjs).
  *
  * With `release` (a folder), it also writes what a release uploads, side by side:
  *   <id>-<version>.zip          the built folder, under <id>/
@@ -113,7 +115,12 @@ async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
         metafile: true,
         logLevel: 'warning',
     });
-    checkSpreadLimit(contributorsOf(srcDir, result), path.dirname(srcDir));
+    const contributors = contributorsOf(srcDir, result);
+    /* every source check runs before the build fails, so one build lists everything to fix */
+    const reports = [findUnboundedCalls, findTypeAssertions]
+        .map(find => find(contributors, path.dirname(srcDir)))
+        .filter(report => report !== undefined);
+    if (reports.length) throw new Error(reports.join('\n'));
     return inputsOf(srcDir, result);
 }
 
