@@ -38,6 +38,7 @@ map:
     exits: true
     collectiblesOrItems: false
     objectives: false
+    pointsOfInterest: false
     autoHideCollected: false
     customNotes: true
     wayfinding: false
@@ -193,6 +194,40 @@ describe('game-support', () => {
             { ...ctx, sources: [{ ...ctx.sources[0]!, capabilities: ['location'] }] },
         );
         expect(puzzle).not.toContainEqual(expect.stringMatching(/nothing is drawn/));
+    });
+
+    /* 2026-12-06: no flag covered plain poi pins, so Smash 64, Mario Party 3 and Body Harvest
+     * each bent a different one (all false, collectiblesOrItems, objectives) */
+    it.each([
+        ['accepts pointsOfInterest true', 'pointsOfInterest: true', true],
+        ['accepts pointsOfInterest false', 'pointsOfInterest: false', true],
+        ['refuses a missing pointsOfInterest', '', false],
+        ['refuses a non-boolean pointsOfInterest', 'pointsOfInterest: maybe', false],
+    ])('%s', (_name, line, ok) => {
+        const readme = SAMPLE_README.replace('pointsOfInterest: false', line);
+        if (ok) {
+            expect(parseGameSupportReadme(readme).support.map.pins.pointsOfInterest).toBe(
+                line.endsWith('true'),
+            );
+        } else {
+            expect(() => parseGameSupportReadme(readme)).toThrow(/map\.pins\.pointsOfInterest/);
+        }
+    });
+
+    it('names points of interest in the pins cell only when the flag is set', () => {
+        const { support } = parseGameSupportReadme(SAMPLE_README);
+        const row = (pointsOfInterest: boolean) =>
+            renderSupportTable([
+                {
+                    support: {
+                        ...support,
+                        map: { ...support.map, pins: { ...support.map.pins, pointsOfInterest } },
+                    },
+                    readmeRelPath: 'sample-game/README.md',
+                },
+            ]);
+        expect(row(true)).toContain('| exits, POIs, notes |');
+        expect(row(false)).toContain('| exits, notes |');
     });
 
     it('renders and splices the top-level support matrix table deterministically', () => {

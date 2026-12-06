@@ -67,6 +67,9 @@ export const GameSupportSchema = z.object({
             exits: z.boolean(),
             collectiblesOrItems: z.boolean(),
             objectives: z.boolean(),
+            /* plain `kind: 'poi'` pins with no done state (vehicles, signposts, shops): required, so
+             * a pack upgrading the sdk says whether it has them rather than reading as "no" */
+            pointsOfInterest: z.boolean(),
             autoHideCollected: z.boolean(),
             customNotes: z.boolean(),
             wayfinding: z.boolean(),
@@ -301,6 +304,7 @@ function pinsCell(p: GameSupport['map']['pins']): string {
         p.exits ? 'exits' : '',
         p.collectiblesOrItems ? 'items' : '',
         p.objectives ? 'objectives' : '',
+        p.pointsOfInterest ? 'POIs' : '',
         p.autoHideCollected ? 'auto-hide' : '',
         p.wayfinding ? 'wayfind' : '',
         p.customNotes ? 'notes' : '',
