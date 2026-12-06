@@ -331,6 +331,20 @@ against seven S and six A). Name only the values a screen showed; count the rest
   until a new one overwrites them.
 - **Gate on the mode bit the game uses.** For example, `playMode & 4` for Story play.
 
+**A value the HUD draws as a bar (fuel, a boss's health):** the screen still checks it to the
+pixel. Find the HUD's draw call in the decomp for the bar's full mark and width (Body Harvest
+draws `fuel / 20224` of 48 pixels), then count the filled pixels on one row of `screen.png`
+(a short Python or Node script) at several snapshots and compare with `value / full × width`.
+Body Harvest's fuel matched within a pixel at six frames (2026-12-06), and a wrong offset two
+bytes away would not have. Take the full mark from the draw call, not the per-type maximum: the
+bar's scale is what the player sees.
+
+**An item list where the run shows only a few ids:** stream the list (its address and layout
+are proved by one change the HUD shows), name the ids the HUD showed or the code's behaviour
+proves (Body Harvest's id 1 is the item the refuel menu consumes: "Fuel refill"), and number
+the rest ("Weapon 9") until a run shows them; don't take the decomp's guessed names. Body
+Harvest's replay showed two of seventeen (2026-12-06).
+
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a
 frame isn't half old and half new: it rereads until the game's frame counter is the same before
