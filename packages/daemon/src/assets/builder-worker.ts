@@ -98,13 +98,19 @@ function builtReply(id: string, outputs: unknown, binaries: unknown): Reply | nu
 const DEADLINE_MARGIN_MS = 30_000;
 export const BUILD_DEADLINE_MS = ASSET_LIMITS.loadMs + ASSET_LIMITS.callMs + DEADLINE_MARGIN_MS;
 
+/* `exited` settles with the exit code once the thread has really ended (it lets a test see a
+ * stopped thread let go of its memory and CPU) */
+export interface ThreadBuilder extends AssetBuilder {
+    exited: Promise<number>;
+}
+
 /** Starts a builder thread for `job` (in `entryFile`, the daemon's own entry). */
 export function spawnBuilder(
     entryFile: string,
     job: AssetJob,
     log: (l: string) => void,
     deadlineMs: number = BUILD_DEADLINE_MS,
-): AssetBuilder {
+): ThreadBuilder {
     const workerData: BuilderData = { kind: BUILDER_KIND, job };
     const worker = new Worker(entryFile, { workerData });
     const pending = new Map<
@@ -132,6 +138,7 @@ export function spawnBuilder(
     });
     worker.on('error', e => die(e instanceof Error ? e : new Error(String(e))));
     worker.on('exit', code => die(new Error(`a builder thread stopped (exit ${code})`)));
+    const exited = new Promise<number>(resolve => worker.once('exit', resolve));
     return {
         build: id =>
             new Promise<BuiltAsset>((resolve, reject) => {
@@ -155,5 +162,6 @@ export function spawnBuilder(
             }),
         isAlive: () => dead === null,
         close: () => void worker.terminate(),
+        exited,
     };
 }
