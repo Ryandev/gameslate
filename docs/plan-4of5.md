@@ -95,33 +95,28 @@ short.
 
 ### Ratings
 
-Against "What a 4 means" below.
+Against "What a 4 means" below. Re-rated 2026-12-06 from each game's support matrix row, maps-backlog
+row and Known Gaps, after the overnight maps and the morning's live checks.
 
 | Game | Rating | Gap to 4 |
 |---|---|---|
-| Ocarina of Time, Majora's Mask, Perfect Dark, GoldenEye 007, Paper Mario, Mario Kart 64, Doom | 4–5 | — |
-| TimeSplitters 2 | 3 | items partial, no reference |
-| Star Fox 64 | 3 | counters only; `NFXE.1` only unit-tested |
-| Kirby 64 | 3 | unlocks partial |
-| Yoshi's Story | 3 | verified only by TAS |
-| Super Smash Bros. | 3 | unlocks and records not tracked |
-| F-Zero X | 3 | thin reference, no records |
-| Wave Race 64 | 3 | no championship progress |
-| Quest 64 | 3 | counters only, no item list |
-| Harvest Moon 64 | 3 | counters only, no item list or events |
-| Mario Party 3 | 3 | counters only, no player items |
-| Super Mario 64 | 3 | no map |
-| Banjo-Kazooie | 3 | no map |
-| Dr. Mario 64 | 4 | a live VS check; match wins and 4P teams not read |
-| Doom 64 | 3 | no map; checked on MAP01 only |
-| Diddy Kong Racing | 2 | no map |
-| Mario Party | 2 | no map; counters only |
-| Donkey Kong 64 | 2 | no map; save collectibles not read |
-| Conker's Bad Fur Day | 2 | no map; no collectibles or chapters |
-| Pokémon Puzzle League | 2 | 2 of 9 modes seen; no difficulty, VS opponent or story |
-| Castlevania: Legacy of Darkness | 2 | no map; Cornell only; gold, items, keys not read |
-| Space Station Silicon Valley | 2 | no map; power cells and energies not read |
-| Bomberman Hero | 1 | no stage id, so no place or phase; no map |
+| Ocarina of Time, Majora's Mask, Perfect Dark, GoldenEye 007, Paper Mario, Mario Kart 64, Doom, Dr. Mario 64 | 4–5 | — |
+| Quest 64, Harvest Moon 64, Kirby 64, F-Zero X, Star Fox 64, Yoshi's Story, Doom 64 | 4 | — (their 2026-12-04 gaps closed; Yoshi's Story and Doom 64 checked by TAS) |
+| Super Mario 64, Banjo-Kazooie, Diddy Kong Racing, Super Smash Bros. | 4 | — (maps checked on the PC's attract demos and TAS replays, and confirmed by the maintainer on 2026-12-06; SM64 still lacks red coin pins and true colours) |
+| Wave Race 64 | 3 | championship trophies and race clock not read |
+| Mario Party 3 | 3 | story difficulty not read; no minigame floorplans |
+| Mario Party | 3 | 83 path ends not followed; Koopa and Boo events not read; not seen live |
+| Mario Golf | 3 | score card not read; map checked on the title hole only |
+| TimeSplitters 2 | 3 | Story maps need Homefront's paks extracted; objectives numbered |
+| Conker's Bad Fur Day | 2 | no chapters or cash, no reference section; map not seen live |
+| Donkey Kong 64 | 2 | save collectibles partial, no missions or reference; map not seen live |
+| Body Harvest | 2 | weapons and missions not read; map checked on Greece only |
+| Space Station Silicon Valley | 2 | no pins; no position in Evo's Escape |
+| Bomberman Hero | 2 | no enemies or items; some ground not drawn |
+| Castlevania: Legacy of Darkness | 2 | no map; Cornell only |
+| Pokémon Puzzle League | 2 | 2 of 9 modes seen; no difficulty |
+| Mario Tennis | 1 | no map or positions |
+| Pokémon Stadium | 1 | progress not read; menus and battles not told apart |
 
 ## The N64 cutoff (2026-12-04)
 
