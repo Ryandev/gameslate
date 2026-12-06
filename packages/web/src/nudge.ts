@@ -58,7 +58,12 @@ export function pickNudgeTarget(
     objectives: readonly ActiveObjective[],
     { state, manualDone, pinRules, shuffled, categoryShown }: PinProgress,
 ): PinOnMap | null {
+    /* an objective that may be done (items unread) is never pointed at: that would be a guess */
+    const unknown = new Set(
+        objectives.filter(o => getObjectiveStatus(o, state, shuffled) === 'unknown').map(o => o.id),
+    );
     const open = (lm: MapLandmark) =>
+        !(lm.requiresObjective !== undefined && unknown.has(lm.requiresObjective)) &&
         effectiveLandmarkKind(lm) !== 'calibration' &&
         inShownCategory(lm, categoryShown) &&
         !getLandmarkDoneState(lm, state, manualDone, pinRules).done;

@@ -36,6 +36,21 @@ describe('pickNudgeTarget', () => {
         ).toBe('door');
     });
 
+    /* fail-loud: an objective only its item completes, with the inventory unread, may be done */
+    const byKey = { id: 'get_key', label: 'get_key', completedByItems: ['key_item'] };
+    const { inventory: _read, ...unread } = state();
+    it.each<[string, ReturnType<typeof progress>, string | undefined]>([
+        ['inventory read, item not held: its pin', progress(state({ inventory: [] })), 'key'],
+        ['inventory unread: skipped for the next one', progress(unread), 'door'],
+    ])('an objective done by items, %s', (_name, p, expected) => {
+        expect(pickNudgeTarget(map, [byKey, obj('open_door')], p)?.lm.id).toBe(expected);
+    });
+
+    it('never falls back to an objective pin whose objective may be done', () => {
+        const goal = pin('goal', { kind: 'objective', requiresObjective: 'get_key' });
+        expect(pickNudgeTarget(oneLayerMap([goal]), [byKey], progress(unread))).toBeNull();
+    });
+
     it('falls back to any unfinished objective pin, and skips hand-marked ones', () => {
         expect(pickNudgeTarget(map, [], progress())).toEqual({
             lm: pin('loose_goal', { kind: 'objective' }),
