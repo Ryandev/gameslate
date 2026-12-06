@@ -66,6 +66,19 @@ const memory = (over: Partial<GameMemory> = {}): GameMemory => ({
     ...over,
 });
 
+/* a memory that counts its reads, to tell whether the plugin ran at all */
+function countingMemory() {
+    let reads = 0;
+    const base = memory();
+    const mem = memory({
+        read: (address, length) => {
+            reads += 1;
+            return base.read(address, length);
+        },
+    });
+    return { mem, count: () => reads };
+}
+
 function poll(code: string, mem = memory()) {
     const lines: string[] = [];
     const sandbox = new PluginSandbox(quickJs, code, 'demo', { log: l => lines.push(l) });
@@ -138,17 +151,21 @@ describe('PluginSandbox', () => {
     });
 
     it('stops an endless loop at its time budget, then switches the plugin off', () => {
-        const code = guest(`if (mem.loop) { for (;;) {} } mem.loop = true; ${stateWith('"ok"')}`);
-        const sessionState = poll(code);
+        const code = guest(
+            `__gsHost.read(h, "0", 1); if (mem.loop) { for (;;) {} } mem.loop = true; ${stateWith('"ok"')}`,
+        );
+        const reads = countingMemory();
+        const sessionState = poll(code, reads.mem);
         expect(sessionState.state?.locationId).toBe('ok');
         const started = Date.now();
         expect(sessionState.session?.poll()).toBeNull();
         expect(Date.now() - started).toBeLessThan(SANDBOX_LIMITS.callMs * 4);
         expect(sessionState.lines.join('\n')).toMatch(/interrupted/i);
-        /* a third poll doesn't run the plugin at all */
-        const again = Date.now();
+        /* a third poll doesn't run the plugin at all: it makes no read. A wall-clock bound failed
+         * under load (31 ms against 20 in a full check, 2026-12-06), so count instead. */
+        const before = reads.count();
         expect(sessionState.session?.poll()).toBeNull();
-        expect(Date.now() - again).toBeLessThan(20);
+        expect(reads.count()).toBe(before);
         expect(sessionState.lines.join('\n')).toMatch(/off until restart/);
     });
 
@@ -184,12 +201,17 @@ describe('PluginSandbox', () => {
         ['doubling strings', 'let s = "x"; for (;;) s += s;'],
         ['big native arrays', 'const a = []; for (;;) a.push(new Array(1e5).fill(1));'],
     ])('stops a memory bomb (%s) and switches the plugin off', (_kind, body) => {
-        const { state: got, lines, session } = poll(guest(body));
+        const reads = countingMemory();
+        const {
+            state: got,
+            lines,
+            session,
+        } = poll(guest(`__gsHost.read(h, "0", 1); ${body}`), reads.mem);
         expect(got).toBeNull();
         expect(lines.join('\n')).toMatch(/out of memory|interrupted/i);
-        const again = Date.now();
+        expect(reads.count()).toBe(1);
         expect(session?.poll()).toBeNull();
-        expect(Date.now() - again).toBeLessThan(20);
+        expect(reads.count()).toBe(1);
     });
 
     it("drops a state that doesn't match the schema", () => {
