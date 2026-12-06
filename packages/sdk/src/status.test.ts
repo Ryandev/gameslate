@@ -13,8 +13,11 @@ import {
     getReferenceVisibility,
     isMissionAvailable,
     layoutCounterIds,
+    objectiveStatuses,
     variantShuffling,
 } from './status.js';
+import type { VariantShuffling } from './status.js';
+import type { ObjectiveMeta } from './registry.js';
 import type { GameState } from './types.js';
 
 const base: GameState = {
@@ -351,5 +354,44 @@ describe('counter row', () => {
         expect(() => counterRowViews(broken, { ...base, counters: { nope: 1 } })).toThrow(
             /unknown counter "nope"/,
         );
+        /* even while the state hasn't read it: the mistake is the pack's, not the moment's */
+        expect(() => counterRowViews(broken, { ...base, counters: {} })).toThrow(
+            /unknown counter "nope"/,
+        );
+    });
+});
+
+describe('objectiveStatuses', () => {
+    const emerald: ObjectiveMeta = {
+        id: 'emerald',
+        label: 'Get the emerald',
+        completedByItems: ['kokiri_emerald'],
+    };
+    const talk: ObjectiveMeta = { id: 'talk', label: 'Talk' };
+    const objectives = new Map([
+        [emerald.id, emerald],
+        [talk.id, talk],
+    ]);
+
+    it.each<[string, GameState, VariantShuffling, Record<string, string>]>([
+        ['plain: the item decides', base, 'plain', { emerald: 'complete' }],
+        ['plain, not held', { ...base, inventory: [] }, 'plain', { emerald: 'incomplete' }],
+        ['shuffled: items never count', base, 'shuffled', { emerald: 'incomplete' }],
+        /* not knowing whether items are shuffled, a held item proves nothing */
+        ['shuffling unknown: unknown', base, 'unknown', { emerald: 'unknown' }],
+        [
+            'shuffling unknown, but the game says complete',
+            { ...base, objectives: { emerald: 'complete' } },
+            'unknown',
+            { emerald: 'complete' },
+        ],
+        [
+            'what the game reports passes through',
+            { ...base, objectives: { talk: 'incomplete' } },
+            'plain',
+            { talk: 'incomplete', emerald: 'complete' },
+        ],
+    ])('%s', (_name, state, shuffling, expected) => {
+        expect(objectiveStatuses(objectives, state, shuffling)).toEqual(expected);
     });
 });

@@ -98,8 +98,34 @@ export const LocationMetaSchema = z.object({
     objectives: z.array(ObjectiveMetaSchema).optional(),
     map: LocationMapConfigSchema.optional(),
 });
+export type LocationMeta = z.infer<typeof LocationMetaSchema>;
 
-export const GameManifestSchema = z.object({
+/* what completes an objective, as one comparable value */
+const completionRule = (obj: ObjectiveMeta) =>
+    JSON.stringify([obj.completedByItems ?? [], obj.completedByFlags ?? []]);
+
+/**
+ * Locations that share an objective id share the objective, so they must agree on what completes
+ * it: one problem per location that disagrees with the first to list the id.
+ */
+export function objectiveConflicts(locations: Record<string, LocationMeta>): string[] {
+    const first = new Map<string, string>();
+    const problems: string[] = [];
+    for (const [locationId, loc] of Object.entries(locations)) {
+        for (const obj of loc.objectives ?? []) {
+            const rule = completionRule(obj);
+            const seen = first.get(obj.id);
+            if (seen === undefined) first.set(obj.id, rule);
+            else if (seen !== rule)
+                problems.push(
+                    `objective "${obj.id}" at ${locationId} is completed differently elsewhere`,
+                );
+        }
+    }
+    return problems;
+}
+
+const GameManifestObjectSchema = z.object({
     schemaVersion: z.literal(1),
     gameId: z.string(),
     requiresStateSchema: z.number().int(),
@@ -119,6 +145,10 @@ export const GameManifestSchema = z.object({
             }),
         )
         .optional(),
+});
+export const GameManifestSchema = GameManifestObjectSchema.superRefine((m, ctx) => {
+    for (const message of objectiveConflicts(m.locations))
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
 });
 export type GameManifest = z.infer<typeof GameManifestSchema>;
 
@@ -166,8 +196,33 @@ export const LocalManifestSchema = z.object({
 });
 export type LocalManifest = z.infer<typeof LocalManifestSchema>;
 
+type CompletionRule = Pick<ObjectiveMeta, 'completedByItems' | 'completedByFlags'>;
+
+/* what completes each objective the registry names, by id */
+function registryRules(locations: Record<string, LocationMeta>): Map<string, CompletionRule> {
+    const rules = new Map<string, CompletionRule>();
+    for (const loc of Object.values(locations)) {
+        for (const { id, completedByItems, completedByFlags } of loc.objectives ?? []) {
+            if (!rules.has(id) && (completedByItems || completedByFlags))
+                rules.set(id, {
+                    ...(completedByItems ? { completedByItems } : {}),
+                    ...(completedByFlags ? { completedByFlags } : {}),
+                });
+        }
+    }
+    return rules;
+}
+
+/* An objective extracted by an older plugin may lack what completes it: the registry's applies. */
+function withRegistryRule(obj: ObjectiveMeta, rules: Map<string, CompletionRule>): ObjectiveMeta {
+    if (obj.completedByItems || obj.completedByFlags) return obj;
+    const rule = rules.get(obj.id);
+    return rule ? { ...obj, ...rule } : obj;
+}
+
 /**
- * Overlays local locations on the registry manifest. A local layer's `svg` is relative to the
+ * Overlays local locations on the registry manifest. A local objective that names nothing that
+ * completes it takes the registry's rule for its id (a map extracted before the rule existed). A local layer's `svg` is relative to the
  * local-assets game dir, so it is rewritten to an absolute URL under `localBaseUrl`.
  */
 export function mergeLocalManifest(
@@ -177,6 +232,7 @@ export function mergeLocalManifest(
 ): GameManifest {
     const base = localBaseUrl.replace(/\/+$/, '');
     const locations = { ...manifest.locations };
+    const rules = registryRules(manifest.locations);
     for (const [id, loc] of Object.entries(local.locations)) {
         const map = loc.map && {
             ...loc.map,
@@ -185,9 +241,29 @@ export function mergeLocalManifest(
                 svg: `${base}/${l.svg.replace(/^\/+/, '')}`,
             })),
         };
-        locations[id] = { ...locations[id], ...loc, ...(map ? { map } : {}) };
+        const objectives = loc.objectives?.map(o => withRegistryRule(o, rules));
+        locations[id] = {
+            ...locations[id],
+            ...loc,
+            ...(map ? { map } : {}),
+            ...(objectives ? { objectives } : {}),
+        };
     }
     return { ...manifest, locations };
+}
+
+/**
+ * The registry with the local locations over it, or (with the problems, for the caller to report)
+ * the registry alone when the local objectives disagree with it on what completes one.
+ */
+export function mergeLocalOrRegistry(
+    manifest: GameManifest,
+    local: LocalManifest,
+    localBaseUrl: string,
+): { manifest: GameManifest; problems: string[] } {
+    const merged = mergeLocalManifest(manifest, local, localBaseUrl);
+    const problems = objectiveConflicts(merged.locations);
+    return problems.length === 0 ? { manifest: merged, problems } : { manifest, problems };
 }
 
 /** A layer's SVG URL: registry-relative, or already absolute (local overlays). */

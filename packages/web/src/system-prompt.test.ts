@@ -149,6 +149,28 @@ describe('system prompt live state', () => {
         expect(allOf(unread)).toEqual({ light: 'unknown' });
     });
 
+    /* a variant the pack doesn't declare (or no pack yet): items may be shuffled, so a held item
+     * proves nothing either way */
+    it('reads item-decided objectives as unknown while shuffling is unknown', () => {
+        const withLamp: GameManifest = {
+            ...manifest,
+            locations: {
+                town: {
+                    name: 'Town',
+                    objectives: [{ id: 'light', label: 'Light it', completedByItems: ['lamp'] }],
+                },
+            },
+        };
+        const live = (s: GameState) =>
+            liveState(buildSpoilerSafeSystemPrompt({ ...base, manifest: withLamp, state: s }));
+        const unsure = { ...state, inventory: ['lamp'], variant: 'mystery' };
+        expect(live(unsure).allObjectivesStatus).toEqual({ light: 'unknown' });
+        expect(live(unsure).stageObjectives[0]?.status).toBe('unknown');
+        expect(live({ ...state, inventory: ['lamp'] }).allObjectivesStatus).toEqual({
+            light: 'complete',
+        });
+    });
+
     /* A counter is only readable through the catalogue that names it and says how to show it. */
     it('without a pack, no counters are shown', () => {
         expect(liveState(buildSpoilerSafeSystemPrompt(base)).counters).toEqual({});

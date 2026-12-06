@@ -34,6 +34,11 @@ export class PackCatalog {
         this.assetGameIds = new Set(assetGameIds);
     }
 
+    /** The pack's catalogue as declared (no labels applied), or undefined without the pack. */
+    findCatalogue(gameId: string): GamePack['catalogue'] | undefined {
+        return this.packs.get(gameId)?.catalogue;
+    }
+
     /** The pack as served, its mission titles labelled, or why the labels aren't shown. */
     findData(gameId: string): ServedPackData | undefined {
         const pack = this.packs.get(gameId);

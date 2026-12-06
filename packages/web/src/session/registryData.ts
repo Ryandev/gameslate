@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import type { GameManifest, HintGraph } from '@gameslate/sdk';
+import type { GameManifest, HintGraph, LocalManifest } from '@gameslate/sdk';
 import {
     GameManifestSchema,
     HintGraphSchema,
     LocalManifestSchema,
-    mergeLocalManifest,
+    mergeLocalOrRegistry,
 } from '@gameslate/sdk';
 
 /** What the player has extracted from their own game files (local-assets/<id>/assets-manifest.json). */
@@ -92,8 +92,17 @@ async function applyManifest(
     if (parsedL && !parsedL.success)
         console.error('local-assets manifest.json is invalid', parsedL.error);
     sink.setManifest(
-        parsedL?.success ? mergeLocalManifest(parsedM.data, parsedL.data, localBase) : parsedM.data,
+        parsedL?.success ? mergedOrRegistry(parsedM.data, parsedL.data, localBase) : parsedM.data,
     );
+}
+
+/* the registry with the local maps over it; local objectives that disagree with the registry on
+ * what completes one are refused loudly, and the registry stands alone */
+function mergedOrRegistry(registry: GameManifest, local: LocalManifest, localBase: string) {
+    const { manifest, problems } = mergeLocalOrRegistry(registry, local, localBase);
+    if (problems.length > 0)
+        console.error('local-assets manifest.json disagrees with the registry', problems);
+    return manifest;
 }
 
 /** 404: nothing extracted yet, which is normal. No answer or another failure: unknown. */

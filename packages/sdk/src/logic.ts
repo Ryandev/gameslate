@@ -37,12 +37,17 @@ interface HintContext {
     inventory: ReadonlySet<string> | undefined;
     diffRank: number;
     difficultyRanks: Record<string, number>;
-    objectives: ReadonlyMap<string, ObjectiveMeta>;
+    /** undefined: the caller has no manifest, so only what the state reports counts */
+    objectives: ReadonlyMap<string, ObjectiveMeta> | undefined;
 }
 
-/* hints are only offered in unshuffled runs, so an objective's items count */
-const objectiveStatus = (ctx: HintContext, id: string): ObjectiveView =>
-    getObjectiveStatus(ctx.objectives.get(id) ?? { id, label: id }, ctx.state, false);
+/* Hints are only offered in unshuffled runs, so an objective's items count. With the manifest's
+ * objectives given, an id it doesn't declare is unknown, not "not done". */
+function objectiveStatus(ctx: HintContext, id: string): ObjectiveView {
+    if (!ctx.objectives) return getObjectiveStatus({ id, label: id }, ctx.state, false);
+    const meta = ctx.objectives.get(id);
+    return meta ? getObjectiveStatus(meta, ctx.state, false) : 'unknown';
+}
 /* an objective that might be complete (its items unread) is not known incomplete */
 const isKnownIncomplete = (ctx: HintContext, id: string) => {
     const status = objectiveStatus(ctx, id);
@@ -53,28 +58,17 @@ const isComplete = (ctx: HintContext, id: string) => objectiveStatus(ctx, id) ==
 
 /**
  * Every objective the manifest's locations declare, by id: locations that share an id share the
- * objective, so they must agree on what completes it.
+ * objective (GameManifestSchema refuses a manifest whose copies disagree on what completes it).
  */
 export function objectivesById(
     manifest: Pick<GameManifest, 'locations'>,
 ): Map<string, ObjectiveMeta> {
     const out = new Map<string, ObjectiveMeta>();
-    for (const [locationId, loc] of Object.entries(manifest.locations)) {
-        for (const obj of loc.objectives ?? []) {
-            const seen = out.get(obj.id);
-            if (seen && completionRule(seen) !== completionRule(obj)) {
-                throw new Error(
-                    `objective "${obj.id}" at ${locationId} is completed differently elsewhere`,
-                );
-            }
-            if (!seen) out.set(obj.id, obj);
-        }
+    for (const loc of Object.values(manifest.locations)) {
+        for (const obj of loc.objectives ?? []) if (!out.has(obj.id)) out.set(obj.id, obj);
     }
     return out;
 }
-
-const completionRule = (obj: ObjectiveMeta) =>
-    JSON.stringify([obj.completedByItems ?? [], obj.completedByFlags ?? []]);
 
 /* Difficulty (or MM day/night) and Link's age gates. */
 function meetsGates(req: HintNode['requires'], ctx: HintContext): boolean {
@@ -135,8 +129,9 @@ export function filterHintGraph(
         /** item locations randomised or not known yet (`variantShuffling` isn't `plain`): curated hints don't hold (C7) */
         shuffled: boolean;
         difficultyRanks?: Record<string, number> | undefined;
-        /** the manifest's objectives (`objectivesById`), whose items and flags complete them */
-        objectives: ReadonlyMap<string, ObjectiveMeta>;
+        /** the manifest's objectives (`objectivesById`), whose items and flags complete them;
+         * absent, an objective is only what the state reports (sdk < 0.3.36 callers) */
+        objectives?: ReadonlyMap<string, ObjectiveMeta> | undefined;
     },
 ): FilteredHint[] {
     if (opts.shuffled) return [];

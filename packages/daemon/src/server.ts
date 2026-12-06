@@ -5,6 +5,7 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import type { GameCapability, GameState, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
 import type { AccessPolicy, TokenScope } from './access.js';
+import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
 import { handleHttp, handleUpgrade, type HttpContext } from './http-routes.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './launch-descent.js';
@@ -69,6 +70,10 @@ export class GameSlateDaemon {
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private packs = new PackCatalog([], [], NO_MISSION_LABELS);
     private registry: ReadonlyMap<string, string> = new Map();
+    private readonly objectiveRules = new GameObjectiveRules(
+        gameId => loadGameObjectives(this.registry, this.opts.localAssetsDir, gameId),
+        gameId => this.packs.findCatalogue(gameId),
+    );
     private pluginControl: PluginControl | null = null;
     private readonly viewsSchedule: ViewsSchedule = { at: 0, timer: null };
     private stopMdns: (() => void) | null = null;
@@ -111,12 +116,14 @@ export class GameSlateDaemon {
 
     /** Tells every screen to reload a game's local assets (an extraction job wrote new ones). */
     announceAssetsUpdated(gameId: string): void {
+        this.objectiveRules.forget(gameId);
         this.broadcast({ type: 'assets:updated', gameId });
     }
 
     /** Where each game's registry data is: its plugin's `registry/` folder (plugin-loader.ts). */
     setRegistry(registry: ReadonlyMap<string, string>): void {
         this.registry = registry;
+        this.objectiveRules.forgetAll();
     }
 
     /** The loaded plugins' packs: served to the web app, and their views run over the live state. */
@@ -295,7 +302,8 @@ export class GameSlateDaemon {
                   }
                 : nextState;
         const stabilizedState = holdActorGap(prev, discreteState, this.actorGap);
-        emitDiscreteEvents(this.committed, { gameId, state: stabilizedState, now }, event =>
+        const rules = this.objectiveRules.of(gameId, stabilizedState);
+        emitDiscreteEvents(this.committed, { gameId, state: stabilizedState, now, rules }, event =>
             this.emitSessionEvent(event),
         );
 
@@ -365,6 +373,7 @@ export class GameSlateDaemon {
         this.committed = committedProgressOf(
             stabilizedState,
             isNewGame ? undefined : this.committed,
+            this.objectiveRules.of(gameId, stabilizedState),
         );
 
         live.seq++;

@@ -23,7 +23,7 @@ export interface SpotContext {
     hintGraph: HintGraph | null;
     diffRanks: Record<string, number> | undefined;
     /** the manifest's objectives (`objectivesById`) */
-    objectives: ReadonlyMap<string, ObjectiveMeta>;
+    objectives: ReadonlyMap<string, ObjectiveMeta> | undefined;
     manualDoneForGame: Set<string>;
     pinRules: readonly PinRule[];
     /**

@@ -1,10 +1,11 @@
-import type { GameState, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
+import type { GameState, ObjectiveMeta, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PackCatalog } from './pack-views.js';
 import {
     broadcastChangedViews,
     committedProgressOf,
     emitDiscreteEvents,
+    type ObjectiveRules,
     type ViewsSchedule,
     type ViewsTarget,
 } from './views.js';
@@ -109,6 +110,67 @@ describe('emitDiscreteEvents', () => {
         emitDiscreteEvents(committed, sample, e => events.push(e));
         emitDiscreteEvents(committed, sample, e => events.push(e));
         expect(events.map(e => e.kind)).toEqual(['item_gained', 'objective_completed']);
+    });
+});
+
+/* Objectives the manifest's items decide (a Zelda spiritual stone): the decoder reports none, so
+ * the diff reads them as the Missions panel does. Regression: the diff read only
+ * state.objectives, so gaining the emerald announced nothing. */
+describe('emitDiscreteEvents and item-decided objectives', () => {
+    const emerald: ObjectiveMeta = {
+        id: 'emerald',
+        label: 'Get the emerald',
+        completedByItems: ['kokiri_emerald'],
+    };
+    const rules: ObjectiveRules = {
+        objectives: new Map([[emerald.id, emerald]]),
+        shuffling: 'plain',
+    };
+    const zelda: GameState = { ...base, inventory: ['sword'], objectives: {} };
+    const { inventory: _read, ...unread } = zelda;
+    const run = (from: GameState, states: GameState[], r: ObjectiveRules = rules) => {
+        const committed = committedProgressOf(from, undefined, r);
+        const events: SessionEvent[] = [];
+        for (const [i, state] of states.entries())
+            emitDiscreteEvents(committed, { gameId: 'g', state, now: i, rules: r }, e =>
+                events.push(e),
+            );
+        return events.filter(e => e.kind !== 'item_gained').map(({ kind, key }) => ({ kind, key }));
+    };
+    const gained = { ...zelda, inventory: ['sword', 'kokiri_emerald'] };
+
+    it('gaining its item completes it', () => {
+        expect(run(zelda, [gained])).toEqual([{ kind: 'objective_completed', key: 'emerald' }]);
+    });
+
+    it('an unread inventory is unknown: no event, and it keeps the last known', () => {
+        expect(run(zelda, [unread, gained])).toEqual([
+            { kind: 'objective_completed', key: 'emerald' },
+        ]);
+        expect(run(gained, [unread, gained])).toEqual([]);
+    });
+
+    it('a location entered with the inventory unread keeps the last known status', () => {
+        const entered = committedProgressOf(
+            unread,
+            committedProgressOf(zelda, undefined, rules),
+            rules,
+        );
+        const events: SessionEvent[] = [];
+        emitDiscreteEvents(entered, { gameId: 'g', state: gained, now: 1, rules }, e =>
+            events.push(e),
+        );
+        expect(events.filter(e => e.kind === 'objective_completed').map(e => e.key)).toEqual([
+            'emerald',
+        ]);
+    });
+
+    it('the first read of a new game is its baseline, not news', () => {
+        expect(run(unread, [gained])).toEqual([]);
+    });
+
+    it('while shuffling is unknown, a held item announces nothing', () => {
+        expect(run(zelda, [gained], { ...rules, shuffling: 'unknown' })).toEqual([]);
     });
 });
 

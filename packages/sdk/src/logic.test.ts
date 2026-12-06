@@ -111,11 +111,17 @@ describe('filterHintGraph and item-completed objectives', () => {
         expect(ids(state)).toEqual(expected);
     });
 
-    it('reads only what the state says of an objective the manifest lacks', () => {
-        expect(ids(held, new Map())).toEqual(['until_lit', 'not_after_lit']);
-        expect(ids({ ...held, objectives: { light: 'complete' } }, new Map())).toEqual([
-            'once_lit',
-        ]);
+    it('an objective the given manifest lacks is unknown: neither', () => {
+        expect(ids(held, new Map())).toEqual([]);
+        expect(ids({ ...held, objectives: { light: 'complete' } }, new Map())).toEqual([]);
+    });
+
+    /* the call shape before objectives were passed (gameslate-timesplitters2's hints test) */
+    it('without objectives, reads only what the state says', () => {
+        const old = (state: GameState) =>
+            filterHintGraph(gated, state, 2, { shuffled: false }).map(h => h.id);
+        expect(old(held)).toEqual(['until_lit', 'not_after_lit']);
+        expect(old({ ...held, objectives: { light: 'complete' } })).toEqual(['once_lit']);
     });
 });
 
@@ -146,9 +152,9 @@ describe('objectivesById', () => {
         expect(byId.get('light')?.completedByItems).toEqual(['lamp']);
     });
 
-    it('refuses a shared id that two locations complete differently', () => {
-        expect(() =>
-            objectivesById(manifest([lamp], [{ ...lamp, completedByItems: ['torch'] }])),
-        ).toThrow(/objective "light" at hill is completed differently elsewhere/);
+    /* the manifest schema refuses a disagreement, so nothing throws while rendering */
+    it('takes the first of a shared id that two locations complete differently', () => {
+        const byId = objectivesById(manifest([lamp], [{ ...lamp, completedByItems: ['torch'] }]));
+        expect(byId.get('light')?.completedByItems).toEqual(['lamp']);
     });
 });

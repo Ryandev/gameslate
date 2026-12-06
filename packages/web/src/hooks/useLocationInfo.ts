@@ -50,8 +50,9 @@ export function useLocationInfo(
         [manifest],
     );
 
-    /* every objective the game declares, whose items and flags complete it (hints read them) */
-    const objectives = useMemo(() => objectivesById(manifest ?? { locations: {} }), [manifest]);
+    /* every objective the game declares, whose items and flags complete it (hints read them);
+     * undefined until the manifest loads */
+    const objectives = useMemo(() => (manifest ? objectivesById(manifest) : undefined), [manifest]);
 
     const locationTitle = locMeta?.name ?? manifest?.title ?? packTitle ?? 'GameSlate';
     /** Age, difficulty or act: whichever the game has, for panel subtitles. */

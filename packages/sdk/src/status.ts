@@ -11,6 +11,9 @@ import type {
 } from './catalogue.js';
 import type { ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate, readCounter } from './condition.js';
+import type { ObjectiveView } from './logic.js';
+import { getObjectiveStatus } from './logic.js';
+import type { ObjectiveMeta } from './registry.js';
 import type { GameState } from './types.js';
 
 /*
@@ -174,10 +177,10 @@ function counterRowView(
 ): CounterRowView | null {
     switch (cell.kind) {
         case 'count': {
-            const value = readCounter(state, cell.counter);
-            if (value === undefined) return null;
             const counter = catalogue.counters.find(c => c.id === cell.counter);
             if (!counter) throw new Error(`counter row: unknown counter "${cell.counter}"`);
+            const value = readCounter(state, cell.counter);
+            if (value === undefined) return null;
             return {
                 label: cell.label ?? counter.label,
                 value: String(value).padStart(COUNT_DIGITS, '0'),
@@ -237,3 +240,35 @@ export function variantShuffling(
 }
 
 export type VariantShuffling = 'shuffled' | 'plain' | 'unknown';
+
+/**
+ * An objective's status as far as the state says. While it isn't known whether items are
+ * shuffled, an objective its items or flags decide is unknown, unless the game itself reports it
+ * done or failed.
+ */
+export function objectiveStatusUnder(
+    objective: ObjectiveMeta,
+    state: GameState,
+    shuffling: VariantShuffling,
+): ObjectiveView {
+    const ruled = !!objective.completedByItems?.length || !!objective.completedByFlags?.length;
+    const direct = state.objectives[objective.id];
+    if (ruled && shuffling === 'unknown' && direct !== 'complete' && direct !== 'failed')
+        return 'unknown';
+    return getObjectiveStatus(objective, state, shuffling === 'shuffled');
+}
+
+/** The game's objectives as far as the state says: those it reports, and those the manifest's
+ * items or flags decide. */
+export function objectiveStatuses(
+    objectives: ReadonlyMap<string, ObjectiveMeta>,
+    state: GameState,
+    shuffling: VariantShuffling,
+): Record<string, ObjectiveView> {
+    const out: Record<string, ObjectiveView> = { ...state.objectives };
+    for (const o of objectives.values()) {
+        if (o.completedByItems?.length || o.completedByFlags?.length)
+            out[o.id] = objectiveStatusUnder(o, state, shuffling);
+    }
+    return out;
+}

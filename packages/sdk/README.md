@@ -102,8 +102,15 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   the manifest's objectives (`objectivesById(manifest)`), so a hint gated on an objective that
   a registry `completedByItems` / `completedByFlags` completes reads it as the Missions panel
   does, and as neither done nor not done while the inventory is unread: a decoder needn't
-  report objectives an item decides. **A plugin that declares `counterRow` needs a core built
-  on sdk >= 0.3.36:** an older core's catalogue schema refuses the field.
+  report objectives an item decides. Without `objectives`, a hint reads only what the state
+  reports, as before; with them, an id they lack reads unknown. `GameManifestSchema` refuses
+  locations that complete one objective id differently; `mergeLocalManifest` keeps the
+  registry's `completedByItems` / `completedByFlags` for a local objective that names none (a
+  map extracted earlier), and `mergeLocalOrRegistry` returns the registry alone, with the
+  problems, when the local maps disagree with it. `objectiveStatuses` /
+  `objectiveStatusUnder` read item- and flag-decided objectives as unknown while
+  `variantShuffling` is unknown. **A plugin that declares `counterRow` needs a core built on
+  sdk >= 0.3.36:** an older core's catalogue schema refuses the field.
 - **0.3.35**: `GameState.inventory` is optional: leave it out when the list isn't read (a menu,
   a load), and `{ has }` reads unknown, a slot grid shows its slots "Not tracked" rather than
   missing, and a patch removes it by name. An empty array still means "holds nothing". Chip text

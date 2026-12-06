@@ -1,5 +1,13 @@
 import crypto from 'node:crypto';
-import type { GameState, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
+import {
+    objectiveStatuses,
+    type GameState,
+    type ObjectiveMeta,
+    type ObjectiveStatus,
+    type ServerWsMessage,
+    type SessionEvent,
+    type VariantShuffling,
+} from '@gameslate/sdk';
 import type { PackCatalog } from './pack-views.js';
 
 /** live-only state recomputes pack views (in the sandbox) at most this often */
@@ -60,18 +68,40 @@ function sendChangedViews(
 export interface CommittedProgress {
     /** undefined: not read since the game started, so the first read is the baseline */
     inventory: Set<string> | undefined;
-    objectives: GameState['objectives'];
+    /** each objective's last known status (an unknown one keeps its last known, or none) */
+    objectives: Record<string, ObjectiveStatus>;
+}
+
+/** What decides objectives beyond the state's own report: the manifest's items and flags. */
+export interface ObjectiveRules {
+    objectives: ReadonlyMap<string, ObjectiveMeta>;
+    shuffling: VariantShuffling;
+}
+
+/** No manifest objectives: only what the state reports counts. */
+export const STATE_ONLY: ObjectiveRules = { objectives: new Map(), shuffling: 'plain' };
+
+/* the objectives whose status is known now */
+function knownObjectives(state: GameState, rules: ObjectiveRules): Record<string, ObjectiveStatus> {
+    const out: Record<string, ObjectiveStatus> = {};
+    for (const [id, status] of Object.entries(
+        objectiveStatuses(rules.objectives, state, rules.shuffling),
+    )) {
+        if (status !== 'unknown') out[id] = status;
+    }
+    return out;
 }
 
 /** The progress as of entering a location. An inventory unread there keeps `previous`'s (none on
- * a new game), so reading it again doesn't announce every item held. */
+ * a new game), so reading it again doesn't announce every item held; objectives likewise. */
 export function committedProgressOf(
     state: GameState,
     previous?: CommittedProgress,
+    rules: ObjectiveRules = STATE_ONLY,
 ): CommittedProgress {
     return {
         inventory: state.inventory ? new Set(state.inventory) : previous?.inventory,
-        objectives: { ...state.objectives },
+        objectives: { ...previous?.objectives, ...knownObjectives(state, rules) },
     };
 }
 
@@ -94,10 +124,10 @@ function emitItemsGained(
 /** Session events for items gained and objectives finished since the last committed sample. */
 export function emitDiscreteEvents(
     committed: CommittedProgress,
-    sample: { gameId: string; state: GameState; now: number },
+    sample: { gameId: string; state: GameState; now: number; rules?: ObjectiveRules },
     emit: (event: SessionEvent) => void,
 ): void {
-    const { gameId, state, now } = sample;
+    const { gameId, state, now, rules = STATE_ONLY } = sample;
     /* an unread inventory gains nothing; items held before it went unread aren't re-announced */
     if (state.inventory) {
         emitItemsGained(committed, state.inventory, item =>
@@ -110,10 +140,14 @@ export function emitDiscreteEvents(
             }),
         );
     }
-    for (const [objKey, status] of Object.entries(state.objectives)) {
-        if (committed.objectives[objKey] !== status) {
+    for (const [objKey, status] of Object.entries(knownObjectives(state, rules))) {
+        const before = committed.objectives[objKey];
+        if (before !== status) {
             committed.objectives[objKey] = status;
-            if (status === 'complete' || status === 'failed') {
+            /* one the state doesn't report, first known now (its items read again), is a
+             * baseline, as an inventory read again is: not news */
+            const news = before !== undefined || objKey in state.objectives;
+            if (news && (status === 'complete' || status === 'failed')) {
                 emit({
                     id: crypto.randomBytes(6).toString('hex'),
                     timestamp: now,

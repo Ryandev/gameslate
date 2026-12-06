@@ -3,8 +3,9 @@ import {
     filterHintGraph,
     getActiveObjectivesForDifficulty,
     getCounterView,
-    getObjectiveStatus,
     objectivesById,
+    objectiveStatusUnder,
+    objectiveStatuses,
     variantShuffling,
     selectMapLayer,
     type CustomMapPin,
@@ -13,9 +14,9 @@ import {
     type GameState,
     type HintGraph,
     type MapLandmark,
-    type ObjectiveMeta,
     type ObjectiveView,
     type PinRule,
+    type VariantShuffling,
     type SessionEvent,
 } from '@gameslate/sdk';
 import { getLandmarkDoneState, isLandmarkHidden, makePinKey } from './llm.js';
@@ -62,13 +63,13 @@ interface PromptLandmark {
 }
 
 /** This stage's objectives for the current difficulty, with status and progress counts. */
-function stageObjectives(manifest: GameManifest, state: GameState, shuffled: boolean) {
+function stageObjectives(manifest: GameManifest, state: GameState, shuffling: VariantShuffling) {
     return getActiveObjectivesForDifficulty(manifest, state.locationId, state.difficulty).map(o => {
         const prog = state.objectiveProgress?.[o.id];
         return {
             id: o.id,
             label: o.label,
-            status: getObjectiveStatus(o, state, shuffled),
+            status: objectiveStatusUnder(o, state, shuffling),
             ...(prog
                 ? {
                       progress: `${prog.current}/${prog.target}`,
@@ -77,21 +78,6 @@ function stageObjectives(manifest: GameManifest, state: GameState, shuffled: boo
                 : {}),
         };
     });
-}
-
-/* The game's objectives as far as the state says: those it reports, and those its items or
- * flags complete (an emerald held completes the Deku Tree). */
-function allObjectiveStatuses(
-    objectives: ReadonlyMap<string, ObjectiveMeta>,
-    state: GameState,
-    shuffled: boolean,
-): Record<string, ObjectiveView> {
-    const out: Record<string, ObjectiveView> = { ...state.objectives };
-    for (const o of objectives.values()) {
-        if (o.completedByItems?.length || o.completedByFlags?.length)
-            out[o.id] = getObjectiveStatus(o, state, shuffled);
-    }
-    return out;
 }
 
 /** A pin as the prompt lists it, with what the pack says about it and its links. */
@@ -340,7 +326,7 @@ function referenceLines(
 export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string {
     const { manifest, hintGraph, state, maxTier, pack } = params;
     const shuffling = variantShuffling(state, pack?.catalogue);
-    const activeObjectives = stageObjectives(manifest, state, shuffling === 'shuffled');
+    const activeObjectives = stageObjectives(manifest, state, shuffling);
     const objectives = objectivesById(manifest);
     const diffRanks = manifest.difficulties
         ? Object.fromEntries(Object.entries(manifest.difficulties).map(([k, v]) => [k, v.rank]))
@@ -372,7 +358,7 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
                 params,
                 {
                     stage: activeObjectives,
-                    all: allObjectiveStatuses(objectives, state, shuffling === 'shuffled'),
+                    all: objectiveStatuses(objectives, state, shuffling),
                 },
                 diffLabel,
             ),

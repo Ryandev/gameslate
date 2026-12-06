@@ -40,7 +40,7 @@ export interface CompletionContext {
     events: SessionEvent[];
     diffRanks: Record<string, number> | undefined;
     /** the manifest's objectives (`objectivesById`) */
-    objectives: ReadonlyMap<string, ObjectiveMeta>;
+    objectives: ReadonlyMap<string, ObjectiveMeta> | undefined;
     manualDoneForGame: Set<string>;
     customPinsForGame: CustomMapPin[];
     chatOptions: ChatOptions;
@@ -80,7 +80,7 @@ export function offlineHintText(
     pack: {
         diffRanks: Record<string, number> | undefined;
         catalogue: Catalogue | undefined;
-        objectives: ReadonlyMap<string, ObjectiveMeta>;
+        objectives: ReadonlyMap<string, ObjectiveMeta> | undefined;
     },
 ): string | null {
     const matched =
