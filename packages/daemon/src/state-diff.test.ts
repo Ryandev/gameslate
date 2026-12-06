@@ -82,6 +82,7 @@ describe('diffGameState', () => {
         ['counters', { counters: undefined }, { ...base, counters: { hearts: 3 } }],
         ['variant', { variant: undefined }, { ...base, variant: 'randomizer' }],
         ['flagSets', { flagSets: undefined }, { ...base, flagSets: { owls: [1] } }],
+        ['inventory', { inventory: undefined }, { ...base, inventory: ['sword'] }],
     ])('%s going absent is a named, discrete removal', (field, change, prev) => {
         const d = diffGameState(prev, { ...prev, ...change });
         expect(d.removed).toEqual([field]);

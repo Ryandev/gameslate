@@ -58,6 +58,22 @@ describe('resolveTrailFromReplyOrQuery', () => {
         );
     });
 
+    it("offers how to obtain a named item only when the inventory says it isn't held", () => {
+        const { inventory: _read, ...unread } = atPalace;
+        const obtainOffers = (s: typeof atPalace) =>
+            resolveTrailFromReplyOrQuery({
+                replyText: 'A Red Potion would help here.',
+                userQuery: 'Any tips?',
+                manifest: manifest(palacePins),
+                state: s,
+                maxTier: 3,
+                categoryShown: showAll,
+            }).actions.filter(a => a.kind === 'followup' && a.label === 'More info on Red Potion');
+        expect(obtainOffers(atPalace)).toHaveLength(1);
+        expect(obtainOffers({ ...atPalace, inventory: ['red_potion'] })).toHaveLength(0);
+        expect(obtainOffers(unread)).toHaveLength(0);
+    });
+
     it('offers this map’s exits when a nudge sends the player to another area, never a guard', () => {
         const r = resolveTrailFromReplyOrQuery({
             replyText: 'Leave the palace and head toward the Northern Woods.',

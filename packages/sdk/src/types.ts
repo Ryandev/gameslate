@@ -76,7 +76,8 @@ export const GameStateSchema = z.object({
     counters: z.record(z.string(), z.number()).optional(),
     /** v2: bitsets as byte arrays (e.g. `gs`, `chest:85`) read by `{ bit }` conditions. */
     flagSets: z.record(z.string(), z.array(z.number().int().min(0).max(255))).optional(),
-    inventory: z.array(z.string()),
+    /** item ids held; absent = the list isn't read now (a menu, say): `has` is unknown, slots "not tracked" */
+    inventory: z.array(z.string()).optional(),
     equipped: z.string().nullable().optional(),
     objectives: z.record(z.string(), ObjectiveStatusSchema),
     objectiveProgress: z.record(z.string(), ObjectiveProgressSchema).optional(),
@@ -97,6 +98,7 @@ export const OptionalStateFieldSchema = z.enum([
     'stats',
     'counters',
     'flagSets',
+    'inventory',
     'equipped',
     'objectiveProgress',
 ]);

@@ -1619,6 +1619,17 @@ select {
     filter: grayscale(1) brightness(0.45) opacity(0.24);
 }
 
+/* an item the game isn't reporting right now: neither held nor missing */
+.mm-mask-slot.is-untracked {
+    background: var(--surface-subtle);
+    border-style: dashed;
+    box-shadow: none;
+}
+
+.mm-mask-slot.is-untracked .mm-mask-img {
+    filter: grayscale(1) opacity(0.5);
+}
+
 .mm-mask-fallback {
     font-family: var(--font-mono);
     font-size: 9.5px;

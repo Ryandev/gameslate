@@ -94,6 +94,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.35**: `GameState.inventory` is optional: leave it out when the list isn't read (a menu,
+  a load), and `{ has }` reads unknown, a slot grid shows its slots "Not tracked" rather than
+  missing, and a patch removes it by name. An empty array still means "holds nothing". Chip text
+  fills a `format: 'percent'` counter as its card shows it (`{counter:fuel}` → `25%`), not its
+  raw value. A plugin that reads `state.inventory` in its own code (`describeState`, a decoder)
+  now handles it being absent; one that leaves it out needs a core from this version or later.
 - **0.3.34**: `gameslate-plugin build` refuses a type assertion other than `as const` in the
   plugin's own bundled code (not tests, `.d.ts` or `node_modules`), naming file:line.
 - **0.3.33**: the Limitations check nests as Markdown does: an item indented as far as its

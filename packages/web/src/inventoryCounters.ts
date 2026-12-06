@@ -21,7 +21,7 @@ export function inventoryCountersFor(state: GameState | null): InventoryCounter[
     }
     if (state.flags?.has_boss_key !== undefined) {
         const hasBossKey =
-            state.inventory.includes('boss_key') || Boolean(state.flags.has_boss_key);
+            state.inventory?.includes('boss_key') === true || Boolean(state.flags.has_boss_key);
         out.push({
             label: 'Boss Key',
             value: hasBossKey ? 'Yes' : '—',
@@ -50,10 +50,15 @@ export function inventoryCountersFor(state: GameState | null): InventoryCounter[
     return out;
 }
 
-/** Inventory ids as the panel lists them: the equipped item first when the player asks for it. */
-export function itemsInDisplayOrder(state: GameState | null, equippedFirst: boolean): string[] {
-    const items = state?.inventory ?? [];
-    if (!equippedFirst) return items;
-    const rank = (id: string) => (state?.equipped === id ? 0 : 1);
+/** Inventory ids as the panel lists them: the equipped item first when the player asks for it.
+ * Undefined when the game's inventory isn't read now; no game yet holds nothing. */
+export function itemsInDisplayOrder(
+    state: GameState | null,
+    equippedFirst: boolean,
+): string[] | undefined {
+    if (!state) return [];
+    const items = state.inventory;
+    if (!items || !equippedFirst) return items;
+    const rank = (id: string) => (state.equipped === id ? 0 : 1);
     return [...items].sort((a, b) => rank(a) - rank(b));
 }

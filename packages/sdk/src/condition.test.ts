@@ -74,6 +74,12 @@ describe('evaluate', () => {
         expect(evaluate({ mission: 'other' }, state, ctx)).toBe('unmet');
     });
 
+    it('treats an unread inventory as unknown, not "not held"', () => {
+        const { inventory: _read, ...unread } = state;
+        expect(evaluate({ has: 'song_lullaby' }, unread)).toBe('unknown');
+        expect(evaluate({ not: { has: 'song_time' } }, unread)).toBe('unknown');
+    });
+
     it('treats an unstreamed difficulty or variant as unknown, not unmet', () => {
         const bare = { ...state, difficulty: undefined, variant: undefined };
         expect(evaluate({ difficulty: 'day_1' }, bare)).toBe('unknown');

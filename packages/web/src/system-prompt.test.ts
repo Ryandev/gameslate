@@ -53,6 +53,7 @@ const state: GameState = {
 const liveState = (prompt: string) =>
     JSON.parse(prompt.slice(prompt.indexOf('LIVE_STATE:\n') + 12).split('\n\n')[0] ?? '{}') as {
         counters: Record<string, string>;
+        inventory: unknown;
     };
 
 describe('system prompt live state', () => {
@@ -97,6 +98,14 @@ describe('system prompt live state', () => {
         expect(
             buildSpoilerSafeSystemPrompt({ ...base, state: { ...state, variant: 'vanilla' } }),
         ).not.toContain('SHUFFLED_ITEMS_NOTE');
+    });
+
+    it('tells the AI an unread inventory is unknown, not empty', () => {
+        const inventoryOf = (s: GameState) =>
+            liveState(buildSpoilerSafeSystemPrompt({ ...base, state: s })).inventory;
+        const { inventory: _read, ...unread } = state;
+        expect(inventoryOf(state)).toEqual([]);
+        expect(inventoryOf(unread)).toBe('not read right now (unknown, not empty)');
     });
 
     /* A counter is only readable through the catalogue that names it and says how to show it. */

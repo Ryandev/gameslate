@@ -12,14 +12,16 @@ export interface ChipVars {
 
 const PLACEHOLDER_RE = /\{(location|difficulty|counter:[A-Za-z0-9_:.-]+)\}/g;
 
-/* a duration reads as a time (1'23"456), as its card shows it; other counters as their number */
+/* a duration or percent reads as its card shows it (1'23"456, 25%); a plain number stays bare, since
+ * chip text spells out its own "/max" */
 function counterText(
     id: string,
     state: GameState,
     counters: readonly CatalogueCounter[],
 ): string | undefined {
     const counter = counters.find(c => c.id === id);
-    if (counter?.format === 'duration') return getCounterView(counter, state)?.text;
+    if (counter?.format === 'duration' || counter?.format === 'percent')
+        return getCounterView(counter, state)?.text;
     return readCounter(state, id)?.toString();
 }
 

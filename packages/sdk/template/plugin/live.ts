@@ -51,7 +51,7 @@ const source: GamePlugin = {
                     provenance: { source: 'ram', asOf: Date.now() },
                     locationId: 'unknown',
                     position: null,
-                    inventory: [],
+                    /* no `inventory`: this pack doesn't read one, so it's "not tracked", not empty */
                     objectives: {},
                     flags: {},
                     counters: { health },

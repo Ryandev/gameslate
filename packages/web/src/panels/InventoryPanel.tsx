@@ -27,7 +27,8 @@ interface InventoryPanelProps extends PanelChromeProps {
     locationTitle: string;
     contextLabel: string;
     counters: InventoryCounter[];
-    sortedItems: string[];
+    /** undefined: the inventory isn't read now */
+    sortedItems: string[] | undefined;
     onOpenSheet: (setId: string | null) => void;
     onAsk: (prompt: string) => void;
 }
@@ -83,7 +84,7 @@ function CounterCell(props: {
 }
 
 function EquipmentList(props: {
-    items: string[];
+    items: string[] | undefined;
     gameId: string | null;
     gameState: GameState | null;
     manifest: GameManifest | null;
@@ -94,9 +95,11 @@ function EquipmentList(props: {
         <div>
             <div className="sec-kicker">
                 <span>Equipment & Items</span>
-                <span>{items.length} Items</span>
+                <span>{items ? `${items.length} Items` : 'Not tracked'}</span>
             </div>
-            {items.length > 0 ? (
+            {!items ? (
+                <p className="empty-note">The game isn't reporting its items right now.</p>
+            ) : items.length > 0 ? (
                 <div className="item-list">
                     {items.map(itemId => {
                         const label = manifest?.items[itemId]?.name ?? humanizeId(itemId);
@@ -162,7 +165,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
     const shownElsewhere = pack ? itemsShownElsewhere(pack.catalogue) : null;
     const visibleEquipItems =
         shownElsewhere && options.showFieldManual !== false
-            ? props.sortedItems.filter(id => !shownElsewhere.has(id))
+            ? props.sortedItems?.filter(id => !shownElsewhere.has(id))
             : props.sortedItems;
     return (
         <section className="standalone-panel inv-panel">

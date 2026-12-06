@@ -1,8 +1,32 @@
-import type { Catalogue, CatalogueItem, CatalogueLayout, GameState } from '@gameslate/sdk';
-import { findItemCount, getCounterView, layoutCounterIds } from '@gameslate/sdk';
+import type {
+    Catalogue,
+    CatalogueItem,
+    CatalogueLayout,
+    CollectibleStatus,
+    GameState,
+} from '@gameslate/sdk';
+import { evaluate, findItemCount, getCounterView, layoutCounterIds } from '@gameslate/sdk';
 import { useState } from 'react';
 import { IconClose } from '../icons.js';
 import type { AskGuide, IconUrl } from './common.js';
+
+const SLOT_STATUS = { met: 'collected', unmet: 'missing', unknown: 'untracked' } as const;
+
+/* an inventory the game isn't reporting (a menu) leaves every slot untracked, never missing */
+const slotStatus = (id: string, state: GameState): CollectibleStatus =>
+    SLOT_STATUS[evaluate({ has: id }, state)];
+
+const SLOT_PILL: Record<CollectibleStatus, { text: string; className: string }> = {
+    collected: { text: 'Collected', className: 'is-done-pill' },
+    missing: { text: 'Uncollected', className: 'is-soon-pill' },
+    untracked: { text: 'Not tracked', className: 'is-muted-pill' },
+};
+
+const SLOT_CLASS: Record<CollectibleStatus, string> = {
+    collected: 'is-owned',
+    missing: 'is-missing',
+    untracked: 'is-untracked',
+};
 
 export interface InventoryLayoutsProps {
     catalogue: Catalogue;
@@ -77,23 +101,22 @@ function CounterCards({
 
 function SlotDetail({
     item,
-    owned,
+    status,
     onClose,
     onAsk,
 }: {
     item: CatalogueItem;
-    owned: boolean;
+    status: CollectibleStatus;
     onClose: () => void;
     onAsk: AskGuide;
 }) {
+    const pill = SLOT_PILL[status];
     return (
         <div className="mm-mask-detail">
             <div className="mm-mask-detail-top">
                 <div className="mm-mask-detail-title-wrap">
                     <strong>{item.label}</strong>
-                    <span className={`bomber-badge ${owned ? 'is-done-pill' : 'is-soon-pill'}`}>
-                        {owned ? 'Collected' : 'Uncollected'}
-                    </span>
+                    <span className={`bomber-badge ${pill.className}`}>{pill.text}</span>
                 </div>
                 <button
                     type="button"
@@ -105,7 +128,7 @@ function SlotDetail({
                 </button>
             </div>
             {item.source && <div className="bomber-meta">{item.source}</div>}
-            {!owned && (
+            {status === 'missing' && (
                 <div className="bomber-actions">
                     <button
                         type="button"
@@ -140,7 +163,8 @@ function Slot({
     onToggle: () => void;
 }) {
     const it = catalogue.items.find(i => i.id === id);
-    const has = state.inventory.includes(id);
+    const status = slotStatus(id, state);
+    const has = status === 'collected';
     const icon = iconUrl(it?.icon);
     const label = it?.label ?? id;
     /* an owned, counted item whose count isn't read shows ×?: unknown, not none */
@@ -148,8 +172,8 @@ function Slot({
     return (
         <button
             type="button"
-            className={`mm-mask-slot ${has ? 'is-owned' : 'is-missing'} ${selected ? 'is-selected' : ''}`}
-            title={label}
+            className={`mm-mask-slot ${SLOT_CLASS[status]} ${selected ? 'is-selected' : ''}`}
+            title={status === 'untracked' ? `${label} (not tracked)` : label}
             onClick={onToggle}
         >
             {icon ? (
@@ -173,16 +197,13 @@ function SlotGrid({
     'onOpenCounter'
 >) {
     const [selected, setSelected] = useState<string | null>(null);
-    const owned = layout.slots.filter(id => state.inventory.includes(id)).length;
+    const owned = layout.slots.filter(id => slotStatus(id, state) === 'collected').length;
     const item = selected ? catalogue.items.find(i => i.id === selected) : undefined;
-    const itemOwned = item ? state.inventory.includes(item.id) : false;
     return (
         <div>
             <div className="sec-kicker">
                 <span>{layout.title}</span>
-                <span>
-                    {owned}/{layout.slots.length}
-                </span>
+                <span>{state.inventory ? `${owned}/${layout.slots.length}` : 'Not tracked'}</span>
             </div>
             <div
                 className={`mm-mask-grid ${layout.columns <= 4 ? 'slot-grid-wide' : ''}`}
@@ -204,7 +225,7 @@ function SlotGrid({
             {item && (
                 <SlotDetail
                     item={item}
-                    owned={itemOwned}
+                    status={slotStatus(item.id, state)}
                     onClose={() => setSelected(null)}
                     onAsk={onAsk}
                 />

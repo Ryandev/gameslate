@@ -73,6 +73,11 @@ function fromOptional(actual: string | undefined, expected: string): ConditionRe
     return actual === undefined ? 'unknown' : fromBoolean(actual === expected);
 }
 
+/** An inventory left out isn't read now (a menu): unknown, not "not held". */
+function evaluateHas(item: string, state: GameState): ConditionResult {
+    return state.inventory === undefined ? 'unknown' : fromBoolean(state.inventory.includes(item));
+}
+
 /** Counters fall back to legacy v1 `stats` so old launch wrappers keep working mid-migration. */
 export function readCounter(state: GameState, id: string): number | undefined {
     return state.counters?.[id] ?? state.stats?.[id];
@@ -107,7 +112,7 @@ function evaluateLeaf(
     state: GameState,
     ctx: EvaluationContext,
 ): ConditionResult | null {
-    if ('has' in cond) return fromBoolean(state.inventory.includes(cond.has));
+    if ('has' in cond) return evaluateHas(cond.has, state);
     if ('flag' in cond) {
         const value = state.flags[cond.flag];
         return value === undefined ? 'unknown' : fromBoolean(value);

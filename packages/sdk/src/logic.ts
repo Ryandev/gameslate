@@ -32,7 +32,8 @@ export interface FilteredHint {
 
 interface HintContext {
     state: GameState;
-    inventory: ReadonlySet<string>;
+    /** undefined: the inventory isn't read now */
+    inventory: ReadonlySet<string> | undefined;
     diffRank: number;
     difficultyRanks: Record<string, number>;
 }
@@ -55,22 +56,23 @@ function meetsGates(req: HintNode['requires'], ctx: HintContext): boolean {
     return !req.age || Boolean(state.flags[`age_${req.age}`] || state.flags[`is_${req.age}`]);
 }
 
-/** The hint's prerequisites all hold in the current state. */
+/** The hint's prerequisites all hold in the current state (an unread inventory proves no item). */
 function meetsRequirements(req: HintNode['requires'], ctx: HintContext): boolean {
     const { state } = ctx;
     if (!meetsGates(req, ctx)) return false;
     return (
         (req.objectivesIncomplete ?? []).every(id => !isComplete(state, id)) &&
         (req.objectivesComplete ?? []).every(id => isComplete(state, id)) &&
-        (req.inventory ?? []).every(item => ctx.inventory.has(item)) &&
+        (req.inventory ?? []).every(item => ctx.inventory?.has(item) === true) &&
         (req.flags ?? []).every(flag => Boolean(state.flags[flag]))
     );
 }
 
-/** Something the player already has or has done rules the hint out. */
+/** Something the player already has or has done rules the hint out; with the inventory unread, an
+ * item that might be held does too (no hint toward an item the player may have). */
 function isExcluded(exc: HintNode['excludes'], ctx: HintContext): boolean {
     return (
-        (exc.inventory ?? []).some(item => ctx.inventory.has(item)) ||
+        (exc.inventory ?? []).some(item => ctx.inventory?.has(item) !== false) ||
         (exc.flags ?? []).some(flag => Boolean(ctx.state.flags[flag])) ||
         (exc.objectivesComplete ?? []).some(id => isComplete(ctx.state, id))
     );
@@ -104,7 +106,7 @@ export function filterHintGraph(
     const difficultyRanks = opts.difficultyRanks ?? DIFFICULTY_RANK;
     const ctx: HintContext = {
         state,
-        inventory: new Set(state.inventory),
+        inventory: state.inventory && new Set(state.inventory),
         diffRank: state.difficulty ? (difficultyRanks[state.difficulty] ?? 0) : 0,
         difficultyRanks,
     };
@@ -277,7 +279,7 @@ export function getObjectiveStatus(
         if (
             obj.completedByItems &&
             obj.completedByItems.length > 0 &&
-            obj.completedByItems.every(id => state.inventory.includes(id))
+            obj.completedByItems.every(id => state.inventory?.includes(id) === true)
         ) {
             return 'complete';
         }

@@ -67,6 +67,16 @@ describe('emitDiscreteEvents', () => {
         expect(eventsFor({ objectives }, finished)).toEqual(expected);
     });
 
+    it("gains nothing while the inventory isn't read, and doesn't re-announce it once read again", () => {
+        const committed = committedProgressOf(base);
+        const events: SessionEvent[] = [];
+        const { inventory: _read, ...unread } = base;
+        emitDiscreteEvents(committed, { gameId: 'g', state: unread, now: 1 }, e => events.push(e));
+        const back = { ...base, inventory: ['sword', 'bow'] };
+        emitDiscreteEvents(committed, { gameId: 'g', state: back, now: 2 }, e => events.push(e));
+        expect(events.map(e => e.key)).toEqual(['bow']);
+    });
+
     it('reports each gain once: the committed progress takes it in', () => {
         const committed = committedProgressOf(base);
         const events: SessionEvent[] = [];

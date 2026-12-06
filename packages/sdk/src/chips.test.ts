@@ -59,6 +59,28 @@ describe('fillChipText with durations', () => {
             ),
         ).toBe(`Beat 1'23"456 in 3 laps`);
     });
+    it('fills a percent counter as its card shows it, not its raw value', () => {
+        const fuel = [{ id: 'fuel', label: 'Fuel', format: 'percent' as const, max: 20_224 }];
+        expect(
+            fillChipText(
+                'Fuel at {counter:fuel}',
+                { location: 'X' },
+                { ...state, counters: { fuel: 5056 } },
+                fuel,
+            ),
+        ).toBe('Fuel at 25%');
+    });
+    it("drops the chip when a percent counter's max is unread", () => {
+        const fuel = [{ id: 'fuel', label: 'Fuel', format: 'percent' as const, max: 'fuelMax' }];
+        expect(
+            fillChipText(
+                '{counter:fuel}',
+                { location: 'X' },
+                { ...state, counters: { fuel: 1 } },
+                fuel,
+            ),
+        ).toBeNull();
+    });
     it("drops the chip when a duration isn't whole milliseconds", () => {
         expect(
             fillChipText(

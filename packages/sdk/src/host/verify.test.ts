@@ -77,6 +77,12 @@ describe('verify', () => {
         expect(spec({ ui }).ui?.tabs).toEqual(tabs);
     });
 
+    it("calls an inventory the state doesn't read not reported, not empty", () => {
+        const { inventory: _read, ...unread } = state;
+        const lacks = spec({ expect: { inventory: { lacks: ['bow'] } } }).expect;
+        expect(stateMismatches(lacks, unread)).toEqual(['inventory: not reported']);
+    });
+
     it('lists what differs from the expectation, ranges and missing counters included', () => {
         expect(stateMismatches(spec().expect, state)).toEqual([]);
         const off = spec({

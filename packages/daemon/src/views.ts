@@ -58,7 +58,7 @@ function sendChangedViews(
 
 /** The progress session events have been emitted for, as of the last committed sample. */
 export interface CommittedProgress {
-    inventory: Set<GameState['inventory'][number]>;
+    inventory: Set<string>;
     objectives: GameState['objectives'];
 }
 
@@ -76,7 +76,8 @@ export function emitDiscreteEvents(
     emit: (event: SessionEvent) => void,
 ): void {
     const { gameId, state, now } = sample;
-    for (const item of state.inventory) {
+    /* an unread inventory gains nothing; items held before it went unread aren't re-announced */
+    for (const item of state.inventory ?? []) {
         if (!committed.inventory.has(item)) {
             committed.inventory.add(item);
             emit({

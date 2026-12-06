@@ -94,7 +94,7 @@ describe('pack views', () => {
                 ...pack,
                 describeState: s => {
                     calls++;
-                    return [`${s.counters?.hearts ?? 0} hearts, ${s.inventory.length} items`];
+                    return [`${s.counters?.hearts ?? 0} hearts, ${s.inventory?.length ?? 0} items`];
                 },
             };
             const { daemon, frames } = daemonWithFrames(

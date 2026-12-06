@@ -248,7 +248,9 @@ function liveState(
 ) {
     const { manifest, state, recentEvents, pack } = p;
     const loc = manifest.locations[state.locationId];
-    const inventoryNames = state.inventory.map(id => manifest.items[id]?.name ?? id);
+    const inventoryNames =
+        state.inventory?.map(id => manifest.items[id]?.name ?? id) ??
+        'not read right now (unknown, not empty)';
     const equippedName = state.equipped
         ? (manifest.items[state.equipped]?.name ?? state.equipped)
         : 'None';

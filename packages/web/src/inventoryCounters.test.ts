@@ -28,4 +28,10 @@ describe('inventory counters', () => {
         expect(itemsInDisplayOrder(s, true)).toEqual(['sword', 'bow', 'shield']);
         expect(itemsInDisplayOrder(s, false)).toEqual(['bow', 'sword', 'shield']);
     });
+
+    it("lists no items, rather than none held, while the game's inventory isn't read", () => {
+        const { inventory: _read, ...unread } = state({ inventory: ['sword'] });
+        expect(itemsInDisplayOrder(unread, true)).toBeUndefined();
+        expect(itemsInDisplayOrder(null, true)).toEqual([]);
+    });
 });

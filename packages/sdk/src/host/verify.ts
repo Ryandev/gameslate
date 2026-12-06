@@ -222,9 +222,10 @@ function equippedAndFlagMismatches(expect: VerifySpec['expect'], state: GameStat
 
 function inventoryMismatches(
     want: VerifySpec['expect']['inventory'],
-    got: readonly string[],
+    got: readonly string[] | undefined,
 ): string[] {
     if (!want) return [];
+    if (got === undefined) return ['inventory: not reported'];
     const held = new Set(got);
     const out = [
         ...want.has.filter(id => !held.has(id)).map(id => `inventory: missing ${id}`),

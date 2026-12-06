@@ -8,12 +8,14 @@ const noop = () => undefined;
 function renderLayouts(
     catalogue: Parameters<typeof packData>[0],
     counters: Record<string, number>,
-    inventory: string[] = [],
+    /** null: the game isn't reading its inventory */
+    inventory: string[] | null = [],
 ) {
+    const { inventory: _unread, ...unread } = state({ counters });
     return render(
         <InventoryLayouts
             catalogue={packData(catalogue).catalogue}
-            state={state({ counters, inventory })}
+            state={inventory === null ? unread : state({ counters, inventory })}
             iconUrl={() => null}
             onAsk={noop}
             onOpenCounter={noop}
@@ -114,5 +116,47 @@ describe('InventoryLayouts', () => {
             ['potion'],
         );
         expect(container.querySelector('.slot-count')?.textContent).toBe('×?');
+    });
+
+    describe('a slot grid', () => {
+        const pouch = {
+            items: [
+                { id: 'potion', label: 'Potion' },
+                { id: 'sword', label: 'Sword' },
+            ],
+            inventoryLayouts: [
+                {
+                    kind: 'slotGrid' as const,
+                    id: 'pouch',
+                    title: 'Pouch',
+                    columns: 3,
+                    slots: ['potion', 'sword'],
+                },
+            ],
+        };
+        const slotClasses = (container: HTMLElement) =>
+            [...container.querySelectorAll('.mm-mask-slot')].map(e =>
+                ['is-owned', 'is-missing', 'is-untracked'].find(c => e.classList.contains(c)),
+            );
+
+        it('shows held and missing items when the inventory is read', () => {
+            const r = renderLayouts(pouch, {}, ['sword']);
+            expect(slotClasses(r.container)).toEqual(['is-missing', 'is-owned']);
+            expect(r.text()).toContain('1/2');
+            r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
+            expect(r.text()).toContain('Uncollected');
+            expect(r.button('Ask Guide')).toBeDefined();
+        });
+
+        /* fail-loud: unknown is not false. An unread inventory (a menu) isn't an empty one */
+        it("shows every slot not tracked, never missing, when the inventory isn't read", () => {
+            const r = renderLayouts(pouch, {}, null);
+            expect(slotClasses(r.container)).toEqual(['is-untracked', 'is-untracked']);
+            expect(r.text()).toContain('Not tracked');
+            expect(r.text()).not.toContain('0/2');
+            r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
+            expect(r.container.querySelector('.bomber-badge')?.textContent).toBe('Not tracked');
+            expect(r.button('Ask Guide')).toBeUndefined();
+        });
     });
 });

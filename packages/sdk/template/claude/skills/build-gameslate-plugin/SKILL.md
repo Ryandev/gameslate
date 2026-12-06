@@ -71,13 +71,19 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 - Every condition references ids that exist. `checkCatalogue(pack.catalogue)` checks it, and the
   template's test already calls it.
 - Every poll returns a whole `GameState`: `phase`, `provenance` (`{ source: 'ram', asOf, frame }`),
-  `locationId`, `position` (or `null`), `inventory`, `objectives`, `flags`, `enemies`. Add
+  `locationId`, `position` (or `null`), `objectives`, `flags`, `enemies`. Add `inventory`,
   `counters`, `difficulty` and `variant` as needed. The core validates every state against
   `GameStateSchema` and drops one that fails.
 - **Unknown is not false.** A value you can't read is "untracked", never "missing": leave the
-  counter out of `counters` rather than reporting 0.
+  counter out of `counters` rather than reporting 0, and leave `inventory` out (not `[]`) where
+  the list isn't read: at menus, on a load, before a file is chosen (sdk >= 0.3.35). Then `{ has }`
+  reads unknown and a slot grid shows "Not tracked"; `[]` draws every slot missing. Read
+  `state.inventory` in your own code as possibly absent (`state.inventory?.includes(id)`), and
+  don't turn absent into "holds nothing" there either (Body Harvest, Doom 64 and Banjo-Kazooie
+  sent `[]` at menus until 2026-12-06).
 - Give counters a `role` (`health`, `magic`, `armor`, `keys`) so shared UI finds them.
-- Use `format: 'percent'` with a `max` for meters.
+- Use `format: 'percent'` with a `max` for meters. A chip's `{counter:id}` fills it as the card
+  shows it (`25%`, sdk >= 0.3.35), so don't write the raw value or your own `%` around it.
 - Use `format: 'duration'` for times kept in milliseconds (shown as 1'23"456), give an item
   `count` (a counter id) when the player holds several, and set `hideMissing` on a `counters`
   layout whose counters exist only in some modes (Dr. Mario's other bottles). Needs sdk 0.3.13.
@@ -1082,8 +1088,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   gzip members back to back (code, then data); take the one gzip magic inside it as the second
   member and refuse it unless the two trailers' ISIZEs add up to bss − vram. The data then sits at
   vram + the code's size, and the code never needs inflating.
-- **A save item as a mission step is its slot bit, not `has`.** Off a file the inventory is `[]`,
-  so `{ has }` reads "to do" where the truth is unknown; a `{ bit }` on the streamed slot is
+- **A save item as a mission step is its slot bit, or `has` on an inventory left out off a
+  file.** An inventory sent as `[]` off a file makes `{ has }` read "to do" where the truth is
+  unknown; leave `inventory` out there (sdk >= 0.3.35), or use a `{ bit }` on the streamed slot,
   unknown until a file is loaded. And a pin helper must spread its spec into the landmark: a
   `category: spec.category` fails the pin-categories scan, which accepts only a literal or
   `PIN_CATEGORIES.<key>`.
@@ -1135,8 +1142,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   way that function reads it, cite the line, and don't test the formula against itself.
 - **Find a packed segment's data member by its one gzip magic, then prove the split** with the
   members' ISIZE sum against the segment's size (DK64's global data).
-- **A save item as a mission step is its slot bit, not `has`.** Off a file the inventory is `[]`,
-  so `has` reads "not done"; a `{ bit }` on the streamed slot reads unknown.
+- **Off a file, leave `inventory` out** rather than `[]`, or `has` reads "not done" where the
+  truth is unknown (sdk >= 0.3.35).
 - **A pin helper spreads its spec** (`...spec`), never `category: spec.category` by hand, or the
   pin-categories scan can't see the category (gameslate-n64, 2026-12-06).
 - **Labels from the same ROM as the maps want a lazy cache per table.** SM64's `star-names` asset
@@ -1357,8 +1364,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   at 1 and keeps the last file after Save & Quit, so file select showed file 1's stars as fact.
   Leave save-derived flags and counters out until a file is entered (an absent flag reads as
   untracked), and keep them where a file is known (in play, the ending), loads and cutscenes
-  included: a slot grid fed by `inventory` has no "not tracked" state, so gating items on "the
-  player is placed" empties it on every map load (DK64 review, 2026-12-05).
+  included: gating items on "the player is placed" empties a slot grid on every map load (DK64
+  review, 2026-12-05); where the list can't be read, leave `inventory` out so the grid shows "Not
+  tracked" (sdk >= 0.3.35).
 - **The game mode can be a function pointer:** when the decomp keeps the current mode in a
   file-static the symbol maps don't list, read the mode table instead (Paper Mario:
   `gMainGameMode[0].step` equals a `state_step_*` symbol).

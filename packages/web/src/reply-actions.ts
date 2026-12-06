@@ -384,6 +384,15 @@ function waypointActions(scope: Omit<WaypointScope, 'buttons' | 'isGenericGuard'
     return full.buttons.actions;
 }
 
+/* Items the reply names that the player lacks: none while the inventory isn't read */
+function namedItemsLacking(manifest: GameManifest, state: GameState, reply: string) {
+    const lacks = (id: string) => state.inventory?.includes(id) === false;
+    const named = (name: string) => name.length >= 4 && reply.includes(name.toLowerCase());
+    return Object.entries(manifest.items).flatMap(([id, it]) =>
+        lacks(id) && named(it.name) ? [it] : [],
+    );
+}
+
 /* [[ASK:label|prompt]] tags, else follow-ups the app can always offer: items the reply names that
  * the player lacks, a more specific hint, what comes next. */
 function followupActions(
@@ -413,12 +422,7 @@ function followupActions(
     }
     const locName = manifest.locations[state.locationId]?.name;
     const reply = cleanText.toLowerCase();
-    const owned = new Set(state.inventory);
-    for (const [itemId, item] of Object.entries(manifest.items)) {
-        if (actions.length >= MAX_FOLLOWUPS) break;
-        if (owned.has(itemId) || item.name.length < 4 || !reply.includes(item.name.toLowerCase())) {
-            continue;
-        }
+    for (const item of namedItemsLacking(manifest, state, reply)) {
         add(
             `More info on ${item.name}`,
             `How do I obtain ${item.name} from my current progress in ${locName ?? manifest.title}?`,
