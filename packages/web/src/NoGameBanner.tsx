@@ -5,7 +5,8 @@ import type { ConnStatus } from './session/liveMessages.js';
 
 /**
  * Whether the daemon streams a game to this screen. Unknown while connecting: until `hello`
- * arrives, a game may be streaming, so the screen claims neither.
+ * arrives, a game may be streaming, so the screen claims neither. The App shows
+ * `useStreamStatus`, which holds the last known status while connecting.
  */
 export type StreamStatus = 'streaming' | 'not-streaming' | 'unknown';
 

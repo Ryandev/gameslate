@@ -153,15 +153,19 @@ describe('useStreamStatus', () => {
             packTitle: undefined,
         });
         return (
-            <NoGameBanner
-                stream={stream}
-                connStatus={conn}
-                gameUnread={false}
-                lastPlayed={lastPlayed}
-            />
+            <div data-stream={stream}>
+                <NoGameBanner
+                    stream={stream}
+                    connStatus={conn}
+                    gameUnread={false}
+                    lastPlayed={lastPlayed}
+                />
+            </div>
         );
     }
     const screen = (conn: ConnStatus, running = false) => <Screen conn={conn} running={running} />;
+    const held = (r: ReturnType<typeof render>) =>
+        r.container.querySelector('[data-stream]')?.getAttribute('data-stream');
 
     it('says nothing on first load until a status is known', () => {
         expect(render(screen('connecting', true)).text()).toBe('');
@@ -183,12 +187,22 @@ describe('useStreamStatus', () => {
     it('holds a streaming game through a reconnect, then follows the daemon', () => {
         const r = render(screen('live', true));
         r.rerender(screen('connecting'));
+        expect(held(r)).toBe('streaming');
         expect(r.text()).toBe('');
         r.rerender(screen('live', false));
         expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
         /* only the daemon can say no game streams; the held status keeps the last game marked */
         r.rerender(screen('connecting'));
         expect(r.text()).toBe(LAST_PLAYED);
+    });
+
+    it('clears "Last played" when the daemon comes back streaming a game', () => {
+        const r = render(screen('offline'));
+        r.rerender(screen('connecting'));
+        expect(r.text()).toBe(LAST_PLAYED);
+        r.rerender(screen('live', true));
+        expect(held(r)).toBe('streaming');
+        expect(r.text()).toBe('');
     });
 });
 
