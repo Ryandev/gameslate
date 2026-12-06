@@ -50,7 +50,9 @@ function loaded(downloads: unknown[] = []): LoadedPlugins {
             {
                 id: 'g',
                 title: 'Game',
-                inputs: [{ label: 'Steam copy', folders: ['~/missing/one', '~/games/g'] }],
+                inputs: [
+                    { label: 'Steam copy', folders: ['~/missing/one', '~/emu/g', '~/games/g'] },
+                ],
                 downloads,
             },
         ],
@@ -127,6 +129,19 @@ describe('PluginControl', () => {
             },
             games: [{ id: 'g', sources: [{ label: 'Steam copy', folder: '~/games/g' }] }],
         });
+    });
+
+    /* a ChimeraOS PC with EmuDeck has an ~/Emulation/roms/n64 holding only its placeholder .txt
+     * files, ahead of the content folder that holds the ROMs: offering only the first folder that
+     * exists left every N64 game with nothing to build from (2026-12-06) */
+    it('offers every listed folder that exists, not only the first', () => {
+        fs.mkdirSync(path.join(home, 'emu/g'), { recursive: true });
+        fs.mkdirSync(path.join(home, 'games/g'), { recursive: true });
+        const [view] = control().list();
+        expect(view?.games[0]?.sources).toEqual([
+            { label: 'Steam copy', folder: '~/emu/g' },
+            { label: 'Steam copy', folder: '~/games/g' },
+        ]);
     });
 
     it("switching live reading off saves it and drops that plugin's memory sources", () => {

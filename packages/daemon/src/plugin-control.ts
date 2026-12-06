@@ -382,10 +382,11 @@ export class PluginControl {
     private sourcesFor(
         game: PluginManifest['games'][number],
     ): PluginView['games'][number]['sources'] {
+        /* every one that exists: a folder can exist and hold none of the game's files (EmuDeck's
+         * placeholder folders), and only the player knows which holds theirs */
         return game.inputs.flatMap(input =>
             input.folders
                 .filter(folder => fs.existsSync(expandHome(folder)))
-                .slice(0, 1)
                 .map(folder => ({ label: input.label, folder })),
         );
     }
