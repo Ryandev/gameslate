@@ -11,6 +11,7 @@ function ctx(over: Partial<SpotContext> = {}): SpotContext {
         shuffled: false,
         manualDoneForGame: new Set(),
         pinRules: [],
+        pinCategories: [],
         checkNotes: null,
         locName: 'Forest Temple',
         activeObjectives: [],
@@ -168,47 +169,28 @@ describe('spotQuestion for a pin with map data', () => {
 });
 
 describe('spot card text from the map data', () => {
-    const ctx = (lm: Parameters<typeof buildSpotHint>[1]) =>
-        buildSpotHint(
-            {
-                gameState: {
-                    phase: 'in_stage',
-                    provenance: { source: 'ram', asOf: 0 },
-                    locationId: 'm',
-                    position: null,
-                    inventory: [],
-                    objectives: {},
-                    flags: {},
-                },
-                hintGraph: null,
-                shuffled: false,
-                diffRanks: undefined,
-                manualDoneForGame: new Set(),
-                pinRules: [],
-                checkNotes: null,
-                locName: 'E1M2',
-                activeObjectives: [],
-            },
-            lm,
-        ).tier1;
-    it("shows a switch's description, but only which secret and where for a secret", () => {
-        expect(
-            ctx({
-                id: 'switch_1',
-                label: 'Door Switch',
-                world: [0, 0, 0],
-                context: 'Opens a door right by the Shotgun.',
-            }),
-        ).toBe('Opens a door right by the Shotgun.');
-        expect(
-            ctx({
-                id: 'secret_9',
-                label: 'Secret',
-                world: [0, 0, 0],
-                category: 'secrets',
-                context:
-                    "Secret 2 of 6 on this map (sector 9). It's about 5 m west of the Backpack. Through a hidden door: press Use on it.",
-            }),
-        ).toBe("Secret 2 of 6 on this map (sector 9). It's about 5 m west of the Backpack.");
+    const CONTEXT =
+        "Hidden room 2 of 6 (sector 9). It's about 5 m west of the Backpack. Through a fake wall: press Use on it.";
+    const pinCategories = [
+        { id: 'hidden_rooms', label: 'Hidden rooms', shownByDefault: false, cardSentences: 2 },
+        { id: 'teasers', label: 'Teasers', shownByDefault: true, cardSentences: 1 },
+        { id: 'switches', label: 'Switches', shownByDefault: true },
+        /* no id is special: the core once cut every `secrets` pin, whatever its pack said */
+        { id: 'secrets', label: 'Secrets', shownByDefault: true },
+    ];
+    it.each([
+        [
+            'a category with cardSentences cuts it to that many',
+            'hidden_rooms',
+            "Hidden room 2 of 6 (sector 9). It's about 5 m west of the Backpack.",
+        ],
+        ['a smaller cardSentences cuts more', 'teasers', 'Hidden room 2 of 6 (sector 9).'],
+        ['a category without cardSentences shows it all', 'switches', CONTEXT],
+        ['a pin with no category shows it all', undefined, CONTEXT],
+        ["a category the pack doesn't declare shows it all", 'unlisted', CONTEXT],
+        ['a category named secrets without cardSentences shows it all', 'secrets', CONTEXT],
+    ])("%s of a pin's context", (_, category, card) => {
+        const lm = pin('p', { category, context: CONTEXT });
+        expect(buildSpotHint(ctx({ pinCategories }), lm).tier1).toBe(card);
     });
 });

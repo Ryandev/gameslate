@@ -113,6 +113,21 @@ describe('checkCatalogue', () => {
         expect(checkCatalogue({ ...valid, ...over })).toEqual([problem]);
     });
 
+    it.each([
+        ['without cardSentences', {}, []],
+        ['with cardSentences', { cardSentences: 2 }, []],
+        ['with zero cardSentences', { cardSentences: 0 }, ['pinCategories.0.cardSentences']],
+        [
+            'with fractional cardSentences',
+            { cardSentences: 1.5 },
+            ['pinCategories.0.cardSentences'],
+        ],
+    ])('checks a pin category %s', (_, over, paths) => {
+        const category = { id: 'secrets', label: 'Secrets', shownByDefault: false, ...over };
+        const problems = checkCatalogue({ ...valid, pinCategories: [category] });
+        expect(problems.map(p => /^schema: ([^:]+)/.exec(p)?.[1])).toEqual(paths);
+    });
+
     it('reports schema problems with their path', () => {
         const problems = checkCatalogue({ ...valid, items: [{ id: 'bad id!', label: 'x' }] });
         expect(problems[0]).toMatch(/^schema: items\.0\.id/);

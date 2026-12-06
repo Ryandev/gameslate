@@ -221,6 +221,12 @@ export const PinCategorySchema = z.object({
     shownByDefault: z.boolean(),
     /** the map glyph for its pins: key, weapon, health, armor, ammo, powerup, bonus, secret, door, switch, item */
     icon: z.string().optional(),
+    /**
+     * How many leading sentences of a pin's `context` its spot card shows, so a spoiler (how a
+     * secret opens) waits until the player asks the AI, which gets all of it. Absent: the whole
+     * context.
+     */
+    cardSentences: z.number().int().positive().optional(),
 });
 export type PinCategory = z.infer<typeof PinCategorySchema>;
 

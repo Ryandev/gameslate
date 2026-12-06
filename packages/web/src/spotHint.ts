@@ -5,6 +5,7 @@ import type {
     GameState,
     HintGraph,
     MapLandmark,
+    PinCategory,
     PinRule,
     Position3D,
 } from '@gameslate/sdk';
@@ -22,6 +23,8 @@ export interface SpotContext {
     diffRanks: Record<string, number> | undefined;
     manualDoneForGame: Set<string>;
     pinRules: readonly PinRule[];
+    /** the pack's pin categories: one may cut its pins' context short on the card */
+    pinCategories: readonly PinCategory[];
     checkNotes: CheckNotes | null;
     /** the current location's display name, when the manifest has one */
     locName: string | undefined;
@@ -55,7 +58,7 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
     if (needsText) {
         return `Needs: ${needsText}. Ask AI for how to reach it, or Mark route to highlight it.`;
     }
-    if (lm.context) return cardContext(lm, lm.context);
+    if (lm.context) return cardContext(lm.context, findCardSentences(ctx.pinCategories, lm));
     return `${lm.label} in ${where} — tap Mark as done once opened, Mark route to highlight it, or Ask AI for how to reach it.`;
 }
 
@@ -175,13 +178,18 @@ function contextQuestion(
     return `How do I reach this ${lm.label} in ${locationTitle} from where I am right now?${from} The game's map data for this exact pin: ${context}`;
 }
 
-/* How many sentences of a secret's description the card shows: which one it is and where. How it
- * opens stays for when the player asks (the AI gets all of it). */
-const SECRET_CARD_SENTENCES = 2;
+/* How many sentences of a pin's context its card shows, from its category. A category the pack
+ * doesn't declare cuts nothing: some packs' asset pins carry categories they never list. */
+function findCardSentences(
+    categories: readonly PinCategory[],
+    lm: MapLandmark,
+): number | undefined {
+    return categories.find(c => c.id === lm.category)?.cardSentences;
+}
 
-/** The pack's description of a pin, for its card; a secret's is cut before how it opens. */
-function cardContext(lm: MapLandmark, context: string): string {
-    if (lm.category !== 'secrets') return context;
-    const sentences = context.match(/[^.]+\.(?:\s|$)/g) ?? [context];
-    return sentences.slice(0, SECRET_CARD_SENTENCES).join('').trim();
+/** The pack's description of a pin, for its card: the first `sentences`, or all of it. */
+function cardContext(context: string, sentences: number | undefined): string {
+    if (sentences === undefined) return context;
+    const parts = context.match(/[^.]+\.(?:\s|$)/g) ?? [context];
+    return parts.slice(0, sentences).join('').trim();
 }
