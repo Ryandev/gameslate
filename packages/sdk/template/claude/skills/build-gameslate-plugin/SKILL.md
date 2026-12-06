@@ -1100,7 +1100,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   part of the look: run each one's model where it spawns, turned by its angles (SM64's
   `bhvStaticObject`: the castle's tower, most of Rainbow Ride and the Bowser stages showed the
   fallback grey until it was), and leave out billboards (sprites turned to the camera have no
-  footprint). Find a large drawn triangle's floor by more than its centre: SM64's castle roof is
+  footprint). Solid objects too, at their collision's pose, with models the shared and global
+  scripts load as well as the level's; in an object's model, leave out the cases a switch picks
+  by the object's state and its animated parts, and draw only the render range holding distance
+  0. Within a height band, draw colours by height, not palette order: SM64's new object colours
+  reordered the palette and buried the tower's stone ledges under the roof's red. Find a large drawn triangle's floor by more than its centre: SM64's castle roof is
   two triangles whose centres lie under the tower. When a floor looks wrong, first read its fill:
   the fallback's shades mean no colour was found, anything else a colour found and shaded. Render
   before and after to the scratchpad and look (SM64, 2026-12-06).
