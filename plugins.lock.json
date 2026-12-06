@@ -18,9 +18,9 @@
     {
       "id": "perfect-dark",
       "repo": "Ryandev/gameslate-perfectdark",
-      "version": "0.2.2",
-      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.2.2/perfect-dark-0.2.2.zip",
-      "sha256": "ca1baf028fd79b238ab2b2bba3c00679fb6e18cafd076239c4502b674fd2f084"
+      "version": "0.2.3",
+      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.2.3/perfect-dark-0.2.3.zip",
+      "sha256": "1b34681604293347895219e6400a2bd72233f880444994e6d08405530b9cc756"
     },
     {
       "id": "shipofharkinian",
@@ -32,9 +32,9 @@
     {
       "id": "timesplitters-2",
       "repo": "Ryandev/gameslate-timesplitters2",
-      "version": "0.2.1",
-      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.2.1/timesplitters-2-0.2.1.zip",
-      "sha256": "1c97f4430c4687e5070177831885a227353096f1a96145c63f7db1df1f650e8e"
+      "version": "0.2.2",
+      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.2.2/timesplitters-2-0.2.2.zip",
+      "sha256": "6cb4864972d2d1e40941d693bd5a982725aeee54db4b181c53ffd98695d87346"
     }
   ]
 }
