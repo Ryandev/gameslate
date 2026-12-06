@@ -1015,6 +1015,10 @@ the plugin repos) in the same change as the fix. The next game should not have t
   keyFlag] }`, from save flags that are absent before a file is chosen, never from an inventory
   that reads empty there). Objects placed by level-script commands keep their mark too, in another list (SM64's
   `SpawnInfo.behaviorArg`): read every list the area spawns from (gameslate-n64, 2026-12-06).
+- **A place's save bit can sit in a neighbour's byte.** SM64 keeps course c's cannon in bit 7
+  of `courseStars[c]`, the byte after course c's own stars (`save_file_is_cannon_unlocked`), so
+  indexing it like the stars reads the course before's cannon. Copy the game's own getter's
+  index, and table-test the neighbour's bit reading "closed" (gameslate-n64, 2026-12-06).
 - **Save bits that run across maps need a game-wide index.** DK64 numbers a coloured banana's
   bit as 0x320 plus every counted model of the worlds before its own, of the maps before its own
   in that world and of its setup before it (a lobby counts as DK Isles); balloons count from
