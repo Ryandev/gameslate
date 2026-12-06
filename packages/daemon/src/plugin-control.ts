@@ -6,12 +6,13 @@ import { z } from 'zod';
 import {
     REGISTRY_INPUT_NAME,
     type JobStatus,
-    type MapsBuilt,
     type PluginManifest,
+    type PluginsResponse,
     type PluginView,
 } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import { downloadInputs, type DownloadCache } from './assets/downloads.js';
+import { readMapsBuilt } from './assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from './assets/job.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { readRequestBody } from './boundaries.js';
@@ -69,21 +70,6 @@ export function folderInputs(dir: string, subfolders: readonly string[]): string
                   .map(e => path.join(d, e.name))
             : [];
     return [dir, ...subfolders.map(s => path.join(dir, s))].flatMap(filesIn).sort();
-}
-
-/** Whether a game's maps are built in `outDir`: its locations manifest, written at the end of
- * every run (the cog's or `extract-assets`'), and when. Absent is the normal state before a first
- * build; anything else that stops the read leaves it unknown. */
-export function readMapsBuilt(outDir: string): MapsBuilt {
-    try {
-        return {
-            state: 'built',
-            at: fs.statSync(path.join(outDir, 'manifest.json')).mtime.toISOString(),
-        };
-    } catch (e) {
-        if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return { state: 'none' };
-        return { state: 'unknown', reason: e instanceof Error ? e.message : String(e) };
-    }
 }
 
 const expandHome = (folder: string): string => path.join(os.homedir(), folder.slice(2));
@@ -330,7 +316,7 @@ export class PluginControl {
                 installError: this.opts.install?.installer.damaged ?? null,
                 /* told up front, so an unpaired screen doesn't learn it from a failed tap */
                 paired: authorized(),
-            });
+            } satisfies PluginsResponse);
             return true;
         }
         if (this.opts.install?.routes.handle(req, res, pathname, authorized)) return true;

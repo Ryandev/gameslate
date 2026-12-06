@@ -9,6 +9,7 @@ import {
     type AssetOutputWire,
     type DeclaredPinCategories,
 } from '@gameslate/sdk';
+import { readMapsBuilt } from './build-record.js';
 import { runAssetJob, type JobEvent } from './job.js';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 
@@ -670,6 +671,19 @@ globalThis.__gsAssets = {
             id: 'deep',
             error: expect.stringMatching(/maximum call stack/i),
         });
+    });
+
+    /* manifest.json is written by every run: only a whole one says the maps are built */
+    it('records a build time only for a run with nothing failed or cancelled', async () => {
+        const dir = tmp();
+        const { out } = await run({ dir });
+        expect(readMapsBuilt(out)).toEqual({ state: 'none' });
+        const whole = GUEST.replace("if (id === 'bad') throw new Error('malformed');", '');
+        await run({ dir, code: whole });
+        const built = readMapsBuilt(out);
+        expect(built).toMatchObject({ state: 'built' });
+        await run({ dir, code: GUEST.replace("id === 'bad'", "id === 'a'"), input: [7] });
+        expect(readMapsBuilt(out)).toEqual(built);
     });
 
     it('stops between assets when cancelled, still writing the indexes', async () => {

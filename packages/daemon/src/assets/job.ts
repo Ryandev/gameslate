@@ -13,6 +13,7 @@ import {
     type BuiltAsset,
     type WasmFile,
 } from '@gameslate/sdk/host';
+import { recordRun } from './build-record.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
 import { AssetWriter } from './writer.js';
@@ -304,6 +305,11 @@ export async function runAssetJob(
         });
         run.result.undeclaredPinCategories = pinCategoryReport(run, written);
         run.stamps.save();
+        recordRun(
+            job.outDir,
+            { outcome: runOutcome(run.result), built: run.result.built },
+            new Date(),
+        );
         return run.result;
     } finally {
         for (const b of builders) b.close();

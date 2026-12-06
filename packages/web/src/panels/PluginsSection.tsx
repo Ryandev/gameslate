@@ -62,13 +62,20 @@ function JobProgress(props: { job: JobStatus; onCancel: () => void }) {
 
 type Game = PluginView['games'][number];
 
-const BUILT_AT = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-/** Whether the game's maps are built, as the daemon read it: unknown is never "not built". */
-export function mapsStatus(maps: MapsBuilt): string {
+/** Formats with the device's locale and time zone; tests pin both. */
+export function mapsStatus(
+    maps: MapsBuilt,
+    zone: { locale?: string; timeZone?: string } = {},
+): string {
     switch (maps.state) {
-        case 'built':
-            return `Maps built ${BUILT_AT.format(new Date(maps.at))}`;
+        case 'built': {
+            const format = new Intl.DateTimeFormat(zone.locale, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: zone.timeZone,
+            });
+            return `Maps built ${format.format(new Date(maps.at))}`;
+        }
         case 'none':
             return 'No maps built yet';
         case 'unknown':
@@ -76,12 +83,55 @@ export function mapsStatus(maps: MapsBuilt): string {
     }
 }
 
+/* unknown is neither built nor not: its button claims neither */
+const BUILD_LABEL = {
+    built: 'Rebuild maps',
+    none: 'Build maps',
+    unknown: 'Build maps now',
+} as const;
+
+/** One folder's row of one game: folders can be shared between games. */
+type Row = { gameId: string; folder: string };
+const isRow = (r: Row | null, gameId: string, folder: string) =>
+    r !== null && r.gameId === gameId && r.folder === folder;
+
+/** Build taps across the whole section: one start at a time, its refusal shown at its row. */
+interface BuildStarts {
+    paired: boolean;
+    /** the row whose start request is waiting for the daemon: feedback at once */
+    starting: Row | null;
+    failed: (Row & { error: string }) | null;
+    build: (gameId: string, folder: string) => void;
+}
+
+function useBuildStarts(api: PluginsApi): BuildStarts {
+    const [starting, setStarting] = useState<Row | null>(null);
+    const [failed, setFailed] = useState<BuildStarts['failed']>(null);
+    const paired = api.data?.paired ?? false;
+    const job = api.data?.job;
+    const jobKey = job ? `${job.id}:${job.state}` : null;
+    /* a refusal is stale once the screen is paired or the job it ran into changes */
+    useEffect(() => setFailed(null), [paired, jobKey]);
+    const build = (gameId: string, folder: string) => {
+        setStarting({ gameId, folder });
+        setFailed(null);
+        api.startJob(gameId, folder).then(
+            () => setStarting(null),
+            (e: unknown) => {
+                setStarting(null);
+                setFailed({ gameId, folder, error: e instanceof Error ? e.message : String(e) });
+            },
+        );
+    };
+    return { paired, starting, failed, build };
+}
+
 function BuildButton(props: {
     game: Game;
     paired: boolean;
     /** this row's build is starting or running */
     working: boolean;
-    /** another build is starting or running */
+    /** a build is starting or running elsewhere */
     blocked: boolean;
     onBuild: () => void;
 }) {
@@ -93,11 +143,6 @@ function BuildButton(props: {
             </button>
         );
     }
-    const label = !props.paired
-        ? 'Pair this screen to build'
-        : props.game.maps.state === 'built'
-          ? 'Rebuild maps'
-          : 'Build maps';
     return (
         <button
             type="button"
@@ -105,34 +150,32 @@ function BuildButton(props: {
             disabled={props.blocked || !props.paired}
             onClick={props.onBuild}
         >
-            {label}
+            {props.paired ? BUILD_LABEL[props.game.maps.state] : 'Pair this screen to build'}
         </button>
     );
 }
 
-function GameMaps(props: { game: Game; job: JobStatus | null; paired: boolean; api: PluginsApi }) {
-    const { game, job, api } = props;
-    /* the folder tapped, from the tap until the daemon answers: feedback at once */
-    const [starting, setStarting] = useState<string | null>(null);
-    const [failed, setFailed] = useState<{ folder: string; error: string } | null>(null);
+function GameMaps(props: {
+    game: Game;
+    job: JobStatus | null;
+    builds: BuildStarts;
+    api: PluginsApi;
+}) {
+    const { game, job, builds, api } = props;
     const ours = job?.gameId === game.id ? job : null;
-    const runningFolder = job?.state === 'running' ? job.folder : null;
-    const build = (folder: string) => {
-        setStarting(folder);
-        setFailed(null);
-        api.startJob(game.id, folder).then(
-            () => setStarting(null),
-            (e: unknown) => {
-                setStarting(null);
-                setFailed({ folder, error: e instanceof Error ? e.message : String(e) });
-            },
-        );
-    };
+    const running = job?.state === 'running';
+    /* what each folder should hold, once per input rather than on every folder row */
+    const hints = [...new Set(game.sources.map(s => s.label))];
     return (
         <div className="plugin-game">
             <div className="sec-kicker">
                 <span>{game.title}</span>
             </div>
+            {hints.map(hint => (
+                <p key={hint} className="plugin-job-note plugin-input-hint">
+                    {hint}
+                </p>
+            ))}
             <p className={`plugin-job-note${game.maps.state === 'unknown' ? ' is-error' : ''}`}>
                 {mapsStatus(game.maps)}
             </p>
@@ -142,24 +185,24 @@ function GameMaps(props: { game: Game; job: JobStatus | null; paired: boolean; a
                     <code>gameslate extract-assets {game.id} --input-dir &lt;folder&gt;</code>.
                 </p>
             )}
-            {game.sources.map(source => (
-                <div key={source.folder} className="plugin-source-row">
+            {game.sources.map(({ folder }) => (
+                <div key={folder} className="plugin-source-row">
                     <div className="plugin-source">
-                        <span className="plugin-source-folder">{source.folder}</span>
+                        <span className="plugin-source-folder">{folder}</span>
                         <BuildButton
                             game={game}
-                            paired={props.paired}
+                            paired={builds.paired}
                             working={
-                                starting === source.folder ||
-                                (ours !== null && runningFolder === source.folder)
+                                isRow(builds.starting, game.id, folder) ||
+                                (running && ours?.folder === folder)
                             }
-                            blocked={starting !== null || runningFolder !== null}
-                            onBuild={() => build(source.folder)}
+                            blocked={builds.starting !== null || running}
+                            onBuild={() => builds.build(game.id, folder)}
                         />
                     </div>
-                    {failed?.folder === source.folder && (
+                    {builds.failed && isRow(builds.failed, game.id, folder) && (
                         <p className="plugin-job-note is-error" role="alert">
-                            {failed.error}
+                            {builds.failed.error}
                         </p>
                     )}
                 </div>
@@ -185,7 +228,7 @@ function PluginBlock(props: {
     job: JobStatus | null;
     api: PluginsApi;
     installError: string | null;
-    paired: boolean;
+    builds: BuildStarts;
 }) {
     const { plugin, job, api, installError } = props;
     const { live, assets } = plugin.features;
@@ -229,7 +272,7 @@ function PluginBlock(props: {
                     <p className="plugin-job-note">Takes effect the next time the game starts.</p>
                 )}
                 {games.map(game => (
-                    <GameMaps key={game.id} game={game} job={job} paired={props.paired} api={api} />
+                    <GameMaps key={game.id} game={game} job={job} builds={props.builds} api={api} />
                 ))}
                 {/* with the install record damaged, whether this is a preset is unknown */}
                 {installError ? null : plugin.installed ? (
@@ -250,6 +293,7 @@ function PluginBlock(props: {
 
 export function PluginsSection(props: { api: PluginsApi }) {
     const { data, error } = props.api;
+    const builds = useBuildStarts(props.api);
     return (
         <div className="settings-section">
             <div className="sec-kicker">
@@ -267,7 +311,7 @@ export function PluginsSection(props: { api: PluginsApi }) {
                     job={data.job}
                     api={props.api}
                     installError={data.installError}
-                    paired={data.paired}
+                    builds={builds}
                 />
             ))}
             {data?.hidden.map(h => (
