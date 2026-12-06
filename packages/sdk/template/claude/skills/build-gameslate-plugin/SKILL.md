@@ -357,6 +357,18 @@ proves (Body Harvest's id 1 is the item the refuel menu consumes: "Fuel refill")
 the rest ("Weapon 9") until a run shows them; don't take the decomp's guessed names. Body
 Harvest's replay showed two of seventeen (2026-12-06).
 
+Before numbering, look for the screen where the game names its own items: a pause menu's items
+page names the selected id from a string table. Find that code (it matches the ROM, so which entry
+each id takes is a fact), read every name from the ROM at its entry in a ROM-gated test, and commit
+the names (item names are fine). Watch the lookup's bounds: Body Harvest's page indexes a
+six-entry pointer table by ids 13 to 17, running into the French and German forms of another
+string, so those ids have no name to take and stay numbered. A ROM-gated test must compare values
+the ROM decides (dereference the pointers and check the strings), not two expressions of the same
+address. An id whose name depends on the level (Body Harvest's 10: Tri-Spinner, Starburst,
+Lightning Gun, Disruptor, none on the Comet) keeps one item with a generic label ("Alien weapon"):
+one item per level would leave grid cells that never fill and a count over cells that can't be
+held. Give the AI the level's name in `describeState` (2026-12-06).
+
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a
 frame isn't half old and half new: it rereads until the game's frame counter is the same before
@@ -1664,6 +1676,18 @@ the plugin repos) in the same change as the fix. The next game should not have t
   a `hiddenWhen` reads unknown and the pin shows. Build an expected bitset in a test from a list
   of bits, not from `toString(2)`: that string puts the highest bit first, and a README
   misnumbered two bits this way (gameslate-n64, 2026-12-06).
+- **A per-level mission word makes a per-level Missions panel.** Give each level's missions
+  their own ids (`greece.mission-4`), `section` the level's name, `done` the completion bit, and
+  `availableWhen: { all: [{ at: level }, { any: [active bit, completed bit] }] }`: the words are the
+  current level's alone, so `at` keeps other levels' missions off the list (their bits are another
+  level's missions), and a mission not yet started stays hidden instead of reading Active. The
+  panel has no failed state: a failed mission drops out (its active bit clears), so tell the AI
+  in `describeState`. Count each level's missions from the ROM's stream into one committed table
+  that a ROM-gated census checks, and bound the AI's bit reader by it: Body Harvest's level end sets
+  all 32 completion bits. Before planning a `labels` asset, check the game has titles at all: Body
+  Harvest's US mission streams hold no text but three slots of the game's empty-description
+  placeholder (a slot starting 0x6E), so its
+  missions stay "Mission N", with a gated test that finds no text (2026-12-06).
 - **Find when a save bit is written before you document a "saved at stage end" gap.** Kirby 64's
   README said a shard showed only once the stage saved on exit; the pickup routine calls the save
   helper (`func_800B9CB4`) at once, so the bits are live mid-visit. When the decomp leaves the
