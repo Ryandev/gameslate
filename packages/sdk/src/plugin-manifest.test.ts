@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { downloadUrlProblem, homeFolderProblem, PluginManifestSchema } from './plugin-manifest.js';
+import {
+    downloadInputName,
+    downloadUrlProblem,
+    homeFolderProblem,
+    isCoreInput,
+    PluginManifestSchema,
+} from './plugin-manifest.js';
 
 /* Review fix: a sandboxed plugin can read every file in a folder it offers and show it in what it
  * builds, so a manifest offering ~/.ssh or GameSlate's own folder would leak them. */
@@ -154,5 +160,18 @@ describe('downloadUrlProblem', () => {
         ['https://example.com/a/../b', /written exactly/],
     ])('refuses %s', (url, problem) => {
         expect(downloadUrlProblem(url)).toMatch(problem);
+    });
+});
+
+describe('isCoreInput', () => {
+    it.each([
+        ['registry/manifest.json', true],
+        [downloadInputName('soh-source'), true],
+        ['freedoom2.wad', false],
+        ['mods/hd.o2r', false],
+        ['registry/other.json', false],
+        ['my-downloads/x.wad', false],
+    ])('%s: %s', (name, core) => {
+        expect(isCoreInput(name)).toBe(core);
     });
 });

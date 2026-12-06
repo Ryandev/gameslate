@@ -3,7 +3,12 @@ import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import type { JobStatus, PluginManifest, PluginView } from '@gameslate/sdk';
+import {
+    REGISTRY_INPUT_NAME,
+    type JobStatus,
+    type PluginManifest,
+    type PluginView,
+} from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import { downloadInputs, type DownloadCache } from './assets/downloads.js';
 import type { AssetJob, JobEvent } from './assets/job.js';
@@ -78,7 +83,7 @@ export function registryInputsFor(
         ? [
               {
                   path: path.join(root, 'games', gameId, 'manifest.json'),
-                  name: 'registry/manifest.json',
+                  name: REGISTRY_INPUT_NAME,
               },
           ]
         : [];

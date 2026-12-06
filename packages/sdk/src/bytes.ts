@@ -5,6 +5,11 @@
  * as Buffer's do.
  */
 
+/* Text is decoded this many bytes per call and the pieces joined: QuickJS copies the whole string
+ * on every `+=`, so a byte at a time is quadratic (a 1 MB string took 147 s in the sandbox), and
+ * one call per string would pass the sandbox's 65535-argument limit. */
+const TEXT_CHUNK_BYTES = 8192;
+
 export class Bytes {
     private readonly view: DataView;
 
@@ -85,11 +90,14 @@ export class Bytes {
      * clears the high bit first, as Buffer does.
      */
     toString(encoding: 'latin1' | 'ascii', start = 0, end = this.data.length): string {
-        const mask = encoding === 'ascii' ? 0x7f : 0xff;
-        let out = '';
-        for (let i = Math.max(0, start); i < Math.min(end, this.data.length); i++) {
-            out += String.fromCharCode((this.data[i] ?? 0) & mask);
+        const to = Math.min(end, this.data.length);
+        const parts: string[] = [];
+        for (let i = Math.max(0, start); i < to; i += TEXT_CHUNK_BYTES) {
+            const raw = this.data.subarray(i, Math.min(to, i + TEXT_CHUNK_BYTES));
+            const chunk = encoding === 'ascii' ? raw.map(b => b & 0x7f) : raw;
+            /* spread-ok: at most TEXT_CHUNK_BYTES bytes */
+            parts.push(String.fromCharCode(...chunk));
         }
-        return out;
+        return parts.join('');
     }
 }

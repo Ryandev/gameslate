@@ -355,13 +355,16 @@ Images have a `purpose` (`atlas`, `map`, `icon`, `actor`, which picks the folder
 
 Every image of a game uses one format. In the sandbox:
 
-- **No `TextDecoder`, `TextEncoder` or `Buffer`.** Decode UTF-8 by hand, and decode files in
-  chunks (`String.fromCharCode(...bytes)` has an argument limit).
+- **No `TextDecoder`, `TextEncoder` or `Buffer`.** Decode Latin-1 and ASCII with `new
+  Bytes(data).toString('latin1', start, end)` (sdk >= 0.3.26 is fast at any length), and UTF-8 by
+  hand.
 - **One asset per unit of work** (per map, per actor): each gets its own time budget (10 minutes)
   and its own up-to-date stamp, and jobs build assets across several threads.
 - Inputs are named relative to the folder the player picked (`mods/pack.o2r`). The core also hands
   in the game's registry manifest as `registry/manifest.json` when there is one, so renders line up
-  with the registry's maps.
+  with the registry's maps, and each download as `downloads/<id>`. Code that reads every picked
+  file leaves those out with `isCoreInput(name)` (sdk 0.3.26): idtech1 read the registry manifest
+  as a WAD, so every build from picked WADs failed until 2026-12-06.
 - **Data from the web is a download, never a fetch.** Plugin code has no network and nothing
   runs outside the sandbox (`extract.ts` fails the build). Declare the file in the game's
   manifest entry, `downloads: [{ id, url, sha256 }]` with an exact https URL (a release asset, a
@@ -837,11 +840,20 @@ the plugin repos) in the same change as the fix. The next game should not have t
   */` on the line directly above the statement (a function, class, `export default` or class
   property counts); it covers only calls that start on that statement's first line, never a loop
   body or a multi-line arrow's body below, and the build refuses an empty reason or a marker that
-  marks nothing. Decode text in chunks of at most 0x2000 bytes (marked) or by loop. Dependencies
+  marks nothing. Decode text with `Bytes#toString`. Before marking a spread "small", find what
+  bounds it (a 4-byte field, a 3-vertex triangle, a format's u8 count): a string that only looks
+  short (a name, a path) is bounded by nothing. Test a fix with at least 300k items (Node starts
+  throwing at about 150k); a test that size also catches a loop that went quadratic. Name
+  `extent`'s `what` as a plural (`'vertex xs'`): its errors read "no vertex xs". Dependencies
   aren't checked: if one handles map-sized arrays, test a big input in the sandbox
   (`@gameslate/sdk/host`). After a change that grows the geometry, run `gameslate extract-assets
   <game> --input <rom> --out-dir <scratch>` (the core's `dist/gameslate.mjs` with
   `GAMESLATE_PLUGINS_DIR=<plugin>/dist`).
+- **Never build a long string with `+=` a piece at a time.** QuickJS copies the whole string on
+  every `+=`, so it is quadratic where Node is linear: a 1 MB string a byte at a time took 147 s
+  in the sandbox (the sdk's own `Bytes#toString` did this until 0.3.26). Push the pieces into an
+  array and `join('')`, and run a multi-MB input through the sandbox
+  (`@gameslate/sdk/host`'s `loadQuickJs`), not only vitest.
 - **Follow every source the floor or water query asks.** DK64's floor query merges the map mesh,
   placed models and actor boxes; Conker's water height comes from water props, trigger-zone
   volumes and surface type 8 at once. Port the game's query, not one of its sources, and say in

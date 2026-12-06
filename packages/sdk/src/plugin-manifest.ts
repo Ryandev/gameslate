@@ -100,8 +100,18 @@ export const PluginDownloadSchema = z
     .strict();
 export type PluginDownload = z.infer<typeof PluginDownloadSchema>;
 
+const DOWNLOADS_FOLDER = 'downloads/';
+
 /** The input name a download reaches the asset code under. */
-export const downloadInputName = (id: string): string => `downloads/${id}`;
+export const downloadInputName = (id: string): string => `${DOWNLOADS_FOLDER}${id}`;
+
+/** The input name the game's registry manifest reaches the asset code under. */
+export const REGISTRY_INPUT_NAME = 'registry/manifest.json';
+
+/** Whether an input is one the core adds (a download, the registry manifest), not the player's
+ * own file: code reading every picked file must leave these out. */
+export const isCoreInput = (name: string): boolean =>
+    name === REGISTRY_INPUT_NAME || name.startsWith(DOWNLOADS_FOLDER);
 
 /**
  * A build of a game that the plugin's live code reads memory from: the id its source matches
