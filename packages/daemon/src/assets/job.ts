@@ -248,6 +248,17 @@ export async function runAssetJob(
     try {
         const { assets, notes } = sandbox.list(job.gameId, job.pick);
         hooks.onEvent({ kind: 'listed', total: assets.length, notes });
+        /* nothing recognised in the inputs (a wrong or empty folder) says nothing about what an
+         * earlier run built: finishing as a complete run would delete all of it */
+        if (assets.length === 0) {
+            return {
+                built: 0,
+                upToDate: 0,
+                failed: 0,
+                cancelled: false,
+                undeclaredPinCategories: [],
+            };
+        }
         const run: Run = {
             job,
             hooks,

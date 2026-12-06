@@ -719,6 +719,42 @@ globalThis.__gsAssets = {
         ).toEqual(['a', 'c']);
     });
 
+    /* a folder with no file the plugin recognises (EmuDeck's placeholder ~/Emulation/roms/n64)
+     * lists nothing: on 2026-12-06 that run counted as complete and emptied Super Mario 64's
+     * manifest.json and labels, blanking a map the player had built */
+    it('leaves what earlier runs built untouched when the listing finds nothing', async () => {
+        const code = GUEST.replace(
+            "assets: ['a', 'bad', 'c']",
+            "assets: first === 0 ? [] : ['a', 'bad', 'c']",
+        ).replace(
+            "return JSON.stringify([{ kind: 'nav', id, graph: { schemaVersion: 1, areas: [], links: [] } }]);",
+            "return JSON.stringify([{ kind: 'nav', id, graph: { schemaVersion: 1, areas: [], links: [] } }, { kind: 'notes', id, json: '{}' }]);",
+        );
+        const first = await run({ code });
+        expect(first.result.built).toBe(2);
+        const files = (out: string) =>
+            Object.fromEntries(
+                fs
+                    .readdirSync(out, { recursive: true, withFileTypes: true })
+                    .filter(e => e.isFile())
+                    .map(e => {
+                        const file = path.join(e.parentPath, e.name);
+                        return [path.relative(out, file), fs.readFileSync(file, 'utf8')];
+                    }),
+            );
+        const before = files(first.out);
+        expect(Object.keys(before)).toContain(path.join('notes', 'a.json'));
+        const empty = await run({ code, dir: first.dir, input: [0] });
+        expect(empty.result).toEqual({
+            built: 0,
+            upToDate: 0,
+            failed: 0,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        });
+        expect(files(empty.out)).toEqual(before);
+    });
+
     /* the text from the guest to the file: an object's number-like keys keep their order */
     it('writes a notes output verbatim, and keeps it while it is up to date', async () => {
         const json = '{"10":1,"3":2}';
