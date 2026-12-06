@@ -13,37 +13,61 @@ const LIMITATION_LABELS = [
     '**Not supported:**',
 ] as const;
 
-/* Markdown's top level: up to 3 spaces before the marker; numbered items count too */
-const TOP_LEVEL_BULLET = /^ {0,3}(?:[-*+]|\d+[.)])\s+(.*)$/;
+/* a list item: its indent, marker and the spaces before its text (numbered items count too) */
+const LIST_ITEM = /^( {0,3})([-*+]|\d+[.)])( +)(.*)$/;
 /* `* * *`, `---`: a divider, not a bullet */
 const THEMATIC_BREAK = /^ {0,3}([-*_])( *\1){2,} *$/;
 const FENCE = /^ {0,3}(```|~~~)/;
 const SECTION_END = /^ {0,3}#{1,2}\s/;
 
-/* the top-level bullets between `## Limitations` and the next heading of level 1 or 2, outside
- * code fences; undefined when there is no such section */
-function findLimitationsBullets(body: string): string[] | undefined {
+/* the section's lines up to the next heading of level 1 or 2, fenced code left out; undefined
+ * when there is no `## Limitations` */
+function findSectionLines(body: string): string[] | undefined {
     const lines = body.split(/\r?\n/);
     const start = lines.findIndex(l => l.trimEnd() === LIMITATIONS_HEADING);
     if (start < 0) return undefined;
-    const bullets: string[] = [];
+    const kept: string[] = [];
     let inFence = false;
     for (const line of lines.slice(start + 1)) {
         if (FENCE.test(line)) inFence = !inFence;
         else if (inFence) continue;
         else if (SECTION_END.test(line)) break;
-        else if (!THEMATIC_BREAK.test(line)) {
-            const text = TOP_LEVEL_BULLET.exec(line)?.[1];
-            if (text !== undefined) bullets.push(text);
-        }
+        else kept.push(line);
     }
-    return bullets;
+    return kept;
+}
+
+/* The top-level items' text. As in CommonMark, an item is nested when it is indented as far as
+ * the text of the top-level item above it (2 spaces under `- `, 3 under `1. `), and top level
+ * when indented less. A paragraph after a blank line ends the list. */
+function topLevelItems(lines: readonly string[]): string[] {
+    const items: string[] = [];
+    /* where the text of the last top-level item starts; undefined outside a list */
+    let textColumn: number | undefined;
+    let afterBlank = false;
+    for (const line of lines) {
+        if (line.trim() === '') {
+            afterBlank = true;
+            continue;
+        }
+        const indent = line.length - line.trimStart().length;
+        const item = THEMATIC_BREAK.test(line) ? null : LIST_ITEM.exec(line);
+        const topLevel = textColumn === undefined || indent < textColumn;
+        if (item && topLevel) {
+            const [, lead = '', marker = '', gap = '', text = ''] = item;
+            items.push(text);
+            textColumn = lead.length + marker.length + gap.length;
+        } else if (!item && afterBlank && topLevel) textColumn = undefined;
+        afterBlank = false;
+    }
+    return items;
 }
 
 /** Checks the Limitations section's shape: labelled top-level bullets, labels in order. */
 export function checkLimitationsSection(body: string, problems: string[]): void {
-    const bullets = findLimitationsBullets(body);
-    if (bullets === undefined) return;
+    const lines = findSectionLines(body);
+    if (lines === undefined) return;
+    const bullets = topLevelItems(lines);
     const labelList = LIMITATION_LABELS.join(', ');
     if (bullets.length === 0) {
         problems.push(

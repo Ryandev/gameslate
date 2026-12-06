@@ -165,6 +165,26 @@ describe('game-support', () => {
             ],
         },
         {
+            rule: "an item indented as far as its parent's text is nested (2 under -, 3 under 1.)",
+            readme: withLimitations(
+                [
+                    '- **Not tracked:** 36 of the 111 1-up pins:',
+                    '  - the hidden 1-ups',
+                    '1. **Not shown:** blue coins:',
+                    '   2. the ones in boxes',
+                    '- **Not supported:** the JP build.',
+                ].join('\n'),
+            ),
+            expected: [],
+        },
+        {
+            rule: 'a list that starts again after a paragraph is top level',
+            readme: withLimitations(
+                '- **Not tracked:** red coins.\n\nSome prose.\n\n  - **Bad:** b',
+            ),
+            expected: [`"## Limitations" bullet 2 doesn't start with ${LABELS}: "**Bad:** b"`],
+        },
+        {
             rule: 'a numbered item is a bullet too',
             readme: withLimitations('1. **Bad:** a\n- **Not tracked:** red coins.'),
             expected: [`"## Limitations" bullet 1 doesn't start with ${LABELS}: "**Bad:** a"`],

@@ -90,6 +90,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.33**: the Limitations check nests as Markdown does: an item indented as far as its
+  parent's text (2 spaces under `- `, as Prettier writes it) is nested, not a top-level bullet
+  (0.3.32 read 1-3 spaces as top level and refused 2-space nesting).
 - **0.3.32**: the per-game README's `## Known Gaps` section is now `## Limitations`, and the
   support check refuses one with no bullets, a top-level bullet that doesn't start with
   `**Not tracked:**`, `**Not shown:**`, `**Can be wrong:**` or `**Not supported:**`, or those
