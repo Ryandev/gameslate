@@ -14,6 +14,7 @@ import { pinMatchesEntry } from './widgets/pins.js';
 import type { ReplyAction } from './llm.js';
 import type { NudgeCardState } from './map-types.js';
 import { getLandmarkDoneState } from './llm.js';
+import { inShownCategory } from './pinVisibility.js';
 
 export type LocationMap = LocationMapConfig;
 export type ActiveObjective = ReturnType<typeof getActiveObjectivesForDifficulty>[number];
@@ -48,15 +49,19 @@ export interface PinProgress {
     shuffled: boolean;
     manualDone: Set<string>;
     pinRules: readonly PinRule[];
+    /** whether the player shows this pin category (`categoryShownFor`): never nudge to a hidden one */
+    categoryShown: (category: string) => boolean;
 }
 
 export function pickNudgeTarget(
     map: LocationMap,
     objectives: readonly ActiveObjective[],
-    { state, manualDone, pinRules, shuffled }: PinProgress,
+    { state, manualDone, pinRules, shuffled, categoryShown }: PinProgress,
 ): PinOnMap | null {
     const open = (lm: MapLandmark) =>
-        lm.kind !== 'calibration' && !getLandmarkDoneState(lm, state, manualDone, pinRules).done;
+        lm.kind !== 'calibration' &&
+        inShownCategory(lm, categoryShown) &&
+        !getLandmarkDoneState(lm, state, manualDone, pinRules).done;
     for (const obj of objectives) {
         if (getObjectiveStatus(obj, state, shuffled) === 'complete') continue;
         const pin = findPinOnMap(map, lm => lm.requiresObjective === obj.id && open(lm));

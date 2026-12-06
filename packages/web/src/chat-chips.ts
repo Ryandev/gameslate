@@ -11,6 +11,7 @@ import {
     variantShuffling,
 } from '@gameslate/sdk';
 import { getLandmarkDoneState, nextTier, shortenChipText } from './llm.js';
+import { inShownCategory } from './pinVisibility.js';
 
 /*
  * The 3-4 suggested questions above the chat composer, from the player's room, boss fight,
@@ -36,6 +37,8 @@ export interface ChipParams {
     chatCount: number;
     currentTier: 1 | 2 | 3;
     manualDoneForGame?: Set<string>;
+    /** whether the player shows this pin category (`categoryShownFor`): hidden ones stay unoffered */
+    categoryShown: (category: string) => boolean;
 }
 
 const MAX_CHIPS = 4;
@@ -62,7 +65,7 @@ interface Scene {
     state: GameState;
     manifest: GameManifest;
     locName: string;
-    /** Pins on this map that aren't calibration, enemies or done. */
+    /** Pins on this map that aren't calibration, enemies, done or in a hidden category. */
     uncollected: MapLandmark[];
     /** item locations randomised: holding an item doesn't complete an objective */
     shuffled: boolean;
@@ -220,6 +223,7 @@ function uncollectedPins(scene: Omit<Scene, 'uncollected'>, p: ChipParams): MapL
             return (
                 kind !== 'calibration' &&
                 kind !== 'enemy' &&
+                inShownCategory(lm, p.categoryShown) &&
                 !getLandmarkDoneState(lm, state, p.manualDoneForGame, pinRules).done
             );
         }),

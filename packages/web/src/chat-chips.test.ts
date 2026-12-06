@@ -1,6 +1,8 @@
 import type { GameManifest, GameState, PackData } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from './chat-chips.js';
+import { oneLayerMap, pin, state as baseState } from './testing/fixtures.js';
+import { categoryShownForCase, PIN_CATEGORY_CASES } from './testing/pinCategoryCases.js';
 
 /* A pack with a magic meter and small keys declared by role; ids are deliberately not Zelda's. */
 const pack: PackData = {
@@ -72,6 +74,7 @@ const chipIds = (locationId: string, name: string, counters: Record<string, numb
         state: state(locationId, counters),
         chatCount: 0,
         currentTier: 1,
+        categoryShown: () => true,
     }).map(c => c.id);
 
 describe('chips from counters declared by role', () => {
@@ -89,5 +92,23 @@ describe('chips from counters declared by role', () => {
         expect(chipIds('t_dungeon', 'Dungeon', { keys: 0 })).toContain('dungeon-small-key');
         expect(chipIds('t_dungeon', 'Dungeon', { keys: 1 })).not.toContain('dungeon-small-key');
         expect(chipIds('t_dungeon', 'Dungeon', {})).not.toContain('dungeon-small-key');
+    });
+});
+
+describe('chips skip pins from a category the player does not show', () => {
+    it.each(PIN_CATEGORY_CASES)('$name: offered $offered', c => {
+        const target = pin('target', { kind: 'objective', ...c.category });
+        const ids = buildContextualChatPrompts({
+            pack,
+            manifest: {
+                ...manifest('temple', 'Temple'),
+                locations: { temple: { name: 'Temple', map: oneLayerMap([target]) } },
+            },
+            state: baseState(),
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: categoryShownForCase(c),
+        }).map(chip => chip.id);
+        expect(ids.includes('chest-target')).toBe(c.offered);
     });
 });

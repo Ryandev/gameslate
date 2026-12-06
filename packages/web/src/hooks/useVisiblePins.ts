@@ -5,19 +5,9 @@ import { isSpotlit } from '../map-focus.js';
 import { nudgeHighlightFor, routeWaypointsFor } from '../MapLayers.js';
 import type { MapPanelProps } from '../map-types.js';
 import { noteLandmark } from '../MapPins.js';
-import { isPinVisible } from '../pinVisibility.js';
+import { categoryShownFor, isPinVisible } from '../pinVisibility.js';
 import { useLiveActors } from './useLiveActors.js';
 import type { useMapView } from './useMapView.js';
-
-/** Whether a pin category shows: the player's choice for this game, else the pack's default. */
-export function categoryShownFor(
-    p: Pick<MapPanelProps, 'mapOptions' | 'gameId' | 'pinCategories'>,
-) {
-    return (id: string): boolean =>
-        p.mapOptions.pinCategories?.[`${p.gameId ?? ''}:${id}`] ??
-        p.pinCategories.find(c => c.id === id)?.shownByDefault ??
-        true;
-}
 
 /**
  * What the map draws on this floor: the pins that pass the player's filters, their own notes,

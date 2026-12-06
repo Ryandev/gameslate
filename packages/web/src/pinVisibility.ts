@@ -1,6 +1,6 @@
 import type { GameState, MapLandmark, PinRule } from '@gameslate/sdk';
 import { getLandmarkDoneState, isLandmarkHidden } from './llm.js';
-import type { MapOptions } from './map-types.js';
+import type { MapOptions, MapPanelProps } from './map-types.js';
 
 /*
  * Which pins the map draws, from the pin's kind, the map's option toggles and the live state.
@@ -20,6 +20,21 @@ export interface PinVisibilityContext {
     isSpotlighted: (lm: MapLandmark) => boolean;
     /** whether the player shows this pin category (the pack's default until they choose) */
     categoryShown: (category: string) => boolean;
+}
+
+/** Whether a pin category shows: the player's choice for this game, else the pack's default. */
+export function categoryShownFor(
+    p: Pick<MapPanelProps, 'mapOptions' | 'gameId' | 'pinCategories'>,
+) {
+    return (id: string): boolean =>
+        p.mapOptions.pinCategories?.[`${p.gameId ?? ''}:${id}`] ??
+        p.pinCategories.find(c => c.id === id)?.shownByDefault ??
+        true;
+}
+
+/** Whether a pin's category is shown; a pin without a category always is. */
+export function inShownCategory(lm: MapLandmark, categoryShown: (category: string) => boolean) {
+    return lm.category === undefined || categoryShown(lm.category);
 }
 
 /** A pin's kind, defaulted from its id and fields when the registry doesn't say. */
@@ -61,7 +76,7 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     if (ctx.isSpotlighted(lm)) return true;
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules).done;
     if (done && ctx.mapOptions.hideCompleted) return false;
-    if (lm.category !== undefined && !ctx.categoryShown(lm.category)) return false;
+    if (!inShownCategory(lm, ctx.categoryShown)) return false;
     if (kind === 'npc') return isNpcVisible(lm, ctx);
     if (kind === 'enemy') return isEnemyVisible(lm, ctx);
     if (kind === 'entry' || kind === 'exit') return ctx.mapOptions.showEntryExits;

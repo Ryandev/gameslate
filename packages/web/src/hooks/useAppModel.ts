@@ -24,6 +24,7 @@ import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.
 import { buildContextualChatPrompts } from '../chat-chips.js';
 
 import { pickNudgeTarget } from '../nudge.js';
+import { categoryShownFor } from '../pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 
@@ -53,6 +54,13 @@ function useCore() {
 
     const pack = usePackData(gameId, registrySyncTick);
     const pinRules = pack?.catalogue.pinRules ?? NO_PIN_RULES;
+    const pinCategories = pack?.catalogue.pinCategories ?? NO_PIN_CATEGORIES;
+    const { mapOptions } = prefs;
+    /* Chips and the nudge honour the map's category toggles, so a hidden spoiler is never offered. */
+    const categoryShown = useMemo(
+        () => categoryShownFor({ gameId, mapOptions, pinCategories }),
+        [gameId, mapOptions, pinCategories],
+    );
     const nav = usePanelNav(initialUrl.panels, pack);
     const { panels, setActivePanel } = nav;
     const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
@@ -90,6 +98,8 @@ function useCore() {
         registrySyncTick,
         pack,
         pinRules,
+        pinCategories,
+        categoryShown,
         nav,
         panels,
         setActivePanel,
@@ -119,6 +129,7 @@ function useChatAndNudge({
     gameState,
     pack,
     pinRules,
+    categoryShown,
     nav,
     panels,
     setActivePanel,
@@ -165,6 +176,7 @@ function useChatAndNudge({
                       manualDone: pins.manualDoneForGame,
                       pinRules,
                       shuffled: variantShuffling(gameState, pack?.catalogue) === 'shuffled',
+                      categoryShown,
                   })
                 : null,
         activeTrail: live.activeTrail,
@@ -250,6 +262,7 @@ function useDerivedViews({
     pack,
     manifest,
     pins,
+    categoryShown,
     chat,
 }: ReturnType<typeof useCore> & ReturnType<typeof useAssistants>) {
     const inventoryCounters = useMemo(() => inventoryCountersFor(gameState), [gameState]);
@@ -265,8 +278,9 @@ function useDerivedViews({
                 chatCount,
                 currentTier: hintTier,
                 manualDoneForGame: manualDone,
+                categoryShown,
             }),
-        [pack, manifest, gameState, chatCount, hintTier, manualDone],
+        [pack, manifest, gameState, chatCount, hintTier, manualDone, categoryShown],
     );
     const sortedInventoryItems = useMemo(
         () => itemsInDisplayOrder(gameState, prefs.inventoryOptions.equippedFirst),
@@ -305,7 +319,7 @@ export function useAppModel() {
         pack: m.pack,
         packViews: m.live.packViews,
         pinRules: m.pinRules,
-        pinCategories: m.pack?.catalogue.pinCategories ?? NO_PIN_CATEGORIES,
+        pinCategories: m.pinCategories,
         nav: m.nav,
         panels: m.panels,
         setActivePanel: m.setActivePanel,

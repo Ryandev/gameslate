@@ -8,12 +8,14 @@ import {
     withNudgeWaypoint,
 } from './nudge.js';
 import { oneLayerMap, pin, pos, state } from './testing/fixtures.js';
+import { categoryShownForCase, PIN_CATEGORY_CASES } from './testing/pinCategoryCases.js';
 
 const progress = (s = state()) => ({
     state: s,
     manualDone: new Set<string>(),
     pinRules: [],
     shuffled: false,
+    categoryShown: () => true,
 });
 const obj = (id: string) => ({ id, label: id });
 
@@ -41,6 +43,17 @@ describe('pickNudgeTarget', () => {
         });
         const marked = { ...progress(), manualDone: new Set(['temple:loose_goal']) };
         expect(pickNudgeTarget(map, [], marked)).toBeNull();
+    });
+});
+
+describe('pickNudgeTarget skips pins from a category the player does not show', () => {
+    it.each(PIN_CATEGORY_CASES)('$name: offered $offered', c => {
+        const goal = pin('goal', { kind: 'objective', ...c.category });
+        const target = pickNudgeTarget(oneLayerMap([goal]), [], {
+            ...progress(),
+            categoryShown: categoryShownForCase(c),
+        });
+        expect(target?.lm.id === 'goal').toBe(c.offered);
     });
 });
 

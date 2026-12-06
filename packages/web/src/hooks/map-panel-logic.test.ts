@@ -2,7 +2,7 @@ import type { MapLayer } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { hitsNudgeHighlight } from './useMapPopovers.js';
 import { baseLayerFor, isTurnedOrTilted, type MapViewOptions } from './useMapView.js';
-import { categoryShownFor } from './useVisiblePins.js';
+import { categoryShownFor } from '../pinVisibility.js';
 
 /* The map panel's decisions that don't need a DOM, pinned while the panel is split up (#11). */
 
