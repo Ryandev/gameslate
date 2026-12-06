@@ -1158,6 +1158,17 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **A ROM table's length comes from its declared size,** not the gap to the next symbol; check the
   gap is rows × stride exactly. And give hubs one meaning everywhere: DK64's lobbies are DK Isles
   for the save grid, so the chips must say so too.
+- **An item "a script hands out" is usually in the ROM's data, not only in code.** DK64's 12
+  "unpinnable" golden bananas, 10 crowns and 8 keys came from the model scripts (asset table 0xA:
+  an arena pad's map exit, a key's `SAVE_FLAG_SET`), the camera paths (table 8: a command point
+  that spawns the present actor with a reward index) and a few code anchors (a goal node, a boss on
+  its boss map), each placement read from the ROM. Census which flags the save counts that no pin
+  holds, then follow each flag's writer before calling it unpinnable (gameslate-n64, 2026-12-06).
+- **Read a script format's records the way the game's loader does.** Count only what it counts
+  (DK64's `csScriptLoad` stops at its model count; one map has 28 bytes past it), give an unknown
+  record type the loader's default (camera points with no case carry nothing but keep their
+  index), and check per node what an earlier command switches (a camera path started after
+  `CAM_GLOBAL_PATHS_SET` is a global path, not the map's).
 - **An "exit" node may be where the player arrives, not what sends them on.** Banjo-Kazooie's
   numbered entrance markers are arrival spots; the ways out are separate trigger boxes whose
   destination comes from the warp function table the box's id selects. Read the code that fires
