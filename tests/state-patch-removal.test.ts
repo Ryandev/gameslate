@@ -89,15 +89,18 @@ const lateJoinerState = (daemon: GameSlateDaemon) =>
     (daemon as unknown as { live: { currentState: GameState | null } }).live.currentState;
 
 describe('a field the pack stops reporting', () => {
-    it.each<[string, Partial<GameState>]>([
-        ['enemies', { enemies: undefined }],
-        ['npcs', { npcs: undefined }],
-        ['variant (discrete)', { variant: undefined }],
-        ['counters', { counters: undefined }],
-    ])('%s: leaves a connected screen, which agrees with a late joiner', (_name, change) => {
+    /* an actor list is removed on its second absent sample (the first is held, below) */
+    it.each<[string, Partial<GameState>, number]>([
+        ['enemies', { enemies: undefined }, 2],
+        ['npcs', { npcs: undefined }, 2],
+        ['variant (discrete)', { variant: undefined }, 1],
+        ['counters', { counters: undefined }, 1],
+    ])('%s: leaves a connected screen, which agrees with a late joiner', (_name, change, polls) => {
         const { daemon, wire } = daemonOnWire();
         daemon.ingestGameState('g', 2, ['location'], sample);
-        daemon.ingestGameState('g', 2, ['location'], { ...sample, ...change });
+        for (let i = 0; i < polls; i++) {
+            daemon.ingestGameState('g', 2, ['location'], { ...sample, ...change });
+        }
 
         const { sink, current } = screen();
         const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: 0 };
@@ -107,5 +110,82 @@ describe('a field the pack stops reporting', () => {
         for (const key of Object.keys(change)) expect(current()).not.toHaveProperty(key);
         expect(current()).toEqual(expected);
         expect(current()).toEqual(lateJoinerState(daemon));
+    });
+});
+
+/*
+ * Packs leave an actor list out for a poll when they give up on a torn read (an expected state).
+ * Within one location the screen keeps the list through one absent sample.
+ */
+describe('an actor list absent for one sample', () => {
+    const moved = { ...guard, x: 5 };
+    const noActors = { ...sample, enemies: undefined, npcs: undefined };
+
+    function run(samples: GameState[]) {
+        const { daemon, wire } = daemonOnWire();
+        const { sink, current } = screen();
+        const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: 0 };
+        const ingest = (s: GameState) => {
+            const from = wire.length;
+            daemon.ingestGameState('g', 2, ['location'], s);
+            for (const msg of wire.slice(from)) handleServerMessage(msg, cursor, sink);
+        };
+        for (const s of samples) ingest(s);
+        return { daemon, wire, current, ingest };
+    }
+    const removals = (wire: ServerWsMessage[]) =>
+        wire.flatMap(m => (m.type === 'state:patch' ? (m.removed ?? []) : []));
+
+    it('between two present samples: no removal is sent and the screen keeps the list', () => {
+        const { wire, current, ingest } = run([sample, noActors]);
+        expect(removals(wire)).toEqual([]);
+        expect(current()).toEqual(sample);
+        ingest({ ...sample, enemies: [moved] });
+        expect(removals(wire)).toEqual([]);
+        expect(current()?.enemies).toEqual([moved]);
+        /* the list came back, so the next gap is a first absent sample again */
+        ingest(noActors);
+        expect(removals(wire)).toEqual([]);
+        expect(current()?.enemies).toEqual([moved]);
+    });
+
+    it('on two absent samples in a row: removed on the second', () => {
+        const { wire, current, ingest } = run([sample, noActors]);
+        expect(removals(wire)).toEqual([]);
+        ingest(noActors);
+        expect(removals(wire)).toEqual(['enemies', 'npcs']);
+        expect(current()).toEqual(noActors);
+    });
+
+    it('an empty list is a real reading, sent at once', () => {
+        const { wire, current, ingest } = run([sample, { ...sample, enemies: [] }]);
+        expect(current()?.enemies).toEqual([]);
+        /* [] is a present list, so a gap after it is held like any other */
+        ingest(noActors);
+        expect(removals(wire)).toEqual([]);
+        expect(current()?.enemies).toEqual([]);
+    });
+
+    it('a location change during the hold starts afresh', () => {
+        const inn = { ...sample, locationId: 'inn', enemies: [moved] };
+        const { wire, current, ingest } = run([sample, noActors, inn]);
+        expect(wire.filter(m => m.type !== 'event').at(-1)).toMatchObject({
+            type: 'state:full',
+            state: inn,
+        });
+        /* the hold in 'street' must not count as the first absent sample in 'inn' */
+        ingest({ ...inn, enemies: undefined, npcs: undefined });
+        expect(removals(wire)).toEqual([]);
+        expect(current()).toEqual(inn);
+    });
+
+    it('a screen joining during the hold gets what a connected screen shows', () => {
+        /* moved, so the held sample is sent: the late joiner must not see it without actors */
+        const { daemon, current } = run([
+            sample,
+            { ...noActors, position: { x: 9, y: 0, z: 0, headingDeg: 0, roomId: 1 } },
+        ]);
+        expect(current()?.enemies).toEqual([guard]);
+        expect(lateJoinerState(daemon)).toEqual(current());
     });
 });

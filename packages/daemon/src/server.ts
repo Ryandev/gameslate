@@ -14,6 +14,7 @@ import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
 import { PlayerStore } from './player-store.js';
+import { holdActorGap, type ActorField } from './actor-gap.js';
 import { diffGameState } from './state-diff.js';
 import {
     broadcastChangedViews,
@@ -58,6 +59,8 @@ export class GameSlateDaemon {
     // Discrete transition debounce state (H4: require 2 consecutive identical samples)
     private pendingDiscreteKey = '';
     private pendingDiscreteCount = 0;
+    /* Actor lists absent for one sample, shown from the sample before (actor-gap.ts) */
+    private readonly actorGap = new Set<ActorField>();
     private committed: CommittedProgress = {
         inventory: new Set<string>(),
         objectives: {},
@@ -275,8 +278,15 @@ export class GameSlateDaemon {
             this.pendingDiscreteCount = 1;
         }
 
-        const stabilizedState: GameState =
-            !isNewGame && !isNewLocation && this.pendingDiscreteCount < 2
+        if (isNewGame || isNewLocation) {
+            this.enterLocation(
+                { gameId, stateSchemaVersion, capabilities, isNewGame, now },
+                nextState,
+            );
+            return;
+        }
+        const discreteState: GameState =
+            this.pendingDiscreteCount < 2
                 ? {
                       ...nextState,
                       inventory: prev.inventory,
@@ -286,14 +296,7 @@ export class GameSlateDaemon {
                       flagSets: prev.flagSets,
                   }
                 : nextState;
-
-        if (isNewGame || isNewLocation) {
-            this.enterLocation(
-                { gameId, stateSchemaVersion, capabilities, isNewGame, now },
-                stabilizedState,
-            );
-            return;
-        }
+        const stabilizedState = holdActorGap(prev, discreteState, this.actorGap);
         emitDiscreteEvents(this.committed, { gameId, state: stabilizedState, now }, event =>
             this.emitSessionEvent(event),
         );
@@ -353,6 +356,7 @@ export class GameSlateDaemon {
                 this.broadcast({ type: 'ui:trail', timestamp: now, trail: null });
             }
         }
+        this.actorGap.clear();
         live.activeGameId = gameId;
         live.activeSchemaVersion = stateSchemaVersion;
         live.activeCapabilities = capabilities;
