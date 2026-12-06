@@ -916,7 +916,18 @@ the plugin repos) in the same change as the fix. The next game should not have t
   function a collision behaviour calls (match it by linker-map address), and refuse a pose write
   you can't follow, but only for objects that have a model. Two unnamed static tables from one
   `.c` file sit back to back in its `.data`: find the one with sentinels by shape, take the other
-  by offset, and confirm against the `.o`'s `.data` size.
+  by offset, and confirm against the `.o`'s `.data` size. Read every object map the loader
+  spawns and every spawner: most of DKR's solid objects come from its second map
+  (`collectables`) or are spawned by animation nodes, which hand them their own position, turn
+  and size (take that transform from the spawner, `obj_init_animobject`, not the child's init).
+  Paired doors make a ROM check that sees rotation: closed halves must meet, and a flipped sign,
+  the wrong angle unit or the wrong size opens a gap (DKR, 2026-12-06).
+- **Tables loaded back to back: walk them exactly as the loader does.** Body Harvest's
+  `loadLevelData` skips 4 bytes after one table and aligns to 16 before the packed blocks; apply
+  the loader's own sanity checks (a first byte, a magic word) at each step, and confirm the walk
+  against the decomp's published counts. A token-stream parser ends where the game's does:
+  Body Harvest's condition reader stops only at a command-list marker, so a fixture without one
+  hangs, while the real data always has one (2026-12-06).
 - **Pointers into a segment loaded at run time** (SM64's behaviour scripts in segment 0x13): read
   where the game's segment table says the segment was loaded and match offsets within it against
   the map's segmented symbols, never fixed virtual addresses. When variants share one script
