@@ -90,6 +90,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.27**: \`runInSandbox(code, dir, budgetMs)\` from \`@gameslate/sdk/build\`, for tests: bundles
+  \`code\` and runs it in QuickJS as the core does, so a cost only the sandbox has (a string built
+  by \`+=\`) fails a test instead of a player's build.
 - **0.3.26**: `Bytes#toString` decodes 8 KiB per call and joins the pieces, since building the
   string a byte at a time was quadratic in QuickJS (a 1 MB string took 147 s). `isCoreInput(name)`
   and `REGISTRY_INPUT_NAME` name the inputs the core adds (the registry manifest, downloads), which

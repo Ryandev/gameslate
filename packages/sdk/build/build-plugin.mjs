@@ -8,6 +8,7 @@ import { checkSpreadLimit } from './spread-limit.mjs';
 import { renderLicences } from './third-party-licences.mjs';
 import { zipFolder } from './zip.mjs';
 
+export { runInSandbox } from './run-in-sandbox.mjs';
 export { zipEntries } from './zip.mjs';
 
 /*

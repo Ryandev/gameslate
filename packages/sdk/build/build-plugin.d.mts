@@ -29,3 +29,8 @@ export function zipEntries(
 /** The loader's limits on a plugin's WebAssembly, checked at build time too. */
 export const MAX_WASM_MODULES: number;
 export const MAX_WASM_BYTES: number;
+
+/** For tests: runs `code` (TypeScript importing relative to `dir`) in QuickJS as the core's
+ * sandbox does and returns what it leaves in `globalThis.result`; fails past `budgetMs`. A cost
+ * only the sandbox has (a long string built by `+=`) shows here and not in vitest. */
+export function runInSandbox(code: string, dir: string, budgetMs: number): Promise<unknown>;

@@ -852,8 +852,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Never build a long string with `+=` a piece at a time.** QuickJS copies the whole string on
   every `+=`, so it is quadratic where Node is linear: a 1 MB string a byte at a time took 147 s
   in the sandbox (the sdk's own `Bytes#toString` did this until 0.3.26). Push the pieces into an
-  array and `join('')`, and run a multi-MB input through the sandbox
-  (`@gameslate/sdk/host`'s `loadQuickJs`), not only vitest.
+  array and `join('')`, and run a multi-MB input through the sandbox with `runInSandbox(code,
+  dir, budgetMs)` from `@gameslate/sdk/build` (sdk 0.3.27), not only vitest.
 - **Follow every source the floor or water query asks.** DK64's floor query merges the map mesh,
   placed models and actor boxes; Conker's water height comes from water props, trigger-zone
   volumes and surface type 8 at once. Port the game's query, not one of its sources, and say in
