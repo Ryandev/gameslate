@@ -1572,5 +1572,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   stream and the pins' conditions. Then read the word across a TAS replay's snapshots: no bit
   should ever be set at or past the level's count (Greece's 23 missions never set bit 23), which
   shows the bits number the same things the pins do. Read the word only in modes where it's the
-  current level's (each level clears it before loading; the frontend keeps the last one's), so a
-  `hiddenWhen` reads unknown, and the pin shows, everywhere else (gameslate-n64, 2026-12-06).
+  current level's (each level clears it before loading; the frontend keeps the last one's). In
+  loading and cutscenes, hold the last word read in play, and drop it when the level changes or the
+  frontend shows. Otherwise a finished target comes back on every load screen. With nothing held,
+  a `hiddenWhen` reads unknown and the pin shows. Build an expected bitset in a test from a list
+  of bits, not from `toString(2)`: that string puts the highest bit first, and a README
+  misnumbered two bits this way (gameslate-n64, 2026-12-06).
