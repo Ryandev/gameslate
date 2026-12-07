@@ -1985,3 +1985,31 @@ the plugin repos) in the same change as the fix. The next game should not have t
   a pattern you didn't foresee shows up in the census instead of vanishing. A struct the decomp
   declares in a `.c` (`FoliageDropList`) still comes from the probe through `sourceTypes`, and an
   array's stride from `offsetof(Type, arr[1])` (gameslate-n64, 2026-12-07).
+- **A reward's spawn call: check its map against the floor, and whether it counts things or
+  events.** Banjo-Kazooie's tooth jiggy sits in `CC/ch/tooth.c` with Clanker's Cavern's code, but
+  its coordinates are inside Clanker, another map: only a ROM test standing every reward over a
+  drawn floor or water of its own map (and inside its drawing) caught it, so write that test
+  before trusting a giver's map from its file's folder. Then read what picks the spot: a reward
+  "in the last one" is pinned only when the game names which one. Bubblegloop Swamp's mud huts
+  number themselves by height (`(y - 600) / 430`; the code spawns the jiggy from any hut numbered
+  5 or more, so compare as it does, `>=`, not `===`) and its fifth Croctus by its node's
+  selector, so they pin; Mumbo's Mountain's huts count smashes, not huts, and the orange pads,
+  flower pots and Jinjos give it over whichever is done last, so those stay unpinned. A giver
+  looked up by actor id takes the one node of that id in its map: refuse none or two rather than
+  take the first, and refuse one outside the cube grid like a placed pin. A giver that spawns
+  from its own actor is pinned only if nothing moves it first: read its update for a position
+  write or a spline (`func_80343DEC`) before the spawn, and copy any height the spawn adds
+  (Juju's, Chimpy's); the grown Eyrie flies his spline first, so his jiggy stays unpinned.
+  **Code-literal positions are read from the ROM, not committed**: a position the giver's code
+  holds (a static array, or floats assigned in the function, which the compiler keeps in
+  `.rodata`; check the disassembly: a `lwc1` reads `.rodata`, a `lui`/`mtc1` pair builds the
+  value in the instruction itself, read as below) is game data like any other. Commit only the symbol or static that
+  locates it (`statics` in the addresses spec, with the instruction as evidence), unpack the
+  overlay as the game does (code and data streams back to back) and read it at extraction; a
+  record that also names its reward (the tooth's `jiggy_id`) is checked against it. The height a
+  giver adds is part of the position too: read it from its instruction (an `addiu` immediate, a
+  `lui` that builds an f32's high half, or a `.rodata` load), located by the function's symbol and
+  the instruction's distance into it, and check the opcode so a moved instruction fails loud.
+  Unit tests use made-up positions, heights and instructions, kept off the game's own values (a
+  ROM test checks the made-up mud hut heights against the real huts), and a ROM test stands each
+  reward over its map's floor (gameslate-n64, 2026-12-07).
