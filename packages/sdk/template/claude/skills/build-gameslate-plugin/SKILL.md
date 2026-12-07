@@ -1941,3 +1941,18 @@ the plugin repos) in the same change as the fix. The next game should not have t
   in the setup file at all (its coffin spawns it, so the coffin carries the pin). A thing whose
   state the save drops (a water level that drains, a timed pad) still gets a pin, with no state
   and a card that says why (gameslate-n64, 2026-12-07).
+- **Items a room's scripts place: read the bytecode, follow the record.** Paper Mario places its
+  badges, Star Pieces and items from EVT scripts in each room's overlay, not from a data table.
+  An EVT command is opcode, argc, args (big-endian words), and a call's first argument is the API
+  function's address from the symbol map, so scanning the overlay for `EVT_OP_CALL` with a known
+  function and a sane argc finds every `MakeItemEntity` and `MakeEntity` without walking scripts.
+  What an entity is comes from its blueprint's `entityType` byte, read from the ROM's entity
+  segment (the US symbol file has no blueprint addresses). Then read the API function, not the
+  macro, for what the flag argument means: `evt_get_variable_index` passes a plain number through
+  as the flag's index (a debug room uses 1), and `make_item_entity` checks the flag only in some
+  spawn modes, so a decoration-mode item has no record. An `Assign*Flag` names the flag of the
+  entity created just before it, so take only the very next command. Take a census against the
+  decomp's source text room for room before trusting the counts: it found Tubba's Mystical Key
+  chest, whose script gives the key with `AddKeyItem` where the common chest scripts start
+  `Set(LVarA, item)`, and showed the source's extra hits were its `dead/` copies and test map
+  (gameslate-n64, 2026-12-07).
