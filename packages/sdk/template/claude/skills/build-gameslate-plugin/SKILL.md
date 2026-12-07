@@ -1392,6 +1392,15 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `gMenuCurrentMode == MENU_MODE_DEMO` marks it, and the live run caught it reading `in_stage`.
   When the enum lives in a `.c` file the header probe can't reach, name the value in the source
   with that citation.
+  Reading as the title covers `locationId` and `difficulty` too: `locationId` is required, so
+  give the title a place id of its own (`title`, one that can't name a level), drop the demo's
+  skill, and give any chip with no `when` a `{ not: { at: 'title' } }` so it doesn't ask about
+  "the exit of title" (Doom, gameslate-idtech1, 2026-12-07).
+  Reading as the title covers `difficulty` and `variant` too: a quest id, clock or save type read
+  from a save context that isn't the player's file is the demo's, so leave both fields out there
+  (an absent one evaluates unknown), and make the views that take a day or phase from them (a
+  timeline, `describeState`) skip it rather than default to day 1 (SoH's quest id, 2S2H's clock,
+  2026-12-07).
 - **A map loads over several frames: find the game's "hold the screen" test.** Donkey Kong 64 sets
   the new map, then spends 30 or more frames loading behind a black screen with the player at a
   placeholder (700, 0, 70) and the game mode already back to play. Only the main loop's own test,
@@ -1511,6 +1520,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   a loop. Treat a broken link as a race: walk again once from the head, and throw only if the
   second walk breaks too. Test both with a memory whose link is broken on the first walk only,
   and on both.
+- **A walk cap is a broken list, not the list.** A circular list that hasn't come back to its
+  head by the cap (or links to null, or loops past the head) is unread: return unknown and log
+  why with `GameMemory.log`, never the items walked so far. Read the cap live from the count the
+  game allocates the nodes by (Perfect Dark's `player->equipmaxitems`, `invInit`, offset probed
+  with `offsetof`) rather than a literal, refuse a count the game can't set, walk a broken list
+  once more before giving up (the previous pitfall), and test a full list that closes on the
+  cap's last item beside one item longer (gameslate-perfectdark, 2026-12-07).
 - **Draw a map with the game's own spoiler rules.** Doom 64's automap draws a line flagged
   `ML_HIDEAUTOMAPTRIGGER` as the wall or step it is built as: colouring it by its special put
   the hidden secret exit on the map in purple. Before giving a line or pin a colour from what it
