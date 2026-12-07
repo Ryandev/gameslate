@@ -7,7 +7,7 @@ import {
     type AssetOutputWire,
     type ImagePurpose,
 } from '@gameslate/sdk';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 import { AssetWriter, meshProblem } from './writer.js';
 
@@ -498,5 +498,28 @@ describe('AssetWriter images by purpose and format', () => {
             expect(w.missingAtlases([meshOn('c')])).toEqual([]);
             expect(w.missingAtlases([meshOn('d')])).toEqual(['d']);
         });
+    });
+});
+
+/* Regression: manifest.json was rewritten in place on every run, so the daemon reading it during
+ * a run that changed nothing could cache a torn read until the next rebuild. */
+describe('AssetWriter index files', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('are written whole: to a temporary file, then renamed over the old one', () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game');
+        w.write([floorplan, location('maps/c.map01.svg')], []);
+        const written: string[] = [];
+        const write = fs.writeFileSync;
+        vi.spyOn(fs, 'writeFileSync').mockImplementation((file, ...rest) => {
+            written.push(String(file));
+            write(file, ...rest);
+        });
+        w.finish({ complete: true });
+        for (const name of ['manifest.json', 'assets-manifest.json'])
+            expect(written).not.toContain(path.join(dir, name));
+        expect(JSON.parse(read(dir, 'manifest.json')).locations).toHaveProperty('c.map01');
+        expect(fs.readdirSync(dir).filter(f => f.endsWith('.tmp'))).toEqual([]);
     });
 });

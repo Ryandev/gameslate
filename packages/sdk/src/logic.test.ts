@@ -66,7 +66,16 @@ describe('getObjectiveStatus by items', () => {
         ['not held', { ...held, inventory: [] }, 'incomplete'],
         ['inventory not read: unknown, not incomplete', unread, 'unknown'],
         ['not read, but its flags complete it', { ...unread, flags: { lit: true } }, 'complete'],
-        ['not read, in a shuffled run items never count', unread, 'incomplete', true],
+        /* where items may be shuffled they prove nothing either way */
+        ['not read, in a shuffled run items never count', unread, 'unknown', true],
+        ['held, in a shuffled run', held, 'unknown', true],
+        ['not held, in a shuffled run', { ...held, inventory: [] }, 'unknown', true],
+        [
+            'in a shuffled run, what the game reports',
+            { ...held, objectives: { light: 'incomplete' } },
+            'incomplete',
+            true,
+        ],
         [
             'not read, but the game says complete',
             { ...unread, objectives: { light: 'complete' } },
@@ -74,6 +83,14 @@ describe('getObjectiveStatus by items', () => {
         ],
     ])('%s', (_name, state, expected, shuffled = false) => {
         expect(getObjectiveStatus(obj, state, shuffled)).toBe(expected);
+    });
+
+    it('an objective nothing but the game decides is incomplete unless reported, shuffled or not', () => {
+        const talk = { id: 'talk', label: 'Talk' };
+        expect(getObjectiveStatus(talk, held, true)).toBe('incomplete');
+        expect(getObjectiveStatus({ ...talk, completedByItems: [] }, held, true)).toBe(
+            'incomplete',
+        );
     });
 });
 

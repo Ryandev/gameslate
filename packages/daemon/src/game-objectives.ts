@@ -32,7 +32,9 @@ function readLocalManifest(file: string): LocalManifest | string {
         return `unreadable (${e instanceof Error ? e.message : String(e)})`;
     }
     const parsed = LocalManifestSchema.safeParse(raw);
-    return parsed.success ? parsed.data : 'fails its schema';
+    if (parsed.success) return parsed.data;
+    const issues = parsed.error.issues.map(i => `${i.path.join('.') || '(root)'} ${i.message}`);
+    return `fails its schema: ${issues.join('; ')}`;
 }
 
 /**

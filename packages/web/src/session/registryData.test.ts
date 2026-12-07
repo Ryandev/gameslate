@@ -1,6 +1,12 @@
 import type { GameManifest } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadRegistryData, parseAssetsManifest, type LocalAssets } from './registryData.js';
+import {
+    loadRegistryData,
+    MAPS_UNLOADED,
+    MAPS_UNREADABLE,
+    parseAssetsManifest,
+    type LocalAssets,
+} from './registryData.js';
 
 describe('parseAssetsManifest', () => {
     it('reads the extracted asset names and turns the ETag into a cache-busting rev', () => {
@@ -82,13 +88,17 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
         },
         items: {},
     };
+    /* local: the extracted manifest (a string: the body as served), or how fetching it goes */
     const load = async (local: unknown) => {
         vi.stubGlobal('fetch', (url: string) => {
             if (url === '/registry/games/g/manifest.json')
                 return Promise.resolve(new Response(JSON.stringify(registry)));
-            if (url === '/local-assets/g/manifest.json' && local !== undefined)
-                return Promise.resolve(new Response(JSON.stringify(local)));
-            return Promise.resolve(new Response(null, { status: 404 }));
+            if (url !== '/local-assets/g/manifest.json' || local === undefined)
+                return Promise.resolve(new Response(null, { status: 404 }));
+            if (local instanceof Error) return Promise.reject(local);
+            if (local instanceof Response) return Promise.resolve(local);
+            const body = typeof local === 'string' ? local : JSON.stringify(local);
+            return Promise.resolve(new Response(body));
         });
         let manifest: GameManifest | null = null;
         let problem: string | null | undefined;
@@ -101,6 +111,23 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
         });
         return { manifest: manifest as GameManifest | null, problem };
     };
+
+    /* Regression: an extracted manifest that failed its schema, or a failed fetch of it, left the
+     * game silently mapless */
+    it.each<[string, unknown, string]>([
+        ['failing its schema', { schemaVersion: 2 }, MAPS_UNREADABLE],
+        ['not JSON', '{"schemaVersion": 1, "loc', MAPS_UNREADABLE],
+        ['a server error', new Response(null, { status: 500 }), MAPS_UNLOADED],
+        ['no answer', new TypeError('offline'), MAPS_UNLOADED],
+    ])(
+        'an extracted manifest %s: the registry, and the player hears why',
+        async (_n, local, said) => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            const { manifest, problem } = await load(local);
+            expect(Object.keys(manifest?.locations ?? {})).toEqual(['cave']);
+            expect(problem).toBe(said);
+        },
+    );
 
     it('nothing extracted: the registry, and no problem', async () => {
         const { manifest, problem } = await load(undefined);

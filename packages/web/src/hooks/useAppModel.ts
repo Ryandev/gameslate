@@ -182,7 +182,7 @@ function useChatAndNudge({
                       state: gameState,
                       manualDone: pins.manualDoneForGame,
                       pinRules,
-                      shuffled: variantShuffling(gameState, pack?.catalogue) === 'shuffled',
+                      shuffled: variantShuffling(gameState, pack?.catalogue) !== 'plain',
                       categoryShown,
                   })
                 : null,

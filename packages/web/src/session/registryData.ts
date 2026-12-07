@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { GameManifest, HintGraph, LocalMerge } from '@gameslate/sdk';
+import type { GameManifest, HintGraph, LocalManifest, LocalMerge } from '@gameslate/sdk';
 import {
     GameManifestSchema,
     HintGraphSchema,
@@ -81,6 +81,26 @@ export interface RegistrySink {
 
 const NO_CACHE: RequestInit = { cache: 'no-cache' };
 
+/** What the player hears of built maps that can't be read, or couldn't be fetched. */
+export const MAPS_UNREADABLE = "This game's built maps can't be read: rebuild them in the cog (⚙).";
+export const MAPS_UNLOADED =
+    "This game's built maps couldn't be loaded from the PC: they show once it answers.";
+
+/* The extracted locations, or none with what the player should hear: a 404 is nothing built yet,
+ * which is normal; any other failure, or a file that fails its schema, isn't silently mapless. */
+async function readLocalManifest(
+    lResp: Response | null,
+): Promise<{ local: LocalManifest } | { local: null; problem: string | null }> {
+    if (!lResp) return { local: null, problem: MAPS_UNLOADED };
+    if (!lResp.ok)
+        return { local: null, problem: lResp.status === HTTP_NOT_FOUND ? null : MAPS_UNLOADED };
+    const raw: unknown = await lResp.json().catch(() => undefined);
+    const parsed = LocalManifestSchema.safeParse(raw);
+    if (parsed.success) return { local: parsed.data };
+    console.error('local-assets manifest.json is invalid', parsed.error);
+    return { local: null, problem: MAPS_UNREADABLE };
+}
+
 async function applyManifest(
     mResp: Response,
     lResp: Response | null,
@@ -89,16 +109,14 @@ async function applyManifest(
 ) {
     const parsedM = GameManifestSchema.safeParse(await mResp.json());
     if (sink.isCancelled() || !parsedM.success) return;
-    const parsedL = lResp?.ok ? LocalManifestSchema.safeParse(await lResp.json()) : null;
-    /* a broken extraction must be visible, not silently mapless */
-    if (parsedL && !parsedL.success)
-        console.error('local-assets manifest.json is invalid', parsedL.error);
-    if (!parsedL?.success) {
+    const read = await readLocalManifest(lResp);
+    if (sink.isCancelled()) return;
+    if (!read.local) {
         sink.setManifest(parsedM.data);
-        sink.setMapsProblem(null);
+        sink.setMapsProblem(read.problem);
         return;
     }
-    const merged = mergeLocalAssets(parsedM.data, parsedL.data, localBase);
+    const merged = mergeLocalAssets(parsedM.data, read.local, localBase);
     if (merged.conflicts.length > 0)
         console.error('local-assets manifest.json disagrees with itself', merged.conflicts);
     sink.setManifest(merged.manifest);

@@ -6,7 +6,7 @@ import { ObjectiveRow } from './MissionsPanel.js';
 
 const lamp: ObjectiveMeta = { id: 'light', label: 'Light the cave', completedByItems: ['lamp'] };
 
-function renderRow(gameState: GameState) {
+function renderRow(gameState: GameState, shuffled = false) {
     return render(
         <ObjectiveRow
             obj={lamp}
@@ -14,7 +14,7 @@ function renderRow(gameState: GameState) {
             locationTitle="Cave"
             canPinBase
             isPinned={false}
-            shuffled={false}
+            shuffled={shuffled}
             sendSpotlight={() => undefined}
             askCompanion={() => Promise.resolve()}
         />,
@@ -36,5 +36,21 @@ describe('ObjectiveRow', () => {
         expect(r.text()).toContain('Not tracked');
         expect(r.text()).not.toContain('On Map');
         expect(r.text()).not.toContain('Active');
+    });
+
+    /* Regression: in a shuffled run (or one not known to be plain) an objective its item decides
+     * showed Active with a pin to chase, though holding or lacking the item proves nothing */
+    it.each([
+        ['not held', state({ inventory: [] })],
+        ['held', state({ inventory: ['lamp'] })],
+    ])('says Not tracked where items may be shuffled, the item %s', (_name, gameState) => {
+        const r = renderRow(gameState, true);
+        expect(r.text()).toContain('Not tracked');
+        expect(r.text()).not.toContain('On Map');
+    });
+
+    it('shows what the game reports where items may be shuffled', () => {
+        const r = renderRow(state({ inventory: [], objectives: { light: 'complete' } }), true);
+        expect(r.text()).toContain('Done');
     });
 });

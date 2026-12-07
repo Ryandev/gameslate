@@ -70,8 +70,9 @@ export interface CommittedProgress {
     inventory: Set<string> | undefined;
     /** each objective's last known status (an unknown one keeps its last known, or none) */
     objectives: Record<string, ObjectiveStatus>;
-    /** `<id>:complete` / `<id>:failed` for every objective seen so this session (announced, or
-     * so at the baseline): an item lost and found again doesn't announce it twice */
+    /** `<id>:complete` / `<id>:failed` for every objective its items or flags decide seen so
+     * this session (announced, or so at the baseline): an item lost and found again doesn't
+     * announce it twice */
     finished: Set<string>;
 }
 
@@ -138,10 +139,12 @@ export function committedProgressOf(
     previous: CommittedProgress | undefined,
     rules: ObjectiveRules,
 ): CommittedProgress {
-    const objectives = { ...previous?.objectives, ...knownObjectives(state, rules) };
+    const known = knownObjectives(state, rules);
+    const objectives = { ...previous?.objectives, ...known };
     const finished = new Set(previous?.finished);
-    for (const [id, status] of Object.entries(objectives))
-        if (status === 'complete' || status === 'failed') finished.add(`${id}:${status}`);
+    for (const [id, status] of Object.entries(known))
+        if (isDerived(id, state) && (status === 'complete' || status === 'failed'))
+            finished.add(`${id}:${status}`);
     return {
         inventory: state.inventory ? new Set(state.inventory) : previous?.inventory,
         objectives,
@@ -165,9 +168,14 @@ function emitItemsGained(
     }
 }
 
-/* An objective now complete or failed that wasn't before, and hasn't been this session. One the
- * state doesn't report, first known now (its items read again), is a baseline, as an inventory
- * read again is: not news. */
+/* An objective the game doesn't report itself: its items or flags decide it. The game's own ids
+ * may be reused (Perfect Dark's are positions, obj_0 in every mission), so only these are
+ * remembered across the session. */
+const isDerived = (id: string, state: GameState) => !(id in state.objectives);
+
+/* An objective now complete or failed that wasn't before. One its items decide is announced once
+ * a session (an item lost and found again isn't news), and first known now (its items read
+ * again) it is a baseline, as an inventory read again is. */
 function finishedObjectives(
     committed: CommittedProgress,
     state: GameState,
@@ -179,10 +187,14 @@ function finishedObjectives(
         if (before === status) continue;
         committed.objectives[objKey] = status;
         if (status !== 'complete' && status !== 'failed') continue;
+        if (!isDerived(objKey, state)) {
+            out.push([objKey, status]);
+            continue;
+        }
         const key = `${objKey}:${status}`;
         if (committed.finished.has(key)) continue;
         committed.finished.add(key);
-        if (before !== undefined || objKey in state.objectives) out.push([objKey, status]);
+        if (before !== undefined) out.push([objKey, status]);
     }
     return out;
 }

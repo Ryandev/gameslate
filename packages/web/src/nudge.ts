@@ -45,7 +45,7 @@ export function findPinOnMap(
  */
 export interface PinProgress {
     state: GameState;
-    /** item locations randomised (`variantShuffling` is `shuffled`) */
+    /** item locations may be randomised (`variantShuffling` isn't `plain`) */
     shuffled: boolean;
     manualDone: Set<string>;
     pinRules: readonly PinRule[];

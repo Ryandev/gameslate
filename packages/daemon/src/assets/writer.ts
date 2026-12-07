@@ -121,6 +121,14 @@ function removeStale(dir: string, current: ReadonlySet<string>): void {
     }
 }
 
+/* The index files are read while a run writes them (the daemon's objectives, a screen loading
+ * maps): a reader sees the old file or the new one, never half of one. */
+function writeFileAtomic(file: string, text: string): void {
+    const temp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(temp, text);
+    fs.renameSync(temp, file);
+}
+
 function readJson(file: string): unknown {
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
 }
@@ -303,7 +311,7 @@ export class AssetWriter {
             schemaVersion: 1,
             locations: Object.fromEntries(locations),
         });
-        fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+        writeFileAtomic(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
         if (complete) {
             removeStale(path.join(this.outDir, 'notes'), this.notes);
             removeStale(path.join(this.outDir, 'labels'), this.labels);
@@ -321,7 +329,7 @@ export class AssetWriter {
         );
         /* with no images anywhere, no extension: the web app's default stands */
         const assets = { ...lists, ...(this.imageFormat ? { imageExt: this.imageFormat } : {}) };
-        fs.writeFileSync(
+        writeFileAtomic(
             path.join(this.outDir, ASSETS_MANIFEST),
             `${JSON.stringify(assets, null, 2)}\n`,
         );

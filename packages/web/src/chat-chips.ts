@@ -68,7 +68,8 @@ interface Scene {
     locName: string;
     /** Pins on this map that aren't calibration, enemies, done or in a hidden category. */
     uncollected: MapLandmark[];
-    /** item locations randomised: holding an item doesn't complete an objective */
+    /** item locations may be randomised (`variantShuffling` isn't plain): holding an item
+     * doesn't complete an objective */
     shuffled: boolean;
     catalogue: Catalogue | undefined;
 }
@@ -259,7 +260,7 @@ export function buildContextualChatPrompts(p: ChipParams): ContextualPromptChip[
         manifest,
         locName,
         catalogue,
-        shuffled: variantShuffling(state, catalogue) === 'shuffled',
+        shuffled: variantShuffling(state, catalogue) !== 'plain',
     };
     const scene: Scene = { ...base, uncollected: uncollectedPins(base, p) };
     const list = new ChipList();

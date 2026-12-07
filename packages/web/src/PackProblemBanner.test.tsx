@@ -29,7 +29,7 @@ describe('PackProblemBanner', () => {
         const r = render(
             <PackProblemBanner
                 load={{ pack: undefined, error: 'pack g: HTTP 500' }}
-                mapsProblem="stale"
+                mapsProblem={null}
             />,
         );
         expect(status(r)).toBe("This game's data couldn't be loaded: pack g: HTTP 500");
@@ -52,6 +52,23 @@ describe('PackProblemBanner', () => {
             <PackProblemBanner load={{ pack: pack(), error: null }} mapsProblem={problem} />,
         );
         expect(status(r)).toBe(problem);
+    });
+
+    /* Regression: the maps' problem was hidden while the labels had one */
+    it('shows each problem there is', () => {
+        const labels = 'Labels built for another version of this pack: … rebuilt.';
+        const maps = "This game's maps were built by an older plugin: rebuild them.";
+        const r = render(
+            <PackProblemBanner
+                load={{ pack: pack({ missionLabelsProblem: labels }), error: null }}
+                mapsProblem={maps}
+            />,
+        );
+        expect(status(r)).toBe(labels + maps);
+        const failed = render(
+            <PackProblemBanner load={{ pack: undefined, error: 'HTTP 500' }} mapsProblem={maps} />,
+        );
+        expect(status(failed)).toBe(`This game's data couldn't be loaded: HTTP 500${maps}`);
     });
 
     it.each([

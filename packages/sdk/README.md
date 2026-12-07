@@ -109,12 +109,17 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   declares, the registry's `completedByItems` / `completedByFlags` replace the local ones (an
   empty list is no rule), reported as `staleObjectives` (maps built by an older plugin); local-only
   objectives that disagree leave the registry alone, as `conflicts`. `mergeLocalManifest` returns
-  its manifest. `objectiveStatuses` / `objectiveStatusUnder` read item- and flag-decided
-  objectives only in a plain run: shuffled, or not known to be plain, they are what the game
-  reports, else unknown. The registry check refuses a `hints.json` gated on an objective its
+  its manifest. Item- and flag-decided objectives read their rule only in a plain run:
+  `getObjectiveStatus(obj, state, shuffled)` with `shuffled` meaning items may be shuffled
+  (`variantShuffling` isn't `plain`; `objectiveStatusUnder` takes it) gives what the game reports,
+  else unknown (it was incomplete). The registry check refuses a `hints.json` gated on an objective its
   `manifest.json` doesn't declare, and `inspectPluginRegistry` returns the checked manifests.
-  **A plugin that declares `counterRow` needs a core built on
-  sdk >= 0.3.36:** an older core's catalogue schema refuses the field.
+  A `{ byte: { set, index, eq } }` condition tests a whole flag-set byte for equality (one node
+  where a fingerprint took up to nine bit nodes); it reads unknown when the set isn't streamed or
+  the index is past its end. A pin category's `icon` is one of `PIN_GLYPHS` (`PinGlyphSchema`),
+  the glyphs the web draws, so a pack naming one it can't draw fails its contract; a new glyph
+  is a core release first. **A plugin that declares `counterRow`, a `byte` condition or a new
+  glyph needs a core built on sdk >= 0.3.36:** an older core's catalogue schema refuses them.
 - **0.3.35**: `GameState.inventory` is optional: leave it out when the list isn't read (a menu,
   a load), and `{ has }` reads unknown, a slot grid shows its slots "Not tracked" rather than
   missing, and a patch removes it by name. An empty array still means "holds nothing". Chip text

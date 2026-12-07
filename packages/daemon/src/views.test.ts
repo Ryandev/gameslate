@@ -36,6 +36,27 @@ function eventsFor(
 }
 
 describe('emitDiscreteEvents', () => {
+    /* Regression: the session remembered every finished id, and Perfect Dark names objectives by
+     * position (obj_0 in every mission), so after the first mission none was announced again. */
+    it("announces an id the game reports each time it finishes, whatever an earlier location's did", () => {
+        const done = { ...base, objectives: { obj_0: 'complete' as const } };
+        const mission1 = committedProgressOf(done, undefined, STATE_ONLY);
+        const mission2State = {
+            ...base,
+            locationId: 'mission_2',
+            objectives: { obj_0: 'incomplete' as const },
+        };
+        const mission2 = committedProgressOf(mission2State, mission1, STATE_ONLY);
+        const events: SessionEvent[] = [];
+        const state = { ...mission2State, objectives: { obj_0: 'complete' as const } };
+        emitDiscreteEvents(mission2, { gameId: 'g', state, now: 1, rules: STATE_ONLY }, e =>
+            events.push(e),
+        );
+        expect(events.map(({ kind, key }) => ({ kind, key }))).toEqual([
+            { kind: 'objective_completed', key: 'obj_0' },
+        ]);
+    });
+
     it.each<[string, Partial<GameState>, Pick<SessionEvent, 'kind' | 'key'>[]]>([
         ['nothing new', {}, []],
         ['an item gained', { inventory: ['sword', 'bow'] }, [{ kind: 'item_gained', key: 'bow' }]],

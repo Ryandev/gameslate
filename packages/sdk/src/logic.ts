@@ -308,6 +308,9 @@ function itemsComplete(obj: ObjectiveMeta, state: GameState): ConditionResult | 
     return obj.completedByItems.every(id => held.includes(id)) ? 'met' : 'unmet';
 }
 
+const hasCompletionRule = (obj: ObjectiveMeta) =>
+    !!obj.completedByItems?.length || !!obj.completedByFlags?.length;
+
 const flagsComplete = (obj: ObjectiveMeta, state: GameState) =>
     obj.completedByFlags !== undefined &&
     obj.completedByFlags.length > 0 &&
@@ -315,18 +318,20 @@ const flagsComplete = (obj: ObjectiveMeta, state: GameState) =>
 
 /**
  * Evaluates effective completion status for a stage goal, honoring direct `state.objectives[obj.id]`
- * as well as live inventory/flag completion rules (`completedByItems` / `completedByFlags`) in non-randomizer runs.
+ * as well as live inventory/flag completion rules (`completedByItems` / `completedByFlags`) in a
+ * plain run. Where items may be shuffled, those rules prove nothing either way: an objective they
+ * decide is what the game reports, else unknown (`objectiveStatusUnder` takes `variantShuffling`).
  */
 export function getObjectiveStatus(
     obj: ObjectiveMeta,
     state: GameState | null | undefined,
-    /** item locations randomised (`variantShuffling` is `shuffled`): holding an item proves nothing */
+    /** item locations may be randomised (`variantShuffling` isn't `plain`) */
     shuffled: boolean,
 ): ObjectiveView {
     if (!state) return 'incomplete';
     const direct = state.objectives[obj.id];
     if (direct === 'complete' || direct === 'failed') return direct;
-    if (shuffled) return direct ?? 'incomplete';
+    if (shuffled) return direct ?? (hasCompletionRule(obj) ? 'unknown' : 'incomplete');
     const byItems = itemsComplete(obj, state);
     if (byItems === 'met' || flagsComplete(obj, state)) return 'complete';
     return byItems === 'unknown' ? 'unknown' : (direct ?? 'incomplete');

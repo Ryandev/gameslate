@@ -158,9 +158,7 @@ export function ObjectiveRow(props: ObjectiveRowProps) {
 
 function AreaObjectives(props: MissionsPanelProps) {
     const { pack, gameState, locationTitle, activeObjectives, spotlight, activeTrail } = props;
-    const shuffled = gameState
-        ? variantShuffling(gameState, pack?.catalogue) === 'shuffled'
-        : false;
+    const shuffled = gameState ? variantShuffling(gameState, pack?.catalogue) !== 'plain' : false;
     const doneCount = activeObjectives.filter(
         o => getObjectiveStatus(o, gameState, shuffled) === 'complete',
     ).length;

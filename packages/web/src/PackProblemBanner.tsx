@@ -12,13 +12,16 @@ export function PackProblemBanner({
     load: PackLoad;
     mapsProblem: string | null;
 }) {
-    const problem = load.error
+    const packProblem = load.error
         ? `This game's data couldn't be loaded: ${load.error}`
-        : (load.pack?.missionLabelsProblem ?? mapsProblem);
-    if (!problem) return null;
+        : (load.pack?.missionLabelsProblem ?? null);
+    const problems = [packProblem, mapsProblem].flatMap(p => (p ? [p] : []));
+    if (problems.length === 0) return null;
     return (
         <div className="unsupported-game" role="status">
-            {problem}
+            {problems.map(p => (
+                <div key={p}>{p}</div>
+            ))}
         </div>
     );
 }

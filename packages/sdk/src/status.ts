@@ -241,19 +241,14 @@ export function variantShuffling(
 
 export type VariantShuffling = 'shuffled' | 'plain' | 'unknown';
 
-/**
- * An objective's status as far as the state says. One its items or flags decide reads them only
- * in a plain run: shuffled, or not known to be plain, held items prove nothing either way, so it
- * is what the game itself reports, or unknown.
- */
+/** An objective's status as far as the state says, for the run's `variantShuffling`: its items
+ * and flags decide it only in a plain run (`getObjectiveStatus`). */
 export function objectiveStatusUnder(
     objective: ObjectiveMeta,
-    state: GameState,
+    state: GameState | null | undefined,
     shuffling: VariantShuffling,
 ): ObjectiveView {
-    const ruled = !!objective.completedByItems?.length || !!objective.completedByFlags?.length;
-    if (!ruled || shuffling === 'plain') return getObjectiveStatus(objective, state, false);
-    return state.objectives[objective.id] ?? 'unknown';
+    return getObjectiveStatus(objective, state, shuffling !== 'plain');
 }
 
 /** The game's objectives as far as the state says: those it reports, and those the manifest's

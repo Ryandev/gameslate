@@ -88,7 +88,11 @@ describe('loadGameObjectives', () => {
      * parse threw out of the sample and stopped the game's stream, on every sample. */
     it.each([
         ['half written', '{"schemaVersion": 1, "locat', /manifest\.json unreadable/],
-        ['failing its schema', { schemaVersion: 2 }, /manifest\.json fails its schema/],
+        [
+            'failing its schema',
+            { schemaVersion: 2 },
+            /manifest\.json fails its schema: schemaVersion Invalid literal value, expected 1; locations Required/,
+        ],
     ])('reports an extracted manifest %s, and reads the registry', (_name, local, line) => {
         const { objectives, lines } = load(local);
         expect(objectives.get('light')?.label).toBe('Light it');
