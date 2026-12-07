@@ -1744,6 +1744,37 @@ the plugin repos) in the same change as the fix. The next game should not have t
   stages' scripted explosions, as Hand Grenades. Offsets the probe gives for a struct that
   `inherits` another are short by the parent's size (clang drops the member): add it, and check
   the result in the compiled code (gameslate-n64, 2026-12-06).
+- **Tie a spawned thing to a save bit by tracing the scripts that spawn it.** Conker's cash
+  records are all `removed` at load: a task's script brings each out (`start`, by unique id), and
+  a done task never runs again, so "the task's bit is set" is "this wad is taken for good". An
+  abstract interpreter over the task scripts (values a number or unknown, both ways of an unknown
+  branch, a visit cap per instruction) finds which task names which record, without running
+  the game. Answer the queries the scripts branch on where you know the answer: a level query
+  answered "unknown" tied the bees' task to cash in three levels it never runs in; answered with
+  the level, it tied it to none. Check the table against the ROM in a gated test, commit only the
+  ids (gameslate-n64, 2026-12-06).
+- **A done bit proves a pickup only where the task pays and sets its own bit.** Conker's barn and
+  lava-race tasks bring cash out but pay nothing, so their bits can be set with the wad still lying
+  there: require the score command and the set-done in the task's running entries before reading
+  the bit as "taken" (review, 2026-12-06). In the interpreter itself:
+  - model the stack exactly as the VM does: Conker's interpreter never pops a builtin's pushes
+    (`ret` resets sp), so a tracer that left them pushed drifted sp each loop and never merged
+    (out of memory);
+  - put the return pcs in the merge key, or two call sites of one function join and lose where
+    to return;
+  - report each entry a path of which was cut (a step cap, an unknown jump), and let the readers
+    refuse a cut entry rather than read a partial run as the whole.
+- **A done task's DONE entry runs at every level load, on a fresh state.** Conker's
+  `script_getTask` loads a done task without START, and `script_runTasks` runs only its DONE entry,
+  on a zeroed BSS. So what DONE turns on (water, doors) is the level's lasting state once the task
+  is done, and it's the DONE run on a zeroed BSS, not the one that follows RUN, that tells you.
+  Trust only what DONE does on every path (no branch on an unknown value before it), and draw the
+  thing where that entry puts it (gameslate-n64, 2026-12-06).
+- **A `pgrep -f` wait loop matches itself.** `until ! pgrep -f mutate.py; do sleep 3; done` has
+  "mutate.py" in its own command line, so it never ends, and a watchdog gated on the same pgrep
+  ("kill any vitest older than 60 s while mutate.py runs") went on killing every agent's
+  `yarn check` for 17 hours. Wait on the PID you started (`wait $pid`, or `kill -0 $pid` in the
+  loop), and stop a watchdog when its job ends (gameslate-n64, 2026-12-06).
 - **Placed objects may sit in a slot the game can name.** SSSV spawns a level's n-th placed
   object into `objects[MAX_OBJECTS - n]` of a pool reset at load (the game's own lookup relies on
   it), so "is placement n still out" is one slot read, with no record of its own. Check the slot
