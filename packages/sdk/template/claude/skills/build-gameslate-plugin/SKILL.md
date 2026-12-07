@@ -1956,3 +1956,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   chest, whose script gives the key with `AddKeyItem` where the common chest scripts start
   `Set(LVarA, item)`, and showed the source's extra hits were its `dead/` copies and test map
   (gameslate-n64, 2026-12-07).
+- **A stage's own objectives are the location's, and each of several targets takes its own record
+  where the game keeps one.** GoldenEye's watch objectives aren't catalogue missions: the
+  extractor lists them as the stage location's `objectives` (the Missions panel's area objectives,
+  text read from the player's ROM), and the reader keys `state.objectives` by an id that holds
+  across difficulties (stage and slot, not the watch's letter, which shifts with the difficulty).
+  Pins read only conditions, so the reader also streams a flag set from the same status, and a
+  pin that is all its objective waits on takes that flag's condition, one object per objective
+  (memoised, tested with `toBe`), with `requiresObjective` naming the row. Count what it waits on
+  by the objective's criteria, not by the pins drawn: an exit, a pad that doesn't resolve or a
+  script flag draws no pin but still holds the objective open after the drawn target is done.
+  Otherwise read the game's status routine criterion by criterion: GoldenEye keeps a record per
+  target for its destroy (the tagged object's prop and destroyed state), photo, room and deposit
+  criteria, so those pins take their own; a collect (Bond's inventory) or a script's stage flag
+  keeps none, so those pins take the objective's and say so in their `context`. Test that the flag
+  and the status agree for every status, and census the pins against the ROM (gameslate-n64,
+  2026-12-07).
