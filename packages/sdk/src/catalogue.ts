@@ -362,6 +362,18 @@ function pinRuleSites(cat: Catalogue): Site[] {
     ]);
 }
 
+function slotSites(cat: Catalogue): Site[] {
+    return cat.inventoryLayouts.flatMap((layout): Site[] =>
+        layout.kind === 'slotGrid'
+            ? layout.slots.flatMap((slot): Site[] =>
+                  typeof slot === 'string'
+                      ? []
+                      : [[`layout ${layout.id} slot ${slot.id}.when`, slot.when]],
+              )
+            : [],
+    );
+}
+
 /** Every place a condition appears, labelled for error messages. */
 function conditionSites(cat: Catalogue): Site[] {
     const sites: Site[] = [...missionSites(cat), ...pinRuleSites(cat)];
@@ -379,14 +391,7 @@ function conditionSites(cat: Catalogue): Site[] {
     for (const cell of cat.counterRow ?? []) {
         if (cell.kind === 'held') sites.push([`counter row ${cell.id}`, cell.held]);
     }
-    for (const layout of cat.inventoryLayouts) {
-        if (layout.kind !== 'slotGrid') continue;
-        for (const slot of layout.slots) {
-            if (typeof slot !== 'string')
-                sites.push([`layout ${layout.id} slot ${slot.id}.when`, slot.when]);
-        }
-    }
-    return sites;
+    return [...sites, ...slotSites(cat)];
 }
 
 function checkConditionReferences(where: string, cond: Condition, known: KnownIds): string[] {
