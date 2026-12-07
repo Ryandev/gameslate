@@ -27,9 +27,9 @@ import { diffGameState } from './state-diff.js';
 import {
     broadcastChangedViews,
     committedProgressOf,
+    confirmedSample,
     discreteSignature,
     emitDiscreteEvents,
-    holdDiscrete,
     noProgress,
     type CommittedProgress,
     type ViewsSchedule,
@@ -297,16 +297,15 @@ export class GameSlateDaemon {
             this.pendingDiscreteCount = 1;
         }
 
+        const sample = confirmedSample(prev, nextState, this.pendingDiscreteCount >= 2);
         if (isNewGame || isNewLocation) {
             this.enterLocation(
                 { gameId, stateSchemaVersion, capabilities, isNewGame, now },
-                nextState,
+                sample,
             );
             return;
         }
-        const discreteState =
-            this.pendingDiscreteCount < 2 ? holdDiscrete(prev, nextState) : nextState;
-        const stabilizedState = holdActorGap(prev, discreteState, this.actorGap);
+        const stabilizedState = holdActorGap(prev, sample, this.actorGap);
         const rules = this.objectiveRules.of(gameId, stabilizedState);
         emitDiscreteEvents(this.committed, { gameId, state: stabilizedState, now, rules }, event =>
             this.emitSessionEvent(event),

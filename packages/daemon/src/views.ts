@@ -98,8 +98,19 @@ export function discreteSignature(state: GameState): string {
     });
 }
 
-/** `next` with the discrete progress `prev` had, while `next`'s isn't confirmed yet. */
-export function holdDiscrete(prev: GameState, next: GameState): GameState {
+/**
+ * `next` as far as it is confirmed (`confirmed`: two samples agree), else held at `prev`. On
+ * entering a location its progress is the location's own, but its variant is the run's and seeds
+ * the location's baseline, so only the variant is held: a torn one there would decide objectives
+ * by items silently (or hide them) for the session. The first sample of a game has nothing to hold.
+ */
+export function confirmedSample(
+    prev: GameState | null,
+    next: GameState,
+    confirmed: boolean,
+): GameState {
+    if (!prev || confirmed) return next;
+    if (prev.locationId !== next.locationId) return { ...next, variant: prev.variant };
     return {
         ...next,
         variant: prev.variant,

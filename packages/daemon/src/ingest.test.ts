@@ -183,6 +183,28 @@ describe('ingestGameState objective events', () => {
         expect(events(frames)).toEqual([]);
     });
 
+    /* Regression: entering a location took its baseline from the raw sample, so one torn there
+     * (read as a plain run) recorded the emerald held as complete, and its real completion later
+     * went unannounced. */
+    it('a torn variant on entering a location fakes no baseline', () => {
+        const { daemon, frames } = daemonWithFrames();
+        daemon.setRegistry(new Map(), new Map([['g', manifest]]));
+        const rando: GameState = { ...base, variant: 'rando', inventory: ['kokiri_emerald'] };
+        const { variant: _torn, ...torn } = { ...rando, locationId: 'termina' };
+        const entered = { ...rando, locationId: 'termina' };
+        const completed: GameState = { ...entered, objectives: { emerald: 'complete' } };
+        daemon.ingestGameState('g', 2, ['location'], rando);
+        daemon.ingestGameState('g', 2, ['location'], rando);
+        daemon.ingestGameState('g', 2, ['location'], torn);
+        daemon.ingestGameState('g', 2, ['location'], entered);
+        daemon.ingestGameState('g', 2, ['location'], entered);
+        expect(events(frames)).toEqual([]);
+        daemon.ingestGameState('g', 2, ['location'], completed);
+        daemon.ingestGameState('g', 2, ['location'], completed);
+        daemon.ingestGameState('g', 2, ['location'], completed);
+        expect(events(frames)).toEqual(['objective_completed']);
+    });
+
     it("gaining an objective's item announces it", () => {
         const { daemon, frames } = daemonWithFrames();
         daemon.setRegistry(new Map(), new Map([['g', manifest]]));
