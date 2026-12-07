@@ -39,6 +39,10 @@ had no network pad, so its presses went nowhere). Instead:
    screenshots, followed blind, checked from the snapshots afterwards, and adjusted between runs.
    Keep the save out of the repo; the recipe holds the menu path only
    (`docs/emulator-driving.md`, "Starting from a save"; SM64's file select, 2026-12-07).
+   When a press seems dropped: a screen may take two (Castlevania LoD's Expansion Pak screen), a
+   menu may read only the stick (`Stick Down`: Bomberman Hero's file screen), and a shared pak
+   the game calls abnormal may only need its ID block's check words rewritten (the doc has the
+   sum). Trace the game's state id per snapshot to see which press moved it on.
 2. **Attract demos on the PC:** launch the game with `gs-game`, send no input, and sample the
    daemon's state and position while the demos play. SM64's demos alone covered seven courses.
    Packs report a demo as `menu` or `cutscene` with no position, so read the same addresses

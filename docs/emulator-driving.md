@@ -480,6 +480,23 @@ and B to D new by frame 840.
 5. **Adjust** the wait before the first press that didn't land, and run again. When it lands,
    note the date and BizHawk version in the file's header.
 
+What the first recipes ran into (2026-12-07), worth trying before anything else:
+
+- **A screen may take two presses.** Castlevania: Legacy of Darkness's Expansion Pak screen
+  finishes its text box on the first press and moves on with the second: a single Start did nothing,
+  A then Start went through. When a press seems dropped with no fade on screen, add a second.
+- **A menu may read only the stick.** Bomberman Hero's file screen ignored `DPad D` twice and
+  moved with `Stick Down`. Try the stick when the D-pad does nothing.
+- **Trace the game's own state across a run.** A state id or menu byte per snapshot (Castlevania's
+  state manager) shows which press moved the game on, frame by frame, and settles timing faster
+  than reading screenshots one by one.
+- **A shared Controller Pak can carry a bad ID block.** The console checks each ID block (32
+  bytes at 0x20, 0x60, 0x80 and 0xC0 of the pak): the u16 at +28 is the sum of the first 14
+  big-endian u16s, and the u16 at +30 is 0xFFF2 minus it. A GameFAQs Castlevania save had 0xFEFD
+  where 0xFEF1 belonged, and the game showed its "Controller Pak abnormality" menu. Rewriting the
+  two check words in a scratch copy (nothing else) let the save load. A truncated DexDrive file is
+  fine as long as the note's pages, followed through the page table at 0x100, all lie inside it.
+
 ## Finding an address from snapshots
 
 `gameslate drive find` ranks the RAM addresses that move in step with an event across a
