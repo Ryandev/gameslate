@@ -26,11 +26,9 @@ import { holdActorGap, type ActorField } from './actor-gap.js';
 import { diffGameState } from './state-diff.js';
 import {
     broadcastChangedViews,
-    committedProgressOf,
-    confirmedSample,
-    discreteSignature,
     emitDiscreteEvents,
     noProgress,
+    SampleGate,
     type CommittedProgress,
     type ViewsSchedule,
     type ViewsTarget,
@@ -67,9 +65,7 @@ export class GameSlateDaemon {
     private readonly llm: LlmProxy;
     private readonly live = newLiveSession();
 
-    // Discrete transition debounce state (H4: require 2 consecutive identical samples)
-    private pendingDiscreteKey = '';
-    private pendingDiscreteCount = 0;
+    private readonly gate = new SampleGate();
     /* Actor lists absent for one sample, shown from the sample before (actor-gap.ts) */
     private readonly actorGap = new Set<ActorField>();
     private committed: CommittedProgress = noProgress();
@@ -289,15 +285,7 @@ export class GameSlateDaemon {
         const isNewGame = prev === null;
         const isNewLocation = !isNewGame && prev.locationId !== nextState.locationId;
 
-        const discreteSig = discreteSignature(nextState);
-        if (discreteSig === this.pendingDiscreteKey) {
-            this.pendingDiscreteCount++;
-        } else {
-            this.pendingDiscreteKey = discreteSig;
-            this.pendingDiscreteCount = 1;
-        }
-
-        const sample = confirmedSample(prev, nextState, this.pendingDiscreteCount >= 2);
+        const sample = this.gate.admit(prev, nextState);
         if (isNewGame || isNewLocation) {
             this.enterLocation(
                 { gameId, stateSchemaVersion, capabilities, isNewGame, now },
@@ -307,6 +295,7 @@ export class GameSlateDaemon {
         }
         const stabilizedState = holdActorGap(prev, sample, this.actorGap);
         const rules = this.objectiveRules.of(gameId, stabilizedState);
+        this.committed = this.gate.settle(this.committed, stabilizedState, rules);
         emitDiscreteEvents(this.committed, { gameId, state: stabilizedState, now, rules }, event =>
             this.emitSessionEvent(event),
         );
@@ -374,7 +363,7 @@ export class GameSlateDaemon {
         live.unsupportedBuild = null;
         this.store.recordSession(gameId, stabilizedState, true);
 
-        this.committed = committedProgressOf(
+        this.committed = this.gate.enter(
             stabilizedState,
             isNewGame ? undefined : this.committed,
             this.objectiveRules.of(gameId, stabilizedState),

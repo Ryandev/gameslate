@@ -205,6 +205,30 @@ describe('ingestGameState objective events', () => {
         expect(events(frames)).toEqual(['objective_completed']);
     });
 
+    /* Regression: a rando save loaded at a new location kept the variant before it (none) for its
+     * entry, and the baseline taken then, under a plain run's rules, recorded the emerald held as
+     * complete; the variant confirmed a sample later didn't undo it. */
+    it('a real variant change on entering a location rebuilds the baseline', () => {
+        const { daemon, frames } = daemonWithFrames();
+        daemon.setRegistry(new Map(), new Map([['g', manifest]]));
+        const loaded: GameState = {
+            ...base,
+            locationId: 'termina',
+            variant: 'rando',
+            inventory: ['kokiri_emerald'],
+        };
+        const completed: GameState = { ...loaded, objectives: { emerald: 'complete' } };
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], loaded);
+        daemon.ingestGameState('g', 2, ['location'], loaded);
+        expect(events(frames)).toEqual([]);
+        daemon.ingestGameState('g', 2, ['location'], completed);
+        daemon.ingestGameState('g', 2, ['location'], completed);
+        daemon.ingestGameState('g', 2, ['location'], completed);
+        expect(events(frames)).toEqual(['objective_completed']);
+    });
+
     it("gaining an objective's item announces it", () => {
         const { daemon, frames } = daemonWithFrames();
         daemon.setRegistry(new Map(), new Map([['g', manifest]]));

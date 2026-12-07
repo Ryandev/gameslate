@@ -102,7 +102,9 @@ export function discreteSignature(state: GameState): string {
  * `next` as far as it is confirmed (`confirmed`: two samples agree), else held at `prev`. On
  * entering a location its progress is the location's own, but its variant is the run's and seeds
  * the location's baseline, so only the variant is held: a torn one there would decide objectives
- * by items silently (or hide them) for the session. The first sample of a game has nothing to hold.
+ * by items silently (or hide them) for the session. A real change of variant on entry (a save of
+ * another variant loaded) is confirmed a sample later, and `SampleGate.settle` rebuilds the
+ * baseline then. The first sample of a game has nothing to hold.
  */
 export function confirmedSample(
     prev: GameState | null,
@@ -120,6 +122,62 @@ export function confirmedSample(
         flags: prev.flags,
         flagSets: prev.flagSets,
     };
+}
+
+/* a copy that later events can't change: an inventory left unread is shared, and grows */
+const copyProgress = (p: CommittedProgress): CommittedProgress => ({
+    inventory: p.inventory && new Set(p.inventory),
+    objectives: { ...p.objectives },
+    finished: new Set(p.finished),
+});
+
+/**
+ * Confirms samples (H4) and keeps a location's baseline true to the run's variant. A baseline
+ * taken on a held variant is rebuilt, from the progress before the location, once the variant is
+ * confirmed different: else a save of another variant loaded at a new location is judged by the
+ * old one's rules, and an objective its items seed as complete is never announced.
+ */
+export class SampleGate {
+    private key = '';
+    private count = 0;
+    private variantHeld = false;
+    private heldEntry: { before: CommittedProgress; variant: string | undefined } | null = null;
+
+    /** `next` as far as it is confirmed (`confirmedSample`). */
+    admit(prev: GameState | null, next: GameState): GameState {
+        const key = discreteSignature(next);
+        this.count = key === this.key ? this.count + 1 : 1;
+        this.key = key;
+        const sample = confirmedSample(prev, next, this.count >= 2);
+        this.variantHeld = sample.variant !== next.variant;
+        return sample;
+    }
+
+    /** The progress as of entering a location with the sample just admitted (`committedProgressOf`). */
+    enter(
+        sample: GameState,
+        previous: CommittedProgress | undefined,
+        rules: ObjectiveRules,
+    ): CommittedProgress {
+        this.heldEntry =
+            previous && this.variantHeld
+                ? { before: copyProgress(previous), variant: sample.variant }
+                : null;
+        return committedProgressOf(sample, previous, rules);
+    }
+
+    /** `committed`, rebuilt if the variant held on entering the location is now confirmed
+     * different; `state` is the sample just admitted. */
+    settle(
+        committed: CommittedProgress,
+        state: GameState,
+        rules: ObjectiveRules,
+    ): CommittedProgress {
+        if (!this.heldEntry || this.count < 2) return committed;
+        const { before, variant } = this.heldEntry;
+        this.heldEntry = null;
+        return state.variant === variant ? committed : committedProgressOf(state, before, rules);
+    }
 }
 
 /** What decides objectives beyond the state's own report: the manifest's items and flags. */

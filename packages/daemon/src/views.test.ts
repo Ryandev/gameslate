@@ -4,6 +4,7 @@ import type { PackCatalog } from './pack-views.js';
 import {
     broadcastChangedViews,
     committedProgressOf,
+    confirmedSample,
     emitDiscreteEvents,
     STATE_ONLY,
     type ObjectiveRules,
@@ -34,6 +35,56 @@ function eventsFor(
     );
     return events.map(({ kind, key }) => ({ kind, key }));
 }
+
+describe('confirmedSample', () => {
+    const prev: GameState = { ...base, variant: 'rando' };
+    const next: GameState = {
+        ...base,
+        variant: 'plain',
+        inventory: ['sword', 'bow'],
+        objectives: { mask: 'complete' },
+    };
+    const moved: GameState = { ...next, locationId: 'termina' };
+    const held = { ...next, variant: 'rando', inventory: ['sword'], objectives: base.objectives };
+    it.each<{
+        name: string;
+        from: GameState | null;
+        sample: GameState;
+        confirmed: boolean;
+        out: GameState;
+    }>([
+        {
+            name: 'the first sample of a game is taken as read',
+            from: null,
+            sample: next,
+            confirmed: false,
+            out: next,
+        },
+        {
+            name: 'a confirmed sample is taken as read',
+            from: prev,
+            sample: next,
+            confirmed: true,
+            out: next,
+        },
+        {
+            name: 'entering a location holds only the variant',
+            from: prev,
+            sample: moved,
+            confirmed: false,
+            out: { ...moved, variant: 'rando' },
+        },
+        {
+            name: 'within a location all discrete progress is held',
+            from: prev,
+            sample: next,
+            confirmed: false,
+            out: held,
+        },
+    ])('$name', ({ from, sample, confirmed, out }) => {
+        expect(confirmedSample(from, sample, confirmed)).toEqual(out);
+    });
+});
 
 describe('emitDiscreteEvents', () => {
     /* Regression: the session remembered every finished id, and Perfect Dark names objectives by
