@@ -370,9 +370,9 @@ Demos usually read as a menu or attract phase in a pack, so it may send no posit
 position from the addresses the pack would use, and say so.
 
 **Boot prompts.** Some games wait at a prompt before the title, and send nothing never gets past
-it. Castlevania: Legacy of Darkness (US) asks "Controller Pak not inserted" without a pak, "No
-CASTLEVANIA2 note found" with an empty one (`--pak memory`), then "Expansion Pak Enhanced" and
-the resolution: `--press 900:A,1600:A,2100:A` takes the defaults (proceed without saving, low
+it. Castlevania: Legacy of Darkness (US) warns that no Controller Pak is in without a pak, that it
+found no save note of its own on an empty one (`--pak memory`), then shows its Expansion Pak screen
+and asks for the resolution: `--press 900:A,1600:A,2100:A` takes the defaults (proceed without saving, low
 resolution), and from frame 5016 it plays its demos. Each `--press` holds its button 4 frames;
 nothing else is sent. Look at the snapshots' `bizhawk.png` to find the prompt and its frame. The
 Expansion Pak stays in: without it RDRAM is 4 MiB and the snapshots refuse the dump.
@@ -462,7 +462,7 @@ run saved, with the `--pak` that run had: the file can't say, so `--pak` is requ
 checks them; kept outside the repo). From power-on the game copied it into `gSaveBuffer`
 (0x80207700, from the decomp's map) by frame 60. The first recipe, `wait 8s, Start`, pressed during
 the star wipe (frame 480) and was dropped: the face takes Start from about frame 540. Moved to
-`wait 12s, Start` (frame 720, from a `--steps-file`), the file select showed MARIO A with 7 stars
+`wait 12s, Start` (frame 720, from a `--steps-file`), the file select showed file A with 7 stars
 and B to D new by frame 840.
 
 **Building a recipe for a new game:**
@@ -493,7 +493,7 @@ What the first recipes ran into (2026-12-07), worth trying before anything else:
 - **A shared Controller Pak can carry a bad ID block.** The console checks each ID block (32
   bytes at 0x20, 0x60, 0x80 and 0xC0 of the pak): the u16 at +28 is the sum of the first 14
   big-endian u16s, and the u16 at +30 is 0xFFF2 minus it. A GameFAQs Castlevania save had 0xFEFD
-  where 0xFEF1 belonged, and the game showed its "Controller Pak abnormality" menu. Rewriting the
+  where 0xFEF1 belonged, and the game showed its menu for a damaged pak. Rewriting the
   two check words in a scratch copy (nothing else) let the save load. A truncated DexDrive file is
   fine as long as the note's pages, followed through the page table at 0x100, all lie inside it.
 
