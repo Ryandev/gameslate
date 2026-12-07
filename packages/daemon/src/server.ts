@@ -3,7 +3,13 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
-import type { GameCapability, GameState, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
+import type {
+    GameCapability,
+    GameManifest,
+    GameState,
+    ServerWsMessage,
+    SessionEvent,
+} from '@gameslate/sdk';
 import type { AccessPolicy, TokenScope } from './access.js';
 import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
 import { handleHttp, handleUpgrade, type HttpContext } from './http-routes.js';
@@ -21,7 +27,10 @@ import { diffGameState } from './state-diff.js';
 import {
     broadcastChangedViews,
     committedProgressOf,
+    discreteSignature,
     emitDiscreteEvents,
+    holdDiscrete,
+    noProgress,
     type CommittedProgress,
     type ViewsSchedule,
     type ViewsTarget,
@@ -63,15 +72,22 @@ export class GameSlateDaemon {
     private pendingDiscreteCount = 0;
     /* Actor lists absent for one sample, shown from the sample before (actor-gap.ts) */
     private readonly actorGap = new Set<ActorField>();
-    private committed: CommittedProgress = { inventory: undefined, objectives: {} };
+    private committed: CommittedProgress = noProgress();
 
     private httpServer: http.Server | null = null;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private packs = new PackCatalog([], [], NO_MISSION_LABELS);
     private registry: ReadonlyMap<string, string> = new Map();
+    private registryManifests: ReadonlyMap<string, GameManifest> = new Map();
     private readonly objectiveRules = new GameObjectiveRules(
-        gameId => loadGameObjectives(this.registry, this.opts.localAssetsDir, gameId),
+        gameId =>
+            loadGameObjectives(
+                this.registryManifests.get(gameId),
+                this.opts.localAssetsDir,
+                gameId,
+                line => console.error(line),
+            ),
         gameId => this.packs.findCatalogue(gameId),
     );
     private pluginControl: PluginControl | null = null;
@@ -120,9 +136,14 @@ export class GameSlateDaemon {
         this.broadcast({ type: 'assets:updated', gameId });
     }
 
-    /** Where each game's registry data is: its plugin's `registry/` folder (plugin-loader.ts). */
-    setRegistry(registry: ReadonlyMap<string, string>): void {
+    /** Where each game's registry data is (its plugin's `registry/` folder, plugin-loader.ts), and
+     * its manifest as the loader checked it. */
+    setRegistry(
+        registry: ReadonlyMap<string, string>,
+        manifests: ReadonlyMap<string, GameManifest>,
+    ): void {
         this.registry = registry;
+        this.registryManifests = manifests;
         this.objectiveRules.forgetAll();
     }
 
@@ -268,14 +289,7 @@ export class GameSlateDaemon {
         const isNewGame = prev === null;
         const isNewLocation = !isNewGame && prev.locationId !== nextState.locationId;
 
-        /* Memory reads can tear: discrete progress must match on 2 consecutive samples (H4). */
-        const discreteSig = JSON.stringify({
-            inv: nextState.inventory,
-            obj: nextState.objectives,
-            objProg: nextState.objectiveProgress,
-            flags: nextState.flags,
-            flagSets: nextState.flagSets,
-        });
+        const discreteSig = discreteSignature(nextState);
         if (discreteSig === this.pendingDiscreteKey) {
             this.pendingDiscreteCount++;
         } else {
@@ -290,17 +304,8 @@ export class GameSlateDaemon {
             );
             return;
         }
-        const discreteState: GameState =
-            this.pendingDiscreteCount < 2
-                ? {
-                      ...nextState,
-                      inventory: prev.inventory,
-                      objectives: prev.objectives,
-                      objectiveProgress: prev.objectiveProgress,
-                      flags: prev.flags,
-                      flagSets: prev.flagSets,
-                  }
-                : nextState;
+        const discreteState =
+            this.pendingDiscreteCount < 2 ? holdDiscrete(prev, nextState) : nextState;
         const stabilizedState = holdActorGap(prev, discreteState, this.actorGap);
         const rules = this.objectiveRules.of(gameId, stabilizedState);
         emitDiscreteEvents(this.committed, { gameId, state: stabilizedState, now, rules }, event =>

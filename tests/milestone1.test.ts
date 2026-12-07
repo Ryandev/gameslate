@@ -157,7 +157,10 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             },
             token,
         );
-        daemon.setRegistry(new Map([[GAME, writeTestRegistry(tmpDir)]]));
+        daemon.setRegistry(
+            new Map([[GAME, writeTestRegistry(tmpDir)]]),
+            new Map([[GAME, TEST_MANIFEST]]),
+        );
 
         await daemon.start();
         try {

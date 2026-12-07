@@ -43,6 +43,14 @@ describe('offlineHintText', () => {
         expect(offlineHintText(hintGraph(hint('a', 'x')), null, 1, NO_PACK)).toBeNull();
         expect(offlineHintText(hintGraph(), state(), 1, NO_PACK)).toBeNull();
     });
+
+    /* its objective gates can't be read before the manifest loads, as liveReply holds back */
+    it('is null before the manifest loads', () => {
+        const graph = hintGraph(hint('a', 'One.'));
+        expect(
+            offlineHintText(graph, state(), 1, { ...NO_PACK, objectives: undefined }),
+        ).toBeNull();
+    });
 });
 
 describe('quotaBlockedMessage', () => {

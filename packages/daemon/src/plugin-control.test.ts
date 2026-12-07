@@ -66,6 +66,7 @@ function loaded(downloads: unknown[] = []): LoadedPlugins {
             ['g', { pluginId: 'demo', code: '', wasm: [], pinCategories: PIN_CATEGORIES }],
         ]),
         registry: new Map([['g', '/plugins/demo/registry']]),
+        registryManifests: new Map(),
         hidden: [],
         refused: [{ name: 'other', version: '1.0.0', reason: 'demo already provides g' }],
         sandboxes: new Map(),
@@ -76,6 +77,8 @@ function control(
     opts: {
         onLiveSources?: (s: GamePlugin[]) => void;
         result?: JobResult;
+        /* what the job writes to the game's local-assets folder before it finishes */
+        writes?: Record<string, string>;
         onAssetsUpdated?: (gameId: string) => void;
         log?: (line: string) => void;
     } = {},
@@ -90,7 +93,13 @@ function control(
     };
     return new PluginControl({
         loaded: loaded(),
-        startAssetJob: () => ({ done: Promise.resolve(result), cancel: () => {} }),
+        startAssetJob: (_entry, job) => {
+            for (const [name, text] of Object.entries(opts.writes ?? {})) {
+                fs.mkdirSync(job.outDir, { recursive: true });
+                fs.writeFileSync(path.join(job.outDir, name), text);
+            }
+            return { done: Promise.resolve(result), cancel: () => {} };
+        },
         downloads: noDownloads,
         settings: new PluginSettings(configDir),
         coreVersion: '2.0.0',
@@ -333,6 +342,28 @@ describe('PluginControl jobs', () => {
                 control({ result: cancelled, onAssetsUpdated: id => updated.push(id) }),
             ),
         ).toMatchObject({ state: 'cancelled' });
+        expect(updated).toEqual(['g']);
+    });
+
+    /* Regression: only a run that built something was announced, so a rerun that dropped a
+     * location left screens and the daemon's objectives on the old manifest. */
+    it('announces a run that built nothing but rewrote the locations, not one that left them', async () => {
+        const updated: string[] = [];
+        const nothing = {
+            built: 0,
+            upToDate: 3,
+            failed: 0,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        };
+        const writes = { 'manifest.json': '{"schemaVersion":1,"locations":{}}' };
+        const run = () =>
+            finishedJob(
+                control({ result: nothing, writes, onAssetsUpdated: id => updated.push(id) }),
+            );
+        await run();
+        expect(updated).toEqual(['g']);
+        await run();
         expect(updated).toEqual(['g']);
     });
 

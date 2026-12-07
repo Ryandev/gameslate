@@ -376,7 +376,20 @@ describe('objectiveStatuses', () => {
     it.each<[string, GameState, VariantShuffling, Record<string, string>]>([
         ['plain: the item decides', base, 'plain', { emerald: 'complete' }],
         ['plain, not held', { ...base, inventory: [] }, 'plain', { emerald: 'incomplete' }],
-        ['shuffled: items never count', base, 'shuffled', { emerald: 'incomplete' }],
+        /* shuffled, a held item proves nothing either way: neither done nor not done */
+        ['shuffled: items never count', base, 'shuffled', { emerald: 'unknown' }],
+        [
+            'shuffled, not held: still unknown',
+            { ...base, inventory: [] },
+            'shuffled',
+            { emerald: 'unknown' },
+        ],
+        [
+            'shuffled, but the game reports it',
+            { ...base, objectives: { emerald: 'incomplete' } },
+            'shuffled',
+            { emerald: 'incomplete' },
+        ],
         /* not knowing whether items are shuffled, a held item proves nothing */
         ['shuffling unknown: unknown', base, 'unknown', { emerald: 'unknown' }],
         [

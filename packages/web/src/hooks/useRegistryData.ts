@@ -13,6 +13,9 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
      * even for the render between a switch and its effect, yet a re-sync keeps them (no flicker) */
     const [hints, setHints] = useState<{ gameId: string; value: HintGraph } | null>(null);
     const [local, setLocal] = useState<{ gameId: string; value: LocalAssets } | null>(null);
+    const [mapsProblem, setMapsProblem] = useState<{ gameId: string; value: string | null } | null>(
+        null,
+    );
     /* which game's manifest has loaded (a re-sync of the same game keeps it shown, no flicker) */
     const [loaded, setLoaded] = useState<{ gameId: string; ok: boolean } | null>(null);
     useEffect(() => {
@@ -20,6 +23,7 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
             setManifest(null);
             setHints(null);
             setLocal(null);
+            setMapsProblem(null);
             /* a relaunch of the same game loads afresh, rather than reading as ready at once */
             setLoaded(null);
             return;
@@ -40,6 +44,9 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
             },
             setLocalAssets: (a: LocalAssets) => {
                 if (!cancelled) setLocal({ gameId, value: a });
+            },
+            setMapsProblem: (p: string | null) => {
+                if (!cancelled) setMapsProblem({ gameId, value: p });
             },
         };
         const settle = () => {
@@ -68,6 +75,7 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
         manifest: status === 'ready' ? manifest : null,
         hintGraph: hints?.gameId === gameId ? hints.value : null,
         localAssets: local?.gameId === gameId ? local.value : NO_LOCAL_ASSETS,
+        mapsProblem: mapsProblem?.gameId === gameId ? mapsProblem.value : null,
         status,
     };
 }

@@ -70,6 +70,44 @@ export interface CommittedProgress {
     inventory: Set<string> | undefined;
     /** each objective's last known status (an unknown one keeps its last known, or none) */
     objectives: Record<string, ObjectiveStatus>;
+    /** `<id>:complete` / `<id>:failed` for every objective seen so this session (announced, or
+     * so at the baseline): an item lost and found again doesn't announce it twice */
+    finished: Set<string>;
+}
+
+/** No progress yet: before the first game. */
+export const noProgress = (): CommittedProgress => ({
+    inventory: undefined,
+    objectives: {},
+    finished: new Set(),
+});
+
+/**
+ * Memory reads can tear: discrete progress must match on 2 consecutive samples (H4) before it
+ * counts. The variant too: it says whether items decide objectives, so a torn one fakes an event.
+ */
+export function discreteSignature(state: GameState): string {
+    return JSON.stringify({
+        variant: state.variant,
+        inv: state.inventory,
+        obj: state.objectives,
+        objProg: state.objectiveProgress,
+        flags: state.flags,
+        flagSets: state.flagSets,
+    });
+}
+
+/** `next` with the discrete progress `prev` had, while `next`'s isn't confirmed yet. */
+export function holdDiscrete(prev: GameState, next: GameState): GameState {
+    return {
+        ...next,
+        variant: prev.variant,
+        inventory: prev.inventory,
+        objectives: prev.objectives,
+        objectiveProgress: prev.objectiveProgress,
+        flags: prev.flags,
+        flagSets: prev.flagSets,
+    };
 }
 
 /** What decides objectives beyond the state's own report: the manifest's items and flags. */
@@ -92,16 +130,22 @@ function knownObjectives(state: GameState, rules: ObjectiveRules): Record<string
     return out;
 }
 
-/** The progress as of entering a location. An inventory unread there keeps `previous`'s (none on
- * a new game), so reading it again doesn't announce every item held; objectives likewise. */
+/** The progress as of entering a location (`previous`: none on a new game). An inventory unread
+ * there keeps `previous`'s, so reading it again doesn't announce every item held; objectives
+ * likewise. */
 export function committedProgressOf(
     state: GameState,
-    previous?: CommittedProgress,
-    rules: ObjectiveRules = STATE_ONLY,
+    previous: CommittedProgress | undefined,
+    rules: ObjectiveRules,
 ): CommittedProgress {
+    const objectives = { ...previous?.objectives, ...knownObjectives(state, rules) };
+    const finished = new Set(previous?.finished);
+    for (const [id, status] of Object.entries(objectives))
+        if (status === 'complete' || status === 'failed') finished.add(`${id}:${status}`);
     return {
         inventory: state.inventory ? new Set(state.inventory) : previous?.inventory,
-        objectives: { ...previous?.objectives, ...knownObjectives(state, rules) },
+        objectives,
+        finished,
     };
 }
 
@@ -121,41 +165,40 @@ function emitItemsGained(
     }
 }
 
+/* An objective now complete or failed that wasn't before, and hasn't been this session. One the
+ * state doesn't report, first known now (its items read again), is a baseline, as an inventory
+ * read again is: not news. */
+function finishedObjectives(
+    committed: CommittedProgress,
+    state: GameState,
+    rules: ObjectiveRules,
+): Array<[string, 'complete' | 'failed']> {
+    const out: Array<[string, 'complete' | 'failed']> = [];
+    for (const [objKey, status] of Object.entries(knownObjectives(state, rules))) {
+        const before = committed.objectives[objKey];
+        if (before === status) continue;
+        committed.objectives[objKey] = status;
+        if (status !== 'complete' && status !== 'failed') continue;
+        const key = `${objKey}:${status}`;
+        if (committed.finished.has(key)) continue;
+        committed.finished.add(key);
+        if (before !== undefined || objKey in state.objectives) out.push([objKey, status]);
+    }
+    return out;
+}
+
 /** Session events for items gained and objectives finished since the last committed sample. */
 export function emitDiscreteEvents(
     committed: CommittedProgress,
-    sample: { gameId: string; state: GameState; now: number; rules?: ObjectiveRules },
+    sample: { gameId: string; state: GameState; now: number; rules: ObjectiveRules },
     emit: (event: SessionEvent) => void,
 ): void {
-    const { gameId, state, now, rules = STATE_ONLY } = sample;
+    const { gameId, state, now, rules } = sample;
+    const event = (kind: SessionEvent['kind'], key: string) =>
+        emit({ id: crypto.randomBytes(6).toString('hex'), timestamp: now, gameId, kind, key });
     /* an unread inventory gains nothing; items held before it went unread aren't re-announced */
-    if (state.inventory) {
-        emitItemsGained(committed, state.inventory, item =>
-            emit({
-                id: crypto.randomBytes(6).toString('hex'),
-                timestamp: now,
-                gameId,
-                kind: 'item_gained',
-                key: item,
-            }),
-        );
-    }
-    for (const [objKey, status] of Object.entries(knownObjectives(state, rules))) {
-        const before = committed.objectives[objKey];
-        if (before !== status) {
-            committed.objectives[objKey] = status;
-            /* one the state doesn't report, first known now (its items read again), is a
-             * baseline, as an inventory read again is: not news */
-            const news = before !== undefined || objKey in state.objectives;
-            if (news && (status === 'complete' || status === 'failed')) {
-                emit({
-                    id: crypto.randomBytes(6).toString('hex'),
-                    timestamp: now,
-                    gameId,
-                    kind: status === 'complete' ? 'objective_completed' : 'objective_failed',
-                    key: objKey,
-                });
-            }
-        }
-    }
+    if (state.inventory)
+        emitItemsGained(committed, state.inventory, item => event('item_gained', item));
+    for (const [objKey, status] of finishedObjectives(committed, state, rules))
+        event(status === 'complete' ? 'objective_completed' : 'objective_failed', objKey);
 }

@@ -24,7 +24,7 @@ const GS3D_MAGIC = 'GS3D';
 const GS3D_HEADER_BYTES = 32;
 const GS3D_VERTEX_BYTES = 36;
 const ASSETS_MANIFEST = 'assets-manifest.json';
-const MANIFEST = 'manifest.json';
+export const MANIFEST = 'manifest.json';
 
 /** Why bytes aren't a GS3D mesh (magic, version 1, length matching its opaque and translucent
  * vertex counts), or null. */

@@ -72,12 +72,8 @@ function useCore() {
     const { panels, setActivePanel } = nav;
     const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 
-    const {
-        manifest,
-        hintGraph,
-        localAssets,
-        status: registryStatus,
-    } = useRegistryData(gameId, REGISTRY_URL, registrySyncTick);
+    const registry = useRegistryData(gameId, REGISTRY_URL, registrySyncTick);
+    const { manifest, hintGraph, localAssets, mapsProblem, status: registryStatus } = registry;
     const loc = useLocationInfo(manifest, gameState, pack?.title);
     const locMap = loc.locMeta?.map;
     const pins = useMapPins(live, flashToast);
@@ -116,6 +112,7 @@ function useCore() {
         manifest,
         hintGraph,
         localAssets,
+        mapsProblem,
         registryStatus,
         loc,
         locMap,
@@ -344,6 +341,7 @@ export function useAppModel() {
         toggleStayAwake: m.toggleStayAwake,
         manifest: m.manifest,
         localAssets: m.localAssets,
+        mapsProblem: m.mapsProblem,
         registryStatus: m.registryStatus,
         loc: m.loc,
         locMap: m.locMap,

@@ -43,6 +43,7 @@ describe('loadRegistryData: whether an extraction has run', () => {
             setManifest: () => {},
             setHintGraph: () => {},
             setLocalAssets: a => (local = a),
+            setMapsProblem: () => {},
         });
         return (local as LocalAssets | null)?.extraction;
     };
@@ -81,50 +82,64 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
         },
         items: {},
     };
-    const manifestWith = async (local: unknown) => {
+    const load = async (local: unknown) => {
         vi.stubGlobal('fetch', (url: string) => {
             if (url === '/registry/games/g/manifest.json')
                 return Promise.resolve(new Response(JSON.stringify(registry)));
-            if (url === '/local-assets/g/manifest.json')
+            if (url === '/local-assets/g/manifest.json' && local !== undefined)
                 return Promise.resolve(new Response(JSON.stringify(local)));
             return Promise.resolve(new Response(null, { status: 404 }));
         });
         let manifest: GameManifest | null = null;
+        let problem: string | null | undefined;
         await loadRegistryData('/registry', 'g', {
             isCancelled: () => false,
             setManifest: m => (manifest = m),
             setHintGraph: () => {},
             setLocalAssets: () => {},
+            setMapsProblem: p => (problem = p),
         });
-        return manifest as GameManifest | null;
+        return { manifest: manifest as GameManifest | null, problem };
     };
 
-    /* a map extracted before the registry named the objective's items */
-    it("keeps the registry's rule under a stale extracted map", async () => {
-        const m = await manifestWith({
-            schemaVersion: 1,
-            locations: { cave: { name: 'Cave', objectives: [{ id: 'light', label: 'Light' }] } },
-        });
-        expect(m?.locations.cave?.objectives).toEqual([
-            { id: 'light', label: 'Light', completedByItems: ['lamp'] },
-        ]);
+    it('nothing extracted: the registry, and no problem', async () => {
+        const { manifest, problem } = await load(undefined);
+        expect(Object.keys(manifest?.locations ?? {})).toEqual(['cave']);
+        expect(problem).toBeNull();
     });
 
-    it('reports local maps that complete an objective differently, and keeps the registry', async () => {
+    /* a map extracted before the registry named the objective's items, or by an older plugin */
+    it.each([
+        ['names no rule', { id: 'light', label: 'Light' }],
+        ['names an older rule', { id: 'light', label: 'Light', completedByItems: ['torch'] }],
+    ])(
+        "a local objective that %s takes the registry's, and the player hears to rebuild",
+        async (_n, obj) => {
+            const { manifest, problem } = await load({
+                schemaVersion: 1,
+                locations: { hill: { name: 'Hill', objectives: [obj] } },
+            });
+            expect(manifest?.locations.hill?.objectives).toEqual([
+                { id: 'light', label: 'Light', completedByItems: ['lamp'] },
+            ]);
+            expect(problem).toMatch(/built by an older plugin: rebuild/);
+        },
+    );
+
+    it('local-only objectives that disagree: the registry alone, reported', async () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const m = await manifestWith({
+        const torch = { id: 'torch', label: 'Torch', completedByItems: ['a'] };
+        const { manifest, problem } = await load({
             schemaVersion: 1,
             locations: {
-                hill: {
-                    name: 'Hill',
-                    objectives: [{ id: 'light', label: 'Light', completedByItems: ['torch'] }],
-                },
+                hill: { name: 'Hill', objectives: [torch] },
+                peak: { name: 'Peak', objectives: [{ ...torch, completedByItems: ['b'] }] },
             },
         });
-        expect(Object.keys(m?.locations ?? {})).toEqual(['cave']);
-        expect(error).toHaveBeenCalledWith(
-            'local-assets manifest.json disagrees with the registry',
-            ['objective "light" at hill is completed differently elsewhere'],
-        );
+        expect(Object.keys(manifest?.locations ?? {})).toEqual(['cave']);
+        expect(problem).toMatch(/don't agree with themselves/);
+        expect(error).toHaveBeenCalledWith('local-assets manifest.json disagrees with itself', [
+            'objective "torch" at peak is completed differently elsewhere',
+        ]);
     });
 });

@@ -39,7 +39,8 @@ export interface CompletionContext {
     gameState: GameState | null;
     events: SessionEvent[];
     diffRanks: Record<string, number> | undefined;
-    /** the manifest's objectives (`objectivesById`) */
+    /** the manifest's objectives (`objectivesById`); undefined until the manifest loads, when
+     * no hint is offered (its gates can't be read) */
     objectives: ReadonlyMap<string, ObjectiveMeta> | undefined;
     manualDoneForGame: Set<string>;
     customPinsForGame: CustomMapPin[];
@@ -72,7 +73,8 @@ export interface CompletionResult {
     metaNote?: string;
 }
 
-/** The registry's gated hints that match the live state, as offline answer text (null: none). */
+/** The registry's gated hints that match the live state, as offline answer text (null: none, or
+ * no manifest loaded to read their objective gates by). */
 export function offlineHintText(
     hintGraph: HintGraph | null,
     state: GameState | null,
@@ -84,7 +86,7 @@ export function offlineHintText(
     },
 ): string | null {
     const matched =
-        hintGraph && state
+        hintGraph && state && pack.objectives
             ? filterHintGraph(hintGraph, state, tier, {
                   shuffled: variantShuffling(state, pack.catalogue) !== 'plain',
                   difficultyRanks: pack.diffRanks,

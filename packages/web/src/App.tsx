@@ -403,7 +403,7 @@ export function App() {
                 gameUnread={m.live.unsupportedGame !== null}
                 lastPlayed={lastPlayed}
             />
-            <PackProblemBanner load={m.packLoad} />
+            <PackProblemBanner load={m.packLoad} mapsProblem={m.mapsProblem} />
 
             {/* Pack status strip (e.g. MM's 3-day clock), computed by the pack */}
             {strip ? <StatusStrip view={strip} /> : null}

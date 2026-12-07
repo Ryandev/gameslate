@@ -5,6 +5,7 @@ import {
     broadcastChangedViews,
     committedProgressOf,
     emitDiscreteEvents,
+    STATE_ONLY,
     type ObjectiveRules,
     type ViewsSchedule,
     type ViewsTarget,
@@ -24,10 +25,12 @@ function eventsFor(
     next: Partial<GameState>,
     from: GameState = base,
 ): Pick<SessionEvent, 'kind' | 'key'>[] {
-    const committed = committedProgressOf(from);
+    const committed = committedProgressOf(from, undefined, STATE_ONLY);
     const events: SessionEvent[] = [];
-    emitDiscreteEvents(committed, { gameId: 'g', state: { ...from, ...next }, now: 1 }, e =>
-        events.push(e),
+    emitDiscreteEvents(
+        committed,
+        { gameId: 'g', state: { ...from, ...next }, now: 1, rules: STATE_ONLY },
+        e => events.push(e),
     );
     return events.map(({ kind, key }) => ({ kind, key }));
 }
@@ -69,12 +72,18 @@ describe('emitDiscreteEvents', () => {
     });
 
     it("gains nothing while the inventory isn't read, and doesn't re-announce it once read again", () => {
-        const committed = committedProgressOf(base);
+        const committed = committedProgressOf(base, undefined, STATE_ONLY);
         const events: SessionEvent[] = [];
         const { inventory: _read, ...unread } = base;
-        emitDiscreteEvents(committed, { gameId: 'g', state: unread, now: 1 }, e => events.push(e));
+        emitDiscreteEvents(
+            committed,
+            { gameId: 'g', state: unread, now: 1, rules: STATE_ONLY },
+            e => events.push(e),
+        );
         const back = { ...base, inventory: ['sword', 'bow'] };
-        emitDiscreteEvents(committed, { gameId: 'g', state: back, now: 2 }, e => events.push(e));
+        emitDiscreteEvents(committed, { gameId: 'g', state: back, now: 2, rules: STATE_ONLY }, e =>
+            events.push(e),
+        );
         expect(events.map(e => e.key)).toEqual(['bow']);
     });
 
@@ -83,30 +92,36 @@ describe('emitDiscreteEvents', () => {
         const gains = (committed: ReturnType<typeof committedProgressOf>, inventory: string[]) => {
             const events: SessionEvent[] = [];
             const state = { ...base, inventory };
-            emitDiscreteEvents(committed, { gameId: 'g', state, now: 1 }, e => events.push(e));
+            emitDiscreteEvents(committed, { gameId: 'g', state, now: 1, rules: STATE_ONLY }, e =>
+                events.push(e),
+            );
             return events.map(e => e.key);
         };
         it('keeps the progress before the change, so reading it again announces nothing', () => {
-            const entered = committedProgressOf(unread, committedProgressOf(base));
+            const entered = committedProgressOf(
+                unread,
+                committedProgressOf(base, undefined, STATE_ONLY),
+                STATE_ONLY,
+            );
             expect(gains(entered, ['sword'])).toEqual([]);
             expect(gains(entered, ['sword', 'bow'])).toEqual(['bow']);
         });
         it('takes the first read of a new game as its baseline, not a burst of gains', () => {
-            const fresh = committedProgressOf(unread);
+            const fresh = committedProgressOf(unread, undefined, STATE_ONLY);
             expect(gains(fresh, ['sword', 'shield'])).toEqual([]);
             expect(gains(fresh, ['sword', 'shield', 'bow'])).toEqual(['bow']);
         });
     });
 
     it('reports each gain once: the committed progress takes it in', () => {
-        const committed = committedProgressOf(base);
+        const committed = committedProgressOf(base, undefined, STATE_ONLY);
         const events: SessionEvent[] = [];
         const state: GameState = {
             ...base,
             inventory: ['sword', 'bow'],
             objectives: { mask: 'complete' },
         };
-        const sample = { gameId: 'g', state, now: 1 };
+        const sample = { gameId: 'g', state, now: 1, rules: STATE_ONLY };
         emitDiscreteEvents(committed, sample, e => events.push(e));
         emitDiscreteEvents(committed, sample, e => events.push(e));
         expect(events.map(e => e.kind)).toEqual(['item_gained', 'objective_completed']);
@@ -163,6 +178,16 @@ describe('emitDiscreteEvents and item-decided objectives', () => {
         expect(events.filter(e => e.kind === 'objective_completed').map(e => e.key)).toEqual([
             'emerald',
         ]);
+    });
+
+    /* Regression: an objective whose item was lost and found again was announced again */
+    it('an objective announced once is not announced again this session', () => {
+        const lost = { ...zelda, inventory: ['sword'] };
+        expect(run(zelda, [gained, lost, gained])).toEqual([
+            { kind: 'objective_completed', key: 'emerald' },
+        ]);
+        /* complete at the baseline counts as seen */
+        expect(run(gained, [lost, gained])).toEqual([]);
     });
 
     it('the first read of a new game is its baseline, not news', () => {

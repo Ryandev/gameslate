@@ -46,7 +46,10 @@ interface HintContext {
 function objectiveStatus(ctx: HintContext, id: string): ObjectiveView {
     if (!ctx.objectives) return getObjectiveStatus({ id, label: id }, ctx.state, false);
     const meta = ctx.objectives.get(id);
-    return meta ? getObjectiveStatus(meta, ctx.state, false) : 'unknown';
+    /* one the manifest doesn't declare is only what the game itself reports */
+    return meta
+        ? getObjectiveStatus(meta, ctx.state, false)
+        : (ctx.state.objectives[id] ?? 'unknown');
 }
 /* an objective that might be complete (its items unread) is not known incomplete */
 const isKnownIncomplete = (ctx: HintContext, id: string) => {

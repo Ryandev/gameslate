@@ -1,9 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { getObjectiveStatus, type Catalogue, type GameState } from '@gameslate/sdk';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
+import {
+    GameManifestSchema,
+    getObjectiveStatus,
+    type Catalogue,
+    type GameState,
+} from '@gameslate/sdk';
+import { describe, expect, it, vi } from 'vitest';
+import { GameObjectiveRules, loadGameObjectives, STALE_MAPS } from './game-objectives.js';
 
 const registryManifest = {
     schemaVersion: 1,
@@ -20,22 +25,17 @@ const registryManifest = {
     items: {},
 };
 
-/* a plugin's registry entry for game g, and a local-assets folder with `local` extracted */
-function setup(local?: unknown) {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-objectives-'));
-    const registryDir = path.join(root, 'registry');
-    fs.mkdirSync(path.join(registryDir, 'games', 'g'), { recursive: true });
-    fs.writeFileSync(
-        path.join(registryDir, 'games', 'g', 'manifest.json'),
-        JSON.stringify(registryManifest),
-    );
-    const localDir = path.join(root, 'local');
+/* a local-assets folder with `local` extracted for game g (a string: the file's text) */
+function localAssets(local?: unknown) {
+    const localDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-objectives-'));
     if (local !== undefined) {
         fs.mkdirSync(path.join(localDir, 'g'), { recursive: true });
-        fs.writeFileSync(path.join(localDir, 'g', 'manifest.json'), JSON.stringify(local));
+        const text = typeof local === 'string' ? local : JSON.stringify(local);
+        fs.writeFileSync(path.join(localDir, 'g', 'manifest.json'), text);
     }
-    return { registry: new Map([['g', registryDir]]), localDir };
+    return localDir;
 }
+const registry = GameManifestSchema.parse(registryManifest);
 
 const lampHeld: GameState = {
     phase: 'in_stage',
@@ -47,52 +47,65 @@ const lampHeld: GameState = {
     flags: {},
 };
 
-afterEach(() => vi.restoreAllMocks());
-
 describe('loadGameObjectives', () => {
+    const load = (local?: unknown) => {
+        const lines: string[] = [];
+        const objectives = loadGameObjectives(registry, localAssets(local), 'g', l =>
+            lines.push(l),
+        );
+        return { objectives, lines };
+    };
+
     it('reads the registry when nothing is extracted', () => {
-        const { registry, localDir } = setup();
-        const light = loadGameObjectives(registry, localDir, 'g').get('light');
+        const { objectives, lines } = load();
+        const light = objectives.get('light');
         expect(light && getObjectiveStatus(light, lampHeld, false)).toBe('complete');
+        expect(lines).toEqual([]);
     });
 
-    it('is empty for a game without a registry entry', () => {
-        const { registry, localDir } = setup();
-        expect(loadGameObjectives(registry, localDir, 'other').size).toBe(0);
+    it('is empty for a game without a registry manifest', () => {
+        expect(loadGameObjectives(undefined, localAssets(), 'g', () => {}).size).toBe(0);
     });
 
     /* a map extracted before the registry named the objective's items */
-    it("keeps the registry's rule under a stale extracted map", () => {
-        const { registry, localDir } = setup({
-            schemaVersion: 1,
-            locations: { cave: { name: 'Cave', objectives: [{ id: 'light', label: 'Light' }] } },
-        });
-        const light = loadGameObjectives(registry, localDir, 'g').get('light');
-        expect(light?.label).toBe('Light');
-        expect(light && getObjectiveStatus(light, lampHeld, false)).toBe('complete');
-    });
-
-    it('reports an invalid extracted manifest and reads the registry', () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const { registry, localDir } = setup({ schemaVersion: 2 });
-        expect(loadGameObjectives(registry, localDir, 'g').get('light')?.label).toBe('Light it');
-        expect(error).toHaveBeenCalledWith(expect.stringMatching(/g: local-assets .* invalid/));
-    });
-
-    it('reports an extracted map that disagrees with the registry and reads the registry', () => {
-        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const { registry, localDir } = setup({
+    it("keeps the registry's rule under a stale extracted map, and says to rebuild", () => {
+        const { objectives, lines } = load({
             schemaVersion: 1,
             locations: {
-                hill: {
-                    name: 'Hill',
+                cave: {
+                    name: 'Cave',
                     objectives: [{ id: 'light', label: 'Light', completedByItems: ['torch'] }],
                 },
             },
         });
-        const light = loadGameObjectives(registry, localDir, 'g').get('light');
-        expect(light?.completedByItems).toEqual(['lamp']);
-        expect(error).toHaveBeenCalledWith(expect.stringMatching(/completed differently/));
+        const light = objectives.get('light');
+        expect(light?.label).toBe('Light');
+        expect(light && getObjectiveStatus(light, lampHeld, false)).toBe('complete');
+        expect(lines).toEqual([`[objectives] g: ${STALE_MAPS} (light)`]);
+    });
+
+    /* Regression: the manifest is written in place, so a sample could read it half written: the
+     * parse threw out of the sample and stopped the game's stream, on every sample. */
+    it.each([
+        ['half written', '{"schemaVersion": 1, "locat', /manifest\.json unreadable/],
+        ['failing its schema', { schemaVersion: 2 }, /manifest\.json fails its schema/],
+    ])('reports an extracted manifest %s, and reads the registry', (_name, local, line) => {
+        const { objectives, lines } = load(local);
+        expect(objectives.get('light')?.label).toBe('Light it');
+        expect(lines).toEqual([expect.stringMatching(line)]);
+    });
+
+    it('reports local-only objectives that disagree, and reads the registry', () => {
+        const torch = { id: 'torch', label: 'Torch', completedByItems: ['a'] };
+        const { objectives, lines } = load({
+            schemaVersion: 1,
+            locations: {
+                hill: { name: 'Hill', objectives: [torch] },
+                peak: { name: 'Peak', objectives: [{ ...torch, completedByItems: ['b'] }] },
+            },
+        });
+        expect([...objectives.keys()]).toEqual(['light']);
+        expect(lines).toEqual([expect.stringMatching(/torch" at peak is completed differently/)]);
     });
 });
 
@@ -122,6 +135,18 @@ describe('GameObjectiveRules', () => {
         rules.forgetAll();
         expect(rules.of('g', lampHeld).objectives).toBe(light);
         expect(load).toHaveBeenCalledTimes(3);
+    });
+
+    it('reports a half-written extracted manifest once, not every sample', () => {
+        const dir = localAssets('{"schemaVersion": 1, "locat');
+        const lines: string[] = [];
+        const rules = new GameObjectiveRules(
+            gameId => loadGameObjectives(registry, dir, gameId, l => lines.push(l)),
+            () => undefined,
+        );
+        for (let i = 0; i < 5; i++)
+            expect(rules.of('g', lampHeld).objectives.has('light')).toBe(true);
+        expect(lines).toHaveLength(1);
     });
 
     it.each<[string, Catalogue | undefined, string | undefined, string]>([

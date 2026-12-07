@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import type { GameManifest, HintGraph, LocalManifest } from '@gameslate/sdk';
+import type { GameManifest, HintGraph, LocalMerge } from '@gameslate/sdk';
 import {
     GameManifestSchema,
     HintGraphSchema,
     LocalManifestSchema,
-    mergeLocalOrRegistry,
+    mergeLocalAssets,
 } from '@gameslate/sdk';
 
 /** What the player has extracted from their own game files (local-assets/<id>/assets-manifest.json). */
@@ -75,6 +75,8 @@ export interface RegistrySink {
     setManifest: (m: GameManifest) => void;
     setHintGraph: (h: HintGraph) => void;
     setLocalAssets: (a: LocalAssets) => void;
+    /** what's wrong with the extracted maps, for the player (null: nothing) */
+    setMapsProblem: (problem: string | null) => void;
 }
 
 const NO_CACHE: RequestInit = { cache: 'no-cache' };
@@ -91,18 +93,27 @@ async function applyManifest(
     /* a broken extraction must be visible, not silently mapless */
     if (parsedL && !parsedL.success)
         console.error('local-assets manifest.json is invalid', parsedL.error);
-    sink.setManifest(
-        parsedL?.success ? mergedOrRegistry(parsedM.data, parsedL.data, localBase) : parsedM.data,
-    );
+    if (!parsedL?.success) {
+        sink.setManifest(parsedM.data);
+        sink.setMapsProblem(null);
+        return;
+    }
+    const merged = mergeLocalAssets(parsedM.data, parsedL.data, localBase);
+    if (merged.conflicts.length > 0)
+        console.error('local-assets manifest.json disagrees with itself', merged.conflicts);
+    sink.setManifest(merged.manifest);
+    sink.setMapsProblem(mapsProblemOf(merged));
 }
 
-/* the registry with the local maps over it; local objectives that disagree with the registry on
- * what completes one are refused loudly, and the registry stands alone */
-function mergedOrRegistry(registry: GameManifest, local: LocalManifest, localBase: string) {
-    const { manifest, problems } = mergeLocalOrRegistry(registry, local, localBase);
-    if (problems.length > 0)
-        console.error('local-assets manifest.json disagrees with the registry', problems);
-    return manifest;
+/** The player's word on maps that the registry overrides or sets aside: rebuilding fixes both. */
+export function mapsProblemOf(
+    merged: Pick<LocalMerge, 'staleObjectives' | 'conflicts'>,
+): string | null {
+    if (merged.conflicts.length > 0)
+        return "This game's built maps don't agree with themselves and aren't shown: rebuild them in the cog (⚙).";
+    if (merged.staleObjectives.length > 0)
+        return "This game's maps were built by an older plugin: rebuild them in the cog (⚙) to bring them up to date.";
+    return null;
 }
 
 /** 404: nothing extracted yet, which is normal. No answer or another failure: unknown. */

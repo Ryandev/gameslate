@@ -141,6 +141,7 @@ function startDaemon(token: string | null, scope: TokenScope) {
                 sources: [],
                 assets: new Map(),
                 registry: new Map(),
+                registryManifests: new Map(),
                 hidden: [],
                 refused: [],
                 sandboxes: new Map(),

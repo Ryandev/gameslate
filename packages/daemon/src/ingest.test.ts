@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { GameState, ServerWsMessage } from '@gameslate/sdk';
+import { GameManifestSchema, type GameState, type ServerWsMessage } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GameSlateDaemon } from './server.js';
 
@@ -42,14 +42,23 @@ const patches = (frames: ServerWsMessage[]) =>
 describe('ingestGameState patches', () => {
     afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-    it.each<[keyof GameState, Partial<GameState>]>([
-        ['counters', { counters: { hearts: 4, clock_minutes: 360 } }],
-        ['variant', { variant: 'master_quest' }],
-    ])('a change to %s alone reaches connected screens', (field, change) => {
+    it('a change to counters alone reaches connected screens', () => {
         const { daemon, frames } = daemonWithFrames();
+        const counters = { hearts: 4, clock_minutes: 360 };
         daemon.ingestGameState('g', 2, ['location'], base);
-        daemon.ingestGameState('g', 2, ['location'], { ...base, ...change });
-        expect(patches(frames)).toEqual([{ [field]: change[field] }]);
+        daemon.ingestGameState('g', 2, ['location'], { ...base, counters });
+        expect(patches(frames)).toEqual([{ counters }]);
+    });
+
+    /* the variant says whether items decide objectives, so it is held as discrete progress is */
+    it('a change to the variant alone is sent once two samples agree', () => {
+        const { daemon, frames } = daemonWithFrames();
+        const next = { ...base, variant: 'master_quest' };
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], next);
+        expect(patches(frames)).toEqual([]);
+        daemon.ingestGameState('g', 2, ['location'], next);
+        expect(patches(frames)).toEqual([{ variant: 'master_quest' }]);
     });
 
     it('a flagSets change is sent once two samples agree (a torn read is never shown)', () => {
@@ -127,5 +136,60 @@ describe('ingestGameState item events with an unread inventory', () => {
         expect(gained(frames)).toEqual([]);
         ingestTwice(daemon, { ...base, inventory: ['sword', 'shield', 'bow'] });
         expect(gained(frames)).toEqual(['bow']);
+    });
+});
+
+/* Objectives a manifest's items decide read only in a plain run, so a variant must not flicker. */
+describe('ingestGameState objective events', () => {
+    afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+    const manifest = GameManifestSchema.parse({
+        schemaVersion: 1,
+        gameId: 'g',
+        requiresStateSchema: 2,
+        title: 'G',
+        capabilities: [],
+        locations: {
+            clock_town: {
+                name: 'Clock Town',
+                objectives: [
+                    { id: 'emerald', label: 'Emerald', completedByItems: ['kokiri_emerald'] },
+                ],
+            },
+        },
+        items: {},
+    });
+    const events = (frames: ServerWsMessage[]) =>
+        frames.flatMap(f =>
+            f.type === 'event' && f.event.kind !== 'stage_entered' ? [f.event.kind] : [],
+        );
+
+    /* Regression: one sample without its variant read as a plain run, so the emerald held in a
+     * run of unknown shuffling completed the objective the game reports incomplete. */
+    it('a sample that loses its variant once announces nothing', () => {
+        const { daemon, frames } = daemonWithFrames();
+        daemon.setRegistry(new Map(), new Map([['g', manifest]]));
+        const rando: GameState = {
+            ...base,
+            variant: 'rando',
+            inventory: ['kokiri_emerald'],
+            objectives: { emerald: 'incomplete' },
+        };
+        const { variant: _torn, ...torn } = rando;
+        daemon.ingestGameState('g', 2, ['location'], rando);
+        daemon.ingestGameState('g', 2, ['location'], rando);
+        daemon.ingestGameState('g', 2, ['location'], torn);
+        daemon.ingestGameState('g', 2, ['location'], rando);
+        expect(events(frames)).toEqual([]);
+    });
+
+    it("gaining an objective's item announces it", () => {
+        const { daemon, frames } = daemonWithFrames();
+        daemon.setRegistry(new Map(), new Map([['g', manifest]]));
+        const gained = { ...base, inventory: ['sword', 'kokiri_emerald'] };
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], gained);
+        daemon.ingestGameState('g', 2, ['location'], gained);
+        expect(events(frames)).toEqual(['item_gained', 'objective_completed']);
     });
 });

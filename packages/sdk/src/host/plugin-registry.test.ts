@@ -39,6 +39,7 @@ function gameManifest(
         locations: {
             room: {
                 name: 'Room',
+                objectives: [{ id: 'exit', label: 'Exit' }],
                 map: {
                     viewBox: [10, 10],
                     layers: [
@@ -73,9 +74,25 @@ function pluginDir(files: Record<string, string | object | null>): string {
     return dir;
 }
 
+const hint = (id: string, requires: object, excludes: object) => ({
+    id,
+    locationIds: ['room'],
+    requires,
+    excludes,
+    reveals: [],
+    isPlotSpoiler: false,
+    tiers: { '1': 'a', '2': 'b' },
+});
+
 const GOOD = {
     'games/g/manifest.json': gameManifest('g'),
-    'games/g/hints.json': { schemaVersion: 1, gameId: 'g', hints: [] },
+    'games/g/hints.json': {
+        schemaVersion: 1,
+        gameId: 'g',
+        hints: [
+            hint('declared', { objectivesIncomplete: ['exit'] }, { objectivesComplete: ['exit'] }),
+        ],
+    },
     'games/g/maps/a.svg': SVG,
 };
 
@@ -83,7 +100,7 @@ describe('inspectPluginRegistry', () => {
     it('is empty for a plugin with no registry folder', () => {
         expect(
             inspectPluginRegistry(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-reg-')), MANIFEST),
-        ).toEqual({ games: [] });
+        ).toEqual({ games: [], manifests: {} });
     });
 
     it('lists the games whose data passes every check', () => {
@@ -96,7 +113,13 @@ describe('inspectPluginRegistry', () => {
                 }),
                 MANIFEST,
             ),
-        ).toEqual({ games: ['g', 'h'] });
+        ).toEqual({
+            games: ['g', 'h'],
+            manifests: {
+                g: expect.objectContaining({ gameId: 'g' }),
+                h: expect.objectContaining({ gameId: 'h' }),
+            },
+        });
     });
 
     it.each([
@@ -128,6 +151,21 @@ describe('inspectPluginRegistry', () => {
             'hints for another game',
             { 'games/g/hints.json': { schemaVersion: 1, gameId: 'h', hints: [] } },
             /hints\.json says it is h/,
+        ],
+        [
+            'hints gated on an objective the manifest does not declare',
+            {
+                'games/g/hints.json': {
+                    schemaVersion: 1,
+                    gameId: 'g',
+                    hints: [
+                        hint('a', { objectivesComplete: ['exit'] }, {}),
+                        hint('b', { objectivesIncomplete: ['exitt'] }, {}),
+                        hint('c', {}, { objectivesComplete: ['door'] }),
+                    ],
+                },
+            },
+            /hints\.json gates on objectives manifest\.json doesn't declare: exitt, door/,
         ],
         [
             'a layer naming a missing SVG',
@@ -176,7 +214,7 @@ describe('registryPinCategoryProblems', () => {
     ])(
         'names each category for %s, which the loader still accepts',
         (_, packs, categories, why) => {
-            expect(inspectPluginRegistry(dir, MANIFEST)).toEqual({ games: ['g'] });
+            expect(inspectPluginRegistry(dir, MANIFEST)).toMatchObject({ games: ['g'] });
             const problems = registryPinCategoryProblems(dir, ['g'], packs);
             expect(problems).toHaveLength(categories.length);
             categories.forEach((c, i) => {

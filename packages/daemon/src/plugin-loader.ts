@@ -4,6 +4,7 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
     declaredPinCategories,
     type DeclaredPinCategories,
+    type GameManifest,
     type GamePack,
     type PluginManifest,
     type RefusedPlugin,
@@ -51,6 +52,8 @@ export interface LoadedPlugins {
     assets: Map<string, GameAssets>;
     /** each game's registry data: the `registry/` folder of the plugin that carries it */
     registry: Map<string, string>;
+    /** each game's registry manifest, as the registry check passed it */
+    registryManifests: Map<string, GameManifest>;
     /** plugins found but not loaded because the player hid them */
     hidden: Array<{ manifest: PluginManifest; dir: string }>;
     /** plugins found but not loaded, with the reason (shown in the cog) */
@@ -153,6 +156,7 @@ function reusable(previous: LoadedPlugins | undefined, candidate: Candidate): Lo
         sources: previous.sources.filter(s => games.has(s.gameId)),
         assets: ofGames(previous.assets),
         registry: ofGames(previous.registry),
+        registryManifests: ofGames(previous.registryManifests),
         hidden: [],
         refused: [],
         sandboxes: new Map([...previous.sandboxes].filter(([id]) => id === same.manifest.id)),
@@ -165,6 +169,7 @@ function addLoaded(out: LoadedPlugins, part: LoadedPlugins): void {
     out.sources.push(...part.sources);
     for (const [game, value] of part.assets) out.assets.set(game, value);
     for (const [game, value] of part.registry) out.registry.set(game, value);
+    for (const [game, value] of part.registryManifests) out.registryManifests.set(game, value);
     for (const [id, sandbox] of part.sandboxes) out.sandboxes.set(id, sandbox);
 }
 
@@ -176,6 +181,7 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
         sources: [...inspected.live.sources],
         assets: new Map(),
         registry: new Map(),
+        registryManifests: new Map(),
         hidden: [],
         refused: [],
         sandboxes: new Map([[candidate.manifest.id, inspected]]),
@@ -192,6 +198,8 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
     /* one plugin per game (claimProblem refuses a second), so one registry folder per game */
     for (const game of inspected.registryGames)
         part.registry.set(game, path.join(candidate.dir, REGISTRY_DIR));
+    for (const [game, manifest] of Object.entries(inspected.registryManifests))
+        part.registryManifests.set(game, manifest);
     return part;
 }
 
@@ -205,6 +213,7 @@ export async function loadPlugins(
         sources: [],
         assets: new Map(),
         registry: new Map(),
+        registryManifests: new Map(),
         hidden: [],
         refused: [],
         sandboxes: new Map(),

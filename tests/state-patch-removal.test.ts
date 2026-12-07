@@ -89,11 +89,13 @@ const lateJoinerState = (daemon: GameSlateDaemon) =>
     (daemon as unknown as { live: { currentState: GameState | null } }).live.currentState;
 
 describe('a field the pack stops reporting', () => {
-    /* an actor list is removed on its second absent sample (the first is held, below) */
+    /* an actor list is removed on its second absent sample (the first is held, below), and so is
+     * the variant: held with the discrete progress until two samples agree (a torn one would
+     * fake an objective event) */
     it.each<[string, Partial<GameState>, number]>([
         ['enemies', { enemies: undefined }, 2],
         ['npcs', { npcs: undefined }, 2],
-        ['variant (discrete)', { variant: undefined }, 1],
+        ['variant (discrete)', { variant: undefined }, 2],
         ['counters', { counters: undefined }, 1],
     ])('%s: leaves a connected screen, which agrees with a late joiner', (_name, change, polls) => {
         const { daemon, wire } = daemonOnWire();

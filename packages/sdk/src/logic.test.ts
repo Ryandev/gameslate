@@ -111,9 +111,15 @@ describe('filterHintGraph and item-completed objectives', () => {
         expect(ids(state)).toEqual(expected);
     });
 
-    it('an objective the given manifest lacks is unknown: neither', () => {
+    it('an objective the given manifest lacks is what the game reports, else unknown', () => {
         expect(ids(held, new Map())).toEqual([]);
-        expect(ids({ ...held, objectives: { light: 'complete' } }, new Map())).toEqual([]);
+        expect(ids({ ...held, objectives: { light: 'complete' } }, new Map())).toEqual([
+            'once_lit',
+        ]);
+        expect(ids({ ...held, objectives: { light: 'incomplete' } }, new Map())).toEqual([
+            'until_lit',
+            'not_after_lit',
+        ]);
     });
 
     /* the call shape before objectives were passed (gameslate-timesplitters2's hints test) */

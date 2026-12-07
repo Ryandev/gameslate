@@ -22,7 +22,8 @@ export interface SpotContext {
     gameState: GameState;
     hintGraph: HintGraph | null;
     diffRanks: Record<string, number> | undefined;
-    /** the manifest's objectives (`objectivesById`) */
+    /** the manifest's objectives (`objectivesById`); undefined until the manifest loads, when
+     * no hint is offered (its gates can't be read) */
     objectives: ReadonlyMap<string, ObjectiveMeta> | undefined;
     manualDoneForGame: Set<string>;
     pinRules: readonly PinRule[];
@@ -82,13 +83,14 @@ function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | un
 
 /** The spot card for a pin, or for the area itself when no pin is selected. */
 export function buildSpotHint(ctx: SpotContext, lm: MapLandmark | null): SpotHintPayload {
-    const matched = ctx.hintGraph
-        ? filterHintGraph(ctx.hintGraph, ctx.gameState, SPOT_MAX_TIER, {
-              shuffled: ctx.shuffled,
-              difficultyRanks: ctx.diffRanks,
-              objectives: ctx.objectives,
-          })
-        : [];
+    const matched =
+        ctx.hintGraph && ctx.objectives
+            ? filterHintGraph(ctx.hintGraph, ctx.gameState, SPOT_MAX_TIER, {
+                  shuffled: ctx.shuffled,
+                  difficultyRanks: ctx.diffRanks,
+                  objectives: ctx.objectives,
+              })
+            : [];
     if (!lm) {
         const title = ctx.locName ?? 'Sector Hint';
         const tier1 =

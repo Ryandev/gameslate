@@ -9,6 +9,7 @@ import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asse
 import { PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
 import { wasmImportNames, wasmModuleProblem, type WasmFile } from './wasm-host.js';
 import { inspectPluginRegistry } from './plugin-registry.js';
+import type { GameManifest } from '../registry.js';
 
 /*
  * Checks a built plugin folder exactly as the GameSlate core does before running it: the manifest
@@ -124,6 +125,8 @@ export interface InspectedPlugin {
     assets: { code: string; wasm: WasmFile[]; games: string[] } | null;
     /** the games it carries registry data for (`registry/games/<gameId>/`) */
     registryGames: string[];
+    /** those games' registry manifests, as checked */
+    registryManifests: Record<string, GameManifest>;
     /** things that don't stop it loading (built for other core versions) */
     warnings: string[];
     /** frees the live code's sandbox (a few MB): call it once the plugin is no longer used, or
@@ -221,6 +224,7 @@ export function inspectPlugin(
         live: live.module,
         assets,
         registryGames: registry.games,
+        registryManifests: registry.manifests,
         warnings,
         dispose: () => live.sandbox.dispose(),
     };

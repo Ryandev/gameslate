@@ -32,6 +32,14 @@ describe('buildSpotHint', () => {
         expect([withHint.tier1, withHint.tier2]).toEqual(['Go up.', 'Go up. (clearer)']);
     });
 
+    /* its objective gates can't be read before the manifest loads */
+    it('offers no registry hint before the manifest loads', () => {
+        const early = ctx({ hintGraph: hintGraph(hint('h', 'Go up.')), objectives: undefined });
+        expect(buildSpotHint(early, null).tier1).toBe(
+            'Explore Forest Temple with your current equipment.',
+        );
+    });
+
     it('says a collected or hand-marked pin is done before anything else', () => {
         const chest = pin('chest', { collectedBy: { has: 'bow' } });
         const got = buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), chest);

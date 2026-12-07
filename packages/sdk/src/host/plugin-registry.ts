@@ -4,7 +4,12 @@ import type { z } from 'zod';
 import type { GamePack } from '../pack.js';
 import { declaredPinCategories, undeclaredPinCategories } from '../pin-categories.js';
 import type { PluginManifest } from '../plugin-manifest.js';
-import { GameManifestSchema, HintGraphSchema, type GameManifest } from '../registry.js';
+import {
+    GameManifestSchema,
+    HintGraphSchema,
+    type GameManifest,
+    type HintGraph,
+} from '../registry.js';
 
 /*
  * A plugin's registry data: the committed, simplified map data for its games, served by the core
@@ -82,8 +87,22 @@ function mapsProblem(dir: string, manifest: GameManifest): string | null {
     return null;
 }
 
-/** Why one game's folder can't be served, or null. */
-function gameProblem(gamesDir: string, gameId: string): string | null {
+/* A hint gated on an objective the manifest doesn't declare can only read it from the state, which
+ * the sdk can't tell from a typo: the manifest declares every one a hint names. */
+function undeclaredHintObjectives(hints: HintGraph, manifest: GameManifest): string[] {
+    const declared = new Set(
+        Object.values(manifest.locations).flatMap(l => (l.objectives ?? []).map(o => o.id)),
+    );
+    const named = hints.hints.flatMap(h => [
+        ...(h.requires.objectivesComplete ?? []),
+        ...(h.requires.objectivesIncomplete ?? []),
+        ...(h.excludes.objectivesComplete ?? []),
+    ]);
+    return [...new Set(named.filter(id => !declared.has(id)))];
+}
+
+/** One game's manifest, or why its folder can't be served. */
+function inspectGame(gamesDir: string, gameId: string): GameManifest | string {
     const dir = path.join(gamesDir, gameId);
     const stray = entriesOf(dir)
         .filter(e =>
@@ -98,37 +117,41 @@ function gameProblem(gamesDir: string, gameId: string): string | null {
         const hints = readJson(path.join(dir, 'hints.json'), HintGraphSchema);
         if (typeof hints === 'string') return `hints.json: ${hints}`;
         if (hints.gameId !== gameId) return `hints.json says it is ${hints.gameId}`;
+        const undeclared = undeclaredHintObjectives(hints, manifest);
+        if (undeclared.length)
+            return `hints.json gates on objectives manifest.json doesn't declare: ${undeclared.join(', ')}`;
     }
-    return mapsProblem(dir, manifest);
+    return mapsProblem(dir, manifest) ?? manifest;
 }
 
 /**
- * The games a built (or source) plugin folder carries registry data for, or why it can't be used:
- * a game its manifest doesn't list, a file that fails its schema, an SVG outside the safe set.
+ * The games a built (or source) plugin folder carries registry data for, with their manifests
+ * (checked, so the core can keep them), or why it can't be used: a game its manifest doesn't
+ * list, a file that fails its schema, an SVG outside the safe set.
  */
 export function inspectPluginRegistry(
     dir: string,
     manifest: PluginManifest,
-): { games: string[] } | string {
+): { games: string[]; manifests: Record<string, GameManifest> } | string {
     const root = path.join(dir, REGISTRY_DIR);
-    if (!fs.existsSync(root)) return { games: [] };
+    if (!fs.existsSync(root)) return { games: [], manifests: {} };
     const stray = entriesOf(root)
         .filter(e => !(e.isDirectory() && e.name === 'games'))
         .map(e => e.name);
     if (stray.length) return `registry: unexpected ${stray.join(', ')}`;
     const gamesDir = path.join(root, 'games');
     const listed = new Set(manifest.games.map(g => g.id));
-    const games: string[] = [];
+    const manifests: Record<string, GameManifest> = {};
     for (const e of entriesOf(gamesDir)) {
         if (!e.isDirectory()) return `registry: unexpected games/${e.name}`;
         if (!listed.has(e.name)) {
             return `registry: carries ${e.name}, which its manifest doesn't list`;
         }
-        const problem = gameProblem(gamesDir, e.name);
-        if (problem) return `registry/games/${e.name}: ${problem}`;
-        games.push(e.name);
+        const game = inspectGame(gamesDir, e.name);
+        if (typeof game === 'string') return `registry/games/${e.name}: ${game}`;
+        manifests[e.name] = game;
     }
-    return { games: games.sort() };
+    return { games: Object.keys(manifests).sort(), manifests };
 }
 
 /** A game's registry manifest from a plugin folder `inspectPluginRegistry` passed; throws if it

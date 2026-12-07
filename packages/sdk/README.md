@@ -103,13 +103,17 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   a registry `completedByItems` / `completedByFlags` completes reads it as the Missions panel
   does, and as neither done nor not done while the inventory is unread: a decoder needn't
   report objectives an item decides. Without `objectives`, a hint reads only what the state
-  reports, as before; with them, an id they lack reads unknown. `GameManifestSchema` refuses
-  locations that complete one objective id differently; `mergeLocalManifest` keeps the
-  registry's `completedByItems` / `completedByFlags` for a local objective that names none (a
-  map extracted earlier), and `mergeLocalOrRegistry` returns the registry alone, with the
-  problems, when the local maps disagree with it. `objectiveStatuses` /
-  `objectiveStatusUnder` read item- and flag-decided objectives as unknown while
-  `variantShuffling` is unknown. **A plugin that declares `counterRow` needs a core built on
+  reports, as before; with them, an id they lack is what the state reports, else unknown.
+  `GameManifestSchema` refuses locations that complete one objective id differently.
+  `mergeLocalAssets` overlays extracted maps on the registry: for an objective id the registry
+  declares, the registry's `completedByItems` / `completedByFlags` replace the local ones (an
+  empty list is no rule), reported as `staleObjectives` (maps built by an older plugin); local-only
+  objectives that disagree leave the registry alone, as `conflicts`. `mergeLocalManifest` returns
+  its manifest. `objectiveStatuses` / `objectiveStatusUnder` read item- and flag-decided
+  objectives only in a plain run: shuffled, or not known to be plain, they are what the game
+  reports, else unknown. The registry check refuses a `hints.json` gated on an objective its
+  `manifest.json` doesn't declare, and `inspectPluginRegistry` returns the checked manifests.
+  **A plugin that declares `counterRow` needs a core built on
   sdk >= 0.3.36:** an older core's catalogue schema refuses the field.
 - **0.3.35**: `GameState.inventory` is optional: leave it out when the list isn't read (a menu,
   a load), and `{ has }` reads unknown, a slot grid shows its slots "Not tracked" rather than

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { GameManifest, LocalManifest } from './registry.js';
+import type { GameManifest, LocalManifest, ObjectiveMeta } from './registry.js';
 import { getObjectiveStatus } from './logic.js';
 import {
     effectiveLandmarkKind,
     GameManifestSchema,
+    mergeLocalAssets,
     mergeLocalManifest,
-    mergeLocalOrRegistry,
     resolveLayerSvgUrl,
 } from './registry.js';
 import type { GameState } from './types.js';
@@ -58,9 +58,9 @@ describe('mergeLocalManifest', () => {
     });
 });
 
-/* A map extracted before the registry named what completes an objective has the objective
- * without the rule; the merge must not drop the registry's rule with it. */
-describe('mergeLocalManifest and completion rules', () => {
+/* A plugin update changes the registry before the player rebuilds their maps, so a local map
+ * may name an objective without its rule, or with an older one: the registry's applies. */
+describe('mergeLocalAssets and completion rules', () => {
     const withRule: GameManifest = {
         ...manifest,
         locations: {
@@ -70,10 +70,16 @@ describe('mergeLocalManifest and completion rules', () => {
             },
         },
     };
-    const stale: LocalManifest = {
+    const localWith = (...objectives: ObjectiveMeta[]): LocalManifest => ({
         schemaVersion: 1,
-        locations: { e1m1: { name: 'E1M1', objectives: [{ id: 'key', label: 'Key' }] } },
-    };
+        locations: {
+            e1m1: {
+                name: 'E1M1',
+                map: { viewBox: [1000, 800], hysteresisMs: 500, layers: [layer] },
+                objectives,
+            },
+        },
+    });
     const state: GameState = {
         phase: 'in_stage',
         provenance: { source: 'ram', asOf: 0 },
@@ -83,26 +89,70 @@ describe('mergeLocalManifest and completion rules', () => {
         objectives: {},
         flags: {},
     };
+    const merge = (local: LocalManifest) => mergeLocalAssets(withRule, local, '/l/');
+    const objectiveOf = (local: LocalManifest) =>
+        merge(local).manifest.locations.e1m1?.objectives?.[0];
 
-    it("keeps the registry's rule for a local objective that names none", () => {
-        const [obj] = mergeLocalManifest(withRule, stale, '/l/').locations.e1m1?.objectives ?? [];
-        expect(obj?.label).toBe('Key');
-        expect(obj && getObjectiveStatus(obj, state, false)).toBe('complete');
+    it.each<[string, ObjectiveMeta]>([
+        ['names none', { id: 'key', label: 'Key' }],
+        ['names an empty list', { id: 'key', label: 'Key', completedByItems: [] }],
+        ['names an older one', { id: 'key', label: 'Key', completedByFlags: ['door'] }],
+    ])("the registry's rule replaces a local objective's that %s", (_name, obj) => {
+        const merged = objectiveOf(localWith(obj));
+        expect(merged).toEqual({ id: 'key', label: 'Key', completedByItems: ['red_key'] });
+        expect(merged && getObjectiveStatus(merged, state, false)).toBe('complete');
+        /* the local map stays */
+        expect(merge(localWith(obj)).manifest.locations.e1m1?.map?.layers[0]?.svg).toBe(
+            '/l/maps/e1m1.svg',
+        );
     });
 
-    it("keeps a local objective's own rule", () => {
-        const own: LocalManifest = {
+    it('reports a local rule that differed as stale, once per objective', () => {
+        const old = { id: 'key', label: 'Key', completedByFlags: ['door'] };
+        const local: LocalManifest = {
             schemaVersion: 1,
             locations: {
+                e1m1: { name: 'E1M1', objectives: [old] },
+                e1m2: { name: 'E1M2', objectives: [old] },
+            },
+        };
+        expect(merge(local).staleObjectives).toEqual(['key']);
+        expect(
+            merge(localWith({ ...old, completedByItems: ['red_key'], completedByFlags: [] }))
+                .staleObjectives,
+        ).toEqual([]);
+    });
+
+    it("a registry objective with no rule drops a local one's", () => {
+        const noRule: GameManifest = {
+            ...manifest,
+            locations: { e1m1: { name: 'Hangar', objectives: [{ id: 'key', label: 'Key' }] } },
+        };
+        const local = localWith({ id: 'key', label: 'Key', completedByItems: ['red_key'] });
+        const { manifest: m, staleObjectives } = mergeLocalAssets(noRule, local, '/l/');
+        expect(m.locations.e1m1?.objectives).toEqual([{ id: 'key', label: 'Key' }]);
+        expect(staleObjectives).toEqual(['key']);
+    });
+
+    it('a registry objective with an empty list has no rule either', () => {
+        const empty: GameManifest = {
+            ...manifest,
+            locations: {
                 e1m1: {
-                    name: 'E1M1',
-                    objectives: [{ id: 'key', label: 'Key', completedByFlags: ['door'] }],
+                    name: 'Hangar',
+                    objectives: [{ id: 'key', label: 'Key', completedByItems: [] }],
                 },
             },
         };
-        const [obj] = mergeLocalManifest(withRule, own, '/l/').locations.e1m1?.objectives ?? [];
-        expect(obj?.completedByItems).toBeUndefined();
-        expect(obj?.completedByFlags).toEqual(['door']);
+        const local = localWith({ id: 'key', label: 'Key', completedByFlags: ['door'] });
+        expect(mergeLocalAssets(empty, local, '/l/').manifest.locations.e1m1?.objectives).toEqual([
+            { id: 'key', label: 'Key' },
+        ]);
+    });
+
+    it('mergeLocalManifest gives the same manifest', () => {
+        const local = localWith({ id: 'key', label: 'Key' });
+        expect(mergeLocalManifest(withRule, local, '/l/')).toEqual(merge(local).manifest);
     });
 });
 
@@ -126,20 +176,31 @@ describe('objectives shared between locations', () => {
         expect(GameManifestSchema.safeParse({ ...manifest, locations: agree }).success).toBe(true);
     });
 
-    it('a local map that disagrees with the registry is set aside, with the problem', () => {
+    it('a local map at odds with a registry objective takes its rule and stays', () => {
         const registry: GameManifest = { ...manifest, locations: { cave: locations.cave } };
         const local: LocalManifest = { schemaVersion: 1, locations: { hill: locations.hill } };
-        const { manifest: used, problems } = mergeLocalOrRegistry(registry, local, '/l/');
-        expect(used).toBe(registry);
-        expect(problems).toEqual(['objective "light" at hill is completed differently elsewhere']);
+        const merged = mergeLocalAssets(registry, local, '/l/');
+        expect(merged.conflicts).toEqual([]);
+        expect(merged.staleObjectives).toEqual(['light']);
+        expect(merged.manifest.locations.hill?.objectives).toEqual([lamp]);
+    });
+
+    it('local maps whose own objectives disagree are left out, with the problem', () => {
+        const registry: GameManifest = { ...manifest, locations: {} };
+        const local: LocalManifest = { schemaVersion: 1, locations };
+        const merged = mergeLocalAssets(registry, local, '/l/');
+        expect(merged.manifest).toBe(registry);
+        expect(merged.conflicts).toEqual([
+            'objective "light" at hill is completed differently elsewhere',
+        ]);
     });
 
     it('a local map that agrees is merged', () => {
         const registry: GameManifest = { ...manifest, locations: { cave: locations.cave } };
         const local: LocalManifest = { schemaVersion: 1, locations: { hill: { name: 'Hill' } } };
-        const { manifest: used, problems } = mergeLocalOrRegistry(registry, local, '/l/');
-        expect(problems).toEqual([]);
-        expect(Object.keys(used.locations)).toEqual(['cave', 'hill']);
+        const merged = mergeLocalAssets(registry, local, '/l/');
+        expect(merged.conflicts).toEqual([]);
+        expect(Object.keys(merged.manifest.locations)).toEqual(['cave', 'hill']);
     });
 });
 

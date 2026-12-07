@@ -27,7 +27,10 @@ const status = (r: ReturnType<typeof render>) =>
 describe('PackProblemBanner', () => {
     it('says a pack could not be loaded, instead of showing a game without one', () => {
         const r = render(
-            <PackProblemBanner load={{ pack: undefined, error: 'pack g: HTTP 500' }} />,
+            <PackProblemBanner
+                load={{ pack: undefined, error: 'pack g: HTTP 500' }}
+                mapsProblem="stale"
+            />,
         );
         expect(status(r)).toBe("This game's data couldn't be loaded: pack g: HTTP 500");
     });
@@ -37,7 +40,16 @@ describe('PackProblemBanner', () => {
         const r = render(
             <PackProblemBanner
                 load={{ pack: pack({ missionLabelsProblem: problem }), error: null }}
+                mapsProblem={null}
             />,
+        );
+        expect(status(r)).toBe(problem);
+    });
+
+    it('says when the maps were built by an older plugin', () => {
+        const problem = "This game's maps were built by an older plugin: rebuild them.";
+        const r = render(
+            <PackProblemBanner load={{ pack: pack(), error: null }} mapsProblem={problem} />,
         );
         expect(status(r)).toBe(problem);
     });
@@ -46,6 +58,6 @@ describe('PackProblemBanner', () => {
         ['a pack with nothing wrong', { pack: pack(), error: null }],
         ['a game without a pack', { pack: undefined, error: null }],
     ])('shows nothing for %s', (_what, load) => {
-        expect(status(render(<PackProblemBanner load={load} />))).toBeNull();
+        expect(status(render(<PackProblemBanner load={load} mapsProblem={null} />))).toBeNull();
     });
 });

@@ -254,7 +254,7 @@ async function pluginInstaller(
                 previous,
             });
             daemon.setPacks(packCatalogOf(loaded, paths));
-            daemon.setRegistry(loaded.registry);
+            daemon.setRegistry(loaded.registry, loaded.registryManifests);
             control().setLoaded(loaded);
             disposeReplaced(previous, loaded);
             log(
@@ -328,7 +328,7 @@ async function main() {
     }
 
     daemon.setPacks(packCatalogOf(plugins, paths));
-    daemon.setRegistry(plugins.registry);
+    daemon.setRegistry(plugins.registry, plugins.registryManifests);
     await daemon.start();
     const urls = daemon.getPairingUrls();
     console.log(`GameSlate daemon listening on port ${paths.port}`);

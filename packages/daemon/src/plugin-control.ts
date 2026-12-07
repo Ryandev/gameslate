@@ -14,6 +14,7 @@ import type { GamePlugin } from '@gameslate/sources';
 import { downloadInputs, type DownloadCache } from './assets/downloads.js';
 import { readMapsBuilt } from './assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from './assets/job.js';
+import { MANIFEST } from './assets/writer.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { readRequestBody } from './boundaries.js';
 import { NOT_PAIRED, type InstallRoutes } from './install/install-routes.js';
@@ -134,6 +135,12 @@ interface ActiveJob {
     running: RunningJob | null;
     /** cancelled before its worker started (while fetching its downloads) */
     cancelled: boolean;
+}
+
+/* the extracted locations manifest as written, or null before any */
+function localManifestText(outDir: string): string | null {
+    const file = path.join(outDir, MANIFEST);
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
 }
 
 export class PluginControl {
@@ -264,6 +271,7 @@ export class PluginControl {
     ): Promise<void> {
         const { status } = job;
         const fetched = await downloadInputs(this.opts.downloads, downloads, () => job.cancelled);
+        const manifestBefore = localManifestText(spec.outDir);
         if (job.cancelled) {
             status.state = 'cancelled';
             return;
@@ -277,7 +285,9 @@ export class PluginControl {
         const result = await job.running.done;
         delete status.current;
         delete status.building;
-        if (result.built > 0) this.opts.onAssetsUpdated(spec.gameId);
+        /* a run that built nothing may still rewrite the locations (a dropped asset's leave) */
+        if (result.built > 0 || localManifestText(spec.outDir) !== manifestBefore)
+            this.opts.onAssetsUpdated(spec.gameId);
         /* the plugin author's to fix, not the player's: the map is written and the pins draw */
         for (const u of result.undeclaredPinCategories) this.opts.log(`pin category: ${u.line}`);
         status.state = runOutcome(result);
