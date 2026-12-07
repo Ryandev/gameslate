@@ -343,6 +343,31 @@ game over (lives lost at the Corneria boss from frame 20000), so the glitchless 
 - **Windows quirk**: BizHawk can make Game Bar ask "Get an app to open 'ms-gamingoverlay'". It's
   harmless; dismiss it.
 
+## Attract demos in BizHawk (`drive attract`)
+
+```sh
+gameslate drive attract <rom.z64> 30000 --every 600 --watch 0x800be9f0:4,0x800e0b94:1
+#   [--bizhawk <version>] [--resume <frame>] [--collect <run id>] [--video …] [--cpu …], as tas
+```
+
+The gaming PC checks a game from its attract demos (power on, send nothing, sample the state).
+When the PC is off, `drive attract` does the same here: it makes a `.bk2` of that many neutral
+frames for the ROM (`attract.ts`: its SHA1, BizHawk 2.9.1 unless `--bizhawk`, player 1 alone with no
+pak, the Expansion Pak in, the interpreter `Core` 1 and GLideN64) and replays it as `drive tas
+--emulator bizhawk` would, from power-on with empty save RAM. `--every <n>` snapshots each n-th
+frame and `--watch` each change (a demo's scene change), plus the end; it needs one of them. The
+same ROM and length make the same movie, so the snapshots land in one folder
+(`~/.cache/gameslate/snapshots/<rom sha1>/<movie>-bizhawk-2.9.1`) and `--resume` carries on there.
+Only a big-endian `.z64` is taken: the movie names the ROM by its file's SHA1.
+
+Demos usually read as a menu or attract phase in a pack, so it may send no position: read the
+position from the addresses the pack would use, and say so.
+
+**Not every game has demos.** Conker's Bad Fur Day (US) ran 30000 frames on 2.9.1 (about 9 minutes)
+and sat on the "GAME 1" menu from frame 2871 on: the front end's demo state (2) has handlers and
+a demo input player, but nothing in the decomp ever sets it. Before a long run, look in the
+decomp for what starts the demo.
+
 ## Finding an address from snapshots
 
 `gameslate drive find` ranks the RAM addresses that move in step with an event across a

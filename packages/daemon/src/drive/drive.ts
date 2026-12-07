@@ -12,6 +12,7 @@ import {
 } from '@gameslate/sources';
 import { encodePng } from '../assets/png.js';
 import { readBk2 } from './bk2.js';
+import { ATTRACT_BIZHAWK, attractLength, everyFrames, idleMovie } from './attract.js';
 import { movieForBizhawk } from './bk2-settings.js';
 import { convertM64 } from './m64-run.js';
 import { runCodes } from './codes-run.js';
@@ -49,6 +50,10 @@ const USAGE = [
     '         [--cpu interpreter|dynarec]  replay a copy on that core (the 1.x dynarec sits at frame 0 on Windows 11 24H2)',
     '         replay a BizHawk N64 movie in RetroArch to each frame; snapshot (state, save, RDRAM,',
     '         screen) in ~/.cache/gameslate/snapshots/<rom sha1>/<movie>/<frame>/',
+    '       gameslate drive attract <rom.z64> <frames> --every <n> | --watch 0x80xxxxxx:<1|2|4>,…',
+    '         power on and send no input for that many frames, so the game plays its attract demos, in',
+    '         BizHawk (2.9.1 unless --bizhawk); snapshot every n frames and on each watched change.',
+    '         Takes --resume, --collect, --video and --cpu as tas does',
     '       gameslate drive m64 <movie.m64> <rom> --out <movie.bk2> [--bizhawk <version>] [--inexact allow]   a mupen64 movie as a .bk2 (one BizHawk pass)',
     '       gameslate drive ra [--port <n>] <COMMAND …>     a RetroArch network command, and its answer',
     '       gameslate drive find <snapshot dir> --values 10,19,30 | --changes changed,same',
@@ -247,6 +252,40 @@ export async function tasInBizhawk(
     return 0;
 }
 
+/** `attract <rom> <frames>`: an idle movie for the ROM, replayed in BizHawk with its snapshots. */
+async function attract(args: readonly string[]): Promise<number> {
+    const { flags, rest } = splitFlags(args);
+    const [rom, length] = rest;
+    if (rest.length !== 2 || !rom || !length) return usage();
+    const frames = attractLength(length);
+    const targets = everyFrames(frames, flags.get('every'), resumeFrame(flags.get('resume')));
+    if (!flags.has('every') && !flags.has('watch'))
+        throw new Error(
+            'attract needs --every <n> or --watch: without either it snapshots nothing',
+        );
+    const romFile = fs.readFileSync(rom);
+    const romSha1 = sha1(romFile);
+    const bizhawkVersion = flags.get('bizhawk') ?? ATTRACT_BIZHAWK;
+    const movieFile = idleMovie({ frames, rom: romFile, romSha1, bizhawkVersion });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-attract-'));
+    try {
+        const moviePath = path.join(dir, 'attract.bk2');
+        fs.writeFileSync(moviePath, movieFile);
+        return await tasInBizhawk({
+            moviePath,
+            movieFile,
+            header: readBk2(movieFile).header,
+            rom,
+            romSha1,
+            targets,
+            flags,
+            log: line => process.stderr.write(`${line}\n`),
+        });
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+}
+
 /** the RetroArch replay drives player 1 only and can't cycle the power: dropping either desyncs */
 function refuseForRetroArch(movie: { otherPlayerFrames: number; powerFrames: number }): void {
     if (movie.otherPlayerFrames > 0) {
@@ -389,6 +428,8 @@ export async function runDrive(args: readonly string[]): Promise<number> {
             return 0;
         case 'tas':
             return tas(args.slice(1));
+        case 'attract':
+            return attract(args.slice(1));
         case 'ra':
             return ra(args.slice(1));
         case 'find':

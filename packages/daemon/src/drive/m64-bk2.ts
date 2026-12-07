@@ -34,7 +34,7 @@ const LOG_BUTTONS: ReadonlyArray<{ log: string; button: N64Button | null; mnemon
     { log: 'L', button: 'L', mnemonic: 'l' },
     { log: 'R', button: 'R', mnemonic: 'r' },
 ];
-const LOG_KEY = `LogKey:#Reset|Power|#P1 X Axis|P1 Y Axis|${LOG_BUTTONS.map(b => `P1 ${b.log}|`).join('')}`;
+export const LOG_KEY = `LogKey:#Reset|Power|#P1 X Axis|P1 Y Axis|${LOG_BUTTONS.map(b => `P1 ${b.log}|`).join('')}`;
 const AXIS_WIDTH = 5;
 
 const NEUTRAL: N64Pad = { x: 0, y: 0, buttons: new Set() };
@@ -153,9 +153,9 @@ export function inputLog(frames: readonly PassFrame[], samples: readonly M64Samp
     return ['[Input]', LOG_KEY, ...lines, '[/Input]', ''].join(CRLF);
 }
 
-/** Header.txt for a converted movie: the BizHawk that ran the pass, the ROM, the original's credits. */
+/** Header.txt for a made movie: the BizHawk it is for, the ROM, the credits (a converted movie's original's). */
 export function bk2Header(m: {
-    movie: M64Movie;
+    movie: Pick<M64Movie, 'author' | 'rerecords'>;
     bizhawkVersion: string;
     romSha1: string;
     gameName: string;
