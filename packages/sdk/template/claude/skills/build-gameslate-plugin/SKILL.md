@@ -833,6 +833,32 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `plugin/decomp-search.test.ts` fails a README that says "no decomp" without one. Bomberman Hero's README said none existed while Bomberhackers/bmhero decompiled its US
   ROM (2026-12-07); Castlevania: Legacy of Darkness has none, but Castlevania 64's (cv64) names
   the shared engine.
+- **A game built from overlays tells its sub-phases by what's loaded.** Pokémon Stadium runs
+  every battle in one code module (fragment62); the loader's table of loaded modules
+  (`gFragments`, its slot 0x33) says "in a battle" even where every struct is `unk_`. Find which
+  module a phase runs in from the caller's `FRAGMENT_LOAD_AND_CALL` sequence (2026-12-07).
+- **"Overlay loaded" isn't "overlay ready".** Pokémon Stadium's `gFragments` slot is set before
+  relocation and before the overlay's setup runs, and a mode keeps the previous battle's side
+  pointers until the new battle's setup sets them again. Gate reads on a flag the overlay's setup
+  writes last (fragment62's `D_8438E7A0`); its `.bss` overlaps the relocation table and is
+  zeroed after relocation, so the flag resets on every load (2026-12-07).
+- **Name `unk_` fields from the code around them:** the arguments passed to named functions
+  (`CalculateStatValue(speciesId, level)`) or copies from a documented struct, then check the
+  values against a formula on the game's own tables in RAM (max HP from the base stats).
+- **The sandbox refuses `Object.assign({}, ...arr)`** (`live.test.ts`); fold with `reduce`.
+- **Some limits live in `.c` files.** A clamp a game `#define`s inside a `.c` file (Mario Golf's
+  stroke limit in `turn.c`, the HUD's metres scale in `round_hud.c`) isn't in the headers the
+  probe compiles: hand-write it with the file cited; it makes a tight bound. When a new bound
+  breaks an older synthetic test (zeroed pars), write realistic memory into the test; don't
+  loosen the bound (2026-12-07).
+- **A value's bound comes from every routine that writes it.** Grep the field's writes across
+  the decomp, not only the loader: Mario Golf's wind is a multiple of 10000 when a hole loads,
+  but Training's pause menu steps it by 0xAAAA and 0x71C7, so a step check threw there.
+- **An enum value goes out as a counter with `display`,** so the panel and the AI read "Lie:
+  Deep rough", not "Lie: 2" (Paper Mario's boots do the same).
+- **A README's build status feeds the support table.** Raising it (`unit_only` →
+  `tas_verified`) fails the check until `gameslate-plugin support plugin --built dist/n64
+  --write` regenerates the root README; stage that README in the same commit.
 - **When a shape scan finds no list, go through a recomp's symbols.** Castlevania: Legacy of
   Darkness has cv64's enemy list, but 24 entries of 0x1C bytes, not 32 of 8: the sister game's
   layout scanned for nothing. The recomp's symbol list named `EnemyList_init`; decoding it (and

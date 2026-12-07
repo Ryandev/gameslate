@@ -134,7 +134,7 @@ below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0
 | Wave Race 64 | 3 | championship trophies and race clock not read |
 | Mario Party 3 | 3 | story difficulty not read; no minigame floorplans |
 | Mario Party | 3 | 83 path ends not followed; Koopa and Boo events not read; not seen live |
-| Mario Golf | 3 | score card not read; map checked on the title hole only |
+| Mario Golf | 3 | score card, wind, lie and club from the decomp (0.118.0), checked on a blind tournament run; map checked on the title hole only; no live PC run yet |
 | TimeSplitters 2 | 3 | Story maps need Homefront's paks extracted; objectives numbered |
 | Conker's Bad Fur Day | 3 | RAM positions land on the ROM-built map in four levels of a new game's opening (BizHawk, 2026-12-07; the game has no attract demos), but no walking route and nothing on the PC yet; the spawn-point test's square frame (overnight item 48) unexplained |
 | Donkey Kong 64 | 4 | — (2026-12-07 attract demos in BizHawk (`drive attract`): Japes, the minecart, the Factory race and two more maps; 39 of 44 demo positions on a drawn floor, 5 over one as the screen shows (vines, falls, a climb); enemy and NPC dots on their actors. No save flag past Training Grounds seen set) |
@@ -144,7 +144,7 @@ below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0
 | Castlevania: Legacy of Darkness | 2 | gold, the knife and the Deck Key read since n64 0.113.0 (checked on a live PC run, 2026-12-07); enemy dots for eight types in review; status (poison, vampirism) not read: no screen has shown it. Rating to be reconsidered once the enemies ship |
 | Pokémon Puzzle League | 2 | 2 of 9 modes seen; no difficulty |
 | Mario Tennis | 1 | no map or positions; decomp search done 2026-12-07 (DellM-79 is boot code only, MarioTennisRecomp names no match field), so positions need a new TAS run with snapshots in rallies |
-| Pokémon Stadium | 1 | progress not read; menus and battles not told apart |
+| Pokémon Stadium | 2 | menus and battles told apart and each side's Pokémon (species, level, HP) read from the decomp (0.119.0); species checked on screen, HP and level not yet; progress (Gym Leader Castle, cups) still not read |
 
 ## The N64 cutoff (2026-12-04)
 

@@ -43,6 +43,20 @@ had no network pad, so its presses went nowhere). Instead:
    never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
    GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own
    opening, which placed Conker in four levels over about 25000 frames (2026-12-07).
+   Before calling a replay desynced, count the RAM bytes that change between late snapshots: a
+   hundred or two means the emulator hung (Pokémon Stadium's "desync in the castle's hall" was
+   its first battle, frozen: BizHawk 2.9.1's mupen64plus stalls at the start of its battles with
+   both GLideN64 and angrylion).
+   A replay that ends without an error can still be shifted: before trusting a RetroArch TAS
+   frame, check that the movie's first input lands on the frame the movie gives it. RetroArch
+   1.22.2 read a power-on replay's frames 16 bytes late, so an idle opening put every input four
+   frames early and nothing errored (`docs/emulator-driving.md`, 2026-12-07).
+   With no movie at all, count a new game's menu presses from the decomp's menu `Update*`
+   functions and watch the menu-screen global per snapshot (Mario Golf: Start, Start, seven A's
+   at 4 s reached a tournament first time). A game's own limit can finish a record without good
+   play: blind swings every 13 s hit Mario Golf's par × 3 stroke limit, which wrote the hole's
+   card. The HUD can lag the struct (the card counted the hole at once, the HUD's to-par only on
+   the next hole): pick evidence frames after the screen has caught up, and say so in the README.
    Check enemy dots by projecting each through the game's own view matrix (the field of view
    sits beside the 4/3 aspect in the perspective setup) and drawing the marks on the screenshots.
    A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier
