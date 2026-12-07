@@ -124,6 +124,45 @@ describe('SampleGate', () => {
         expect([...committed.finished]).toEqual([]);
         expect(committed.inventory).toEqual(new Set(['kokiri_emerald', 'bow']));
     });
+
+    /* Regression: the baseline was patched back to before the first entry for what the variant
+     * decides, so it no longer matched the inventory the first entry read (the emerald set back
+     * to incomplete though held), or a status the game reported there that wins over items: read
+     * again, each was announced. Replaying the entries under the confirmed variant keeps both. */
+    it.each<{ name: string; loaded: Partial<GameState>; confirmed: ObjectiveRules }>([
+        {
+            name: 'a plain run to another plain variant, the item read at the first entry',
+            loaded: { variant: 'v2', inventory: ['sword', 'kokiri_emerald'] },
+            confirmed: plain,
+        },
+        {
+            name: 'a status the game reported at the first entry',
+            loaded: { variant: 'rando', objectives: { emerald: 'complete' } },
+            confirmed: shuffled,
+        },
+    ])('$name: two held entries, read again, announce nothing', ({ loaded, confirmed }) => {
+        const gate = new SampleGate();
+        const start: GameState = { ...base, objectives: {} };
+        const entered: GameState = { ...start, locationId: 'termina', ...loaded };
+        const { inventory: _unread, ...menu } = { ...entered, locationId: 'menu', objectives: {} };
+        const menuRead: GameState = { ...entered, locationId: 'menu' };
+        let committed = gate.enter(gate.admit(null, start), undefined, plain);
+        const first = gate.admit(gate.admit(start, start), entered);
+        committed = gate.enter(first, committed, plain);
+        const second = gate.admit(first, menu);
+        committed = gate.enter(second, committed, plain);
+        const confirmedMenu = gate.admit(second, menu);
+        committed = gate.settle(committed, confirmedMenu, confirmed);
+        const events: SessionEvent[] = [];
+        const held = gate.admit(confirmedMenu, menuRead);
+        for (const state of [held, gate.admit(held, menuRead)]) {
+            committed = gate.settle(committed, state, confirmed);
+            emitDiscreteEvents(committed, { gameId: 'g', state, now: 0, rules: confirmed }, e =>
+                events.push(e),
+            );
+        }
+        expect(events.map(e => e.kind)).toEqual([]);
+    });
 });
 
 describe('emitDiscreteEvents', () => {
