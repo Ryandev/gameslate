@@ -94,6 +94,14 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.37**: a mission may declare `failed: Condition`; `getMissionStatus` gives `'failed'`
+  when `done` is unmet and `failed` met (done wins; either unknown reads unknown), and the
+  Missions list shows "Failed". A slot grid's slot may be `{ id, when }`: a slot whose `when`
+  is unmet isn't drawn or counted, one whose `when` is unknown is drawn as not tracked and left
+  out of the count ("1/1 · 1 not tracked"); `layoutSlotViews` gives the slots to draw, and an
+  item may appear once per grid (several levels: `when: { any: [...] }`). **A plugin using
+  `failed` or `{ id, when }` slots needs a core built on sdk >= 0.3.37:** an older core's
+  catalogue schema refuses them.
 - **0.3.36**: a catalogue's `counterRow` declares the Inventory panel's top row of key and
   token counts (the core no longer guesses it from Zelda counter names): `{ kind: 'count',
   counter, label? }` shows a counter in two digits, muted at zero, with the counter's icon, and
