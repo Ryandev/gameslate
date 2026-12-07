@@ -22,7 +22,7 @@
  *   node tools/check-and-commit.mjs --tree-checked   # in a pre-commit hook: exit 0 = skip
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,14 +47,20 @@ export function parseArgs(argv) {
 
 /**
  * Runs the check, then commits `paths`; `run` returns a command's exit status, `readTree` the
- * tree the commit will have (undefined when it can't tell: then the hook runs in full).
+ * tree the commit will have (undefined when it can't tell: then the hook runs in full), `onDisk`
+ * whether a path is in the working tree.
  */
-export function checkAndCommit({ message, paths }, run, readTree) {
+export function checkAndCommit({ message, paths }, run, readTree, onDisk) {
     const tree = readTree(paths);
     const check = run('yarn', ['run', 'check']);
     if (check !== 0)
         return { committed: false, reason: `yarn run check exited ${check}: nothing committed` };
-    const add = run('git', ['add', '--', ...paths]);
+    /*
+     * New files need adding; a deleted one can't be (git add fails on a removal already staged,
+     * 2026-12-07), and `git commit -- <path>` records its removal from HEAD anyway
+     */
+    const present = paths.filter(onDisk);
+    const add = present.length ? run('git', ['add', '--', ...present]) : 0;
     if (add !== 0) return { committed: false, reason: `git add exited ${add}: nothing committed` };
     /* paths after `--` commit only those paths, whatever else is staged */
     const env = tree ? { [CHECKED_TREE_ENV]: tree } : {};
@@ -142,7 +148,7 @@ function main(argv) {
         process.exit(2);
     }
     const readTree = paths => readCommitTree(paths, spawnSync);
-    const result = checkAndCommit(parsed, inheritedRunner(spawnSync), readTree);
+    const result = checkAndCommit(parsed, inheritedRunner(spawnSync), readTree, existsSync);
     if (!result.committed) {
         console.error(result.reason);
         process.exit(1);

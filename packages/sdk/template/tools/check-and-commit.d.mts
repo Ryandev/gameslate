@@ -13,6 +13,7 @@ export function checkAndCommit(
     commit: { message: string; paths: readonly string[] },
     run: Run,
     readTree: (paths: readonly string[]) => string | undefined,
+    onDisk: (path: string) => boolean,
 ): { committed: true } | { committed: false; reason: string };
 export function exitStatus(result: { status: number | null; error?: Error }): number;
 export function inheritedRunner(spawn: Spawn): Run;

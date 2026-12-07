@@ -36,6 +36,7 @@ function runner(statuses: Record<string, number>) {
 const commit = { message: 'test(x): y', paths: ['a.ts', 'b.ts'] };
 const TREE = 'a'.repeat(40);
 const noTree = () => undefined;
+const allOnDisk = () => true;
 
 describe('checkAndCommit', () => {
     it.each([
@@ -47,13 +48,16 @@ describe('checkAndCommit', () => {
         ],
     ])('commits nothing when %s', (_, statuses, reason) => {
         const { calls, run } = runner(statuses);
-        expect(checkAndCommit(commit, run, noTree)).toEqual({ committed: false, reason });
+        expect(checkAndCommit(commit, run, noTree, allOnDisk)).toEqual({
+            committed: false,
+            reason,
+        });
         expect(calls).toEqual(['yarn run check']);
     });
 
     it('commits nothing when git add fails', () => {
         const { calls, run } = runner({ 'git add': 128 });
-        expect(checkAndCommit(commit, run, noTree)).toEqual({
+        expect(checkAndCommit(commit, run, noTree, allOnDisk)).toEqual({
             committed: false,
             reason: 'git add exited 128: nothing committed',
         });
@@ -62,7 +66,7 @@ describe('checkAndCommit', () => {
 
     it('after a passing check, commits only the named paths', () => {
         const { calls, run } = runner({});
-        expect(checkAndCommit(commit, run, noTree)).toEqual({ committed: true });
+        expect(checkAndCommit(commit, run, noTree, allOnDisk)).toEqual({ committed: true });
         expect(calls).toEqual([
             'yarn run check',
             'git add -- a.ts b.ts',
@@ -72,10 +76,28 @@ describe('checkAndCommit', () => {
 
     it('reports a failed commit', () => {
         const { run } = runner({ 'git commit': 1 });
-        expect(checkAndCommit(commit, run, noTree)).toEqual({
+        expect(checkAndCommit(commit, run, noTree, allOnDisk)).toEqual({
             committed: false,
             reason: 'git commit exited 1',
         });
+    });
+});
+
+describe('checkAndCommit with a deleted path', () => {
+    it('adds only the paths on disk, and commits the deleted one too', () => {
+        const { calls, run } = runner({});
+        expect(checkAndCommit(commit, run, noTree, p => p !== 'b.ts')).toEqual({ committed: true });
+        expect(calls).toEqual([
+            'yarn run check',
+            'git add -- a.ts',
+            'git commit -m test(x): y -- a.ts b.ts',
+        ]);
+    });
+
+    it('runs no git add when every path is deleted', () => {
+        const { calls, run } = runner({});
+        expect(checkAndCommit(commit, run, noTree, () => false)).toEqual({ committed: true });
+        expect(calls).toEqual(['yarn run check', 'git commit -m test(x): y -- a.ts b.ts']);
     });
 });
 
@@ -91,7 +113,7 @@ describe('checkAndCommit hands the checked tree to the hook', () => {
             order.push(cmd);
             return run(cmd, args, env);
         };
-        expect(checkAndCommit(commit, logged, readTree)).toEqual({ committed: true });
+        expect(checkAndCommit(commit, logged, readTree, allOnDisk)).toEqual({ committed: true });
         expect(order[0]).toBe('readTree a.ts b.ts');
         expect(calls[2]).toBe('git commit -m test(x): y -- a.ts b.ts');
         expect(envs['git commit -m test(x): y -- a.ts b.ts']).toEqual({ [CHECKED_TREE_ENV]: TREE });
@@ -100,7 +122,7 @@ describe('checkAndCommit hands the checked tree to the hook', () => {
 
     it('passes no tree when it could not read one, so the hook runs in full', () => {
         const { envs, run } = runner({});
-        checkAndCommit(commit, run, noTree);
+        checkAndCommit(commit, run, noTree, allOnDisk);
         expect(envs['git commit -m test(x): y -- a.ts b.ts']).toEqual({});
     });
 });
@@ -128,7 +150,7 @@ describe('inheritedRunner', () => {
         const before = process.env[CHECKED_TREE_ENV];
         process.env[CHECKED_TREE_ENV] = TREE;
         try {
-            expect(checkAndCommit(commit, run, noTree)).toEqual({ committed: true });
+            expect(checkAndCommit(commit, run, noTree, allOnDisk)).toEqual({ committed: true });
         } finally {
             if (before === undefined) delete process.env[CHECKED_TREE_ENV];
             else process.env[CHECKED_TREE_ENV] = before;
@@ -215,7 +237,7 @@ describe('the checked tree in a real commit', () => {
             return result.stdout;
         };
         git(['init', '-q']);
-        const readTree = (paths: string[]) =>
+        const readTree = (paths: readonly string[]) =>
             readCommitTree(paths, (cmd, args, options) =>
                 spawnSync(cmd, args, {
                     ...options,
@@ -277,6 +299,27 @@ describe('the checked tree in a real commit', () => {
         fs.writeFileSync(path.join(dir, 'a.txt'), 'edited during the check\n');
         const env = { [CHECKED_TREE_ENV]: tree ?? '' };
         expect(commitHookExit(['-m', 'x', '--', 'a.txt'], env)).toBe('1');
+    }, 20_000);
+
+    it('commits a removal already staged, beside an edit and a new file', () => {
+        const { dir, git, readTree } = repo();
+        git(['rm', '-q', 'b.txt']);
+        fs.writeFileSync(path.join(dir, 'a.txt'), 'two\n');
+        fs.writeFileSync(path.join(dir, 'd.txt'), 'new\n');
+        const run = (cmd: string, args: readonly string[], env: Record<string, string> = {}) =>
+            cmd === 'yarn'
+                ? 0
+                : (spawnSync(cmd, [...GIT_CONFIG, ...GIT_CONFIG_SIGN, ...args], {
+                      cwd: dir,
+                      env: { ...outsideGit(process.env), ...env },
+                  }).status ?? 1);
+        const paths = ['a.txt', 'b.txt', 'd.txt'];
+        const onDisk = (p: string) => fs.existsSync(path.join(dir, p));
+        expect(checkAndCommit({ message: 'x', paths }, run, readTree, onDisk)).toEqual({
+            committed: true,
+        });
+        expect(git(['ls-files'])).toBe('a.txt\nd.txt\n');
+        expect(git(['status', '--short', '--untracked-files=no'])).toBe('');
     }, 20_000);
 
     it('reads no tree in a repo with no commit yet', () => {
