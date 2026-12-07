@@ -1,0 +1,63 @@
+# Core refactor: a survey
+
+Status: proposal for the maintainer, 2026-12-07. Nothing here is changed yet. Ranked by value.
+
+## Where the core stands
+
+- **Lint is clean.** Every area's cap in `lint-caps.json` is 0 errors and 0 warnings, so the
+  limits (complexity 15, 80 lines a function, 400 a file) already hold everywhere. The ratchet has
+  nothing left to lower; this survey is about structure, not lint.
+- **Size** (source files, tests excluded): web 101 files and 16.0k lines (plus `styles.css`, 3420
+  lines); daemon 80 files and 14.1k; sdk 43 files and 7.2k; sources 11 files and 1.6k.
+- **Churn, last 14 days** (commits touching the file): `daemon/server.ts` 18, `plugin-control.ts`
+  15, `cli.ts` 14, `views.ts` 13, `web/hooks/useAppModel.ts` 11, `plugin-loader.ts` 11,
+  `web/App.tsx` 10, `sdk/catalogue.ts` 10. The daemon's server, plugin control and CLI change
+  together most often.
+- **Largest files** sit just under the 400-line limit: `drive/bizhawk-run.ts` 519 and
+  `sdk/catalogue.ts` 508 (both counted without comments and blank lines), `web/reply-actions.ts`
+  455, `daemon/llm-proxy.ts` 452, `server.ts` 450, `drive/drive.ts` 449.
+
+## Proposed work
+
+1. **Finish contract 4** (`docs/plugin-architecture.md`, "The path there", step 2, decided
+   2026-11-29 and still open). The deprecated `stats` bag is still read: `sdk/condition.ts:96`
+   falls back to `state.stats`, and `web/llm.ts`, `web/widgets/pins.ts` and `web/checkNotes.ts`
+   decode Zelda's `chestFlag` / `gsFlag` pin fields from it (also in `sdk/registry.ts` and
+   `game-support.ts`). These become ordinary pin rules (`collectedBy` bit conditions on declared
+   flag sets), check notes are keyed by pin id, and `stats` goes. The registry has moved into the
+   plugin repos (2026-12-05), which was the precondition. It's the one place the core still knows
+   one game's state: the boundary rule's last exception.
+2. **The daemon's request routing.** `server.ts` is the most-changed file and mixes the HTTP
+   routes, the WebSocket session, static files and the LLM proxy wiring; `plugin-control.ts`
+   handles its own routes too. One route table (path → handler, each in its own module, tested
+   alone) would make each addition a new file instead of an edit to the hottest one.
+3. **The web app's folders.** `packages/web/src` has 91 entries at the top level: map code
+   (`Map*`, `map-*`, `mesh-draw`, `floorplan`), chat (`llm*`, `chat-chips`, `reply-actions`,
+   `system-prompt`), banners and session state side by side. Folders by feature (`map/`,
+   `chat/`, `session/` exists already, `panels/`, `widgets/`) with no behaviour change, moved
+   with `git mv` so history follows.
+4. **`styles.css`, 3420 lines in one file.** Split it by feature beside the components (or CSS
+   modules), which also makes the UI polish work cheaper to
+   review.
+5. **`sdk/catalogue.ts`** (the largest sdk file, 10 commits in 14 days): the catalogue schema, its
+   checks and its helpers in one module. Split the zod schemas from `checkCatalogue` and the
+   lookups; plugin authors read this file most.
+6. **`drive/` in the daemon** (`bizhawk-run.ts`, `drive.ts`, `tas-run.ts`, `x11-input.ts`, about
+   1.7k lines): emulator driving is a developer tool inside the shipped daemon. It could move to
+   its own package (`packages/drive`), so the PC's bundle carries less and the daemon's surface is
+   smaller. Check first what the deployed daemon uses of it (`gameslate drive peek` on the PC,
+   2026-12-07, could not read the emulator: ptrace scope lets only the launch wrapper in).
+
+## Suggested order
+
+Contract 4 first: it's a correctness and boundary item with a recorded decision. Then the web
+folders and `styles.css` together, ahead of the UI polish. The daemon's routes next. Each step
+lands alone, through check and `ui:demo`, with no change in behaviour except contract 4's.
+
+## Open questions for the maintainer
+
+- Is this the refactor you had in mind, or something else (performance, the plugin sandbox, the
+  build)? `docs/` records no refactor plan beyond contract 4 and splitting `MapPanel` (done: it is
+  136 lines now).
+- Contract 4 bumps the plugin contract: plugin releases (gameslate-shipofharkinian first) go out
+  with it. OK to do that?
