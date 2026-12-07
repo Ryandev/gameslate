@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { parseStepsFile, parseStepsFlag, stepsToPresses } from './boot-steps.js';
+import {
+    STICK_PUSH,
+    heldToPad,
+    parseStepsFile,
+    parseStepsFlag,
+    stepsToPresses,
+    type PadInput,
+} from './boot-steps.js';
 
 const HOLD = 4;
 const presses = (flag: string) => stepsToPresses(parseStepsFlag(flag), HOLD);
@@ -46,8 +53,25 @@ describe('boot recipes', () => {
         'Z',
         'L',
         'R',
-    ])('takes the button %j as attract --press names it', button => {
+        'Stick Up',
+        'Stick Down',
+        'Stick Left',
+        'Stick Right',
+    ])('takes the press %j as attract --press names it', button => {
         expect(presses(button).presses).toEqual([{ frame: 0, button }]);
+    });
+
+    it.each<[PadInput[], number, number, string[]]>([
+        [[], 0, 0, []],
+        [['Stick Up'], 0, STICK_PUSH, []],
+        [['Stick Down'], 0, -STICK_PUSH, []],
+        [['Stick Left'], -STICK_PUSH, 0, []],
+        [['Stick Right'], STICK_PUSH, 0, []],
+        [['Stick Down', 'A'], 0, -STICK_PUSH, ['A']],
+        [['DPad D', 'Start'], 0, 0, ['DPad D', 'Start']],
+    ])('holds %j as the stick at (%i, %i) and the buttons %j', (held, x, y, buttons) => {
+        const pad = heldToPad(new Set(held));
+        expect({ x: pad.x, y: pad.y, buttons: [...pad.buttons] }).toEqual({ x, y, buttons });
     });
 
     it.each([

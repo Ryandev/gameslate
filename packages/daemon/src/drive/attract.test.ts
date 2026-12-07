@@ -14,6 +14,7 @@ import {
 } from './attract.js';
 import { runDrive } from './drive.js';
 import { SAVERAM_BYTES } from './n64-saveram.js';
+import { STICK_PUSH } from './boot-steps.js';
 
 /* a made-up big-endian ROM: the .z64 magic, then a header name */
 function fakeRom(name: string): Buffer {
@@ -288,6 +289,17 @@ describe('drive attract', () => {
         expect(pressed).toEqual([664, 665, 666, 667]);
     });
 
+    it('holds a stick push in the movie as the stick pushed that way, with no button', () => {
+        const { movieFile } = run([
+            ['every', '100'],
+            ['steps', 'wait 10f, Stick Down'],
+        ]);
+        const pushed = readBk2(movieFile).frames.flatMap((f, i) =>
+            f.pad.y !== 0 || f.pad.x !== 0 ? [[i, f.pad.x, f.pad.y, f.pad.buttons.size]] : [],
+        );
+        expect(pushed).toEqual([10, 11, 12, 13].map(i => [i, 0, -STICK_PUSH, 0]));
+    });
+
     it('reads a --steps-file recipe through the reader it was given', () => {
         const { presses } = run(
             [
@@ -306,6 +318,14 @@ describe('drive attract', () => {
             [
                 ['press', '10:A'],
                 ['steps', 'A'],
+            ],
+            /--press or a recipe/,
+        ],
+        [
+            '--press beside --steps-file',
+            [
+                ['press', '10:A'],
+                ['steps-file', 'x.steps'],
             ],
             /--press or a recipe/,
         ],
@@ -366,16 +386,17 @@ describe('drive attract', () => {
         expect(findZipEntry(movieFile, 'MovieSaveRam.bin')).toBeUndefined();
     });
 
-    it.each<[string, string | undefined, number]>([
+    it.each<[string, string | undefined, number, number?]>([
         ['a pak save, no --pak', undefined, 2],
         ['a pak save, --pak memory', 'memory', 2],
-    ])('gives %s a memory pak', (_, pak, type) => {
+        ['a four-pak save, no --pak', undefined, 2, 0x20000],
+    ])('gives %s a memory pak', (_, pak, type, bytes = 0x8000) => {
         const flags: Array<[string, string]> = [
             ['every', '100'],
             ['save', 'game.mpk'],
         ];
         if (pak) flags.push(['pak', pak]);
-        const { movieFile } = run(flags, undefined, { 'game.mpk': Buffer.alloc(0x8000) });
+        const { movieFile } = run(flags, undefined, { 'game.mpk': Buffer.alloc(bytes) });
         expect(pakOf(movieFile)).toBe(type);
     });
 
@@ -383,12 +404,17 @@ describe('drive attract', () => {
         ['game.mpk', Buffer.alloc(0x8000), 'rumble', /the save is a Controller Pak/],
         ['game.mpk', Buffer.alloc(0x8000), 'none', /the save is a Controller Pak/],
         ['game.eep', eep, 'memory', /fills no Controller Pak/],
+        ['game.sra', Buffer.alloc(0x8000), 'memory', /fills no Controller Pak/],
+        ['game.fla', Buffer.alloc(0x20000), 'memory', /fills no Controller Pak/],
     ])('refuses --save %s beside --pak %s', (name, bytes, pak, error) => {
         expect(() =>
             run(
                 [
                     ['every', '100'],
                     ['save', name],
+                    ...(/\.(sra|fla)$/.test(name)
+                        ? [['save-order', 'swapped'] as [string, string]]
+                        : []),
                     ['pak', pak],
                 ],
                 undefined,
@@ -418,6 +444,19 @@ describe('drive attract', () => {
             { 'Game.attract.SaveRAM': Buffer.alloc(SAVERAM_BYTES) },
         );
         expect(pakOf(whole.movieFile)).toBe(2);
+    });
+
+    it("refuses a whole .SaveRAM without --pak: the file can't say which pak its run had", () => {
+        expect(() =>
+            run(
+                [
+                    ['every', '100'],
+                    ['save', 'Game.attract.SaveRAM'],
+                ],
+                undefined,
+                { 'Game.attract.SaveRAM': Buffer.alloc(SAVERAM_BYTES) },
+            ),
+        ).toThrow(/needs --pak/);
     });
 
     it('refuses --save-order without a --save, and a .sra without one', () => {

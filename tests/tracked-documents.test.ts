@@ -2,14 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 /*
- * No walkthroughs, FAQs or briefings in the repo (.claude/rules/data-licensing.md): they are other
- * people's text, read for fact-checking and kept in a scratch folder. This fails on any tracked
- * document-type file outside a short allowlist.
+ * No walkthroughs, FAQs, briefings or game saves in the repo (.claude/rules/data-licensing.md): they
+ * are other people's text or the game's data, read for fact-checking and kept in a scratch folder.
+ * This fails on any tracked document-type or N64 save file outside a short allowlist.
  *
  * The same file is the core's `tests/tracked-documents.test.ts` and the plugin template's
  * `plugin/tracked-documents.test.ts`; the template test fails when they differ.
  */
-const DOCUMENT = /\.(pdf|html?|docx?|rtf|epub|txt)$/i;
+const DOCUMENT = /\.(pdf|html?|docx?|rtf|epub|txt|eep|mpk|sra|fla|saveram)$/i;
 const ALLOWED: RegExp[] = [
     /* the core web app's entry page */
     /^packages\/web\/index\.html$/,
@@ -59,8 +59,13 @@ describe('tracked documents', () => {
                 'briefing.docx',
                 'notes.rtf',
                 'book.epub',
+                'verify/game.eep',
+                'saves/game.mpk',
+                'game.sra',
+                'game.fla',
+                'Game.Movie.SaveRAM',
             ]),
-        ).toHaveLength(8);
+        ).toHaveLength(13);
     });
     it('no walkthrough, FAQ or briefing is tracked', () => {
         expect(findDocuments(trackedPaths())).toEqual([]);

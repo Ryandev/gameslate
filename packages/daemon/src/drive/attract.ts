@@ -1,7 +1,15 @@
 import { CPU_CORES, VIDEO_PLUGINS } from './bk2-settings.js';
 import { bizhawkVersionFlag, parseWatch } from './bizhawk.js';
-import { N64_BUTTONS, type N64Button } from './bk2.js';
-import { parseStepsFile, parseStepsFlag, stepsToPresses, type Press } from './boot-steps.js';
+import {
+    PAD_INPUTS,
+    heldToPad,
+    isPadInput,
+    parseStepsFile,
+    parseStepsFlag,
+    stepsToPresses,
+    type PadInput,
+    type Press,
+} from './boot-steps.js';
 import { LOG_KEY, bk2Header, inputLine, storedZip } from './m64-bk2.js';
 import { saveOrder, saveToSaveRam, type SaveKind } from './n64-saveram.js';
 
@@ -80,8 +88,6 @@ export function everyFrames(length: number, every: string | undefined, after = 0
 /* frames a `--press` holds its button: long enough for a game that reads the pad every other frame */
 export const PRESS_FRAMES = 4;
 
-const isButton = (name: string): name is N64Button => N64_BUTTONS.some(b => b === name);
-
 /**
  * `--press 900:A,1500:Start`: buttons to press past a boot prompt that waits for one (a missing
  * save note). Each is held PRESS_FRAMES frames; everything else stays untouched.
@@ -91,8 +97,8 @@ export function attractPresses(flag: string | undefined, length: number): Press[
     const presses = flag.split(',').map(spec => {
         const m = /^([1-9]\d*):(.+)$/.exec(spec);
         const button = m?.[2] ?? '';
-        if (!m || !isButton(button))
-            throw new Error(`--press ${spec} isn't <frame>:<button> (${N64_BUTTONS.join(', ')})`);
+        if (!m || !isPadInput(button))
+            throw new Error(`--press ${spec} isn't <frame>:<button> (${PAD_INPUTS.join(', ')})`);
         const frame = Number(m[1]);
         if (frame + PRESS_FRAMES > length)
             throw new Error(`--press ${spec} runs past the movie's ${length} frames`);
@@ -166,10 +172,10 @@ export function idleMovie(m: {
         throw new Error(
             "the ROM isn't a big-endian .z64 (it doesn't start 80 37 12 40): convert it first",
         );
-    const held = Array.from({ length: m.frames }, () => new Set<N64Button>());
+    const held = Array.from({ length: m.frames }, () => new Set<PadInput>());
     for (const p of m.presses ?? [])
         for (let f = p.frame; f < p.frame + PRESS_FRAMES; f++) held[f]?.add(p.button);
-    const lines = held.map(buttons => inputLine({ x: 0, y: 0, buttons }));
+    const lines = held.map(h => inputLine(heldToPad(h)));
     const log = ['[Input]', LOG_KEY, ...lines, '[/Input]', ''];
     const header = bk2Header({
         movie: { author: 'gameslate drive attract', rerecords: 0 },
@@ -195,10 +201,15 @@ export function idleMovie(m: {
 
 /**
  * Player 1's pak for a run from a save: a pak save goes in a Controller Pak, so `--pak` defaults
- * to memory and can't name another; any other save gets the pak `--pak` asks for, but not an
+ * to memory and can't name another; a whole .SaveRAM names its pak, since the file can't say
+ * whether the run that wrote it had one; any other save gets the pak `--pak` asks for, but not an
  * empty memory pak, because the core formats that and the converted save RAM carries it blank.
  */
 export function savePak(kind: SaveKind, flag: string | undefined): PakType {
+    if (kind === 'saveram' && flag === undefined)
+        throw new Error(
+            '--save <file>.SaveRAM needs --pak: the one the run that wrote it had (none, memory or rumble)',
+        );
     if (kind === 'pak' || kind === 'paks') {
         if (flag !== undefined && flag !== 'memory')
             throw new Error(`--pak ${flag}: the save is a Controller Pak, so the pak is memory`);

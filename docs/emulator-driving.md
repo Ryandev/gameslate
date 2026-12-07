@@ -401,8 +401,11 @@ gameslate drive attract <rom.z64> 1800 --every 60 \
 
 **`--steps` and `--steps-file`** (`boot-steps.ts`) replace `--press` (a run takes one or the
 other). Steps run one after another from frame 0: `wait 10s` (seconds at 60 fps, a whole number of
-frames: `0.5s` is 30, `0.01s` is refused), `wait 600f` (frames), or a button by the name `--press`
-uses: `A`, `B`, `Z`, `Start`, `L`, `R`, `DPad U|D|L|R`, `C Up|Down|Left|Right`. A button is held 4
+frames: `0.5s` is 30, `0.01s` is refused), `wait 600f` (frames), or a press by the name `--press`
+uses: `A`, `B`, `Z`, `Start`, `L`, `R`, `DPad U|D|L|R`, `C Up|Down|Left|Right`, or
+`Stick Up|Down|Left|Right` (the stick pushed to 80 of the console's 127, about as far as a real
+stick goes). Some menus read only the stick: Bomberman Hero's file screen ignored `DPad D` twice.
+A press is held 4
 frames and **a wait counts from the end of that hold**, so `wait 10s, Start, wait 1s, A` presses
 Start on frames 600-603 and A on 664-667. A run prints `press <button> at frame <n>` for each, to
 line up with the snapshots. It refuses an unknown word (`C-down`, `start`, `A+B`), a recipe that
@@ -445,14 +448,14 @@ paks are in the cartridge's byte order. FlashRAM and SRAM are kept as the host's
 `cart` for bytes in the cartridge's own order, as a dump read off the cartridge has them (each word
 is reversed on the way in), `swapped` for Mupen64Plus 2.0's own files, which wrote the core's buffer
 as it is (copied as they are). Other emulators' files weren't checked: when a file's order isn't
-known, run it each way and keep the one whose snapshots show the game reading it. The parts a save doesn't fill are as a power-on leaves them (EEPROM and SRAM
-zero, FlashRAM 0xff), except the paks: the core formats an empty pak, and that isn't rebuilt here,
+known, run it each way and keep the one whose snapshots show the game reading it. The parts a save doesn't fill are left blank (EEPROM and SRAM
+zero, FlashRAM erased to 0xff), and so are the paks: the core formats an empty pak, and that isn't rebuilt here,
 so `--pak memory` beside an EEPROM, SRAM or FlashRAM save is refused. A `.mpk` sets `--pak memory`
 itself, and refuses `--pak none` or `rumble`.
 
 When BizHawk closes it writes the core's save RAM to `N64\SaveRAM\<GameName>.<movie>.SaveRAM` in its
 folder (`FlushSaveRAM`). That file goes back in as `--save <file>.SaveRAM`, to carry on from what a
-run saved.
+run saved, with the `--pak` that run had: the file can't say, so `--pak` is required with it.
 
 **Proven on 2026-12-07: Super Mario 64 (US)** on BizHawk 2.9.1, with a hand-made 512-byte `.eep`
 (file A: the exists flag, 7 stars in course 1, both copies signed as the decomp's `save_file.c`

@@ -54,8 +54,9 @@ function swapWords(bytes: Buffer): Buffer {
 }
 
 /**
- * The save RAM a power-on with no save has, but for the paks: the core formats them, and that
- * format isn't rebuilt here, so a run that needs an empty pak goes without `--save`.
+ * Save RAM with the parts a save doesn't fill left blank: EEPROM and SRAM zero, FlashRAM erased
+ * (0xff). The paks stay zero too: the core formats an empty pak, and that format isn't rebuilt
+ * here, so a run that needs an empty pak goes without `--save`.
  */
 function blankSaveRam(): Buffer {
     const ram = Buffer.alloc(SAVERAM_BYTES);
@@ -63,7 +64,7 @@ function blankSaveRam(): Buffer {
     return ram;
 }
 
-const KINDS: Record<string, { kind: SaveKind; sizes: readonly number[] }> = {
+const KINDS: Partial<Record<string, { kind: SaveKind; sizes: readonly number[] }>> = {
     '.eep': { kind: 'eeprom', sizes: [EEPROM_4K_BYTES, EEPROM_BYTES] },
     '.mpk': { kind: 'pak', sizes: [PAK_BYTES, PAKS * PAK_BYTES] },
     '.sra': { kind: 'sram', sizes: [SRAM_BYTES] },
