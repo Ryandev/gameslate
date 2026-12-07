@@ -172,9 +172,11 @@ mount of C: returns EIO, or an interop call is lost. A read is retried on EIO or
 see the run (the retries ran out, or Windows can't be asked whether BizHawk lives), it stops
 watching but leaves BizHawk playing: the error, and the line printed as BizHawk starts, name the
 run id, its folder (`%LOCALAPPDATA%\GameSlate\runs\<id>`), the PID and its `Stop-Process`. Once
-`done.txt` is in that folder, the same command with `--collect <id>` files the run's snapshots
-(it refuses a run made for another movie, ROM or BizHawk; an unfinished run files those taken so
-far and fails).
+`done.txt` is in that folder, the same command with `--collect <id>` files the run's snapshots.
+The run's `run.json` records what it was started for (snapshot folder, `--resume` frame, PID), so
+collect refuses another movie's run or a `--resume` it wasn't started with, names the log as the
+run would have, and deletes the input copies only after filing and once that PID has exited. An
+unfinished run files the snapshots taken so far and fails.
 
 A movie made for Jabo (`VideoPlugin` 3 in its `SyncSettings.json`, common on BizHawk 1.x) is
 refused: BizHawk 2.x has no Jabo and would stop at a dialog before the script ran. `--video

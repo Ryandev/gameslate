@@ -17,7 +17,8 @@ import { convertM64 } from './m64-run.js';
 import { runCodes } from './codes-run.js';
 import { runFind } from './find-run.js';
 import { bizhawkVersionFor, movieOrigin, parseWatch } from './bizhawk.js';
-import { collectBizhawkRun, runBizhawkTas, windowsBizhawkHost } from './bizhawk-run.js';
+import { type BizhawkHost, runBizhawkTas, windowsBizhawkHost } from './bizhawk-run.js';
+import { collectBizhawkRun } from './bizhawk-collect.js';
 import { COMMAND_PORT, retroArchCommand } from './retroarch-command.js';
 import { padInput, pressPad } from './retroarch-pad.js';
 import { n64CoreOf, parseCoreOptions } from './n64-cores.js';
@@ -192,16 +193,20 @@ export function bizhawkMovieCopy(
     return movieForBizhawk(movieFile, { video: flags.get('video'), cpu: flags.get('cpu') });
 }
 
-async function tasInBizhawk(run: {
-    moviePath: string;
-    movieFile: Buffer;
-    header: ReadonlyMap<string, string>;
-    rom: string;
-    romSha1: string;
-    targets: number[];
-    flags: ReadonlyMap<string, string>;
-    log: (line: string) => void;
-}): Promise<number> {
+/** `tas … --emulator bizhawk`: a replay, or with `--collect` the filing of an earlier one. */
+export async function tasInBizhawk(
+    run: {
+        moviePath: string;
+        movieFile: Buffer;
+        header: ReadonlyMap<string, string>;
+        rom: string;
+        romSha1: string;
+        targets: number[];
+        flags: ReadonlyMap<string, string>;
+        log: (line: string) => void;
+    },
+    host: BizhawkHost = windowsBizhawkHost,
+): Promise<number> {
     const origin = movieOrigin(run.header);
     const bizhawkVersion = run.flags.get('bizhawk') ?? bizhawkVersionFor(origin.version);
     const copy = bizhawkMovieCopy(run.movieFile, run.flags);
@@ -217,7 +222,6 @@ async function tasInBizhawk(run: {
         );
         const resumeFrom = resumeFrame(run.flags.get('resume'));
         const runId = collectRunId(run.flags.get('collect'));
-        const host = windowsBizhawkHost;
         const snaps = runId
             ? await collectBizhawkRun({ host, runId, snapshotDir, resumeFrom })
             : await runBizhawkTas({

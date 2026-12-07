@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import createDebug from 'debug';
+import { z } from 'zod';
 
 /*
  * Reading a BizHawk run's folder from WSL while BizHawk writes it (bizhawk-run.ts), through
@@ -11,12 +13,22 @@ export interface RunFiles {
     /** a file's size in bytes; undefined when there is no such file */
     size: (file: string) => number | undefined;
     read: (file: string) => string;
+    readBytes: (file: string) => Buffer;
+    copy: (from: string, to: string) => void;
 }
 
 export const nodeRunFiles: RunFiles = {
     size: file => fs.statSync(file, { throwIfNoEntry: false })?.size,
     read: file => fs.readFileSync(file, 'utf8'),
+    readBytes: file => fs.readFileSync(file),
+    copy: (from, to) => fs.copyFileSync(from, to),
 };
+
+/** What reading a run folder needs: its files, and a way to wait between tries. */
+export interface RunReader {
+    files: RunFiles;
+    sleep: (ms: number) => Promise<void>;
+}
 
 const debug = createDebug('gameslate:drive');
 
@@ -61,4 +73,38 @@ export async function readRetrying<T>(
             await host.sleep(READ_RETRY_MS);
         }
     }
+}
+
+export const sizeOf = (r: RunReader, file: string) =>
+    readRetrying(r, file, () => r.files.size(file));
+export const textOf = (r: RunReader, file: string) =>
+    readRetrying(r, file, () => r.files.read(file));
+export const bytesOf = (r: RunReader, file: string) =>
+    readRetrying(r, file, () => r.files.readBytes(file));
+export const copyOf = (r: RunReader, from: string, to: string) =>
+    readRetrying(r, from, () => r.files.copy(from, to));
+
+/*
+ * What a run was started for, beside its outputs, so `--collect` files them where the run would
+ * have: the same snapshot folder and log name, and the BizHawk to wait for.
+ */
+const RunRecordSchema = z.object({
+    snapshotDir: z.string(),
+    resumeFrom: z.number().int().positive().optional(),
+    pid: z.number().int().positive(),
+});
+export type RunRecord = z.infer<typeof RunRecordSchema>;
+
+const RUN_RECORD = 'run.json';
+
+export function writeRunRecord(outDir: string, record: RunRecord): void {
+    fs.writeFileSync(path.join(outDir, RUN_RECORD), `${JSON.stringify(record)}\n`);
+}
+
+/** The run's record; undefined when the folder holds none (no such run, or one from before it). */
+export async function findRunRecord(r: RunReader, outDir: string): Promise<RunRecord | undefined> {
+    const file = path.join(outDir, RUN_RECORD);
+    if ((await sizeOf(r, file)) === undefined) return undefined;
+    const json: unknown = JSON.parse(await textOf(r, file));
+    return RunRecordSchema.parse(json);
 }

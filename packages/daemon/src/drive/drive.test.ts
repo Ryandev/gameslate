@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { storedZip } from './m64-bk2.js';
 import { movieSyncSettings } from './bk2-settings.js';
@@ -8,7 +11,9 @@ import {
     resumeFrame,
     runDrive,
     splitFlags,
+    tasInBizhawk,
 } from './drive.js';
+import { type BizhawkHost, nodeRunFiles } from './bizhawk-run.js';
 
 describe('gameslate drive', () => {
     it.each([
@@ -33,6 +38,54 @@ describe('gameslate drive', () => {
     /* the id names a folder under runs\: nothing else may reach outside it */
     it.each(['..', '../emulators', 'm64-1', '', '12/34'])('refuses --collect %j', flag => {
         expect(() => collectRunId(flag)).toThrow(/isn't a run id/);
+    });
+
+    it('collects with --collect, never starting or installing BizHawk', async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-collect-'));
+        const never = (what: string) => () => {
+            throw new Error(`--collect ${what} BizHawk`);
+        };
+        const host: BizhawkHost = {
+            gameslateDir: () => path.join(root, 'GameSlate'),
+            windowsPath: p => `W:${p}`,
+            release: never('fetched'),
+            install: never('installed'),
+            start: never('started'),
+            alive: () => false,
+            kill: never('stopped'),
+            running: () => [],
+            sleep: () => Promise.resolve(),
+            now: () => 0,
+            files: nodeRunFiles,
+        };
+        try {
+            await expect(
+                tasInBizhawk(
+                    {
+                        moviePath: path.join(root, 'm.bk2'),
+                        movieFile: storedZip([
+                            ['Header.txt', Buffer.from('MovieVersion BizHawk v2.0\n')],
+                            ['SyncSettings.json', Buffer.from('{"o":{"Core":1,"VideoPlugin":4}}')],
+                        ]),
+                        header: new Map([
+                            ['emuVersion', 'Version 2.9.1'],
+                            ['Core', 'Mupen64Plus'],
+                        ]),
+                        rom: path.join(root, 'rom.z64'),
+                        romSha1: 'ab'.repeat(20),
+                        targets: [7500],
+                        flags: new Map([
+                            ['emulator', 'bizhawk'],
+                            ['collect', '1796603917403'],
+                        ]),
+                        log: () => undefined,
+                    },
+                    host,
+                ),
+            ).rejects.toThrow(/^no BizHawk run 1796603917403 to collect/);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
     });
 
     it('refuses --collect on RetroArch, which keeps no run folder', async () => {

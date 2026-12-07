@@ -4,8 +4,6 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     type BizhawkHost,
-    collectBizhawkRun,
-    ensureBizhawk,
     fileSnapshot,
     nodeRunFiles,
     passedFrame0,
@@ -13,6 +11,11 @@ import {
     snapshotFrames,
 } from './bizhawk-run.js';
 import { HEARTBEAT_PREFIX, snapshotLua } from './bizhawk.js';
+import { collectBizhawkRun } from './bizhawk-collect.js';
+import { writeRunRecord } from './run-files.js';
+
+/* reads the run folder as it is, with no waits */
+const directReader = { files: nodeRunFiles, sleep: () => Promise.resolve() };
 
 /* RDRAM with libultra's video globals (as n64-video.test.ts lays them out) and a magenta pixel */
 function rdramWithScreen(): Buffer {
@@ -124,27 +127,6 @@ const header = new Map([
 ]);
 
 describe('drive tas --emulator bizhawk', () => {
-    it('installs the BizHawk a movie needs once, with an unattended config', () => {
-        const { host, calls } = fakeHost({ finish: true, frames: [] });
-        const dir = ensureBizhawk(host, '2.2.1');
-        ensureBizhawk(host, '2.2.1');
-        expect(calls).toEqual(['install https://example.com/2.2.1.zip']);
-        expect(JSON.parse(fs.readFileSync(path.join(dir, 'config.ini'), 'utf8'))).toMatchObject({
-            DispMethod: 1,
-        });
-    });
-
-    it('clears save RAM an earlier run left, so the movie starts from its own or none', () => {
-        const { host } = fakeHost({ finish: true, frames: [] });
-        const dir = ensureBizhawk(host, '2.11.1');
-        const saveRam = path.join(dir, 'N64', 'SaveRAM');
-        fs.mkdirSync(saveRam, { recursive: true });
-        fs.writeFileSync(path.join(saveRam, 'Star Fox 64 (USA).SaveRAM'), 'medals');
-        fs.writeFileSync(path.join(saveRam, 'Star Fox 64 (USA).SaveRAM.bak'), 'medals');
-        ensureBizhawk(host, '2.11.1');
-        expect(fs.readdirSync(saveRam)).toEqual([]);
-    });
-
     it('files a boot frame with no video context yet, without a screen drawn from RDRAM', async () => {
         /* Mario Party's TAS (6114S): a watch fired at frame 23, and the whole run failed there */
         const { host } = fakeHost({ finish: true, frames: [23, 1640], bootFrames: [23] });
@@ -654,26 +636,26 @@ describe('drive tas --emulator bizhawk', () => {
         expect(calls).toContain('kill 4242');
     });
 
-    it('refuses a dump that is not the console RAM', () => {
+    it('refuses a dump that is not the console RAM', async () => {
         root = fs.mkdtempSync(path.join(os.tmpdir(), 'bizhawk-'));
         const misread = Buffer.alloc(0x800000);
         misread.writeUInt32BE(0x12345678, 0x100);
         fs.writeFileSync(path.join(root, '100.rdram'), misread);
-        expect(() => fileSnapshot(root, 100, path.join(root, 'snaps'))).toThrow(
-            /osRomBase missing/,
-        );
+        await expect(
+            fileSnapshot(directReader, root, 100, path.join(root, 'snaps')),
+        ).rejects.toThrow(/osRomBase missing/);
         fs.writeFileSync(path.join(root, '101.rdram'), Buffer.alloc(0x7ff000));
-        expect(() => fileSnapshot(root, 101, path.join(root, 'snaps'))).toThrow(
-            /osRomBase missing/,
-        );
+        await expect(
+            fileSnapshot(directReader, root, 101, path.join(root, 'snaps')),
+        ).rejects.toThrow(/osRomBase missing/);
     });
 
     /* Banjo-Kazooie's 100% (3260M) resets the console: frame 21911's dump was all zeros, and the
      * whole run's 337 other snapshots were lost when filing stopped there */
-    it('files a reset frame, whose RAM the emulator has cleared, without a screen', () => {
+    it('files a reset frame, whose RAM the emulator has cleared, without a screen', async () => {
         root = fs.mkdtempSync(path.join(os.tmpdir(), 'bizhawk-'));
         fs.writeFileSync(path.join(root, '100.rdram'), Buffer.alloc(0x800000));
-        const filed = fileSnapshot(root, 100, path.join(root, 'snaps'));
+        const filed = await fileSnapshot(directReader, root, 100, path.join(root, 'snaps'));
         expect(filed.reset).toBe(true);
         expect(fs.existsSync(path.join(filed.dir, 'rdram.bin'))).toBe(true);
         expect(fs.existsSync(path.join(filed.dir, 'screen.png'))).toBe(false);
@@ -737,26 +719,32 @@ describe('the frames a BizHawk run snapshotted', () => {
 describe('a BizHawk run on a loaded WSL host', () => {
     const errno = (code: string) => Object.assign(new Error(`${code}: i/o error`), { code });
 
-    /** fails `size` or `read` of the files whose name ends with `name`, `times` times (Infinity: always) */
-    function flakyFiles(name: string, code: string, times: number) {
-        let left = times;
-        const tries = { size: 0, read: 0 };
-        const flaky =
-            <T>(op: 'size' | 'read', real: (f: string) => T) =>
-            (f: string): T => {
-                if (f.endsWith(name)) {
-                    tries[op]++;
-                    if (left-- > 0) throw errno(code);
-                }
-                return real(f);
-            };
-        return {
-            files: {
-                size: flaky('size', nodeRunFiles.size),
-                read: flaky('read', nodeRunFiles.read),
-            },
-            tries,
+    /**
+     * Files whose `op` of a file ending in `name` fails with `code`, `times` times (Infinity:
+     * always), once `when()` holds; and how often that op was tried on it.
+     */
+    function flakyFiles(f: {
+        op: 'size' | 'read';
+        name: string;
+        code: string;
+        times: number;
+        when?: () => boolean;
+    }) {
+        let left = f.times;
+        const tries = { count: 0 };
+        const fail = (file: string) => {
+            if (!file.endsWith(f.name) || !(f.when?.() ?? true)) return;
+            tries.count++;
+            if (left-- > 0) throw errno(f.code);
         };
+        const files = {
+            ...nodeRunFiles,
+            [f.op]: (file: string) => {
+                fail(file);
+                return f.op === 'size' ? nodeRunFiles.size(file) : nodeRunFiles.read(file);
+            },
+        };
+        return { files, tries };
     }
 
     const inputs = () => {
@@ -771,48 +759,74 @@ describe('a BizHawk run on a loaded WSL host', () => {
         const id = fs.readdirSync(runs)[0] ?? '';
         return { id, dir: path.join(runs, id) };
     };
-    const run = (host: BizhawkHost, log: (line: string) => void = () => undefined) =>
+    const run = (host: BizhawkHost, o: { log?: (line: string) => void; timeoutMs?: number } = {}) =>
         runBizhawkTas({
             host,
             header,
             ...inputs(),
             frames: [1640],
             snapshotDir: path.join(root, 'snapshots'),
-            log,
-            timeoutMs: 60_000,
+            log: o.log ?? (() => undefined),
+            timeoutMs: o.timeoutMs ?? 60_000,
         });
+    const interopLost = () => {
+        throw new Error('UtilAcceptVsock: accept4 failed 110');
+    };
 
-    it('retries a transient EIO reading the run folder, and the run goes on', async () => {
-        const { host, calls } = fakeHost({ finish: true, frames: [1640] });
-        const flaky = flakyFiles('done.txt', 'EIO', 4);
+    it.each([
+        ['EIO', 4],
+        ['EAGAIN', 4],
+    ])(
+        'retries a transient %s reading the run folder, and the run goes on',
+        async (code, times) => {
+            const { host, calls } = fakeHost({ finish: true, frames: [1640] });
+            const flaky = flakyFiles({ op: 'size', name: 'done.txt', code, times });
+            const snaps = await run({ ...host, files: flaky.files });
+            expect([...snaps.keys()]).toEqual([1640]);
+            expect(flaky.tries.count).toBe(times + 1);
+            /* stopped only by the cleanup after done.txt */
+            expect(calls.filter(c => c.startsWith('kill'))).toEqual(['kill 4242']);
+        },
+    );
+
+    it.each(['EIO', 'EAGAIN'])('retries a transient %s reading the finished log', async code => {
+        const { host } = fakeHost({ finish: true, frames: [1640] });
+        const flaky = flakyFiles({ op: 'read', name: 'log.txt', code, times: 1 });
         const snaps = await run({ ...host, files: flaky.files });
         expect([...snaps.keys()]).toEqual([1640]);
-        expect(flaky.tries.size).toBe(5);
-        /* stopped only by the cleanup after done.txt */
-        expect(calls.filter(c => c.startsWith('kill'))).toEqual(['kill 4242']);
+        expect(flaky.tries.count).toBe(2);
     });
 
-    it('retries a transient EIO reading the finished log', async () => {
+    it('retries a transient EIO reading a snapshot it files', async () => {
         const { host } = fakeHost({ finish: true, frames: [1640] });
-        const flaky = flakyFiles('log.txt', 'EAGAIN', 1);
-        const snaps = await run({ ...host, files: flaky.files });
-        expect([...snaps.keys()]).toEqual([1640]);
-        expect(flaky.tries.read).toBe(2);
+        let failures = 2;
+        const files = {
+            ...nodeRunFiles,
+            readBytes: (f: string) => {
+                if (f.endsWith('1640.rdram') && failures-- > 0) throw errno('EIO');
+                return nodeRunFiles.readBytes(f);
+            },
+        };
+        const snaps = await run({ ...host, files });
+        expect(fs.existsSync(path.join(snaps.get(1640) ?? '', 'rdram.bin'))).toBe(true);
+        expect(failures).toBe(-1);
     });
 
     it('fails at once on an error a retry cannot fix, and stops BizHawk', async () => {
         const { host, calls } = fakeHost({ finish: true, frames: [1640] });
-        const flaky = flakyFiles('done.txt', 'EACCES', Infinity);
-        await expect(run({ ...host, files: flaky.files })).rejects.toThrow(/^EACCES/);
-        expect(flaky.tries.size).toBe(1);
+        const flaky = flakyFiles({ op: 'size', name: 'done.txt', code: 'EACCES', times: Infinity });
+        await expect(run({ ...host, files: flaky.files })).rejects.toThrow(
+            /^EACCES.*\n.*; it was stopped$/,
+        );
+        expect(flaky.tries.count).toBe(1);
         expect(calls).toContain('kill 4242');
     });
 
     it('gives up after 5 transient failures, leaving BizHawk running and saying where it is', async () => {
         const { host, calls } = fakeHost({ finish: true, frames: [1640] });
-        const flaky = flakyFiles('done.txt', 'EIO', Infinity);
+        const flaky = flakyFiles({ op: 'size', name: 'done.txt', code: 'EIO', times: Infinity });
         const err = await run({ ...host, files: flaky.files }).catch((e: unknown) => e);
-        expect(flaky.tries.size).toBe(5);
+        expect(flaky.tries.count).toBe(5);
         const { id, dir } = theRun();
         expect(String(err)).toContain(
             `reading ${path.join(dir, 'done.txt')} failed 5 times (EIO)\nBizHawk run ${id} (Windows PID 4242) writes to W:${dir} and was left running: once done.txt is there, the same command with --collect ${id} files its snapshots; to stop it instead: Stop-Process -Id 4242`,
@@ -824,22 +838,61 @@ describe('a BizHawk run on a loaded WSL host', () => {
 
     it('leaves BizHawk running when Windows cannot be asked whether it runs', async () => {
         const { host, calls } = fakeHost({ finish: false, frames: [1640] });
-        const lost: BizhawkHost = {
-            ...host,
-            alive: () => {
-                throw new Error('UtilAcceptVsock: accept4 failed 110');
-            },
-        };
-        await expect(run(lost)).rejects.toThrow(
+        await expect(run({ ...host, alive: interopLost })).rejects.toThrow(
             /^couldn't ask Windows whether BizHawk is running: UtilAcceptVsock: accept4 failed 110\n.*was left running.*Stop-Process -Id 4242$/s,
         );
         expect(calls.filter(c => c.startsWith('kill'))).toEqual([]);
     });
 
+    it('stops a stalled BizHawk even when its log cannot be read to say why', async () => {
+        const { host, calls } = fakeHost({ finish: false, frames: [], logLines: ['frame 0'] });
+        const flaky = flakyFiles({ op: 'read', name: 'log.txt', code: 'EIO', times: Infinity });
+        const err = String(
+            await run({ ...host, files: flaky.files }, { timeoutMs: 2 * 60 * 60 * 1000 }).catch(
+                (e: unknown) => e,
+            ),
+        );
+        expect(err).toMatch(/log\.txt failed 5 times \(EIO\)/);
+        expect(err).not.toMatch(/left running/);
+        expect(calls).toContain('kill 4242');
+    });
+
+    it('cleans up after a BizHawk that exited even when its log cannot be seen', async () => {
+        const { host } = fakeHost({ finish: false, frames: [] });
+        let exited = false;
+        const flaky = flakyFiles({
+            op: 'size',
+            name: 'log.txt',
+            code: 'EIO',
+            times: Infinity,
+            when: () => exited,
+        });
+        const gone: BizhawkHost = {
+            ...host,
+            files: flaky.files,
+            alive: () => {
+                exited = true;
+                return false;
+            },
+        };
+        const err = String(await run(gone).catch((e: unknown) => e));
+        expect(err).toMatch(/log\.txt failed 5 times \(EIO\).*\n.*; it was stopped$/);
+        expect(fs.readdirSync(theRun().dir).filter(f => /movie|rom/.test(f))).toEqual([]);
+    });
+
+    it('keeps the snapshots of a stopped run through a transient EIO reading its log', async () => {
+        const { host } = fakeHost({ finish: false, frames: [1640] });
+        const flaky = flakyFiles({ op: 'read', name: 'log.txt', code: 'EIO', times: 2 });
+        await expect(run({ ...host, files: flaky.files }, { timeoutMs: 5000 })).rejects.toThrow(
+            /ran past 5000 ms; stopped it \(kept the 1 snapshots taken, to frame 1640/,
+        );
+        expect(fs.existsSync(path.join(root, 'snapshots', '001640', 'rdram.bin'))).toBe(true);
+    });
+
     it('says where the run is as BizHawk starts, before anything can end the command', async () => {
         const { host } = fakeHost({ finish: true, frames: [1640] });
         const lines: string[] = [];
-        await run(host, line => lines.push(line));
+        await run(host, { log: line => lines.push(line) });
         const { id, dir } = theRun();
         expect(lines).toContainEqual(
             expect.stringMatching(
@@ -850,69 +903,147 @@ describe('a BizHawk run on a loaded WSL host', () => {
         );
     });
 
-    it('names the run, its folder and PID when a run it stopped fails too', async () => {
+    it('names the run, its folder and PID when a run it stopped fails too, without --collect', async () => {
         const { host } = fakeHost({ finish: false, frames: [] });
-        const err = await runBizhawkTas({
-            host,
-            header,
-            ...inputs(),
-            frames: [1640],
-            snapshotDir: path.join(root, 'snapshots'),
-            log: () => undefined,
-            timeoutMs: 5000,
-        }).catch((e: unknown) => e);
+        const err = String(await run(host, { timeoutMs: 5000 }).catch((e: unknown) => e));
         const { id, dir } = theRun();
-        expect(String(err)).toContain(
-            `ran past 5000 ms; stopped it\nBizHawk run ${id} (Windows PID 4242) writes to W:${dir}; it was stopped (if it still runs: Stop-Process -Id 4242)`,
+        expect(err).toContain(
+            `ran past 5000 ms; stopped it\nBizHawk run ${id} (Windows PID 4242) writes to W:${dir}; it was stopped`,
+        );
+        expect(err).not.toMatch(/--collect/);
+    });
+
+    it('says BizHawk may still be running when it could not be stopped', async () => {
+        const { host } = fakeHost({ finish: false, frames: [] });
+        const err = String(
+            await run({ ...host, kill: interopLost }, { timeoutMs: 5000 }).catch((e: unknown) => e),
+        );
+        expect(err).toMatch(
+            /\nBizHawk run \d+ .*; it may still be running: Stop-Process -Id 4242$/,
         );
     });
 
-    it('collects a run it lost sight of once BizHawk has finished it', async () => {
-        const { host } = fakeHost({ finish: false, frames: [1640] });
+    it('records what the run is for beside its outputs', async () => {
+        const { host } = fakeHost({ finish: true, frames: [1640] });
+        await run(host);
+        expect(JSON.parse(fs.readFileSync(path.join(theRun().dir, 'run.json'), 'utf8'))).toEqual({
+            snapshotDir: path.join(root, 'snapshots'),
+            pid: 4242,
+        });
+    });
+});
+
+describe('collecting a run the command stopped watching', () => {
+    /** A run folder as BizHawk leaves it: a snapshot of frame 5500, its log, the ROM copy. */
+    function madeRun(o: { resumeFrom?: number; done: boolean }) {
+        root = fs.mkdtempSync(path.join(os.tmpdir(), 'bizhawk-collect-'));
+        const id = '1796603917403';
+        const dir = path.join(root, 'GameSlate', 'runs', id);
+        fs.mkdirSync(dir, { recursive: true });
         const snapshotDir = path.join(root, 'snapshots');
-        const lost: BizhawkHost = {
-            ...host,
-            alive: () => {
-                throw new Error('UtilAcceptVsock: accept4 failed 110');
+        writeRunRecord(dir, { snapshotDir, resumeFrom: o.resumeFrom, pid: 4242 });
+        fs.writeFileSync(path.join(dir, '5500.rdram'), rdramWithScreen());
+        fs.writeFileSync(path.join(dir, 'log.txt'), 'system N64 movie PLAY\nsnapshot 5500\n');
+        fs.writeFileSync(path.join(dir, 'rom.z64'), 'rom');
+        fs.writeFileSync(path.join(dir, 'movie.bk2'), 'bk2');
+        if (o.done) fs.writeFileSync(path.join(dir, 'done.txt'), 'done');
+        const events: string[] = [];
+        const romThere = () => fs.existsSync(path.join(dir, 'rom.z64'));
+        let polls = 0;
+        const host: BizhawkHost = {
+            ...fakeHostless(),
+            files: {
+                ...nodeRunFiles,
+                readBytes: f => {
+                    events.push(`file ${romThere() ? 'rom there' : 'rom gone'}`);
+                    return nodeRunFiles.readBytes(f);
+                },
             },
+            /* BizHawk takes two polls to exit after done.txt */
+            alive: () => {
+                const alive = polls++ < 2;
+                events.push(`alive ${alive} ${romThere() ? 'rom there' : 'rom gone'}`);
+                return alive;
+            },
+            kill: pid => events.push(`kill ${pid}`),
         };
-        await expect(run(lost)).rejects.toThrow(/left running/);
-        const { id, dir } = theRun();
-        /* BizHawk plays on to the end */
-        fs.writeFileSync(path.join(dir, 'done.txt'), 'done');
+        return { id, dir, snapshotDir, host, events };
+    }
+
+    /** A host for a run folder under root: no install, no start. */
+    function fakeHostless(): BizhawkHost {
+        const never = () => {
+            throw new Error('collect must not start or install BizHawk');
+        };
+        return {
+            gameslateDir: () => path.join(root, 'GameSlate'),
+            windowsPath: p => `W:${p}`,
+            release: never,
+            install: never,
+            start: never,
+            alive: () => false,
+            kill: () => undefined,
+            running: () => [],
+            sleep: () => Promise.resolve(),
+            now: () => 0,
+            files: nodeRunFiles,
+        };
+    }
+
+    it('files a finished run, then deletes its inputs once BizHawk has exited', async () => {
+        const { id, dir, snapshotDir, host, events } = madeRun({ done: true });
         const snaps = await collectBizhawkRun({ host, runId: id, snapshotDir });
-        expect([...snaps.keys()]).toEqual([1640]);
-        expect(fs.existsSync(path.join(snapshotDir, '001640', 'rdram.bin'))).toBe(true);
+        expect([...snaps.keys()]).toEqual([5500]);
         expect(fs.readFileSync(path.join(snapshotDir, 'bizhawk-log.txt'), 'utf8')).toMatch(
-            /snapshot 1640/,
+            /snapshot 5500/,
         );
+        /* filed while the inputs were there; deleted only after BizHawk was gone */
+        expect(events[0]).toBe('file rom there');
+        expect(events.filter(e => e.startsWith('alive true'))).toEqual([
+            'alive true rom there',
+            'alive true rom there',
+        ]);
         expect(fs.readdirSync(dir).filter(f => /movie|rom/.test(f))).toEqual([]);
     });
 
-    it('keeps what an unfinished run took when collecting it, and fails', async () => {
-        const { host } = fakeHost({ finish: false, frames: [1640] });
-        const snapshotDir = path.join(root, 'snapshots');
-        await expect(
-            run({
-                ...host,
-                alive: () => {
-                    throw new Error('interop down');
-                },
-            }),
-        ).rejects.toThrow(/left running/);
-        const { id, dir } = theRun();
-        await expect(collectBizhawkRun({ host, runId: id, snapshotDir })).rejects.toThrow(
-            /hasn't finished \(no done.txt in W:.*\): if it still plays, collect again once it is done \(kept the 1 snapshots taken, to frame 1640/,
+    it("files a resumed run's log beside the full run's, never over it", async () => {
+        const { id, snapshotDir, host } = madeRun({ resumeFrom: 5000, done: true });
+        fs.mkdirSync(snapshotDir, { recursive: true });
+        fs.writeFileSync(path.join(snapshotDir, 'bizhawk-log.txt'), 'the full run');
+        await collectBizhawkRun({ host, runId: id, snapshotDir });
+        expect(
+            fs.readFileSync(path.join(snapshotDir, 'bizhawk-log-from-005000.txt'), 'utf8'),
+        ).toMatch(/snapshot 5500/);
+        expect(fs.readFileSync(path.join(snapshotDir, 'bizhawk-log.txt'), 'utf8')).toBe(
+            'the full run',
         );
-        expect(fs.existsSync(path.join(snapshotDir, '001640', 'rdram.bin'))).toBe(true);
-        /* BizHawk may still be reading them */
+    });
+
+    it.each([
+        [5000, 4000, /resumed at 5000, not --resume 4000/],
+        [undefined, 4000, /played from the start, not --resume 4000/],
+    ])(
+        'refuses a --resume the run was not started with (run %s, asked %s)',
+        async (resumeFrom, asked, why) => {
+            const { id, snapshotDir, host } = madeRun({ resumeFrom, done: true });
+            await expect(
+                collectBizhawkRun({ host, runId: id, snapshotDir, resumeFrom: asked }),
+            ).rejects.toThrow(why);
+            expect(fs.existsSync(snapshotDir)).toBe(false);
+        },
+    );
+
+    it('keeps what an unfinished run took, leaves its inputs, and fails', async () => {
+        const { id, dir, snapshotDir, host } = madeRun({ done: false });
+        await expect(collectBizhawkRun({ host, runId: id, snapshotDir })).rejects.toThrow(
+            /hasn't finished \(no done.txt in W:.*\): if it still plays, collect again once it is done \(kept the 1 snapshots taken, to frame 5500/,
+        );
+        expect(fs.existsSync(path.join(snapshotDir, '005500', 'rdram.bin'))).toBe(true);
         expect(fs.readdirSync(dir)).toEqual(expect.arrayContaining(['movie.bk2', 'rom.z64']));
     });
 
-    it("refuses to collect another movie's run, or one that isn't there", async () => {
-        const { host } = fakeHost({ finish: true, frames: [1640] });
-        await run(host);
-        const { id } = theRun();
+    it("refuses another movie's run, or one that isn't there", async () => {
+        const { id, host } = madeRun({ done: true });
         await expect(
             collectBizhawkRun({ host, runId: id, snapshotDir: path.join(root, 'other') }),
         ).rejects.toThrow(/is for .*snapshots, not this movie and ROM's .*other/);

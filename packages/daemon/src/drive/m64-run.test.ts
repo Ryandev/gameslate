@@ -204,6 +204,32 @@ describe('drive m64', () => {
         expect(fs.existsSync(path.join(runDir, 'frames.txt'))).toBe(true);
     });
 
+    /* 2026-12-07: reads of the run folder over WSL's 9P mount of C: fail with EIO under load */
+    it.each(['log.txt', 'frames.txt'])(
+        "retries a transient EIO reading the pass's %s",
+        async name => {
+            const { host, rom } = fakeHost({
+                log: 'system N64 frame 0\nsamples 3\nend 4 samples 3\n',
+                frames: '0 0\n0 1\n1 R\n2 1\n',
+            });
+            let failures = 2;
+            const flaky: BizhawkHost = {
+                ...host,
+                files: {
+                    ...nodeRunFiles,
+                    read: f => {
+                        if (f.endsWith(name) && failures-- > 0)
+                            throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' });
+                        return nodeRunFiles.read(f);
+                    },
+                },
+            };
+            const { report } = await pass(flaky, rom);
+            expect(report.samplesPlayed).toBe(3);
+            expect(failures).toBe(-1);
+        },
+    );
+
     it('keeps why a failed pass stopped, and names a BizHawk it could not stop', async () => {
         const { host, rom } = fakeHost({ log: '', frames: '' });
         let clock = 0;

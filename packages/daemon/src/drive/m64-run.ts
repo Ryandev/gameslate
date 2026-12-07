@@ -11,6 +11,7 @@ import {
     windowsBizhawkHost,
 } from './bizhawk-run.js';
 import { HEARTBEAT_FRAMES } from './bizhawk.js';
+import { textOf } from './run-files.js';
 import { checkM64Rom, M64_BUTTON_BITS, parseM64, type M64Movie } from './m64.js';
 import {
     checkPass,
@@ -179,10 +180,11 @@ export async function runM64Pass(
         throw new Error(`${errorText(e)}${stopNote}`, { cause: e });
     }
     await cleanupRun(host, pid, inputs, true);
-    const log = fs.readFileSync(path.join(outDir, 'log.txt'), 'utf8');
+    /* over WSL's 9P mount of C:, as the run's own reads (run-files.ts) */
+    const log = await textOf(host, path.join(outDir, 'log.txt'));
     const scriptError = /^error (.*)$/m.exec(log)?.[1];
     if (scriptError) throw new Error(`the pass's script failed: ${scriptError}`);
-    const frames = parsePassFrames(fs.readFileSync(path.join(outDir, 'frames.txt'), 'utf8'));
+    const frames = parsePassFrames(await textOf(host, path.join(outDir, 'frames.txt')));
     const report = checkPass(frames, movie.samples);
     if (report.samplesPlayed < movie.samples.length)
         throw new Error(
