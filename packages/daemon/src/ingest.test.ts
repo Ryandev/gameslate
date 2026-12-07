@@ -282,6 +282,49 @@ describe('ingestGameState objective events', () => {
         ]);
     });
 
+    /* Regression: a second entry before the variant was confirmed rebuilt the baseline wholly from
+     * before the first, so the items read at the first, unread at the second, were announced again
+     * once read: only what the variant decides is put back. */
+    it("a second entry before the variant is confirmed keeps the first entry's inventory", () => {
+        const { daemon, frames } = daemonWithFrames();
+        daemon.setRegistry(new Map(), new Map([['g', manifest]]));
+        const loaded: GameState = {
+            ...base,
+            locationId: 'termina',
+            variant: 'rando',
+            inventory: ['sword', 'mask_a', 'mask_b'],
+        };
+        const { inventory: _unread, ...menu } = { ...loaded, locationId: 'menu' };
+        const menuRead: GameState = { ...loaded, locationId: 'menu' };
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], loaded);
+        for (let i = 0; i < 3; i++) daemon.ingestGameState('g', 2, ['location'], menu);
+        for (let i = 0; i < 3; i++) daemon.ingestGameState('g', 2, ['location'], menuRead);
+        expect(events(frames)).toEqual([]);
+    });
+
+    /* A status the game reported at the first entry isn't the variant's to undo: reported again
+     * later, it isn't news. */
+    it('a second entry before the variant is confirmed keeps statuses the game reported', () => {
+        const { daemon, frames } = daemonWithFrames();
+        daemon.setRegistry(new Map(), new Map([['g', manifest]]));
+        const loaded: GameState = {
+            ...base,
+            locationId: 'termina',
+            variant: 'rando',
+            objectives: { boss: 'complete' },
+        };
+        const moved: GameState = { ...loaded, locationId: 'woods', objectives: {} };
+        const reported: GameState = { ...moved, objectives: { boss: 'complete' } };
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], loaded);
+        for (let i = 0; i < 3; i++) daemon.ingestGameState('g', 2, ['location'], moved);
+        for (let i = 0; i < 3; i++) daemon.ingestGameState('g', 2, ['location'], reported);
+        expect(events(frames)).toEqual([]);
+    });
+
     it("gaining an objective's item announces it", () => {
         const { daemon, frames } = daemonWithFrames();
         daemon.setRegistry(new Map(), new Map([['g', manifest]]));

@@ -131,20 +131,46 @@ const copyProgress = (p: CommittedProgress): CommittedProgress => ({
     finished: new Set(p.finished),
 });
 
-/* An entry on a variant not yet confirmed: the progress before it, the variant it was held at,
- * and the sample it was taken from. */
+/*
+ * `previous` with what a wrong variant decides put back as it was in `before`: the status of each
+ * objective the manifest's items or flags decide, and whether it was seen finished. The inventory
+ * and the statuses the game reports don't hang on the variant, so they stay as `previous` has them.
+ */
+function unseedVariant(
+    previous: CommittedProgress,
+    before: CommittedProgress,
+    rules: ObjectiveRules,
+): CommittedProgress {
+    const out = copyProgress(previous);
+    for (const o of rules.objectives.values()) {
+        if (!o.completedByItems?.length && !o.completedByFlags?.length) continue;
+        const was = before.objectives[o.id];
+        if (was === undefined) delete out.objectives[o.id];
+        else out.objectives[o.id] = was;
+        for (const key of [`${o.id}:complete`, `${o.id}:failed`]) {
+            if (before.finished.has(key)) out.finished.add(key);
+            else out.finished.delete(key);
+        }
+    }
+    return out;
+}
+
+/* An entry on a variant not yet confirmed: the progress before the first such entry, the progress
+ * before the latest, the variant they were held at, and the latest's sample. */
 interface HeldEntry {
     before: CommittedProgress;
+    previous: CommittedProgress;
     variant: string | undefined;
     sample: GameState;
 }
 
 /**
  * Confirms samples (H4) and keeps a location's baseline true to the run's variant. A baseline
- * taken on a held variant is rebuilt, from the progress before the location and the entry sample,
- * once the variant is confirmed different: else a save of another variant loaded at a new location
- * is judged by the old one's rules, and an objective its items seed as complete is never
- * announced. Another entry before then keeps the first's `before`, which the guess hadn't touched.
+ * taken on a held variant is rebuilt, from the entry sample, once the variant is confirmed
+ * different: else a save of another variant loaded at a new location is judged by the old one's
+ * rules, and an objective its items seed as complete is never announced. What the old variant
+ * decided is put back as it was before the first held entry (another entry before then keeps it);
+ * the rest of the progress is the latest entry's (`unseedVariant`).
  */
 export class SampleGate {
     private key = '';
@@ -172,13 +198,20 @@ export class SampleGate {
         const pending = previous && this.heldEntry;
         this.heldEntry = null;
         if (previous && this.variantHeld) {
-            this.heldEntry = pending
-                ? { ...pending, sample }
-                : { before: copyProgress(previous), variant: sample.variant, sample };
+            const copy = copyProgress(previous);
+            this.heldEntry = {
+                before: pending ? pending.before : copy,
+                previous: copy,
+                sample,
+                variant: sample.variant,
+            };
             return committedProgressOf(sample, previous, rules);
         }
-        const guessedWrong = pending && pending.variant !== sample.variant;
-        return committedProgressOf(sample, guessedWrong ? pending.before : previous, rules);
+        const base =
+            pending && pending.variant !== sample.variant
+                ? unseedVariant(previous, pending.before, rules)
+                : previous;
+        return committedProgressOf(sample, base, rules);
     }
 
     /** `committed`, or the entry's baseline rebuilt if the variant held on entering the location is
@@ -190,10 +223,11 @@ export class SampleGate {
         rules: ObjectiveRules,
     ): CommittedProgress {
         if (!this.heldEntry || this.count < 2) return committed;
-        const { before, variant, sample } = this.heldEntry;
+        const { before, previous, variant, sample } = this.heldEntry;
         this.heldEntry = null;
         if (state.variant === variant) return committed;
-        return committedProgressOf({ ...sample, variant: state.variant }, before, rules);
+        const base = unseedVariant(previous, before, rules);
+        return committedProgressOf({ ...sample, variant: state.variant }, base, rules);
     }
 }
 

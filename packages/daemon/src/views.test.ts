@@ -6,6 +6,7 @@ import {
     committedProgressOf,
     confirmedSample,
     emitDiscreteEvents,
+    SampleGate,
     STATE_ONLY,
     type ObjectiveRules,
     type ViewsSchedule,
@@ -83,6 +84,45 @@ describe('confirmedSample', () => {
         },
     ])('$name', ({ from, sample, confirmed, out }) => {
         expect(confirmedSample(from, sample, confirmed)).toEqual(out);
+    });
+});
+
+/* A held variant (none: a plain run) on entering a rando save seeds the emerald complete; two
+ * entries before the variant is confirmed must still undo the seed, finished key included, or a
+ * later plain read of the emerald would be taken as seen. */
+describe('SampleGate', () => {
+    const emerald: ObjectiveMeta = {
+        id: 'emerald',
+        label: 'E',
+        completedByItems: ['kokiri_emerald'],
+    };
+    const objectives = new Map([[emerald.id, emerald]]);
+    const plain: ObjectiveRules = { objectives, shuffling: 'plain' };
+    const shuffled: ObjectiveRules = { objectives, shuffling: 'shuffled' };
+    it('undoes what a held variant seeded across two entries', () => {
+        const gate = new SampleGate();
+        const start: GameState = { ...base, objectives: {} };
+        const loaded: GameState = {
+            ...start,
+            locationId: 'termina',
+            variant: 'rando',
+            inventory: ['kokiri_emerald'],
+        };
+        const moved: GameState = {
+            ...loaded,
+            locationId: 'woods',
+            inventory: ['kokiri_emerald', 'bow'],
+        };
+        let committed = gate.enter(gate.admit(null, start), undefined, plain);
+        const first = gate.admit(gate.admit(start, start), loaded);
+        committed = gate.enter(first, committed, plain);
+        expect(committed.finished.has('emerald:complete')).toBe(true);
+        const second = gate.admit(first, moved);
+        committed = gate.enter(second, committed, plain);
+        committed = gate.settle(committed, gate.admit(second, moved), shuffled);
+        expect(committed.objectives).toEqual({ emerald: 'incomplete' });
+        expect([...committed.finished]).toEqual([]);
+        expect(committed.inventory).toEqual(new Set(['kokiri_emerald', 'bow']));
     });
 });
 
