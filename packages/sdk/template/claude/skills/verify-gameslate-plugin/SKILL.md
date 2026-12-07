@@ -259,7 +259,7 @@ anyone at the machine before a run, and that a long route (Paper Mario's opening
 minutes of text) needs them to leave the keyboard alone throughout: sending a message to an agent
 puts their terminal in front and stalls the run.
 
-1. Build the plugin: `yarn check`.
+1. Build the plugin: `yarn run check`.
 2. Start a local GameSlate daemon with your build:
    `GAMESLATE_PLUGINS_DIR=$PWD/dist node <gameslate>/dist/gameslate.mjs`.
    Beside a daemon that's already running, give yours its own `GAMESLATE_PORT`, a `HOME` holding

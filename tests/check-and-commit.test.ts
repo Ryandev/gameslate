@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { checkAndCommit, parseArgs } from '../tools/check-and-commit.mjs';
+import { checkAndCommit, exitStatus, parseArgs } from '../tools/check-and-commit.mjs';
 
-/* records each command; answers with the status given for its program and first argument */
+/*
+ * The same file is the core's `tests/check-and-commit.test.ts` and the plugin template's
+ * `plugin/check-and-commit.test.ts`; the template test fails when they differ.
+ */
+
+/* records each command; answers with the status given for the command line it starts with */
 function runner(statuses: Record<string, number>) {
     const calls: string[] = [];
     const run = (cmd: string, args: readonly string[]) => {
-        calls.push([cmd, ...args].join(' '));
-        return statuses[`${cmd} ${args[0]}`] ?? 0;
+        const line = [cmd, ...args].join(' ');
+        calls.push(line);
+        return Object.entries(statuses).find(([start]) => line.startsWith(start))?.[1] ?? 0;
     };
     return { calls, run };
 }
@@ -15,16 +21,16 @@ const commit = { message: 'test(x): y', paths: ['a.ts', 'b.ts'] };
 
 describe('checkAndCommit', () => {
     it.each([
-        ['the check fails', { 'yarn check': 1 }, 'yarn check exited 1: nothing committed'],
+        ['the check fails', { 'yarn run check': 1 }, 'yarn run check exited 1: nothing committed'],
         [
             'the check is killed (129)',
-            { 'yarn check': 129 },
-            'yarn check exited 129: nothing committed',
+            { 'yarn run check': 129 },
+            'yarn run check exited 129: nothing committed',
         ],
     ])('commits nothing when %s', (_, statuses, reason) => {
         const { calls, run } = runner(statuses);
         expect(checkAndCommit(commit, run)).toEqual({ committed: false, reason });
-        expect(calls).toEqual(['yarn check']);
+        expect(calls).toEqual(['yarn run check']);
     });
 
     it('commits nothing when git add fails', () => {
@@ -33,14 +39,14 @@ describe('checkAndCommit', () => {
             committed: false,
             reason: 'git add exited 128: nothing committed',
         });
-        expect(calls).toEqual(['yarn check', 'git add -- a.ts b.ts']);
+        expect(calls).toEqual(['yarn run check', 'git add -- a.ts b.ts']);
     });
 
     it('after a passing check, commits only the named paths', () => {
         const { calls, run } = runner({});
         expect(checkAndCommit(commit, run)).toEqual({ committed: true });
         expect(calls).toEqual([
-            'yarn check',
+            'yarn run check',
             'git add -- a.ts b.ts',
             'git commit -m test(x): y -- a.ts b.ts',
         ]);
@@ -64,5 +70,16 @@ describe('parseArgs', () => {
         [['-m', 'msg'], 'name the paths to commit: never the whole tree in a shared repo'],
     ])('%j', (argv, expected) => {
         expect(parseArgs(argv)).toEqual(expected);
+    });
+});
+
+describe('exitStatus', () => {
+    it.each([
+        ['exits 0', { status: 0 }, 0],
+        ['exits 1', { status: 1 }, 1],
+        ['is killed by a signal', { status: null }, 1],
+        ['never starts', { status: null, error: new Error('spawn yarn ENOENT') }, 1],
+    ])('a child that %s', (_, result, expected) => {
+        expect(exitStatus(result)).toBe(expected);
     });
 });

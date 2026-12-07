@@ -151,6 +151,23 @@ describe('the plugin template', () => {
         );
     });
 
+    /* a commit can only follow a check that exited 0, in plugin repos as in the core */
+    it.each([
+        ['tools/check-and-commit.mjs', 'tools/check-and-commit.mjs'],
+        ['tools/check-and-commit.d.mts', 'tools/check-and-commit.d.mts'],
+        ['plugin/check-and-commit.test.ts', 'tests/check-and-commit.test.ts'],
+    ])("gives every new plugin repo the core's %s, unchanged", (file, core) => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+        initPlugin({ ...opts, dir, id: 'p' });
+        expect(fs.readFileSync(path.join(dir, file), 'utf8')).toBe(
+            fs.readFileSync(path.join(ROOT, core), 'utf8'),
+        );
+        expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).toContain(
+            '"check-and-commit": "node tools/check-and-commit.mjs"',
+        );
+    });
+
     it('refuses a bad id or a folder that is not empty', () => {
         const base = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-'));
         const opts = { name: 'x', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };

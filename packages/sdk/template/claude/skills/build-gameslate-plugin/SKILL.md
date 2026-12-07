@@ -27,8 +27,11 @@ Decide before writing code, and write the decision in the README.
 yarn dlx -p @gameslate/sdk gameslate-plugin init my-plugin --id my-plugin --name "My Plugin"
 ```
 
-Then `yarn install && yarn check`. `check` runs the typecheck, the tests, the build and
-`validate`, and it's what CI runs. You get:
+Then `yarn install && yarn run check`. `check` runs the typecheck, the tests, the build and
+`validate`, and it's what CI runs. Commit only through
+`yarn check-and-commit -m "type(scope): description" <path>...`, which runs the check and commits
+just those paths only when it exits 0: a commit chained with `;` after a check killed with 129
+went in anyway (gameslate-n64, 2026-12-06). You get:
 
 - `plugin/manifest.json`: the plugin's id, name, version, `sdkApi`, and `games[]`;
 - `plugin/live.ts`: the plugin module, with its packs and memory sources. Put the decoder in
@@ -43,6 +46,8 @@ Then `yarn install && yarn check`. `check` runs the typecheck, the tests, the bu
 - Tests sit beside the code they test (`plugin/<game-id>/source.ts` → `source.test.ts`), never in
   a separate `test/` folder. The bundle takes only what `live.ts` and `assets.ts` import, so tests
   and test helpers in `plugin/` never ship.
+- `tools/check-and-commit.mjs` (the `check-and-commit` script) and its test,
+  `plugin/check-and-commit.test.ts`: copies of the core's, kept as they are;
 - CI, and `.claude/skills/`: this skill and `verify-gameslate-plugin`.
 
 Each manifest game has:
@@ -720,12 +725,12 @@ It cross-checks every per-game `README.md` against the built `GamePack`, `suppor
 ## 8. Release
 
 ```sh
-yarn check
+yarn run check
 ```
 
 That's the typecheck, the tests, the build, then `validate dist/<id>`, which checks the built
 plugin exactly as the core will before running it. Then bump `version` in `package.json` and
-`plugin/manifest.json`, and push a `vX.Y.Z` tag. `.github/workflows/release.yml` runs
+`plugin/manifest.json`, commit them with `yarn check-and-commit`, and push a `vX.Y.Z` tag. `.github/workflows/release.yml` runs
 `yarn build --release release`, which writes three files beside each other and uploads them:
 
 - `<id>-X.Y.Z.zip`: the built plugin under `<id>/`, made by the build itself, so its hash is known;
