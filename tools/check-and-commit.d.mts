@@ -21,3 +21,7 @@ export function treeWasChecked(
     checkedTree: string | undefined,
     ownTree: string | undefined,
 ): boolean;
+export function hookMaySkip(
+    checkedTree: string | undefined,
+    readOwnTree: () => string | undefined,
+): boolean;

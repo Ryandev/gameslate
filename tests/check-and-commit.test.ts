@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
     CHECKED_TREE_ENV,
     checkAndCommit,
     exitStatus,
+    hookMaySkip,
     inheritedRunner,
     parseArgs,
     readCommitTree,
@@ -116,6 +117,57 @@ describe('inheritedRunner', () => {
         expect(seen[0]?.stdio).toEqual(['ignore', 'inherit', 'inherit']);
         expect(seen[0]?.env).toMatchObject({ EXTRA: '1', PATH: process.env.PATH });
     });
+
+    /* a tree handed to us (say by an outer hook's environment) was not checked by this run */
+    it('passes no inherited checked tree to the check, git add or git commit', () => {
+        const seen: Record<string, SpawnSyncOptions> = {};
+        const run = inheritedRunner((cmd, args, options) => {
+            seen[[cmd, ...args].join(' ')] = options;
+            return { status: 0 };
+        });
+        const before = process.env[CHECKED_TREE_ENV];
+        process.env[CHECKED_TREE_ENV] = TREE;
+        try {
+            expect(checkAndCommit(commit, run, noTree)).toEqual({ committed: true });
+        } finally {
+            if (before === undefined) delete process.env[CHECKED_TREE_ENV];
+            else process.env[CHECKED_TREE_ENV] = before;
+        }
+        expect(Object.keys(seen)).toHaveLength(3);
+        for (const options of Object.values(seen))
+            expect(options.env).not.toHaveProperty(CHECKED_TREE_ENV);
+    });
+});
+
+describe('hookMaySkip', () => {
+    it.each([
+        ['no tree was handed over', undefined, false],
+        ['an empty one was', '', false],
+    ])('runs the check without reading its own tree when %s', (_, checked, expected) => {
+        let read = 0;
+        expect(hookMaySkip(checked, () => (read++, TREE))).toBe(expected);
+        expect(read).toBe(0);
+    });
+
+    it.each([
+        ['matches', TREE, true],
+        ['differs', 'b'.repeat(40), false],
+        ['cannot be read', undefined, false],
+    ])('reads its own tree when one was handed over: it %s', (_, own, expected) => {
+        expect(hookMaySkip(TREE, () => own)).toBe(expected);
+    });
+});
+
+describe('readCommitTree', () => {
+    it('gives up when git add fails, without writing a tree', () => {
+        const calls: string[] = [];
+        const tree = readCommitTree(['a.ts'], (_cmd, args) => {
+            calls.push(args[0] ?? '');
+            return { status: args[0] === 'add' ? 128 : 0, stdout: TREE };
+        });
+        expect(tree).toBeUndefined();
+        expect(calls).toEqual(['read-tree', 'add']);
+    });
 });
 
 describe('treeWasChecked', () => {
@@ -141,19 +193,18 @@ describe('the checked tree in a real commit', () => {
     /* this test may itself run inside a pre-commit hook, whose GIT_* point at the outer repo */
     const outsideGit = (env: NodeJS.ProcessEnv, keep: string[] = []) =>
         Object.fromEntries(
-            Object.entries(env).filter(([k]) => !k.startsWith('GIT_') || keep.includes(k)),
+            Object.entries(env).filter(
+                ([k]) => (!k.startsWith('GIT_') || keep.includes(k)) && k !== CHECKED_TREE_ENV,
+            ),
         );
+    const dirs: string[] = [];
+    afterEach(() => {
+        for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+    });
 
-    function repo() {
+    function emptyRepo() {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-and-commit-test-'));
-        const hooks = path.join(dir, '.hooks');
-        fs.mkdirSync(hooks);
-        const marker = path.join(dir, '.hook-exit');
-        fs.writeFileSync(
-            path.join(hooks, 'pre-commit'),
-            `#!/bin/sh\n"${process.execPath}" "${TOOL}" --tree-checked; echo $? > "${marker}"\n`,
-            { mode: 0o755 },
-        );
+        dirs.push(dir);
         const git = (args: string[], env: Record<string, string> = {}) => {
             const result = spawnSync('git', [...GIT_CONFIG, ...GIT_CONFIG_SIGN, ...args], {
                 cwd: dir,
@@ -164,11 +215,6 @@ describe('the checked tree in a real commit', () => {
             return result.stdout;
         };
         git(['init', '-q']);
-        git(['config', 'core.hooksPath', hooks]);
-        fs.writeFileSync(path.join(dir, 'a.txt'), 'one\n');
-        fs.writeFileSync(path.join(dir, 'b.txt'), 'one\n');
-        git(['add', 'a.txt', 'b.txt']);
-        git(['commit', '-q', '-m', 'init']);
         const readTree = (paths: string[]) =>
             readCommitTree(paths, (cmd, args, options) =>
                 spawnSync(cmd, args, {
@@ -177,34 +223,66 @@ describe('the checked tree in a real commit', () => {
                     env: outsideGit(options.env ?? {}, ['GIT_INDEX_FILE']),
                 }),
             );
-        const hookExit = () => fs.readFileSync(marker, 'utf8').trim();
-        return { dir, git, readTree, hookExit };
+        return { dir, git, readTree };
+    }
+
+    function repo() {
+        const { dir, git, readTree } = emptyRepo();
+        const hooks = path.join(dir, '.hooks');
+        fs.mkdirSync(hooks);
+        const marker = path.join(dir, '.hook-exit');
+        fs.writeFileSync(
+            path.join(hooks, 'pre-commit'),
+            `#!/bin/sh\n"${process.execPath}" "${TOOL}" --tree-checked; echo $? > "${marker}"\n`,
+            { mode: 0o755 },
+        );
+        git(['config', 'core.hooksPath', hooks]);
+        fs.writeFileSync(path.join(dir, 'a.txt'), 'one\n');
+        fs.writeFileSync(path.join(dir, 'b.txt'), 'one\n');
+        git(['add', 'a.txt', 'b.txt']);
+        git(['commit', '-q', '-m', 'init']);
+        fs.writeFileSync(path.join(dir, 'c.txt'), 'not committed\n');
+        /* the hook's exit for the next commit: throws when the hook never ran */
+        const commitHookExit = (args: string[], env: Record<string, string> = {}) => {
+            fs.rmSync(marker, { force: true });
+            git(['commit', '-q', ...args], env);
+            return fs.readFileSync(marker, 'utf8').trim();
+        };
+        return { dir, git, readTree, commitHookExit };
     }
 
     it('skips for the tree read before the check, and runs for a plain commit', () => {
-        const { dir, git, readTree, hookExit } = repo();
+        const { dir, git, readTree, commitHookExit } = repo();
         fs.writeFileSync(path.join(dir, 'a.txt'), 'two\n');
-        fs.writeFileSync(path.join(dir, 'b.txt'), 'not committed\n');
-        const tree = readTree(['a.txt']);
+        fs.writeFileSync(path.join(dir, 'd.txt'), 'new\n');
+        fs.rmSync(path.join(dir, 'b.txt'));
+        const paths = ['a.txt', 'b.txt', 'd.txt'];
+        const tree = readTree(paths);
         expect(tree).toMatch(/^[0-9a-f]{40}$/);
         /* read in a throwaway index: nothing staged in the real one */
         expect(git(['diff', '--cached', '--name-only'])).toBe('');
-        git(['add', '--', 'a.txt']);
-        git(['commit', '-q', '-m', 'x', '--', 'a.txt'], { [CHECKED_TREE_ENV]: tree ?? '' });
-        expect(hookExit()).toBe('0');
+        git(['add', '--', ...paths]);
+        const env = { [CHECKED_TREE_ENV]: tree ?? '' };
+        expect(commitHookExit(['-m', 'x', '--', ...paths], env)).toBe('0');
+        expect(git(['ls-files'])).toBe('a.txt\nd.txt\n');
 
         fs.writeFileSync(path.join(dir, 'a.txt'), 'three\n');
-        git(['commit', '-q', '-m', 'plain', '--', 'a.txt']);
-        expect(hookExit()).toBe('1');
+        expect(commitHookExit(['-m', 'plain', '--', 'a.txt'])).toBe('1');
     }, 20_000);
 
     it('runs when a committed file changed after the tree was read', () => {
-        const { dir, git, readTree, hookExit } = repo();
+        const { dir, readTree, commitHookExit } = repo();
         fs.writeFileSync(path.join(dir, 'a.txt'), 'two\n');
         const tree = readTree(['a.txt']);
         fs.writeFileSync(path.join(dir, 'a.txt'), 'edited during the check\n');
-        git(['commit', '-q', '-m', 'x', '--', 'a.txt'], { [CHECKED_TREE_ENV]: tree ?? '' });
-        expect(hookExit()).toBe('1');
+        const env = { [CHECKED_TREE_ENV]: tree ?? '' };
+        expect(commitHookExit(['-m', 'x', '--', 'a.txt'], env)).toBe('1');
+    }, 20_000);
+
+    it('reads no tree in a repo with no commit yet', () => {
+        const { dir, readTree } = emptyRepo();
+        fs.writeFileSync(path.join(dir, 'a.txt'), 'one\n');
+        expect(readTree(['a.txt'])).toBeUndefined();
     }, 20_000);
 });
 

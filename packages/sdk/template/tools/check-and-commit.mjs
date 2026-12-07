@@ -69,15 +69,21 @@ export function exitStatus({ status, error }) {
     return status;
 }
 
-/** `run` over `spawn` (spawnSync's shape): no stdin, output inherited, `env` added. */
+/**
+ * `run` over `spawn` (spawnSync's shape): no stdin, output inherited, `env` added. A checked tree
+ * inherited from our own environment never reaches a child: only one this run read is passed on.
+ */
 export function inheritedRunner(spawn) {
-    return (cmd, args, env = {}) =>
-        exitStatus(
+    return (cmd, args, env = {}) => {
+        const childEnv = { ...process.env };
+        delete childEnv[CHECKED_TREE_ENV];
+        return exitStatus(
             spawn(cmd, args, {
                 stdio: ['ignore', 'inherit', 'inherit'],
-                env: { ...process.env, ...env },
+                env: { ...childEnv, ...env },
             }),
         );
+    };
 }
 
 /**
@@ -109,6 +115,12 @@ export function treeWasChecked(checkedTree, ownTree) {
     return typeof checkedTree === 'string' && TREE_ID.test(checkedTree) && checkedTree === ownTree;
 }
 
+/** The hook's decision; `readOwnTree` runs only when a checked tree was handed over. */
+export function hookMaySkip(checkedTree, readOwnTree) {
+    if (!checkedTree) return false;
+    return treeWasChecked(checkedTree, readOwnTree());
+}
+
 /** The hook's own tree (with git's commit index, GIT_INDEX_FILE); undefined when git fails. */
 function readHookTree() {
     const written = spawnSync('git', ['write-tree'], {
@@ -120,7 +132,7 @@ function readHookTree() {
 
 function main(argv) {
     if (argv[0] === '--tree-checked') {
-        const skip = treeWasChecked(process.env[CHECKED_TREE_ENV], readHookTree());
+        const skip = hookMaySkip(process.env[CHECKED_TREE_ENV], readHookTree);
         if (skip) console.error('pre-commit: check-and-commit checked this tree; not again');
         process.exit(skip ? 0 : 1);
     }
