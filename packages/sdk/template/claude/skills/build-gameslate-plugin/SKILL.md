@@ -1446,6 +1446,18 @@ the plugin repos) in the same change as the fix. The next game should not have t
   (an absent one evaluates unknown), and make the views that take a day or phase from them (a
   timeline, `describeState`) skip it rather than default to day 1 (SoH's quest id, 2S2H's clock,
   2026-12-07).
+- **An attract loop leaves title flags in states a TAS never shows.** A TAS presses Start at the
+  first title, so it sees each title flag set once and cleared once. Castlevania: Legacy of
+  Darkness's title byte held from boot to the TAS's player select, but run idle it cleared
+  partway through the first opening and never set again: the skeleton cinematic, the second
+  opening's stages (with frozen models, one under the floor) and the demo all read as play.
+  Run the ROM idle through two attract cycles (`gameslate drive attract`, with `--press` past any
+  boot prompt) before trusting a phase signal, and prefer the
+  game's own state machine: find the function that changes state (a recomp's or decomp's
+  `gamestate_change`) and read what it writes. LoD keeps its state id in the state manager
+  object (pointer at `0x800C1520`, s32 at +0x24), negated while a change is pending, which is the
+  game's own "loading" for the opening's map changes. A gameplay state can still hold cutscenes
+  (LoD's ending runs in it), so say which ones it doesn't cover (2026-12-07).
 - **A map loads over several frames: find the game's "hold the screen" test.** Donkey Kong 64 sets
   the new map, then spends 30 or more frames loading behind a black screen with the player at a
   placeholder (700, 0, 70) and the game mode already back to play. Only the main loop's own test,
