@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { N64Button } from './bk2.js';
 import { N64_CORES, type N64Core } from './n64-cores.js';
-import { encodeReplay, padEvents } from './retroarch-replay.js';
+import { encodeReplay, type InputEvent, padEvents } from './retroarch-replay.js';
 
 function core(id: string): N64Core {
     const found = N64_CORES[id];
@@ -26,6 +26,42 @@ function coreStick(ax: number, ay: number, sensitivity: number): { x: number; y:
     const round = (v: number) => Math.floor(v + 0.5);
     /* + 0 turns -0 into 0, as the core's int32 does */
     return { x: round(radius * Math.cos(angle)) + 0, y: -round(radius * Math.sin(angle)) + 0 };
+}
+
+/*
+ * How RetroArch 1.22.2 reads a replay played with `-P` (task_movie.c bsv_movie_init_playback,
+ * bsvmovie.c bsv_movie_reset_playback and bsv_movie_read_next_events): the 40-byte header
+ * whatever the version; a v1 header's state (from byte 24) only when its size isn't 0; a v2
+ * checkpoint; then frames, each ended by its token. Written from the source's facts, not copied.
+ */
+function playBack(replay: Buffer): InputEvent[][] {
+    const headerBytes = 40;
+    const version = replay.readUInt32LE(4);
+    const stateBytes = replay.readUInt32LE(12);
+    let at = headerBytes;
+    if (version <= 1 && stateBytes > 0) at = 24 + stateBytes;
+    if (version >= 2) at += 2 + 12 + replay.readUInt32LE(at + 10);
+    const frames: InputEvent[][] = [];
+    while (at < replay.length) {
+        if (version >= 2) at += 4;
+        at += 1 + (replay[at] ?? 0) * 12;
+        const count = replay.readUInt16LE(at);
+        at += 2;
+        const events: InputEvent[] = [];
+        for (let i = 0; i < count; i++, at += 8) {
+            events.push({
+                port: replay.readUInt8(at),
+                device: replay.readUInt8(at + 1),
+                index: replay.readUInt8(at + 2),
+                id: replay.readUInt16LE(at + 4),
+                value: replay.readInt16LE(at + 6),
+            });
+        }
+        const token = replay.readUInt8(at++);
+        if (token !== 0x66) throw new Error(`Invalid replay token 0x${token.toString(16)}`);
+        frames.push(events);
+    }
+    return frames;
 }
 
 describe('RetroArch replays for mupen64plus-next', () => {
@@ -86,22 +122,38 @@ describe('RetroArch replays for mupen64plus-next', () => {
         );
     });
 
-    it('writes a version 1 replay: header, then per frame keys, events and the next token', () => {
+    it('writes a version 1 replay: header, padding, then per frame keys, events and the next token', () => {
         const replay = encodeReplay([[], [{ port: 0, device: 1, index: 0, id: 256, value: 8 }]]);
         expect(replay.readUInt32LE(0)).toBe(0x42535632);
         expect(replay.readUInt32LE(4)).toBe(1);
         expect(replay.readUInt32LE(12)).toBe(0);
+        /* the 24-byte v1 header, then zeros to byte 40, where RetroArch 1.22 reads from */
+        expect([...replay.subarray(24, 40)]).toEqual(new Array(16).fill(0));
         /* frame 0: no keys, no events, 'f' */
-        expect([...replay.subarray(24, 28)]).toEqual([0, 0, 0, 0x66]);
+        expect([...replay.subarray(40, 44)]).toEqual([0, 0, 0, 0x66]);
         /* frame 1: no keys, one event */
-        expect(replay.readUInt16LE(29)).toBe(1);
-        expect([...replay.subarray(31, 35)]).toEqual([0, 1, 0, 0]);
-        expect(replay.readUInt16LE(35)).toBe(256);
-        expect(replay.readInt16LE(37)).toBe(8);
-        expect(replay[39]).toBe(0x66);
-        expect(replay.length).toBe(40);
+        expect(replay.readUInt16LE(45)).toBe(1);
+        expect([...replay.subarray(47, 51)]).toEqual([0, 1, 0, 0]);
+        expect(replay.readUInt16LE(51)).toBe(256);
+        expect(replay.readInt16LE(53)).toBe(8);
+        expect(replay[55]).toBe(0x66);
+        expect(replay.length).toBe(56);
     });
 
+    /* Pokémon Stadium's 5014S holds the stick from frame 0: read from byte 40, a v1 replay without
+       the padding lost its first frames and ended on "Invalid replay token 0x0" (2026-12-07) */
+    it('plays back as RetroArch 1.22.2 reads it, input from the first frame on', () => {
+        const stick = (value: number): InputEvent => ({
+            port: 0,
+            device: 5,
+            index: 0,
+            id: 0,
+            value,
+        });
+        const frames = [[stick(546)], [stick(546)], [stick(819)], [], [stick(-273)], []];
+        expect(playBack(encodeReplay(frames))).toEqual(frames);
+        expect(playBack(encodeReplay(frames, Buffer.from('M64+SAVE state')))).toEqual(frames);
+    });
     it('writes a version 2 replay that starts from a core state', () => {
         const state = Buffer.from('M64+SAVE state');
         const replay = encodeReplay([[], []], state);

@@ -98,6 +98,9 @@ const SAVE_STATE_WAIT_MS = 4000;
 const HOTKEY_GAP_MS = 80;
 const EXIT_TIMEOUT_MS = 5000;
 const FRAME_DIGITS = 6;
+/* power-on replays before 2026-12-07 lost their first 16 bytes to RetroArch 1.22
+   (retroarch-replay.ts), so their snapshots are some frames early: never resume from them */
+const SNAPSHOT_GENERATION = 2;
 
 /**
  * Where the snapshots of `movie` on `rom` live: never in a repo (they hold game data). One set
@@ -109,7 +112,11 @@ export function snapshotRoot(
     core: string,
     coreOptions: Readonly<Record<string, string>>,
 ): string {
-    const setup = JSON.stringify([path.basename(core), Object.entries(coreOptions).sort()]);
+    const setup = JSON.stringify([
+        path.basename(core),
+        Object.entries(coreOptions).sort(),
+        SNAPSHOT_GENERATION,
+    ]);
     const name = `${movieSha1.slice(0, 12)}-${sha1(Buffer.from(setup)).slice(0, 8)}`;
     return path.join(os.homedir(), '.cache', 'gameslate', 'snapshots', romSha1, name);
 }
@@ -269,6 +276,11 @@ class RetroArchRun {
         await waitFor('the replay to end', timeoutMs, () => {
             if (this.child.exitCode !== null || this.child.signalCode !== null) {
                 throw new Error(`RetroArch exited during the replay (see ${this.logFile})`);
+            }
+            if (this.logHas('Invalid replay token')) {
+                throw new Error(
+                    `RetroArch misread the replay's frames (see ${this.logFile}): a RetroArch other than 1.22 may read a version 1 replay's frames from byte 24, not 40 (retroarch-replay.ts, docs/emulator-driving.md)`,
+                );
             }
             if (this.logHas('[Replay] Failed') || this.logHas('[ERROR] [Replay]')) {
                 throw new Error(`RetroArch couldn't play the replay (see ${this.logFile})`);

@@ -13,11 +13,19 @@ import type { N64Core } from './n64-cores.js';
  *   (PLAY_REPLAY_SLOT) misread valid files and then crashed 1.22.2, so every run is a launch.
  *
  * When a replay runs out RetroArch pauses, so a replay of N frames stops after its Nth frame.
+ *
+ * A version 1 replay's frames start at byte 40, not 24: RetroArch 1.22's
+ * bsv_movie_reset_playback reads the 40-byte v2 header for every version and seeks back to 24
+ * only when a v1 header carries a state, so with none it reads frames from 40 (docs/emulator-
+ * driving.md). The 16 bytes between are zeros: a RetroArch that reads from 24 meets a 0 token
+ * and stops with "[Replay] Invalid replay token 0x0" rather than play shifted input. Drop them
+ * once a RetroArch release reads v1 frames from 24 (master still didn't on 2026-12-07).
  */
 
 const REPLAY_MAGIC = 0x42535632;
-const HEADER_V1_WORDS = 6;
 const HEADER_V2_WORDS = 10;
+/** where RetroArch 1.22 starts reading a version 1 replay's frames (see above) */
+const V1_FRAMES_AT = HEADER_V2_WORDS * 4;
 /* task_movie.c's defaults for a state over 1 MB: block and superblock sizes, commit interval, threshold */
 const V2_BLOCK_BYTES = 16384;
 const V2_SUPERBLOCK_BLOCKS = 16;
@@ -49,10 +57,11 @@ export interface InputEvent {
 
 function replayHeader(frameCount: number, startState: Buffer | null): Buffer {
     if (!startState) {
-        const header = Buffer.alloc(HEADER_V1_WORDS * 4);
+        const header = Buffer.alloc(V1_FRAMES_AT);
         header.writeUInt32LE(REPLAY_MAGIC, 0);
         header.writeUInt32LE(1, 4);
-        /* content CRC, state size and identifier stay 0: playback checks none of them */
+        /* content CRC, state size and identifier stay 0: playback checks none of them; the
+           zeros from byte 24 to 40 are the padding RetroArch 1.22 skips */
         return header;
     }
     const header = Buffer.alloc(HEADER_V2_WORDS * 4 + 2 + 12);
@@ -71,7 +80,7 @@ function replayHeader(frameCount: number, startState: Buffer | null): Buffer {
 
 /**
  * A replay of these frames' input, from power-on, or from `startState` (a core state:
- * `coreStateOf` of a state file). An idle frame costs 3 bytes (7 from a state).
+ * `coreStateOf` of a state file). An idle frame costs 4 bytes (8 from a state).
  */
 export function encodeReplay(
     frames: ReadonlyArray<readonly InputEvent[]>,

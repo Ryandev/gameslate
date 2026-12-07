@@ -117,6 +117,18 @@ How it works, and the traps found on the way:
   when it runs out, so the run stops on the exact frame. Starting a replay inside a running
   RetroArch (`PLAY_REPLAY_SLOT`) misread valid files and then crashed it. Resuming from a
   snapshot uses a version-2 replay, which carries the core state as its first checkpoint.
+- **RetroArch 1.22 reads a version-1 replay's frames from byte 40, not 24** (found 2026-12-07,
+  1.22.2 Git 69a4f0e; master unchanged that day). `bsv_movie_reset_playback` (input/bsv/bsvmovie.c)
+  reads the 40-byte version-2 header for every version and seeks back to byte 24 only when a v1
+  header carries a state, so a power-on replay (state size 0) lost its first 16 bytes. Movies
+  idle at power-on lost four idle frames, silently: every input landed four frames early and the
+  run stopped four frames short (Yoshi's Story's runs of 2026-12-01 included). Pokémon Stadium's
+  5014S holds the stick from frame 0, so its 12-byte frames were read mid-frame and RetroArch
+  stopped on "[Replay] Invalid replay token 0x0". `encodeReplay` now pads the v1 header with 16
+  zeros to byte 40; a RetroArch that reads from 24 would meet a 0 token, and `drive tas` stops
+  with a message naming this. Snapshots made before the fix sit under another directory
+  (`SNAPSHOT_GENERATION` in tas-run.ts), so no run resumes from them. With the padding, 5014S
+  played 0..1569 from power-on and 1570..1599 resumed, with no replay error.
 - **RetroArch runs one frame with no input before a replay takes over.** From power-on that's
   harmless (the game reads no pad for its first ~400 frames); resuming, it stands in for the
   movie's next frame, so a run resumes only from snapshots at frames the movie leaves idle (a run
