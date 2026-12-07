@@ -229,6 +229,59 @@ describe('ingestGameState objective events', () => {
         expect(events(frames)).toEqual(['objective_completed']);
     });
 
+    /* Regression: the rebuilt baseline was taken from the sample that confirmed the variant, so
+     * an item gained between the entry and it was never announced. */
+    it('an item gained before a variant change on entry is confirmed is announced once', () => {
+        const { daemon, frames } = daemonWithFrames();
+        daemon.setRegistry(new Map(), new Map([['g', manifest]]));
+        const loaded: GameState = {
+            ...base,
+            locationId: 'termina',
+            variant: 'rando',
+            inventory: ['kokiri_emerald'],
+        };
+        const gained: GameState = { ...loaded, inventory: ['kokiri_emerald', 'bow'] };
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], loaded);
+        daemon.ingestGameState('g', 2, ['location'], gained);
+        daemon.ingestGameState('g', 2, ['location'], gained);
+        daemon.ingestGameState('g', 2, ['location'], gained);
+        const announced = frames.flatMap(f =>
+            f.type === 'event' && f.event.kind !== 'stage_entered' ? [f.event.key] : [],
+        );
+        expect(announced).toEqual(['bow']);
+    });
+
+    /* Regression: a second location entered before the first's variant was confirmed dropped the
+     * progress from before the first, and kept the baseline its held variant had seeded. */
+    it.each<[string, string[]]>([
+        ['confirmed at once', ['kokiri_emerald']],
+        ['held again', ['kokiri_emerald', 'bow']],
+    ])('a second entry before the variant is confirmed (%s) rebuilds the baseline', (_n, inv) => {
+        const { daemon, frames } = daemonWithFrames();
+        daemon.setRegistry(new Map(), new Map([['g', manifest]]));
+        const loaded: GameState = {
+            ...base,
+            locationId: 'termina',
+            variant: 'rando',
+            inventory: ['kokiri_emerald'],
+        };
+        const moved: GameState = { ...loaded, locationId: 'woods', inventory: inv };
+        const completed: GameState = { ...moved, objectives: { emerald: 'complete' } };
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], base);
+        daemon.ingestGameState('g', 2, ['location'], loaded);
+        daemon.ingestGameState('g', 2, ['location'], moved);
+        daemon.ingestGameState('g', 2, ['location'], moved);
+        daemon.ingestGameState('g', 2, ['location'], completed);
+        daemon.ingestGameState('g', 2, ['location'], completed);
+        daemon.ingestGameState('g', 2, ['location'], completed);
+        expect(events(frames).filter(kind => kind !== 'item_gained')).toEqual([
+            'objective_completed',
+        ]);
+    });
+
     it("gaining an objective's item announces it", () => {
         const { daemon, frames } = daemonWithFrames();
         daemon.setRegistry(new Map(), new Map([['g', manifest]]));

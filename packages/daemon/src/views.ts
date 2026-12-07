@@ -131,17 +131,26 @@ const copyProgress = (p: CommittedProgress): CommittedProgress => ({
     finished: new Set(p.finished),
 });
 
+/* An entry on a variant not yet confirmed: the progress before it, the variant it was held at,
+ * and the sample it was taken from. */
+interface HeldEntry {
+    before: CommittedProgress;
+    variant: string | undefined;
+    sample: GameState;
+}
+
 /**
  * Confirms samples (H4) and keeps a location's baseline true to the run's variant. A baseline
- * taken on a held variant is rebuilt, from the progress before the location, once the variant is
- * confirmed different: else a save of another variant loaded at a new location is judged by the
- * old one's rules, and an objective its items seed as complete is never announced.
+ * taken on a held variant is rebuilt, from the progress before the location and the entry sample,
+ * once the variant is confirmed different: else a save of another variant loaded at a new location
+ * is judged by the old one's rules, and an objective its items seed as complete is never
+ * announced. Another entry before then keeps the first's `before`, which the guess hadn't touched.
  */
 export class SampleGate {
     private key = '';
     private count = 0;
     private variantHeld = false;
-    private heldEntry: { before: CommittedProgress; variant: string | undefined } | null = null;
+    private heldEntry: HeldEntry | null = null;
 
     /** `next` as far as it is confirmed (`confirmedSample`). */
     admit(prev: GameState | null, next: GameState): GameState {
@@ -153,30 +162,38 @@ export class SampleGate {
         return sample;
     }
 
-    /** The progress as of entering a location with the sample just admitted (`committedProgressOf`). */
+    /** The progress as of entering a location with the sample just admitted (`committedProgressOf`;
+     * `previous`: none on a new game). */
     enter(
         sample: GameState,
         previous: CommittedProgress | undefined,
         rules: ObjectiveRules,
     ): CommittedProgress {
-        this.heldEntry =
-            previous && this.variantHeld
-                ? { before: copyProgress(previous), variant: sample.variant }
-                : null;
-        return committedProgressOf(sample, previous, rules);
+        const pending = previous && this.heldEntry;
+        this.heldEntry = null;
+        if (previous && this.variantHeld) {
+            this.heldEntry = pending
+                ? { ...pending, sample }
+                : { before: copyProgress(previous), variant: sample.variant, sample };
+            return committedProgressOf(sample, previous, rules);
+        }
+        const guessedWrong = pending && pending.variant !== sample.variant;
+        return committedProgressOf(sample, guessedWrong ? pending.before : previous, rules);
     }
 
-    /** `committed`, rebuilt if the variant held on entering the location is now confirmed
-     * different; `state` is the sample just admitted. */
+    /** `committed`, or the entry's baseline rebuilt if the variant held on entering the location is
+     * now confirmed different, so what changed since the entry is still announced; `state` is the
+     * sample just admitted. */
     settle(
         committed: CommittedProgress,
         state: GameState,
         rules: ObjectiveRules,
     ): CommittedProgress {
         if (!this.heldEntry || this.count < 2) return committed;
-        const { before, variant } = this.heldEntry;
+        const { before, variant, sample } = this.heldEntry;
         this.heldEntry = null;
-        return state.variant === variant ? committed : committedProgressOf(state, before, rules);
+        if (state.variant === variant) return committed;
+        return committedProgressOf({ ...sample, variant: state.variant }, before, rules);
     }
 }
 
