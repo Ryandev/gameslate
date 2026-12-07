@@ -1137,6 +1137,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   keyFlag] }`, from save flags that are absent before a file is chosen, never from an inventory
   that reads empty there). Objects placed by level-script commands keep their mark too, in another list (SM64's
   `SpawnInfo.behaviorArg`): read every list the area spawns from (gameslate-n64, 2026-12-06).
+- **Follow an opened object's actions to their end before trusting its mark.** One behaviour can
+  end two ways by its parameter: SM64's `!` box deletes itself once opened for coins, a shell or
+  a 1-up, but a cap box only hides and comes back 300 frames later (`exclamation_box_act_5` back
+  to `exclamation_box_act_2`), so it never deactivates and leaves no mark. And a deactivated
+  object can opt out of the mark: a star box sets `OBJ_FLAG_PERSISTENT_RESPAWN` as it opens, which
+  the unload checks first. Table-test every parameter value of the behaviour, tracked and not, and
+  count each kind against the ROM, so one added to the wrong side fails (gameslate-n64, 2026-12-07).
 - **A place's save bit can sit in a neighbour's byte.** SM64 keeps course c's cannon in bit 7
   of `courseStars[c]`, the byte after course c's own stars (`save_file_is_cannon_unlocked`), so
   indexing it like the stars reads the course before's cannon. Copy the game's own getter's
