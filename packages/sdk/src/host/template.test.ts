@@ -142,14 +142,17 @@ describe('the plugin template', () => {
         },
     );
 
-    it("gives every new plugin repo the core's tracked-documents test, unchanged", () => {
-        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
-        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
-        initPlugin({ ...opts, dir, id: 'p' });
-        expect(fs.readFileSync(path.join(dir, 'plugin/tracked-documents.test.ts'), 'utf8')).toBe(
-            fs.readFileSync(path.join(ROOT, 'tests/tracked-documents.test.ts'), 'utf8'),
-        );
-    });
+    it.each(['tracked-documents', 'decomp-search'])(
+        "gives every new plugin repo the core's %s test, unchanged",
+        name => {
+            const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+            const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+            initPlugin({ ...opts, dir, id: 'p' });
+            expect(fs.readFileSync(path.join(dir, `plugin/${name}.test.ts`), 'utf8')).toBe(
+                fs.readFileSync(path.join(ROOT, `tests/${name}.test.ts`), 'utf8'),
+            );
+        },
+    );
 
     /* a commit can only follow a check that exited 0, in plugin repos as in the core */
     it.each([

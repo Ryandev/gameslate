@@ -49,7 +49,8 @@ come from evidence, not guesses:
 - **Search for a decomp first, and record it.** Before a game takes this route, search GitHub
   for a decompilation of it (and of a sister game on the same engine), and read the README of
   any recompilation (`*Recomp`): they name the decomp they draw on. The pack's README records
-  the search with its date and what it found. "No decompilation" is never written without one.
+  the search as `Decomp search (YYYY-MM-DD): <what it found>`; a README saying "no decomp"
+  without one fails the plugin's `decomp-search.test.ts`.
   A work-in-progress or unlicensed decomp still counts: its symbol names, struct layouts and
   type tables are facts (`data-licensing.md`), so use them to find addresses, cross-check
   TAS-found ones, and name what a replay never shows (a status, which actor types are enemies).

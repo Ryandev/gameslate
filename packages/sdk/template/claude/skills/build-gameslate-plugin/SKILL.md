@@ -809,8 +809,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   GitHub for the game's decompilation and a sister game's on the same engine, and read any
   `*Recomp` project's README, which names the decomp it uses. A work-in-progress or unlicensed
   one still gives facts (symbols, struct layouts, actor-type tables) to find and cross-check
-  addresses with. The README records the date and the result; it never says "no decomp" without
-  them. Bomberman Hero's README said none existed while Bomberhackers/bmhero decompiled its US
+  addresses with. The README records it as `Decomp search (YYYY-MM-DD): <result>`;
+  `plugin/decomp-search.test.ts` fails a README that says "no decomp" without one. Bomberman Hero's README said none existed while Bomberhackers/bmhero decompiled its US
   ROM (2026-12-07); Castlevania: Legacy of Darkness has none, but Castlevania 64's (cv64) names
   the shared engine.
 - **Write JSON whose key order matters as text, not as an object.** JavaScript objects list
