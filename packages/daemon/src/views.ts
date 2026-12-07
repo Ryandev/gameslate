@@ -184,7 +184,9 @@ export class SampleGate {
     ): CommittedProgress {
         const pending = previous && this.heldEntry;
         this.heldEntry = null;
-        if (previous && this.variantHeld) {
+        /* an unconfirmed entry joins a pending one even on the variant held there: it may be the
+         * torn read, and only a confirmed variant decides whether to replay */
+        if (previous && (this.variantHeld || (pending && this.count < 2))) {
             this.heldEntry = pending
                 ? { ...pending, samples: [...pending.samples, sample] }
                 : { before: copyProgress(previous), variant: sample.variant, samples: [sample] };

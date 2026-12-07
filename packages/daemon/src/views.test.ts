@@ -163,6 +163,40 @@ describe('SampleGate', () => {
         }
         expect(events.map(e => e.kind)).toEqual([]);
     });
+
+    /* Regression: a second entry read on the held variant (a torn read) dropped the pending
+     * entry, so the real load's variant, confirmed after, was judged against the baseline the
+     * held variant had seeded, and the emerald's real completion went unannounced. */
+    it('a torn second entry on the held variant keeps the pending entry', () => {
+        const gate = new SampleGate();
+        const rulesOf = (state: GameState) => (state.variant === 'rando' ? shuffled : plain);
+        const start: GameState = { ...base, objectives: {} };
+        const loaded: GameState = {
+            ...start,
+            locationId: 'termina',
+            variant: 'rando',
+            inventory: ['sword', 'kokiri_emerald'],
+        };
+        const { variant: _torn, ...torn } = { ...loaded, locationId: 'woods' };
+        const woods: GameState = { ...loaded, locationId: 'woods' };
+        const reported: GameState = { ...woods, objectives: { emerald: 'complete' } };
+        let committed = gate.enter(gate.admit(null, start), undefined, plain);
+        let prev = gate.admit(start, start);
+        for (const entry of [loaded, torn]) {
+            prev = gate.admit(prev, entry);
+            committed = gate.enter(prev, committed, rulesOf(prev));
+        }
+        const events: SessionEvent[] = [];
+        for (const next of [woods, woods, reported, reported, reported]) {
+            prev = gate.admit(prev, next);
+            const rules = rulesOf(prev);
+            committed = gate.settle(committed, prev, rules);
+            emitDiscreteEvents(committed, { gameId: 'g', state: prev, now: 0, rules }, e =>
+                events.push(e),
+            );
+        }
+        expect(events.map(e => e.kind)).toEqual(['objective_completed']);
+    });
 });
 
 describe('emitDiscreteEvents', () => {
