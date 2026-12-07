@@ -1,5 +1,11 @@
 # Plan: every game to 4/5
 
+**Decided (the maintainer, 2026-12-07): finish the N64 games in progress, then park N64.** The work
+open on 2026-12-07 is finished (Bomberman Hero's enemies, Castlevania: Legacy of Darkness's item and
+enemy dots, and what of their gaps a PC session settles: Conker's live map, Castlevania's gold and
+status). Then N64 is parked: no new N64 games and no push from 4 to 5. Next come the core refactor,
+UI polish, selling GameSlate better (`docs/adoption-and-showcase.md`) and a look at PSX support.
+
 **Decided (the maintainer, 2026-12-06, evening): finish N64 support first.** TimeSplitters 2 drops in
 priority until the N64 exploration games are at 4. Bomberman Hero counts as exploration for now
 (queued last; the maintainer may re-tier it).
