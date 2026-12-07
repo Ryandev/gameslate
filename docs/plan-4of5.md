@@ -190,47 +190,57 @@ For each game, record in the table below:
   RetroAchievements notes. A game with no decomp but good codes and a TAS moves up the order.
 - **Route:** decomp, or TAS-found addresses, or blocked (with why).
 
-| Game | Decomp (unchecked but Doom 64's RE) | TAS | GameShark leads (2026-12-04) | Revision of the list | Route |
+| Game | Decomp (searched 2026-12-07; ROM match and coverage unchecked) | TAS | GameShark leads (2026-12-04) | Revision of the list | Route |
 |---|---|---|---|---|---|
-| Banjo-Tooie | ? | none | rich: health per form, eggs, feathers, moves and progress flags; maybe the map id | none listed | parked |
-| Pilotwings 64 | ? | none | rich: score per class and event, fuel, event timer | one USA release, or unstated | parked |
-| Blast Corps | ? | 8170S .bk2 (2.7) on 1.0; the library has 1.1 | rich: medal per level (all 54), paths, scientists, survivors, timer | 1.0 (1.1 differs) | parked |
-| Mystical Ninja Starring Goemon | ? | .m64 only | rich: health, lives, ryo, armour, party, weapons, key items | one USA release, or unstated | TAS once .m64 converts |
-| Star Wars: Shadows of the Empire | ? | none | rich: level id, lives, best times and points per level; health per level | 1.0 (1.1 differs) | parked |
-| WWF No Mercy | ? | none | some: money, spirit and damage per wrestler, unlocks | 1.0 and 1.1 exist; list unspecified | parked |
-| WWF WrestleMania 2000 | ? | none | some: spirit and damage per wrestler, match timer, unlocks | one USA release, or unstated | parked |
-| Snowboard Kids 2 | ? | none | rich: track, lap, place, coins, weapon, medals | one USA release, or unstated | parked |
-| Bomberman 64 | ? | .bk2 and both .m64s are the Japanese ROM | rich: lives, gems, world and stage, stages cleared, gold cards | one USA release, or unstated | parked |
-| Bomberman Hero | ? | 8700S .bk2 (2.8), same ROM | rich: health, bombs, gems, keys, items, score; no lives | one USA release, or unstated | first cut (TAS) |
-| Mario Tennis | ? | user file .bk2 (1.9.1), same ROM; short | rich: points, games, sets, court, unlocks | one USA release, or unstated | TAS (.bk2) |
-| Mario Golf | ? | none | rich: strokes, hole, course, par, wind, badges | one USA release, or unstated | decomp (mariogolf64, matching) |
-| 1080° Snowboarding | ? | none | some: unlocks and damage only; no course, time or score | one USA release, or unstated | recomp sources (check) |
-| Pokémon Stadium | ? | 5014S .bk2 (1.11.4, dynarec + Jabo), same ROM | rich: battle HP, team slots (stride 0x54), opponent, Gym Leader Castle flags | 1.0 (Project64) | TAS (.bk2) |
-| Body Harvest | ? | forum test .bk2 (2.2.2), same ROM; level 1 | rich: world, health, fuel, weapons, key items, position | one USA release, or unstated | decomp + TAS (.bk2) |
-| Ogre Battle 64 | ? | none | rich: goth, day and hour, stages cleared, roster (stride 0x38) | 1.0; 1.1 is +0x20 | parked |
-| Road Rash 64 | ? | none | some: cash, place, health; no track | one USA release, or unstated | parked |
-| Rush 2: Extreme Racing USA | ? | none | rich: track, car, place, laps, points, keys per track | one USA release, or unstated | parked |
-| Extreme-G | ? | none | rich: racer struct (stride 0x770), track, points, unlocks | one USA release, or unstated | parked |
-| Aidyn Chronicles | ? | none | some: gold, XP, health; addresses move with the Hi-Res mode | 1.0 (Project64) | parked |
-| Hybrid Heaven | ? | none | rich: health, level, stats, items, moves, difficulty | one USA release, or unstated | parked |
-| Turok: Dinosaur Hunter | ? | .m64 only | rich: lives, keys, ammo, weapons, difficulty; health on the heap | 1.0; 1.1/1.2 are +0x150 | TAS once .m64 converts |
-| Turok 2: Seeds of Evil | ? | none | rich: health, ammo, keys, talismans, objective counters | 1.0; 1.1 is +0x6BA0 | parked |
-| Turok 3: Shadow of Oblivion | ? | .m64 only | rich but no level index: health, ammo, weapons, position | one USA release, or unstated | TAS once .m64 converts |
-| Doom 64 | ? | 6051S .bk2 (1.11.5), same ROM | rich: map, skill, health, armor, keys, weapons, kills/items/secrets | 1.0; 1.1 is +0xB0 | first cut (TAS) |
-| Quake II | ? | none | some: health and armor per level (heap); no level index | one USA release, or unstated | parked |
-| Duke Nukem 64 | ? | .m64 only | rich: ammo, weapons, keys, armour, items; health per level (heap); no level id | one USA release, or unstated | TAS once .m64 converts |
-| Jet Force Gemini | ? | .bk2 is the Japanese ROM | rich: health, tokens, ammo (15), guns and keys, tribals per level | one USA release, or unstated | parked |
-| Rayman 2: The Great Escape | ? | user file .bk2 (2.9), same ROM; Woods of Light | rich: health, lums, cages, levels open, masks | one USA release, or unstated | TAS (.bk2) |
-| Rocket: Robot on Wheels | ? | .m64 only | rich: health, tokens, tickets and time per level, parts, vehicles | one USA release, or unstated | TAS once .m64 converts |
-| Glover | ? | .m64 only | rich: health, lives, score, garibs, gems, time; no level id | one USA release, or unstated | TAS once .m64 converts |
-| Castlevania 64 | ? | 9879S .bk2 (2.9.1) is 1.0; the library has 1.2 | some: health, sub-weapon and ammo | one USA release, or unstated | parked |
-| Castlevania: Legacy of Darkness | ? | 10360S .bk2 (2.9.1), same ROM | rich: health, jewels, gold, clock, map and room, character, items | one USA release, or unstated | first cut (TAS) |
-| Shadow Man | ? | 6312S .bk2 (2.3.1, rejected), same ROM | rich: health, dark souls, shadow level, ammo, inventory, warp flags | one USA release, or unstated | TAS (.bk2) |
-| Space Station Silicon Valley | ? | 6256S .bk2 (1.11.3), same ROM | rich: level id, power cells, score, levels open | one USA release, or unstated | first cut (TAS) |
-| Star Wars: Rogue Squadron | ? | none | rich: lives, kills, medals per mission, unlocks | one USA release, or unstated | parked |
-| Mischief Makers | ? | .m64 only | rich: health, red gems, gold gems, world and level | one USA release, or unstated | TAS once .m64 converts |
-| Goemon's Great Adventure | ? | .m64 only | rich: gold, lives, health, passes, clock, levels finished | one USA release, or unstated | TAS once .m64 converts |
-| Gex 3: Deep Cover Gecko | ? | .m64 only | rich: lives, health, flies, paws, remotes per level, level id | one USA release, or unstated | TAS once .m64 converts |
+| Banjo-Tooie | Mr-Wiseguy/banjo-tooie (no licence) | none | rich: health per form, eggs, feathers, moves and progress flags; maybe the map id | none listed | parked |
+| Pilotwings 64 | none found | none | rich: score per class and event, fuel, event timer | one USA release, or unstated | parked |
+| Blast Corps | SlaveOfIDO/blastcorps (no licence) | 8170S .bk2 (2.7) on 1.0; the library has 1.1 | rich: medal per level (all 54), paths, scientists, survivors, timer | 1.0 (1.1 differs) | parked |
+| Mystical Ninja Starring Goemon | none found (Goemon64Recomp is a recomp) | .m64 only | rich: health, lives, ryo, armour, party, weapons, key items | one USA release, or unstated | TAS once .m64 converts |
+| Star Wars: Shadows of the Empire | none found | none | rich: level id, lives, best times and points per level; health per level | 1.0 (1.1 differs) | parked |
+| WWF No Mercy | none found (WWFNoMercyRecomp is a recomp) | none | some: money, spirit and damage per wrestler, unlocks | 1.0 and 1.1 exist; list unspecified | parked |
+| WWF WrestleMania 2000 | none found | none | some: spirit and damage per wrestler, match timer, unlocks | one USA release, or unstated | parked |
+| Snowboard Kids 2 | cdlewis/snowboardkids2-decomp | none | rich: track, lap, place, coins, weapon, medals | one USA release, or unstated | parked |
+| Bomberman 64 | Bomberhackers/bm64 | .bk2 and both .m64s are the Japanese ROM | rich: lives, gems, world and stage, stages cleared, gold cards | one USA release, or unstated | parked |
+| Bomberman Hero | Bomberhackers/bmhero (WIP, no licence) | 8700S .bk2 (2.8), same ROM | rich: health, bombs, gems, keys, items, score; no lives | one USA release, or unstated | first cut (TAS) |
+| Mario Tennis | DellM-79/MarioTennisN64 (no licence, last push 2024) | user file .bk2 (1.9.1), same ROM; short | rich: points, games, sets, court, unlocks | one USA release, or unstated | TAS (.bk2) |
+| Mario Golf | monde-lointain/mariogolf64 | none | rich: strokes, hole, course, par, wind, badges | one USA release, or unstated | decomp (mariogolf64, matching) |
+| 1080° Snowboarding | thebradshaw/1080-Snowboarding-decomp | none | some: unlocks and damage only; no course, time or score | one USA release, or unstated | recomp sources (check) |
+| Pokémon Stadium | pret/pokestadium (WIP) | 5014S .bk2 (1.11.4, dynarec + Jabo), same ROM | rich: battle HP, team slots (stride 0x54), opponent, Gym Leader Castle flags | 1.0 (Project64) | TAS (.bk2) |
+| Body Harvest | jaytheham/body-harvest-decompilation; DeltaniumIndustries/BodyHarvestDecomp | forum test .bk2 (2.2.2), same ROM; level 1 | rich: world, health, fuel, weapons, key items, position | one USA release, or unstated | decomp + TAS (.bk2) |
+| Ogre Battle 64 | none found | none | rich: goth, day and hour, stages cleared, roster (stride 0x38) | 1.0; 1.1 is +0x20 | parked |
+| Road Rash 64 | none found | none | some: cash, place, health; no track | one USA release, or unstated | parked |
+| Rush 2: Extreme Racing USA | none found | none | rich: track, car, place, laps, points, keys per track | one USA release, or unstated | parked |
+| Extreme-G | none found | none | rich: racer struct (stride 0x770), track, points, unlocks | one USA release, or unstated | parked |
+| Aidyn Chronicles | none found | none | some: gold, XP, health; addresses move with the Hi-Res mode | 1.0 (Project64) | parked |
+| Hybrid Heaven | ogdanimal/HybridHeaven-Decomp (early) | none | rich: health, level, stats, items, moves, difficulty | one USA release, or unstated | parked |
+| Turok: Dinosaur Hunter | none found | .m64 only | rich: lives, keys, ammo, weapons, difficulty; health on the heap | 1.0; 1.1/1.2 are +0x150 | TAS once .m64 converts |
+| Turok 2: Seeds of Evil | mgrz18/turok2-decomp (WIP, CC0) | none | rich: health, ammo, keys, talismans, objective counters | 1.0; 1.1 is +0x6BA0 | parked |
+| Turok 3: Shadow of Oblivion | none found | .m64 only | rich but no level index: health, ammo, weapons, position | one USA release, or unstated | TAS once .m64 converts |
+| Doom 64 | Erick194/DOOM64-RE (GPL: facts only) | 6051S .bk2 (1.11.5), same ROM | rich: map, skill, health, armor, keys, weapons, kills/items/secrets | 1.0; 1.1 is +0xB0 | first cut (TAS) |
+| Quake II | none found | none | some: health and armor per level (heap); no level index | one USA release, or unstated | parked |
+| Duke Nukem 64 | none found | .m64 only | rich: ammo, weapons, keys, armour, items; health per level (heap); no level id | one USA release, or unstated | TAS once .m64 converts |
+| Jet Force Gemini | none found | .bk2 is the Japanese ROM | rich: health, tokens, ammo (15), guns and keys, tribals per level | one USA release, or unstated | parked |
+| Rayman 2: The Great Escape | none found | user file .bk2 (2.9), same ROM; Woods of Light | rich: health, lums, cages, levels open, masks | one USA release, or unstated | TAS (.bk2) |
+| Rocket: Robot on Wheels | RocketRet/Rocket-Robot-On-Wheels (no licence, last push 2023) | .m64 only | rich: health, tokens, tickets and time per level, parts, vehicles | one USA release, or unstated | TAS once .m64 converts |
+| Glover | Rainchus/Glover (no licence) | .m64 only | rich: health, lives, score, garibs, gems, time; no level id | one USA release, or unstated | TAS once .m64 converts |
+| Castlevania 64 | k64ret/cv64 (no licence) | 9879S .bk2 (2.9.1) is 1.0; the library has 1.2 | some: health, sub-weapon and ammo | one USA release, or unstated | parked |
+| Castlevania: Legacy of Darkness | none found (cvlod_recomp is a recomp; cv64 names the shared engine) | 10360S .bk2 (2.9.1), same ROM | rich: health, jewels, gold, clock, map and room, character, items | one USA release, or unstated | first cut (TAS) |
+| Shadow Man | none found | 6312S .bk2 (2.3.1, rejected), same ROM | rich: health, dark souls, shadow level, ammo, inventory, warp flags | one USA release, or unstated | TAS (.bk2) |
+| Space Station Silicon Valley | mkst/sssv (CC0; the pack uses it) | 6256S .bk2 (1.11.3), same ROM | rich: level id, power cells, score, levels open | one USA release, or unstated | first cut (TAS) |
+| Star Wars: Rogue Squadron | Tylmcd3/Star-Wars-Rogue-Squadron-Decomp (stale since 2023) | none | rich: lives, kills, medals per mission, unlocks | one USA release, or unstated | parked |
+| Mischief Makers | Drahsid/mischief-makers (no licence) | .m64 only | rich: health, red gems, gold gems, world and level | one USA release, or unstated | TAS once .m64 converts |
+| Goemon's Great Adventure | PandaPandel/Goemons-Great-Adventure-Decomp (says complete, matching; CC0) | .m64 only | rich: gold, lives, health, passes, clock, levels finished | one USA release, or unstated | TAS once .m64 converts |
+| Gex 3: Deep Cover Gecko | none found | .m64 only | rich: lives, health, flies, paws, remotes per level, level id | one USA release, or unstated | TAS once .m64 converts |
+
+**Decomp audit (2026-12-07).** Each row's decomp comes from a GitHub search and the curated
+awesome-game-decompilations list; whether it builds the US ROM and how much it names is
+unchecked until a game is picked up (`memory-offsets.md`: record the search in the README). The
+TAS-route packs with a decomp use it for facts: Bomberman Hero (bmhero, from 2026-12-08),
+Castlevania: Legacy of Darkness (cv64, the sister engine), Space Station Silicon Valley (sssv).
+For when N64 unparks, the parked games a decomp would move first, most named and freest licence
+first: Goemon's Great Adventure (says complete and matching, CC0; it waits on an `.m64` today),
+Turok 2 (WIP, CC0), Banjo-Tooie, Snowboard Kids 2, Bomberman 64, Blast Corps, Castlevania 64,
+Glover and Mischief Makers (both wait on an `.m64` today).
 
 The leads come from public lists (almarsguides.com per game, Project64's `Config/Cheats` files,
 which are per ROM revision, and libretro-database's `cht` files). The full address tables, with
