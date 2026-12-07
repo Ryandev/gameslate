@@ -407,7 +407,12 @@ unknown one is drawn not tracked and left out of the count ("1/1 · 1 not tracke
 with no slot left (the Comet, when the weapon has a grid of its own) is left out. An item on
 several levels takes one slot, `when: { any: [{ at: a }, { at: b }] }`: the contract refuses an
 item twice in one grid. Such a plugin requires `@gameslate/sdk` ^0.3.37, since an older core
-rejects all its packs. Give the AI the level's name in `describeState` too (2026-12-06).
+rejects all its packs. Give the AI the level's name in `describeState` too (2026-12-06). The
+decoder then streams the per-level id (`carried_10_greece`), so the grid's cell fills. A level the
+name table has nothing for keeps the plain id with a cell of its own (`when: { at: 'comet' }`), not
+no cell: an inventory kept in save data (Body Harvest's `weaponSlots`) may carry the weapon into
+it. Test the grid per level with the sdk's `layoutSlotViews` (which cells each level draws), not
+just the slot list (gameslate-n64, 2026-12-07).
 
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a
