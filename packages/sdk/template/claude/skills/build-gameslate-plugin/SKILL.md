@@ -1190,6 +1190,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Read the spawner's test, not just its mask.** SM64's plain `OBJECT` writes acts 0x1F, which
   `level_cmd_place_object` treats as "every act" (`|| acts == 0x1F`), so a plain bit test hid
   act-6 objects. Mirror the game's masks on parameters too (`& 0x1F` on SM64's star index).
+- **A reward a boss or NPC gives still has a place: read the spawn call.** SM64's 31 boss, race,
+  NPC and puzzle stars aren't placed, but each giver's code calls `spawn_default_star(x, y, z)`
+  with a fixed home and copies the giver's own parameters into the star, so the pin goes at that
+  home, on the save bit of the giver's placed parameter, in the giver's acts. Gate on the
+  parameters the giver's code tests before giving (SM64's eel, Mr. I, Klepto and Koopa read their
+  2nd byte), take your build's side of a `#ifdef VERSION_JP` (the penguin's home differs), give
+  several givers of one reward one pin only when they're placed in the same acts (five piranha
+  plants, one star) and refuse otherwise, and pin a ROM census that the placed and given rewards
+  cover each save bit exactly once. Number the pins a change adds after the existing ones, so
+  their ids don't move. One spawned on the player (the 100-coin star) or on an NPC who runs (MIPS)
+  has no fixed place: leave it unpinned, or pin the NPC's start and say so in the pin's text and
+  Limitations. A `push(...tuple)` spread fails the sandbox build: pass an object (SM64,
+  2026-12-07).
 - **Rebuild a scene graph's nesting as the engine does.** An opened node's children hang under the
   last node made at that depth (a stack per depth, like SM64's `gCurGraphNodeList`), not under the
   last command read, and an unbalanced close throws.
