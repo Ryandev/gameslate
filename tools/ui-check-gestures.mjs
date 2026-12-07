@@ -100,6 +100,38 @@ function findEmptySpot(page) {
 }
 
 /* Synthetic touch on the stage; a lifted finger is in changedTouches but no longer in touches. */
+/*
+ * Both taps in one call, 80 ms apart by the page's own timer: the app takes a double-tap only
+ * within 280 ms (useMapGestures' DOUBLE_TAP_MS), and four round trips from a loaded runner took
+ * longer (ui:demo failed once on 2026-12-07, then passed on rerun).
+ */
+const doubleTapAt = (page, spot) =>
+    page.evaluate(async spot => {
+        const el = document.querySelector('.map-stage');
+        const fire = type => {
+            const t = [new Touch({ identifier: 3, target: el, clientX: spot.x, clientY: spot.y })];
+            const init = { changedTouches: t, bubbles: true, cancelable: true };
+            el.dispatchEvent(
+                new TouchEvent(type, { ...init, touches: type === 'touchend' ? [] : t }),
+            );
+        };
+        fire('touchstart');
+        fire('touchend');
+        await new Promise(resolve => setTimeout(resolve, 80));
+        fire('touchstart');
+        fire('touchend');
+    }, spot);
+
+/* the zoom eases in: wait for it, with room for a loaded runner */
+async function zoomedPast(page, width, timeoutMs = 3000) {
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until) {
+        if ((await viewportWidth(page)) > width) return true;
+        await page.waitForTimeout(100);
+    }
+    return false;
+}
+
 const touchAt = (page, type, spot) =>
     page.evaluate(
         ({ type, spot }) => {
@@ -166,13 +198,8 @@ async function checkNoteGestures(page, report) {
 
     await page.waitForTimeout(700); // let the long-press tap suppression lapse
     const w0 = await viewportWidth(page);
-    for (let i = 0; i < 2; i++) {
-        await touchAt(page, 'touchstart', spot);
-        await touchAt(page, 'touchend', spot);
-        await page.waitForTimeout(80);
-    }
-    await page.waitForTimeout(200);
-    report((await viewportWidth(page)) > w0 * 1.3, 'double-tap did not zoom in');
+    await doubleTapAt(page, spot);
+    report(await zoomedPast(page, w0 * 1.3), 'double-tap did not zoom in');
 }
 
 const markerPos = page =>
