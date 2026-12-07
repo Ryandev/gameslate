@@ -805,6 +805,14 @@ zip's sha256).
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Search for a decomp before finding addresses from a TAS, and write the search down.** Search
+  GitHub for the game's decompilation and a sister game's on the same engine, and read any
+  `*Recomp` project's README, which names the decomp it uses. A work-in-progress or unlicensed
+  one still gives facts (symbols, struct layouts, actor-type tables) to find and cross-check
+  addresses with. The README records the date and the result; it never says "no decomp" without
+  them. Bomberman Hero's README said none existed while Bomberhackers/bmhero decompiled its US
+  ROM (2026-12-07); Castlevania: Legacy of Darkness has none, but Castlevania 64's (cv64) names
+  the shared engine.
 - **Write JSON whose key order matters as text, not as an object.** JavaScript objects list
   number-like keys (`"3"`, `"12"`) first and in ascending order, whatever order they were added
   in, so `JSON.stringify`, `JSON.parse` and every trip across the sandbox boundary reorder them.

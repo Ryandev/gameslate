@@ -46,6 +46,16 @@ The maintainer allowed it (2026-12-04) for the games in `docs/plan-4of5.md`'s cu
 decompilation, or one that doesn't build the player's ROM or names too little. The addresses
 come from evidence, not guesses:
 
+- **Search for a decomp first, and record it.** Before a game takes this route, search GitHub
+  for a decompilation of it (and of a sister game on the same engine), and read the README of
+  any recompilation (`*Recomp`): they name the decomp they draw on. The pack's README records
+  the search with its date and what it found. "No decompilation" is never written without one.
+  A work-in-progress or unlicensed decomp still counts: its symbol names, struct layouts and
+  type tables are facts (`data-licensing.md`), so use them to find addresses, cross-check
+  TAS-found ones, and name what a replay never shows (a status, which actor types are enemies).
+  Why: on 2026-12-07 Bomberman Hero's README said no decomp covered it while
+  Bomberhackers/bmhero decompiles the US ROM; `docs/plan-4of5.md`'s decomp column read "?"
+  (unchecked) and the TAS route went ahead without the search.
 - **Find** each address with `gameslate drive find <snapshot dir>` over a TAS replay's
   snapshots (`--values` for a number the screen shows, `--changes` for one that changes at
   known frames), with cheat-code and LiveSplit leads (below) as a starting point when they
