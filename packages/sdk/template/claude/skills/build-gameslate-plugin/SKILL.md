@@ -2071,3 +2071,38 @@ the plugin repos) in the same change as the fix. The next game should not have t
   found nothing, and the test now prints what tells the framing from its input. To repeat a run
   "under load" on the shared machine, use `--sequence.shuffle` and loops of the one file, not busy
   loops. Other agents wait for the load to drop before they commit (2026-12-07).
+- **Write a Ref panel's rules from the game's code, and check the instructions in the ROM.** With
+  the guides behind bot walls, Bomberman Hero's pickup panel came from its pickup routine instead:
+  one `switch` on the touched object's type (a jump table of 25 cases) says what every pickup
+  changes and its limit (`slti at, t3, 200` for the gems that grow the health bar, which the
+  README had credited to hearts). The replay confirmed it (the bar grew exactly where the gem count
+  wrapped past 200). The code is loaded linearly from ROM 0x1000, so a gated test can decode each
+  quoted instruction in the player's ROM (see "by what it does", below). State a threshold table as the rule it encodes ("gold
+  needs every stage at 5": the first threshold is the stage count × 5) and leave its other values
+  out: they are gameplay values (gameslate-n64, 2026-12-07).
+- **Name a save bit by the object that sets it, not by when it rose.** Bomberman Hero's gold bombs
+  rose one bit at a time across the replay, but a 2500-frame step can't say which pickup it was.
+  The pickup routine's case for that type passes the object's own parameter (+0xA6) as the bit;
+  the spawner fills that field from the map's placement record; and the placement lists are a
+  static table in the ROM (map → list, 16-byte records, an end record). Reading every list gave
+  each bit exactly one stage, which a gated test pins as ids, and the replay agrees twice over:
+  each gold bomb object it holds sits on its bit's map, and each bit rose on or leaving that
+  stage. Read the spawner's skip tests before you pin a record: two duplicate bit-0 records sat at
+  30000, 30000, 30000, a coordinate the spawner refuses to place, and showed up only as pins off
+  the drawing (gameslate-n64, 2026-12-07).
+- **Prove an object array's frame by its placed objects, and its roles from the code, not the
+  names.** For Bomberman Hero the object loops (`slti at, t, 78` from slot 14, skipping a slot
+  whose +0xA4 is 0) gave the slot range and the live test, and the map's placement list gave the
+  check: 285 of 287 live pickups in the replay stood within a unit of a record of their type, so
+  the positions are the map's frame without matching anything on screen. Roles are harder: the
+  type table's developer tags name families, not "enemy"; a touch-damage byte and a score byte
+  each turned out to cover pickups too. Pin what a code path names (the pickup switch's cases,
+  checked through its jump table in the ROM), and leave enemies off with the blocker written down
+  rather than guess them from tags or from what hurts (gameslate-n64, 2026-12-07).
+- **Check the game's code by what it does, not by its words.** A gated test that compares
+  instruction words commits the game's code. Decode instead (Bomberman Hero's `mips.ts`): assert the
+  instruction and its immediate (`slti` 200), and for a jump table, follow each target and assert
+  the globals it loads and stores, what it adds and which routine it calls, comparing cases with
+  each other (the extra-life case calls the routine the gem case calls for a life) rather than
+  pinning their addresses. A walk in address order stops at the first `b`; pass the arms of an
+  if/else on purpose (gameslate-n64, 2026-12-07).
