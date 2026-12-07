@@ -238,7 +238,7 @@ export const CatalogueSchema = z
     .object({
         items: z.array(ItemSchema),
         counters: z.array(CounterSchema),
-        /** flag sets the pack's decoder streams (bit conditions may only reference these) */
+        /** flag sets the pack's decoder streams (bit and byte conditions may only reference these) */
         flagSets: z.array(Id),
         inventoryLayouts: z.array(LayoutSchema),
         missions: z.array(MissionSchema),

@@ -67,6 +67,7 @@ type Condition =
   | { has: string }                                  // item in inventory
   | { flag: string }                                 // boolean flag
   | { bit: { set: string; index: number; mask: number } } // flag-set byte & mask ≠ 0
+  | { byte: { set: string; index: number; eq: number } }  // flag-set byte = eq
   | { counter: string; gte?: number; lte?: number }  // numeric counter compare
   | { mission: string }                              // another mission is done
   | { at: string }                                   // current location

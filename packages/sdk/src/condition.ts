@@ -10,6 +10,8 @@ export type Condition =
     | { has: string }
     | { flag: string }
     | { bit: { set: string; index: number; mask: number } }
+    /* a whole flag-set byte equals a value: a fingerprint, a level id, a state code */
+    | { byte: { set: string; index: number; eq: number } }
     | { counter: string; gte?: number; lte?: number }
     | { mission: string }
     | { at: string }
@@ -31,6 +33,17 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
                         set: z.string().min(1),
                         index: z.number().int().nonnegative(),
                         mask: z.number().int().min(1).max(255),
+                    })
+                    .strict(),
+            })
+            .strict(),
+        z
+            .object({
+                byte: z
+                    .object({
+                        set: z.string().min(1),
+                        index: z.number().int().nonnegative(),
+                        eq: z.number().int().min(0).max(255),
                     })
                     .strict(),
             })
@@ -106,6 +119,11 @@ function evaluateCounter(
     return 'met';
 }
 
+/** A flag set not streamed, or an index past its end, is `undefined`: unknown, not zero. */
+function readFlagSetByte(state: GameState, at: { set: string; index: number }): number | undefined {
+    return state.flagSets?.[at.set]?.[at.index];
+}
+
 /** Leaf conditions read state directly; `null` means "not a leaf". */
 function evaluateLeaf(
     cond: Condition,
@@ -118,8 +136,12 @@ function evaluateLeaf(
         return value === undefined ? 'unknown' : fromBoolean(value);
     }
     if ('bit' in cond) {
-        const byte = state.flagSets?.[cond.bit.set]?.[cond.bit.index];
+        const byte = readFlagSetByte(state, cond.bit);
         return byte === undefined ? 'unknown' : fromBoolean((byte & cond.bit.mask) !== 0);
+    }
+    if ('byte' in cond) {
+        const byte = readFlagSetByte(state, cond.byte);
+        return byte === undefined ? 'unknown' : fromBoolean(byte === cond.byte.eq);
     }
     if ('counter' in cond) return evaluateCounter(cond, state);
     if ('mission' in cond) return ctx.missionStatus?.(cond.mission) ?? 'unknown';
@@ -169,6 +191,7 @@ export function collectReferences(cond: Condition): ConditionReferences {
         else if ('mission' in c) out.missions.push(c.mission);
         else if ('counter' in c) out.counters.push(c.counter);
         else if ('bit' in c) out.flagSets.push(c.bit.set);
+        else if ('byte' in c) out.flagSets.push(c.byte.set);
         else if ('variant' in c) out.variants.push(c.variant);
         else if ('all' in c) c.all.forEach(walk);
         else if ('any' in c) c.any.forEach(walk);

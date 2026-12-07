@@ -35,6 +35,19 @@ const cases: Array<[string, Condition, ConditionResult]> = [
         { bit: { set: 'chest:85', index: 0, mask: 1 } },
         'unknown',
     ],
+    ['byte: equal', { byte: { set: 'gs', index: 12, eq: 0x02 } }, 'met'],
+    ['byte: other value', { byte: { set: 'gs', index: 12, eq: 0x03 } }, 'unmet'],
+    ['byte: zero equals a clear byte', { byte: { set: 'gs', index: 0, eq: 0 } }, 'met'],
+    [
+        'byte: byte beyond streamed data is unknown',
+        { byte: { set: 'gs', index: 20, eq: 0 } },
+        'unknown',
+    ],
+    [
+        'byte: flag set not streamed is unknown',
+        { byte: { set: 'chest:85', index: 0, eq: 0 } },
+        'unknown',
+    ],
     ['counter: gte met', { counter: 'heartContainers', gte: 5 }, 'met'],
     ['counter: gte unmet', { counter: 'heartContainers', gte: 6 }, 'unmet'],
     ['counter: lte unmet', { counter: 'heartContainers', lte: 4 }, 'unmet'],
@@ -88,6 +101,11 @@ describe('evaluate', () => {
 });
 
 describe('ConditionSchema', () => {
+    it('accepts a byte condition', () => {
+        const cond = { byte: { set: 'objects', index: 3, eq: 0 } };
+        expect(ConditionSchema.parse(cond)).toEqual(cond);
+    });
+
     it('accepts nested conditions', () => {
         const cond = { all: [{ has: 'a' }, { not: { bit: { set: 'gs', index: 1, mask: 4 } } }] };
         expect(ConditionSchema.parse(cond)).toEqual(cond);
@@ -97,6 +115,9 @@ describe('ConditionSchema', () => {
         ['unknown key', { owns: 'a' }],
         ['two kinds at once', { has: 'a', flag: 'b' }],
         ['mask out of byte range', { bit: { set: 'gs', index: 0, mask: 256 } }],
+        ['byte value out of range', { byte: { set: 'gs', index: 0, eq: 256 } }],
+        ['negative byte value', { byte: { set: 'gs', index: 0, eq: -1 } }],
+        ['byte with a mask', { byte: { set: 'gs', index: 0, eq: 1, mask: 1 } }],
         ['empty all', { all: [] }],
     ])('rejects %s', (_name, bad) => {
         expect(ConditionSchema.safeParse(bad).success).toBe(false);
@@ -111,13 +132,14 @@ describe('collectReferences', () => {
                 { any: [{ mission: 'forest' }, { counter: 'hearts', gte: 3 }] },
                 { not: { bit: { set: 'gs', index: 0, mask: 1 } } },
                 { not: { variant: 'randomizer' } },
+                { byte: { set: 'objects', index: 3, eq: 17 } },
             ],
         });
         expect(refs).toEqual({
             items: ['song_time'],
             missions: ['forest'],
             counters: ['hearts'],
-            flagSets: ['gs'],
+            flagSets: ['gs', 'objects'],
             variants: ['randomizer'],
         });
     });

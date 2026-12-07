@@ -25,7 +25,8 @@ knowing which game it is.
 
 ## Conditions
 
-`{ has }`, `{ flag }`, `{ bit: { set, index, mask } }`, `{ counter, gte, lte }`, `{ mission }`,
+`{ has }`, `{ flag }`, `{ bit: { set, index, mask } }`, `{ byte: { set, index, eq } }` (the whole
+byte equals `eq`, sdk 0.3.36), `{ counter, gte, lte }`, `{ mission }`,
 `{ at }`, `{ difficulty }` (also clock phases like MM `day_1`), `{ variant }`, `{ all }`, `{ any }`, `{ not }`. There is one evaluator in the sdk. A new kind of check
 means a new condition kind with a table test, not a special case in a widget.
 

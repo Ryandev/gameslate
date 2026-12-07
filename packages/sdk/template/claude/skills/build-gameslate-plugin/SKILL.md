@@ -1839,8 +1839,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   it), so "is placement n still out" is one slot read, with no record of its own. Check the slot
   still holds that placement before trusting it: a freed slot is reused by script spawns. Stream a
   fingerprint of the slot's start position (1..255, 0 for empty) per placement, and let the pin
-  test equality with its own fingerprint, built from `bit` conditions (each set bit, plus `not`
-  of the clear ones) (gameslate-n64, 2026-12-06).
+  test equality with its own fingerprint as one `{ byte: { set, index, eq } }` condition (sdk
+  0.3.36; before it, a fingerprint took up to 9 `bit` nodes, each set bit plus `not` of the
+  clear ones) (gameslate-n64, 2026-12-06).
 - **A camera that follows an object, not the player, marks a scripted level.** SSSV's camera
   follows the player (`followType` 1) everywhere but Evo's Escape, where it follows a rig object
   and the script drives the animals from the controller: no variable names the animal steered,
