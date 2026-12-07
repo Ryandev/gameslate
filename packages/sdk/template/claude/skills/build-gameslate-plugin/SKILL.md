@@ -672,7 +672,11 @@ bundles; a package without a licence file fails the build) and copies the repo's
   resample order, and numpy's matmul differs per CPU.
 - **Every bug fix gets a test that fails without the fix.** Break the code, watch it fail, restore.
 - **No game data in fixtures:** build synthetic ones (bytes you wrote) and record what the reference
-  tool produced from them.
+  tool produced from them. A hand-made fixture's numbers are made up: never copy a position, value
+  or text from your ROM census, a dump or the decomp into it, even beside a real flag id (ids
+  commit, values don't). Grep your test files for numbers from the census output before
+  committing. Twice on 2026-12-07 a census run left real positions in tests (Paper Mario's drop
+  fixtures, and a Flower Saver spot that shipped in gameslate-n64 0.99.0).
 - **Tests against the player's own files** run only when one is given
   (`describe.runIf(process.env.MK64_ROM)`), read it in `beforeAll` (a describe body runs at
   collection even when skipped, and a missing file fails the whole file), and pin live facts:
@@ -1972,3 +1976,12 @@ the plugin repos) in the same change as the fix. The next game should not have t
   keeps none, so those pins take the objective's and say so in their `context`. Test that the flag
   and the status agree for every status, and census the pins against the ROM (gameslate-n64,
   2026-12-07).
+- **Data a script hands another script is found by the handing, not by scanning for the data.**
+  Paper Mario's trees and bushes take their drop lists through `Set(LVar0, config)` and a
+  `BindTrigger` or `Exec` of the room's own copy of the shake or search script, which has no fixed
+  address: recognise that script by how it unpacks the config (its buffer reads, and the call that
+  does the work), then read the config whose pointer reaches it, past an `Else`, a `Set` in the
+  other arm and an `EndIf` and nothing else. Count every such bind no `Set` reaches as unread, so
+  a pattern you didn't foresee shows up in the census instead of vanishing. A struct the decomp
+  declares in a `.c` (`FoliageDropList`) still comes from the probe through `sourceTypes`, and an
+  array's stride from `offsetof(Type, arr[1])` (gameslate-n64, 2026-12-07).
