@@ -61,6 +61,22 @@ export const VariantSchema = z
     })
     .strict();
 
+/** A slot grid's slot: an item id, or one drawn only where `when` holds (a per-level item) */
+export const SlotSchema = z.union([
+    Id,
+    z
+        .object({
+            id: Id,
+            /** unmet: the slot isn't drawn (no dead cell); unknown: drawn, not tracked */
+            when: ConditionSchema,
+        })
+        .strict(),
+]);
+export type CatalogueSlot = z.infer<typeof SlotSchema>;
+
+export const slotItemId = (slot: CatalogueSlot): string =>
+    typeof slot === 'string' ? slot : slot.id;
+
 export const LayoutSchema = z.discriminatedUnion('kind', [
     z
         .object({
@@ -69,7 +85,7 @@ export const LayoutSchema = z.discriminatedUnion('kind', [
             title: z.string(),
             columns: z.number().int().min(1).max(12),
             /** item ids in display order */
-            slots: z.array(Id).min(1),
+            slots: z.array(SlotSchema).min(1),
         })
         .strict(),
     z
@@ -363,6 +379,13 @@ function conditionSites(cat: Catalogue): Site[] {
     for (const cell of cat.counterRow ?? []) {
         if (cell.kind === 'held') sites.push([`counter row ${cell.id}`, cell.held]);
     }
+    for (const layout of cat.inventoryLayouts) {
+        if (layout.kind !== 'slotGrid') continue;
+        for (const slot of layout.slots) {
+            if (typeof slot !== 'string')
+                sites.push([`layout ${layout.id} slot ${slot.id}.when`, slot.when]);
+        }
+    }
     return sites;
 }
 
@@ -440,7 +463,7 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
     for (const layout of cat.inventoryLayouts) {
         const [ids, pool, noun] =
             layout.kind === 'slotGrid'
-                ? [layout.slots, known.items, 'item']
+                ? [layout.slots.map(slotItemId), known.items, 'item']
                 : [layout.counters, known.counters, 'counter'];
         for (const id of ids.filter(x => !pool.has(x)))
             problems.push(`layout ${layout.id}: unknown ${noun} "${id}"`);

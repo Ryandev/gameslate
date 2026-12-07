@@ -214,6 +214,38 @@ describe('checkCatalogue', () => {
             'layout g: unknown item "ghost"',
         ],
         [
+            'conditional layout slot that is not an item',
+            {
+                ...valid,
+                inventoryLayouts: [
+                    {
+                        kind: 'slotGrid',
+                        id: 'g',
+                        title: 'G',
+                        columns: 2,
+                        slots: [{ id: 'ghost', when: { at: 'greece' } }],
+                    },
+                ],
+            },
+            'layout g: unknown item "ghost"',
+        ],
+        [
+            'layout slot whose when references an unknown item',
+            {
+                ...valid,
+                inventoryLayouts: [
+                    {
+                        kind: 'slotGrid',
+                        id: 'g',
+                        title: 'G',
+                        columns: 2,
+                        slots: ['song_lullaby', { id: 'kokiri_emerald', when: { has: 'nope' } }],
+                    },
+                ],
+            },
+            'layout g slot kokiri_emerald.when: unknown item "nope"',
+        ],
+        [
             'progress on an unknown counter',
             {
                 ...valid,

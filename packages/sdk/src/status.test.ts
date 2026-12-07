@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalogue } from './catalogue.js';
+import type { Condition } from './condition.js';
 import {
     counterByRole,
     counterRowViews,
@@ -14,6 +15,7 @@ import {
     isMissionAvailable,
     layoutCounterIds,
     objectiveStatuses,
+    layoutSlotViews,
     variantShuffling,
 } from './status.js';
 import type { VariantShuffling } from './status.js';
@@ -429,5 +431,43 @@ describe('objectiveStatuses', () => {
         ],
     ])('%s', (_name, state, shuffling, expected) => {
         expect(objectiveStatuses(objectives, state, shuffling)).toEqual(expected);
+    });
+});
+
+describe('layoutSlotViews', () => {
+    const grid = (slots: Array<string | { id: string; when: Condition }>) =>
+        ({ kind: 'slotGrid', id: 'g', title: 'G', columns: 3, slots }) as const;
+    const views = (slots: Array<string | { id: string; when: Condition }>) =>
+        layoutSlotViews(grid(slots), base, createEvaluationContext(catalogue, base));
+
+    it.each([
+        ['a plain slot is always drawn', 'goron_ruby', [{ id: 'goron_ruby', applies: 'yes' }]],
+        [
+            'a slot whose when is met is drawn',
+            { id: 'goron_ruby', when: { at: 'kokiri_forest' } },
+            [{ id: 'goron_ruby', applies: 'yes' }],
+        ],
+        [
+            'a slot whose when is unmet is left out',
+            { id: 'goron_ruby', when: { at: 'death_mountain' } },
+            [],
+        ],
+        [
+            'a slot whose when is unknown is drawn, applies unknown',
+            { id: 'goron_ruby', when: { flag: 'unread' } },
+            [{ id: 'goron_ruby', applies: 'unknown' }],
+        ],
+    ] as const)('%s', (_name, slot, expected) => {
+        expect(views([slot])).toEqual(expected);
+    });
+
+    it('keeps the order of the slots it draws', () => {
+        expect(
+            views([
+                'kokiri_emerald',
+                { id: 'goron_ruby', when: { at: 'death_mountain' } },
+                { id: 'zora_sapphire', when: { at: 'kokiri_forest' } },
+            ]).map(v => v.id),
+        ).toEqual(['kokiri_emerald', 'zora_sapphire']);
     });
 });

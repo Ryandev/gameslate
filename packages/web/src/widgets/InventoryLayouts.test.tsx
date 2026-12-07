@@ -159,4 +159,92 @@ describe('InventoryLayouts', () => {
             expect(r.button('Ask Guide')).toBeUndefined();
         });
     });
+
+    describe('a slot grid with per-level slots', () => {
+        const weapons = (inventory: string[], flags: Record<string, boolean>, locationId: string) =>
+            render(
+                <InventoryLayouts
+                    catalogue={
+                        packData({
+                            items: [
+                                { id: 'gun', label: 'Gun' },
+                                { id: 'spinner', label: 'Spinner' },
+                                { id: 'starburst', label: 'Starburst' },
+                            ],
+                            inventoryLayouts: [
+                                {
+                                    kind: 'slotGrid',
+                                    id: 'arms',
+                                    title: 'Arms',
+                                    columns: 3,
+                                    slots: [
+                                        'gun',
+                                        { id: 'spinner', when: { at: 'greece' } },
+                                        {
+                                            id: 'starburst',
+                                            when: { all: [{ at: 'java' }, { flag: 'loaded' }] },
+                                        },
+                                    ],
+                                },
+                            ],
+                        }).catalogue
+                    }
+                    state={state({ inventory, flags, locationId })}
+                    iconUrl={() => null}
+                    onAsk={noop}
+                    onOpenCounter={noop}
+                />,
+            );
+        const drawn = (container: HTMLElement) =>
+            [...container.querySelectorAll('.mm-mask-slot')].map(e => [
+                e.getAttribute('title'),
+                ['is-owned', 'is-missing', 'is-untracked'].find(c => e.classList.contains(c)),
+            ]);
+
+        it('draws only the slots that apply here, and counts only those', () => {
+            const r = weapons(['gun'], { loaded: true }, 'greece');
+            expect(drawn(r.container)).toEqual([
+                ['Gun', 'is-owned'],
+                ['Spinner', 'is-missing'],
+            ]);
+            expect(r.text()).toContain('1/2');
+        });
+
+        /* fail-loud: a slot not known to apply is drawn not tracked, never missing nor hidden */
+        it('draws a slot whose level check is unknown as not tracked', () => {
+            const r = weapons(['gun'], {}, 'java');
+            expect(drawn(r.container)).toEqual([
+                ['Gun', 'is-owned'],
+                ['Starburst (not tracked)', 'is-untracked'],
+            ]);
+            r.click(r.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[1]);
+            expect(r.container.querySelector('.bomber-badge')?.textContent).toBe('Not tracked');
+        });
+
+        it('leaves the grid out when none of its slots apply', () => {
+            const r = render(
+                <InventoryLayouts
+                    catalogue={
+                        packData({
+                            items: [{ id: 'spinner', label: 'Spinner' }],
+                            inventoryLayouts: [
+                                {
+                                    kind: 'slotGrid',
+                                    id: 'alien',
+                                    title: 'Alien weapon',
+                                    columns: 1,
+                                    slots: [{ id: 'spinner', when: { at: 'greece' } }],
+                                },
+                            ],
+                        }).catalogue
+                    }
+                    state={state({ locationId: 'comet' })}
+                    iconUrl={() => null}
+                    onAsk={noop}
+                    onOpenCounter={noop}
+                />,
+            );
+            expect(r.text()).not.toContain('Alien weapon');
+        });
+    });
 });

@@ -4,17 +4,26 @@ import type {
     CatalogueLayout,
     CollectibleStatus,
     GameState,
+    SlotView,
 } from '@gameslate/sdk';
-import { evaluate, findItemCount, getCounterView, layoutCounterIds } from '@gameslate/sdk';
+import {
+    createEvaluationContext,
+    evaluate,
+    findItemCount,
+    getCounterView,
+    layoutCounterIds,
+    layoutSlotViews,
+} from '@gameslate/sdk';
 import { useState } from 'react';
 import { IconClose } from '../icons.js';
 import type { AskGuide, IconUrl } from './common.js';
 
 const SLOT_STATUS = { met: 'collected', unmet: 'missing', unknown: 'untracked' } as const;
 
-/* an inventory the game isn't reporting (a menu) leaves every slot untracked, never missing */
-const slotStatus = (id: string, state: GameState): CollectibleStatus =>
-    SLOT_STATUS[evaluate({ has: id }, state)];
+/* an inventory the game isn't reporting (a menu), or a slot not known to apply now, is
+ * untracked, never missing */
+const slotStatus = (slot: SlotView, state: GameState): CollectibleStatus =>
+    slot.applies === 'yes' ? SLOT_STATUS[evaluate({ has: slot.id }, state)] : 'untracked';
 
 const SLOT_PILL: Record<CollectibleStatus, { text: string; className: string }> = {
     collected: { text: 'Collected', className: 'is-done-pill' },
@@ -149,6 +158,7 @@ function SlotDetail({
 
 function Slot({
     id,
+    status,
     catalogue,
     state,
     iconUrl,
@@ -156,6 +166,7 @@ function Slot({
     onToggle,
 }: {
     id: string;
+    status: CollectibleStatus;
     catalogue: Catalogue;
     state: GameState;
     iconUrl: IconUrl;
@@ -163,7 +174,6 @@ function Slot({
     onToggle: () => void;
 }) {
     const it = catalogue.items.find(i => i.id === id);
-    const status = slotStatus(id, state);
     const has = status === 'collected';
     const icon = iconUrl(it?.icon);
     const label = it?.label ?? id;
@@ -197,23 +207,30 @@ function SlotGrid({
     'onOpenCounter'
 >) {
     const [selected, setSelected] = useState<string | null>(null);
-    const owned = layout.slots.filter(id => slotStatus(id, state) === 'collected').length;
-    const item = selected ? catalogue.items.find(i => i.id === selected) : undefined;
+    const slots = layoutSlotViews(layout, state, createEvaluationContext(catalogue, state)).map(
+        slot => ({ id: slot.id, status: slotStatus(slot, state) }),
+    );
+    /* every slot belongs to other levels: no empty grid */
+    if (slots.length === 0) return null;
+    const owned = slots.filter(slot => slot.status === 'collected').length;
+    const chosen = slots.find(slot => slot.id === selected);
+    const item = chosen && catalogue.items.find(i => i.id === chosen.id);
     return (
         <div>
             <div className="sec-kicker">
                 <span>{layout.title}</span>
-                <span>{state.inventory ? `${owned}/${layout.slots.length}` : 'Not tracked'}</span>
+                <span>{state.inventory ? `${owned}/${slots.length}` : 'Not tracked'}</span>
             </div>
             <div
                 className={`mm-mask-grid ${layout.columns <= 4 ? 'slot-grid-wide' : ''}`}
                 style={{ gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))` }}
                 role="list"
             >
-                {layout.slots.map(id => (
+                {slots.map(({ id, status }) => (
                     <Slot
                         key={id}
                         id={id}
+                        status={status}
                         catalogue={catalogue}
                         state={state}
                         iconUrl={iconUrl}
@@ -222,10 +239,10 @@ function SlotGrid({
                     />
                 ))}
             </div>
-            {item && (
+            {chosen && item && (
                 <SlotDetail
                     item={item}
-                    status={slotStatus(item.id, state)}
+                    status={chosen.status}
                     onClose={() => setSelected(null)}
                     onAsk={onAsk}
                 />

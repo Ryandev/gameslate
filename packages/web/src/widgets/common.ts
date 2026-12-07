@@ -1,5 +1,5 @@
 import type { Catalogue, PackData } from '@gameslate/sdk';
-import { collectReferences } from '@gameslate/sdk';
+import { collectReferences, slotItemId } from '@gameslate/sdk';
 import type { PanelId } from '../appConfig.js';
 
 /** Builds a local-assets icon URL when the icon was extracted on the PC, else null. */
@@ -40,7 +40,7 @@ export function packOffersPanel(pack: PackData | undefined, panel: PanelId): boo
 export function itemsShownElsewhere(catalogue: Catalogue): Set<string> {
     const ids = new Set<string>();
     for (const layout of catalogue.inventoryLayouts) {
-        if (layout.kind === 'slotGrid') layout.slots.forEach(id => ids.add(id));
+        if (layout.kind === 'slotGrid') layout.slots.forEach(slot => ids.add(slotItemId(slot)));
     }
     for (const section of catalogue.reference) {
         for (const entry of section.entries) {

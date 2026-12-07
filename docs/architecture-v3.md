@@ -43,6 +43,8 @@ A pack's catalogue answers six questions. The UI renders all of them **without k
    `labels` output on the player's PC (`docs/plugin-architecture.md` § Asset extraction).
 2. **Inventory**: items (id, label, icon id, category, slot) plus layouts (`slotGrid` such as
    "Masks 6×4" or "Quest Status 3×3", and `list`). Owned, equipped and count all come from state.
+   A slot may carry `when`: it's drawn only where that holds (a per-level item), and not tracked
+   while it's unknown.
 3. **Map**: locations → floors → pins come from the registry, as today. Each pin may carry
    `collectedBy: Condition`, so "done" is generic. Pack assets (renders, meshes, icons) are under
    `local-assets/<id>/`.

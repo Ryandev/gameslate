@@ -399,9 +399,12 @@ six-entry pointer table by ids 13 to 17, running into the French and German form
 string, so those ids have no name to take and stay numbered. A ROM-gated test must compare values
 the ROM decides (dereference the pointers and check the strings), not two expressions of the same
 address. An id whose name depends on the level (Body Harvest's 10: Tri-Spinner, Starburst,
-Lightning Gun, Disruptor, none on the Comet) keeps one item with a generic label ("Alien weapon"):
-one item per level would leave grid cells that never fill and a count over cells that can't be
-held. Give the AI the level's name in `describeState` (2026-12-06).
+Lightning Gun, Disruptor, none on the Comet) was one item with a generic label ("Alien weapon"),
+since one plain slot per level left grid cells that never fill and a count over cells that can't
+be held. Since sdk 0.3.36 give each name its own item and a per-level slot,
+`{ id, when: { at: level } }`: a slot whose `when` is unmet isn't drawn and isn't counted, an
+unknown one is drawn not tracked, and a grid with no slot left (the Comet, when the weapon has a
+grid of its own) is left out. Give the AI the level's name in `describeState` too (2026-12-06).
 
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a

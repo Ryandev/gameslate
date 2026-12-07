@@ -160,6 +160,30 @@ export function layoutCounterIds(
     return layout.counters.filter(id => readCounter(state, id) !== undefined);
 }
 
+export interface SlotView {
+    id: string;
+    /** `unknown`: whether the slot applies now isn't known, so it's drawn not tracked */
+    applies: 'yes' | 'unknown';
+}
+
+/**
+ * The slots a `slotGrid` layout draws now, in order: a slot whose `when` is unmet is left out (a
+ * per-level item on another level); unknown stays, drawn not tracked: hiding it would make an
+ * unread state look like "this level has no such item".
+ */
+export function layoutSlotViews(
+    layout: Extract<CatalogueLayout, { kind: 'slotGrid' }>,
+    state: GameState,
+    ctx: EvaluationContext,
+): SlotView[] {
+    return layout.slots.flatMap((slot): SlotView[] => {
+        if (typeof slot === 'string') return [{ id: slot, applies: 'yes' }];
+        const result = evaluate(slot.when, state, ctx);
+        if (result === 'unmet') return [];
+        return [{ id: slot.id, applies: result === 'met' ? 'yes' : 'unknown' }];
+    });
+}
+
 /** How many of an item the player holds, when the pack counts it and the state has the count. */
 export function findItemCount(item: CatalogueItem, state: GameState): number | undefined {
     return item.count === undefined ? undefined : readCounter(state, item.count);
