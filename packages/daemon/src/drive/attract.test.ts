@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { findZipEntry, readBk2 } from './bk2.js';
 import { movieSyncSettings } from './bk2-settings.js';
 import { isNeutral } from './tas-run.js';
-import { attractLength, everyFrames, idleMovie } from './attract.js';
+import {
+    PRESS_FRAMES,
+    attractLength,
+    attractMovie,
+    attractPak,
+    attractPresses,
+    everyFrames,
+    idleMovie,
+} from './attract.js';
 import { runDrive } from './drive.js';
 
 /* a made-up big-endian ROM: the .z64 magic, then a header name */
@@ -57,6 +65,55 @@ describe('drive attract', () => {
         });
     });
 
+    it.each([
+        [undefined, 1],
+        ['none', 1],
+        ['memory', 2],
+        ['rumble', 3],
+    ])("gives player 1 alone the pak --pak %s asks for (BizHawk's PakType %i)", (flag, type) => {
+        const file = idleMovie({
+            frames: 1,
+            rom: fakeRom('X'),
+            romSha1: SHA1,
+            bizhawkVersion: '2.9.1',
+            pak: attractPak(flag),
+        });
+        const settings: unknown = JSON.parse(
+            findZipEntry(file, 'SyncSettings.json')?.toString() ?? '',
+        );
+        expect(settings).toMatchObject({
+            o: {
+                Controllers: [{ PakType: type }, { PakType: 1 }, { PakType: 1 }, { PakType: 1 }],
+            },
+        });
+    });
+
+    it.each(['transfer', 'Memory', ''])('refuses --pak %j', flag => {
+        expect(() => attractPak(flag)).toThrow(/none, memory or rumble/);
+    });
+
+    it('holds each --press button from its frame for PRESS_FRAMES frames, and nothing else', () => {
+        const presses = attractPresses('3:A,10:Start', 20);
+        const movie = readBk2(
+            idleMovie({
+                frames: 20,
+                rom: fakeRom('X'),
+                romSha1: SHA1,
+                bizhawkVersion: '2.9.1',
+                presses,
+            }),
+        );
+        const pressed = movie.frames.flatMap((f, i) => [...f.pad.buttons].map(b => `${i}:${b}`));
+        const held = (from: number, button: string) =>
+            Array.from({ length: PRESS_FRAMES }, (_, k) => `${from + k}:${button}`);
+        expect(pressed).toEqual([...held(3, 'A'), ...held(10, 'Start')]);
+        expect(movie.frames.every(f => f.pad.x === 0 && f.pad.y === 0)).toBe(true);
+    });
+
+    it.each(['900', 'A', '0:A', '900:X', '900:a', '18:A'])('refuses --press %j', flag => {
+        expect(() => attractPresses(flag, 20)).toThrow(/--press/);
+    });
+
     it('is the same bytes for the same ROM and length, so a rerun files beside the first', () => {
         const make = () =>
             idleMovie({ frames: 30, rom: fakeRom('X'), romSha1: SHA1, bizhawkVersion: '2.9.1' });
@@ -90,9 +147,21 @@ describe('drive attract', () => {
         expect(() => attractLength(arg)).toThrow(/isn't a number of frames/);
     });
 
-    it('refuses a run that would snapshot nothing', async () => {
-        await expect(runDrive(['attract', 'rom.z64', '20000'])).rejects.toThrow(
-            /needs --every <n> or --watch/,
-        );
+    it('refuses a run that would snapshot nothing', () => {
+        const run = (flags: Array<[string, string]>) =>
+            attractMovie({
+                length: '20000',
+                rom: fakeRom('X'),
+                romSha1: SHA1,
+                flags: new Map(flags),
+                after: undefined,
+            });
+        expect(() => run([])).toThrow(/needs --every <n> or --watch/);
+        expect(run([['watch', '0x800be9f0:4']]).targets).toEqual([]);
+        expect(run([['every', '10000']]).targets).toEqual([10000, 20000]);
+    });
+
+    it('shows its usage for a missing argument, before reading anything', async () => {
+        await expect(runDrive(['attract', 'rom.z64'])).resolves.toBe(1);
     });
 });

@@ -12,7 +12,7 @@ import {
 } from '@gameslate/sources';
 import { encodePng } from '../assets/png.js';
 import { readBk2 } from './bk2.js';
-import { ATTRACT_BIZHAWK, attractLength, everyFrames, idleMovie } from './attract.js';
+import { attractMovie } from './attract.js';
 import { movieForBizhawk } from './bk2-settings.js';
 import { convertM64 } from './m64-run.js';
 import { runCodes } from './codes-run.js';
@@ -53,7 +53,8 @@ const USAGE = [
     '       gameslate drive attract <rom.z64> <frames> --every <n> | --watch 0x80xxxxxx:<1|2|4>,…',
     '         power on and send no input for that many frames, so the game plays its attract demos, in',
     '         BizHawk (2.9.1 unless --bizhawk); snapshot every n frames and on each watched change.',
-    '         Takes --resume, --collect, --video and --cpu as tas does',
+    "         [--pak none|memory|rumble] player 1's pak; [--press <frame>:<button>,…] held 4 frames, past a",
+    '         boot prompt. Takes --resume, --collect, --video and --cpu as tas does',
     '       gameslate drive m64 <movie.m64> <rom> --out <movie.bk2> [--bizhawk <version>] [--inexact allow]   a mupen64 movie as a .bk2 (one BizHawk pass)',
     '       gameslate drive ra [--port <n>] <COMMAND …>     a RetroArch network command, and its answer',
     '       gameslate drive find <snapshot dir> --values 10,19,30 | --changes changed,same',
@@ -257,16 +258,10 @@ async function attract(args: readonly string[]): Promise<number> {
     const { flags, rest } = splitFlags(args);
     const [rom, length] = rest;
     if (rest.length !== 2 || !rom || !length) return usage();
-    const frames = attractLength(length);
-    const targets = everyFrames(frames, flags.get('every'), resumeFrame(flags.get('resume')));
-    if (!flags.has('every') && !flags.has('watch'))
-        throw new Error(
-            'attract needs --every <n> or --watch: without either it snapshots nothing',
-        );
     const romFile = fs.readFileSync(rom);
     const romSha1 = sha1(romFile);
-    const bizhawkVersion = flags.get('bizhawk') ?? ATTRACT_BIZHAWK;
-    const movieFile = idleMovie({ frames, rom: romFile, romSha1, bizhawkVersion });
+    const after = resumeFrame(flags.get('resume'));
+    const { movieFile, targets } = attractMovie({ length, rom: romFile, romSha1, flags, after });
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-attract-'));
     try {
         const moviePath = path.join(dir, 'attract.bk2');

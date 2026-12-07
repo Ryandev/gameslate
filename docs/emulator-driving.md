@@ -347,13 +347,14 @@ game over (lives lost at the Corneria boss from frame 20000), so the glitchless 
 
 ```sh
 gameslate drive attract <rom.z64> 30000 --every 600 --watch 0x800be9f0:4,0x800e0b94:1
+#   [--pak none|memory|rumble] [--press <frame>:<button>,…]
 #   [--bizhawk <version>] [--resume <frame>] [--collect <run id>] [--video …] [--cpu …], as tas
 ```
 
 The gaming PC checks a game from its attract demos (power on, send nothing, sample the state).
 When the PC is off, `drive attract` does the same here: it makes a `.bk2` of that many neutral
 frames for the ROM (`attract.ts`: its SHA1, BizHawk 2.9.1 unless `--bizhawk`, player 1 alone with no
-pak, the Expansion Pak in, the interpreter `Core` 1 and GLideN64) and replays it as `drive tas
+pak unless `--pak`, the Expansion Pak in, the interpreter `Core` 1 and GLideN64) and replays it as `drive tas
 --emulator bizhawk` would, from power-on with empty save RAM. `--every <n>` snapshots each n-th
 frame and `--watch` each change (a demo's scene change), plus the end; it needs one of them. The
 same ROM and length make the same movie, so the snapshots land in one folder
@@ -362,6 +363,19 @@ Only a big-endian `.z64` is taken: the movie names the ROM by its file's SHA1.
 
 Demos usually read as a menu or attract phase in a pack, so it may send no position: read the
 position from the addresses the pack would use, and say so.
+
+**Boot prompts.** Some games wait at a prompt before the title, and send nothing never gets past
+it. Castlevania: Legacy of Darkness (US) asks "Controller Pak not inserted" without a pak, "No
+CASTLEVANIA2 note found" with an empty one (`--pak memory`), then "Expansion Pak Enhanced" and
+the resolution: `--press 900:A,1600:A,2100:A` takes the defaults (proceed without saving, low
+resolution), and from frame 5016 it plays its demos. Each `--press` holds its button 4 frames;
+nothing else is sent. Look at the snapshots' `bizhawk.png` to find the prompt and its frame. The
+Expansion Pak stays in: without it RDRAM is 4 MiB and the snapshots refuse the dump.
+
+**Proven on 2026-12-07: Donkey Kong 64 (US)**, 52000 frames: the DK Rap, then three demo rounds
+(Jungle Japes, its minecart and map 0x17; the Frantic Factory race, map 0x21 and Japes again;
+then the minecart, 0x17 and the race), each round about 17000 frames after the last. Even one
+vitest file beside a run lost WSL's interop twice that day; `--collect` filed both runs.
 
 **Not every game has demos.** Conker's Bad Fur Day (US) ran 30000 frames on 2.9.1 (about 9 minutes)
 and sat on the "GAME 1" menu from frame 2871 on: the front end's demo state (2) has handlers and
