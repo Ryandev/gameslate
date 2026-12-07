@@ -833,6 +833,15 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `plugin/decomp-search.test.ts` fails a README that says "no decomp" without one. Bomberman Hero's README said none existed while Bomberhackers/bmhero decompiled its US
   ROM (2026-12-07); Castlevania: Legacy of Darkness has none, but Castlevania 64's (cv64) names
   the shared engine.
+- **When a shape scan finds no list, go through a recomp's symbols.** Castlevania: Legacy of
+  Darkness has cv64's enemy list, but 24 entries of 0x1C bytes, not 32 of 8: the sister game's
+  layout scanned for nothing. The recomp's symbol list named `EnemyList_init`; decoding it (and
+  the add routine) from a snapshot's RAM gave the address and the stride. A gated test checks the
+  decoded op and immediate, never the raw words (2026-12-07).
+- **Show only alive entries, and read their models only then.** Dormant entries sit invisible at
+  their spawn points; dead and end-of-game entries have null models; one type is a statue in
+  one state and an enemy in another (LoD's knights). Filter on the alive bit before following a
+  pointer, and give an enemy test console a player too when the dots need the player's room.
 - **Open a "decompilation" before counting it as one.** Count its files and look for a build, a
   ROM checksum and game symbols. DellM-79/MarioTennisN64 turned out to be 14 Ghidra exports of
   the boot chain (PIF at 0x1FC0…, IPL3 at 0xA400…, the decompressor at the entry point), naming

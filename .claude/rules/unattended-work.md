@@ -82,6 +82,12 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 - Stop a process by the PID its own script recorded, never by pattern (`pkill -f`): agents
   run the same commands in their worktrees. Why: on 2026-12-06 a `pkill -f "vitest.*gameslate/"`
   meant for one check could have killed every agent's test run.
+- A watchdog times out its own child (`subprocess.run(..., timeout=)`, `timeout 600 cmd`) and
+  never scans `ps`; every background helper is stopped (TaskStop, or its recorded PID) before
+  an agent hands back. Why: from 2026-12-06 05:00 to 2026-12-07 22:36 a mutation-testing
+  watchdog killed any `vitest` older than 60 s on the whole machine (about 650 kills). It
+  looped while `pgrep -f mutate.py` matched, and its own wait loop's command line contained
+  `mutate.py`, so it never stopped. Checks that died with 143 in that window were its doing.
 - While a long emulator run is going (a TAS replay through WSL's Windows interop), don't run heavy
   work beside it (`yarn check`, builds, a second emulator): the interop call timed out under
   load and the run was lost at Meteo.

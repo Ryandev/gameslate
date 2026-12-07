@@ -47,6 +47,12 @@ Status: proposal for the maintainer, 2026-12-07. Nothing here is changed yet. Ra
    its own package (`packages/drive`), so the PC's bundle carries less and the daemon's surface is
    smaller. Check first what the deployed daemon uses of it (`gameslate drive peek` on the PC,
    2026-12-07, could not read the emulator: ptrace scope lets only the launch wrapper in).
+7. **Enemies partly tracked** (contract, from the 2026-12-07 review of Castlevania: Legacy of
+   Darkness's enemy dots). A pack shows only the enemy types it has checked against the screen
+   (eight in LoD, 26 in Bomberman Hero); the others are left out, so a room with only unchecked
+   enemies looks clear. The sdk can say enemies are shown as dots or not at all
+   (`types.ts:71`, `game-support.ts:65`), not "some types". A `partial` support level with the
+   untracked types named would let the map say so (`fail-loud.md`: unknown is not false).
 
 ## Suggested order
 

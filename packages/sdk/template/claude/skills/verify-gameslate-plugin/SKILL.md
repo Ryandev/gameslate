@@ -39,6 +39,18 @@ had no network pad, so its presses went nowhere). Instead:
    screenshots, followed blind, checked from the snapshots afterwards, and adjusted between runs.
    Keep the save out of the repo; the recipe holds the menu path only
    (`docs/emulator-driving.md`, "Starting from a save"; SM64's file select, 2026-12-07).
+   Before counting on attract demos, check the decomp for what starts the demo state: Conker's
+   never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
+   GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own
+   opening, which placed Conker in four levels over about 25000 frames (2026-12-07).
+   Check enemy dots by projecting each through the game's own view matrix (the field of view
+   sits beside the 4/3 aspect in the perspective setup) and drawing the marks on the screenshots.
+   A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier
+   one's, and window snapshots can land on the TAS folder's frames: pick window frames the folder
+   doesn't have, and move window snapshots to their own folder right after the run.
+   A cutscene can pose the player off the collision (Conker on the throne): in a projection
+   check, require a drawn floor in play, and in a cutscene only where the screen shows the
+   player standing.
    When a press seems dropped: a screen may take two (Castlevania LoD's Expansion Pak screen), a
    menu may read only the stick (`Stick Down`: Bomberman Hero's file screen), and a shared pak
    the game calls abnormal may only need its ID block's check words rewritten (the doc has the
