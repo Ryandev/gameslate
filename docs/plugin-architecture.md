@@ -111,7 +111,7 @@ these. Releases carry the manifest and artefacts as release assets:
         { "id": "inventory", "label": "Inventory", "kind": "state.inventory", "default": true, "needs": { "memory": true } }
       ],
       "inputs": [
-        { "id": "wad", "label": "Your IWAD", "accept": [".wad"], "discover": ["~/.local/share/doom/*.wad"] }
+        { "id": "wad", "label": "A Doom IWAD (.wad)", "accept": [".wad"], "discover": ["~/.local/share/doom/*.wad"] }
       ],
       "downloads": [                 // exact, hash-pinned files its asset code reads; fetched by the core
         { "id": "source", "url": "https://…/source.tar.gz", "sha256": "…" }
