@@ -2118,3 +2118,21 @@ the plugin repos) in the same change as the fix. The next game should not have t
   each other (the extra-life case calls the routine the gem case calls for a life) rather than
   pinning their addresses. A walk in address order stops at the first `b`; pass the arms of an
   if/else on purpose (gameslate-n64, 2026-12-07).
+- **A save byte means something only in one state.** Castlevania: Legacy of Darkness's character
+  byte holds the loaded file's value at file select, changes at the player select, and reads 0
+  through the attract demo while Cornell plays (the demo never passes the player select). Read such
+  a byte in play only, and test that it isn't sent in the other states. A shared save run (`drive
+  attract --save` with a boot recipe) that picks each option in turn settles what each value means
+  where one TAS, holding one value from boot to end, can't (gameslate-n64, 2026-12-07).
+- **A state id alone isn't proof of play.** The same game runs a scripted fly-through of other
+  stages inside its gameplay state after one character's pick: no HUD, the clock at 0:00, the
+  model fixed in place, on maps the opening also uses. Before trusting a play state, check the HUD
+  and that the model moves across the run (gameslate-n64, 2026-12-07).
+- **A front end may not count as a game.** Bomberman Hero's title, file and score screens read as
+  start-up, so a save's progress shows only once a game starts. A save run can still check the RAM
+  tables directly by their layout, against the game's own score pages (gameslate-n64, 2026-12-07).
+- **Gated tests over several runs:** pass the run folders in one env var split by
+  `path.delimiter`, in a fixed order, and assert each folder's snapshot count, so a missing or
+  short run fails rather than passing on fewer frames (gameslate-n64, 2026-12-07).
+- **Menu labels are game text.** Recipes, READMEs and comments describe a menu item by its place
+  ("the title menu's first item", "the save-data menu"), not by quoting it.
