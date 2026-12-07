@@ -805,6 +805,26 @@ zip's sha256).
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **A decomp's object-type table is the best enemy filter.** Bomberman Hero's `gObjInfo` (a homing
+  bomb target, hurts on touch, scores points) told enemies from blocks, switches, pickups and
+  spawners where guessing from RAM bytes had failed (2026-12-08: 13 types became 26). Look for the
+  table the collision and kill code index by object id. Commit only which byte means what, and
+  test zero or non-zero against the ROM; never copy its values.
+- **Take the camera's field of view and up vector from the decomp** (its `guPerspective` call and
+  the struct `guLookAt` reads) before assuming one: Bomberman Hero's is 50°, not the 45° first
+  assumed. A read that is the same in every snapshot (an up vector of (0, 1, 0)) isn't proved by
+  any test: say so.
+- **To confirm an object on a screenshot, mark its projected point on the image** (the screen
+  doubled, a crop around the mark). Many creatures' object point is at their feet or base, so a
+  mark under the body still counts.
+- **Turn an event-flag byte and bit into a flag number with the pack's own bit order, and test
+  it.** Under high-bit-first numbering byte b bit 0x08 is b×8+4, not b×8+3: a Castlevania: Legacy
+  of Darkness brief gave the Deck Key's flag as 79×8+3 (2026-12-07); it is 0x27C, and a hand-made
+  test caught it.
+- **Line a sister game's struct up against live RAM field by field, but check its bit meanings
+  against the screen.** A constant field (cv64's "always 100") anchors the layout, and Castlevania:
+  Legacy of Darkness's save block matched cv64's `SaveData` to the byte; yet cv64's poison bit read
+  set in LoD while the HUD said GOOD, so the status wasn't shipped.
 - **Search for a decomp before finding addresses from a TAS, and write the search down.** Search
   GitHub for the game's decompilation and a sister game's on the same engine, and read any
   `*Recomp` project's README, which names the decomp it uses. A work-in-progress or unlicensed
