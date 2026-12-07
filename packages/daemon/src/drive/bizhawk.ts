@@ -55,6 +55,13 @@ export function bizhawkVersionFor(version: string): string {
     return compareVersions(version, oldest) >= 0 ? version : oldest;
 }
 
+/** `--bizhawk <version>`: a release number as BizHawk's tags write it (2.9.1, 2.10), checked before it names a folder or a download. */
+export function bizhawkVersionFlag(flag: string | undefined): string | undefined {
+    if (flag !== undefined && !/^\d+(\.\d+){1,3}$/.test(flag))
+        throw new Error(`--bizhawk ${flag} isn't a BizHawk version (like 2.9.1)`);
+    return flag;
+}
+
 const ReleaseSchema = z.object({
     tag_name: z.string(),
     assets: z.array(z.object({ name: z.string(), browser_download_url: z.string().url() })),

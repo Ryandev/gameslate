@@ -10,7 +10,7 @@ import {
     waitForDone,
     windowsBizhawkHost,
 } from './bizhawk-run.js';
-import { HEARTBEAT_FRAMES } from './bizhawk.js';
+import { HEARTBEAT_FRAMES, bizhawkVersionFlag } from './bizhawk.js';
 import { textOf } from './run-files.js';
 import { checkM64Rom, M64_BUTTON_BITS, parseM64, type M64Movie } from './m64.js';
 import {
@@ -235,7 +235,7 @@ export async function convertM64(
     const movie = parseM64(fs.readFileSync(moviePath));
     const romFile = fs.readFileSync(romPath);
     checkM64Rom(movie, romFile);
-    const bizhawkVersion = flags.get('bizhawk') ?? M64_BIZHAWK;
+    const bizhawkVersion = bizhawkVersionFlag(flags.get('bizhawk')) ?? M64_BIZHAWK;
     const log = (line: string) => process.stderr.write(`${line}\n`);
     log(
         `${movie.romName}: ${movie.samples.length} samples over ${movie.viCount} VIs, by ${movie.author}`,

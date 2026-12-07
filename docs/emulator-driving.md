@@ -356,7 +356,10 @@ When the PC is off, `drive attract` does the same here: it makes a `.bk2` of tha
 frames for the ROM (`attract.ts`: its SHA1, BizHawk 2.9.1 unless `--bizhawk`, player 1 alone with no
 pak unless `--pak`, the Expansion Pak in, the interpreter `Core` 1 and GLideN64) and replays it as `drive tas
 --emulator bizhawk` would, from power-on with empty save RAM. `--every <n>` snapshots each n-th
-frame and `--watch` each change (a demo's scene change), plus the end; it needs one of them. The
+frame and `--watch` each change (a demo's scene change) and, with a watch, the movie's end; it
+refuses a run that would snapshot nothing (no watch, and no `--every` frame inside the run or past
+`--resume`), an unknown flag, more than 216000 frames (an hour), and two presses of one button
+closer than 5 frames. The
 same ROM and length make the same movie, so the snapshots land in one folder
 (`~/.cache/gameslate/snapshots/<rom sha1>/<movie>-bizhawk-2.9.1`) and `--resume` carries on there.
 Only a big-endian `.z64` is taken: the movie names the ROM by its file's SHA1.

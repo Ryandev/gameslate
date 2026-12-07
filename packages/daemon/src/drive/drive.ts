@@ -17,7 +17,7 @@ import { movieForBizhawk } from './bk2-settings.js';
 import { convertM64 } from './m64-run.js';
 import { runCodes } from './codes-run.js';
 import { runFind } from './find-run.js';
-import { bizhawkVersionFor, movieOrigin, parseWatch } from './bizhawk.js';
+import { bizhawkVersionFlag, bizhawkVersionFor, movieOrigin, parseWatch } from './bizhawk.js';
 import { type BizhawkHost, runBizhawkTas, windowsBizhawkHost } from './bizhawk-run.js';
 import { collectBizhawkRun } from './bizhawk-collect.js';
 import { COMMAND_PORT, retroArchCommand } from './retroarch-command.js';
@@ -214,7 +214,8 @@ export async function tasInBizhawk(
     host: BizhawkHost = windowsBizhawkHost,
 ): Promise<number> {
     const origin = movieOrigin(run.header);
-    const bizhawkVersion = run.flags.get('bizhawk') ?? bizhawkVersionFor(origin.version);
+    const bizhawkVersion =
+        bizhawkVersionFlag(run.flags.get('bizhawk')) ?? bizhawkVersionFor(origin.version);
     const copy = bizhawkMovieCopy(run.movieFile, run.flags);
     const copyDir = copy && fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-movie-'));
     try {

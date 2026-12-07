@@ -1,4 +1,5 @@
 import { CPU_CORES, VIDEO_PLUGINS } from './bk2-settings.js';
+import { bizhawkVersionFlag, parseWatch } from './bizhawk.js';
 import { N64_BUTTONS, type N64Button } from './bk2.js';
 import { LOG_KEY, bk2Header, inputLine, storedZip } from './m64-bk2.js';
 
@@ -21,6 +22,7 @@ const ROM_NAME_BYTES = 20;
  * not inserted" until a button is pressed, so `--pak memory` gives it an empty one.
  */
 export const PAKS = { none: 1, memory: 2, rumble: 3 } as const;
+export type PakType = (typeof PAKS)[keyof typeof PAKS];
 const CONTROLLERS = 4;
 /* the high-level RSP, as BizHawk's N64 movies default to */
 const RSP_HLE = 0;
@@ -30,7 +32,7 @@ const RSP_HLE = 0;
  * BizHawk 2.x has and which the TAS replays here ran on; the Expansion Pak in, because some games
  * (Donkey Kong 64) refuse to boot without it and the snapshots are 8 MiB of RDRAM either way.
  */
-const syncSettings = (pak: number) => ({
+const syncSettings = (pak: PakType) => ({
     o: {
         $type: 'BizHawk.Emulation.Cores.Nintendo.N64.N64SyncSettings, BizHawk.Emulation.Cores',
         Core: CPU_CORES.interpreter,
@@ -45,16 +47,22 @@ const syncSettings = (pak: number) => ({
 });
 
 /** `--pak <none|memory|rumble>`: player 1's pak. */
-export function attractPak(flag: string | undefined): number {
+export function attractPak(flag: string | undefined): PakType {
     if (flag === undefined) return PAKS.none;
     if (flag === 'none' || flag === 'memory' || flag === 'rumble') return PAKS[flag];
     throw new Error(`--pak ${flag}: none, memory or rumble`);
 }
 
+/* frames: an hour at 60 fps, past any attract loop, and the movie's input log stays a few MiB */
+export const MAX_ATTRACT_FRAMES = 216_000;
+
 /** `<frames>` on the command line: how long to leave the console alone. */
 export function attractLength(arg: string): number {
     if (!/^[1-9]\d*$/.test(arg)) throw new Error(`"${arg}" isn't a number of frames`);
-    return Number(arg);
+    const frames = Number(arg);
+    if (frames > MAX_ATTRACT_FRAMES)
+        throw new Error(`${frames} frames is past the ${MAX_ATTRACT_FRAMES} an attract run takes`);
+    return frames;
 }
 
 /** The frames `--every <n>` snapshots: each multiple of n up to `length`, after `after` (a resumed run's start). */
@@ -84,7 +92,7 @@ const isButton = (name: string): name is N64Button => N64_BUTTONS.some(b => b ==
  */
 export function attractPresses(flag: string | undefined, length: number): Press[] {
     if (flag === undefined) return [];
-    return flag.split(',').map(spec => {
+    const presses = flag.split(',').map(spec => {
         const m = /^([1-9]\d*):(.+)$/.exec(spec);
         const button = m?.[2] ?? '';
         if (!m || !isButton(button))
@@ -94,9 +102,17 @@ export function attractPresses(flag: string | undefined, length: number): Press[
             throw new Error(`--press ${spec} runs past the movie's ${length} frames`);
         return { frame, button };
     });
+    /* a second press inside the first's hold, or right after it, merges into one long press */
+    for (const p of presses)
+        for (const q of presses)
+            if (p !== q && p.button === q.button && Math.abs(p.frame - q.frame) < PRESS_FRAMES + 1)
+                throw new Error(
+                    `--press ${p.button} at ${p.frame} and ${q.frame}: a button's presses need ${PRESS_FRAMES + 1} frames between them`,
+                );
+    return presses;
 }
 
-/** The name in the ROM's header, for the movie's GameName. */
+/** The name in the ROM's header, for the movie's GameName: blank for a header without one (homebrew), which BizHawk takes. */
 function romName(rom: Buffer): string {
     return rom
         .subarray(ROM_NAME_AT, ROM_NAME_AT + ROM_NAME_BYTES)
@@ -115,8 +131,8 @@ export function idleMovie(m: {
     rom: Buffer;
     romSha1: string;
     bizhawkVersion: string;
-    /** player 1's pak (PAKS); none unless given */
-    pak?: number;
+    /** player 1's pak; none unless given */
+    pak?: PakType;
     presses?: readonly Press[];
 }): Buffer {
     if (m.rom.length < ROM_NAME_AT + ROM_NAME_BYTES || m.rom.readUInt32BE(0) !== Z64_MAGIC)
@@ -147,6 +163,19 @@ export function idleMovie(m: {
     ]);
 }
 
+/** The flags `drive attract` takes: its own, and the BizHawk run's (`tasInBizhawk`). */
+const ATTRACT_FLAGS = new Set([
+    'every',
+    'watch',
+    'pak',
+    'press',
+    'bizhawk',
+    'resume',
+    'collect',
+    'video',
+    'cpu',
+]);
+
 /** The movie and snapshot frames `drive attract <rom> <length>` asks for, from its flags. */
 export function attractMovie(run: {
     length: string;
@@ -157,17 +186,24 @@ export function attractMovie(run: {
     after: number | undefined;
 }): { movieFile: Buffer; targets: number[] } {
     const { flags } = run;
+    for (const name of flags.keys())
+        if (!ATTRACT_FLAGS.has(name))
+            throw new Error(`attract doesn't take --${name} (${[...ATTRACT_FLAGS].join(', ')})`);
     const frames = attractLength(run.length);
     const targets = everyFrames(frames, flags.get('every'), run.after);
-    if (!flags.has('every') && !flags.has('watch'))
+    const watches = (flags.get('watch') ?? '')
+        .split(',')
+        .filter(w => w !== '')
+        .map(parseWatch);
+    if (targets.length === 0 && watches.length === 0)
         throw new Error(
-            'attract needs --every <n> or --watch: without either it snapshots nothing',
+            'attract would snapshot nothing: it needs --every <n> with a frame inside the run (and past --resume), or a --watch',
         );
     const movieFile = idleMovie({
         frames,
         rom: run.rom,
         romSha1: run.romSha1,
-        bizhawkVersion: flags.get('bizhawk') ?? ATTRACT_BIZHAWK,
+        bizhawkVersion: bizhawkVersionFlag(flags.get('bizhawk')) ?? ATTRACT_BIZHAWK,
         pak: attractPak(flags.get('pak')),
         presses: attractPresses(flags.get('press'), frames),
     });

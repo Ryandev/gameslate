@@ -3,6 +3,7 @@ import { findZipEntry, readBk2 } from './bk2.js';
 import { movieSyncSettings } from './bk2-settings.js';
 import { isNeutral } from './tas-run.js';
 import {
+    MAX_ATTRACT_FRAMES,
     PRESS_FRAMES,
     attractLength,
     attractMovie,
@@ -51,7 +52,9 @@ describe('drive attract', () => {
             bizhawkVersion: '2.9.1',
         });
         expect(movieSyncSettings(file)).toEqual({ Core: 1, VideoPlugin: 4 });
-        const settings = JSON.parse(findZipEntry(file, 'SyncSettings.json')?.toString() ?? '');
+        const settings: unknown = JSON.parse(
+            findZipEntry(file, 'SyncSettings.json')?.toString() ?? '',
+        );
         expect(settings).toMatchObject({
             o: {
                 DisableExpansionSlot: false,
@@ -110,8 +113,33 @@ describe('drive attract', () => {
         expect(movie.frames.every(f => f.pad.x === 0 && f.pad.y === 0)).toBe(true);
     });
 
-    it.each(['900', 'A', '0:A', '900:X', '900:a', '18:A'])('refuses --press %j', flag => {
-        expect(() => attractPresses(flag, 20)).toThrow(/--press/);
+    it.each(['900', 'A', '0:A', '900:X', '900:a', '18:A', '17:A', '3:A,', '3:A,X'])(
+        'refuses --press %j of 20 frames',
+        flag => {
+            expect(() => attractPresses(flag, 20)).toThrow(/--press/);
+        },
+    );
+
+    it.each([
+        ['16:A', [16]],
+        ['3:A,8:A', [3, 8]],
+        ['3:A,5:B', [3, 5]],
+    ])('takes --press %j of 20 frames', (flag, frames) => {
+        expect(attractPresses(flag, 20).map(p => p.frame)).toEqual(frames);
+    });
+
+    it.each(['3:A,7:A', '3:A,4:A', '9:A,3:A,6:A'])(
+        "refuses --press %j: one button's presses would run together",
+        flag => {
+            expect(() => attractPresses(flag, 20)).toThrow(/presses need 5 frames between/);
+        },
+    );
+
+    it('takes a ROM with a blank header name: homebrew has none, and BizHawk takes an empty GameName', () => {
+        const movie = readBk2(
+            idleMovie({ frames: 1, rom: fakeRom(''), romSha1: SHA1, bizhawkVersion: '2.9.1' }),
+        );
+        expect(movie.header.get('GameName')).toBe('');
     });
 
     it('is the same bytes for the same ROM and length, so a rerun files beside the first', () => {
@@ -147,21 +175,89 @@ describe('drive attract', () => {
         expect(() => attractLength(arg)).toThrow(/isn't a number of frames/);
     });
 
-    it('refuses a run that would snapshot nothing', () => {
-        const run = (flags: Array<[string, string]>) =>
-            attractMovie({
-                length: '20000',
-                rom: fakeRom('X'),
-                romSha1: SHA1,
-                flags: new Map(flags),
-                after: undefined,
-            });
-        expect(() => run([])).toThrow(/needs --every <n> or --watch/);
-        expect(run([['watch', '0x800be9f0:4']]).targets).toEqual([]);
-        expect(run([['every', '10000']]).targets).toEqual([10000, 20000]);
+    it('takes up to MAX_ATTRACT_FRAMES frames and refuses one more', () => {
+        expect(attractLength(String(MAX_ATTRACT_FRAMES))).toBe(MAX_ATTRACT_FRAMES);
+        expect(() => attractLength(String(MAX_ATTRACT_FRAMES + 1))).toThrow(/past the 216000/);
     });
 
-    it('shows its usage for a missing argument, before reading anything', async () => {
-        await expect(runDrive(['attract', 'rom.z64'])).resolves.toBe(1);
+    const run = (flags: Array<[string, string]>, after?: number) =>
+        attractMovie({
+            length: '20000',
+            rom: fakeRom('X'),
+            romSha1: SHA1,
+            flags: new Map(flags),
+            after,
+        });
+
+    it.each<[string, Array<[string, string]>, number | undefined]>([
+        ['no flags', [], undefined],
+        ['--every past the length', [['every', '30000']], undefined],
+        ['--resume past the last --every frame', [['every', '10000']], 20000],
+        ["--watch ''", [['watch', '']], undefined],
+        ['--watch ,', [['watch', ',']], undefined],
+    ])('refuses a run that would snapshot nothing: %s', (_, flags, after) => {
+        expect(() => run(flags, after)).toThrow(/would snapshot nothing/);
+    });
+
+    it('takes a run with a watch, or an --every frame inside it', () => {
+        expect(run([['watch', '0x800be9f0:4']]).targets).toEqual([]);
+        expect(run([['every', '10000']]).targets).toEqual([10000, 20000]);
+        expect(run([['every', '10000']], 10000).targets).toEqual([20000]);
+    });
+
+    it.each(['presss', 'emulator', 'after'])('refuses --%s, naming it', name => {
+        expect(() =>
+            run([
+                ['every', '100'],
+                [name, '10:A'],
+            ]),
+        ).toThrow(new RegExp(`doesn't take --${name} `));
+    });
+
+    it('puts --pak, --press and --bizhawk into the movie', () => {
+        const { movieFile } = run([
+            ['every', '100'],
+            ['pak', 'memory'],
+            ['press', '10:A'],
+            ['bizhawk', '2.10'],
+        ]);
+        const settings: unknown = JSON.parse(
+            findZipEntry(movieFile, 'SyncSettings.json')?.toString() ?? '',
+        );
+        expect(settings).toMatchObject({
+            o: { Controllers: [{ PakType: 2 }, { PakType: 1 }, { PakType: 1 }, { PakType: 1 }] },
+        });
+        const movie = readBk2(movieFile);
+        const pressed = movie.frames.flatMap((f, i) => (f.pad.buttons.has('A') ? [i] : []));
+        expect(pressed).toEqual([10, 11, 12, 13]);
+        expect(movie.header.get('emuVersion')).toBe('Version 2.10');
+    });
+
+    it('makes a movie for BizHawk 2.9.1 with no pak and no presses when given none', () => {
+        const { movieFile } = run([['every', '100']]);
+        const settings: unknown = JSON.parse(
+            findZipEntry(movieFile, 'SyncSettings.json')?.toString() ?? '',
+        );
+        expect(settings).toMatchObject({
+            o: { Controllers: [{ PakType: 1 }, { PakType: 1 }, { PakType: 1 }, { PakType: 1 }] },
+        });
+        const movie = readBk2(movieFile);
+        expect(movie.frames.every(isNeutral)).toBe(true);
+        expect(movie.header.get('emuVersion')).toBe('Version 2.9.1');
+    });
+
+    it.each(['2', '2.9.1-rc', '../2.9', 'latest'])('refuses --bizhawk %j', version => {
+        expect(() =>
+            run([
+                ['every', '100'],
+                ['bizhawk', version],
+            ]),
+        ).toThrow(/isn't a BizHawk version/);
+    });
+
+    it('reaches attract from the command line: it reads the ROM it was given', async () => {
+        await expect(
+            runDrive(['attract', '/home/user/no-such-rom.z64', '100', '--every', '10']),
+        ).rejects.toThrow(/ENOENT/);
     });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     parseWatch,
+    bizhawkVersionFlag,
     bizhawkVersionFor,
     compareVersions,
     movieOrigin,
@@ -174,5 +175,13 @@ describe('replaying a movie in BizHawk', () => {
         expect(killCommand(4242)).toBe(
             'Stop-Process -Id 4242 -Force -ErrorAction SilentlyContinue; exit 0',
         );
+    });
+
+    it.each(['2.9.1', '2.10', '1.13.2.0'])('takes --bizhawk %s', v => {
+        expect(bizhawkVersionFlag(v)).toBe(v);
+    });
+
+    it.each(['2', '2.9.1.0.1', '2.9-rc1', '..\\2.9'])('refuses --bizhawk %j', v => {
+        expect(() => bizhawkVersionFlag(v)).toThrow(/isn't a BizHawk version/);
     });
 });
