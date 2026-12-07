@@ -117,7 +117,8 @@ short.
 ### Ratings
 
 Against "What a 4 means" below. Re-rated 2026-12-06 from each game's support matrix row, maps-backlog
-row and Known Gaps, after the overnight maps and the morning's live checks.
+row and Known Gaps, after the overnight maps and the morning's live checks. The exploration rows
+below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0.108.0.
 
 | Game | Rating | Gap to 4 |
 |---|---|---|
@@ -129,12 +130,12 @@ row and Known Gaps, after the overnight maps and the morning's live checks.
 | Mario Party | 3 | 83 path ends not followed; Koopa and Boo events not read; not seen live |
 | Mario Golf | 3 | score card not read; map checked on the title hole only |
 | TimeSplitters 2 | 3 | Story maps need Homefront's paks extracted; objectives numbered |
-| Conker's Bad Fur Day | 2 | no chapters or cash, no reference section; map not seen live |
-| Donkey Kong 64 | 2 | save collectibles partial, no missions or reference; map not seen live |
-| Body Harvest | 2 | weapons and missions not read; map checked on Greece only |
-| Space Station Silicon Valley | 2 | no pins; no position in Evo's Escape |
-| Bomberman Hero | 2 | no enemies or items; some ground not drawn |
-| Castlevania: Legacy of Darkness | 2 | no map; Cornell only |
+| Conker's Bad Fur Day | 3 | map checked against the ROM only: a live position has never landed on it (PC attract demo); the spawn-point test's square frame (overnight item 48) unexplained |
+| Donkey Kong 64 | 4 (unconfirmed) | enemy dots never seen live; no save flag past Training Grounds seen set (the TAS desyncs there) |
+| Body Harvest | 4 | — (reference added in n64 0.106.0; the map is checked on Greece only, missions are numbered) |
+| Space Station Silicon Valley | 4 | — (no position in Evo's Escape; 34 script-spawned power cells unpinned) |
+| Bomberman Hero | 3 | enemies not on the map: no code path found that says which object types are enemies (n64 0.108.0 added the reference, gold bombs, treasures and pickup pins) |
+| Castlevania: Legacy of Darkness | 2 | progress not read (gold, status, character, other keys never change in the Cornell-only replay); no item or enemy dots; actor-drawn geometry (boat, lifts, final arena) not drawn. The map landed in n64 0.107.0 |
 | Pokémon Puzzle League | 2 | 2 of 9 modes seen; no difficulty |
 | Mario Tennis | 1 | no map or positions |
 | Pokémon Stadium | 1 | progress not read; menus and battles not told apart |
