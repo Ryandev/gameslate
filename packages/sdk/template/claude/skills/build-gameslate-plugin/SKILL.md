@@ -2112,7 +2112,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   checked through its jump table in the ROM), and leave enemies off with the blocker written down
   rather than guess them from tags or from what hurts (gameslate-n64, 2026-12-07).
 - **Check the game's code by what it does, not by its words.** A gated test that compares
-  instruction words commits the game's code. Decode instead (Bomberman Hero's `mips.ts`): assert the
+  instruction words commits the game's code. Decode instead (gameslate-n64's shared `plugin/mips.ts`): assert the
   instruction and its immediate (`slti` 200), and for a jump table, follow each target and assert
   the globals it loads and stores, what it adds and which routine it calls, comparing cases with
   each other (the extra-life case calls the routine the gem case calls for a life) rather than
@@ -2136,3 +2136,26 @@ the plugin repos) in the same change as the fix. The next game should not have t
   short run fails rather than passing on fewer frames (gameslate-n64, 2026-12-07).
 - **Menu labels are game text.** Recipes, READMEs and comments describe a menu item by its place
   ("the title menu's first item", "the save-data menu"), not by quoting it.
+- **Read a spawn gate from the game's code, and check two gate bits don't read one flag.**
+  Castlevania: Legacy of Darkness's spawn check (disassembled from the replay's RAM with `llvm-mc
+  --triple=mips`) tests character, difficulty and event bits; its 0x20 and 0x80 bits read the same
+  flag, so an entry with both never spawns. Pin the gate decoded (op and immediate, through
+  `plugin/mips.ts`), and use the spawn list's runtime state in RAM (a spawned bit beside the ROM's
+  bytes) as the evidence that an entry spawned: compare only the ROM's bytes with the ROM
+  (gameslate-n64, 2026-12-07).
+- **Before calling a figure on screen an enemy, check it isn't the player.** A README called a
+  figure beside the player an enemy; it was the player's own model (gameslate-n64, 2026-12-07).
+- **An unknown kind gets its own category, never a known one's.** Items whose kind no run named
+  go in an Unidentified category, so a key among them doesn't drop out of the Keys filter.
+- **Find the camera to check actors against the screen.** The look-at and eye are the float
+  triples a few hundred to a few thousand units above the player across snapshots (Bomberman Hero:
+  0x8016E140 and 0x8016E14C). Projecting live objects through them onto `screen.png` makes "is this
+  type an enemy" a quick check across a whole TAS. "Moved since placed" (a live object against its
+  placement record, a few units' slack for types that spawn offset) is the cheap motion test; a
+  type counts as an enemy only when both agree, and bosses (still bodies, moving attacks) stay out
+  (gameslate-n64, 2026-12-07).
+- **Keep TAS windows short, and their snapshots out of a gated test's folder.** A BizHawk 2.8 run
+  resumed from a state with a snapshot every 15 frames grew past 6 GB, slowed to a snapshot a
+  minute, and wrote stale screenshots; its snapshots landed in the movie's folder and would have
+  changed counts a gated test pins. Snapshot every 30+ frames, about 20 at a time, and move a
+  window's snapshots to their own folder.
