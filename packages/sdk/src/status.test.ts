@@ -83,6 +83,29 @@ describe('missions', () => {
         expect(getMissionStatus(mission('ruby'), base, ctx)).toBe('active');
     });
 
+    /* flags: d = done, f = failed; a flag left out is unknown */
+    it.each([
+        ['done when done is met, with no failed condition', { d: true }, false, 'done'],
+        ['active when done is unmet, with no failed condition', { d: false }, false, 'active'],
+        ['unknown when done is unknown, with no failed condition', {}, false, 'unknown'],
+        ['done when done and failed are both met: done wins', { d: true, f: true }, true, 'done'],
+        ['done when done is met and failed is unknown', { d: true }, true, 'done'],
+        ['failed when failed is met and done is unmet', { d: false, f: true }, true, 'failed'],
+        ['active when done and failed are both unmet', { d: false, f: false }, true, 'active'],
+        ['unknown when done is unmet and failed is unknown', { d: false }, true, 'unknown'],
+        ['unknown when failed is met but done is unknown', { f: true }, true, 'unknown'],
+    ] as const)('reads %s', (_name, flags, hasFailed, expected) => {
+        const m = {
+            id: 'm',
+            title: 'M',
+            group: 'main' as const,
+            done: { flag: 'd' },
+            ...(hasFailed ? { failed: { flag: 'f' } } : {}),
+        };
+        const s = { ...base, flags };
+        expect(getMissionStatus(m, s, createEvaluationContext(catalogue, s))).toBe(expected);
+    });
+
     it('resolves availability through other missions', () => {
         expect(isMissionAvailable(mission('ruby'), base, ctx)).toBe(true);
         const fresh = { ...base, inventory: [] };

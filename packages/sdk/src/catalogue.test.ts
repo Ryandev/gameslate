@@ -240,6 +240,22 @@ describe('checkCatalogue', () => {
             'collectibles y: needs entries or a localSource',
         ],
         [
+            'failed condition referencing an unknown item',
+            {
+                ...valid,
+                missions: [
+                    {
+                        id: 'm',
+                        title: 'M',
+                        group: 'main',
+                        done: { has: 'song_lullaby' },
+                        failed: { has: 'nope' },
+                    },
+                ],
+            },
+            'mission m.failed: unknown item "nope"',
+        ],
+        [
             'mission dependency on an unknown mission',
             {
                 ...valid,

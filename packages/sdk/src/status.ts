@@ -42,16 +42,24 @@ export function createEvaluationContext(catalogue: Catalogue, state: GameState):
     return ctx;
 }
 
-export type MissionStatus = 'done' | 'active' | 'unknown';
+export type MissionStatus = 'done' | 'failed' | 'active' | 'unknown';
 
+/**
+ * Done wins over failed: what the player achieved stays on the list, even if a failed condition
+ * also holds afterwards (a timer that runs out after the clear, a failed bit a retry doesn't
+ * clear). So failed needs `done` definitely unmet, and Active needs `failed` definitely unmet:
+ * either one unknown leaves the mission unknown, never a guessed Active.
+ */
 export function getMissionStatus(
     mission: CatalogueMission,
     state: GameState,
     ctx: EvaluationContext,
 ): MissionStatus {
-    const result = evaluate(mission.done, state, ctx);
-    if (result === 'met') return 'done';
-    return result === 'unmet' ? 'active' : 'unknown';
+    const done = evaluate(mission.done, state, ctx);
+    if (done !== 'unmet') return done === 'met' ? 'done' : 'unknown';
+    const failed = mission.failed ? evaluate(mission.failed, state, ctx) : 'unmet';
+    if (failed === 'met') return 'failed';
+    return failed === 'unmet' ? 'active' : 'unknown';
 }
 
 /** Missions shown now: availability unmet hides; unknown availability still shows. */

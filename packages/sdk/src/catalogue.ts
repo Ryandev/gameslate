@@ -129,6 +129,9 @@ export const MissionSchema = z
         location: z.string().optional(),
         detail: z.string().optional(),
         done: ConditionSchema,
+        /** the mission reads Failed while this holds and `done` doesn't (a done mission stays
+         * done, `getMissionStatus`); absent = the game has no failed state for it */
+        failed: ConditionSchema.optional(),
         /** shown only while this holds (e.g. adult-only quests) */
         availableWhen: ConditionSchema.optional(),
         progress: z
@@ -330,6 +333,7 @@ const siteIf = (where: string, cond: Condition | undefined): Site[] =>
 function missionSites(cat: Catalogue): Site[] {
     return cat.missions.flatMap((m): Site[] => [
         [`mission ${m.id}.done`, m.done],
+        ...siteIf(`mission ${m.id}.failed`, m.failed),
         ...siteIf(`mission ${m.id}.availableWhen`, m.availableWhen),
         ...(m.steps ?? []).map((st): Site => [`mission ${m.id} step ${st.id}`, st.done]),
     ]);

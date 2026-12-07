@@ -2025,6 +2025,13 @@ select {
     color: var(--muted);
 }
 
+.goal-failed-tag {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--accent-text);
+}
+
 .empty-note {
     margin: 0;
     font-size: 13px;

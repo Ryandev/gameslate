@@ -37,7 +37,8 @@ rule enforces it.
 A pack's catalogue answers six questions. The UI renders all of them **without knowing which game it is**.
 
 1. **Missions**: `main` and `side` groups. Each mission has an id, title, location, optional
-   steps, and a `done` condition, plus optional `progress` (current/target from a counter). A
+   steps, and a `done` condition, plus optional `progress` (current/target from a counter) and
+   `failed` (Failed while `done` is unmet; done wins, so a cleared mission stays done). A
    title that is the game's own text is committed numbered and replaced by the extractor's
    `labels` output on the player's PC (`docs/plugin-architecture.md` § Asset extraction).
 2. **Inventory**: items (id, label, icon id, category, slot) plus layouts (`slotGrid` such as

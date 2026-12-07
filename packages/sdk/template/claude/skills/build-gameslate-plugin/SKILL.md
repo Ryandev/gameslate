@@ -1719,11 +1719,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   their own ids (`greece.mission-4`), `section` the level's name, `done` the completion bit, and
   `availableWhen: { all: [{ at: level }, { any: [active bit, completed bit] }] }`: the words are the
   current level's alone, so `at` keeps other levels' missions off the list (their bits are another
-  level's missions), and a mission not yet started stays hidden instead of reading Active. The
-  panel has no failed state: a failed mission drops out (its active bit clears), so tell the AI
-  in `describeState`. Count each level's missions from the ROM's stream into one committed table
-  that a ROM-gated census checks, and bound the AI's bit reader by it: Body Harvest's level end sets
-  all 32 completion bits. Before planning a `labels` asset, check the game has titles at all: Body
+  level's missions), and a mission not yet started stays hidden instead of reading Active. A
+  mission the game failed gets `failed: <the condition the game records>` (sdk 0.3.36): the panel
+  tags it Failed while `done` is unmet, and a done mission stays done. Before it, Body Harvest's
+  failed missions dropped out of the list (`availableWhen` needed the active bit), so key
+  `availableWhen` on started, completed or failed, and set `failed`. Count each level's missions
+  from the ROM's stream into one committed table that a ROM-gated census checks, and bound the
+  AI's bit reader by it: Body Harvest's level end sets all 32 completion bits. Before planning a `labels` asset, check the game has titles at all: Body
   Harvest's US mission streams hold no text but three slots of the game's empty-description
   placeholder (a slot starting 0x6E), so its
   missions stay "Mission N", with a gated test that finds no text (2026-12-06).

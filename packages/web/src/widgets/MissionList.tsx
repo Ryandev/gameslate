@@ -22,6 +22,7 @@ function groupBySection(missions: CatalogueMission[]): Array<[string, CatalogueM
 
 function StatusTag({ status }: { status: ReturnType<typeof getMissionStatus> }) {
     if (status === 'done') return <span className="goal-done-tag">Done</span>;
+    if (status === 'failed') return <span className="goal-failed-tag">Failed</span>;
     if (status === 'unknown') return <span className="goal-open-tag">Not tracked</span>;
     return <span className="goal-open-tag">Active</span>;
 }
