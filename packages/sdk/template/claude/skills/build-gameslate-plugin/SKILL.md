@@ -2013,3 +2013,23 @@ the plugin repos) in the same change as the fix. The next game should not have t
   Unit tests use made-up positions, heights and instructions, kept off the game's own values (a
   ROM test checks the made-up mud hut heights against the real huts), and a ROM test stands each
   reward over its map's floor (gameslate-n64, 2026-12-07).
+- **A position the code passes to a spawn call is read at the call, never copied.** Super Mario
+  64's given stars fly to `spawn_default_star(x, y, z)`: x and y in `$f12`/`$f14`, z's bits in
+  `$a2` (o32), which IDO sets from `lui` (+ `ori`) + `mtc1` immediates or from `.rodata` by `lui` +
+  `lwc1`, often one of them in the jal's delay slot. That is a spawn position, local tier: commit
+  the function (a mapped global; when the giver's function is static, the global the call
+  follows, since IDO's map lists globals only) and the jal's offset from it, from `objdump -dr` of
+  the object. In the extractor check that the word there is a `jal` to the expected callee, walk
+  back over those set-up instructions only, run them forward with the delay slot, and throw on any
+  argument left unset. A table of positions (`sKoopaTheQuickProperties[].starPos`) is a
+  file-static: place it with `statics` and lift its struct with `sourceTypes`. Unit-test the
+  reader on hand-made code with made-up floats (one with a nonzero low half, one `.rodata` load
+  with a negative `%lo`), and take the census before and after in the scratchpad (every pin's
+  position from main's extractor against the new one's on the ROM), so the old numbers never
+  enter a test. Read lazily, the first time a placed giver asks, so a synthetic ROM with no code
+  still builds. Where one function holds several such calls (Big Boo's Haunt's three Big Boos),
+  an offset alone can slide onto a sibling and read another giver's home without any check
+  failing: commit each call's order among the function's jals to that callee, count them in the
+  ROM, and test that the order follows the cited source lines. Walk back no further than the
+  segment's start, never into a branch-likely's delay slot (it runs only when taken), and start
+  the run at any earlier branch's target inside it (gameslate-n64, 2026-12-07).
