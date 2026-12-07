@@ -1930,3 +1930,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   test as "not in another place" (`{ not: { any: [at the other places] } }`): off the places it is
   met and the absent counter makes the pin unknown. Test the menus, loading and cutscene rows
   with the counter absent (Banjo-Kazooie's Jinjo pins, gameslate-n64, 2026-12-07).
+- **A pin for something a mission tracks takes that mission's own condition.** Build the missions
+  in a module the pack and the extractor both import, look the mission (or its step) up and use
+  its `done` object as the pin's `collectedBy`, and test with `toBe` that it is the same object:
+  a second condition written by hand then fails, and the pin and the mission can't drift apart.
+  Don't write `{ mission: id }` instead: pins are evaluated without the catalogue
+  (`isPinCollected`), so it reads unknown on the map. Read what each actor's code sets, not its
+  name: Banjo-Kazooie's grate and pipe switches only set a flag for the map, which the grate and
+  the pipes turn into save bits (one switch raises two pipes, two bits), and the crypt's lid isn't
+  in the setup file at all (its coffin spawns it, so the coffin carries the pin). A thing whose
+  state the save drops (a water level that drains, a timed pad) still gets a pin, with no state
+  and a card that says why (gameslate-n64, 2026-12-07).
