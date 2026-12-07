@@ -163,9 +163,10 @@ describe('the plugin template', () => {
         expect(fs.readFileSync(path.join(dir, file), 'utf8')).toBe(
             fs.readFileSync(path.join(ROOT, core), 'utf8'),
         );
-        expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).toContain(
-            '"check-and-commit": "node tools/check-and-commit.mjs"',
-        );
+        const pkg = fs.readFileSync(path.join(dir, 'package.json'), 'utf8');
+        expect(pkg).toContain('"check-and-commit": "node tools/check-and-commit.mjs"');
+        /* under Yarn 1 `yarn check` runs no tests; the pin keeps CI and agents on Yarn 4 */
+        expect(pkg).toMatch(/"packageManager": "yarn@4\./);
     });
 
     it('refuses a bad id or a folder that is not empty', () => {

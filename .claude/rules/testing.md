@@ -57,9 +57,10 @@ pushed a failing typecheck. In plugin repos run `yarn run check`: under Yarn 1 (
 without the `packageManager` pin) plain `yarn check` is a built-in lockfile check that runs no
 tests, which kept gameslate-n64's CI green on nothing until 2026-12-01.
 
-Commit with `yarn check-and-commit -m "<message>" <path>...` (`tools/check-and-commit.mjs`, the
-same file in the core and every plugin repo, from the sdk template): it runs `yarn run check` and
-commits only the named paths in one process, so a commit can't follow anything but an exit 0.
+Commit with `yarn check-and-commit -m "<message>" <path>...` (`tools/check-and-commit.mjs`): it
+runs `yarn run check` and commits only the named paths in one process, so a commit can't follow
+anything but an exit 0. Each plugin repo carries a copy from the sdk template; the template test
+keeps new scaffolds identical to the core's, but an existing plugin repo is updated by hand.
 Why: on 2026-12-06 a commit was chained after `cat` while the check had died with 129; the rule
 above already forbade it, a tool stops it. The same evening a gameslate-n64 commit followed a
 check killed with 129 through a `;`, so the plugin repos got the tool too.

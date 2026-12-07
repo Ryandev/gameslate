@@ -730,8 +730,8 @@ yarn run check
 
 That's the typecheck, the tests, the build, then `validate dist/<id>`, which checks the built
 plugin exactly as the core will before running it. Then bump `version` in `package.json` and
-`plugin/manifest.json`, commit them with `yarn check-and-commit`, and push a `vX.Y.Z` tag. `.github/workflows/release.yml` runs
-`yarn build --release release`, which writes three files beside each other and uploads them:
+`plugin/manifest.json`, commit them with `yarn check-and-commit`, and push a `vX.Y.Z` tag.
+`.github/workflows/release.yml` runs `yarn build --release release`, which writes three files beside each other and uploads them:
 
 - `<id>-X.Y.Z.zip`: the built plugin under `<id>/`, made by the build itself, so its hash is known;
 - `<id>-X.Y.Z.zip.sha256`;

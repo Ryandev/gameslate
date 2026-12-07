@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { checkAndCommit, exitStatus, parseArgs } from '../tools/check-and-commit.mjs';
 
@@ -79,7 +80,14 @@ describe('exitStatus', () => {
         ['exits 1', { status: 1 }, 1],
         ['is killed by a signal', { status: null }, 1],
         ['never starts', { status: null, error: new Error('spawn yarn ENOENT') }, 1],
+        ['times out', { status: 0, error: new Error('spawnSync yarn ETIMEDOUT') }, 1],
     ])('a child that %s', (_, result, expected) => {
         expect(exitStatus(result)).toBe(expected);
+    });
+
+    it('a real child killed by a signal is a failure', () => {
+        const killed = spawnSync(process.execPath, ['-e', "process.kill(process.pid, 'SIGHUP')"]);
+        expect(killed.signal).toBe('SIGHUP');
+        expect(exitStatus(killed)).toBe(1);
     });
 });
