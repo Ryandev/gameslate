@@ -1,4 +1,10 @@
-import type { CatalogueMission, EvaluationContext, GameState, TimelineView } from '@gameslate/sdk';
+import type {
+    CatalogueMission,
+    EvaluationContext,
+    GameState,
+    MissionStatus,
+    TimelineView,
+} from '@gameslate/sdk';
 import { evaluate, getMissionProgress, getMissionStatus, isMissionAvailable } from '@gameslate/sdk';
 import type { AskGuide } from './common.js';
 
@@ -20,11 +26,17 @@ function groupBySection(missions: CatalogueMission[]): Array<[string, CatalogueM
     return [...out.entries()];
 }
 
-function StatusTag({ status }: { status: ReturnType<typeof getMissionStatus> }) {
-    if (status === 'done') return <span className="goal-done-tag">Done</span>;
-    if (status === 'failed') return <span className="goal-failed-tag">Failed</span>;
-    if (status === 'unknown') return <span className="goal-open-tag">Not tracked</span>;
-    return <span className="goal-open-tag">Active</span>;
+function StatusTag({ status }: { status: MissionStatus }) {
+    switch (status) {
+        case 'done':
+            return <span className="goal-done-tag">Done</span>;
+        case 'failed':
+            return <span className="goal-failed-tag">Failed</span>;
+        case 'unknown':
+            return <span className="goal-open-tag">Not tracked</span>;
+        case 'active':
+            return <span className="goal-open-tag">Active</span>;
+    }
 }
 
 function MissionRow({

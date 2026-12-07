@@ -246,6 +246,25 @@ describe('checkCatalogue', () => {
             'layout g slot kokiri_emerald.when: unknown item "nope"',
         ],
         [
+            'slot grid naming one item in two slots',
+            {
+                ...valid,
+                inventoryLayouts: [
+                    {
+                        kind: 'slotGrid',
+                        id: 'g',
+                        title: 'G',
+                        columns: 2,
+                        slots: [
+                            { id: 'kokiri_emerald', when: { at: 'greece' } },
+                            { id: 'kokiri_emerald', when: { at: 'java' } },
+                        ],
+                    },
+                ],
+            },
+            'layout g: duplicate slot "kokiri_emerald"',
+        ],
+        [
             'progress on an unknown counter',
             {
                 ...valid,

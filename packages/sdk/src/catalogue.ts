@@ -467,6 +467,11 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
                 : [layout.counters, known.counters, 'counter'];
         for (const id of ids.filter(x => !pool.has(x)))
             problems.push(`layout ${layout.id}: unknown ${noun} "${id}"`);
+        /* one item on several levels takes one slot, when: { any: [...] } */
+        if (layout.kind === 'slotGrid') {
+            for (const id of duplicates(ids))
+                problems.push(`layout ${layout.id}: duplicate slot "${id}"`);
+        }
     }
     return problems;
 }

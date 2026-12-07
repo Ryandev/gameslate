@@ -401,10 +401,13 @@ the ROM decides (dereference the pointers and check the strings), not two expres
 address. An id whose name depends on the level (Body Harvest's 10: Tri-Spinner, Starburst,
 Lightning Gun, Disruptor, none on the Comet) was one item with a generic label ("Alien weapon"),
 since one plain slot per level left grid cells that never fill and a count over cells that can't
-be held. Since sdk 0.3.36 give each name its own item and a per-level slot,
+be held. Since sdk 0.3.37 give each name its own item and a per-level slot,
 `{ id, when: { at: level } }`: a slot whose `when` is unmet isn't drawn and isn't counted, an
-unknown one is drawn not tracked, and a grid with no slot left (the Comet, when the weapon has a
-grid of its own) is left out. Give the AI the level's name in `describeState` too (2026-12-06).
+unknown one is drawn not tracked and left out of the count ("1/1 · 1 not tracked"), and a grid
+with no slot left (the Comet, when the weapon has a grid of its own) is left out. An item on
+several levels takes one slot, `when: { any: [{ at: a }, { at: b }] }`: the contract refuses an
+item twice in one grid. Such a plugin requires `@gameslate/sdk` ^0.3.37, since an older core
+rejects all its packs. Give the AI the level's name in `describeState` too (2026-12-06).
 
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a
@@ -1723,7 +1726,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `availableWhen: { all: [{ at: level }, { any: [active bit, completed bit] }] }`: the words are the
   current level's alone, so `at` keeps other levels' missions off the list (their bits are another
   level's missions), and a mission not yet started stays hidden instead of reading Active. A
-  mission the game failed gets `failed: <the condition the game records>` (sdk 0.3.36): the panel
+  mission the game failed gets `failed: <the condition the game records>` (sdk 0.3.37; the plugin
+  then requires `@gameslate/sdk` ^0.3.37, since an older core rejects all its packs): the panel
   tags it Failed while `done` is unmet, and a done mission stays done. Before it, Body Harvest's
   failed missions dropped out of the list (`availableWhen` needed the active bit), so key
   `availableWhen` on started, completed or failed, and set `failed`. Count each level's missions

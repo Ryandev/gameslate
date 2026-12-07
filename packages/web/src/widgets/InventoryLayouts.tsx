@@ -196,6 +196,18 @@ function Slot({
     );
 }
 
+/**
+ * "owned/applies", over the slots known to apply here. A slot not known to apply isn't in the
+ * total (it may belong to another level), so the count says how many it leaves out rather than
+ * claim a total it can't know: "1/1 · 1 not tracked".
+ */
+function slotCountText(slots: Array<SlotView & { status: CollectibleStatus }>): string {
+    const known = slots.filter(slot => slot.applies === 'yes');
+    const owned = known.filter(slot => slot.status === 'collected').length;
+    const unknown = slots.length - known.length;
+    return `${owned}/${known.length}${unknown > 0 ? ` · ${unknown} not tracked` : ''}`;
+}
+
 function SlotGrid({
     layout,
     catalogue,
@@ -208,18 +220,20 @@ function SlotGrid({
 >) {
     const [selected, setSelected] = useState<string | null>(null);
     const slots = layoutSlotViews(layout, state, createEvaluationContext(catalogue, state)).map(
-        slot => ({ id: slot.id, status: slotStatus(slot, state) }),
+        slot => ({ ...slot, status: slotStatus(slot, state) }),
     );
+    const chosen = slots.find(slot => slot.id === selected);
+    /* a selected slot that stops applying (the level changed) is deselected, so its detail
+     * doesn't reopen when the player comes back */
+    if (selected !== null && !chosen) setSelected(null);
     /* every slot belongs to other levels: no empty grid */
     if (slots.length === 0) return null;
-    const owned = slots.filter(slot => slot.status === 'collected').length;
-    const chosen = slots.find(slot => slot.id === selected);
     const item = chosen && catalogue.items.find(i => i.id === chosen.id);
     return (
         <div>
             <div className="sec-kicker">
                 <span>{layout.title}</span>
-                <span>{state.inventory ? `${owned}/${slots.length}` : 'Not tracked'}</span>
+                <span>{state.inventory ? slotCountText(slots) : 'Not tracked'}</span>
             </div>
             <div
                 className={`mm-mask-grid ${layout.columns <= 4 ? 'slot-grid-wide' : ''}`}
