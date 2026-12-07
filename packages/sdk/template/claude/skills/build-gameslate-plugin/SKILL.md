@@ -1903,3 +1903,23 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **A decomp's maximum beats a cheat tool's.** ScriptHawk gave SSSV's energy maximum as 0x82; the
   decomp sets 0x7F for every species and clamps to it. Read the setter before committing a max
   (gameslate-n64, 2026-12-06).
+- **A placed collectible can take its id from where it stands.** Banjo-Kazooie's jiggies, honeycomb
+  pieces and Mumbo tokens carry no id in the setup file: at load each asks for the first "flag"
+  node circle holding it (`func_80307164`), in the order the game filed them, and turns that
+  node's number into its save id. That order isn't the file's: cubes go in memory order (z, then
+  y, then x, while the file loops x outermost) and each cube's flag nodes are copied to its list
+  from the end, so they come last to first. Port the filing step by step, then check it against
+  the game's own list in RAM (the TAS snapshots held 35 places, every one matching), and take a
+  census of the ids it gives: two Mumbo tokens share 61 (the decomp's enum name says so) and the
+  one in front of the Eyrie stands in the thorn field's circle too, so it is 94 and no token is 93.
+  Pin both to the one bit, as the game does. Port what the loader does to the records on the way
+  in, not just the file's layout: the game files only cells inside a grid it builds from the level
+  model and per-map offsets (not the file's own range), and clears z's low bits in one node list.
+  Neither showed in the snapshots; a review against the decomp found both, so pin the grid against
+  RAM too (gameslate-n64, 2026-12-07).
+- **An `at` in a collected condition is never unknown.** `at` compares the location, which is
+  always streamed, so `{ all: [counter, { any: [at …] }] }` reads unmet, "missing", on the menus,
+  while loading and in cutscenes, even though the counter isn't streamed there. Write the place
+  test as "not in another place" (`{ not: { any: [at the other places] } }`): off the places it is
+  met and the absent counter makes the pin unknown. Test the menus, loading and cutscene rows
+  with the counter absent (Banjo-Kazooie's Jinjo pins, gameslate-n64, 2026-12-07).
