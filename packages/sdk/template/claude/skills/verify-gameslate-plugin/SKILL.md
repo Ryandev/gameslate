@@ -33,6 +33,12 @@ had no network pad, so its presses went nowhere). Instead:
    command dies while BizHawk plays on (WSL under load: EIO on `/mnt/c`, a lost interop call),
    don't rerun: wait for `done.txt` in the run folder it printed, then rerun the same command with
    `--collect <run id>`. It prints the PID and `Stop-Process` to end that BizHawk instead.
+   With no TAS, or for a moment a save reaches sooner, start from a save: `drive attract <rom>
+   <frames> --save <file> --steps-file verify/<game>-load-save.steps`. The recipe (power-on to
+   the loaded file: `wait 12s`, `Start`, …) is written before the run from an idle run's
+   screenshots, followed blind, checked from the snapshots afterwards, and adjusted between runs.
+   Keep the save out of the repo; the recipe holds the menu path only
+   (`docs/emulator-driving.md`, "Starting from a save"; SM64's file select, 2026-12-07).
 2. **Attract demos on the PC:** launch the game with `gs-game`, send no input, and sample the
    daemon's state and position while the demos play. SM64's demos alone covered seven courses.
    Packs report a demo as `menu` or `cutscene` with no position, so read the same addresses

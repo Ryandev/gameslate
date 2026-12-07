@@ -1,7 +1,9 @@
 import { CPU_CORES, VIDEO_PLUGINS } from './bk2-settings.js';
 import { bizhawkVersionFlag, parseWatch } from './bizhawk.js';
 import { N64_BUTTONS, type N64Button } from './bk2.js';
+import { parseStepsFile, parseStepsFlag, stepsToPresses, type Press } from './boot-steps.js';
 import { LOG_KEY, bk2Header, inputLine, storedZip } from './m64-bk2.js';
+import { saveOrder, saveToSaveRam, type SaveKind } from './n64-saveram.js';
 
 /*
  * `drive attract`: a movie that powers the console on and touches nothing, so the game plays
@@ -78,12 +80,6 @@ export function everyFrames(length: number, every: string | undefined, after = 0
 /* frames a `--press` holds its button: long enough for a game that reads the pad every other frame */
 export const PRESS_FRAMES = 4;
 
-/** A button pressed from a frame on (`--press`). */
-export interface Press {
-    frame: number;
-    button: N64Button;
-}
-
 const isButton = (name: string): name is N64Button => N64_BUTTONS.some(b => b === name);
 
 /**
@@ -102,13 +98,42 @@ export function attractPresses(flag: string | undefined, length: number): Press[
             throw new Error(`--press ${spec} runs past the movie's ${length} frames`);
         return { frame, button };
     });
-    /* a second press inside the first's hold, or right after it, merges into one long press */
+    checkPressSpacing(presses, '--press');
+    return presses;
+}
+
+/* a second press inside the first's hold, or right after it, merges into one long press */
+function checkPressSpacing(presses: readonly Press[], source: string): void {
     for (const p of presses)
         for (const q of presses)
             if (p !== q && p.button === q.button && Math.abs(p.frame - q.frame) < PRESS_FRAMES + 1)
                 throw new Error(
-                    `--press ${p.button} at ${p.frame} and ${q.frame}: a button's presses need ${PRESS_FRAMES + 1} frames between them`,
+                    `${source} ${p.button} at ${p.frame} and ${q.frame}: a button's presses need ${PRESS_FRAMES + 1} frames between them`,
                 );
+}
+
+/**
+ * The presses of a boot recipe (`--steps`, or `--steps-file` read by `read`), each held
+ * PRESS_FRAMES frames, refused when it runs past the movie's `length` frames.
+ */
+export function recipePresses(
+    flags: { steps?: string; stepsFile?: string },
+    length: number,
+    read: (file: string) => Buffer,
+): Press[] {
+    if (flags.steps !== undefined && flags.stepsFile !== undefined)
+        throw new Error('--steps or --steps-file, not both');
+    const steps =
+        flags.steps !== undefined
+            ? parseStepsFlag(flags.steps)
+            : flags.stepsFile !== undefined
+              ? parseStepsFile(read(flags.stepsFile).toString('utf8'), flags.stepsFile)
+              : undefined;
+    if (!steps) return [];
+    const { presses, endFrame } = stepsToPresses(steps, PRESS_FRAMES);
+    if (endFrame > length)
+        throw new Error(`the recipe runs to frame ${endFrame}, past the movie's ${length} frames`);
+    checkPressSpacing(presses, 'the recipe presses');
     return presses;
 }
 
@@ -134,6 +159,8 @@ export function idleMovie(m: {
     /** player 1's pak; none unless given */
     pak?: PakType;
     presses?: readonly Press[];
+    /** the core's save RAM to start from (n64-saveram.ts); none: power-on's blank one */
+    saveRam?: Buffer;
 }): Buffer {
     if (m.rom.length < ROM_NAME_AT + ROM_NAME_BYTES || m.rom.readUInt32BE(0) !== Z64_MAGIC)
         throw new Error(
@@ -144,23 +171,44 @@ export function idleMovie(m: {
         for (let f = p.frame; f < p.frame + PRESS_FRAMES; f++) held[f]?.add(p.button);
     const lines = held.map(buttons => inputLine({ x: 0, y: 0, buttons }));
     const log = ['[Input]', LOG_KEY, ...lines, '[/Input]', ''];
-    return storedZip([
-        [
-            'Header.txt',
-            Buffer.from(
-                bk2Header({
-                    movie: { author: 'gameslate drive attract', rerecords: 0 },
-                    bizhawkVersion: m.bizhawkVersion,
-                    romSha1: m.romSha1,
-                    gameName: romName(m.rom),
-                }),
-            ),
-        ],
-        ['Comments.txt', Buffer.from(`power on and send nothing: the attract demos${CRLF}`)],
+    const header = bk2Header({
+        movie: { author: 'gameslate drive attract', rerecords: 0 },
+        bizhawkVersion: m.bizhawkVersion,
+        romSha1: m.romSha1,
+        gameName: romName(m.rom),
+    });
+    /* BizHawk 2.x hands a movie's MovieSaveRam to the core before its first frame (ProcessSram) */
+    const fromSave = m.saveRam ? `StartsFromSaveRam True${CRLF}` : '';
+    const comment = m.saveRam
+        ? 'power on from a save and follow the boot recipe blind'
+        : 'power on and send nothing: the attract demos';
+    const files: Array<[string, Buffer]> = [
+        ['Header.txt', Buffer.from(header + fromSave)],
+        ['Comments.txt', Buffer.from(`${comment}${CRLF}`)],
         ['Subtitles.txt', Buffer.from(CRLF)],
         ['SyncSettings.json', Buffer.from(JSON.stringify(syncSettings(m.pak ?? PAKS.none)))],
         ['Input Log.txt', Buffer.from(log.join(CRLF))],
-    ]);
+    ];
+    if (m.saveRam) files.push(['MovieSaveRam.bin', m.saveRam]);
+    return storedZip(files);
+}
+
+/**
+ * Player 1's pak for a run from a save: a pak save goes in a Controller Pak, so `--pak` defaults
+ * to memory and can't name another; any other save gets the pak `--pak` asks for, but not an
+ * empty memory pak, because the core formats that and the converted save RAM carries it blank.
+ */
+export function savePak(kind: SaveKind, flag: string | undefined): PakType {
+    if (kind === 'pak' || kind === 'paks') {
+        if (flag !== undefined && flag !== 'memory')
+            throw new Error(`--pak ${flag}: the save is a Controller Pak, so the pak is memory`);
+        return PAKS.memory;
+    }
+    if (kind !== 'saveram' && flag === 'memory')
+        throw new Error(
+            "--pak memory: the save fills no Controller Pak, and an empty one can't be made beside it",
+        );
+    return attractPak(flag);
 }
 
 /** The flags `drive attract` takes: its own, and the BizHawk run's (`tasInBizhawk`). */
@@ -174,6 +222,10 @@ const ATTRACT_FLAGS = new Set([
     'collect',
     'video',
     'cpu',
+    'save',
+    'save-order',
+    'steps',
+    'steps-file',
 ]);
 
 /** The movie and snapshot frames `drive attract <rom> <length>` asks for, from its flags. */
@@ -184,7 +236,9 @@ export function attractMovie(run: {
     flags: ReadonlyMap<string, string>;
     /** the frame a resumed run starts from */
     after: number | undefined;
-}): { movieFile: Buffer; targets: number[] } {
+    /** reads `--save` and `--steps-file` */
+    read: (file: string) => Buffer;
+}): { movieFile: Buffer; targets: number[]; presses: Press[] } {
     const { flags } = run;
     for (const name of flags.keys())
         if (!ATTRACT_FLAGS.has(name))
@@ -199,13 +253,44 @@ export function attractMovie(run: {
         throw new Error(
             'attract would snapshot nothing: it needs --every <n> with a frame inside the run (and past --resume), or a --watch',
         );
+    const presses = runPresses(flags, frames, run.read);
+    const save = runSave(flags, run.read);
     const movieFile = idleMovie({
         frames,
         rom: run.rom,
         romSha1: run.romSha1,
         bizhawkVersion: bizhawkVersionFlag(flags.get('bizhawk')) ?? ATTRACT_BIZHAWK,
-        pak: attractPak(flags.get('pak')),
-        presses: attractPresses(flags.get('press'), frames),
+        pak: save ? savePak(save.kind, flags.get('pak')) : attractPak(flags.get('pak')),
+        presses,
+        saveRam: save?.saveRam,
     });
-    return { movieFile, targets };
+    return { movieFile, targets, presses };
+}
+
+/* `--press`, or a boot recipe: one way of pressing a run takes */
+function runPresses(
+    flags: ReadonlyMap<string, string>,
+    frames: number,
+    read: (file: string) => Buffer,
+): Press[] {
+    const steps = flags.get('steps');
+    const stepsFile = flags.get('steps-file');
+    if (flags.has('press') && (steps !== undefined || stepsFile !== undefined))
+        throw new Error('--press or a recipe (--steps, --steps-file), not both');
+    if (flags.has('press')) return attractPresses(flags.get('press'), frames);
+    return recipePresses({ steps, stepsFile }, frames, read);
+}
+
+/* `--save <file>` as the core's save RAM; `--save-order` only beside it */
+function runSave(
+    flags: ReadonlyMap<string, string>,
+    read: (file: string) => Buffer,
+): { saveRam: Buffer; kind: SaveKind } | undefined {
+    const file = flags.get('save');
+    const order = saveOrder(flags.get('save-order'));
+    if (file === undefined) {
+        if (order !== undefined) throw new Error('--save-order needs a --save');
+        return undefined;
+    }
+    return saveToSaveRam({ name: file, bytes: read(file) }, order);
 }

@@ -13,6 +13,7 @@ import {
     idleMovie,
 } from './attract.js';
 import { runDrive } from './drive.js';
+import { SAVERAM_BYTES } from './n64-saveram.js';
 
 /* a made-up big-endian ROM: the .z64 magic, then a header name */
 function fakeRom(name: string): Buffer {
@@ -180,13 +181,22 @@ describe('drive attract', () => {
         expect(() => attractLength(String(MAX_ATTRACT_FRAMES + 1))).toThrow(/past the 216000/);
     });
 
-    const run = (flags: Array<[string, string]>, after?: number) =>
+    const run = (
+        flags: Array<[string, string]>,
+        after?: number,
+        files: Record<string, Buffer> = {},
+    ) =>
         attractMovie({
             length: '20000',
             rom: fakeRom('X'),
             romSha1: SHA1,
             flags: new Map(flags),
             after,
+            read: file => {
+                const bytes = files[file];
+                if (!bytes) throw new Error(`ENOENT: ${file}`);
+                return bytes;
+            },
         });
 
     it.each<[string, Array<[string, string]>, number | undefined]>([
@@ -253,6 +263,180 @@ describe('drive attract', () => {
                 ['bizhawk', version],
             ]),
         ).toThrow(/isn't a BizHawk version/);
+    });
+
+    /* player 1's PakType in the movie's sync settings */
+    const pakOf = (movieFile: Buffer): number => {
+        const settings = JSON.parse(
+            findZipEntry(movieFile, 'SyncSettings.json')?.toString() ?? '',
+        ) as { o: { Controllers: Array<{ PakType: number }> } };
+        return settings.o.Controllers[0]?.PakType ?? 0;
+    };
+
+    it('presses a --steps recipe from frame 0, each wait counted from the end of the last hold', () => {
+        const { movieFile, presses } = run([
+            ['every', '100'],
+            ['steps', 'wait 10s, Start, wait 1s, C Down, wait 2f, A'],
+        ]);
+        expect(presses).toEqual([
+            { frame: 600, button: 'Start' },
+            { frame: 600 + PRESS_FRAMES + 60, button: 'C Down' },
+            { frame: 600 + PRESS_FRAMES + 60 + PRESS_FRAMES + 2, button: 'A' },
+        ]);
+        const movie = readBk2(movieFile);
+        const pressed = movie.frames.flatMap((f, i) => (f.pad.buttons.has('C Down') ? [i] : []));
+        expect(pressed).toEqual([664, 665, 666, 667]);
+    });
+
+    it('reads a --steps-file recipe through the reader it was given', () => {
+        const { presses } = run(
+            [
+                ['every', '100'],
+                ['steps-file', 'verify/game-load-save.steps'],
+            ],
+            undefined,
+            { 'verify/game-load-save.steps': Buffer.from('# boot\nwait 600f\nA\n') },
+        );
+        expect(presses).toEqual([{ frame: 600, button: 'A' }]);
+    });
+
+    it.each<[string, Array<[string, string]>, RegExp]>([
+        [
+            '--press beside --steps',
+            [
+                ['press', '10:A'],
+                ['steps', 'A'],
+            ],
+            /--press or a recipe/,
+        ],
+        [
+            '--steps beside --steps-file',
+            [
+                ['steps', 'A'],
+                ['steps-file', 'x.steps'],
+            ],
+            /--steps or --steps-file, not both/,
+        ],
+        [
+            'a recipe past the movie',
+            [['steps', 'wait 400s, A']],
+            /runs to frame 24004, past the movie's 20000/,
+        ],
+        ['a recipe ending one frame past it', [['steps', 'wait 19997f, A']], /runs to frame 20001/],
+        [
+            'a press of one button straight after another',
+            [['steps', 'A, A']],
+            /presses need 5 frames/,
+        ],
+        ['an unknown word', [['steps', 'wait 1s, Jump']], /"Jump" isn't a step/],
+    ])('refuses %s', (_, flags, error) => {
+        expect(() => run([['every', '100'], ...flags])).toThrow(error);
+    });
+
+    it("takes a recipe that ends on the movie's last frame", () => {
+        expect(
+            run([
+                ['every', '100'],
+                ['steps', 'wait 19996f, A'],
+            ]).presses,
+        ).toEqual([{ frame: 19996, button: 'A' }]);
+    });
+
+    const eep = Buffer.alloc(512, 0x5a);
+
+    it("starts the movie from a --save: StartsFromSaveRam and the core's save RAM in MovieSaveRam.bin", () => {
+        const { movieFile } = run(
+            [
+                ['every', '100'],
+                ['save', 'game.eep'],
+            ],
+            undefined,
+            { 'game.eep': eep },
+        );
+        expect(readBk2(movieFile).header.get('StartsFromSaveRam')).toBe('True');
+        const saveRam = findZipEntry(movieFile, 'MovieSaveRam.bin');
+        expect(saveRam?.length).toBe(SAVERAM_BYTES);
+        expect(saveRam?.subarray(0, 512).equals(eep)).toBe(true);
+        expect(pakOf(movieFile)).toBe(1);
+    });
+
+    it('makes a movie without save RAM when there is no --save', () => {
+        const { movieFile } = run([['every', '100']]);
+        expect(readBk2(movieFile).header.has('StartsFromSaveRam')).toBe(false);
+        expect(findZipEntry(movieFile, 'MovieSaveRam.bin')).toBeUndefined();
+    });
+
+    it.each<[string, string | undefined, number]>([
+        ['a pak save, no --pak', undefined, 2],
+        ['a pak save, --pak memory', 'memory', 2],
+    ])('gives %s a memory pak', (_, pak, type) => {
+        const flags: Array<[string, string]> = [
+            ['every', '100'],
+            ['save', 'game.mpk'],
+        ];
+        if (pak) flags.push(['pak', pak]);
+        const { movieFile } = run(flags, undefined, { 'game.mpk': Buffer.alloc(0x8000) });
+        expect(pakOf(movieFile)).toBe(type);
+    });
+
+    it.each<[string, Buffer, string, RegExp]>([
+        ['game.mpk', Buffer.alloc(0x8000), 'rumble', /the save is a Controller Pak/],
+        ['game.mpk', Buffer.alloc(0x8000), 'none', /the save is a Controller Pak/],
+        ['game.eep', eep, 'memory', /fills no Controller Pak/],
+    ])('refuses --save %s beside --pak %s', (name, bytes, pak, error) => {
+        expect(() =>
+            run(
+                [
+                    ['every', '100'],
+                    ['save', name],
+                    ['pak', pak],
+                ],
+                undefined,
+                { [name]: bytes },
+            ),
+        ).toThrow(error);
+    });
+
+    it('takes --pak rumble beside an EEPROM save, and any --pak beside a whole .SaveRAM', () => {
+        const rumble = run(
+            [
+                ['every', '100'],
+                ['save', 'game.eep'],
+                ['pak', 'rumble'],
+            ],
+            undefined,
+            { 'game.eep': eep },
+        );
+        expect(pakOf(rumble.movieFile)).toBe(3);
+        const whole = run(
+            [
+                ['every', '100'],
+                ['save', 'Game.attract.SaveRAM'],
+                ['pak', 'memory'],
+            ],
+            undefined,
+            { 'Game.attract.SaveRAM': Buffer.alloc(SAVERAM_BYTES) },
+        );
+        expect(pakOf(whole.movieFile)).toBe(2);
+    });
+
+    it('refuses --save-order without a --save, and a .sra without one', () => {
+        expect(() =>
+            run([
+                ['every', '100'],
+                ['save-order', 'cart'],
+            ]),
+        ).toThrow(/--save-order needs a --save/);
+        expect(() =>
+            run(
+                [
+                    ['every', '100'],
+                    ['save', 'game.sra'],
+                ],
+                undefined,
+                { 'game.sra': Buffer.alloc(0x8000) },
+            ),
+        ).toThrow(/--save-order cart .* or swapped/);
     });
 
     it('reaches attract from the command line: it reads the ROM it was given', async () => {

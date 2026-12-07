@@ -348,6 +348,8 @@ game over (lives lost at the Corneria boss from frame 20000), so the glitchless 
 ```sh
 gameslate drive attract <rom.z64> 30000 --every 600 --watch 0x800be9f0:4,0x800e0b94:1
 #   [--pak none|memory|rumble] [--press <frame>:<button>,…]
+#   [--steps "wait 10s, Start, wait 1s, A" | --steps-file <game>-load-save.steps]
+#   [--save <file.eep|.mpk|.sra|.fla|.SaveRAM> [--save-order cart|swapped]]
 #   [--bizhawk <version>] [--resume <frame>] [--collect <run id>] [--video …] [--cpu …], as tas
 ```
 
@@ -355,12 +357,12 @@ The gaming PC checks a game from its attract demos (power on, send nothing, samp
 When the PC is off, `drive attract` does the same here: it makes a `.bk2` of that many neutral
 frames for the ROM (`attract.ts`: its SHA1, BizHawk 2.9.1 unless `--bizhawk`, player 1 alone with no
 pak unless `--pak`, the Expansion Pak in, the interpreter `Core` 1 and GLideN64) and replays it as `drive tas
---emulator bizhawk` would, from power-on with empty save RAM. `--every <n>` snapshots each n-th
+--emulator bizhawk` would, from power-on with empty save RAM (or a `--save`, below). `--every <n>` snapshots each n-th
 frame and `--watch` each change (a demo's scene change) and, with a watch, the movie's end; it
 refuses a run that would snapshot nothing (no watch, and no `--every` frame inside the run or past
 `--resume`), an unknown flag, more than 216000 frames (an hour), and two presses of one button
 closer than 5 frames. The
-same ROM and length make the same movie, so the snapshots land in one folder
+same ROM, length, presses and save make the same movie, so the snapshots land in one folder
 (`~/.cache/gameslate/snapshots/<rom sha1>/<movie>-bizhawk-2.9.1`) and `--resume` carries on there.
 Only a big-endian `.z64` is taken: the movie names the ROM by its file's SHA1.
 
@@ -384,6 +386,96 @@ vitest file beside a run lost WSL's interop twice that day; `--collect` filed bo
 and sat on the "GAME 1" menu from frame 2871 on: the front end's demo state (2) has handlers and
 a demo input player, but nothing in the decomp ever sets it. Before a long run, look in the
 decomp for what starts the demo.
+
+### Starting from a save, with a boot recipe
+
+Deeper moments than the demos come from a save: `--save` starts the movie from it, and a **boot
+recipe** gets from power-on to the loaded file. The rule (the maintainer's): nobody plays by watching the
+screen and pressing keys. A recipe is written in advance and followed blind; the screenshots are
+read only after the run, to see whether it landed, and the recipe is changed between runs.
+
+```sh
+gameslate drive attract <rom.z64> 1800 --every 60 \
+  --save ~/saves/game.eep --steps-file verify/game-load-save.steps
+```
+
+**`--steps` and `--steps-file`** (`boot-steps.ts`) replace `--press` (a run takes one or the
+other). Steps run one after another from frame 0: `wait 10s` (seconds at 60 fps, a whole number of
+frames: `0.5s` is 30, `0.01s` is refused), `wait 600f` (frames), or a button by the name `--press`
+uses: `A`, `B`, `Z`, `Start`, `L`, `R`, `DPad U|D|L|R`, `C Up|Down|Left|Right`. A button is held 4
+frames and **a wait counts from the end of that hold**, so `wait 10s, Start, wait 1s, A` presses
+Start on frames 600-603 and A on 664-667. A run prints `press <button> at frame <n>` for each, to
+line up with the snapshots. It refuses an unknown word (`C-down`, `start`, `A+B`), a recipe that
+presses nothing, one whose last step ends past the movie, and two presses of one button closer than
+5 frames (`A, A` would read as one long press: put a `wait 2f` between).
+
+A recipe file is a step a line (or several split by commas), `#` to the end of a line is a comment,
+and blank lines are skipped:
+
+```text
+# <Game> (U) 1.0: power-on to file 1 loaded. Proven 2026-12-07 on BizHawk 2.9.1.
+wait 10s      # logos and the title's fade-in
+Start         # title -> file select
+wait 1s
+A             # file 1
+```
+
+Plugin repos keep them as `verify/<game>-load-save.steps`. A recipe holds the menu path only:
+never save contents, game text or anything else from the game.
+
+**`--save`** (`n64-saveram.ts`) puts the save in the movie (`StartsFromSaveRam True` and
+`MovieSaveRam.bin`, which BizHawk 2.9.1 hands the core before the first frame: `ProcessSram` in
+`MovieSession.RunQueuedMovie`). The save is read from where you keep it and goes into the
+temporary movie only, never into a repo. The kinds, by extension and size:
+
+| File | Size | Goes to |
+|---|---|---|
+| `.eep` | 512 B (4 Kbit) or 2 KiB (16 Kbit) | EEPROM, as it is |
+| `.mpk` | 32 KiB (one pak) or 128 KiB (Mupen64Plus's four) | the Controller Paks, as they are; `--pak` becomes memory |
+| `.sra` | 32 KiB | SRAM; needs `--save-order` |
+| `.fla` | 128 KiB | FlashRAM; needs `--save-order` |
+| `.SaveRAM` | 296960 B | the whole save RAM, as BizHawk wrote it |
+
+BizHawk's N64 save RAM (its Mupen64Plus fork: `pif.c` `save_saveram`/`load_saveram`, size
+`kSaveramSize` in `mupen64plusCoreApi.cs`, tag 2.9.1) is one buffer: EEPROM 0x800 bytes at 0, the
+four paks 0x8000 each at 0x800, FlashRAM 0x20000 at 0x20800, SRAM 0x8000 at 0x40800. EEPROM and the
+paks are in the cartridge's byte order. FlashRAM and SRAM are kept as the host's 32-bit words
+(`sram[i ^ S8]`, `flashram[i ^ S8]`, S8 = 3 on x86), so each 4-byte word is reversed. A `.sra` or
+`.fla` is valid in either order and the file can't say which it is, so `--save-order` is required:
+`cart` for bytes in the cartridge's own order, as a dump read off the cartridge has them (each word
+is reversed on the way in), `swapped` for Mupen64Plus 2.0's own files, which wrote the core's buffer
+as it is (copied as they are). Other emulators' files weren't checked: when a file's order isn't
+known, run it each way and keep the one whose snapshots show the game reading it. The parts a save doesn't fill are as a power-on leaves them (EEPROM and SRAM
+zero, FlashRAM 0xff), except the paks: the core formats an empty pak, and that isn't rebuilt here,
+so `--pak memory` beside an EEPROM, SRAM or FlashRAM save is refused. A `.mpk` sets `--pak memory`
+itself, and refuses `--pak none` or `rumble`.
+
+When BizHawk closes it writes the core's save RAM to `N64\SaveRAM\<GameName>.<movie>.SaveRAM` in its
+folder (`FlushSaveRAM`). That file goes back in as `--save <file>.SaveRAM`, to carry on from what a
+run saved.
+
+**Proven on 2026-12-07: Super Mario 64 (US)** on BizHawk 2.9.1, with a hand-made 512-byte `.eep`
+(file A: the exists flag, 7 stars in course 1, both copies signed as the decomp's `save_file.c`
+checks them; kept outside the repo). From power-on the game copied it into `gSaveBuffer`
+(0x80207700, from the decomp's map) by frame 60. The first recipe, `wait 8s, Start`, pressed during
+the star wipe (frame 480) and was dropped: the face takes Start from about frame 540. Moved to
+`wait 12s, Start` (frame 720, from a `--steps-file`), the file select showed MARIO A with 7 stars
+and B to D new by frame 840.
+
+**Building a recipe for a new game:**
+
+1. **Run it idle** from the save: `--save <file> --every 30` and no steps, about a minute
+   (3600 frames). Read the `bizhawk.png` snapshots to time the boot: when the title takes Start,
+   how long each menu's fade lasts, which button opens the file.
+2. **Write the recipe** from those times, with a second or so of margin on each wait (a press
+   during a fade is often dropped). Put it in `verify/<game>-load-save.steps` with a header comment
+   naming the ROM and the save's kind.
+3. **Run it blind**: `--steps-file … --every 30`, as long as the recipe plus a few seconds. Don't
+   watch it, and don't change anything during the run.
+4. **Check the snapshots afterwards**: each `press … at frame <n>` line against the snapshot just
+   before and after it. The last ones should show the loaded file.
+5. **Adjust** the wait before the first press that didn't land, and run again. When it lands,
+   note the date and BizHawk version in the file's header.
 
 ## Finding an address from snapshots
 

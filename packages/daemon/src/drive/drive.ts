@@ -54,7 +54,9 @@ const USAGE = [
     '         power on and send no input for that many frames, so the game plays its attract demos, in',
     '         BizHawk (2.9.1 unless --bizhawk); snapshot every n frames and on each watched change.',
     "         [--pak none|memory|rumble] player 1's pak; [--press <frame>:<button>,…] held 4 frames, past a",
-    '         boot prompt. Takes --resume, --collect, --video and --cpu as tas does',
+    '         boot prompt; or a boot recipe followed blind: [--steps "wait 10s, Start, wait 1s, A"] or',
+    '         [--steps-file <game>-load-save.steps]; [--save <.eep|.mpk|.sra|.fla|.SaveRAM>] start from that',
+    '         save ([--save-order cart|swapped] for a .sra or .fla). Takes --resume, --collect, --video and --cpu as tas does',
     '       gameslate drive m64 <movie.m64> <rom> --out <movie.bk2> [--bizhawk <version>] [--inexact allow]   a mupen64 movie as a .bk2 (one BizHawk pass)',
     '       gameslate drive ra [--port <n>] <COMMAND …>     a RetroArch network command, and its answer',
     '       gameslate drive find <snapshot dir> --values 10,19,30 | --changes changed,same',
@@ -262,7 +264,16 @@ async function attract(args: readonly string[]): Promise<number> {
     const romFile = fs.readFileSync(rom);
     const romSha1 = sha1(romFile);
     const after = resumeFrame(flags.get('resume'));
-    const { movieFile, targets } = attractMovie({ length, rom: romFile, romSha1, flags, after });
+    const { movieFile, targets, presses } = attractMovie({
+        length,
+        rom: romFile,
+        romSha1,
+        flags,
+        after,
+        read: file => fs.readFileSync(file),
+    });
+    /* the frames a recipe pressed on, to line up with the snapshots when adjusting it */
+    for (const p of presses) process.stderr.write(`press ${p.button} at frame ${p.frame}\n`);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-attract-'));
     try {
         const moviePath = path.join(dir, 'attract.bk2');
