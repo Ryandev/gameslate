@@ -163,6 +163,27 @@ describe('checkCatalogue', () => {
             'collectibles x/a: undeclared flag set "chests"',
         ],
         [
+            'byte condition on an undeclared flag set',
+            {
+                ...valid,
+                collectibles: [
+                    {
+                        id: 'x',
+                        title: 'X',
+                        noun: 'X',
+                        entries: [
+                            {
+                                id: 'a',
+                                name: 'A',
+                                collectedBy: { byte: { set: 'chests', index: 0, eq: 1 } },
+                            },
+                        ],
+                    },
+                ],
+            },
+            'collectibles x/a: undeclared flag set "chests"',
+        ],
+        [
             'layout slot that is not an item',
             {
                 ...valid,

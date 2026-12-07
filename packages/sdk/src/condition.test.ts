@@ -37,6 +37,7 @@ const cases: Array<[string, Condition, ConditionResult]> = [
     ],
     ['byte: equal', { byte: { set: 'gs', index: 12, eq: 0x02 } }, 'met'],
     ['byte: other value', { byte: { set: 'gs', index: 12, eq: 0x03 } }, 'unmet'],
+    ['byte: equality, not a bit subset', { byte: { set: 'gs', index: 12, eq: 0 } }, 'unmet'],
     ['byte: zero equals a clear byte', { byte: { set: 'gs', index: 0, eq: 0 } }, 'met'],
     [
         'byte: byte beyond streamed data is unknown',
