@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GameState, MapLandmark, PinRule } from '@gameslate/sdk';
+import type { GameState, MapLandmark, PinCategory, PinRule } from '@gameslate/sdk';
 import { layoutLandmarks, pinTokenUrl, type LocalPinArt } from './MapMarkers.js';
 
 const rules: PinRule[] = [{ id: 'icon_owl', match: { label: 'Owl Statue' }, icon: 'owl_statue' }];
@@ -49,7 +49,7 @@ describe('layoutLandmarks (#12)', () => {
         world: [x, 0, 0],
         ...extra,
     });
-    const categories = [
+    const categories: PinCategory[] = [
         { id: 'keys', label: 'Keys', shownByDefault: true, icon: 'key' },
         { id: 'ammo', label: 'Ammo', shownByDefault: true, icon: 'ammo' },
     ];

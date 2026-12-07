@@ -1,4 +1,4 @@
-import type { MapLandmark, PinCategory } from '@gameslate/sdk';
+import type { MapLandmark, PinCategory, PinGlyph } from '@gameslate/sdk';
 import type { ReactElement } from 'react';
 
 /*
@@ -7,22 +7,8 @@ import type { ReactElement } from 'react';
  * (enemies, NPCs, start, exit) have their own.
  */
 
-export type GlyphId =
-    | 'key'
-    | 'weapon'
-    | 'health'
-    | 'armor'
-    | 'ammo'
-    | 'powerup'
-    | 'bonus'
-    | 'secret'
-    | 'enemy'
-    | 'npc'
-    | 'start'
-    | 'exit'
-    | 'door'
-    | 'switch'
-    | 'item';
+/** The sdk lists the glyphs (PIN_GLYPHS) so a pack can't name one this file doesn't draw. */
+export type GlyphId = PinGlyph;
 
 /** Which ring a token gets: red enemies, blue inventory, green NPCs, neutral places and
  * mechanisms (doors, switches), gold secrets. A pin's tint (a key colour) overrides it. */
@@ -36,7 +22,7 @@ const P = {
     strokeLinejoin: 'round',
 } as const;
 
-const SHAPES: Record<GlyphId, ReactElement> = {
+export const GLYPH_SHAPES: Record<GlyphId, ReactElement> = {
     key: (
         <g {...P}>
             <circle cx="8" cy="12" r="4" />
@@ -123,13 +109,10 @@ const SHAPES: Record<GlyphId, ReactElement> = {
 export function MapGlyph({ id, size = 13 }: { id: GlyphId; size?: number }) {
     return (
         <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
-            {SHAPES[id]}
+            {GLYPH_SHAPES[id]}
         </svg>
     );
 }
-
-const GLYPH_IDS = new Set<string>(Object.keys(SHAPES));
-const isGlyphId = (s: string | undefined): s is GlyphId => s !== undefined && GLYPH_IDS.has(s);
 
 /** A pin's glyph and ring: its kind first (enemies, NPCs, places), then its category's glyph. */
 const MECHANISMS = new Set<GlyphId>(['door', 'switch']);
@@ -147,7 +130,7 @@ export function glyphFor(
     if (kind === 'exit') return { glyph: 'exit', role: 'place' };
     const category = categories.find(c => c.id === lm.category);
     if (category) {
-        const glyph = isGlyphId(category.icon) ? category.icon : 'item';
+        const glyph = category.icon ?? 'item';
         return { glyph, role: roleOf(glyph) };
     }
     return null;

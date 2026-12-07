@@ -217,14 +217,39 @@ export const PinRuleSchema = z
     );
 export type PinRule = z.infer<typeof PinRuleSchema>;
 
+/**
+ * The map glyphs the web app draws (packages/web/src/map-glyphs.tsx draws exactly these, and its
+ * test fails when the two drift). A pin category names one as its `icon`, so a pack asking for a
+ * glyph nobody draws fails its schema instead of quietly drawing as an item.
+ */
+export const PIN_GLYPHS = [
+    'key',
+    'weapon',
+    'health',
+    'armor',
+    'ammo',
+    'powerup',
+    'bonus',
+    'secret',
+    'enemy',
+    'npc',
+    'start',
+    'exit',
+    'door',
+    'switch',
+    'item',
+] as const;
+export const PinGlyphSchema = z.enum(PIN_GLYPHS);
+export type PinGlyph = z.infer<typeof PinGlyphSchema>;
+
 /** A kind of map pin the player can show or hide (e.g. Doom's ammo, health bonuses). */
 export const PinCategorySchema = z.object({
     id: Id,
     label: z.string(),
     /** shown until the player says otherwise */
     shownByDefault: z.boolean(),
-    /** the map glyph for its pins: key, weapon, health, armor, ammo, powerup, bonus, secret, door, switch, item */
-    icon: z.string().optional(),
+    /** the map glyph for its pins (absent: the generic item glyph) */
+    icon: PinGlyphSchema.optional(),
     /**
      * How many leading sentences of a pin's `context` its spot card shows, so a spoiler (how a
      * secret opens) waits until the player asks the AI, which gets all of it. Absent: the whole

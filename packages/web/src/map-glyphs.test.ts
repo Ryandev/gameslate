@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { glyphFor } from './map-glyphs.js';
+import { PIN_GLYPHS, type PinCategory } from '@gameslate/sdk';
+import { GLYPH_SHAPES, glyphFor } from './map-glyphs.js';
 
 const pin = (category?: string) => ({
     id: 'p',
@@ -7,10 +8,10 @@ const pin = (category?: string) => ({
     world: [0, 0, 0] as [number, number, number],
     ...(category ? { category } : {}),
 });
-const categories = [
+const categories: PinCategory[] = [
     { id: 'keys', label: 'Keys', shownByDefault: true, icon: 'key' },
     { id: 'secrets', label: 'Secrets', shownByDefault: true, icon: 'secret' },
-    { id: 'odd', label: 'Odd', shownByDefault: true, icon: 'not-a-glyph' },
+    { id: 'plain', label: 'Plain', shownByDefault: true },
 ];
 
 describe('glyphFor', () => {
@@ -28,15 +29,15 @@ describe('glyphFor', () => {
         });
     });
 
-    it('falls back to a generic item glyph for an unknown icon, and nothing for an uncategorised pin', () => {
-        expect(glyphFor(pin('odd'), 'poi', categories)).toEqual({ glyph: 'item', role: 'item' });
+    it('draws a generic item glyph for a category without an icon, and nothing for an uncategorised pin', () => {
+        expect(glyphFor(pin('plain'), 'poi', categories)).toEqual({ glyph: 'item', role: 'item' });
         expect(glyphFor(pin(), 'poi', categories)).toBeNull();
     });
 });
 
 describe('glyphFor doors and switches', () => {
     it('gives doors and switches the mechanism ring', () => {
-        const cats = [
+        const cats: PinCategory[] = [
             { id: 'doors', label: 'Doors', shownByDefault: true, icon: 'door' },
             { id: 'switches', label: 'Switches', shownByDefault: true, icon: 'switch' },
         ];
@@ -45,5 +46,11 @@ describe('glyphFor doors and switches', () => {
             glyph: 'switch',
             role: 'mechanism',
         });
+    });
+});
+
+describe('GLYPH_SHAPES', () => {
+    it('draws exactly the glyphs the sdk lets a pack name', () => {
+        expect(Object.keys(GLYPH_SHAPES).sort()).toEqual([...PIN_GLYPHS].sort());
     });
 });
