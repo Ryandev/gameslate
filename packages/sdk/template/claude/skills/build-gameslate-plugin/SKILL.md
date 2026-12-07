@@ -1731,6 +1731,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   writing from a walkthrough copies its phrases (PD's first rewrite shared 41 six-word runs with
   its sources, against 6 before). Where an extractor already reads the labels from the player's
   file, the quoted-label test can call it directly, gated on the input's env var (PD, 2026-12-05).
+- **When sources disagree on a number, leave it out; and find a scanned guide's text on
+  archive.org.** Body Harvest's Mutant comes from six harvested people in the Prima guide and
+  eight in Wikipedia, so the reference says "too many". Archive.org keeps OCR text beside a
+  scanned strategy guide (`https://archive.org/download/<id>/<name>_djvu.txt`, the names listed
+  at `https://archive.org/metadata/<id>/files`): read that when the PDF tools aren't installed.
+  `revealWhen` means unlocked by progress: the Reference panel counts an unmet entry as locked
+  ("Not yet", the N of M unlocked count). Gate an entry only on progress the state records,
+  never on where the player is now (Body Harvest, 2026-12-07).
 - **Build every published pin from the inputs; don't carry old ones forward.** The Zelda builder
   copied 201 MM exits, grottos and Pieces of Heart from the previous manifest because nothing
   made them; once the maps moved into the extractor there was no previous manifest. Each came
