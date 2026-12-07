@@ -238,15 +238,40 @@ const romBase = (rom: string) => path.basename(rom).replace(/\.[^.]+$/, '');
 const statePathFor = (rom: string) => path.join(WORK_DIR, 'states', `${romBase(rom)}.state`);
 const savePathFor = (rom: string) => path.join(WORK_DIR, 'saves', `${romBase(rom)}.srm`);
 
+/** What RetroArch's log says of the replay it plays: null while it's still playing. */
+export function replayLogVerdict(log: string): 'ended' | 'bad-token' | 'failed' | null {
+    if (log.includes('Invalid replay token')) return 'bad-token';
+    if (log.includes('[Replay] Failed') || log.includes('[ERROR] [Replay]')) return 'failed';
+    return log.includes('movie playback ended') ? 'ended' : null;
+}
+
+export function replayFailure(
+    verdict: 'bad-token' | 'failed',
+    run: { fromPowerOn: boolean; logFile: string },
+): string {
+    if (verdict === 'failed') return `RetroArch couldn't play the replay (see ${run.logFile})`;
+    const misread = `RetroArch misread the replay's frames (see ${run.logFile})`;
+    return run.fromPowerOn
+        ? `${misread}: a RetroArch other than 1.22 may read a version 1 replay's frames from byte 24, not 40 (retroarch-replay.ts, docs/emulator-driving.md)`
+        : misread;
+}
+
 /** One RetroArch, from launch (playing a replay) to exit. */
 class RetroArchRun {
     private constructor(
         private readonly child: ChildProcess,
         private readonly logFile: string,
         private readonly opts: TasRunOptions,
+        /** a version 1 replay (from power-on), not a version 2 one resumed from a snapshot */
+        private readonly fromPowerOn: boolean,
     ) {}
 
-    static launch(opts: TasRunOptions, replay: Buffer, save: Buffer | null): RetroArchRun {
+    static launch(
+        opts: TasRunOptions,
+        replay: Buffer,
+        save: Buffer | null,
+        fromPowerOn: boolean,
+    ): RetroArchRun {
         const config = writeConfig(opts.port, opts.coreOptions);
         const replayPath = path.join(WORK_DIR, 'run.replay');
         fs.writeFileSync(replayPath, replay);
@@ -263,29 +288,31 @@ class RetroArchRun {
             { detached: true, stdio: ['ignore', out, out] },
         );
         fs.closeSync(out);
-        return new RetroArchRun(child, logFile, opts);
+        return new RetroArchRun(child, logFile, opts, fromPowerOn);
     }
 
-    private logHas(text: string): boolean {
-        return fs.existsSync(this.logFile) && fs.readFileSync(this.logFile, 'utf8').includes(text);
+    private readLog(): string {
+        return fs.existsSync(this.logFile) ? fs.readFileSync(this.logFile, 'utf8') : '';
     }
 
     async replayEnded(frames: number): Promise<void> {
         /* a hung core stops producing frames but stays up: allow a slow rate, not forever */
         const timeoutMs = REPLAY_STARTUP_MS + (frames / SLOWEST_FPS) * 1000;
         await waitFor('the replay to end', timeoutMs, () => {
+            /* the log first: a RetroArch that quits on a bad replay still says why */
+            const verdict = replayLogVerdict(this.readLog());
+            if (verdict === 'bad-token' || verdict === 'failed') {
+                throw new Error(
+                    replayFailure(verdict, {
+                        fromPowerOn: this.fromPowerOn,
+                        logFile: this.logFile,
+                    }),
+                );
+            }
             if (this.child.exitCode !== null || this.child.signalCode !== null) {
                 throw new Error(`RetroArch exited during the replay (see ${this.logFile})`);
             }
-            if (this.logHas('Invalid replay token')) {
-                throw new Error(
-                    `RetroArch misread the replay's frames (see ${this.logFile}): a RetroArch other than 1.22 may read a version 1 replay's frames from byte 24, not 40 (retroarch-replay.ts, docs/emulator-driving.md)`,
-                );
-            }
-            if (this.logHas('[Replay] Failed') || this.logHas('[ERROR] [Replay]')) {
-                throw new Error(`RetroArch couldn't play the replay (see ${this.logFile})`);
-            }
-            return this.logHas('movie playback ended') ? true : null;
+            return verdict === 'ended' ? true : null;
         });
     }
 
@@ -397,6 +424,7 @@ async function playTo(opts: TasRunOptions, from: number, to: number): Promise<st
         opts,
         encodeReplay(events, start ? coreStateOf(start.state) : null),
         start?.save ?? null,
+        start === null,
     );
     try {
         await run.replayEnded(events.length);

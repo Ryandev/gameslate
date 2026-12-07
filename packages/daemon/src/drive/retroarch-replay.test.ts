@@ -31,15 +31,14 @@ function coreStick(ax: number, ay: number, sensitivity: number): { x: number; y:
 /*
  * How RetroArch 1.22.2 reads a replay played with `-P` (task_movie.c bsv_movie_init_playback,
  * bsvmovie.c bsv_movie_reset_playback and bsv_movie_read_next_events): the 40-byte header
- * whatever the version; a v1 header's state (from byte 24) only when its size isn't 0; a v2
- * checkpoint; then frames, each ended by its token. Written from the source's facts, not copied.
+ * whatever the version (a v1 header with a state, which we never write, is left out); a v2
+ * checkpoint; then frames, each ended by its token. Written from the source's facts, not copied;
+ * the live run of 5014S to frame 1600 (docs/emulator-driving.md) is what confirms the model.
  */
 function playBack(replay: Buffer): InputEvent[][] {
     const headerBytes = 40;
     const version = replay.readUInt32LE(4);
-    const stateBytes = replay.readUInt32LE(12);
     let at = headerBytes;
-    if (version <= 1 && stateBytes > 0) at = 24 + stateBytes;
     if (version >= 2) at += 2 + 12 + replay.readUInt32LE(at + 10);
     const frames: InputEvent[][] = [];
     while (at < replay.length) {

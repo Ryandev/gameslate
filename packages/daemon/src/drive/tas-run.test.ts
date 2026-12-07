@@ -3,7 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MovieFrame, N64Button } from './bk2.js';
-import { nearestSnapshot, planTasRun, replayFrames, waypointBefore } from './tas-run.js';
+import {
+    nearestSnapshot,
+    planTasRun,
+    replayFailure,
+    replayFrames,
+    replayLogVerdict,
+    snapshotRoot,
+    waypointBefore,
+} from './tas-run.js';
 
 const idle = (): MovieFrame => ({ reset: false, pad: { x: 0, y: 0, buttons: new Set() } });
 const held = (button: N64Button): MovieFrame => ({
@@ -85,5 +93,52 @@ describe('waypoints', () => {
         expect(waypointBefore(frames, 0, 2500)).toBe(2498);
         expect(waypointBefore(frames, 0, 2400)).toBeNull();
         expect(waypointBefore(frames, 2000, 2500)).toBeNull();
+    });
+});
+
+describe("reading RetroArch's log of a replay", () => {
+    it.each([
+        ['[INFO] [Replay] Starting movie playback.', null],
+        ['[INFO] [Replay] Input replay movie playback ended.', 'ended'],
+        ['[ERROR] [Replay] Failed to deserialize checkpoint', 'failed'],
+        ['[WARN] [Replay] Failed to load movie checkpoint', 'failed'],
+        /* matches the generic error too: the specific verdict wins */
+        ['[ERROR] [Replay] Invalid replay token 0x0', 'bad-token'],
+        [
+            '[ERROR] [Replay] Invalid replay token 0x0\n[INFO] [Replay] Input replay movie playback ended.',
+            'bad-token',
+        ],
+    ])('%s -> %s', (log, verdict) => {
+        expect(replayLogVerdict(log)).toBe(verdict);
+    });
+
+    it('names the byte-40 cause only for a version 1 replay, from power-on', () => {
+        const logFile = '/home/user/retroarch.log';
+        expect(replayFailure('bad-token', { fromPowerOn: true, logFile })).toMatch(
+            /byte 24, not 40/,
+        );
+        expect(replayFailure('bad-token', { fromPowerOn: false, logFile })).toBe(
+            `RetroArch misread the replay's frames (see ${logFile})`,
+        );
+        expect(replayFailure('failed', { fromPowerOn: true, logFile })).toBe(
+            `RetroArch couldn't play the replay (see ${logFile})`,
+        );
+    });
+});
+
+describe('where snapshots live', () => {
+    /* pinned: snapshots made before the v1 replay padding (retroarch-replay.ts) are some frames
+       early, so the key must keep its generation and never match theirs */
+    it('keys a movie by core, options and snapshot generation', () => {
+        const dir = snapshotRoot(
+            'a'.repeat(40),
+            'b'.repeat(40),
+            '/home/user/mupen64plus_next_libretro.so',
+            {
+                'mupen64plus-cpucore': 'dynamic_recompiler',
+            },
+        );
+        expect(path.basename(dir)).toBe('bbbbbbbbbbbb-b5ed02b1');
+        expect(path.basename(path.dirname(dir))).toBe('a'.repeat(40));
     });
 });
