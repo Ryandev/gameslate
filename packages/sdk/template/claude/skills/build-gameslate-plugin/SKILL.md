@@ -833,6 +833,16 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `plugin/decomp-search.test.ts` fails a README that says "no decomp" without one. Bomberman Hero's README said none existed while Bomberhackers/bmhero decompiled its US
   ROM (2026-12-07); Castlevania: Legacy of Darkness has none, but Castlevania 64's (cv64) names
   the shared engine.
+- **Open a "decompilation" before counting it as one.** Count its files and look for a build, a
+  ROM checksum and game symbols. DellM-79/MarioTennisN64 turned out to be 14 Ghidra exports of
+  the boot chain (PIF at 0x1FC0…, IPL3 at 0xA400…, the decompressor at the entry point), naming
+  nothing about the game (2026-12-07). When the decomp is thin, look for a `*Recomp`: its README
+  gives the ROM's sha1, its symbol map names libultra and the segments, so it can confirm a RAM
+  anchor or show a TAS-found address lies in data no source names.
+- **Keep a TAS route's snapshots until the pack has its map.** The `rdram.bin` series is what a
+  later positions pass reads; Mario Tennis's were gone by the time its decomp search found no
+  position field, so the pass needs a whole new replay. Archive them outside the scratchpad, or
+  write in the README how to remake them.
 - **Write JSON whose key order matters as text, not as an object.** JavaScript objects list
   number-like keys (`"3"`, `"12"`) first and in ascending order, whatever order they were added
   in, so `JSON.stringify`, `JSON.parse` and every trip across the sandbox boundary reorder them.

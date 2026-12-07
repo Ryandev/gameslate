@@ -143,7 +143,7 @@ below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0
 | Bomberman Hero | 4 | — (enemies on the map since n64 0.112.0: 13 types, each checked against the screen where the camera puts it across the TAS replay, none on a boss map; types no snapshot shows, bosses and hazards aren't dots. n64 0.108.0 added the reference, gold bombs, treasures and pickup pins; 0.110.0: the clear points checked against a shared save's Score pages, 2026-12-07) |
 | Castlevania: Legacy of Darkness | 2 | progress not read (gold and status never change on screen in the replay or the save runs; the character is read since n64 0.110.0, each of the four checked by a shared save's player select); other characters' stages unnamed; items pinned since n64 0.111.0 (131 placements, collected from event flags, hidden by the spawn gate); no enemy dots; actor-drawn geometry (boat, lifts, final arena) not drawn. The map landed in n64 0.107.0; since 0.109.0 the phase comes from the game's state manager, checked against an attract run as well as the TAS (cutscenes inside play, such as the ending, still read as play) |
 | Pokémon Puzzle League | 2 | 2 of 9 modes seen; no difficulty |
-| Mario Tennis | 1 | no map or positions |
+| Mario Tennis | 1 | no map or positions; decomp search done 2026-12-07 (DellM-79 is boot code only, MarioTennisRecomp names no match field), so positions need a new TAS run with snapshots in rallies |
 | Pokémon Stadium | 1 | progress not read; menus and battles not told apart |
 
 ## The N64 cutoff (2026-12-04)
@@ -202,7 +202,7 @@ For each game, record in the table below:
 | Snowboard Kids 2 | cdlewis/snowboardkids2-decomp | none | rich: track, lap, place, coins, weapon, medals | one USA release, or unstated | parked |
 | Bomberman 64 | Bomberhackers/bm64 | .bk2 and both .m64s are the Japanese ROM | rich: lives, gems, world and stage, stages cleared, gold cards | one USA release, or unstated | parked |
 | Bomberman Hero | Bomberhackers/bmhero (WIP, no licence) | 8700S .bk2 (2.8), same ROM | rich: health, bombs, gems, keys, items, score; no lives | one USA release, or unstated | first cut (TAS) |
-| Mario Tennis | DellM-79/MarioTennisN64 (no licence, last push 2024) | user file .bk2 (1.9.1), same ROM; short | rich: points, games, sets, court, unlocks | one USA release, or unstated | TAS (.bk2) |
+| Mario Tennis | DellM-79/MarioTennisN64 (no licence; boot chain only, no game symbols); Ieatzcrayonz/MarioTennisRecomp (GPL-3.0, same sha1; libultra names only) | user file .bk2 (1.9.1), same ROM; short | rich: points, games, sets, court, unlocks | one USA release, or unstated | TAS (.bk2) |
 | Mario Golf | monde-lointain/mariogolf64 | none | rich: strokes, hole, course, par, wind, badges | one USA release, or unstated | decomp (mariogolf64, matching) |
 | 1080° Snowboarding | thebradshaw/1080-Snowboarding-decomp | none | some: unlocks and damage only; no course, time or score | one USA release, or unstated | recomp sources (check) |
 | Pokémon Stadium | pret/pokestadium (WIP) | 5014S .bk2 (1.11.4, dynarec + Jabo), same ROM | rich: battle HP, team slots (stride 0x54), opponent, Gym Leader Castle flags | 1.0 (Project64) | TAS (.bk2) |
