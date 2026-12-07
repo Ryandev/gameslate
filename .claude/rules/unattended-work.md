@@ -53,6 +53,15 @@ The maintainer allows the emulator on the dev machine (2026-12-06): TAS replays 
 reach deep moments (verify skill, §2). Close its windows when the run is done. Why: on 2026-12-01
 BizHawk error dialogs left open from a test run were taken for a broken game.
 
+**Decided (the maintainer, 2026-12-07): attract demos and shared saves, never live play.** Besides
+TAS replays, a run here may be a game's attract demos (`gameslate drive attract`, no input) or a
+save someone shared online, loaded through a **boot recipe**: a timed list of presses from
+power-on to the loaded save ("wait 10s, Start, wait 1s, C-down, wait 1s, A"), written per game
+before the run and followed blind. Screenshots are read only after a run, to check the recipe
+landed and adjust it for the next run; never to choose the next press during one. A shared save
+is evidence of what the game shows, not of what its page claims: a value counts once the pack's
+read matches the game's own screen. Saves stay in the scratchpad, like walkthroughs.
+
 ## Sharing the tree with agents
 
 - Agents and the lead working in one repo stage only the paths they changed (`git add <paths>`),
