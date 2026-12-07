@@ -10,10 +10,11 @@ import {
     movieOrigin,
     snapshotLua,
     snapshotName,
-    windowsAsset,
     windowsPath,
 } from './bizhawk.js';
 import { rdramMemory } from './retroarch-state.js';
+import { ensureBizhawk } from './bizhawk-install.js';
+import { LostSightError, type RunFiles, nodeRunFiles, readRetrying } from './run-files.js';
 import {
     killWindowsProcess,
     localAppData,
@@ -22,6 +23,9 @@ import {
     windowsProcessesNamed,
     wslDistro,
 } from './windows-host.js';
+
+/* the run's API in one place for drive.ts, m64-run.ts and the tests */
+export { LostSightError, nodeRunFiles, ensureBizhawk };
 
 /*
  * `drive tas --emulator bizhawk`: one BizHawk run plays the movie and leaves its outputs in a
@@ -45,6 +49,25 @@ export interface BizhawkHost {
     running: () => number[];
     sleep: (ms: number) => Promise<void>;
     now: () => number;
+    /** reads the run's folder while BizHawk writes it */
+    files: RunFiles;
+}
+
+const sizeOf = (host: BizhawkHost, file: string) =>
+    readRetrying(host, file, () => host.files.size(file));
+const textOf = (host: BizhawkHost, file: string) =>
+    readRetrying(host, file, () => host.files.read(file));
+
+/* powershell() has already retried the interop call: still failing, BizHawk's state is unknown */
+function aliveOrLost(host: BizhawkHost, pid: number): boolean {
+    try {
+        return host.alive(pid);
+    } catch (e) {
+        throw new LostSightError(
+            `couldn't ask Windows whether BizHawk is running: ${errorText(e)}`,
+            { cause: e },
+        );
+    }
 }
 
 export const windowsBizhawkHost: BizhawkHost = {
@@ -71,63 +94,8 @@ export const windowsBizhawkHost: BizhawkHost = {
     running: () => windowsProcessesNamed('EmuHawk'),
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
     now: () => Date.now(),
+    files: nodeRunFiles,
 };
-
-/*
- * BizHawk's config for an unattended run: GDI+ display (its Direct3D and OpenGL paths failed to
- * compile shaders on one desktop), no sound, no first-boot hints. EDispMethod and
- * ESoundOutputMethod are the same in 2.1.1 and later 2.x (Config.cs). `LastWrittenFrom` is the
- * version 2.3.3+ check before loading a config: without it a modal "Mismatched version in config
- * file" box waits for a click. It starts minimized, so `RunInBackground` (keep emulating
- * without focus) is set and `StartPaused` cleared. Written before every run, so nothing a
- * person changed sticks. Rewind is off: it saves a state as the game loads, which crashed
- * BizHawk 2.3.3's Mupen64Plus (AccessViolation in SaveStateBinary from Rewinder.Initialize);
- * 2.3.3 names it RewindEnabledSmall/Medium/Large, 2.6+ Rewind.Enabled.
- */
-export function unattendedConfig(version: string): Record<string, unknown> {
-    return {
-        LastWrittenFrom: version,
-        DispMethod: 1,
-        SoundOutputMethod: 3,
-        SoundEnabled: false,
-        FirstBoot: false,
-        RunInBackground: true,
-        StartPaused: false,
-        RewindEnabledSmall: false,
-        RewindEnabledMedium: false,
-        RewindEnabledLarge: false,
-        Rewind: { Enabled: false },
-    };
-}
-
-/**
- * Empties every `<System>/SaveRAM` folder of this BizHawk, which only the tool uses. A movie
- * either carries its own save RAM (`StartsFromSaveRam`, MovieSaveRam.bin) or expects none, and
- * a game's earlier runs leave theirs behind (Star Fox 64 saves medals and scores).
- */
-export function clearSaveRam(bizhawkDir: string): void {
-    for (const system of fs.readdirSync(bizhawkDir, { withFileTypes: true })) {
-        const saveRam = path.join(bizhawkDir, system.name, 'SaveRAM');
-        if (system.isDirectory() && fs.existsSync(saveRam)) {
-            for (const file of fs.readdirSync(saveRam))
-                fs.rmSync(path.join(saveRam, file), { recursive: true });
-        }
-    }
-}
-
-/** BizHawk for `version`, installed if it isn't, with no save RAM and an unattended config; its folder. */
-export function ensureBizhawk(host: BizhawkHost, version: string): string {
-    const dir = path.join(host.gameslateDir(), 'emulators', `BizHawk-${version}`);
-    if (!fs.existsSync(path.join(dir, 'EmuHawk.exe'))) {
-        host.install(windowsAsset(host.release(version)).url, dir);
-        if (!fs.existsSync(path.join(dir, 'EmuHawk.exe')))
-            throw new Error(`BizHawk ${version}'s zip has no EmuHawk.exe`);
-    }
-    clearSaveRam(dir);
-    const config = JSON.stringify(unattendedConfig(version), null, 2);
-    fs.writeFileSync(path.join(dir, 'config.ini'), `${config}\n`);
-    return dir;
-}
 
 export interface BizhawkRunOptions {
     host: BizhawkHost;
@@ -289,10 +257,15 @@ function fileSnapshots(
  * snapshots; the same day a Space Station Silicon Valley rerun, believed to resume, replayed
  * 62500 frames again.
  */
-function keepTaken(outDir: string, snapshotDir: string, logName: string): string {
+async function keepTaken(
+    host: BizhawkHost,
+    outDir: string,
+    snapshotDir: string,
+    logName: string,
+): Promise<string> {
     const logFile = path.join(outDir, 'log.txt');
-    if (!fs.existsSync(logFile)) return '';
-    const log = fs.readFileSync(logFile, 'utf8');
+    if ((await sizeOf(host, logFile)) === undefined) return '';
+    const log = await textOf(host, logFile);
     const frames = snapshotFrames(log);
     if (frames.length === 0) return '';
     fileSnapshots(outDir, frames, snapshotDir);
@@ -346,7 +319,18 @@ export function passedFrame0(log: string): boolean {
         );
 }
 
-/** Waits for the script's done.txt; throws if BizHawk never starts, stalls, exits or overruns. */
+/** Why a run whose log stopped growing stalled. */
+async function stalledError(host: BizhawkHost, logFile: string, startHint?: string) {
+    const log = await textOf(host, logFile);
+    const last = log.trim().split('\n').pop();
+    const hint = startHint && !passedFrame0(log) ? startHint : '';
+    return new Error(`BizHawk stopped advancing (its log ends "${last}"); stopped it${hint}`);
+}
+
+/**
+ * Waits for the script's done.txt; throws if BizHawk never starts, stalls, exits or overruns,
+ * and a LostSightError when the run can't be watched any more (BizHawk is then left running).
+ */
 export async function waitForDone(
     host: BizhawkHost,
     pid: number,
@@ -363,23 +347,17 @@ export async function waitForDone(
     const logFile = path.join(outDir, 'log.txt');
     let logSize = -1;
     let grewAt = started;
-    while (!fs.existsSync(path.join(outDir, 'done.txt'))) {
-        if (!fs.existsSync(logFile) && host.now() - started > STARTUP_MS)
+    while ((await sizeOf(host, path.join(outDir, 'done.txt'))) === undefined) {
+        const size = (await sizeOf(host, logFile)) ?? -1;
+        if (size < 0 && host.now() - started > STARTUP_MS)
             throw new Error('BizHawk never started the script (a dialog waiting?); stopped it');
-        const size = fs.existsSync(logFile) ? fs.statSync(logFile).size : -1;
         if (size !== logSize) [logSize, grewAt] = [size, host.now()];
-        if (size >= 0 && host.now() - grewAt > STALL_MS) {
-            const last = fs.readFileSync(logFile, 'utf8').trim().split('\n').pop();
-            const hint =
-                startHint && !passedFrame0(fs.readFileSync(logFile, 'utf8')) ? startHint : '';
-            throw new Error(
-                `BizHawk stopped advancing (its log ends "${last}"); stopped it${hint}`,
-            );
-        }
-        if (!host.alive(pid)) {
+        if (size >= 0 && host.now() - grewAt > STALL_MS)
+            throw await stalledError(host, logFile, startHint);
+        if (!aliveOrLost(host, pid)) {
             /* looked at again: a log written just before the exit is the one to name */
             throw new Error(
-                fs.existsSync(logFile)
+                (await sizeOf(host, logFile)) !== undefined
                     ? `BizHawk exited early; its log: ${logFile}`
                     : `BizHawk exited and the script wrote no log in ${outDir}: rerun it, and if it repeats, open the movie in EmuHawk by hand to see why`,
             );
@@ -389,17 +367,28 @@ export async function waitForDone(
     }
 }
 
-/** Plays the movie in BizHawk to each frame; the snapshot folders, by frame. */
-export async function runBizhawkTas(opts: BizhawkRunOptions): Promise<Map<number, string>> {
+/** A BizHawk the tool started: its run folder (named by the run's id) and its Windows PID. */
+interface StartedRun {
+    id: string;
+    outDir: string;
+    pid: number;
+}
+
+/* names the snapshot folder a run is for, so --collect refuses another movie's run */
+const SNAPSHOT_DIR_FILE = 'snapshot-dir.txt';
+
+/** Copies the run's inputs, writes its script and starts BizHawk on them. */
+function startRun(
+    opts: BizhawkRunOptions,
+    version: string,
+    kept: ReturnType<typeof keptResumeState>,
+): { run: StartedRun; inputs: string[] } {
     const { host } = opts;
-    const origin = movieOrigin(opts.header);
-    const version = opts.bizhawkVersion ?? bizhawkVersionFor(origin.version);
-    opts.log(`movie made on BizHawk ${origin.version} (${origin.core}); replaying on ${version}`);
-    const kept = keptResumeState(opts);
-    refuseBesideEmuHawk(host);
     const bizhawk = ensureBizhawk(host, version);
-    const outDir = path.join(host.gameslateDir(), 'runs', `${Date.now()}`);
+    const id = `${Date.now()}`;
+    const outDir = path.join(host.gameslateDir(), 'runs', id);
     fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, SNAPSHOT_DIR_FILE), opts.snapshotDir);
     const resume = kept && copyKept(kept, outDir);
     /*
      * The movie and the ROM are copied for the run and deleted after: the movie is someone
@@ -410,7 +399,6 @@ export async function runBizhawkTas(opts: BizhawkRunOptions): Promise<Map<number
     fs.copyFileSync(opts.moviePath, movie);
     const rom = path.join(outDir, `rom${path.extname(opts.rom)}`);
     fs.copyFileSync(opts.rom, rom);
-    const inputs = [movie, rom, ...(resume ? [resume.file] : [])];
     const lua = path.join(outDir, 'snapshots.lua');
     fs.writeFileSync(
         lua,
@@ -430,26 +418,109 @@ export async function runBizhawkTas(opts: BizhawkRunOptions): Promise<Map<number
         ],
         host.windowsPath(bizhawk),
     );
-    opts.log(`BizHawk ${version} running as Windows PID ${pid}`);
-    let finished = false;
-    try {
-        await waitForDone(host, pid, outDir, {
-            timeoutMs: opts.timeoutMs,
-            startHint: FRAME_0_HINT,
-        });
-        finished = true;
-    } catch (e) {
-        const stopNote = await cleanupRun(host, pid, inputs, finished);
-        throw new Error(
-            `${errorText(e)}${stopNote}${keepTaken(outDir, opts.snapshotDir, logNameFor(opts.resumeFrom))}`,
-            { cause: e },
-        );
-    }
-    await cleanupRun(host, pid, inputs, finished);
-    const log = fs.readFileSync(path.join(outDir, 'log.txt'), 'utf8');
+    return {
+        run: { id, outDir, pid },
+        inputs: [movie, rom, ...(resume ? [resume.file] : [])],
+    };
+}
+
+/**
+ * Where a started run is and what to do about it, for when this command stops before the run
+ * does: a lost WSL interop call (2026-12-07) once ended the command while BizHawk played on.
+ */
+export function runNote(host: BizhawkHost, run: StartedRun, stopped: boolean): string {
+    const where = `BizHawk run ${run.id} (Windows PID ${run.pid}) writes to ${host.windowsPath(run.outDir)}`;
+    const collect = `the same command with --collect ${run.id} files its snapshots`;
+    return stopped
+        ? `${where}; it was stopped (if it still runs: Stop-Process -Id ${run.pid}); ${collect}`
+        : `${where} and was left running: once done.txt is there, ${collect}; to stop it instead: Stop-Process -Id ${run.pid}`;
+}
+
+/** The finished run's log beside its snapshots, then the snapshots; refuses a run whose script failed. */
+async function fileFinishedRun(
+    host: BizhawkHost,
+    outDir: string,
+    snapshotDir: string,
+    logName: string,
+): Promise<Map<number, string>> {
+    const log = await textOf(host, path.join(outDir, 'log.txt'));
     const scriptError = /^error (.*)$/m.exec(log)?.[1];
     if (scriptError) throw new Error(`BizHawk's script failed: ${scriptError}`);
-    fs.mkdirSync(opts.snapshotDir, { recursive: true });
-    fs.writeFileSync(path.join(opts.snapshotDir, logNameFor(opts.resumeFrom)), log);
-    return fileSnapshots(outDir, snapshotFrames(log), opts.snapshotDir);
+    fs.mkdirSync(snapshotDir, { recursive: true });
+    fs.writeFileSync(path.join(snapshotDir, logName), log);
+    return fileSnapshots(outDir, snapshotFrames(log), snapshotDir);
+}
+
+/** Plays the movie in BizHawk to each frame; the snapshot folders, by frame. */
+export async function runBizhawkTas(opts: BizhawkRunOptions): Promise<Map<number, string>> {
+    const { host } = opts;
+    const origin = movieOrigin(opts.header);
+    const version = opts.bizhawkVersion ?? bizhawkVersionFor(origin.version);
+    opts.log(`movie made on BizHawk ${origin.version} (${origin.core}); replaying on ${version}`);
+    const kept = keptResumeState(opts);
+    refuseBesideEmuHawk(host);
+    const { run, inputs } = startRun(opts, version, kept);
+    /* said now, so a command killed outright still leaves the way back on screen */
+    opts.log(`BizHawk ${version} running: ${runNote(host, run, false)}`);
+    const logName = logNameFor(opts.resumeFrom);
+    let stopped = false;
+    try {
+        try {
+            await waitForDone(host, run.pid, run.outDir, {
+                timeoutMs: opts.timeoutMs,
+                startHint: FRAME_0_HINT,
+            });
+        } catch (e) {
+            /* lost sight of, BizHawk may be fine: it keeps playing, and keeps the inputs it reads */
+            if (e instanceof LostSightError) throw e;
+            const stopNote = await cleanupRun(host, run.pid, inputs, false);
+            stopped = true;
+            const kept = await keepTaken(host, run.outDir, opts.snapshotDir, logName).catch(
+                (k: unknown) => ` (couldn't file the snapshots it took: ${errorText(k)})`,
+            );
+            throw new Error(`${errorText(e)}${stopNote}${kept}`, { cause: e });
+        }
+        await cleanupRun(host, run.pid, inputs, true);
+        stopped = true;
+        return await fileFinishedRun(host, run.outDir, opts.snapshotDir, logName);
+    } catch (e) {
+        throw new Error(`${errorText(e)}\n${runNote(host, run, stopped)}`, { cause: e });
+    }
+}
+
+/* the run's copies of someone else's movie and the player's ROM (startRun) */
+const RUN_INPUT = /^(movie\.bk2|rom\..*|resume\.state)$/;
+
+/**
+ * Files the snapshots of a run this command stopped watching (`--collect <id>`). A run that
+ * hasn't finished keeps the snapshots taken so far, as a stopped run does, and fails.
+ */
+export async function collectBizhawkRun(opts: {
+    host: BizhawkHost;
+    runId: string;
+    snapshotDir: string;
+    resumeFrom?: number;
+}): Promise<Map<number, string>> {
+    const { host, runId, snapshotDir } = opts;
+    const outDir = path.join(host.gameslateDir(), 'runs', runId);
+    const forDirFile = path.join(outDir, SNAPSHOT_DIR_FILE);
+    if ((await sizeOf(host, forDirFile)) === undefined)
+        throw new Error(
+            `no BizHawk run ${runId} to collect (no ${SNAPSHOT_DIR_FILE} in ${host.windowsPath(outDir)})`,
+        );
+    const forDir = await textOf(host, forDirFile);
+    if (forDir !== snapshotDir)
+        throw new Error(
+            `BizHawk run ${runId} is for ${forDir}, not this movie and ROM's ${snapshotDir}`,
+        );
+    const logName = logNameFor(opts.resumeFrom);
+    if ((await sizeOf(host, path.join(outDir, 'done.txt'))) === undefined) {
+        const kept = await keepTaken(host, outDir, snapshotDir, logName);
+        throw new Error(
+            `BizHawk run ${runId} hasn't finished (no done.txt in ${host.windowsPath(outDir)}): if it still plays, collect again once it is done${kept}`,
+        );
+    }
+    for (const file of fs.readdirSync(outDir))
+        if (RUN_INPUT.test(file)) fs.rmSync(path.join(outDir, file), { force: true });
+    return fileFinishedRun(host, outDir, snapshotDir, logName);
 }

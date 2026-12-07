@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { storedZip } from './m64-bk2.js';
 import { movieSyncSettings } from './bk2-settings.js';
-import { bizhawkMovieCopy, parsePeek, resumeFrame, runDrive, splitFlags } from './drive.js';
+import {
+    bizhawkMovieCopy,
+    collectRunId,
+    parsePeek,
+    resumeFrame,
+    runDrive,
+    splitFlags,
+} from './drive.js';
 
 describe('gameslate drive', () => {
     it.each([
@@ -17,6 +24,22 @@ describe('gameslate drive', () => {
             expect(() => resumeFrame(flag)).toThrow(/isn't a frame/);
         },
     );
+
+    it('reads --collect as the run id the command printed', () => {
+        expect(collectRunId(undefined)).toBeUndefined();
+        expect(collectRunId('1796603917403')).toBe('1796603917403');
+    });
+
+    /* the id names a folder under runs\: nothing else may reach outside it */
+    it.each(['..', '../emulators', 'm64-1', '', '12/34'])('refuses --collect %j', flag => {
+        expect(() => collectRunId(flag)).toThrow(/isn't a run id/);
+    });
+
+    it('refuses --collect on RetroArch, which keeps no run folder', async () => {
+        await expect(
+            runDrive(['tas', 'm.bk2', 'rom.z64', '7500', '--collect', '1796603917403']),
+        ).rejects.toThrow(/--collect needs --emulator bizhawk/);
+    });
 
     it('reads a peek as a guest address and a size of 1, 2 or 4', () => {
         expect(parsePeek('0x8011acb4:2')).toEqual({ address: 0x8011acb4n, size: 2 });

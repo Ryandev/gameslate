@@ -166,6 +166,16 @@ refused, not skipped), and only on BizHawk. A stopped run files its log with its
 resumed run's log goes beside it as `bizhawk-log-from-<frame>.txt`, and the snapshots it takes
 replace those of the same frames. A rerun without `--resume` starts from the beginning.
 
+Under load, WSL itself fails now and then (2026-12-07): a read of the run folder over the 9P
+mount of C: returns EIO, or an interop call is lost. A read is retried on EIO or EAGAIN only
+(five tries, a second apart); any other error stops the run as before. When the tool still can't
+see the run (the retries ran out, or Windows can't be asked whether BizHawk lives), it stops
+watching but leaves BizHawk playing: the error, and the line printed as BizHawk starts, name the
+run id, its folder (`%LOCALAPPDATA%\GameSlate\runs\<id>`), the PID and its `Stop-Process`. Once
+`done.txt` is in that folder, the same command with `--collect <id>` files the run's snapshots
+(it refuses a run made for another movie, ROM or BizHawk; an unfinished run files those taken so
+far and fails).
+
 A movie made for Jabo (`VideoPlugin` 3 in its `SyncSettings.json`, common on BizHawk 1.x) is
 refused: BizHawk 2.x has no Jabo and would stop at a dialog before the script ran. `--video
 gliden64` (or `angrylion`) replays a copy using that plugin instead, with every other file of the

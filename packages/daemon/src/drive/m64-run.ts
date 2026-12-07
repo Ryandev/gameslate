@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+    LostSightError,
     cleanupRun,
     errorText,
     refuseBesideEmuHawk,
@@ -168,6 +169,12 @@ export async function runM64Pass(
     try {
         await waitForDone(host, pid, outDir, { timeoutMs: opts.timeoutMs });
     } catch (e) {
+        /* lost sight of, BizHawk may be fine: left playing, never stopped on WSL's hiccup */
+        if (e instanceof LostSightError)
+            throw new Error(
+                `${errorText(e)}\nthe pass's BizHawk (Windows PID ${pid}) writes to ${host.windowsPath(outDir)} and was left running: to stop it, Stop-Process -Id ${pid}`,
+                { cause: e },
+            );
         const stopNote = await cleanupRun(host, pid, inputs, false);
         throw new Error(`${errorText(e)}${stopNote}`, { cause: e });
     }

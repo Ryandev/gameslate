@@ -29,7 +29,10 @@ had no network pad, so its presses went nowhere). Instead:
    Golf's `source.test.ts`, the pack's build id) and project each state's `position`, `enemies`
    and `npcs` through the layer's affine onto the map `extract-assets` built; set the drawing
    beside `screen.png` for a few frames. `--watch` keeps snapshotting to the movie's end: once you
-   have the frames you need, `Stop-Process` its BizHawk and the snapshots taken stay.
+   have the frames you need, `Stop-Process` its BizHawk and the snapshots taken stay. If the
+   command dies while BizHawk plays on (WSL under load: EIO on `/mnt/c`, a lost interop call),
+   don't rerun: wait for `done.txt` in the run folder it printed, then rerun the same command with
+   `--collect <run id>`. It prints the PID and `Stop-Process` to end that BizHawk instead.
 2. **Attract demos on the PC:** launch the game with `gs-game`, send no input, and sample the
    daemon's state and position while the demos play. SM64's demos alone covered seven courses.
    Packs report a demo as `menu` or `cutscene` with no position, so read the same addresses

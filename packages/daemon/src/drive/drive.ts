@@ -17,7 +17,7 @@ import { convertM64 } from './m64-run.js';
 import { runCodes } from './codes-run.js';
 import { runFind } from './find-run.js';
 import { bizhawkVersionFor, movieOrigin, parseWatch } from './bizhawk.js';
-import { runBizhawkTas, windowsBizhawkHost } from './bizhawk-run.js';
+import { collectBizhawkRun, runBizhawkTas, windowsBizhawkHost } from './bizhawk-run.js';
 import { COMMAND_PORT, retroArchCommand } from './retroarch-command.js';
 import { padInput, pressPad } from './retroarch-pad.js';
 import { n64CoreOf, parseCoreOptions } from './n64-cores.js';
@@ -43,6 +43,7 @@ const USAGE = [
     '         [--watch 0x80xxxxxx:<1|2|4>,…]  also snapshot whenever one changes, and at the end ("-" for no frames)',
     "         [--bizhawk <version>]  another BizHawk than the movie's (when its own can't run here)",
     '         [--resume <frame>]  carry on from the state a stopped run kept at that frame',
+    '         [--collect <run id>]  file the snapshots of a run this command stopped watching (the id it printed)',
     '         [--video gliden64|angrylion]  replay a copy on that video plugin (a Jabo movie needs one: 2.x has no Jabo)',
     '         [--cpu interpreter|dynarec]  replay a copy on that core (the 1.x dynarec sits at frame 0 on Windows 11 24H2)',
     '         replay a BizHawk N64 movie in RetroArch to each frame; snapshot (state, save, RDRAM,',
@@ -176,6 +177,13 @@ export function resumeFrame(flag: string | undefined): number | undefined {
     return Number(flag);
 }
 
+export function collectRunId(flag: string | undefined): string | undefined {
+    if (flag === undefined) return undefined;
+    /* a run's folder is named by its start time (bizhawk-run.ts); nothing else reaches outside runs\ */
+    if (!/^\d+$/.test(flag)) throw new Error(`--collect ${flag} isn't a run id`);
+    return flag;
+}
+
 /** The copy of the movie `--video` and `--cpu` ask for, or undefined to replay it as it is. */
 export function bizhawkMovieCopy(
     movieFile: Buffer,
@@ -201,27 +209,33 @@ async function tasInBizhawk(run: {
     try {
         const moviePath = copyDir ? path.join(copyDir, 'movie.bk2') : run.moviePath;
         if (copy) fs.writeFileSync(moviePath, copy);
-        const snaps = await runBizhawkTas({
+        /* a copy on another video plugin or core keeps its own snapshots */
+        const snapshotDir = bizhawkSnapshotRoot(
+            run.romSha1,
+            sha1(copy ?? run.movieFile),
             bizhawkVersion,
-            host: windowsBizhawkHost,
-            header: run.header,
-            moviePath,
-            rom: run.rom,
-            frames: run.targets,
-            watches: (run.flags.get('watch') ?? '')
-                .split(',')
-                .filter(w => w !== '')
-                .map(parseWatch),
-            /* a copy on another video plugin or core keeps its own snapshots */
-            snapshotDir: bizhawkSnapshotRoot(
-                run.romSha1,
-                sha1(copy ?? run.movieFile),
-                bizhawkVersion,
-            ),
-            resumeFrom: resumeFrame(run.flags.get('resume')),
-            log: run.log,
-            timeoutMs: BIZHAWK_TIMEOUT_MS,
-        });
+        );
+        const resumeFrom = resumeFrame(run.flags.get('resume'));
+        const runId = collectRunId(run.flags.get('collect'));
+        const host = windowsBizhawkHost;
+        const snaps = runId
+            ? await collectBizhawkRun({ host, runId, snapshotDir, resumeFrom })
+            : await runBizhawkTas({
+                  bizhawkVersion,
+                  host,
+                  header: run.header,
+                  moviePath,
+                  rom: run.rom,
+                  frames: run.targets,
+                  watches: (run.flags.get('watch') ?? '')
+                      .split(',')
+                      .filter(w => w !== '')
+                      .map(parseWatch),
+                  snapshotDir,
+                  resumeFrom,
+                  log: run.log,
+                  timeoutMs: BIZHAWK_TIMEOUT_MS,
+              });
         for (const [frame, dir] of snaps) process.stdout.write(`${frame}\t${dir}\n`);
     } finally {
         if (copyDir) fs.rmSync(copyDir, { recursive: true, force: true });
@@ -248,6 +262,8 @@ function tasEmulator(flags: ReadonlyMap<string, string>): string {
     /* the RetroArch replay always starts from the movie's first frame */
     if (flags.has('resume') && emulator !== 'bizhawk')
         throw new Error('--resume needs --emulator bizhawk');
+    if (flags.has('collect') && emulator !== 'bizhawk')
+        throw new Error('--collect needs --emulator bizhawk');
     if (flags.has('video') && emulator !== 'bizhawk')
         throw new Error('--video needs --emulator bizhawk');
     if (flags.has('cpu') && emulator !== 'bizhawk')

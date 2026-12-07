@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readBk2 } from './bk2.js';
-import type { BizhawkHost } from './bizhawk-run.js';
+import { type BizhawkHost, nodeRunFiles } from './bizhawk-run.js';
 import { sha1 } from './tas-run.js';
 import { runDrive } from './drive.js';
 import type { M64Movie } from './m64.js';
@@ -73,6 +73,7 @@ function fakeHost(written: { log: string; frames: string }, others: number[] = [
         running: () => others,
         sleep: () => Promise.resolve(),
         now: () => 0,
+        files: nodeRunFiles,
     };
     const rom = path.join(root, 'fzero.z64');
     fs.writeFileSync(rom, 'rom');
@@ -222,6 +223,24 @@ describe('drive m64', () => {
         await expect(pass(stuck, rom)).rejects.toThrow(
             /^BizHawk ran past 60000 ms; stopped it; couldn't stop BizHawk \(Windows PID 4242;.*UtilAcceptVsock/,
         );
+    });
+
+    /* 2026-12-07: a lost interop call ended a run while BizHawk played on; stopping it then lost the pass */
+    it('leaves BizHawk running when Windows cannot be asked about it, naming its PID and folder', async () => {
+        const { host, rom } = fakeHost({ log: '', frames: '' });
+        const kills: number[] = [];
+        const lost: BizhawkHost = {
+            ...host,
+            start: () => 4242,
+            alive: () => {
+                throw new Error('UtilAcceptVsock: accept4 failed 110');
+            },
+            kill: pid => kills.push(pid),
+        };
+        await expect(pass(lost, rom)).rejects.toThrow(
+            /couldn't ask Windows whether BizHawk is running: UtilAcceptVsock.*\n.*Windows PID 4242\) writes to W:.*runs\/m64-0 and was left running: to stop it, Stop-Process -Id 4242/,
+        );
+        expect(kills).toEqual([]);
     });
 
     it('refuses to start beside a running EmuHawk', async () => {
