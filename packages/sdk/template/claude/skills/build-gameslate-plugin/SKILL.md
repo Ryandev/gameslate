@@ -2033,3 +2033,12 @@ the plugin repos) in the same change as the fix. The next game should not have t
   ROM, and test that the order follows the cited source lines. Walk back no further than the
   segment's start, never into a branch-likely's delay slot (it runs only when taken), and start
   the run at any earlier branch's target inside it (gameslate-n64, 2026-12-07).
+- **A test that fails only under load: keep its numbers, and ask what wrong input gives exactly
+  them.** Save the failing log (`> log 2>&1`), not a grep of it. Make the assertion print the
+  values it compared (the frame, the affine), not just `false`. Then work out which single slip
+  would produce those exact numbers. Conker's spawn test failed twice in full runs and once in
+  about 140 runs of its file, never on a rerun of its seed. All three were square frames, the x
+  range taken from the z range: that pinned the fault to the frame's x extent, where reruns had
+  found nothing, and the test now prints what tells the framing from its input. To repeat a run
+  "under load" on the shared machine, use `--sequence.shuffle` and loops of the one file, not busy
+  loops. Other agents wait for the load to drop before they commit (2026-12-07).
