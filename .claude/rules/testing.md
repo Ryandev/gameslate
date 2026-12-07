@@ -64,6 +64,9 @@ keeps new scaffolds identical to the core's, but an existing plugin repo is upda
 Why: on 2026-12-06 a commit was chained after `cat` while the check had died with 129; the rule
 above already forbade it, a tool stops it. The same evening a gameslate-n64 commit followed a
 check killed with 129 through a `;`, so the plugin repos got the tool too.
+Its children get no stdin (a background shell's SIGHUP killed the check through it, 129), and it
+hands the pre-commit hook the tree it checked (`GAMESLATE_CHECKED_TREE`), so a plugin hook skips
+its second full check for exactly that tree; a plain `git commit` still runs the whole hook.
 
 ## Never weaken tests
 
