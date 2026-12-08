@@ -355,7 +355,7 @@ game over (lives lost at the Corneria boss from frame 20000), so the glitchless 
 - **Windows quirk**: BizHawk can make Game Bar ask "Get an app to open 'ms-gamingoverlay'". It's
   harmless; dismiss it.
 
-## Attract demos in BizHawk (`drive attract`)
+## Attract demos in BizHawk or RetroArch (`drive attract`)
 
 ```sh
 gameslate drive attract <rom.z64> 30000 --every 600 --watch 0x800be9f0:4,0x800e0b94:1
@@ -398,6 +398,33 @@ vitest file beside a run lost WSL's interop twice that day; `--collect` filed bo
 and sat on the "GAME 1" menu from frame 2871 on: the front end's demo state (2) has handlers and
 a demo input player, but nothing in the decomp ever sets it. Before a long run, look in the
 decomp for what starts the demo.
+
+### In RetroArch (`--retroarch`)
+
+```sh
+gameslate drive attract <rom.z64> 3600 --every 300 \
+    --retroarch ~/Apps/emulators/RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage \
+    --core ~/Apps/emulators/stable-cores/mupen64plus_next_libretro.so
+#   [--options <core-options.cfg>] [--port <n>] [--pak none|memory|rumble]
+#   [--press <frame>:<button>,…] [--steps … | --steps-file …]
+```
+
+For a game BizHawk can't boot: Pokémon Puzzle League (US) waits on its boot HVQM video, which
+BizHawk 2.9.1 never plays, so two 30000-frame runs stayed black, while RetroArch got through.
+`--retroarch` makes the same `.bk2` a BizHawk run would (`attractMovie`) and replays it as
+`drive tas --retroarch` does (above): one RetroArch per stretch, snapshots in
+`~/.cache/gameslate/snapshots/<rom sha1>/<movie>-<core and options>/<frame>/`, the same folder
+`drive tas --retroarch` uses for that `.bk2`, and a rerun starts from the nearest snapshot by
+itself. Each `--every` frame is a stretch of its own, resumed from the last (parallel-n64 can't
+resume, so each of its stretches plays from power-on: use mupen64plus-next). RetroArch's
+input-less first frame (above) moves nothing: the movie is idle there.
+
+It takes `--every`, `--pak` (as the core's `<core>-pak1` option, refused when `--options` sets
+another), `--press` and boot recipes. It refuses, saying why, what only the BizHawk run does:
+`--watch` (snapshots at set frames only), `--resume` (a rerun resumes by itself), `--collect`,
+`--bizhawk`, `--video` and `--cpu` (the core's own options, `n64-cores.ts`, or `--options`), and
+`--save`/`--save-order` (a save isn't written into RetroArch's `.srm` yet). `--core`, `--options`
+and `--port` without `--retroarch` are refused too.
 
 ### Starting from a save, with a boot recipe
 

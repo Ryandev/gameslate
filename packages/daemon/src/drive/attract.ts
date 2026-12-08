@@ -11,6 +11,7 @@ import {
     type Press,
 } from './boot-steps.js';
 import { LOG_KEY, bk2Header, inputLine, storedZip } from './m64-bk2.js';
+import type { N64Core } from './n64-cores.js';
 import { saveOrder, saveToSaveRam, type SaveKind } from './n64-saveram.js';
 
 /*
@@ -222,7 +223,7 @@ export function savePak(kind: SaveKind, flag: string | undefined): PakType {
     return attractPak(flag);
 }
 
-/** The flags `drive attract` takes: its own, and the BizHawk run's (`tasInBizhawk`). */
+/** The flags `drive attract` takes: its own, the BizHawk run's (`tasInBizhawk`) and RetroArch's (`tasInRetroArch`). */
 const ATTRACT_FLAGS = new Set([
     'every',
     'watch',
@@ -237,9 +238,78 @@ const ATTRACT_FLAGS = new Set([
     'save-order',
     'steps',
     'steps-file',
+    'retroarch',
+    'core',
+    'options',
+    'port',
 ]);
 
-/** The movie and snapshot frames `drive attract <rom> <length>` asks for, from its flags. */
+/* the RetroArch run's own flags, beside --retroarch */
+const RETROARCH_FLAGS = ['core', 'options', 'port'];
+
+/* the BizHawk run's flags, and why a RetroArch run can't take each */
+const BIZHAWK_ONLY: Readonly<Record<string, string>> = {
+    watch: 'the RetroArch replay snapshots only at set frames: use --every',
+    bizhawk: 'it picks the BizHawk to run',
+    resume: 'a RetroArch run starts from its nearest snapshot by itself: run it again with the same flags',
+    collect: 'a RetroArch run is watched to its end, so there is no run to collect',
+    video: 'the RetroArch run draws with angrylion (n64-cores.ts), so the screen is in RDRAM',
+    cpu: "the core's CPU is one of its options: give it in --options",
+    save: "a save isn't written into RetroArch's .srm yet: run it in BizHawk",
+    'save-order': "a save isn't written into RetroArch's .srm yet: run it in BizHawk",
+};
+
+/** Where an attract run plays: BizHawk, or the RetroArch at `retroarch` with the core library `core`. */
+export type AttractEmulator =
+    { emulator: 'bizhawk' } | { emulator: 'retroarch'; retroarch: string; core: string };
+
+/**
+ * BizHawk unless `--retroarch <exe>` (with `--core`), for a game BizHawk can't boot (Pokémon
+ * Puzzle League waits on a video BizHawk 2.9.1 never plays). Each emulator's own flags are
+ * refused on the other's run, saying why.
+ */
+export function attractEmulator(flags: ReadonlyMap<string, string>): AttractEmulator {
+    const retroarch = flags.get('retroarch');
+    if (retroarch === undefined) {
+        for (const name of RETROARCH_FLAGS)
+            if (flags.has(name)) throw new Error(`--${name} needs --retroarch <exe>`);
+        return { emulator: 'bizhawk' };
+    }
+    for (const [name, why] of Object.entries(BIZHAWK_ONLY))
+        if (flags.has(name)) throw new Error(`--${name} isn't for a --retroarch run: ${why}`);
+    const core = flags.get('core');
+    if (core === undefined)
+        throw new Error(
+            '--retroarch needs --core <…_libretro.so> (mupen64plus_next or parallel_n64)',
+        );
+    return { emulator: 'retroarch', retroarch, core };
+}
+
+/**
+ * The core options a RetroArch attract run sets beside `--options`'s: `--pak` as the core's
+ * player 1 pak (`<core>-pak1`, none unless given, as in n64-cores.ts). Both cores name the paks
+ * as `--pak` does: none, memory, rumble.
+ */
+export function retroArchPakOptions(
+    core: N64Core,
+    flag: string | undefined,
+    overrides: Readonly<Record<string, string>>,
+): Record<string, string> {
+    attractPak(flag);
+    if (flag === undefined) return { ...overrides };
+    const key = Object.keys(core.options).find(k => k.endsWith('-pak1'));
+    if (key === undefined) throw new Error(`${core.name} has no player 1 pak option`);
+    const given = overrides[key];
+    if (given !== undefined && given !== flag)
+        throw new Error(`--pak ${flag} and --options' ${key} = "${given}" disagree`);
+    return { ...overrides, [key]: flag };
+}
+
+/**
+ * The movie, snapshot frames and emulator `drive attract <rom> <length>` asks for, from its
+ * flags. A RetroArch run replays the same movie a BizHawk one would, so `drive tas --retroarch`
+ * with that `.bk2` files into the same snapshots.
+ */
 export function attractMovie(run: {
     length: string;
     rom: Buffer;
@@ -249,11 +319,12 @@ export function attractMovie(run: {
     after: number | undefined;
     /** reads `--save` and `--steps-file` */
     read: (file: string) => Buffer;
-}): { movieFile: Buffer; targets: number[]; presses: Press[] } {
+}): { movieFile: Buffer; targets: number[]; presses: Press[]; emulator: AttractEmulator } {
     const { flags } = run;
     for (const name of flags.keys())
         if (!ATTRACT_FLAGS.has(name))
             throw new Error(`attract doesn't take --${name} (${[...ATTRACT_FLAGS].join(', ')})`);
+    const emulator = attractEmulator(flags);
     const frames = attractLength(run.length);
     const targets = everyFrames(frames, flags.get('every'), run.after);
     const watches = (flags.get('watch') ?? '')
@@ -275,7 +346,7 @@ export function attractMovie(run: {
         presses,
         saveRam: save?.saveRam,
     });
-    return { movieFile, targets, presses };
+    return { movieFile, targets, presses, emulator };
 }
 
 /* `--press`, or a boot recipe: one way of pressing a run takes */

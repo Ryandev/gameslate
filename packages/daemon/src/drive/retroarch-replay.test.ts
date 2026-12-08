@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { N64Button } from './bk2.js';
 import { N64_CORES, type N64Core } from './n64-cores.js';
 import { encodeReplay, type InputEvent, padEvents } from './retroarch-replay.js';
+import { idleMovie } from './attract.js';
+import { readBk2 } from './bk2.js';
+import { planTasRun, replayOf } from './tas-run.js';
 
 function core(id: string): N64Core {
     const found = N64_CORES[id];
@@ -166,5 +169,51 @@ describe('RetroArch replays for mupen64plus-next', () => {
         expect([...replay.subarray(68)]).toEqual([
             0, 0, 0, 0, 0, 0, 0, 0x66, 0, 0, 0, 0, 0, 0, 0, 0x66,
         ]);
+    });
+
+    /* `drive attract --retroarch`: its movie, as tas-run hands it to RetroArch */
+    describe('an attract run', () => {
+        const rom = Buffer.alloc(0x1000);
+        rom.writeUInt32BE(0x80371240, 0);
+        const attract = (presses: Array<{ frame: number; button: 'A' | 'Start' }>) =>
+            readBk2(
+                idleMovie({
+                    frames: 1000,
+                    rom,
+                    romSha1: 'ab'.repeat(20),
+                    bizhawkVersion: '2.9.1',
+                    presses,
+                }),
+            ).frames;
+
+        it('plays from power-on with no input on any frame', () => {
+            const { replay, length, clamped } = replayOf(
+                attract([]),
+                planTasRun(attract([]), 0, 600),
+                mupen,
+                null,
+            );
+            expect(replay.readUInt32LE(4)).toBe(1);
+            expect([length, clamped]).toEqual([600, 0]);
+            expect(playBack(replay)).toEqual(new Array(600).fill([]));
+        });
+
+        it('holds a press on its four frames, and resumed past it sends nothing', () => {
+            const frames = attract([{ frame: 300, button: 'Start' }]);
+            const played = playBack(
+                replayOf(frames, planTasRun(frames, 0, 600), mupen, null).replay,
+            );
+            const pressed = played.flatMap((events, f) => (events.length > 0 ? [f] : []));
+            expect(pressed).toEqual([300, 301, 302, 303]);
+            expect(played[300]).toEqual(padEvents(pad(0, 0, 'Start'), mupen).events);
+            const resumed = replayOf(
+                frames,
+                planTasRun(frames, 600, 900),
+                mupen,
+                Buffer.from('state'),
+            );
+            /* the snapshot's frame is stood in for by RetroArch's input-less one */
+            expect(playBack(resumed.replay)).toEqual(new Array(299).fill([]));
+        });
     });
 });

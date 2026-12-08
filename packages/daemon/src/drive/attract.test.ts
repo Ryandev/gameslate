@@ -11,7 +11,9 @@ import {
     attractPresses,
     everyFrames,
     idleMovie,
+    retroArchPakOptions,
 } from './attract.js';
+import { N64_CORES, type N64Core } from './n64-cores.js';
 import { runDrive } from './drive.js';
 import { SAVERAM_BYTES } from './n64-saveram.js';
 import { STICK_PUSH } from './boot-steps.js';
@@ -25,6 +27,14 @@ function fakeRom(name: string): Buffer {
 }
 
 const SHA1 = 'ab'.repeat(20);
+
+function core(id: string): N64Core {
+    const found = N64_CORES[id];
+    if (!found) throw new Error(id);
+    return found;
+}
+const mupen = core('mupen64plus_next');
+const parallel = core('parallel_n64');
 
 describe('drive attract', () => {
     it('makes a movie of that many neutral frames, for the ROM, that the tas reader takes', () => {
@@ -476,6 +486,79 @@ describe('drive attract', () => {
                 { 'game.sra': Buffer.alloc(0x8000) },
             ),
         ).toThrow(/--save-order cart .* or swapped/);
+    });
+
+    const RA: Array<[string, string]> = [
+        ['retroarch', '/home/user/RetroArch.AppImage'],
+        ['core', '/home/user/cores/mupen64plus_next_libretro.so'],
+        ['every', '100'],
+    ];
+
+    it('runs in BizHawk unless --retroarch, and in RetroArch with its core when given', () => {
+        expect(run([['every', '100']]).emulator).toEqual({ emulator: 'bizhawk' });
+        expect(run(RA).emulator).toEqual({
+            emulator: 'retroarch',
+            retroarch: '/home/user/RetroArch.AppImage',
+            core: '/home/user/cores/mupen64plus_next_libretro.so',
+        });
+    });
+
+    /* the same movie either way, so `drive tas --retroarch` with it files beside the attract run */
+    it('makes the movie a BizHawk run would, presses and all, for a RetroArch run', () => {
+        const press: Array<[string, string]> = [['press', '10:A']];
+        const bizhawk = run([['every', '100'], ...press]).movieFile;
+        expect(run([...RA, ...press]).movieFile.equals(bizhawk)).toBe(true);
+        expect(run([...RA, ['steps', 'wait 1s, Start']]).presses).toEqual([
+            { frame: 60, button: 'Start' },
+        ]);
+    });
+
+    it.each(['watch', 'bizhawk', 'resume', 'collect', 'video', 'cpu', 'save', 'save-order'])(
+        'refuses --%s on a RetroArch run, saying why',
+        name => {
+            expect(() => run([...RA, [name, '1']])).toThrow(
+                new RegExp(`--${name} isn't for a --retroarch run: .+`),
+            );
+        },
+    );
+
+    it.each(['core', 'options', 'port'])('refuses --%s without --retroarch', name => {
+        expect(() =>
+            run([
+                ['every', '100'],
+                [name, '1'],
+            ]),
+        ).toThrow(new RegExp(`--${name} needs --retroarch`));
+    });
+
+    it('refuses --retroarch without --core', () => {
+        expect(() =>
+            run([
+                ['every', '100'],
+                ['retroarch', '/home/user/RetroArch.AppImage'],
+            ]),
+        ).toThrow(/needs --core/);
+    });
+
+    it("gives a RetroArch run's --pak to the core's player 1 pak option", () => {
+        expect(retroArchPakOptions(mupen, undefined, {})).toEqual({});
+        expect(retroArchPakOptions(mupen, 'memory', { x: '1' })).toEqual({
+            x: '1',
+            'mupen64plus-pak1': 'memory',
+        });
+        expect(retroArchPakOptions(parallel, 'rumble', {})).toEqual({
+            'parallel-n64-pak1': 'rumble',
+        });
+        expect(retroArchPakOptions(mupen, 'none', { 'mupen64plus-pak1': 'none' })).toEqual({
+            'mupen64plus-pak1': 'none',
+        });
+    });
+
+    it("refuses a RetroArch --pak that isn't a pak, or that --options contradicts", () => {
+        expect(() => retroArchPakOptions(mupen, 'transfer', {})).toThrow(/none, memory or rumble/);
+        expect(() =>
+            retroArchPakOptions(mupen, 'memory', { 'mupen64plus-pak1': 'rumble' }),
+        ).toThrow(/disagree/);
     });
 
     it('reaches attract from the command line: it reads the ROM it was given', async () => {

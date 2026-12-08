@@ -409,25 +409,36 @@ export async function runTasTo(opts: TasRunOptions, to: number): Promise<string>
     return playTo(opts, nearestSnapshot(opts.snapshotDir, opts.frames, to), to);
 }
 
-async function playTo(opts: TasRunOptions, from: number, to: number): Promise<string> {
-    const play = planTasRun(opts.frames, from, to);
-    const core = n64CoreOf(opts.core);
-    const start = play.resume ? readSnapshot(opts.snapshotDir, from) : null;
+/** A play's frames as RetroArch's replay for `core`: the bytes, their frames, and how many had the stick clamped. */
+export function replayOf(
+    frames: readonly MovieFrame[],
+    play: TasPlay,
+    core: N64Core,
+    startState: Buffer | null,
+): { replay: Buffer; length: number; clamped: number } {
     let clamped = 0;
-    const events = replayFrames(opts.frames, play).map(f => {
+    const events = replayFrames(frames, play).map(f => {
         const e = padEvents(f.pad, core);
         if (e.clamped) clamped++;
         return e.events;
     });
-    opts.log(`play ${play.from}..${play.to - 1}${play.resume ? '' : ' from power-on'}`);
-    const run = RetroArchRun.launch(
-        opts,
-        encodeReplay(events, start ? coreStateOf(start.state) : null),
-        start?.save ?? null,
-        start === null,
+    return { replay: encodeReplay(events, startState), length: events.length, clamped };
+}
+
+async function playTo(opts: TasRunOptions, from: number, to: number): Promise<string> {
+    const play = planTasRun(opts.frames, from, to);
+    const core = n64CoreOf(opts.core);
+    const start = play.resume ? readSnapshot(opts.snapshotDir, from) : null;
+    const { replay, length, clamped } = replayOf(
+        opts.frames,
+        play,
+        core,
+        start ? coreStateOf(start.state) : null,
     );
+    opts.log(`play ${play.from}..${play.to - 1}${play.resume ? '' : ' from power-on'}`);
+    const run = RetroArchRun.launch(opts, replay, start?.save ?? null, start === null);
     try {
-        await run.replayEnded(events.length);
+        await run.replayEnded(length);
         const end = await run.capture();
         if (clamped > 0)
             opts.log(

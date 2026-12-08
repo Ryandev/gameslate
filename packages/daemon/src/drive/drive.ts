@@ -12,7 +12,7 @@ import {
 } from '@gameslate/sources';
 import { encodePng } from '../assets/png.js';
 import { readBk2 } from './bk2.js';
-import { attractMovie } from './attract.js';
+import { attractMovie, retroArchPakOptions } from './attract.js';
 import { movieForBizhawk } from './bk2-settings.js';
 import { convertM64 } from './m64-run.js';
 import { runCodes } from './codes-run.js';
@@ -20,10 +20,11 @@ import { runFind } from './find-run.js';
 import { bizhawkVersionFlag, bizhawkVersionFor, movieOrigin, parseWatch } from './bizhawk.js';
 import { type BizhawkHost, runBizhawkTas, windowsBizhawkHost } from './bizhawk-run.js';
 import { collectBizhawkRun } from './bizhawk-collect.js';
-import { COMMAND_PORT, retroArchCommand } from './retroarch-command.js';
+import { portOf, retroArchCommand } from './retroarch-command.js';
 import { padInput, pressPad } from './retroarch-pad.js';
-import { n64CoreOf, parseCoreOptions } from './n64-cores.js';
-import { bizhawkSnapshotRoot, coreOptionsFor, runTasTo, sha1, snapshotRoot } from './tas-run.js';
+import { n64CoreOf } from './n64-cores.js';
+import { bizhawkSnapshotRoot, sha1 } from './tas-run.js';
+import { readCoreOverrides, refuseForRetroArch, tasInRetroArch } from './retroarch-tas.js';
 import { X11Keyboard } from './x11-input.js';
 
 /*
@@ -57,6 +58,8 @@ const USAGE = [
     '         boot prompt; or a boot recipe followed blind: [--steps "wait 10s, Start, wait 1s, A"] or',
     '         [--steps-file <game>-load-save.steps]; [--save <.eep|.mpk|.sra|.fla|.SaveRAM>] start from that',
     '         save ([--save-order cart|swapped] for a .sra or .fla). Takes --resume, --collect, --video and --cpu as tas does',
+    '         --retroarch <exe> --core <.so> [--options <cfg>] [--port <n>]: in RetroArch instead, as tas does, for a',
+    "         game BizHawk can't boot; takes --every, --pak, --press and recipes, refuses BizHawk's flags and --save",
     '       gameslate drive m64 <movie.m64> <rom> --out <movie.bk2> [--bizhawk <version>] [--inexact allow]   a mupen64 movie as a .bk2 (one BizHawk pass)',
     '       gameslate drive ra [--port <n>] <COMMAND …>     a RetroArch network command, and its answer',
     '       gameslate drive find <snapshot dir> --values 10,19,30 | --changes changed,same',
@@ -170,13 +173,6 @@ export function splitFlags(args: readonly string[]): {
     return { flags, rest };
 }
 
-function portOf(flags: ReadonlyMap<string, string>): number {
-    const port = Number(flags.get('port') ?? COMMAND_PORT);
-    if (!Number.isInteger(port) || port <= 0)
-        throw new Error(`--port ${flags.get('port')} isn't a port`);
-    return port;
-}
-
 /* a 100% N64 run is ~80k frames; BizHawk replays it unthrottled in well under this */
 const BIZHAWK_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 
@@ -256,7 +252,7 @@ export async function tasInBizhawk(
     return 0;
 }
 
-/** `attract <rom> <frames>`: an idle movie for the ROM, replayed in BizHawk with its snapshots. */
+/** `attract <rom> <frames>`: an idle movie for the ROM, replayed in BizHawk or RetroArch with its snapshots. */
 async function attract(args: readonly string[]): Promise<number> {
     const { flags, rest } = splitFlags(args);
     const [rom, length] = rest;
@@ -264,7 +260,7 @@ async function attract(args: readonly string[]): Promise<number> {
     const romFile = fs.readFileSync(rom);
     const romSha1 = sha1(romFile);
     const after = resumeFrame(flags.get('resume'));
-    const { movieFile, targets, presses } = attractMovie({
+    const { movieFile, targets, presses, emulator } = attractMovie({
         length,
         rom: romFile,
         romSha1,
@@ -274,6 +270,25 @@ async function attract(args: readonly string[]): Promise<number> {
     });
     /* the frames a recipe pressed on, to line up with the snapshots when adjusting it */
     for (const p of presses) process.stderr.write(`press ${p.button} at frame ${p.frame}\n`);
+    const log = (line: string) => process.stderr.write(`${line}\n`);
+    if (emulator.emulator === 'retroarch') {
+        return tasInRetroArch({
+            retroarch: emulator.retroarch,
+            core: emulator.core,
+            movieFile,
+            frames: readBk2(movieFile).frames,
+            rom,
+            romSha1,
+            targets,
+            overrides: retroArchPakOptions(
+                n64CoreOf(emulator.core),
+                flags.get('pak'),
+                readCoreOverrides(flags),
+            ),
+            port: portOf(flags),
+            log,
+        });
+    }
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-attract-'));
     try {
         const moviePath = path.join(dir, 'attract.bk2');
@@ -286,24 +301,11 @@ async function attract(args: readonly string[]): Promise<number> {
             romSha1,
             targets,
             flags,
-            log: line => process.stderr.write(`${line}\n`),
+            log,
         });
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }
-}
-
-/** the RetroArch replay drives player 1 only and can't cycle the power: dropping either desyncs */
-function refuseForRetroArch(movie: { otherPlayerFrames: number; powerFrames: number }): void {
-    if (movie.otherPlayerFrames > 0) {
-        throw new Error(
-            `the movie uses other controllers on ${movie.otherPlayerFrames} frames; the RetroArch replay drives only player 1: use --emulator bizhawk`,
-        );
-    }
-    if (movie.powerFrames > 0)
-        throw new Error(
-            `the movie cycles the power on ${movie.powerFrames} frames; the RetroArch replay can't: use --emulator bizhawk`,
-        );
 }
 
 /** The emulator `drive tas` replays on: RetroArch unless named. */
@@ -353,23 +355,18 @@ async function tas(args: readonly string[]): Promise<number> {
     const core = flags.get('core');
     if (!retroarch || !core) return usage();
     refuseForRetroArch(movie);
-    const optionsFile = flags.get('options');
-    const overrides = optionsFile ? parseCoreOptions(fs.readFileSync(optionsFile, 'utf8')) : {};
-    const coreOptions = coreOptionsFor(n64CoreOf(core), overrides);
-    const opts = {
+    return tasInRetroArch({
         retroarch,
         core,
-        coreOptions,
-        rom,
+        movieFile,
         frames: movie.frames,
-        snapshotDir: snapshotRoot(romSha1, sha1(movieFile), core, coreOptions),
+        rom,
+        romSha1,
+        targets,
+        overrides: readCoreOverrides(flags),
         port: portOf(flags),
         log,
-    };
-    for (const frame of targets.sort((a, b) => a - b)) {
-        process.stdout.write(`${frame}\t${await runTasTo(opts, frame)}\n`);
-    }
-    return 0;
+    });
 }
 
 async function ra(args: readonly string[]): Promise<number> {
