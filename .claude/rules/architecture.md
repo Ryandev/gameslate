@@ -43,4 +43,6 @@ releases pinned in `plugins.lock.json` into `dist/plugins/<id>/`, plus any built
   driven by a catalogue type in the sdk.
 - Data for one game (songs, masks, schedules, item names) → its plugin repo's catalogue.
 - A new way of reading state (console, mod socket, save file) → `packages/sources/`.
+- A new daemon HTTP route → an entry in its module's `Route[]` (`packages/daemon/src/routes.ts`),
+  listed in `routesFor` (`http-routes.ts`); never a branch in the request handler.
 - A one-off script → `tools/` (TypeScript or `.mjs`; no new Python).

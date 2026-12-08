@@ -1,11 +1,12 @@
 import fs from 'node:fs';
-import http from 'node:http';
+import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PluginPreviewSchema } from '@gameslate/sdk';
 import { readPluginManifest } from '@gameslate/sdk/host';
 import { fakeFetch, makeRelease, serve, type FakeRoute } from '../testing/plugin-release.js';
+import { routeServer } from '../testing/route-server.js';
 import { InstallRoutes, NOT_PAIRED } from './install-routes.js';
 import { PluginInstaller } from './installer.js';
 
@@ -46,9 +47,7 @@ async function start() {
     const clock = { now: 0 };
     const handler = new InstallRoutes(installer, () => clock.now);
     const auth = { ok: true };
-    server = http.createServer((req, res) => {
-        if (!handler.handle(req, res, req.url ?? '/', () => auth.ok)) res.writeHead(404).end();
-    });
+    server = routeServer(handler.routes(() => auth.ok));
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));
     const address = server.address();
     const port = typeof address === 'object' && address ? address.port : 0;

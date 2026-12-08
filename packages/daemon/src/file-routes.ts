@@ -1,0 +1,150 @@
+import fs from 'node:fs';
+import type http from 'node:http';
+import path from 'node:path';
+import type { Route } from './routes.js';
+import {
+    ifNoneMatchHas,
+    mimeTypeFor,
+    sendFile,
+    statOrNull,
+    variesByEncoding,
+} from './static-files.js';
+
+/* Files the daemon serves: the web app, each game's registry data, and the player's local assets.
+ * Every path is resolved under its root by `safeStaticFile`, which refuses one that leaves it. */
+
+const STRICT_CSP = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
+    "img-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com",
+    "media-src 'self' data: blob:",
+    "connect-src 'self' ws: wss: http://*.local:* https://api.anthropic.com https://generativelanguage.googleapis.com https://openrouter.ai https://cdn.jsdelivr.net https://raw.githubusercontent.com",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+].join('; ');
+
+/** A registry file (`games/<gameId>/…`) from the plugin that carries that game, or null. Rooted
+ * at that plugin's `registry/`, so a path can't reach another plugin's files. */
+export function registryFile(registry: ReadonlyMap<string, string>, rel: string): string | null {
+    const gameId = /^games\/([^/?]+)\//.exec(rel)?.[1];
+    const root = gameId === undefined ? undefined : registry.get(gameId);
+    if (gameId === undefined || root === undefined) return null;
+    return safeStaticFile(root, rel);
+}
+
+function safeStaticFile(rootDir: string, urlPath: string): string | null {
+    let decoded: string;
+    try {
+        decoded = decodeURIComponent(urlPath.split('?')[0] ?? '');
+    } catch {
+        return null; // malformed percent-encoding (e.g. `%E0`) must 404, not throw out of the handler
+    }
+    const cleanRel = decoded.replace(/^\/+/, '');
+    const resolvedRoot = path.resolve(rootDir);
+    const candidate = path.resolve(resolvedRoot, cleanRel || 'index.html');
+    if (candidate !== resolvedRoot && !candidate.startsWith(resolvedRoot + path.sep)) {
+        return null;
+    }
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return candidate;
+    }
+    return null;
+}
+
+/** /local-assets/ (when the daemon has a folder for them) and /registry/, any method. */
+export function fileRoutes(
+    localAssetsDir: string | undefined,
+    registry: ReadonlyMap<string, string>,
+): Route[] {
+    const localAssets: Route[] = localAssetsDir
+        ? [
+              {
+                  path: '/local-assets/',
+                  prefix: true,
+                  handle: (req, res, rel) => serveLocalAsset(req, res, localAssetsDir, rel),
+              },
+          ]
+        : [];
+    return [
+        ...localAssets,
+        {
+            /* each game's map data, from the plugin that carries it (H11) */
+            path: '/registry/',
+            prefix: true,
+            handle: (req, res, rel) =>
+                serveFile(req, res, registryFile(registry, rel), { 'Cache-Control': 'no-cache' }),
+        },
+    ];
+}
+
+/** A file under a served root, or 404 when it isn't one (safeStaticFile refuses traversal). */
+function serveFile(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    file: string | null,
+    headers: Record<string, string>,
+): void {
+    if (!file) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not Found');
+        return;
+    }
+    sendFile(req, res, file, headers);
+}
+
+/* Maps, icons and renders extracted from the player's own files (never committed). Re-extraction
+ * overwrites them under the same URL, so devices always revalidate (a cheap 304 via ETag). */
+function serveLocalAsset(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    root: string,
+    rel: string,
+): void {
+    const file = safeStaticFile(root, rel);
+    if (!file) {
+        serveFile(req, res, null, {});
+        return;
+    }
+    const st = statOrNull(file);
+    if (!st) {
+        serveFile(req, res, null, {});
+        return;
+    }
+    const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+    if (ifNoneMatchHas(req.headers['if-none-match'], etag)) {
+        res.writeHead(304, {
+            'Content-Type': mimeTypeFor(file),
+            'Cache-Control': 'no-cache',
+            ETag: etag,
+            ...(variesByEncoding(file, st.size) ? { Vary: 'Accept-Encoding' } : {}),
+        });
+        res.end();
+        return;
+    }
+    serveFile(req, res, file, { 'Cache-Control': 'no-cache', ETag: etag });
+}
+
+/** What no route takes. The hash-routed SPA serves index.html only at `/`; unknown paths 404.
+ * Built assets are content-hashed, so they cache forever; the HTML never does and carries the
+ * CSP. */
+export function serveWebApp(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    webDistDir: string,
+    pathname: string,
+): void {
+    const isIndex = pathname === '/' || pathname === '/index.html';
+    const file = safeStaticFile(webDistDir, isIndex ? 'index.html' : pathname);
+    const isHtml = file !== null && path.extname(file).toLowerCase() === '.html';
+    serveFile(
+        req,
+        res,
+        file,
+        isHtml
+            ? { 'Cache-Control': 'no-cache', 'Content-Security-Policy': STRICT_CSP }
+            : { 'Cache-Control': 'public, max-age=31536000, immutable' },
+    );
+}

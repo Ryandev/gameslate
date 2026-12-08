@@ -21,6 +21,7 @@ import { NOT_PAIRED, type InstallRoutes } from './install/install-routes.js';
 import type { PluginInstaller } from './install/installer.js';
 import type { GameAssets, LoadedPlugins } from './plugin-loader.js';
 import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './plugin-settings.js';
+import type { Route } from './routes.js';
 
 /*
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
@@ -141,6 +142,11 @@ interface ActiveJob {
 function localManifestText(outDir: string): string | null {
     const file = path.join(outDir, MANIFEST);
     return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+}
+
+function replyNoStore(res: http.ServerResponse, status: number, body: unknown): void {
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(body));
 }
 
 export class PluginControl {
@@ -299,37 +305,9 @@ export class PluginControl {
         this.job.running?.cancel();
     }
 
-    /** Handles the plugin and job routes; false when the path isn't one of them. */
-    handle(
-        req: http.IncomingMessage,
-        res: http.ServerResponse,
-        pathname: string,
-        authorized: () => boolean,
-    ): boolean {
-        const reply = (status: number, body: unknown) => {
-            res.writeHead(status, {
-                'Content-Type': 'application/json',
-                'Cache-Control': 'no-store',
-            });
-            res.end(JSON.stringify(body));
-        };
-        if (pathname === '/api/plugins' && req.method === 'GET') {
-            reply(200, {
-                plugins: this.list(),
-                job: this.currentJob(),
-                hidden: this.loaded.hidden.map(({ manifest: m }) => ({
-                    id: m.id,
-                    name: m.name,
-                    version: m.version,
-                })),
-                refused: this.loaded.refused,
-                installError: this.opts.install?.installer.damaged ?? null,
-                /* told up front, so an unpaired screen doesn't learn it from a failed tap */
-                paired: authorized(),
-            } satisfies PluginsResponse);
-            return true;
-        }
-        if (this.opts.install?.routes.handle(req, res, pathname, authorized)) return true;
+    /** The cog's plugin and job routes, and those for plugins added by URL when the cog can add
+     * them. `authorized`: may this request change the PC (the pairing token)? */
+    routes(authorized: (req: http.IncomingMessage) => boolean): Route[] {
         const posts: Record<string, (body: unknown) => string | null> = {
             '/api/plugins/feature': body => {
                 const r = FeatureRequestSchema.parse(body);
@@ -344,25 +322,60 @@ export class PluginControl {
                 return null;
             },
         };
-        const post = posts[pathname];
-        if (!post || req.method !== 'POST') return false;
-        if (!authorized()) {
-            reply(403, { error: NOT_PAIRED });
-            return true;
+        return [
+            {
+                method: 'GET',
+                path: '/api/plugins',
+                handle: (req, res) => replyNoStore(res, 200, this.listing(authorized(req))),
+            },
+            ...(this.opts.install?.routes.routes(authorized) ?? []),
+            ...Object.entries(posts).map(([pathname, post]): Route => ({
+                method: 'POST',
+                path: pathname,
+                handle: (req, res) => this.answerPost(req, res, post, authorized(req)),
+            })),
+        ];
+    }
+
+    private listing(paired: boolean): PluginsResponse {
+        return {
+            plugins: this.list(),
+            job: this.currentJob(),
+            hidden: this.loaded.hidden.map(({ manifest: m }) => ({
+                id: m.id,
+                name: m.name,
+                version: m.version,
+            })),
+            refused: this.loaded.refused,
+            installError: this.opts.install?.installer.damaged ?? null,
+            /* told up front, so an unpaired screen doesn't learn it from a failed tap */
+            paired,
+        };
+    }
+
+    private answerPost(
+        req: http.IncomingMessage,
+        res: http.ServerResponse,
+        post: (body: unknown) => string | null,
+        authorized: boolean,
+    ): void {
+        if (!authorized) {
+            replyNoStore(res, 403, { error: NOT_PAIRED });
+            return;
         }
         void readRequestBody(req, MAX_BODY_CHARS).then(body => {
-            if (body.kind === 'too-large') return reply(413, { error: 'too large' });
+            if (body.kind === 'too-large') return replyNoStore(res, 413, { error: 'too large' });
             try {
                 const problem = post(body.text ? JSON.parse(body.text) : {});
-                reply(
+                replyNoStore(
+                    res,
                     problem ? 409 : 200,
                     problem ? { error: problem } : { job: this.currentJob() },
                 );
             } catch (e) {
-                reply(400, { error: e instanceof Error ? e.message : String(e) });
+                replyNoStore(res, 400, { error: e instanceof Error ? e.message : String(e) });
             }
         });
-        return true;
     }
 
     private onEvent(status: JobStatus, e: JobEvent): void {

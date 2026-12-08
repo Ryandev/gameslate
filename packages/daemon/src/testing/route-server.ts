@@ -1,0 +1,12 @@
+import http from 'node:http';
+import { findRoute, type Route } from '../routes.js';
+
+/** A server answering by `routes` alone (404 for anything else): one module's routes, tested
+ * without the daemon around them. */
+export function routeServer(routes: readonly Route[]): http.Server {
+    return http.createServer((req, res) => {
+        const found = findRoute(routes, req.method, (req.url ?? '/').split('?')[0] ?? '/');
+        if (found) found.route.handle(req, res, found.rest);
+        else res.writeHead(404).end();
+    });
+}

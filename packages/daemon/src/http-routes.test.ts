@@ -239,6 +239,11 @@ describe('/registry', () => {
 });
 
 describe('/healthz', () => {
+    /* matched on the path like every route; it was the raw URL until the route table (2026-12-08) */
+    it('answers with a query too', async () => {
+        expect((await request('/healthz?probe=1')).status).toBe(200);
+    });
+
     it('reports the game, the sequence and the server LLM, to any method', async () => {
         for (const method of ['GET', 'POST']) {
             const res = await request('/healthz', { method });

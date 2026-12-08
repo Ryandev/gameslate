@@ -45,7 +45,7 @@ export type { DaemonConfigFile } from './boundaries.js';
 export type { DaemonLlmConfigFile } from './llm-proxy.js';
 export type { TokenScope } from './access.js';
 export { loadOrCreateDaemonConfig } from './daemon-config.js';
-export { registryFile } from './http-routes.js';
+export { registryFile } from './file-routes.js';
 export { changesSharedState } from './ws-session.js';
 
 export interface DaemonOptions {

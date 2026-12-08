@@ -2,6 +2,7 @@ import type http from 'node:http';
 import { z } from 'zod';
 import { PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
 import { readRequestBody } from '../boundaries.js';
+import type { Route } from '../routes.js';
 import type { PluginInstaller } from './installer.js';
 
 /*
@@ -26,9 +27,9 @@ const CHECK_THROTTLE_MS = 60_000;
 const Url = z.string().min(1).max(2000);
 const Id = z.object({ pluginId: PluginIdSchema });
 
-type Route = (installer: PluginInstaller, body: unknown) => Promise<unknown>;
+type Action = (installer: PluginInstaller, body: unknown) => Promise<unknown>;
 
-const ROUTES: Record<string, Route> = {
+const ACTIONS: Record<string, Action> = {
     '/api/plugins/preview': async (i, body) => ({
         preview: await i.preview(z.object({ url: Url }).parse(body).url),
     }),
@@ -79,16 +80,25 @@ export class InstallRoutes {
         return { ok: true };
     }
 
-    /** Handles the routes above; false when the path isn't one of them. */
-    handle(
+    /** The routes above. `authorized`: may this request change the PC (the pairing token)? */
+    routes(authorized: (req: http.IncomingMessage) => boolean): Route[] {
+        const actions: Array<[string, Action]> = [
+            ...Object.entries(ACTIONS),
+            ['/api/plugins/check', () => this.checkSoon()],
+        ];
+        return actions.map(([pathname, action]) => ({
+            method: 'POST',
+            path: pathname,
+            handle: (req, res) => this.answer(req, res, action, authorized(req)),
+        }));
+    }
+
+    private answer(
         req: http.IncomingMessage,
         res: http.ServerResponse,
-        pathname: string,
-        authorized: () => boolean,
-    ): boolean {
-        const route: Route | undefined =
-            pathname === '/api/plugins/check' ? () => this.checkSoon() : ROUTES[pathname];
-        if (!route || req.method !== 'POST') return false;
+        action: Action,
+        authorized: boolean,
+    ): void {
         const reply = (status: number, body: unknown) => {
             res.writeHead(status, {
                 'Content-Type': 'application/json',
@@ -96,9 +106,9 @@ export class InstallRoutes {
             });
             res.end(JSON.stringify(body));
         };
-        if (!authorized()) {
+        if (!authorized) {
             reply(403, { error: NOT_PAIRED });
-            return true;
+            return;
         }
         void readRequestBody(req, MAX_BODY_CHARS)
             .then(async body => {
@@ -110,7 +120,7 @@ export class InstallRoutes {
                     return reply(400, { error: 'the body is not JSON' });
                 }
                 try {
-                    reply(200, await route(this.installer, parsed));
+                    reply(200, await action(this.installer, parsed));
                 } catch (e) {
                     reply(e instanceof z.ZodError ? 400 : 409, {
                         error: e instanceof Error ? e.message : String(e),
@@ -120,6 +130,5 @@ export class InstallRoutes {
             .catch((e: unknown) =>
                 reply(400, { error: e instanceof Error ? e.message : String(e) }),
             );
-        return true;
     }
 }

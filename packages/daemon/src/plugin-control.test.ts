@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -14,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assetJobFor, folderInputs, PluginControl, registryInputsFor } from './plugin-control.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginSettings } from './plugin-settings.js';
+import { routeServer } from './testing/route-server.js';
 
 let home = '';
 beforeEach(() => {
@@ -177,9 +177,7 @@ describe('PluginControl', () => {
     it('serves the list to anyone on the page, but changes only with authorisation', async () => {
         const c = control();
         let authorised = false;
-        const server = http.createServer((req, res) => {
-            if (!c.handle(req, res, req.url ?? '/', () => authorised)) res.writeHead(404).end();
-        });
+        const server = routeServer(c.routes(() => authorised));
         await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
         const port = (server.address() as { port: number }).port;
         const url = (p: string) => `http://127.0.0.1:${port}${p}`;
@@ -234,9 +232,7 @@ describe('PluginControl after a reload', () => {
         });
         c.setLoaded({ ...next, sources: [], hidden: [{ manifest: hiddenManifest, dir: '/p' }] });
         expect(seen).toEqual([[]]);
-        const server = http.createServer((req, res) => {
-            if (!c.handle(req, res, req.url ?? '/', () => true)) res.writeHead(404).end();
-        });
+        const server = routeServer(c.routes(() => true));
         await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
         const port = (server.address() as { port: number }).port;
         try {
