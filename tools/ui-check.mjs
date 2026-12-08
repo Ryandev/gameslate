@@ -59,6 +59,13 @@ page.on('response', r => {
         errors.push(`${r.status()} ${r.url()}`);
 });
 
+/* Opened by IP, the app offers the .local name in a toast over the header's tabs; a player
+ * dismisses it, and so does the check (HostSwitchToast.tsx). */
+async function dismissHostSwitch() {
+    const close = page.locator('.host-switch-toast .host-switch-close');
+    if (await close.count()) await close.first().click();
+}
+
 // 1. Open all-panels view with pairing token
 await page.goto(`${baseUrl}/#token=${token}`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
@@ -73,6 +80,7 @@ await page.evaluate(() => {
 });
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
+await dismissHostSwitch();
 
 // 2. Capture live 3D rendered map + 3D Actor Tokens + WebGL2 Tilt (when local-assets exist) + Test Custom User Map Note
 const renderedMapLoaded = await page.evaluate(() => {
@@ -310,6 +318,7 @@ await page.evaluate(() => {
  * hash-only navigation in this tab would be overwritten: load the page afresh. */
 await page.goto('about:blank');
 await page.goto(`${baseUrl}/#panels=map`, { waitUntil: 'networkidle' });
+await dismissHostSwitch();
 
 let spotAiReply = '';
 const pin = page.locator('.map-landmark').first();
