@@ -466,7 +466,7 @@ Anything with a place to move through, a track or a board still gets one.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
   (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
-  and labels (below). The first collectible set's `localSource` file is also the map's pin
+  and labels (below). A notes file the catalogue names as `pinNotes: { file }` is the map's pin
   notes: its `locations` give each location's notes by pin id, `{ <pinId>: { name, needs? } }`
   (`name` is the spot card's whole title; `needs`, alternatives of requirements). So a pin the
   notes describe needs an id both builders can compute from the game's own data (SoH:

@@ -20,8 +20,9 @@ If either leg fails, **throw**.
 | Case | Expected? | Real value? | Do |
 |---|---|---|---|
 | A game without a Quick Reference | yes | the panel simply isn't offered | soft |
-| `check-notes.json` absent (not extracted yet) | yes | no notes; pins show their label | soft |
-| An old launch wrapper sends v1 `stats` | yes (during migration) | the alias maps the real values | soft |
+| A pack's `pinNotes` file absent (not extracted yet) | yes | no notes; pins show their label | soft |
+| A `pinNotes` file in the older shape, or invalid | no | none | banner: rebuild in the cog |
+| An older launch wrapper omits a counter or flag set the plugin lists in `wrapperMayOmit` | yes (until the game is relaunched) | the daemon's own read of it | soft |
 | A flag set isn't streamed yet, so status is unknown | yes | status `untracked`, **not** "missing" | soft, and say so in the UI |
 | Registry JSON fails the schema | no | none | **throw** |
 | Unknown build id for a memory read | no | offsets would be guesses | **throw / refuse to attach** |

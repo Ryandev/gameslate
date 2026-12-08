@@ -97,14 +97,14 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 - **0.4.0** (contract 4): the core no longer knows one game's state. `GameState.stats` is gone
   (numbers are `counters`, bits are `flagSets`; a `{ counter }` condition reads only
   `counters`), and so are the pin fields `chestFlag` and `gsFlag`: a pin is collected by its
-  `collectedBy` (or `requiresObjective`, or a pack pin rule). A source's
-  `wrapperMayOmitStats` is `wrapperMayOmit: { counters?, flagSets? }`. A pack's notes file
-  (its first collectible set's `localSource`) gives each location's notes by pin id,
-  `{ locations: { <locationId>: { <pinId>: { name, needs? } } } }`, and `name` is the whole
-  title. Extracted maps whose pins still carry `chestFlag` or `gsFlag` are reported as built
-  by an older plugin until the player rebuilds (`usesRetiredPinFields`); others read as they
-  are. **Rebuild against 0.4.0 and set `sdkApi` 4:** a 0.4 core refuses
-  contract-3 plugins, and a 0.3 core refuses contract-4 ones.
+  `collectedBy` (or `requiresObjective`, or a pack pin rule). A source's `wrapperMayOmitStats`
+  is `wrapperMayOmit: { counters?, flagSets? }`. A catalogue names its map pins' notes file as
+  `pinNotes: { file }`; it gives each location's notes by pin id, `{ locations: { <locationId>:
+  { <pinId>: { name, needs? } } } }`, and `name` is the whole title (one in the older shape, or
+  invalid, is shown to the player to rebuild). Extracted maps whose pins still carry `chestFlag`
+  or `gsFlag` are reported as built by an older plugin until the player rebuilds
+  (`usesRetiredPinFields`); others read as they are. **Rebuild against 0.4.0 and set `sdkApi`
+  4:** a 0.4 core refuses contract-3 plugins, and a 0.3 core refuses contract-4 ones.
   Also in 0.4.0 (prepared as 0.3.38, never published): a status strip may add `detailShort`, the
   shorthand of its spelled-out `detail`, shown where the strip is under 440 px wide (refused
   without `detail`; an older core drops it and shows `detail`). `readCounterView` says why a
