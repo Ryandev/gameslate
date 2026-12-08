@@ -1979,8 +1979,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   split by difficulty (bomb, poster and golem counts, where the crystal is), so say which
   difficulty a fact holds for, or leave the number out. Drop `obj_N` ids from hint text: the
   player never sees them. Then compare the hints with the walkthrough texts and reword any run
-  of six or more words they share; keep the texts in a scratch folder, never in the repo
-  (TS2, 2026-12-05). Not in a worktree either: name the sources in the commit message only.
+  of six or more words they share: `gameslate-plugin overlap private/<game>/sources <files>`
+  lists each run with its line and source, and exits 1 while any is left. Keep the texts in the
+  repo's git-ignored `private/` (or a scratch folder), never anywhere else in the repo or a
+  worktree (TS2, 2026-12-05; `private/` decided 2026-12-08): name the sources in the commit
+  message only.
   `plugin/tracked-documents.test.ts` fails on a tracked PDF, HTML, Word, RTF, EPUB or TXT file
   outside licences and `fixtures/` (data-licensing rule, 2026-12-05).
 - **Pins need fact-checking as much as hints.** Seventeen TS2 pin labels named places the level

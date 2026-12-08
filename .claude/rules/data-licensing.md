@@ -61,7 +61,8 @@ GameSlate is public, so data goes in three tiers:
   tracked-documents test fails on any tracked path under it (`git add -f` gets past an ignore).
   It lives in the main checkout only: a worktree reaches it by the main checkout's path.
 - Hint prose is in our own words. Before committing, compare it with its sources and reword any
-  run of 6 or more words they share.
+  run of 6 or more words they share: `gameslate-plugin overlap <sourcesDir> <file>...` lists
+  them and exits 1 while any is left.
 - Name the sources in the commit message only.
 
 Why: on 2026-12-05 an agent saved about 40 walkthroughs into a worktree of the core. None were

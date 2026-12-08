@@ -24,6 +24,9 @@ import { initPlugin } from '../build/init-plugin.mjs';
  *     sizes and constants from a clang probe against its headers (src/host/addresses.ts).
  * gameslate-plugin names <map or symbol file> …
  *     Triage before writing a reader: how many symbols name the game, and its named globals.
+ * gameslate-plugin overlap <sourcesDir> <file> … [--words 6]
+ *     Our guide text against the walkthroughs it was checked with (private/, never committed):
+ *     lists every run of 6+ shared words to reword, and exits 1 while any is left.
  */
 const { values, positionals } = parseArgs({
     options: {
@@ -36,6 +39,7 @@ const { values, positionals } = parseArgs({
         readme: { type: 'string' },
         built: { type: 'string' },
         write: { type: 'boolean' },
+        words: { type: 'string' },
     },
     allowPositionals: true,
 });
@@ -48,9 +52,33 @@ const USAGE = [
     '       gameslate-plugin addresses <spec.json> [--out <file.ts>]',
     '       gameslate-plugin support <gamesDir> [--readme README.md] [--built <builtDir>] [--write]',
     '       gameslate-plugin names <map or symbol file> …   does the decomp name the game? (triage)',
+    '       gameslate-plugin overlap <sourcesDir> <file> … [--words 6]   shared runs to reword',
 ].join('\n');
 
-if (command === 'build' && dir && values.out) {
+if (command === 'overlap' && dir && positionals.length > 2) {
+    const { findSharedRuns, OVERLAP_MIN_WORDS } = await import('../lib/host/index.js');
+    const minWords = values.words ? Number(values.words) : OVERLAP_MIN_WORDS;
+    if (!Number.isInteger(minWords) || minWords < 2)
+        throw new Error(`--words ${values.words}: a whole number, 2 or more`);
+    const sources = new Map();
+    for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const full = path.join(entry.parentPath, entry.name);
+        sources.set(path.relative(dir, full), fs.readFileSync(full, 'utf8'));
+    }
+    if (sources.size === 0) throw new Error(`${dir}: no source files to check against`);
+    let total = 0;
+    for (const file of positionals.slice(2)) {
+        for (const run of findSharedRuns(fs.readFileSync(file, 'utf8'), sources, minWords)) {
+            total++;
+            console.log(`${file}:${run.line}: "${run.words}" (${run.sources.join(', ')})`);
+        }
+    }
+    console.log(
+        `${total} shared run(s) of ${minWords}+ words against ${sources.size} source file(s)`,
+    );
+    process.exitCode = total > 0 ? 1 : 0;
+} else if (command === 'build' && dir && values.out) {
     const built = await buildPlugin({
         srcDir: path.resolve(dir),
         outDir: path.resolve(values.out),
