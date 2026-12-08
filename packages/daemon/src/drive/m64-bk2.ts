@@ -14,7 +14,11 @@ const CRLF = '\r\n';
 
 /* BizHawk 2.9.1's N64 log order and mnemonics (Super Smash Bros. 6069M's LogKey); the "A" columns
  * are old BizHawk's stick-as-button inputs, which a `.m64` never has */
-const LOG_BUTTONS: ReadonlyArray<{ log: string; button: N64Button | null; mnemonic: string }> = [
+export const LOG_BUTTONS: ReadonlyArray<{
+    log: string;
+    button: N64Button | null;
+    mnemonic: string;
+}> = [
     { log: 'A Up', button: null, mnemonic: 'U' },
     { log: 'A Down', button: null, mnemonic: 'D' },
     { log: 'A Left', button: null, mnemonic: 'L' },

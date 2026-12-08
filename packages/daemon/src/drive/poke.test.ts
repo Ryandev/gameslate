@@ -16,6 +16,7 @@ import {
     pokedFrames,
     pokesFrom,
     pokesKey,
+    readAlterations,
     readPokes,
     writePokes,
 } from './poke.js';
@@ -324,5 +325,89 @@ describe("the script's pokes", () => {
 
     it('is a function that writes nothing without pokes', () => {
         expect(pokeLua([])).toBe('local function poke(n)\n\n  return true\nend\n');
+    });
+});
+
+describe('presses filed as pokes are', () => {
+    const start = { frame: 1800, button: 'Start', hold: 4 } as const;
+
+    it('keys pokes alone as before, and a press apart from no press', () => {
+        expect(pokesKey([gold], [])).toBe(pokesKey([gold]));
+        expect(pokesKey([gold], [start])).not.toBe(pokesKey([gold]));
+        expect(pokesKey([], [start])).toBe(pokesKey([], [{ frame: 1800, button: 'Start' }]));
+        expect(pokesKey([], [start])).not.toBe(pokesKey([], [{ ...start, hold: 5 }]));
+    });
+
+    it('files and reads back presses beside pokes, and presses alone', () => {
+        const root = tempDir();
+        writePokes(root, [gold], [{ frame: 1800, button: 'Start' }]);
+        expect(readAlterations(root)).toEqual({ pokes: [gold], presses: [start] });
+        writePokes(root, [], [start]);
+        expect(readAlterations(root)).toEqual({ pokes: [], presses: [start] });
+        expect(readPokes(root)).toEqual([]);
+    });
+
+    it.each([
+        ['no pokes and no presses', '{"pokes":[]}', /it alters nothing/],
+        ['an empty presses', '{"pokes":[],"presses":[]}', /is malformed/],
+        [
+            'an unknown button',
+            '{"pokes":[],"presses":[{"frame":1,"button":"X","hold":4}]}',
+            /is malformed/,
+        ],
+        [
+            'a press without its hold',
+            '{"pokes":[],"presses":[{"frame":1,"button":"A"}]}',
+            /is malformed/,
+        ],
+    ])('refuses a pokes.json with %s', (_, text, message) => {
+        const root = tempDir();
+        fs.writeFileSync(path.join(root, 'pokes.json'), text);
+        expect(() => readAlterations(root)).toThrow(message);
+    });
+
+    it('marks the snapshots after a press, not the one at its frame', () => {
+        const root = tempDir();
+        const at = path.join(root, '001800');
+        const after = path.join(root, '001830');
+        fs.mkdirSync(at);
+        fs.mkdirSync(after);
+        expect(markPoked(at, 1800, [], [start])).toBe(false);
+        expect(markPoked(after, 1830, [], [start])).toBe(true);
+        expect(JSON.parse(fs.readFileSync(path.join(after, 'poked.json'), 'utf8'))).toEqual({
+            pokes: [],
+            presses: [start],
+        });
+        expect(isPoked(after)).toBe(true);
+    });
+
+    it('names every frame after the first press as poked, by pokes.json', () => {
+        const root = tempDir();
+        writePokes(root, [gold], [{ ...start, frame: 1200 }]);
+        expect(pokedFrames(root, [1100, 1200, 1201, 1300])).toEqual([1201, 1300]);
+    });
+
+    it("plans a pressed run apart, with each press's frames", () => {
+        const root = '/home/user/.cache/gameslate/snapshots/sha/movie-bizhawk-2.9.1';
+        const plan = planPokedRun({
+            root,
+            pokes: [gold],
+            presses: [start],
+            targets: [],
+            resumeFrom: 1275,
+        });
+        expect(plan.snapshotDir).toBe(`${root}-poke-${pokesKey([gold], [start])}`);
+        expect(plan.resumeDir).toBe(root);
+        expect(plan.targets).toEqual([1300, 1330, 1420, 1800, 1830, 1920]);
+        expect(pokeSnapshotFrames([], [start])).toEqual([1800, 1830, 1920]);
+        const pressOnly = planPokedRun({
+            root,
+            pokes: [],
+            presses: [start],
+            targets: [5],
+            resumeFrom: 1900,
+        });
+        expect(pressOnly.resumeDir).toBe(pressOnly.snapshotDir);
+        expect(pressOnly.targets).toEqual([5, 1920]);
     });
 });

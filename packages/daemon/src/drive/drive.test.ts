@@ -16,7 +16,8 @@ import {
 import { type BizhawkHost, nodeRunFiles } from './bizhawk-run.js';
 import { idleMovie } from './attract.js';
 import { readBk2 } from './bk2.js';
-import { pokesKey, readPokes } from './poke.js';
+import { pokesKey, readAlterations, readPokes } from './poke.js';
+import { sha1 } from './tas-run.js';
 
 describe('gameslate drive', () => {
     it.each([
@@ -180,6 +181,101 @@ describe('gameslate drive', () => {
         }
     });
 
+    it('plays a pressed run from a pressed copy of the movie, filed apart as a poked run', async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-press-'));
+        const home = process.env.HOME;
+        process.env.HOME = root;
+        let script = '';
+        let played = Buffer.alloc(0);
+        const host: BizhawkHost = {
+            gameslateDir: () => path.join(root, 'GameSlate'),
+            windowsPath: p => `W:${p}`,
+            release: tag => ({
+                tag_name: tag,
+                assets: [
+                    {
+                        name: 'BizHawk-win-x64.zip',
+                        browser_download_url: 'https://example.com/b.zip',
+                    },
+                ],
+            }),
+            install: (_, dir) => {
+                fs.mkdirSync(dir, { recursive: true });
+                fs.writeFileSync(path.join(dir, 'EmuHawk.exe'), 'MZ');
+            },
+            start: (_, args) => {
+                const lua =
+                    args.find(a => a.startsWith('--lua=W:'))?.slice('--lua=W:'.length) ?? '';
+                script = fs.readFileSync(lua, 'utf8');
+                const movieArg = args.find(a => a.startsWith('--movie=W:')) ?? '';
+                played = fs.readFileSync(movieArg.slice('--movie=W:'.length));
+                fs.writeFileSync(
+                    path.join(path.dirname(lua), 'log.txt'),
+                    'system N64 movie PLAY\n',
+                );
+                fs.writeFileSync(path.join(path.dirname(lua), 'done.txt'), 'done');
+                return 4242;
+            },
+            alive: () => false,
+            kill: () => undefined,
+            running: () => [],
+            sleep: () => Promise.resolve(),
+            now: () => 0,
+            files: nodeRunFiles,
+        };
+        const rom = Buffer.alloc(0x1000);
+        rom.writeUInt32BE(0x80371240, 0);
+        const movieFile = idleMovie({
+            frames: 2000,
+            rom,
+            romSha1: 'ab'.repeat(20),
+            bizhawkVersion: '2.9.1',
+        });
+        const romPath = path.join(root, 'rom.z64');
+        fs.writeFileSync(romPath, rom);
+        const moviePath = path.join(root, 'm.bk2');
+        fs.writeFileSync(moviePath, movieFile);
+        try {
+            const run = {
+                moviePath,
+                movieFile,
+                header: readBk2(movieFile).header,
+                rom: romPath,
+                romSha1: 'ab'.repeat(20),
+                targets: [1500],
+                flags: new Map([['emulator', 'bizhawk']]),
+                presses: [{ frame: 1300, button: 'Start' as const }],
+                log: () => undefined,
+            };
+            expect(await tasInBizhawk(run, host)).toBe(0);
+            const runs = path.join(root, 'GameSlate', 'runs');
+            const record: unknown = JSON.parse(
+                fs.readFileSync(path.join(runs, fs.readdirSync(runs)[0] ?? '', 'run.json'), 'utf8'),
+            );
+            const key = pokesKey([], [{ frame: 1300, button: 'Start' }]);
+            expect(record).toMatchObject({
+                snapshotDir: expect.stringMatching(new RegExp(`-bizhawk-2\\.9\\.1-poke-${key}$`)),
+            });
+            const snapshotDir = (record as { snapshotDir: string }).snapshotDir;
+            expect(snapshotDir.startsWith(root)).toBe(true);
+            expect(readAlterations(snapshotDir)?.presses).toEqual([
+                { frame: 1300, button: 'Start', hold: 4 },
+            ]);
+            /* the folder is the unpressed movie's, with the presses' key */
+            expect(snapshotDir).toContain(sha1(movieFile).slice(0, 12));
+            expect(
+                readBk2(played).frames.flatMap((f, i) => (f.pad.buttons.has('Start') ? [i] : [])),
+            ).toEqual([1300, 1301, 1302, 1303]);
+            expect(fs.readFileSync(moviePath)).toEqual(movieFile);
+            expect(script).toContain(
+                'local targets = { [1300] = true, [1330] = true, [1420] = true, [1500] = true }',
+            );
+        } finally {
+            process.env.HOME = home;
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
     it('refuses --collect on RetroArch, which keeps no run folder', async () => {
         await expect(
             runDrive(['tas', 'm.bk2', 'rom.z64', '7500', '--collect', '1796603917403']),
@@ -222,6 +318,22 @@ describe('gameslate drive', () => {
             await expect(
                 runDrive(['tas', 'm.bk2', 'rom.z64', '7500', `--${name}`, '1000:u8@0x801cab84=1']),
             ).rejects.toThrow(/--poke and --poke-file need --emulator bizhawk/);
+        },
+    );
+
+    it.each([
+        ['--press', '1000:Start'],
+        ['--steps', 'Start'],
+        ['--steps-file', 'x.steps'],
+        ['--steps-at', '1000'],
+    ])(
+        "refuses %s on RetroArch for a TAS: BizHawk's copy of the movie carries presses",
+        async (name, value) => {
+            await expect(
+                runDrive(['tas', 'm.bk2', 'rom.z64', '7500', name, value]),
+            ).rejects.toThrow(
+                /--press, --steps, --steps-file and --steps-at on a TAS need --emulator bizhawk/,
+            );
         },
     );
 

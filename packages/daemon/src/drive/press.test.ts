@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest';
+import { tasPresses } from './altered-run.js';
+import { pressedMovie } from './press.js';
+import { idleMovie } from './attract.js';
+import { readBk2, readZipEntry } from './bk2.js';
+import { storedZip } from './m64-bk2.js';
+
+const read = (files: Record<string, string>) => (file: string) => {
+    const text = files[file];
+    if (text === undefined) throw new Error(`no ${file}`);
+    return Buffer.from(text);
+};
+const flags = (entries: Array<[string, string]>) => new Map(entries);
+
+describe("a TAS's presses", () => {
+    it('takes --press with a hold, in frame order', () => {
+        expect(tasPresses(flags([['press', '1900:A,1800:Start:10']]), 5000, read({}))).toEqual([
+            { frame: 1800, button: 'Start', hold: 10 },
+            { frame: 1900, button: 'A' },
+        ]);
+    });
+
+    it('takes nothing when nothing is asked', () => {
+        expect(tasPresses(flags([]), 5000, read({}))).toEqual([]);
+    });
+
+    it('starts a recipe at --steps-at', () => {
+        expect(
+            tasPresses(
+                flags([
+                    ['steps', 'Start, wait 1s, C Down'],
+                    ['steps-at', '1800'],
+                ]),
+                5000,
+                read({}),
+            ),
+        ).toEqual([
+            { frame: 1800, button: 'Start' },
+            { frame: 1864, button: 'C Down' },
+        ]);
+    });
+
+    it('reads a --steps-file from --steps-at', () => {
+        const presses = tasPresses(
+            flags([
+                ['steps-file', 'pause.steps'],
+                ['steps-at', '100'],
+            ]),
+            5000,
+            read({ 'pause.steps': 'Start # the pause menu\n' }),
+        );
+        expect(presses).toEqual([{ frame: 100, button: 'Start' }]);
+    });
+
+    it.each([
+        [[['steps', 'Start']], /needs --steps-at/],
+        [[['steps-file', 'x.steps']], /needs --steps-at/],
+        [[['steps-at', '100']], /--steps-at needs --steps or --steps-file/],
+        [
+            [
+                ['steps', 'Start'],
+                ['steps-at', '1e3'],
+            ],
+            /--steps-at 1e3 isn't a frame number/,
+        ],
+        [
+            [
+                ['press', '100:A'],
+                ['steps', 'Start'],
+                ['steps-at', '100'],
+            ],
+            /--press or a recipe/,
+        ],
+        [[['press', '4881:A']], /needs its snapshot 120 frames on, past the movie's 5000 frames/],
+        [[['press', '100:A:0']], /--press 100:A:0 isn't/],
+    ] as Array<[Array<[string, string]>, RegExp]>)('refuses %j', (given, message) => {
+        expect(() => tasPresses(flags(given), 5000, read({}))).toThrow(message);
+    });
+
+    it('takes a press whose after-snapshot is the last frame', () => {
+        expect(tasPresses(flags([['press', '4880:A']]), 5000, read({}))).toHaveLength(1);
+    });
+});
+
+const rom = Buffer.alloc(0x1000);
+rom.writeUInt32BE(0x80371240, 0);
+const movie = (frames: number) =>
+    idleMovie({ frames, rom, romSha1: 'ab'.repeat(20), bizhawkVersion: '2.9.1' });
+const pressed = (zip: Buffer) =>
+    readBk2(zip).frames.flatMap((f, i) => [...f.pad.buttons].sort().map(b => `${i}:${b}`));
+
+describe('a pressed movie', () => {
+    it("holds each press on top of the movie's input, from its frame for its hold", () => {
+        const given = idleMovie({
+            frames: 20,
+            rom,
+            romSha1: 'ab'.repeat(20),
+            bizhawkVersion: '2.9.1',
+            presses: [{ frame: 6, button: 'A' }],
+        });
+        const out = pressedMovie(given, [
+            { frame: 3, button: 'Start', hold: 2 },
+            { frame: 7, button: 'B' },
+        ]);
+        expect(pressed(out)).toEqual([
+            '3:Start',
+            '4:Start',
+            '6:A',
+            '7:A',
+            '7:B',
+            '8:A',
+            '8:B',
+            '9:A',
+            '9:B',
+            '10:B',
+        ]);
+        expect(readBk2(out).frames).toHaveLength(20);
+    });
+
+    it("pushes the stick by its axis, keeping the field's width", () => {
+        const out = pressedMovie(movie(10), [
+            { frame: 2, button: 'Stick Left', hold: 1 },
+            { frame: 4, button: 'Stick Up', hold: 1 },
+        ]);
+        const frames = readBk2(out).frames.map(f => [f.pad.x, f.pad.y]);
+        expect(frames[2]).toEqual([-80, 0]);
+        expect(frames[4]).toEqual([0, 80]);
+        expect(frames[3]).toEqual([0, 0]);
+        const lines = readZipEntry(out, 'Input Log.txt').toString('utf8').split('\r\n');
+        expect(lines.filter(l => l.startsWith('|')).map(l => l.length)).toEqual(
+            Array.from({ length: 10 }, () => lines[2]?.length),
+        );
+    });
+
+    it("keeps the movie's other files and its line endings", () => {
+        const given = movie(5);
+        const out = pressedMovie(given, [{ frame: 1, button: 'Z' }]);
+        for (const name of ['Header.txt', 'SyncSettings.json', 'Comments.txt'])
+            expect(readZipEntry(out, name)).toEqual(readZipEntry(given, name));
+        expect(readZipEntry(out, 'Input Log.txt').toString('utf8')).toMatch(/\|\r\n\|/);
+    });
+
+    it('refuses a press past the end of the movie', () => {
+        expect(() => pressedMovie(movie(5), [{ frame: 3, button: 'A' }])).toThrow(
+            /runs past the movie's 5 frames/,
+        );
+    });
+
+    it('refuses a movie without an input log, or without the button', () => {
+        expect(() =>
+            pressedMovie(storedZip([['Header.txt', Buffer.from('x')]]), [
+                { frame: 0, button: 'A' },
+            ]),
+        ).toThrow(/no Input Log\.txt/);
+        const noStart = storedZip([
+            [
+                'Input Log.txt',
+                Buffer.from('LogKey:#Reset|Power|#P1 X Axis|P1 Y Axis|P1 A|\n|..|    0,    0,.|\n'),
+            ],
+        ]);
+        expect(() => pressedMovie(noStart, [{ frame: 0, button: 'Start' }])).toThrow(
+            /no P1 Start column/,
+        );
+        expect(
+            readZipEntry(
+                pressedMovie(noStart, [{ frame: 0, button: 'A', hold: 1 }]),
+                'Input Log.txt',
+            ).toString('utf8'),
+        ).toContain('|..|    0,    0,A|\n');
+    });
+});

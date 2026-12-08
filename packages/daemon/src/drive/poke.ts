@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { isPadInput, pressHold, type PadInput, type Press } from './boot-steps.js';
 import { frameDir } from './inexact-snapshot.js';
 
 /*
@@ -10,6 +11,8 @@ import { frameDir } from './inexact-snapshot.js';
  * docs/emulator-driving.md). Pokes are written into the run's script before it starts and
  * followed blind. A poked run's snapshots are not the game's own state, so they go to a folder
  * of their own, with pokes.json beside them and poked.json in each one taken after a poke.
+ * A press on top of a TAS (press.ts) changes the game's course as a poke does, so it is filed
+ * the same way: pokes.json and poked.json carry the presses beside the pokes.
  */
 
 export const POKE_TYPES = ['u8', 'u16', 'u32', 'f32'] as const;
@@ -60,11 +63,33 @@ const filedPokeSchema = pokeFields
             .transform(a => Number.parseInt(a, 16)),
     })
     .superRefine(fitsItsWidth);
-const pokesFileSchema = z.object({ pokes: z.array(filedPokeSchema).min(1) }).strict();
+const filedPressSchema = z
+    .object({
+        frame: z.number().int().nonnegative(),
+        button: z.custom<PadInput>(b => typeof b === 'string' && isPadInput(b)),
+        hold: z.number().int().positive(),
+    })
+    .strict();
+const pokesFileSchema = z
+    .object({
+        pokes: z.array(filedPokeSchema),
+        presses: z.array(filedPressSchema).min(1).optional(),
+    })
+    .strict()
+    .refine(f => f.pokes.length > 0 || f.presses !== undefined, 'it alters nothing');
+
+/** What a run does besides play its movie: RAM it writes and buttons it presses. */
+export interface Alterations {
+    pokes: readonly Poke[];
+    presses: readonly Press[];
+}
 
 const hexAddress = (a: number) => `0x${a.toString(16).padStart(8, '0')}`;
-const filed = (pokes: readonly Poke[]) => ({
+const filed = ({ pokes, presses }: Alterations) => ({
     pokes: pokes.map(p => ({ ...p, address: hexAddress(p.address) })),
+    ...(presses.length > 0
+        ? { presses: presses.map(p => ({ frame: p.frame, button: p.button, hold: pressHold(p) })) }
+        : {}),
 });
 
 const POKE_SPEC =
@@ -201,31 +226,59 @@ export function pokesFrom(
     return pokes;
 }
 
-/** The frames a poked run snapshots: each poke's own (just before the write) and those after it. */
-export function pokeSnapshotFrames(pokes: readonly Poke[]): number[] {
-    return [...new Set(pokes.flatMap(p => [p.frame, ...POKE_AFTER_FRAMES.map(d => p.frame + d)]))];
+/**
+ * The frames a poked run snapshots: each poke's and press's own (just before the write, or
+ * before the pressed frame plays) and those after it.
+ */
+export function pokeSnapshotFrames(
+    pokes: readonly Poke[],
+    presses: readonly Press[] = [],
+): number[] {
+    return [
+        ...new Set(
+            [...pokes, ...presses].flatMap(p => [
+                p.frame,
+                ...POKE_AFTER_FRAMES.map(d => p.frame + d),
+            ]),
+        ),
+    ];
+}
+
+/* the first frame an alteration changes the game after: undefined for none */
+function firstAlteration({ pokes, presses }: Alterations): number | undefined {
+    const frames = [...pokes, ...presses].map(p => p.frame);
+    return frames.length > 0 ? Math.min(...frames) : undefined;
 }
 
 /**
  * The pokes' own folder name suffix, so a poked run never files into the game's own snapshots.
  * The same writes make the same key, whatever their order or how a value was spelled (-1 or 0xff).
  */
-export function pokesKey(pokes: readonly Poke[]): string {
-    const what = [...pokes]
+export function pokesKey(pokes: readonly Poke[], presses: readonly Press[] = []): string {
+    const writes = [...pokes]
         .sort((a, b) => a.frame - b.frame || a.address - b.address || a.type.localeCompare(b.type))
         .map(p => [p.frame, p.type, p.address, pokeBits(p), p.hold]);
+    const pressed = [...presses]
+        .sort((a, b) => a.frame - b.frame || a.button.localeCompare(b.button))
+        .map(p => [p.frame, p.button, pressHold(p)]);
+    /* pokes alone hash as they did before presses, so their runs keep their folders */
+    const what = pressed.length > 0 ? { writes, pressed } : writes;
     return crypto.createHash('sha1').update(JSON.stringify(what)).digest('hex').slice(0, 8);
 }
 
 const POKES_FILE = 'pokes.json';
 const POKED_FILE = 'poked.json';
 
-/** Files the run's pokes beside its snapshots, before it starts, so a stopped run's are marked too. */
-export function writePokes(snapshotDir: string, pokes: readonly Poke[]): void {
+/** Files the run's pokes and presses beside its snapshots, before it starts, so a stopped run's are marked too. */
+export function writePokes(
+    snapshotDir: string,
+    pokes: readonly Poke[],
+    presses: readonly Press[] = [],
+): void {
     fs.mkdirSync(snapshotDir, { recursive: true });
     fs.writeFileSync(
         path.join(snapshotDir, POKES_FILE),
-        `${JSON.stringify(filed(pokes), null, 1)}\n`,
+        `${JSON.stringify(filed({ pokes, presses }), null, 1)}\n`,
     );
 }
 
@@ -237,22 +290,35 @@ function readJson(file: string): unknown {
     }
 }
 
-/** The pokes filed beside the snapshots in `snapshotDir`, or null for a run that poked nothing. */
-export function readPokes(snapshotDir: string): Poke[] | null {
+/** The pokes and presses filed beside the snapshots in `snapshotDir`, or null for a run that altered nothing. */
+export function readAlterations(snapshotDir: string): Alterations | null {
     const file = path.join(snapshotDir, POKES_FILE);
     if (!fs.existsSync(file)) return null;
     const parsed = pokesFileSchema.safeParse(readJson(file));
     if (!parsed.success) throw new Error(`${file} is malformed: ${parsed.error.message}`);
-    return parsed.data.pokes;
+    return { pokes: parsed.data.pokes, presses: parsed.data.presses ?? [] };
+}
+
+/** The pokes filed beside the snapshots in `snapshotDir`, or null for a run that altered nothing. */
+export function readPokes(snapshotDir: string): readonly Poke[] | null {
+    return readAlterations(snapshotDir)?.pokes ?? null;
 }
 
 /**
- * Marks the snapshot of `frame` in `dir` with the pokes written before it (the one at a poke's
- * own frame is taken just before the write, so isn't); true when it is poked.
+ * Marks the snapshot of `frame` in `dir` with the pokes and presses made before it (the one at
+ * a poke's or press's own frame is taken just before it, so isn't); true when it is poked.
  */
-export function markPoked(dir: string, frame: number, pokes: readonly Poke[]): boolean {
-    const before = pokes.filter(p => p.frame < frame);
-    if (before.length === 0) return false;
+export function markPoked(
+    dir: string,
+    frame: number,
+    pokes: readonly Poke[],
+    presses: readonly Press[] = [],
+): boolean {
+    const before = {
+        pokes: pokes.filter(p => p.frame < frame),
+        presses: presses.filter(p => p.frame < frame),
+    };
+    if (firstAlteration(before) === undefined) return false;
     fs.writeFileSync(path.join(dir, POKED_FILE), `${JSON.stringify(filed(before))}\n`);
     return true;
 }
@@ -265,9 +331,9 @@ export function markPokedSnapshots(
     snapshotDir: string,
     snapshots: ReadonlyMap<number, string>,
 ): void {
-    const pokes = readPokes(snapshotDir);
-    if (!pokes) return;
-    for (const [frame, dir] of snapshots) markPoked(dir, frame, pokes);
+    const altered = readAlterations(snapshotDir);
+    if (!altered) return;
+    for (const [frame, dir] of snapshots) markPoked(dir, frame, altered.pokes, altered.presses);
 }
 
 /** Whether the snapshot in `dir` carries the marker of one taken after a poke. */
@@ -285,7 +351,8 @@ export function isPoked(dir: string): boolean {
  * marking it still counts; and by each frame's own poked.json.
  */
 export function pokedFrames(snapshotDir: string, frames: readonly number[]): number[] {
-    const first = readPokes(snapshotDir)?.reduce((m, p) => Math.min(m, p.frame), Infinity);
+    const altered = readAlterations(snapshotDir);
+    const first = altered ? firstAlteration(altered) : undefined;
     return frames.filter(
         f => (first !== undefined && f > first) || isPoked(frameDir(snapshotDir, f)),
     );
@@ -337,22 +404,23 @@ export interface PokedRun {
 
 /**
  * A poked run files apart from the game's own snapshots (`<root>-poke-<key>`) and adds each poke's
- * before and after frames to its targets (those a resumed run can still reach). It resumes from
- * its own folder's state when that has one (a stopped poked run kept it), else, at or before the
- * first poke, from the game's own.
+ * and press's before and after frames to its targets (those a resumed run can still reach). It
+ * resumes from its own folder's state when that has one (a stopped poked run kept it), else, at
+ * or before the first alteration, from the game's own.
  */
 export function planPokedRun(run: {
     root: string;
     pokes: readonly Poke[];
+    presses?: readonly Press[];
     targets: readonly number[];
     resumeFrom: number | undefined;
 }): PokedRun {
-    const { root, pokes, resumeFrom } = run;
-    const first = pokes[0]?.frame;
+    const { root, pokes, presses = [], resumeFrom } = run;
+    const first = firstAlteration({ pokes, presses });
     if (first === undefined)
         return { snapshotDir: root, resumeDir: root, targets: [...run.targets] };
-    const snapshotDir = `${root}-poke-${pokesKey(pokes)}`;
-    const reachable = pokeSnapshotFrames(pokes).filter(
+    const snapshotDir = `${root}-poke-${pokesKey(pokes, presses)}`;
+    const reachable = pokeSnapshotFrames(pokes, presses).filter(
         f => resumeFrom === undefined || f > resumeFrom,
     );
     return {

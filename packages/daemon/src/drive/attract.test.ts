@@ -130,6 +130,36 @@ describe('drive attract', () => {
         expect(attractPresses(flag, 20).map(p => p.frame)).toEqual(frames);
     });
 
+    it('holds a --press for the frames given after its button', () => {
+        const presses = attractPresses('3:A:10', 20);
+        expect(presses).toEqual([{ frame: 3, button: 'A', hold: 10 }]);
+        const movie = readBk2(
+            idleMovie({
+                frames: 20,
+                rom: fakeRom('X'),
+                romSha1: SHA1,
+                bizhawkVersion: '2.9.1',
+                presses,
+            }),
+        );
+        expect(movie.frames.flatMap((f, i) => (f.pad.buttons.has('A') ? [i] : []))).toEqual([
+            3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+        ]);
+    });
+
+    it.each([
+        ['3:A:10,13:A', /presses need 11 frames between/],
+        ['3:A:0', /isn't <frame>:<button>\[:<frames held>\]/],
+        ['15:A:6', /runs past the movie's 20 frames/],
+        ['3:A:2:1', /isn't/],
+    ])('refuses --press %j with a hold', (flag, message) => {
+        expect(() => attractPresses(flag, 20)).toThrow(message);
+    });
+
+    it('takes a press right after a held one ends', () => {
+        expect(attractPresses('3:A:10,14:A', 20).map(p => p.frame)).toEqual([3, 14]);
+    });
+
     it.each(['3:A,7:A', '3:A,4:A', '9:A,3:A,6:A'])(
         "refuses --press %j: one button's presses would run together",
         flag => {

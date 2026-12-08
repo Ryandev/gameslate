@@ -161,8 +161,8 @@ function logColumns(logKey: string): string[] {
         .map(c => c.replace(/^#/, ''));
 }
 
-/* where player 1's stick fields and buttons sit in an N64 log's lines, by its LogKey */
-function readN64LogKey(lines: readonly string[]): {
+/** Where player 1's stick fields and buttons sit in an N64 log's lines, by its LogKey. */
+export function readN64LogKey(lines: readonly string[]): {
     xField: number;
     yField: number;
     buttonNames: string[];

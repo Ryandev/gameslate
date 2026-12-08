@@ -47,6 +47,8 @@ had no network pad, so its presses went nowhere). Instead:
    show proves nothing either way (a HUD may redraw only on an event: poke just before one the
    movie has). Poked snapshots file apart and carry `poked.json`; `drive find` and `codes` refuse
    them without `--poked allow` (docs/emulator-driving.md, "Poke and watch").
+   `--press <frame>:<button>[:<frames held>]` or `--steps "…" --steps-at <frame>` on `drive tas`
+   presses on top of the movie (to open a menu that shows the poked value), planned and blind too.
    Before counting on attract demos, check the decomp for what starts the demo state: Conker's
    never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
    GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own

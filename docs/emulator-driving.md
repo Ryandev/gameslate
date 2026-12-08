@@ -626,6 +626,48 @@ So in this game's byte 0x801cab84, 0x08 shows POISON and 0x04 VAMP, not Castleva
 first try, at 5400, fell in a black stretch (5400 to 5700), so those screenshots showed nothing
 either way.
 
+### With presses (`--press`, `--steps-at`)
+
+```sh
+gameslate drive tas <movie.bk2> <rom> - --emulator bizhawk --resume 1275 \
+    --poke 1300:u8@0x80xxxxxx=3 --press 1850:Start:6
+#   or a recipe from a frame: --steps "Start, wait 1s, C Down" --steps-at 1850   (or --steps-file)
+```
+
+A poked value often shows only on a screen the movie never opens (an item's name in the pause
+menu). `--press <frame>:<button>[:<frames held>],…` holds a button (`attract`'s names, `Stick
+Up` and the like included) on top of the movie's own input from that frame, 4 frames unless
+given; a recipe (`--steps`, `--steps-file`, as `drive attract` takes them) runs from `--steps-at
+<frame>`, which a recipe on a TAS needs. **Presses are planned before the run and followed blind**,
+like pokes and boot recipes: nothing is chosen while it plays, and the screenshots are read only
+afterwards.
+
+The presses are written into a copy of the movie's input log (`press.ts`), not sent by the
+script: BizHawk 2.9.1 plays a movie's input over anything `joypad.set` sends (tried 2026-12-08: the
+script's `joypad.get()` read `P1 Start` held, the game never saw it, and `movie.setreadonly(false)`
+left the movie playing; saving and loading a state to switch it to recording hung the run). The
+copy keeps BizHawk's states in step with what it plays, so a pressed run resumes past its presses
+too. `--press` on `drive tas` needs `--emulator bizhawk`: the RetroArch replay feeds the movie's
+pads through its own input, and has no copy to write into.
+
+**A press changes the game's course, so it is filed as a poke is**: snapshots at its own frame
+(before it plays) and 30 and 120 frames on; the run's folder key hashes the presses with the pokes
+(`-poke-<key>`; pokes alone keep their key); `pokes.json` and each later snapshot's `poked.json`
+list them under `presses`; and `drive find` and `drive codes` refuse every frame after the first
+press or poke without `--poked allow`. The folder's movie part is the unpressed movie's, so
+`--resume` at or before the first alteration loads the game's own snapshot.
+
+**Tried on 2026-12-08: Castlevania: Legacy of Darkness**, 10360S resumed at 1275: a
+`1850:Stick Left:30` press moved the player off the movie's path (its 1880 screenshot differs
+from every Start-pressed run's, which match each other), so presses reach the game. Resumed at
+1880, past the press, from that run's own kept state, it reached 1970 with the same RDRAM byte for
+byte. Start, though, opened no pause menu at 1803 to 1827 (four
+presses), 1850, 1900, 2000 or 2407 (held 6, 10 and 60 frames): on this stretch the game ignored
+it. A and B, Z and Start presses at the same frames reach it too (A at 1850 left RDRAM at 1880
+670 bytes apart from Start's run), so the presses arrive and the game ignores Start there. Read
+why in the game before relying on a menu press there. `drive tas` prints each press it wrote
+(`press Start at frame 1850, held 6`) to line up with the snapshots afterwards.
+
 ## Finding an address from snapshots
 
 `gameslate drive find` ranks the RAM addresses that move in step with an event across a

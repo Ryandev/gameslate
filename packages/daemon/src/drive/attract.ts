@@ -1,3 +1,4 @@
+export { PRESS_FRAMES } from './boot-steps.js';
 import { CPU_CORES, VIDEO_PLUGINS } from './bk2-settings.js';
 import { bizhawkVersionFlag, parseWatch } from './bizhawk.js';
 import {
@@ -7,6 +8,8 @@ import {
     parseStepsFile,
     parseStepsFlag,
     stepsToPresses,
+    PRESS_FRAMES,
+    pressHold,
     type PadInput,
     type Press,
 } from './boot-steps.js';
@@ -85,24 +88,28 @@ export function everyFrames(length: number, every: string | undefined, after = 0
     return frames;
 }
 
-/* frames a `--press` holds its button: long enough for a game that reads the pad every other frame */
-export const PRESS_FRAMES = 4;
-
 /**
- * `--press 900:A,1500:Start`: buttons to press past a boot prompt that waits for one (a missing
- * save note). Each is held PRESS_FRAMES frames; everything else stays untouched.
+ * `--press 900:A,1500:Start:30`: buttons to press past a boot prompt that waits for one (a missing
+ * save note). Each is held PRESS_FRAMES frames, or the frames given after it; everything else
+ * stays untouched.
  */
 export function attractPresses(flag: string | undefined, length: number): Press[] {
     if (flag === undefined) return [];
     const presses = flag.split(',').map(spec => {
-        const m = /^([1-9]\d*):(.+)$/.exec(spec);
+        const m = /^([1-9]\d*):([^:]+)(?::([1-9]\d*))?$/.exec(spec);
         const button = m?.[2] ?? '';
         if (!m || !isPadInput(button))
-            throw new Error(`--press ${spec} isn't <frame>:<button> (${PAD_INPUTS.join(', ')})`);
-        const frame = Number(m[1]);
-        if (frame + PRESS_FRAMES > length)
+            throw new Error(
+                `--press ${spec} isn't <frame>:<button>[:<frames held>] (${PAD_INPUTS.join(', ')})`,
+            );
+        const press: Press = {
+            frame: Number(m[1]),
+            button,
+            ...(m[3] === undefined ? {} : { hold: Number(m[3]) }),
+        };
+        if (press.frame + pressHold(press) > length)
             throw new Error(`--press ${spec} runs past the movie's ${length} frames`);
-        return { frame, button };
+        return press;
     });
     checkPressSpacing(presses, '--press');
     return presses;
@@ -112,20 +119,23 @@ export function attractPresses(flag: string | undefined, length: number): Press[
 function checkPressSpacing(presses: readonly Press[], source: string): void {
     for (const p of presses)
         for (const q of presses)
-            if (p !== q && p.button === q.button && Math.abs(p.frame - q.frame) < PRESS_FRAMES + 1)
-                throw new Error(
-                    `${source} ${p.button} at ${p.frame} and ${q.frame}: a button's presses need ${PRESS_FRAMES + 1} frames between them`,
-                );
+            if (p !== q && p.button === q.button && p.frame <= q.frame)
+                if (q.frame - p.frame < pressHold(p) + 1)
+                    throw new Error(
+                        `${source} ${p.button} at ${p.frame} and ${q.frame}: a button's presses need ${pressHold(p) + 1} frames between them`,
+                    );
 }
 
 /**
  * The presses of a boot recipe (`--steps`, or `--steps-file` read by `read`), each held
- * PRESS_FRAMES frames, refused when it runs past the movie's `length` frames.
+ * PRESS_FRAMES frames, starting at frame `at` (0: power-on), refused when it runs past the
+ * movie's `length` frames.
  */
 export function recipePresses(
     flags: { steps?: string; stepsFile?: string },
     length: number,
     read: (file: string) => Buffer,
+    at = 0,
 ): Press[] {
     if (flags.steps !== undefined && flags.stepsFile !== undefined)
         throw new Error('--steps or --steps-file, not both');
@@ -136,7 +146,9 @@ export function recipePresses(
               ? parseStepsFile(read(flags.stepsFile).toString('utf8'), flags.stepsFile)
               : undefined;
     if (!steps) return [];
-    const { presses, endFrame } = stepsToPresses(steps, PRESS_FRAMES);
+    const recipe = stepsToPresses(steps, PRESS_FRAMES);
+    const presses = recipe.presses.map(p => ({ ...p, frame: p.frame + at }));
+    const endFrame = recipe.endFrame + at;
     if (endFrame > length)
         throw new Error(`the recipe runs to frame ${endFrame}, past the movie's ${length} frames`);
     checkPressSpacing(presses, 'the recipe presses');
@@ -174,7 +186,7 @@ export function idleMovie(m: {
         );
     const held = Array.from({ length: m.frames }, () => new Set<PadInput>());
     for (const p of m.presses ?? [])
-        for (let f = p.frame; f < p.frame + PRESS_FRAMES; f++) held[f]?.add(p.button);
+        for (let f = p.frame; f < p.frame + pressHold(p); f++) held[f]?.add(p.button);
     const lines = held.map(h => inputLine(heldToPad(h)));
     const log = ['[Input]', LOG_KEY, ...lines, '[/Input]', ''];
     const header = bk2Header({
@@ -334,18 +346,19 @@ export function attractMovie(run: {
     return { movieFile, targets, presses, emulator };
 }
 
-/* `--press`, or a boot recipe: one way of pressing a run takes */
-function runPresses(
+/** `--press`, or a boot recipe from frame `at`: one way of pressing a run takes. */
+export function runPresses(
     flags: ReadonlyMap<string, string>,
     frames: number,
     read: (file: string) => Buffer,
+    at = 0,
 ): Press[] {
     const steps = flags.get('steps');
     const stepsFile = flags.get('steps-file');
     if (flags.has('press') && (steps !== undefined || stepsFile !== undefined))
         throw new Error('--press or a recipe (--steps, --steps-file), not both');
     if (flags.has('press')) return attractPresses(flags.get('press'), frames);
-    return recipePresses({ steps, stepsFile }, frames, read);
+    return recipePresses({ steps, stepsFile }, frames, read, at);
 }
 
 /* `--save <file>` as the core's save RAM; `--save-order` only beside it */

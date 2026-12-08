@@ -23,10 +23,15 @@ export const PAD_INPUTS: readonly PadInput[] = [...N64_BUTTONS, ...STICK_PUSHES]
 /* about as far as a real controller's stick reaches (the console reads -128..127); menus take less */
 export const STICK_PUSH = 80;
 
+/* frames a press holds its button unless told: long enough for a game that reads the pad every other frame */
+export const PRESS_FRAMES = 4;
+
 /** A button or stick push held from a frame on. */
 export interface Press {
     frame: number;
     button: PadInput;
+    /** frames it is held: the run's usual hold (PRESS_FRAMES) unless given */
+    hold?: number;
 }
 
 export const isPadInput = (name: string): name is PadInput => PAD_INPUTS.some(b => b === name);
@@ -42,6 +47,9 @@ export function heldToPad(held: ReadonlySet<PadInput>): N64Pad {
         buttons: new Set([...held].filter(isButton)),
     };
 }
+
+/** The frames `p` is held: its own hold, or PRESS_FRAMES. */
+export const pressHold = (p: Press) => p.hold ?? PRESS_FRAMES;
 
 /** One step's text, and where it was written, for the error that names it. */
 interface StepText {
