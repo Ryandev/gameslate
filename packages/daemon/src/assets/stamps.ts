@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isOlderLocalManifest, LocalManifestSchema } from '@gameslate/sdk';
+import { usesRetiredPinFields, LocalManifestSchema } from '@gameslate/sdk';
 import { inputName, type WasmFile } from '@gameslate/sdk/host';
 import { z } from 'zod';
 import { AssetIndexSchema, type AssetIndex } from './writer.js';
@@ -104,8 +104,8 @@ function listedLocations(outDir: string): ReadonlySet<string> {
     /* none yet (first run) lists nothing; any asset with locations then rebuilds */
     if (!fs.existsSync(file)) return new Set();
     const json: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
-    /* one from before contract 4 lists nothing current: its locations rebuild */
-    if (isOlderLocalManifest(json)) return new Set();
+    /* one whose pins carry retired fields lists nothing current: its locations rebuild */
+    if (usesRetiredPinFields(json)) return new Set();
     return new Set(Object.keys(LocalManifestSchema.parse(json).locations));
 }
 

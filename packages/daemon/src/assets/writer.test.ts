@@ -261,17 +261,18 @@ describe('AssetWriter', () => {
         ]);
     });
 
-    /* contract 4: a manifest from before it may hold pin fields this core drops on parse */
-    it('keeps no location of a manifest written before contract 4, even on a cancelled run', () => {
+    /* contract 4: parsing would drop the retired pin fields, and the pins would read unopened */
+    it('keeps no location of a manifest whose pins carry retired fields, even on a cancelled run', () => {
         const dir = tmp();
+        const pins = { layers: [{ landmarks: [{ id: 'c', gsFlag: { index: 0, mask: 1 } }] }] };
         fs.writeFileSync(
             path.join(dir, 'manifest.json'),
-            JSON.stringify({ schemaVersion: 1, locations: { old: { name: 'Old' } } }),
+            JSON.stringify({ schemaVersion: 1, locations: { old: { name: 'Old', map: pins } } }),
         );
         const w = new AssetWriter(dir, 'game');
         w.write([{ kind: 'location', id: 'new', location: { name: 'New' } }], []);
         expect(w.finish({ complete: false })).toEqual({
-            schemaVersion: 2,
+            schemaVersion: 1,
             locations: { new: { name: 'New' } },
         });
     });

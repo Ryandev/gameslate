@@ -87,17 +87,19 @@ describe('AssetStamps', () => {
             path.join(dir, '.extract-stamps.json'),
             JSON.stringify({ schemaVersion: 3, assets: { a: stamp } }),
         );
-        const manifest = (locations: Record<string, unknown>, schemaVersion = 2) =>
+        const manifest = (locations: Record<string, unknown>) =>
             fs.writeFileSync(
                 path.join(dir, 'manifest.json'),
-                JSON.stringify({ schemaVersion, locations }),
+                JSON.stringify({ schemaVersion: 1, locations }),
             );
         manifest({});
         expect(new AssetStamps(dir, 'k').isUpToDate('a')).toBe(false);
         manifest({ a: { name: 'A' } });
         expect(new AssetStamps(dir, 'k').isUpToDate('a')).toBe(true);
-        /* contract 4: a manifest from before it is rebuilt, not read */
-        manifest({ a: { name: 'A' } }, 1);
+        /* contract 4: one whose pins carry retired fields is rebuilt, not read */
+        manifest({
+            a: { name: 'A', map: { layers: [{ landmarks: [{ id: 'c', chestFlag: 3 }] }] } },
+        });
         expect(new AssetStamps(dir, 'k').isUpToDate('a')).toBe(false);
     });
 

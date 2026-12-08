@@ -973,7 +973,7 @@ globalThis.__gsAssets = {
     it("tells a map an earlier build left apart from this plugin's own", async () => {
         const dir = tmp();
         const out = path.join(dir, 'out');
-        const seeded = { schemaVersion: 2, locations: { old: location('old', 'Buoys') } };
+        const seeded = { schemaVersion: 1, locations: { old: location('old', 'Buoys') } };
         fs.mkdirSync(out, { recursive: true });
         fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify(seeded));
         const declared = [category('keys'), category('secrets')];

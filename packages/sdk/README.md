@@ -101,9 +101,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `wrapperMayOmitStats` is `wrapperMayOmit: { counters?, flagSets? }`. A pack's notes file
   (its first collectible set's `localSource`) gives each location's notes by pin id,
   `{ locations: { <locationId>: { <pinId>: { name, needs? } } } }`, and `name` is the whole
-  title. Extracted maps are `LocalManifest` schema version 2; a version-1 manifest (an
-  extraction before 0.4.0) is reported as built by an older plugin until the player rebuilds
-  (`isOlderLocalManifest`). **Rebuild against 0.4.0 and set `sdkApi` 4:** a 0.4 core refuses
+  title. Extracted maps whose pins still carry `chestFlag` or `gsFlag` are reported as built
+  by an older plugin until the player rebuilds (`usesRetiredPinFields`); others read as they
+  are. **Rebuild against 0.4.0 and set `sdkApi` 4:** a 0.4 core refuses
   contract-3 plugins, and a 0.3 core refuses contract-4 ones.
   Also in 0.4.0 (prepared as 0.3.38, never published): a status strip may add `detailShort`, the
   shorthand of its spelled-out `detail`, shown where the strip is under 440 px wide (refused

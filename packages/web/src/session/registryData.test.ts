@@ -117,8 +117,20 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
      * game silently mapless */
     it.each<[string, unknown, string]>([
         ['failing its schema', { schemaVersion: 3 }, MAPS_UNREADABLE],
-        /* contract 4: its pins may carry fields this core no longer reads */
-        ['written before contract 4', { schemaVersion: 1, locations: {} }, MAPS_OLDER],
+        /* contract 4: parsing would drop them, and the pins would read unopened */
+        [
+            'whose pins carry retired fields',
+            {
+                schemaVersion: 1,
+                locations: {
+                    cave: {
+                        name: 'Cave',
+                        map: { layers: [{ landmarks: [{ id: 'c', chestFlag: 3 }] }] },
+                    },
+                },
+            },
+            MAPS_OLDER,
+        ],
         ['not JSON', '{"schemaVersion": 1, "loc', MAPS_UNREADABLE],
         ['a server error', new Response(null, { status: 500 }), MAPS_UNLOADED],
         ['no answer', new TypeError('offline'), MAPS_UNLOADED],
@@ -131,6 +143,28 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
             expect(problem).toBe(said);
         },
     );
+
+    /* contract 4 changed nothing else a built manifest says: maps built before it still show */
+    it('a manifest built before contract 4 whose pins carry no retired field: read as it is', async () => {
+        const pin = (id: string) => ({ id, label: id, world: [0, 0, 0] });
+        const layer = {
+            id: 'f',
+            name: 'F',
+            priority: 0,
+            rooms: [],
+            svg: 'hill.svg',
+            affine: [1, 0, 0, 1, 0, 0],
+            headingOffsetDeg: 0,
+            headingSign: 1,
+            landmarks: [pin('a'), pin('b'), pin('c')],
+        };
+        const { manifest, problem } = await load({
+            schemaVersion: 1,
+            locations: { hill: { name: 'Hill', map: { viewBox: [1, 1], layers: [layer] } } },
+        });
+        expect(Object.keys(manifest?.locations ?? {})).toEqual(['cave', 'hill']);
+        expect(problem).toBeNull();
+    });
 
     it('nothing extracted: the registry, and no problem', async () => {
         const { manifest, problem } = await load(undefined);
@@ -146,7 +180,7 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
         "a local objective that %s takes the registry's, and the player hears to rebuild",
         async (_n, obj) => {
             const { manifest, problem } = await load({
-                schemaVersion: 2,
+                schemaVersion: 1,
                 locations: { hill: { name: 'Hill', objectives: [obj] } },
             });
             expect(manifest?.locations.hill?.objectives).toEqual([
@@ -160,7 +194,7 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const torch = { id: 'torch', label: 'Torch', completedByItems: ['a'] };
         const { manifest, problem } = await load({
-            schemaVersion: 2,
+            schemaVersion: 1,
             locations: {
                 hill: { name: 'Hill', objectives: [torch] },
                 peak: { name: 'Peak', objectives: [{ ...torch, completedByItems: ['b'] }] },

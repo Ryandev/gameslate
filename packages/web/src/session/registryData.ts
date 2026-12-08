@@ -3,9 +3,9 @@ import type { GameManifest, HintGraph, LocalManifest, LocalMerge } from '@gamesl
 import {
     GameManifestSchema,
     HintGraphSchema,
-    isOlderLocalManifest,
     LocalManifestSchema,
     mergeLocalAssets,
+    usesRetiredPinFields,
 } from '@gameslate/sdk';
 
 /** What the player has extracted from their own game files (local-assets/<id>/assets-manifest.json). */
@@ -98,7 +98,7 @@ async function readLocalManifest(
     if (!lResp.ok)
         return { local: null, problem: lResp.status === HTTP_NOT_FOUND ? null : MAPS_UNLOADED };
     const raw: unknown = await lResp.json().catch(() => undefined);
-    if (isOlderLocalManifest(raw)) return { local: null, problem: MAPS_OLDER };
+    if (usesRetiredPinFields(raw)) return { local: null, problem: MAPS_OLDER };
     const parsed = LocalManifestSchema.safeParse(raw);
     if (parsed.success) return { local: parsed.data };
     console.error('local-assets manifest.json is invalid', parsed.error);

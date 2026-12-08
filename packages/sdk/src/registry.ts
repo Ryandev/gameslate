@@ -186,17 +186,42 @@ export type HintGraph = z.infer<typeof HintGraphSchema>;
  * e.g. Doom maps from the player's WAD. Never committed (data-licensing.md).
  */
 export const LocalManifestSchema = z.object({
-    schemaVersion: z.literal(2),
+    schemaVersion: z.literal(1),
     locations: z.record(z.string(), LocationMetaSchema),
 });
 export type LocalManifest = z.infer<typeof LocalManifestSchema>;
 
+/* Pin fields contract 4 (sdk 0.4.0) retired. Parsing drops them like any unknown key, so a
+ * manifest built by an older plugin would show those pins as never collected; nothing else in the
+ * manifest changed meaning, so one without them reads as it is. */
+const RETIRED_PIN_FIELDS = ['chestFlag', 'gsFlag'];
+const RawPinsSchema = z.object({
+    locations: z.record(
+        z.string(),
+        z.object({
+            map: z
+                .object({
+                    layers: z.array(
+                        z.object({ landmarks: z.array(z.record(z.string(), z.unknown())) }),
+                    ),
+                })
+                .optional(),
+        }),
+    ),
+});
+
 /**
- * A manifest an extraction wrote before contract 4 (sdk 0.4.0): its pins may carry fields this
- * core no longer reads, so it is rebuilt rather than read (their chests would show as unread).
+ * Whether built maps carry pin fields this core can no longer evaluate: they are rebuilt, not
+ * read. A file of another shape says no, and its schema then says what is wrong with it.
  */
-export const isOlderLocalManifest = (raw: unknown): boolean =>
-    z.object({ schemaVersion: z.literal(1) }).safeParse(raw).success;
+export function usesRetiredPinFields(raw: unknown): boolean {
+    const parsed = RawPinsSchema.safeParse(raw);
+    if (!parsed.success) return false;
+    const pins = Object.values(parsed.data.locations).flatMap(loc =>
+        (loc.map?.layers ?? []).flatMap(layer => layer.landmarks),
+    );
+    return pins.some(pin => RETIRED_PIN_FIELDS.some(f => Object.hasOwn(pin, f)));
+}
 
 type CompletionRule = Pick<ObjectiveMeta, 'completedByItems' | 'completedByFlags'>;
 

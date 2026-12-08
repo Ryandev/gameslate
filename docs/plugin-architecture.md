@@ -362,10 +362,12 @@ game doesn't fit them.
      `{ locations: { <locationId>: { <pinId>: { name, needs? } } } }`, and `name` is the whole
      title (the web no longer prefixes "Gold Skulltula ·"). SoH's map pins for chests and
      tokens get ids the notes builder can name (`chest_<flag>`, `gs_<index>_<mask>`).
-   - **Built maps.** `LocalManifest.schemaVersion` is 2 and the writer's output layout version
-     rises, so the next extraction rebuilds every asset; until then a version-1 manifest (maps
-     with the old pin fields) is reported as built by an older plugin, to rebuild in the cog,
-     instead of its chests silently showing as unread.
+   - **Built maps.** Nothing else a built manifest says changed meaning, so it stays schema
+     version 1 and maps built before contract 4 still show (Doom's, Perfect Dark's): only one
+     whose pins still carry `chestFlag` or `gsFlag` (SoH's and 2S2H's) is reported as built by
+     an older plugin, to rebuild in the cog (`usesRetiredPinFields`), instead of its chests
+     silently showing as unread. The rebuild itself needs no layout bump: an asset's stamp key
+     covers the plugin's asset code, so the new release's maps build afresh.
 
    **Sequence**, so that no deployed core meets a plugin it can't read (the daemon loads only the
    releases `plugins.lock.json` pins, and refuses another `sdkApi`):
@@ -381,8 +383,8 @@ game doesn't fit them.
       sees them; plugin fixes meanwhile go out from the branches.
    4. The core pins the five releases in `plugins.lock.json`, `yarn verify`, merges `contract4`
       to `main` and deploys. A launch wrapper still running contract-3 plugin code sends
-      `counters` and `flagSets` already, so a game needn't be relaunched; built maps show the
-      rebuild notice until the player rebuilds.
+      `counters` and `flagSets` already, so a game needn't be relaunched; the Zeldas' built maps
+      show the rebuild notice until the player rebuilds.
 3. **Open keys** as described above, if and when a game needs state the typed vocabulary can't
    hold.
 
