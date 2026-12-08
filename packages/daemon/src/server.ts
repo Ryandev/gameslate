@@ -21,7 +21,7 @@ import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
-import { PlayerStore } from './player-store.js';
+import { PlayerStore, sessionReader, type KeptUnder } from './player-store.js';
 import { holdActorGap, type ActorField } from './actor-gap.js';
 import { diffGameState } from './state-diff.js';
 import {
@@ -74,6 +74,7 @@ export class GameSlateDaemon {
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private packs = new PackCatalog([], [], NO_MISSION_LABELS, new Map());
+    private keptUnder: KeptUnder = { notKept: 'no game has streamed' };
     private registry: ReadonlyMap<string, string> = new Map();
     private registryManifests: ReadonlyMap<string, GameManifest> = new Map();
     private readonly objectiveRules = new GameObjectiveRules(
@@ -147,13 +148,6 @@ export class GameSlateDaemon {
     setPacks(packs: PackCatalog): void {
         this.packs = packs;
         if (!this.live.activeGameId) this.store.reportStaleSession(packs);
-    }
-
-    /** Keeps the state, and the build that read it, for screens that connect while no game runs
-     * (a game without a pack has nothing to show it with, so nothing is kept). */
-    private recordSession(gameId: string, state: GameState, force: boolean): void {
-        const plugin = this.packs.findProvider(gameId);
-        if (plugin) this.store.recordSession(gameId, plugin, state, force);
     }
 
     setBridgeStateEnricher(fn: ((gameId: string, state: GameState) => GameState) | null): void {
@@ -278,10 +272,19 @@ export class GameSlateDaemon {
         };
     }
 
-    /**
-     * Ingests a newly polled state sample (either from `gameslate run` IPC or direct reader).
-     */
+    /** Ingests a state sample read with the daemon's own loaded plugins. */
     ingestGameState(
+        gameId: string,
+        stateSchemaVersion: number,
+        capabilities: GameCapability[],
+        nextState: GameState,
+    ): void {
+        this.keptUnder = sessionReader(gameId, 'loaded', this.packs);
+        this.ingestSample(gameId, stateSchemaVersion, capabilities, nextState);
+    }
+
+    /** One state sample, kept under `keptUnder`: for a wrapper's, the build it says read it. */
+    private ingestSample(
         gameId: string,
         stateSchemaVersion: number,
         capabilities: GameCapability[],
@@ -314,7 +317,7 @@ export class GameSlateDaemon {
         const baseSeq = live.seq;
         live.seq++;
         live.currentState = stabilizedState;
-        this.recordSession(gameId, stabilizedState, discrete);
+        this.store.keepSession(gameId, this.keptUnder, stabilizedState, discrete);
 
         this.broadcast(
             {
@@ -369,7 +372,7 @@ export class GameSlateDaemon {
         live.activeCapabilities = capabilities;
         live.currentState = stabilizedState;
         live.unsupportedBuild = null;
-        this.recordSession(gameId, stabilizedState, true);
+        this.store.keepSession(gameId, this.keptUnder, stabilizedState, true);
 
         this.committed = this.gate.enter(
             stabilizedState,
@@ -407,7 +410,7 @@ export class GameSlateDaemon {
         const live = this.live;
         if (live.activeGameId !== gameId) return;
         if (live.currentState) {
-            this.recordSession(gameId, live.currentState, true);
+            this.store.keepSession(gameId, this.keptUnder, live.currentState, true);
         }
         live.activeGameId = null;
         live.currentState = null;
@@ -436,10 +439,9 @@ export class GameSlateDaemon {
     /** One launch-wrapper message (already validated by the IPC server). */
     private handleIpcMessage(msg: WrapperMessage): void {
         if (msg.type === 'bridge:state') {
-            const state = this.bridgeStateEnricher
-                ? this.bridgeStateEnricher(msg.gameId, msg.state)
-                : msg.state;
-            this.ingestGameState(
+            const state = this.bridgeStateEnricher?.(msg.gameId, msg.state) ?? msg.state;
+            this.keptUnder = sessionReader(msg.gameId, msg.plugin ?? 'unknown', this.packs);
+            this.ingestSample(
                 msg.gameId,
                 msg.stateSchemaVersion ?? 1,
                 msg.capabilities ?? ['location'],

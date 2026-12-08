@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
+import type { GameState } from '@gameslate/sdk';
 import {
     LinuxProcMemoryReader,
     openPluginSession,
@@ -9,10 +10,29 @@ import {
     type PluginSession,
 } from '@gameslate/sources';
 import type { IpcMessage } from './boundaries.js';
+import type { PackProvider } from './pack-views.js';
 import { procStatFromText } from './launch-descent.js';
 import { matchPluginForPid } from './process-match.js';
 
 const POLL_MS = 200;
+
+/** One polled state, with the plugin build that read it: the daemon may have loaded another
+ * build since this game started (a deploy, an update in the cog), and keeps the state for later
+ * only under the build that read it. */
+export function bridgeStateMessage(
+    plugin: GamePlugin,
+    readBy: PackProvider | undefined,
+    state: GameState,
+): IpcMessage {
+    return {
+        type: 'bridge:state',
+        gameId: plugin.gameId,
+        stateSchemaVersion: plugin.stateSchemaVersion,
+        capabilities: plugin.capabilities,
+        ...(readBy ? { plugin: readBy } : {}),
+        state,
+    };
+}
 
 /** Every descendant of rootPid, breadth first, given each process's children. */
 export function descendantPids(rootPid: number, children: ReadonlyMap<number, number[]>): number[] {
@@ -111,6 +131,7 @@ class WrappedGame {
 
     constructor(
         private readonly plugins: readonly GamePlugin[],
+        private readonly providers: ReadonlyMap<string, PackProvider>,
         private readonly link: DaemonLink,
     ) {}
 
@@ -134,13 +155,8 @@ class WrappedGame {
         }
         const state = this.session?.poll();
         if (!state || !this.plugin) return;
-        this.link.send({
-            type: 'bridge:state',
-            gameId: this.plugin.gameId,
-            stateSchemaVersion: this.plugin.stateSchemaVersion,
-            capabilities: this.plugin.capabilities,
-            state,
-        });
+        const readBy = this.providers.get(this.plugin.gameId);
+        this.link.send(bridgeStateMessage(this.plugin, readBy, state));
     }
 
     /*
@@ -194,6 +210,7 @@ export async function runLaunchWrapper(
     cmdArgs: string[],
     socketPath: string,
     plugins: readonly GamePlugin[],
+    providers: ReadonlyMap<string, PackProvider>,
 ): Promise<number> {
     const [command, ...rest] = cmdArgs;
     if (command === undefined) {
@@ -216,7 +233,7 @@ export async function runLaunchWrapper(
     process.on('SIGINT', () => forwardSig('SIGINT'));
 
     const link = new DaemonLink(socketPath);
-    const game = new WrappedGame(plugins, link);
+    const game = new WrappedGame(plugins, providers, link);
     const timer = setInterval(() => {
         link.keepConnected();
         if (child.pid) game.tick(child.pid);

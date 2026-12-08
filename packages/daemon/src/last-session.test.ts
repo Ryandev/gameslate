@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -152,23 +153,102 @@ describe('the last session on an idle daemon', () => {
         });
     });
 
-    it('is recorded with the plugin build that read it', () => {
+    it("is recorded with the daemon's own build for a state it read", () => {
         tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-last-session-'));
-        const daemon = new GameSlateDaemon({
-            port: 0,
-            webDistDir: tmp,
-            configDir: tmp,
-            ipcSocketPath: path.join(tmp, 's.sock'),
-        });
-        daemon.setPacks(catalogFrom({ id: 'p', version: '2.0.0' }));
-        daemon.ingestGameState('g', 2, ['location'], {
-            ...state,
-            counters: { hearts: 3, gold: 1 },
-        });
+        const daemon = idleDaemon(catalogFrom({ id: 'p', version: '2.0.0' }));
+        daemon.ingestGameState('g', 2, ['location'], { ...state, counters: { gold: 1 } });
         daemon.ingestGameStopped('g');
-        const saved: unknown = JSON.parse(
-            fs.readFileSync(path.join(tmp, 'last-session.json'), 'utf8'),
+        expect(savedFile()).toMatchObject({ gameId: 'g', plugin: { id: 'p', version: '2.0.0' } });
+    });
+
+    it("is kept under the build a launch wrapper says read it, not the daemon's", async () => {
+        /* the game started under p 1.0.0's wrapper; then a deploy loaded 2.0.0 in the daemon (its
+         * live views of the older state fail meanwhile, logged) */
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-last-session-'));
+        const daemon = idleDaemon(catalogFrom({ id: 'p', version: '2.0.0' }));
+        await daemon.start();
+        try {
+            const wrapper = net.createConnection(path.join(tmp, 's.sock'));
+            await new Promise(r => wrapper.once('connect', r));
+            const send = (msg: object) => wrapper.write(JSON.stringify(msg) + '\n');
+            send({
+                type: 'bridge:state',
+                gameId: 'g',
+                plugin: { id: 'p', version: '1.0.0' },
+                state,
+            });
+            send({ type: 'bridge:stopped', gameId: 'g' });
+            await until(() => daemon.activeGame() === null && fs.existsSync(sessionFile()));
+            wrapper.end();
+        } finally {
+            await daemon.stop();
+        }
+        expect(savedFile()).toMatchObject({ plugin: { id: 'p', version: '1.0.0' } });
+        const frames = await welcomeFrames(catalogFrom({ id: 'p', version: '2.0.0' }));
+        expect(frames.find(f => f.type === 'hello')).toMatchObject({ lastSession: null });
+        expect(frames.filter(f => f.type === 'pack:views')).toEqual([]);
+    });
+
+    it('is forgotten, said once, while a game no session can be kept of streams', () => {
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-last-session-'));
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const daemon = idleDaemon(catalogFrom({ id: 'p', version: '2.0.0' }));
+        daemon.ingestGameState('g', 2, ['location'], { ...state, counters: { gold: 1 } });
+        daemon.ingestGameStopped('g');
+        expect(fs.existsSync(sessionFile())).toBe(true);
+        /* game h has no pack: g is no longer the last game played */
+        daemon.ingestGameState('h', 2, ['location'], state);
+        daemon.ingestGameState('h', 2, ['location'], { ...state, locationId: 'town' });
+        daemon.ingestGameStopped('h');
+        expect(fs.existsSync(sessionFile())).toBe(false);
+        expect(err.mock.calls.map(c => String(c[0]))).toEqual([
+            '[gameslate] Not keeping the session: no loaded plugin provides h',
+        ]);
+    });
+
+    it("is forgotten while an older wrapper, which doesn't say its build, streams", async () => {
+        tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-last-session-'));
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const daemon = idleDaemon(catalogFrom({ id: 'p', version: '2.0.0' }));
+        daemon.ingestGameState('g', 2, ['location'], { ...state, counters: { gold: 1 } });
+        daemon.ingestGameStopped('g');
+        expect(fs.existsSync(sessionFile())).toBe(true);
+        await daemon.start();
+        try {
+            const wrapper = net.createConnection(path.join(tmp, 's.sock'));
+            await new Promise(r => wrapper.once('connect', r));
+            wrapper.write(JSON.stringify({ type: 'bridge:state', gameId: 'g', state }) + '\n');
+            await until(() => !fs.existsSync(sessionFile()));
+            wrapper.end();
+        } finally {
+            await daemon.stop();
+        }
+        expect(err.mock.calls.map(c => String(c[0]))).toContain(
+            "[gameslate] Not keeping the session: g's launch wrapper doesn't say which plugin build reads it",
         );
-        expect(saved).toMatchObject({ gameId: 'g', plugin: { id: 'p', version: '2.0.0' } });
     });
 });
+
+const sessionFile = () => path.join(tmp, 'last-session.json');
+const savedFile = (): unknown => JSON.parse(fs.readFileSync(sessionFile(), 'utf8'));
+
+function idleDaemon(packs: PackCatalog): GameSlateDaemon {
+    const daemon = new GameSlateDaemon({
+        port: 17300 + Math.floor(Math.random() * 400),
+        webDistDir: tmp,
+        configDir: tmp,
+        ipcSocketPath: path.join(tmp, 's.sock'),
+    });
+    daemon.setPacks(packs);
+    return daemon;
+}
+
+/* waits for the condition itself; the deadline only bounds one that never comes */
+async function until(done: () => boolean): Promise<void> {
+    const deadline = Date.now() + 5000;
+    while (!done()) {
+        if (Date.now() > deadline) throw new Error('condition never held');
+        await new Promise(r => setTimeout(r, 5));
+    }
+}

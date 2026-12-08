@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import type { GameState } from '@gameslate/sdk';
 import {
@@ -15,6 +16,28 @@ import type { CompletedPins, CustomPins } from './pin-store.js';
 const SESSION_WRITE_INTERVAL_MS = 3000;
 
 /**
+ * Which plugin build read a state: a launch wrapper's, as it said (it loaded its plugins when the
+ * game started, and keeps them across a deploy or a plugin update in the cog); `'unknown'` from a
+ * wrapper older than that record; `'loaded'` for the daemon's own loaded build.
+ */
+export type StateReader = PackProvider | 'loaded' | 'unknown';
+
+/** The build a session is kept under, or why none can be kept. */
+export type KeptUnder = PackProvider | { notKept: string };
+
+/** The build a session of `gameId` is kept under, or why none can be kept: a session must be
+ * shown later through the build that read it, and the loaded packs must have the game. */
+export function sessionReader(gameId: string, reader: StateReader, packs: PackCatalog): KeptUnder {
+    const loaded = packs.findProvider(gameId);
+    if (!loaded) return { notKept: `no loaded plugin provides ${gameId}` };
+    if (reader === 'loaded') return loaded;
+    if (reader === 'unknown') {
+        return { notKept: `${gameId}'s launch wrapper doesn't say which plugin build reads it` };
+    }
+    return reader;
+}
+
+/**
  * What the daemon keeps for the player across restarts, in ~/.config/gameslate (owner-only):
  * pins marked done, custom map notes, and the last game state (shown before a game starts).
  */
@@ -24,6 +47,7 @@ export class PlayerStore {
     lastSession: PersistedLastSession | null;
     private lastSessionWriteAt = 0;
     private staleReported: string | null = null;
+    private notKeptReported: string | null = null;
     private readonly files: { session: string; completed: string; custom: string };
 
     constructor(private readonly dir: string) {
@@ -52,10 +76,31 @@ export class PlayerStore {
      * `force`, else at most every 3 s. */
     recordSession(gameId: string, plugin: PackProvider, state: GameState, force = false): void {
         const now = Date.now();
+        this.notKeptReported = null;
         this.lastSession = { gameId, plugin: { ...plugin }, state, updatedAt: now };
         if (!force && now - this.lastSessionWriteAt < SESSION_WRITE_INTERVAL_MS) return;
         this.lastSessionWriteAt = now;
         writePrivateFile(this.dir, this.files.session, JSON.stringify(this.lastSession) + '\n');
+    }
+
+    /** Records the state under the build that read it, or, when none can be kept, forgets the
+     * saved session: it is no longer the last one played (`sessionReader`). */
+    keepSession(gameId: string, reader: KeptUnder, state: GameState, force: boolean): void {
+        if (!('notKept' in reader)) {
+            this.recordSession(gameId, reader, state, force);
+            return;
+        }
+        /* once per reason: each later sample of the same game changes nothing */
+        if (reader.notKept === this.notKeptReported) return;
+        this.notKeptReported = reader.notKept;
+        console.error(`[gameslate] Not keeping the session: ${reader.notKept}`);
+        this.lastSession = null;
+        try {
+            fs.rmSync(this.files.session, { force: true });
+        } catch (e) {
+            const why = e instanceof Error ? e.message : String(e);
+            console.error(`[gameslate] Could not remove ${this.files.session}: ${why}`);
+        }
     }
 
     /** Logs why the saved session can't be shown with `packs`, once per reason (a reload that

@@ -140,7 +140,12 @@ describe('pack views', () => {
         };
         const err = vi.spyOn(console, 'error').mockImplementation(() => {});
         const { daemon, frames } = daemonWithFrames(
-            new PackCatalog([broken], [], NO_MISSION_LABELS, new Map()),
+            new PackCatalog(
+                [broken],
+                [],
+                NO_MISSION_LABELS,
+                new Map([['g', { id: 'p', version: '1.0.0' }]]),
+            ),
         );
         daemon.ingestGameState('g', 2, ['location'], state(3));
         daemon.ingestGameState('g', 2, ['location'], state(4));

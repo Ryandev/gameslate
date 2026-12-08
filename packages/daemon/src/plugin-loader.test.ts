@@ -5,7 +5,12 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { SDK_API, type GamePack } from '@gameslate/sdk';
 import { loadQuickJs, PluginSandbox, readPluginManifest } from '@gameslate/sdk/host';
-import { disposeReplaced, inspectForInstall, loadPlugins } from './plugin-loader.js';
+import {
+    disposeReplaced,
+    inspectForInstall,
+    loadPlugins,
+    packProvidersOf,
+} from './plugin-loader.js';
 
 /* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
  * one thing about it. */
@@ -111,6 +116,10 @@ describe('loadPlugins', () => {
         expect(ids).toEqual(['demo']);
         expect(loaded.sources.map(s => s.gameId)).toEqual(['demo-game']);
         expect(lines).toEqual([]);
+        /* each game's pack is known to come from this plugin build */
+        expect(packProvidersOf(loaded.plugins)).toEqual(
+            new Map([['demo-game', { id: 'demo', version: '1.0.0' }]]),
+        );
     });
 
     it('refuses code that does not match its hash', async () => {

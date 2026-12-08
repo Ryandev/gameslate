@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { GameState } from '@gameslate/sdk';
+import type { GamePlugin } from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
+import { IpcMessageSchema } from './boundaries.js';
 import { LaunchWrapperIpc } from './ipc-server.js';
 import { readProcStat } from './launch-descent.js';
-import { descendantPids, runLaunchWrapper } from './launch-wrapper.js';
+import { bridgeStateMessage, descendantPids, runLaunchWrapper } from './launch-wrapper.js';
 
 describe('descendantPids', () => {
     it('walks the whole tree breadth first (Proton: steam → reaper → wine → game)', () => {
@@ -21,6 +24,40 @@ describe('descendantPids', () => {
 
 /* "Closing the sandbox" item 4: the daemon reads only a connected wrapper's descendants, so the
  * wrapper introduces itself on every connection, including after the daemon restarts. */
+describe('bridgeStateMessage', () => {
+    const source: GamePlugin = {
+        gameId: 'g',
+        stateSchemaVersion: 2,
+        capabilities: ['location'],
+        supportedBuildIds: new Map(),
+        executableHints: [],
+        createSession: () => null,
+    };
+    const state: GameState = {
+        phase: 'in_stage',
+        provenance: { source: 'ram', asOf: 0 },
+        locationId: 'a',
+        position: null,
+        inventory: [],
+        objectives: {},
+        flags: {},
+    };
+
+    /* the daemon keeps a session only under the build that read it */
+    it('names the plugin build that read the state, in a message the daemon accepts', () => {
+        const msg = bridgeStateMessage(source, { id: 'p', version: '1.0.0' }, state);
+        expect(IpcMessageSchema.parse(msg)).toMatchObject({
+            type: 'bridge:state',
+            gameId: 'g',
+            plugin: { id: 'p', version: '1.0.0' },
+        });
+    });
+
+    it('omits the build when the game has none listed', () => {
+        expect(bridgeStateMessage(source, undefined, state)).not.toHaveProperty('plugin');
+    });
+});
+
 describe('runLaunchWrapper', () => {
     const until = async (what: string, check: () => boolean) => {
         for (let i = 0; i < 250 && !check(); i++) await new Promise(r => setTimeout(r, 20));
@@ -44,7 +81,7 @@ describe('runLaunchWrapper', () => {
         const me = { pid: process.pid, startTime: readProcStat(process.pid)?.startTime };
         let ipc = new LaunchWrapperIpc(sock, handlers);
         await ipc.start();
-        const run = runLaunchWrapper(['sleep', '60'], sock, []);
+        const run = runLaunchWrapper(['sleep', '60'], sock, [], new Map());
         try {
             await until('the hello', () => ipc.wrappers().length > 0);
             expect(ipc.wrappers()).toEqual([me]);

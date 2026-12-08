@@ -279,6 +279,19 @@ function scheduleUpdates(installer: PluginInstaller): NodeJS.Timeout[] {
     ].map(t => t.unref());
 }
 
+/** `gameslate run -- <game>`: the game's exit code. */
+async function runWrapped(args: string[], paths: Paths, plugins: LoadedPlugins): Promise<number> {
+    const sep = args.indexOf('--');
+    const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
+    const control = pluginControl(paths, plugins, {
+        onLiveSources: () => {},
+        onAssetsUpdated: () => {},
+    });
+    const sources = control.liveSources();
+    const providers = packProvidersOf(plugins.plugins);
+    return runLaunchWrapper(cmdArgs, paths.ipcSocketPath, sources, providers);
+}
+
 async function main() {
     const paths = defaultPaths();
     const args = process.argv.slice(2);
@@ -290,16 +303,7 @@ async function main() {
         isHidden: hiddenPresets(paths.installedRoot, savedHidden(paths)),
     });
 
-    if (sub === 'run') {
-        const sep = args.indexOf('--');
-        const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
-        const control = pluginControl(paths, plugins, {
-            onLiveSources: () => {},
-            onAssetsUpdated: () => {},
-        });
-        const code = await runLaunchWrapper(cmdArgs, paths.ipcSocketPath, control.liveSources());
-        process.exit(code);
-    }
+    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins));
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 

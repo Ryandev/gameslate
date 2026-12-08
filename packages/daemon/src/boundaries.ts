@@ -238,6 +238,8 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
         gameId: z.string().min(1),
         stateSchemaVersion: z.number().optional(),
         capabilities: CapabilitiesSchema.optional(),
+        /* the plugin build that read the state; wrappers from before 2026-12-08 don't send it */
+        plugin: z.object({ id: z.string().min(1), version: z.string().min(1) }).optional(),
         state: BridgeStateSchema,
     }),
     z.object({ type: z.literal('bridge:unsupported'), detail: z.string().min(1) }),
