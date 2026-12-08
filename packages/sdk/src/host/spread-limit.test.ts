@@ -273,7 +273,11 @@ describe('findUnboundedCalls', () => {
     });
 });
 
-describe('gameslate-plugin build', () => {
+/* Each case bundles a small plugin with esbuild: about a second alone, past vitest's 5 s default
+ * in a loaded full check (2026-12-08). The budget isn't what these test (testing.md, "Time under load"). */
+const BUILD_BUDGET_MS = 30_000;
+
+describe('gameslate-plugin build', { timeout: BUILD_BUDGET_MS }, () => {
     const LIVE = lines(
         "import { span } from './span';",
         'export default { id: `demo-${span([1, 2])}`, packs: [], sources: [] };',
