@@ -5,19 +5,25 @@ import { z } from 'zod';
  * (`pack:views`), so the web app renders them without running any game code.
  */
 
-export const StatusStripViewSchema = z.object({
-    label: z.string(),
-    /** spelled out ("Kills 3/24"): shown where the strip has room */
-    detail: z.string().optional(),
-    /** the same in shorthand ("K 3/24"), shown instead on a strip under 440 px wide (a phone);
-     * without it `detail` shows everywhere */
-    detailShort: z.string().optional(),
-    right: z.string().optional(),
-    /** 0..100 */
-    progressPct: z.number().min(0).max(100).optional(),
-    tone: z.enum(['normal', 'warning']).optional(),
-    icon: z.enum(['day', 'night']).optional(),
-});
+export const StatusStripViewSchema = z
+    .object({
+        label: z.string(),
+        /** spelled out ("Kills 3/24"): shown where the strip has room */
+        detail: z.string().optional(),
+        /** the same in shorthand ("K 3/24"), shown instead on a strip under 440 px wide (a
+         * phone); without it `detail` shows everywhere (sdk 0.3.38; an older core drops it and
+         * shows `detail`) */
+        detailShort: z.string().optional(),
+        right: z.string().optional(),
+        /** 0..100 */
+        progressPct: z.number().min(0).max(100).optional(),
+        tone: z.enum(['normal', 'warning']).optional(),
+        icon: z.enum(['day', 'night']).optional(),
+    })
+    .refine(strip => strip.detailShort === undefined || strip.detail !== undefined, {
+        message: 'detailShort is the shorthand of detail: give detail too',
+        path: ['detailShort'],
+    });
 export type StatusStripView = z.infer<typeof StatusStripViewSchema>;
 
 export const TimelineViewSchema = z.object({
@@ -29,11 +35,7 @@ export const TimelineViewSchema = z.object({
             id: z.string(),
             title: z.string(),
             when: z.string(),
-            /** spelled out ("Kills 3/24"): shown where the strip has room */
             detail: z.string().optional(),
-            /** the same in shorthand ("K 3/24"), shown instead on a strip under 440 px wide (a phone);
-             * without it `detail` shows everywhere */
-            detailShort: z.string().optional(),
             status: z.enum(['done', 'now', 'soon', 'later', 'missed']),
             ask: z.string().optional(),
         }),

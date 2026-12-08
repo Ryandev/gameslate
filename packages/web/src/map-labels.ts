@@ -13,7 +13,6 @@ export interface Box {
 export type LabelSide = 'right' | 'left' | 'below' | 'above' | 'hidden';
 
 export interface PinLabel {
-    id: string;
     /** the pin the label hangs off */
     anchor: Box;
     width: number;
@@ -64,14 +63,13 @@ const inside = (box: Box, bounds: Box): boolean =>
  * labels already placed and every obstacle (pins, bubbles, the player); with none free it's
  * hidden, so the map shows fewer labels rather than a pile of them.
  */
-export function placeLabels(
-    labels: readonly PinLabel[],
+export function placeLabels<T extends PinLabel>(
+    labels: readonly T[],
     obstacles: readonly Box[],
     bounds: Box,
-): Map<string, LabelSide> {
+): Array<{ label: T; side: LabelSide }> {
     const placed: Box[] = [];
-    const sides = new Map<string, LabelSide>();
-    for (const label of labels) {
+    return labels.map(label => {
         const side = SIDES.find(s => {
             const box = labelBox(label.anchor, label, s);
             return (
@@ -80,10 +78,10 @@ export function placeLabels(
                 !obstacles.some(o => overlaps(box, o))
             );
         });
-        if (side) placed.push(labelBox(label.anchor, label, side));
-        sides.set(label.id, side ?? 'hidden');
-    }
-    return sides;
+        if (!side) return { label, side: 'hidden' };
+        placed.push(labelBox(label.anchor, label, side));
+        return { label, side };
+    });
 }
 
 const boxOf = (el: Element): Box => {
@@ -113,14 +111,13 @@ export function arrangePinLabels(viewport: HTMLElement): void {
         .map(boxOf);
     /* spotlit pins first, then the rest top-most first (priority pins are drawn last) */
     const ordered = [...pins].reverse().sort((a, b) => spotRank(a) - spotRank(b));
-    const labels = ordered.flatMap((pin, i) => {
+    const labels = ordered.flatMap(pin => {
         const tag = pin.querySelector('.landmark-tag');
         if (!tag || !isShown(tag)) return [];
         const { width, height } = boxOf(tag);
-        return [{ id: String(i), anchor: boxOf(pin), width, height, pin }];
+        return [{ anchor: boxOf(pin), width, height, pin }];
     });
-    const sides = placeLabels(labels, obstacles, boxOf(viewport));
-    for (const label of labels) {
-        label.pin.dataset.labelSide = sides.get(label.id) ?? 'hidden';
+    for (const { label, side } of placeLabels(labels, obstacles, boxOf(viewport))) {
+        label.pin.dataset.labelSide = side;
     }
 }

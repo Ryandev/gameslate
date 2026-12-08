@@ -38,24 +38,48 @@ describe('clusterPins', () => {
 /* ui-polish-notes item 1: E1M1's count bubbles sat on the secret pins beside them */
 describe('clearOfPins', () => {
     const bubble = (u: number, v: number) => ({ ids: ['a', 'b', 'c'], u, v });
+    type Spot = { u: number; v: number };
 
-    it.each([
-        ['far from every kept pin: stays', bubble(50, 50), [{ u: 0, v: 0 }], { u: 50, v: 50 }],
+    it.each<[string, Spot, Spot[], Spot]>([
+        ['far from every kept pin: stays', { u: 50, v: 50 }, [{ u: 0, v: 0 }], { u: 50, v: 50 }],
         [
             'on top of a kept pin: moves straight up',
-            bubble(10, 10),
+            { u: 10, v: 10 },
             [{ u: 10, v: 10 }],
             { u: 10, v: 4 },
         ],
         [
             'beside a kept pin: moves straight away from it',
-            bubble(12, 10),
+            { u: 12, v: 10 },
             [{ u: 10, v: 10 }],
             { u: 16, v: 10 },
         ],
-        ['exactly at the clearance: stays', bubble(16, 10), [{ u: 10, v: 10 }], { u: 16, v: 10 }],
-    ])('%s', (_name, cluster, kept, expected) => {
-        const [moved] = clearOfPins([cluster], kept, 6);
-        expect(moved).toEqual({ ids: ['a', 'b', 'c'], ...expected });
+        ['exactly at the clearance: stays', { u: 16, v: 10 }, [{ u: 10, v: 10 }], { u: 16, v: 10 }],
+        /* review fix: pushed off the first pin, a single pass left it 4 from the second */
+        [
+            'between two kept pins: the nearest spot clear of both',
+            { u: 12, v: 10 },
+            [
+                { u: 10, v: 10 },
+                { u: 20, v: 10 },
+            ],
+            { u: 12, v: 4 },
+        ],
+        [
+            'kept pins all around: stays on its centroid, under them',
+            { u: 0, v: 0 },
+            /* a 5×5 grid 6 apart, -12..12: no point within twice the clearance is 6 from all */
+            Array.from({ length: 25 }, (_, i) => ({
+                u: (i % 5) * 6 - 12,
+                v: Math.floor(i / 5) * 6 - 12,
+            })),
+            { u: 0, v: 0 },
+        ],
+    ])('%s', (_name, at, kept, drawn) => {
+        const [placed] = clearOfPins([bubble(at.u, at.v)], kept, 6);
+        expect(placed?.drawn.u).toBeCloseTo(drawn.u, 9);
+        expect(placed?.drawn.v).toBeCloseTo(drawn.v, 9);
+        /* the centroid stays, so a tap still zooms to the members */
+        expect(placed).toMatchObject(bubble(at.u, at.v));
     });
 });

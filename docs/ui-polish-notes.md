@@ -63,7 +63,9 @@ Each can be reproduced with `yarn build && yarn ui:demo`; the screenshot named s
    state does say tier 0, so the honest word is "None": change those `'0'` entries there. The
    core's own dashes are gone (a25d844): an unread counter card says "Not tracked" (it showed
    `—`), and a counter-row `held` cell that isn't held says "No" (`HELD_TEXT` in
-   `packages/sdk/src/status.ts`, was `—`).
+   `packages/sdk/src/status.ts`, was `—`). After review, a value the pack's own format can't show (a
+   duration that isn't whole milliseconds, a percent of a negative max) reads "Pack error" with
+   the reason, not "Not tracked" (`readCounterView`, sdk 0.3.38).
 
 ## Selling GameSlate: what the showcase doc assumes and what's there
 

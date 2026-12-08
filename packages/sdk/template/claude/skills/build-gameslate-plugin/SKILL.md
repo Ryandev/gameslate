@@ -99,8 +99,15 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `count` (a counter id) when the player holds several, and set `hideMissing` on a `counters`
   layout whose counters exist only in some modes (Dr. Mario's other bottles). Needs sdk 0.3.13.
 - The Inventory panel's top row of key and token counts is the catalogue's `counterRow` (sdk
-  0.3.36): `count` cells name a counter, `held` cells a condition (a boss key's flag). Nothing
-  shows there unless the pack declares it.
+  0.3.36): `count` cells name a counter, `held` cells a condition (a boss key's flag), shown
+  Yes / No (sdk 0.3.38; a dash before). Nothing shows there unless the pack declares it.
+- A counter's `display` text is what the player reads: say "None" for a tier the player hasn't
+  got (the state says so), never a bare dash, which reads as "not read". An unread counter shows
+  "Not tracked" by itself (sdk 0.3.38).
+- The status strip (`ui.statusStrip`): put the spelled-out text in `detail` ("Kills 3/24 ·
+  Items 1/12") and, when it's too long for a phone, the shorthand in `detailShort` ("K 3/24 ·
+  I 1/12"); the strip shows the shorthand under 440 px wide (sdk 0.3.38). `detailShort` without
+  `detail` is refused. An older core drops `detailShort` and shows `detail` everywhere.
 - An objective a held item completes goes in the registry objective's `completedByItems` (or a
   flag's in `completedByFlags`), not in the decoder's `objectives`: the sdk then reads it as
   unknown while the inventory is unread (the title), and not at all in a shuffled variant.

@@ -110,10 +110,19 @@ export interface CounterView {
     max: number | null;
 }
 
-/** Counter value + display text; null when the counter isn't streamed (unknown, not zero). */
-export function getCounterView(counter: CatalogueCounter, state: GameState): CounterView | null {
+/**
+ * A counter as it can be shown now: its view, `unread` when the state doesn't stream it (or the
+ * max a percent needs), unknown rather than zero, or `malformed` when the pack streamed a value
+ * its own format can't show (plugin state isn't schema-checked at the daemon, boundaries.ts).
+ */
+export type CounterReading =
+    | { kind: 'shown'; view: CounterView }
+    | { kind: 'unread' }
+    | { kind: 'malformed'; reason: string };
+
+export function readCounterView(counter: CatalogueCounter, state: GameState): CounterReading {
     const value = readCounter(state, counter.id);
-    if (value === undefined) return null;
+    if (value === undefined) return { kind: 'unread' };
     const max =
         typeof counter.max === 'number'
             ? counter.max
@@ -121,20 +130,30 @@ export function getCounterView(counter: CatalogueCounter, state: GameState): Cou
               ? (readCounter(state, counter.max) ?? null)
               : null;
     if (counter.format === 'duration') {
-        /* a value that isn't whole milliseconds can't be shown as a time: unknown, not a crash
-         * mid-render (plugin state isn't schema-checked at the daemon, boundaries.ts) */
-        return isDuration(value) ? { value, text: formatDuration(value), max } : null;
+        return isDuration(value)
+            ? { kind: 'shown', view: { value, text: formatDuration(value), max } }
+            : { kind: 'malformed', reason: `${counter.id}: ${value} isn't whole milliseconds` };
     }
     if (counter.format === 'percent') {
-        /* no max declared: the value is already a 0..1 share. A declared max that's unread or
-         * not positive leaves the share unknown, so the counter isn't shown. */
+        /* no max declared: the value is already a 0..1 share. A max of 0 is a real state (no
+         * magic meter yet) with no share to show; a negative one no game has. */
         const of = counter.max === undefined ? 1 : max;
-        if (of === null || of <= 0) return null;
-        return { value, text: `${Math.round((value / of) * 100)}%`, max: of };
+        if (of === null || of === 0) return { kind: 'unread' };
+        if (!(of > 0)) return { kind: 'malformed', reason: `${counter.id}: a percent of ${of}` };
+        return {
+            kind: 'shown',
+            view: { value, text: `${Math.round((value / of) * 100)}%`, max: of },
+        };
     }
     const mapped = counter.display?.[String(value)];
     const text = mapped ?? (max !== null ? `${value}/${max}` : String(value));
-    return { value, text, max };
+    return { kind: 'shown', view: { value, text, max } };
+}
+
+/** Counter value + display text; null when it can't be shown (`readCounterView` says why). */
+export function getCounterView(counter: CatalogueCounter, state: GameState): CounterView | null {
+    const reading = readCounterView(counter, state);
+    return reading.kind === 'shown' ? reading.view : null;
 }
 
 const MS_PER_MINUTE = 60_000;

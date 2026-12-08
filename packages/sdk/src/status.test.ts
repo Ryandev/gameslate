@@ -9,6 +9,7 @@ import {
     formatDuration,
     getCollectibleStatus,
     getCounterView,
+    readCounterView,
     getMissionProgress,
     getMissionStatus,
     getReferenceVisibility,
@@ -271,9 +272,56 @@ describe('durations', () => {
             max: null,
         });
         expect(getCounterView(record, { ...base, counters: {} })).toBeNull();
-        /* not whole milliseconds: unknown, so a card shows — rather than throwing mid-render */
+        /* not whole milliseconds: no view, rather than throwing mid-render */
         expect(getCounterView(record, { ...base, counters: { record: 16.5 } })).toBeNull();
         expect(getCounterView(record, { ...base, counters: { record: -1 } })).toBeNull();
+    });
+
+    /* review fix: an unshowable value read as "not tracked", as if the pack streamed nothing */
+    it.each<[string, Catalogue['counters'][number], Record<string, number>, string]>([
+        ['unread', { id: 'n', label: 'N' }, {}, 'unread'],
+        ['read', { id: 'n', label: 'N' }, { n: 3 }, 'shown'],
+        ['a duration in whole ms', { id: 'n', label: 'N', format: 'duration' }, { n: 16 }, 'shown'],
+        [
+            'a duration of 16.5 ms',
+            { id: 'n', label: 'N', format: 'duration' },
+            { n: 16.5 },
+            'malformed',
+        ],
+        [
+            'a duration of -1 ms',
+            { id: 'n', label: 'N', format: 'duration' },
+            { n: -1 },
+            'malformed',
+        ],
+        [
+            'a percent whose max is unread',
+            { id: 'n', label: 'N', format: 'percent', max: 'cap' },
+            { n: 2 },
+            'unread',
+        ],
+        [
+            'a percent of a 0 max',
+            { id: 'n', label: 'N', format: 'percent', max: 'cap' },
+            { n: 0, cap: 0 },
+            'unread',
+        ],
+        [
+            'a percent of a negative max',
+            { id: 'n', label: 'N', format: 'percent', max: 'cap' },
+            { n: 2, cap: -4 },
+            'malformed',
+        ],
+    ])('readCounterView: %s', (_name, counter, counters, kind) => {
+        expect(readCounterView(counter, { ...base, counters }).kind).toBe(kind);
+    });
+
+    it('says why a counter is malformed', () => {
+        const record = { id: 'record', label: 'Record', format: 'duration' as const };
+        expect(readCounterView(record, { ...base, counters: { record: 16.5 } })).toEqual({
+            kind: 'malformed',
+            reason: "record: 16.5 isn't whole milliseconds",
+        });
     });
 });
 

@@ -88,26 +88,57 @@ export function clusterPins(points: readonly PinPoint[], radius: number): PinClu
     return clusters;
 }
 
+/** A group and where its bubble is drawn: its centroid, or a spot clear of the kept pins. */
+export interface PlacedCluster extends PinCluster {
+    drawn: { u: number; v: number };
+}
+
+/* Rings searched around a covered centroid, in clearances, and points per ring. */
+const RING_STEPS = [0.5, 1, 1.5, 2];
+const RING_POINTS = 16;
+const DISTANCE_ROUNDING = 1e6;
+
+type Point = { u: number; v: number };
+
+const distance = (a: Point, b: Point) => Math.hypot(a.u - b.u, a.v - b.v);
+
+/** Where a bubble at `c` might go: straight away from each pin it covers, then rings around it
+ * (from straight up, clockwise), nearest first. */
+function candidateSpots(c: Point, covered: readonly Point[], clearance: number): Point[] {
+    const pushed = covered.map(p => {
+        const d = distance(c, p);
+        return d > 0
+            ? { u: p.u + ((c.u - p.u) / d) * clearance, v: p.v + ((c.v - p.v) / d) * clearance }
+            : { u: p.u, v: p.v - clearance };
+    });
+    const rings = RING_STEPS.flatMap(step =>
+        Array.from({ length: RING_POINTS }, (_, i) => {
+            const angle = (2 * Math.PI * i) / RING_POINTS;
+            const r = step * clearance;
+            return { u: c.u + r * Math.sin(angle), v: c.v - r * Math.cos(angle) };
+        }),
+    );
+    /* rounded, so points on one ring tie and keep their clockwise order despite float noise */
+    const near = (p: Point) => Math.round(distance(p, c) * DISTANCE_ROUNDING);
+    return [...pushed, ...rings].sort((a, b) => near(a) - near(b));
+}
+
 /**
- * Moves a bubble that sits on a pin that is never grouped (a secret, a key) out to `clearance`
- * from it, straight away from the pin (up when they coincide), so the count doesn't cover the pin
- * that matters most. One pass, in pin order.
+ * Where to draw each bubble so its count doesn't cover a pin that is never grouped (a secret, a
+ * key): its centroid when that is `clearance` from every such pin, else the nearest spot that is,
+ * searched out to twice the clearance. With none (kept pins all around), it stays on its
+ * centroid, under the kept pins, which draw on top. The centroid itself is kept, for a tap.
  */
 export function clearOfPins(
     clusters: readonly PinCluster[],
-    pins: readonly { u: number; v: number }[],
+    pins: readonly Point[],
     clearance: number,
-): PinCluster[] {
+): PlacedCluster[] {
+    const clears = (spot: Point) => pins.every(p => distance(spot, p) >= clearance);
     return clusters.map(cluster => {
-        let { u, v } = cluster;
-        for (const p of pins) {
-            const du = u - p.u;
-            const dv = v - p.v;
-            const dist = Math.hypot(du, dv);
-            if (dist >= clearance) continue;
-            u = dist > 0 ? p.u + (du / dist) * clearance : p.u;
-            v = dist > 0 ? p.v + (dv / dist) * clearance : p.v - clearance;
-        }
-        return { ...cluster, u, v };
+        const covered = pins.filter(p => distance(cluster, p) < clearance);
+        if (covered.length === 0) return { ...cluster, drawn: { u: cluster.u, v: cluster.v } };
+        const spot = candidateSpots(cluster, covered, clearance).find(clears);
+        return { ...cluster, drawn: spot ?? { u: cluster.u, v: cluster.v } };
     });
 }

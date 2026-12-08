@@ -3,6 +3,7 @@ import type {
     CatalogueItem,
     CatalogueLayout,
     CollectibleStatus,
+    CounterReading,
     GameState,
     SlotView,
 } from '@gameslate/sdk';
@@ -10,9 +11,9 @@ import {
     createEvaluationContext,
     evaluate,
     findItemCount,
-    getCounterView,
     layoutCounterIds,
     layoutSlotViews,
+    readCounterView,
 } from '@gameslate/sdk';
 import { useState } from 'react';
 import { IconClose } from '../icons.js';
@@ -46,6 +47,23 @@ export interface InventoryLayoutsProps {
     onOpenCounter: (counterId: string) => void;
 }
 
+/* Unread is unknown, not none (a dash read as "none"); a value the pack's own format can't show
+ * is the pack's fault, not "not tracked". */
+function CounterValue({ reading }: { reading: CounterReading }) {
+    switch (reading.kind) {
+        case 'shown':
+            return <span className="counter-val">{reading.view.text}</span>;
+        case 'unread':
+            return <span className="counter-val is-untracked">Not tracked</span>;
+        case 'malformed':
+            return (
+                <span className="counter-val is-pack-error" title={reading.reason}>
+                    Pack error
+                </span>
+            );
+    }
+}
+
 function CounterCards({
     layout,
     catalogue,
@@ -68,18 +86,13 @@ function CounterCards({
                 {shown.map(id => {
                     const counter = catalogue.counters.find(c => c.id === id);
                     if (!counter) return null;
-                    const view = getCounterView(counter, state);
+                    const reading = readCounterView(counter, state);
                     const icon = iconUrl(counter.icon);
                     const tappable = opensChecklist.has(id);
                     const body = (
                         <>
                             <div className="counter-top-row">
-                                {view ? (
-                                    <span className="counter-val">{view.text}</span>
-                                ) : (
-                                    /* unread is unknown, not none: a dash read as "none" */
-                                    <span className="counter-val is-untracked">Not tracked</span>
-                                )}
+                                <CounterValue reading={reading} />
                                 {icon && (
                                     <img
                                         src={icon}

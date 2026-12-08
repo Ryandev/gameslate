@@ -27,7 +27,11 @@ export async function checkPinAnchors(page, game, expect) {
  * packages/web/src/map-labels.ts): on Doom's E1M1 two "Secret" labels overlapped and
  * "Player Start" sat under the arrow (docs/ui-polish-notes.md, item 1). */
 export async function checkLabelCollisions(page, game, expect) {
-    const clashes = await page.$$eval('.map-viewport', ([vp]) => {
+    if ((await page.locator('.map-viewport').count()) !== 1) {
+        expect(game, false, 'label check: no single .map-viewport on the Map tab');
+        return;
+    }
+    const clashes = await page.$eval('.map-viewport', vp => {
         const box = el => el.getBoundingClientRect();
         const hit = (a, b) =>
             a.left < b.right - 0.5 &&

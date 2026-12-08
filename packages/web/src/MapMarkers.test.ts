@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, MapLandmark, PinCategory, PinRule } from '@gameslate/sdk';
 import { layoutLandmarks, pinTokenUrl, type LocalPinArt } from './MapMarkers.js';
+import { projectWorldToMap3D } from './map-projection.js';
 
 const rules: PinRule[] = [{ id: 'icon_owl', match: { label: 'Owl Statue' }, icon: 'owl_statue' }];
 const art = (over: Partial<LocalPinArt> = {}): LocalPinArt => ({
@@ -73,6 +74,17 @@ describe('layoutLandmarks (#12)', () => {
         const { singles, clusters } = layout({ radius: 20 });
         expect(clusters.map(c => c.ids)).toEqual([['ammo1', 'ammo2', 'ammo3']]);
         expect(singles.map(p => p.id)).toEqual(['far', 'key']);
+    });
+
+    /* review fix (ui-polish-notes item 1): E1M1's bubbles covered the secrets beside them */
+    it("draws a group's bubble off a key, and keeps its centroid for a tap", () => {
+        const radius = 20;
+        const [cluster] = layout({ radius }).clusters;
+        const key = projectWorldToMap3D(view, { x: 101, y: 0, z: 0, headingDeg: 0 });
+        const from = (p: { u: number; v: number }) => Math.hypot(p.u - key.u, p.v - key.v);
+        if (!cluster) throw new Error('the three ammo pins should group');
+        expect(from(cluster)).toBeLessThan(radius * 0.75);
+        expect(from(cluster.drawn)).toBeGreaterThanOrEqual(radius * 0.75);
     });
 
     it('keeps a spotlit pin out of any group', () => {

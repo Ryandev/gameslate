@@ -94,6 +94,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.3.38**: a status strip may add `detailShort`, the shorthand of its spelled-out `detail`,
+  shown where the strip is under 440 px wide (refused without `detail`; an older core drops it
+  and shows `detail`). `readCounterView` says why a counter has no view: `unread`, or
+  `malformed` with a reason (a duration that isn't whole milliseconds, a percent of a negative
+  max). A counter row's `held` cell reads Yes / No (was Yes / —).
 - **0.3.37**: a mission may declare `failed: Condition`; `getMissionStatus` gives `'failed'`
   when `done` is unmet and `failed` met (done wins; either unknown reads unknown), and the
   Missions list shows "Failed". A slot grid's slot may be `{ id, when }`: a slot whose `when`

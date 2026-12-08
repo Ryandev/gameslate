@@ -14,7 +14,7 @@ import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark } from './MapPins.js';
 import type { NoteDraft } from './note-draft.js';
 import { glyphFor } from './map-glyphs.js';
-import { clearOfPins, clusterPins, type PinCluster } from './map-clusters.js';
+import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
 
 /*
  * Everything placed on the map viewport above the base map: live actors, registry pins, the
@@ -108,7 +108,7 @@ export function layoutLandmarks({
     categories: readonly PinCategory[];
     isSpotlit: (lm: MapLandmark) => boolean;
     grouping: Pick<PinGrouping, 'radius'> | null;
-}): { singles: MapLandmark[]; clusters: PinCluster[] } {
+}): { singles: MapLandmark[]; clusters: PlacedCluster[] } {
     const isPriority = (lm: MapLandmark) => {
         const kind = effectiveLandmarkKind(lm);
         const glyph = glyphFor(lm, kind, categories)?.glyph;
@@ -140,9 +140,9 @@ export function layoutLandmarks({
     return { singles, clusters };
 }
 
-/** A group of nearby pins at overview zoom: its count; a tap zooms in on it. */
+/** A group of nearby pins at overview zoom: its count; a tap zooms in on its members' centroid. */
 function ClusterBubble(props: {
-    cluster: PinCluster;
+    cluster: PlacedCluster;
     view: MapView3D;
     onZoomTo: PinGrouping['onZoomTo'];
 }) {
@@ -154,7 +154,7 @@ function ClusterBubble(props: {
             className="map-cluster"
             data-count={n}
             aria-label={`${n} pins here: zoom in`}
-            style={{ left: pct(cluster.u, view.vbW), top: pct(cluster.v, view.vbH) }}
+            style={{ left: pct(cluster.drawn.u, view.vbW), top: pct(cluster.drawn.v, view.vbH) }}
             onClick={() => props.onZoomTo(cluster.u, cluster.v)}
         >
             {n}

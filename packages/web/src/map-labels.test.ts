@@ -1,5 +1,13 @@
+/** @vitest-environment jsdom */
 import { describe, expect, it } from 'vitest';
-import { labelBox, overlaps, placeLabels, type Box, type LabelSide } from './map-labels.js';
+import {
+    arrangePinLabels,
+    labelBox,
+    overlaps,
+    placeLabels,
+    type Box,
+    type LabelSide,
+} from './map-labels.js';
 
 /* ui-polish-notes item 1: on Doom's E1M1 two "Secret" labels overlapped, and "Player Start" sat
  * under the player's arrow. */
@@ -43,7 +51,9 @@ describe('overlaps', () => {
 
 describe('placeLabels', () => {
     const sides = (labels: ReturnType<typeof pinAt>[], obstacles: Box[] = [], bounds = MAP) =>
-        Object.fromEntries(placeLabels(labels, obstacles, bounds));
+        Object.fromEntries(
+            placeLabels(labels, obstacles, bounds).map(({ label, side }) => [label.id, side]),
+        );
 
     it.each<[string, ReturnType<typeof pinAt>[], Box[], Record<string, LabelSide>]>([
         ['a lone label goes right', [pinAt('a', 100, 100)], [], { a: 'right' }],
@@ -99,5 +109,54 @@ describe('placeLabels', () => {
 
     it('never places a label outside the map', () => {
         expect(sides([pinAt('a', 390, 380)], [], MAP)).toEqual({ a: 'left' });
+    });
+});
+
+describe('arrangePinLabels', () => {
+    /* jsdom lays nothing out: each element gets the box a browser would measure */
+    const placeAt = (el: Element, b: Box) => {
+        const rect = {
+            ...b,
+            x: b.left,
+            y: b.top,
+            right: b.left + b.width,
+            bottom: b.top + b.height,
+        };
+        el.getBoundingClientRect = () => ({ ...rect, toJSON: () => rect });
+        el.getClientRects = () => [rect] as unknown as DOMRectList;
+    };
+    const pinEl = (spotlit: boolean) => {
+        const pin = document.createElement('button');
+        pin.className = `map-landmark${spotlit ? ' is-spotlight' : ''}`;
+        const marker = document.createElement('span');
+        const tag = document.createElement('span');
+        tag.className = 'landmark-tag';
+        pin.append(marker, tag);
+        placeAt(pin, box(90, 90, 20, 20));
+        placeAt(marker, box(90, 90, 20, 20));
+        placeAt(tag, box(0, 0, 40, 16));
+        return pin;
+    };
+    /** two pins at one spot, the second spotlit, and the player just right of them */
+    const scene = (playerOpacity: string) => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const plain = pinEl(false);
+        const spotlit = pinEl(true);
+        const player = document.createElement('div');
+        player.className = 'player-pin';
+        player.style.opacity = playerOpacity;
+        placeAt(player, box(112, 90, 26, 26));
+        viewport.append(plain, spotlit, player);
+        arrangePinLabels(viewport);
+        return { plain: plain.dataset.labelSide, spotlit: spotlit.dataset.labelSide };
+    };
+
+    it('lets the spotlit pin choose first, and ignores a player not drawn yet', () => {
+        expect(scene('0')).toEqual({ spotlit: 'right', plain: 'left' });
+    });
+
+    it('keeps labels off a drawn player', () => {
+        expect(scene('1')).toEqual({ spotlit: 'left', plain: 'above' });
     });
 });

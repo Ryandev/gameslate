@@ -1505,6 +1505,11 @@ select {
     font-weight: 500;
 }
 
+.counter-val.is-pack-error {
+    color: var(--accent-text);
+    font-size: 13px;
+}
+
 .counter-lbl {
     font-size: 11.5px;
     color: var(--muted);

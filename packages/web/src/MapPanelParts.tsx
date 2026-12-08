@@ -183,10 +183,14 @@ export function MapViewport({ p, v, pins, pop, el }: Omit<MapPartProps, 'activeL
         hasRenderedUrl: Boolean(v.base.renderedMapUrl),
         hasVector: v.vectorFloorplan !== null,
     });
-    /* after every render: pins, zoom (which labels show) and the player's last position change
-     * with the frames that re-render it */
+    /* After every render, so on each state frame (the panel takes the live state) and zoom
+     * change: labels clear the player as the animation loop had drawn it then. Between frames the
+     * arrow glides on without a re-check, and a label shown by hover or tap is meant to show
+     * over the others. */
     useLayoutEffect(() => {
-        if (el.viewport.current) arrangePinLabels(el.viewport.current);
+        const viewport = el.viewport.current;
+        if (!viewport) throw new Error('map viewport not mounted after its own render');
+        arrangePinLabels(viewport);
     });
     return (
         <div ref={el.viewport} className="map-viewport">

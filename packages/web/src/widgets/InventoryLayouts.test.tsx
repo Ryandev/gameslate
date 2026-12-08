@@ -53,6 +53,22 @@ describe('InventoryLayouts', () => {
         ]);
     });
 
+    /* review fix: a value the pack's format can't show read as "Not tracked" too */
+    it('says a value its format cannot show is a pack error, not untracked', () => {
+        const { container } = renderLayouts(
+            {
+                counters: [{ id: 'record', label: 'Record', format: 'duration' }],
+                inventoryLayouts: [
+                    { kind: 'counters', id: 'r', title: 'Records', counters: ['record'] },
+                ],
+            },
+            { record: 16.5 },
+        );
+        const value = container.querySelector('.counter-val');
+        expect(value?.textContent).toBe('Pack error');
+        expect(value?.getAttribute('title')).toBe("record: 16.5 isn't whole milliseconds");
+    });
+
     it('leaves out counters the state lacks when the layout hides missing ones, and the layout once none is left', () => {
         const layout = {
             kind: 'counters' as const,
