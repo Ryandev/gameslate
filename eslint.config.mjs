@@ -10,6 +10,9 @@ import reactHooks from 'eslint-plugin-react-hooks';
 const GAME_ID_LITERAL =
     'Literal[value=/^(ship-of-harkinian|2ship2harkinian|perfect-dark|timesplitters-2|doom)$/]';
 
+const DRIVE_ONLY_FROM_CLI =
+    "The daemon reaches @gameslate/drive only from cli.ts's `drive` subcommand (architecture.md).";
+
 export default tseslint.config(
     {
         ignores: [
@@ -91,6 +94,21 @@ export default tseslint.config(
                     selector: GAME_ID_LITERAL,
                     message:
                         'Game ids belong in their plugin. Shared code must read behaviour from the pack, not branch on a game id (docs/architecture-v3.md).',
+                },
+            ],
+        },
+    },
+    {
+        /* Emulator driving is a developer tool: only the CLI's `drive` subcommand reaches it, never
+         * the server (architecture.md). */
+        files: ['packages/daemon/src/**'],
+        ignores: ['packages/daemon/src/cli.ts'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    paths: [{ name: '@gameslate/drive', message: DRIVE_ONLY_FROM_CLI }],
+                    patterns: [{ group: ['**/drive/src/**'], message: DRIVE_ONLY_FROM_CLI }],
                 },
             ],
         },
