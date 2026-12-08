@@ -20,6 +20,7 @@ import {
     type FindQuery,
     type Snapshot,
 } from './find.js';
+import { isPoked } from './poke.js';
 
 /* `gameslate drive find`: loads a snapshot series, searches it, and names the code that touches each hit */
 
@@ -28,11 +29,29 @@ const OBJDUMP = 'mips-linux-gnu-objdump';
 /* a whole game's disassembly: OoT's is ~60 MB */
 const OBJDUMP_MAX_BYTES = 1024 * 1024 * 1024;
 
-/** Every snapshot in `dir` (its `<frame>/rdram.bin`), in frame order. */
-export function loadSeries(dir: string): Snapshot[] {
-    return fs
+/** `--poked allow`: search snapshots taken after a poke (poke.ts), whose RAM is partly ours. */
+export function allowsPoked(flags: ReadonlyMap<string, string>): boolean {
+    const value = flags.get('poked');
+    if (value !== undefined && value !== 'allow')
+        throw new Error(`--poked takes "allow", not "${value}"`);
+    return value === 'allow';
+}
+
+/**
+ * Every snapshot in `dir` (its `<frame>/rdram.bin`), in frame order. Snapshots taken after a
+ * poke are refused unless `allowPoked`: a poked value read as the game's own would "confirm" an
+ * address by the value we wrote.
+ */
+export function loadSeries(dir: string, allowPoked = false): Snapshot[] {
+    const names = fs
         .readdirSync(dir)
-        .filter(name => /^\d+$/.test(name) && fs.existsSync(path.join(dir, name, 'rdram.bin')))
+        .filter(name => /^\d+$/.test(name) && fs.existsSync(path.join(dir, name, 'rdram.bin')));
+    const poked = names.filter(name => isPoked(path.join(dir, name)));
+    if (poked.length > 0 && !allowPoked)
+        throw new Error(
+            `${dir} has snapshots taken after a poke (${poked.join(', ')}; pokes.json says what): their RAM isn't only the game's. --poked allow searches them anyway`,
+        );
+    return names
         .map(name => ({
             frame: Number(name),
             ram: fs.readFileSync(path.join(dir, name, 'rdram.bin')),
@@ -106,7 +125,7 @@ function queryOf(flags: ReadonlyMap<string, string>): FindQuery {
 
 /** Runs `drive find <dir> …` with its flags already split; prints the ranked candidates. */
 export function runFind(dir: string, flags: ReadonlyMap<string, string>): number {
-    const series = loadSeries(dir);
+    const series = loadSeries(dir, allowsPoked(flags));
     if (series.length === 0) throw new Error(`${dir} has no snapshots (<frame>/rdram.bin)`);
     const atList = flags.get('at');
     const atFrames = atList ? atList.split(',').map(Number) : series.map(s => s.frame);

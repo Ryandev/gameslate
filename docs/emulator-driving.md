@@ -551,6 +551,77 @@ What the first recipes ran into (2026-12-07), worth trying before anything else:
   two check words in a scratch copy (nothing else) let the save load. A truncated DexDrive file is
   fine as long as the note's pages, followed through the page table at 0x100, all lie inside it.
 
+## Poke and watch (`--poke`)
+
+```sh
+gameslate drive tas <movie.bk2> <rom> <frames> --emulator bizhawk --resume <frame> \
+    --poke 1300:u32@0x801cab40=1234,1700:u8@0x801cab84=0x08:hold
+#   [--poke-file verify/<game>.pokes]   (drive attract takes both too)
+```
+
+**Decided (the maintainer, 2026-12-08): poke and watch.** Reading an address alongside the screen
+isn't the only evidence: write a value to it in the emulator and check the screen changes to
+match (Castlevania: Legacy of Darkness's gold set to 1234 and the HUD reading 01234). The rule is
+in `.claude/rules/memory-offsets.md`.
+
+A poke is `<frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` (`poke.ts`). The value is decimal or
+hex; a negative one is written as two's complement, and an `f32` is given as a number and written
+as its IEEE bits. It is refused, before BizHawk starts, when the address isn't in RDRAM or isn't a
+multiple of the width, the value doesn't fit, its last snapshot (120 frames on) is past the movie,
+or two pokes share bytes other than as one field at different frames. A plain poke writes once,
+after the snapshot of its frame; `:hold` writes it again every frame until the next poke of the
+same field (address and type), or to the run's end, so a game that recomputes the value can't
+undo it. End a hold with a plain poke of the field (`…=0`). A `--poke-file` has a poke a line, `#`
+to the end of a line a comment, and anything after the poke on its line kept as its reason. Plugin
+repos keep them as `verify/<game>-<what>.pokes`; like a recipe, a poke file holds addresses and
+values, nothing from the game.
+
+The generated script writes each poke in the RDRAM domain with `memory.write_u8`,
+`write_u16_be` or `write_u32_be` (the domain and byte order the snapshot dump reads with), reads it
+back with the matching read and logs `poke <frame> <type> <address> = <value>`; a read-back that
+differs logs an error and stops the run. Each poke gets a snapshot at its own frame (taken just
+before the write: the game's own state), and 30 and 120 frames on.
+
+**A poked run never files with the game's own snapshots.** It goes to
+`<movie>-bizhawk-<version>-poke-<key>/` (the key hashes what the pokes write), with `pokes.json`
+beside the snapshots, filed before BizHawk starts, and `poked.json` in each snapshot taken after a
+poke (a stopped or `--collect`ed run is marked the same way). `--resume <frame>` at or before the
+first poke loads the game's own snapshot of that frame; a later one, the poked run's. `drive find`
+and `drive codes` refuse a snapshot with `poked.json` unless `--poked allow`: a poked value read as
+the game's own would confirm an address with the value we wrote. A plugin test that reads a
+snapshot folder (`CVLOD_SNAPSHOTS` and the like) never points at a poked folder.
+
+**Pokes are planned before the run and followed blind**, as boot recipes are
+(`unattended-work.md`, 2026-12-07): the frames and values are fixed in the command or the file,
+nothing is chosen while the run plays, and the screenshots are read only after it. Pick the
+frames from the unpoked series first: a stretch of play with the HUD up, inside one room, clear of
+deaths, stage changes and cutscenes (which can reset a status or reload a value).
+
+**How to read the screen.** A poke the screen reflects is screen evidence. A poke it doesn't
+reflect proves nothing either way: the game may redraw the field only on an event (a HUD that
+caches its text until a pickup), recompute the value from another copy, or not read the address at
+all. Look at `bizhawk.png` (BizHawk's own frame) beside `screen.png`, and before a "not shown",
+look for what makes the game redraw: poke a little before an event the movie already has.
+
+**Proven on 2026-12-08: Castlevania: Legacy of Darkness (US 1.0)**, TASVideos 10360S on BizHawk
+2.9.1, resumed at 1275 on Foggy Lake (map 0x10), the whole run 41 seconds:
+
+| Poke | Frames | RAM after | Screen (`bizhawk.png`) |
+|---|---|---|---|
+| gold `1300:u32@0x801cab40=1234` | 1300, 1330, 1420, 1500 | 1234 from 1330 | 00000 at 1330 and 1420 (the HUD caches gold); 01234 at 1500, after the TAS's red jewel pickup redrew it |
+| status `1700:u8@0x801cab84=0x10:hold` | 1730, 1820, 1950 | 0x10 at 1730, 1820; 0 at 1950 (the game cleared it as the hold ended) | GOOD (1820); health stayed 10000 |
+| `1950:…=0x08:hold` | 1980, 2070, 2100, 2200 | 0x08; health 9250, 7000, 6250, 3700; 0x801cab88 (s16) 0xffe4 falling to 0xff2f | POISON (1980, 2100), the bar shortening |
+| `2200:…=0x20:hold` | 2230, 2320 | 0x20 | GOOD |
+| `2450:…=0x04:hold` | 2480, 2570 | 0x04 | VAMP |
+| `2700:…=0` | 2730, 2820, 2990 | 0 | GOOD |
+
+So in this game's byte 0x801cab84, 0x08 shows POISON and 0x04 VAMP, not Castlevania 64's layout
+(0x10 POISON, 0x08 VAMP), and 0x10 and 0x20 show nothing on the HUD. A second run (resumed at
+6000, on the deck, map 0x12) held health at 2500 (`6020:u16@0x801cab3a=2500:hold`, ended by
+`6300:…=10000`): the bar was full at 6020, a quarter at 6050 to 6300, and full again at 6420. Its
+first try, at 5400, fell in a black stretch (5400 to 5700), so those screenshots showed nothing
+either way.
+
 ## Finding an address from snapshots
 
 `gameslate drive find` ranks the RAM addresses that move in step with an event across a

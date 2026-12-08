@@ -241,6 +241,8 @@ const ATTRACT_FLAGS = new Set([
     'core',
     'options',
     'port',
+    'poke',
+    'poke-file',
 ]);
 
 /* the RetroArch run's own flags, beside --retroarch */
@@ -256,6 +258,8 @@ const BIZHAWK_ONLY: Readonly<Record<string, string>> = {
     cpu: "the core's CPU is one of its options: give it in --options",
     save: "a save isn't written into RetroArch's .srm yet: run it in BizHawk",
     'save-order': "a save isn't written into RetroArch's .srm yet: run it in BizHawk",
+    poke: "pokes are written by the BizHawk run's script",
+    'poke-file': "pokes are written by the BizHawk run's script",
 };
 
 /** Where an attract run plays: BizHawk, or the RetroArch at `retroarch` with the core library `core`. */
@@ -310,9 +314,11 @@ export function attractMovie(run: {
         .split(',')
         .filter(w => w !== '')
         .map(parseWatch);
-    if (targets.length === 0 && watches.length === 0)
+    /* a poke brings its own snapshots (poke.ts) */
+    const pokes = flags.has('poke') || flags.has('poke-file');
+    if (targets.length === 0 && watches.length === 0 && !pokes)
         throw new Error(
-            'attract would snapshot nothing: it needs --every <n> with a frame inside the run (and past --resume), or a --watch',
+            'attract would snapshot nothing: it needs --every <n> with a frame inside the run (and past --resume), a --watch or a --poke',
         );
     const presses = runPresses(flags, frames, run.read);
     const save = runSave(flags, run.read);

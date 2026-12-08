@@ -39,6 +39,14 @@ had no network pad, so its presses went nowhere). Instead:
    screenshots, followed blind, checked from the snapshots afterwards, and adjusted between runs.
    Keep the save out of the repo; the recipe holds the menu path only
    (`docs/emulator-driving.md`, "Starting from a save"; SM64's file select, 2026-12-07).
+   To confirm an address rather than only read it, **poke and watch** (the maintainer, 2026-12-08):
+   `--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` or `--poke-file` on `drive tas` or
+   `drive attract` writes the value at that frame (`:hold` until the next poke of the field) and
+   snapshots just before and 30 and 120 frames on. Plan the pokes before the run, follow them
+   blind, read the screenshots after. A poke the screen shows is screen evidence; one it doesn't
+   show proves nothing either way (a HUD may redraw only on an event: poke just before one the
+   movie has). Poked snapshots file apart and carry `poked.json`; `drive find` and `codes` refuse
+   them without `--poked allow` (docs/emulator-driving.md, "Poke and watch").
    Before counting on attract demos, check the decomp for what starts the demo state: Conker's
    never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
    GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own

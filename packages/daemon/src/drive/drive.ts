@@ -12,6 +12,7 @@ import {
 } from '@gameslate/sources';
 import { encodePng } from '../assets/png.js';
 import { readBk2 } from './bk2.js';
+import { planPokedRun, pokesFrom, writePokes } from './poke.js';
 import { attractMovie } from './attract.js';
 import { movieForBizhawk } from './bk2-settings.js';
 import { convertM64 } from './m64-run.js';
@@ -51,26 +52,30 @@ const USAGE = [
     '         [--cpu interpreter|dynarec]  replay a copy on that core (the 1.x dynarec sits at frame 0 on Windows 11 24H2)',
     '         replay a BizHawk N64 movie in RetroArch to each frame; snapshot (state, save, RDRAM,',
     '         screen) in ~/.cache/gameslate/snapshots/<rom sha1>/<movie>/<frame>/',
+    '         [--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold],…] [--poke-file <file>]  write RAM at that',
+    '         frame (once, or every frame until the next poke of it), snapshot just before and 30 and 120 frames on;',
+    '         files apart from the unpoked snapshots, with pokes.json, and poked.json in each snapshot after a poke',
     '       gameslate drive attract <rom.z64> <frames> --every <n> | --watch 0x80xxxxxx:<1|2|4>,…',
     '         power on and send no input for that many frames, so the game plays its attract demos, in',
     '         BizHawk (2.9.1 unless --bizhawk); snapshot every n frames and on each watched change.',
     "         [--pak none|memory|rumble] player 1's pak; [--press <frame>:<button>,…] held 4 frames, past a",
     '         boot prompt; or a boot recipe followed blind: [--steps "wait 10s, Start, wait 1s, A"] or',
     '         [--steps-file <game>-load-save.steps]; [--save <.eep|.mpk|.sra|.fla|.SaveRAM>] start from that',
-    '         save ([--save-order cart|swapped] for a .sra or .fla). Takes --resume, --collect, --video and --cpu as tas does',
+    '         save ([--save-order cart|swapped] for a .sra or .fla). Takes --resume, --collect, --video, --cpu and --poke as tas does',
     '         --retroarch <exe> --core <.so> [--options <cfg>] [--port <n>]: in RetroArch instead, as tas does, for a',
     "         game BizHawk can't boot; takes --every, --pak, --press and recipes, refuses BizHawk's flags and --save",
     '       gameslate drive m64 <movie.m64> <rom> --out <movie.bk2> [--bizhawk <version>] [--inexact allow]   a mupen64 movie as a .bk2 (one BizHawk pass)',
     '       gameslate drive ra [--port <n>] <COMMAND …>     a RetroArch network command, and its answer',
     '       gameslate drive find <snapshot dir> --values 10,19,30 | --changes changed,same',
     '         [--at <frame>,…] (default: every snapshot) [--limit <n>] [--decomp <dir|.elf>]',
+    '         [--poked allow] (snapshots after a --poke are refused otherwise)',
     '         [--objdump <mips objdump>]  RAM addresses (1/2/4 bytes, big-endian) whose values are',
     '         these at those snapshots ("?" for any), or that change in exactly those steps; ranked,',
     '         with the decomp functions that load or store each',
     '       gameslate drive codes <snapshot dir> <cheats.txt|.cht|scripthawk.lua> [--at <frame>,…] [--rom <rom>] [--version <release>] [--flag-base <addr>]',
     '         each RAM value a GameShark / Action Replay list names (80/81, A0/A1, 88/89, D0-D3,',
     '         50 repeaters), read at those snapshots, with how often the series changes it; a',
-    "         Project64 .cht needs --rom, and refuses one its header CRC doesn't name",
+    "         Project64 .cht needs --rom, and refuses one its header CRC doesn't name; [--poked allow] as find",
 ].join('\n');
 
 /* RAM is searched for in the background: a few seconds the first time */
@@ -220,12 +225,19 @@ export async function tasInBizhawk(
         const moviePath = copyDir ? path.join(copyDir, 'movie.bk2') : run.moviePath;
         if (copy) fs.writeFileSync(moviePath, copy);
         /* a copy on another video plugin or core keeps its own snapshots */
-        const snapshotDir = bizhawkSnapshotRoot(
-            run.romSha1,
-            sha1(copy ?? run.movieFile),
-            bizhawkVersion,
-        );
         const resumeFrom = resumeFrame(run.flags.get('resume'));
+        /* the movie is read for its length only when there are pokes to check against it */
+        const poking = run.flags.has('poke') || run.flags.has('poke-file');
+        const pokes = poking
+            ? pokesFrom(run.flags, readBk2(run.movieFile).frames.length, readText)
+            : [];
+        const { snapshotDir, resumeDir, targets } = planPokedRun({
+            root: bizhawkSnapshotRoot(run.romSha1, sha1(copy ?? run.movieFile), bizhawkVersion),
+            pokes,
+            targets: run.targets,
+            resumeFrom,
+        });
+        if (pokes.length > 0) writePokes(snapshotDir, pokes);
         const runId = collectRunId(run.flags.get('collect'));
         const snaps = runId
             ? await collectBizhawkRun({ host, runId, snapshotDir, resumeFrom })
@@ -235,13 +247,15 @@ export async function tasInBizhawk(
                   header: run.header,
                   moviePath,
                   rom: run.rom,
-                  frames: run.targets,
+                  frames: targets,
                   watches: (run.flags.get('watch') ?? '')
                       .split(',')
                       .filter(w => w !== '')
                       .map(parseWatch),
                   snapshotDir,
                   resumeFrom,
+                  resumeDir,
+                  pokes,
                   log: run.log,
                   timeoutMs: BIZHAWK_TIMEOUT_MS,
               });
@@ -307,6 +321,8 @@ function tasEmulator(flags: ReadonlyMap<string, string>): string {
         throw new Error('--video needs --emulator bizhawk');
     if (flags.has('cpu') && emulator !== 'bizhawk')
         throw new Error('--cpu needs --emulator bizhawk');
+    if ((flags.has('poke') || flags.has('poke-file')) && emulator !== 'bizhawk')
+        throw new Error('--poke and --poke-file need --emulator bizhawk');
     return emulator;
 }
 

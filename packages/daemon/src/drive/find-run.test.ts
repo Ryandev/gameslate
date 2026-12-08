@@ -3,7 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findAddresses, rankNamedFirst, type Snapshot } from './find.js';
-import { findElf, loadSeries, readDecomp, runFind, snapshotsAt, type Decomp } from './find-run.js';
+import {
+    allowsPoked,
+    findElf,
+    loadSeries,
+    readDecomp,
+    runFind,
+    snapshotsAt,
+    type Decomp,
+} from './find-run.js';
 import { refsTouching } from './code-refs.js';
 
 describe('drive find on a snapshot folder', () => {
@@ -29,6 +37,24 @@ describe('drive find on a snapshot folder', () => {
         expect(() => snapshotsAt(series, [41])).toThrow(
             /no snapshot at frame 41 \(have 40, 100, 700\)/,
         );
+    });
+
+    it('refuses snapshots taken after a poke unless --poked allow', () => {
+        const poked = path.join(dir, '000100', 'poked.json');
+        fs.writeFileSync(
+            poked,
+            '{"pokes":[{"frame":50,"type":"u32","address":"0x80000008","value":2,"hold":false}]}',
+        );
+        try {
+            expect(() => loadSeries(dir)).toThrow(/snapshots taken after a poke \(000100;/);
+            expect(() => runFind(dir, new Map([['values', '1,2,3']]))).toThrow(/--poked allow/);
+            expect(loadSeries(dir, true).map(s => s.frame)).toEqual([40, 100, 700]);
+        } finally {
+            fs.rmSync(poked);
+        }
+        expect(allowsPoked(new Map([['poked', 'allow']]))).toBe(true);
+        expect(allowsPoked(new Map())).toBe(false);
+        expect(() => allowsPoked(new Map([['poked', 'yes']]))).toThrow(/takes "allow"/);
     });
 
     it('prints the ranked candidates and exits 0, or 1 when nothing matches', () => {

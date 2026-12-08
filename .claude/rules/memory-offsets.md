@@ -77,6 +77,18 @@ Why: about half the cutoff (wrestling, racing, Pilotwings 64, the FPS ports) has
 a TAS replay plays the whole game deterministically, so every value can be watched against the
 screen across hundreds of frames.
 
+**Decided (the maintainer, 2026-12-08): poke and watch.** Reading an address beside the screen is
+not the strongest evidence: write a value there in the emulator (`gameslate drive … --poke`,
+`docs/emulator-driving.md`, "Poke and watch") and check the screen changes to match. A poke whose
+effect the screen shows counts as screen evidence: it is the "change" in the three-snapshot
+confirmation, and is stronger than reading alone. A poke the screen doesn't reflect proves nothing
+either way, because the game may recompute the value, keep a copy, or redraw only on an event.
+Pokes are planned before the run and followed blind; screenshots are read after it. Poked
+snapshots are never the game's own state: they file apart and are marked (`poked.json`).
+Why: on 2026-12-08 Castlevania: Legacy of Darkness's status byte had read 0x10 through a stretch
+the HUD showed GOOD, so reading alone couldn't say which bit was which; poked, 0x08 showed POISON
+and 0x04 VAMP.
+
 ## Leads from cheat codes (N64)
 
 GameShark and Action Replay lists name RAM addresses directly, for nearly every N64 game in the

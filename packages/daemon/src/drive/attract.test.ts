@@ -216,6 +216,11 @@ describe('drive attract', () => {
         expect(run([['every', '10000']], 10000).targets).toEqual([20000]);
     });
 
+    /* the run adds each poke's snapshots (poke.ts), so a poke alone is enough */
+    it.each(['poke', 'poke-file'])('takes a run whose only snapshots are --%s', name => {
+        expect(run([[name, '1000:u8@0x801cab84=1']]).targets).toEqual([]);
+    });
+
     it.each(['presss', 'emulator', 'after'])('refuses --%s, naming it', name => {
         expect(() =>
             run([
@@ -503,14 +508,22 @@ describe('drive attract', () => {
         ]);
     });
 
-    it.each(['watch', 'bizhawk', 'resume', 'collect', 'video', 'cpu', 'save', 'save-order'])(
-        'refuses --%s on a RetroArch run, saying why',
-        name => {
-            expect(() => run([...RA, [name, '1']])).toThrow(
-                new RegExp(`--${name} isn't for a --retroarch run: .+`),
-            );
-        },
-    );
+    it.each([
+        'watch',
+        'bizhawk',
+        'resume',
+        'collect',
+        'video',
+        'cpu',
+        'save',
+        'save-order',
+        'poke',
+        'poke-file',
+    ])('refuses --%s on a RetroArch run, saying why', name => {
+        expect(() => run([...RA, [name, '1']])).toThrow(
+            new RegExp(`--${name} isn't for a --retroarch run: .+`),
+        );
+    });
 
     it.each(['core', 'options', 'port'])('refuses --%s without --retroarch', name => {
         expect(() =>

@@ -12,6 +12,7 @@ import {
     snapshotName,
     windowsPath,
 } from './bizhawk.js';
+import { type Poke, markPokedSnapshots } from './poke.js';
 import { rdramMemory } from './retroarch-state.js';
 import { ensureBizhawk } from './bizhawk-install.js';
 import {
@@ -115,6 +116,10 @@ export interface BizhawkRunOptions {
     snapshotDir: string;
     /** a frame an earlier, stopped run kept a snapshot of: play on from its state */
     resumeFrom?: number;
+    /** where that snapshot is, if not in snapshotDir (a poked run resumes from the game's own) */
+    resumeDir?: string;
+    /** writes into RDRAM at set frames (poke.ts); their snapshots are marked */
+    pokes?: readonly Poke[];
     log: (line: string) => void;
     /** how long the whole run may take */
     timeoutMs: number;
@@ -258,6 +263,7 @@ async function fileSnapshots(
         throw new Error(
             `every RDRAM dump of this run is empty (${resets}): the script read the wrong memory`,
         );
+    markPokedSnapshots(snapshotDir, snapshots);
     return snapshots;
 }
 
@@ -292,7 +298,11 @@ export async function keepTaken(
 function keptResumeState(opts: BizhawkRunOptions): { kept: string; frame: number } | undefined {
     const frame = opts.resumeFrom;
     if (frame === undefined) return undefined;
-    const kept = path.join(opts.snapshotDir, snapshotName(frame), 'bizhawk.state');
+    const kept = path.join(
+        opts.resumeDir ?? opts.snapshotDir,
+        snapshotName(frame),
+        'bizhawk.state',
+    );
     if (!fs.existsSync(kept))
         throw new Error(`no kept snapshot of frame ${frame} to resume from (${kept})`);
     const before = opts.frames.filter(f => f <= frame);
@@ -422,12 +432,10 @@ function startRun(
     const lua = path.join(outDir, 'snapshots.lua');
     fs.writeFileSync(
         lua,
-        snapshotLua(
-            host.windowsPath(outDir),
-            opts.frames,
-            opts.watches,
-            resume && { stateFile: host.windowsPath(resume.file), frame: resume.frame },
-        ),
+        snapshotLua(host.windowsPath(outDir), opts.frames, opts.watches, {
+            resume: resume && { stateFile: host.windowsPath(resume.file), frame: resume.frame },
+            pokes: opts.pokes,
+        }),
     );
     const pid = host.start(
         host.windowsPath(path.join(bizhawk, 'EmuHawk.exe')),

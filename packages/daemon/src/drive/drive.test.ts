@@ -124,6 +124,15 @@ describe('gameslate drive', () => {
         expect(() => bizhawkMovieCopy(movie, splitFlags([]).flags)).toThrow(/Jabo/);
     });
 
+    it.each(['poke', 'poke-file'])(
+        "refuses --%s on RetroArch: BizHawk's script writes them",
+        async name => {
+            await expect(
+                runDrive(['tas', 'm.bk2', 'rom.z64', '7500', `--${name}`, '1000:u8@0x801cab84=1']),
+            ).rejects.toThrow(/--poke and --poke-file need --emulator bizhawk/);
+        },
+    );
+
     it('refuses --cpu on RetroArch, which would replay the movie unchanged', async () => {
         await expect(
             runDrive(['tas', 'm.bk2', 'rom.z64', '7500', '--cpu', 'interpreter']),

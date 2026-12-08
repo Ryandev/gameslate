@@ -104,8 +104,7 @@ describe('replaying a movie in BizHawk', () => {
 
     it('loads a kept state to resume, and stops if it lands on another frame or out of the movie', () => {
         const lua = snapshotLua('C:\\out', [7500], [], {
-            stateFile: 'C:\\out\\resume.state',
-            frame: 5000,
+            resume: { stateFile: 'C:\\out\\resume.state', frame: 5000 },
         });
         expect(lua).toContain('savestate.load("C:\\\\out\\\\resume.state")');
         expect(lua).toContain(
@@ -148,6 +147,25 @@ describe('replaying a movie in BizHawk', () => {
         );
         /* a read that fails is logged, not left to kill the script while BizHawk plays on */
         expect(lua).toContain('local readable, readError = pcall(watched)');
+    });
+
+    it("pokes after each frame's snapshot, and once on resuming, stopping the run if a poke fails", () => {
+        const lua = snapshotLua('C:\\out', [1300], [], {
+            pokes: [{ frame: 1300, type: 'u32', address: 0x801cab40, value: 1234, hold: false }],
+        });
+        expect(lua).toContain('memory.write_u32_be(0x1cab40, 1234)');
+        /* the poke function is defined before its first call, after note() it logs with */
+        expect(lua.indexOf('local function poke(n)')).toBeGreaterThan(
+            lua.indexOf('local function note('),
+        );
+        const resumed = lua.indexOf('if not poke(emu.framecount()) then finish() return end');
+        expect(resumed).toBeGreaterThan(lua.indexOf('local function poke(n)'));
+        expect(resumed).toBeLessThan(lua.indexOf('emu.frameadvance()\n  local n'));
+        /* the snapshot of a poke's frame is the game before it */
+        expect(lua).toMatch(
+            /then dump\(n\) end\n.*\n {2}if not poke\(n\) then finish\(\) return end/,
+        );
+        expect(snapshotLua('C:\\out', [1300])).toContain('local function poke(n)\n\n  return true');
     });
 
     it('reads a watched byte with read_u8: BizHawk has no read_u8_be', () => {

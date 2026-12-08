@@ -13,6 +13,7 @@ import {
 import { HEARTBEAT_PREFIX, snapshotLua } from './bizhawk.js';
 import { collectBizhawkRun } from './bizhawk-collect.js';
 import { writeRunRecord } from './run-files.js';
+import { isPoked, writePokes } from './poke.js';
 
 /* reads the run folder as it is, with no waits */
 const directReader = { files: nodeRunFiles, sleep: () => Promise.resolve() };
@@ -374,6 +375,44 @@ describe('drive tas --emulator bizhawk', () => {
         expect(fs.readdirSync(path.join(run, fs.readdirSync(run)[0] ?? ''))).not.toContain(
             'resume.state',
         );
+    });
+
+    it("pokes from the script, resumed from the game's own snapshot, and marks what came after", async () => {
+        const { host } = fakeHost({ finish: true, frames: [1300, 1330] });
+        const movie = path.join(root, 'cv.bk2');
+        fs.writeFileSync(movie, 'bk2');
+        const own = path.join(root, 'snapshots');
+        fs.mkdirSync(path.join(own, '001275'), { recursive: true });
+        fs.writeFileSync(path.join(own, '001275', 'bizhawk.state'), 'state at 1275');
+        const snapshotDir = path.join(root, 'snapshots-poke');
+        const pokes = [
+            { frame: 1300, type: 'u32' as const, address: 0x801cab40, value: 1234, hold: false },
+        ];
+        writePokes(snapshotDir, pokes);
+        let script = '';
+        const start = host.start;
+        host.start = (exe, args, cwd) => {
+            const lua = args.find(a => a.startsWith('--lua=W:'))?.slice('--lua=W:'.length) ?? '';
+            script = fs.readFileSync(lua, 'utf8');
+            return start(exe, args, cwd);
+        };
+        const snaps = await runBizhawkTas({
+            host,
+            header,
+            moviePath: movie,
+            rom: movie,
+            frames: [1300, 1330],
+            snapshotDir,
+            resumeFrom: 1275,
+            resumeDir: own,
+            pokes,
+            log: () => undefined,
+            timeoutMs: 60_000,
+        });
+        expect(script).toContain('memory.write_u32_be(0x1cab40, 1234)');
+        expect(isPoked(snaps.get(1300) ?? '')).toBe(false);
+        expect(isPoked(snaps.get(1330) ?? '')).toBe(true);
+        expect(fs.readdirSync(own)).toEqual(['001275']);
     });
 
     it.each([

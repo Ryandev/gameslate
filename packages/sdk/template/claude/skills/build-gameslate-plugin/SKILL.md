@@ -308,6 +308,19 @@ or store each (docs/emulator-driving.md, "Finding an address from snapshots"). T
 values pin a count; a 0/1 flag needs the whole series. A hit is a lead: read those functions and
 confirm the width and sign there, as with any lead.
 
+**Poke and watch** (decided by the maintainer, 2026-12-08): the strongest check of an address is
+to write it and see the screen follow. `drive tas … --emulator bizhawk --poke
+<frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` (or `--poke-file verify/<game>-<what>.pokes`)
+writes it at that frame, `:hold` every frame until the next poke of the field, and snapshots just
+before and 30 and 120 frames on. A poke the screen shows is screen evidence, and counts as the
+"change" of the three-snapshot confirmation; one it doesn't show proves nothing either way (the
+game may redraw the field only on an event, recompute it or keep a copy). Plan the frames from the
+unpoked series (HUD up, one room, no death, stage change or cutscene) and follow them blind; read
+the screenshots after. Poked snapshots file apart (`…-poke-<key>/`, `poked.json`): never point a
+gated test at them. Castlevania: Legacy of Darkness's HUD drew poked gold only after the next
+pickup redrew it, and its status byte showed POISON for 0x08 and VAMP for 0x04, not the sister
+game's bits (docs/emulator-driving.md, "Poke and watch").
+
 **No movie, but a table the boot loads (save records, defaults):** copy any N64 `.bk2` made on the
 same BizHawk, set `GameName` and `SHA1` in its `Header.txt` to your ROM's, and replace its `Input
 Log.txt` with the `LogKey` lines, N neutral frames and `[/Input]`. `drive tas` boots it on an

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { type Poke, pokeLua } from './poke.js';
 
 /*
  * Replaying a TAS in BizHawk, the emulator nearly every TASVideos N64 movie was made on
@@ -167,8 +168,9 @@ export function snapshotLua(
     outDir: string,
     frames: readonly number[],
     watches: readonly Watch[] = [],
-    resume?: Resume,
+    run: { resume?: Resume; pokes?: readonly Poke[] } = {},
 ): string {
+    const { resume, pokes = [] } = run;
     const sorted = [...new Set(frames)].sort((a, b) => a - b);
     /* a byte has no byte order: BizHawk has read_u8 but no read_u8_be */
     const reads = watches.map(w => {
@@ -195,7 +197,7 @@ local function finish()
   local done = io.open(dir .. "done.txt", "w"); done:write("done"); done:close()
   client.exit()
 end
-${resume ? resumeLua(resume) : ''}${DUMP_LUA}local function dump(frame)
+${resume ? resumeLua(resume) : ''}${DUMP_LUA}${pokeLua(pokes)}local function dump(frame)
   local f = io.open(dir .. frame .. ".rdram", "wb")
   if memory.read_bytes_as_array then dumpBlocks(f) else dumpWords(f) end
   f:close()
@@ -210,6 +212,8 @@ if not readable then
   finish()
   return
 end
+-- a run resumed at a poke's frame resumed from the state taken just before it
+if not poke(emu.framecount()) then finish() return end
 local seen, beat = watched(), -1
 while emu.framecount() < last and movie.mode() == "PLAY" do
   emu.frameadvance()
@@ -218,6 +222,8 @@ while emu.framecount() < last and movie.mode() == "PLAY" do
   local now = watched()
   if now ~= seen then note("watch " .. n .. " " .. now) end
   if targets[n] or (watching and now ~= seen) then dump(n) end
+  -- after the snapshot, so a poke's own frame shows the game before it
+  if not poke(n) then finish() return end
   seen = now
 end
 if watching then dump(emu.framecount()) end

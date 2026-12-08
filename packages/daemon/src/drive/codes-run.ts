@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadSeries, snapshotsAt } from './find-run.js';
+import { allowsPoked, loadSeries, snapshotsAt } from './find-run.js';
 import { hexAddress, RAM_BASE, typeName, valueAt, type Snapshot } from './find.js';
 import { toBigEndianRom } from '@gameslate/sources';
 import { parseCheats, type Cheat, type CodeTarget } from './gameshark.js';
@@ -214,7 +214,7 @@ export function runCodes(
     cheatsFile: string,
     flags: ReadonlyMap<string, string>,
 ): number {
-    const series = loadSeries(dir);
+    const series = loadSeries(dir, allowsPoked(flags));
     const first = series[0];
     /* with one snapshot there are no steps, and "never changes" would be a verdict on nothing */
     if (!first || series.length < 2)
