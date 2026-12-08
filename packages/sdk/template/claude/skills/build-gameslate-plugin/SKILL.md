@@ -125,6 +125,29 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `progress: { counter, target }`, steps per requirement).
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
+- **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
+  shown at the top of Missions with the next step behind a tap) and Reference rows that name
+  their `item` (its icon, Have / Not yet), a one-line `summary` and details that open on tap
+  (where to find it, `needs`, a `pinId` for Show on map). Ship of Harkinian's
+  `catalogue/walkthrough.ts` and `catalogue/guide-reference.ts` are the worked example. What
+  that taught:
+  - Write a master walkthrough in your own words first, in the repo's git-ignored
+    `private/<game>/master.md`, from sources kept beside it in `private/<game>/sources/`; cut
+    the catalogue's short steps from it, and run `gameslate-plugin overlap` on both.
+  - Where an item is comes from the game's data where there is any (SoH's randomizer location
+    table names every vanilla check's item, scene and chest flag), not from a guide or memory:
+    on 2026-12-08 it placed the Spirit Temple's Silver Gauntlets and Mirror Shield chests on the
+    Desert Colossus map (the statue's hands), which no walkthrough said.
+  - A step done by an item accepts its upgrades: a save shows only the newest (the Ocarina of
+    Time replaces the Fairy Ocarina, gauntlets the bracelet), and a shield can burn. Give such a
+    step `done: { any: [...] }`, or the next-step card sends an adult back to the forest.
+  - The next step follows the last chapter whose **last tracked step** is done, so end each
+    chapter on the step that proves it's over (the boss's reward), and keep steps that can be
+    done early out of a chapter's last place.
+  - A step's pin is looked up on its `locationId`'s map, the chapter's unless the step names
+    one: a dungeon's chest in a chapter named for the town outside needs its own.
+  - The guide describes the plain game: a run whose variant is `shuffled` (or undeclared) gets
+    a note in its place, so declare every variant the decoder emits.
 - **Facts come from the code that decides them.** A game can show one number and check another:
   Star Fox 64's HUD flags a medal at 200 hits on Macbeth, but the level's end checks 150, and
   that's what the save records. Read the function that writes the save.
