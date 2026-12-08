@@ -85,18 +85,29 @@ describe('findNextStep', () => {
         expect([next?.chapter.id, next?.step.id]).toEqual(['deku', 'gohma']);
     });
 
-    it('starts after the furthest step done, though an earlier one reads not done', () => {
+    it('starts after the last chapter whose final tracked step is done', () => {
         const ahead: Walkthrough = {
             chapters: [
-                chapter('forest', step('shield', UNMET)),
-                chapter('deku', step('gohma', MET), step('emerald', UNMET)),
+                chapter('forest', step('shield', UNMET), step('mido', MET)),
+                chapter('deku', step('gohma', UNMET)),
             ],
         };
         const next = findNextStep(ahead, state, ctx);
-        expect([next?.chapter.id, next?.step.id]).toEqual(['deku', 'emerald']);
+        expect([next?.chapter.id, next?.step.id]).toEqual(['deku', 'gohma']);
     });
 
-    it('is null when nothing after the furthest done step is open', () => {
+    it("isn't pulled ahead by a later chapter's step done out of order", () => {
+        const early: Walkthrough = {
+            chapters: [
+                chapter('forest', step('sword', MET), step('mido', UNMET)),
+                chapter('spirit', step('gauntlets', MET), step('twinrova', UNMET)),
+            ],
+        };
+        const next = findNextStep(early, state, ctx);
+        expect([next?.chapter.id, next?.step.id]).toEqual(['forest', 'mido']);
+    });
+
+    it('is null when the last chapter is behind the player, though an early step reads open', () => {
         const ahead: Walkthrough = {
             chapters: [chapter('forest', step('shield', UNMET), step('sword', MET), step('x'))],
         };

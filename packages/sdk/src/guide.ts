@@ -128,26 +128,36 @@ export interface NextStep {
     step: WalkthroughStep;
 }
 
+/* A chapter is behind the player once its last tracked step (its boss, its milestone) is done. */
+function chapterBehind(chapter: WalkthroughChapter, state: GameState, ctx: EvaluationContext) {
+    const tracked = chapter.steps
+        .map(s => getStepStatus(s, state, ctx))
+        .filter(s => s !== 'untracked');
+    return tracked.length > 0 && tracked[tracked.length - 1] === 'done';
+}
+
 /**
- * The first step the save says isn't done, after the furthest one it says is: the story has moved
- * past anything earlier, even if the save no longer shows it (a burnt shield, an item swapped for
- * its upgrade, a save that skipped it). Untracked steps are passed over: nothing says the player
- * still has them to do. null: every tracked step from there on is done.
+ * The first step the save says isn't done, after the last chapter the player has put behind
+ * them: the story has moved past anything earlier even when the save no longer shows it (a burnt
+ * shield, an item swapped for its upgrade). A chapter counts as behind by its last tracked step
+ * only, so one early item from a later chapter doesn't pull the pointer ahead. Untracked steps
+ * are passed over: nothing says the player still has them to do. null: nothing open from there.
  */
 export function findNextStep(
     walkthrough: Walkthrough,
     state: GameState,
     ctx: EvaluationContext,
 ): NextStep | null {
-    const steps = walkthrough.chapters.flatMap(chapter =>
-        chapter.steps.map(step => ({ chapter, step, status: getStepStatus(step, state, ctx) })),
-    );
+    const chapters = walkthrough.chapters;
     let from = 0;
-    steps.forEach((s, i) => {
-        if (s.status === 'done') from = i + 1;
+    chapters.forEach((chapter, i) => {
+        if (chapterBehind(chapter, state, ctx)) from = i + 1;
     });
-    const next = steps.slice(from).find(s => s.status === 'not_done');
-    return next ? { chapter: next.chapter, step: next.step } : null;
+    for (const chapter of chapters.slice(from)) {
+        const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
+        if (step) return { chapter, step };
+    }
+    return null;
 }
 
 type Site = [string, Condition];
