@@ -3,8 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MovieFrame, N64Button } from './bk2.js';
+import type { InexactPlay } from './inexact-snapshot.js';
 import {
+    type TasRunOptions,
     nearestSnapshot,
+    runTasTo,
     planTasRun,
     replayFailure,
     replayFrames,
@@ -84,6 +87,47 @@ describe('finding a snapshot to start from', () => {
         expect(nearestSnapshot(path.join(os.tmpdir(), 'no-such-gameslate-dir'), movie(10), 5)).toBe(
             0,
         );
+    });
+});
+
+describe('returning a cached snapshot', () => {
+    let root = '';
+    afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+    function snapshotDir(marker?: string): string {
+        root = fs.mkdtempSync(path.join(os.tmpdir(), 'tas-inexact-'));
+        const dir = path.join(root, '000500');
+        fs.mkdirSync(dir);
+        fs.writeFileSync(path.join(dir, 'core.state'), 'state');
+        if (marker !== undefined) fs.writeFileSync(path.join(dir, 'inexact.json'), marker);
+        return dir;
+    }
+
+    const marked: InexactPlay = { clamped: 2, oppositeC: 1, firstFrames: [30, 31, 40] };
+
+    it.each([
+        { name: 'logs a marked snapshot again', marker: JSON.stringify(marked), logged: 1 },
+        { name: 'says nothing of an exact one', marker: undefined, logged: 0 },
+    ])('a cached return $name', async ({ marker, logged }) => {
+        const dir = snapshotDir(marker);
+        const lines: string[] = [];
+        const opts: TasRunOptions = {
+            retroarch: '/no/retroarch',
+            core: '/no/core.so',
+            coreOptions: {},
+            rom: '/no/rom.z64',
+            frames: movie(1000),
+            snapshotDir: path.dirname(dir),
+            port: 0,
+            log: line => lines.push(line),
+            allowOppositeC: true,
+        };
+        expect(await runTasTo(opts, 500)).toBe(dir);
+        expect(lines).toHaveLength(logged);
+        if (logged > 0)
+            expect(lines[0]).toMatch(
+                /snapshot 500 doesn't replay the movie exactly: 2 frames had the stick clamped, 1 held opposite C buttons sent as neither \(first at 30, 31, 40\)/,
+            );
     });
 });
 

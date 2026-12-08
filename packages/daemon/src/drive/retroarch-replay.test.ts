@@ -371,7 +371,7 @@ describe('RetroArch replays for the N64 cores', () => {
                 null,
             );
             expect(replayVersion(replay)).toBe(1);
-            expect([length, clamped]).toEqual([600, 0]);
+            expect([length, clamped]).toEqual([600, []]);
             expect(playBack(replay)).toEqual(new Array(600).fill([]));
         });
 

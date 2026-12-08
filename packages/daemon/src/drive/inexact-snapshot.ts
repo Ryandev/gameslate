@@ -1,0 +1,78 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { z } from 'zod';
+
+/*
+ * A snapshot whose play didn't replay the movie exactly (the stick clamped, opposite C buttons
+ * sent as neither) carries a marker, so every later use of it says so, not only the run that
+ * made it. docs/emulator-driving.md has the why.
+ */
+
+/** How many frame numbers a note names */
+export const FRAMES_NAMED = 5;
+const INEXACT_FILE = 'inexact.json';
+
+const inexactSchema = z
+    .object({
+        clamped: z.number().int().nonnegative(),
+        oppositeC: z.number().int().nonnegative(),
+        firstFrames: z.array(z.number().int().nonnegative()),
+    })
+    .strict();
+
+/** How a snapshot's play, from power-on, differs from the movie: frames clamped or sent as neither. */
+export type InexactPlay = z.infer<typeof inexactSchema>;
+
+/** The marker of the snapshot in `dir`, null when its play replayed the movie exactly. */
+export function readInexact(dir: string): InexactPlay | null {
+    const file = path.join(dir, INEXACT_FILE);
+    if (!fs.existsSync(file)) return null;
+    const parsed = inexactSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
+    if (!parsed.success) throw new Error(`${file} is malformed: ${parsed.error.message}`);
+    return parsed.data;
+}
+
+/**
+ * Files beside the snapshot in `dir` how its play differs from the movie, carrying forward the
+ * marker of the snapshot it resumed from (`prior`); an exact play leaves no marker.
+ */
+export function recordInexact(
+    dir: string,
+    prior: InexactPlay | null,
+    clampedFrames: readonly number[],
+    oppositeCFrames: readonly number[],
+): InexactPlay | null {
+    const file = path.join(dir, INEXACT_FILE);
+    const clamped = (prior?.clamped ?? 0) + clampedFrames.length;
+    const oppositeC = (prior?.oppositeC ?? 0) + oppositeCFrames.length;
+    if (clamped === 0 && oppositeC === 0) {
+        fs.rmSync(file, { force: true });
+        return null;
+    }
+    const firstFrames = [
+        ...new Set([...(prior?.firstFrames ?? []), ...clampedFrames, ...oppositeCFrames]),
+    ]
+        .sort((a, b) => a - b)
+        .slice(0, FRAMES_NAMED);
+    const marker = { clamped, oppositeC, firstFrames };
+    fs.writeFileSync(file, `${JSON.stringify(marker)}\n`);
+    return marker;
+}
+
+export function describeInexact(marker: InexactPlay, frame: number): string {
+    return (
+        `snapshot ${frame} doesn't replay the movie exactly: ${marker.clamped} frames had the stick clamped, ` +
+        `${marker.oppositeC} held opposite C buttons sent as neither (first at ${marker.firstFrames.join(', ')})`
+    );
+}
+
+/** Logs the marker of the snapshot at `frame` in `dir`, if it has one, and returns it. */
+export function logInexact(
+    dir: string,
+    frame: number,
+    log: (line: string) => void,
+): InexactPlay | null {
+    const marker = readInexact(dir);
+    if (marker) log(describeInexact(marker, frame));
+    return marker;
+}

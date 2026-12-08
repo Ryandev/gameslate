@@ -108,7 +108,9 @@ How it works, and the traps found on the way:
   `astick-sensitivity = 150` (its maximum); further out is clamped and counted. That matters:
   Yoshi's Story saturates its steering at 67 (`pad_correct_stick`) but sums each frame's raw
   change into its `press` stick (0x80074A68), and replaying one stretch at 67 instead of 79
-  left Yoshi elsewhere.
+  left Yoshi elsewhere. A snapshot whose play clamped the stick or sent opposite C buttons as
+  neither carries `inexact.json` (`{ clamped, oppositeC, firstFrames }`, counted from power-on and
+  carried into snapshots resumed from it), and a later run that returns it from the cache logs it again.
 - **parallel-n64 sends the stick exactly, but its timing is off.** `--core
   …/parallel_n64_libretro.so` (also in `stable-cores`) has 200% sensitivity, so −128..127 all
   arrive unchanged: replayed to frame 1560, the pad struct at 0x800F9390 reads stick 0x7F (127)

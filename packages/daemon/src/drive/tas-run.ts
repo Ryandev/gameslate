@@ -7,6 +7,7 @@ import { findViCurrIfSet, readScreen } from '@gameslate/sources';
 import { encodePng } from '../assets/png.js';
 import type { MovieFrame } from './bk2.js';
 import { retroArchCommand } from './retroarch-command.js';
+import { FRAMES_NAMED, logInexact, recordInexact } from './inexact-snapshot.js';
 import { type N64Core, n64CoreOf } from './n64-cores.js';
 import { encodeReplay, padEvents } from './retroarch-replay.js';
 import { coreStateOf, rdramFromState, rdramMemory } from './retroarch-state.js';
@@ -404,7 +405,11 @@ export function waypointBefore(
 /** Plays the movie to `to`, from the nearest snapshot, and returns the snapshot's directory. */
 export async function runTasTo(opts: TasRunOptions, to: number): Promise<string> {
     const from = nearestSnapshot(opts.snapshotDir, opts.frames, to);
-    if (from === to) return frameDir(opts.snapshotDir, to);
+    if (from === to) {
+        /* the play that made it warned once, if it was inexact: say it again */
+        logInexact(frameDir(opts.snapshotDir, to), to, opts.log);
+        return frameDir(opts.snapshotDir, to);
+    }
     if (!n64CoreOf(opts.core).resumable) return playTo(opts, 0, to);
     const waypoint = waypointBefore(opts.frames, from, to);
     if (waypoint !== null) await runTasTo(opts, waypoint);
@@ -412,28 +417,26 @@ export async function runTasTo(opts: TasRunOptions, to: number): Promise<string>
 }
 
 /**
- * A play's frames as RetroArch's replay for `core`: the bytes, their frames, how many had the
- * stick clamped, and the movie frames holding opposite C buttons the core couldn't send.
+ * A play's frames as RetroArch's replay for `core`: the bytes, their frames, the movie frames
+ * that had the stick clamped, and those holding opposite C buttons the core couldn't send.
  */
 export function replayOf(
     frames: readonly MovieFrame[],
     play: TasPlay,
     core: N64Core,
     startState: Buffer | null,
-): { replay: Buffer; length: number; clamped: number; oppositeC: number[] } {
-    let clamped = 0;
+): { replay: Buffer; length: number; clamped: number[]; oppositeC: number[] } {
+    const clamped: number[] = [];
     const oppositeC: number[] = [];
     const first = play.resume ? play.from + 1 : play.from;
     const events = replayFrames(frames, play).map((f, i) => {
         const e = padEvents(f.pad, core);
-        if (e.clamped) clamped++;
+        if (e.clamped) clamped.push(first + i);
         if (e.oppositeC) oppositeC.push(first + i);
         return e.events;
     });
     return { replay: encodeReplay(events, startState), length: events.length, clamped, oppositeC };
 }
-
-const FRAMES_NAMED = 5;
 
 /**
  * Frames holding opposite C buttons `core` can't send: refused, since sending neither is input
@@ -467,6 +470,7 @@ async function playTo(opts: TasRunOptions, from: number, to: number): Promise<st
     const play = planTasRun(opts.frames, from, to);
     const core = n64CoreOf(opts.core);
     const start = play.resume ? readSnapshot(opts.snapshotDir, from) : null;
+    const prior = play.resume ? logInexact(frameDir(opts.snapshotDir, from), from, opts.log) : null;
     const { replay, length, clamped, oppositeC } = replayOf(
         opts.frames,
         play,
@@ -481,11 +485,13 @@ async function playTo(opts: TasRunOptions, from: number, to: number): Promise<st
     try {
         await run.replayEnded(length);
         const end = await run.capture();
-        if (clamped > 0)
+        if (clamped.length > 0)
             opts.log(
-                `${clamped} frames held the stick past what the core can send, and were clamped`,
+                `${clamped.length} frames held the stick past what the core can send, and were clamped`,
             );
-        return writeSnapshot(opts.snapshotDir, to, end.state, end.save);
+        const dir = writeSnapshot(opts.snapshotDir, to, end.state, end.save);
+        recordInexact(dir, prior, clamped, oppositeC);
+        return dir;
     } finally {
         await run.close();
     }
