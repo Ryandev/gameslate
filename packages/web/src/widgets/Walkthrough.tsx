@@ -1,6 +1,7 @@
 import type {
     EvaluationContext,
     GameState,
+    VariantShuffling,
     Walkthrough as WalkthroughData,
     WalkthroughChapter,
     WalkthroughStep,
@@ -127,8 +128,26 @@ function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
     );
 }
 
+/* a shuffled run puts items anywhere: the steps' directions would send the player the wrong way */
+const UNGUIDED: Record<Exclude<VariantShuffling, 'plain'>, string> = {
+    shuffled:
+        'Items are shuffled in this run, so the walkthrough’s directions won’t hold. Ask the chat instead: it knows this run.',
+    unknown:
+        'This game mode isn’t one the walkthrough knows, so it stays hidden rather than point the wrong way.',
+};
+
 /** The walkthrough: the next step, then every chapter in story order, crossed off from the save. */
-export function Walkthrough(props: Shared & { walkthrough: WalkthroughData }) {
+export function Walkthrough(
+    props: Shared & { walkthrough: WalkthroughData; shuffling: VariantShuffling },
+) {
+    if (props.shuffling !== 'plain') {
+        return (
+            <div className="guide-next is-done">
+                <span className="guide-next-kicker">Walkthrough</span>
+                <p className="guide-step-text">{UNGUIDED[props.shuffling]}</p>
+            </div>
+        );
+    }
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
     return (
         <div className="guide-walkthrough">

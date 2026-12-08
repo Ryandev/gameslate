@@ -329,12 +329,13 @@ function MainQuests(props: TabProps) {
     const walkthrough = pack?.catalogue.walkthrough;
     return (
         <>
-            {walkthrough && gameState && ctx && (
+            {pack && walkthrough && gameState && ctx && (
                 <Walkthrough
                     walkthrough={walkthrough}
                     state={gameState}
                     ctx={ctx}
                     guide={props.guide}
+                    shuffling={variantShuffling(gameState, pack.catalogue)}
                 />
             )}
             <AreaObjectives {...props} />

@@ -52,7 +52,9 @@ function guide(over: Partial<GuideContext> = {}, routed: MapLandmark[] = [], ask
 }
 
 function renderWalkthrough(s: GameState, g: GuideContext) {
-    return render(<Walkthrough walkthrough={walkthrough} state={s} ctx={{}} guide={g} />);
+    return render(
+        <Walkthrough walkthrough={walkthrough} state={s} ctx={{}} guide={g} shuffling="plain" />,
+    );
 }
 
 const midway = state({ inventory: ['sword'], flags: { gohma: false } });
@@ -109,6 +111,7 @@ describe('Walkthrough', () => {
                 state={state({ inventory: ['sword', 'slingshot'], flags: { gohma: false } })}
                 ctx={{}}
                 guide={guide()}
+                shuffling="plain"
             />,
         );
         expect(r.text()).toContain('Next · Inside the Deku Tree');
@@ -120,6 +123,24 @@ describe('Walkthrough', () => {
         const r = renderWalkthrough(midway, guide());
         r.click(r.button('Show next step'));
         expect(r.container.querySelector('.guide-need')?.className).toContain('is-done');
+    });
+
+    it.each<['shuffled' | 'unknown', string]>([
+        ['shuffled', 'Items are shuffled in this run'],
+        ['unknown', 'stays hidden'],
+    ])('withholds the steps in a %s run, and says why', (shuffling, says) => {
+        const r = render(
+            <Walkthrough
+                walkthrough={walkthrough}
+                state={midway}
+                ctx={{}}
+                guide={guide()}
+                shuffling={shuffling}
+            />,
+        );
+        expect(r.text()).toContain(says);
+        expect(r.text()).not.toContain('Inside the Deku Tree');
+        expect(r.button('Show next step')).toBeUndefined();
     });
 
     /* fail-loud: an unread flag isn't "not done", so it can't be named as the next step */
