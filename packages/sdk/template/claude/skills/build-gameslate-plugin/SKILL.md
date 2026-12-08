@@ -316,8 +316,8 @@ before and 30 and 120 frames on. A poke the screen shows is screen evidence, and
 "change" of the three-snapshot confirmation; one it doesn't show proves nothing either way (the
 game may redraw the field only on an event, recompute it or keep a copy). Plan the frames from the
 unpoked series (HUD up, one room, no death, stage change or cutscene) and follow them blind; read
-the screenshots after. Poked snapshots file apart (`…-poke-<key>/`, `poked.json`): never point a
-gated test at them. Castlevania: Legacy of Darkness's HUD drew poked gold only after the next
+the screenshots after. Poked snapshots file apart (`…-poke-<key>/`, `poked.json`): a test of the
+game's own state never reads them; a poke test names them under its own env var. Castlevania: Legacy of Darkness's HUD drew poked gold only after the next
 pickup redrew it, and its status byte showed POISON for 0x08 and VAMP for 0x04, not the sister
 game's bits (docs/emulator-driving.md, "Poke and watch").
 
