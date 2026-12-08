@@ -1,9 +1,11 @@
+import { useLayoutEffect } from 'react';
 import type { MapLayer, NavLink } from '@gameslate/sdk';
 import type { NavMap } from './nav/navMap.js';
 import { getLandmarkDoneState } from './llm.js';
 import { BaseMap, baseMapKind, MapOverlay, RouteWaypoints } from './MapLayers.js';
 import { MapMarkers, type PinGrouping } from './MapMarkers.js';
 import { groupTapZoom } from './map-clusters.js';
+import { arrangePinLabels } from './map-labels.js';
 import { CameraTools, MapOptionsPopover, MapTopBar, RouteBanner } from './MapChrome.js';
 import type { MapPanelProps } from './map-types.js';
 import { NoteEditor } from './NoteEditor.js';
@@ -180,6 +182,11 @@ export function MapViewport({ p, v, pins, pop, el }: Omit<MapPartProps, 'activeL
         pitchDeg: v.angles3d.pitchDeg,
         hasRenderedUrl: Boolean(v.base.renderedMapUrl),
         hasVector: v.vectorFloorplan !== null,
+    });
+    /* after every render: pins, zoom (which labels show) and the player's last position change
+     * with the frames that re-render it */
+    useLayoutEffect(() => {
+        if (el.viewport.current) arrangePinLabels(el.viewport.current);
     });
     return (
         <div ref={el.viewport} className="map-viewport">

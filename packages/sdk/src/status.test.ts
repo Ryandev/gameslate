@@ -351,12 +351,12 @@ describe('counter row', () => {
             ],
         ],
         [
-            'not held: a muted dash; a count past two digits stays whole',
+            'not held: a muted No, never a dash; a count past two digits stays whole',
             { keys: 3, coins: 150 },
             { big: false },
             [
                 ['Key', '03', false, 'key', 'keys'],
-                ['Big Key', '—', true, 'big_key', undefined],
+                ['Big Key', 'No', true, 'big_key', undefined],
                 ['Coins', '150', false, undefined, 'coins'],
             ],
         ],

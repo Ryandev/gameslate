@@ -31,7 +31,9 @@ const bottles = {
 };
 
 describe('InventoryLayouts', () => {
-    it('shows an unread counter as unknown by default', () => {
+    /* review fix (ui-polish-notes item 7): an unread counter showed a bare dash, which reads as
+     * "none" */
+    it('says an unread counter is not tracked', () => {
         const { container } = renderLayouts(
             {
                 ...bottles,
@@ -47,7 +49,7 @@ describe('InventoryLayouts', () => {
         ]);
         expect([...container.querySelectorAll('.counter-val')].map(e => e.textContent)).toEqual([
             '4',
-            '—',
+            'Not tracked',
         ]);
     });
 

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { PanelId } from '../appConfig.js';
 import { render } from '../testing/render.js';
-import { AllPanelsHidden, MapPlaceholder, mapBuildFor, type MapBuild } from './ShellChrome.js';
+import {
+    AllPanelsHidden,
+    MapPlaceholder,
+    mapBuildFor,
+    TopBar,
+    type MapBuild,
+} from './ShellChrome.js';
 
 const NONE_ON = { map: false, inventory: false, missions: false, reference: false, chat: false };
 
@@ -77,5 +83,37 @@ describe('mapBuildFor', () => {
         [{ buildsAssets: true }, 'unknown', 'unknown'],
     ] as const)('pack %o, extraction %s: %s', (pack, extraction, expected) => {
         expect(mapBuildFor(pack, extraction)).toBe(expected);
+    });
+});
+
+describe('TopBar', () => {
+    const PANELS: readonly PanelId[] = ['map', 'inventory', 'missions', 'reference', 'chat'];
+    const bar = (currentPanel: PanelId) =>
+        render(
+            <TopBar
+                enabledPanels={PANELS}
+                currentPanel={currentPanel}
+                onSelect={() => undefined}
+                locationTitle="Forest"
+                lastPlayed={false}
+                openPanelOptions={null}
+                setOpenPanelOptions={() => undefined}
+                onOpenSettings={() => undefined}
+            />,
+        ).container;
+    const rightSlots = (currentPanel: PanelId) =>
+        [...bar(currentPanel).querySelectorAll('.fm-topbar-right > *')].map(el => el.className);
+
+    /* review fix (ui-polish-notes item 5): the options button vanished on Ref, so the tab bar's
+     * right edge moved when switching tabs */
+    it('keeps the same slots on every tab, the options slot empty where a panel has none', () => {
+        const onMap = rightSlots('map').length;
+        for (const panel of PANELS) expect(rightSlots(panel)).toHaveLength(onMap);
+        expect(rightSlots('reference').some(c => c.includes('topbar-slot-empty'))).toBe(true);
+    });
+
+    it('offers panel options only where the panel has them', () => {
+        expect(bar('map').querySelector('[aria-label="map panel options"]')).not.toBeNull();
+        expect(bar('reference').querySelector('[aria-label$="panel options"]')).toBeNull();
     });
 });

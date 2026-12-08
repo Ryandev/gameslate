@@ -199,7 +199,8 @@ export interface CounterRowView {
     counter: string | undefined;
 }
 
-const HELD_TEXT = { met: 'Yes', unmet: '—' } as const;
+/* a bare dash reads as "not read": a known not-held says so */
+const HELD_TEXT = { met: 'Yes', unmet: 'No' } as const;
 const COUNT_DIGITS = 2;
 
 function counterRowView(

@@ -180,7 +180,7 @@ describe('InventoryPanel key and token row', () => {
             }),
             [
                 ['00', 'Small Key', true, icon('small_key'), null],
-                ['—', 'Boss Key', true, icon('boss_key'), null],
+                ['No', 'Boss Key', true, icon('boss_key'), null],
                 ['00', 'Skulltulas', true, icon('gold_skulltula'), 'Gold Skulltula checklist'],
             ],
         ],
@@ -193,7 +193,7 @@ describe('InventoryPanel key and token row', () => {
             }),
             [
                 ['01', 'Small Key', false, icon('small_key'), null],
-                ['—', 'Boss Key', true, icon('boss_key'), null],
+                ['No', 'Boss Key', true, icon('boss_key'), null],
                 ['07', 'Stray Fairies', false, undefined, null],
             ],
         ],
@@ -206,7 +206,7 @@ describe('InventoryPanel key and token row', () => {
             }),
             [
                 ['00', 'Small Key', true, icon('small_key'), null],
-                ['—', 'Boss Key', true, icon('boss_key'), null],
+                ['No', 'Boss Key', true, icon('boss_key'), null],
                 ['12', 'Skulltulas', false, icon('gold_skulltula'), null],
                 ['00', 'Stray Fairies', true, undefined, null],
             ],

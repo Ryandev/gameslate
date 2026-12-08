@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clusterPins, type PinPoint } from './map-clusters.js';
+import { clearOfPins, clusterPins, type PinPoint } from './map-clusters.js';
 
 const pin = (id: string, u: number, v: number, keep = false): PinPoint => ({ id, u, v, keep });
 
@@ -32,5 +32,30 @@ describe('clusterPins', () => {
 
     it('does nothing with no usable radius', () => {
         expect(clusterPins([pin('a', 0, 0), pin('b', 0, 0), pin('c', 0, 0)], 0)).toEqual([]);
+    });
+});
+
+/* ui-polish-notes item 1: E1M1's count bubbles sat on the secret pins beside them */
+describe('clearOfPins', () => {
+    const bubble = (u: number, v: number) => ({ ids: ['a', 'b', 'c'], u, v });
+
+    it.each([
+        ['far from every kept pin: stays', bubble(50, 50), [{ u: 0, v: 0 }], { u: 50, v: 50 }],
+        [
+            'on top of a kept pin: moves straight up',
+            bubble(10, 10),
+            [{ u: 10, v: 10 }],
+            { u: 10, v: 4 },
+        ],
+        [
+            'beside a kept pin: moves straight away from it',
+            bubble(12, 10),
+            [{ u: 10, v: 10 }],
+            { u: 16, v: 10 },
+        ],
+        ['exactly at the clearance: stays', bubble(16, 10), [{ u: 10, v: 10 }], { u: 16, v: 10 }],
+    ])('%s', (_name, cluster, kept, expected) => {
+        const [moved] = clearOfPins([cluster], kept, 6);
+        expect(moved).toEqual({ ids: ['a', 'b', 'c'], ...expected });
     });
 });

@@ -145,7 +145,7 @@ export function TopBar(props: TopBarProps) {
                         ? `Last played · ${props.locationTitle}`
                         : props.locationTitle}
                 </span>
-                {currentPanel !== 'reference' && (
+                {currentPanel !== 'reference' ? (
                     <button
                         type="button"
                         className={`tool-btn icon-only ${openPanelOptions === currentPanel ? 'active' : ''}`}
@@ -159,6 +159,9 @@ export function TopBar(props: TopBarProps) {
                     >
                         <IconSliders />
                     </button>
+                ) : (
+                    /* keeps the slot, so the tabs and the cog don't move when switching tabs */
+                    <span className="tool-btn icon-only topbar-slot-empty" aria-hidden="true" />
                 )}
                 <button
                     type="button"

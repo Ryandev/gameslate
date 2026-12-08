@@ -218,6 +218,10 @@ select {
     justify-content: center;
 }
 
+.tool-btn.topbar-slot-empty {
+    visibility: hidden;
+}
+
 .tool-btn.mono-btn {
     font-family: var(--font-mono);
     font-size: 11.5px;
@@ -703,6 +707,7 @@ select {
 
 .mm-moonfall-strip {
     position: relative;
+    container: status-strip / inline-size;
     height: 27px;
     padding: 0 max(14px, env(safe-area-inset-right, 14px)) 2px
         max(14px, env(safe-area-inset-left, 14px));
@@ -735,6 +740,20 @@ select {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* a pack's detail spelled out, or its shorthand on a strip too narrow for it */
+.strip-detail-narrow {
+    display: none;
+}
+
+@container status-strip (max-width: 440px) {
+    .strip-detail-wide {
+        display: none;
+    }
+    .strip-detail-narrow {
+        display: inline;
+    }
 }
 
 .mm-moonfall-sep {
@@ -1215,6 +1234,37 @@ select {
     box-shadow: var(--elev-shadow);
 }
 
+/* The side the label collision pass (map-labels.ts) chose; right is the default above. */
+.map-landmark[data-label-side='left'] .landmark-tag {
+    left: auto;
+    right: 100%;
+    margin-left: 0;
+    margin-right: 5px;
+}
+
+.map-landmark[data-label-side='below'] .landmark-tag,
+.map-landmark[data-label-side='above'] .landmark-tag {
+    left: 50%;
+    transform: translateX(-50%);
+    margin-left: 0;
+}
+
+.map-landmark[data-label-side='below'] .landmark-tag {
+    top: 100%;
+    margin-top: 2px;
+}
+
+.map-landmark[data-label-side='above'] .landmark-tag {
+    top: auto;
+    bottom: 100%;
+    margin-bottom: 2px;
+}
+
+/* no free side: the label waits for a closer zoom, a tap or a hover */
+.map-landmark[data-label-side='hidden']:not(:hover):not(.is-spotlight) .landmark-tag {
+    visibility: hidden;
+}
+
 /* A group of nearby pins at overview zoom (#12): its count; a tap zooms in on it */
 .map-cluster {
     position: absolute;
@@ -1449,6 +1499,12 @@ select {
     color: var(--muted);
 }
 
+.counter-val.is-untracked {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+}
+
 .counter-lbl {
     font-size: 11.5px;
     color: var(--muted);
@@ -1640,14 +1696,19 @@ select {
     filter: grayscale(1) opacity(0.5);
 }
 
+/* the sans face, reaching into the slot's padding: monospace names ("Postman", "Captain") were
+ * wider than a 6-column cell on a phone. A word still too long breaks rather than clips. */
 .mm-mask-fallback {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
     font-size: 9.5px;
     font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--ink);
     text-align: center;
     line-height: 1.15;
-    overflow: hidden;
+    min-width: 0;
+    margin: 0 -3px;
+    overflow-wrap: anywhere;
 }
 
 .mm-mask-slot.is-missing .mm-mask-fallback {
@@ -1943,16 +2004,35 @@ select {
     border-radius: var(--radius-sm);
     font-size: 13px;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 10px;
 }
 
+/* a zero basis, so a long title shrinks beside the status instead of wrapping it below */
 .goal-item-main {
+    flex: 1 1 0;
     display: flex;
     flex-direction: column;
     gap: 3px;
     min-width: 0;
+}
+
+/* a sequence's steps: a full-width row under the title, not a third column beside it */
+.mission-steps {
+    flex-basis: 100%;
+    margin: 0;
+    padding-left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--ink);
+}
+
+.mission-steps li.is-done {
+    color: var(--muted);
+    text-decoration: line-through;
 }
 
 .goal-item-right {

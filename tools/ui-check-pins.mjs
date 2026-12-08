@@ -22,3 +22,33 @@ export async function checkPinAnchors(page, game, expect) {
     const worst = Math.max(...offsets);
     expect(game, worst < 3, `a pin's marker is ${worst.toFixed(1)}px off its point`);
 }
+
+/* No shown pin label covers another, or the player's arrow (the label collision pass,
+ * packages/web/src/map-labels.ts): on Doom's E1M1 two "Secret" labels overlapped and
+ * "Player Start" sat under the arrow (docs/ui-polish-notes.md, item 1). */
+export async function checkLabelCollisions(page, game, expect) {
+    const clashes = await page.$$eval('.map-viewport', ([vp]) => {
+        const box = el => el.getBoundingClientRect();
+        const hit = (a, b) =>
+            a.left < b.right - 0.5 &&
+            b.left < a.right - 0.5 &&
+            a.top < b.bottom - 0.5 &&
+            b.top < a.bottom - 0.5;
+        const tags = [...vp.querySelectorAll('.landmark-tag')].filter(
+            t =>
+                t.getClientRects().length > 0 && window.getComputedStyle(t).visibility !== 'hidden',
+        );
+        const player = vp.querySelector('.player-pin');
+        const found = [];
+        tags.forEach((t, i) => {
+            for (const u of tags.slice(i + 1)) {
+                if (hit(box(t), box(u))) found.push(`"${t.textContent}" / "${u.textContent}"`);
+            }
+            if (player && player.style.opacity !== '0' && hit(box(t), box(player))) {
+                found.push(`"${t.textContent}" / the player`);
+            }
+        });
+        return found;
+    });
+    expect(game, clashes.length === 0, `pin labels overlap: ${clashes.join(', ')}`);
+}

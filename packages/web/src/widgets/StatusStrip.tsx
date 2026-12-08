@@ -18,7 +18,16 @@ export function StatusStrip({ view }: { view: StatusStripView }) {
                 {view.detail && (
                     <>
                         <span className="mm-moonfall-sep">·</span>
-                        <span className="mm-moonfall-clock">{view.detail}</span>
+                        <span
+                            className={`mm-moonfall-clock ${view.detailShort !== undefined ? 'strip-detail-wide' : ''}`}
+                        >
+                            {view.detail}
+                        </span>
+                        {view.detailShort !== undefined && (
+                            <span className="mm-moonfall-clock strip-detail-narrow">
+                                {view.detailShort}
+                            </span>
+                        )}
                     </>
                 )}
             </div>

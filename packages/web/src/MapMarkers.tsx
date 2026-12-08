@@ -14,7 +14,7 @@ import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark } from './MapPins.js';
 import type { NoteDraft } from './note-draft.js';
 import { glyphFor } from './map-glyphs.js';
-import { clusterPins, type PinCluster } from './map-clusters.js';
+import { clearOfPins, clusterPins, type PinCluster } from './map-clusters.js';
 
 /*
  * Everything placed on the map viewport above the base map: live actors, registry pins, the
@@ -82,6 +82,10 @@ function LandmarkPin(props: {
 const PRIORITY_GLYPHS = new Set(['secret', 'key']);
 const PRIORITY_KINDS = new Set(['entry', 'exit', 'objective']);
 
+/* A bubble's centre keeps this share of the group radius (40 px) from a kept pin: 30 px, its
+ * own radius (13 px) and a token's with padding (17 px). */
+const BUBBLE_CLEARANCE_OF_RADIUS = 0.75;
+
 /** Grouping pins at overview zoom: the radius in viewBox units, and what a tap on a group does. */
 export interface PinGrouping {
     radius: number;
@@ -123,7 +127,13 @@ export function layoutLandmarks({
         });
         return { lm, id: lm.id, u: p.u, v: p.v, keep: isPriority(lm) };
     });
-    const clusters = grouping ? clusterPins(points, grouping.radius) : [];
+    const clusters = grouping
+        ? clearOfPins(
+              clusterPins(points, grouping.radius),
+              points.filter(p => p.keep),
+              grouping.radius * BUBBLE_CLEARANCE_OF_RADIUS,
+          )
+        : [];
     const grouped = new Set(clusters.flatMap(c => c.ids));
     const shown = points.filter(p => !grouped.has(p.id));
     const singles = [...shown.filter(p => !p.keep), ...shown.filter(p => p.keep)].map(p => p.lm);

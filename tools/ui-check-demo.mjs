@@ -24,7 +24,7 @@ import {
     checkPinGroups,
     shownPinCount,
 } from './ui-check-gestures.mjs';
-import { checkPinAnchors } from './ui-check-pins.mjs';
+import { checkLabelCollisions, checkPinAnchors } from './ui-check-pins.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -274,6 +274,7 @@ async function checkDoom(page, game) {
         'no blue-ringed item glyphs',
     );
     await page.screenshot({ path: path.join(OUT_DIR, `demo-${game}-map.png`) });
+    await checkLabelCollisions(page, game, expect);
     await checkPinCategories(page, game);
     await checkPinGroups(page, game, expect);
     await checkWalkableRoute(page, game);

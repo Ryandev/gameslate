@@ -74,7 +74,12 @@ function CounterCards({
                     const body = (
                         <>
                             <div className="counter-top-row">
-                                <span className="counter-val">{view ? view.text : '—'}</span>
+                                {view ? (
+                                    <span className="counter-val">{view.text}</span>
+                                ) : (
+                                    /* unread is unknown, not none: a dash read as "none" */
+                                    <span className="counter-val is-untracked">Not tracked</span>
+                                )}
                                 {icon && (
                                     <img
                                         src={icon}

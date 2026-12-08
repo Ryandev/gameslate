@@ -87,3 +87,27 @@ export function clusterPins(points: readonly PinPoint[], radius: number): PinClu
     }
     return clusters;
 }
+
+/**
+ * Moves a bubble that sits on a pin that is never grouped (a secret, a key) out to `clearance`
+ * from it, straight away from the pin (up when they coincide), so the count doesn't cover the pin
+ * that matters most. One pass, in pin order.
+ */
+export function clearOfPins(
+    clusters: readonly PinCluster[],
+    pins: readonly { u: number; v: number }[],
+    clearance: number,
+): PinCluster[] {
+    return clusters.map(cluster => {
+        let { u, v } = cluster;
+        for (const p of pins) {
+            const du = u - p.u;
+            const dv = v - p.v;
+            const dist = Math.hypot(du, dv);
+            if (dist >= clearance) continue;
+            u = dist > 0 ? p.u + (du / dist) * clearance : p.u;
+            v = dist > 0 ? p.v + (dv / dist) * clearance : p.v - clearance;
+        }
+        return { ...cluster, u, v };
+    });
+}
