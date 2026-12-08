@@ -3,6 +3,7 @@ import type { GameManifest, LocalManifest, ObjectiveMeta } from './registry.js';
 import { getObjectiveStatus } from './logic.js';
 import {
     effectiveLandmarkKind,
+    LandmarkSchema,
     GameManifestSchema,
     usesRetiredPinFields,
     LocalManifestSchema,
@@ -239,6 +240,19 @@ describe('usesRetiredPinFields (contract 4)', () => {
         ['another shape', null, false],
     ])('%s', (_name, raw, retired) => {
         expect(usesRetiredPinFields(raw)).toBe(retired);
+    });
+
+    /* Regression: they were stripped like any unknown key, so a pin still written with one
+     * parsed fine and was never tracked */
+    it.each([
+        ['chestFlag', { chestFlag: 3 }],
+        ['gsFlag', { gsFlag: { index: 1, mask: 2 } }],
+    ])('the pin schema refuses %s, saying why', (name, field) => {
+        const parsed = LandmarkSchema.safeParse({ ...pin, ...field });
+        expect(parsed.error?.issues.map(i => [i.path.join('.'), i.message])).toEqual([
+            [name, expect.stringMatching(/retired in contract 4.*collectedBy/)],
+        ]);
+        expect(LocalManifestSchema.safeParse(built({ ...pin, ...field })).success).toBe(false);
     });
 
     it('reads a manifest without them as it is', () => {
