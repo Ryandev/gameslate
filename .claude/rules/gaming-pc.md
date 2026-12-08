@@ -21,7 +21,7 @@ description: Working with the gaming PC — access, deploy, verification, and wh
 ## Launching games to test
 
 The maintainer allowed it (2026-12-01): when testing needs a game running, start and stop it yourself with
-`ssh "$GAMESLATE_PC" .local/bin/gs-game launch|quit|list` (`deploy/gs-game`, installed by the
+`ssh "$GAMESLATE_PC" .local/bin/gs-game launch|quit|list` (`quit <name>` closes a non-RetroArch game, such as a native port, that you launched) (`deploy/gs-game`, installed by the
 deploy). It launches through the Steam shortcut, so N64 games run under the wrapper. First check
 nothing is running (`pgrep -x retroarch`, or a Steam game in `ps`): never close a game someone is
 playing. Why: on 2026-12-01 a 20-minute PC window was lost waiting for the maintainer to launch Dr. Mario.

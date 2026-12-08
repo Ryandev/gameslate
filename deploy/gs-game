@@ -5,6 +5,8 @@
 #   gs-game list            the non-Steam shortcuts: app id, name, game id
 #   gs-game launch <name>   start the shortcut whose name contains <name> (case-insensitive)
 #   gs-game quit            close the running emulator (RetroArch)
+#   gs-game quit <name>     close a game started from its shortcut (any port or emulator), only one
+#                           an agent launched: SIGTERM, then SIGKILL what's left after 10 s
 set -euo pipefail
 shortcuts() {
   python3 - <<'PY'
@@ -26,6 +28,25 @@ case "${1:-}" in
     echo "launching $(cut -f2 <<<"$match") ($(cut -f1 <<<"$match"))"
     DISPLAY="${DISPLAY:-:0}" steam -ifrunning "steam://rungameid/$(cut -f3 <<<"$match")" >/dev/null 2>&1 &
     ;;
-  quit) pkill -x retroarch && echo "closed RetroArch" || echo "no RetroArch running" ;;
-  *) sed -n '2,8p' "$0"; exit 1 ;;
+  quit)
+    if [ -z "${2:-}" ]; then pkill -x retroarch && echo "closed RetroArch" || echo "no RetroArch running"; exit 0; fi
+    match=$(shortcuts | grep -iF -- "$2" || true)
+    [ "$(printf '%s\n' "$match" | grep -c .)" = 1 ] || { echo "need exactly one shortcut matching '$2':"; printf '%s\n' "$match"; exit 1; }
+    appid=$(cut -f1 <<<"$match")
+    # Steam runs a shortcut under `reaper SteamLaunch AppId=<id>`; the game (and the GameSlate
+    # wrapper) are its descendants. A native port can ignore one SIGTERM (Ship of Harkinian, 2026-12-08).
+    reaper=$(pgrep -f -- "reaper SteamLaunch AppId=$appid " || true)
+    [ -n "$reaper" ] || { echo "$(cut -f2 <<<"$match") isn't running"; exit 0; }
+    descendants() { local c; for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done; }
+    # the launch client's own arguments repeat the reaper's, so both match: count each pid once
+    pids=$(for r in $reaper; do descendants "$r"; done | sort -un)
+    [ -n "$pids" ] || { echo "nothing running under the shortcut"; exit 0; }
+    kill $pids 2>/dev/null || true
+    alive() { local p; for p in $pids; do if [ -d "/proc/$p" ]; then echo "$p"; fi; done; }
+    for _ in $(seq 1 10); do [ -z "$(alive)" ] && break; sleep 1; done
+    left=$(alive)
+    if [ -n "$left" ]; then kill -9 $left 2>/dev/null || true; echo "killed after 10 s:" $left; fi
+    echo "closed $(cut -f2 <<<"$match")"
+    ;;
+  *) sed -n '2,10p' "$0"; exit 1 ;;
 esac
