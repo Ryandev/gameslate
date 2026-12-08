@@ -42,3 +42,5 @@ docs/local/
 
 # packed by tools/package-release.mjs
 release/
+# guides and saves read for fact-checking, and drafts built from them: local only (data-licensing.md)
+private/

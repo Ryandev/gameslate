@@ -52,8 +52,14 @@ GameSlate is public, so data goes in three tiers:
 ## Walkthroughs and guides
 
 - Walkthroughs, FAQs and briefings downloaded to fact-check hints (GameFAQs PDFs, BellaOnline or
-  LP Archive pages, HTML, TXT) stay in the agent's scratchpad: never in a repo or a worktree,
-  never committed.
+  LP Archive pages, HTML, TXT) stay in the agent's scratchpad or in the repo's git-ignored
+  `private/` folder, never anywhere else in a repo or a worktree, never committed.
+- **Decided (the maintainer, 2026-12-08): `private/`.** A plugin repo's `private/` holds the
+  sources for a game's guide (`private/<game>/sources/`) and our own master text built from them
+  (`private/<game>/master.md`), which the catalogue's guide entries are cut from. It survives a
+  reboot, as the scratchpad doesn't. It is git-ignored in the core and every plugin repo, and the
+  tracked-documents test fails on any tracked path under it (`git add -f` gets past an ignore).
+  It lives in the main checkout only: a worktree reaches it by the main checkout's path.
 - Hint prose is in our own words. Before committing, compare it with its sources and reword any
   run of 6 or more words they share.
 - Name the sources in the commit message only.

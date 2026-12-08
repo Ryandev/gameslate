@@ -20,9 +20,14 @@ const ALLOWED: RegExp[] = [
     /(^|\/)fixtures\/.*\.txt$/,
 ];
 
-/** Tracked paths that look like a document someone else wrote. */
+/* the git-ignored folder for guides and drafts: ignored isn't enough, `git add -f` gets past it */
+const PRIVATE = /^private\//;
+
+/** Tracked paths that look like a document someone else wrote, or sit in `private/`. */
 export function findDocuments(paths: string[]): string[] {
-    return paths.filter(p => DOCUMENT.test(p) && !ALLOWED.some(allowed => allowed.test(p)));
+    return paths.filter(
+        p => PRIVATE.test(p) || (DOCUMENT.test(p) && !ALLOWED.some(allowed => allowed.test(p))),
+    );
 }
 
 function trackedPaths(): string[] {
@@ -36,6 +41,12 @@ function trackedPaths(): string[] {
 }
 
 describe('tracked documents', () => {
+    it('flags anything tracked under private/, whatever its type', () => {
+        expect(
+            findDocuments(['private/oot/master.md', 'private/notes.json', 'docs/private.md']),
+        ).toEqual(['private/oot/master.md', 'private/notes.json']);
+    });
+
     it('the allowlist spares licences, fixtures and the web entry page, and nothing else', () => {
         expect(
             findDocuments([

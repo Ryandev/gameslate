@@ -9,3 +9,5 @@ release/
 .yarn/install-state.gz
 # frames from gameslate-plugin verify: game-derived, keep them local
 verify/*.png
+# guides and saves read for fact-checking, and drafts built from them: local only (data-licensing.md)
+private/
