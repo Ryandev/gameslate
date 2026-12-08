@@ -85,7 +85,7 @@ describe('findNextStep', () => {
         expect([next?.chapter.id, next?.step.id]).toEqual(['deku', 'gohma']);
     });
 
-    it('starts after the last chapter whose final tracked step is done', () => {
+    it('passes over a chapter whose final tracked step is done', () => {
         const ahead: Walkthrough = {
             chapters: [
                 chapter('forest', step('shield', UNMET), step('mido', MET)),
@@ -107,7 +107,19 @@ describe('findNextStep', () => {
         expect([next?.chapter.id, next?.step.id]).toEqual(['forest', 'mido']);
     });
 
-    it('is null when the last chapter is behind the player, though an early step reads open', () => {
+    it('goes back to a chapter skipped for a later one', () => {
+        const outOfOrder: Walkthrough = {
+            chapters: [
+                chapter('shadow', step('boots', UNMET), step('bongo', UNMET)),
+                chapter('spirit', step('shield', MET), step('twinrova', MET)),
+                chapter('castle', step('arrows', UNMET)),
+            ],
+        };
+        const next = findNextStep(outOfOrder, state, ctx);
+        expect([next?.chapter.id, next?.step.id]).toEqual(['shadow', 'boots']);
+    });
+
+    it('is null when every chapter is behind the player, though an early step reads open', () => {
         const ahead: Walkthrough = {
             chapters: [chapter('forest', step('shield', UNMET), step('sword', MET), step('x'))],
         };

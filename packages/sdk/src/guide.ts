@@ -137,23 +137,21 @@ function chapterBehind(chapter: WalkthroughChapter, state: GameState, ctx: Evalu
 }
 
 /**
- * The first step the save says isn't done, after the last chapter the player has put behind
- * them: the story has moved past anything earlier even when the save no longer shows it (a burnt
- * shield, an item swapped for its upgrade). A chapter counts as behind by its last tracked step
- * only, so one early item from a later chapter doesn't pull the pointer ahead. Untracked steps
- * are passed over: nothing says the player still has them to do. null: nothing open from there.
+ * The first step the save says isn't done, in the first chapter the player hasn't put behind
+ * them. A chapter is behind once its last tracked step is done: the story has moved past
+ * anything earlier in it even when the save no longer shows it (a burnt shield, an item swapped
+ * for its upgrade), and one early item from a later chapter doesn't make the chapter behind.
+ * Chapters done out of order (one temple before another) leave the earlier one still to do.
+ * Untracked steps are passed over: nothing says the player still has them to do. null: every
+ * chapter is behind, or has nothing open the save can show.
  */
 export function findNextStep(
     walkthrough: Walkthrough,
     state: GameState,
     ctx: EvaluationContext,
 ): NextStep | null {
-    const chapters = walkthrough.chapters;
-    let from = 0;
-    chapters.forEach((chapter, i) => {
-        if (chapterBehind(chapter, state, ctx)) from = i + 1;
-    });
-    for (const chapter of chapters.slice(from)) {
+    for (const chapter of walkthrough.chapters) {
+        if (chapterBehind(chapter, state, ctx)) continue;
         const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
         if (step) return { chapter, step };
     }
