@@ -29,4 +29,13 @@ describe('N64 cores for drive tas', () => {
             coreOptionsFor(parallel, { 'parallel-n64-astick-sensitivity': '100' }),
         ).toThrow(/break the stick conversion/);
     });
+
+    /* the replay sends mupen64plus-next's C buttons as alt-map's RetroPad buttons */
+    it("keeps mupen64plus-next's independent C buttons", () => {
+        const mupen = N64_CORES.mupen64plus_next;
+        if (!mupen) throw new Error('mupen64plus_next missing');
+        expect(() => coreOptionsFor(mupen, { 'mupen64plus-alt-map': 'False' })).toThrow(
+            /alt-map = "False" would break/,
+        );
+    });
 });

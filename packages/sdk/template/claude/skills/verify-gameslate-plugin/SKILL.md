@@ -153,7 +153,9 @@ Script the route per game as inputs plus checks, such as "Start until game state
   the game's own frame counter between cores. Limits: it stops before the movie's first reset;
   `mupen64plus_next` (resumable, screens via angrylion) clamps sticks past ±119, which the game
   can tell; `parallel_n64` sends −128..127 exactly (`--options <file>` sets its RSP/video) but
-  only plays from power-on, and booted slower than the movie expects. Neither kept Yoshi's
+  only plays from power-on, and booted slower than the movie expects. Opposite C buttons held together
+  (C Left with C Right) replay exactly on `mupen64plus_next`, which takes each C button as a
+  RetroPad button; `parallel_n64` sends them as neither and logs how many frames did. Neither kept Yoshi's
   Story's 100% movie in sync (`docs/emulator-driving.md`), so use the snapshots for diffing real
   events, not "frame N is event X". Fetch the movie on demand and keep it, and the snapshots,
   out of every repo.

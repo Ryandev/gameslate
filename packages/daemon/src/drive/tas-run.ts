@@ -409,33 +409,40 @@ export async function runTasTo(opts: TasRunOptions, to: number): Promise<string>
     return playTo(opts, nearestSnapshot(opts.snapshotDir, opts.frames, to), to);
 }
 
-/** A play's frames as RetroArch's replay for `core`: the bytes, their frames, and how many had the stick clamped. */
+/**
+ * A play's frames as RetroArch's replay for `core`: the bytes, their frames, how many had the
+ * stick clamped, and how many held opposite C buttons the core couldn't send.
+ */
 export function replayOf(
     frames: readonly MovieFrame[],
     play: TasPlay,
     core: N64Core,
     startState: Buffer | null,
-): { replay: Buffer; length: number; clamped: number } {
+): { replay: Buffer; length: number; clamped: number; oppositeC: number } {
     let clamped = 0;
+    let oppositeC = 0;
     const events = replayFrames(frames, play).map(f => {
         const e = padEvents(f.pad, core);
         if (e.clamped) clamped++;
+        if (e.oppositeC) oppositeC++;
         return e.events;
     });
-    return { replay: encodeReplay(events, startState), length: events.length, clamped };
+    return { replay: encodeReplay(events, startState), length: events.length, clamped, oppositeC };
 }
 
 async function playTo(opts: TasRunOptions, from: number, to: number): Promise<string> {
     const play = planTasRun(opts.frames, from, to);
     const core = n64CoreOf(opts.core);
     const start = play.resume ? readSnapshot(opts.snapshotDir, from) : null;
-    const { replay, length, clamped } = replayOf(
+    const { replay, length, clamped, oppositeC } = replayOf(
         opts.frames,
         play,
         core,
         start ? coreStateOf(start.state) : null,
     );
     opts.log(`play ${play.from}..${play.to - 1}${play.resume ? '' : ' from power-on'}`);
+    /* said before the run, so a run that dies or desyncs after such a frame still shows it */
+    if (oppositeC > 0) opts.log(`${oppositeC} frames held opposite C buttons, sent as neither`);
     const run = RetroArchRun.launch(opts, replay, start?.save ?? null, start === null);
     try {
         await run.replayEnded(length);

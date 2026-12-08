@@ -114,55 +114,44 @@ export function encodeReplay(
     return Buffer.concat(parts);
 }
 
-/**
- * The N64 cores' RetroPad layout (default map): N64 button -> RetroPad id. C buttons (null) go
- * through the right stick instead.
- */
-const BUTTON_IDS: Readonly<Record<N64Button, number | null>> = {
-    A: 0 /* RetroPad B */,
-    B: 1 /* RetroPad Y */,
-    Start: 3,
-    'DPad U': 4,
-    'DPad D': 5,
-    'DPad L': 6,
-    'DPad R': 7,
-    L: 10,
-    R: 11,
-    Z: 12 /* RetroPad L2 */,
-    'C Up': null,
-    'C Down': null,
-    'C Left': null,
-    'C Right': null,
-};
-
 /** the cores read the right stick as C buttons past 0x4000 */
 const C_STICK_PRESS = 0x7fff;
 
-function cAxis(buttons: ReadonlySet<N64Button>, negative: N64Button, positive: N64Button): number {
+/* one right-stick axis for a pair of C buttons: a stick points one way, so both held send neither */
+function cAxis(
+    buttons: ReadonlySet<N64Button>,
+    negative: N64Button,
+    positive: N64Button,
+): { value: number; opposite: boolean } {
     const neg = buttons.has(negative);
     const pos = buttons.has(positive);
-    if (neg && pos)
-        throw new Error(`${negative} and ${positive} together can't go through the right stick`);
-    return neg ? -C_STICK_PRESS : pos ? C_STICK_PRESS : 0;
+    if (neg && pos) return { value: 0, opposite: true };
+    return { value: neg ? -C_STICK_PRESS : pos ? C_STICK_PRESS : 0, opposite: false };
 }
 
 export interface PadEvents {
     events: InputEvent[];
     /** the stick was further out than the core can send, and was clamped */
     clamped: boolean;
+    /** opposite C buttons were held, which the core's right stick can't send: neither was sent */
+    oppositeC: boolean;
 }
 
 /** What `core` must be told, on player 1, for the console to read `pad` (n64-cores.ts). */
 export function padEvents(pad: N64Pad, core: N64Core): PadEvents {
     const pressed: number[] = [];
     for (const button of pad.buttons) {
-        const id = BUTTON_IDS[button];
+        const id = core.buttonIds[button];
         if (id !== null) pressed.push(id);
     }
     const mask = pressed.reduce((m, id) => m | (1 << id), 0);
     const clamp = (v: number) => Math.max(core.stickMin, Math.min(core.stickMax, v));
     const x = clamp(pad.x);
     const y = clamp(pad.y);
+    /* C buttons the core reads as buttons are in the mask; the rest go on the right stick */
+    const stickC = new Set([...pad.buttons].filter(b => core.buttonIds[b] === null));
+    const cx = cAxis(stickC, 'C Left', 'C Right');
+    const cy = cAxis(stickC, 'C Up', 'C Down');
     const values: Array<[number, number, number, number]> = [
         /* a core asks for the whole mask, or (without bitmask support) button by button */
         [DEVICE_JOYPAD, 0, JOYPAD_MASK, mask],
@@ -170,12 +159,16 @@ export function padEvents(pad: N64Pad, core: N64Core): PadEvents {
         [DEVICE_ANALOG, ANALOG_LEFT, ANALOG_X, Math.round(x * core.stickUnitsPerN64)],
         /* RetroPad y grows downwards, the N64's upwards */
         [DEVICE_ANALOG, ANALOG_LEFT, ANALOG_Y, -Math.round(y * core.stickUnitsPerN64)],
-        [DEVICE_ANALOG, ANALOG_RIGHT, ANALOG_X, cAxis(pad.buttons, 'C Left', 'C Right')],
-        [DEVICE_ANALOG, ANALOG_RIGHT, ANALOG_Y, cAxis(pad.buttons, 'C Up', 'C Down')],
+        [DEVICE_ANALOG, ANALOG_RIGHT, ANALOG_X, cx.value],
+        [DEVICE_ANALOG, ANALOG_RIGHT, ANALOG_Y, cy.value],
     ];
     /* RetroArch answers 0 for anything the frame doesn't list */
     const events = values
         .filter(([, , , value]) => value !== 0)
         .map(([device, index, id, value]) => ({ port: 0, device, index, id, value }));
-    return { events, clamped: x !== pad.x || y !== pad.y };
+    return {
+        events,
+        clamped: x !== pad.x || y !== pad.y,
+        oppositeC: cx.opposite || cy.opposite,
+    };
 }

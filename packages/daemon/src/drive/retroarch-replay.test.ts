@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { N64Button } from './bk2.js';
+import type { MovieFrame, N64Button } from './bk2.js';
 import { N64_CORES, type N64Core } from './n64-cores.js';
 import { encodeReplay, type InputEvent, padEvents } from './retroarch-replay.js';
 import { idleMovie } from './attract.js';
@@ -66,7 +66,7 @@ function playBack(replay: Buffer): InputEvent[][] {
     return frames;
 }
 
-describe('RetroArch replays for mupen64plus-next', () => {
+describe('RetroArch replays for the N64 cores', () => {
     it('sends the buttons as a RetroPad mask, in the core’s layout', () => {
         const { events } = mupenPadEvents(pad(0, 0, 'A', 'B', 'Start', 'Z', 'DPad U'));
         expect(events[0]).toEqual({
@@ -91,13 +91,69 @@ describe('RetroArch replays for mupen64plus-next', () => {
         ]);
     });
 
-    it('sends C buttons as the right stick', () => {
-        const { events } = mupenPadEvents(pad(0, 0, 'C Left', 'C Down'));
-        expect(events).toEqual([
-            { port: 0, device: 5, index: 1, id: 0, value: -0x7fff },
-            { port: 0, device: 5, index: 1, id: 1, value: 0x7fff },
+    /* alt-map's layout (emulate_game_controller_via_libretro.c, inputGetKeys_default) */
+    it.each<[N64Button, number]>([
+        ['A', 0 /* B */],
+        ['B', 1 /* Y */],
+        ['Start', 3],
+        ['DPad U', 4],
+        ['DPad D', 5],
+        ['DPad L', 6],
+        ['DPad R', 7],
+        ['Z', 12 /* L2 */],
+        ['L', 2 /* Select */],
+        ['R', 13 /* R2 */],
+        ['C Up', 9 /* X */],
+        ['C Down', 8 /* A */],
+        ['C Left', 10 /* L */],
+        ['C Right', 11 /* R */],
+    ])('sends %s as RetroPad %i, alone', (button, id) => {
+        expect(mupen.options['mupen64plus-alt-map']).toBe('True');
+        expect(mupenPadEvents(pad(0, 0, button)).events).toEqual([
+            { port: 0, device: 1, index: 0, id: 256, value: 1 << id },
+            { port: 0, device: 1, index: 0, id, value: 1 },
         ]);
-        expect(() => mupenPadEvents(pad(0, 0, 'C Left', 'C Right'))).toThrow(/together/);
+    });
+
+    /* Pokémon Stadium's 5014S holds C Left and C Right together on 5 frames (2026-12-08) */
+    it.each<[string, N64Button[], number[]]>([
+        ['C Left and C Right', ['C Left', 'C Right'], [10, 11]],
+        ['C Up and C Down', ['C Up', 'C Down'], [8, 9]],
+        [
+            'all four, with A and B',
+            ['A', 'B', 'C Up', 'C Down', 'C Left', 'C Right'],
+            [0, 1, 8, 9, 10, 11],
+        ],
+    ])('sends %s held together, each as its button', (_, buttons, ids) => {
+        const { events, oppositeC } = mupenPadEvents(pad(0, 0, ...buttons));
+        expect(oppositeC).toBe(false);
+        expect(events.filter(e => e.device === 5)).toEqual([]);
+        expect(events.find(e => e.id === 256)?.value).toBe(ids.reduce((m, id) => m | (1 << id), 0));
+        expect(events.filter(e => e.id !== 256).map(e => e.id)).toEqual(
+            expect.arrayContaining(ids),
+        );
+    });
+
+    /* parallel-n64 keeps the default map: C buttons on the right stick, one way per axis */
+    it.each<[string, N64Button[], Array<[number, number]>, boolean]>([
+        ['C Left', ['C Left'], [[0, -0x7fff]], false],
+        [
+            'C Right and C Down',
+            ['C Right', 'C Down'],
+            [
+                [0, 0x7fff],
+                [1, 0x7fff],
+            ],
+            false,
+        ],
+        ['C Left and C Right', ['C Left', 'C Right'], [], true],
+        ['C Up and C Down', ['C Up', 'C Down'], [], true],
+        ['C Left, C Right and C Up', ['C Left', 'C Right', 'C Up'], [[1, -0x7fff]], true],
+    ])('sends %s through parallel-n64 as the right stick', (_, buttons, axes, opposite) => {
+        const { events, oppositeC } = padEvents(pad(0, 0, ...buttons), parallel);
+        expect(oppositeC).toBe(opposite);
+        expect(events.filter(e => e.device === 5).map(e => [e.id, e.value])).toEqual(axes);
+        expect(events.filter(e => e.device === 1)).toEqual([]);
     });
 
     it.each([
@@ -169,6 +225,45 @@ describe('RetroArch replays for mupen64plus-next', () => {
         expect([...replay.subarray(68)]).toEqual([
             0, 0, 0, 0, 0, 0, 0, 0x66, 0, 0, 0, 0, 0, 0, 0, 0x66,
         ]);
+    });
+
+    /* a hand-made movie: idle, then opposite C buttons on frames 2-4, as 5014S holds them */
+    describe('a movie holding opposite C buttons', () => {
+        const held: N64Button[][] = [
+            [],
+            ['C Up'],
+            ['C Left', 'C Right'],
+            ['C Left', 'C Right', 'A'],
+            ['C Up', 'C Down'],
+            [],
+        ];
+        const movie: MovieFrame[] = held.map(b => ({ reset: false, pad: pad(0, 0, ...b) }));
+        const play = planTasRun(movie, 0, movie.length);
+
+        it('plays every frame through mupen64plus-next, both buttons held', () => {
+            const { replay, oppositeC } = replayOf(movie, play, mupen, null);
+            expect(oppositeC).toBe(0);
+            const masks = playBack(replay).map(
+                events => events.find(e => e.device === 1 && e.id === 256)?.value ?? 0,
+            );
+            expect(masks).toEqual([
+                0,
+                1 << 9,
+                0b1100_0000_0000,
+                0b1100_0000_0001,
+                0b11_0000_0000,
+                0,
+            ]);
+        });
+
+        it('counts the frames parallel-n64 sends as neither', () => {
+            const { replay, oppositeC } = replayOf(movie, play, parallel, null);
+            expect(oppositeC).toBe(3);
+            const played = playBack(replay);
+            expect(played[2]).toEqual([]);
+            expect(played[3]).toEqual(padEvents(pad(0, 0, 'A'), parallel).events);
+            expect(played[4]).toEqual([]);
+        });
     });
 
     /* `drive attract --retroarch`: its movie, as tas-run hands it to RetroArch */

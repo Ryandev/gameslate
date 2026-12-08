@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { N64Button } from './bk2.js';
 
 /*
  * The libretro N64 cores `drive tas` can replay a movie in, and what each needs. Both read the
@@ -10,9 +11,51 @@ import path from 'node:path';
  *   movie holds ±127/−128 on 993 of its first 8310 frames, and the game reads the raw value.
  * - parallel-n64 offers 200%: 160 units span the axis, so −128..127 are all exact.
  *
- * Buttons go the same way in both (default map): N64 A on RetroPad B, B on Y, Z on L2, C buttons
- * on the right stick. Both ask for buttons one at a time.
+ * Both ask for buttons one at a time. N64 A goes on RetroPad B, B on Y, Z on L2 in both, but the
+ * C buttons differ (`buttonIds`):
+ *
+ * - mupen64plus-next runs with `alt-map` ("Independent C-button Controls"), which reads every C
+ *   button from a RetroPad button of its own (emulate_game_controller_via_libretro.c,
+ *   inputGetKeys_default: C Right on R, C Left on L, C Down on A, C Up on X, R on R2, L on
+ *   Select), so a frame can hold C Left and C Right together, as a real pad can (Pokémon
+ *   Stadium's 5014S does on 5 frames).
+ * - parallel-n64 keeps the default map, C buttons on the right stick: one direction per axis,
+ *   so a frame holding opposite C buttons sends neither, and the run counts it. Its alt-map
+ *   isn't used: its input code picks per-game layouts by ROM name, and the stable-cores build's
+ *   version of it wasn't checked.
  */
+
+/** RetroPad ids (libretro.h RETRO_DEVICE_ID_JOYPAD_*) */
+const RETROPAD = { B: 0, Y: 1, SELECT: 2, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7 } as const;
+const RETROPAD_SHOULDERS = { A: 8, X: 9, L: 10, R: 11, L2: 12, R2: 13 } as const;
+
+const DEFAULT_MAP = {
+    A: RETROPAD.B,
+    B: RETROPAD.Y,
+    Start: RETROPAD.START,
+    'DPad U': RETROPAD.UP,
+    'DPad D': RETROPAD.DOWN,
+    'DPad L': RETROPAD.LEFT,
+    'DPad R': RETROPAD.RIGHT,
+    L: RETROPAD_SHOULDERS.L,
+    R: RETROPAD_SHOULDERS.R,
+    Z: RETROPAD_SHOULDERS.L2,
+    'C Up': null,
+    'C Down': null,
+    'C Left': null,
+    'C Right': null,
+} as const;
+
+/* mupen64plus-next with alt-map = True */
+const INDEPENDENT_C_MAP = {
+    ...DEFAULT_MAP,
+    L: RETROPAD.SELECT,
+    R: RETROPAD_SHOULDERS.R2,
+    'C Up': RETROPAD_SHOULDERS.X,
+    'C Down': RETROPAD_SHOULDERS.A,
+    'C Left': RETROPAD_SHOULDERS.L,
+    'C Right': RETROPAD_SHOULDERS.R,
+} as const;
 
 export interface N64Core {
     name: string;
@@ -29,6 +72,8 @@ export interface N64Core {
     resumable: boolean;
     /** core options the conversion and the snapshots rely on */
     options: Readonly<Record<string, string>>;
+    /** N64 button -> RetroPad id, under `options`; null goes through the right stick */
+    buttonIds: Readonly<Record<N64Button, number | null>>;
 }
 
 const AXIS_SPAN = 32768;
@@ -51,12 +96,13 @@ export const N64_CORES: Readonly<Record<string, N64Core>> = {
         options: {
             'mupen64plus-astick-deadzone': '0',
             'mupen64plus-astick-sensitivity': String(MUPEN_SENSITIVITY),
-            'mupen64plus-alt-map': 'False',
+            'mupen64plus-alt-map': 'True',
             /* angrylion draws into RDRAM, so the screen is in the state; GLideN64 left it black */
             'mupen64plus-rdp-plugin': 'angrylion',
             'mupen64plus-cpucore': 'dynamic_recompiler',
             'mupen64plus-pak1': 'none',
         },
+        buttonIds: INDEPENDENT_C_MAP,
     },
     parallel_n64: {
         name: 'parallel-n64',
@@ -73,6 +119,7 @@ export const N64_CORES: Readonly<Record<string, N64Core>> = {
             'parallel-n64-cpucore': 'dynamic_recompiler',
             'parallel-n64-pak1': 'none',
         },
+        buttonIds: DEFAULT_MAP,
     },
 };
 

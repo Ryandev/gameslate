@@ -93,7 +93,11 @@ How it works, and the traps found on the way:
   replay (`bsvmovie.c`) answers every input call of a frame from a table, so the conversion
   (`drive/retroarch-replay.ts`) is exact for buttons: the RetroPad mask and each button (the
   stable core asks button by button: with only the mask no press arrived, and the "TAS" was
-  really the attract-mode demo), C buttons as the right stick. The stick goes as
+  really the attract-mode demo). mupen64plus-next runs with `alt-map` ("Independent C-button
+  Controls"), so each C button is a RetroPad button of its own (R, L, A, X; N64 R and L move to
+  R2 and Select) and a frame can hold C Left with C Right, as Pokémon Stadium's 5014S does on 5
+  frames; parallel-n64 keeps them on the right stick, where opposite C buttons go as neither and
+  are counted ("N frames held opposite C buttons, sent as neither"). The stick goes as
   `round(v × 32768 / 120)`, exact for |v| ≤ 119 with core options `astick-deadzone = 0` and
   `astick-sensitivity = 150` (its maximum); further out is clamped and counted. That matters:
   Yoshi's Story saturates its steering at 67 (`pad_correct_stick`) but sums each frame's raw
