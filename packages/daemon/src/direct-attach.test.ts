@@ -55,4 +55,26 @@ describe('DirectAttach.enrich', () => {
         expect(procScans()).toBeLessThanOrEqual(16);
         expect(procScans()).toBeGreaterThan(5);
     });
+
+    /* the plugin's own list decides it: a wrapper state with its actors but no owls still needs
+     * the direct read (enrich-bridge-state.test.ts covers the filling) */
+    it.each([
+        ['lists a flag set the wrapper omits', { flagSets: ['owls'] }, 1],
+        ['lists a prefix the wrapper sends nothing under', { flagSetPrefixes: ['chests:'] }, 1],
+        ['lists nothing', undefined, 0],
+    ])('looks for the game to read when its plugin %s', (_what, wrapperMayOmit, wanted) => {
+        const scans = vi.spyOn(fs, 'readdirSync').mockReturnValue([]);
+        const daemon = {
+            activeGame: () => 'g',
+            hasUnintroducedWrapper: () => false,
+            hasIpcBridge: () => true,
+            launchWrappers: () => [],
+            reportUnsupported: () => {},
+        };
+        const mm = { ...plugin, ...(wrapperMayOmit ? { wrapperMayOmit } : {}) };
+        const direct = new DirectAttach(daemon, [mm], { titleOf: () => 'G', log: () => {} });
+        const complete = { ...state, npcs: [], flagSets: { gs: [0] } };
+        expect(direct.enrich('g', complete)).toBe(complete);
+        expect(scans.mock.calls.filter(([p]) => p === '/proc')).toHaveLength(wanted);
+    });
 });

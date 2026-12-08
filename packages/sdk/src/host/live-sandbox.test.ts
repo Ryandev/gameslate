@@ -139,6 +139,20 @@ describe('PluginSandbox', () => {
         expect(facts({ m: 'Two' })).toEqual(['2', '{"m":"Two"}']);
     });
 
+    /* what direct attach fills from its own read while an older wrapper omits it */
+    it('passes on what a source says an older wrapper may omit', () => {
+        const wrapperMayOmit = { counters: ['clock'], flagSets: ['owls'], flagSetPrefixes: ['c:'] };
+        const [only] = description.sources;
+        const described = { ...description, sources: [{ ...only, wrapperMayOmit }] };
+        const code = guest('return null;').replace(
+            JSON.stringify(JSON.stringify(description)),
+            JSON.stringify(JSON.stringify(described)),
+        );
+        const sandbox = new PluginSandbox(quickJs, code, 'demo', { log: () => {} });
+        const [source] = sandbox.module(sandbox.describe()).sources;
+        expect(source?.wrapperMayOmit).toEqual(wrapperMayOmit);
+    });
+
     it('describes the plugin, and polls a state through its memory capability', () => {
         const code = guest(
             stateWith(

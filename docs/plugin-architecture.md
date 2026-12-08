@@ -349,9 +349,10 @@ game doesn't fit them.
    in"). `stats` goes; the Zelda pin fields become ordinary pin rules and the SoH check-notes are
    keyed by pin id. What changes:
    - **State.** `GameState.stats` is gone, and `{ counter }` no longer falls back to it. A
-     plugin's `wrapperMayOmitStats` becomes `wrapperMayOmit: { counters?, flagSets? }`: the
-     counter and flag-set ids an older launch wrapper may not send, which the daemon fills from
-     its own read.
+     plugin's `wrapperMayOmitStats` becomes `wrapperMayOmit: { counters?, flagSets?,
+     flagSetPrefixes? }`: the counter and flag-set ids (or, for sets named per scene like MM's
+     `chests:<scene>`, id prefixes) an older launch wrapper may not send, which the daemon fills
+     from its own read.
    - **Pins.** `chestFlag` / `gsFlag` leave `LandmarkSchema`. A pin is tracked by `collectedBy`
      (or `requiresObjective`, or a pack pin rule), so the web and `isTrackedPin` decode nothing.
      OoT's chest pins read `chests` (scene*4 + flag>>3, the decoder's every-scene words with the

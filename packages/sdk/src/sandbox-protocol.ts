@@ -8,6 +8,20 @@ import { GameCapabilitySchema } from './types.js';
  * every answer against these schemas before it trusts it.
  */
 
+/** Counters and flag sets a launch wrapper may leave out of its state (`GamePlugin`). */
+export const WrapperMayOmitSchema = z
+    .object({
+        counters: z.array(z.string()).readonly().optional(),
+        flagSets: z.array(z.string()).readonly().optional(),
+        /**
+         * Flag sets known by a prefix of their id, not the whole id (MM's `chests:<scene>`): a
+         * state with no set starting with one lacks them, and takes all the direct read's.
+         */
+        flagSetPrefixes: z.array(z.string().min(1)).readonly().optional(),
+    })
+    .readonly();
+export type WrapperMayOmit = z.infer<typeof WrapperMayOmitSchema>;
+
 /** A memory source as the guest describes it: everything but its code. */
 export const SandboxSourceSchema = z.object({
     gameId: z.string().min(1),
@@ -34,12 +48,7 @@ export const SandboxSourceSchema = z.object({
         ]),
     ),
     executableHints: z.array(z.string()),
-    wrapperMayOmit: z
-        .object({
-            counters: z.array(z.string()).optional(),
-            flagSets: z.array(z.string()).optional(),
-        })
-        .optional(),
+    wrapperMayOmit: WrapperMayOmitSchema.optional(),
     unsupportedExecutables: z
         .array(z.object({ executable: z.string(), reason: z.string() }))
         .optional(),

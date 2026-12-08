@@ -98,7 +98,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   (numbers are `counters`, bits are `flagSets`; a `{ counter }` condition reads only
   `counters`), and so are the pin fields `chestFlag` and `gsFlag`: a pin is collected by its
   `collectedBy` (or `requiresObjective`, or a pack pin rule). A source's `wrapperMayOmitStats`
-  is `wrapperMayOmit: { counters?, flagSets? }`. A catalogue names its map pins' notes file as
+  is `wrapperMayOmit: { counters?, flagSets?, flagSetPrefixes? }` (a prefix covers sets named
+  per scene). A catalogue names its map pins' notes file as
   `pinNotes: { file }`; it gives each location's notes by pin id, `{ locations: { <locationId>:
   { <pinId>: { name, needs? } } } }`, and `name` is the whole title (one in the older shape, or
   invalid, is shown to the player to rebuild). Extracted maps whose pins still carry `chestFlag`

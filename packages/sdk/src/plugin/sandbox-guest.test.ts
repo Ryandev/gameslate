@@ -56,7 +56,11 @@ describe('exposeToHost', () => {
 
     it('describes the counters and flag sets an older wrapper may omit (contract 4)', () => {
         const started: string[] = [];
-        const wrapperMayOmit = { counters: ['clockMinutes'], flagSets: ['owls'] };
+        const wrapperMayOmit = {
+            counters: ['clockMinutes'],
+            flagSets: ['owls'],
+            flagSetPrefixes: ['chests:'],
+        };
         exposeToHost({
             id: 'mm',
             packs: [],
