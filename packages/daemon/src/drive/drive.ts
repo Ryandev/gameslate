@@ -13,8 +13,8 @@ import {
 import { encodePng } from '../assets/png.js';
 import { readBk2 } from './bk2.js';
 import { attractMovie } from './attract.js';
-import { pressHold, type Press } from './boot-steps.js';
-import { planAlteredTas, refusePressesOff, tasPresses } from './altered-run.js';
+import { pressHold } from './boot-steps.js';
+import { type TasInput, planAlteredTas, refusePressesOff, tasInput } from './altered-run.js';
 import { movieForBizhawk } from './bk2-settings.js';
 import { convertM64 } from './m64-run.js';
 import { runCodes } from './codes-run.js';
@@ -59,6 +59,7 @@ const USAGE = [
     '         [--press <frame>:<button>[:<frames held>],…] or [--steps "Start, wait 1s, A" | --steps-file <f>] --steps-at <frame>:',
     "         hold buttons on top of the movie's input from that frame (4 frames unless given), planned and followed blind;",
     '         snapshotted and filed as a poke is (pokes.json), played from a copy of the movie with them in its input',
+    "         [--quiet <from>-<to>,…] the movie's own pad at rest over those input lines (a --steps-at recipe quiets its span)",
     '       gameslate drive attract <rom.z64> <frames> --every <n> | --watch 0x80xxxxxx:<1|2|4>,…',
     '         power on and send no input for that many frames, so the game plays its attract demos, in',
     '         BizHawk (2.9.1 unless --bizhawk); snapshot every n frames and on each watched change.',
@@ -216,8 +217,8 @@ export async function tasInBizhawk(
         romSha1: string;
         targets: number[];
         flags: ReadonlyMap<string, string>;
-        /** buttons held on top of the movie's input (press.ts) */
-        presses?: readonly Press[];
+        /** buttons held on top of the movie's input, and windows of it blanked (press.ts) */
+        input?: TasInput;
         log: (line: string) => void;
     },
     host: BizhawkHost = windowsBizhawkHost,
@@ -230,7 +231,8 @@ export async function tasInBizhawk(
         movieFile: run.movieFile,
         unpressed: bizhawkMovieCopy(run.movieFile, run.flags),
         flags: run.flags,
-        presses: run.presses ?? [],
+        presses: run.input?.presses ?? [],
+        quiets: run.input?.quiets ?? [],
         rootFor: movieSha1 => bizhawkSnapshotRoot(run.romSha1, movieSha1, bizhawkVersion),
         targets: run.targets,
         resumeFrom,
@@ -345,8 +347,9 @@ async function tas(args: readonly string[]): Promise<number> {
         throw new Error(`"${frameList}" isn't a list of frames`);
     const log = (line: string) => process.stderr.write(`${line}\n`);
     if (emulator === 'bizhawk') {
-        const presses = tasPresses(flags, movie.frames.length, file => fs.readFileSync(file));
-        for (const p of presses) log(`press ${p.button} at frame ${p.frame}, held ${pressHold(p)}`);
+        const input = tasInput(flags, movie.frames.length, file => fs.readFileSync(file));
+        for (const p of input.presses) log(`press ${p.button} at ${p.frame}, held ${pressHold(p)}`);
+        for (const q of input.quiets) log(`quiet ${q.frame}-${q.through}`);
         return tasInBizhawk({
             moviePath,
             movieFile,
@@ -355,7 +358,7 @@ async function tas(args: readonly string[]): Promise<number> {
             romSha1,
             targets,
             flags,
-            presses,
+            input,
             log,
         });
     }

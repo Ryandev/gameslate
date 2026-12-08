@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { isPadInput, pressHold, type PadInput, type Press } from './boot-steps.js';
+import { isPadInput, pressHold, type PadInput, type Press, type Quiet } from './boot-steps.js';
 import { frameDir } from './inexact-snapshot.js';
 
 /*
@@ -74,22 +74,36 @@ const pokesFileSchema = z
     .object({
         pokes: z.array(filedPokeSchema),
         presses: z.array(filedPressSchema).min(1).optional(),
+        quiets: z
+            .array(
+                z
+                    .object({ frame: z.number().int().nonnegative(), through: z.number().int() })
+                    .strict(),
+            )
+            .min(1)
+            .optional(),
     })
     .strict()
-    .refine(f => f.pokes.length > 0 || f.presses !== undefined, 'it alters nothing');
+    .refine(
+        f => f.pokes.length > 0 || f.presses !== undefined || f.quiets !== undefined,
+        'it alters nothing',
+    );
 
 /** What a run does besides play its movie: RAM it writes and buttons it presses. */
 export interface Alterations {
     pokes: readonly Poke[];
     presses: readonly Press[];
+    /** windows where the movie's own input is blanked (press.ts) */
+    quiets: readonly Quiet[];
 }
 
 const hexAddress = (a: number) => `0x${a.toString(16).padStart(8, '0')}`;
-const filed = ({ pokes, presses }: Alterations) => ({
+const filed = ({ pokes, presses, quiets }: Alterations) => ({
     pokes: pokes.map(p => ({ ...p, address: hexAddress(p.address) })),
     ...(presses.length > 0
         ? { presses: presses.map(p => ({ frame: p.frame, button: p.button, hold: pressHold(p) })) }
         : {}),
+    ...(quiets.length > 0 ? { quiets } : {}),
 });
 
 const POKE_SPEC =
@@ -233,10 +247,11 @@ export function pokesFrom(
 export function pokeSnapshotFrames(
     pokes: readonly Poke[],
     presses: readonly Press[] = [],
+    quiets: readonly Quiet[] = [],
 ): number[] {
     return [
         ...new Set(
-            [...pokes, ...presses].flatMap(p => [
+            [...pokes, ...presses, ...quiets].flatMap(p => [
                 p.frame,
                 ...POKE_AFTER_FRAMES.map(d => p.frame + d),
             ]),
@@ -245,8 +260,8 @@ export function pokeSnapshotFrames(
 }
 
 /* the first frame an alteration changes the game after: undefined for none */
-function firstAlteration({ pokes, presses }: Alterations): number | undefined {
-    const frames = [...pokes, ...presses].map(p => p.frame);
+function firstAlteration({ pokes, presses, quiets }: Alterations): number | undefined {
+    const frames = [...pokes, ...presses, ...quiets].map(p => p.frame);
     return frames.length > 0 ? Math.min(...frames) : undefined;
 }
 
@@ -254,7 +269,11 @@ function firstAlteration({ pokes, presses }: Alterations): number | undefined {
  * The pokes' own folder name suffix, so a poked run never files into the game's own snapshots.
  * The same writes make the same key, whatever their order or how a value was spelled (-1 or 0xff).
  */
-export function pokesKey(pokes: readonly Poke[], presses: readonly Press[] = []): string {
+export function pokesKey(
+    pokes: readonly Poke[],
+    presses: readonly Press[] = [],
+    quiets: readonly Quiet[] = [],
+): string {
     const writes = [...pokes]
         .sort((a, b) => a.frame - b.frame || a.address - b.address || a.type.localeCompare(b.type))
         .map(p => [p.frame, p.type, p.address, pokeBits(p), p.hold]);
@@ -262,7 +281,11 @@ export function pokesKey(pokes: readonly Poke[], presses: readonly Press[] = [])
         .sort((a, b) => a.frame - b.frame || a.button.localeCompare(b.button))
         .map(p => [p.frame, p.button, pressHold(p)]);
     /* pokes alone hash as they did before presses, so their runs keep their folders */
-    const what = pressed.length > 0 ? { writes, pressed } : writes;
+    const quieted = [...quiets].sort((a, b) => a.frame - b.frame).map(q => [q.frame, q.through]);
+    const what =
+        pressed.length > 0 || quieted.length > 0
+            ? { writes, pressed, ...(quieted.length > 0 ? { quieted } : {}) }
+            : writes;
     return crypto.createHash('sha1').update(JSON.stringify(what)).digest('hex').slice(0, 8);
 }
 
@@ -274,11 +297,12 @@ export function writePokes(
     snapshotDir: string,
     pokes: readonly Poke[],
     presses: readonly Press[] = [],
+    quiets: readonly Quiet[] = [],
 ): void {
     fs.mkdirSync(snapshotDir, { recursive: true });
     fs.writeFileSync(
         path.join(snapshotDir, POKES_FILE),
-        `${JSON.stringify(filed({ pokes, presses }), null, 1)}\n`,
+        `${JSON.stringify(filed({ pokes, presses, quiets }), null, 1)}\n`,
     );
 }
 
@@ -296,7 +320,8 @@ export function readAlterations(snapshotDir: string): Alterations | null {
     if (!fs.existsSync(file)) return null;
     const parsed = pokesFileSchema.safeParse(readJson(file));
     if (!parsed.success) throw new Error(`${file} is malformed: ${parsed.error.message}`);
-    return { pokes: parsed.data.pokes, presses: parsed.data.presses ?? [] };
+    const { pokes, presses = [], quiets = [] } = parsed.data;
+    return { pokes, presses, quiets };
 }
 
 /** The pokes filed beside the snapshots in `snapshotDir`, or null for a run that altered nothing. */
@@ -312,11 +337,12 @@ export function markPoked(
     dir: string,
     frame: number,
     pokes: readonly Poke[],
-    presses: readonly Press[] = [],
+    { presses = [], quiets = [] }: Partial<Omit<Alterations, 'pokes'>> = {},
 ): boolean {
     const before = {
         pokes: pokes.filter(p => p.frame < frame),
         presses: presses.filter(p => p.frame < frame),
+        quiets: quiets.filter(q => q.frame < frame),
     };
     if (firstAlteration(before) === undefined) return false;
     fs.writeFileSync(path.join(dir, POKED_FILE), `${JSON.stringify(filed(before))}\n`);
@@ -333,7 +359,7 @@ export function markPokedSnapshots(
 ): void {
     const altered = readAlterations(snapshotDir);
     if (!altered) return;
-    for (const [frame, dir] of snapshots) markPoked(dir, frame, altered.pokes, altered.presses);
+    for (const [frame, dir] of snapshots) markPoked(dir, frame, altered.pokes, altered);
 }
 
 /** Whether the snapshot in `dir` carries the marker of one taken after a poke. */
@@ -412,15 +438,16 @@ export function planPokedRun(run: {
     root: string;
     pokes: readonly Poke[];
     presses?: readonly Press[];
+    quiets?: readonly Quiet[];
     targets: readonly number[];
     resumeFrom: number | undefined;
 }): PokedRun {
-    const { root, pokes, presses = [], resumeFrom } = run;
-    const first = firstAlteration({ pokes, presses });
+    const { root, pokes, presses = [], quiets = [], resumeFrom } = run;
+    const first = firstAlteration({ pokes, presses, quiets });
     if (first === undefined)
         return { snapshotDir: root, resumeDir: root, targets: [...run.targets] };
-    const snapshotDir = `${root}-poke-${pokesKey(pokes, presses)}`;
-    const reachable = pokeSnapshotFrames(pokes, presses).filter(
+    const snapshotDir = `${root}-poke-${pokesKey(pokes, presses, quiets)}`;
+    const reachable = pokeSnapshotFrames(pokes, presses, quiets).filter(
         f => resumeFrom === undefined || f > resumeFrom,
     );
     return {

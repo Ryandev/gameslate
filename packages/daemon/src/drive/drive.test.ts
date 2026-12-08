@@ -244,7 +244,7 @@ describe('gameslate drive', () => {
                 romSha1: 'ab'.repeat(20),
                 targets: [1500],
                 flags: new Map([['emulator', 'bizhawk']]),
-                presses: [{ frame: 1300, button: 'Start' as const }],
+                input: { presses: [{ frame: 1300, button: 'Start' as const }], quiets: [] },
                 log: () => undefined,
             };
             expect(await tasInBizhawk(run, host)).toBe(0);
@@ -326,13 +326,14 @@ describe('gameslate drive', () => {
         ['--steps', 'Start'],
         ['--steps-file', 'x.steps'],
         ['--steps-at', '1000'],
+        ['--quiet', '1000-1100'],
     ])(
         "refuses %s on RetroArch for a TAS: BizHawk's copy of the movie carries presses",
         async (name, value) => {
             await expect(
                 runDrive(['tas', 'm.bk2', 'rom.z64', '7500', name, value]),
             ).rejects.toThrow(
-                /--press, --steps, --steps-file and --steps-at on a TAS need --emulator bizhawk/,
+                /--press, --steps, --steps-file, --steps-at and --quiet on a TAS need --emulator bizhawk/,
             );
         },
     );

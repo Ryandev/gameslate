@@ -668,7 +668,19 @@ it. A and B, Z and Start presses at the same frames reach it too (A at 1850 left
 at 9000 (Forest of Silence), `9020:Start:6` faded the screen by 9050 and showed the pause menu
 (Cornell, Item, Option, Quit, Back) at 9140, its cursor moved by the movie's own input, which
 plays on under the menu. So pick a menu press's frame on the unpressed series as a poke's: in
-plain play, away from the stretches where the game ignores Start. `drive tas` prints each press it wrote
+plain play, away from the stretches where the game ignores Start.
+
+**Quiet windows (`--quiet <from>-<to>,…`).** The movie's own input plays on under a menu and
+moves its cursor, so a blind recipe can't count on where it is. `--quiet` rests player 1's pad
+(stick centred, nothing pressed) over those input lines, both ends included, keeping only the
+planned presses there. A `--steps-at` recipe quiets its own span automatically, from its first
+step through its last wait, so end a recipe with a wait to hold the screen still for the
+snapshots. A quiet window is an alteration like a press: from its first frame on, snapshots at
+its frame, +30 and +120, in the folder key, and under `quiets` in `pokes.json` and `poked.json`.
+`drive tas` prints each window (`quiet 9020-9327`) beside the presses. On Forest of Silence,
+`--resume 9000 --steps "Start, wait 2s, A, wait 3s" --steps-at 9020` kept the cursor on Item
+(9140), and A opened the item panel: an empty scroll at 9200, as Cornell holds nothing there,
+then back to the menu. Poke an item count before the recipe to see its name. `drive tas` prints each press it wrote
 (`press Start at frame 1850, held 6`) to line up with the snapshots afterwards.
 
 ## Finding an address from snapshots

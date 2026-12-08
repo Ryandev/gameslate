@@ -328,7 +328,7 @@ the player does (a weapon, a held item) can change the movie's course: the knife
 Villa hit other things than the TAS's axe, and the power-up pickup the run was built on never came.
 To see a poked value on a screen the movie never opens (a pause menu's item names), add
 `--press <frame>:<button>[:<frames held>]` (or `--steps … --steps-at <frame>`): planned before the
-run, written into a copy of the movie's input, filed as a poke is (docs/emulator-driving.md, "With presses").
+run, written into a copy of the movie's input, filed as a poke is; a recipe's span plays with the movie's own pad at rest (`--quiet <from>-<to>` for other windows) (docs/emulator-driving.md, "With presses").
 
 **No movie, but a table the boot loads (save records, defaults):** copy any N64 `.bk2` made on the
 same BizHawk, set `GameName` and `SHA1` in its `Header.txt` to your ROM's, and replace its `Input

@@ -48,6 +48,12 @@ export function heldToPad(held: ReadonlySet<PadInput>): N64Pad {
     };
 }
 
+/** Input lines `frame` through `through` of a movie played with the pad at rest but for planned presses. */
+export interface Quiet {
+    frame: number;
+    through: number;
+}
+
 /** The frames `p` is held: its own hold, or PRESS_FRAMES. */
 export const pressHold = (p: Press) => p.hold ?? PRESS_FRAMES;
 

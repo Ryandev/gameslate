@@ -1,5 +1,5 @@
 import { readN64LogKey, readZipEntries } from './bk2.js';
-import { STICK_PUSH, pressHold, type Press } from './boot-steps.js';
+import { STICK_PUSH, pressHold, type Press, type Quiet } from './boot-steps.js';
 import { LOG_BUTTONS, storedZip } from './m64-bk2.js';
 
 /*
@@ -43,28 +43,43 @@ function pressLine(line: string, press: Press, key: ReturnType<typeof readN64Log
     return [lead, system, fields.join(','), ...rest].join('|');
 }
 
+/* one input line with player 1's pad at rest: the stick centred, nothing pressed */
+function quietLine(line: string): string {
+    const [lead = '', system = '', p1 = '', ...rest] = line.split('|');
+    const fields = p1.split(',');
+    const rested = fields.map((f, i) => (i < 2 ? '0'.padStart(f.length) : '.'.repeat(f.length)));
+    return [lead, system, rested.join(','), ...rest].join('|');
+}
+
 /**
- * A copy of the `.bk2` with each press held on top of the movie's input from its frame (input
+ * A copy of the `.bk2` with player 1's pad at rest over each quiet window, then each press held on top of the movie's input from its frame (input
  * line n plays frame n+1, so the snapshot of a press's own frame is taken before it).
  */
-export function pressedMovie(zip: Buffer, presses: readonly Press[]): Buffer {
+export function pressedMovie(
+    zip: Buffer,
+    presses: readonly Press[],
+    quiets: readonly Quiet[] = [],
+): Buffer {
     const files = readZipEntries(zip);
     const log = files.get('Input Log.txt');
     if (!log) throw new Error('the movie has no Input Log.txt');
     const lines = log.toString('utf8').split(/(?<=\n)/);
     const key = readN64LogKey(lines);
     const frameLines = lines.flatMap((l, i) => (l.startsWith('|') ? [i] : []));
+    const edit = (frame: number, change: (line: string) => string, what: string) => {
+        const at = frameLines[frame];
+        const line = at === undefined ? undefined : lines[at];
+        if (at === undefined || line === undefined)
+            throw new Error(`${what} runs past the movie's ${frameLines.length} frames`);
+        const end = /\r?\n$/.exec(line)?.[0] ?? '';
+        lines[at] = change(line.slice(0, line.length - end.length)) + end;
+    };
+    for (const q of quiets)
+        for (let f = q.frame; f <= q.through; f++)
+            edit(f, quietLine, `the quiet window ${q.frame}-${q.through}`);
     for (const p of presses)
-        for (let f = p.frame; f < p.frame + pressHold(p); f++) {
-            const at = frameLines[f];
-            const line = at === undefined ? undefined : lines[at];
-            if (at === undefined || line === undefined)
-                throw new Error(
-                    `the press of ${p.button} at ${p.frame} runs past the movie's ${frameLines.length} frames`,
-                );
-            const end = /\r?\n$/.exec(line)?.[0] ?? '';
-            lines[at] = pressLine(line.slice(0, line.length - end.length), p, key) + end;
-        }
+        for (let f = p.frame; f < p.frame + pressHold(p); f++)
+            edit(f, l => pressLine(l, p, key), `the press of ${p.button} at ${p.frame}`);
     files.set('Input Log.txt', Buffer.from(lines.join('')));
     return storedZip([...files]);
 }

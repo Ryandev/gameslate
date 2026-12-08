@@ -341,9 +341,9 @@ describe('presses filed as pokes are', () => {
     it('files and reads back presses beside pokes, and presses alone', () => {
         const root = tempDir();
         writePokes(root, [gold], [{ frame: 1800, button: 'Start' }]);
-        expect(readAlterations(root)).toEqual({ pokes: [gold], presses: [start] });
+        expect(readAlterations(root)).toEqual({ pokes: [gold], presses: [start], quiets: [] });
         writePokes(root, [], [start]);
-        expect(readAlterations(root)).toEqual({ pokes: [], presses: [start] });
+        expect(readAlterations(root)).toEqual({ pokes: [], presses: [start], quiets: [] });
         expect(readPokes(root)).toEqual([]);
     });
 
@@ -372,8 +372,8 @@ describe('presses filed as pokes are', () => {
         const after = path.join(root, '001830');
         fs.mkdirSync(at);
         fs.mkdirSync(after);
-        expect(markPoked(at, 1800, [], [start])).toBe(false);
-        expect(markPoked(after, 1830, [], [start])).toBe(true);
+        expect(markPoked(at, 1800, [], { presses: [start] })).toBe(false);
+        expect(markPoked(after, 1830, [], { presses: [start] })).toBe(true);
         expect(JSON.parse(fs.readFileSync(path.join(after, 'poked.json'), 'utf8'))).toEqual({
             pokes: [],
             presses: [start],
@@ -409,5 +409,53 @@ describe('presses filed as pokes are', () => {
         });
         expect(pressOnly.resumeDir).toBe(pressOnly.snapshotDir);
         expect(pressOnly.targets).toEqual([5, 1920]);
+    });
+});
+
+describe('quiet windows filed as pokes are', () => {
+    const hush = { frame: 9020, through: 9300 };
+
+    it('keyed apart from no quiet, and by their span', () => {
+        expect(pokesKey([], [], [hush])).not.toBe(pokesKey([], [], []));
+        expect(pokesKey([], [], [hush])).not.toBe(pokesKey([], [], [{ ...hush, through: 9301 }]));
+        const start = { frame: 9020, button: 'Start', hold: 4 } as const;
+        expect(pokesKey([], [start], [hush])).not.toBe(pokesKey([], [start]));
+        expect(pokesKey([gold], [], [])).toBe(pokesKey([gold]));
+    });
+
+    it('filed alone, read back, and refused malformed', () => {
+        const root = tempDir();
+        writePokes(root, [], [], [hush]);
+        expect(readAlterations(root)).toEqual({ pokes: [], presses: [], quiets: [hush] });
+        fs.writeFileSync(path.join(root, 'pokes.json'), '{"pokes":[],"quiets":[{"frame":1}]}');
+        expect(() => readAlterations(root)).toThrow(/is malformed/);
+    });
+
+    it('alters every frame after its first, like a press', () => {
+        const root = tempDir();
+        writePokes(root, [], [], [hush]);
+        expect(pokedFrames(root, [9000, 9020, 9021])).toEqual([9021]);
+        const after = path.join(root, '009050');
+        fs.mkdirSync(after);
+        expect(markPoked(after, 9050, [], { quiets: [hush] })).toBe(true);
+        expect(JSON.parse(fs.readFileSync(path.join(after, 'poked.json'), 'utf8'))).toEqual({
+            pokes: [],
+            quiets: [hush],
+        });
+        expect(markPoked(path.join(root), 9020, [], { quiets: [hush] })).toBe(false);
+    });
+
+    it('planned with its own snapshots', () => {
+        const root = '/home/user/.cache/gameslate/snapshots/sha/movie-bizhawk-2.9.1';
+        const plan = planPokedRun({
+            root,
+            pokes: [],
+            quiets: [hush],
+            targets: [],
+            resumeFrom: 9000,
+        });
+        expect(plan.snapshotDir).toBe(`${root}-poke-${pokesKey([], [], [hush])}`);
+        expect(plan.resumeDir).toBe(root);
+        expect(plan.targets).toEqual([9020, 9050, 9140]);
     });
 });

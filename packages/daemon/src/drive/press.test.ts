@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { tasPresses } from './altered-run.js';
+import { tasInput } from './altered-run.js';
+const tasPresses = (...a: Parameters<typeof tasInput>) => tasInput(...a).presses;
 import { pressedMovie } from './press.js';
 import { idleMovie } from './attract.js';
 import { readBk2, readZipEntry } from './bk2.js';
@@ -167,5 +168,99 @@ describe('a pressed movie', () => {
                 'Input Log.txt',
             ).toString('utf8'),
         ).toContain('|..|    0,    0,A|\n');
+    });
+});
+
+describe("a TAS's quiet windows", () => {
+    const input = (entries: Array<[string, string]>) => tasInput(new Map(entries), 5000, read({}));
+
+    it('takes --quiet windows in frame order', () => {
+        expect(input([['quiet', '300-400,100-100']]).quiets).toEqual([
+            { frame: 100, through: 100 },
+            { frame: 300, through: 400 },
+        ]);
+    });
+
+    it("quiets a --steps-at recipe's whole span, its trailing wait included", () => {
+        expect(
+            input([
+                ['steps', 'Start, wait 2s, A, wait 1s'],
+                ['steps-at', '1000'],
+            ]),
+        ).toEqual({
+            presses: [
+                { frame: 1000, button: 'Start' },
+                { frame: 1124, button: 'A' },
+            ],
+            quiets: [{ frame: 1000, through: 1187 }],
+        });
+    });
+
+    it('reads a --steps-file for its span too', () => {
+        const got = tasInput(
+            new Map([
+                ['steps-file', 'p.steps'],
+                ['steps-at', '10'],
+            ]),
+            5000,
+            read({ 'p.steps': 'Start\nwait 10f\n' }),
+        );
+        expect(got.quiets).toEqual([{ frame: 10, through: 23 }]);
+    });
+
+    it('quiets nothing for a plain --press', () => {
+        expect(input([['press', '100:A']]).quiets).toEqual([]);
+    });
+
+    it.each([
+        ['5-4', /isn't <from>-<to>/],
+        ['5', /isn't <from>-<to>/],
+        ['a-b', /isn't <from>-<to>/],
+        ['4900-5000', /runs past the movie's 5000 frames/],
+        ['4881-4900', /quiet window at frame 4881 needs its snapshot 120 frames on/],
+    ])('refuses --quiet %j', (flag, message) => {
+        expect(() => input([['quiet', flag]])).toThrow(message);
+    });
+});
+
+describe('a quieted movie', () => {
+    it("rests player 1's pad over the window, keeping the presses in it", () => {
+        const given = idleMovie({
+            frames: 10,
+            rom,
+            romSha1: 'ab'.repeat(20),
+            bizhawkVersion: '2.9.1',
+            presses: [
+                { frame: 1, button: 'B', hold: 8 },
+                { frame: 2, button: 'Stick Up', hold: 6 },
+            ],
+        });
+        const out = pressedMovie(
+            given,
+            [{ frame: 4, button: 'A', hold: 1 }],
+            [{ frame: 3, through: 5 }],
+        );
+        const frames = readBk2(out).frames;
+        expect(frames.map(f => [...f.pad.buttons].join('+'))).toEqual([
+            '',
+            'B',
+            'B',
+            '',
+            'A',
+            '',
+            'B',
+            'B',
+            'B',
+            '',
+        ]);
+        expect(frames.map(f => f.pad.y)).toEqual([0, 0, 80, 0, 0, 0, 80, 80, 0, 0]);
+        const lines = readZipEntry(out, 'Input Log.txt').toString('utf8').split('\r\n');
+        expect(new Set(lines.filter(l => l.startsWith('|')).map(l => l.length)).size).toBe(1);
+    });
+
+    it('refuses a window past the movie', () => {
+        expect(() => pressedMovie(movie(5), [], [{ frame: 3, through: 5 }])).toThrow(
+            /quiet window 3-5 runs past the movie's 5 frames/,
+        );
     });
 });
