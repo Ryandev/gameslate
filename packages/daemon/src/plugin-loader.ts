@@ -19,6 +19,7 @@ import {
     type InspectOptions,
 } from '@gameslate/sdk/host';
 import type { GamePlugin } from '@gameslate/sources';
+import type { PackProvider } from './pack-views.js';
 
 /*
  * Loads plugins from plugin folders (docs/plugin-architecture.md): each `<dir>/<plugin>/` holds a
@@ -201,6 +202,15 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
     for (const [game, manifest] of Object.entries(inspected.registryManifests))
         part.registryManifests.set(game, manifest);
     return part;
+}
+
+/** Each loaded game's plugin id and version, for the PackCatalog. */
+export function packProvidersOf(plugins: LoadedPlugins['plugins']): Map<string, PackProvider> {
+    return new Map(
+        plugins.flatMap(({ manifest: { id, version, games } }) =>
+            games.map((g): [string, PackProvider] => [g.id, { id, version }]),
+        ),
+    );
 }
 
 export async function loadPlugins(

@@ -8,6 +8,7 @@ import {
     writePrivateFile,
     type PersistedLastSession,
 } from './boundaries.js';
+import type { PackCatalog, PackProvider } from './pack-views.js';
 import type { CompletedPins, CustomPins } from './pin-store.js';
 
 /* Live samples arrive many times a second; the last session is a resume snapshot, not a log. */
@@ -22,6 +23,7 @@ export class PlayerStore {
     customPins: CustomPins;
     lastSession: PersistedLastSession | null;
     private lastSessionWriteAt = 0;
+    private staleReported: string | null = null;
     private readonly files: { session: string; completed: string; custom: string };
 
     constructor(private readonly dir: string) {
@@ -46,12 +48,51 @@ export class PlayerStore {
         writePrivateFile(this.dir, this.files.custom, JSON.stringify(next, null, 2) + '\n');
     }
 
-    /** Remembers the latest state; written at once when `force`, else at most every 3 s. */
-    recordSession(gameId: string, state: GameState, force = false): void {
+    /** Remembers the latest state and the plugin build that read it; written at once when
+     * `force`, else at most every 3 s. */
+    recordSession(gameId: string, plugin: PackProvider, state: GameState, force = false): void {
         const now = Date.now();
-        this.lastSession = { gameId, state, updatedAt: now };
+        this.lastSession = { gameId, plugin: { ...plugin }, state, updatedAt: now };
         if (!force && now - this.lastSessionWriteAt < SESSION_WRITE_INTERVAL_MS) return;
         this.lastSessionWriteAt = now;
         writePrivateFile(this.dir, this.files.session, JSON.stringify(this.lastSession) + '\n');
     }
+
+    /** Logs why the saved session can't be shown with `packs`, once per reason (a reload that
+     * leaves it stale for the same reason says nothing new). */
+    reportStaleSession(packs: PackCatalog): void {
+        const stale = staleSessionReason(this.lastSession, packs);
+        if (stale && stale !== this.staleReported) {
+            console.error(`[gameslate] Not showing the last session: ${stale}`);
+        }
+        this.staleReported = stale;
+    }
+}
+
+/**
+ * Why a saved session can't be shown with the plugins loaded now, or null when it can (or there
+ * is none). A state only means something to the build that read it: another build's pack may
+ * expect counters the state lacks (its views throw), and the screens evaluate its conditions too.
+ *
+ * A stale file is ignored, not deleted: the next live session overwrites it, and going back to
+ * the build that wrote it (a rolled-back update, a plugin shown again) makes it valid again.
+ */
+export function staleSessionReason(
+    session: PersistedLastSession | null,
+    packs: PackCatalog,
+): string | null {
+    if (!session) return null;
+    const loaded = packs.findProvider(session.gameId);
+    const saved = `${session.plugin.id} ${session.plugin.version}`;
+    if (!loaded) return `no loaded plugin provides ${session.gameId} (saved by ${saved})`;
+    if (loaded.id === session.plugin.id && loaded.version === session.plugin.version) return null;
+    return `${session.gameId} was saved by ${saved}, but ${loaded.id} ${loaded.version} is loaded`;
+}
+
+/** The saved session when the loaded plugins can show it, else null (`staleSessionReason`). */
+export function usableLastSession(
+    session: PersistedLastSession | null,
+    packs: PackCatalog,
+): PersistedLastSession | null {
+    return session && staleSessionReason(session, packs) === null ? session : null;
 }

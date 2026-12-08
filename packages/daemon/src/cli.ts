@@ -25,6 +25,7 @@ import {
     disposeReplaced,
     inspectForInstall,
     loadPlugins,
+    packProvidersOf,
     type LoadedPlugins,
 } from './plugin-loader.js';
 import { loadQuickJs } from '@gameslate/sdk/host';
@@ -106,6 +107,7 @@ function packCatalogOf(plugins: LoadedPlugins, paths: Paths): PackCatalog {
         plugins.packs,
         plugins.assets.keys(),
         localMissionLabels(paths.localAssetsDir),
+        packProvidersOf(plugins.plugins),
     );
 }
 

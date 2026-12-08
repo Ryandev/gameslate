@@ -15,6 +15,8 @@ const state: GameState = {
     flags: {},
 };
 
+const plugin = { id: 'p', version: '1.0.0' };
+
 let dir = '';
 const fresh = () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-store-'));
@@ -42,12 +44,12 @@ describe('PlayerStore', () => {
     it('throttles last-session writes unless forced', () => {
         vi.useFakeTimers();
         const store = fresh();
-        store.recordSession('g', state, true);
-        store.recordSession('g', { ...state, locationId: 'woods' });
+        store.recordSession('g', plugin, state, true);
+        store.recordSession('g', plugin, { ...state, locationId: 'woods' });
         expect(store.lastSession?.state.locationId).toBe('woods');
         expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('town');
         vi.advanceTimersByTime(3001);
-        store.recordSession('g', { ...state, locationId: 'woods' });
+        store.recordSession('g', plugin, { ...state, locationId: 'woods' });
         expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('woods');
     });
 

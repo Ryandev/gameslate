@@ -73,7 +73,7 @@ export class GameSlateDaemon {
     private httpServer: http.Server | null = null;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
-    private packs = new PackCatalog([], [], NO_MISSION_LABELS);
+    private packs = new PackCatalog([], [], NO_MISSION_LABELS, new Map());
     private registry: ReadonlyMap<string, string> = new Map();
     private registryManifests: ReadonlyMap<string, GameManifest> = new Map();
     private readonly objectiveRules = new GameObjectiveRules(
@@ -146,6 +146,14 @@ export class GameSlateDaemon {
     /** The loaded plugins' packs: served to the web app, and their views run over the live state. */
     setPacks(packs: PackCatalog): void {
         this.packs = packs;
+        if (!this.live.activeGameId) this.store.reportStaleSession(packs);
+    }
+
+    /** Keeps the state, and the build that read it, for screens that connect while no game runs
+     * (a game without a pack has nothing to show it with, so nothing is kept). */
+    private recordSession(gameId: string, state: GameState, force: boolean): void {
+        const plugin = this.packs.findProvider(gameId);
+        if (plugin) this.store.recordSession(gameId, plugin, state, force);
     }
 
     setBridgeStateEnricher(fn: ((gameId: string, state: GameState) => GameState) | null): void {
@@ -306,7 +314,7 @@ export class GameSlateDaemon {
         const baseSeq = live.seq;
         live.seq++;
         live.currentState = stabilizedState;
-        this.store.recordSession(gameId, stabilizedState, discrete);
+        this.recordSession(gameId, stabilizedState, discrete);
 
         this.broadcast(
             {
@@ -361,7 +369,7 @@ export class GameSlateDaemon {
         live.activeCapabilities = capabilities;
         live.currentState = stabilizedState;
         live.unsupportedBuild = null;
-        this.store.recordSession(gameId, stabilizedState, true);
+        this.recordSession(gameId, stabilizedState, true);
 
         this.committed = this.gate.enter(
             stabilizedState,
@@ -399,7 +407,7 @@ export class GameSlateDaemon {
         const live = this.live;
         if (live.activeGameId !== gameId) return;
         if (live.currentState) {
-            this.store.recordSession(gameId, live.currentState, true);
+            this.recordSession(gameId, live.currentState, true);
         }
         live.activeGameId = null;
         live.currentState = null;

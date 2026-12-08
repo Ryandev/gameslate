@@ -67,7 +67,7 @@ describe('pack views', () => {
         vi.useFakeTimers({ now: 1_000_000 });
         try {
             const { daemon, frames } = daemonWithFrames(
-                new PackCatalog([pack], [], NO_MISSION_LABELS),
+                new PackCatalog([pack], [], NO_MISSION_LABELS, new Map()),
             );
             daemon.ingestGameState('g', 2, ['location'], state(3));
             daemon.ingestGameState('g', 2, ['location'], {
@@ -98,7 +98,7 @@ describe('pack views', () => {
                 },
             };
             const { daemon, frames } = daemonWithFrames(
-                new PackCatalog([counted], [], NO_MISSION_LABELS),
+                new PackCatalog([counted], [], NO_MISSION_LABELS, new Map()),
             );
             const at = (x: number, inventory: string[] = []): GameState => ({
                 ...state(3),
@@ -124,7 +124,9 @@ describe('pack views', () => {
     });
 
     it('sends nothing for a game without a pack', () => {
-        const { daemon, frames } = daemonWithFrames(new PackCatalog([], [], NO_MISSION_LABELS));
+        const { daemon, frames } = daemonWithFrames(
+            new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
+        );
         daemon.ingestGameState('g', 2, ['location'], state(3));
         expect(views(frames)).toEqual([]);
     });
@@ -138,7 +140,7 @@ describe('pack views', () => {
         };
         const err = vi.spyOn(console, 'error').mockImplementation(() => {});
         const { daemon, frames } = daemonWithFrames(
-            new PackCatalog([broken], [], NO_MISSION_LABELS),
+            new PackCatalog([broken], [], NO_MISSION_LABELS, new Map()),
         );
         daemon.ingestGameState('g', 2, ['location'], state(3));
         daemon.ingestGameState('g', 2, ['location'], state(4));
@@ -151,7 +153,7 @@ describe('pack views', () => {
 
 describe('PackCatalog data', () => {
     it("serves a pack's data without its code", () => {
-        const data = new PackCatalog([pack], [], NO_MISSION_LABELS).findData('g');
+        const data = new PackCatalog([pack], [], NO_MISSION_LABELS, new Map()).findData('g');
         expect(data && Object.keys(data).sort()).toEqual([
             'buildsAssets',
             'catalogue',
@@ -159,17 +161,21 @@ describe('PackCatalog data', () => {
             'title',
             'world',
         ]);
-        expect(new PackCatalog([pack], [], NO_MISSION_LABELS).findData('other')).toBeUndefined();
+        expect(
+            new PackCatalog([pack], [], NO_MISSION_LABELS, new Map()).findData('other'),
+        ).toBeUndefined();
     });
 
     /* Review fix: a game whose maps are built on the PC said "No floorplan is registered" before
      * the player had built any; the app needs to know the game builds them */
     it("says whether a loaded plugin's asset code builds the game's assets", () => {
-        expect(new PackCatalog([pack], ['g'], NO_MISSION_LABELS).findData('g')?.buildsAssets).toBe(
-            true,
-        );
         expect(
-            new PackCatalog([pack], ['other'], NO_MISSION_LABELS).findData('g')?.buildsAssets,
+            new PackCatalog([pack], ['g'], NO_MISSION_LABELS, new Map()).findData('g')
+                ?.buildsAssets,
+        ).toBe(true);
+        expect(
+            new PackCatalog([pack], ['other'], NO_MISSION_LABELS, new Map()).findData('g')
+                ?.buildsAssets,
         ).toBe(false);
     });
 });
@@ -193,7 +199,7 @@ describe('PackCatalog mission labels', () => {
         describeState: (_s, c) => [`act: ${c?.missionTitle('s1') ?? 'no context'}`],
     };
     const labelled = (labels: Record<string, string>) =>
-        new PackCatalog([starred], [], () => extracted(labels));
+        new PackCatalog([starred], [], () => extracted(labels), new Map());
 
     /* one place for every consumer: the Missions panel reads the served pack, the AI the views */
     it('serves the extracted titles, and gives them to the pack code that writes the AI facts', () => {
@@ -237,9 +243,14 @@ describe('PackCatalog mission labels', () => {
     it("reports a labels file that can't be read, with the views still running", () => {
         const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
-            const broken = new PackCatalog([starred], [], () => {
-                throw new Error('/x/labels/bad.json is not JSON');
-            });
+            const broken = new PackCatalog(
+                [starred],
+                [],
+                () => {
+                    throw new Error('/x/labels/bad.json is not JSON');
+                },
+                new Map(),
+            );
             expect(broken.findData('g')?.missionLabelsProblem).toMatch(
                 /^\/x\/labels\/bad\.json is not JSON\. .*rebuilt/,
             );
@@ -261,7 +272,10 @@ describe('/api/packs', () => {
 
     it("serves a covered game's pack data, and 404 for any other", async () => {
         const port = 16300 + Math.floor(Math.random() * 400);
-        const { daemon } = daemonWithFrames(new PackCatalog([pack], [], NO_MISSION_LABELS), port);
+        const { daemon } = daemonWithFrames(
+            new PackCatalog([pack], [], NO_MISSION_LABELS, new Map()),
+            port,
+        );
         await daemon.start();
         try {
             const ok = await fetch(`http://127.0.0.1:${port}/api/packs/g`);
@@ -285,7 +299,7 @@ describe('/api/packs', () => {
             },
         };
         const { daemon } = daemonWithFrames(
-            new PackCatalog([starred], [], () => extracted(labels)),
+            new PackCatalog([starred], [], () => extracted(labels), new Map()),
             port,
         );
         await daemon.start();

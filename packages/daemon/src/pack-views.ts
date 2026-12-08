@@ -11,6 +11,12 @@ import { missionLabelsFor, type MissionLabelSource } from './mission-labels.js';
 
 type ViewsMessage = Extract<ServerWsMessage, { type: 'pack:views' }>;
 
+/** The plugin build a game's pack comes from: the one whose code reads and describes its state. */
+export interface PackProvider {
+    id: string;
+    version: string;
+}
+
 /*
  * The packs the loaded plugins provide: their data for `/api/packs/<id>`, and their views of the
  * live state, run here so the web app runs no game code. Both carry the mission labels extracted
@@ -24,14 +30,21 @@ export class PackCatalog {
     /* the labels problem last logged per game, so a problem is logged once, not every poll */
     private readonly labelsReported = new Map<string, string | null>();
 
-    /** `assetGameIds`: the games a loaded plugin's asset code builds from the player's files. */
+    /** `assetGameIds`: the games a loaded plugin's asset code builds from the player's files;
+     * `providers`: each game's plugin (`packProvidersOf`). */
     constructor(
         packs: readonly GamePack[],
         assetGameIds: Iterable<string>,
         private readonly missionLabels: MissionLabelSource,
+        private readonly providers: ReadonlyMap<string, PackProvider>,
     ) {
         this.packs = new Map(packs.map(p => [p.id, p]));
         this.assetGameIds = new Set(assetGameIds);
+    }
+
+    /** The plugin build that provides the game's pack, or undefined without the pack. */
+    findProvider(gameId: string): PackProvider | undefined {
+        return this.packs.has(gameId) ? this.providers.get(gameId) : undefined;
     }
 
     /** The pack's catalogue as declared (no labels applied), or undefined without the pack. */

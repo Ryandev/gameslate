@@ -19,7 +19,7 @@ import {
     type CompletedPins,
     type CustomPins,
 } from './pin-store.js';
-import type { PlayerStore } from './player-store.js';
+import { usableLastSession, type PlayerStore } from './player-store.js';
 
 export interface AuthedClient {
     ws: WebSocket;
@@ -108,6 +108,9 @@ function heartbeat(live: LiveSession, connectedClients: number): ServerWsMessage
 function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
     const { live, store } = host;
     const authedCount = countAuthedClients(host.clients);
+    const lastSession = live.activeGameId
+        ? null
+        : usableLastSession(store.lastSession, host.packs());
     sendTo(ws, {
         type: 'hello',
         protocolVersion: 1,
@@ -124,15 +127,12 @@ function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
         completedPins: store.completedPins,
         customPins: store.customPins,
         serverLlm: host.llm.getServerLlmStatus(),
-        lastSession:
-            !live.activeGameId && store.lastSession
-                ? { gameId: store.lastSession.gameId, state: store.lastSession.state }
-                : null,
+        lastSession: lastSession ? { gameId: lastSession.gameId, state: lastSession.state } : null,
     });
     if (live.activeGameId && live.currentState && live.activeSchemaVersion !== null) {
         sendFullState(host, ws);
-    } else if (!live.activeGameId && store.lastSession) {
-        sendViews(host.packs(), ws, store.lastSession.gameId, store.lastSession.state);
+    } else if (lastSession) {
+        sendViews(host.packs(), ws, lastSession.gameId, lastSession.state);
     }
     if (authedCount > 1) host.broadcast(heartbeat(live, authedCount));
 }

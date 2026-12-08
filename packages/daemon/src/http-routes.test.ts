@@ -109,7 +109,7 @@ beforeAll(async () => {
         webDistDir: path.join(tmp, 'web'),
         localAssetsDir: path.join(tmp, 'local'),
         llm: new LlmProxy(path.join(tmp, 'llm.json')),
-        packs: new PackCatalog([], [], NO_MISSION_LABELS),
+        packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
         registry: new Map([['g', path.join(tmp, 'plugin/registry')]]),
         pluginControl: pluginControl(),
         activeGameId: 'g',

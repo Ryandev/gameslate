@@ -9,10 +9,11 @@ import {
     ServerWsMessageSchema,
     worldToMapPoint,
     type GameManifest,
+    type GamePack,
     type GameState,
     type ServerWsMessage,
 } from '@gameslate/sdk';
-import { GameSlateDaemon } from '@gameslate/daemon';
+import { GameSlateDaemon, NO_MISSION_LABELS, PackCatalog } from '@gameslate/daemon';
 import { encodeQrMatrix } from '../packages/web/src/qr.js';
 import { cleanPersistedTurns, sanitizeChatHistoryForLlm } from '../packages/web/src/llm.js';
 
@@ -123,6 +124,31 @@ const inStreet = (position: NonNullable<GameState['position']>): GameState => ({
     objectives: { obj_1: 'incomplete', obj_2: 'incomplete' },
     flags: {},
 });
+
+/* The test game's pack, from plugin `test-plugin` 1.0.0: a saved session is shown only with it. */
+const TEST_PACK: GamePack = {
+    id: GAME,
+    title: 'Test Game',
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: [],
+        counters: [],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+    },
+};
+const testPacks = () =>
+    new PackCatalog(
+        [TEST_PACK],
+        [],
+        NO_MISSION_LABELS,
+        new Map([[GAME, { id: 'test-plugin', version: '1.0.0' }]]),
+    );
 
 describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event Debounce (C4, H4, H7)', () => {
     it('enforces pairing token, serves CSP, and streams sequenced state:full / state:patch', async () => {
@@ -397,6 +423,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             configDir: tmpDir,
             ipcSocketPath: path.join(tmpDir, 'gs1.sock'),
         });
+        daemon1.setPacks(testPacks());
         await daemon1.start();
         try {
             daemon1.ingestGameState(GAME, 1, ['location', 'map_2d'], sample);
@@ -422,6 +449,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             configDir: tmpDir,
             ipcSocketPath: path.join(tmpDir, 'gs2.sock'),
         });
+        daemon2.setPacks(testPacks());
         await daemon2.start();
         try {
             const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);

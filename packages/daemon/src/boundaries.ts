@@ -94,12 +94,20 @@ export function parseUpstreamLine(rawLine: string): UpstreamEvent | null {
     return evt.data.delta.text ? { text: evt.data.delta.text } : null;
 }
 
+/* `plugin` is the plugin build whose code read the state: a file without it predates the
+ * record, so it fails here like any invalid file (ignored, with a warning). */
 export const PersistedLastSessionSchema = z.object({
     gameId: z.string(),
+    plugin: z.object({ id: z.string(), version: z.string() }),
     state: GameStateSchema,
     updatedAt: z.number(),
 });
-export type PersistedLastSession = { gameId: string; state: GameState; updatedAt: number };
+export type PersistedLastSession = {
+    gameId: string;
+    plugin: { id: string; version: string };
+    state: GameState;
+    updatedAt: number;
+};
 
 export const CompletedPinsFileSchema = z
     .record(z.string(), z.unknown())
@@ -147,9 +155,9 @@ export function readPersistedJson<T>(
     try {
         const parsed = schema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
         if (parsed.success) return parsed.data;
-        console.warn(
-            `[gameslate] Ignoring ${file}: ${parsed.error.issues[0]?.message ?? 'invalid'}`,
-        );
+        const issue = parsed.error.issues[0];
+        const where = issue && issue.path.length > 0 ? `${issue.path.join('.')}: ` : '';
+        console.warn(`[gameslate] Ignoring ${file}: ${where}${issue?.message ?? 'invalid'}`);
     } catch (e) {
         console.warn(`[gameslate] Ignoring ${file}: ${e instanceof Error ? e.message : String(e)}`);
     }
