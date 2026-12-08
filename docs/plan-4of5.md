@@ -1,5 +1,10 @@
 # Plan: every game to 4/5
 
+**Decided (the maintainer, 2026-12-08): N64 is parked.** The work open on 2026-12-07 is done but for
+what only the PC settles (Conker's live map, the live checks each pack README lists under "What a PC
+run would settle"). Castlevania: Legacy of Darkness is rated 4 (left to Claude's judgement). Work
+moves to the core: the refactor, UI polish, adoption and a look at PSX.
+
 **Decided (the maintainer, 2026-12-07): finish the N64 games in progress, then park N64.** The work
 open on 2026-12-07 is finished (Bomberman Hero's enemies, Castlevania: Legacy of Darkness's item and
 enemy dots, and what of their gaps a PC session settles: Conker's live map, Castlevania's gold and
@@ -141,7 +146,7 @@ below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0
 | Body Harvest | 4 | — (reference added in n64 0.106.0; the map is checked on Greece only, missions are numbered) |
 | Space Station Silicon Valley | 4 | — (no position in Evo's Escape; 34 script-spawned power cells unpinned) |
 | Bomberman Hero | 4 | — (enemies on the map since n64 0.112.0; 0.114.0 checked every address against the bmhero decomp: 26 enemy types from its type table, the decomp's camera, the score only on stage maps) |
-| Castlevania: Legacy of Darkness | 4 (proposed, 2026-12-08) | the map since n64 0.131.0-0.134.0: each room's floors from the player's ROM with the walkway, platforms and planks the actors place; the player's position and facing; 12 enemy types as dots; 131 item pins, 576 drop pins and 131 exit pins, all named, gone once taken; maps named from the game's own title cards (6 ids unnamed). Vitals (status, sub-weapon, power-up, clock) and all 38 items checked by poke runs. Not drawn: bats (a generic spawner), the caches and boss drops, locked ways out, the boat and the Tower of Execution's platforms; only Cornell's run replayed; nothing on the map checked live (the README's PC list). The bump to 4 and `items: true` wait on the maintainer |
+| Castlevania: Legacy of Darkness | 4 | the map since n64 0.131.0-0.134.0: each room's floors from the player's ROM with the walkway, platforms and planks the actors place; the player's position and facing; 12 enemy types as dots; 131 item pins, 576 drop pins and 131 exit pins, all named, gone once taken; maps named from the game's own title cards (6 ids unnamed). Vitals (status, sub-weapon, power-up, clock) and all 38 items checked by poke runs. Not drawn: bats (a generic spawner), the caches and boss drops, locked ways out, the boat and the Tower of Execution's platforms; only Cornell's run replayed; nothing on the map checked live (the README's PC list). |
 | Pokémon Puzzle League | 3 | since 0.122.0 every mode named from the round code (`gSelection`; the decomp's menu enum was wrong), difficulty per mode, both sides of a VS match; Endless and 2P VS checked on screen through RetroArch; Time Attack, 1P VS, Puzzle and the other 2P modes not yet seen in a round; Stadium save progress not read |
 | Mario Tennis | 3 | players (with heading) and the ball in play on a schematic court since 0.123.0, from a 901-snapshot attract run and the TAS match, checked against the screen; not seen live; doubles score not read; the ball sits at a fault's landing until the second serve |
 | Pokémon Stadium | 4 | — (no map panel, the maintainer's call 2026-12-08; species, level and HP checked on screen through RetroArch, a Reference panel of the modes; Gym Leader Castle, Free Battle and VS Mewtwo not yet seen in a battle; cups cleared not read) |
