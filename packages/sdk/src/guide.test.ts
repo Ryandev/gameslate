@@ -85,6 +85,24 @@ describe('findNextStep', () => {
         expect([next?.chapter.id, next?.step.id]).toEqual(['deku', 'gohma']);
     });
 
+    it('starts after the furthest step done, though an earlier one reads not done', () => {
+        const ahead: Walkthrough = {
+            chapters: [
+                chapter('forest', step('shield', UNMET)),
+                chapter('deku', step('gohma', MET), step('emerald', UNMET)),
+            ],
+        };
+        const next = findNextStep(ahead, state, ctx);
+        expect([next?.chapter.id, next?.step.id]).toEqual(['deku', 'emerald']);
+    });
+
+    it('is null when nothing after the furthest done step is open', () => {
+        const ahead: Walkthrough = {
+            chapters: [chapter('forest', step('shield', UNMET), step('sword', MET), step('x'))],
+        };
+        expect(findNextStep(ahead, state, ctx)).toBeNull();
+    });
+
     it('is null when every tracked step is done', () => {
         const done: Walkthrough = { chapters: [chapter('forest', step('sword', MET), step('x'))] };
         expect(findNextStep(done, state, ctx)).toBeNull();

@@ -129,19 +129,25 @@ export interface NextStep {
 }
 
 /**
- * The first step the save says isn't done, in story order. Untracked steps are passed over:
- * nothing says the player still has them to do. null: every tracked step is done.
+ * The first step the save says isn't done, after the furthest one it says is: the story has moved
+ * past anything earlier, even if the save no longer shows it (a burnt shield, an item swapped for
+ * its upgrade, a save that skipped it). Untracked steps are passed over: nothing says the player
+ * still has them to do. null: every tracked step from there on is done.
  */
 export function findNextStep(
     walkthrough: Walkthrough,
     state: GameState,
     ctx: EvaluationContext,
 ): NextStep | null {
-    for (const chapter of walkthrough.chapters) {
-        const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
-        if (step) return { chapter, step };
-    }
-    return null;
+    const steps = walkthrough.chapters.flatMap(chapter =>
+        chapter.steps.map(step => ({ chapter, step, status: getStepStatus(step, state, ctx) })),
+    );
+    let from = 0;
+    steps.forEach((s, i) => {
+        if (s.status === 'done') from = i + 1;
+    });
+    const next = steps.slice(from).find(s => s.status === 'not_done');
+    return next ? { chapter: next.chapter, step: next.step } : null;
 }
 
 type Site = [string, Condition];
