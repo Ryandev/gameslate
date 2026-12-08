@@ -903,6 +903,18 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **A registry test comparing files one by one compares the folder listings first**, both ways,
   or a writer that stops writing a file passes with nothing checked.
 - **`check-and-commit` takes only `-m`.** It has no `-F`: put a long message in `-m "$(cat file)"`.
+- **Name a save byte by its writers, all of them, with the state each runs in.** Wave Race 64's
+  Championship wins byte (`D_801CB280`, an `s8` in a save struct of `unk` fields) is named by the
+  code that ORs `1 << gDifficulty` into it; a second writer (`func_i1_802C7608`) runs in
+  `GAME_STATE_2D`, still a race state, so a win can tick before the results screen. Grep the asm
+  for every store through the global's `%hi`/`%lo` across all overlays and list each writer in
+  the comment.
+- **Boot state 0 can come before the save loads.** Wave Race 64 clears the wins byte, sets
+  `gGameState = 0`, then loads the save, all before the main loop: leave save-derived fields
+  untracked in state 0 as well as in the named boot state.
+- **Unlabelled struct bytes: size them by what reads them.** Wave Race 64's lap times sit in
+  `RiderStruct`'s unlabelled bytes at 0x178; the HUD loop that reads them gives the count (nine)
+  and the element size. A layout found that way still needs two instances seen on screen.
 - **"Overlay loaded" isn't "overlay ready".** Pokémon Stadium's `gFragments` slot is set before
   relocation and before the overlay's setup runs, and a mode keeps the previous battle's side
   pointers until the new battle's setup sets them again. Gate reads on a flag the overlay's setup

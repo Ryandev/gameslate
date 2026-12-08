@@ -196,6 +196,20 @@ Script the route per game as inputs plus checks, such as "Start until game state
   HUD update). On 2026-12-03 this settled Kirby 64's base abilities (1 Burning, 2 Stone, 3 Ice …)
   where the first table, written without it, had five of seven wrong. Never name values from
   memory or from a sibling game's order.
+- **A HUD clock's last digits may come from another field.** Wave Race 64's live HUD draws
+  minutes, seconds and tenths from the rider's clock (`unk19C`, a tick behind) and the hundredths
+  and thousandths from a tick counter (`unk16C`), so a running race always showed "…005"; only a
+  finished time shows the clock's own thousandths. Find a timer by its step across snapshots
+  (`drive find`; +2000 ms every 120 frames there), not by the digits on screen, then read the HUD's
+  format routine for which field feeds which digit (gameslate-n64, 2026-12-08).
+- **`screen.png` and `bizhawk.png` can be different frames.** `screen.png` is decoded from the
+  framebuffer in RDRAM and can be a frame older than BizHawk's own screenshot (0'00"994 against
+  0'01"005). Read on-screen values from `bizhawk.png`, what the player saw, and say which image a
+  value came from.
+- **RetroArch replays take their settings from the movie.** `drive tas --retroarch` and `drive
+  attract --retroarch` read player 1's pak from the `.bk2`'s `SyncSettings.json` and refuse
+  `--options` that disagree, so two commands replaying one movie share a snapshot folder. A new
+  setting follows the same rule: from the movie where it records one, never only from a flag.
 - **RetroArch** can load a state at start (`-e <slot>`), answers network commands and takes the
   network RetroPad. Its mupen64plus-next core crashed on one dev machine with one build and ran
   for an hour with another (`stable-cores`): check that it boots a game first. Under it,

@@ -131,7 +131,7 @@ below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0
 | Ocarina of Time, Majora's Mask, Perfect Dark, GoldenEye 007, Paper Mario, Mario Kart 64, Doom, Dr. Mario 64 | 4–5 | — |
 | Quest 64, Harvest Moon 64, Kirby 64, F-Zero X, Star Fox 64, Yoshi's Story, Doom 64 | 4 | — (their 2026-12-04 gaps closed; Yoshi's Story and Doom 64 checked by TAS) |
 | Super Mario 64, Banjo-Kazooie, Diddy Kong Racing, Super Smash Bros. | 4 | — (maps checked on the PC's attract demos and TAS replays, and confirmed by the maintainer on 2026-12-06; SM64 still lacks red coin pins and true colours) |
-| Wave Race 64 | 3 | championship trophies and race clock not read |
+| Wave Race 64 | 4 (provisional) | race clock and the Championship won on each difficulty since 0.124.0, from the decomp; the clock matched the attract demo's HUD (to the tenths: the last two digits come from another field); the wins byte not yet seen set by a won cup (a shared `.eep` or a PC run) |
 | Mario Party 3 | 3 | no minigame floorplans; items not listed. Story difficulty, per-character Story records and the boardcall window from the decomp and a ROM disassembly (mp3-story, 2026-12-07); rank letters 1 and 2 still grouped |
 | Mario Party | 3 | 83 path ends not followed; not seen live. Since 0.120.0: the star's current space (all boards but Rainbow Castle, from the decomp and ROM, not yet seen on a board), board calls named, Mini-Game Island lives and coins; a board run showing the star pin move would make it 4 |
 | Mario Golf | 3 | score card, wind, lie and club from the decomp (0.118.0), checked on a blind tournament run; map checked on the title hole only; no live PC run yet |
