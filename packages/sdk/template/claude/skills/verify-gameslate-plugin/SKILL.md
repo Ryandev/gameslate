@@ -207,6 +207,12 @@ Script the route per game as inputs plus checks, such as "Start until game state
   HUD update). On 2026-12-03 this settled Kirby 64's base abilities (1 Burning, 2 Stone, 3 Ice …)
   where the first table, written without it, had five of seven wrong. Never name values from
   memory or from a sibling game's order.
+- **A sibling game's decomp gives candidate fields, not bit meanings.** Its struct layout can put
+  you on the right byte, but the game may number the bits differently: Castlevania: Legacy of
+  Darkness keeps the player status where Castlevania 64's decomp does, yet poison is 0x08 and
+  vampirism 0x04, where Castlevania 64 has 0x10 and 0x08. Settle each bit on the HUD (poke and
+  hold it in a TAS replay, `drive tas --poke-file`), and test the bits the HUD ignores too
+  (gameslate-n64, 2026-12-08).
 - **A HUD clock's last digits may come from another field.** Wave Race 64's live HUD draws
   minutes, seconds and tenths from the rider's clock (`unk19C`, a tick behind) and the hundredths
   and thousandths from a tick counter (`unk16C`), so a running race always showed "…005"; only a
@@ -402,6 +408,14 @@ the start straight, so holding A long enough fetches an item to check the held-i
 ## 6. Record the result
 
 - In the README, list each verified build id with the date, the moments, and the emulator.
+- Keep the README's `### Feature checks` table (Feature | Checked by | Evidence | Test) in step,
+  one row per feature the pack shows. Checked by is one of: `PC` (a live run on the gaming PC),
+  `TAS` (a replay's snapshots against its screen), `TAS (poked)` (a value we wrote in a replay,
+  and the screen showed it), `attract` (attract demos, or a shared save through a blind boot
+  recipe), `not checked` (unit tests or a ROM census only: say which in Evidence). Under it, a
+  "What a PC run would settle" list: each unchecked feature, how to make it show, and what to
+  compare. The maintainer asked for these, 2026-12-08: all verification is manual, so the table
+  is where a reader sees what was really checked.
 - A failure is a finding about the offsets, never about the expectation. Don't loosen
   `expect` to make it pass. Find which read is wrong; the `memory` checks usually say which.
 - An emulator that disagrees with the plugin on a value the screen confirms means the
