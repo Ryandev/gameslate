@@ -16,7 +16,7 @@
     "extract-assets": "node dist/gameslate.mjs extract-assets",
     "pc": "node tools/pc.mjs",
     "test": "vitest run",
-    "typecheck": "tsc -b packages/sdk packages/sources packages/daemon packages/web && tsc -p tests",
+    "typecheck": "tsc -b packages/sdk packages/sources packages/drive packages/daemon packages/web && tsc -p tests",
     "ui:demo": "node tools/ui-check-demo.mjs",
     "lint": "eslint .",
     "lint:caps": "node tools/lint-caps.mjs",

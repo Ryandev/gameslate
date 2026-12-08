@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deflatedZip } from '../testing/zip.js';
+import { deflatedZip } from './testing/zip.js';
 import { readZipEntries, readZipEntry } from './bk2.js';
 import { movieForBizhawk, moviePak, movieSyncSettings } from './bk2-settings.js';
 import { storedZip } from './m64-bk2.js';

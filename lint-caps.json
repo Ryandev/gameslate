@@ -7,6 +7,10 @@
     "errors": 0,
     "warnings": 0
   },
+  "packages/drive": {
+    "errors": 0,
+    "warnings": 0
+  },
   "packages/daemon": {
     "errors": 0,
     "warnings": 0

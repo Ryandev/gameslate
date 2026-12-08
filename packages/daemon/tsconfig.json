@@ -5,5 +5,5 @@
     "rootDir": "./src"
   },
   "include": ["src/**/*"],
-  "references": [{ "path": "../sdk" }, { "path": "../sources" }]
+  "references": [{ "path": "../sdk" }, { "path": "../sources" }, { "path": "../drive" }]
 }

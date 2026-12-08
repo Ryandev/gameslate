@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
     LinuxProcMemoryReader,
+    encodePng,
     findViCurr,
     n64MemoryOf,
     readCommandLine,
@@ -10,7 +11,6 @@ import {
     romFromCommandLine,
     type GameMemory,
 } from '@gameslate/sources';
-import { encodePng } from '../assets/png.js';
 import { readBk2 } from './bk2.js';
 import { attractMovie } from './attract.js';
 import { pressHold } from './boot-steps.js';

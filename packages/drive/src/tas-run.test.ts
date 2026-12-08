@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MovieFrame, N64Button } from './bk2.js';
-import { addSnapshot, marked, tempSnapshotRoot } from '../testing/snapshots.js';
+import { addSnapshot, marked, tempSnapshotRoot } from './testing/snapshots.js';
 import {
     type TasRunOptions,
     nearestSnapshot,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deflatedZip } from '../testing/zip.js';
+import { deflatedZip } from './testing/zip.js';
 import { parseN64InputLog, readBk2, readZipEntries, readZipEntry } from './bk2.js';
 
 const LOG_KEY =

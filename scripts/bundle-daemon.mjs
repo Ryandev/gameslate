@@ -23,6 +23,7 @@ const { metafile } = await esbuild.build({
         '@gameslate/sdk/plugin': path.join(root, 'packages/sdk/src/plugin/index.ts'),
         '@gameslate/sdk': path.join(root, 'packages/sdk/src/index.ts'),
         '@gameslate/sources': path.join(root, 'packages/sources/src/index.ts'),
+        '@gameslate/drive': path.join(root, 'packages/drive/src/index.ts'),
         /* explicit, so a Plug'n'Play manifest in a parent directory can't intercept resolution */
         zod: path.join(root, 'node_modules/zod'),
         ws: path.join(root, 'node_modules/ws'),

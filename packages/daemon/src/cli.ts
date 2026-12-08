@@ -15,7 +15,7 @@ import { readInstallState } from './install/install-state.js';
 import { hiddenPresets } from './install/install-files.js';
 import { PluginInstaller, PLUGINS_SUBDIR } from './install/installer.js';
 import { publicOnlyFetch } from './install/public-host.js';
-import { runDrive } from './drive/drive.js';
+import { runDrive } from '@gameslate/drive';
 import { runLaunchWrapper } from './launch-wrapper.js';
 import { localMissionLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';

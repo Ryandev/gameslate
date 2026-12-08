@@ -930,6 +930,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@gameslate/daemon@workspace:packages/daemon"
   dependencies:
+    "@gameslate/drive": "workspace:^"
     "@gameslate/sdk": "workspace:^"
     "@gameslate/sources": "workspace:^"
     "@jitl/quickjs-wasmfile-release-sync": "npm:0.31.0"
@@ -941,6 +942,18 @@ __metadata:
     zod: "npm:^3.24.1"
   bin:
     gameslate: ./dist/cli.js
+  languageName: unknown
+  linkType: soft
+
+"@gameslate/drive@workspace:^, @gameslate/drive@workspace:packages/drive":
+  version: 0.0.0-use.local
+  resolution: "@gameslate/drive@workspace:packages/drive"
+  dependencies:
+    "@gameslate/sdk": "workspace:^"
+    "@gameslate/sources": "workspace:^"
+    "@types/debug": "npm:^4"
+    debug: "npm:^4"
+    zod: "npm:^3.24.1"
   languageName: unknown
   linkType: soft
 

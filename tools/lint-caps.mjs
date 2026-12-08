@@ -18,6 +18,7 @@ const CAPS_FILE = path.join(ROOT, 'lint-caps.json');
 const AREAS = [
     'packages/sdk',
     'packages/sources',
+    'packages/drive',
     'packages/daemon',
     'packages/web',
     'tools',

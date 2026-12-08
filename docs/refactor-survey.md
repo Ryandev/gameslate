@@ -50,11 +50,18 @@ Status: proposal for the maintainer, 2026-12-07, approved 2026-12-08. Ranked by 
 5. **`sdk/catalogue.ts`** (the largest sdk file, 10 commits in 14 days): the catalogue schema, its
    checks and its helpers in one module. Split the zod schemas from `checkCatalogue` and the
    lookups; plugin authors read this file most.
-6. **`drive/` in the daemon** (`bizhawk-run.ts`, `drive.ts`, `tas-run.ts`, `x11-input.ts`, about
-   1.7k lines): emulator driving is a developer tool inside the shipped daemon. It could move to
-   its own package (`packages/drive`), so the PC's bundle carries less and the daemon's surface is
-   smaller. Check first what the deployed daemon uses of it (`gameslate drive peek` on the PC,
-   2026-12-07, could not read the emulator: ptrace scope lets only the launch wrapper in).
+6. **`drive/` in the daemon.** Done 2026-12-08: emulator driving is its own package,
+   `packages/drive` (`@gameslate/drive`, moved with `git mv`; it depends on sdk and sources). The
+   daemon's server never imported it: only `cli.ts` did, for the `drive` subcommand, and it still
+   does, so `node dist/gameslate.mjs drive …` and the skills' `gameslate drive …` are unchanged.
+   It stays in the one bundle because the published sdk's `gameslate-plugin verify` runs a spec's
+   steps as `<spec.gameslate> drive …`, `spec.gameslate` being that same `dist/gameslate.mjs`
+   (`sdk/src/host/verify.ts`, `sdk/build/verify-effects.mjs`); a dev-only entry would need an sdk
+   release and every plugin's `verify.json` changed. Nothing on the PC uses it (`drive peek` there
+   can't attach: ptrace scope admits only the launch wrapper), so the bundle still carries about
+   177 KB of drive code (of 988 KB). The PNG encoder both used moved to
+   `packages/sources/src/png.ts`, and drive's test helpers (`testing/snapshots.ts`, `zip.ts`) to
+   `packages/drive/src/testing/`.
 7. **Enemies partly tracked** (contract, from the 2026-12-07 review of Castlevania: Legacy of
    Darkness's enemy dots). A pack shows only the enemy types it has checked against the screen
    (eight in LoD, 26 in Bomberman Hero); the others are left out, so a room with only unchecked

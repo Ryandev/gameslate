@@ -9,7 +9,7 @@ import {
     type MissionLabelsFile,
 } from '@gameslate/sdk';
 import { z } from 'zod';
-import { encodePng } from './png.js';
+import { encodePng } from '@gameslate/sources';
 import type { WebpEncoder } from './webp.js';
 
 /*

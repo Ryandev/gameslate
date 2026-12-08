@@ -11,8 +11,9 @@ Full design: `docs/architecture-v3.md`. This file is the short "where does it go
 | Path | What lives there | May depend on |
 |---|---|---|
 | `packages/sdk` | Pure TS + zod: `GameState` v2, `Condition` + evaluator, `Catalogue`/`GamePack` types, map types. No I/O, no DOM, no Node APIs. | zod, debug |
-| `packages/sources` | Ways to obtain state: `/proc` memory reader, seqlock sampling, ELF/PE build ids, launch-wrapper protocol | sdk |
-| `packages/daemon` | Generic server: WebSocket, static files, registry, local-assets, LLM proxy, CLI | sdk, sources (plugins are loaded at runtime from `dist/plugins/`) |
+| `packages/sources` | Ways to obtain state: `/proc` memory reader, seqlock sampling, ELF/PE build ids, launch-wrapper protocol, the N64 screen read and PNG encoding | sdk |
+| `packages/drive` | Developer tooling: driving emulators for verification (`gameslate drive …`: TAS replays, attract demos, peek, press, find, codes). The daemon's CLI dispatches to it; the server never imports it | sdk, sources |
+| `packages/daemon` | Generic server: WebSocket, static files, registry, local-assets, LLM proxy, CLI | sdk, sources, drive (only `cli.ts`, for the `drive` subcommand; plugins are loaded at runtime from `dist/plugins/`) |
 | `packages/web` | React app: shell, panels, generic widgets | sdk only: pack data from `/api/packs/<id>`, computed views from `pack:views` |
 | plugin repos | Everything game-specific: decoder, source and offsets, catalogue, AI chips, asset extractors, registry data, fixtures (`../gameslate-n64`, `-idtech1`, `-perfectdark`, `-timesplitters2`, `-shipofharkinian`) | `@gameslate/sdk` from npm |
 | `tools/` | Generic CLIs: deploy, UI checks, release packing | anything |

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import webpModule from '@jsquash/webp/codec/enc/webp_enc_simd.js';
-import type { Rgba } from './png.js';
+import type { Rgba } from '@gameslate/sources';
 
 /*
  * RGBA → WebP for the images plugins return as pixels: Google's libwebp, built for WebAssembly by

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { addSnapshot, marked, tempSnapshotRoot } from '../testing/snapshots.js';
+import { addSnapshot, marked, tempSnapshotRoot } from './testing/snapshots.js';
 import {
     describeInexact,
     finishPlay,
