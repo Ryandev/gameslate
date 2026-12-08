@@ -50,6 +50,12 @@ had no network pad, so its presses went nowhere). Instead:
    `--press <frame>:<button>[:<frames held>]` or `--steps "…" --steps-at <frame>` on `drive tas`
    presses on top of the movie (to open a menu that shows the poked value), planned and blind too;
    the recipe's span is quiet (the movie's pad at rest), so its cursor stays where the recipe puts it.
+   To name a table of counts (an inventory) from a menu, poke every unnamed count in one run,
+   each to its own byte's index (so the menu's ×N, in decimal, names the byte), then scroll the
+   list with one `DPad D, wait 30f` per row: a press snapshots at its frame, so each row shows on
+   a screenshot, and a count the list never shows is a byte it doesn't list. Castlevania: LoD's
+   28 item names took two runs this way (2026-12-08); a first run of six counts 1 to 6 hid the
+   sixth below a five-row panel. Steps name the D-pad `DPad U/D/L/R`, not `Right`.
    Before counting on attract demos, check the decomp for what starts the demo state: Conker's
    never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
    GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own
