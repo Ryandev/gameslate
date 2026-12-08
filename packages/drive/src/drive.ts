@@ -27,61 +27,13 @@ import { padInput, pressPad } from './retroarch-pad.js';
 import { bizhawkSnapshotRoot, sha1 } from './tas-run.js';
 import { retroArchPlan, tasInRetroArch } from './retroarch-tas.js';
 import { X11Keyboard } from './x11-input.js';
+import { USAGE, helpFor } from './usage.js';
 
 /*
  * `gameslate drive …`: what an agent needs to verify a plugin against a running N64 emulator
  * without a person (docs/emulator-driving.md). Freeze and resume the emulator, read the screen
  * the game drew (from RDRAM), read guest values, and press keys in its window.
  */
-
-const USAGE = [
-    'usage: gameslate drive freeze <pid> | thaw <pid>',
-    '       gameslate drive frame <pid> <out.png>       the screen, from RDRAM (frozen while read)',
-    '       gameslate drive peek <pid> <0xaddr:size> …  guest values (big-endian, signed)',
-    "       gameslate drive press [--pid <pid>] <key> [<holdMs>] …   keys (XTEST), into pid's window",
-    "         a key pad:<BUTTON> (pad:START, pad:B) goes to RetroArch's network RetroPad instead",
-    '       gameslate drive tas <movie.bk2> <rom> <frame>[,<frame>…] --retroarch <exe> --core <.so>',
-    '         [--options <core-options.cfg>] [--port <n>]   cores: parallel_n64, mupen64plus_next',
-    '         [--opposite-c allow]  parallel_n64 only: send opposite C buttons held together as neither (refused otherwise)',
-    '       gameslate drive tas <movie.bk2> <rom> <frame>[,<frame>…] --emulator bizhawk',
-    "         the movie's own emulator (Windows BizHawk from WSL, fetched into %LOCALAPPDATA%\\GameSlate)",
-    '         [--watch 0x80xxxxxx:<1|2|4>,…]  also snapshot whenever one changes, and at the end ("-" for no frames)',
-    "         [--bizhawk <version>]  another BizHawk than the movie's (when its own can't run here)",
-    '         [--resume <frame>]  carry on from the state a stopped run kept at that frame',
-    '         [--collect <run id>]  file the snapshots of a run this command stopped watching (the id it printed)',
-    '         [--video gliden64|angrylion]  replay a copy on that video plugin (a Jabo movie needs one: 2.x has no Jabo)',
-    '         [--cpu interpreter|dynarec]  replay a copy on that core (the 1.x dynarec sits at frame 0 on Windows 11 24H2)',
-    '         replay a BizHawk N64 movie in RetroArch to each frame; snapshot (state, save, RDRAM,',
-    '         screen) in ~/.cache/gameslate/snapshots/<rom sha1>/<movie>/<frame>/',
-    '         [--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold],…] [--poke-file <file>]  write RAM at that',
-    '         frame (once, or every frame until the next poke of it), snapshot just before and 30 and 120 frames on;',
-    '         files apart from the unpoked snapshots, with pokes.json, and poked.json in each snapshot after a poke',
-    '         [--press <frame>:<button>[:<frames held>],…] or [--steps "Start, wait 1s, A" | --steps-file <f>] --steps-at <frame>:',
-    "         hold buttons on top of the movie's input from that frame (4 frames unless given), planned and followed blind;",
-    '         snapshotted and filed as a poke is (pokes.json), played from a copy of the movie with them in its input',
-    "         [--quiet <from>-<to>,…] the movie's own pad at rest over those input lines (a --steps-at recipe quiets its span)",
-    '       gameslate drive attract <rom.z64> <frames> --every <n> | --watch 0x80xxxxxx:<1|2|4>,…',
-    '         power on and send no input for that many frames, so the game plays its attract demos, in',
-    '         BizHawk (2.9.1 unless --bizhawk); snapshot every n frames and on each watched change.',
-    "         [--pak none|memory|rumble] player 1's pak; [--press <frame>:<button>,…] held 4 frames, past a",
-    '         boot prompt; or a boot recipe followed blind: [--steps "wait 10s, Start, wait 1s, A"] or',
-    '         [--steps-file <game>-load-save.steps]; [--save <.eep|.mpk|.sra|.fla|.SaveRAM>] start from that',
-    '         save ([--save-order cart|swapped] for a .sra or .fla). Takes --resume, --collect, --video, --cpu and --poke as tas does',
-    '         --retroarch <exe> --core <.so> [--options <cfg>] [--port <n>]: in RetroArch instead, as tas does, for a',
-    "         game BizHawk can't boot; takes --every, --pak, --press and recipes, refuses BizHawk's flags and --save",
-    '       gameslate drive m64 <movie.m64> <rom> --out <movie.bk2> [--bizhawk <version>] [--inexact allow]   a mupen64 movie as a .bk2 (one BizHawk pass)',
-    '       gameslate drive ra [--port <n>] <COMMAND …>     a RetroArch network command, and its answer',
-    '       gameslate drive find <snapshot dir> --values 10,19,30 | --changes changed,same',
-    '         [--at <frame>,…] (default: every snapshot) [--limit <n>] [--decomp <dir|.elf>]',
-    '         [--poked allow] (snapshots after a --poke are refused otherwise)',
-    '         [--objdump <mips objdump>]  RAM addresses (1/2/4 bytes, big-endian) whose values are',
-    '         these at those snapshots ("?" for any), or that change in exactly those steps; ranked,',
-    '         with the decomp functions that load or store each',
-    '       gameslate drive codes <snapshot dir> <cheats.txt|.cht|scripthawk.lua> [--at <frame>,…] [--rom <rom>] [--version <release>] [--flag-base <addr>]',
-    '         each RAM value a GameShark / Action Replay list names (80/81, A0/A1, 88/89, D0-D3,',
-    '         50 repeaters), read at those snapshots, with how often the series changes it; a',
-    "         Project64 .cht needs --rom, and refuses one its header CRC doesn't name; [--poked allow] as find",
-].join('\n');
 
 /* RAM is searched for in the background: a few seconds the first time */
 const ATTACH_TRIES = 120;
@@ -405,8 +357,15 @@ function searchSnapshots(command: 'find' | 'codes', args: readonly string[]): nu
     return rest.length === 2 && dir && cheats ? runCodes(dir, cheats, flags) : usage();
 }
 
-/** Runs one `drive` subcommand; the exit code. */
+/** Runs one `drive` subcommand, or prints the help it asks for; the exit code. */
 export async function runDrive(args: readonly string[]): Promise<number> {
+    const help = helpFor(args);
+    if (help === undefined) return runCommand(args);
+    process.stdout.write(`${help}\n`);
+    return 0;
+}
+
+async function runCommand(args: readonly string[]): Promise<number> {
     const [command, first, ...rest] = args;
     const pid = Number(first);
     switch (command) {

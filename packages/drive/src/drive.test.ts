@@ -345,6 +345,22 @@ describe('gameslate drive', () => {
         ).rejects.toThrow(/--cpu needs --emulator bizhawk/);
     });
 
+    it("prints a subcommand's usage for --help, and exits 0 without running it", async () => {
+        const out: string[] = [];
+        const original = process.stdout.write.bind(process.stdout);
+        process.stdout.write = (chunk: string | Uint8Array) => out.push(String(chunk)) > 0;
+        try {
+            /* tas used to read --help as a flag missing its value and throw */
+            expect(await runDrive(['tas', '--help'])).toBe(0);
+            /* freeze used to signal pid NaN */
+            expect(await runDrive(['freeze', '-h'])).toBe(0);
+        } finally {
+            process.stdout.write = original;
+        }
+        expect(out[0]).toMatch(/^usage: gameslate drive tas /);
+        expect(out[1]).toMatch(/^usage: gameslate drive freeze /);
+    });
+
     it('prints its usage for an unknown or incomplete command', async () => {
         const errors: string[] = [];
         const original = console.error;
