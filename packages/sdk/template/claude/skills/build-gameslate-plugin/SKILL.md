@@ -141,9 +141,11 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   - A step done by an item accepts its upgrades: a save shows only the newest (the Ocarina of
     Time replaces the Fairy Ocarina, gauntlets the bracelet), and a shield can burn. Give such a
     step `done: { any: [...] }`, or the next-step card sends an adult back to the forest.
-  - The next step follows the last chapter whose **last tracked step** is done, so end each
-    chapter on the step that proves it's over (the boss's reward), and keep steps that can be
-    done early out of a chapter's last place.
+  - The next step is in the first chapter not yet behind the player, and a chapter is behind
+    once its **last tracked step** is done. So end each chapter on the step that proves it's
+    over (the boss's reward), and keep steps that can be done early out of a chapter's last
+    place. Chapters the game lets the player take in another order (OoT's temples) each stay
+    open until their own last step, so the card goes back for one skipped.
   - A step's pin is looked up on its `locationId`'s map, the chapter's unless the step names
     one: a dungeon's chest in a chapter named for the town outside needs its own.
   - The guide describes the plain game: a run whose variant is `shuffled` (or undeclared) gets
