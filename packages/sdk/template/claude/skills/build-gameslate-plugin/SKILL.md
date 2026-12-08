@@ -903,6 +903,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **A registry test comparing files one by one compares the folder listings first**, both ways,
   or a writer that stops writing a file passes with nothing checked.
 - **`check-and-commit` takes only `-m`.** It has no `-F`: put a long message in `-m "$(cat file)"`.
+- **A pointer slot can outlive its objects across a stage's re-entry.** Mario Party's player-object
+  slots point at the last board's freed objects until the board's set-up clears them (a run read z =
+  1.9e26 as a board came back from a call). Gate the reads on a flag the set-up sets, read the flag
+  again after the objects (the exit closes the models before clearing it), say which window the flag
+  can't close (inside the set-up, between setting it and clearing the slots), and test the stale case
+  and the flag flipping mid-poll. Then ask what the gate depends on: a ROM-gated scan of every `jal`
+  to the set-up routine showed all ten boards pass it a real file, so none skips the flag (2026-12-08).
 - **A Reference panel states rules, not tables.** "Game rules stated as text" (2026-12-06) covers
   a single rule the player reads: a cap, a cup's level limit, an unlock. A whole gameplay table
   restated as text (a type chart, a damage table) is still the table: leave it out until the

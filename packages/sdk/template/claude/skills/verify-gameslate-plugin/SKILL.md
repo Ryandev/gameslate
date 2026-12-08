@@ -218,6 +218,18 @@ Script the route per game as inputs plus checks, such as "Start until game state
 - **A snapshot test claims only what its frames show.** When a guard's reason comes from the decomp
   (stale pointers between battles), say so in the comment, and assert the frames that do show it
   (the gate's `[null, null]` at the next battle's set-up frame).
+- **A blind recipe replays exactly; extend it from a known frame.** The same presses give the same
+  frames, so `--resume <frame> --every 15` on the same steps file gives dense frames of one moment in
+  minutes (keep the movie length, or `--resume` refuses). Mario Party (U) reached DK's Jungle
+  Adventure from an empty save with `wait 20s, Start, wait 5s, Start`, then A every 3 s; its first
+  mini-game's rules screen leaves only on Start, and Start on a board opens a pause menu that later A
+  presses walk into: time the way out of such a menu from dense frames (2026-12-08).
+- **Find where the game puts something with no pointer to it.** When the screen shows a moment at a
+  place (Toad showing where the star stands), count the x, z float pairs in RAM within about 100
+  units of each candidate place, frame by frame: the real place's count jumps while the others stay
+  flat. This settled Mario Party's star space where a 320×240 screenshot couldn't.
+- **Check positions against the game's own current-space index.** A player stands on its space (0)
+  or at a fixed offset from it (85 in Mario Party): a table of distances per frame finds stale reads.
 - **Game text in verification notes too.** Opponents' nicknames, trainer-class labels and on-screen
   status words are the game's text: write them in our own words in tests and READMEs ("the cup's
   first trainer", "asleep, paralysed"); the species they stand for are names and fine.
