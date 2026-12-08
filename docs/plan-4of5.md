@@ -88,7 +88,7 @@ before a long run); everything else needs neither.
     - Bomberman Hero: a stage id (place and phase aren't read; rating 1).
     - Space Station Silicon Valley: power cells and energies; Evo's position from ScriptHawk's
       animal chain.
-    - Legacy of Darkness: the other characters, gold, items and keys.
+    - Legacy of Darkness: the other characters (gold, items and keys done, 2026-12-07/08).
     - Doom 64: levels past MAP01 (the replay desynced there) and the level totals.
 18. **The `.m64` → `.bk2` converter** in `gameslate drive`, then its 9 games (Mystical Ninja,
     Goemon's Great Adventure, Gex 3, Glover, Duke Nukem 64, Turok, Turok 3, Rocket, Mischief
@@ -141,7 +141,7 @@ below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0
 | Body Harvest | 4 | — (reference added in n64 0.106.0; the map is checked on Greece only, missions are numbered) |
 | Space Station Silicon Valley | 4 | — (no position in Evo's Escape; 34 script-spawned power cells unpinned) |
 | Bomberman Hero | 4 | — (enemies on the map since n64 0.112.0; 0.114.0 checked every address against the bmhero decomp: 26 enemy types from its type table, the decomp's camera, the score only on stage maps) |
-| Castlevania: Legacy of Darkness | 2 | gold, the knife and the Deck Key read since n64 0.113.0 (checked on a live PC run, 2026-12-07); enemy dots for eight types since 0.117.0; status (poison, vampirism) not read: no screen has shown it. Rating to be reconsidered |
+| Castlevania: Legacy of Darkness | 4 (proposed, 2026-12-08) | the map since n64 0.131.0-0.134.0: each room's floors from the player's ROM with the walkway, platforms and planks the actors place; the player's position and facing; 12 enemy types as dots; 131 item pins, 576 drop pins and 131 exit pins, all named, gone once taken; maps named from the game's own title cards (6 ids unnamed). Vitals (status, sub-weapon, power-up, clock) and all 38 items checked by poke runs. Not drawn: bats (a generic spawner), the caches and boss drops, locked ways out, the boat and the Tower of Execution's platforms; only Cornell's run replayed; nothing on the map checked live (the README's PC list). The bump to 4 and `items: true` wait on the maintainer |
 | Pokémon Puzzle League | 3 | since 0.122.0 every mode named from the round code (`gSelection`; the decomp's menu enum was wrong), difficulty per mode, both sides of a VS match; Endless and 2P VS checked on screen through RetroArch; Time Attack, 1P VS, Puzzle and the other 2P modes not yet seen in a round; Stadium save progress not read |
 | Mario Tennis | 3 | players (with heading) and the ball in play on a schematic court since 0.123.0, from a 901-snapshot attract run and the TAS match, checked against the screen; not seen live; doubles score not read; the ball sits at a fault's landing until the second serve |
 | Pokémon Stadium | 4 | — (no map panel, the maintainer's call 2026-12-08; species, level and HP checked on screen through RetroArch, a Reference panel of the modes; Gym Leader Castle, Free Battle and VS Mewtwo not yet seen in a battle; cups cleared not read) |
