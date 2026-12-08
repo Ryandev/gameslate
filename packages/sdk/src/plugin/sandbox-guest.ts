@@ -43,6 +43,7 @@ declare global {
 const wrapperMayOmitData = (w: WrapperMayOmit) => ({
     ...(w.counters ? { counters: [...w.counters] } : {}),
     ...(w.flagSets ? { flagSets: [...w.flagSets] } : {}),
+    ...(w.flagSetPrefixes ? { flagSetPrefixes: [...w.flagSetPrefixes] } : {}),
 });
 
 function memoryFor(host: SandboxHostApi, handle: number, info: SandboxMemoryInfo): GameMemory {

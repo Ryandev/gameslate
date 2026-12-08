@@ -13,7 +13,8 @@ import { z } from 'zod';
  *    plugin code runs outside the sandbox: `extract` is gone, and data from the web comes in as
  *    declared `downloads`.
  * 4: no `stats` bag in the state and no `chestFlag` / `gsFlag` on pins (a pin's `collectedBy`
- *    says when it's collected); `wrapperMayOmitStats` is `wrapperMayOmit: { counters, flagSets }`.
+ *    says when it's collected); `wrapperMayOmitStats` is
+ *    `wrapperMayOmit: { counters, flagSets, flagSetPrefixes }`.
  */
 export const SDK_API = 4;
 

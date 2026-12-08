@@ -44,12 +44,43 @@ describe('bridge state enrichment', () => {
         expect(out.flags).toEqual({ wrapper: true, direct: true });
     });
 
-    it('takes listed ids from the direct read even when the wrapper sent a stale one', () => {
-        const s = { ...base, counters: { clockMinutes: 100 } };
-        const fresh = { ...base, counters: { clockMinutes: 360 }, flagSets: { owls: [5, 0] } };
-        const out = enrichBridgeState(s, fresh, MM);
-        expect(out.counters).toEqual({ clockMinutes: 360 });
-        expect(out.flagSets).toEqual({ owls: [5, 0] });
+    it.each([
+        ['counter', { counters: { clockMinutes: 100 } }],
+        ['flag set', { counters: { hearts: 3 }, flagSets: { owls: [1, 0] } }],
+    ])(
+        'takes listed ids from the direct read even when the wrapper sent a stale %s',
+        (_w, over) => {
+            const s = { ...base, ...over };
+            const fresh = {
+                ...base,
+                counters: { hearts: 3, clockMinutes: 360 },
+                flagSets: { owls: [5, 0] },
+            };
+            const out = enrichBridgeState(s, fresh, MM);
+            expect(out.counters?.clockMinutes).toBe(360);
+            expect(out.flagSets).toEqual({ owls: [5, 0] });
+        },
+    );
+
+    /* Regression: fixed ids couldn't say "the current scene's chests" (MM's chests:<scene>), so
+     * a wrapper from before contract 4 sent none and they were never filled */
+    describe('flag sets listed by prefix', () => {
+        const chests = { flagSetPrefixes: ['chests:'] };
+        const fresh = { ...base, flagSets: { 'chests:27': [2, 0, 0, 0], owls: [5, 0] } };
+
+        it('needs the direct read only while the wrapper sends no set under the prefix', () => {
+            expect(bridgeStateNeedsEnrich({ ...base, flagSets: { owls: [1] } }, chests)).toEqual({
+                any: true,
+                listed: true,
+            });
+            const sent = { ...base, flagSets: { 'chests:5': [0, 0, 0, 0] } };
+            expect(bridgeStateNeedsEnrich(sent, chests).any).toBe(false);
+        });
+
+        it("fills every set the direct read has under it; the wrapper's others stand", () => {
+            const out = enrichBridgeState({ ...base, flagSets: { owls: [1, 0] } }, fresh, chests);
+            expect(out.flagSets).toEqual({ 'chests:27': [2, 0, 0, 0], owls: [1, 0] });
+        });
     });
 
     it('adds actors only when the wrapper sent none', () => {

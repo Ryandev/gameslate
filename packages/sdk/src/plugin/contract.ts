@@ -9,6 +9,7 @@ import type {
     InputPick,
     Signature,
 } from '../index.js';
+import type { WrapperMayOmit } from '../sandbox-protocol.js';
 
 /**
  * What a plugin may do with the matched game's memory: read it, and nothing else. The core opens
@@ -57,11 +58,7 @@ export interface BuildSupport {
     ramAnchor?: N64RamAnchor;
 }
 
-/** Counter and flag-set ids a launch wrapper may leave out of its state (`GamePlugin`). */
-export interface WrapperMayOmit {
-    readonly counters?: readonly string[];
-    readonly flagSets?: readonly string[];
-}
+export type { WrapperMayOmit } from '../sandbox-protocol.js';
 
 /** A memory-read state source for one game. A plugin lists its sources in its live.ts. */
 export interface GamePlugin {
@@ -71,9 +68,9 @@ export interface GamePlugin {
     readonly supportedBuildIds: ReadonlyMap<string, BuildSupport>;
     readonly executableHints: readonly string[];
     /**
-     * Counters and flag sets a launch wrapper from an older bundle may not send. While any is
-     * missing, the daemon fills them (and flags) from its own direct read of the game, without a
-     * relaunch, provided the wrapper introduced itself (cores after 2.3.0; older wrappers send no
+     * Counters and flag sets (by id, or by id prefix) a launch wrapper from an older bundle may
+     * not send. While any is missing, the daemon fills them (and flags) from its own direct read
+     * of the game, without a relaunch, provided the wrapper introduced itself (cores after 2.3.0; older wrappers send no
      * `bridge:hello`).
      */
     readonly wrapperMayOmit?: WrapperMayOmit;
