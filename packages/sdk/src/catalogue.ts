@@ -1,6 +1,15 @@
 import { z } from 'zod';
 import type { Condition } from './condition.js';
 import { collectReferences, ConditionSchema } from './condition.js';
+import { append } from './arrays.js';
+import { CatalogueIdSchema } from './catalogue-id.js';
+import {
+    guideConditionSites,
+    guideIdGroups,
+    guideItemReferences,
+    ReferenceSectionSchema,
+    WalkthroughSchema,
+} from './guide.js';
 
 /*
  * A pack's catalogue: the static, declarative half of the game contract
@@ -8,10 +17,7 @@ import { collectReferences, ConditionSchema } from './condition.js';
  * knowing which game it is.
  */
 
-/** A catalogue id: an item, counter, mission, … */
-export const CatalogueIdSchema = z
-    .string()
-    .regex(/^[A-Za-z0-9_:.-]+$/, 'ids are letters, digits and _ : . - only');
+export { CatalogueIdSchema };
 const Id = CatalogueIdSchema;
 
 export const ItemSchema = z
@@ -161,32 +167,6 @@ export const MissionSchema = z
     .strict();
 export type CatalogueMission = z.infer<typeof MissionSchema>;
 
-export const ReferenceEntrySchema = z
-    .object({
-        id: Id,
-        title: z.string().min(1),
-        badge: z.string().optional(),
-        /** e.g. ocarina note glyphs: up/down/left/right/a */
-        sequence: z.array(z.string()).optional(),
-        notes: z.array(z.string()).optional(),
-        rows: z.array(z.object({ label: z.string(), detail: z.string() }).strict()).optional(),
-        /** hidden (or shown greyed under "show all") until this holds; absent = always shown */
-        revealWhen: ConditionSchema.optional(),
-    })
-    .strict();
-export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
-
-export const ReferenceSectionSchema = z
-    .object({
-        id: Id,
-        title: z.string().min(1),
-        badge: z.string().optional(),
-        defaultOpen: z.boolean().optional(),
-        entries: z.array(ReferenceEntrySchema).min(1),
-    })
-    .strict();
-export type ReferenceSection = z.infer<typeof ReferenceSectionSchema>;
-
 export const CollectibleEntrySchema = z
     .object({
         id: z.string().min(1),
@@ -317,6 +297,8 @@ export const CatalogueSchema = z
         missions: z.array(MissionSchema),
         collectibles: z.array(CollectibleSetSchema),
         reference: z.array(ReferenceSectionSchema),
+        /** chapters of short steps, crossed off from the save (sdk 0.4.1) */
+        walkthrough: WalkthroughSchema.optional(),
         chips: z.array(ChipSchema),
         pinRules: z.array(PinRuleSchema),
         /** pin categories the map's options let the player filter; pins name theirs */
@@ -386,11 +368,7 @@ function slotSites(cat: Catalogue): Site[] {
 /** Every place a condition appears, labelled for error messages. */
 function conditionSites(cat: Catalogue): Site[] {
     const sites: Site[] = [...missionSites(cat), ...pinRuleSites(cat)];
-    for (const sec of cat.reference) {
-        for (const e of sec.entries) {
-            if (e.revealWhen) sites.push([`reference ${sec.id}/${e.id}`, e.revealWhen]);
-        }
-    }
+    append(sites, guideConditionSites(cat.reference, cat.walkthrough));
     for (const set of cat.collectibles) {
         for (const e of set.entries ?? []) {
             if (e.collectedBy) sites.push([`collectibles ${set.id}/${e.id}`, e.collectedBy]);
@@ -434,6 +412,7 @@ function checkDuplicateIds(cat: Catalogue): string[] {
         ['chip', cat.chips.map(c => c.id)],
         ['pin rule', cat.pinRules.map(r => r.id)],
         ['variant', (cat.variants ?? []).map(v => v.id)],
+        ...guideIdGroups(cat.walkthrough),
         [
             'counter row cell',
             (cat.counterRow ?? []).map(c => (c.kind === 'held' ? c.id : c.counter)),
@@ -467,9 +446,14 @@ function counterReferences(cat: Catalogue): [string, string][] {
 }
 
 function checkStructure(cat: Catalogue, known: KnownIds): string[] {
-    const problems = counterReferences(cat)
-        .filter(([, id]) => !known.counters.has(id))
-        .map(([where, id]) => `${where}: unknown counter "${id}"`);
+    const problems = [
+        ...counterReferences(cat)
+            .filter(([, id]) => !known.counters.has(id))
+            .map(([where, id]) => `${where}: unknown counter "${id}"`),
+        ...guideItemReferences(cat.reference, cat.walkthrough)
+            .filter(([, id]) => !known.items.has(id))
+            .map(([where, id]) => `${where}: unknown item "${id}"`),
+    ];
     for (const set of cat.collectibles) {
         if (!set.entries && !set.localSource)
             problems.push(`collectibles ${set.id}: needs entries or a localSource`);

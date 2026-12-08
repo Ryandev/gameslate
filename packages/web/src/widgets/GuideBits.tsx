@@ -1,0 +1,112 @@
+import type { EvaluationContext, GameState, GuideStatus } from '@gameslate/sdk';
+import { evaluate } from '@gameslate/sdk';
+import type { GuideContext } from '../guide-context.js';
+import { IconChat, IconRoute } from '../icons.js';
+
+/* Small pieces the Reference rows and the Walkthrough share. */
+
+/** The item's in-game icon, or nothing (a row without it still reads by its name). */
+export function ItemIcon({
+    guide,
+    itemId,
+    size = 28,
+}: {
+    guide: GuideContext;
+    itemId: string;
+    size?: number;
+}) {
+    const src = guide.iconFor(itemId);
+    if (!src) return null;
+    return (
+        <img
+            className="guide-icon"
+            src={src}
+            alt=""
+            width={size}
+            height={size}
+            loading="lazy"
+            decoding="async"
+        />
+    );
+}
+
+const STATUS_TEXT: Record<'item' | 'secret' | 'step', Record<GuideStatus, string>> = {
+    item: { done: 'Have', not_done: 'Not yet', untracked: 'Not tracked' },
+    secret: { done: 'Found', not_done: 'Not found', untracked: 'Not tracked' },
+    step: { done: 'Done', not_done: 'To do', untracked: 'Not tracked' },
+};
+
+export function StatusPill({
+    status,
+    kind,
+}: {
+    status: GuideStatus;
+    kind: 'item' | 'secret' | 'step';
+}) {
+    return <span className={`guide-pill is-${status}`}>{STATUS_TEXT[kind][status]}</span>;
+}
+
+/* unknown stays unknown: an unread inventory neither strikes a need through nor claims it's missing */
+function itemStatus(itemId: string, state: GameState | null, ctx: EvaluationContext): GuideStatus {
+    if (!state) return 'untracked';
+    const r = evaluate({ has: itemId }, state, ctx);
+    if (r === 'met') return 'done';
+    return r === 'unmet' ? 'not_done' : 'untracked';
+}
+
+/** "Needs:" with each item's icon, struck through once the player has it. */
+export function NeedsLine({
+    guide,
+    needs,
+    state,
+    ctx,
+}: {
+    guide: GuideContext;
+    needs: readonly string[];
+    state: GameState | null;
+    ctx: EvaluationContext;
+}) {
+    if (needs.length === 0) return null;
+    return (
+        <p className="guide-needs">
+            <span className="guide-needs-lbl">Needs</span>
+            {needs.map(id => (
+                <span key={id} className={`guide-need is-${itemStatus(id, state, ctx)}`}>
+                    <ItemIcon guide={guide} itemId={id} size={18} />
+                    {guide.itemLabel(id)}
+                </span>
+            ))}
+        </p>
+    );
+}
+
+/** Route to the pin when it's on this map; else name the area it's in. */
+export function PinAction({
+    guide,
+    pinId,
+    locationId,
+}: {
+    guide: GuideContext;
+    pinId: string | undefined;
+    locationId: string | undefined;
+}) {
+    if (!pinId) return null;
+    const lm = guide.pinHere(pinId, locationId);
+    if (lm) {
+        return (
+            <button type="button" className="guide-act" onClick={() => guide.routeTo(lm)}>
+                <IconRoute size={13} /> Show on map
+            </button>
+        );
+    }
+    const where = locationId ? guide.locationName(locationId) : undefined;
+    return where ? <span className="guide-where">On the map in {where}</span> : null;
+}
+
+export function AskAction({ guide, prompt }: { guide: GuideContext; prompt: string }) {
+    return (
+        <button type="button" className="guide-act" onClick={() => guide.ask(prompt)}>
+            <IconChat size={13} /> Ask about this
+        </button>
+    );
+}

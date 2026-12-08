@@ -1,0 +1,147 @@
+import type {
+    EvaluationContext,
+    GameState,
+    Walkthrough as WalkthroughData,
+    WalkthroughChapter,
+    WalkthroughStep,
+} from '@gameslate/sdk';
+import { findNextStep, getChapterStatus, getStepStatus } from '@gameslate/sdk';
+import { useState } from 'react';
+import type { GuideContext } from '../guide-context.js';
+import { AskAction, NeedsLine, PinAction, StatusPill } from './GuideBits.js';
+
+interface Shared {
+    state: GameState;
+    ctx: EvaluationContext;
+    guide: GuideContext;
+}
+
+/* grounded: the chat gets the step as the pack wrote it, not its own memory of the game */
+function stepPrompt(chapter: WalkthroughChapter, step: WalkthroughStep): string {
+    return (
+        `I'm on this step of the walkthrough (${chapter.title}): "${step.title}". ` +
+        `The guide says: ${step.text} Help me with just this step from where I am now, ` +
+        `without spoiling what comes after it.`
+    );
+}
+
+function StepDetails({
+    chapter,
+    step,
+    state,
+    ctx,
+    guide,
+}: Shared & { chapter: WalkthroughChapter; step: WalkthroughStep }) {
+    return (
+        <div className="guide-entry-body">
+            <p className="guide-step-text">{step.text}</p>
+            {step.needs && <NeedsLine guide={guide} needs={step.needs} state={state} ctx={ctx} />}
+            <div className="guide-acts">
+                <PinAction
+                    guide={guide}
+                    pinId={step.pinId}
+                    locationId={step.locationId ?? chapter.locationId}
+                />
+                <AskAction guide={guide} prompt={stepPrompt(chapter, step)} />
+            </div>
+        </div>
+    );
+}
+
+function StepRow(props: Shared & { chapter: WalkthroughChapter; step: WalkthroughStep }) {
+    const [open, setOpen] = useState(false);
+    const status = getStepStatus(props.step, props.state, props.ctx);
+    return (
+        <li className={`guide-step is-${status}`}>
+            <button
+                type="button"
+                className="guide-entry-head"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+            >
+                <span className="guide-entry-title">{props.step.title}</span>
+                <StatusPill status={status} kind="step" />
+            </button>
+            {open && <StepDetails {...props} />}
+        </li>
+    );
+}
+
+function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boolean }) {
+    const { chapter, state, ctx, current } = props;
+    const [open, setOpen] = useState(current);
+    const status = getChapterStatus(chapter, state, ctx);
+    const steps = chapter.steps.map(s => getStepStatus(s, state, ctx));
+    const tracked = steps.filter(s => s !== 'untracked').length;
+    const done = steps.filter(s => s === 'done').length;
+    return (
+        <section className={`ref-acc guide-chapter is-${status} ${open ? 'is-open' : ''}`}>
+            <button
+                type="button"
+                className="ref-acc-head"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+            >
+                <span className="ref-acc-title">{chapter.title}</span>
+                {current && <span className="guide-pill is-current">You are here</span>}
+                {tracked > 0 && <span className="ref-acc-badge">{`${done}/${tracked}`}</span>}
+                <span className="ref-acc-chev" aria-hidden="true" />
+            </button>
+            {open && (
+                <ol className="guide-steps">
+                    {chapter.steps.map(step => (
+                        <StepRow key={step.id} {...props} step={step} />
+                    ))}
+                </ol>
+            )}
+        </section>
+    );
+}
+
+/** What to do next, behind a tap so a glance doesn't spoil it. */
+function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
+    const [shown, setShown] = useState(false);
+    const next = findNextStep(props.walkthrough, props.state, props.ctx);
+    if (!next) {
+        return (
+            <div className="guide-next is-done">
+                <span className="guide-next-kicker">Walkthrough</span>
+                <p className="guide-next-title">Every step the game tracks is done.</p>
+            </div>
+        );
+    }
+    return (
+        <div className="guide-next">
+            <span className="guide-next-kicker">Next · {next.chapter.title}</span>
+            {shown ? (
+                <>
+                    <p className="guide-next-title">{next.step.title}</p>
+                    <StepDetails {...props} chapter={next.chapter} step={next.step} />
+                </>
+            ) : (
+                <button type="button" className="guide-act" onClick={() => setShown(true)}>
+                    Show next step
+                </button>
+            )}
+        </div>
+    );
+}
+
+/** The walkthrough: the next step, then every chapter in story order, crossed off from the save. */
+export function Walkthrough(props: Shared & { walkthrough: WalkthroughData }) {
+    const next = findNextStep(props.walkthrough, props.state, props.ctx);
+    return (
+        <div className="guide-walkthrough">
+            {/* keyed by step: a newly reached step starts hidden again */}
+            <NextCard key={next?.step.id ?? 'done'} {...props} />
+            {props.walkthrough.chapters.map(chapter => (
+                <ChapterCard
+                    key={chapter.id}
+                    {...props}
+                    chapter={chapter}
+                    current={next?.chapter.id === chapter.id}
+                />
+            ))}
+        </div>
+    );
+}

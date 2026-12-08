@@ -4,9 +4,11 @@ import type {
     ReferenceEntry,
     ReferenceSection,
 } from '@gameslate/sdk';
-import { getReferenceVisibility } from '@gameslate/sdk';
+import { getReferenceEntryStatus, getReferenceVisibility } from '@gameslate/sdk';
 import { useState } from 'react';
+import type { GuideContext } from '../guide-context.js';
 import { IconNoteBadge } from '../icons.js';
+import { AskAction, ItemIcon, NeedsLine, PinAction, StatusPill } from './GuideBits.js';
 
 type Note = 'A' | 'up' | 'down' | 'left' | 'right';
 const NOTES: Record<string, Note> = {
@@ -24,6 +26,15 @@ export interface ReferenceSectionsProps {
     /** open/closed per section id (persisted by the caller) */
     isOpen: (section: ReferenceSection) => boolean;
     onToggle: (section: ReferenceSection, open: boolean) => void;
+    guide: GuideContext;
+}
+
+interface EntryProps {
+    entry: ReferenceEntry;
+    hidden: boolean;
+    state: GameState | null;
+    ctx: EvaluationContext;
+    guide: GuideContext;
 }
 
 function Sequence({ steps }: { steps: string[] }) {
@@ -41,19 +52,9 @@ function Sequence({ steps }: { steps: string[] }) {
     );
 }
 
-function EntryCard({ entry, hidden }: { entry: ReferenceEntry; hidden: boolean }) {
+function EntryDetails({ entry, state, ctx, guide }: Omit<EntryProps, 'hidden'>) {
     return (
-        <div className={`mm-song-card ${hidden ? 'is-unlearned' : ''}`}>
-            <div className="mm-song-top">
-                <div className="mm-song-title-wrap">
-                    <span className="mm-song-name">{entry.title}</span>
-                    {hidden && <span className="bomber-badge is-muted-pill">Not yet</span>}
-                    {entry.badge && (
-                        <span className="bomber-badge is-soon-pill">{entry.badge}</span>
-                    )}
-                </div>
-                {entry.sequence && <Sequence steps={entry.sequence} />}
-            </div>
+        <>
             {entry.notes?.map(n => (
                 <p key={n} className="mm-song-effect">
                     {n}
@@ -69,6 +70,68 @@ function EntryCard({ entry, hidden }: { entry: ReferenceEntry; hidden: boolean }
                     ))}
                 </div>
             )}
+            {entry.needs && <NeedsLine guide={guide} needs={entry.needs} state={state} ctx={ctx} />}
+        </>
+    );
+}
+
+/** A row with a summary: the summary always, the rest only once the player taps it open. */
+function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
+    const [open, setOpen] = useState(false);
+    const status = state ? getReferenceEntryStatus(entry, state, ctx) : 'untracked';
+    const tracked = Boolean(entry.item ?? entry.done);
+    return (
+        <div className={`guide-entry ${hidden ? 'is-unlearned' : ''} is-${status}`}>
+            <button
+                type="button"
+                className="guide-entry-head"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+            >
+                {entry.item && <ItemIcon guide={guide} itemId={entry.item} />}
+                <span className="guide-entry-text">
+                    <span className="guide-entry-title">{entry.title}</span>
+                    <span className="guide-entry-summary">{entry.summary}</span>
+                </span>
+                {tracked && <StatusPill status={status} kind={entry.item ? 'item' : 'secret'} />}
+            </button>
+            {open && (
+                <div className="guide-entry-body">
+                    <EntryDetails entry={entry} state={state} ctx={ctx} guide={guide} />
+                    <div className="guide-acts">
+                        <PinAction
+                            guide={guide}
+                            pinId={entry.pinId}
+                            locationId={entry.locationId}
+                        />
+                        <AskAction
+                            guide={guide}
+                            prompt={`Tell me about ${entry.title}: what it is for, and how I get it from where I am now. Keep it short.`}
+                        />
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function EntryCard(props: EntryProps) {
+    const { entry, hidden } = props;
+    if (entry.summary) return <GuideEntryCard {...props} />;
+    return (
+        <div className={`mm-song-card ${hidden ? 'is-unlearned' : ''}`}>
+            <div className="mm-song-top">
+                <div className="mm-song-title-wrap">
+                    {entry.item && <ItemIcon guide={props.guide} itemId={entry.item} size={22} />}
+                    <span className="mm-song-name">{entry.title}</span>
+                    {hidden && <span className="bomber-badge is-muted-pill">Not yet</span>}
+                    {entry.badge && (
+                        <span className="bomber-badge is-soon-pill">{entry.badge}</span>
+                    )}
+                </div>
+                {entry.sequence && <Sequence steps={entry.sequence} />}
+            </div>
+            <EntryDetails entry={entry} state={props.state} ctx={props.ctx} guide={props.guide} />
         </div>
     );
 }
@@ -77,10 +140,12 @@ function SectionBody({
     section,
     state,
     ctx,
+    guide,
 }: {
     section: ReferenceSection;
     state: GameState | null;
     ctx: EvaluationContext;
+    guide: GuideContext;
 }) {
     const [showAll, setShowAll] = useState(false);
     const views = section.entries.map(e => ({
@@ -118,12 +183,16 @@ function SectionBody({
             {shown.length === 0 && (
                 <p className="empty-note">Nothing unlocked yet. Tap “All” to preview.</p>
             )}
+            {section.intro && <p className="guide-intro">{section.intro}</p>}
             <div className="mm-song-list">
                 {shown.map(v => (
                     <EntryCard
                         key={v.entry.id}
                         entry={v.entry}
                         hidden={v.visibility === 'hidden'}
+                        state={state}
+                        ctx={ctx}
+                        guide={guide}
                     />
                 ))}
             </div>
@@ -138,6 +207,7 @@ export function ReferenceSections({
     ctx,
     isOpen,
     onToggle,
+    guide,
 }: ReferenceSectionsProps) {
     return (
         <>
@@ -159,7 +229,7 @@ export function ReferenceSections({
                         </button>
                         {open && (
                             <div id={`ref-acc-${sec.id}`}>
-                                <SectionBody section={sec} state={state} ctx={ctx} />
+                                <SectionBody section={sec} state={state} ctx={ctx} guide={guide} />
                             </div>
                         )}
                     </section>
@@ -174,7 +244,14 @@ function countBadge(
     state: GameState | null,
     ctx: EvaluationContext,
 ): string | null {
-    if (!state || !sec.entries.some(e => e.revealWhen)) return null;
+    if (!state) return null;
+    /* rows the save ticks off count what's done; else rows a condition reveals count what's open */
+    const tracked = sec.entries.filter(e => e.item ?? e.done);
+    if (tracked.length > 0) {
+        const done = tracked.filter(e => getReferenceEntryStatus(e, state, ctx) === 'done');
+        return `${done.length}/${tracked.length}`;
+    }
+    if (!sec.entries.some(e => e.revealWhen)) return null;
     const revealed = sec.entries.filter(
         e => getReferenceVisibility(e, state, ctx) === 'revealed',
     ).length;

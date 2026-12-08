@@ -7,8 +7,8 @@ import type {
     CounterRowCell,
     CatalogueMission,
     CollectibleEntry,
-    ReferenceEntry,
 } from './catalogue.js';
+import type { ReferenceEntry } from './guide.js';
 import type { ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate, readCounter } from './condition.js';
 import type { ObjectiveView } from './logic.js';

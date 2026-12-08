@@ -4,6 +4,7 @@ import { REGISTRY_URL, type PanelId } from './appConfig.js';
 
 import { MapPanel } from './MapPanel.js';
 import { collectiblePinOnMap } from './nudge.js';
+import { guideFor, lastPlayedOf } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
 import { usePlugins } from './hooks/usePlugins.js';
@@ -18,24 +19,9 @@ import { VitalsStrip } from './widgets/VitalsStrip.js';
 import { vitalsFor } from './vitals.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
-import {
-    lastPlayedTitle,
-    NoGameBanner,
-    useStreamStatus,
-    type StreamStatus,
-} from './NoGameBanner.js';
+import { NoGameBanner, useStreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
-
-function lastPlayedOf(m: AppModel, stream: StreamStatus): string | null {
-    return lastPlayedTitle({
-        stream,
-        gameId: m.gameId,
-        gameState: m.gameState,
-        manifestTitle: m.manifest?.title,
-        packTitle: m.pack?.title,
-    });
-}
 
 function SettingsModal({ m }: { m: AppModel }) {
     const {
@@ -233,6 +219,7 @@ function MissionsSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) 
             askCompanion={chat.askCompanion}
             customPins={pins.customPinsForGame}
             onPlotRouteToLandmark={way.plotRouteToLandmark}
+            guide={guideFor(m)}
         />
     );
 }
@@ -246,6 +233,7 @@ function ReferenceSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             gameState={gameState}
             refOpen={prefs.refOpen}
             onToggleSection={prefs.toggleRefSection}
+            guide={guideFor(m)}
         />
     );
 }

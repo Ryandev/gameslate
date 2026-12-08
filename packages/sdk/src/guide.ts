@@ -1,0 +1,197 @@
+import { z } from 'zod';
+import { CatalogueIdSchema as Id } from './catalogue-id.js';
+import type { Condition, EvaluationContext } from './condition.js';
+import { ConditionSchema, evaluate } from './condition.js';
+import type { GameState } from './types.js';
+
+/*
+ * The guide half of a catalogue: the Reference (items, secrets, rules, songs) and the
+ * Walkthrough (chapters of short steps), each crossed off from the save
+ * (docs/reference-and-walkthrough.md). Text is the pack's own words: no game text
+ * (.claude/rules/data-licensing.md).
+ */
+
+export const ReferenceEntrySchema = z
+    .object({
+        id: Id,
+        title: z.string().min(1),
+        badge: z.string().optional(),
+        /** a catalogue item: the row shows its icon, and owning it is the row's done state */
+        item: Id.optional(),
+        /** crosses the row off (a secret found); overrides owning `item` */
+        done: ConditionSchema.optional(),
+        /** one line always shown; with it, `notes`, `rows` and `needs` open only on tap */
+        summary: z.string().optional(),
+        /** e.g. ocarina note glyphs: up/down/left/right/a */
+        sequence: z.array(z.string()).optional(),
+        notes: z.array(z.string()).optional(),
+        rows: z.array(z.object({ label: z.string(), detail: z.string() }).strict()).optional(),
+        /** items needed first, shown with their icons and owned state */
+        needs: z.array(Id).optional(),
+        /** the map pin to show (on the map of `locationId`) */
+        pinId: z.string().min(1).optional(),
+        locationId: z.string().min(1).optional(),
+        /** hidden (or shown greyed under "show all") until this holds; absent = always shown */
+        revealWhen: ConditionSchema.optional(),
+    })
+    .strict();
+export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
+
+export const ReferenceSectionSchema = z
+    .object({
+        id: Id,
+        title: z.string().min(1),
+        badge: z.string().optional(),
+        defaultOpen: z.boolean().optional(),
+        /** a line under the heading: how the section works, what to look for */
+        intro: z.string().optional(),
+        entries: z.array(ReferenceEntrySchema).min(1),
+    })
+    .strict();
+export type ReferenceSection = z.infer<typeof ReferenceSectionSchema>;
+
+export const WalkthroughStepSchema = z
+    .object({
+        id: Id,
+        title: z.string().min(1),
+        /** what to do, in a sentence or two; shown on tap */
+        text: z.string().min(1),
+        /** absent: nothing in the save says it's done, so it reads "not tracked" */
+        done: ConditionSchema.optional(),
+        needs: z.array(Id).optional(),
+        pinId: z.string().min(1).optional(),
+        locationId: z.string().min(1).optional(),
+    })
+    .strict();
+export type WalkthroughStep = z.infer<typeof WalkthroughStepSchema>;
+
+export const WalkthroughChapterSchema = z
+    .object({
+        id: Id,
+        title: z.string().min(1),
+        locationId: z.string().min(1).optional(),
+        steps: z.array(WalkthroughStepSchema).min(1),
+    })
+    .strict();
+export type WalkthroughChapter = z.infer<typeof WalkthroughChapterSchema>;
+
+export const WalkthroughSchema = z
+    .object({ chapters: z.array(WalkthroughChapterSchema).min(1) })
+    .strict();
+export type Walkthrough = z.infer<typeof WalkthroughSchema>;
+
+export type GuideStatus = 'done' | 'not_done' | 'untracked';
+
+function statusOf(
+    cond: Condition | undefined,
+    state: GameState,
+    ctx: EvaluationContext,
+): GuideStatus {
+    if (!cond) return 'untracked';
+    const result = evaluate(cond, state, ctx);
+    if (result === 'met') return 'done';
+    return result === 'unmet' ? 'not_done' : 'untracked';
+}
+
+/** A reference row: done by its own condition, else by owning its item; neither = untracked. */
+export function getReferenceEntryStatus(
+    entry: ReferenceEntry,
+    state: GameState,
+    ctx: EvaluationContext,
+): GuideStatus {
+    return statusOf(entry.done ?? (entry.item ? { has: entry.item } : undefined), state, ctx);
+}
+
+export function getStepStatus(
+    step: WalkthroughStep,
+    state: GameState,
+    ctx: EvaluationContext,
+): GuideStatus {
+    return statusOf(step.done, state, ctx);
+}
+
+/** Done when every tracked step is; a chapter with no tracked step is untracked. */
+export function getChapterStatus(
+    chapter: WalkthroughChapter,
+    state: GameState,
+    ctx: EvaluationContext,
+): GuideStatus {
+    const tracked = chapter.steps
+        .map(s => getStepStatus(s, state, ctx))
+        .filter(s => s !== 'untracked');
+    if (tracked.length === 0) return 'untracked';
+    return tracked.every(s => s === 'done') ? 'done' : 'not_done';
+}
+
+export interface NextStep {
+    chapter: WalkthroughChapter;
+    step: WalkthroughStep;
+}
+
+/**
+ * The first step the save says isn't done, in story order. Untracked steps are passed over:
+ * nothing says the player still has them to do. null: every tracked step is done.
+ */
+export function findNextStep(
+    walkthrough: Walkthrough,
+    state: GameState,
+    ctx: EvaluationContext,
+): NextStep | null {
+    for (const chapter of walkthrough.chapters) {
+        const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
+        if (step) return { chapter, step };
+    }
+    return null;
+}
+
+type Site = [string, Condition];
+
+/** Every condition in the guide, labelled for the pack contract check's messages. */
+export function guideConditionSites(
+    reference: ReferenceSection[],
+    walkthrough: Walkthrough | undefined,
+): Site[] {
+    const sites: Site[] = [];
+    for (const sec of reference) {
+        for (const e of sec.entries) {
+            if (e.revealWhen) sites.push([`reference ${sec.id}/${e.id}`, e.revealWhen]);
+            if (e.done) sites.push([`reference ${sec.id}/${e.id}.done`, e.done]);
+        }
+    }
+    for (const ch of walkthrough?.chapters ?? []) {
+        for (const st of ch.steps) {
+            if (st.done) sites.push([`walkthrough ${ch.id}/${st.id}`, st.done]);
+        }
+    }
+    return sites;
+}
+
+/** Every item id the guide names outside conditions, with where. */
+export function guideItemReferences(
+    reference: ReferenceSection[],
+    walkthrough: Walkthrough | undefined,
+): [string, string][] {
+    const refs: [string, string][] = [];
+    for (const sec of reference) {
+        for (const e of sec.entries) {
+            const where = `reference ${sec.id}/${e.id}`;
+            if (e.item) refs.push([`${where}.item`, e.item]);
+            for (const n of e.needs ?? []) refs.push([`${where}.needs`, n]);
+        }
+    }
+    for (const ch of walkthrough?.chapters ?? []) {
+        for (const st of ch.steps) {
+            for (const n of st.needs ?? []) refs.push([`walkthrough ${ch.id}/${st.id}.needs`, n]);
+        }
+    }
+    return refs;
+}
+
+/** Ids that must be unique: walkthrough chapters, and steps across the whole walkthrough. */
+export function guideIdGroups(walkthrough: Walkthrough | undefined): Array<[string, string[]]> {
+    const chapters = walkthrough?.chapters ?? [];
+    return [
+        ['walkthrough chapter', chapters.map(c => c.id)],
+        ['walkthrough step', chapters.flatMap(c => c.steps.map(s => s.id))],
+    ];
+}

@@ -16,6 +16,8 @@ import { IconMissions } from '../icons.js';
 import { MissionList, TimelineList } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover, PanelHeader } from './PanelChrome.js';
+import type { GuideContext } from '../guide-context.js';
+import { Walkthrough } from '../widgets/Walkthrough.js';
 
 export type MissionsSubTab = 'main' | 'side';
 
@@ -40,6 +42,7 @@ interface MissionsPanelProps extends PanelChromeProps {
     askCompanion: AskCompanion;
     customPins: CustomMapPin[];
     onPlotRouteToLandmark: (lm: MapLandmark) => void;
+    guide: GuideContext;
 }
 
 const OPTION_ROWS = [
@@ -323,8 +326,17 @@ type TabProps = MissionsPanelProps & {
 
 function MainQuests(props: TabProps) {
     const { pack, gameState, ctx, onAsk: ask } = props;
+    const walkthrough = pack?.catalogue.walkthrough;
     return (
         <>
+            {walkthrough && gameState && ctx && (
+                <Walkthrough
+                    walkthrough={walkthrough}
+                    state={gameState}
+                    ctx={ctx}
+                    guide={props.guide}
+                />
+            )}
             <AreaObjectives {...props} />
             {pack && gameState && ctx && (
                 <MissionList

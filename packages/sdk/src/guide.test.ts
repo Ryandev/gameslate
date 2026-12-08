@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import type { Catalogue } from './catalogue.js';
+import { checkCatalogue } from './catalogue.js';
+import type { Condition, EvaluationContext } from './condition.js';
+import type { ReferenceEntry, Walkthrough, WalkthroughChapter } from './guide.js';
+import { findNextStep, getChapterStatus, getReferenceEntryStatus, getStepStatus } from './guide.js';
+import type { GameState } from './types.js';
+
+const state: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'deku_tree',
+    position: null,
+    inventory: ['slingshot'],
+    objectives: {},
+    flags: { web_burned: true, gohma_beaten: false },
+    counters: {},
+};
+const ctx: EvaluationContext = {};
+
+/* `unknown` comes from a flag the state doesn't carry */
+const MET: Condition = { has: 'slingshot' };
+const UNMET: Condition = { has: 'boomerang' };
+const UNKNOWN: Condition = { flag: 'never_read' };
+
+const entry = (extra: Partial<ReferenceEntry>): ReferenceEntry => ({
+    id: 'e',
+    title: 'E',
+    ...extra,
+});
+
+describe('getReferenceEntryStatus', () => {
+    it.each<[string, Partial<ReferenceEntry>, string]>([
+        ['its own condition met', { done: MET }, 'done'],
+        ['its own condition unmet', { done: UNMET }, 'not_done'],
+        ['its own condition unknown', { done: UNKNOWN }, 'untracked'],
+        ['an item the player owns', { item: 'slingshot' }, 'done'],
+        ['an item the player lacks', { item: 'boomerang' }, 'not_done'],
+        ['its condition over owning its item', { item: 'slingshot', done: UNMET }, 'not_done'],
+        ['neither: nothing says', {}, 'untracked'],
+    ])('%s', (_, extra, want) => {
+        expect(getReferenceEntryStatus(entry(extra), state, ctx)).toBe(want);
+    });
+});
+
+const step = (id: string, done?: Condition) => ({ id, title: id, text: `Do ${id}.`, done });
+const chapter = (id: string, ...steps: ReturnType<typeof step>[]): WalkthroughChapter => ({
+    id,
+    title: id,
+    steps,
+});
+
+describe('getStepStatus', () => {
+    it.each<[string, Condition | undefined, string]>([
+        ['met', MET, 'done'],
+        ['unmet', UNMET, 'not_done'],
+        ['unknown', UNKNOWN, 'untracked'],
+        ['no condition', undefined, 'untracked'],
+    ])('%s', (_, done, want) => {
+        expect(getStepStatus(step('s', done), state, ctx)).toBe(want);
+    });
+});
+
+describe('getChapterStatus', () => {
+    it.each<[string, WalkthroughChapter, string]>([
+        ['every tracked step done', chapter('c', step('a', MET), step('b')), 'done'],
+        ['one tracked step left', chapter('c', step('a', MET), step('b', UNMET)), 'not_done'],
+        ['no tracked step', chapter('c', step('a'), step('b', UNKNOWN)), 'untracked'],
+    ])('%s', (_, ch, want) => {
+        expect(getChapterStatus(ch, state, ctx)).toBe(want);
+    });
+});
+
+describe('findNextStep', () => {
+    const walkthrough: Walkthrough = {
+        chapters: [
+            chapter('forest', step('sword', MET), step('shield')),
+            chapter('deku', step('climb', MET), step('look', UNKNOWN), step('gohma', UNMET)),
+            chapter('castle', step('letter', UNMET)),
+        ],
+    };
+
+    it('takes the first step the save says is not done, passing untracked ones', () => {
+        const next = findNextStep(walkthrough, state, ctx);
+        expect([next?.chapter.id, next?.step.id]).toEqual(['deku', 'gohma']);
+    });
+
+    it('is null when every tracked step is done', () => {
+        const done: Walkthrough = { chapters: [chapter('forest', step('sword', MET), step('x'))] };
+        expect(findNextStep(done, state, ctx)).toBeNull();
+    });
+});
+
+describe('checkCatalogue: the guide', () => {
+    const base: Catalogue = {
+        items: [{ id: 'slingshot', label: 'Slingshot' }],
+        counters: [],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+    };
+
+    it('accepts a guide whose ids all resolve', () => {
+        const cat: Catalogue = {
+            ...base,
+            reference: [
+                {
+                    id: 'items',
+                    title: 'Items',
+                    entries: [{ id: 'sl', title: 'Slingshot', item: 'slingshot', needs: [] }],
+                },
+            ],
+            walkthrough: { chapters: [chapter('deku', step('climb', { has: 'slingshot' }))] },
+        };
+        expect(checkCatalogue(cat)).toEqual([]);
+    });
+
+    it.each<[string, Partial<Catalogue>, string]>([
+        [
+            "a reference row's unknown item",
+            {
+                reference: [
+                    { id: 'items', title: 'I', entries: [{ id: 'b', title: 'B', item: 'bow' }] },
+                ],
+            },
+            'reference items/b.item: unknown item "bow"',
+        ],
+        [
+            "a step's unknown need",
+            {
+                walkthrough: {
+                    chapters: [{ id: 'c', title: 'C', steps: [{ ...step('s'), needs: ['bow'] }] }],
+                },
+            },
+            'walkthrough c/s.needs: unknown item "bow"',
+        ],
+        [
+            "a step's condition naming an unknown item",
+            { walkthrough: { chapters: [chapter('c', step('s', { has: 'bow' }))] } },
+            'walkthrough c/s: unknown item "bow"',
+        ],
+        [
+            "a reference row's done naming an unknown item",
+            {
+                reference: [
+                    {
+                        id: 'sec',
+                        title: 'S',
+                        entries: [{ id: 'f', title: 'F', done: { has: 'bow' } }],
+                    },
+                ],
+            },
+            'reference sec/f.done: unknown item "bow"',
+        ],
+        [
+            'a step id used twice across chapters',
+            { walkthrough: { chapters: [chapter('a', step('s')), chapter('b', step('s'))] } },
+            'duplicate walkthrough step id "s"',
+        ],
+    ])('refuses %s', (_, extra, problem) => {
+        expect(checkCatalogue({ ...base, ...extra })).toEqual([problem]);
+    });
+});
