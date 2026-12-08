@@ -882,6 +882,13 @@ zip's sha256).
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Check a built map against the game's own list of checks, and read every played setup.**
+  Ship of Harkinian's map lacked 108 of the 265 chests and Gold Skulltulas its check notes listed
+  (2026-12-08, unnoticed since the pins were first built). Rooms were read only in their main
+  (child, day) setup, though OoT's alternate headers 1-3 (child night, adult day, adult night) hold
+  most overworld Skulltulas; and a chest whose item the label table didn't name got no pin at all,
+  though it is still a check. After a build, count the notes or checklist entries with no pin, and
+  list what stays unpinned (actors the game spawns at run time) in the README's Limitations.
 - **A decomp's object-type table is the best enemy filter.** Bomberman Hero's `gObjInfo` (a homing
   bomb target, hurts on touch, scores points) told enemies from blocks, switches, pickups and
   spawners where guessing from RAM bytes had failed (2026-12-08: 13 types became 26). Look for the
