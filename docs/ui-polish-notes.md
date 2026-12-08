@@ -88,3 +88,9 @@ the README; then the static demo, which the Pages site needs.
 - Do the rough edges above match what you see on the tablet, or are some phone-width only?
 - Is the static demo (the showcase doc's Phase 1) the next thing to build after the refactor, or
   before it?
+
+**The `.local` offer toast over the header's tabs. Decided (the maintainer, 2026-12-08): it stays
+where it is.** Opened by IP, the app offers its `.local` name in a toast at the top
+(`HostSwitchToast.tsx`) that covers the middle tabs. It is meant to be dismissed or resolved
+(× or Check), not to persist, so covering the tabs until then is accepted. Checks that open the
+app by IP dismiss it first, as a player would (`dismissHostSwitch`, `tools/ui-check.mjs`).
