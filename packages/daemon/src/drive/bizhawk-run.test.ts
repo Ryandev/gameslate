@@ -324,6 +324,32 @@ describe('drive tas --emulator bizhawk', () => {
         );
     });
 
+    it('marks the post-poke snapshots a stopped poked run kept', async () => {
+        const { host } = fakeHost({ finish: false, frames: [1300, 1330] });
+        const movie = path.join(root, 'cv.bk2');
+        fs.writeFileSync(movie, 'bk2');
+        const snapshotDir = path.join(root, 'snapshots-poke');
+        const pokes = [
+            { frame: 1300, type: 'u32' as const, address: 0x801cab40, value: 1234, hold: false },
+        ];
+        writePokes(snapshotDir, pokes);
+        await expect(
+            runBizhawkTas({
+                host,
+                header,
+                moviePath: movie,
+                rom: movie,
+                frames: [1300, 1330, 1420],
+                snapshotDir,
+                pokes,
+                log: () => undefined,
+                timeoutMs: 5000,
+            }),
+        ).rejects.toThrow(/kept the 2 snapshots taken/);
+        expect(isPoked(path.join(snapshotDir, '001300'))).toBe(false);
+        expect(isPoked(path.join(snapshotDir, '001330'))).toBe(true);
+    });
+
     /* 2026-12-04: a Space Station Silicon Valley rerun, believed to resume from frame 62500,
      * replayed the movie from its start: nothing loaded the kept state */
     it('resumes from a kept snapshot: the script loads its state', async () => {

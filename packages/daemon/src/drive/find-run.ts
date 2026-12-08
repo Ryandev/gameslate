@@ -20,7 +20,7 @@ import {
     type FindQuery,
     type Snapshot,
 } from './find.js';
-import { isPoked } from './poke.js';
+import { pokedFrames } from './poke.js';
 
 /* `gameslate drive find`: loads a snapshot series, searches it, and names the code that touches each hit */
 
@@ -46,10 +46,10 @@ export function loadSeries(dir: string, allowPoked = false): Snapshot[] {
     const names = fs
         .readdirSync(dir)
         .filter(name => /^\d+$/.test(name) && fs.existsSync(path.join(dir, name, 'rdram.bin')));
-    const poked = names.filter(name => isPoked(path.join(dir, name)));
+    const poked = pokedFrames(dir, names.map(Number));
     if (poked.length > 0 && !allowPoked)
         throw new Error(
-            `${dir} has snapshots taken after a poke (${poked.join(', ')}; pokes.json says what): their RAM isn't only the game's. --poked allow searches them anyway`,
+            `${dir} has snapshots taken after a poke (frames ${poked.join(', ')}; pokes.json says what): their RAM isn't only the game's. --poked allow searches them anyway`,
         );
     return names
         .map(name => ({

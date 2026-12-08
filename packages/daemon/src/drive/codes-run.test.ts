@@ -62,6 +62,22 @@ describe('drive codes on a snapshot folder', () => {
         expect(out).toContain('u8 0x80000021 (writes ?): 7 → 7 → 7');
     });
 
+    it('refuses snapshots taken after a poke, and reads them with --poked allow', () => {
+        const pokes = path.join(dir, 'pokes.json');
+        fs.writeFileSync(
+            pokes,
+            '{"pokes":[{"frame":40,"type":"u16","address":"0x80000010","value":6,"hold":false}]}',
+        );
+        try {
+            expect(() => run('H\n81000010 0008')).toThrow(/after a poke \(frames 100, 700;/);
+            const { code, out } = run('H\n81000010 0008', [['poked', 'allow']]);
+            expect(code).toBe(0);
+            expect(out).toContain('8 → 6 → 3');
+        } finally {
+            fs.rmSync(pokes);
+        }
+    });
+
     it('reads only the frames given with --at, in that order', () => {
         const { out } = run('H\nD1000010 0006', [['at', '700,40']]);
         expect(out).toContain('u16 0x80000010 (if == 6): 3 → 8  (changes in 2 of 2 steps)');

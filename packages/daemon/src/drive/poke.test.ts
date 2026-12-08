@@ -13,6 +13,7 @@ import {
     pokeBits,
     pokeLua,
     pokeSnapshotFrames,
+    pokedFrames,
     pokesFrom,
     pokesKey,
     readPokes,
@@ -156,6 +157,14 @@ describe('the pokes of a run', () => {
         ]);
     });
 
+    it('keys the folder by what is written, whatever the order or spelling', () => {
+        expect(pokesKey([poison, gold])).toBe(pokesKey([gold, poison]));
+        const twoAtOnce = { ...gold, address: 0x801cab44 };
+        expect(pokesKey([twoAtOnce, gold])).toBe(pokesKey([gold, twoAtOnce]));
+        const byte = { frame: 9, type: 'u8' as const, address: 0x801cab84, hold: false };
+        expect(pokesKey([{ ...byte, value: -1 }])).toBe(pokesKey([{ ...byte, value: 0xff }]));
+    });
+
     it('keys the folder by what is written, not by the reasons', () => {
         expect(pokesKey([gold])).toMatch(/^[0-9a-f]{8}$/);
         expect(pokesKey([{ ...gold, reason: 'why' }])).toBe(pokesKey([gold]));
@@ -185,6 +194,18 @@ describe('planning a poked run', () => {
         expect(plan.snapshotDir).toBe(`${root}-poke-${pokesKey([gold])}`);
         expect(plan.resumeDir).toBe(plan.snapshotDir);
         expect(plan.targets).toEqual([1300, 1330, 1420, 1983]);
+    });
+
+    /* the resume hint a stopped poked run printed named its own kept frame (review, 2026-12-08) */
+    it("resumes from the poked run's own kept state when it has one, even before the first poke", () => {
+        const own = path.join(tempDir(), 'movie-bizhawk-2.9.1');
+        const poked = `${own}-poke-${pokesKey([gold])}`;
+        fs.mkdirSync(path.join(poked, '001300'), { recursive: true });
+        fs.writeFileSync(path.join(poked, '001300', 'bizhawk.state'), 'kept');
+        const at = planPokedRun({ root: own, pokes: [gold], targets: [], resumeFrom: 1300 });
+        expect(at.resumeDir).toBe(poked);
+        const before = planPokedRun({ root: own, pokes: [gold], targets: [], resumeFrom: 1275 });
+        expect(before.resumeDir).toBe(own);
     });
 
     it("resumes from the game's own snapshot while no poke is behind it", () => {
@@ -220,6 +241,21 @@ describe('marking poked snapshots', () => {
             /is malformed/,
         ],
         [
+            'misaligned',
+            '{"pokes":[{"frame":1,"type":"u16","address":"0x801cab3b","value":0,"hold":false}]}',
+            /a u16 sits on a multiple of 2/,
+        ],
+        [
+            'a value too wide',
+            '{"pokes":[{"frame":1,"type":"u8","address":"0x801cab84","value":256,"hold":false}]}',
+            /256 doesn't fit a u8/,
+        ],
+        [
+            "past RDRAM's end",
+            '{"pokes":[{"frame":1,"type":"u32","address":"0x807ffffe","value":0,"hold":false}]}',
+            /isn't in RDRAM/,
+        ],
+        [
             'an address as a number',
             '{"pokes":[{"frame":1,"type":"u8","address":2149362564,"value":0,"hold":false}]}',
             /is malformed/,
@@ -228,6 +264,16 @@ describe('marking poked snapshots', () => {
         const root = tempDir();
         fs.writeFileSync(path.join(root, 'pokes.json'), text);
         expect(() => readPokes(root)).toThrow(message);
+    });
+
+    it('names the frames after the first poke as poked, by pokes.json or their own marker', () => {
+        const root = tempDir();
+        expect(pokedFrames(root, [1300, 1330])).toEqual([]);
+        fs.mkdirSync(path.join(root, '001200'));
+        markPoked(path.join(root, '001200'), 1200, [{ ...gold, frame: 1100 }]);
+        expect(pokedFrames(root, [1200, 1300])).toEqual([1200]);
+        writePokes(root, [gold, poison]);
+        expect(pokedFrames(root, [1200, 1300, 1330, 2000])).toEqual([1200, 1330, 2000]);
     });
 
     it('marks a snapshot after a poke, not the one at its frame (taken before the write)', () => {

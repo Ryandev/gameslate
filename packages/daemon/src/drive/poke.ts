@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { frameDir } from './inexact-snapshot.js';
 
 /*
  * `--poke`: writes a value into the console's RAM at a set frame of a BizHawk run, so the screen
@@ -24,7 +25,7 @@ const RDRAM_BYTES = 0x800000;
 /** Frames after a poke that get a snapshot, beside the one just before it (at its own frame). */
 export const POKE_AFTER_FRAMES = [30, 120] as const;
 
-const pokeSchema = z
+const pokeFields = z
     .object({
         frame: z.number().int().positive(),
         type: z.enum(POKE_TYPES),
@@ -42,15 +43,23 @@ const pokeSchema = z
     .strict();
 
 /** One write into RDRAM at a frame of the run. */
-export type Poke = z.infer<typeof pokeSchema>;
+export type Poke = z.infer<typeof pokeFields>;
+
+/* the rules parsePoke applies, so a filed poke reads back only if it could have been given */
+const fitsItsWidth = (p: Pick<Poke, 'type' | 'address' | 'value'>, ctx: z.RefinementCtx) => {
+    const problem = pokeProblem(p);
+    if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem });
+};
 
 /* as filed: the address as hex, the way the pack and the flag write it */
-const filedPokeSchema = pokeSchema.extend({
-    address: z
-        .string()
-        .regex(/^0x80[0-7][0-9a-f]{5}$/)
-        .transform(a => Number.parseInt(a, 16)),
-});
+const filedPokeSchema = pokeFields
+    .extend({
+        address: z
+            .string()
+            .regex(/^0x80[0-7][0-9a-f]{5}$/)
+            .transform(a => Number.parseInt(a, 16)),
+    })
+    .superRefine(fitsItsWidth);
 const pokesFileSchema = z.object({ pokes: z.array(filedPokeSchema).min(1) }).strict();
 
 const hexAddress = (a: number) => `0x${a.toString(16).padStart(8, '0')}`;
@@ -73,17 +82,25 @@ export function pokeBits(p: Pick<Poke, 'type' | 'value'>): number {
 }
 
 /* a value the width can hold: 0..2^n-1, or a negative one down to -2^(n-1) */
-function checkFits(spec: string, type: PokeType, value: number): void {
+function fits(type: PokeType, value: number): boolean {
     if (type === 'f32') {
         const b = Buffer.alloc(4);
         b.writeFloatBE(value);
-        if (!Number.isFinite(b.readFloatBE(0)))
-            throw new Error(`--poke ${spec}: ${value} doesn't fit an f32`);
-        return;
+        return Number.isFinite(b.readFloatBE(0));
     }
     const bits = BYTES[type] * 8;
-    if (!Number.isInteger(value) || value < -(2 ** (bits - 1)) || value >= 2 ** bits)
-        throw new Error(`--poke ${spec}: ${value} doesn't fit a ${type}`);
+    return Number.isInteger(value) && value >= -(2 ** (bits - 1)) && value < 2 ** bits;
+}
+
+/** What is wrong with a poke's place or value: outside RDRAM, off its width, too wide; or nothing. */
+export function pokeProblem(p: Pick<Poke, 'type' | 'address' | 'value'>): string | undefined {
+    const bytes = BYTES[p.type];
+    if (p.address < KSEG0 || p.address + bytes > KSEG0 + RDRAM_BYTES)
+        return `0x${p.address.toString(16)} isn't in RDRAM (0x80000000-0x807fffff)`;
+    if (p.address % bytes !== 0) return `a ${p.type} sits on a multiple of ${bytes}`;
+    if (!fits(p.type, p.value))
+        return `${p.value} doesn't fit a${p.type === 'f32' ? 'n' : ''} ${p.type}`;
+    return undefined;
 }
 
 /** `1500:u16@0x801cab3a=1234[:hold]`: one poke, checked against RDRAM and its width. */
@@ -97,15 +114,11 @@ export function parsePoke(spec: string, reason?: string): Poke {
     if (!isPokeType(type))
         throw new Error(`--poke ${spec}: ${type} isn't one of ${POKE_TYPES.join(', ')}`);
     const at = Number.parseInt(address, 16);
-    const bytes = BYTES[type];
-    if (at < KSEG0 || at + bytes > KSEG0 + RDRAM_BYTES)
-        throw new Error(`--poke ${spec}: 0x${address} isn't in RDRAM (0x80000000-0x807fffff)`);
-    if (at % bytes !== 0)
-        throw new Error(`--poke ${spec}: a ${type} sits on a multiple of ${bytes}`);
     const n = Number(value);
     if (/0x/i.test(value) && type === 'f32')
         throw new Error(`--poke ${spec}: an f32 is given as a number, not hex`);
-    checkFits(spec, type, n);
+    const problem = pokeProblem({ type, address: at, value: n });
+    if (problem) throw new Error(`--poke ${spec}: ${problem}`);
     return {
         frame: Number(frame),
         type,
@@ -193,15 +206,14 @@ export function pokeSnapshotFrames(pokes: readonly Poke[]): number[] {
     return [...new Set(pokes.flatMap(p => [p.frame, ...POKE_AFTER_FRAMES.map(d => p.frame + d)]))];
 }
 
-/** The pokes' own folder name suffix, so a poked run never files into the game's own snapshots. */
+/**
+ * The pokes' own folder name suffix, so a poked run never files into the game's own snapshots.
+ * The same writes make the same key, whatever their order or how a value was spelled (-1 or 0xff).
+ */
 export function pokesKey(pokes: readonly Poke[]): string {
-    const what = pokes.map(({ frame, type, address, value, hold }) => [
-        frame,
-        type,
-        address,
-        value,
-        hold,
-    ]);
+    const what = [...pokes]
+        .sort((a, b) => a.frame - b.frame || a.address - b.address || a.type.localeCompare(b.type))
+        .map(p => [p.frame, p.type, p.address, pokeBits(p), p.hold]);
     return crypto.createHash('sha1').update(JSON.stringify(what)).digest('hex').slice(0, 8);
 }
 
@@ -258,13 +270,25 @@ export function markPokedSnapshots(
     for (const [frame, dir] of snapshots) markPoked(dir, frame, pokes);
 }
 
-/** Whether the snapshot in `dir` was taken after a poke. */
+/** Whether the snapshot in `dir` carries the marker of one taken after a poke. */
 export function isPoked(dir: string): boolean {
     const file = path.join(dir, POKED_FILE);
     if (!fs.existsSync(file)) return false;
     const parsed = pokesFileSchema.safeParse(readJson(file));
     if (!parsed.success) throw new Error(`${file} is malformed: ${parsed.error.message}`);
     return true;
+}
+
+/**
+ * The frames among `frames` (snapshot folders of `snapshotDir`) taken after a poke: by the run's
+ * pokes.json, which is filed before the run starts, so a frame filed by a run that failed before
+ * marking it still counts; and by each frame's own poked.json.
+ */
+export function pokedFrames(snapshotDir: string, frames: readonly number[]): number[] {
+    const first = readPokes(snapshotDir)?.reduce((m, p) => Math.min(m, p.frame), Infinity);
+    return frames.filter(
+        f => (first !== undefined && f > first) || isPoked(frameDir(snapshotDir, f)),
+    );
 }
 
 /* BizHawk has write_u8 but no write_u8_be: a byte has no byte order */
@@ -312,9 +336,10 @@ export interface PokedRun {
 }
 
 /**
- * A poked run files apart from the game's own snapshots (`<root>-poke-<key>`), adds each poke's
- * before and after frames to its targets (those a resumed run can still reach), and resumes from
- * the game's own snapshots when the frame it resumes at is before every poke.
+ * A poked run files apart from the game's own snapshots (`<root>-poke-<key>`) and adds each poke's
+ * before and after frames to its targets (those a resumed run can still reach). It resumes from
+ * its own folder's state when that has one (a stopped poked run kept it), else, at or before the
+ * first poke, from the game's own.
  */
 export function planPokedRun(run: {
     root: string;
@@ -332,7 +357,12 @@ export function planPokedRun(run: {
     );
     return {
         snapshotDir,
-        resumeDir: resumeFrom !== undefined && resumeFrom <= first ? root : snapshotDir,
+        resumeDir:
+            resumeFrom !== undefined &&
+            resumeFrom <= first &&
+            !fs.existsSync(path.join(frameDir(snapshotDir, resumeFrom), 'bizhawk.state'))
+                ? root
+                : snapshotDir,
         targets: [...new Set([...run.targets, ...reachable])].sort((a, b) => a - b),
     };
 }

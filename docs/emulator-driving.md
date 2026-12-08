@@ -585,10 +585,14 @@ before the write: the game's own state), and 30 and 120 frames on.
 **A poked run never files with the game's own snapshots.** It goes to
 `<movie>-bizhawk-<version>-poke-<key>/` (the key hashes what the pokes write), with `pokes.json`
 beside the snapshots, filed before BizHawk starts, and `poked.json` in each snapshot taken after a
-poke (a stopped or `--collect`ed run is marked the same way). `--resume <frame>` at or before the
-first poke loads the game's own snapshot of that frame; a later one, the poked run's. `drive find`
-and `drive codes` refuse a snapshot with `poked.json` unless `--poked allow`: a poked value read as
-the game's own would confirm an address with the value we wrote. A plugin test that reads a
+poke (a stopped or `--collect`ed run is marked the same way). `--resume <frame>` loads the poked
+run's own kept state of that frame when it has one, else, at or before the first poke, the game's
+own snapshot. `drive find` and `drive codes` refuse every snapshot after the first poke that
+`pokes.json` names, and any with `poked.json`, unless `--poked allow`: a poked value read as the
+game's own would confirm an address with the value we wrote. They go by `pokes.json`, not only the
+per-frame marker, because a run that fails while filing can leave a poked frame unmarked. The folder's
+key hashes the writes in order of frame and address, with each value as the bits written (`-1` and
+`0xff` on a `u8` are one folder), and a `pokes.json` read back passes the same checks as `--poke`. A plugin test that reads a
 snapshot folder (`CVLOD_SNAPSHOTS` and the like) never points at a poked folder.
 
 **Pokes are planned before the run and followed blind**, as boot recipes are

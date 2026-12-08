@@ -46,7 +46,7 @@ describe('drive find on a snapshot folder', () => {
             '{"pokes":[{"frame":50,"type":"u32","address":"0x80000008","value":2,"hold":false}]}',
         );
         try {
-            expect(() => loadSeries(dir)).toThrow(/snapshots taken after a poke \(000100;/);
+            expect(() => loadSeries(dir)).toThrow(/snapshots taken after a poke \(frames 100;/);
             expect(() => runFind(dir, new Map([['values', '1,2,3']]))).toThrow(/--poked allow/);
             expect(loadSeries(dir, true).map(s => s.frame)).toEqual([40, 100, 700]);
         } finally {
@@ -55,6 +55,21 @@ describe('drive find on a snapshot folder', () => {
         expect(allowsPoked(new Map([['poked', 'allow']]))).toBe(true);
         expect(allowsPoked(new Map())).toBe(false);
         expect(() => allowsPoked(new Map([['poked', 'yes']]))).toThrow(/takes "allow"/);
+    });
+
+    /* a run that failed while filing leaves post-poke frames without poked.json (review, 2026-12-08) */
+    it("refuses a frame after the run's first poke even when it carries no poked.json", () => {
+        const pokes = path.join(dir, 'pokes.json');
+        fs.writeFileSync(
+            pokes,
+            '{"pokes":[{"frame":100,"type":"u32","address":"0x80000008","value":2,"hold":false}]}',
+        );
+        try {
+            expect(() => loadSeries(dir)).toThrow(/after a poke \(frames 700;/);
+            expect(loadSeries(dir, true)).toHaveLength(3);
+        } finally {
+            fs.rmSync(pokes);
+        }
     });
 
     it('prints the ranked candidates and exits 0, or 1 when nothing matches', () => {

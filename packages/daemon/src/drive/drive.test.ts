@@ -14,6 +14,9 @@ import {
     tasInBizhawk,
 } from './drive.js';
 import { type BizhawkHost, nodeRunFiles } from './bizhawk-run.js';
+import { idleMovie } from './attract.js';
+import { readBk2 } from './bk2.js';
+import { pokesKey, readPokes } from './poke.js';
 
 describe('gameslate drive', () => {
     it.each([
@@ -84,6 +87,95 @@ describe('gameslate drive', () => {
                 ),
             ).rejects.toThrow(/^no BizHawk run 1796603917403 to collect/);
         } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+
+    it('files a poked run apart, with pokes.json, and snapshots before and after each poke', async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-poke-'));
+        const home = process.env.HOME;
+        process.env.HOME = root;
+        let script = '';
+        const host: BizhawkHost = {
+            gameslateDir: () => path.join(root, 'GameSlate'),
+            windowsPath: p => `W:${p}`,
+            release: tag => ({
+                tag_name: tag,
+                assets: [
+                    {
+                        name: 'BizHawk-win-x64.zip',
+                        browser_download_url: 'https://example.com/b.zip',
+                    },
+                ],
+            }),
+            install: (_, dir) => {
+                fs.mkdirSync(dir, { recursive: true });
+                fs.writeFileSync(path.join(dir, 'EmuHawk.exe'), 'MZ');
+            },
+            start: (_, args) => {
+                const lua =
+                    args.find(a => a.startsWith('--lua=W:'))?.slice('--lua=W:'.length) ?? '';
+                script = fs.readFileSync(lua, 'utf8');
+                fs.writeFileSync(
+                    path.join(path.dirname(lua), 'log.txt'),
+                    'system N64 movie PLAY\n',
+                );
+                fs.writeFileSync(path.join(path.dirname(lua), 'done.txt'), 'done');
+                return 4242;
+            },
+            alive: () => false,
+            kill: () => undefined,
+            running: () => [],
+            sleep: () => Promise.resolve(),
+            now: () => 0,
+            files: nodeRunFiles,
+        };
+        const rom = Buffer.alloc(0x1000);
+        rom.writeUInt32BE(0x80371240, 0);
+        const movieFile = idleMovie({
+            frames: 2000,
+            rom,
+            romSha1: 'ab'.repeat(20),
+            bizhawkVersion: '2.9.1',
+        });
+        const romPath = path.join(root, 'rom.z64');
+        fs.writeFileSync(romPath, rom);
+        const moviePath = path.join(root, 'm.bk2');
+        fs.writeFileSync(moviePath, movieFile);
+        const poke = '1300:u32@0x801cab40=1234';
+        try {
+            const run = {
+                moviePath,
+                movieFile,
+                header: readBk2(movieFile).header,
+                rom: romPath,
+                romSha1: 'ab'.repeat(20),
+                targets: [1500],
+                flags: new Map([
+                    ['emulator', 'bizhawk'],
+                    ['poke', poke],
+                ]),
+                log: () => undefined,
+            };
+            expect(await tasInBizhawk(run, host)).toBe(0);
+            const runs = path.join(root, 'GameSlate', 'runs');
+            const record: unknown = JSON.parse(
+                fs.readFileSync(path.join(runs, fs.readdirSync(runs)[0] ?? '', 'run.json'), 'utf8'),
+            );
+            const key = pokesKey([
+                { frame: 1300, type: 'u32', address: 0x801cab40, value: 1234, hold: false },
+            ]);
+            expect(record).toMatchObject({
+                snapshotDir: expect.stringMatching(new RegExp(`-bizhawk-2\\.9\\.1-poke-${key}$`)),
+            });
+            const snapshotDir = (record as { snapshotDir: string }).snapshotDir;
+            expect(snapshotDir.startsWith(root)).toBe(true);
+            expect(readPokes(snapshotDir)).toHaveLength(1);
+            expect(script).toContain(
+                'local targets = { [1300] = true, [1330] = true, [1420] = true, [1500] = true }',
+            );
+        } finally {
+            process.env.HOME = home;
             fs.rmSync(root, { recursive: true, force: true });
         }
     });
