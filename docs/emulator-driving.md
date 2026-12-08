@@ -664,8 +664,11 @@ from every Start-pressed run's, which match each other), so presses reach the ga
 byte. Start, though, opened no pause menu at 1803 to 1827 (four
 presses), 1850, 1900, 2000 or 2407 (held 6, 10 and 60 frames): on this stretch the game ignored
 it. A and B, Z and Start presses at the same frames reach it too (A at 1850 left RDRAM at 1880
-670 bytes apart from Start's run), so the presses arrive and the game ignores Start there. Read
-why in the game before relying on a menu press there. `drive tas` prints each press it wrote
+670 bytes apart from Start's run), so the presses arrive and the game ignores Start there. Resumed
+at 9000 (Forest of Silence), `9020:Start:6` faded the screen by 9050 and showed the pause menu
+(Cornell, Item, Option, Quit, Back) at 9140, its cursor moved by the movie's own input, which
+plays on under the menu. So pick a menu press's frame on the unpressed series as a poke's: in
+plain play, away from the stretches where the game ignores Start. `drive tas` prints each press it wrote
 (`press Start at frame 1850, held 6`) to line up with the snapshots afterwards.
 
 ## Finding an address from snapshots
