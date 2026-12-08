@@ -329,12 +329,12 @@ async function checkZeldaInventory(page, game) {
     const slots = await page.locator('.mm-mask-slot').count();
     if (game === '2ship2harkinian')
         expect(game, slots === 28, `expected 24 mask + 4 remains slots, got ${slots}`);
-    else
-        expect(
-            game,
-            (await page.locator('.mm-mask-grid .mm-mask-slot').count()) === 9,
-            'expected 9 quest status slots',
-        );
+    else {
+        /* by their own grids: the pack may draw others (Items, Equipment) beside them */
+        const grid = t => page.locator(`div:has(> .sec-kicker:has-text('${t}')) .mm-mask-slot`);
+        const got = `${await grid('Spiritual Stones').count()}+${await grid('Sage Medallions').count()}`;
+        expect(game, got === '3+6', `expected 3 stone + 6 medallion slots, got ${got}`);
+    }
     // OoT collectible checklists only exist once notes/check-notes.json is built (not in the demo)
     if (
         game === 'ship-of-harkinian' &&
