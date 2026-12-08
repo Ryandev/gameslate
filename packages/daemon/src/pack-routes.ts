@@ -4,6 +4,8 @@ import type { PackCatalog } from './pack-views.js';
 import type { Route } from './routes.js';
 import { ifNoneMatchHas } from './static-files.js';
 
+const JSON_HEADERS = { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' };
+
 /** GET /api/packs/<gameId>: the pack data the web app renders a game from. */
 export function packRoutes(packs: PackCatalog): Route[] {
     return [
@@ -11,9 +13,25 @@ export function packRoutes(packs: PackCatalog): Route[] {
             method: 'GET',
             path: '/api/packs/',
             prefix: true,
-            handle: (req, res, rest) => servePack(packs, req, res, decodeURIComponent(rest)),
+            handle: (req, res, rest) => {
+                const gameId = decodedOrNull(rest);
+                if (gameId === null) {
+                    res.writeHead(400, JSON_HEADERS);
+                    res.end(JSON.stringify({ error: 'malformed percent-encoding in the game id' }));
+                } else servePack(packs, req, res, gameId);
+            },
         },
     ];
+}
+
+/* A URL from any screen on the LAN: a malformed escape (`%E0`) is the sender's mistake, and must
+ * not throw out of the request handler (that would end the daemon). */
+function decodedOrNull(segment: string): string | null {
+    try {
+        return decodeURIComponent(segment);
+    } catch {
+        return null;
+    }
 }
 
 /** A game's pack data; 404 for a game no loaded plugin covers. A rebuild changes the labels in
@@ -24,7 +42,7 @@ function servePack(
     res: http.ServerResponse,
     gameId: string,
 ): void {
-    const json = { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' };
+    const json = JSON_HEADERS;
     const data = packs.findData(gameId);
     if (!data) {
         res.writeHead(404, json);

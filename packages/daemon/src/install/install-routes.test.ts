@@ -58,7 +58,8 @@ async function start() {
         });
         return { status: resp.status, body: (await resp.json()) as Record<string, unknown> };
     };
-    return { post, auth, net, clock };
+    const get = async (p: string) => (await fetch(`http://127.0.0.1:${port}${p}`)).status;
+    return { post, get, auth, net, clock };
 }
 
 describe('InstallRoutes', () => {
@@ -77,6 +78,14 @@ describe('InstallRoutes', () => {
         );
         expect(fs.existsSync(path.join(root, 'plugins/demo/manifest.json'))).toBe(true);
     });
+
+    it.each([['/api/plugins/preview'], ['/api/plugins/install'], ['/api/plugins/check']])(
+        'takes only POST at %s',
+        async p => {
+            const { get } = await start();
+            expect(await get(p)).toBe(404);
+        },
+    );
 
     it('needs authorisation, a JSON body of the right shape, and reports refusals', async () => {
         const { post, auth } = await start();

@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccessPolicy } from './access.js';
-import { handleHttp, type HttpContext } from './http-routes.js';
+import { handleHttp, handleUpgrade, type HttpContext } from './http-routes.js';
 import { NOT_PAIRED } from './install/install-routes.js';
 import { LlmProxy } from './llm-proxy.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
@@ -220,6 +221,21 @@ describe('/local-assets', () => {
     });
 });
 
+describe('/local-assets without a folder for them', () => {
+    it("leaves the path to the web app's 404", async () => {
+        const localAssetsDir = ctx.localAssetsDir;
+        ctx = { ...ctx, localAssetsDir: undefined };
+        try {
+            const res = await request('/local-assets/g/icons/a.svg');
+            expect(res.status).toBe(404);
+            expect(res.body).toBe('Not Found');
+            expect(res.headers['cache-control']).toBeUndefined();
+        } finally {
+            ctx = { ...ctx, localAssetsDir };
+        }
+    });
+});
+
 describe('/registry', () => {
     it("serves a game's file from its plugin, revalidated every time", async () => {
         const res = await request('/registry/games/g/manifest.json?r=1');
@@ -311,6 +327,62 @@ describe('/api/packs', () => {
         const post = await request('/api/packs/g', { method: 'POST' });
         expect(post.status).toBe(404);
         expect(post.body).toBe('Not Found');
+    });
+});
+
+/* Called directly, not through a server: a throw out of the handler fails the test here, where on
+ * the daemon it would be an uncaught exception that takes the process down. */
+function answerDirectly(target: string): { status: number; type: unknown; body: string } {
+    const req = new http.IncomingMessage(new net.Socket());
+    req.method = 'GET';
+    req.url = target;
+    req.headers = { host: '127.0.0.1:4310' };
+    const res = new http.ServerResponse(req);
+    let body = '';
+    res.end = ((chunk?: unknown) => {
+        body = typeof chunk === 'string' ? chunk : '';
+        return res;
+    }) as typeof res.end;
+    handleHttp(ctx, req, res);
+    return { status: res.statusCode, type: res.getHeader('content-type'), body };
+}
+
+describe('a malformed percent-escape in the path', () => {
+    it('answers /api/packs/* with a JSON 400 instead of throwing', () => {
+        const res = answerDirectly('/api/packs/%E0');
+        expect(res.status).toBe(400);
+        expect(res.type).toBe('application/json');
+        expect(JSON.parse(res.body)).toEqual({
+            error: 'malformed percent-encoding in the game id',
+        });
+    });
+
+    it.each([['/%E0'], ['/local-assets/%E0'], ['/registry/games/g/%E0']])(
+        'answers %s with a 404 instead of throwing',
+        target => {
+            expect(answerDirectly(target).status).toBe(404);
+        },
+    );
+
+    it('closes a WebSocket upgrade to an unparseable URL instead of throwing', () => {
+        const req = new http.IncomingMessage(new net.Socket());
+        req.url = '//[';
+        req.headers = { host: '127.0.0.1:4310' };
+        const socket = new net.Socket();
+        let destroyed = false;
+        socket.destroy = () => {
+            destroyed = true;
+            return socket;
+        };
+        const connected: unknown[] = [];
+        handleUpgrade(
+            ctx.policy,
+            {} as Parameters<typeof handleUpgrade>[1],
+            { req, socket, head: Buffer.alloc(0) },
+            ws => connected.push(ws),
+        );
+        expect(destroyed).toBe(true);
+        expect(connected).toEqual([]);
     });
 });
 

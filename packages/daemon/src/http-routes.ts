@@ -25,6 +25,16 @@ export interface HttpContext {
     seq: number;
 }
 
+/** The request's path as the URL parser normalizes it, or null when it can't parse (`//[`, a
+ * Host header with a space): sent by the client, so a refusal, never a throw. */
+function pathnameOf(req: http.IncomingMessage): string | null {
+    try {
+        return new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname;
+    } catch {
+        return null;
+    }
+}
+
 /** The WebSocket upgrade: only `/ws`, only to this machine's names, only from its own pages. */
 export function handleUpgrade(
     policy: AccessPolicy,
@@ -33,8 +43,7 @@ export function handleUpgrade(
     onConnection: (ws: WebSocket) => void,
 ): void {
     const { req, socket, head } = upgrade;
-    const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
-    if (url.pathname !== '/ws') {
+    if (pathnameOf(req) !== '/ws') {
         socket.destroy();
         return;
     }
