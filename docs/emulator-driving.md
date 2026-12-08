@@ -96,8 +96,14 @@ How it works, and the traps found on the way:
   really the attract-mode demo). mupen64plus-next runs with `alt-map` ("Independent C-button
   Controls"), so each C button is a RetroPad button of its own (R, L, A, X; N64 R and L move to
   R2 and Select) and a frame can hold C Left with C Right, as Pokémon Stadium's 5014S does on 5
-  frames; parallel-n64 keeps them on the right stick, where opposite C buttons go as neither and
-  are counted ("N frames held opposite C buttons, sent as neither"). The stick goes as
+  frames; parallel-n64 keeps them on the right stick, one way per axis, so a movie holding
+  opposite C buttons is refused there before launch, naming the frames, unless `--opposite-c
+  allow` sends them as neither (input the movie never recorded: prove sync past them). Checked
+  on 2026-12-08: 5014S replayed with alt-map to frame 76000, past its opposite C frames, and
+  its 123 snapshots from 900 to 74000 against the default map's: 38 identical byte for byte,
+  the rest 26 to 1286 bytes apart, all in what read as 16-bit pixel buffers (0x8025D000-0x80262FFF,
+  0x8032B000-0x8033FFFF, 0x8039B000-0x803A8FFF, 0x803C1000-0x803F3FFF), and back to identical
+  from 27500 to 39000 and 42000 to 55000, so no desync. The stick goes as
   `round(v × 32768 / 120)`, exact for |v| ≤ 119 with core options `astick-deadzone = 0` and
   `astick-sensitivity = 150` (its maximum); further out is clamped and counted. That matters:
   Yoshi's Story saturates its steering at 67 (`pad_correct_stick`) but sums each frame's raw

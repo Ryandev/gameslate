@@ -44,7 +44,7 @@ const DEFAULT_MAP = {
     'C Down': null,
     'C Left': null,
     'C Right': null,
-} as const;
+} as const satisfies Readonly<Record<N64Button, number | null>>;
 
 /* mupen64plus-next with alt-map = True */
 const INDEPENDENT_C_MAP = {
@@ -55,7 +55,7 @@ const INDEPENDENT_C_MAP = {
     'C Down': RETROPAD_SHOULDERS.A,
     'C Left': RETROPAD_SHOULDERS.L,
     'C Right': RETROPAD_SHOULDERS.R,
-} as const;
+} as const satisfies Readonly<Record<N64Button, number | null>>;
 
 export interface N64Core {
     name: string;

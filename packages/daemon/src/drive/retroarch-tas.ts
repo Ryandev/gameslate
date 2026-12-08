@@ -2,7 +2,14 @@ import { readBk2 } from './bk2.js';
 import { moviePak, type MoviePak } from './bk2-settings.js';
 import { type N64Core, n64CoreOf, parseCoreOptions } from './n64-cores.js';
 import { portOf } from './retroarch-command.js';
-import { type TasRunOptions, coreOptionsFor, runTasTo, sha1, snapshotRoot } from './tas-run.js';
+import {
+    type TasRunOptions,
+    allowsOppositeC,
+    coreOptionsFor,
+    runTasTo,
+    sha1,
+    snapshotRoot,
+} from './tas-run.js';
 
 /* `drive tas --retroarch` and `drive attract --retroarch`: a movie replayed in RetroArch (tas-run.ts) */
 
@@ -80,6 +87,7 @@ export function retroArchPlan(run: {
             snapshotDir: snapshotRoot(run.romSha1, sha1(run.movieFile), run.core, coreOptions),
             port: portOf(run.flags),
             log: run.log,
+            allowOppositeC: allowsOppositeC(run.flags),
         },
         targets: [...run.targets].sort((a, b) => a - b),
     };

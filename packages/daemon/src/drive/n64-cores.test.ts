@@ -38,4 +38,14 @@ describe('N64 cores for drive tas', () => {
             /alt-map = "False" would break/,
         );
     });
+
+    /* the replay sends parallel-n64's C buttons on the right stick, its default map */
+    it("keeps parallel-n64's C buttons on the right stick", () => {
+        const parallel = N64_CORES.parallel_n64;
+        if (!parallel) throw new Error('parallel_n64 missing');
+        expect(parallel.options['parallel-n64-alt-map']).toBe('disabled');
+        expect(() => coreOptionsFor(parallel, { 'parallel-n64-alt-map': 'enabled' })).toThrow(
+            /alt-map = "enabled" would break/,
+        );
+    });
 });

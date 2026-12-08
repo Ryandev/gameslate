@@ -120,6 +120,14 @@ describe('planning a RetroArch replay from the command line', () => {
         ).toThrow(/the movie's pak is none/);
     });
 
+    it('passes --opposite-c allow to the replay, and refuses it by default', () => {
+        const { movieFile } = attract([]);
+        expect(plan(movieFile, [800], RA).opts.allowOppositeC).toBe(false);
+        expect(plan(movieFile, [800], [...RA, ['opposite-c', 'allow']]).opts.allowOppositeC).toBe(
+            true,
+        );
+    });
+
     it("plays the targets in order without reordering the caller's list", () => {
         const { movieFile } = attract([]);
         const asked = [1600, 800, 2400];

@@ -4,7 +4,7 @@ import { N64_CORES, type N64Core } from './n64-cores.js';
 import { encodeReplay, type InputEvent, padEvents } from './retroarch-replay.js';
 import { idleMovie } from './attract.js';
 import { readBk2 } from './bk2.js';
-import { planTasRun, replayOf } from './tas-run.js';
+import { allowsOppositeC, checkOppositeC, planTasRun, replayOf } from './tas-run.js';
 
 function core(id: string): N64Core {
     const found = N64_CORES[id];
@@ -129,9 +129,31 @@ describe('RetroArch replays for the N64 cores', () => {
         expect(oppositeC).toBe(false);
         expect(events.filter(e => e.device === 5)).toEqual([]);
         expect(events.find(e => e.id === 256)?.value).toBe(ids.reduce((m, id) => m | (1 << id), 0));
-        expect(events.filter(e => e.id !== 256).map(e => e.id)).toEqual(
-            expect.arrayContaining(ids),
-        );
+        expect(
+            events
+                .filter(e => e.id !== 256)
+                .map(e => e.id)
+                .sort((a, b) => a - b),
+        ).toEqual(ids);
+    });
+
+    /* parallel-n64's default map (alt-map disabled) */
+    it.each<[N64Button, number, number]>([
+        ['A', 0 /* B */, 0b1],
+        ['B', 1 /* Y */, 0b10],
+        ['Start', 3, 0b1000],
+        ['DPad U', 4, 0b1_0000],
+        ['DPad D', 5, 0b10_0000],
+        ['DPad L', 6, 0b100_0000],
+        ['DPad R', 7, 0b1000_0000],
+        ['L', 10, 0b100_0000_0000],
+        ['R', 11, 0b1000_0000_0000],
+        ['Z', 12 /* L2 */, 0b1_0000_0000_0000],
+    ])('sends %s through parallel-n64 as RetroPad %i', (button, id, mask) => {
+        expect(padEvents(pad(0, 0, button), parallel).events).toEqual([
+            { port: 0, device: 1, index: 0, id: 256, value: mask },
+            { port: 0, device: 1, index: 0, id, value: 1 },
+        ]);
     });
 
     /* parallel-n64 keeps the default map: C buttons on the right stick, one way per axis */
@@ -242,7 +264,7 @@ describe('RetroArch replays for the N64 cores', () => {
 
         it('plays every frame through mupen64plus-next, both buttons held', () => {
             const { replay, oppositeC } = replayOf(movie, play, mupen, null);
-            expect(oppositeC).toBe(0);
+            expect(oppositeC).toEqual([]);
             const masks = playBack(replay).map(
                 events => events.find(e => e.device === 1 && e.id === 256)?.value ?? 0,
             );
@@ -256,12 +278,70 @@ describe('RetroArch replays for the N64 cores', () => {
             ]);
         });
 
+        /* sending neither is input the movie never recorded: refused unless --opposite-c allow */
+        it.each<[string, N64Core, boolean, string | RegExp | null]>([
+            ['through mupen64plus-next', mupen, false, null],
+            [
+                'through parallel-n64, not allowed',
+                parallel,
+                false,
+                /^3 frames \(first at 2, 3, 4\) hold opposite C buttons, which parallel-n64 sends .*mupen64plus_next replays them exactly; --opposite-c allow/,
+            ],
+            [
+                'through parallel-n64, allowed',
+                parallel,
+                true,
+                '3 frames (first at 2, 3, 4) held opposite C buttons, sent as neither',
+            ],
+        ])('checks the movie %s', (_, c, allow, outcome) => {
+            const found = replayOf(movie, play, c, null).oppositeC;
+            if (outcome instanceof RegExp)
+                expect(() => checkOppositeC(found, c, allow)).toThrow(outcome);
+            else expect(checkOppositeC(found, c, allow)).toBe(outcome);
+        });
+
+        it('passes a movie without opposite C buttons, allowed or not', () => {
+            expect(checkOppositeC([], parallel, false)).toBeNull();
+            expect(checkOppositeC([], parallel, true)).toBeNull();
+        });
+
+        it('names the first five frames, from where a resumed play starts', () => {
+            const long: MovieFrame[] = [
+                { reset: false, pad: pad(0, 0) },
+                ...new Array<MovieFrame>(8).fill({
+                    reset: false,
+                    pad: pad(0, 0, 'C Up', 'C Down'),
+                }),
+            ];
+            const { oppositeC } = replayOf(long, planTasRun(long, 0, 9), parallel, null);
+            expect(oppositeC).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+            expect(checkOppositeC(oppositeC, parallel, true)).toBe(
+                '8 frames (first at 1, 2, 3, 4, 5) held opposite C buttons, sent as neither',
+            );
+            expect(
+                replayOf(long, { from: 4, to: 9, resume: true }, parallel, null).oppositeC,
+            ).toEqual([5, 6, 7, 8]);
+        });
+
+        it.each<[string | undefined, boolean | RegExp]>([
+            [undefined, false],
+            ['allow', true],
+            ['yes', /--opposite-c takes "allow", not "yes"/],
+        ])('reads --opposite-c %s', (value, outcome) => {
+            const flags = new Map(value === undefined ? [] : [['opposite-c', value]]);
+            if (outcome instanceof RegExp) expect(() => allowsOppositeC(flags)).toThrow(outcome);
+            else expect(allowsOppositeC(flags)).toBe(outcome);
+        });
+
         it('counts the frames parallel-n64 sends as neither', () => {
             const { replay, oppositeC } = replayOf(movie, play, parallel, null);
-            expect(oppositeC).toBe(3);
+            expect(oppositeC).toEqual([2, 3, 4]);
             const played = playBack(replay);
             expect(played[2]).toEqual([]);
-            expect(played[3]).toEqual(padEvents(pad(0, 0, 'A'), parallel).events);
+            expect(played[3]).toEqual([
+                { port: 0, device: 1, index: 0, id: 256, value: 1 },
+                { port: 0, device: 1, index: 0, id: 0, value: 1 },
+            ]);
             expect(played[4]).toEqual([]);
         });
     });

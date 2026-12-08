@@ -40,6 +40,7 @@ const USAGE = [
     "         a key pad:<BUTTON> (pad:START, pad:B) goes to RetroArch's network RetroPad instead",
     '       gameslate drive tas <movie.bk2> <rom> <frame>[,<frame>…] --retroarch <exe> --core <.so>',
     '         [--options <core-options.cfg>] [--port <n>]   cores: parallel_n64, mupen64plus_next',
+    '         [--opposite-c allow]  parallel_n64 only: send opposite C buttons held together as neither (refused otherwise)',
     '       gameslate drive tas <movie.bk2> <rom> <frame>[,<frame>…] --emulator bizhawk',
     "         the movie's own emulator (Windows BizHawk from WSL, fetched into %LOCALAPPDATA%\\GameSlate)",
     '         [--watch 0x80xxxxxx:<1|2|4>,…]  also snapshot whenever one changes, and at the end ("-" for no frames)',

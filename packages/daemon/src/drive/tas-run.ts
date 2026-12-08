@@ -85,6 +85,8 @@ export interface TasRunOptions {
     snapshotDir: string;
     port: number;
     log: (line: string) => void;
+    /** `--opposite-c allow`: send opposite C buttons the core can't hold together as neither, rather than refuse */
+    allowOppositeC: boolean;
 }
 
 const WORK_DIR = path.join(os.homedir(), '.cache', 'gameslate', 'retroarch');
@@ -411,23 +413,54 @@ export async function runTasTo(opts: TasRunOptions, to: number): Promise<string>
 
 /**
  * A play's frames as RetroArch's replay for `core`: the bytes, their frames, how many had the
- * stick clamped, and how many held opposite C buttons the core couldn't send.
+ * stick clamped, and the movie frames holding opposite C buttons the core couldn't send.
  */
 export function replayOf(
     frames: readonly MovieFrame[],
     play: TasPlay,
     core: N64Core,
     startState: Buffer | null,
-): { replay: Buffer; length: number; clamped: number; oppositeC: number } {
+): { replay: Buffer; length: number; clamped: number; oppositeC: number[] } {
     let clamped = 0;
-    let oppositeC = 0;
-    const events = replayFrames(frames, play).map(f => {
+    const oppositeC: number[] = [];
+    const first = play.resume ? play.from + 1 : play.from;
+    const events = replayFrames(frames, play).map((f, i) => {
         const e = padEvents(f.pad, core);
         if (e.clamped) clamped++;
-        if (e.oppositeC) oppositeC++;
+        if (e.oppositeC) oppositeC.push(first + i);
         return e.events;
     });
     return { replay: encodeReplay(events, startState), length: events.length, clamped, oppositeC };
+}
+
+const FRAMES_NAMED = 5;
+
+/**
+ * Frames holding opposite C buttons `core` can't send: refused, since sending neither is input
+ * the movie never recorded, unless `allow`ed; then the note to log. Null when there are none.
+ */
+export function checkOppositeC(
+    frames: readonly number[],
+    core: N64Core,
+    allow: boolean,
+): string | null {
+    if (frames.length === 0) return null;
+    const named = `${frames.length} frames (first at ${frames.slice(0, FRAMES_NAMED).join(', ')})`;
+    if (!allow) {
+        throw new Error(
+            `${named} hold opposite C buttons, which ${core.name} sends through the right stick, one way per axis. ` +
+                'mupen64plus_next replays them exactly; --opposite-c allow sends them as neither',
+        );
+    }
+    return `${named} held opposite C buttons, sent as neither`;
+}
+
+/* `--opposite-c allow` lets a core that can't hold opposite C buttons send them as neither */
+export function allowsOppositeC(flags: ReadonlyMap<string, string>): boolean {
+    const value = flags.get('opposite-c');
+    if (value !== undefined && value !== 'allow')
+        throw new Error(`--opposite-c takes "allow", not "${value}"`);
+    return value === 'allow';
 }
 
 async function playTo(opts: TasRunOptions, from: number, to: number): Promise<string> {
@@ -442,7 +475,8 @@ async function playTo(opts: TasRunOptions, from: number, to: number): Promise<st
     );
     opts.log(`play ${play.from}..${play.to - 1}${play.resume ? '' : ' from power-on'}`);
     /* said before the run, so a run that dies or desyncs after such a frame still shows it */
-    if (oppositeC > 0) opts.log(`${oppositeC} frames held opposite C buttons, sent as neither`);
+    const note = checkOppositeC(oppositeC, core, opts.allowOppositeC);
+    if (note) opts.log(note);
     const run = RetroArchRun.launch(opts, replay, start?.save ?? null, start === null);
     try {
         await run.replayEnded(length);
