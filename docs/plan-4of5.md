@@ -144,7 +144,7 @@ below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0
 | Castlevania: Legacy of Darkness | 2 | gold, the knife and the Deck Key read since n64 0.113.0 (checked on a live PC run, 2026-12-07); enemy dots for eight types since 0.117.0; status (poison, vampirism) not read: no screen has shown it. Rating to be reconsidered |
 | Pokémon Puzzle League | 3 | since 0.122.0 every mode named from the round code (`gSelection`; the decomp's menu enum was wrong), difficulty per mode, both sides of a VS match; Endless and 2P VS checked on screen through RetroArch; Time Attack, 1P VS, Puzzle and the other 2P modes not yet seen in a round; Stadium save progress not read |
 | Mario Tennis | 3 | players (with heading) and the ball in play on a schematic court since 0.123.0, from a 901-snapshot attract run and the TAS match, checked against the screen; not seen live; doubles score not read; the ball sits at a fault's landing until the second serve |
-| Pokémon Stadium | 3 | since 0.125.0 species, level and HP checked on screen through RetroArch replays (Battle Now, four Stadium battles, the title demo; BizHawk froze in battles) and a Reference panel of the modes; to be 4: the map-panel call (battles on one arena, GB Tower's overworld unmapped) is Ryan's; Gym Leader Castle, Free Battle and VS Mewtwo not seen in a battle; progress (cups cleared) not read: the decomp doesn't name it |
+| Pokémon Stadium | 4 | — (no map panel, the maintainer's call 2026-12-08; species, level and HP checked on screen through RetroArch, a Reference panel of the modes; Gym Leader Castle, Free Battle and VS Mewtwo not yet seen in a battle; cups cleared not read) |
 
 ## The N64 cutoff (2026-12-04)
 
