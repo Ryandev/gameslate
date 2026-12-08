@@ -32,6 +32,10 @@ Before writing code, decide how it will be tested. If a function is hard to test
 - **Parsers** (WAD, BSP, O2R, registry formats): golden inputs → expected outputs.
 - **Bug fixes**: a regression test that fails without the fix. Prove it: break the code, watch the
   test fail, restore it.
+  Read the run's "Tests N failed" line before calling a proof done: in zsh an unquoted `$var`
+  holding several paths stays one word, so `yarn vitest run $files` ran "No test files found" and
+  looked like a pass (2026-12-08; the same split gave `check-and-commit` one bogus path). Pass
+  paths literally or through `xargs -a <file>`.
 
 ## Test if meaningful
 
