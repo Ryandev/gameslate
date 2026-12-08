@@ -125,6 +125,17 @@ had no network pad, so its presses went nowhere). Instead:
    rewrites: LoD's player model (+0x50) is refreshed each frame from +0x1C of the struct the word
    after `playerModel` (0x801CAC24) points to, and poking that source moves him, who carries on
    from there. Check the poked field reads back changed a few frames on before reading the screen.
+   Before spending runs on a sister decomp's lead, check which of your game's code files call
+   the routine: LoD's time-of-day routine is called only by Castle Wall's dragons, so night runs
+   couldn't wake its skeletons (2026-12-08). Find an overlay actor's code by matching its +0x10
+   routine offset to a function start in each file. A creature that won't wake where you poked
+   may wake elsewhere unpoked: LoD's skeleton was settled in Foggy Lake's hold, where its spawn
+   variable differs. A state value can mean a different phase per creature (2 is "rising" for
+   LoD's skeleton), an enemy's body can sit at a child joint rather than the model's root (check
+   it against the lock-on reticle), and one actor id can be a generic spawner (check the spread
+   of its spawn variables before treating it as one creature). A collision hit word the game
+   rewrites every frame can't be poked to fake a hit. `drive --resume` needs a frame that's in
+   the replay's snapshot folder; window runs file their own folders.
    A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier
    one's, and window snapshots can land on the TAS folder's frames: pick window frames the folder
    doesn't have, and move window snapshots to their own folder right after the run.
