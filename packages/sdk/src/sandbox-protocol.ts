@@ -15,7 +15,9 @@ export const WrapperMayOmitSchema = z
         flagSets: z.array(z.string()).readonly().optional(),
         /**
          * Flag sets known by a prefix of their id, not the whole id (MM's `chests:<scene>`): a
-         * state with no set starting with one lacks them, and takes all the direct read's.
+         * state with no set starting with one lacks them, and takes all the direct read's. So
+         * the decoder should send at least the current one (MM: the current scene's) whenever it
+         * can; a state without any (a menu) makes the daemon read the game directly each tick.
          */
         flagSetPrefixes: z.array(z.string().min(1)).readonly().optional(),
     })

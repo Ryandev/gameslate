@@ -81,11 +81,12 @@ function useCore() {
     const localNotesFile = pack?.catalogue.pinNotes?.file;
     const notesLoad = useCheckNotes(gameId, localNotesFile, registrySyncTick);
     const collectibleLoad = useCollectibleEntries(pack, registrySyncTick);
-    /* a checklist sheet belongs to one game's notes */
+    /* a checklist sheet belongs to the entries it was opened on: the collectible sets' files */
+    const sheetSources = pack?.catalogue.collectibles.map(c => c.localSource?.file).join('\n');
     const { setCollectSheet } = shell;
     useEffect(
         () => setCollectSheet(null),
-        [gameId, localNotesFile, registrySyncTick, setCollectSheet],
+        [gameId, sheetSources, registrySyncTick, setCollectSheet],
     );
     return {
         initialUrl,

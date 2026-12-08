@@ -1,22 +1,19 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import type { MapLandmark } from '@gameslate/sdk';
+import {
+    PinNotesFileSchema,
+    type MapLandmark,
+    type PinNote,
+    type PinNotesFile,
+} from '@gameslate/sdk';
 
 /*
  * Pin names and requirements from the file a pack declares as its `pinNotes` (generated on the
  * player's PC, never committed), by location id and pin id.
  */
 
-const CheckNoteSchema = z.object({
-    name: z.string(),
-    needs: z.array(z.array(z.string())).optional(),
-});
-export type CheckNote = z.infer<typeof CheckNoteSchema>;
-
-const LocationNotesSchema = z.record(z.string(), CheckNoteSchema);
-export type CheckNotes = Record<string, z.infer<typeof LocationNotesSchema>>;
-
-const CheckNotesFileSchema = z.object({ locations: z.record(z.string(), LocationNotesSchema) });
+export type CheckNote = PinNote;
+export type CheckNotes = PinNotesFile['locations'];
 
 /* the shape before contract 4 (sdk 0.4.0): notes by chest flag and token mask, not by pin id */
 const OlderCheckNotesFileSchema = z.object({
@@ -39,7 +36,7 @@ export type CheckNotesRead =
 
 /** A notes file's notes, or what the player should hear when they can't be used. */
 export function readCheckNotes(raw: unknown, file: string): CheckNotesRead {
-    const parsed = CheckNotesFileSchema.safeParse(raw);
+    const parsed = PinNotesFileSchema.safeParse(raw);
     if (parsed.success) return { notes: parsed.data.locations, problem: null };
     if (OlderCheckNotesFileSchema.safeParse(raw).success)
         return { notes: null, problem: NOTES_OLDER };
@@ -79,6 +76,29 @@ export interface CheckNotesLoad {
     problem: string | null;
 }
 const NOT_LOADED: CheckNotesLoad = { notes: null, problem: null };
+const HTTP_NOT_FOUND = 404;
+
+/**
+ * The notes file of a game: a 404, or no answer from the PC, is nothing built yet (pins keep
+ * their labels); any other failure, or a body that isn't JSON, is a file the player must rebuild.
+ */
+export async function fetchCheckNotes(gameId: string, file: string): Promise<CheckNotesLoad> {
+    const r = await fetch(`/local-assets/${gameId}/${file}`, { cache: 'no-cache' }).catch(
+        () => null,
+    );
+    if (!r || r.status === HTTP_NOT_FOUND) return NOT_LOADED;
+    if (!r.ok) {
+        console.error(`${file}: HTTP ${r.status}`);
+        return { notes: null, problem: NOTES_UNREADABLE };
+    }
+    const body: unknown = await r.json().catch((e: unknown) => {
+        console.error(`${file} is not JSON`, e);
+        return undefined;
+    });
+    return body === undefined
+        ? { notes: null, problem: NOTES_UNREADABLE }
+        : readCheckNotes(body, file);
+}
 
 /** Loads the notes file when the pack declares one; absent until extracted on the PC. */
 export function useCheckNotes(
@@ -86,22 +106,18 @@ export function useCheckNotes(
     file: string | undefined,
     refreshKey: number,
 ): CheckNotesLoad {
-    const [load, setLoad] = useState<CheckNotesLoad>(NOT_LOADED);
+    /* the game and file it was loaded for: another's is never shown, not even for the render
+     * between a switch and its effect, yet a refresh of the same keeps it (no flicker) */
+    const [load, setLoad] = useState<{ gameId: string; file: string; value: CheckNotesLoad }>();
     useEffect(() => {
-        setLoad(NOT_LOADED);
         if (!gameId || !file) return;
         let cancelled = false;
-        fetch(`/local-assets/${gameId}/${file}`, { cache: 'no-cache' })
-            .then(r => (r.ok ? r.json() : null))
-            .then((body: unknown) => {
-                if (body === null || cancelled) return;
-                /* a broken notes file must be visible, not silently note-less */
-                setLoad(readCheckNotes(body, file));
-            })
-            .catch(() => undefined /* not extracted yet: pins keep their plain labels */);
+        void fetchCheckNotes(gameId, file).then(value => {
+            if (!cancelled) setLoad({ gameId, file, value });
+        });
         return () => {
             cancelled = true;
         };
     }, [gameId, file, refreshKey]);
-    return load;
+    return load && load.gameId === gameId && load.file === file ? load.value : NOT_LOADED;
 }
