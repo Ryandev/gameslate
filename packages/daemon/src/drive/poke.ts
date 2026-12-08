@@ -2,7 +2,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { isPadInput, pressHold, type PadInput, type Press, type Quiet } from './boot-steps.js';
+import {
+    isPadInput,
+    pressHold,
+    quietSchema,
+    type PadInput,
+    type Press,
+    type Quiet,
+} from './boot-steps.js';
 import { frameDir } from './inexact-snapshot.js';
 
 /*
@@ -63,6 +70,7 @@ const filedPokeSchema = pokeFields
             .transform(a => Number.parseInt(a, 16)),
     })
     .superRefine(fitsItsWidth);
+/* as filed, a press's hold is always written out (Press leaves it to PRESS_FRAMES when not given) */
 const filedPressSchema = z
     .object({
         frame: z.number().int().nonnegative(),
@@ -74,14 +82,7 @@ const pokesFileSchema = z
     .object({
         pokes: z.array(filedPokeSchema),
         presses: z.array(filedPressSchema).min(1).optional(),
-        quiets: z
-            .array(
-                z
-                    .object({ frame: z.number().int().nonnegative(), through: z.number().int() })
-                    .strict(),
-            )
-            .min(1)
-            .optional(),
+        quiets: z.array(quietSchema).min(1).optional(),
     })
     .strict()
     .refine(

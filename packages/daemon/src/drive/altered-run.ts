@@ -44,29 +44,33 @@ export interface TasInput {
 function parseQuiets(flag: string | undefined, length: number): Quiet[] {
     if (flag === undefined) return [];
     return flag.split(',').map(spec => {
-        const m = /^(\d+)-(\d+)$/.exec(spec);
+        const m = /^([1-9]\d*)-(\d+)$/.exec(spec);
         const frame = Number(m?.[1]);
         const through = Number(m?.[2]);
         if (!m || through < frame)
-            throw new Error(`--quiet ${spec} isn't <from>-<to> (frames, from no later than to)`);
+            throw new Error(
+                `--quiet ${spec} isn't <from>-<to> (frames from 1, from no later than to)`,
+            );
         if (through >= length)
             throw new Error(`--quiet ${spec} runs past the movie's ${length} frames`);
         return { frame, through };
     });
 }
 
-/* a recipe's whole span from `at`, its trailing waits included: quiet, so the movie can't steer it */
-function recipeQuiet(
+/** A recipe's whole span from `at`, its trailing waits included: quiet, so the movie can't steer it. */
+export function recipeQuiet(
     flags: ReadonlyMap<string, string>,
     at: number,
     read: (file: string) => Buffer,
 ): Quiet {
     const text = flags.get('steps');
     const file = flags.get('steps-file');
+    if (text === undefined && file === undefined)
+        throw new Error('--steps-at needs --steps or --steps-file');
     const steps =
-        text !== undefined
-            ? parseStepsFlag(text)
-            : parseStepsFile(read(file ?? '').toString('utf8'), file ?? '');
+        file === undefined
+            ? parseStepsFlag(text ?? '')
+            : parseStepsFile(read(file).toString('utf8'), file);
     return { frame: at, through: at + stepsToPresses(steps, PRESS_FRAMES).endFrame - 1 };
 }
 
@@ -87,8 +91,8 @@ export function tasInput(
             "a recipe on a TAS needs --steps-at <frame>: it presses on top of the movie's input from there",
         );
     if (at !== undefined && !recipe) throw new Error('--steps-at needs --steps or --steps-file');
-    if (at !== undefined && !/^\d+$/.test(at))
-        throw new Error(`--steps-at ${at} isn't a frame number`);
+    if (at !== undefined && !/^[1-9]\d*$/.test(at))
+        throw new Error(`--steps-at ${at} isn't a frame number (from 1)`);
     const presses = runPresses(flags, length, read, Number(at ?? 0)).sort(
         (a, b) => a.frame - b.frame,
     );

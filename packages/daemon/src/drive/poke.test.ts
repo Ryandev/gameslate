@@ -420,7 +420,9 @@ describe('quiet windows filed as pokes are', () => {
         expect(pokesKey([], [], [hush])).not.toBe(pokesKey([], [], [{ ...hush, through: 9301 }]));
         const start = { frame: 9020, button: 'Start', hold: 4 } as const;
         expect(pokesKey([], [start], [hush])).not.toBe(pokesKey([], [start]));
-        expect(pokesKey([gold], [], [])).toBe(pokesKey([gold]));
+        /* main's key for gold before presses existed: pokes-only folders keep their names */
+        expect(pokesKey([gold], [], [])).toBe('39458af2');
+        expect(pokesKey([gold])).toBe('39458af2');
     });
 
     it('filed alone, read back, and refused malformed', () => {
@@ -428,6 +430,16 @@ describe('quiet windows filed as pokes are', () => {
         writePokes(root, [], [], [hush]);
         expect(readAlterations(root)).toEqual({ pokes: [], presses: [], quiets: [hush] });
         fs.writeFileSync(path.join(root, 'pokes.json'), '{"pokes":[],"quiets":[{"frame":1}]}');
+        expect(() => readAlterations(root)).toThrow(/is malformed/);
+        fs.writeFileSync(
+            path.join(root, 'pokes.json'),
+            '{"pokes":[],"quiets":[{"frame":9,"through":8}]}',
+        );
+        expect(() => readAlterations(root)).toThrow(/ends no earlier than it starts/);
+        fs.writeFileSync(
+            path.join(root, 'pokes.json'),
+            '{"pokes":[],"quiets":[{"frame":0,"through":-1}]}',
+        );
         expect(() => readAlterations(root)).toThrow(/is malformed/);
     });
 

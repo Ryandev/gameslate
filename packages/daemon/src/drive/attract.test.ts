@@ -579,3 +579,18 @@ describe('drive attract', () => {
         ).rejects.toThrow(/ENOENT/);
     });
 });
+
+describe('opposite stick pushes', () => {
+    it.each([
+        '3:Stick Up,5:Stick Down',
+        '3:Stick Left:10,12:Stick Right',
+        '5:Stick Down,3:Stick Up',
+    ])('refuses %j: they would push the stick both ways at once', flag => {
+        expect(() => attractPresses(flag, 40)).toThrow(/push the stick both ways at once/);
+    });
+
+    it('takes them one after the other, and pushes on two axes at once', () => {
+        expect(attractPresses('3:Stick Up,7:Stick Down', 40)).toHaveLength(2);
+        expect(attractPresses('3:Stick Up,3:Stick Left', 40)).toHaveLength(2);
+    });
+});

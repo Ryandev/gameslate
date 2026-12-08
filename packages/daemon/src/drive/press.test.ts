@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tasInput } from './altered-run.js';
+import { recipeQuiet, tasInput } from './altered-run.js';
 const tasPresses = (...a: Parameters<typeof tasInput>) => tasInput(...a).presses;
 import { pressedMovie } from './press.js';
 import { idleMovie } from './attract.js';
@@ -262,5 +262,91 @@ describe('a quieted movie', () => {
         expect(() => pressedMovie(movie(5), [], [{ frame: 3, through: 5 }])).toThrow(
             /quiet window 3-5 runs past the movie's 5 frames/,
         );
+    });
+});
+
+describe('frame 0 and a recipe without steps', () => {
+    /* frame 0 is never dumped: the run would play through and fail at filing (review) */
+    it.each([
+        [[['quiet', '0-5']], /--quiet 0-5 isn't <from>-<to>/],
+        [
+            [
+                ['steps', 'Start'],
+                ['steps-at', '0'],
+            ],
+            /--steps-at 0 isn't a frame number/,
+        ],
+    ] as Array<[Array<[string, string]>, RegExp]>)('refuses %j', (given, message) => {
+        expect(() => tasInput(new Map(given), 5000, read({}))).toThrow(message);
+    });
+
+    it("can't take a recipe's span without a recipe", () => {
+        expect(() => recipeQuiet(new Map(), 10, read({}))).toThrow(
+            /--steps-at needs --steps or --steps-file/,
+        );
+    });
+});
+
+describe('a press the movie already makes', () => {
+    const holding = (frames: number[]) =>
+        idleMovie({
+            frames: 20,
+            rom,
+            romSha1: 'ab'.repeat(20),
+            bizhawkVersion: '2.9.1',
+            presses: frames.map(frame => ({ frame, button: 'Start' as const, hold: 1 })),
+        });
+
+    it.each([
+        [10, 10],
+        [9, 9],
+    ])('is refused when the movie holds it at %i (press at 10)', (held, at) => {
+        expect(() => pressedMovie(holding([held]), [{ frame: 10, button: 'Start' }])).toThrow(
+            new RegExp(
+                `already holds Start at frame ${at}: a press of it at 10 would change nothing`,
+            ),
+        );
+    });
+
+    it('is taken once a quiet window rests the movie there, or when it holds another button', () => {
+        const out = pressedMovie(
+            holding([9, 10]),
+            [{ frame: 10, button: 'Start', hold: 1 }],
+            [{ frame: 8, through: 11 }],
+        );
+        expect(pressed(out)).toEqual(['10:Start']);
+        expect(() => pressedMovie(holding([10]), [{ frame: 10, button: 'A' }])).not.toThrow();
+        expect(() => pressedMovie(holding([8]), [{ frame: 10, button: 'Start' }])).not.toThrow();
+    });
+});
+
+describe('a stick push', () => {
+    it("clears the axis's old stick-as-button columns, which would override it", () => {
+        const key =
+            'LogKey:#Reset|Power|#P1 X Axis|P1 Y Axis|P1 A Up|P1 A Down|P1 A Left|P1 A Right|P1 A|';
+        const old = storedZip([
+            ['Header.txt', Buffer.from('Platform N64\n')],
+            [
+                'Input Log.txt',
+                Buffer.from(`${key}\n|..|    0,    0,..L.A|\n|..|    0,    0,U.L..|\n`),
+            ],
+        ]);
+        expect(readBk2(old).frames[0]?.pad.x).toBe(-127);
+        const out = pressedMovie(old, [{ frame: 0, button: 'Stick Right', hold: 2 }]);
+        const frames = readBk2(out).frames;
+        expect(frames.map(f => [f.pad.x, f.pad.y])).toEqual([
+            [80, 0],
+            [80, 127],
+        ]);
+        expect(frames[0]?.pad.buttons.has('A')).toBe(true);
+    });
+
+    it('is kept inside a quiet window', () => {
+        const out = pressedMovie(
+            movie(10),
+            [{ frame: 4, button: 'Stick Left', hold: 1 }],
+            [{ frame: 3, through: 6 }],
+        );
+        expect(readBk2(out).frames[4]?.pad.x).toBe(-80);
     });
 });

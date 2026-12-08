@@ -115,15 +115,32 @@ export function attractPresses(flag: string | undefined, length: number): Press[
     return presses;
 }
 
-/* a second press inside the first's hold, or right after it, merges into one long press */
+const OPPOSITE: Readonly<Record<string, string>> = {
+    'Stick Up': 'Stick Down',
+    'Stick Down': 'Stick Up',
+    'Stick Left': 'Stick Right',
+    'Stick Right': 'Stick Left',
+};
+const overlap = (p: Press, q: Press) =>
+    p.frame < q.frame + pressHold(q) && q.frame < p.frame + pressHold(p);
+
+/*
+ * A second press inside the first's hold, or right after it, merges into one long press; and
+ * opposite stick pushes at once would cancel in an idle movie but not on top of a TAS.
+ */
 function checkPressSpacing(presses: readonly Press[], source: string): void {
     for (const p of presses)
-        for (const q of presses)
+        for (const q of presses) {
+            if (OPPOSITE[p.button] === q.button && overlap(p, q))
+                throw new Error(
+                    `${source} ${p.button} at ${p.frame} and ${q.button} at ${q.frame} push the stick both ways at once`,
+                );
             if (p !== q && p.button === q.button && p.frame <= q.frame)
                 if (q.frame - p.frame < pressHold(p) + 1)
                     throw new Error(
                         `${source} ${p.button} at ${p.frame} and ${q.frame}: a button's presses need ${pressHold(p) + 1} frames between them`,
                     );
+        }
 }
 
 /**

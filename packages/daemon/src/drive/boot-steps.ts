@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { N64_BUTTONS, type N64Button, type N64Pad } from './bk2.js';
 
 /*
@@ -34,6 +35,7 @@ export interface Press {
     hold?: number;
 }
 
+export const isStickPush = (name: string): name is StickPush => STICK_PUSHES.some(s => s === name);
 export const isPadInput = (name: string): name is PadInput => PAD_INPUTS.some(b => b === name);
 const isButton = (name: PadInput): name is N64Button => N64_BUTTONS.some(b => b === name);
 
@@ -49,10 +51,11 @@ export function heldToPad(held: ReadonlySet<PadInput>): N64Pad {
 }
 
 /** Input lines `frame` through `through` of a movie played with the pad at rest but for planned presses. */
-export interface Quiet {
-    frame: number;
-    through: number;
-}
+export const quietSchema = z
+    .object({ frame: z.number().int().nonnegative(), through: z.number().int().nonnegative() })
+    .strict()
+    .refine(q => q.through >= q.frame, 'a quiet window ends no earlier than it starts');
+export type Quiet = z.infer<typeof quietSchema>;
 
 /** The frames `p` is held: its own hold, or PRESS_FRAMES. */
 export const pressHold = (p: Press) => p.hold ?? PRESS_FRAMES;

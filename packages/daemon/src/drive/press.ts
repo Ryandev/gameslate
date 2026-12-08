@@ -1,5 +1,12 @@
 import { readN64LogKey, readZipEntries } from './bk2.js';
-import { STICK_PUSH, pressHold, type Press, type Quiet } from './boot-steps.js';
+import {
+    STICK_PUSH,
+    isStickPush,
+    pressHold,
+    type Press,
+    type Quiet,
+    type StickPush,
+} from './boot-steps.js';
 import { LOG_BUTTONS, storedZip } from './m64-bk2.js';
 
 /*
@@ -16,31 +23,63 @@ import { LOG_BUTTONS, storedZip } from './m64-bk2.js';
  * so a pressed run resumes past its presses like any other.
  */
 
-/* a stick push moves one axis of player 1's stick to STICK_PUSH */
-const STICK_AXES: Readonly<Record<string, { axis: 'x' | 'y'; value: number }>> = {
-    'Stick Up': { axis: 'y', value: STICK_PUSH },
-    'Stick Down': { axis: 'y', value: -STICK_PUSH },
-    'Stick Left': { axis: 'x', value: -STICK_PUSH },
-    'Stick Right': { axis: 'x', value: STICK_PUSH },
+type LogKey = ReturnType<typeof readN64LogKey>;
+
+/*
+ * A stick push moves one axis of player 1's stick to STICK_PUSH, and clears that axis's old
+ * BizHawk (1.x) stick-as-button columns, which would override it (bk2.ts).
+ */
+const STICK_AXES: Readonly<
+    Record<StickPush, { axis: 'x' | 'y'; value: number; buttons: readonly string[] }>
+> = {
+    'Stick Up': { axis: 'y', value: STICK_PUSH, buttons: ['A Up', 'A Down'] },
+    'Stick Down': { axis: 'y', value: -STICK_PUSH, buttons: ['A Up', 'A Down'] },
+    'Stick Left': { axis: 'x', value: -STICK_PUSH, buttons: ['A Left', 'A Right'] },
+    'Stick Right': { axis: 'x', value: STICK_PUSH, buttons: ['A Left', 'A Right'] },
 };
 
+/* player 1's fields of an input line: the stick's two and the button flags */
+function splitLine(line: string): { parts: string[]; fields: string[] } {
+    const parts = line.split('|');
+    return { parts, fields: (parts[2] ?? '').split(',') };
+}
+const joinLine = (parts: string[], fields: readonly string[]) =>
+    [...parts.slice(0, 2), fields.join(','), ...parts.slice(3)].join('|');
+
+const setFlag = (flags: string, at: number, to: string) =>
+    flags.slice(0, at) + to + flags.slice(at + 1);
+
+/* where a button's flag sits on a line */
+function buttonColumn(button: string, key: LogKey): number {
+    const at = key.buttonNames.indexOf(button);
+    if (at < 0) throw new Error(`the movie's input log has no P1 ${button} column`);
+    return at;
+}
+
 /* one input line with `press` added to player 1's group */
-function pressLine(line: string, press: Press, key: ReturnType<typeof readN64LogKey>): string {
-    const [lead = '', system = '', p1 = '', ...rest] = line.split('|');
-    const fields = p1.split(',');
-    const stick = STICK_AXES[press.button];
-    if (stick) {
+function pressLine(line: string, press: Press, key: LogKey): string {
+    const { parts, fields } = splitLine(line);
+    if (isStickPush(press.button)) {
+        const stick = STICK_AXES[press.button];
         const at = stick.axis === 'x' ? key.xField : key.yField;
         fields[at] = String(stick.value).padStart(fields[at]?.length ?? 0);
-    } else {
-        const at = key.buttonNames.indexOf(press.button);
-        const mnemonic = LOG_BUTTONS.find(b => b.button === press.button)?.mnemonic;
-        const flags = fields[2] ?? '';
-        if (at < 0 || mnemonic === undefined)
-            throw new Error(`the movie's input log has no P1 ${press.button} column`);
-        fields[2] = flags.slice(0, at) + mnemonic + flags.slice(at + 1);
+        for (const b of stick.buttons) {
+            const col = key.buttonNames.indexOf(b);
+            if (col >= 0) fields[2] = setFlag(fields[2] ?? '', col, '.');
+        }
+        return joinLine(parts, fields);
     }
-    return [lead, system, fields.join(','), ...rest].join('|');
+    const mnemonic = LOG_BUTTONS.find(b => b.button === press.button)?.mnemonic;
+    if (mnemonic === undefined) throw new Error(`${press.button} has no input-log mnemonic`);
+    fields[2] = setFlag(fields[2] ?? '', buttonColumn(press.button, key), mnemonic);
+    return joinLine(parts, fields);
+}
+
+/* whether a line already holds `button` (a stick push is never already held: it sets a value) */
+function holds(line: string | undefined, button: string, key: LogKey): boolean {
+    if (line === undefined || isStickPush(button)) return false;
+    const flags = splitLine(line).fields[2] ?? '';
+    return (flags[buttonColumn(button, key)] ?? '.') !== '.';
 }
 
 /* one input line with player 1's pad at rest: the stick centred, nothing pressed */
@@ -77,6 +116,13 @@ export function pressedMovie(
     for (const q of quiets)
         for (let f = q.frame; f <= q.through; f++)
             edit(f, quietLine, `the quiet window ${q.frame}-${q.through}`);
+    /* a button the movie already holds on the press's frame, or the one before, isn't pressed by it */
+    for (const p of presses)
+        for (const f of [p.frame - 1, p.frame])
+            if (holds(lines[frameLines[f] ?? -1], p.button, key))
+                throw new Error(
+                    `the movie already holds ${p.button} at frame ${f}: a press of it at ${p.frame} would change nothing (quiet the frames before it, or press elsewhere)`,
+                );
     for (const p of presses)
         for (let f = p.frame; f < p.frame + pressHold(p); f++)
             edit(f, l => pressLine(l, p, key), `the press of ${p.button} at ${p.frame}`);

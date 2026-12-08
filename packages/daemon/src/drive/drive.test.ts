@@ -18,6 +18,7 @@ import { idleMovie } from './attract.js';
 import { readBk2 } from './bk2.js';
 import { pokesKey, readAlterations, readPokes } from './poke.js';
 import { sha1 } from './tas-run.js';
+import { tasInput } from './altered-run.js';
 
 describe('gameslate drive', () => {
     it.each([
@@ -244,7 +245,7 @@ describe('gameslate drive', () => {
                 romSha1: 'ab'.repeat(20),
                 targets: [1500],
                 flags: new Map([['emulator', 'bizhawk']]),
-                input: { presses: [{ frame: 1300, button: 'Start' as const }], quiets: [] },
+                input: tasInput(new Map([['press', '1300:Start']]), 2000, () => Buffer.alloc(0)),
                 log: () => undefined,
             };
             expect(await tasInBizhawk(run, host)).toBe(0);
