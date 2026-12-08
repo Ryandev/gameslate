@@ -65,6 +65,23 @@ had no network pad, so its presses went nowhere). Instead:
    (LoD's power-up at 2): poke the count below its cap in the same file. Read a tie-in table
    (here kind → item id) from RAM rather than assuming a constant offset: LoD's rows put the
    gold between the cards and the keys and the knife after the axe, so no offset fits.
+   To check a position the map reads, write it once (plain, not `:hold`) and read it 30 frames on:
+   if it's back, the game copies it from elsewhere every frame. Search the snapshot for the same
+   f32 (x, y) pair, then poke each candidate in a run of its own (about 20 s each): the source is
+   the one the model follows, and he goes on from there. LoD's model was a copy of +0x1C of the
+   struct 0x801CAC24 points to (2026-12-08). Resume where the normal camera is behind him: a
+   boss camera hides the move, and a large step can push him out of shot, so the RAM is the
+   evidence and the screen only a sanity check. A run that fails with curl's error 23 while
+   "installing" BizHawk hit a passing I/O error on `/mnt/c`: check the folder lists, then rerun.
+   For what breakables or chests drop, find the drop from the runtime side first: in a
+   snapshot just before a known drop, find the live breakable objects (their id and update
+   pointer), dump the structs they point to, then search RAM for the row of values you see
+   there (two known drops in one room pin the stride). The match leads to the table, and a
+   search for words pointing at it leads to the code that indexes it (LoD: a per-map pointer
+   table, rows in the map's overlay, indexed by the entry's fourth variable, 2026-12-08). Then
+   poke the table's row, not the live object's copy: the break code re-read the row. In a zsh
+   heredoc write `${kind}:hold`, not `$kind:hold`: zsh reads `:h` as a path modifier and the
+   pokes line came out `=.old`.
    Before counting on attract demos, check the decomp for what starts the demo state: Conker's
    never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
    GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own
@@ -85,6 +102,21 @@ had no network pad, so its presses went nowhere). Instead:
    the next hole): pick evidence frames after the screen has caught up, and say so in the README.
    Check enemy dots by projecting each through the game's own view matrix (the field of view
    sits beside the 4/3 aspect in the perspective setup) and drawing the marks on the screenshots.
+   Before calling a mark "off" a flyer or a boss, check the point moves with it: Castlevania:
+   LoD's bats keep their model root still (the same x, y, z over 150 frames of a dive), so no
+   camera fix helps; its bosses' child joints (each node's matrix translation) follow the body
+   while the root stays at the base. To learn what an enemy-list state means, find who writes it:
+   code in a TLB-mapped overlay reaches main-RAM routines through `lui`/`addiu` + `jalr`, not
+   `jal`, so search for the routine's address halves, and read the argument from the `jalr`'s
+   delay slot first (LoD's giant skeleton passes 2, 3, 0x12 and 0 to the list's add routine; a
+   scan that took the nearest earlier `addiu a1` miscounted them). A type seen in two frames
+   needs a third: an unpoked resumed run of a few frames between the TAS's snapshots takes under
+   a minute. Poking an enemy list's
+   state doesn't wake the creature when the list only mirrors the actor's own state (LoD's
+   skeletons stayed under the floor), and a model's position may be a per-frame copy the game
+   rewrites: LoD's player model (+0x50) is refreshed each frame from +0x1C of the struct the word
+   after `playerModel` (0x801CAC24) points to, and poking that source moves him, who carries on
+   from there. Check the poked field reads back changed a few frames on before reading the screen.
    A resumed run (`--resume <frame>`) names its log after the frame and overwrites an earlier
    one's, and window snapshots can land on the TAS folder's frames: pick window frames the folder
    doesn't have, and move window snapshots to their own folder right after the run.

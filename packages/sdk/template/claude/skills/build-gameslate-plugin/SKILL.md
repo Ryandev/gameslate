@@ -702,6 +702,26 @@ bundles; a package without a licence file fails the build) and copies the repo's
    F3DEX fifo 2.06" is F3DEX2, 32 vertex slots) before sizing the slots. The check then counts every play snapshot: on a
    floor, above one, below every one, or over none, with a named reason per frame (a boat, a
    lift), never a percentage: the "below" list catches a piece put at the wrong height.
+   To find which actors draw geometry, match nodes to spawn entries by position: a node whose
+   local position (LoD: +0x50) equals an entry's, to a hundredth, is that entry's, and its display
+   list, scale and turn say how it draws. Do it over every snapshot and group by actor before
+   writing a rule: Foggy Lake's "boat" turned out to be five fixed walkway nodes (actor 0x225,
+   piece 12 at each entry; 2026-12-08), while other actors' entries varied per map. Segment 6 is
+   the node's own asset file, not always the room file (the player's body uses it too), so check
+   the node's file word before reading its list from the room file; and a non-player node's
+   matrix slot can be all zero, so place it from its position and scale fields instead.
+   When an actor's lists aren't in the piece table, find the run of them in its map's overlay
+   (LoD's 0x238: 16-byte entries, top list, colour, base list, colour, at 0x802E8B18) and pin the
+   code that loads it: scan the overlay for a `lui`/`addiu` pair (or `lw`) whose sum is the
+   table's address, and assert that instruction in the ROM test, so the table is the code's, not
+   a lucky match. If no table turns up (LoD's 0x1CA: the entry it draws changes per map and per
+   group of entries, and no array in the overlay or the entry's spare halfword holds it), leave
+   the actor out and say so.
+   Two entries can share a position, as LoD's two 0x279 planks do; tell them apart by their turn,
+   because the node's angle equals the entry's variable. Treat a frame's earlier label ("boat",
+   "lift") as a guess until a node shows what he stands on: LoD's were a fixed walkway and two
+   pitched planks. Before saying a map has a floor somewhere else, look at the screen: LoD's final
+   arena is a black void, and its 44-node lead was the boss's jointed body.
 
 ## 6. Tests
 
