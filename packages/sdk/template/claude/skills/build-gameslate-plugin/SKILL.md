@@ -357,7 +357,11 @@ frames and what the screen showed.
 - **Name stage ids from their title cards.** `--watch` on the map id snapshots the dark
   transition. Replay again to 240 frames after each change, where the stage's name card shows,
   and tile the screenshots (`ffmpeg -i %03d.png -vf tile=4x4`) to read them at once.
-- **Name only the ids the run visited.** Leave the rest as `area-0x..`, not the list's guess.
+- **Name ids from the game's own tables, not from a list's guess.** The ids a run never visits
+  can still be named by the game: find its title-card actor and the name rows it indexes, check
+  every card the run saw agrees, then name the rest from it (LoD's actor 0x219F named 4 more ids,
+  2026-12-08). An id with no card takes its stage from the exits graph only where every named map
+  it joins is one stage; anything else stays `area-0x..`, never a GameShark list's guess.
 - **A value seen in one stretch is not a phase flag.** A byte constant on the title and in play
   can be a counter: LoD's 0x801CAA87 read 0 on the title and 6 in all 90 play snapshots, but a
   `--watch` on it showed 0, 2, 6 in the first 2400 frames. Watch a candidate through its change
@@ -688,6 +692,21 @@ bundles; a package without a licence file fails the build) and copies the repo's
    the replay's snapshots before drawing from it. A symbol list (a recomp's `.syms.toml`) gives
    the overlay ranges; the ROM tables holding them are found by searching the ROM for those
    ranges' pointers.
+   Survey the sister decomp for features too, not only for the structure you're stuck on: its
+   map and object id lists and its per-map tables (exits, title cards, drops) each point at a
+   panel or pin the pack doesn't have yet. Before a gap is written down as "needs a run", name the
+   sources that could fill it (the decomp, the sister decomp, the ROM's own tables, the replay).
+   Why: for a day LoD's other stages read "not named yet" and it had no exits, while cv64's
+   `entrance_map_name_display.h` and `loading_zone.h` sat on disk (2026-12-08). The sister
+   game's table may be keyed differently: cv64's title cards are a map-keyed list, LoD's a row
+   picked by the placed card actor's variable, so search for the actor whose (map, variable)
+   pairs line up with the known ids, not for the list's shape. A per-map row table is found by
+   searching the overlay for s16 triples near a known actor's spawn positions, then the ROM for
+   pointer words a little before the first hit (row 0 can start earlier), and confirmed by the
+   actor's init loading it at +4 × map. Text in an unknown encoding is found by searching for a
+   known word's character-to-character differences at u8 and u16 widths (LoD: u16, ASCII − 0x20).
+   A segment-0x0F overlay addresses its data as `0x0F00xxxx` (the file offset) while its RAM base
+   moves, so match it in RAM by content, not address.
 17. **When the render lists sit in the wrong place, compare with what the game built.** A room
    file whose triangles miss the player's floor in most rooms is placed at run time. Walk the RAM
    for the nodes the game drew that frame (LoD's 0xB8-byte model nodes: display list, file,
