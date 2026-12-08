@@ -70,7 +70,7 @@ describe('loadGameObjectives', () => {
     /* a map extracted before the registry named the objective's items */
     it("keeps the registry's rule under a stale extracted map, and says to rebuild", () => {
         const { objectives, lines } = load({
-            schemaVersion: 2,
+            schemaVersion: 1,
             locations: {
                 cave: {
                     name: 'Cave',
@@ -91,12 +91,20 @@ describe('loadGameObjectives', () => {
         [
             'failing its schema',
             { schemaVersion: 3 },
-            /manifest\.json fails its schema: schemaVersion Invalid literal value, expected 2; locations Required/,
+            /manifest\.json fails its schema: schemaVersion Invalid literal value, expected 1; locations Required/,
         ],
-        /* contract 4: its pins may carry fields this core no longer reads */
+        /* contract 4: parsing would drop them, and the pins would read unopened */
         [
-            'written before contract 4',
-            { schemaVersion: 1, locations: {} },
+            'whose pins carry retired fields',
+            {
+                schemaVersion: 1,
+                locations: {
+                    cave: {
+                        name: 'Cave',
+                        map: { layers: [{ landmarks: [{ id: 'c', chestFlag: 3 }] }] },
+                    },
+                },
+            },
             new RegExp(`manifest\\.json ${STALE_MAPS}; the registry's stand`),
         ],
     ])('reports an extracted manifest %s, and reads the registry', (_name, local, line) => {
@@ -108,7 +116,7 @@ describe('loadGameObjectives', () => {
     it('reports local-only objectives that disagree, and reads the registry', () => {
         const torch = { id: 'torch', label: 'Torch', completedByItems: ['a'] };
         const { objectives, lines } = load({
-            schemaVersion: 2,
+            schemaVersion: 1,
             locations: {
                 hill: { name: 'Hill', objectives: [torch] },
                 peak: { name: 'Peak', objectives: [{ ...torch, completedByItems: ['b'] }] },
