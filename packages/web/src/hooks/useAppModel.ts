@@ -78,8 +78,8 @@ function useCore() {
     const locMap = loc.locMeta?.map;
     const pins = useMapPins(live, flashToast);
 
-    const localNotesFile = pack?.catalogue.collectibles.find(c => c.localSource)?.localSource?.file;
-    const checkNotes = useCheckNotes(gameId, localNotesFile, registrySyncTick);
+    const localNotesFile = pack?.catalogue.pinNotes?.file;
+    const notesLoad = useCheckNotes(gameId, localNotesFile, registrySyncTick);
     const collectibleLoad = useCollectibleEntries(pack, registrySyncTick);
     /* a checklist sheet belongs to one game's notes */
     const { setCollectSheet } = shell;
@@ -112,13 +112,14 @@ function useCore() {
         manifest,
         hintGraph,
         localAssets,
-        mapsProblem,
+        /* built maps and pin notes that can't be used, for the banner */
+        assetProblems: [mapsProblem, notesLoad.problem],
         registryStatus,
         loc,
         locMap,
         pins,
         localNotesFile,
-        checkNotes,
+        checkNotes: notesLoad.notes,
         collectibleLoad,
         setCollectSheet,
     };
@@ -341,7 +342,7 @@ export function useAppModel() {
         toggleStayAwake: m.toggleStayAwake,
         manifest: m.manifest,
         localAssets: m.localAssets,
-        mapsProblem: m.mapsProblem,
+        assetProblems: m.assetProblems,
         registryStatus: m.registryStatus,
         loc: m.loc,
         locMap: m.locMap,

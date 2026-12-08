@@ -323,6 +323,15 @@ export const CatalogueSchema = z
         pinCategories: z.array(PinCategorySchema).optional(),
         /** the variants `state.variant` may name (vanilla, master quest, randomizer, …) */
         variants: z.array(VariantSchema).optional(),
+        /**
+         * A locally generated file (`local-assets/<game>/<file>`) naming map pins, by location
+         * and pin id: `{ locations: { <locationId>: { <pinId>: { name, needs? } } } }`. A pin's
+         * card and the AI take its `name` as the title (sdk 0.4.0).
+         */
+        pinNotes: z
+            .object({ file: z.string().min(1) })
+            .strict()
+            .optional(),
     })
     .strict();
 export type Catalogue = z.infer<typeof CatalogueSchema>;

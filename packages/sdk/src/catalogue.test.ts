@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalogue } from './catalogue.js';
-import { checkCatalogue } from './catalogue.js';
+import { CatalogueSchema, checkCatalogue } from './catalogue.js';
 
 const valid: Catalogue = {
     items: [
@@ -74,6 +74,15 @@ const valid: Catalogue = {
 describe('checkCatalogue', () => {
     it('accepts a consistent catalogue', () => {
         expect(checkCatalogue(valid)).toEqual([]);
+    });
+
+    /* sdk 0.4.0: the pin notes file is declared, not guessed from a collectible set */
+    it.each<[string, unknown, boolean]>([
+        ['a pin notes file', { file: 'notes/check-notes.json' }, true],
+        ['an empty file name', { file: '' }, false],
+        ['a key beside the file', { file: 'notes/n.json', key: 'x' }, false],
+    ])('pinNotes: %s', (_name, pinNotes, ok) => {
+        expect(CatalogueSchema.safeParse({ ...valid, pinNotes }).success).toBe(ok);
     });
 
     it('allows any variant name when the pack declares no variants', () => {

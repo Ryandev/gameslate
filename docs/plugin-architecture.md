@@ -358,10 +358,12 @@ game doesn't fit them.
      live scene merged), its Gold Skulltula pins `gs`; MM, which reads only the current scene's
      chest word, streams it as `chests:<scene>` so a chest pin elsewhere is unknown, not read
      against the wrong scene (today's `stats.chestFlags` was).
-   - **Check notes** (`local-assets/<id>/notes/check-notes.json`) are
+   - **Check notes** (the file a catalogue names as `pinNotes: { file }`, until now guessed as
+     the first collectible set's `localSource`; SoH's `notes/check-notes.json`) are
      `{ locations: { <locationId>: { <pinId>: { name, needs? } } } }`, and `name` is the whole
      title (the web no longer prefixes "Gold Skulltula ·"). SoH's map pins for chests and
-     tokens get ids the notes builder can name (`chest_<flag>`, `gs_<index>_<mask>`).
+     tokens get ids the notes builder can name (`chest_<flag>`, `gs_<index>_<mask>`). A file
+     in the older shape is reported to the player to rebuild, like the maps.
    - **Built maps.** Nothing else a built manifest says changed meaning, so it stays schema
      version 1 and maps built before contract 4 still show (Doom's, Perfect Dark's): only one
      whose pins still carry `chestFlag` or `gsFlag` (SoH's and 2S2H's) is reported as built by
