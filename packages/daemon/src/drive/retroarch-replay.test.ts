@@ -202,6 +202,19 @@ describe('RetroArch replays for the N64 cores', () => {
         );
     });
 
+    it('names the frames clamped, from where a resumed play starts', () => {
+        const long: MovieFrame[] = [
+            { reset: false, pad: pad(0, 0) },
+            ...new Array<MovieFrame>(8).fill({ reset: false, pad: pad(127, -128) }),
+        ];
+        expect(replayOf(long, planTasRun(long, 0, 9), mupen, null).clamped).toEqual([
+            1, 2, 3, 4, 5, 6, 7, 8,
+        ]);
+        expect(replayOf(long, { from: 4, to: 9, resume: true }, mupen, null).clamped).toEqual([
+            5, 6, 7, 8,
+        ]);
+    });
+
     it('writes a version 1 replay: header, padding, then per frame keys, events and the next token', () => {
         const replay = encodeReplay([[], [{ port: 0, device: 1, index: 0, id: 256, value: 8 }]]);
         expect(replay.readUInt32LE(0)).toBe(0x42535632);
@@ -321,19 +334,6 @@ describe('RetroArch replays for the N64 cores', () => {
             expect(
                 replayOf(long, { from: 4, to: 9, resume: true }, parallel, null).oppositeC,
             ).toEqual([5, 6, 7, 8]);
-        });
-
-        it('names the frames clamped, from where a resumed play starts', () => {
-            const long: MovieFrame[] = [
-                { reset: false, pad: pad(0, 0) },
-                ...new Array<MovieFrame>(8).fill({ reset: false, pad: pad(127, -128) }),
-            ];
-            expect(replayOf(long, planTasRun(long, 0, 9), mupen, null).clamped).toEqual([
-                1, 2, 3, 4, 5, 6, 7, 8,
-            ]);
-            expect(replayOf(long, { from: 4, to: 9, resume: true }, mupen, null).clamped).toEqual([
-                5, 6, 7, 8,
-            ]);
         });
 
         it.each<[string | undefined, boolean | RegExp]>([
