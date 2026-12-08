@@ -82,6 +82,14 @@ had no network pad, so its presses went nowhere). Instead:
    poke the table's row, not the live object's copy: the break code re-read the row. In a zsh
    heredoc write `${kind}:hold`, not `$kind:hold`: zsh reads `:h` as a path modifier and the
    pokes line came out `=.old`.
+   When the code indexes a table with no bound, bound it by the row's shape: the range the code
+   accepts (LoD's breakable sends the row's look through a 16-entry jump table) and the values
+   every real row holds; then a ROM test checks the shaped run covers every index used and the
+   row after it fails. To learn who sets a flag, read the engine's flag routines (LoD: test at
+   0x800048A0, set at 0x800048C4), search the code for calls to the set with that flag, and check
+   the spawn gate's own bits; a flag several entries and the overlay share is a room event, not
+   the object's own (2026-12-08). `llvm-mc` (Ubuntu: `llvm-mc-18`) `--disassemble -triple=mips-unknown-linux -mcpu=mips3`,
+   fed hex bytes, disassembles raw MIPS.
    Before counting on attract demos, check the decomp for what starts the demo state: Conker's
    never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
    GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own
