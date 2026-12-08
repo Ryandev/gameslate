@@ -870,6 +870,39 @@ the plugin repos) in the same change as the fix. The next game should not have t
   overlay (or the intro that runs its init: `opduel` for duels) has run since the last menu, leave
   the counters out until it has, and on attaching mid-game too. Check each start path's first
   snapshot against the previous game's values.
+- **A decomp's enum can be wrong where no probe reaches it.** Pokémon Puzzle League's
+  `enum_TypeMenu` (in `menu.c`, outside the headers the offset probe compiles) disagreed with the
+  game's own menu table (`gaMenuData`, which names each type's screen): 9 is Time Attack, not 1P
+  VS, and there is no 4-player mode. Check enum names against a data table the game itself uses
+  before naming ranges from them, and prefer the value the round code switches on (`gSelection`)
+  (gameslate-n64, 2026-12-08).
+- **Check each copy of duplicated game code for its own guards.** Pokémon Puzzle League has a 2D
+  and a 3D copy of its results code: the 2D one skips 1P VS (`gSelection != SELECTION_96`), the
+  3D one doesn't, so on a 3D win the game adds one to `menu.game`, which in 1P VS is the
+  difficulty. A field that means one thing per mode can change in only one view (2026-12-08).
+- **A function the decomp leaves as unsplit asm can still be read:** run splat on a scratch copy
+  of the decomp with the player's ROM as the baserom (`splat split <yaml>`), then read the
+  function's disassembly. Nothing from it is committed (Pokémon Puzzle League's round launcher,
+  2026-12-08).
+- **Check every number against the HUD in every mode.** Against an opponent, Puzzle League's
+  well `currLevel` read 18 while the HUD drew level 5: the same field means something else once
+  there is an opponent. Leave a value out of the modes where the screen hasn't confirmed it.
+- **In a sports game, P1 is a player, not an end.** Players change ends between games (Mario
+  Tennis), so a score labelled "near" and "far" is wrong half the match: label players, and tell
+  the AI which end P1 is playing.
+- **Slots keep stale values between rounds of play.** Mario Tennis's ball slot keeps the last
+  point's ball between points, and the player structs hold the replayed point during a replay:
+  find a flag for each state (`drive find` over frames sorted by what the screen shows) and leave
+  the value out while it's stale.
+- **A 0 byte isn't "empty" until every run says so.** Mario Tennis's P2 character byte reads 0
+  for a player placed on court in its third attract demo: 0 is a character. Survey every kept
+  snapshot run for the byte beside a placed player before refusing it.
+- **Round a float bound to the field's width.** The game's f32 2π (6.2831854…) is above the
+  double `2 * Math.PI`, so a heading bound checked against the double refuses a value the game
+  can hold: compare with `Math.fround(...)`.
+- **A registry test comparing files one by one compares the folder listings first**, both ways,
+  or a writer that stops writing a file passes with nothing checked.
+- **`check-and-commit` takes only `-m`.** It has no `-F`: put a long message in `-m "$(cat file)"`.
 - **"Overlay loaded" isn't "overlay ready".** Pokémon Stadium's `gFragments` slot is set before
   relocation and before the overlay's setup runs, and a mode keeps the previous battle's side
   pointers until the new battle's setup sets them again. Gate reads on a flag the overlay's setup

@@ -65,6 +65,17 @@ had no network pad, so its presses went nowhere). Instead:
    A cutscene can pose the player off the collision (Conker on the throne): in a projection
    check, require a drawn floor in play, and in a cutscene only where the screen shows the
    player standing.
+   If an attract run sits on the title, read the title's state before blaming the movie:
+   Pokémon Puzzle League waits on its boot HVQM video, which BizHawk 2.9.1 never plays (two
+   30000-frame runs stayed black). `drive tas --retroarch` with an idle movie got through
+   (`drive attract` has no RetroArch option yet; 2026-12-08).
+   For dense frames from a long attract run, make a short movie, take a sparse first pass
+   (`--every 9600`), then resume at the demo with `--every 10 --resume <frame>`: Mario Tennis's
+   rallies gave 901 snapshots in about 20 minutes.
+   A known real-world geometry turns a screenshot into units: fitting an ITF court to each
+   frame's lines gave Mario Tennis's 14.7 units a metre, and clamp values the ball never passes
+   gave the arena's walls. Compare step-to-step motion with a heading to settle which way the
+   angle runs.
    When a press seems dropped: a screen may take two (Castlevania LoD's Expansion Pak screen), a
    menu may read only the stick (`Stick Down`: Bomberman Hero's file screen), and a shared pak
    the game calls abnormal may only need its ID block's check words rewritten (the doc has the

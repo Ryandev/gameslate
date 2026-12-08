@@ -142,8 +142,8 @@ below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0
 | Space Station Silicon Valley | 4 | — (no position in Evo's Escape; 34 script-spawned power cells unpinned) |
 | Bomberman Hero | 4 | — (enemies on the map since n64 0.112.0; 0.114.0 checked every address against the bmhero decomp: 26 enemy types from its type table, the decomp's camera, the score only on stage maps) |
 | Castlevania: Legacy of Darkness | 2 | gold, the knife and the Deck Key read since n64 0.113.0 (checked on a live PC run, 2026-12-07); enemy dots for eight types since 0.117.0; status (poison, vampirism) not read: no screen has shown it. Rating to be reconsidered |
-| Pokémon Puzzle League | 2 | 2 of 9 modes seen; no difficulty |
-| Mario Tennis | 1 | no map or positions; decomp search done 2026-12-07 (DellM-79 is boot code only, MarioTennisRecomp names no match field), so positions need a new TAS run with snapshots in rallies |
+| Pokémon Puzzle League | 3 | since 0.122.0 every mode named from the round code (`gSelection`; the decomp's menu enum was wrong), difficulty per mode, both sides of a VS match; Endless and 2P VS checked on screen through RetroArch; Time Attack, 1P VS, Puzzle and the other 2P modes not yet seen in a round; Stadium save progress not read |
+| Mario Tennis | 3 | players (with heading) and the ball in play on a schematic court since 0.123.0, from a 901-snapshot attract run and the TAS match, checked against the screen; not seen live; doubles score not read; the ball sits at a fault's landing until the second serve |
 | Pokémon Stadium | 2 | menus and battles told apart and each side's Pokémon (species, level, HP) read from the decomp (0.119.0); species checked on screen, HP and level not yet; progress (Gym Leader Castle, cups) still not read |
 
 ## The N64 cutoff (2026-12-04)

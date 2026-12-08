@@ -53,6 +53,12 @@ Status: proposal for the maintainer, 2026-12-07. Nothing here is changed yet. Ra
    enemies looks clear. The sdk can say enemies are shown as dots or not at all
    (`types.ts:71`, `game-support.ts:65`), not "some types". A `partial` support level with the
    untracked types named would let the map say so (`fail-loud.md`: unknown is not false).
+8. **Objects on the map aren't people** (contract, from the 2026-12-08 review of Mario Tennis's
+   court map). The sdk's actors are `enemies` and `npcs` only (`types.ts:42-54`), so a pack showing
+   a ball, a puck or a kart item sends it as an NPC, and the web offers it to the AI as a character
+   (`reply-actions.ts:114-127`, `addNpcTargets`). An optional `kind: 'object'` on the actor schemas,
+   skipped by the reply-target builder, would say what it is. An sdk release first; plugins using
+   it then require that sdk.
 
 ## Suggested order
 
