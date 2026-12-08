@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MovieFrame, N64Button } from './bk2.js';
-import type { InexactPlay } from './inexact-snapshot.js';
+import { addSnapshot, marked, tempSnapshotRoot } from '../testing/snapshots.js';
 import {
     type TasRunOptions,
     nearestSnapshot,
@@ -95,15 +95,9 @@ describe('returning a cached snapshot', () => {
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
     function snapshotDir(marker?: string): string {
-        root = fs.mkdtempSync(path.join(os.tmpdir(), 'tas-inexact-'));
-        const dir = path.join(root, '000500');
-        fs.mkdirSync(dir);
-        fs.writeFileSync(path.join(dir, 'core.state'), 'state');
-        if (marker !== undefined) fs.writeFileSync(path.join(dir, 'inexact.json'), marker);
-        return dir;
+        root = tempSnapshotRoot();
+        return addSnapshot(root, 500, marker);
     }
-
-    const marked: InexactPlay = { clamped: 2, oppositeC: 1, firstFrames: [30, 31, 40] };
 
     it.each([
         { name: 'logs a marked snapshot again', marker: JSON.stringify(marked), logged: 1 },
@@ -172,7 +166,8 @@ describe("reading RetroArch's log of a replay", () => {
 
 describe('where snapshots live', () => {
     /* pinned: snapshots made before the v1 replay padding (retroarch-replay.ts) are some frames
-       early, so the key must keep its generation and never match theirs */
+       early, and those before inexact.json carry no marker, so the key must keep its generation
+       and never match theirs */
     it('keys a movie by core, options and snapshot generation', () => {
         const dir = snapshotRoot(
             'a'.repeat(40),
@@ -182,7 +177,7 @@ describe('where snapshots live', () => {
                 'mupen64plus-cpucore': 'dynamic_recompiler',
             },
         );
-        expect(path.basename(dir)).toBe('bbbbbbbbbbbb-b5ed02b1');
+        expect(path.basename(dir)).toBe('bbbbbbbbbbbb-62c240f2');
         expect(path.basename(path.dirname(dir))).toBe('a'.repeat(40));
     });
 });

@@ -323,6 +323,19 @@ describe('RetroArch replays for the N64 cores', () => {
             ).toEqual([5, 6, 7, 8]);
         });
 
+        it('names the frames clamped, from where a resumed play starts', () => {
+            const long: MovieFrame[] = [
+                { reset: false, pad: pad(0, 0) },
+                ...new Array<MovieFrame>(8).fill({ reset: false, pad: pad(127, -128) }),
+            ];
+            expect(replayOf(long, planTasRun(long, 0, 9), mupen, null).clamped).toEqual([
+                1, 2, 3, 4, 5, 6, 7, 8,
+            ]);
+            expect(replayOf(long, { from: 4, to: 9, resume: true }, mupen, null).clamped).toEqual([
+                5, 6, 7, 8,
+            ]);
+        });
+
         it.each<[string | undefined, boolean | RegExp]>([
             [undefined, false],
             ['allow', true],

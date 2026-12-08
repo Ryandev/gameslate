@@ -7,7 +7,7 @@ import { findViCurrIfSet, readScreen } from '@gameslate/sources';
 import { encodePng } from '../assets/png.js';
 import type { MovieFrame } from './bk2.js';
 import { retroArchCommand } from './retroarch-command.js';
-import { FRAMES_NAMED, logInexact, recordInexact } from './inexact-snapshot.js';
+import { FRAMES_NAMED, finishPlay, frameDir, logInexact } from './inexact-snapshot.js';
 import { type N64Core, n64CoreOf } from './n64-cores.js';
 import { encodeReplay, padEvents } from './retroarch-replay.js';
 import { coreStateOf, rdramFromState, rdramMemory } from './retroarch-state.js';
@@ -100,10 +100,10 @@ const SAVE_STATE_WAIT_MS = 4000;
 /* SAVE_STATE is a hotkey: it needs a poll without it between presses */
 const HOTKEY_GAP_MS = 80;
 const EXIT_TIMEOUT_MS = 5000;
-const FRAME_DIGITS = 6;
-/* power-on replays before 2026-12-07 lost their first 16 bytes to RetroArch 1.22
-   (retroarch-replay.ts), so their snapshots are some frames early: never resume from them */
-const SNAPSHOT_GENERATION = 2;
+/* 2: power-on replays before 2026-12-07 lost their first 16 bytes to RetroArch 1.22
+   (retroarch-replay.ts), so their snapshots are some frames early: never resume from them.
+   3: snapshots before 2026-12-08 carry no inexact.json, so a lossy one would read as exact */
+const SNAPSHOT_GENERATION = 3;
 
 /**
  * Where the snapshots of `movie` on `rom` live: never in a repo (they hold game data). One set
@@ -133,9 +133,6 @@ export function bizhawkSnapshotRoot(romSha1: string, movieSha1: string, version:
 export function sha1(data: Buffer): string {
     return crypto.createHash('sha1').update(data).digest('hex');
 }
-
-const frameDir = (root: string, frame: number) =>
-    path.join(root, String(frame).padStart(FRAME_DIGITS, '0'));
 
 /** The latest snapshot a run to `frame` can start from (itself, or one at a neutral frame), or 0. */
 export function nearestSnapshot(
@@ -470,7 +467,6 @@ async function playTo(opts: TasRunOptions, from: number, to: number): Promise<st
     const play = planTasRun(opts.frames, from, to);
     const core = n64CoreOf(opts.core);
     const start = play.resume ? readSnapshot(opts.snapshotDir, from) : null;
-    const prior = play.resume ? logInexact(frameDir(opts.snapshotDir, from), from, opts.log) : null;
     const { replay, length, clamped, oppositeC } = replayOf(
         opts.frames,
         play,
@@ -489,9 +485,8 @@ async function playTo(opts: TasRunOptions, from: number, to: number): Promise<st
             opts.log(
                 `${clamped.length} frames held the stick past what the core can send, and were clamped`,
             );
-        const dir = writeSnapshot(opts.snapshotDir, to, end.state, end.save);
-        recordInexact(dir, prior, clamped, oppositeC);
-        return dir;
+        finishPlay(opts.snapshotDir, play, { clamped, oppositeC }, opts.log);
+        return writeSnapshot(opts.snapshotDir, to, end.state, end.save);
     } finally {
         await run.close();
     }
