@@ -67,8 +67,9 @@ had no network pad, so its presses went nowhere). Instead:
    player standing.
    If an attract run sits on the title, read the title's state before blaming the movie:
    Pokémon Puzzle League waits on its boot HVQM video, which BizHawk 2.9.1 never plays (two
-   30000-frame runs stayed black). `drive tas --retroarch` with an idle movie got through
-   (`drive attract` has no RetroArch option yet; 2026-12-08).
+   30000-frame runs stayed black). `drive attract … --retroarch <exe> --core <mupen64plus_next
+   .so>` got through (the title by frame 800, 2026-12-08); it takes `--every`, `--pak`, `--press`
+   and recipes, not `--watch` or `--save`.
    For dense frames from a long attract run, make a short movie, take a sparse first pass
    (`--every 9600`), then resume at the demo with `--every 10 --resume <frame>`: Mario Tennis's
    rallies gave 901 snapshots in about 20 minutes.

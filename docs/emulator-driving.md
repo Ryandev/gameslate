@@ -419,8 +419,11 @@ itself. Each `--every` frame is a stretch of its own, resumed from the last (par
 resume, so each of its stretches plays from power-on: use mupen64plus-next). RetroArch's
 input-less first frame (above) moves nothing: the movie is idle there.
 
-It takes `--every`, `--pak` (as the core's `<core>-pak1` option, refused when `--options` sets
-another), `--press` and boot recipes. It refuses, saying why, what only the BizHawk run does:
+It takes `--every`, `--pak`, `--press` and boot recipes. The pak goes into the movie, as for
+BizHawk, and every RetroArch replay (`drive tas --retroarch` too) gives the core the pak the
+movie's `SyncSettings.json` records for player 1 (`moviePak`, as the core's `<core>-pak1`
+option), refusing `--options` that set another; a movie that records none keeps the core's
+options. It refuses, saying why, what only the BizHawk run does:
 `--watch` (snapshots at set frames only), `--resume` (a rerun resumes by itself), `--collect`,
 `--bizhawk`, `--video` and `--cpu` (the core's own options, `n64-cores.ts`, or `--options`), and
 `--save`/`--save-order` (a save isn't written into RetroArch's `.srm` yet). `--core`, `--options`

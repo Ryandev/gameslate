@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deflatedZip } from '../testing/zip.js';
 import { readZipEntries, readZipEntry } from './bk2.js';
-import { movieForBizhawk, movieSyncSettings } from './bk2-settings.js';
+import { movieForBizhawk, moviePak, movieSyncSettings } from './bk2-settings.js';
 import { storedZip } from './m64-bk2.js';
 
 /* the shape of 5014S's SyncSettings.json, trimmed */
@@ -124,5 +124,41 @@ describe("a movie's sync settings", () => {
         );
         /* a misspelt flag is named before the movie's Jabo is */
         expect(() => movieForBizhawk(movie(settings(3)), { cpu: 'pure' })).toThrow(/--cpu pure/);
+    });
+});
+
+describe("a movie's player 1 pak", () => {
+    const paks = (...types: number[]) =>
+        movie(
+            Buffer.from(
+                JSON.stringify({
+                    o: {
+                        Core: 1,
+                        VideoPlugin: 4,
+                        Controllers: types.map(PakType => ({ PakType })),
+                    },
+                }),
+            ),
+        );
+
+    it.each([
+        [1, 'none'],
+        [2, 'memory'],
+        [3, 'rumble'],
+    ])('reads PakType %i as %s, from player 1 alone', (type, pak) => {
+        expect(moviePak(paks(type, 3, 3, 3))).toBe(pak);
+    });
+
+    it('is unknown when the movie records no pak: no sync settings, or none for controllers', () => {
+        expect(moviePak(movie())).toBeUndefined();
+        expect(moviePak(movie(settings(4)))).toBeUndefined();
+    });
+
+    it("refuses a pak the RetroArch replay can't give, and settings it can't read", () => {
+        expect(() => moviePak(paks(4))).toThrow(/PakType 4/);
+        expect(() => moviePak(paks())).toThrow();
+        expect(() =>
+            moviePak(movie(Buffer.from('{"o":{"Controllers":[{"PakType":"2"}]}}'))),
+        ).toThrow();
     });
 });

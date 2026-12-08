@@ -175,6 +175,8 @@ describe('RetroArch replays for mupen64plus-next', () => {
     describe('an attract run', () => {
         const rom = Buffer.alloc(0x1000);
         rom.writeUInt32BE(0x80371240, 0);
+        /* bsvmovie.c: version 1 starts from the running core (power-on), version 2 from a state */
+        const replayVersion = (replay: Buffer) => replay.readUInt32LE(4);
         const attract = (presses: Array<{ frame: number; button: 'A' | 'Start' }>) =>
             readBk2(
                 idleMovie({
@@ -193,7 +195,7 @@ describe('RetroArch replays for mupen64plus-next', () => {
                 mupen,
                 null,
             );
-            expect(replay.readUInt32LE(4)).toBe(1);
+            expect(replayVersion(replay)).toBe(1);
             expect([length, clamped]).toEqual([600, 0]);
             expect(playBack(replay)).toEqual(new Array(600).fill([]));
         });
@@ -212,6 +214,7 @@ describe('RetroArch replays for mupen64plus-next', () => {
                 mupen,
                 Buffer.from('state'),
             );
+            expect(replayVersion(resumed.replay)).toBe(2);
             /* the snapshot's frame is stood in for by RetroArch's input-less one */
             expect(playBack(resumed.replay)).toEqual(new Array(299).fill([]));
         });

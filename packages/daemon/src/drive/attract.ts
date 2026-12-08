@@ -11,7 +11,6 @@ import {
     type Press,
 } from './boot-steps.js';
 import { LOG_KEY, bk2Header, inputLine, storedZip } from './m64-bk2.js';
-import type { N64Core } from './n64-cores.js';
 import { saveOrder, saveToSaveRam, type SaveKind } from './n64-saveram.js';
 
 /*
@@ -283,26 +282,6 @@ export function attractEmulator(flags: ReadonlyMap<string, string>): AttractEmul
             '--retroarch needs --core <…_libretro.so> (mupen64plus_next or parallel_n64)',
         );
     return { emulator: 'retroarch', retroarch, core };
-}
-
-/**
- * The core options a RetroArch attract run sets beside `--options`'s: `--pak` as the core's
- * player 1 pak (`<core>-pak1`, none unless given, as in n64-cores.ts). Both cores name the paks
- * as `--pak` does: none, memory, rumble.
- */
-export function retroArchPakOptions(
-    core: N64Core,
-    flag: string | undefined,
-    overrides: Readonly<Record<string, string>>,
-): Record<string, string> {
-    attractPak(flag);
-    if (flag === undefined) return { ...overrides };
-    const key = Object.keys(core.options).find(k => k.endsWith('-pak1'));
-    if (key === undefined) throw new Error(`${core.name} has no player 1 pak option`);
-    const given = overrides[key];
-    if (given !== undefined && given !== flag)
-        throw new Error(`--pak ${flag} and --options' ${key} = "${given}" disagree`);
-    return { ...overrides, [key]: flag };
 }
 
 /**

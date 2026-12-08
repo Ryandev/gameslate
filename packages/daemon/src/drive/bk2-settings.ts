@@ -91,3 +91,34 @@ export function movieForBizhawk(
     );
     return storedZip(files);
 }
+
+/* BizHawk's PakType, as attract.ts writes it; the Transfer Pak (4) has no RetroArch counterpart here */
+const PAK_NAMES: Readonly<Record<number, MoviePak>> = { 1: 'none', 2: 'memory', 3: 'rumble' };
+export type MoviePak = 'none' | 'memory' | 'rumble';
+const controllerSettings = z.object({
+    o: z.object({
+        Controllers: z
+            .array(z.object({ PakType: z.number().int() }))
+            .min(1)
+            .optional(),
+    }),
+});
+
+/**
+ * Player 1's pak as the movie's sync settings record it, or undefined when they record none
+ * (no SyncSettings.json, or no Controllers: BizHawk then used its own, which the file can't say).
+ */
+export function moviePak(movie: Buffer): MoviePak | undefined {
+    const settings = findZipEntry(movie, SYNC_SETTINGS);
+    if (!settings) return undefined;
+    const controllers = controllerSettings.parse(JSON.parse(settings.toString('utf8'))).o
+        .Controllers;
+    if (controllers === undefined) return undefined;
+    const type = controllers[0]?.PakType ?? 0;
+    const pak = PAK_NAMES[type];
+    if (pak === undefined)
+        throw new Error(
+            `the movie gives player 1 PakType ${type}, which the RetroArch replay can't`,
+        );
+    return pak;
+}

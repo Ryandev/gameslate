@@ -11,9 +11,7 @@ import {
     attractPresses,
     everyFrames,
     idleMovie,
-    retroArchPakOptions,
 } from './attract.js';
-import { N64_CORES, type N64Core } from './n64-cores.js';
 import { runDrive } from './drive.js';
 import { SAVERAM_BYTES } from './n64-saveram.js';
 import { STICK_PUSH } from './boot-steps.js';
@@ -27,14 +25,6 @@ function fakeRom(name: string): Buffer {
 }
 
 const SHA1 = 'ab'.repeat(20);
-
-function core(id: string): N64Core {
-    const found = N64_CORES[id];
-    if (!found) throw new Error(id);
-    return found;
-}
-const mupen = core('mupen64plus_next');
-const parallel = core('parallel_n64');
 
 describe('drive attract', () => {
     it('makes a movie of that many neutral frames, for the ROM, that the tas reader takes', () => {
@@ -538,27 +528,6 @@ describe('drive attract', () => {
                 ['retroarch', '/home/user/RetroArch.AppImage'],
             ]),
         ).toThrow(/needs --core/);
-    });
-
-    it("gives a RetroArch run's --pak to the core's player 1 pak option", () => {
-        expect(retroArchPakOptions(mupen, undefined, {})).toEqual({});
-        expect(retroArchPakOptions(mupen, 'memory', { x: '1' })).toEqual({
-            x: '1',
-            'mupen64plus-pak1': 'memory',
-        });
-        expect(retroArchPakOptions(parallel, 'rumble', {})).toEqual({
-            'parallel-n64-pak1': 'rumble',
-        });
-        expect(retroArchPakOptions(mupen, 'none', { 'mupen64plus-pak1': 'none' })).toEqual({
-            'mupen64plus-pak1': 'none',
-        });
-    });
-
-    it("refuses a RetroArch --pak that isn't a pak, or that --options contradicts", () => {
-        expect(() => retroArchPakOptions(mupen, 'transfer', {})).toThrow(/none, memory or rumble/);
-        expect(() =>
-            retroArchPakOptions(mupen, 'memory', { 'mupen64plus-pak1': 'rumble' }),
-        ).toThrow(/disagree/);
     });
 
     it('reaches attract from the command line: it reads the ROM it was given', async () => {

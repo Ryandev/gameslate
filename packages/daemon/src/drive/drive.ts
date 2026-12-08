@@ -12,7 +12,7 @@ import {
 } from '@gameslate/sources';
 import { encodePng } from '../assets/png.js';
 import { readBk2 } from './bk2.js';
-import { attractMovie, retroArchPakOptions } from './attract.js';
+import { attractMovie } from './attract.js';
 import { movieForBizhawk } from './bk2-settings.js';
 import { convertM64 } from './m64-run.js';
 import { runCodes } from './codes-run.js';
@@ -22,9 +22,8 @@ import { type BizhawkHost, runBizhawkTas, windowsBizhawkHost } from './bizhawk-r
 import { collectBizhawkRun } from './bizhawk-collect.js';
 import { portOf, retroArchCommand } from './retroarch-command.js';
 import { padInput, pressPad } from './retroarch-pad.js';
-import { n64CoreOf } from './n64-cores.js';
 import { bizhawkSnapshotRoot, sha1 } from './tas-run.js';
-import { readCoreOverrides, refuseForRetroArch, tasInRetroArch } from './retroarch-tas.js';
+import { retroArchPlan, tasInRetroArch } from './retroarch-tas.js';
 import { X11Keyboard } from './x11-input.js';
 
 /*
@@ -272,22 +271,9 @@ async function attract(args: readonly string[]): Promise<number> {
     for (const p of presses) process.stderr.write(`press ${p.button} at frame ${p.frame}\n`);
     const log = (line: string) => process.stderr.write(`${line}\n`);
     if (emulator.emulator === 'retroarch') {
-        return tasInRetroArch({
-            retroarch: emulator.retroarch,
-            core: emulator.core,
-            movieFile,
-            frames: readBk2(movieFile).frames,
-            rom,
-            romSha1,
-            targets,
-            overrides: retroArchPakOptions(
-                n64CoreOf(emulator.core),
-                flags.get('pak'),
-                readCoreOverrides(flags),
-            ),
-            port: portOf(flags),
-            log,
-        });
+        const { retroarch, core } = emulator;
+        const run = { retroarch, core, movieFile, rom, romSha1, targets, flags, log };
+        return tasInRetroArch(retroArchPlan({ ...run, read: readText }));
     }
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-attract-'));
     try {
@@ -354,20 +340,11 @@ async function tas(args: readonly string[]): Promise<number> {
     const retroarch = flags.get('retroarch');
     const core = flags.get('core');
     if (!retroarch || !core) return usage();
-    refuseForRetroArch(movie);
-    return tasInRetroArch({
-        retroarch,
-        core,
-        movieFile,
-        frames: movie.frames,
-        rom,
-        romSha1,
-        targets,
-        overrides: readCoreOverrides(flags),
-        port: portOf(flags),
-        log,
-    });
+    const run = { retroarch, core, movieFile, rom, romSha1, targets, flags, log };
+    return tasInRetroArch(retroArchPlan({ ...run, read: readText }));
 }
+
+const readText = (file: string) => fs.readFileSync(file, 'utf8');
 
 async function ra(args: readonly string[]): Promise<number> {
     const { flags, rest } = splitFlags(args);
