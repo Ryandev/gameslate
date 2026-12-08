@@ -320,6 +320,12 @@ the screenshots after. Poked snapshots file apart (`…-poke-<key>/`, `poked.jso
 game's own state never reads them; a poke test names them under its own env var. Castlevania: Legacy of Darkness's HUD drew poked gold only after the next
 pickup redrew it, and its status byte showed POISON for 0x08 and VAMP for 0x04, not the sister
 game's bits (docs/emulator-driving.md, "Poke and watch").
+Judge each part of a HUD on its own, and poke a control with them: a value the screen has
+already been seen to show. In Legacy of Darkness's sub-weapon box the icon followed a poke at
+once while the corner digit kept its old value until a pickup redrew it; only the control (the
+axe with the byte the TAS had shown as 2, drawn as 1) exposed that. And a poke that changes what
+the player does (a weapon, a held item) can change the movie's course: the knife held through the
+Villa hit other things than the TAS's axe, and the power-up pickup the run was built on never came.
 
 **No movie, but a table the boot loads (save records, defaults):** copy any N64 `.bk2` made on the
 same BizHawk, set `GameName` and `SHA1` in its `Header.txt` to your ROM's, and replace its `Input
