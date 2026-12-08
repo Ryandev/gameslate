@@ -524,6 +524,36 @@ describe('drive tas --emulator bizhawk', () => {
         await expect(run).rejects.not.toThrow(/log\.txt/);
     });
 
+    /* 2026-12-08: a Castlevania poke run wrote done.txt and exited between the done check and the
+     * exit check, and a finished run was reported as an early exit */
+    it('files a run that writes done.txt and exits between the done and exit checks', async () => {
+        const { host } = fakeHost({ finish: false, frames: [1640] });
+        const movie = path.join(root, 'ys.bk2');
+        fs.writeFileSync(movie, 'bk2');
+        const rom = path.join(root, 'rom.z64');
+        fs.writeFileSync(rom, 'rom');
+        const snaps = await runBizhawkTas({
+            host: {
+                ...host,
+                /* asked only after the done check found nothing: the script finishes, then exits */
+                alive: () => {
+                    const runs = path.join(root, 'GameSlate', 'runs');
+                    const dir = path.join(runs, fs.readdirSync(runs)[0] ?? '');
+                    fs.writeFileSync(path.join(dir, 'done.txt'), 'done');
+                    return false;
+                },
+            },
+            header,
+            moviePath: movie,
+            rom,
+            frames: [1640],
+            snapshotDir: path.join(root, 'snapshots'),
+            log: () => undefined,
+            timeoutMs: 60 * 60 * 1000,
+        });
+        expect([...snaps.keys()]).toEqual([1640]);
+    });
+
     it('names the log when BizHawk exits after starting the script', async () => {
         const { host } = fakeHost({ finish: false, frames: [] });
         const movie = path.join(root, 'ys.bk2');

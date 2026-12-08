@@ -379,9 +379,9 @@ export async function waitForDone(
     const started = host.now();
     const deadline = started + timeoutMs;
     const logFile = path.join(outDir, 'log.txt');
-    let logSize = -1;
-    let grewAt = started;
-    while ((await sizeOf(host, path.join(outDir, 'done.txt'))) === undefined) {
+    let [logSize, grewAt] = [-1, started];
+    const doneFile = path.join(outDir, 'done.txt');
+    while ((await sizeOf(host, doneFile)) === undefined) {
         const size = (await sizeOf(host, logFile)) ?? -1;
         if (size < 0 && host.now() - started > STARTUP_MS)
             throw new Error('BizHawk never started the script (a dialog waiting?); stopped it');
@@ -389,6 +389,9 @@ export async function waitForDone(
         if (size >= 0 && host.now() - grewAt > STALL_MS)
             throw await stalledError(host, logFile, startHint);
         if (!aliveOrLost(host, pid)) {
+            /* the script exits right after done.txt, so a finished run can exit after the loop's
+               done check: two finished runs read as early exits on 2026-12-08 */
+            if ((await afterFailure(sizeOf(host, doneFile))) !== undefined) return;
             /* looked at again: a log written just before the exit is the one to name */
             throw new Error(
                 (await afterFailure(sizeOf(host, logFile))) !== undefined
