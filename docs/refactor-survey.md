@@ -59,6 +59,12 @@ Status: proposal for the maintainer, 2026-12-07. Nothing here is changed yet. Ra
    (`reply-actions.ts:114-127`, `addNpcTargets`). An optional `kind: 'object'` on the actor schemas,
    skipped by the reply-target builder, would say what it is. An sdk release first; plugins using
    it then require that sdk.
+9. **"No map panel" is spelled `puzzle_panel`** (contract, from the 2026-12-08 review of Pokémon
+   Stadium). The sdk's map statuses are `done | partial | puzzle_panel | open`
+   (`game-support.ts:43`), and the plugin test requires every `panels: { map: false }` pack to be
+   `puzzle_panel`, so the support matrix would call a battle game a puzzle. A `no_map_panel`
+   status (or a rename), with the support-table label and the puzzle packs moved onto it, would
+   say what it means. An sdk release first, as for item 8.
 
 ## Suggested order
 
