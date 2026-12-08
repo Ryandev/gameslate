@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
     LocalManifestSchema,
     floorplanToSvg,
+    isOlderLocalManifest,
     type AssetOutputWire,
     type ImagePurpose,
     type LocalManifest,
@@ -297,7 +298,11 @@ export class AssetWriter {
     finish({ complete }: { complete: boolean }): LocalManifest {
         const manifestFile = path.join(this.outDir, MANIFEST);
         const previous = readJson(manifestFile);
-        const earlier = previous === undefined ? {} : LocalManifestSchema.parse(previous).locations;
+        /* one from before contract 4 keeps nothing: every location in it rebuilds (stamps.ts) */
+        const earlier =
+            previous === undefined || isOlderLocalManifest(previous)
+                ? {}
+                : LocalManifestSchema.parse(previous).locations;
         const kept = complete
             ? Object.fromEntries(
                   Object.entries(earlier).filter(([id]) => this.keptLocations.has(id)),
@@ -308,7 +313,7 @@ export class AssetWriter {
             a < b ? -1 : a > b ? 1 : 0,
         );
         const manifest = LocalManifestSchema.parse({
-            schemaVersion: 1,
+            schemaVersion: 2,
             locations: Object.fromEntries(locations),
         });
         writeFileAtomic(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);

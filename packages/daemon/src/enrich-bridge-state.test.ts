@@ -14,41 +14,51 @@ const base: GameState = {
     enemies: [],
     npcs: [],
 };
-const MM = ['clockMinutes', 'owlFlags'];
+const MM = { counters: ['clockMinutes'], flagSets: ['owls'] };
 
 describe('bridge state enrichment', () => {
     it('leaves a complete wrapper state alone', () => {
-        const s = { ...base, stats: { clockMinutes: 1, owlFlags: 2 } };
+        const s = { ...base, counters: { clockMinutes: 1 }, flagSets: { owls: [2, 0] } };
         expect(bridgeStateNeedsEnrich(s, MM).any).toBe(false);
-        expect(bridgeStateNeedsEnrich(base, []).any).toBe(false);
+        expect(bridgeStateNeedsEnrich(base, {}).any).toBe(false);
     });
 
-    it('fills the listed stats and flags from the direct read; wrapper wins elsewhere', () => {
-        const s = { ...base, stats: { hearts: 3 } };
+    it.each([
+        ['a counter', { ...base, counters: { hearts: 3 }, flagSets: { owls: [1, 0] } }],
+        ['a flag set', { ...base, counters: { hearts: 3, clockMinutes: 1 } }],
+    ])('needs the direct read when the wrapper omits a listed %s', (_what, s) => {
+        expect(bridgeStateNeedsEnrich(s, MM)).toEqual({ any: true, listed: true });
+    });
+
+    it('fills the listed counters, flag sets and flags from the direct read; wrapper wins elsewhere', () => {
+        const s = { ...base, counters: { hearts: 3 } };
         const fresh = {
             ...base,
-            stats: { hearts: 9, clockMinutes: 360, owlFlags: 5 },
+            counters: { hearts: 9, clockMinutes: 360 },
+            flagSets: { owls: [5, 0], gs: [1] },
             flags: { wrapper: false, direct: true },
         };
-        expect(bridgeStateNeedsEnrich(s, MM)).toEqual({ any: true, stats: true });
         const out = enrichBridgeState(s, fresh, MM);
-        expect(out.stats).toEqual({ hearts: 3, clockMinutes: 360, owlFlags: 5 });
+        expect(out.counters).toEqual({ hearts: 3, clockMinutes: 360 });
+        expect(out.flagSets).toEqual({ owls: [5, 0], gs: [1] });
         expect(out.flags).toEqual({ wrapper: true, direct: true });
     });
 
-    it('takes listed stats from the direct read even when the wrapper sent a stale one', () => {
-        const s = { ...base, stats: { clockMinutes: 100 } };
-        const fresh = { ...base, stats: { clockMinutes: 360, owlFlags: 5 } };
-        expect(enrichBridgeState(s, fresh, MM).stats).toEqual({ clockMinutes: 360, owlFlags: 5 });
+    it('takes listed ids from the direct read even when the wrapper sent a stale one', () => {
+        const s = { ...base, counters: { clockMinutes: 100 } };
+        const fresh = { ...base, counters: { clockMinutes: 360 }, flagSets: { owls: [5, 0] } };
+        const out = enrichBridgeState(s, fresh, MM);
+        expect(out.counters).toEqual({ clockMinutes: 360 });
+        expect(out.flagSets).toEqual({ owls: [5, 0] });
     });
 
     it('adds actors only when the wrapper sent none', () => {
         const enemy = { id: 'e', label: 'Keese', x: 0, y: 0, z: 0 };
         const { enemies: _e, npcs: _n, ...noActors } = base;
         const fresh = { ...base, enemies: [enemy], flags: { direct: true } };
-        const out = enrichBridgeState(noActors, fresh, []);
+        const out = enrichBridgeState(noActors, fresh, {});
         expect(out.enemies).toEqual([enemy]);
         expect(out.flags).toEqual({ wrapper: true });
-        expect(enrichBridgeState(base, fresh, []).enemies).toEqual([]);
+        expect(enrichBridgeState(base, fresh, {}).enemies).toEqual([]);
     });
 });

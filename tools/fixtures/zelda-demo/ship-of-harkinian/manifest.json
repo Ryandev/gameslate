@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "locations": {
     "water_temple": {
       "name": "Water Temple",
@@ -50,7 +50,13 @@
                   300
                 ],
                 "kind": "poi",
-                "chestFlag": 3
+                "collectedBy": {
+                  "bit": {
+                    "set": "chests",
+                    "index": 20,
+                    "mask": 8
+                  }
+                }
               },
               {
                 "id": "demo_switch",

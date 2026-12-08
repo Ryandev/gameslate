@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     loadRegistryData,
     MAPS_UNLOADED,
+    MAPS_OLDER,
     MAPS_UNREADABLE,
     parseAssetsManifest,
     type LocalAssets,
@@ -115,7 +116,9 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
     /* Regression: an extracted manifest that failed its schema, or a failed fetch of it, left the
      * game silently mapless */
     it.each<[string, unknown, string]>([
-        ['failing its schema', { schemaVersion: 2 }, MAPS_UNREADABLE],
+        ['failing its schema', { schemaVersion: 3 }, MAPS_UNREADABLE],
+        /* contract 4: its pins may carry fields this core no longer reads */
+        ['written before contract 4', { schemaVersion: 1, locations: {} }, MAPS_OLDER],
         ['not JSON', '{"schemaVersion": 1, "loc', MAPS_UNREADABLE],
         ['a server error', new Response(null, { status: 500 }), MAPS_UNLOADED],
         ['no answer', new TypeError('offline'), MAPS_UNLOADED],
@@ -143,7 +146,7 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
         "a local objective that %s takes the registry's, and the player hears to rebuild",
         async (_n, obj) => {
             const { manifest, problem } = await load({
-                schemaVersion: 1,
+                schemaVersion: 2,
                 locations: { hill: { name: 'Hill', objectives: [obj] } },
             });
             expect(manifest?.locations.hill?.objectives).toEqual([
@@ -157,7 +160,7 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         const torch = { id: 'torch', label: 'Torch', completedByItems: ['a'] };
         const { manifest, problem } = await load({
-            schemaVersion: 1,
+            schemaVersion: 2,
             locations: {
                 hill: { name: 'Hill', objectives: [torch] },
                 peak: { name: 'Peak', objectives: [{ ...torch, completedByItems: ['b'] }] },

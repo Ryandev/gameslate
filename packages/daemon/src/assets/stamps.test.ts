@@ -87,15 +87,18 @@ describe('AssetStamps', () => {
             path.join(dir, '.extract-stamps.json'),
             JSON.stringify({ schemaVersion: 3, assets: { a: stamp } }),
         );
-        const manifest = (locations: Record<string, unknown>) =>
+        const manifest = (locations: Record<string, unknown>, schemaVersion = 2) =>
             fs.writeFileSync(
                 path.join(dir, 'manifest.json'),
-                JSON.stringify({ schemaVersion: 1, locations }),
+                JSON.stringify({ schemaVersion, locations }),
             );
         manifest({});
         expect(new AssetStamps(dir, 'k').isUpToDate('a')).toBe(false);
         manifest({ a: { name: 'A' } });
         expect(new AssetStamps(dir, 'k').isUpToDate('a')).toBe(true);
+        /* contract 4: a manifest from before it is rebuilt, not read */
+        manifest({ a: { name: 'A' } }, 1);
+        expect(new AssetStamps(dir, 'k').isUpToDate('a')).toBe(false);
     });
 
     it('refuses the files of an asset it has no stamp for', () => {

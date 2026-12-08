@@ -39,12 +39,7 @@ export const LandmarkSchema = z.object({
     kind: LandmarkKindSchema.optional(),
     spoilerFree: z.boolean().optional(),
     requiresObjective: z.string().optional(),
-    chestFlag: z.number().int().min(0).max(31).optional(),
-    /** OoT Gold Skulltula token flag: byte `index` of gSaveContext.gsFlags, bit `mask` (from En_Sw params). */
-    gsFlag: z
-        .object({ index: z.number().int().min(0).max(23), mask: z.number().int().min(1).max(255) })
-        .optional(),
-    /** v3: generic collected test for this pin (replaces per-kind flags as packs migrate). */
+    /** When the pin's spot is collected or done (a chest's opened flag, a token's bit). */
     collectedBy: ConditionSchema.optional(),
     /** v3: the pin isn't there in this state (e.g. a Doom thing absent on the current skill). */
     hiddenWhen: ConditionSchema.optional(),
@@ -191,10 +186,17 @@ export type HintGraph = z.infer<typeof HintGraphSchema>;
  * e.g. Doom maps from the player's WAD. Never committed (data-licensing.md).
  */
 export const LocalManifestSchema = z.object({
-    schemaVersion: z.literal(1),
+    schemaVersion: z.literal(2),
     locations: z.record(z.string(), LocationMetaSchema),
 });
 export type LocalManifest = z.infer<typeof LocalManifestSchema>;
+
+/**
+ * A manifest an extraction wrote before contract 4 (sdk 0.4.0): its pins may carry fields this
+ * core no longer reads, so it is rebuilt rather than read (their chests would show as unread).
+ */
+export const isOlderLocalManifest = (raw: unknown): boolean =>
+    z.object({ schemaVersion: z.literal(1) }).safeParse(raw).success;
 
 type CompletionRule = Pick<ObjectiveMeta, 'completedByItems' | 'completedByFlags'>;
 

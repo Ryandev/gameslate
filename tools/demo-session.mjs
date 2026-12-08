@@ -135,7 +135,6 @@ function perfectDarkFrame(t) {
                 headingDeg: (((t * 57.3) % 360) + 360) % 360,
                 roomId: 103,
             },
-            stats: { health: 0.9, shield: 0.5 },
             counters: { healthPct: 90, shieldPct: 50 },
             inventory: ['falcon2_scope', 'cmp150', 'reprogrammer', 'remote_mine'],
             equipped: 'reprogrammer',
@@ -151,7 +150,7 @@ function perfectDarkFrame(t) {
     };
 }
 
-/* The Water Temple demo save: what the OoT decoder reads, in v1 (stats) and v2 forms. */
+/* The Water Temple demo save: what the OoT decoder reads. */
 const SOH_SAVE = {
     counters: {
         healthPct: 85,
@@ -168,37 +167,9 @@ const SOH_SAVE = {
         bulletBagTier: 1,
         isAdult: 1,
     },
-    stats: {
-        health: 0.85,
-        magic: 1.0,
-        rupees: 185,
-        smallKeys: 2,
-        skulltulas: 24,
-        heartContainers: 11,
-        heartPieces: 2,
-        bottlesOwned: 1,
-        quiverTier: 2,
-        bombBagTier: 2,
-        walletTier: 1,
-        bulletBagTier: 1,
-        isAdult: 1,
-        // Collectible flags (see plugin): Deku Tree x4, Kokiri Forest x3, Water Temple Behind Gate + Central Pillar;
-        // PoH: Gerudo Fortress chest, Lake Hylia freestanding, Skull Kid (itemGetInf 22)
-        gsFlags0: 0x0f,
-        gsFlags1: 0x500,
-        gsFlags2: 0,
-        gsFlags3: 0x07,
-        gsFlags4: 0,
-        gsFlags5: 0,
-        sceneNum: 5,
-        sc93ch: 1,
-        sc87co: 1 << 30,
-        itemGetInf0: 0,
-        itemGetInf1: 1 << 6,
-        itemGetInf2: 0,
-        itemGetInf3: 0,
-    },
-    /* v2 flag sets (same collected items as the v1 keys above, as the OoT decoder emits them) */
+    /* Collected, as the OoT decoder streams them: Gold Skulltulas in Deku Tree x4, Kokiri Forest
+     * x3, Water Temple Behind Gate + Central Pillar; Pieces of Heart from the Gerudo Fortress
+     * chest, Lake Hylia freestanding and the Skull Kid (itemGetInf 22). */
     flagSets: {
         gs: [0x0f, 0, 0, 0, 0, 0x05, 0, 0, 0, 0, 0, 0, 0x07, ...Array(11).fill(0)],
         chests: Array.from({ length: 101 * 4 }, (_, i) => (i === 93 * 4 ? 0x01 : 0)),
@@ -335,7 +306,6 @@ function twoShipFrame(t) {
                 },
             ],
             npcs: [{ id: 'npc_postman', label: 'Postman', x: -150, y: 0, z: 60, roomId: 1 }],
-            stats: { health: 0.75, magic: 0.8, rupees: 95, smallKeys: 1, strayFairies: 7 },
             counters: {
                 healthPct: 75,
                 magicPct: 80,
@@ -380,7 +350,6 @@ function ts2Frame(t) {
                 z: -6 + Math.sin(t) * 18,
                 headingDeg: (((t * 57.3 + 90) % 360) + 360) % 360,
             },
-            stats: { health: 0.92, shield: 0.6 },
             counters: { healthPct: 92, shieldPct: 60 },
             inventory: ['silenced_pistol', 'sniper_rifle', 'soviet_s47', 'temporal_uplink'],
             equipped: 'soviet_s47',

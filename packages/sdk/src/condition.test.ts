@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Condition, ConditionResult } from './condition.js';
 import { collectReferences, ConditionSchema, evaluate } from './condition.js';
-import type { GameState } from './types.js';
+import { GameStateSchema, type GameState } from './types.js';
 
 const state: GameState = {
     phase: 'in_stage',
@@ -15,7 +15,6 @@ const state: GameState = {
     flags: { is_adult: false },
     counters: { heartContainers: 5 },
     flagSets: { gs: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0b0000_0010] },
-    stats: { skulltulas: 7 },
 };
 
 const cases: Array<[string, Condition, ConditionResult]> = [
@@ -52,7 +51,6 @@ const cases: Array<[string, Condition, ConditionResult]> = [
     ['counter: gte met', { counter: 'heartContainers', gte: 5 }, 'met'],
     ['counter: gte unmet', { counter: 'heartContainers', gte: 6 }, 'unmet'],
     ['counter: lte unmet', { counter: 'heartContainers', lte: 4 }, 'unmet'],
-    ['counter: falls back to legacy stats', { counter: 'skulltulas', gte: 7 }, 'met'],
     ['counter: missing is unknown', { counter: 'magic', gte: 1 }, 'unknown'],
     ['at: here', { at: 'kokiri_forest' }, 'met'],
     ['at: elsewhere', { at: 'hyrule_field' }, 'unmet'],
@@ -86,6 +84,11 @@ describe('evaluate', () => {
         };
         expect(evaluate({ mission: 'done' }, state, ctx)).toBe('met');
         expect(evaluate({ mission: 'other' }, state, ctx)).toBe('unmet');
+    });
+
+    it("doesn't read a contract-3 `stats` value as a counter (contract 4)", () => {
+        const old = GameStateSchema.parse({ ...state, stats: { skulltulas: 7 } });
+        expect(evaluate({ counter: 'skulltulas', gte: 7 }, old)).toBe('unknown');
     });
 
     it('treats an unread inventory as unknown, not "not held"', () => {

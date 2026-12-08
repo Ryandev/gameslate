@@ -20,7 +20,8 @@ Status: proposal for the maintainer, 2026-12-07, approved 2026-12-08. Ranked by 
 ## Proposed work
 
 1. **Finish contract 4** (`docs/plugin-architecture.md`, "The path there", step 2, decided
-   2026-11-29 and still open). The deprecated `stats` bag is still read: `sdk/condition.ts:96`
+   2026-11-29). *In progress 2026-12-08 on the core's and plugins' `contract4` branches (sdk
+   0.4.0); the sequence is in that step.* The deprecated `stats` bag is still read: `sdk/condition.ts:96`
    falls back to `state.stats`, and `web/llm.ts`, `web/widgets/pins.ts` and `web/checkNotes.ts`
    decode Zelda's `chestFlag` / `gsFlag` pin fields from it (also in `sdk/registry.ts` and
    `game-support.ts`). These become ordinary pin rules (`collectedBy` bit conditions on declared

@@ -261,6 +261,21 @@ describe('AssetWriter', () => {
         ]);
     });
 
+    /* contract 4: a manifest from before it may hold pin fields this core drops on parse */
+    it('keeps no location of a manifest written before contract 4, even on a cancelled run', () => {
+        const dir = tmp();
+        fs.writeFileSync(
+            path.join(dir, 'manifest.json'),
+            JSON.stringify({ schemaVersion: 1, locations: { old: { name: 'Old' } } }),
+        );
+        const w = new AssetWriter(dir, 'game');
+        w.write([{ kind: 'location', id: 'new', location: { name: 'New' } }], []);
+        expect(w.finish({ complete: false })).toEqual({
+            schemaVersion: 2,
+            locations: { new: { name: 'New' } },
+        });
+    });
+
     it('checks GS3D length against the vertex count', () => {
         expect(meshProblem(mesh(3))).toBeNull();
         expect(meshProblem(mesh(3).subarray(0, 50))).toMatch(/vertices/);

@@ -70,7 +70,7 @@ describe('loadGameObjectives', () => {
     /* a map extracted before the registry named the objective's items */
     it("keeps the registry's rule under a stale extracted map, and says to rebuild", () => {
         const { objectives, lines } = load({
-            schemaVersion: 1,
+            schemaVersion: 2,
             locations: {
                 cave: {
                     name: 'Cave',
@@ -90,8 +90,14 @@ describe('loadGameObjectives', () => {
         ['half written', '{"schemaVersion": 1, "locat', /manifest\.json unreadable/],
         [
             'failing its schema',
-            { schemaVersion: 2 },
-            /manifest\.json fails its schema: schemaVersion Invalid literal value, expected 1; locations Required/,
+            { schemaVersion: 3 },
+            /manifest\.json fails its schema: schemaVersion Invalid literal value, expected 2; locations Required/,
+        ],
+        /* contract 4: its pins may carry fields this core no longer reads */
+        [
+            'written before contract 4',
+            { schemaVersion: 1, locations: {} },
+            new RegExp(`manifest\\.json ${STALE_MAPS}; the registry's stand`),
         ],
     ])('reports an extracted manifest %s, and reads the registry', (_name, local, line) => {
         const { objectives, lines } = load(local);
@@ -102,7 +108,7 @@ describe('loadGameObjectives', () => {
     it('reports local-only objectives that disagree, and reads the registry', () => {
         const torch = { id: 'torch', label: 'Torch', completedByItems: ['a'] };
         const { objectives, lines } = load({
-            schemaVersion: 1,
+            schemaVersion: 2,
             locations: {
                 hill: { name: 'Hill', objectives: [torch] },
                 peak: { name: 'Peak', objectives: [{ ...torch, completedByItems: ['b'] }] },

@@ -3,6 +3,7 @@ import type { GameManifest, HintGraph, LocalManifest, LocalMerge } from '@gamesl
 import {
     GameManifestSchema,
     HintGraphSchema,
+    isOlderLocalManifest,
     LocalManifestSchema,
     mergeLocalAssets,
 } from '@gameslate/sdk';
@@ -82,6 +83,8 @@ export interface RegistrySink {
 const NO_CACHE: RequestInit = { cache: 'no-cache' };
 
 /** What the player hears of built maps that can't be read, or couldn't be fetched. */
+export const MAPS_OLDER =
+    "This game's maps were built by an older GameSlate: rebuild them in the cog (⚙) to see them.";
 export const MAPS_UNREADABLE = "This game's built maps can't be read: rebuild them in the cog (⚙).";
 export const MAPS_UNLOADED =
     "This game's built maps couldn't be loaded from the PC: they show once it answers.";
@@ -95,6 +98,7 @@ async function readLocalManifest(
     if (!lResp.ok)
         return { local: null, problem: lResp.status === HTTP_NOT_FOUND ? null : MAPS_UNLOADED };
     const raw: unknown = await lResp.json().catch(() => undefined);
+    if (isOlderLocalManifest(raw)) return { local: null, problem: MAPS_OLDER };
     const parsed = LocalManifestSchema.safeParse(raw);
     if (parsed.success) return { local: parsed.data };
     console.error('local-assets manifest.json is invalid', parsed.error);

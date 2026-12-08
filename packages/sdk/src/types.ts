@@ -6,6 +6,7 @@ export const GameCapabilitySchema = z.enum([
     'map_2d',
     'objectives',
     'inventory',
+    /* vitals and counters (there's no `stats` bag in the state since contract 4) */
     'stats',
     'chat_chips',
 ]);
@@ -70,8 +71,6 @@ export const GameStateSchema = z.object({
     position: Position3DSchema.nullable(),
     enemies: z.array(EnemyActorSchema).optional(),
     npcs: z.array(NpcActorSchema).optional(),
-    /** @deprecated v1 bag of numbers; packs emit `counters` + `flagSets`. Kept while old wrappers run. */
-    stats: z.record(z.string(), z.number()).optional(),
     /** v2: named numbers (hearts, keys, capacities) read by `{ counter }` conditions. */
     counters: z.record(z.string(), z.number()).optional(),
     /** v2: bitsets as byte arrays (e.g. `gs`, `chest:85`) read by `{ bit }` conditions. */
@@ -95,7 +94,6 @@ export const OptionalStateFieldSchema = z.enum([
     'variant',
     'enemies',
     'npcs',
-    'stats',
     'counters',
     'flagSets',
     'inventory',

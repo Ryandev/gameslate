@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+    isOlderLocalManifest,
     LocalManifestSchema,
     mergeLocalAssets,
     objectivesById,
@@ -31,6 +32,7 @@ function readLocalManifest(file: string): LocalManifest | string {
     } catch (e) {
         return `unreadable (${e instanceof Error ? e.message : String(e)})`;
     }
+    if (isOlderLocalManifest(raw)) return STALE_MAPS;
     const parsed = LocalManifestSchema.safeParse(raw);
     if (parsed.success) return parsed.data;
     const issues = parsed.error.issues.map(i => `${i.path.join('.') || '(root)'} ${i.message}`);

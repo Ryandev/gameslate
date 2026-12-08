@@ -12,8 +12,10 @@ import { z } from 'zod';
  * 3: asset extractors are a sandbox script (`assets`, `exposeAssetsToHost`). Since sdk 0.3.19 no
  *    plugin code runs outside the sandbox: `extract` is gone, and data from the web comes in as
  *    declared `downloads`.
+ * 4: no `stats` bag in the state and no `chestFlag` / `gsFlag` on pins (a pin's `collectedBy`
+ *    says when it's collected); `wrapperMayOmitStats` is `wrapperMayOmit: { counters, flagSets }`.
  */
-export const SDK_API = 3;
+export const SDK_API = 4;
 
 /** A plugin or game id. `constructor` passes it: records keyed by id use `Object.hasOwn`. */
 export const PluginIdSchema = z
