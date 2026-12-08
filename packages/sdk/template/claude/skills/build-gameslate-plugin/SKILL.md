@@ -903,6 +903,16 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **A registry test comparing files one by one compares the folder listings first**, both ways,
   or a writer that stops writing a file passes with nothing checked.
 - **`check-and-commit` takes only `-m`.** It has no `-F`: put a long message in `-m "$(cat file)"`.
+- **A Reference panel states rules, not tables.** "Game rules stated as text" (2026-12-06) covers
+  a single rule the player reads: a cap, a cup's level limit, an unlock. A whole gameplay table
+  restated as text (a type chart, a damage table) is still the table: leave it out until the
+  maintainer rules, even when a gated test proves the text matches the ROM (Stadium's type chart,
+  2026-12-08). Put a rule in only when two published sources agree; write "listed in badge order",
+  not "in this order", unless the game is shown to enforce it. A rejected draft must not reach the
+  pushed history: squash it away before the release.
+- **A map panel is turned off only by the maintainer** (`panels: { map: false }`, 2026-12-04), even
+  where a plan row seems to allow it: Stadium's battles need no map, but its GB Tower runs Game Boy
+  games with an overworld. Keep the map `open` and say in the README why nothing is drawn.
 - **Name a save byte by its writers, all of them, with the state each runs in.** Wave Race 64's
   Championship wins byte (`D_801CB280`, an `s8` in a save struct of `unk` fields) is named by the
   code that ORs `1 << gDifficulty` into it; a second writer (`func_i1_802C7608`) runs in

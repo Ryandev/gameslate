@@ -202,6 +202,22 @@ Script the route per game as inputs plus checks, such as "Start until game state
   finished time shows the clock's own thousandths. Find a timer by its step across snapshots
   (`drive find`; +2000 ms every 120 frames there), not by the digits on screen, then read the HUD's
   format routine for which field feeds which digit (gameslate-n64, 2026-12-08).
+- **Try RetroArch before calling a game's scenes unreadable.** Pokémon Stadium's battles, which
+  BizHawk 2.9.1 froze at their first frame (5014S and the title demo), play through under `drive tas
+  --retroarch` and `drive attract --retroarch` with mupen64plus-next. RetroArch's replay can leave
+  the movie's route at a menu (5014S went to Battle Now, not the castle), and an attract demo can
+  differ between emulators (Magnemite against Caterpie in BizHawk, Pidgey against Zubat in
+  RetroArch): read the mode global on the first snapshots before trusting which mode you're in.
+- **An animated HP box trails memory.** Stadium's box drained about 3 HP (some 6 frames) behind the
+  party struct: compare on frames where the box has stopped, and write "one hit drains X through a,
+  b, c", not "hits take X to a, b, c". When a demo shows no HP at all, a move's fixed cost
+  (Substitute takes a quarter of max HP) confirms some reads; say which drops nothing confirms.
+- **A snapshot test claims only what its frames show.** When a guard's reason comes from the decomp
+  (stale pointers between battles), say so in the comment, and assert the frames that do show it
+  (the gate's `[null, null]` at the next battle's set-up frame).
+- **Game text in verification notes too.** Opponents' nicknames, trainer-class labels and on-screen
+  status words are the game's text: write them in our own words in tests and READMEs ("the cup's
+  first trainer", "asleep, paralysed"); the species they stand for are names and fine.
 - **`screen.png` and `bizhawk.png` can be different frames.** `screen.png` is decoded from the
   framebuffer in RDRAM and can be a frame older than BizHawk's own screenshot (0'00"994 against
   0'01"005). Read on-screen values from `bizhawk.png`, what the player saw, and say which image a
