@@ -56,6 +56,15 @@ had no network pad, so its presses went nowhere). Instead:
    a screenshot, and a count the list never shows is a byte it doesn't list. Castlevania: LoD's
    28 item names took two runs this way (2026-12-08); a first run of six counts 1 to 6 hid the
    sixth below a five-row panel. Steps name the D-pad `DPad U/D/L/R`, not `Right`.
+   To name what each kind of pickup gives (map pins), find the pickup's table in code first
+   (the row the actor's kind indexes, the routine that adds it), then hold the live actor's kind
+   field from just before one of the movie's own pickups, a run per kind, resumed from the
+   snapshot before it: the text box names the kind and the count, gold or jewels that rise
+   confirm it. Castlevania: LoD's 17 unnamed kinds took 17 runs of about 15 s each on one
+   pickup (2026-12-08). A pickup with a cap can show no text box at all when its count is full
+   (LoD's power-up at 2): poke the count below its cap in the same file. Read a tie-in table
+   (here kind → item id) from RAM rather than assuming a constant offset: LoD's rows put the
+   gold between the cards and the keys and the knife after the axe, so no offset fits.
    Before counting on attract demos, check the decomp for what starts the demo state: Conker's
    never does, so its idle run sat on the file menu. A blind new-game recipe instead (the empty
    GAME 1 file, then no input; `verify/conkers-bad-fur-day-new-game.steps`) plays the game's own
