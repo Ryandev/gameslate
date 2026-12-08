@@ -31,7 +31,6 @@ describe('diffGameState', () => {
         ['difficulty', { difficulty: 'hard' }],
         ['variant', { variant: 'randomizer' }],
         ['equipped', { equipped: 'bow' }],
-        ['stats', { stats: { health: 1 } }],
         ['inventory', { inventory: ['bow'] }],
         ['objectives', { objectives: { o1: 'complete' } }],
         ['flags', { flags: { f: true } }],

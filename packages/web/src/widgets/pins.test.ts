@@ -1,4 +1,4 @@
-import type { CollectibleEntry, MapLandmark } from '@gameslate/sdk';
+import { LandmarkSchema, type CollectibleEntry, type MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { pinMatchesEntry } from './pins.js';
 
@@ -22,19 +22,15 @@ describe('pinMatchesEntry', () => {
         expect(pinMatchesEntry(pin({ collectedBy: { has: 'x' } }), entry(gs))).toBe(false);
     });
 
-    it('matches legacy Gold Skulltula pins by area and mask', () => {
-        expect(pinMatchesEntry(pin({ gsFlag: { index: 12, mask: 2 } }), entry(gs))).toBe(true);
-        expect(pinMatchesEntry(pin({ gsFlag: { index: 12, mask: 4 } }), entry(gs))).toBe(false);
+    it('never matches untracked entries or pins', () => {
+        expect(pinMatchesEntry(pin({ collectedBy: gs }), entry())).toBe(false);
+        expect(pinMatchesEntry(pin({}), entry(gs))).toBe(false);
     });
 
-    it('matches legacy chest pins by in-scene flag (scene*4 + flag>>3 layout)', () => {
-        /* scene 85, chest flag 9 → byte 85*4 + 1, mask 0x02 */
+    it("doesn't decode a contract-3 pin's chestFlag (contract 4: collectedBy only)", () => {
+        /* scene 85, chest flag 9 was matched to byte 85*4 + 1, mask 0x02 */
         const chest = { bit: { set: 'chests', index: 85 * 4 + 1, mask: 0x02 } };
-        expect(pinMatchesEntry(pin({ chestFlag: 9 }), entry(chest))).toBe(true);
-        expect(pinMatchesEntry(pin({ chestFlag: 8 }), entry(chest))).toBe(false);
-    });
-
-    it('never matches untracked entries', () => {
-        expect(pinMatchesEntry(pin({ gsFlag: { index: 0, mask: 1 } }), entry())).toBe(false);
+        const old = LandmarkSchema.parse({ ...pin({}), chestFlag: 9 });
+        expect(pinMatchesEntry(old, entry(chest))).toBe(false);
     });
 });

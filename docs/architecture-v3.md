@@ -92,8 +92,8 @@ The existing fields stay: `phase`, `locationId`, `position`, `enemies`, `npcs`, 
   `sc<N>ch`, `owlFlags` and similar.
 - `flags: Record<string, boolean>` (unchanged).
 
-`stats` is kept as an alias of `counters` during the migration, so old wrappers still running on
-the PC keep working until the game is relaunched. It is removed once all packs emit v2.
+`stats` was kept as an alias of `counters` during the migration; contract 4 (sdk 0.4.0,
+2026-12-08) removed it, with the Zelda pin fields (`plugin-architecture.md`, "The path there").
 
 An optional field that is absent means "not tracked / not streamed", not empty: no actor dots, no
 counter. So when a pack stops reporting one within a location, connected screens must drop it too.
@@ -180,6 +180,7 @@ Each step keeps `yarn test` and `yarn ui:demo` green and is its own commit.
 
 ## Morning risks
 
-- Old launch wrappers on the PC emit v1 `stats`. The alias layer covers this until each game is relaunched.
+- Old launch wrappers on the PC emit v1 `stats`. The alias layer covered this until each game was
+  relaunched (removed in contract 4).
 - ~~The renderer is still Python~~: ported and sandboxed (2026-11-29), identical to the Python on
   real archives (icons, tokens, map renders, atlases, meshes).

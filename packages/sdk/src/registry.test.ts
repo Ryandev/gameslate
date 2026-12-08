@@ -4,6 +4,8 @@ import { getObjectiveStatus } from './logic.js';
 import {
     effectiveLandmarkKind,
     GameManifestSchema,
+    isOlderLocalManifest,
+    LocalManifestSchema,
     mergeLocalAssets,
     mergeLocalManifest,
     resolveLayerSvgUrl,
@@ -38,7 +40,7 @@ const manifest: GameManifest = {
 
 describe('mergeLocalManifest', () => {
     const local: LocalManifest = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         locations: {
             e1m1: {
                 name: 'E1M1',
@@ -71,7 +73,7 @@ describe('mergeLocalAssets and completion rules', () => {
         },
     };
     const localWith = (...objectives: ObjectiveMeta[]): LocalManifest => ({
-        schemaVersion: 1,
+        schemaVersion: 2,
         locations: {
             e1m1: {
                 name: 'E1M1',
@@ -110,7 +112,7 @@ describe('mergeLocalAssets and completion rules', () => {
     it('reports a local rule that differed as stale, once per objective', () => {
         const old = { id: 'key', label: 'Key', completedByFlags: ['door'] };
         const local: LocalManifest = {
-            schemaVersion: 1,
+            schemaVersion: 2,
             locations: {
                 e1m1: { name: 'E1M1', objectives: [old] },
                 e1m2: { name: 'E1M2', objectives: [old] },
@@ -178,7 +180,7 @@ describe('objectives shared between locations', () => {
 
     it('a local map at odds with a registry objective takes its rule and stays', () => {
         const registry: GameManifest = { ...manifest, locations: { cave: locations.cave } };
-        const local: LocalManifest = { schemaVersion: 1, locations: { hill: locations.hill } };
+        const local: LocalManifest = { schemaVersion: 2, locations: { hill: locations.hill } };
         const merged = mergeLocalAssets(registry, local, '/l/');
         expect(merged.conflicts).toEqual([]);
         expect(merged.staleObjectives).toEqual(['light']);
@@ -187,7 +189,7 @@ describe('objectives shared between locations', () => {
 
     it('local maps whose own objectives disagree are left out, with the problem', () => {
         const registry: GameManifest = { ...manifest, locations: {} };
-        const local: LocalManifest = { schemaVersion: 1, locations };
+        const local: LocalManifest = { schemaVersion: 2, locations };
         const merged = mergeLocalAssets(registry, local, '/l/');
         expect(merged.manifest).toBe(registry);
         expect(merged.conflicts).toEqual([
@@ -197,10 +199,21 @@ describe('objectives shared between locations', () => {
 
     it('a local map that agrees is merged', () => {
         const registry: GameManifest = { ...manifest, locations: { cave: locations.cave } };
-        const local: LocalManifest = { schemaVersion: 1, locations: { hill: { name: 'Hill' } } };
+        const local: LocalManifest = { schemaVersion: 2, locations: { hill: { name: 'Hill' } } };
         const merged = mergeLocalAssets(registry, local, '/l/');
         expect(merged.conflicts).toEqual([]);
         expect(Object.keys(merged.manifest.locations)).toEqual(['cave', 'hill']);
+    });
+});
+
+describe('local manifest versions (contract 4)', () => {
+    it('tells a manifest written before contract 4 from a current or broken one', () => {
+        expect(isOlderLocalManifest({ schemaVersion: 1, locations: {} })).toBe(true);
+        expect(isOlderLocalManifest({ schemaVersion: 2, locations: {} })).toBe(false);
+        expect(isOlderLocalManifest(null)).toBe(false);
+        expect(LocalManifestSchema.safeParse({ schemaVersion: 1, locations: {} }).success).toBe(
+            false,
+        );
     });
 });
 

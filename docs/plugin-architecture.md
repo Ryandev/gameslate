@@ -92,7 +92,7 @@ these. Releases carry the manifest and artefacts as release assets:
   "id": "idtech1",
   "name": "idTech 1 (Doom, Heretic, Hexen)",
   "version": "1.4.0",
-  "sdkApi": 3,                       // the core refuses plugins built for an API it doesn't speak
+  "sdkApi": 4,                       // the core refuses plugins built for an API it doesn't speak
   "publisher": { "name": "GameSlate", "key": "ed25519:…" },   // optional signature: "verified publisher"
   "artifacts": [
     { "role": "code", "url": "https://…/idtech1-1.4.0.js", "sha256": "…" },
@@ -340,14 +340,49 @@ game doesn't fit them.
    only `shuffled` stops held items completing objectives or tells the AI items are shuffled.
    When a pack declares variants, `checkCatalogue` refuses a `{ variant }` condition naming one it
    doesn't declare, and each pack's tests check its decoder only emits declared ones. The AI
-   prompt and chips read health, magic and keys only through roles (`counterByRole`). Still to
-   move in step 2: the Inventory panel's key and collectible row (`inventoryCounters.ts`, on
-   `stats`), the Zelda pin fields (`llm.ts`), `games/zelda/chests.ts`'s `{ variant: 'randomizer' }`
-   (should follow the declared `shuffled` variants), and gameslate-idtech1's `health` counter
-   (the AI prompt shows it by its label; `role: 'health'` in its next release lets chips find it).
-2. **Contract 4.** `stats` goes; the Zelda pin fields become ordinary pin rules (`collectedBy` bit
-   conditions on declared flag sets) and the SoH check-notes are keyed by pin id. This needs the
-   registry data regenerated, so it lands with the registry's move into plugin repos.
+   prompt and chips read health, magic and keys only through roles (`counterByRole`). Left over
+   then and since done: the Inventory panel's key and collectible row (`counterRow`, sdk 0.3.36),
+   gameslate-idtech1's `role: 'health'`, and the Zelda pin fields (step 2). Still open, in the
+   shipofharkinian plugin, not the core: `zelda/chests.ts`'s `{ not: { variant: 'randomizer' } }`
+   should follow the declared `shuffled` variants (it names a declared variant, so it's valid).
+2. **Contract 4** (sdk 0.4.0, `sdkApi` 4; the maintainer, 2026-12-08: "get these improvements
+   in"). `stats` goes; the Zelda pin fields become ordinary pin rules and the SoH check-notes are
+   keyed by pin id. What changes:
+   - **State.** `GameState.stats` is gone, and `{ counter }` no longer falls back to it. A
+     plugin's `wrapperMayOmitStats` becomes `wrapperMayOmit: { counters?, flagSets? }`: the
+     counter and flag-set ids an older launch wrapper may not send, which the daemon fills from
+     its own read.
+   - **Pins.** `chestFlag` / `gsFlag` leave `LandmarkSchema`. A pin is tracked by `collectedBy`
+     (or `requiresObjective`, or a pack pin rule), so the web and `isTrackedPin` decode nothing.
+     OoT's chest pins read `chests` (scene*4 + flag>>3, the decoder's every-scene words with the
+     live scene merged), its Gold Skulltula pins `gs`; MM, which reads only the current scene's
+     chest word, streams it as `chests:<scene>` so a chest pin elsewhere is unknown, not read
+     against the wrong scene (today's `stats.chestFlags` was).
+   - **Check notes** (`local-assets/<id>/notes/check-notes.json`) are
+     `{ locations: { <locationId>: { <pinId>: { name, needs? } } } }`, and `name` is the whole
+     title (the web no longer prefixes "Gold Skulltula ·"). SoH's map pins for chests and
+     tokens get ids the notes builder can name (`chest_<flag>`, `gs_<index>_<mask>`).
+   - **Built maps.** `LocalManifest.schemaVersion` is 2 and the writer's output layout version
+     rises, so the next extraction rebuilds every asset; until then a version-1 manifest (maps
+     with the old pin fields) is reported as built by an older plugin, to rebuild in the cog,
+     instead of its chests silently showing as unread.
+
+   **Sequence**, so that no deployed core meets a plugin it can't read (the daemon loads only the
+   releases `plugins.lock.json` pins, and refuses another `sdkApi`):
+   1. The core's `contract4` branch: sdk 0.4.0 and the daemon and web on contract 4, checked
+      offline against plugin builds made from the plugin branches (`GAMESLATE_LOCAL_PLUGINS`).
+      `main` and the deployed core stay on contract 3 meanwhile.
+   2. Publish `@gameslate/sdk` 0.4.0 from that branch.
+   3. Each plugin repo (`n64`, `idtech1`, `perfectdark`, `timesplitters2`, `shipofharkinian`) on
+      its `contract4` branch: `@gameslate/sdk` ^0.4.0, `sdkApi` 4, no `stats`; then a release
+      each. Only shipofharkinian changes behaviour (the pins, notes and flag sets above;
+      perfectdark and timesplitters2 drop their `stats` copies of counters they already send).
+      Until step 4 lands, those releases aren't pinned anywhere, so a contract-3 core never
+      sees them; plugin fixes meanwhile go out from the branches.
+   4. The core pins the five releases in `plugins.lock.json`, `yarn verify`, merges `contract4`
+      to `main` and deploys. A launch wrapper still running contract-3 plugin code sends
+      `counters` and `flagSets` already, so a game needn't be relaunched; built maps show the
+      rebuild notice until the player rebuilds.
 3. **Open keys** as described above, if and when a game needs state the typed vocabulary can't
    hold.
 

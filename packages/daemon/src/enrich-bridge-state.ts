@@ -1,43 +1,57 @@
 import type { GameState } from '@gameslate/sdk';
+import type { WrapperMayOmit } from '@gameslate/sdk/plugin';
+
+/* a listed id the wrapper's record lacks */
+const lacks = (record: Readonly<Record<string, unknown>> | undefined, ids: readonly string[]) =>
+    ids.some(id => record?.[id] === undefined);
 
 /** Does a wrapper's state lack something the daemon's own direct read could add? */
 export function bridgeStateNeedsEnrich(
     state: GameState,
-    wrapperMayOmitStats: readonly string[],
-): { any: boolean; stats: boolean } {
-    const stats = wrapperMayOmitStats.some(k => state.stats?.[k] === undefined);
-    return { stats, any: stats || state.enemies === undefined || state.npcs === undefined };
+    mayOmit: WrapperMayOmit,
+): { any: boolean; listed: boolean } {
+    const listed =
+        lacks(state.counters, mayOmit.counters ?? []) ||
+        lacks(state.flagSets, mayOmit.flagSets ?? []);
+    return { listed, any: listed || state.enemies === undefined || state.npcs === undefined };
+}
+
+/* the wrapper's record with the fresh one under it, and the listed ids from the fresh read */
+function fill<T>(
+    wrapper: Record<string, T> | undefined,
+    fresh: Record<string, T> | undefined,
+    ids: readonly string[],
+): Record<string, T> | undefined {
+    if (!fresh) return wrapper;
+    const listed = ids.flatMap(id => {
+        const v = fresh[id] ?? wrapper?.[id];
+        return v === undefined ? [] : [[id, v] as const];
+    });
+    return { ...fresh, ...wrapper, ...Object.fromEntries(listed) };
 }
 
 /**
- * Fills what an older launch wrapper omitted from a fresh direct read: the plugin's listed stats
- * (fresh wins for those) plus flags, and enemies/npcs/objective progress when absent.
+ * Fills what an older launch wrapper omitted from a fresh direct read: the plugin's listed
+ * counters and flag sets (fresh wins for those) plus flags, and enemies/npcs/objective progress
+ * when absent.
  */
 export function enrichBridgeState(
     state: GameState,
     fresh: GameState,
-    wrapperMayOmitStats: readonly string[],
+    mayOmit: WrapperMayOmit,
 ): GameState {
-    const { stats: needsStats } = bridgeStateNeedsEnrich(state, wrapperMayOmitStats);
-    const filledStats =
-        needsStats && fresh.stats
-            ? {
-                  stats: {
-                      ...fresh.stats,
-                      ...state.stats,
-                      ...Object.fromEntries(
-                          wrapperMayOmitStats.flatMap(k => {
-                              const v = fresh.stats?.[k] ?? state.stats?.[k];
-                              return v === undefined ? [] : [[k, v]];
-                          }),
-                      ),
-                  },
-              }
-            : {};
+    const { listed } = bridgeStateNeedsEnrich(state, mayOmit);
+    const counters = listed
+        ? fill(state.counters, fresh.counters, mayOmit.counters ?? [])
+        : undefined;
+    const flagSets = listed
+        ? fill(state.flagSets, fresh.flagSets, mayOmit.flagSets ?? [])
+        : undefined;
     return {
         ...state,
-        ...filledStats,
-        ...(needsStats && fresh.flags ? { flags: { ...fresh.flags, ...state.flags } } : {}),
+        ...(counters ? { counters } : {}),
+        ...(flagSets ? { flagSets } : {}),
+        ...(listed && fresh.flags ? { flags: { ...fresh.flags, ...state.flags } } : {}),
         ...(state.enemies === undefined && fresh.enemies !== undefined
             ? { enemies: fresh.enemies }
             : {}),

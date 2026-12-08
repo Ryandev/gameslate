@@ -34,7 +34,12 @@ export const SandboxSourceSchema = z.object({
         ]),
     ),
     executableHints: z.array(z.string()),
-    wrapperMayOmitStats: z.array(z.string()).optional(),
+    wrapperMayOmit: z
+        .object({
+            counters: z.array(z.string()).optional(),
+            flagSets: z.array(z.string()).optional(),
+        })
+        .optional(),
     unsupportedExecutables: z
         .array(z.object({ executable: z.string(), reason: z.string() }))
         .optional(),

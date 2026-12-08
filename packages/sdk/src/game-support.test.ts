@@ -426,16 +426,6 @@ describe('game-support', () => {
                 0,
             ],
             [
-                'a poi pin with a chestFlag and false',
-                () => problemsFor(false, locations(pin({ chestFlag: 3 }))),
-                0,
-            ],
-            [
-                'a poi pin with a gsFlag and false',
-                () => problemsFor(false, locations(pin({ gsFlag: { index: 0, mask: 1 } }))),
-                0,
-            ],
-            [
                 'a poi pin waiting on an objective, and false',
                 () => problemsFor(false, locations(pin({ requiresObjective: 'o' }))),
                 0,

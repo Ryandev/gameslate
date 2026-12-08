@@ -152,10 +152,7 @@ export interface SupportCodeContext {
 
 /* a pin the app can mark collected or done from its own fields (web llm.ts `isLandmarkCollected`) */
 const isTrackedPin = (pin: MapLandmark): boolean =>
-    pin.collectedBy !== undefined ||
-    pin.requiresObjective !== undefined ||
-    pin.chestFlag !== undefined ||
-    pin.gsFlag !== undefined;
+    pin.collectedBy !== undefined || pin.requiresObjective !== undefined;
 
 /*
  * One way only: pins extracted on the player's PC never reach the built plugin, so a game with no

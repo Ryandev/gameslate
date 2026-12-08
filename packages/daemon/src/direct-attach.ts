@@ -161,9 +161,9 @@ export class DirectAttach {
         }
     }
 
-    /** The wrapper's state, with stats an older wrapper omits filled from a direct read. */
+    /** The wrapper's state, with what an older wrapper omits filled from a direct read. */
     enrich(gameId: string, state: GameState): GameState {
-        const mayOmit = this.plugins.find(p => p.gameId === gameId)?.wrapperMayOmitStats ?? [];
+        const mayOmit = this.plugins.find(p => p.gameId === gameId)?.wrapperMayOmit ?? {};
         if (!bridgeStateNeedsEnrich(state, mayOmit).any) return state;
         try {
             this.ensureSessionFor(gameId);

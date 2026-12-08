@@ -144,7 +144,7 @@ export class PluginSandbox {
             capabilities: s.capabilities,
             supportedBuildIds: new Map(s.supportedBuildIds),
             executableHints: s.executableHints,
-            ...(s.wrapperMayOmitStats ? { wrapperMayOmitStats: s.wrapperMayOmitStats } : {}),
+            ...(s.wrapperMayOmit ? { wrapperMayOmit: s.wrapperMayOmit } : {}),
             ...(s.unsupportedExecutables
                 ? { unsupportedExecutables: s.unsupportedExecutables }
                 : {}),

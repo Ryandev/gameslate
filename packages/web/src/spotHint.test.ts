@@ -80,10 +80,8 @@ describe('buildSpotHint', () => {
     });
 
     it('titles a pin from its check note and states what it needs', () => {
-        const checkNotes = {
-            temple: { chests: { '3': { name: 'Map Chest', needs: [['Bow']] } }, gs: {} },
-        };
-        const res = buildSpotHint(ctx({ checkNotes }), pin('chest', { chestFlag: 3 }));
+        const checkNotes = { temple: { chest_3: { name: 'Map Chest', needs: [['Bow']] } } };
+        const res = buildSpotHint(ctx({ checkNotes }), pin('chest_3'));
         expect(res.title).toBe('Map Chest');
         expect(res.tier1).toBe(
             'Needs: Bow. Ask AI for how to reach it, or Mark route to highlight it.',
@@ -130,7 +128,7 @@ describe('spotQuestion', () => {
     it("passes on the game's own requirements for a noted check", () => {
         const q = spotQuestion({
             ...base,
-            lm: pin('chest', { chestFlag: 3 }),
+            lm: pin('chest_3'),
             note: { name: 'Map Chest', needs: [['Bow']] },
         });
         expect(q).toBe(

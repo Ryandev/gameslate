@@ -67,20 +67,6 @@ export function isLandmarkAlreadyCollected(
     if (lm.requiresObjective && state.objectives[lm.requiresObjective] === 'complete') {
         return true;
     }
-    if (
-        lm.chestFlag !== undefined &&
-        state.stats?.chestFlags !== undefined &&
-        ((state.stats.chestFlags >>> lm.chestFlag) & 1) === 1
-    ) {
-        return true;
-    }
-    // OoT Gold Skulltula tokens: gsFlags byte `index` lives in stats.gsFlags{index>>2}, little-endian
-    if (lm.gsFlag) {
-        const word = state.stats?.[`gsFlags${lm.gsFlag.index >> 2}`];
-        if (word !== undefined && ((word >>> ((lm.gsFlag.index & 3) * 8)) & lm.gsFlag.mask) !== 0) {
-            return true;
-        }
-    }
     return isPinCollected(withEffectiveKind(lm), pinRules, state);
 }
 

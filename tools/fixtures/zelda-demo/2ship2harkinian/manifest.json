@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "locations": {
     "woodfall_temple": {
       "name": "Woodfall Temple",
@@ -50,7 +50,13 @@
                   300
                 ],
                 "kind": "poi",
-                "chestFlag": 1
+                "collectedBy": {
+                  "bit": {
+                    "set": "chests:27",
+                    "index": 0,
+                    "mask": 2
+                  }
+                }
               },
               {
                 "id": "demo_fairy",

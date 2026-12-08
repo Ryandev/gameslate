@@ -91,9 +91,9 @@ function evaluateHas(item: string, state: GameState): ConditionResult {
     return state.inventory === undefined ? 'unknown' : fromBoolean(state.inventory.includes(item));
 }
 
-/** Counters fall back to legacy v1 `stats` so old launch wrappers keep working mid-migration. */
+/** A counter's value, or undefined when the state doesn't carry it. */
 export function readCounter(state: GameState, id: string): number | undefined {
-    return state.counters?.[id] ?? state.stats?.[id];
+    return state.counters?.[id];
 }
 
 function evaluateAll(parts: Condition[], state: GameState, ctx: EvaluationContext) {

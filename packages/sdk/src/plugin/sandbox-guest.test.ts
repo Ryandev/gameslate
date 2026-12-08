@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { GamePack, InputFile } from '../index.js';
 import type { AssetExtractor, GamePlugin } from './contract.js';
+import { SandboxDescriptionSchema } from '../sandbox-protocol.js';
 import { exposeAssetsToHost, exposeToHost } from './sandbox-guest.js';
 
 /* The guest side of the sandbox, run directly: which source starts a session. */
@@ -51,6 +52,20 @@ describe('exposeToHost', () => {
         expect(() => globalThis.__gs?.createSession('oot', 4, info('other'))).toThrow(
             /verified build other/,
         );
+    });
+
+    it('describes the counters and flag sets an older wrapper may omit (contract 4)', () => {
+        const started: string[] = [];
+        const wrapperMayOmit = { counters: ['clockMinutes'], flagSets: ['owls'] };
+        exposeToHost({
+            id: 'mm',
+            packs: [],
+            sources: [{ ...source(['pc-build'], started, 'pc'), wrapperMayOmit }],
+        });
+        const described = SandboxDescriptionSchema.parse(
+            JSON.parse(globalThis.__gs?.describe() ?? 'null'),
+        );
+        expect(described.sources[0]?.wrapperMayOmit).toEqual(wrapperMayOmit);
     });
 
     it('forwards memory.log to __gsHost.log when present', () => {

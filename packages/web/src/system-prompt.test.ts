@@ -47,7 +47,6 @@ const state: GameState = {
     inventory: [],
     objectives: {},
     flags: {},
-    stats: { health: 0.75 },
     counters: { rupees: 95, walletTier: 1, smallKeys: 1, healthPct: 75 },
 };
 const liveState = (prompt: string) =>
@@ -68,8 +67,8 @@ describe('system prompt live state', () => {
         categoryShown: () => true,
     };
 
-    /* Regression: counters were read only from v1 `stats` under Zelda names, so v2 packs (which
-     * stream `counters`) showed the model no rupees, keys or wallet at all. */
+    /* Regression: counters were read only from the old `stats` bag under Zelda names, so packs
+     * streaming `counters` showed the model no rupees, keys or wallet at all. */
     it("labels v2 counters with the pack's catalogue names and display text", () => {
         const { counters } = liveState(buildSpoilerSafeSystemPrompt({ ...base, pack: testData }));
         expect(counters).toMatchObject({ Health: '75%', Rupees: '95', Wallet: '200' });

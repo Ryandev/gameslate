@@ -92,13 +92,28 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.3.x` speaks plugin contract (`sdkApi`) 3: new 0.3 versions add tools, never change the contract. The core refuses a plugin built for another contract.
+`0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
-- **0.3.38**: a status strip may add `detailShort`, the shorthand of its spelled-out `detail`,
-  shown where the strip is under 440 px wide (refused without `detail`; an older core drops it
-  and shows `detail`). `readCounterView` says why a counter has no view: `unread`, or
-  `malformed` with a reason (a duration that isn't whole milliseconds, a percent of a negative
-  max). A counter row's `held` cell reads Yes / No (was Yes / —).
+- **0.4.0** (contract 4): the core no longer knows one game's state. `GameState.stats` is gone
+  (numbers are `counters`, bits are `flagSets`; a `{ counter }` condition reads only
+  `counters`), and so are the pin fields `chestFlag` and `gsFlag`: a pin is collected by its
+  `collectedBy` (or `requiresObjective`, or a pack pin rule). A source's
+  `wrapperMayOmitStats` is `wrapperMayOmit: { counters?, flagSets? }`. A pack's notes file
+  (its first collectible set's `localSource`) gives each location's notes by pin id,
+  `{ locations: { <locationId>: { <pinId>: { name, needs? } } } }`, and `name` is the whole
+  title. Extracted maps are `LocalManifest` schema version 2; a version-1 manifest (an
+  extraction before 0.4.0) is reported as built by an older plugin until the player rebuilds
+  (`isOlderLocalManifest`). **Rebuild against 0.4.0 and set `sdkApi` 4:** a 0.4 core refuses
+  contract-3 plugins, and a 0.3 core refuses contract-4 ones.
+  Also in 0.4.0 (prepared as 0.3.38, never published): a status strip may add `detailShort`, the
+  shorthand of its spelled-out `detail`, shown where the strip is under 440 px wide (refused
+  without `detail`; an older core drops it and shows `detail`). `readCounterView` says why a
+  counter has no view: `unread`, or `malformed` with a reason (a duration that isn't whole
+  milliseconds, a percent of a negative max). A counter row's `held` cell reads Yes / No (was
+  Yes / —).
+
+`0.3.x` spoke contract 3:
+
 - **0.3.37**: a mission may declare `failed: Condition`; `getMissionStatus` gives `'failed'`
   when `done` is unmet and `failed` met (done wins; either unknown reads unknown), and the
   Missions list shows "Failed". A slot grid's slot may be `{ id, when }`: a slot whose `when`

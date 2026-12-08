@@ -466,7 +466,16 @@ Anything with a place to move through, a track or a board still gets one.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
   (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
-  and labels (below).
+  and labels (below). The first collectible set's `localSource` file is also the map's pin
+  notes: its `locations` give each location's notes by pin id, `{ <pinId>: { name, needs? } }`
+  (`name` is the spot card's whole title; `needs`, alternatives of requirements). So a pin the
+  notes describe needs an id both builders can compute from the game's own data (SoH:
+  `chest_<flag>`, `gs_<byte>_<mask>`), not an index into an actor list (sdk 0.4.0).
+- **A pin says when it's collected with `collectedBy`** on a flag set the decoder streams (a
+  chest's opened bit: `{ bit: { set: 'chests', index: scene * 4 + (flag >> 3), mask } }`). A
+  flag the game keeps only for the current scene is a flag set named for that scene
+  (`chests:<scene>`), so a pin elsewhere reads unknown rather than the wrong scene's bit. There
+  is no `stats` bag (sdk 0.4.0): numbers are `counters`, bits are `flagSets`.
 
 **Mission titles that are the game's text** (sdk 0.3.31). Commit the catalogue's missions with
 numbered titles (`{ id: 'bob.1', title: 'Star 1', … }`) and have one asset return the real names
@@ -787,7 +796,7 @@ Every game ships a `<game>/README.md` (`plugin/<game-id>/README.md` in a multi-g
 vitals, inventory, missions, reference, timelines, and AI) followed by the five required headings
 in order. Four `map.pins` flags each name a kind of pin, so set the one that fits rather than
 the nearest: `exits` (`kind: 'exit'` pins), `collectiblesOrItems` (pins the app can mark
-collected: a `collectedBy`, a `chestFlag` or `gsFlag`, or a pack `pinRules` entry with a
+collected: a `collectedBy`, or a pack `pinRules` entry with a
 `collectedBy` that matches the pin), `objectives` (`kind: 'objective'` pins) and
 `pointsOfInterest` (`kind: 'poi'` pins with none of those and no `requiresObjective`, such as
 vehicles, signposts and shops; required from sdk 0.3.29). A pin with no `kind` takes the one the

@@ -24,6 +24,7 @@ import type {
     PluginAssetsModule,
     PluginModule,
     PluginSession,
+    WrapperMayOmit,
 } from './contract.js';
 
 /*
@@ -38,6 +39,11 @@ declare global {
     var __gsAssets: SandboxAssetsGuestApi | undefined;
     var __gsAssetsHost: SandboxAssetsHostApi | undefined;
 }
+
+const wrapperMayOmitData = (w: WrapperMayOmit) => ({
+    ...(w.counters ? { counters: [...w.counters] } : {}),
+    ...(w.flagSets ? { flagSets: [...w.flagSets] } : {}),
+});
 
 function memoryFor(host: SandboxHostApi, handle: number, info: SandboxMemoryInfo): GameMemory {
     return {
@@ -75,7 +81,7 @@ function describe(plugin: PluginModule): SandboxDescription {
             capabilities: [...s.capabilities],
             supportedBuildIds: [...s.supportedBuildIds],
             executableHints: [...s.executableHints],
-            ...(s.wrapperMayOmitStats ? { wrapperMayOmitStats: [...s.wrapperMayOmitStats] } : {}),
+            ...(s.wrapperMayOmit ? { wrapperMayOmit: wrapperMayOmitData(s.wrapperMayOmit) } : {}),
             ...(s.unsupportedExecutables
                 ? { unsupportedExecutables: [...s.unsupportedExecutables] }
                 : {}),
