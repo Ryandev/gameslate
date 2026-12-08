@@ -1,4 +1,4 @@
-import { LandmarkSchema, type CollectibleEntry, type MapLandmark } from '@gameslate/sdk';
+import type { CollectibleEntry, MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { pinMatchesEntry } from './pins.js';
 
@@ -27,10 +27,22 @@ describe('pinMatchesEntry', () => {
         expect(pinMatchesEntry(pin({}), entry(gs))).toBe(false);
     });
 
+    /* Regression: compared as JSON text, so the same condition with its keys in another order
+     * (a registry file written by hand) didn't match */
+    it('matches a collectedBy whose keys come in another order', () => {
+        const reordered = { bit: { mask: 2, index: 12, set: 'gs' } };
+        expect(pinMatchesEntry(pin({ collectedBy: reordered }), entry(gs))).toBe(true);
+        const all = { all: [gs, { has: 'x' }] };
+        expect(pinMatchesEntry(pin({ collectedBy: all }), entry({ all: [{ has: 'x' }, gs] }))).toBe(
+            false,
+        );
+    });
+
     it("doesn't decode a contract-3 pin's chestFlag (contract 4: collectedBy only)", () => {
-        /* scene 85, chest flag 9 was matched to byte 85*4 + 1, mask 0x02 */
+        /* scene 85, chest flag 9 was matched to byte 85*4 + 1, mask 0x02; such a pin no longer
+         * parses (LandmarkSchema), so it is built here as an old registry file held it */
         const chest = { bit: { set: 'chests', index: 85 * 4 + 1, mask: 0x02 } };
-        const old = LandmarkSchema.parse({ ...pin({}), chestFlag: 9 });
+        const old = { ...pin({}), chestFlag: 9 } as unknown as MapLandmark;
         expect(pinMatchesEntry(old, entry(chest))).toBe(false);
     });
 });

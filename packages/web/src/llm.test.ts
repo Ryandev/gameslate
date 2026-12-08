@@ -1,4 +1,4 @@
-import { LandmarkSchema } from '@gameslate/sdk';
+import type { MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { getLandmarkDoneState, isLandmarkHidden, stripTrailTagForDisplay } from './llm.js';
 import { pin, state } from './testing/fixtures.js';
@@ -24,8 +24,11 @@ describe('getLandmarkDoneState', () => {
     });
 
     it("doesn't decode a contract-3 pin's gsFlag (contract 4: collectedBy only)", () => {
-        const old = LandmarkSchema.parse({ ...pin('gs'), gsFlag: { index: 12, mask: 0x02 } });
-        expect(getLandmarkDoneState(old, byte12, new Set(), []).done).toBe(false);
+        /* as an old registry file and wrapper held them: byte 12 of gsFlags is the low byte of
+         * stats.gsFlags3, which the old code read; such a pin no longer parses (LandmarkSchema) */
+        const old = { ...pin('gs'), gsFlag: { index: 12, mask: 0x02 } } as unknown as MapLandmark;
+        const contract3 = { ...byte12, stats: { gsFlags3: 0x02 } };
+        expect(getLandmarkDoneState(old, contract3, new Set(), []).done).toBe(false);
     });
 
     it("marks a pin done automatically when a pack rule's condition is met", () => {

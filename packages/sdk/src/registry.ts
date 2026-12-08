@@ -32,6 +32,14 @@ export function effectiveLandmarkKind(
     return pin.spoilerFree ? 'entry' : 'poi';
 }
 
+/* refused, not stripped: a pin still written with one would parse and silently lose tracking */
+const retiredPinField = (name: string) =>
+    z
+        .never({
+            message: `${name} was retired in contract 4 (sdk 0.4.0): track the pin by collectedBy and regenerate it`,
+        })
+        .optional();
+
 export const LandmarkSchema = z.object({
     id: z.string(),
     label: z.string(),
@@ -53,6 +61,8 @@ export const LandmarkSchema = z.object({
     /** What the pack knows about this spot, for the AI and the spot card: which one it is among
      * similar pins, where it is relative to other pins, how it's reached (plain sentences). */
     context: z.string().optional(),
+    chestFlag: retiredPinField('chestFlag'),
+    gsFlag: retiredPinField('gsFlag'),
 });
 export type MapLandmark = z.infer<typeof LandmarkSchema>;
 
