@@ -132,8 +132,8 @@ below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0
 | Quest 64, Harvest Moon 64, Kirby 64, F-Zero X, Star Fox 64, Yoshi's Story, Doom 64 | 4 | — (their 2026-12-04 gaps closed; Yoshi's Story and Doom 64 checked by TAS) |
 | Super Mario 64, Banjo-Kazooie, Diddy Kong Racing, Super Smash Bros. | 4 | — (maps checked on the PC's attract demos and TAS replays, and confirmed by the maintainer on 2026-12-06; SM64 still lacks red coin pins and true colours) |
 | Wave Race 64 | 3 | championship trophies and race clock not read |
-| Mario Party 3 | 3 | story difficulty not read; no minigame floorplans |
-| Mario Party | 3 | 83 path ends not followed; Koopa and Boo events not read; not seen live |
+| Mario Party 3 | 3 | no minigame floorplans; items not listed. Story difficulty, per-character Story records and the boardcall window from the decomp and a ROM disassembly (mp3-story, 2026-12-07); rank letters 1 and 2 still grouped |
+| Mario Party | 3 | 83 path ends not followed; not seen live. Since 0.120.0: the star's current space (all boards but Rainbow Castle, from the decomp and ROM, not yet seen on a board), board calls named, Mini-Game Island lives and coins; a board run showing the star pin move would make it 4 |
 | Mario Golf | 3 | score card, wind, lie and club from the decomp (0.118.0), checked on a blind tournament run; map checked on the title hole only; no live PC run yet |
 | TimeSplitters 2 | 3 | Story maps need Homefront's paks extracted; objectives numbered |
 | Conker's Bad Fur Day | 3 | RAM positions land on the ROM-built map in four levels of a new game's opening (BizHawk, 2026-12-07; the game has no attract demos), but no walking route and nothing on the PC yet; the spawn-point test's square frame (overnight item 48) unexplained |
@@ -141,7 +141,7 @@ below 4 re-rated 2026-12-07 from their READMEs' Limitations, after n64 0.106.0-0
 | Body Harvest | 4 | — (reference added in n64 0.106.0; the map is checked on Greece only, missions are numbered) |
 | Space Station Silicon Valley | 4 | — (no position in Evo's Escape; 34 script-spawned power cells unpinned) |
 | Bomberman Hero | 4 | — (enemies on the map since n64 0.112.0; 0.114.0 checked every address against the bmhero decomp: 26 enemy types from its type table, the decomp's camera, the score only on stage maps) |
-| Castlevania: Legacy of Darkness | 2 | gold, the knife and the Deck Key read since n64 0.113.0 (checked on a live PC run, 2026-12-07); enemy dots for eight types in review; status (poison, vampirism) not read: no screen has shown it. Rating to be reconsidered once the enemies ship |
+| Castlevania: Legacy of Darkness | 2 | gold, the knife and the Deck Key read since n64 0.113.0 (checked on a live PC run, 2026-12-07); enemy dots for eight types since 0.117.0; status (poison, vampirism) not read: no screen has shown it. Rating to be reconsidered |
 | Pokémon Puzzle League | 2 | 2 of 9 modes seen; no difficulty |
 | Mario Tennis | 1 | no map or positions; decomp search done 2026-12-07 (DellM-79 is boot code only, MarioTennisRecomp names no match field), so positions need a new TAS run with snapshots in rallies |
 | Pokémon Stadium | 2 | menus and battles told apart and each side's Pokémon (species, level, HP) read from the decomp (0.119.0); species checked on screen, HP and level not yet; progress (Gym Leader Castle, cups) still not read |

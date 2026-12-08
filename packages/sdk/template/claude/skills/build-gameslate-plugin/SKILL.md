@@ -837,6 +837,39 @@ the plugin repos) in the same change as the fix. The next game should not have t
   every battle in one code module (fragment62); the loader's table of loaded modules
   (`gFragments`, its slot 0x33) says "in a battle" even where every struct is `unk_`. Find which
   module a phase runs in from the caller's `FRAGMENT_LOAD_AND_CALL` sequence (2026-12-07).
+- **A level file's kinds aren't the level's.** Mario Party's boards rewrite their spaces' types
+  at runtime (`BoardSpaceTypeSet`): pins taken from the file's Star spaces missed four places the
+  star can stand (DK's board has two the file calls something else; Yoshi's two are invisible in
+  the file). Take candidates from the code that sets the state, and read the live value to show
+  the current one (gameslate-n64, 2026-12-07).
+- **One routine in C names its asm copies.** When one overlay's function is decompiled and its
+  siblings are asm, scan their ROM ranges for the same `jal` word and the immediates loaded beside
+  it (`addiu a1,zero,5`): four of Mario Party's boards share DK's star routine, which gave their
+  star tables without a disassembler. Pin the scan in a ROM-gated test (gameslate-n64, 2026-12-07).
+- **Kept snapshots can prove a new read.** Before an emulator run, read the new address in the
+  snapshots already kept and compare with their `screen.png`: Mario Party's island lives and coins
+  matched a CLEAR screen's HUD in a TAS frame kept from an earlier run (gameslate-n64, 2026-12-07).
+- **Find every writer of a global across asm overlays: cross-reference the ROM.** When most of a
+  decomp's overlays are still `INCLUDE_ASM` and its asm isn't generated, disassemble every `code`
+  segment of the splat yaml (ROM start, vram) with `rabbitizer` (pip, in a scratch venv) and track
+  `lui`/`addiu`/offset pairs per register to list each load and store of an address range (a
+  struct's fields). Mario Party 3's run found every `playMode` writer (the mode select's six
+  paths, msetup, storyresult) and the code behind each unnamed `GW_STORY` field. Stores through an
+  indexed `addu $at` (an array field) slip past such a tracker: grep the function's disassembly
+  for the base too.
+- **Name an unnamed byte by where the game copies it.** Mario Party 3's Story difficulty (`DIF`)
+  has no type, but msetup copies it into each CPU opponent's `cpu_difficulty`, which the decomp
+  types with `enum CPU_DIFFICULTY`: that names every value, and a switch loading one message id
+  per value confirms the count. Values drawn as artwork (Story ranks are frame `rank - 1` of one
+  sprite) can't be named from code: say so and keep them grouped until a run shows them.
+- **A mode bit set on entering a mode may outlive it.** Mario Party 3's Story bit is kept by the
+  hub's duel path (`(playMode & 4) | 2`), so in play the Story panel also needs the stage's own
+  map and kind (msetup's stage tables). Gate on the bit plus something the mode fixes.
+- **Counters reset by a stage's init are stale before it.** Mario Party 3's `boardcall` shows the
+  last game's turn until the board's init runs. Track in the session whether the stage's own
+  overlay (or the intro that runs its init: `opduel` for duels) has run since the last menu, leave
+  the counters out until it has, and on attaching mid-game too. Check each start path's first
+  snapshot against the previous game's values.
 - **"Overlay loaded" isn't "overlay ready".** Pokémon Stadium's `gFragments` slot is set before
   relocation and before the overlay's setup runs, and a mode keeps the previous battle's side
   pointers until the new battle's setup sets them again. Gate reads on a flag the overlay's setup
