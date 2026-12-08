@@ -11,6 +11,8 @@ export interface GuideContext {
     pinHere: (pinId: string, locationId: string | undefined) => MapLandmark | null;
     routeTo: (lm: MapLandmark) => void;
     locationName: (locationId: string) => string | undefined;
+    /** whether the player is in this location now */
+    isHere: (locationId: string) => boolean;
     ask: (prompt: string) => void;
 }
 
@@ -41,6 +43,7 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         },
         routeTo: deps.routeTo,
         locationName: id => deps.locationNames?.[id]?.name,
+        isHere: id => deps.gameState?.locationId === id,
         ask: deps.ask,
     };
 }

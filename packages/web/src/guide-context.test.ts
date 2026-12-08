@@ -60,6 +60,11 @@ describe('guideContext', () => {
         expect(guideContext(deps(over)).pinHere('chest_1', locationId)).toBe(want);
     });
 
+    it('knows where the player is', () => {
+        const g = guideContext(deps());
+        expect([g.isHere('deku_tree'), g.isHere('kokiri_forest')]).toEqual([true, false]);
+    });
+
     it('names a location from the manifest', () => {
         expect(guideContext(deps()).locationName('deku_tree')).toBe('Inside the Deku Tree');
     });

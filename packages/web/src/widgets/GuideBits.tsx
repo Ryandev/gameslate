@@ -99,7 +99,9 @@ export function PinAction({
             </button>
         );
     }
-    const where = locationId ? guide.locationName(locationId) : undefined;
+    /* here, but not on this map (not built, or not extracted): pointing at where they stand helps no one */
+    if (!locationId || guide.isHere(locationId)) return null;
+    const where = guide.locationName(locationId);
     return where ? <span className="guide-where">On the map in {where}</span> : null;
 }
 

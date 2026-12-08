@@ -40,6 +40,7 @@ const guide: GuideContext = {
     pinHere: () => null,
     routeTo: () => undefined,
     locationName: () => undefined,
+    isHere: () => false,
     ask: () => undefined,
 };
 

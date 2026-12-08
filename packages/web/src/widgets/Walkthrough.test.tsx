@@ -45,6 +45,7 @@ function guide(over: Partial<GuideContext> = {}, routed: MapLandmark[] = [], ask
         pinHere: () => null,
         routeTo: lm => routed.push(lm),
         locationName: () => 'Inside the Deku Tree',
+        isHere: () => false,
         ask: p => asked.push(p),
         ...over,
     };
@@ -90,6 +91,13 @@ describe('Walkthrough', () => {
         r.click(r.button('Show next step'));
         expect(r.button(/Show on map/)).toBeUndefined();
         expect(r.text()).toContain('On the map in Inside the Deku Tree');
+    });
+
+    it("names no area when the player is already in it and the pin isn't on the map", () => {
+        const r = renderWalkthrough(midway, guide({ isHere: () => true }));
+        r.click(r.button('Show next step'));
+        expect(r.text()).not.toContain('On the map in');
+        expect(r.button(/Show on map/)).toBeUndefined();
     });
 
     it('asks the chat about the step as the guide wrote it', () => {
