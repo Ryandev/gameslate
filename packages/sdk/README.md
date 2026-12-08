@@ -94,6 +94,16 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.4.1**: the guide. A reference entry may name its `item`, a `done` condition, a one-line
+  `summary` (rows with one open on tap), `needs` (item ids) and a `pinId` / `locationId`; a
+  section may have an `intro`. A catalogue may carry a `walkthrough`: chapters of steps (`title`,
+  `text`, optional `done`, `needs`, `pinId`, `locationId`), shown at the top of Missions with
+  the next step behind a tap. `getReferenceEntryStatus`, `getStepStatus`, `getChapterStatus`
+  and `findNextStep` read them (an unread flag is untracked, never "not done");
+  `checkCatalogue` refuses unknown items, bad conditions and duplicate step ids in them.
+  `gameslate-plugin overlap` lists the runs of 6+ words guide text shares with its sources.
+  **A plugin using the guide fields needs a core built on sdk >= 0.4.1:** an older core's
+  catalogue schema refuses them.
 - **0.4.0** (contract 4): the core no longer knows one game's state. `GameState.stats` is gone
   (numbers are `counters`, bits are `flagSets`; a `{ counter }` condition reads only
   `counters`), and so are the pin fields `chestFlag` and `gsFlag`: a pin is collected by its
