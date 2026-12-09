@@ -235,8 +235,10 @@ function countBadge(
     /* rows the save ticks off count what's done; else rows a condition reveals count what's open */
     const tracked = sec.entries.filter(e => e.item ?? e.done);
     if (tracked.length > 0) {
-        const done = tracked.filter(e => getReferenceEntryStatus(e, state, ctx) === 'done');
-        return `${done.length}/${tracked.length}`;
+        const status = tracked.map(e => getReferenceEntryStatus(e, state, ctx));
+        /* nothing read (a title screen, a file select): no count, rather than a false 0 */
+        if (status.every(s => s === 'untracked')) return null;
+        return `${status.filter(s => s === 'done').length}/${tracked.length}`;
     }
     if (!sec.entries.some(e => e.revealWhen)) return null;
     const revealed = sec.entries.filter(

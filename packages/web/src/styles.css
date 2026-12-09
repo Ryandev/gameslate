@@ -1584,8 +1584,11 @@ select {
 }
 
 .counter-val.is-untracked {
+    /* said quietly, as everywhere: words in the body font, not a reading */
+    font-family: var(--font-body);
+    font-style: italic;
     color: var(--muted);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
 }
 

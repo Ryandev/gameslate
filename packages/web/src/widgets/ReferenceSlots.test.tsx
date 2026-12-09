@@ -122,6 +122,11 @@ describe('ReferenceSections: a section drawn as slots', () => {
         expect(slots(r).filter(s => s.className.includes('is-untracked'))).toHaveLength(3);
     });
 
+    it('gives no count while nothing is read, rather than 0', () => {
+        const r = renderStones(undefined);
+        expect(r.container.querySelector('.ref-acc-badge')).toBeNull();
+    });
+
     it('says the count once, as the badge', () => {
         const r = renderStones(['emerald']);
         expect(r.container.querySelector('.ref-acc-badge')?.textContent).toBe('1/3');
