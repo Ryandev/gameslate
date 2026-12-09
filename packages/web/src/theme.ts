@@ -17,6 +17,12 @@ const VARIABLES: Record<ThemeColour, readonly string[]> = {
     secondary: ['--secondary'],
     activeBg: ['--active-bg'],
     activeInk: ['--active-ink'],
+    trim: ['--trim'],
+};
+
+/* each bundled heading font's stack (public/fonts/fonts.css), with the shared serif behind it */
+const HEADING_FONTS: Record<NonNullable<PackTheme['headingFont']>, string> = {
+    cinzel: "'Cinzel', 'Newsreader', Georgia, serif",
 };
 
 const isThemeColour = (key: string): key is ThemeColour => key in VARIABLES;
@@ -30,19 +36,34 @@ export function themeVariables(colors: PackTheme['colors']): Array<[string, stri
     );
 }
 
-/** Puts the game's colours on the page while it's the game shown, and takes them off after. */
+/** Every CSS variable a theme sets: its colours, and its heading font. */
+export function themeStyle(theme: PackTheme | undefined): Array<[string, string]> {
+    const vars = themeVariables(theme?.colors);
+    const font = theme?.headingFont;
+    /* headings, and the section labels and chapter titles that keep the shared fonts otherwise */
+    if (font) {
+        for (const name of ['--font-heading', '--font-title', '--font-kicker'])
+            vars.push([name, HEADING_FONTS[font]]);
+    }
+    return vars;
+}
+
+/** Puts the game's theme on the page (its variables, and its frame as `data-frame`) while it's
+ * the game shown, and takes it off after. */
 export function useApplyTheme(
-    colors: PackTheme['colors'],
+    theme: PackTheme | undefined,
     root: HTMLElement = document.documentElement,
 ) {
-    const key = JSON.stringify(colors ?? {});
+    const key = JSON.stringify(theme ?? {});
     useEffect(() => {
-        const vars = themeVariables(colors);
+        const vars = themeStyle(theme);
         for (const [name, value] of vars) root.style.setProperty(name, value);
+        if (theme?.frame === 'trimmed') root.dataset['frame'] = 'trimmed';
         return () => {
             for (const [name] of vars) root.style.removeProperty(name);
+            delete root.dataset['frame'];
         };
-        /* the colours' content, not the object's identity: a re-served pack is the same theme */
+        /* the theme's content, not the object's identity: a re-served pack is the same theme */
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [key, root]);
 }

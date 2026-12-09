@@ -34,6 +34,11 @@
     --font-heading: 'Newsreader', Georgia, 'Times New Roman', serif;
     --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    /* section labels and chapter titles: a game's theme may give them its heading font */
+    --font-kicker: var(--font-mono);
+    --font-title: var(--font-body);
+    /* a trimmed frame's line (a game's theme sets it; else the accent) */
+    --trim: var(--accent);
 
     --radius-xs: 5px;
     --radius-sm: 7px;
@@ -121,6 +126,12 @@ select {
     transition:
         background 0.12s ease,
         color 0.12s ease;
+}
+
+.fm-tab-icon {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
 }
 
 .fm-tab.active {
@@ -343,7 +354,7 @@ select {
 }
 
 .sec-kicker {
-    font-family: var(--font-mono);
+    font-family: var(--font-kicker);
     font-size: 10.5px;
     font-weight: 600;
     text-transform: uppercase;
@@ -1939,6 +1950,7 @@ select {
 .ref-acc-title {
     flex: 1;
     min-width: 0;
+    font-family: var(--font-title);
     font-size: 14px;
     font-weight: 600;
 }
@@ -3541,4 +3553,35 @@ select {
 }
 .slot-detail-text.is-where {
     color: var(--muted);
+}
+
+/* A theme's 'trimmed' frame (useApplyTheme sets data-frame on <html>): cards and windows get a
+ * line of the trim colour inside their border, like a game menu's windows, and the tab bar sits
+ * on a trim rule. */
+[data-frame='trimmed']
+    :is(
+        .sq-upgrade-card,
+        .goal-item,
+        .guide-entry,
+        .guide-step,
+        .guide-next,
+        .ref-acc,
+        .mm-song-card,
+        .mm-mask-detail,
+        .settings-modal
+    ) {
+    border-color: color-mix(in srgb, var(--trim) 55%, var(--border));
+    box-shadow:
+        inset 0 0 0 2px var(--surface),
+        inset 0 0 0 3px color-mix(in srgb, var(--trim) 35%, transparent),
+        var(--elev-shadow);
+}
+[data-frame='trimmed'] .mm-mask-slot.is-owned {
+    border-color: color-mix(in srgb, var(--trim) 60%, var(--border));
+}
+[data-frame='trimmed'] .fm-topbar {
+    border-bottom: 2px solid var(--trim);
+}
+[data-frame='trimmed'] .fm-tab.active {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--trim) 70%, transparent);
 }

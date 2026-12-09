@@ -117,6 +117,8 @@ interface TopBarProps {
     onOpenSettings: () => void;
     /** the game's logo (its pack's theme, extracted from the player's files) */
     logo: { src: string; alt: string } | null;
+    /** the game's own icon for a tab, where its theme names one the player's assets have */
+    tabIconSrc: (panel: PanelId) => string | null;
 }
 
 /** With two or more panels on a screen: tabs, the game's logo, the panel's options toggle and the
@@ -128,6 +130,7 @@ export function TopBar(props: TopBarProps) {
             <nav className="fm-panel-tabs" aria-label="Active Panel">
                 {props.enabledPanels.map(pid => {
                     const Icon = TAB_ICON[pid];
+                    const gameIcon = props.tabIconSrc(pid);
                     return (
                         <button
                             key={pid}
@@ -135,7 +138,11 @@ export function TopBar(props: TopBarProps) {
                             className={`fm-tab ${currentPanel === pid ? 'active' : ''}`}
                             onClick={() => props.onSelect(pid)}
                         >
-                            <Icon />
+                            {gameIcon ? (
+                                <img className="fm-tab-icon" src={gameIcon} alt="" />
+                            ) : (
+                                <Icon />
+                            )}
                             <span>{TAB_LABEL[pid]}</span>
                         </button>
                     );

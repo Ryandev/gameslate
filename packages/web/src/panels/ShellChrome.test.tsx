@@ -88,11 +88,16 @@ describe('mapBuildFor', () => {
 
 describe('TopBar', () => {
     const PANELS: readonly PanelId[] = ['map', 'inventory', 'missions', 'reference', 'chat'];
-    const bar = (currentPanel: PanelId, logo: { src: string; alt: string } | null = null) =>
+    const bar = (
+        currentPanel: PanelId,
+        logo: { src: string; alt: string } | null = null,
+        tabIconSrc: (panel: PanelId) => string | null = () => null,
+    ) =>
         render(
             <TopBar
                 enabledPanels={PANELS}
                 logo={logo}
+                tabIconSrc={tabIconSrc}
                 currentPanel={currentPanel}
                 onSelect={() => undefined}
                 locationTitle="Forest"
@@ -104,6 +109,16 @@ describe('TopBar', () => {
         ).container;
     const rightSlots = (currentPanel: PanelId) =>
         [...bar(currentPanel).querySelectorAll('.fm-topbar-right > *')].map(el => el.className);
+
+    it("draws the game's icon on a tab its theme names, and the line icon on the rest", () => {
+        const b = bar('map', null, panel => (panel === 'map' ? '/icons/dungeon_map.webp' : null));
+        const tabs = [...b.querySelectorAll('.fm-tab')];
+        expect(tabs[0]?.querySelector('img.fm-tab-icon')?.getAttribute('src')).toBe(
+            '/icons/dungeon_map.webp',
+        );
+        expect(tabs[1]?.querySelector('img')).toBeNull();
+        expect(tabs[1]?.querySelector('svg')).not.toBeNull();
+    });
 
     it("shows the game's logo between the tabs and the settings, and nothing without one", () => {
         const withLogo = bar('map', {

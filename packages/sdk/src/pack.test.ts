@@ -102,7 +102,13 @@ describe('packViewsFor', () => {
 });
 
 describe("a pack's theme", () => {
-    const theme = { colors: { accent: '#2f6b3a', appBg: '#f2ecdc' }, logo: 'game_logo' };
+    const theme = {
+        colors: { accent: '#2f6b3a', appBg: '#f2ecdc', trim: '#c9a23a' },
+        logo: 'game_logo',
+        headingFont: 'cinzel' as const,
+        frame: 'trimmed' as const,
+        tabIcons: { map: 'dungeon_map', chat: 'bottle_fairy' },
+    };
 
     it('keeps the theme through packToData and the schema', () => {
         const data = packToData({ ...pack, theme });
@@ -114,6 +120,9 @@ describe("a pack's theme", () => {
         ['a short hex colour', { colors: { accent: '#2f6' } }],
         ['a role the shell has no variable for', { colors: { glow: '#ffffff' } }],
         ['an empty logo id', { logo: '' }],
+        ['a heading font the app does not bundle', { headingFont: 'papyrus' }],
+        ['a frame it has no style for', { frame: 'gilded' }],
+        ['an icon for a tab the app has not got', { tabIcons: { settings: 'cog' } }],
     ])('refuses %s', (_, bad) => {
         expect(PackDataSchema.safeParse({ ...packToData(pack), theme: bad }).success).toBe(false);
     });

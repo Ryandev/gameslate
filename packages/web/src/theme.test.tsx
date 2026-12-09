@@ -20,20 +20,29 @@ describe('themeVariables', () => {
     });
 });
 
-function Themed({ colors, root }: { colors: PackTheme['colors']; root: HTMLElement }) {
-    useApplyTheme(colors, root);
+function Themed({ theme, root }: { theme: PackTheme | undefined; root: HTMLElement }) {
+    useApplyTheme(theme, root);
     return null;
 }
 
 describe('useApplyTheme', () => {
-    it("sets the game's colours, and takes them off when the game changes", () => {
+    it("sets the game's theme, and takes it off when the game changes", () => {
         const root = document.createElement('div');
-        const r = render(<Themed colors={{ accent: '#2f6b3a' }} root={root} />);
+        const r = render(
+            <Themed
+                theme={{ colors: { accent: '#2f6b3a' }, headingFont: 'cinzel', frame: 'trimmed' }}
+                root={root}
+            />,
+        );
         expect(root.style.getPropertyValue('--accent')).toBe('#2f6b3a');
-        r.rerender(<Themed colors={{ appBg: '#000000' }} root={root} />);
+        expect(root.style.getPropertyValue('--font-heading')).toContain('Cinzel');
+        expect(root.dataset['frame']).toBe('trimmed');
+        r.rerender(<Themed theme={{ colors: { appBg: '#000000' } }} root={root} />);
         expect(root.style.getPropertyValue('--accent')).toBe('');
+        expect(root.style.getPropertyValue('--font-heading')).toBe('');
+        expect(root.dataset['frame']).toBeUndefined();
         expect(root.style.getPropertyValue('--app-bg')).toBe('#000000');
-        r.rerender(<Themed colors={undefined} root={root} />);
+        r.rerender(<Themed theme={undefined} root={root} />);
         expect(root.style.getPropertyValue('--app-bg')).toBe('');
     });
 });

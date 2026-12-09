@@ -1,3 +1,5 @@
+import type { PanelId } from './appConfig.js';
+import { makeIconUrl } from './widgets/common.js';
 import type { GuideContext } from './guide-context.js';
 import { guideContext } from './guide-context.js';
 import type { AppModel } from './hooks/useAppModel.js';
@@ -30,4 +32,18 @@ export function lastPlayedOf(m: AppModel, stream: StreamStatus): string | null {
         manifestTitle: m.manifest?.title,
         packTitle: m.pack?.title,
     });
+}
+
+/** The game's logo for the header, once the player's assets have it. */
+export function logoOf(m: AppModel): { src: string; alt: string } | null {
+    const id = m.pack?.theme?.logo;
+    const src = id ? makeIconUrl(m.live.gameId, m.localAssets.icons)(id) : null;
+    return src && m.pack ? { src, alt: m.pack.title } : null;
+}
+
+/** A tab's icon from the game's theme, once the player's assets have it. */
+export function tabIconOf(m: AppModel): (panel: PanelId) => string | null {
+    const icons = m.pack?.theme?.tabIcons ?? {};
+    const url = makeIconUrl(m.live.gameId, m.localAssets.icons);
+    return panel => url(icons[panel]);
 }

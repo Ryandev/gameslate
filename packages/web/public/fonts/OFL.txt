@@ -11,6 +11,9 @@ Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/
 Plus Jakarta Sans (plus-jakarta-sans-*.woff2)
 Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans)
 
+Cinzel (cinzel-*.woff2), a theme's heading font
+Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+
 The copyright lines are each font file's own notice (its name table).
 
 -----------------------------------------------------------
