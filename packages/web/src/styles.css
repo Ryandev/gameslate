@@ -1721,11 +1721,15 @@ select {
 
 .mm-mask-slot {
     position: relative;
-    aspect-ratio: 1 / 1;
+    /* Square by its padding, its content pinned inside: Safari doesn't hold a <button>'s
+     * aspect-ratio against its content, so slots there grew into pills and icons ran into their
+     * neighbours (the maintainer's iPad, 2026-12-09). Nothing inside can stretch it this way. */
+    height: 0;
+    padding: 0 0 100%;
+    --slot-inset: 5px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
-    padding: 5px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1777,8 +1781,11 @@ select {
 }
 
 .mm-mask-img {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    top: var(--slot-inset);
+    left: var(--slot-inset);
+    width: calc(100% - 2 * var(--slot-inset));
+    height: calc(100% - 2 * var(--slot-inset));
     object-fit: contain;
     filter: drop-shadow(0 2px 3px rgba(24, 23, 21, 0.2));
 }
@@ -1808,8 +1815,12 @@ select {
     color: var(--ink);
     text-align: center;
     line-height: 1.15;
-    min-width: 0;
-    margin: 0 -3px;
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     overflow-wrap: anywhere;
 }
 
@@ -2956,8 +2967,9 @@ select {
     background: #b88728;
 }
 
+/* a warning keeps the danger colour: a theme's accent is for what's selected */
 .conn-dot.off {
-    background: var(--accent);
+    background: var(--danger);
 }
 
 .screens-count-mono {
@@ -3114,9 +3126,9 @@ select {
 }
 
 .ai-quota-box.is-limited {
-    border-color: var(--accent-border);
-    background: var(--accent-soft);
-    color: var(--accent-text);
+    border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+    background: color-mix(in srgb, var(--danger) 16%, transparent);
+    color: var(--danger-text);
     font-weight: 600;
 }
 
@@ -3214,7 +3226,7 @@ select {
 
 /* Narrow slot grids (<= 4 columns, e.g. OoT Quest Status 3x3) use wide cells */
 .mm-mask-grid.slot-grid-wide .mm-mask-slot {
-    aspect-ratio: 5 / 3;
+    padding-bottom: 60%;
 }
 
 /* --- Tappable inventory counters (open a checklist) --- */
@@ -3502,16 +3514,18 @@ select {
     padding-left: 18px;
 }
 
-/* Health and magic meters (counters with a vital role, any game) */
+/* Health and magic meters (counters with a vital role, any game), heading the Items page in its
+ * column: a card like the counters under it */
 .vitals-strip {
     display: flex;
-    gap: 14px;
-    padding: 4px max(14px, env(safe-area-inset-right, 14px)) 5px
-        max(14px, env(safe-area-inset-left, 14px));
+    gap: 18px;
+    margin-bottom: 14px;
+    padding: 10px 14px;
     background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    font-family: var(--font-mono);
-    font-size: 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
     color: var(--muted);
 }
 
@@ -3525,8 +3539,8 @@ select {
 
 .vital-track {
     flex: 1;
-    height: 4px;
-    border-radius: 2px;
+    height: 6px;
+    border-radius: 3px;
     background: var(--surface-subtle);
     overflow: hidden;
 }
@@ -3741,18 +3755,29 @@ select {
 /* a wide slot (a stone) is a rounded card, not a pill */
 [data-frame='page'] .slot-grid-wide .mm-mask-slot {
     border-radius: 14px;
-    padding: 9%;
+    --slot-inset: 9%;
 }
 /* an icon sits inset in its circle, clear of the rim */
 [data-frame='page'] .mm-mask-slot {
-    padding: 15%;
+    --slot-inset: 15%;
+}
+/* a section's intro line, written on its page: the page's ink (it inherited the app's light text,
+ * unreadable on the gold, 2026-12-09) */
+.guide-intro {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+}
+[data-frame='page'] .guide-intro {
+    color: var(--page-ink);
+    font-weight: 500;
 }
 /* a reference slot and its name under it */
 .slot-cell {
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+    display: grid;
+    align-content: start;
     gap: 4px;
 }
 .slot-name {

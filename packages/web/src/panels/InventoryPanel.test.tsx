@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { inventoryCountersFor } from '../inventoryCounters.js';
 import { packData, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
+import type { Vital } from '../vitals.js';
 import { InventoryPanel } from './InventoryPanel.js';
 
 const noop = () => undefined;
@@ -15,8 +16,13 @@ const swordGrid = packData({
     ],
 });
 
-function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
-    const { container } = render(
+/* the panel with its props, `more` for what a test changes */
+function panel(
+    sortedItems: string[] | undefined,
+    pack?: PackData,
+    more: { vitals?: Vital[]; contextLabel?: string } = {},
+) {
+    return (
         <InventoryPanel
             isSinglePanel={false}
             optionsInPage={false}
@@ -32,14 +38,18 @@ function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
             checklistSets={new Set()}
             options={{ showCounters: false, showEquipment: true, equippedFirst: false }}
             onChangeOptions={noop}
-            locationTitle="Temple"
-            contextLabel=""
+            contextLabel={more.contextLabel ?? ''}
+            vitals={more.vitals ?? []}
             counters={[]}
             sortedItems={sortedItems}
             onOpenSheet={noop}
             onAsk={noop}
-        />,
+        />
     );
+}
+
+function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
+    const { container } = render(panel(sortedItems, pack));
     const kicker = [...container.querySelectorAll('.sec-kicker')].find(k =>
         k.textContent?.startsWith('Equipment & Items'),
     );
@@ -53,6 +63,19 @@ function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
 
 describe('InventoryPanel equipment list', () => {
     /* fail-loud: unknown is not false. An unread inventory isn't "no equipment" */
+    it('heads the page with health and magic, and names no place (the map does)', () => {
+        const { container } = render(
+            panel([], undefined, {
+                vitals: [{ role: 'health', label: 'Health', pct: 40 }],
+                contextLabel: 'Adult',
+            }),
+        );
+        const body = container.querySelector('.p-body');
+        expect(body?.firstElementChild?.className).toBe('vitals-strip');
+        expect(body?.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('40');
+        expect(body?.querySelector('.sec-kicker')?.textContent).toBe('Adult');
+    });
+
     it("says Not tracked while the game's inventory isn't read", () => {
         expect(renderEquipment(undefined)).toEqual({
             count: 'Not tracked',
@@ -144,8 +167,8 @@ function renderCounterRow(
             checklistSets={loaded}
             options={{ showCounters: true, showEquipment: false, equippedFirst: false }}
             onChangeOptions={noop}
-            locationTitle="Temple"
             contextLabel=""
+            vitals={[]}
             counters={inventoryCountersFor(pack.catalogue, gameState)}
             sortedItems={gameState.inventory}
             onOpenSheet={noop}

@@ -16,7 +16,6 @@ import { ReferencePanel } from './panels/ReferencePanel.js';
 import { TopBar, type Page } from './panels/ShellChrome.js';
 import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
-import { VitalsStrip } from './widgets/VitalsStrip.js';
 import { vitalsFor } from './vitals.js';
 import { useApplyTheme } from './theme.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
@@ -97,8 +96,8 @@ function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             guide={guideFor(m)}
             options={prefs.inventoryOptions}
             onChangeOptions={prefs.setInventoryOptions}
-            locationTitle={loc.locationTitle}
             contextLabel={loc.contextLabel}
+            vitals={vitalsFor(pack, gameState)}
             counters={inventoryCounters}
             sortedItems={sortedInventoryItems}
             onOpenSheet={setCollectSheet}
@@ -281,7 +280,6 @@ export function App() {
         setActivePanel(next);
     };
     const strip = m.packViews?.statusStrip ?? null;
-    const vitals = vitalsFor(m.pack, m.gameState);
     const lastPlayed = lastPlayedOf(m, stream);
     const place: Place = { title: loc.locationTitle, lastPlayed: lastPlayed !== null };
 
@@ -310,8 +308,6 @@ export function App() {
 
             {/* Pack status strip (e.g. MM's 3-day clock), computed by the pack */}
             {strip ? <StatusStrip view={strip} /> : null}
-            {/* health and magic belong with the items, not on every page */}
-            {vitals.length > 0 && page === 'inventory' ? <VitalsStrip vitals={vitals} /> : null}
 
             {page === 'settings' ? (
                 <SettingsSlot m={m} />

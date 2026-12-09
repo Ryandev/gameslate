@@ -5,6 +5,8 @@ import { humanizeId } from '../appConfig.js';
 import { IconPack } from '../icons.js';
 import { itemsShownElsewhere, makeIconUrl } from '../widgets/common.js';
 import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
+import { VitalsStrip } from '../widgets/VitalsStrip.js';
+import type { Vital } from '../vitals.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover, PanelHeader } from './PanelChrome.js';
 
@@ -28,8 +30,10 @@ interface InventoryPanelProps extends PanelChromeProps {
     guide: GuideContext;
     options: InventoryOptions;
     onChangeOptions: (next: InventoryOptions) => void;
-    locationTitle: string;
+    /** the player's age or form, as the pack labels it (empty: none) */
     contextLabel: string;
+    /** health and magic, at the head of the page */
+    vitals: Vital[];
     counters: InventoryCounter[];
     /** undefined: the inventory isn't read now */
     sortedItems: string[] | undefined;
@@ -193,10 +197,14 @@ export function InventoryPanel(props: InventoryPanelProps) {
             )}
 
             <div className="p-body">
-                <div className="sec-kicker">
-                    <span>{props.locationTitle}</span>
-                    <span>{props.contextLabel}</span>
-                </div>
+                {/* health and magic head the page, in its column; the place is the map's to name */}
+                {props.vitals.length > 0 && <VitalsStrip vitals={props.vitals} />}
+                {props.contextLabel && (
+                    <div className="sec-kicker">
+                        <span />
+                        <span>{props.contextLabel}</span>
+                    </div>
+                )}
 
                 {options.showCounters && props.counters.length > 0 && <CountersGrid {...props} />}
 

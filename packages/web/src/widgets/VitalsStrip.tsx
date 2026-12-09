@@ -1,6 +1,6 @@
 import type { Vital } from '../vitals.js';
 
-/** Thin health and magic meters under the tab bar, for any pack with vital counters. */
+/** Health and magic meters at the head of the Items page, for any pack with vital counters. */
 export function VitalsStrip({ vitals }: { vitals: Vital[] }) {
     return (
         <div className="vitals-strip">
