@@ -53,7 +53,6 @@
     gap: 7px;
     padding: 0 10px 10px;
 }
-.guide-entry.is-done .guide-entry-title,
 .guide-step.is-done .guide-entry-title {
     color: var(--muted);
     text-decoration: line-through;
@@ -123,9 +122,36 @@
     background: var(--surface-subtle);
     color: var(--ink);
 }
-.guide-need.is-done {
-    text-decoration: line-through;
-    color: var(--muted);
+.guide-need.is-done::after {
+    content: '✓';
+    margin-left: 2px;
+    font-weight: 700;
+    color: var(--secondary);
+}
+.guide-need.is-not_done .guide-icon,
+.guide-entry.is-not_done .guide-icon {
+    filter: grayscale(1);
+    opacity: 0.45;
+}
+
+.guide-mark {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+}
+.guide-mark.is-done {
+    background: var(--secondary);
+    color: #fff;
+}
+.guide-mark.is-not_done {
+    border: 1.5px dashed var(--border-strong);
 }
 
 .guide-acts {

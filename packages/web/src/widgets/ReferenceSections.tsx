@@ -8,7 +8,7 @@ import { getReferenceEntryStatus, getReferenceVisibility } from '@gameslate/sdk'
 import { useState } from 'react';
 import type { GuideContext } from '../guide-context.js';
 import { IconNoteBadge } from '../icons.js';
-import { AskAction, ItemIcon, NeedsLine, PinAction, StatusPill } from './GuideBits.js';
+import { AskAction, ItemIcon, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
 
 type Note = 'A' | 'up' | 'down' | 'left' | 'right';
 const NOTES: Record<string, Note> = {
@@ -93,7 +93,7 @@ function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
                     <span className="guide-entry-title">{entry.title}</span>
                     <span className="guide-entry-summary">{entry.summary}</span>
                 </span>
-                {tracked && <StatusPill status={status} kind={entry.item ? 'item' : 'secret'} />}
+                {tracked && <StatusMark status={status} kind={entry.item ? 'item' : 'secret'} />}
             </button>
             {open && (
                 <div className="guide-entry-body">

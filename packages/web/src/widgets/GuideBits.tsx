@@ -46,6 +46,23 @@ export function StatusPill({
     return <span className={`guide-pill is-${status}`}>{STATUS_TEXT[kind][status]}</span>;
 }
 
+/**
+ * An item's or secret's state as a mark: a green tick once held or found, an empty ring until
+ * then (its words for screen readers). Unknown stays in words: a ring would claim "not yet".
+ */
+export function StatusMark({ status, kind }: { status: GuideStatus; kind: 'item' | 'secret' }) {
+    if (status === 'untracked') return <StatusPill status={status} kind={kind} />;
+    return (
+        <span
+            className={`guide-mark is-${status}`}
+            role="img"
+            aria-label={STATUS_TEXT[kind][status]}
+        >
+            {status === 'done' ? '✓' : ''}
+        </span>
+    );
+}
+
 /* unknown stays unknown: an unread inventory neither strikes a need through nor claims it's missing */
 function itemStatus(itemId: string, state: GameState | null, ctx: EvaluationContext): GuideStatus {
     if (!state) return 'untracked';
@@ -54,7 +71,7 @@ function itemStatus(itemId: string, state: GameState | null, ctx: EvaluationCont
     return r === 'unmet' ? 'not_done' : 'untracked';
 }
 
-/** "Needs:" with each item's icon, struck through once the player has it. */
+/** "Needs:" with each item's icon, greyed until the player has it and ticked once they do. */
 export function NeedsLine({
     guide,
     needs,

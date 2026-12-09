@@ -57,14 +57,18 @@ function renderSections(sections: ReferenceSection[], s: GameState | null) {
     );
 }
 
+/* the tick-or-ring marks' spoken labels, in order */
+const marks = (r: { container: HTMLElement }) =>
+    [...r.container.querySelectorAll('.guide-mark')].map(m => m.getAttribute('aria-label') ?? '');
+
 const player = state({ inventory: ['slingshot'], flags: { fairy: false } });
 
 describe('ReferenceSections: guide rows', () => {
     it('shows the summary and owned state, and the details only once tapped', () => {
         const r = renderSections([items], player);
         expect(r.text()).toContain('Shoots seeds at switches and eyes.');
-        expect(r.text()).toContain('Have');
-        expect(r.text()).toContain('Not yet');
+        expect(marks(r)).toEqual(['Have', 'Not yet']);
+        expect(r.container.querySelector('.guide-mark.is-done')?.textContent).toBe('✓');
         expect(r.text()).not.toContain('second floor');
         r.click(r.button(/Fairy Slingshot/));
         expect(r.text()).toContain('A chest on the second floor of the Deku Tree.');
@@ -85,13 +89,21 @@ describe('ReferenceSections: guide rows', () => {
         ['a secret the save says is found', state({ flags: { fairy: true } }), 'Found'],
         ['one it says is not', state({ flags: { fairy: false } }), 'Not found'],
         ["one whose flag isn't read", state({ flags: {} }), 'Not tracked'],
-    ])('%s', (_, s, pill) => {
-        expect(renderSections([secrets], s).text()).toContain(pill);
+    ])('%s', (_, s, said) => {
+        const r = renderSections([secrets], s);
+        expect([...marks(r), r.text()].some(x => x.includes(said))).toBe(true);
+    });
+
+    it('says an unread state in words, never as an empty mark', () => {
+        const r = renderSections([secrets], state({ flags: {} }));
+        expect(marks(r)).toEqual([]);
+        expect(r.text()).toContain('Not tracked');
     });
 
     it('gives a row nothing tracks no status at all', () => {
         const r = renderSections([{ ...secrets, entries: [secrets.entries[1]] }], player);
-        expect(r.text()).not.toMatch(/Found|Not found|Not tracked/);
+        expect(marks(r)).toEqual([]);
+        expect(r.text()).not.toContain('Not tracked');
     });
 
     it('leaves rows without a summary as they were: details shown, no tap needed', () => {

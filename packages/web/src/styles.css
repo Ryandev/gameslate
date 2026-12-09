@@ -53,6 +53,11 @@ body {
     font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
     touch-action: manipulation;
+    /* the shell is the whole screen and each panel scrolls inside it: a page that scrolls too
+     * catches the swipe (at a list's end, or as a phone's address bar resizes the view), and the
+     * whole app moves instead of the list */
+    overflow: hidden;
+    overscroll-behavior: none;
 }
 
 button,
@@ -1452,7 +1457,9 @@ select {
     flex-direction: column;
     gap: 20px;
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 .counters-grid {
