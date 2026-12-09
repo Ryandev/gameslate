@@ -3510,3 +3510,13 @@ select {
     font-size: 18px;
     cursor: pointer;
 }
+
+.slot-detail-text {
+    margin: 6px 0 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink);
+}
+.slot-detail-text.is-where {
+    color: var(--muted);
+}

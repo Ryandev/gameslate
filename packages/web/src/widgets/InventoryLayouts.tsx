@@ -4,7 +4,9 @@ import type {
     CatalogueLayout,
     CollectibleStatus,
     CounterReading,
+    EvaluationContext,
     GameState,
+    ReferenceEntry,
     SlotView,
 } from '@gameslate/sdk';
 import {
@@ -126,13 +128,29 @@ function CounterCards({
     );
 }
 
+/** The guide's Ref entry for an item, once the player may see it (an unread reveal stays hidden). */
+function findRevealedItemEntry(
+    catalogue: Catalogue,
+    itemId: string,
+    state: GameState,
+    ctx: EvaluationContext,
+): ReferenceEntry | undefined {
+    const entry = catalogue.reference.flatMap(s => s.entries).find(e => e.item === itemId);
+    if (!entry) return undefined;
+    return !entry.revealWhen || evaluate(entry.revealWhen, state, ctx) === 'met'
+        ? entry
+        : undefined;
+}
+
 function SlotDetail({
     item,
+    entry,
     status,
     onClose,
     onAsk,
 }: {
     item: CatalogueItem;
+    entry: ReferenceEntry | undefined;
     status: CollectibleStatus;
     onClose: () => void;
     onAsk: AskGuide;
@@ -154,6 +172,12 @@ function SlotDetail({
                     <IconClose />
                 </button>
             </div>
+            {entry?.summary && <p className="slot-detail-text">{entry.summary}</p>}
+            {entry?.notes?.map(note => (
+                <p key={note} className="slot-detail-text is-where">
+                    {note}
+                </p>
+            ))}
             {item.source && <div className="bomber-meta">{item.source}</div>}
             {status === 'missing' && (
                 <div className="bomber-actions">
@@ -237,9 +261,11 @@ function SlotGrid({
     'onOpenCounter'
 >) {
     const [selected, setSelected] = useState<string | null>(null);
-    const slots = layoutSlotViews(layout, state, createEvaluationContext(catalogue, state)).map(
-        slot => ({ ...slot, status: slotStatus(slot, state) }),
-    );
+    const ctx = createEvaluationContext(catalogue, state);
+    const slots = layoutSlotViews(layout, state, ctx).map(slot => ({
+        ...slot,
+        status: slotStatus(slot, state),
+    }));
     const chosen = slots.find(slot => slot.id === selected);
     /* a selected slot that stops applying (the level changed) is deselected, so its detail
      * doesn't reopen when the player comes back */
@@ -274,6 +300,7 @@ function SlotGrid({
             {chosen && item && (
                 <SlotDetail
                     item={item}
+                    entry={findRevealedItemEntry(catalogue, item.id, state, ctx)}
                     status={chosen.status}
                     onClose={() => setSelected(null)}
                     onAsk={onAsk}

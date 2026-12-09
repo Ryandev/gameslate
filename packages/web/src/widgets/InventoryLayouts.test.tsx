@@ -166,6 +166,42 @@ describe('InventoryLayouts', () => {
             expect(r.button('Ask Guide')).toBeDefined();
         });
 
+        it("shows what a tapped item does and where it's found, from the guide's Ref entry", () => {
+            const entry = (id: string, extra = {}) => ({
+                id,
+                title: id,
+                item: id,
+                summary: `${id} does things.`,
+                notes: [`${id} is in a chest.`],
+                ...extra,
+            });
+            const r = renderLayouts(
+                {
+                    ...pouch,
+                    reference: [
+                        {
+                            id: 'gear',
+                            title: 'Gear',
+                            entries: [
+                                entry('potion'),
+                                entry('sword', { revealWhen: { flag: 'met_smith' } }),
+                            ],
+                        },
+                    ],
+                },
+                {},
+                ['sword'],
+            );
+            const slot = (i: number) =>
+                r.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[i];
+            r.click(slot(0));
+            expect(r.text()).toContain('potion does things.');
+            expect(r.text()).toContain('potion is in a chest.');
+            r.click(slot(1));
+            /* its entry isn't revealed yet (the flag is unread): nothing of it shows */
+            expect(r.text()).not.toContain('sword does things.');
+        });
+
         /* fail-loud: unknown is not false. An unread inventory (a menu) isn't an empty one */
         it("shows every slot not tracked, never missing, when the inventory isn't read", () => {
             const r = renderLayouts(pouch, {}, null);
