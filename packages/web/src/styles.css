@@ -2133,13 +2133,6 @@ select {
     color: var(--ink-on-accent);
 }
 
-.goal-done-tag {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    font-weight: 600;
-    color: var(--secondary);
-}
-
 .goal-open-tag {
     font-family: var(--font-mono);
     font-size: 10.5px;

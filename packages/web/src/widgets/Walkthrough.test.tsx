@@ -112,6 +112,19 @@ describe('Walkthrough', () => {
         expect(r.text()).toContain('Beat Gohma');
     });
 
+    it('marks each step with a tick once done and an empty ring until then, not words', () => {
+        const marks = (s: GameState) =>
+            [
+                ...renderWalkthrough(s, guide()).container.querySelectorAll(
+                    '.guide-step .guide-mark',
+                ),
+            ].map(m => m.getAttribute('aria-label'));
+        expect(marks(midway)).toEqual(['To do', 'To do']);
+        expect(
+            marks(state({ inventory: ['sword', 'slingshot'], flags: { gohma: false } })),
+        ).toEqual(['Done', 'To do']);
+    });
+
     it('routes to a step pin on this map', () => {
         const routed: MapLandmark[] = [];
         const chest = pin('chest_1');

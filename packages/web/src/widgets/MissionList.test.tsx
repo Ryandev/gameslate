@@ -32,8 +32,11 @@ function renderMissions(flags: Record<string, boolean>, hideDone = false) {
     );
 }
 
-const tag = (container: HTMLElement) =>
-    container.querySelector('.goal-item-right span')?.textContent;
+/* what the status says: a word, or a mark's spoken label (Done is a tick) */
+const tag = (container: HTMLElement) => {
+    const el = container.querySelector('.goal-item-right span');
+    return el?.getAttribute('aria-label') ?? el?.textContent;
+};
 
 describe('MissionList', () => {
     it.each([
@@ -42,7 +45,11 @@ describe('MissionList', () => {
             { escort_done: false, escort_failed: true },
             'Failed',
         ],
-        ['Done over failed when both hold', { escort_done: true, escort_failed: true }, 'Done'],
+        [
+            'Done (a tick) over failed when both hold',
+            { escort_done: true, escort_failed: true },
+            'Done',
+        ],
         ['Active when neither holds', { escort_done: false, escort_failed: false }, 'Active'],
         ['Not tracked when failure is unread', { escort_done: false }, 'Not tracked'],
     ])('tags a mission %s', (_name, flags, expected) => {

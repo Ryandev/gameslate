@@ -1,3 +1,4 @@
+import { DoneMark } from '../widgets/GuideBits.js';
 import type {
     CustomMapPin,
     GameManifest,
@@ -98,9 +99,9 @@ function ObjectiveControl(
     const { obj, isPinned, view } = props;
     if (view.status === 'complete') {
         return (
-            <span className="goal-done-tag">
-                {view.prog ? `Done (${view.prog.target}/${view.prog.target})` : 'Done'}
-            </span>
+            <DoneMark
+                label={view.prog ? `Done (${view.prog.target}/${view.prog.target})` : 'Done'}
+            />
         );
     }
     if (view.canPin) {

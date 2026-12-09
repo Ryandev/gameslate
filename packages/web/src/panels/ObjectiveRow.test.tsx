@@ -21,12 +21,19 @@ function renderRow(gameState: GameState, shuffled = false) {
     );
 }
 
+/* the row's words, with its marks' spoken labels (Done is a tick) */
+const said = (r: { text: () => string; container: HTMLElement }) =>
+    [
+        r.text(),
+        ...[...r.container.querySelectorAll('[role="img"]')].map(m => m.getAttribute('aria-label')),
+    ].join(' ');
+
 describe('ObjectiveRow', () => {
     it.each<[string, GameState, string]>([
         ['done by its item', state({ inventory: ['lamp'] }), 'Done'],
         ['open: a pin to chase', state({ inventory: [] }), 'On Map'],
     ])('%s', (_name, gameState, shown) => {
-        expect(renderRow(gameState).text()).toContain(shown);
+        expect(said(renderRow(gameState))).toContain(shown);
     });
 
     /* fail-loud: unknown is not false. An unread inventory can't say the item isn't held */
@@ -51,6 +58,8 @@ describe('ObjectiveRow', () => {
 
     it('shows what the game reports where items may be shuffled', () => {
         const r = renderRow(state({ inventory: [], objectives: { light: 'complete' } }), true);
-        expect(r.text()).toContain('Done');
+        expect(r.container.querySelector('.guide-mark.is-done')?.getAttribute('aria-label')).toBe(
+            'Done',
+        );
     });
 });

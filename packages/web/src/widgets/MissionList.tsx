@@ -1,3 +1,4 @@
+import { DoneMark } from './GuideBits.js';
 import type {
     CatalogueMission,
     EvaluationContext,
@@ -29,7 +30,7 @@ function groupBySection(missions: CatalogueMission[]): Array<[string, CatalogueM
 function StatusTag({ status }: { status: MissionStatus }) {
     switch (status) {
         case 'done':
-            return <span className="goal-done-tag">Done</span>;
+            return <DoneMark />;
         case 'failed':
             return <span className="goal-failed-tag">Failed</span>;
         case 'unknown':

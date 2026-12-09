@@ -50,7 +50,13 @@ export function StatusPill({
  * An item's or secret's state as a mark: a green tick once held or found, an empty ring until
  * then (its words for screen readers). Unknown stays in words: a ring would claim "not yet".
  */
-export function StatusMark({ status, kind }: { status: GuideStatus; kind: 'item' | 'secret' }) {
+export function StatusMark({
+    status,
+    kind,
+}: {
+    status: GuideStatus;
+    kind: 'item' | 'secret' | 'step';
+}) {
     if (status === 'untracked') return <StatusPill status={status} kind={kind} />;
     return (
         <span
@@ -59,6 +65,15 @@ export function StatusMark({ status, kind }: { status: GuideStatus; kind: 'item'
             aria-label={STATUS_TEXT[kind][status]}
         >
             {status === 'done' ? '✓' : ''}
+        </span>
+    );
+}
+
+/** A tick for something done (a mission, a step), its words for screen readers. */
+export function DoneMark({ label = 'Done' }: { label?: string }) {
+    return (
+        <span className="guide-mark is-done" role="img" aria-label={label}>
+            ✓
         </span>
     );
 }

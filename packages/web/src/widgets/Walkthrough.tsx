@@ -9,7 +9,7 @@ import type {
 import { findNextStep, getChapterStatus, getStepStatus } from '@gameslate/sdk';
 import { useState } from 'react';
 import type { GuideContext } from '../guide-context.js';
-import { AskAction, NeedsLine, PinAction, StatusPill } from './GuideBits.js';
+import { AskAction, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
 
 interface Shared {
     state: GameState;
@@ -61,7 +61,7 @@ function StepRow(props: Shared & { chapter: WalkthroughChapter; step: Walkthroug
                 onClick={() => setOpen(!open)}
             >
                 <span className="guide-entry-title">{props.step.title}</span>
-                <StatusPill status={status} kind="step" />
+                <StatusMark status={status} kind="step" />
             </button>
             {open && <StepDetails {...props} />}
         </li>
