@@ -25,19 +25,8 @@ import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 
 function SettingsSlot({ m }: { m: AppModel }) {
-    const {
-        prefs,
-        shell,
-        serverLlm,
-        live,
-        gameId,
-        nav,
-        panels,
-        stayAwakeOn,
-        toggleStayAwake,
-        manifest,
-        pack,
-    } = m;
+    const { prefs, shell, serverLlm, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } =
+        m;
     const plugins = usePlugins(true, prefs.pairingToken);
     return (
         <SettingsPage
@@ -46,11 +35,6 @@ function SettingsSlot({ m }: { m: AppModel }) {
             gameId={gameId}
             gameTitle={manifest?.title ?? pack?.title}
             connectedClients={live.connectedClients}
-            panels={panels}
-            panelAvailable={nav.panelAvailable}
-            onChangePanels={nav.updatePanels}
-            sharePreset={shell.sharePreset}
-            onChangeSharePreset={shell.setSharePreset}
             stayAwakeOn={stayAwakeOn}
             onToggleStayAwake={() => void toggleStayAwake()}
             pairingToken={prefs.pairingToken}
@@ -63,7 +47,6 @@ function SettingsSlot({ m }: { m: AppModel }) {
             showAdvancedAi={shell.showAdvancedAi}
             onToggleAdvancedAi={() => shell.setShowAdvancedAi(v => !v)}
             plugins={plugins}
-            panelTitles={tabTitlesOf(m)}
         />
     );
 }
@@ -189,7 +172,7 @@ function CurrentPanel({
 }) {
     return (
         <main className="fm-main">
-            {currentPanel === 'map' && <MapSlot m={m} chrome={chrome} place={place} />}
+            {currentPanel === 'map' && <MapSlot m={m} place={place} />}
             {currentPanel === 'inventory' && <InventorySlot m={m} chrome={chrome} />}
             {currentPanel === 'missions' && <MissionsSlot m={m} chrome={chrome} />}
             {currentPanel === 'reference' && <ReferenceSlot m={m} chrome={chrome} />}
@@ -203,7 +186,6 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
         prefs,
         shell,
         gameState,
-        panels,
         setActivePanel,
         manifest,
         loc,
@@ -225,7 +207,7 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
             manifest={manifest}
             locationTitle={loc.locationTitle}
             hintTier={prefs.chatOptions.hintTier}
-            chatEnabled={panels.chat}
+            chatEnabled={m.nav.enabledPanels.includes('chat')}
             collectiblePin={entry => collectiblePinOnMap(locMap, gameState.locationId, entry)}
             onSetWaypoint={act => way.setWaypointFromAction(act)}
             onShowChat={() => setActivePanel('chat')}
@@ -260,14 +242,9 @@ export function App() {
         </>
     );
 
-    /* one panel alone has its own header (title, options and cog) in place of the bar */
-    const isSinglePanel = nav.enabledPanels.length === 1 && !shell.showGlobalSettings;
     const chrome: PanelChromeProps = {
-        isSinglePanel,
         openPanelOptions: nav.openPanelOptions,
         setOpenPanelOptions: nav.setOpenPanelOptions,
-        onOpenGlobalSettings: openSettings,
-        optionsInPage: !isSinglePanel,
     };
     const { currentPanel, page } = pageShown(
         nav.enabledPanels,
@@ -284,18 +261,16 @@ export function App() {
     const place: Place = { title: loc.locationTitle, lastPlayed: lastPlayed !== null };
 
     return (
-        <div className={`fm-shell ${isSinglePanel ? 'is-single-shell' : 'is-tabbed-shell'}`}>
-            {!isSinglePanel && (
-                <TopBar
-                    enabledPanels={nav.enabledPanels}
-                    current={page}
-                    onSelect={select}
-                    onOpenSettings={openSettings}
-                    logo={logoOf(m)}
-                    tabIconSrc={tabIconOf(m)}
-                    titles={tabTitlesOf(m)}
-                />
-            )}
+        <div className="fm-shell is-tabbed-shell">
+            <TopBar
+                enabledPanels={nav.enabledPanels}
+                current={page}
+                onSelect={select}
+                onOpenSettings={openSettings}
+                logo={logoOf(m)}
+                tabIconSrc={tabIconOf(m)}
+                titles={tabTitlesOf(m)}
+            />
 
             <UnreadGameBanner detail={m.live.unsupportedGame} gameRunning={m.live.isGameRunning} />
             <NoGameBanner

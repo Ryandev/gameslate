@@ -1,10 +1,4 @@
-import type {
-    ChatOptions,
-    InventoryOptions,
-    MissionsOptions,
-    PanelId,
-    PanelVisibility,
-} from './appConfig.js';
+import type { ChatOptions, InventoryOptions, MissionsOptions, PanelId } from './appConfig.js';
 import { PANEL_ORDER } from './appConfig.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
 import type { MapOptions } from './map-types.js';
@@ -18,15 +12,6 @@ import { z } from 'zod';
 
 const optBool = z.boolean().optional().catch(undefined);
 /* Each saved object: its optional fields, or {} when the saved value isn't an object at all. */
-const SavedPanelsSchema = z
-    .object({
-        map: optBool,
-        inventory: optBool,
-        missions: optBool,
-        reference: optBool,
-        chat: optBool,
-    })
-    .catch({});
 const SavedMapOptionsSchema = z
     .object({
         preferRenderedMaps: optBool,
@@ -72,21 +57,6 @@ const SavedChatOptionsSchema = z
         fastMode: optBool,
     })
     .catch({});
-
-export function panelsFromSaved(raw: unknown): PanelVisibility {
-    const saved = SavedPanelsSchema.parse(raw);
-    const map = saved.map ?? true;
-    const inventory = saved.inventory ?? true;
-    const chat = saved.chat ?? true;
-    return {
-        map,
-        inventory,
-        /* a legacy 3-tab `{ map, inventory, chat }` device gets Missions when it had all three on */
-        missions: saved.missions !== undefined ? saved.missions : Boolean(map && inventory && chat),
-        reference: saved.reference ?? true,
-        chat,
-    };
-}
 
 export function activePanelFromSaved(saved: string | null): PanelId {
     return PANEL_ORDER.find(p => p === saved) ?? 'map';

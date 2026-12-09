@@ -62,8 +62,12 @@ only from the extractor.
 
 ## Decided: Settings and the page rules (the maintainer, 2026-12-09)
 
-- **Settings is a page, not a pop-up,** opened by the bar's cog, which every screen has; it can't
-  be hidden, so hidden pages can always be turned back on.
+- **Settings is a page, not a pop-up,** opened by the bar's cog, which every screen has.
+- **Every screen shows every page the game offers (decided, the maintainer, 2026-12-09).** No
+  switches to hide pages, no one-page mode with its own header and cog, and the share link and
+  its QR code open the whole app (an older `#panels=…` link is only stripped from the address).
+  Why: the switches made the cog, the bar and each page's header depend on how many pages were
+  on, and a screen could look different from every other.
 - **One bar (decided, the maintainer, 2026-12-09, replacing the plates):** the game's logo on the
   left, the panels' tabs centred, the cog on the right. A tab is its icon, the game's where the
   theme names one, else the app's; the page shown adds its name, and a wide bar names every tab.

@@ -373,28 +373,6 @@ select {
     }
 }
 
-.p-header {
-    height: calc(52px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) 16px 0 16px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-shrink: 0;
-    background: var(--panel-bg);
-}
-
-.p-header-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--font-heading);
-    font-size: 17px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--ink-strong);
-}
-
 .sec-kicker {
     font-family: var(--font-kicker);
     font-size: 10.5px;
@@ -2986,50 +2964,6 @@ select {
     gap: 6px;
 }
 
-.panel-toggles-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.panel-toggle-row {
-    width: 100%;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 10px 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    cursor: pointer;
-    text-align: left;
-}
-
-.panel-toggle-row.on {
-    border-color: var(--border-strong);
-}
-
-.panel-toggle-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.panel-toggle-title {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--ink-strong);
-}
-
-.panel-toggle-desc {
-    font-size: 11.5px;
-    color: var(--muted);
-}
-
 .qr-card {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -3056,12 +2990,6 @@ select {
     display: flex;
     flex-direction: column;
     gap: 8px;
-}
-
-.preset-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
 }
 
 .qr-help {
@@ -3169,12 +3097,6 @@ select {
     justify-content: center;
     padding: 20px;
     position: relative;
-}
-
-.floating-corner-cog {
-    position: absolute;
-    top: max(14px, env(safe-area-inset-top, 14px));
-    right: max(14px, env(safe-area-inset-right, 14px));
 }
 
 .empty-panels-card {
@@ -3881,13 +3803,7 @@ select {
     gap: 10px;
     padding-top: 8px;
 }
-.panel-toggle-row.is-fixed {
-    cursor: default;
-}
-.panel-toggle-always {
-    font-size: 12px;
-    color: var(--muted);
-}
+
 /* each plugin is its own card, room between them; the one for the game being played is marked
  * in the theme's trim (a status, not a success: green stays for on and done) */
 .settings-page .plugin-block {

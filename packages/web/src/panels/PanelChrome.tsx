@@ -1,26 +1,15 @@
 import type { ReactNode } from 'react';
 import type { PanelId } from '../appConfig.js';
-import { IconCheck, IconClose, IconCog, IconSliders } from '../icons.js';
+import { IconCheck, IconClose, IconSliders } from '../icons.js';
 
 /** Which panel's inline options are open, shared by every panel's header. */
 export interface PanelChromeProps {
-    isSinglePanel: boolean;
     openPanelOptions: PanelId | null;
     setOpenPanelOptions: (next: PanelId | null) => void;
-    onOpenGlobalSettings: () => void;
-    /** a theme's plates hold the bar: the options button sits in the page instead */
-    optionsInPage: boolean;
-}
-
-interface PanelHeaderProps extends PanelChromeProps {
-    icon: ReactNode;
-    title: ReactNode;
-    /** the panel whose options the sliders button toggles; absent = no options button */
-    optionsFor?: { id: PanelId; label: string };
 }
 
 function OptionsButton(
-    props: Pick<PanelChromeProps, 'openPanelOptions' | 'setOpenPanelOptions'> & {
+    props: PanelChromeProps & {
         optionsFor: { id: PanelId; label: string };
     },
 ) {
@@ -40,37 +29,17 @@ function OptionsButton(
     );
 }
 
-/** The header a panel shows when it is the only panel on this screen; with a theme's plates,
- * only its options button, in the page. */
-export function PanelHeader(props: PanelHeaderProps) {
-    const { icon, title, optionsFor } = props;
-    if (props.optionsInPage && optionsFor) {
-        return (
-            <div className="p-page-tools">
-                <OptionsButton {...props} optionsFor={optionsFor} />
-            </div>
-        );
-    }
-    if (!props.isSinglePanel) return null;
+/** A panel's options button, at the top of its page (the bar holds only the pages and the cog). */
+export function PanelHeader(
+    props: PanelChromeProps & {
+        /** the panel whose options the sliders button toggles */
+        optionsFor: { id: PanelId; label: string };
+    },
+) {
     return (
-        <header className="p-header">
-            <div className="p-header-title">
-                {icon}
-                <span>{title}</span>
-            </div>
-            <div className="panel-tools">
-                {optionsFor && <OptionsButton {...props} optionsFor={optionsFor} />}
-                <button
-                    type="button"
-                    className="tool-btn icon-only"
-                    aria-label="Global settings"
-                    title="Panels, screens & pairing"
-                    onClick={props.onOpenGlobalSettings}
-                >
-                    <IconCog />
-                </button>
-            </div>
-        </header>
+        <div className="p-page-tools">
+            <OptionsButton {...props} />
+        </div>
     );
 }
 

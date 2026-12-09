@@ -68,8 +68,8 @@ function useCore() {
         () => categoryOfferedFor({ gameId, mapOptions, pack }),
         [gameId, mapOptions, pack],
     );
-    const nav = usePanelNav(initialUrl.panels, pack);
-    const { panels, setActivePanel } = nav;
+    const nav = usePanelNav(pack);
+    const { setActivePanel } = nav;
     const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 
     const registry = useRegistryData(gameId, REGISTRY_URL, registrySyncTick);
@@ -106,7 +106,6 @@ function useCore() {
         pinCategories,
         categoryShown,
         nav,
-        panels,
         setActivePanel,
         stayAwakeOn,
         toggleStayAwake,
@@ -138,7 +137,6 @@ function useChatAndNudge({
     pinRules,
     categoryShown,
     nav,
-    panels,
     setActivePanel,
     manifest,
     hintGraph,
@@ -172,7 +170,7 @@ function useChatAndNudge({
         chatOptions: prefs.chatOptions,
         complete,
         broadcastTrail: live.broadcastTrail,
-        chatEnabled: panels.chat,
+        chatEnabled: nav.enabledPanels.includes('chat'),
         activePanel: nav.activePanel,
         setActivePanel,
     });
@@ -192,8 +190,6 @@ function useChatAndNudge({
         broadcastTrail: live.broadcastTrail,
         complete,
         chat,
-        panels,
-        updatePanels: nav.updatePanels,
         showChat: () => setActivePanel('chat'),
     });
     return { complete, chat, nudge };
@@ -337,7 +333,6 @@ export function useAppModel() {
         pinRules: m.pinRules,
         pinCategories: m.pinCategories,
         nav: m.nav,
-        panels: m.panels,
         setActivePanel: m.setActivePanel,
         stayAwakeOn: m.stayAwakeOn,
         toggleStayAwake: m.toggleStayAwake,

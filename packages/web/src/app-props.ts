@@ -18,7 +18,7 @@ export function guideFor(m: AppModel): GuideContext {
         locationNames: m.manifest?.locations,
         routeTo: m.way.plotRouteToLandmark,
         ask: prompt => {
-            if (m.panels.chat) m.setActivePanel('chat');
+            if (m.nav.enabledPanels.includes('chat')) m.setActivePanel('chat');
             void m.chat.askCompanion(prompt);
         },
     });

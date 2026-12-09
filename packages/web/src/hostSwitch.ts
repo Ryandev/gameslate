@@ -15,7 +15,6 @@ export const ASKED_KEY = 'gameslate.hostnameAsked';
  * those and sends them on connect. */
 const CARRIED_KEYS = [
     STORAGE_KEYS.pairingToken,
-    STORAGE_KEYS.panels,
     STORAGE_KEYS.activePanel,
     STORAGE_KEYS.mapOptions,
     STORAGE_KEYS.inventoryOptions,

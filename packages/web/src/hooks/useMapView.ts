@@ -19,13 +19,7 @@ const NUDGE_ZOOM = 1.65;
 
 export type MapViewOptions = Pick<
     MapPanelProps,
-    | 'mapConfig'
-    | 'gameId'
-    | 'registryBaseUrl'
-    | 'localMapLayers'
-    | 'localMeshes'
-    | 'standaloneSinglePanel'
-    | 'mapOptions'
+    'mapConfig' | 'gameId' | 'registryBaseUrl' | 'localMapLayers' | 'localMeshes' | 'mapOptions'
 > & {
     activeLayer: MapLayer;
     setManualLayerId: (id: string | null) => void;
@@ -76,7 +70,6 @@ export function useMapView(o: MapViewOptions) {
         viewportElRef: o.viewportElRef,
         vbW,
         vbH,
-        layoutKey: o.standaloneSinglePanel,
         onResetAngles: () => setAngles3d(TOP_DOWN),
     });
     /* The gesture handlers take these as refs; the camera's methods never change identity. */

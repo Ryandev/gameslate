@@ -1,19 +1,8 @@
 /* The sections of Settings (SettingsPage.tsx lays them out as cards). */
 import type { ServerLlmStatus } from '@gameslate/sdk';
 import { useMemo, useState } from 'react';
-import type { ChatOptions, PanelId, PanelVisibility, SharePreset } from '../appConfig.js';
-import { offeredSharePreset, sharePresetsFor } from './sharePresets.js';
-import {
-    IconBook,
-    IconChat,
-    IconCheck,
-    IconCog,
-    IconCopy,
-    IconMap,
-    IconMissions,
-    IconPack,
-    IconSun,
-} from '../icons.js';
+import type { ChatOptions } from '../appConfig.js';
+import { IconCopy, IconSun } from '../icons.js';
 import type { LlmProviderId, LlmSettings } from '../llm.js';
 import { formatQuotaWait } from '../llm-stream.js';
 import { encodeQrMatrix } from '../qr.js';
@@ -28,11 +17,6 @@ export interface SettingsPageProps {
     gameId: string | null;
     gameTitle: string | undefined;
     connectedClients: number;
-    panels: PanelVisibility;
-    panelAvailable: (p: PanelId) => boolean;
-    onChangePanels: (next: PanelVisibility) => void;
-    sharePreset: SharePreset;
-    onChangeSharePreset: (next: SharePreset) => void;
     stayAwakeOn: boolean;
     onToggleStayAwake: () => void;
     pairingToken: string;
@@ -45,18 +29,7 @@ export interface SettingsPageProps {
     showAdvancedAi: boolean;
     onToggleAdvancedAi: () => void;
     plugins: PluginsApi;
-    /** the plates' titles for the panels, so a panel has one name everywhere */
-    panelTitles?: Partial<Record<PanelId, string>>;
 }
-
-export const PANEL_ROWS = [
-    /* the descriptions hold for any game: a panel's title can be the game's word for it */
-    ['map', 'Map', 'Floorplans, pins and routes', IconMap],
-    ['inventory', 'Inventory', 'What you carry and wear', IconPack],
-    ['missions', 'Missions', 'Quests, goals and the walkthrough', IconMissions],
-    ['reference', 'Quick Reference', 'Notes and lists for this game', IconBook],
-    ['chat', 'Chat', 'Ask the AI companion', IconChat],
-] as const;
 
 const PROVIDER_DEFAULT_MODELS: Record<LlmProviderId, string> = {
     anthropic: 'claude-sonnet-5-5',
@@ -93,53 +66,6 @@ export function StatusSummary(props: SettingsPageProps) {
     );
 }
 
-export function PanelToggles(
-    props: Pick<SettingsPageProps, 'panels' | 'panelAvailable' | 'onChangePanels' | 'panelTitles'>,
-) {
-    const { panels } = props;
-    return (
-        <div className="settings-section">
-            <div className="panel-toggles-list">
-                {PANEL_ROWS.filter(([id]) => props.panelAvailable(id)).map(
-                    ([id, title, desc, Icon]) => {
-                        const isOn = panels[id];
-                        return (
-                            <button
-                                key={id}
-                                type="button"
-                                data-panel-toggle={id}
-                                className={`panel-toggle-row ${isOn ? 'on' : ''}`}
-                                onClick={() => props.onChangePanels({ ...panels, [id]: !isOn })}
-                            >
-                                <div className="panel-toggle-meta">
-                                    <span className="panel-toggle-title">
-                                        <Icon />
-                                        <span>{props.panelTitles?.[id] ?? title}</span>
-                                    </span>
-                                    <span className="panel-toggle-desc">{desc}</span>
-                                </div>
-                                <span className={`chk ${isOn ? 'on' : ''}`}>
-                                    {isOn ? <IconCheck /> : null}
-                                </span>
-                            </button>
-                        );
-                    },
-                )}
-                {/* always in the loop, so a hidden page can always be turned back on */}
-                <div className="panel-toggle-row is-fixed">
-                    <div className="panel-toggle-meta">
-                        <span className="panel-toggle-title">
-                            <IconCog />
-                            <span>Settings</span>
-                        </span>
-                    </div>
-                    <span className="panel-toggle-always">Always shown</span>
-                </div>
-            </div>
-        </div>
-    );
-}
-
 function QrCode(props: { url: string; modules: boolean[][] }) {
     const { modules } = props;
     const size = modules.length + 6;
@@ -172,13 +98,8 @@ function QrCode(props: { url: string; modules: boolean[][] }) {
 }
 
 export function ShareSection(props: SettingsPageProps) {
-    const sharePreset = offeredSharePreset(props.sharePreset, props.panelAvailable);
     const [copiedLink, setCopiedLink] = useState(false);
-    const shareUrl = useMemo(() => {
-        const base = `${window.location.origin}${window.location.pathname}`;
-        if (sharePreset === 'all') return base;
-        return `${base}#panels=${sharePreset}`;
-    }, [sharePreset]);
+    const shareUrl = `${window.location.origin}${window.location.pathname}`;
     const qrModules = useMemo(() => {
         try {
             return encodeQrMatrix(shareUrl);
@@ -186,27 +107,11 @@ export function ShareSection(props: SettingsPageProps) {
             return null;
         }
     }, [shareUrl]);
-    const presets = sharePresetsFor(props.panelAvailable);
     return (
         <div className="settings-section">
             <div className="qr-card">
                 <div className="qr-card-controls">
-                    <div className="preset-pills">
-                        {presets.map(([preset, label]) => (
-                            <button
-                                key={preset}
-                                type="button"
-                                className={`d-pill ${sharePreset === preset ? 'active' : ''}`}
-                                onClick={() => props.onChangeSharePreset(preset)}
-                            >
-                                {label}
-                            </button>
-                        ))}
-                    </div>
-                    <p className="qr-help">
-                        Scan to open GameSlate directly with the selected panel enabled on your
-                        second device.
-                    </p>
+                    <p className="qr-help">Scan to open GameSlate on your second device.</p>
                     <div className="qr-actions-row">
                         <button
                             type="button"

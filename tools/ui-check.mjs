@@ -309,19 +309,9 @@ const lastReply = (await page.locator('.msg-reply .msg-reply-text').last().inner
 const actionBtnCount = await page.locator('.msg-reply').last().locator('.reply-act-btn').count();
 await page.screenshot({ path: path.join(OUT_DIR, 'verify_v230_chat.png') });
 
-// 4. Test Map-only Spot "Ask AI" inline popover
-await page.evaluate(() => {
-    localStorage.setItem(
-        'gameslate.panels',
-        JSON.stringify({ map: true, inventory: false, missions: false, chat: false }),
-    );
-    localStorage.setItem('gameslate.activePanel', 'map');
-});
-/* The app reads the hash once at startup and mirrors its own panel choice back into it, so a
- * hash-only navigation in this tab would be overwritten: load the page afresh. */
-await page.goto('about:blank');
-await page.goto(`${baseUrl}/#panels=map`, { waitUntil: 'networkidle' });
-await dismissHostSwitch();
+// 4. Test the Map's Spot "Ask AI" inline popover
+await page.click('[data-panel-tab="map"]');
+await page.waitForTimeout(400);
 
 let spotAiReply = '';
 const pin = page.locator('.map-landmark').first();

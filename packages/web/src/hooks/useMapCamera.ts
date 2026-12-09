@@ -194,12 +194,10 @@ export function useMapCamera(opts: {
     viewportElRef: MutableRefObject<HTMLDivElement | null>;
     vbW: number;
     vbH: number;
-    /** Changes when the panel's layout does (e.g. single-panel mode): re-measures the stage. */
-    layoutKey: unknown;
     /** "Reset view" also flattens the 3D camera. */
     onResetAngles: () => void;
 }): { camera: MapCamera; hudState: HudState } {
-    const { stageElRef, viewportElRef, vbW, vbH, layoutKey } = opts;
+    const { stageElRef, viewportElRef, vbW, vbH } = opts;
     const [hudState, setHudState] = useState<HudState>({ zoomPct: 100, follow: false });
     const [camera] = useState(() => new MapCamera(stageElRef, viewportElRef, setHudState));
     camera.vbW = vbW;
@@ -226,7 +224,7 @@ export function useMapCamera(opts: {
             window.removeEventListener('orientationchange', onWinResize);
             ro?.disconnect();
         };
-    }, [camera, stageElRef, vbW, vbH, layoutKey]);
+    }, [camera, stageElRef, vbW, vbH]);
 
     return { camera, hudState };
 }

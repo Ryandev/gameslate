@@ -1,12 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PanelId } from '../appConfig.js';
 import { STORAGE_KEYS } from '../appConfig.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
-import { PanelToggles, SettingsPage, type SettingsPageProps } from './SettingsPage.js';
-
-const noMap = (p: PanelId) => p !== 'map';
-const ALL_ON = { map: true, inventory: true, missions: true, reference: true, chat: true };
+import { SettingsPage, type SettingsPageProps } from './SettingsPage.js';
 
 const plugins: PluginsApi = {
     data: null,
@@ -30,11 +26,6 @@ function settings(over: Partial<SettingsPageProps> = {}) {
         gameId: 'doom',
         gameTitle: 'Doom',
         connectedClients: 1,
-        panels: ALL_ON,
-        panelAvailable: noMap,
-        onChangePanels: () => undefined,
-        sharePreset: 'all',
-        onChangeSharePreset: () => undefined,
         stayAwakeOn: false,
         onToggleStayAwake: () => undefined,
         pairingToken: '',
@@ -57,27 +48,12 @@ const heads = (r: ReturnType<typeof render>) =>
         b => [b.querySelector('.ref-acc-title')?.textContent, b.getAttribute('aria-expanded')],
     );
 
-describe('settings for a game without a map', () => {
-    it('leaves the map out of the panel toggles', () => {
-        const page = render(
-            <PanelToggles
-                panels={ALL_ON}
-                panelAvailable={noMap}
-                onChangePanels={() => undefined}
-            />,
-        );
-        expect(page.button(/^Map/)).toBeUndefined();
-        expect(page.button(/^Inventory/)).toBeDefined();
-    });
-});
-
 describe('SettingsPage', () => {
     beforeEach(() => localStorage.clear());
 
     it('lists its sections in order, closed while connected', () => {
         expect(heads(settings())).toEqual([
             ['Connection', 'false'],
-            ['Panels', 'false'],
             ['Plugins', 'false'],
             ['Share with another device', 'false'],
             ['Chat AI', 'false'],
@@ -92,35 +68,18 @@ describe('SettingsPage', () => {
 
     it('remembers which sections were open, on this device', () => {
         const r = settings();
-        r.click(r.button(/^Panels/));
+        r.click(r.button(/^Plugins/));
         expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.settingsOpen) ?? '[]')).toEqual([
-            'panels',
+            'plugins',
         ]);
-        expect(heads(settings())[1]).toEqual(['Panels', 'true']);
+        expect(heads(settings())[1]).toEqual(['Plugins', 'true']);
     });
 
-    it('counts the panels shown, and keeps Settings always shown, with no switch', () => {
-        const r = settings({ panels: { ...ALL_ON, chat: false } });
-        expect(r.container.querySelector('.settings-card .ref-acc-badge')?.textContent).toBe(
-            'Connected',
-        );
-        r.click(r.button(/^Panels/));
-        expect(r.text()).toContain('3 shown');
-        const fixed = r.container.querySelector('.panel-toggle-row.is-fixed');
-        expect(fixed?.textContent).toContain('Always shown');
-        expect(fixed?.tagName).toBe('DIV');
-    });
-
-    it("names each panel as the plates do, else the app's name for it", () => {
-        const r = settings({ panelTitles: { reference: 'Quest' } });
-        r.click(r.button(/^Panels/));
-        const names = [...r.container.querySelectorAll('.panel-toggle-title > span')];
-        expect(names.map(n => n.textContent)).toEqual([
-            'Inventory',
-            'Missions',
-            'Quest',
-            'Chat',
-            'Settings',
-        ]);
+    it('has no page switches and shares a link that opens every page', () => {
+        const r = settings();
+        expect(r.container.querySelector('.panel-toggle-row')).toBeNull();
+        r.click(r.button(/^Share/));
+        expect(r.container.querySelector('.preset-pills')).toBeNull();
+        expect(r.text()).not.toContain('panels=');
     });
 });

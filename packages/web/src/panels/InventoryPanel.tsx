@@ -2,7 +2,6 @@ import type { GuideContext } from '../guide-context.js';
 import type { CollectibleSet, GameManifest, PackData, GameState } from '@gameslate/sdk';
 import type { InventoryOptions } from '../appConfig.js';
 import { humanizeId } from '../appConfig.js';
-import { IconPack } from '../icons.js';
 import { itemsShownElsewhere, makeIconUrl } from '../widgets/common.js';
 import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
 import { VitalsStrip } from '../widgets/VitalsStrip.js';
@@ -179,12 +178,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
             : props.sortedItems;
     return (
         <section className="standalone-panel inv-panel">
-            <PanelHeader
-                {...props}
-                icon={<IconPack />}
-                title="Inventory"
-                optionsFor={{ id: 'inventory', label: 'Inventory' }}
-            />
+            <PanelHeader {...props} optionsFor={{ id: 'inventory', label: 'Inventory' }} />
 
             {props.openPanelOptions === 'inventory' && (
                 <OptionTogglesPopover

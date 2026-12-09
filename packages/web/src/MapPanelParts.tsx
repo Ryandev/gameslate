@@ -79,12 +79,9 @@ export function MapChromeLayer({
                     pop.closeAll();
                     p.onRequestNudge();
                 }}
-                standalone={p.standaloneSinglePanel}
-                optionsInPage={p.optionsInPage}
                 place={p.place}
                 optionsOpen={p.optionsOpen}
                 onToggleOptions={p.onToggleOptions}
-                onOpenSettings={p.onOpenGlobalSettings}
             />
             {p.optionsOpen && (
                 <MapOptionsPopover

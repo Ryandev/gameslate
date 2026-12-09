@@ -7,8 +7,6 @@ describe('MapPlaceholder', () => {
     const text = (mapBuild: MapBuild) =>
         render(
             <MapPlaceholder
-                isSinglePanel={false}
-                onOpenSettings={() => undefined}
                 locationTitle="Forest"
                 locationLabel="Forest"
                 hasGame

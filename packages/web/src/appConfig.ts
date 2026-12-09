@@ -6,14 +6,6 @@ import { ChatTurnSchema, ReplyActionSchema, type ReplyAction } from './llm.js';
 // "reference" (Quick Reference: songs, cycle & form notes) only exists for games that ship one.
 export type PanelId = 'map' | 'inventory' | 'missions' | 'reference' | 'chat';
 
-export interface PanelVisibility {
-    map: boolean;
-    inventory: boolean;
-    missions: boolean;
-    reference: boolean;
-    chat: boolean;
-}
-
 export interface InventoryOptions {
     showCounters: boolean;
     showEquipment: boolean;
@@ -31,8 +23,6 @@ export interface ChatOptions {
     drawMapTrails: boolean;
     fastMode?: boolean;
 }
-
-export type SharePreset = 'chat' | 'map' | 'missions' | 'inventory' | 'reference' | 'all';
 
 /** A chat turn as the chat panel shows and saves it. */
 export const DisplayTurnSchema = ChatTurnSchema.extend({
@@ -68,7 +58,6 @@ export const PANEL_ORDER: PanelId[] = ['map', 'inventory', 'missions', 'referenc
 
 export const STORAGE_KEYS = {
     pairingToken: 'gameslate.pairingToken',
-    panels: 'gameslate.panels',
     activePanel: 'gameslate.activePanel',
     settingsOpen: 'gameslate.settingsOpen',
     mapOptions: 'gameslate.mapOptions',
@@ -119,86 +108,42 @@ export function loadJson<T>(
     return r.success ? r.data : fallback;
 }
 
-export function serializePanelsHash(v: PanelVisibility): string {
-    const on = PANEL_ORDER.filter(p => v[p]);
-    if (on.length === PANEL_ORDER.length || on.length === 0) return '';
-    return `#panels=${on.join(',')}`;
-}
-
 export interface UrlConfig {
     token?: string;
-    panels?: PanelVisibility;
-    /** a pre-panels bookmark (`#role=…`), migrated to `panels` */
-    legacyRole?: string;
+    /** the hash carried an older screen setup (`#panels=…`, `#role=…`), which no longer applies */
+    staleSetup?: boolean;
 }
 
-const ALL_PANELS: PanelVisibility = {
-    map: true,
-    inventory: true,
-    missions: true,
-    reference: true,
-    chat: true,
-};
-
-function panelsForLegacyRole(role: string): PanelVisibility {
-    const none = { map: false, inventory: false, missions: false, reference: false, chat: false };
-    if (role === 'map-kiosk') return { ...none, map: true };
-    if (role === 'hints') return { ...none, chat: true };
-    return ALL_PANELS;
-}
-
-/** Reads `#token=…&panels=…` (or a legacy `#role=…`) from a location hash. */
+/** Reads `#token=…` from a location hash. */
 export function parseUrlHash(rawHash: string): UrlConfig {
     const hash = rawHash.replace(/^#/, '');
     if (!hash) return {};
     const params = new URLSearchParams(hash);
     const rawToken = params.get('token')?.trim();
-    const rawPanels = params.get('panels')?.trim();
-    const legacyRole = params.get('role')?.trim();
-
     const out: UrlConfig = {};
     if (rawToken && /^[a-fA-F0-9]+$/.test(rawToken)) out.token = rawToken;
-    if (legacyRole) out.legacyRole = legacyRole;
-
-    if (rawPanels) {
-        const parts = new Set(rawPanels.split(',').map(s => s.trim()));
-        const vis: PanelVisibility = {
-            map: parts.has('map'),
-            inventory: parts.has('inventory'),
-            missions: parts.has('missions'),
-            reference: parts.has('reference'),
-            chat: parts.has('chat'),
-        };
-        if (PANEL_ORDER.some(p => vis[p])) out.panels = vis;
-    } else if (legacyRole) {
-        out.panels = panelsForLegacyRole(legacyRole);
-    }
+    if (params.has('panels') || params.has('role')) out.staleSetup = true;
     return out;
 }
 
 /**
- * Applies the page's URL hash once at startup: persists a token / panel choice, and strips the
- * token from the address bar so it isn't shared by accident.
+ * Applies the page's URL hash once at startup: persists a token, and strips it from the address
+ * bar so it isn't shared by accident.
  */
-export function parseInitialUrlConfig(): { token?: string; panels?: PanelVisibility } {
+export function parseInitialUrlConfig(): { token?: string } {
     try {
         localStorage.removeItem('gameslate.chat');
         localStorage.removeItem('gameslate.events');
+        /* every screen shows every page now: a saved choice of pages is dropped */
+        localStorage.removeItem('gameslate.panels');
     } catch {
         /* Storage blocked (private mode): there are no legacy keys to clear. */
     }
 
-    const { token, panels, legacyRole } = parseUrlHash(window.location.hash);
+    const { token, staleSetup } = parseUrlHash(window.location.hash);
     if (token) localStorage.setItem(STORAGE_KEYS.pairingToken, token);
-    if (panels) localStorage.setItem(STORAGE_KEYS.panels, JSON.stringify(panels));
-
-    if (token || legacyRole) {
-        const nextHash = panels ? serializePanelsHash(panels) : '';
-        history.replaceState(
-            null,
-            '',
-            window.location.pathname + window.location.search + nextHash,
-        );
+    if (token || staleSetup) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
     }
-    return { ...(token ? { token } : {}), ...(panels ? { panels } : {}) };
+    return token ? { token } : {};
 }

@@ -31,21 +31,6 @@ const TAB_LABEL: Record<PanelId, string> = {
     chat: 'Chat',
 };
 
-function CornerCog({ onOpenSettings }: { onOpenSettings: () => void }) {
-    return (
-        <div className="floating-corner-cog">
-            <button
-                type="button"
-                className="tool-btn icon-only"
-                aria-label="Global settings"
-                onClick={onOpenSettings}
-            >
-                <IconCog />
-            </button>
-        </div>
-    );
-}
-
 /** What the app shows: a panel, or Settings (the bar's cog). */
 export type Page = PanelId | 'settings';
 
@@ -120,8 +105,6 @@ export function TopBar(props: TopBarProps) {
 }
 
 interface MapPlaceholderProps {
-    isSinglePanel: boolean;
-    onOpenSettings: () => void;
     locationTitle: string;
     /** the location's display name or id, when a game is running */
     locationLabel: string | undefined;
@@ -180,7 +163,6 @@ export function MapPlaceholder(props: MapPlaceholderProps) {
     const { nudgeCard, onNudge } = props;
     return (
         <div className="empty-panels-screen">
-            {props.isSinglePanel && <CornerCog onOpenSettings={props.onOpenSettings} />}
             <div className="empty-panels-card">
                 <h2>{props.locationTitle}</h2>
                 <p>{placeholderText(props)}</p>

@@ -1,15 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import {
-    DisplayTurnSchema,
-    loadJson,
-    parseUrlHash,
-    readSaved,
-    serializePanelsHash,
-} from './appConfig.js';
-
-const none = { map: false, inventory: false, missions: false, reference: false, chat: false };
-const all = { map: true, inventory: true, missions: true, reference: true, chat: true };
+import { DisplayTurnSchema, loadJson, parseUrlHash, readSaved } from './appConfig.js';
 
 describe('parseUrlHash', () => {
     it('is empty without a hash', () => {
@@ -17,47 +8,21 @@ describe('parseUrlHash', () => {
         expect(parseUrlHash('#')).toEqual({});
     });
 
-    it('reads a hex token and a panel list', () => {
-        expect(parseUrlHash('#token=abc123&panels=map, chat')).toEqual({
-            token: 'abc123',
-            panels: { ...none, map: true, chat: true },
-        });
+    it('reads a hex token', () => {
+        expect(parseUrlHash('#token=abc123')).toEqual({ token: 'abc123' });
     });
 
-    it('ignores a non-hex token and a panel list naming no known panel', () => {
-        expect(parseUrlHash('#token=not-hex&panels=bogus')).toEqual({});
+    it('ignores a non-hex token', () => {
+        expect(parseUrlHash('#token=not-hex')).toEqual({});
     });
 
-    it.each([
-        ['map-kiosk', { ...none, map: true }],
-        ['hints', { ...none, chat: true }],
-        ['anything', all],
-    ])('migrates legacy role %s', (role, panels) => {
-        expect(parseUrlHash(`#role=${role}`)).toEqual({ legacyRole: role, panels });
-    });
-
-    it('prefers an explicit panel list over a legacy role', () => {
-        expect(parseUrlHash('#role=hints&panels=missions').panels).toEqual({
-            ...none,
-            missions: true,
-        });
-    });
-});
-
-describe('serializePanelsHash', () => {
-    it('omits the hash when every panel or no panel is on', () => {
-        expect(serializePanelsHash(all)).toBe('');
-        expect(serializePanelsHash(none)).toBe('');
-    });
-
-    it('lists enabled panels in panel order', () => {
-        expect(serializePanelsHash({ ...none, chat: true, map: true })).toBe('#panels=map,chat');
-    });
-
-    it('round-trips through parseUrlHash', () => {
-        const vis = { ...none, inventory: true, reference: true };
-        expect(parseUrlHash(serializePanelsHash(vis)).panels).toEqual(vis);
-    });
+    /* every screen shows every page: an older link's setup is only stripped from the address */
+    it.each(['#panels=map', '#role=map-kiosk', '#token=abc123&panels=chat'])(
+        'marks the older screen setup in %s as stale',
+        hash => {
+            expect(parseUrlHash(hash).staleSetup).toBe(true);
+        },
+    );
 });
 
 describe('saved values', () => {

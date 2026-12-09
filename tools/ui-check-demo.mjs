@@ -400,13 +400,14 @@ async function checkZeldaPanels(page, game) {
     await checkZeldaInventory(page, game);
     await checkZeldaSideQuests(page, game);
     await checkZeldaReference(page, game, expect, OUT_DIR);
-    // Hiding Ref in Settings removes the tab
-    await openSettings(page, 'Panels');
-    await page.waitForTimeout(250);
-    await page.click('.panel-toggle-row[data-panel-toggle="reference"]');
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(250);
-    expect(game, !(await panelTabs(page)).includes('Ref'), 'Ref tab still visible after hiding it');
+    /* every page is always on: Settings has no switches for them (2026-12-09) */
+    await openSettings(page, 'Connection');
+    expect(
+        game,
+        (await page.locator('.panel-toggle-row').count()) === 0,
+        'Settings still lists page switches',
+    );
+    expect(game, (await panelTabs(page)).includes('Ref'), 'Ref tab missing');
 }
 
 const browser = await chromium.launch();

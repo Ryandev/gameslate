@@ -24,12 +24,9 @@ export async function panelTabs(page) {
     return ids.filter(id => id !== 'settings').map(id => PANEL_LABEL[id]);
 }
 
-/** Opens Settings (the bar's cog, or a lone panel's own) and the section named, which starts
- * closed. */
+/** Opens Settings (the bar's cog) and the section named, which starts closed. */
 export async function openSettings(page, section) {
-    const dot = page.locator('[data-panel-tab="settings"]');
-    if ((await dot.count()) > 0) await dot.first().click();
-    else await page.locator('button[aria-label="Global settings"]').first().click();
+    await page.locator('[data-panel-tab="settings"]').first().click();
     const head = page.locator('.settings-card > .ref-acc-head', { hasText: section });
     if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
 }

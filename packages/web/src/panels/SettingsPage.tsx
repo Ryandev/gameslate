@@ -4,18 +4,16 @@ import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { PluginsSection } from './PluginsSection.js';
 import {
     AiSection,
-    PANEL_ROWS,
-    PanelToggles,
     ShareSection,
     StatusSummary,
     type ConnStatus,
     type SettingsPageProps,
 } from './SettingsSections.js';
 
-export { PanelToggles, type SettingsPageProps } from './SettingsSections.js';
+export { type SettingsPageProps } from './SettingsSections.js';
 
-type SectionId = 'connection' | 'panels' | 'plugins' | 'share' | 'ai';
-const SECTION_IDS: readonly SectionId[] = ['connection', 'panels', 'plugins', 'share', 'ai'];
+type SectionId = 'connection' | 'plugins' | 'share' | 'ai';
+const SECTION_IDS: readonly SectionId[] = ['connection', 'plugins', 'share', 'ai'];
 const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id === v);
 
 /* which sections were open, per device; Connection opens by itself while not connected */
@@ -86,11 +84,10 @@ const CONN_BADGE: Record<ConnStatus, string> = {
     unauthorized: 'Token needed',
 };
 
-/** Settings, the last page of the loop: connection, panels, plugins, sharing and the AI, each a
- * section that opens in place (docs/game-skins.md). */
+/** Settings, behind the bar's cog: connection, plugins, sharing and the AI, each a section that
+ * opens in place (docs/game-skins.md). */
 export function SettingsPage(props: SettingsPageProps) {
     const { isOpen, toggle } = useOpenSections(props.connStatus);
-    const shown = PANEL_ROWS.filter(([id]) => props.panelAvailable(id) && props.panels[id]).length;
     const plugins = props.plugins.data?.plugins.length;
     const card = (id: SectionId, title: string, badge: string | undefined, body: ReactNode) => (
         <SettingsCard
@@ -114,7 +111,6 @@ export function SettingsPage(props: SettingsPageProps) {
                     {props.connStatus === 'unauthorized' && <TokenField {...props} />}
                 </>,
             )}
-            {card('panels', 'Panels', `${shown} shown`, <PanelToggles {...props} />)}
             {card(
                 'plugins',
                 'Plugins',

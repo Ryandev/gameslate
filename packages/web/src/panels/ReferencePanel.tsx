@@ -1,11 +1,9 @@
 import type { PackData, GameState } from '@gameslate/sdk';
 import { createEvaluationContext } from '@gameslate/sdk';
-import { IconBook } from '../icons.js';
 import { packHasReference } from '../widgets/common.js';
 import { ReferenceSections } from '../widgets/ReferenceSections.js';
 import type { GuideContext } from '../guide-context.js';
 import type { PanelChromeProps } from './PanelChrome.js';
-import { PanelHeader } from './PanelChrome.js';
 
 interface ReferencePanelProps extends PanelChromeProps {
     pack: PackData | undefined;
@@ -23,7 +21,6 @@ export function ReferencePanel(props: ReferencePanelProps) {
     const ctx = gameState ? createEvaluationContext(pack.catalogue, gameState) : {};
     return (
         <section className="standalone-panel inv-panel quickref-panel">
-            <PanelHeader {...props} icon={<IconBook />} title="Quick Reference" />
             <div className="p-body">
                 <ReferenceSections
                     sections={pack.catalogue.reference}

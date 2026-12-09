@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CustomMapPin, PackData, GameState, MapLandmark, MapTrail } from '@gameslate/sdk';
-import type { ChatOptions, PanelVisibility } from '../appConfig.js';
+import type { ChatOptions } from '../appConfig.js';
 import type { CheckNotes } from '../checkNotes.js';
 import { findCheckNote } from '../checkNotes.js';
 import type { CompletionRequest, CompletionResult } from '../completion.js';
@@ -23,8 +23,6 @@ export interface NudgeDeps {
     broadcastTrail: (trail: MapTrail | null) => void;
     complete: (req: CompletionRequest) => Promise<CompletionResult>;
     chat: Pick<Chat, 'chatTurns' | 'askCompanion' | 'showTurns'>;
-    panels: PanelVisibility;
-    updatePanels: (next: PanelVisibility) => void;
     showChat: () => void;
 }
 
@@ -79,7 +77,6 @@ export function useNudge(deps: NudgeDeps) {
     const continueNudgeInChat = (followUpPrompt?: string, tierOverride?: 1 | 2 | 3) => {
         const snapshot = nudgeCard;
         setNudgeCard(null);
-        if (!deps.panels.chat) deps.updatePanels({ ...deps.panels, chat: true });
         deps.showChat();
         const seeded = seedTurnsWithNudge(cleanPersistedTurns(deps.chat.chatTurns), snapshot);
         if (followUpPrompt)

@@ -204,12 +204,7 @@ export function ChatPanel(props: ChatPanelProps) {
     const { turns, locationTitle } = props;
     return (
         <section className="standalone-panel chat-panel">
-            <PanelHeader
-                {...props}
-                icon={<IconChat />}
-                title={locationTitle}
-                optionsFor={{ id: 'chat', label: 'Chat' }}
-            />
+            <PanelHeader {...props} optionsFor={{ id: 'chat', label: 'Chat' }} />
 
             {/* Always-accessible compact Hint Style bar + expanded Chat Options when Sliders clicked */}
             <HintStyleBar options={props.options} onChange={props.onChangeOptions} />

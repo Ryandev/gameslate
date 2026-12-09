@@ -4,7 +4,6 @@ import type { Camera3DAngles } from './map-projection.js';
 import {
     IconCheck,
     IconClose,
-    IconCog,
     IconCompass,
     IconLayers,
     IconLocate,
@@ -319,12 +318,9 @@ export function MapTopBar(props: {
     onNote: () => void;
     nudgeActive: boolean;
     onNudge: () => void;
-    standalone: boolean;
-    optionsInPage: boolean;
     place: { title: string; lastPlayed: boolean };
     optionsOpen: boolean;
     onToggleOptions: () => void;
-    onOpenSettings: () => void;
 }) {
     return (
         <div className="map-bar-top">
@@ -363,30 +359,15 @@ export function MapTopBar(props: {
                     <IconCompass />
                     <span>Nudge</span>
                 </button>
-                {(props.standalone || props.optionsInPage) && (
-                    <button
-                        type="button"
-                        className={`tool-btn icon-only ${props.optionsOpen ? 'active' : ''}`}
-                        aria-label="Map panel options"
-                        title="Map panel options"
-                        onClick={props.onToggleOptions}
-                    >
-                        <IconSliders />
-                    </button>
-                )}
-                {props.standalone && (
-                    <>
-                        <button
-                            type="button"
-                            className="tool-btn icon-only"
-                            aria-label="Global settings"
-                            title="Panels, screens & pairing"
-                            onClick={props.onOpenSettings}
-                        >
-                            <IconCog />
-                        </button>
-                    </>
-                )}
+                <button
+                    type="button"
+                    className={`tool-btn icon-only ${props.optionsOpen ? 'active' : ''}`}
+                    aria-label="Map panel options"
+                    title="Map panel options"
+                    onClick={props.onToggleOptions}
+                >
+                    <IconSliders />
+                </button>
             </div>
         </div>
     );

@@ -1,30 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-    activePanelFromSaved,
-    chatOptionsFromSaved,
-    mapOptionsFromSaved,
-    panelsFromSaved,
-} from './prefs.js';
+import { activePanelFromSaved, chatOptionsFromSaved, mapOptionsFromSaved } from './prefs.js';
 
 describe('saved preferences', () => {
-    it('shows every panel on a new device', () => {
-        expect(panelsFromSaved({})).toEqual({
-            map: true,
-            inventory: true,
-            missions: true,
-            reference: true,
-            chat: true,
-        });
-    });
-
-    it('gives a legacy three-tab device Missions only when all three were on', () => {
-        expect(panelsFromSaved({ map: true, inventory: true, chat: true }).missions).toBe(true);
-        expect(panelsFromSaved({ map: true, inventory: false, chat: true }).missions).toBe(false);
-        expect(
-            panelsFromSaved({ map: true, inventory: true, chat: true, missions: false }).missions,
-        ).toBe(false);
-    });
-
     it('falls back to the Map for an unknown saved panel', () => {
         expect(activePanelFromSaved('chat')).toBe('chat');
         expect(activePanelFromSaved('quests')).toBe('map');
@@ -54,7 +31,7 @@ describe('saved preferences', () => {
     it.each([null, 'map', 42, ['map']])(
         'a saved value that is not an object (%j) is a new device',
         raw => {
-            expect(panelsFromSaved(raw)).toEqual(panelsFromSaved({}));
+            expect(chatOptionsFromSaved(raw)).toEqual(chatOptionsFromSaved({}));
         },
     );
 });

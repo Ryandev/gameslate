@@ -2,7 +2,6 @@ import type { Place } from './app-props.js';
 import { REGISTRY_URL } from './appConfig.js';
 import type { AppModel } from './hooks/useAppModel.js';
 import { MapPanel } from './MapPanel.js';
-import type { PanelChromeProps } from './panels/PanelChrome.js';
 import { MapPlaceholder, mapBuildFor } from './panels/ShellChrome.js';
 
 function localAssetProps(a: AppModel['localAssets']) {
@@ -17,15 +16,7 @@ function localAssetProps(a: AppModel['localAssets']) {
     };
 }
 
-export function MapSlot({
-    m,
-    chrome,
-    place,
-}: {
-    m: AppModel;
-    chrome: PanelChromeProps;
-    place: Place;
-}) {
+export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
     const {
         prefs,
         live,
@@ -42,7 +33,6 @@ export function MapSlot({
         nudge,
         way,
         spot,
-        openSettings,
     } = m;
     return locMap ? (
         <MapPanel
@@ -73,10 +63,7 @@ export function MapSlot({
             onToggleOptions={() =>
                 nav.setOpenPanelOptions(nav.openPanelOptions === 'map' ? null : 'map')
             }
-            standaloneSinglePanel={chrome.isSinglePanel}
-            optionsInPage={chrome.optionsInPage}
             place={place}
-            onOpenGlobalSettings={openSettings}
             spotlight={live.spotlight}
             activeTrail={live.activeTrail}
             nudgeCard={nudge.nudgeCard}
@@ -92,17 +79,15 @@ export function MapSlot({
             onAskAiAboutSpot={spot.askAiAboutSpot}
         />
     ) : (
-        <NoMap m={m} chrome={chrome} />
+        <NoMap m={m} />
     );
 }
 
 /** The map's place before a map exists for it: what's missing, and a nudge meanwhile. */
-function NoMap({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
-    const { gameState, pack, localAssets, loc, nudge, openSettings } = m;
+function NoMap({ m }: { m: AppModel }) {
+    const { gameState, pack, localAssets, loc, nudge } = m;
     return (
         <MapPlaceholder
-            isSinglePanel={chrome.isSinglePanel}
-            onOpenSettings={openSettings}
             locationTitle={loc.locationTitle}
             locationLabel={loc.locMeta?.name ?? gameState?.locationId}
             hasGame={gameState !== null}

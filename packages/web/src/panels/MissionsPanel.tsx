@@ -13,7 +13,6 @@ import type {
 import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@gameslate/sdk';
 import type { AskCompanion, MissionsOptions } from '../appConfig.js';
 import { humanizeId } from '../appConfig.js';
-import { IconMissions } from '../icons.js';
 import { MissionList, TimelineList } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover, PanelHeader } from './PanelChrome.js';
@@ -393,12 +392,7 @@ export function MissionsPanel(props: MissionsPanelProps) {
     const shown: MissionsSubTab = sideEmpty ? 'main' : props.subTab;
     return (
         <section className="standalone-panel inv-panel missions-panel">
-            <PanelHeader
-                {...props}
-                icon={<IconMissions />}
-                title="Missions"
-                optionsFor={{ id: 'missions', label: 'Missions' }}
-            />
+            <PanelHeader {...props} optionsFor={{ id: 'missions', label: 'Missions' }} />
 
             {props.openPanelOptions === 'missions' && <MissionsOptionsPopover {...props} />}
 

@@ -24,11 +24,8 @@ function panel(
 ) {
     return (
         <InventoryPanel
-            isSinglePanel={false}
-            optionsInPage={false}
             openPanelOptions={null}
             setOpenPanelOptions={noop}
-            onOpenGlobalSettings={noop}
             pack={pack}
             gameId="game"
             gameState={state()}
@@ -153,11 +150,8 @@ function renderCounterRow(
 ) {
     const { container } = render(
         <InventoryPanel
-            isSinglePanel={false}
-            optionsInPage={false}
             openPanelOptions={null}
             setOpenPanelOptions={noop}
-            onOpenGlobalSettings={noop}
             pack={pack}
             gameId="game"
             gameState={gameState}
