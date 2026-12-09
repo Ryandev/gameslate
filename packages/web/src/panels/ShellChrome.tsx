@@ -103,16 +103,18 @@ export function TopBar(props: TopBarProps) {
                     );
                 })}
             </nav>
-            <button
-                type="button"
-                className={`tool-btn icon-only fm-topbar-cog ${current === 'settings' ? 'active' : ''}`}
-                data-panel-tab="settings"
-                aria-label="Settings"
-                aria-current={current === 'settings' ? 'page' : undefined}
-                onClick={props.onOpenSettings}
-            >
-                <IconCog />
-            </button>
+            <div className="fm-topbar-end">
+                <button
+                    type="button"
+                    className={`tool-btn icon-only fm-topbar-cog ${current === 'settings' ? 'active' : ''}`}
+                    data-panel-tab="settings"
+                    aria-label="Settings"
+                    aria-current={current === 'settings' ? 'page' : undefined}
+                    onClick={props.onOpenSettings}
+                >
+                    <IconCog />
+                </button>
+            </div>
         </header>
     );
 }

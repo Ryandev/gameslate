@@ -145,6 +145,13 @@ async function checkGame(browser, game, demo) {
         !(await page.$eval('.fm-topbar', e => e.scrollWidth > e.clientWidth)),
         'topbar overflows at 360px',
     );
+    /* the tabs stop short of the cog: at 360 px a long tab name ran under it, which took the taps */
+    const clash = await page.$eval('.fm-topbar', bar => {
+        const tabs = bar.querySelector('.fm-panel-tabs')?.getBoundingClientRect();
+        const cog = bar.querySelector('.fm-topbar-cog')?.getBoundingClientRect();
+        return tabs && cog ? tabs.right - cog.left : 0;
+    });
+    expect(game, clash <= 0, `the tabs run ${clash}px under the cog at 360px`);
 
     await (GAME_CHECKS[game] ?? checkZelda).run(page, game);
     await checkVitals(page, game, expect);

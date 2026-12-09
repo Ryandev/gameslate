@@ -118,17 +118,22 @@ select {
         max(8px, env(safe-area-inset-left, 8px));
     background: var(--panel-bg);
     border-bottom: 1px solid var(--border);
-    /* logo | tabs, centred | cog: the outer columns share the room left (the cog's has its 44 px) */
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(44px, 1fr);
+    /* logo | tabs | cog: the two ends share the room left equally, so the tabs sit centred */
+    display: flex;
     align-items: center;
     gap: 4px;
     flex-shrink: 0;
 }
-.fm-topbar-logo {
+.fm-topbar-logo,
+.fm-topbar-end {
+    flex: 1 1 0;
     min-width: 0;
     display: flex;
     align-items: center;
+}
+.fm-topbar-end {
+    min-width: 44px;
+    justify-content: flex-end;
 }
 .fm-logo {
     height: 38px;
@@ -138,7 +143,6 @@ select {
     object-position: left center;
 }
 .fm-topbar-cog {
-    justify-self: end;
     width: 44px;
     height: 44px;
     padding: 0;
@@ -149,6 +153,8 @@ select {
 }
 
 .fm-panel-tabs {
+    flex: 0 1 auto;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 2px;
@@ -191,8 +197,19 @@ select {
     background: color-mix(in srgb, var(--trim) 26%, var(--app-bg));
     color: color-mix(in srgb, var(--trim) 30%, white);
 }
+.fm-tab:not(.active) {
+    flex-shrink: 0;
+}
+/* where room runs out, the shown tab's name shortens rather than run under the cog */
+.fm-tab.active {
+    min-width: 44px;
+    overflow: hidden;
+}
 .fm-tab.active .fm-tab-name {
     display: inline;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 /* where the bar has room, every tab names itself */
 @media (min-width: 720px) {

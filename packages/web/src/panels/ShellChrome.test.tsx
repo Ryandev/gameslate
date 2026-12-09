@@ -80,11 +80,7 @@ describe('TopBar', () => {
     it("lays out the logo, the tabs and the cog, and keeps the logo's place without one", () => {
         const { b } = bar('map', { logo: { src: '/icons/game_logo.webp', alt: 'The Game' } });
         const parts = [...(b.querySelector('.fm-topbar')?.children ?? [])].map(e => e.className);
-        expect(parts).toEqual([
-            'fm-topbar-logo',
-            'fm-panel-tabs',
-            'tool-btn icon-only fm-topbar-cog ',
-        ]);
+        expect(parts).toEqual(['fm-topbar-logo', 'fm-panel-tabs', 'fm-topbar-end']);
         expect(b.querySelector('.fm-topbar-logo img')?.getAttribute('alt')).toBe('The Game');
         /* the empty place keeps the tabs centred */
         expect(bar('map').b.querySelector('.fm-topbar-logo')?.children).toHaveLength(0);
