@@ -2964,34 +2964,6 @@ select {
     gap: 6px;
 }
 
-.qr-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-}
-
-@media (max-width: 460px) {
-    .qr-card {
-        flex-direction: column;
-        align-items: stretch;
-    }
-    .qr-svg-wrap {
-        align-self: center;
-    }
-}
-
-.qr-card-controls {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
 .qr-help {
     margin: 0;
     font-size: 12px;
@@ -3005,12 +2977,26 @@ select {
     gap: 6px;
 }
 
-.qr-svg-wrap {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-xs);
-    padding: 4px;
-    background: var(--surface);
-    flex-shrink: 0;
+/* the share pop-up: a QR code large enough to scan across a room */
+.share-sheet {
+    max-width: 420px;
+    align-items: center;
+    text-align: center;
+}
+.share-sheet .modal-header {
+    align-self: stretch;
+}
+.share-qr {
+    width: min(78vw, 320px);
+    height: auto;
+    border-radius: var(--radius-sm);
+}
+.share-url {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
 }
 
 .ai-status-line {

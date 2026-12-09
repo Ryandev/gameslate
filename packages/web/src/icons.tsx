@@ -165,6 +165,17 @@ export function IconCopy({ size = 13 }: { size?: number }) {
     );
 }
 
+export function IconQr({ size = 13 }: { size?: number }) {
+    return (
+        <StrokeIcon size={size} strokeWidth="1.8">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <path d="M14 14h3v3M21 14v.01M14 21h3M21 18v3h-1" />
+        </StrokeIcon>
+    );
+}
+
 export function IconSun({ size = 13 }: { size?: number }) {
     return (
         <StrokeIcon size={size} strokeWidth="1.8">

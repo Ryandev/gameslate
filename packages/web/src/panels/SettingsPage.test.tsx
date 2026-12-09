@@ -56,6 +56,7 @@ describe('SettingsPage', () => {
             ['Connection', 'false'],
             ['Plugins', 'false'],
             ['Share with another device', 'false'],
+            ['This screen', 'false'],
             ['Chat AI', 'false'],
         ]);
     });
@@ -75,11 +76,32 @@ describe('SettingsPage', () => {
         expect(heads(settings())[1]).toEqual(['Plugins', 'true']);
     });
 
-    it('has no page switches and shares a link that opens every page', () => {
+    it('has no page switches, and shows the QR code in a pop-up that closes', () => {
         const r = settings();
         expect(r.container.querySelector('.panel-toggle-row')).toBeNull();
         r.click(r.button(/^Share/));
-        expect(r.container.querySelector('.preset-pills')).toBeNull();
-        expect(r.text()).not.toContain('panels=');
+        expect(r.container.querySelector('.share-qr')).toBeNull();
+        r.click(r.button('Show QR code'));
+        const sheet = r.container.querySelector('[role="dialog"]');
+        expect(sheet?.getAttribute('aria-label')).toBe('Share with another device');
+        expect(sheet?.querySelector('.share-qr')).not.toBeNull();
+        expect(sheet?.textContent).not.toContain('panels=');
+        r.click(
+            r.container.querySelector<HTMLElement>('[role="dialog"] [aria-label="Close"]') ??
+                undefined,
+        );
+        expect(r.container.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    it('keeps the screen awake from its own section, and says so on its card', () => {
+        const onToggleStayAwake = vi.fn();
+        const r = settings({ onToggleStayAwake });
+        r.click(r.button(/^This screen/));
+        r.click(r.button(/Keep the screen awake/));
+        expect(onToggleStayAwake).toHaveBeenCalledOnce();
+        const awake = [
+            ...settings({ stayAwakeOn: true }).container.querySelectorAll('.ref-acc-head'),
+        ].find(h => h.textContent?.startsWith('This screen'));
+        expect(awake?.querySelector('.ref-acc-badge')?.textContent).toBe('Awake');
     });
 });

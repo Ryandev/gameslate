@@ -1,11 +1,10 @@
 /* The sections of Settings (SettingsPage.tsx lays them out as cards). */
 import type { ServerLlmStatus } from '@gameslate/sdk';
-import { useMemo, useState } from 'react';
 import type { ChatOptions } from '../appConfig.js';
-import { IconCopy, IconSun } from '../icons.js';
+import { IconQr } from '../icons.js';
 import type { LlmProviderId, LlmSettings } from '../llm.js';
 import { formatQuotaWait } from '../llm-stream.js';
-import { encodeQrMatrix } from '../qr.js';
+import { CopyLinkButton } from './ShareSheet.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
 
@@ -66,82 +65,30 @@ export function StatusSummary(props: SettingsPageProps) {
     );
 }
 
-function QrCode(props: { url: string; modules: boolean[][] }) {
-    const { modules } = props;
-    const size = modules.length + 6;
+export function ShareSection(props: { onShowQr: () => void }) {
     return (
-        <div className="qr-svg-wrap" title={props.url}>
-            <svg
-                viewBox={`-3 -3 ${size} ${size}`}
-                width="118"
-                height="118"
-                shape-rendering="crispEdges"
-            >
-                <rect x="-3" y="-3" width={size} height={size} fill="#FCFBF8" rx="2" />
-                {modules.map((row, y) =>
-                    row.map((dark, x) =>
-                        dark ? (
-                            <rect
-                                key={`${x}-${y}`}
-                                x={x}
-                                y={y}
-                                width="1"
-                                height="1"
-                                fill="#181715"
-                            />
-                        ) : null,
-                    ),
-                )}
-            </svg>
+        <div className="settings-section">
+            <p className="qr-help">Open GameSlate on a phone or tablet by scanning a code.</p>
+            <div className="qr-actions-row">
+                <button type="button" className="tool-btn" onClick={props.onShowQr}>
+                    <IconQr />
+                    <span>Show QR code</span>
+                </button>
+                <CopyLinkButton />
+            </div>
         </div>
     );
 }
 
-export function ShareSection(props: SettingsPageProps) {
-    const [copiedLink, setCopiedLink] = useState(false);
-    const shareUrl = `${window.location.origin}${window.location.pathname}`;
-    const qrModules = useMemo(() => {
-        try {
-            return encodeQrMatrix(shareUrl);
-        } catch {
-            return null;
-        }
-    }, [shareUrl]);
+/** This screen's own settings: what applies to this device only. */
+export function ScreenSection(props: Pick<SettingsPageProps, 'stayAwakeOn' | 'onToggleStayAwake'>) {
     return (
         <div className="settings-section">
-            <div className="qr-card">
-                <div className="qr-card-controls">
-                    <p className="qr-help">Scan to open GameSlate on your second device.</p>
-                    <div className="qr-actions-row">
-                        <button
-                            type="button"
-                            className="tool-btn"
-                            onClick={() => {
-                                /* clipboard access can be refused (insecure origin); the button just stays as is */
-                                navigator.clipboard.writeText(shareUrl).then(
-                                    () => {
-                                        setCopiedLink(true);
-                                        window.setTimeout(() => setCopiedLink(false), 1800);
-                                    },
-                                    () => undefined,
-                                );
-                            }}
-                        >
-                            <IconCopy />
-                            <span>{copiedLink ? 'Copied' : 'Copy link'}</span>
-                        </button>
-                        <button
-                            type="button"
-                            className={`tool-btn ${props.stayAwakeOn ? 'active' : ''}`}
-                            onClick={props.onToggleStayAwake}
-                        >
-                            <IconSun />
-                            <span>{props.stayAwakeOn ? 'Awake: On' : 'Keep awake'}</span>
-                        </button>
-                    </div>
-                </div>
-                {qrModules && <QrCode url={shareUrl} modules={qrModules} />}
-            </div>
+            <OptionToggle
+                label="Keep the screen awake"
+                checked={props.stayAwakeOn}
+                onToggle={props.onToggleStayAwake}
+            />
         </div>
     );
 }

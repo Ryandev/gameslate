@@ -2,8 +2,10 @@ import { useState, type ReactNode } from 'react';
 import { readSaved, STORAGE_KEYS } from '../appConfig.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { PluginsSection } from './PluginsSection.js';
+import { ShareSheet } from './ShareSheet.js';
 import {
     AiSection,
+    ScreenSection,
     ShareSection,
     StatusSummary,
     type ConnStatus,
@@ -12,8 +14,8 @@ import {
 
 export { type SettingsPageProps } from './SettingsSections.js';
 
-type SectionId = 'connection' | 'plugins' | 'share' | 'ai';
-const SECTION_IDS: readonly SectionId[] = ['connection', 'plugins', 'share', 'ai'];
+type SectionId = 'connection' | 'plugins' | 'share' | 'screen' | 'ai';
+const SECTION_IDS: readonly SectionId[] = ['connection', 'plugins', 'share', 'screen', 'ai'];
 const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id === v);
 
 /* which sections were open, per device; Connection opens by itself while not connected */
@@ -84,10 +86,11 @@ const CONN_BADGE: Record<ConnStatus, string> = {
     unauthorized: 'Token needed',
 };
 
-/** Settings, behind the bar's cog: connection, plugins, sharing and the AI, each a section that
- * opens in place (docs/game-skins.md). */
+/** Settings, behind the bar's cog: connection, plugins, sharing, this screen and the AI, each a
+ * section that opens in place (docs/game-skins.md); the QR code opens in a pop-up. */
 export function SettingsPage(props: SettingsPageProps) {
     const { isOpen, toggle } = useOpenSections(props.connStatus);
+    const [showQr, setShowQr] = useState(false);
     const plugins = props.plugins.data?.plugins.length;
     const card = (id: SectionId, title: string, badge: string | undefined, body: ReactNode) => (
         <SettingsCard
@@ -102,6 +105,7 @@ export function SettingsPage(props: SettingsPageProps) {
     );
     return (
         <div className="settings-page">
+            {showQr && <ShareSheet onClose={() => setShowQr(false)} />}
             {card(
                 'connection',
                 'Connection',
@@ -117,7 +121,18 @@ export function SettingsPage(props: SettingsPageProps) {
                 plugins === undefined ? undefined : String(plugins),
                 <PluginsSection api={props.plugins} gameId={props.gameId} />,
             )}
-            {card('share', 'Share with another device', undefined, <ShareSection {...props} />)}
+            {card(
+                'share',
+                'Share with another device',
+                undefined,
+                <ShareSection onShowQr={() => setShowQr(true)} />,
+            )}
+            {card(
+                'screen',
+                'This screen',
+                props.stayAwakeOn ? 'Awake' : undefined,
+                <ScreenSection {...props} />,
+            )}
             {card('ai', 'Chat AI', undefined, <AiSection {...props} />)}
         </div>
     );
