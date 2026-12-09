@@ -140,6 +140,30 @@ describe('chips read a kind-less pin as the map draws it', () => {
     });
 });
 
+describe('chip words', () => {
+    /* Regression: "Chest" with the word "Chest" taken out left a chip with no words */
+    it('CHAT-01: keeps a pin named only "Chest" by its name', () => {
+        const chips = buildContextualChatPrompts({
+            pack,
+            manifest: {
+                ...manifest('temple', 'Temple'),
+                locations: {
+                    temple: {
+                        name: 'Temple',
+                        map: oneLayerMap([pin('plain', { label: 'Chest' })]),
+                    },
+                },
+            },
+            state: baseState(),
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+        });
+        expect(chips.find(c => c.id === 'poi-plain')?.label).toBe('Chest');
+        for (const c of chips) expect(c.label.trim()).not.toBe('');
+    });
+});
+
 describe('objective chips', () => {
     const lampChips = (s: GameState) =>
         buildContextualChatPrompts({

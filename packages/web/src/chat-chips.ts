@@ -178,7 +178,8 @@ function pinChips(list: ChipList, { state, locName, uncollected, catalogue }: Sc
         if (list.count >= ROOM_FOR_GENERAL) break;
         list.push({
             id: `poi-${poi.id}`,
-            label: shortenChipText(poi.label.replace(/\s*Chest\s*/i, ' ').trim(), 28),
+            /* "Side Chest" → "Side"; a pin named just "Chest" keeps it (CHAT-01) */
+            label: shortenChipText(poi.label.replace(/\s*Chest\s*/i, ' ').trim() || poi.label, 28),
             prompt: `How do I reach ${poi.label} in ${locName} from where I am right now?`,
             landmark: poi,
         });

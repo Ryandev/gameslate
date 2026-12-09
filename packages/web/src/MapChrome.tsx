@@ -324,21 +324,22 @@ export function MapTopBar(props: {
 }) {
     return (
         <div className="map-bar-top">
-            {/* the place shown, under its floors */}
             <div className="map-floors-and-place">
-                <div className="seg-floors" role="tablist" aria-label="Map Floors">
-                    {props.floors.map(layer => (
-                        <button
-                            key={layer.id}
-                            type="button"
-                            className={`fl-btn ${layer.id === props.activeFloorId ? 'active' : ''}`}
-                            onClick={() => props.onSelectFloor(layer.id)}
-                        >
-                            {layer.name}
-                        </button>
-                    ))}
-                </div>
-                <PlaceCaption title={props.place.title} lastPlayed={props.place.lastPlayed} />
+                {/* one floor switches nothing: its button only repeated the place (MAP-06) */}
+                {props.floors.length > 1 && (
+                    <div className="seg-floors" role="tablist" aria-label="Map Floors">
+                        {props.floors.map(layer => (
+                            <button
+                                key={layer.id}
+                                type="button"
+                                className={`fl-btn ${layer.id === props.activeFloorId ? 'active' : ''}`}
+                                onClick={() => props.onSelectFloor(layer.id)}
+                            >
+                                {layer.name}
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
             <div className="panel-tools">
                 <button
@@ -368,6 +369,10 @@ export function MapTopBar(props: {
                 >
                     <IconSliders />
                 </button>
+            </div>
+            {/* its own row under the floors, the whole width: beside the tools a phone had no room */}
+            <div className="map-place-row">
+                <PlaceCaption title={props.place.title} lastPlayed={props.place.lastPlayed} />
             </div>
         </div>
     );

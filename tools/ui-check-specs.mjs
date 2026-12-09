@@ -145,6 +145,25 @@ function measureWhere() {
             el => el.getClientRects().length > 0,
         ).length,
         placeInBar: document.querySelectorAll('.fm-topbar .map-place-caption').length,
+        /* a control the place name runs under: none (MAP-01) */
+        placeUnder: (() => {
+            const cap = document.querySelector('.map-place-caption')?.getBoundingClientRect();
+            if (!cap) return [];
+            return [...document.querySelectorAll('button')]
+                .filter(b => {
+                    const r = b.getBoundingClientRect();
+                    return (
+                        r.width > 0 &&
+                        r.left < cap.right - 1 &&
+                        r.right > cap.left + 1 &&
+                        r.top < cap.bottom - 1 &&
+                        r.bottom > cap.top + 1
+                    );
+                })
+                .map(b => (b.getAttribute('aria-label') ?? b.textContent).trim());
+        })(),
+        walkthrough: document.querySelectorAll('.guide-next').length,
+        objectives: document.querySelectorAll('.goal-item').length,
     };
 }
 
@@ -177,10 +196,8 @@ async function documentScrolls(page) {
 /* versions (0.5.9, v24.5.0), paths and addresses: what monospace is for (THEME-06) */
 const MONO_OK = /^(v?\d+(\.\d+)+\S*|[~./\w-]*\/[\w./~-]*|[\w.-]+:\d+|https?:\S+|\S+\.local\S*)$/;
 
-async function checkPage(page, game, label, expect) {
-    await openAllSections(page);
-    const m = await measurePage(page);
-    const at = `${label}:`;
+/** What sits where: health and magic, the place name, the lists beside a walkthrough. */
+function checkPlacement(m, { game, label, at, expect }) {
     /* ITEMS-01 */
     expect(
         game,
@@ -190,6 +207,18 @@ async function checkPage(page, game, label, expect) {
     /* ITEMS-02, MAP-01, SHELL-07 */
     expect(game, label === 'Map' || m.place === 0, `${at} the place name is shown off the map`);
     expect(game, m.placeInBar === 0, `${at} the bar shows the place name`);
+    for (const name of m.placeUnder)
+        expect(game, false, `${at} the place name runs under "${name}"`);
+    /* MISSIONS-08 */
+    expect(
+        game,
+        m.walkthrough === 0 || m.objectives === 0,
+        `${at} ${m.objectives} objective rows beside the walkthrough`,
+    );
+}
+
+/** How things are drawn: strike-through, touch areas, fonts, selection colours. */
+function checkDrawing(m, { game, label, at, expect }) {
     /* ITEMS-04 */
     for (const s of m.struck)
         expect(game, label === 'Missions' && s.done, `${at} "${s.text}" is struck through`);
@@ -216,8 +245,35 @@ async function checkPage(page, game, label, expect) {
             u.size <= u.body && u.weight < 600 && !u.upper,
             `${at} "Not tracked" is loud (${u.size}px, weight ${u.weight}${u.upper ? ', capitals' : ''})`,
         );
+}
+
+/** One page, its sections open: `where` names it in a failure (a sub-tab's name added). */
+async function checkPage(page, { game, label, expect, where = label }) {
+    await openAllSections(page);
+    const m = await measurePage(page);
+    const at = `${where}:`;
+    checkPlacement(m, { game, label, at, expect });
+    checkDrawing(m, { game, label, at, expect });
     /* SHELL-10 */
     expect(game, !(await documentScrolls(page)), `${at} the document scrolls, not the page`);
+}
+
+/*
+ * A page with sub-tabs (Missions' Main and Side Quests) is checked on each: the one an earlier
+ * check left picked hid the other, so Main Quests' Next box and chapters went unmeasured until
+ * 2026-12-09.
+ */
+async function checkEachSubtab(page, game, label, expect) {
+    const tabs = page.locator(
+        'main .inv-subtab:not(:disabled):visible, .fm-main .inv-subtab:not(:disabled):visible',
+    );
+    const names = await tabs.allTextContents();
+    if (names.length === 0) return checkPage(page, { game, label, expect });
+    for (const name of names) {
+        await tabs.filter({ hasText: name }).first().click();
+        await page.waitForTimeout(250);
+        await checkPage(page, { game, label, expect, where: `${label} (${name.trim()})` });
+    }
 }
 
 /** Every page in turn, and the bar's own promises. */
@@ -225,10 +281,10 @@ export async function checkSpecs(page, game, expect) {
     for (const label of await panelTabs(page)) {
         await openPanel(page, label);
         await page.waitForTimeout(250);
-        await checkPage(page, game, label, expect);
+        await checkEachSubtab(page, game, label, expect);
     }
     await page.locator('[data-panel-tab="settings"]').first().click();
-    await checkPage(page, game, 'Settings', expect);
+    await checkPage(page, { game, label: 'Settings', expect });
     await checkSettingsLevels(page, game, expect);
     await checkDark(page, game, expect);
     await checkBar(page, game, expect);

@@ -2,7 +2,7 @@ import type { GameState, ObjectiveMeta } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { state } from '../testing/fixtures.js';
-import { ObjectiveRow } from './MissionsPanel.js';
+import { ObjectiveRow, SubTabs } from './MissionsPanel.js';
 
 const lamp: ObjectiveMeta = { id: 'light', label: 'Light the cave', completedByItems: ['lamp'] };
 
@@ -61,5 +61,38 @@ describe('ObjectiveRow', () => {
         expect(r.container.querySelector('.guide-mark.is-done')?.getAttribute('aria-label')).toBe(
             'Done',
         );
+    });
+});
+
+describe('Missions sub-tabs', () => {
+    const renderTabs = (sideEmpty: boolean) =>
+        render(<SubTabs subTab="main" onChange={() => undefined} sideEmpty={sideEmpty} />);
+
+    it('MISSIONS-10: shows Main and Side Quests only when Side Quests has something', () => {
+        expect(renderTabs(true).container.querySelectorAll('[role="tab"]')).toHaveLength(0);
+        expect(
+            [...renderTabs(false).container.querySelectorAll('[role="tab"]')].map(
+                t => t.textContent,
+            ),
+        ).toEqual(['Main Quests', 'Side Quests']);
+    });
+});
+
+describe('an open objective', () => {
+    it('MISSIONS-09: has no word, the missing tick says it (Not tracked and Failed keep theirs)', () => {
+        const r = render(
+            <ObjectiveRow
+                obj={lamp}
+                gameState={state({ inventory: [] })}
+                locationTitle="Cave"
+                canPinBase={false}
+                isPinned={false}
+                shuffled={false}
+                sendSpotlight={() => undefined}
+                askCompanion={() => Promise.resolve()}
+            />,
+        );
+        expect(r.text()).not.toContain('Active');
+        expect(r.container.querySelector('.goal-open-tag')).toBeNull();
     });
 });

@@ -67,8 +67,23 @@ describe('MapPanel on arrival', () => {
     it('MAP-01: names the place under its floor buttons (the maintainer, 2026-12-09)', () => {
         const r = render(<MapPanel {...props({ place: { title: 'Street', lastPlayed: true } })} />);
         expect(
-            r.container.querySelector('.map-floors-and-place > .map-place-caption')?.textContent,
+            r.container.querySelector('.map-floors-and-place ~ .map-place-row .map-place-caption')
+                ?.textContent,
         ).toBe('Last played · Street');
+    });
+
+    it('MAP-06: shows floor buttons only when there is more than one floor', () => {
+        const one = render(<MapPanel {...props()} />);
+        expect(one.container.querySelectorAll('.fl-btn')).toHaveLength(0);
+        const map = oneLayerMap([]);
+        const [layer] = map.layers;
+        if (!layer) throw new Error('no layer');
+        const two = { ...map, layers: [layer, { ...layer, id: 'f2', name: 'f2' }] };
+        const r = render(<MapPanel {...props({ mapConfig: two })} />);
+        expect([...r.container.querySelectorAll('.fl-btn')].map(b => b.textContent)).toEqual([
+            'f1',
+            'f2',
+        ]);
     });
 
     /* Regression (MapPanel split, #11): the new-place reset ran after the spotlight focus and

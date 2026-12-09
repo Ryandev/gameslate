@@ -36,7 +36,8 @@ function StatusTag({ status }: { status: MissionStatus }) {
         case 'unknown':
             return <span className="goal-open-tag">Not tracked</span>;
         case 'active':
-            return <span className="goal-open-tag">Active</span>;
+            /* the missing tick says it (MISSIONS-09) */
+            return null;
     }
 }
 

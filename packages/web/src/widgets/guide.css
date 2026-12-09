@@ -72,7 +72,7 @@
 
 .guide-pill {
     flex-shrink: 0;
-    font-family: var(--font-mono);
+    font-family: var(--font-kicker); /* THEME-06: mono is for versions and paths */
     font-size: 9.5px;
     font-weight: 600;
     text-transform: uppercase;
@@ -101,7 +101,7 @@
     font-size: 12px;
 }
 .guide-needs-lbl {
-    font-family: var(--font-mono);
+    font-family: var(--font-kicker); /* THEME-06: mono is for versions and paths */
     font-size: 10.5px;
     font-weight: 600;
     text-transform: uppercase;
@@ -236,7 +236,7 @@
 
 .guide-ahead {
     margin: 14px 2px 6px;
-    font-family: var(--font-mono);
+    font-family: var(--font-kicker); /* THEME-06: mono is for versions and paths */
     font-size: 0.72rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;

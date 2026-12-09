@@ -11,3 +11,6 @@
   _(the maintainer, 2026-12-09)_
 - **MAP-05** A pin the save says is gone for good (a beaten enemy that won't come back) is not
   drawn. _(the maintainer, 2026-12-09)_
+- **MAP-06** Floor buttons show only when a place has more than one floor: a single one switched
+  nothing and repeated the place's name. _(the UI checklist the maintainer approved, 2026-12-09;
+  found by the review of the map)_

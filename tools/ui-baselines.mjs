@@ -14,7 +14,8 @@ import { openPanel } from './ui-check-nav.mjs';
 
 /* the screens each game is held to: its demo state, phone size, nothing opened */
 export const BASELINE_SCREENS = {
-    'ship-of-harkinian': ['Missions', 'Ref', 'Inventory', 'Settings'] /* THEME-03 */,
+    /* THEME-03; the map with its floor buttons and the place under them (MAP-04) */
+    'ship-of-harkinian': ['Missions', 'Ref', 'Inventory', 'Settings', 'Map'],
     doom: ['Map'] /* MAP-04 */,
 };
 export const BASELINE_VIEWPORT = { width: 360, height: 780 };

@@ -274,7 +274,8 @@ async function checkDoom(page, game) {
         .catch(() => undefined);
     const strip = await page.locator('body').innerText();
     expect(game, /E1M1/.test(strip) && /K 3\/24/.test(strip), 'level-stats strip missing');
-    expect(game, strip.includes('Outer Prison'), 'map title from the local manifest missing');
+    /* the caption under the floors sets it in capitals */
+    expect(game, /outer prison/i.test(strip), 'map title from the local manifest missing');
     /* item labels only show when zoomed in, so look for the pins themselves */
     const pinLabels = await page.$$eval('.map-landmark .landmark-tag', els =>
         els.map(e => e.textContent ?? ''),

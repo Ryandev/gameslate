@@ -33,5 +33,6 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [items.md](items.md) | `ITEMS-`: the items page and its checklists |
 | [missions.md](missions.md) | `MISSIONS-`: missions and the walkthrough |
 | [quest.md](quest.md) | `QUEST-`: the reference page (Quest in a skinned game) |
+| [chat.md](chat.md) | `CHAT-`: the chat page and its suggested questions |
 | [settings.md](settings.md) | `SETTINGS-`: Settings and plugins |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |

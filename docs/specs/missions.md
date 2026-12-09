@@ -13,3 +13,13 @@
   missing. _(2026-12-09)_
 - **MISSIONS-07** The walkthrough never says everything is done while a step the save can't
   show (the final boss) is left. _(the maintainer, 2026-12-09)_
+- **MISSIONS-08** A game with a walkthrough shows it alone under Main Quests: no second list of
+  the area's objectives or the main missions, which repeated its chapters in other words.
+  _(the UI checklist the maintainer approved, 2026-12-09: "say a thing once"; found by the review
+  of Missions)_
+- **MISSIONS-09** An open mission or objective carries no word ("Active"): its missing tick says
+  it. "Not tracked" and "Failed" keep theirs. _(the UI checklist, 2026-12-09; found by the review
+  of Missions)_
+- **MISSIONS-10** Main and Side Quests are offered as tabs only when Side Quests has something;
+  a game with none shows no dead tab. _(the UI checklist, 2026-12-09; found by the review of
+  Missions)_

@@ -244,7 +244,8 @@ select {
 }
 /* the place shown, under the map's floor buttons (not in the bar) */
 .map-place-caption {
-    max-width: 60vw;
+    max-width: 100%;
+    box-sizing: border-box;
     padding: 3px 9px;
     border-radius: 8px;
     background: color-mix(in srgb, var(--app-bg) 82%, transparent);
@@ -255,6 +256,15 @@ select {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    pointer-events: none;
+}
+/* the bar's second row: the place, left, under the floors (MAP-01) */
+.map-place-row {
+    flex: 0 0 100%;
+    display: flex;
+    min-width: 0;
+}
+.map-bar-top > .map-place-row {
     pointer-events: none;
 }
 /* a page's options button sits in the page, top right (the bar holds only navigation) */
@@ -547,6 +557,7 @@ select {
     left: max(14px, env(safe-area-inset-left, 14px));
     right: max(14px, env(safe-area-inset-right, 14px));
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
     gap: 10px;
@@ -3961,7 +3972,8 @@ select {
     .d-pill,
     .reply-act-btn,
     .pr-btn,
-    .fl-btn
+    .fl-btn,
+    .guide-act
 ) {
     position: relative;
 }
@@ -3975,7 +3987,8 @@ select {
     .d-pill,
     .reply-act-btn,
     .pr-btn,
-    .fl-btn
+    .fl-btn,
+    .guide-act
 )::after {
     content: '';
     position: absolute;

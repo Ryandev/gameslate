@@ -50,7 +50,12 @@ describe('MissionList', () => {
             { escort_done: true, escort_failed: true },
             'Done',
         ],
-        ['Active when neither holds', { escort_done: false, escort_failed: false }, 'Active'],
+        /* MISSIONS-09: an open mission has no word, its missing tick says it */
+        [
+            'MISSIONS-09: no tag when neither holds',
+            { escort_done: false, escort_failed: false },
+            undefined,
+        ],
         ['Not tracked when failure is unread', { escort_done: false }, 'Not tracked'],
     ])('tags a mission %s', (_name, flags, expected) => {
         expect(tag(renderMissions(flags).container)).toBe(expected);

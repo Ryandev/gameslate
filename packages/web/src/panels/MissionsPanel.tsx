@@ -89,7 +89,8 @@ interface ObjectiveRowProps {
     askCompanion: AskCompanion;
 }
 
-const OPEN_TAG = { failed: 'Failed', unknown: 'Not tracked', incomplete: 'Active' } as const;
+/* an open objective needs no word: its missing tick says it (MISSIONS-09) */
+const OPEN_TAG = { failed: 'Failed', unknown: 'Not tracked', incomplete: null } as const;
 
 /* Done tag, an On Map pin toggle, or (when it can't be pinned) its status and Ask Guide. */
 function ObjectiveControl(
@@ -121,7 +122,9 @@ function ObjectiveControl(
     }
     return (
         <>
-            <span className="goal-open-tag">{OPEN_TAG[view.status]}</span>
+            {OPEN_TAG[view.status] && (
+                <span className="goal-open-tag">{OPEN_TAG[view.status]}</span>
+            )}
             <button
                 type="button"
                 className="bomber-ask-btn"
@@ -200,8 +203,7 @@ function AreaObjectives(props: MissionsPanelProps) {
                 </div>
             ) : (
                 <p className="empty-note">
-                    No stage-specific objectives in {locationTitle} — see the campaign tracker below
-                    or tap Ask Guide.
+                    No objectives for {locationTitle}. Ask about it in Chat.
                 </p>
             )}
         </div>
@@ -281,28 +283,28 @@ export function hasSideContent(p: {
     return p.showPersonalNotes && p.customPinCount > 0;
 }
 
-function SubTabs(props: {
+/* Main and Side Quests, only when Side has something: a dead tab is noise (MISSIONS-10) */
+export function SubTabs(props: {
     subTab: MissionsSubTab;
     onChange: (next: MissionsSubTab) => void;
     sideEmpty: boolean;
 }) {
-    const tab = (id: MissionsSubTab, label: string, disabled = false) => (
+    const tab = (id: MissionsSubTab, label: string) => (
         <button
             type="button"
             role="tab"
             aria-selected={props.subTab === id}
-            disabled={disabled}
-            title={disabled ? 'Nothing to show for this game' : undefined}
             className={`inv-subtab ${props.subTab === id ? 'active' : ''}`}
             onClick={() => props.onChange(id)}
         >
             <span>{label}</span>
         </button>
     );
+    if (props.sideEmpty) return null;
     return (
         <div className="inv-subtabs" role="tablist" aria-label="Missions Views">
             {tab('main', 'Main Quests')}
-            {tab('side', 'Side Quests', props.sideEmpty)}
+            {tab('side', 'Side Quests')}
         </div>
     );
 }
@@ -338,8 +340,10 @@ function MainQuests(props: TabProps) {
                     shuffling={variantShuffling(gameState, pack.catalogue)}
                 />
             )}
-            <AreaObjectives {...props} />
-            {pack && gameState && ctx && (
+            {/* the walkthrough's open chapter is the area's steps: a second list repeated them
+                in other words, and the missions its chapters (MISSIONS-08) */}
+            {!walkthrough && <AreaObjectives {...props} />}
+            {!walkthrough && pack && gameState && ctx && (
                 <MissionList
                     missions={pack.catalogue.missions}
                     group="main"
