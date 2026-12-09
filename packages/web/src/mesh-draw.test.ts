@@ -54,6 +54,8 @@ describe('drawMesh', () => {
         clearMesh(st);
         drawMesh(st, canvas, view);
         expect(calls.map(c => c.split('(')[0])).toEqual(['clearColor', 'clear']);
+        /* transparent, so the themed map background shows: never a fixed light paper */
+        expect(calls[0]).toBe('clearColor(0,0,0,0)');
     });
 
     it('sizes the canvas to its CSS box (capped DPR, fallback height) and draws opaque then blended', () => {

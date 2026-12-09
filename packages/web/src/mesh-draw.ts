@@ -27,8 +27,6 @@ export interface MeshView {
     pivotY: number;
 }
 
-/* Warm vellum paper (#EAE5DA), the 2D map's background. */
-const PAPER_RGB = [234 / 255, 229 / 255, 218 / 255] as const;
 const MAX_DPR = 2;
 const MIN_CANVAS_PX = 256;
 const MAX_CANVAS_PX = 2048;
@@ -51,7 +49,7 @@ const VERTEX_ATTRIBS = [
 
 /** GL objects for the canvas, or null when WebGL (or the shader) is unavailable. */
 export function createMeshGl(canvas: HTMLCanvasElement): MeshGl | null {
-    const opts: WebGLContextAttributes = { antialias: true, alpha: false };
+    const opts: WebGLContextAttributes = { antialias: true, alpha: true };
     const gl = canvas.getContext('webgl2', opts) ?? canvas.getContext('webgl', opts);
     if (!gl) return null;
     const prog = compileProgram(gl);
@@ -181,20 +179,22 @@ function drawPasses(st: MeshGl): void {
     }
 }
 
-function clearToPaper(gl: WebGLRenderingContext): void {
-    gl.clearColor(...PAPER_RGB, 1);
+/* Clear to transparent: the map's own background (the game's theme, dark) shows behind the mesh.
+ * A fixed paper colour turned the tilted view white on a dark theme. */
+function clearToBackground(gl: WebGLRenderingContext): void {
+    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 }
 
 /** One frame; with nothing loaded for the layer (yet) it clears rather than keep the last image. */
 export function drawMesh(st: MeshGl, canvas: HTMLCanvasElement, view: MeshView): void {
     if (st.opaqueVerts + st.xluVerts === 0) {
-        clearToPaper(st.gl);
+        clearToBackground(st.gl);
         return;
     }
     fitCanvas(canvas);
     st.gl.viewport(0, 0, canvas.width, canvas.height);
-    clearToPaper(st.gl);
+    clearToBackground(st.gl);
     st.gl.useProgram(st.prog);
     bindVertexAttribs(st);
     setViewUniforms(st, view);

@@ -125,6 +125,8 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
     const got = rows.filter(r => r.status === 'collected').length;
     const untracked = rows.filter(r => r.status === 'untracked').length;
     const visible = rows.filter(r => showAll || r.status !== 'collected');
+    /* an untracked row isn't known to be missing (fail-loud.md): it's counted in the header */
+    const missing = rows.filter(r => r.status === 'missing').length;
     return (
         <div className="settings-backdrop" onClick={props.onClose}>
             <section
@@ -142,7 +144,7 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                 />
                 <div className="quickref-filter-bar">
                     <span className="quickref-count-label">
-                        {showAll ? `All ${rows.length}` : `${visible.length} still to find`}
+                        {showAll ? `All ${rows.length}` : `${missing} still to find`}
                     </span>
                     <div className="depth-pills" role="tablist" aria-label="Filter">
                         <button
