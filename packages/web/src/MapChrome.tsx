@@ -319,6 +319,7 @@ export function MapTopBar(props: {
     nudgeActive: boolean;
     onNudge: () => void;
     standalone: boolean;
+    optionsInPage: boolean;
     optionsOpen: boolean;
     onToggleOptions: () => void;
     onOpenSettings: () => void;
@@ -356,17 +357,19 @@ export function MapTopBar(props: {
                     <IconCompass />
                     <span>Nudge</span>
                 </button>
+                {(props.standalone || props.optionsInPage) && (
+                    <button
+                        type="button"
+                        className={`tool-btn icon-only ${props.optionsOpen ? 'active' : ''}`}
+                        aria-label="Map panel options"
+                        title="Map panel options"
+                        onClick={props.onToggleOptions}
+                    >
+                        <IconSliders />
+                    </button>
+                )}
                 {props.standalone && (
                     <>
-                        <button
-                            type="button"
-                            className={`tool-btn icon-only ${props.optionsOpen ? 'active' : ''}`}
-                            aria-label="Map panel options"
-                            title="Map panel options"
-                            onClick={props.onToggleOptions}
-                        >
-                            <IconSliders />
-                        </button>
                         <button
                             type="button"
                             className="tool-btn icon-only"

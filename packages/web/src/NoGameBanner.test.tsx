@@ -7,7 +7,7 @@ import {
     useStreamStatus,
     type StreamStatus,
 } from './NoGameBanner.js';
-import { TopBar } from './panels/ShellChrome.js';
+import { PlaceCaption } from './panels/PlaceCaption.js';
 import type { ConnStatus } from './session/liveMessages.js';
 import { state } from './testing/fixtures.js';
 import { render } from './testing/render.js';
@@ -40,22 +40,6 @@ const banner = (
         />
     );
 };
-
-const topBar = (lastPlayed: boolean) => (
-    <TopBar
-        enabledPanels={['map', 'inventory']}
-        current="map"
-        onSelect={() => undefined}
-        logo={null}
-        tabIconSrc={() => null}
-        plateTitles={null}
-        locationTitle="Street"
-        lastPlayed={lastPlayed}
-        openPanelOptions={null}
-        setOpenPanelOptions={() => undefined}
-        onOpenSettings={() => undefined}
-    />
-);
 
 describe('streamStatus', () => {
     it.each<[ConnStatus, boolean, StreamStatus]>([
@@ -209,13 +193,13 @@ describe('useStreamStatus', () => {
     });
 });
 
-describe('TopBar caption', () => {
+describe("the map's place caption", () => {
     it('names the place, marked "Last played" when the game is not live', () => {
         const caption = (r: ReturnType<typeof render>) =>
-            r.container.querySelector('.fm-stage-caption')?.textContent;
-        const r = render(topBar(false));
+            r.container.querySelector('.map-place-caption')?.textContent;
+        const r = render(<PlaceCaption title="Street" lastPlayed={false} />);
         expect(caption(r)).toBe('Street');
-        r.rerender(topBar(true));
+        r.rerender(<PlaceCaption title="Street" lastPlayed={true} />);
         expect(caption(r)).toBe('Last played · Street');
     });
 });

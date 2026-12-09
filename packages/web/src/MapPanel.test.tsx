@@ -40,6 +40,8 @@ function props(over: Partial<MapPanelProps> = {}): MapPanelProps {
         optionsOpen: false,
         onToggleOptions: noop,
         standaloneSinglePanel: true,
+        optionsInPage: false,
+        place: { title: 'Street', lastPlayed: false },
         onOpenGlobalSettings: noop,
         onDismissNudgeCard: noop,
         onUpgradeNudge: noop,

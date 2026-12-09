@@ -54,3 +54,6 @@ export function plateTitlesOf(m: AppModel): Partial<Record<PanelId, string>> | n
     /* plates are the default: a theme opts out with tabs */
     return theme?.nav === 'tabs' ? null : (theme?.tabTitles ?? {});
 }
+
+/** The place shown, as the map's corner names it. */
+export type Place = { title: string; lastPlayed: boolean };

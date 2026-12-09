@@ -3,8 +3,12 @@
  * Why: the first theme turned SoH's health bar green (2026-12-09).
  * `expect(game, ok, message)` records a failure, as in ui-check-demo.mjs.
  */
+import { openPanel } from './ui-check-nav.mjs';
 export async function checkTheme(page, game, expect) {
     const style = (el, prop) => el.ownerDocument.defaultView.getComputedStyle(el)[prop];
+    /* the meters show with the items only */
+    if (await page.locator('[data-panel-tab="inventory"]').count())
+        await openPanel(page, 'inventory');
     const health = page.locator('.vital-health .vital-fill');
     if (await health.count()) {
         const fill = await health.first().evaluate(style, 'backgroundColor');

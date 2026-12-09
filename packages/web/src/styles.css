@@ -191,33 +191,49 @@ select {
     display: none;
 }
 @media (min-width: 720px) {
+    /* at the bar's left, so the plates stay centred */
     .fm-topbar .fm-plates-logo {
         display: block;
-        position: static;
-        transform: none;
-        margin: 0 12px 0 0;
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        margin: 0;
     }
+}
+
+.map-bar-bottom-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+/* the place shown, in the map's bottom-right corner (not the bar's) */
+.map-place-caption {
+    max-width: 60vw;
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--app-bg) 82%, transparent);
+    color: var(--ink-strong);
+    font: 600 12px var(--font-heading);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+/* with a theme's plates, a page's options button opens its page, top right */
+.p-page-tools {
+    display: flex;
+    justify-content: flex-end;
+    padding: 6px 12px 0;
 }
 
 .fm-topbar-right {
     display: flex;
     align-items: center;
     gap: 8px;
-}
-
-.fm-stage-caption {
-    font-family: var(--font-heading);
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--ink);
-    letter-spacing: -0.01em;
-    margin-right: 4px;
-}
-
-@media (max-width: 560px) {
-    .fm-stage-caption {
-        display: none;
-    }
 }
 
 @media (max-width: 460px) {
@@ -3736,6 +3752,32 @@ select {
 /* a wide slot (a stone) is a rounded card, not a pill */
 [data-frame='page'] .slot-grid-wide .mm-mask-slot {
     border-radius: 14px;
+    padding: 9%;
+}
+/* an icon sits inset in its circle, clear of the rim */
+[data-frame='page'] .mm-mask-slot {
+    padding: 15%;
+}
+/* a reference slot and its name under it */
+.slot-cell {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+}
+.slot-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    color: var(--ink);
+    font: 600 10px/1.2 var(--font-body);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+[data-frame='page'] .slot-name {
+    color: var(--page-ink);
 }
 /* the details' close button: a 44 px target that doesn't move the layout */
 .mm-mask-detail .plain-icon-btn {
@@ -3817,8 +3859,12 @@ select {
     padding-top: calc(env(safe-area-inset-top, 0px) + 6px);
     padding-bottom: 2px;
 }
+.fm-topbar.has-plates {
+    justify-content: center;
+}
 .fm-plates {
-    flex: 1;
+    /* centred in the bar, whatever sits beside it */
+    flex: 0 1 560px;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -3884,40 +3930,49 @@ select {
 }
 .fm-plate-dot {
     position: relative;
-    /* a finger-sized target (44 px) round a 6 px dot, without making the bar taller */
+    /* a finger-sized target (44 px) round an 18 px mark */
     width: 44px;
     height: 44px;
-    margin: -15px 0;
+    margin: -8px 0;
     padding: 0;
+    display: grid;
+    place-items: center;
     border: none;
     background: transparent;
+    color: var(--muted);
     cursor: pointer;
 }
-.fm-plate-dot::after {
+.fm-plate-dot svg,
+.fm-plate-dot-img {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+    opacity: 0.6;
+}
+.fm-plate-dot-img {
+    filter: grayscale(0.7);
+}
+.fm-plate-dot.on {
+    color: var(--trim);
+}
+.fm-plate-dot.on svg,
+.fm-plate-dot.on .fm-plate-dot-img {
+    width: 22px;
+    height: 22px;
+    opacity: 1;
+    filter: none;
+}
+/* the page shown: a short trim rule under its mark */
+.fm-plate-dot.on::after {
     content: '';
     position: absolute;
     left: 50%;
-    top: 50%;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--muted);
-    transform: translate(-50%, -50%);
-}
-.fm-plate-dot.on::after {
-    background: var(--trim);
-}
-/* Settings' dot is its cog */
-.fm-plate-dot.is-settings::after {
-    content: none;
-}
-.fm-plate-dot.is-settings svg {
+    bottom: 6px;
     width: 14px;
-    height: 14px;
-    color: var(--muted);
-}
-.fm-plate-dot.is-settings.on svg {
-    color: var(--trim);
+    height: 2px;
+    border-radius: 1px;
+    background: var(--trim);
+    transform: translateX(-50%);
 }
 .fm-side-plate-icon {
     display: grid;

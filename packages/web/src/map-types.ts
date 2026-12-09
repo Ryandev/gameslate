@@ -86,6 +86,10 @@ export interface MapPanelProps {
     optionsOpen: boolean;
     onToggleOptions: () => void;
     standaloneSinglePanel: boolean;
+    /** the options button sits in the page (a theme's plates leave the bar for navigation) */
+    optionsInPage: boolean;
+    /** the place shown, named in the map's corner */
+    place: { title: string; lastPlayed: boolean };
     onOpenGlobalSettings: () => void;
     spotlight?: { target: SpotlightTarget | null; seq: number } | null;
     activeTrail?: { trail: MapTrail | null; seq: number } | null;

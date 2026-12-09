@@ -46,24 +46,33 @@ function EntrySlot(props: {
     const { entry, hidden } = props.view;
     if (hidden)
         return (
-            <span className="mm-mask-slot is-blank" role="listitem" aria-label="Not found yet" />
+            <div className="slot-cell" role="listitem">
+                <span className="mm-mask-slot is-blank" aria-label="Not found yet" />
+            </div>
         );
     const icon = entry.item ? props.guide.iconFor(entry.item) : null;
+    /* named under its icon: songs share one note, so the icon alone doesn't say which */
     return (
-        <button
-            type="button"
-            role="listitem"
-            className={`mm-mask-slot ${SLOT_CLASS[props.status]} ${props.selected ? 'is-selected' : ''}`}
-            title={entry.title}
-            aria-pressed={props.selected}
-            onClick={props.onToggle}
-        >
-            {icon ? (
-                <img src={icon} alt={entry.title} className="mm-mask-img" loading="lazy" />
-            ) : (
-                <span className="mm-mask-fallback">{entry.title}</span>
+        <div className="slot-cell" role="listitem">
+            <button
+                type="button"
+                className={`mm-mask-slot ${SLOT_CLASS[props.status]} ${props.selected ? 'is-selected' : ''}`}
+                title={entry.title}
+                aria-pressed={props.selected}
+                onClick={props.onToggle}
+            >
+                {icon ? (
+                    <img src={icon} alt={entry.title} className="mm-mask-img" loading="lazy" />
+                ) : (
+                    <span className="mm-mask-fallback">{entry.title}</span>
+                )}
+            </button>
+            {icon && (
+                <span className="slot-name" aria-hidden="true">
+                    {entry.title}
+                </span>
             )}
-        </button>
+        </div>
     );
 }
 

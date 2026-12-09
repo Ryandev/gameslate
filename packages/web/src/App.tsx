@@ -1,10 +1,17 @@
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 
-import { REGISTRY_URL, type PanelId } from './appConfig.js';
+import type { PanelId } from './appConfig.js';
 
-import { MapPanel } from './MapPanel.js';
+import { MapSlot } from './MapSlot.js';
 import { collectiblePinOnMap } from './nudge.js';
-import { guideFor, lastPlayedOf, logoOf, plateTitlesOf, tabIconOf } from './app-props.js';
+import {
+    guideFor,
+    lastPlayedOf,
+    logoOf,
+    plateTitlesOf,
+    tabIconOf,
+    type Place,
+} from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
 import { usePlugins } from './hooks/usePlugins.js';
@@ -13,7 +20,7 @@ import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
 import type { PanelChromeProps } from './panels/PanelChrome.js';
 import { ReferencePanel } from './panels/ReferencePanel.js';
-import { MapPlaceholder, mapBuildFor, TopBar, type Page } from './panels/ShellChrome.js';
+import { TopBar, type Page } from './panels/ShellChrome.js';
 import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { VitalsStrip } from './widgets/VitalsStrip.js';
@@ -70,97 +77,6 @@ function SettingsSlot({ m }: { m: AppModel }) {
 }
 
 /** What the map needs to know about the player's extracted assets. */
-function localAssetProps(a: AppModel['localAssets']) {
-    return {
-        localMapLayers: a.maps,
-        localMeshes: a.meshes,
-        localNavs: a.navs,
-        localAssetsRev: a.rev,
-        localImageExt: a.imageExt,
-        localActors: a.actors,
-        localIcons: a.icons,
-    };
-}
-
-function MapSlot({ m, isSinglePanel }: { m: AppModel; isSinglePanel: boolean }) {
-    const {
-        prefs,
-        live,
-        gameId,
-        gameState,
-        pack,
-        pinRules,
-        pinCategories,
-        nav,
-        localAssets,
-        loc,
-        locMap,
-        pins,
-        nudge,
-        way,
-        spot,
-        openSettings,
-    } = m;
-    return locMap ? (
-        <MapPanel
-            registryBaseUrl={REGISTRY_URL}
-            pinRules={pinRules}
-            pinCategories={pinCategories}
-            unitsPerMeter={pack?.world.unitsPerMeter}
-            gameId={gameId}
-            {...localAssetProps(localAssets)}
-            locationId={gameState?.locationId ?? ''}
-            mapConfig={locMap}
-            positionRef={live.positionRef}
-            trailRef={live.trailRef}
-            roomId={gameState?.position?.roomId}
-            yCoord={gameState?.position?.y}
-            gameState={gameState}
-            manualDoneForGame={pins.manualDoneForGame}
-            customPinsForLocation={pins.customPinsForLocation}
-            onUpsertCustomPin={pins.upsertPin}
-            onDeleteCustomPin={pins.deletePin}
-            onTogglePinDone={pins.togglePinDone}
-            onResetManualPins={pins.resetManualPins}
-            activeObjectiveIds={loc.activeObjectiveIds}
-            objectives={gameState?.objectives ?? {}}
-            mapOptions={prefs.mapOptions}
-            onChangeMapOptions={prefs.setMapOptions}
-            optionsOpen={nav.openPanelOptions === 'map'}
-            onToggleOptions={() =>
-                nav.setOpenPanelOptions(nav.openPanelOptions === 'map' ? null : 'map')
-            }
-            standaloneSinglePanel={isSinglePanel}
-            onOpenGlobalSettings={openSettings}
-            spotlight={live.spotlight}
-            activeTrail={live.activeTrail}
-            nudgeCard={nudge.nudgeCard}
-            onDismissNudgeCard={nudge.dismissNudge}
-            onUpgradeNudge={() => void nudge.runMapNudge(2)}
-            onClearOverlay={() => live.broadcastTrail(null)}
-            onRequestNudge={() => void nudge.runMapNudge(1)}
-            onPlotRouteToLandmark={way.plotRouteToLandmark}
-            onPlotRouteThrough={way.plotRouteThrough}
-            onTriggerWayfind={act => way.setWaypointFromAction(act, true)}
-            onContinueNudgeInChat={nudge.continueNudgeInChat}
-            getSpotHint={spot.getSpotHint}
-            onAskAiAboutSpot={spot.askAiAboutSpot}
-        />
-    ) : (
-        <MapPlaceholder
-            isSinglePanel={isSinglePanel}
-            onOpenSettings={openSettings}
-            locationTitle={loc.locationTitle}
-            locationLabel={loc.locMeta?.name ?? gameState?.locationId}
-            hasGame={gameState !== null}
-            mapStatus={m.registryStatus}
-            mapBuild={mapBuildFor(pack, localAssets.extraction)}
-            nudgeCard={nudge.nudgeCard}
-            onNudge={tier => void nudge.runMapNudge(tier)}
-        />
-    );
-}
-
 function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
     const {
         prefs,
@@ -272,14 +188,16 @@ function CurrentPanel({
     m,
     currentPanel,
     chrome,
+    place,
 }: {
     m: AppModel;
     currentPanel: PanelId;
     chrome: PanelChromeProps;
+    place: Place;
 }) {
     return (
         <main className="fm-main">
-            {currentPanel === 'map' && <MapSlot m={m} isSinglePanel={chrome.isSinglePanel} />}
+            {currentPanel === 'map' && <MapSlot m={m} chrome={chrome} place={place} />}
             {currentPanel === 'inventory' && <InventorySlot m={m} chrome={chrome} />}
             {currentPanel === 'missions' && <MissionsSlot m={m} chrome={chrome} />}
             {currentPanel === 'reference' && <ReferenceSlot m={m} chrome={chrome} />}
@@ -359,6 +277,7 @@ export function App() {
         openPanelOptions: nav.openPanelOptions,
         setOpenPanelOptions: nav.setOpenPanelOptions,
         onOpenGlobalSettings: openSettings,
+        optionsInPage: plateTitles !== null,
     };
     const { currentPanel, page } = pageShown(
         nav.enabledPanels,
@@ -373,6 +292,7 @@ export function App() {
     const strip = m.packViews?.statusStrip ?? null;
     const vitals = vitalsFor(m.pack, m.gameState);
     const lastPlayed = lastPlayedOf(m, stream);
+    const place: Place = { title: loc.locationTitle, lastPlayed: lastPlayed !== null };
 
     return (
         <div className={`fm-shell ${isSinglePanel ? 'is-single-shell' : 'is-tabbed-shell'}`}>
@@ -381,8 +301,6 @@ export function App() {
                     enabledPanels={nav.enabledPanels}
                     current={page}
                     onSelect={select}
-                    locationTitle={loc.locationTitle}
-                    lastPlayed={lastPlayed !== null}
                     openPanelOptions={nav.openPanelOptions}
                     setOpenPanelOptions={nav.setOpenPanelOptions}
                     onOpenSettings={openSettings}
@@ -403,12 +321,13 @@ export function App() {
 
             {/* Pack status strip (e.g. MM's 3-day clock), computed by the pack */}
             {strip ? <StatusStrip view={strip} /> : null}
-            {vitals.length > 0 ? <VitalsStrip vitals={vitals} /> : null}
+            {/* health and magic belong with the items, not on every page */}
+            {vitals.length > 0 && page === 'inventory' ? <VitalsStrip vitals={vitals} /> : null}
 
             {page === 'settings' ? (
                 <SettingsSlot m={m} />
             ) : (
-                <CurrentPanel m={m} currentPanel={currentPanel} chrome={chrome} />
+                <CurrentPanel m={m} currentPanel={currentPanel} chrome={chrome} place={place} />
             )}
             <CollectibleSheetSlot m={m} />
             {toast}

@@ -68,8 +68,6 @@ describe('TopBar', () => {
                 plateTitles={plateTitles}
                 current={currentPanel}
                 onSelect={() => undefined}
-                locationTitle="Forest"
-                lastPlayed={false}
                 openPanelOptions={null}
                 setOpenPanelOptions={() => undefined}
                 onOpenSettings={() => undefined}
@@ -99,8 +97,6 @@ describe('TopBar', () => {
                     plateTitles={{ inventory: 'Items', reference: 'Quest' }}
                     current={currentPanel}
                     onSelect={p => picked.push(p)}
-                    locationTitle="Forest"
-                    lastPlayed={false}
                     openPanelOptions={null}
                     setOpenPanelOptions={() => undefined}
                     onOpenSettings={() => undefined}
@@ -109,6 +105,35 @@ describe('TopBar', () => {
             const side = [...r.container.querySelectorAll<HTMLElement>('.fm-side-plate')];
             return { r, picked, side };
         };
+
+        it('holds only navigation: no options button or place name in the bar', () => {
+            const { r } = plates('inventory');
+            expect(r.container.querySelector('.fm-topbar-right')).toBeNull();
+            expect(r.container.querySelector('[aria-label$="panel options"]')).toBeNull();
+        });
+
+        it("marks every page under the plates with its icon, the game's where it has one", () => {
+            const r = render(
+                <TopBar
+                    enabledPanels={PANELS}
+                    logo={null}
+                    tabIconSrc={pid => (pid === 'map' ? '/icons/dungeon_map.webp' : null)}
+                    plateTitles={{}}
+                    current="map"
+                    onSelect={() => undefined}
+                    openPanelOptions={null}
+                    setOpenPanelOptions={() => undefined}
+                    onOpenSettings={() => undefined}
+                />,
+            );
+            const dots = [...r.container.querySelectorAll('.fm-plate-dot')];
+            expect(dots.length).toBe(PANELS.length + 1);
+            expect(dots[0]?.querySelector('img')?.getAttribute('src')).toBe(
+                '/icons/dungeon_map.webp',
+            );
+            /* the rest, and Settings, the app's own icons */
+            expect(dots.slice(1).every(d => d.querySelector('svg') !== null)).toBe(true);
+        });
 
         it("titles the panel shown, in the theme's words or the app's, with no tabs", () => {
             const { r } = plates('inventory');

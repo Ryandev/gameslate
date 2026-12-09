@@ -16,6 +16,7 @@ import { openPins, type MapPopovers } from './hooks/useMapPopovers.js';
 import type { MapElements } from './hooks/useMapRouting.js';
 import type { useMapView } from './hooks/useMapView.js';
 import type { useVisiblePins } from './hooks/useVisiblePins.js';
+import { PlaceCaption } from './panels/PlaceCaption.js';
 
 /* The map panel's blocks, each drawn from the panel's props and what its hooks worked out. */
 
@@ -80,6 +81,7 @@ export function MapChromeLayer({
                     p.onRequestNudge();
                 }}
                 standalone={p.standaloneSinglePanel}
+                optionsInPage={p.optionsInPage}
                 optionsOpen={p.optionsOpen}
                 onToggleOptions={p.onToggleOptions}
                 onOpenSettings={p.onOpenGlobalSettings}
@@ -261,25 +263,28 @@ export function MapBottomBar({
                     />
                 )}
             </div>
-            <CameraTools
-                hasMeshLayer={base.hasMeshLayer}
-                isTiltedOrRotated={v.isTiltedOrRotated}
-                angles={v.angles3d}
-                setAngles={v.setAngles3d}
-                hasRenderedLayer={base.hasTexturedView}
-                showRendered3d={base.showRendered3d}
-                onToggleRendered={() =>
-                    p.onChangeMapOptions({
-                        ...p.mapOptions,
-                        preferRenderedMaps: !base.showRendered3d,
-                    })
-                }
-                follow={hudState.follow}
-                onToggleFollow={camera.toggleFollow}
-                zoomPct={hudState.zoomPct}
-                onZoom={factor => camera.zoomAroundPoint(camera.camRef.current.zoom * factor)}
-                onResetView={camera.resetView}
-            />
+            <div className="map-bar-bottom-right">
+                <CameraTools
+                    hasMeshLayer={base.hasMeshLayer}
+                    isTiltedOrRotated={v.isTiltedOrRotated}
+                    angles={v.angles3d}
+                    setAngles={v.setAngles3d}
+                    hasRenderedLayer={base.hasTexturedView}
+                    showRendered3d={base.showRendered3d}
+                    onToggleRendered={() =>
+                        p.onChangeMapOptions({
+                            ...p.mapOptions,
+                            preferRenderedMaps: !base.showRendered3d,
+                        })
+                    }
+                    follow={hudState.follow}
+                    onToggleFollow={camera.toggleFollow}
+                    zoomPct={hudState.zoomPct}
+                    onZoom={factor => camera.zoomAroundPoint(camera.camRef.current.zoom * factor)}
+                    onResetView={camera.resetView}
+                />
+                <PlaceCaption title={p.place.title} lastPlayed={p.place.lastPlayed} />
+            </div>
         </div>
     );
 }

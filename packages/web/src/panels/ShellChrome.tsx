@@ -54,9 +54,6 @@ interface TopBarProps {
     enabledPanels: readonly PanelId[];
     current: Page;
     onSelect: (page: Page) => void;
-    locationTitle: string;
-    /** the state shown is the last game's, not a running one */
-    lastPlayed: boolean;
     openPanelOptions: PanelId | null;
     setOpenPanelOptions: (panel: PanelId | null) => void;
     onOpenSettings: () => void;
@@ -68,6 +65,15 @@ interface TopBarProps {
     plateTitles: Partial<Record<PanelId, string>> | null;
 }
 
+/** A page's mark under the plates: the game's own icon where its theme has one, else the app's. */
+function PageIcon(props: { page: Page; gameIconSrc: (pid: PanelId) => string | null }) {
+    if (props.page === 'settings') return <IconCog />;
+    const src = props.gameIconSrc(props.page);
+    if (src) return <img className="fm-plate-dot-img" src={src} alt="" />;
+    const Icon = TAB_ICON[props.page];
+    return <Icon />;
+}
+
 /** A pause menu's way round its pages: the panel shown on a title plate, plates to the panels
  * either side (wrapping round), and a dot per panel. */
 function PlateNav(props: {
@@ -75,6 +81,7 @@ function PlateNav(props: {
     current: Page;
     onSelect: (page: Page) => void;
     titles: Partial<Record<PanelId, string>>;
+    iconSrc: (pid: PanelId) => string | null;
 }) {
     const { pages, current, onSelect } = props;
     const titleOf = (pg: Page) =>
@@ -121,7 +128,7 @@ function PlateNav(props: {
                         aria-label={titleOf(pg)}
                         onClick={() => onSelect(pg)}
                     >
-                        {pg === 'settings' && <IconCog />}
+                        <PageIcon page={pg} gameIconSrc={props.iconSrc} />
                     </button>
                 ))}
             </div>
@@ -142,6 +149,7 @@ function PlatesBar(props: TopBarProps & { titles: Partial<Record<PanelId, string
                 current={props.current}
                 onSelect={props.onSelect}
                 titles={props.titles}
+                iconSrc={props.tabIconSrc}
             />
         </>
     );
@@ -185,30 +193,27 @@ export function TopBar(props: TopBarProps) {
                 </>
             )}
 
-            <div className="fm-topbar-right">
-                <span className="fm-stage-caption">
-                    {props.lastPlayed
-                        ? `Last played · ${props.locationTitle}`
-                        : props.locationTitle}
-                </span>
-                {current !== 'reference' && current !== 'settings' ? (
-                    <button
-                        type="button"
-                        className={`tool-btn icon-only ${openPanelOptions === current ? 'active' : ''}`}
-                        aria-label={`${current} panel options`}
-                        title="Panel options"
-                        onClick={() =>
-                            props.setOpenPanelOptions(openPanelOptions === current ? null : current)
-                        }
-                    >
-                        <IconSliders />
-                    </button>
-                ) : (
-                    /* keeps the slot, so the tabs and the cog don't move when switching tabs */
-                    <span className="tool-btn icon-only topbar-slot-empty" aria-hidden="true" />
-                )}
-                {/* with plates, Settings is a page of the loop; tabs keep the cog */}
-                {!props.plateTitles && (
+            {/* with plates the bar is navigation only: options sit in each page, the place on the map */}
+            {!props.plateTitles && (
+                <div className="fm-topbar-right">
+                    {current !== 'reference' && current !== 'settings' ? (
+                        <button
+                            type="button"
+                            className={`tool-btn icon-only ${openPanelOptions === current ? 'active' : ''}`}
+                            aria-label={`${current} panel options`}
+                            title="Panel options"
+                            onClick={() =>
+                                props.setOpenPanelOptions(
+                                    openPanelOptions === current ? null : current,
+                                )
+                            }
+                        >
+                            <IconSliders />
+                        </button>
+                    ) : (
+                        /* keeps the slot, so the tabs and the cog don't move when switching tabs */
+                        <span className="tool-btn icon-only topbar-slot-empty" aria-hidden="true" />
+                    )}
                     <button
                         type="button"
                         className="tool-btn icon-only"
@@ -218,8 +223,8 @@ export function TopBar(props: TopBarProps) {
                     >
                         <IconCog />
                     </button>
-                )}
-            </div>
+                </div>
+            )}
         </header>
     );
 }

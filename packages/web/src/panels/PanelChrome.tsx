@@ -8,6 +8,8 @@ export interface PanelChromeProps {
     openPanelOptions: PanelId | null;
     setOpenPanelOptions: (next: PanelId | null) => void;
     onOpenGlobalSettings: () => void;
+    /** a theme's plates hold the bar: the options button sits in the page instead */
+    optionsInPage: boolean;
 }
 
 interface PanelHeaderProps extends PanelChromeProps {
@@ -17,9 +19,38 @@ interface PanelHeaderProps extends PanelChromeProps {
     optionsFor?: { id: PanelId; label: string };
 }
 
-/** The header a panel shows when it is the only panel on this screen. */
+function OptionsButton(
+    props: Pick<PanelChromeProps, 'openPanelOptions' | 'setOpenPanelOptions'> & {
+        optionsFor: { id: PanelId; label: string };
+    },
+) {
+    const { optionsFor, openPanelOptions, setOpenPanelOptions } = props;
+    return (
+        <button
+            type="button"
+            className={`tool-btn icon-only ${openPanelOptions === optionsFor.id ? 'active' : ''}`}
+            aria-label={`${optionsFor.label} panel options`}
+            title={`${optionsFor.label} panel options`}
+            onClick={() =>
+                setOpenPanelOptions(openPanelOptions === optionsFor.id ? null : optionsFor.id)
+            }
+        >
+            <IconSliders />
+        </button>
+    );
+}
+
+/** The header a panel shows when it is the only panel on this screen; with a theme's plates,
+ * only its options button, in the page. */
 export function PanelHeader(props: PanelHeaderProps) {
-    const { icon, title, optionsFor, openPanelOptions, setOpenPanelOptions } = props;
+    const { icon, title, optionsFor } = props;
+    if (props.optionsInPage && optionsFor) {
+        return (
+            <div className="p-page-tools">
+                <OptionsButton {...props} optionsFor={optionsFor} />
+            </div>
+        );
+    }
     if (!props.isSinglePanel) return null;
     return (
         <header className="p-header">
@@ -28,21 +59,7 @@ export function PanelHeader(props: PanelHeaderProps) {
                 <span>{title}</span>
             </div>
             <div className="panel-tools">
-                {optionsFor && (
-                    <button
-                        type="button"
-                        className={`tool-btn icon-only ${openPanelOptions === optionsFor.id ? 'active' : ''}`}
-                        aria-label={`${optionsFor.label} panel options`}
-                        title={`${optionsFor.label} panel options`}
-                        onClick={() =>
-                            setOpenPanelOptions(
-                                openPanelOptions === optionsFor.id ? null : optionsFor.id,
-                            )
-                        }
-                    >
-                        <IconSliders />
-                    </button>
-                )}
+                {optionsFor && <OptionsButton {...props} optionsFor={optionsFor} />}
                 <button
                     type="button"
                     className="tool-btn icon-only"

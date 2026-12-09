@@ -66,6 +66,13 @@ describe('ReferenceSections: a section drawn as slots', () => {
         expect(slots(r)[1]?.textContent).toBe('Ruby');
     });
 
+    it('names a slot under its icon, since icons can look alike (every song is a note)', () => {
+        const r = renderStones(['emerald']);
+        const names = [...r.container.querySelectorAll('.slot-name')].map(n => n.textContent);
+        /* the emerald has an icon; the ruby shows its name in the slot, and the opal is hidden */
+        expect(names).toEqual(['Emerald']);
+    });
+
     it('opens a tapped slot below the grid with where, uses and its sequence; a second tap closes it', () => {
         const r = renderStones(['emerald']);
         r.click(slots(r)[0]);

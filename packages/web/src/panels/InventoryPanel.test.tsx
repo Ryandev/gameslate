@@ -19,6 +19,7 @@ function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
     const { container } = render(
         <InventoryPanel
             isSinglePanel={false}
+            optionsInPage={false}
             openPanelOptions={null}
             setOpenPanelOptions={noop}
             onOpenGlobalSettings={noop}
@@ -130,6 +131,7 @@ function renderCounterRow(
     const { container } = render(
         <InventoryPanel
             isSinglePanel={false}
+            optionsInPage={false}
             openPanelOptions={null}
             setOpenPanelOptions={noop}
             onOpenGlobalSettings={noop}
