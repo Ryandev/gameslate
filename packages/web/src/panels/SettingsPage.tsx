@@ -1,0 +1,128 @@
+import { useState, type ReactNode } from 'react';
+import { readSaved, STORAGE_KEYS } from '../appConfig.js';
+import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
+import { PluginsSection } from './PluginsSection.js';
+import {
+    AiSection,
+    PANEL_ROWS,
+    PanelToggles,
+    ShareSection,
+    StatusSummary,
+    type ConnStatus,
+    type SettingsPageProps,
+} from './SettingsSections.js';
+
+export { PanelToggles, type SettingsPageProps } from './SettingsSections.js';
+
+type SectionId = 'connection' | 'panels' | 'plugins' | 'share' | 'ai';
+const SECTION_IDS: readonly SectionId[] = ['connection', 'panels', 'plugins', 'share', 'ai'];
+const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id === v);
+
+/* which sections were open, per device; Connection opens by itself while not connected */
+function useOpenSections(connStatus: ConnStatus) {
+    const [open, setOpen] = useState<ReadonlySet<SectionId>>(() => {
+        const saved = readSaved(STORAGE_KEYS.settingsOpen);
+        const ids = Array.isArray(saved) ? saved.filter(isSectionId) : [];
+        if (connStatus !== 'live') ids.push('connection');
+        return new Set(ids);
+    });
+    const toggle = (id: SectionId) => {
+        const next = new Set(open);
+        if (!next.delete(id)) next.add(id);
+        setOpen(next);
+        localStorage.setItem(STORAGE_KEYS.settingsOpen, JSON.stringify([...next]));
+    };
+    return { isOpen: (id: SectionId) => open.has(id), toggle };
+}
+
+function SettingsCard(props: {
+    id: SectionId;
+    title: string;
+    badge?: string;
+    open: boolean;
+    onToggle: () => void;
+    children: ReactNode;
+}) {
+    const ref = useScrolledIntoView<HTMLElement>(props.open);
+    return (
+        <section ref={ref} className={`ref-acc settings-card ${props.open ? 'is-open' : ''}`}>
+            <button
+                type="button"
+                className="ref-acc-head"
+                aria-expanded={props.open}
+                aria-controls={`settings-${props.id}`}
+                onClick={props.onToggle}
+            >
+                <span className="ref-acc-title">{props.title}</span>
+                {props.badge && <span className="ref-acc-badge">{props.badge}</span>}
+                <span className="ref-acc-chev" aria-hidden="true" />
+            </button>
+            {props.open && (
+                <div id={`settings-${props.id}`} className="settings-card-body">
+                    {props.children}
+                </div>
+            )}
+        </section>
+    );
+}
+
+function TokenField(props: SettingsPageProps) {
+    return (
+        <input
+            className="fm-input"
+            type="password"
+            aria-label="Server access token"
+            value={props.pairingToken}
+            onChange={e => props.onChangePairingToken(e.currentTarget.value.trim())}
+            placeholder="Enter server token"
+        />
+    );
+}
+
+const CONN_BADGE: Record<ConnStatus, string> = {
+    live: 'Connected',
+    connecting: 'Connecting',
+    offline: 'Offline',
+    unauthorized: 'Token needed',
+};
+
+/** Settings, the last page of the loop: connection, panels, plugins, sharing and the AI, each a
+ * section that opens in place (docs/game-skins.md). */
+export function SettingsPage(props: SettingsPageProps) {
+    const { isOpen, toggle } = useOpenSections(props.connStatus);
+    const shown = PANEL_ROWS.filter(([id]) => props.panelAvailable(id) && props.panels[id]).length;
+    const plugins = props.plugins.data?.plugins.length;
+    const card = (id: SectionId, title: string, badge: string | undefined, body: ReactNode) => (
+        <SettingsCard
+            id={id}
+            title={title}
+            badge={badge}
+            open={isOpen(id)}
+            onToggle={() => toggle(id)}
+        >
+            {body}
+        </SettingsCard>
+    );
+    return (
+        <div className="settings-page">
+            {card(
+                'connection',
+                'Connection',
+                CONN_BADGE[props.connStatus],
+                <>
+                    <StatusSummary {...props} />
+                    {props.connStatus === 'unauthorized' && <TokenField {...props} />}
+                </>,
+            )}
+            {card('panels', 'Panels', `${shown} shown`, <PanelToggles {...props} />)}
+            {card(
+                'plugins',
+                'Plugins',
+                plugins === undefined ? undefined : String(plugins),
+                <PluginsSection api={props.plugins} gameId={props.gameId} />,
+            )}
+            {card('share', 'Share with another device', undefined, <ShareSection {...props} />)}
+            {card('ai', 'Chat AI', undefined, <AiSection {...props} />)}
+        </div>
+    );
+}

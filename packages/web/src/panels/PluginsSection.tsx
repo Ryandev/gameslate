@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { JobStatus, MapsBuilt, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
+import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { OptionToggle } from './PanelChrome.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
 
 /*
- * The cog's Plugins section: one collapsible block per installed plugin, with its feature switches
+ * Settings' Plugins section: a card per installed plugin, one open at a time, with its feature switches
  * and, for games it can build maps for, the folders found on the PC and the running job. Plugins
  * added by URL show their source, updates and removal; presets can be hidden (PluginInstall.tsx).
  */
@@ -188,7 +189,10 @@ function GameMaps(props: {
             {game.sources.map(({ folder }) => (
                 <div key={folder} className="plugin-source-row">
                     <div className="plugin-source">
-                        <span className="plugin-source-folder">{folder}</span>
+                        {/* a folder is named only when there are several to tell apart */}
+                        {game.sources.length > 1 && (
+                            <span className="plugin-source-folder">{folder}</span>
+                        )}
                         <BuildButton
                             game={game}
                             paired={builds.paired}
@@ -229,24 +233,30 @@ function PluginBlock(props: {
     api: PluginsApi;
     installError: string | null;
     builds: BuildStarts;
+    playing: boolean;
+    open: boolean;
+    onOpen: (open: boolean) => void;
 }) {
     const { plugin, job, api, installError } = props;
     const { live, assets } = plugin.features;
-    /* opens when one of its games starts a job; only the player closes it (the result stays) */
-    const [open, setOpen] = useState(false);
-    const running = job?.state === 'running' && plugin.games.some(g => g.id === job.gameId);
-    useEffect(() => {
-        if (running) setOpen(true);
-    }, [running]);
+    const ref = useScrolledIntoView<HTMLDetailsElement>(props.open);
     const games = assets.on
         ? plugin.games
               .filter(g => g.sources.length > 0 || job?.gameId === g.id)
               .sort((a, b) => a.title.localeCompare(b.title))
         : [];
     return (
-        <details className="plugin-block" open={open} onToggle={e => setOpen(e.currentTarget.open)}>
+        <details
+            ref={ref}
+            className="plugin-block"
+            open={props.open}
+            onToggle={e => {
+                if (e.currentTarget.open !== props.open) props.onOpen(e.currentTarget.open);
+            }}
+        >
             <summary>
                 <span className="plugin-name">{plugin.name}</span>
+                {props.playing && <span className="plugin-playing">Playing</span>}
                 <span className="plugin-version">
                     {plugin.version}
                     {plugin.untested ? ' · not tested with this version' : ''}
@@ -291,26 +301,62 @@ function PluginBlock(props: {
     );
 }
 
-export function PluginsSection(props: { api: PluginsApi }) {
-    const { data, error } = props.api;
-    const builds = useBuildStarts(props.api);
+const plays = (p: PluginView, gameId: string | null | undefined) =>
+    gameId != null && p.games.some(g => g.id === gameId);
+
+/* the game being played first; the rest as the daemon lists them */
+const playingFirst = (plugins: readonly PluginView[], gameId: string | null | undefined) =>
+    [...plugins].sort((a, b) => Number(plays(b, gameId)) - Number(plays(a, gameId)));
+
+/* one plugin open at a time: the one for the game being played, then whichever starts a job */
+function useOpenPlugin(data: PluginsApi['data'], gameId: string | null | undefined) {
+    const [openId, setOpenId] = useState<string | null>(null);
+    const playingId = data?.plugins.find(p => plays(p, gameId))?.id ?? null;
+    useEffect(() => {
+        if (playingId) setOpenId(playingId);
+    }, [playingId]);
+    const job = data?.job;
+    const runningId =
+        job?.state === 'running'
+            ? (data?.plugins.find(p => p.games.some(g => g.id === job.gameId))?.id ?? null)
+            : null;
+    useEffect(() => {
+        if (runningId) setOpenId(runningId);
+    }, [runningId]);
+    return { openId, setOpenId };
+}
+
+/** What the section says before its list: loading, a problem, nothing installed, not paired. */
+function SectionNotes({ data, error }: Pick<PluginsApi, 'data' | 'error'>) {
     return (
-        <div className="settings-section">
-            <div className="sec-kicker">
-                <span>Plugins</span>
-            </div>
+        <>
             {error && <p className="plugin-job-note is-error">{error}</p>}
             {!data && !error && <p className="plugin-job-note">Loading…</p>}
             {data?.plugins.length === 0 && <p className="plugin-job-note">No plugins installed.</p>}
             {data?.installError && <p className="plugin-job-note is-error">{data.installError}</p>}
             {data && !data.paired && <NotPaired />}
-            {data?.plugins.map(p => (
+        </>
+    );
+}
+
+export function PluginsSection(props: { api: PluginsApi; gameId?: string | null }) {
+    const { data, error } = props.api;
+    const builds = useBuildStarts(props.api);
+    const { openId, setOpenId } = useOpenPlugin(data, props.gameId);
+    const plugins = playingFirst(data?.plugins ?? [], props.gameId);
+    return (
+        <div className="settings-section">
+            <SectionNotes data={data} error={error} />
+            {plugins.map(p => (
                 <PluginBlock
                     key={p.id}
+                    playing={plays(p, props.gameId)}
+                    open={openId === p.id}
+                    onOpen={o => setOpenId(o ? p.id : null)}
                     plugin={p}
-                    job={data.job}
+                    job={data?.job ?? null}
                     api={props.api}
-                    installError={data.installError}
+                    installError={data?.installError ?? null}
                     builds={builds}
                 />
             ))}

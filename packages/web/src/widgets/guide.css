@@ -91,10 +91,6 @@
     background: var(--accent-soft);
     color: var(--accent-text);
 }
-.guide-pill.is-current {
-    background: var(--active-bg);
-    color: var(--active-ink);
-}
 
 .guide-needs {
     margin: 0;
@@ -204,7 +200,8 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: var(--accent-text);
+    /* the theme's colour: green says on or done */
+    color: var(--trim);
 }
 .guide-next-title {
     margin: 0;
@@ -244,4 +241,17 @@
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
+}
+
+/* "not tracked" is said, but it is the least important thing on a row (docs/game-skins.md) */
+.guide-pill.is-untracked {
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 400;
+    font-style: italic;
+    text-transform: none;
+    letter-spacing: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 0;
 }

@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { requireLocalEnv, sshTargetHost } from './local-env.mjs';
+import { openSettings } from './ui-check-nav.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -347,7 +348,7 @@ else {
 }
 
 // 5. Open Global Settings Cog -> verify Fast AI toggle, Quota box & Telemetry line
-await page.locator('button[aria-label="Global settings"]').first().click();
+await openSettings(page, 'Chat AI');
 await page.waitForTimeout(700);
 const quotaText = (
     await page

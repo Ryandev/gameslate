@@ -1,5 +1,5 @@
 import { stubGuide } from '../testing/guide.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
 import { InventoryLayouts } from './InventoryLayouts.js';
@@ -178,6 +178,17 @@ describe('InventoryLayouts', () => {
             expect(ring?.getAttribute('aria-label')).toBe('Uncollected');
             expect(r.container.querySelector('.mm-mask-detail .bomber-badge')).toBeNull();
             expect(r.button('Ask Guide')).toBeDefined();
+        });
+
+        it("brings a tapped item's details into view", () => {
+            const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+            try {
+                const r = renderLayouts(pouch, {}, ['sword']);
+                r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
+                expect(scroll.mock.calls).toEqual([[{ block: 'nearest', behavior: 'smooth' }]]);
+            } finally {
+                scroll.mockRestore();
+            }
         });
 
         it('heads a detail with where to get it and lists its uses, without the summary', () => {

@@ -39,11 +39,15 @@
     --font-kicker: var(--font-mono);
     --font-title: var(--font-body);
     /* a trimmed frame's line (a game's theme sets it; else the accent) */
-    --trim: var(--accent);
+    /* the default theme's gold: a theme colour, never the red that means missing or destructive */
+    --trim: #c8a24a;
     /* a 'page' frame's panel and rim (a game's theme sets them) */
-    --page-top: var(--surface-subtle);
-    --page-bottom: var(--surface);
-    --page-rim: var(--border-strong);
+    /* the default theme's pages, gold, for a game whose pack sets no theme */
+    --page-top: #d8c99a;
+    --page-bottom: #a08a58;
+    --page-rim: #7a6a45;
+    /* lettering written straight on a page (a section's title) */
+    --page-ink: #1a1712;
     /* a page's cursor brackets, and names picked out in a text box */
     --cursor: var(--trim);
     --highlight: var(--accent-text);
@@ -3628,7 +3632,9 @@ select {
  * inside, and every piece of text on them sits on a dark plate (docs/game-skins.md: the art
  * frames, it never sits behind text). The map keeps its layout. */
 [data-frame='page'] :is(.ref-acc, .mm-mask-grid) {
-    background: linear-gradient(180deg, var(--page-top), var(--page-bottom));
+    /* a fixed run, so a short closed card and a tall open one share their tones */
+    background: var(--page-bottom)
+        linear-gradient(180deg, var(--page-top) 0, var(--page-bottom) 240px) no-repeat;
     border: none;
     border-radius: 22px;
     padding: 10px;
@@ -3637,10 +3643,29 @@ select {
         inset 0 0 0 5px color-mix(in srgb, var(--trim) 55%, var(--page-top)),
         var(--pop-shadow);
 }
+/* a section's title is written on its page, not on a plate: plates are its items */
 [data-frame='page'] .ref-acc-head {
-    background: var(--surface);
-    border-radius: 14px;
-    box-shadow: inset 0 0 0 1px var(--border-strong);
+    background: transparent;
+    color: var(--page-ink);
+    padding: 6px 8px;
+}
+[data-frame='page'] .ref-acc-title {
+    color: var(--page-ink);
+}
+[data-frame='page'] .ref-acc-badge {
+    font-family: var(--font-body);
+    font-size: 12px;
+    color: var(--page-ink);
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+[data-frame='page'] .ref-acc-chev {
+    border-color: var(--page-ink);
+}
+[data-frame='page'] .guide-chapter.is-done .ref-acc-title {
+    color: var(--page-ink);
+    text-decoration-color: var(--page-ink);
 }
 [data-frame='page'] .ref-acc-body {
     border-top: none;
@@ -3698,7 +3723,7 @@ select {
     align-self: flex-end;
     border: none;
     background: transparent;
-    color: var(--secondary);
+    color: var(--trim);
 }
 [data-frame='page'] .guide-hint::before {
     content: '▼ ';
@@ -3748,6 +3773,9 @@ select {
     text-overflow: ellipsis;
 }
 .fm-side-plate {
+    /* above the dots' touch areas, which reach up into the plates' row */
+    position: relative;
+    z-index: 1;
     flex: 0 1 72px;
     min-width: 0;
     min-height: 44px;
@@ -3781,8 +3809,10 @@ select {
 }
 .fm-plate-dot {
     position: relative;
-    width: 22px;
-    height: 14px;
+    /* a finger-sized target (44 px) round a 6 px dot, without making the bar taller */
+    width: 44px;
+    height: 44px;
+    margin: -15px 0;
     padding: 0;
     border: none;
     background: transparent;
@@ -3796,11 +3826,122 @@ select {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--border-strong);
+    background: var(--muted);
     transform: translate(-50%, -50%);
 }
 .fm-plate-dot.on::after {
     background: var(--trim);
+}
+/* Settings' dot is its cog */
+.fm-plate-dot.is-settings::after {
+    content: none;
+}
+.fm-plate-dot.is-settings svg {
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+}
+.fm-plate-dot.is-settings.on svg {
+    color: var(--trim);
+}
+.fm-side-plate-icon {
+    display: grid;
+    place-items: center;
+    color: var(--trim);
+}
+.fm-side-plate-icon svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* Settings, the last page: sections as cards (docs/game-skins.md, two levels) */
+.settings-page {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1;
+}
+.settings-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 8px;
+}
+.panel-toggle-row.is-fixed {
+    cursor: default;
+}
+.panel-toggle-always {
+    font-size: 12px;
+    color: var(--muted);
+}
+/* each plugin is its own card, room between them; the one for the game being played is marked
+ * in the theme's trim (a status, not a success: green stays for on and done) */
+.settings-page .plugin-block {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    margin-bottom: 4px;
+}
+.settings-page .plugin-block > summary {
+    padding: 14px;
+    align-items: center;
+}
+.settings-page .plugin-body {
+    padding: 4px 14px 16px;
+    gap: 12px;
+}
+/* a plugin card opens in place: a thin chevron, unlike its section's */
+.settings-page .plugin-block > summary {
+    list-style: none;
+}
+.settings-page .plugin-block > summary::-webkit-details-marker {
+    display: none;
+}
+.settings-page .plugin-block > summary::after {
+    content: '';
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: translateY(-2px) rotate(45deg);
+}
+.settings-page .plugin-block[open] > summary::after {
+    transform: translateY(2px) rotate(225deg);
+}
+.settings-page .plugin-version {
+    margin-left: auto;
+}
+.settings-page .plugin-block > summary {
+    flex-wrap: wrap;
+}
+/* loose lines of a section (the AI's status, a plugin note, adding a plugin) sit on dark plates
+ * like its items: text never sits on the gold */
+.settings-page :is(.settings-plate, .plugin-add),
+.settings-page .settings-section > :is(.plugin-job-note, .plugin-job-line) {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    padding: 12px 14px;
+}
+.settings-page .screens-count-mono {
+    font-family: var(--font-body);
+}
+/* links take the theme's colour: green says on or done */
+[data-frame='page'] .text-link-btn {
+    color: var(--trim);
+}
+.plugin-playing {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--trim);
+    color: var(--ink-on-accent);
 }
 
 /* Chat in a 'page' theme: the guide answers in the game's text box, the player's questions sit on

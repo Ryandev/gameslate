@@ -60,6 +60,43 @@ only from the extractor.
 - The mockup is `.harness/mockups/game-skin.html` (git-ignored), placeholders for every piece of
   game art.
 
+## Decided: Settings and the page rules (the maintainer, 2026-12-09)
+
+- **Settings is the last page of the loop** (… Chat ▶ Settings ▶ Map …), not a pop-up. The bar's
+  cog goes; its dot is a cog; it can't be hidden, so hidden pages can always be turned back on.
+- **One look for every game.** A game without a theme gets the default one (gold pages, plates),
+  so there is one Settings page and one navigation to build and learn.
+- **No swipe between pages.** It can't work on the Map page, where a drag pans the map; the
+  plates move between pages.
+- **Two levels, no sub-pages.** A section is a gold card with its title on the gold; its items
+  are dark cards on it and open in place, one at a time. Why: a plugin page with its own back
+  button was the only sub-page in the app, and plugin rows drawn like their section's header
+  read as siblings of it.
+- **Pop-ups only for a long list** (a checklist) **or a short task** (pairing, confirming a removal).
+- Walkthrough: the open chapter is the current one, first, so it carries no "you are here"; the
+  next-step box is headed "Next", as its chapter is just below.
+- Mockups: `.harness/mockups/settings.html` and `fixes.html` (current against proposed).
+
+## UI checklist
+
+A mockup or UI change passes these before it is shown (the `review-ui` lens runs them):
+
+1. **Two levels at most.** Section, then item. No accordion in an item, no sub-pages.
+2. **A level looks like itself.** Section titles sit on the gold; items are dark cards. Nothing at
+   one level is drawn like another.
+3. **Text on solid plates, 4.5:1 or better**, including struck-through and muted text.
+4. **Touch areas at least 44 px**, a dot or chevron included.
+5. **One meaning per colour.** Green: on, done. Red: missing health, destructive. Gold: the
+   theme. A status (Playing) takes the theme's trim, not green.
+6. **Type:** the heading font for titles, the body font for text and counts; mono only for
+   versions and paths.
+7. **Say a thing once.** No label repeating what sits right below it; no badge for what position
+   already shows.
+8. **The quietest thing is the least important.** "Not tracked" is said, quietly.
+9. **Same tone everywhere:** a card's gradient doesn't stretch with its height.
+10. **Show only what helps:** a folder path only when there is more than one to tell apart.
+11. **What opens comes into view** (a tapped item's details, an opened card).
+
 ## Across games
 
 Every plugin that can extract its menu art gets a skin step in the build skill: name the menu's

@@ -183,6 +183,56 @@ describe('PluginsSection', () => {
     });
 });
 
+describe('PluginsSection: which plugin is open', () => {
+    const other: PluginView = {
+        ...plugin,
+        id: 'n64',
+        name: 'N64',
+        games: [{ ...plugin.games[0], id: 'mk64', title: 'Mario Kart 64' }],
+    };
+    const both = () =>
+        api({
+            data: {
+                plugins: [other, plugin],
+                job: null,
+                hidden: [],
+                refused: [],
+                installError: null,
+                paired: true,
+            },
+        });
+    const blocks = (r: ReturnType<typeof render>) => [
+        ...r.container.querySelectorAll<HTMLDetailsElement>('details.plugin-block'),
+    ];
+
+    it("puts the playing game's plugin first, open and marked Playing", () => {
+        const r = render(<PluginsSection api={both()} gameId="doom" />);
+        const [first, second] = blocks(r);
+        expect(first?.querySelector('.plugin-name')?.textContent).toBe('idTech 1');
+        expect(first?.open).toBe(true);
+        expect(first?.querySelector('.plugin-playing')?.textContent).toBe('Playing');
+        expect(second?.open).toBe(false);
+        expect(second?.querySelector('.plugin-playing')).toBeNull();
+    });
+
+    it('opens one plugin at a time', () => {
+        const r = render(<PluginsSection api={both()} gameId="doom" />);
+        const [first, second] = blocks(r);
+        act(() => {
+            if (!second) throw new Error('no second plugin');
+            second.open = true;
+            second.dispatchEvent(new Event('toggle'));
+        });
+        expect(second?.open).toBe(true);
+        expect(first?.open).toBe(false);
+    });
+
+    it('opens none when no game is played', () => {
+        const r = render(<PluginsSection api={both()} gameId={null} />);
+        expect(blocks(r).map(b => b.open)).toEqual([false, false]);
+    });
+});
+
 const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): PluginsResponse => ({
     plugins,
     job: null,
@@ -340,7 +390,9 @@ describe('PluginsSection: building maps', () => {
         const folders = [
             ...r.container.querySelectorAll('.plugin-source-row .plugin-source-folder'),
         ];
-        expect(folders.map(f => f.textContent)).toEqual(['~/a', '~/a', '~/b']);
+        /* a folder is named only where a game has several to tell apart */
+        expect(folders.map(f => f.textContent)).toEqual(['~/a', '~/b']);
+        expect(rows(r)).toHaveLength(3);
         /* the label is the hint alone, never repeated on the folder rows */
         expect(rows(r).some(row => row.textContent?.includes('ROM'))).toBe(false);
     });

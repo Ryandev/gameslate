@@ -64,7 +64,7 @@ const midway = state({ inventory: ['sword'], flags: { gohma: false } });
 describe('Walkthrough', () => {
     it('names the first step not done, and keeps its directions behind the Hint tap', () => {
         const r = renderWalkthrough(midway, guide());
-        expect(r.text()).toContain('Next · Inside the Deku Tree');
+        expect(r.container.querySelector('.guide-next-kicker')?.textContent).toBe('Next');
         expect(r.container.querySelector('.guide-next-title')?.textContent).toBe(
             'Find the Slingshot',
         );
@@ -115,9 +115,13 @@ describe('Walkthrough', () => {
         expect(r.text()).toContain('doesn’t record this step');
     });
 
-    it('opens the chapter the player is in, marked, and counts its tracked steps', () => {
+    it('opens the chapter the player is in, first, and counts its tracked steps', () => {
         const r = renderWalkthrough(midway, guide());
-        expect(r.text()).toContain('You are here');
+        /* its place says it: first and open, so no "you are here" badge */
+        expect(r.text()).not.toContain('You are here');
+        const first = r.container.querySelector('.guide-chapter');
+        expect(first?.querySelector('.ref-acc-title')?.textContent).toBe('Inside the Deku Tree');
+        expect(first?.classList.contains('is-open')).toBe(true);
         expect(r.text()).toContain('0/2');
         expect(r.text()).toContain('Beat Gohma');
     });
@@ -180,7 +184,7 @@ describe('Walkthrough', () => {
                 shuffling="plain"
             />,
         );
-        expect(r.text()).toContain('Next · Inside the Deku Tree');
+        expect(r.container.querySelector('.guide-next-kicker')?.textContent).toBe('Next');
         expect(r.button('Hint')).toBeDefined();
         expect(r.text()).not.toContain('Go down.');
     });

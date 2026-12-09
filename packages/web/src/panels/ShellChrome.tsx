@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import type { ServedPackData } from '@gameslate/sdk';
-import type { PanelId, PanelVisibility } from '../appConfig.js';
+import type { PanelId } from '../appConfig.js';
 import {
     IconBook,
     IconChat,
@@ -47,68 +47,13 @@ function CornerCog({ onOpenSettings }: { onOpenSettings: () => void }) {
     );
 }
 
-interface AllPanelsHiddenProps {
-    panels: PanelVisibility;
-    panelAvailable: (p: PanelId) => boolean;
-    onChangePanels: (next: PanelVisibility) => void;
-    onOpenSettings: () => void;
-}
-
-/** Every panel is switched off on this screen: offer them back (the cog stays reachable). */
-export function AllPanelsHidden({
-    panels,
-    panelAvailable,
-    onChangePanels,
-    onOpenSettings,
-}: AllPanelsHiddenProps) {
-    const show = (p: PanelId) => onChangePanels({ ...panels, [p]: true });
-    return (
-        <div className="empty-panels-screen">
-            <CornerCog onOpenSettings={onOpenSettings} />
-            <div className="empty-panels-card">
-                <h2>All panels hidden on this screen</h2>
-                <p>
-                    Choose a panel to show on this device, or open Settings in the top-right corner.
-                </p>
-                <div className="empty-restore-row">
-                    {panelAvailable('map') && (
-                        <button type="button" className="tool-btn" onClick={() => show('map')}>
-                            <IconMap />
-                            <span>Show Map</span>
-                        </button>
-                    )}
-                    <button type="button" className="tool-btn" onClick={() => show('inventory')}>
-                        <IconPack />
-                        <span>Show Inventory</span>
-                    </button>
-                    <button type="button" className="tool-btn" onClick={() => show('missions')}>
-                        <IconMissions />
-                        <span>Show Missions</span>
-                    </button>
-                    {panelAvailable('reference') && (
-                        <button
-                            type="button"
-                            className="tool-btn"
-                            onClick={() => show('reference')}
-                        >
-                            <IconBook />
-                            <span>Show Reference</span>
-                        </button>
-                    )}
-                    <button type="button" className="tool-btn" onClick={() => show('chat')}>
-                        <IconChat />
-                        <span>Show Chat</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-}
+/** A page of the loop: a panel, or Settings, which is always last. */
+export type Page = PanelId | 'settings';
 
 interface TopBarProps {
     enabledPanels: readonly PanelId[];
-    currentPanel: PanelId;
-    onSelect: (panel: PanelId) => void;
+    current: Page;
+    onSelect: (page: Page) => void;
     locationTitle: string;
     /** the state shown is the last game's, not a running one */
     lastPlayed: boolean;
@@ -126,26 +71,35 @@ interface TopBarProps {
 /** A pause menu's way round its pages: the panel shown on a title plate, plates to the panels
  * either side (wrapping round), and a dot per panel. */
 function PlateNav(props: {
-    panels: readonly PanelId[];
-    current: PanelId;
-    onSelect: (panel: PanelId) => void;
+    pages: readonly Page[];
+    current: Page;
+    onSelect: (page: Page) => void;
     titles: Partial<Record<PanelId, string>>;
 }) {
-    const { panels, current, onSelect } = props;
-    const titleOf = (pid: PanelId) => props.titles[pid] ?? TAB_LABEL[pid];
-    const at = panels.indexOf(current);
-    const prev = panels[(at - 1 + panels.length) % panels.length];
-    const next = panels[(at + 1) % panels.length];
-    const side = (pid: PanelId | undefined, arrow: string, which: string) =>
-        pid && (
+    const { pages, current, onSelect } = props;
+    const titleOf = (pg: Page) =>
+        pg === 'settings' ? 'Settings' : (props.titles[pg] ?? TAB_LABEL[pg]);
+    const at = pages.indexOf(current);
+    const prev = pages[(at - 1 + pages.length) % pages.length];
+    const next = pages[(at + 1) % pages.length];
+    const side = (pg: Page | undefined, arrow: string, which: string) =>
+        pg &&
+        pages.length > 1 && (
             <button
                 type="button"
                 className="fm-side-plate"
-                aria-label={`${which}: ${titleOf(pid)}`}
-                onClick={() => onSelect(pid)}
+                aria-label={`${which}: ${titleOf(pg)}`}
+                onClick={() => onSelect(pg)}
             >
                 <span aria-hidden="true">{arrow}</span>
-                <span className="fm-side-plate-name">{titleOf(pid)}</span>
+                {/* Settings is its cog, as on its dot: the word doesn't fit a side plate */}
+                {pg === 'settings' ? (
+                    <span className="fm-side-plate-icon" aria-hidden="true">
+                        <IconCog />
+                    </span>
+                ) : (
+                    <span className="fm-side-plate-name">{titleOf(pg)}</span>
+                )}
             </button>
         );
     return (
@@ -158,15 +112,17 @@ function PlateNav(props: {
                 {side(next, '▶', 'Next')}
             </div>
             <div className="fm-plate-dots">
-                {panels.map(pid => (
+                {pages.map(pg => (
                     <button
-                        key={pid}
+                        key={pg}
                         type="button"
-                        className={`fm-plate-dot ${pid === current ? 'on' : ''}`}
-                        data-panel-tab={pid}
-                        aria-label={titleOf(pid)}
-                        onClick={() => onSelect(pid)}
-                    />
+                        className={`fm-plate-dot ${pg === current ? 'on' : ''} ${pg === 'settings' ? 'is-settings' : ''}`}
+                        data-panel-tab={pg}
+                        aria-label={titleOf(pg)}
+                        onClick={() => onSelect(pg)}
+                    >
+                        {pg === 'settings' && <IconCog />}
+                    </button>
                 ))}
             </div>
         </nav>
@@ -176,13 +132,13 @@ function PlateNav(props: {
 /** With two or more panels on a screen: tabs, the game's logo, the panel's options toggle and the
  * settings cog. */
 export function TopBar(props: TopBarProps) {
-    const { currentPanel, openPanelOptions } = props;
+    const { current, openPanelOptions } = props;
     return (
         <header className={`fm-topbar ${props.plateTitles ? 'has-plates' : ''}`}>
             {props.plateTitles ? (
                 <PlateNav
-                    panels={props.enabledPanels}
-                    current={currentPanel}
+                    pages={[...props.enabledPanels, 'settings']}
+                    current={current}
                     onSelect={props.onSelect}
                     titles={props.plateTitles}
                 />
@@ -196,7 +152,7 @@ export function TopBar(props: TopBarProps) {
                                 <button
                                     key={pid}
                                     type="button"
-                                    className={`fm-tab ${currentPanel === pid ? 'active' : ''}`}
+                                    className={`fm-tab ${current === pid ? 'active' : ''}`}
                                     data-panel-tab={pid}
                                     onClick={() => props.onSelect(pid)}
                                 >
@@ -222,16 +178,14 @@ export function TopBar(props: TopBarProps) {
                         ? `Last played · ${props.locationTitle}`
                         : props.locationTitle}
                 </span>
-                {currentPanel !== 'reference' ? (
+                {current !== 'reference' && current !== 'settings' ? (
                     <button
                         type="button"
-                        className={`tool-btn icon-only ${openPanelOptions === currentPanel ? 'active' : ''}`}
-                        aria-label={`${currentPanel} panel options`}
+                        className={`tool-btn icon-only ${openPanelOptions === current ? 'active' : ''}`}
+                        aria-label={`${current} panel options`}
                         title="Panel options"
                         onClick={() =>
-                            props.setOpenPanelOptions(
-                                openPanelOptions === currentPanel ? null : currentPanel,
-                            )
+                            props.setOpenPanelOptions(openPanelOptions === current ? null : current)
                         }
                     >
                         <IconSliders />
@@ -240,15 +194,18 @@ export function TopBar(props: TopBarProps) {
                     /* keeps the slot, so the tabs and the cog don't move when switching tabs */
                     <span className="tool-btn icon-only topbar-slot-empty" aria-hidden="true" />
                 )}
-                <button
-                    type="button"
-                    className="tool-btn icon-only"
-                    aria-label="Global settings"
-                    title="Panels, screens & pairing"
-                    onClick={props.onOpenSettings}
-                >
-                    <IconCog />
-                </button>
+                {/* with plates, Settings is a page of the loop; tabs keep the cog */}
+                {!props.plateTitles && (
+                    <button
+                        type="button"
+                        className="tool-btn icon-only"
+                        aria-label="Global settings"
+                        title="Panels, screens & pairing"
+                        onClick={props.onOpenSettings}
+                    >
+                        <IconCog />
+                    </button>
+                )}
             </div>
         </header>
     );

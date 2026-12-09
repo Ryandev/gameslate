@@ -1,3 +1,4 @@
+/* The sections of Settings (SettingsPage.tsx lays them out as cards). */
 import type { ServerLlmStatus } from '@gameslate/sdk';
 import { useMemo, useState } from 'react';
 import type { ChatOptions, PanelId, PanelVisibility, SharePreset } from '../appConfig.js';
@@ -6,7 +7,7 @@ import {
     IconBook,
     IconChat,
     IconCheck,
-    IconClose,
+    IconCog,
     IconCopy,
     IconMap,
     IconMissions,
@@ -18,12 +19,10 @@ import { formatQuotaWait } from '../llm-stream.js';
 import { encodeQrMatrix } from '../qr.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
-import { PluginsSection } from './PluginsSection.js';
 
 export type ConnStatus = 'connecting' | 'live' | 'offline' | 'unauthorized';
 
-interface GlobalSettingsModalProps {
-    onClose: () => void;
+export interface SettingsPageProps {
     connStatus: ConnStatus;
     isGameRunning: boolean;
     gameId: string | null;
@@ -46,14 +45,17 @@ interface GlobalSettingsModalProps {
     showAdvancedAi: boolean;
     onToggleAdvancedAi: () => void;
     plugins: PluginsApi;
+    /** the plates' titles for the panels, so a panel has one name everywhere */
+    panelTitles?: Partial<Record<PanelId, string>>;
 }
 
-const PANEL_ROWS = [
-    ['map', 'Map', 'Interactive floorplan, Nudge & live Wayfind', IconMap],
-    ['inventory', 'Inventory', 'Keys, masks, upgrades & equipped gear', IconPack],
-    ['missions', 'Missions', 'Main quests, stage goals & side quests', IconMissions],
-    ['reference', 'Quick Reference', 'Ocarina songs, cycle & form notes', IconBook],
-    ['chat', 'Chat', 'Spoiler-gated AI companion & route plotting', IconChat],
+export const PANEL_ROWS = [
+    /* the descriptions hold for any game: a panel's title can be the game's word for it */
+    ['map', 'Map', 'Floorplans, pins and routes', IconMap],
+    ['inventory', 'Inventory', 'What you carry and wear', IconPack],
+    ['missions', 'Missions', 'Quests, goals and the walkthrough', IconMissions],
+    ['reference', 'Quick Reference', 'Notes and lists for this game', IconBook],
+    ['chat', 'Chat', 'Ask the AI companion', IconChat],
 ] as const;
 
 const PROVIDER_DEFAULT_MODELS: Record<LlmProviderId, string> = {
@@ -66,7 +68,7 @@ function isProvider(v: string): v is LlmProviderId {
     return v in PROVIDER_DEFAULT_MODELS;
 }
 
-function statusLabel(p: GlobalSettingsModalProps): string {
+function statusLabel(p: SettingsPageProps): string {
     if (p.connStatus === 'unauthorized') return 'Access token required';
     if (p.connStatus !== 'live') return 'Offline · Reconnecting';
     if (p.isGameRunning) return `Live · ${p.gameTitle ?? p.gameId}`;
@@ -74,7 +76,7 @@ function statusLabel(p: GlobalSettingsModalProps): string {
     return 'Connected · Waiting for game';
 }
 
-function StatusSummary(props: GlobalSettingsModalProps) {
+export function StatusSummary(props: SettingsPageProps) {
     const { connStatus, isGameRunning, connectedClients } = props;
     return (
         <div className="status-summary-box">
@@ -92,15 +94,11 @@ function StatusSummary(props: GlobalSettingsModalProps) {
 }
 
 export function PanelToggles(
-    props: Pick<GlobalSettingsModalProps, 'panels' | 'panelAvailable' | 'onChangePanels'>,
+    props: Pick<SettingsPageProps, 'panels' | 'panelAvailable' | 'onChangePanels' | 'panelTitles'>,
 ) {
     const { panels } = props;
     return (
         <div className="settings-section">
-            <div className="sec-kicker">
-                <span>Panels on This Screen</span>
-                <span>Separate views</span>
-            </div>
             <div className="panel-toggles-list">
                 {PANEL_ROWS.filter(([id]) => props.panelAvailable(id)).map(
                     ([id, title, desc, Icon]) => {
@@ -109,13 +107,14 @@ export function PanelToggles(
                             <button
                                 key={id}
                                 type="button"
+                                data-panel-toggle={id}
                                 className={`panel-toggle-row ${isOn ? 'on' : ''}`}
                                 onClick={() => props.onChangePanels({ ...panels, [id]: !isOn })}
                             >
                                 <div className="panel-toggle-meta">
                                     <span className="panel-toggle-title">
                                         <Icon />
-                                        <span>{title}</span>
+                                        <span>{props.panelTitles?.[id] ?? title}</span>
                                     </span>
                                     <span className="panel-toggle-desc">{desc}</span>
                                 </div>
@@ -126,6 +125,16 @@ export function PanelToggles(
                         );
                     },
                 )}
+                {/* always in the loop, so a hidden page can always be turned back on */}
+                <div className="panel-toggle-row is-fixed">
+                    <div className="panel-toggle-meta">
+                        <span className="panel-toggle-title">
+                            <IconCog />
+                            <span>Settings</span>
+                        </span>
+                    </div>
+                    <span className="panel-toggle-always">Always shown</span>
+                </div>
             </div>
         </div>
     );
@@ -162,7 +171,7 @@ function QrCode(props: { url: string; modules: boolean[][] }) {
     );
 }
 
-function ShareSection(props: GlobalSettingsModalProps) {
+export function ShareSection(props: SettingsPageProps) {
     const sharePreset = offeredSharePreset(props.sharePreset, props.panelAvailable);
     const [copiedLink, setCopiedLink] = useState(false);
     const shareUrl = useMemo(() => {
@@ -180,10 +189,6 @@ function ShareSection(props: GlobalSettingsModalProps) {
     const presets = sharePresetsFor(props.panelAvailable);
     return (
         <div className="settings-section">
-            <div className="sec-kicker">
-                <span>Open on Another Screen</span>
-                <span>Phone / Tablet</span>
-            </div>
             <div className="qr-card">
                 <div className="qr-card-controls">
                     <div className="preset-pills">
@@ -236,7 +241,7 @@ function ShareSection(props: GlobalSettingsModalProps) {
     );
 }
 
-function aiLabel(p: GlobalSettingsModalProps): string {
+function aiLabel(p: SettingsPageProps): string {
     const { llmSettings, chatOptions, serverLlm } = p;
     if (llmSettings.apiKey.trim()) {
         const fast = chatOptions.fastMode && llmSettings.provider === 'anthropic';
@@ -276,7 +281,7 @@ function QuotaBox(props: { quota: NonNullable<ServerLlmStatus['quota']> }) {
     );
 }
 
-function AdvancedAiFields(props: GlobalSettingsModalProps) {
+function AdvancedAiFields(props: SettingsPageProps) {
     const { llmSettings, onChangeLlmSettings } = props;
     return (
         <div className="advanced-ai-fields">
@@ -323,11 +328,11 @@ function AdvancedAiFields(props: GlobalSettingsModalProps) {
     );
 }
 
-function AiSection(props: GlobalSettingsModalProps) {
+export function AiSection(props: SettingsPageProps) {
     const { serverLlm, llmSettings, chatOptions } = props;
     const quota = serverLlm.quota;
     return (
-        <div className="settings-section">
+        <div className="settings-section settings-plate">
             <div className="ai-status-line">
                 <span>
                     AI: <strong>{aiLabel(props)}</strong>
@@ -355,49 +360,6 @@ function AiSection(props: GlobalSettingsModalProps) {
                 </div>
             )}
             {props.showAdvancedAi && <AdvancedAiFields {...props} />}
-        </div>
-    );
-}
-
-/** The cog: connection, panels on this screen, open on another screen, token, AI and plugins. */
-export function GlobalSettingsModal(props: GlobalSettingsModalProps) {
-    return (
-        <div className="settings-backdrop" onClick={props.onClose}>
-            <section className="settings-modal" onClick={e => e.stopPropagation()}>
-                <div className="modal-header">
-                    <h2>Settings</h2>
-                    <button
-                        type="button"
-                        className="tool-btn icon-only"
-                        aria-label="Close settings"
-                        onClick={props.onClose}
-                    >
-                        <IconClose />
-                    </button>
-                </div>
-
-                <StatusSummary {...props} />
-                <PanelToggles {...props} />
-                <ShareSection {...props} />
-
-                {props.connStatus === 'unauthorized' && (
-                    <div className="settings-section">
-                        <div className="sec-kicker">
-                            <span>Server Access Token</span>
-                        </div>
-                        <input
-                            className="fm-input"
-                            type="password"
-                            value={props.pairingToken}
-                            onChange={e => props.onChangePairingToken(e.currentTarget.value.trim())}
-                            placeholder="Enter server token"
-                        />
-                    </div>
-                )}
-
-                <AiSection {...props} />
-                <PluginsSection api={props.plugins} />
-            </section>
         </div>
     );
 }

@@ -17,6 +17,7 @@ export default defineConfig({
         /* node by default; component tests (.tsx) need a DOM */
         environment: 'node',
         environmentMatchGlobs: [['**/*.test.tsx', 'jsdom']],
+        setupFiles: ['packages/web/src/testing/jsdom-setup.ts'],
         coverage: {
             provider: 'v8',
             include: ['packages/*/src/**'],

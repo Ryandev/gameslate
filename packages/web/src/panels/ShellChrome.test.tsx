@@ -1,41 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PanelId } from '../appConfig.js';
 import { render } from '../testing/render.js';
-import {
-    AllPanelsHidden,
-    MapPlaceholder,
-    mapBuildFor,
-    TopBar,
-    type MapBuild,
-} from './ShellChrome.js';
-
-const NONE_ON = { map: false, inventory: false, missions: false, reference: false, chat: false };
-
-describe('AllPanelsHidden', () => {
-    const shown = (available: (p: PanelId) => boolean) =>
-        render(
-            <AllPanelsHidden
-                panels={NONE_ON}
-                panelAvailable={available}
-                onChangePanels={() => undefined}
-                onOpenSettings={() => undefined}
-            />,
-        );
-
-    it('offers back only the panels the game has', () => {
-        const page = shown(p => p !== 'map' && p !== 'reference');
-        expect(page.button('Show Map')).toBeUndefined();
-        expect(page.button('Show Reference')).toBeUndefined();
-        expect(page.button('Show Inventory')).toBeDefined();
-        expect(page.button('Show Chat')).toBeDefined();
-    });
-
-    it('offers the map and Reference when the game has them', () => {
-        const page = shown(() => true);
-        expect(page.button('Show Map')).toBeDefined();
-        expect(page.button('Show Reference')).toBeDefined();
-    });
-});
+import { MapPlaceholder, mapBuildFor, TopBar, type MapBuild, type Page } from './ShellChrome.js';
 
 describe('MapPlaceholder', () => {
     const text = (mapBuild: MapBuild) =>
@@ -100,7 +66,7 @@ describe('TopBar', () => {
                 logo={logo}
                 tabIconSrc={tabIconSrc}
                 plateTitles={plateTitles}
-                currentPanel={currentPanel}
+                current={currentPanel}
                 onSelect={() => undefined}
                 locationTitle="Forest"
                 lastPlayed={false}
@@ -123,15 +89,15 @@ describe('TopBar', () => {
     });
 
     describe("a theme's plate navigation", () => {
-        const plates = (currentPanel: PanelId) => {
-            const picked: PanelId[] = [];
+        const plates = (currentPanel: Page) => {
+            const picked: Page[] = [];
             const r = render(
                 <TopBar
                     enabledPanels={PANELS}
                     logo={{ src: '/icons/game_logo.webp', alt: 'Logo' }}
                     tabIconSrc={() => null}
                     plateTitles={{ inventory: 'Items', reference: 'Quest' }}
-                    currentPanel={currentPanel}
+                    current={currentPanel}
                     onSelect={p => picked.push(p)}
                     locationTitle="Forest"
                     lastPlayed={false}
@@ -158,28 +124,45 @@ describe('TopBar', () => {
             ).toBe('Missions');
         });
 
-        it('turns to the panels either side, wrapping round at the ends', () => {
+        it('turns to the pages either side, Settings last, wrapping round at the ends', () => {
             const { r, picked, side } = plates('map');
             expect(side.map(b => b.getAttribute('aria-label'))).toEqual([
-                'Previous: Chat',
+                'Previous: Settings',
                 'Next: Items',
             ]);
             r.click(side[0]);
             r.click(side[1]);
-            expect(picked).toEqual(['chat', 'inventory']);
+            expect(picked).toEqual(['settings', 'inventory']);
+            const fromChat = plates('chat').side.map(b => b.getAttribute('aria-label'));
+            expect(fromChat).toEqual(['Previous: Quest', 'Next: Settings']);
         });
 
-        it('has a dot per panel, the shown one marked, each one a way there', () => {
+        it('draws Settings as its cog on a side plate, and offers no cog button', () => {
+            const { r, side } = plates('chat');
+            expect(side[1]?.querySelector('.fm-side-plate-icon svg')).not.toBeNull();
+            expect(side[1]?.querySelector('.fm-side-plate-name')).toBeNull();
+            expect(r.container.querySelector('[aria-label="Global settings"]')).toBeNull();
+        });
+
+        it('offers no panel options on the Settings page', () => {
+            const { r } = plates('settings');
+            expect(r.container.querySelector('.fm-title-plate')?.textContent).toBe('Settings');
+            expect(r.container.querySelector('[aria-label$="panel options"]')).toBeNull();
+        });
+
+        it('has a dot per page, the shown one marked, each one a way there', () => {
             const { r, picked } = plates('reference');
             const dots = [...r.container.querySelectorAll<HTMLElement>('.fm-plate-dot')];
-            expect(dots).toHaveLength(5);
+            expect(dots).toHaveLength(6);
             expect(dots.map(d => d.classList.contains('on'))).toEqual([
                 false,
                 false,
                 false,
                 true,
                 false,
+                false,
             ]);
+            expect(dots[5]?.classList.contains('is-settings')).toBe(true);
             r.click(dots[2]);
             expect(picked).toEqual(['missions']);
         });

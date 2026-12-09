@@ -48,6 +48,8 @@ export const PackThemeSchema = z
                 pageTop: HexColour,
                 pageBottom: HexColour,
                 pageRim: HexColour,
+                /** lettering written straight on a page (a section's title): dark on light pages */
+                pageInk: HexColour,
                 /** a page's selection cursor, its corner brackets */
                 cursor: HexColour,
                 /** names picked out in a text box (items in a step's title) */
@@ -64,10 +66,10 @@ export const PackThemeSchema = z
         /** 'trimmed': cards and panels get a trim line inside their border, like a game menu's
          * windows (the trim colour, else the accent). 'page': sections are drawn as a game menu's
          * pages, a gradient (pageTop to pageBottom) in a rim, with the text on dark plates on them;
-         * the map keeps its layout and takes only the colours */
+         * the map keeps its layout and takes only the colours. Unset, 'page': the default theme's */
         frame: z.enum(['plain', 'trimmed', 'page']).optional(),
         /** 'plates': the tabs become a title plate for the panel shown, between plates to the
-         * panels either side (as a pause menu's pages turn), with a dot per panel */
+         * panels either side (as a pause menu's pages turn), with a dot per panel; the default */
         nav: z.enum(['tabs', 'plates']).optional(),
         /** a title per panel for the plates, in our own words (a game's menu titles are its text,
          * data-licensing.md); a panel without one keeps the app's name for it */

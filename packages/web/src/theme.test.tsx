@@ -40,9 +40,17 @@ describe('useApplyTheme', () => {
         r.rerender(<Themed theme={{ colors: { appBg: '#000000' } }} root={root} />);
         expect(root.style.getPropertyValue('--accent')).toBe('');
         expect(root.style.getPropertyValue('--font-heading')).toBe('');
-        expect(root.dataset['frame']).toBeUndefined();
+        /* a theme that names no frame gets the default one's pages */
+        expect(root.dataset['frame']).toBe('page');
         expect(root.style.getPropertyValue('--app-bg')).toBe('#000000');
         r.rerender(<Themed theme={undefined} root={root} />);
         expect(root.style.getPropertyValue('--app-bg')).toBe('');
+        expect(root.dataset['frame']).toBe('page');
+    });
+
+    it("takes no frame for a theme that asks for 'plain'", () => {
+        const root = document.createElement('div');
+        render(<Themed theme={{ frame: 'plain' }} root={root} />);
+        expect(root.dataset['frame']).toBeUndefined();
     });
 });

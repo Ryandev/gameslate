@@ -8,12 +8,12 @@ import { guideFor, lastPlayedOf, logoOf, plateTitlesOf, tabIconOf } from './app-
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
 import { usePlugins } from './hooks/usePlugins.js';
-import { GlobalSettingsModal } from './panels/GlobalSettingsModal.js';
+import { SettingsPage } from './panels/SettingsPage.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
 import type { PanelChromeProps } from './panels/PanelChrome.js';
 import { ReferencePanel } from './panels/ReferencePanel.js';
-import { AllPanelsHidden, MapPlaceholder, mapBuildFor, TopBar } from './panels/ShellChrome.js';
+import { MapPlaceholder, mapBuildFor, TopBar, type Page } from './panels/ShellChrome.js';
 import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { VitalsStrip } from './widgets/VitalsStrip.js';
@@ -25,7 +25,7 @@ import { NoGameBanner, useStreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 
-function SettingsModal({ m }: { m: AppModel }) {
+function SettingsSlot({ m }: { m: AppModel }) {
     const {
         prefs,
         shell,
@@ -39,11 +39,9 @@ function SettingsModal({ m }: { m: AppModel }) {
         manifest,
         pack,
     } = m;
-    const plugins = usePlugins(shell.showGlobalSettings, prefs.pairingToken);
-    if (!shell.showGlobalSettings) return null;
+    const plugins = usePlugins(true, prefs.pairingToken);
     return (
-        <GlobalSettingsModal
-            onClose={() => shell.setShowGlobalSettings(false)}
+        <SettingsPage
             connStatus={live.connStatus}
             isGameRunning={live.isGameRunning}
             gameId={gameId}
@@ -66,6 +64,7 @@ function SettingsModal({ m }: { m: AppModel }) {
             showAdvancedAi={shell.showAdvancedAi}
             onToggleAdvancedAi={() => shell.setShowAdvancedAi(v => !v)}
             plugins={plugins}
+            panelTitles={plateTitlesOf(m) ?? undefined}
         />
     );
 }
@@ -326,10 +325,17 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
     );
 }
 
+/** The panel in front and the page shown: with every panel hidden, Settings is the one page
+ * left, where they're turned back on. */
+function pageShown(enabled: readonly PanelId[], active: PanelId, settingsOpen: boolean) {
+    const currentPanel: PanelId = enabled.includes(active) ? active : (enabled[0] ?? 'map');
+    const page: Page = settingsOpen || enabled.length === 0 ? 'settings' : currentPanel;
+    return { currentPanel, page };
+}
+
 export function App() {
     const m = useAppModel();
-    const { toastMsg, nav, panels, setActivePanel, loc, openSettings } = m;
-    const settingsModal = <SettingsModal m={m} />;
+    const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
     const hostSwitch = useHostSwitch();
     const stream = useStreamStatus(m.live.connStatus, m.live.isGameRunning);
     useApplyTheme(m.pack?.theme);
@@ -344,31 +350,26 @@ export function App() {
         </>
     );
 
-    if (nav.enabledPanels.length === 0) {
-        return (
-            <div className="fm-shell is-single-shell">
-                <AllPanelsHidden
-                    panels={panels}
-                    panelAvailable={nav.panelAvailable}
-                    onChangePanels={nav.updatePanels}
-                    onOpenSettings={openSettings}
-                />
-                {settingsModal}
-                {toast}
-            </div>
-        );
-    }
-
-    const isSinglePanel = nav.enabledPanels.length === 1;
+    const plateTitles = plateTitlesOf(m);
+    /* with plates every screen has two pages at least (a panel and Settings), so the bar shows */
+    const isSinglePanel =
+        plateTitles === null && nav.enabledPanels.length === 1 && !shell.showGlobalSettings;
     const chrome: PanelChromeProps = {
         isSinglePanel,
         openPanelOptions: nav.openPanelOptions,
         setOpenPanelOptions: nav.setOpenPanelOptions,
         onOpenGlobalSettings: openSettings,
     };
-    const currentPanel: PanelId = nav.enabledPanels.includes(nav.activePanel)
-        ? nav.activePanel
-        : (nav.enabledPanels[0] ?? 'map');
+    const { currentPanel, page } = pageShown(
+        nav.enabledPanels,
+        nav.activePanel,
+        shell.showGlobalSettings,
+    );
+    const select = (next: Page) => {
+        if (next === 'settings') return openSettings();
+        shell.setShowGlobalSettings(false);
+        setActivePanel(next);
+    };
     const strip = m.packViews?.statusStrip ?? null;
     const vitals = vitalsFor(m.pack, m.gameState);
     const lastPlayed = lastPlayedOf(m, stream);
@@ -378,8 +379,8 @@ export function App() {
             {!isSinglePanel && (
                 <TopBar
                     enabledPanels={nav.enabledPanels}
-                    currentPanel={currentPanel}
-                    onSelect={setActivePanel}
+                    current={page}
+                    onSelect={select}
                     locationTitle={loc.locationTitle}
                     lastPlayed={lastPlayed !== null}
                     openPanelOptions={nav.openPanelOptions}
@@ -387,7 +388,7 @@ export function App() {
                     onOpenSettings={openSettings}
                     logo={logoOf(m)}
                     tabIconSrc={tabIconOf(m)}
-                    plateTitles={plateTitlesOf(m)}
+                    plateTitles={plateTitles}
                 />
             )}
 
@@ -404,9 +405,11 @@ export function App() {
             {strip ? <StatusStrip view={strip} /> : null}
             {vitals.length > 0 ? <VitalsStrip vitals={vitals} /> : null}
 
-            <CurrentPanel m={m} currentPanel={currentPanel} chrome={chrome} />
-
-            {settingsModal}
+            {page === 'settings' ? (
+                <SettingsSlot m={m} />
+            ) : (
+                <CurrentPanel m={m} currentPanel={currentPanel} chrome={chrome} />
+            )}
             <CollectibleSheetSlot m={m} />
             {toast}
         </div>

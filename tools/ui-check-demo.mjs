@@ -27,7 +27,7 @@ import {
 import { checkLabelCollisions, checkPinAnchors } from './ui-check-pins.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
-import { openPanel, panelTabs } from './ui-check-nav.mjs';
+import { openPanel, openSettings, panelTabs } from './ui-check-nav.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -432,9 +432,9 @@ async function checkZeldaPanels(page, game) {
     await checkZeldaSideQuests(page, game);
     await checkZeldaReference(page, game);
     // Hiding Ref in Settings removes the tab
-    await page.click('button[aria-label="Global settings"]');
+    await openSettings(page, 'Panels');
     await page.waitForTimeout(250);
-    await page.click(".panel-toggle-row:has-text('Quick Reference')");
+    await page.click('.panel-toggle-row[data-panel-toggle="reference"]');
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
     expect(game, !(await panelTabs(page)).includes('Ref'), 'Ref tab still visible after hiding it');

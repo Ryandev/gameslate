@@ -70,6 +70,7 @@ export const STORAGE_KEYS = {
     pairingToken: 'gameslate.pairingToken',
     panels: 'gameslate.panels',
     activePanel: 'gameslate.activePanel',
+    settingsOpen: 'gameslate.settingsOpen',
     mapOptions: 'gameslate.mapOptions',
     inventoryOptions: 'gameslate.inventoryOptions',
     missionsOptions: 'gameslate.missionsOptions',

@@ -85,7 +85,6 @@ function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boo
                 onClick={() => setOpen(!open)}
             >
                 <span className="ref-acc-title">{chapter.title}</span>
-                {current && <span className="guide-pill is-current">You are here</span>}
                 {tracked > 0 && <span className="ref-acc-badge">{`${done}/${tracked}`}</span>}
                 <span className="ref-acc-chev" aria-hidden="true" />
             </button>
@@ -114,7 +113,8 @@ function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
     }
     return (
         <div className="guide-next">
-            <span className="guide-next-kicker">Next · {next.chapter.title}</span>
+            {/* the chapter is the open one just below: the box needn't name it */}
+            <span className="guide-next-kicker">Next</span>
             <p className="guide-next-title">
                 {splitOnNames(next.step.title, props.guide.keyNames).map((run, i) =>
                     run.isName ? (

@@ -7,10 +7,12 @@ Review the change `$ARGUMENTS`. If no range is given, review uncommitted work (`
 if there is none, review the last commit (`HEAD~1..HEAD`).
 
 1. Run `git diff --stat <range>` and decide which lenses apply. All six apply to most code
-   changes; skip `review-data-licensing` when no data/tools/registry files changed.
+   changes; skip `review-data-licensing` when no data/tools/registry files changed. Add `review-ui` when
+   the change touches `packages/web` styles or components (rebuild and retake
+   `.harness/shots/` first), or to review a mockup by itself.
 2. Launch the applicable lenses **in parallel** (one Agent call each, in a single message):
    `review-correctness`, `review-fail-loud`, `review-test-quality`, `review-type-safety`,
-   `review-pack-boundary`, `review-data-licensing`. Give each the range and nothing else. They
+   `review-pack-boundary`, `review-data-licensing`, `review-ui`. Give each the range and nothing else. They
    read the rules themselves.
 3. Verify before reporting: for each high/medium finding, open the cited code yourself and
    confirm it. Drop anything you can't confirm, and say how many you dropped.

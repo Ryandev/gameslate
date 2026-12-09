@@ -44,7 +44,7 @@ const banner = (
 const topBar = (lastPlayed: boolean) => (
     <TopBar
         enabledPanels={['map', 'inventory']}
-        currentPanel="map"
+        current="map"
         onSelect={() => undefined}
         logo={null}
         tabIconSrc={() => null}

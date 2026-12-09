@@ -18,6 +18,7 @@ import {
     readCounterView,
 } from '@gameslate/sdk';
 import { useState } from 'react';
+import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
 import type { GuideContext } from '../guide-context.js';
 import type { AskGuide, IconUrl } from './common.js';
@@ -192,8 +193,9 @@ function SlotDetail({
     onAsk: AskGuide;
 }) {
     const pill = SLOT_PILL[status];
+    const ref = useScrolledIntoView<HTMLDivElement>(item.id, true);
     return (
-        <div className="mm-mask-detail">
+        <div className="mm-mask-detail" ref={ref}>
             <div className="mm-mask-detail-top">
                 <div className="mm-mask-detail-title-wrap">
                     <strong>{item.label}</strong>

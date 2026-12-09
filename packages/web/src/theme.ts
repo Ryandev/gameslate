@@ -21,6 +21,7 @@ const VARIABLES: Record<ThemeColour, readonly string[]> = {
     pageTop: ['--page-top'],
     pageBottom: ['--page-bottom'],
     pageRim: ['--page-rim'],
+    pageInk: ['--page-ink'],
     cursor: ['--cursor'],
     highlight: ['--highlight'],
 };
@@ -63,8 +64,9 @@ export function useApplyTheme(
     useEffect(() => {
         const vars = themeStyle(theme);
         for (const [name, value] of vars) root.style.setProperty(name, value);
-        const frame = theme?.frame;
-        if (frame && frame !== 'plain') root.dataset['frame'] = frame;
+        /* a game without a theme gets the default one: every game has the same pages */
+        const frame = theme?.frame ?? 'page';
+        if (frame !== 'plain') root.dataset['frame'] = frame;
         return () => {
             for (const [name] of vars) root.style.removeProperty(name);
             delete root.dataset['frame'];

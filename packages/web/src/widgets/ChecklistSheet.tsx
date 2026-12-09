@@ -58,7 +58,7 @@ function ChecklistRow({ row, props }: { row: Row; props: ChecklistSheetProps }) 
                 </span>
                 <span className="collect-name">{entry.name}</span>
                 {status === 'untracked' && (
-                    <span className="bomber-badge is-muted-pill">Not tracked</span>
+                    <span className="guide-pill is-untracked">Not tracked</span>
                 )}
             </button>
             {open && (
