@@ -152,9 +152,20 @@ const touchAt = (page, type, spot) =>
         { type, spot },
     );
 
-async function zoomAllTheWayOut(page) {
+/*
+ * Zoomed fully out and settled: the drawn map's width the same over three samples. A fixed wait
+ * let a loaded runner pick the note spot while the zoom still eased, and the long-press then fell
+ * outside the shrunk map (a note opens only inside it), failing once in three runs under load.
+ */
+async function zoomAllTheWayOut(page, timeoutMs = 5000) {
     for (let i = 0; i < 8; i++) await page.click('button[aria-label="Zoom out"]');
-    await page.waitForTimeout(500);
+    const widths = [];
+    for (const until = Date.now() + timeoutMs; Date.now() < until;) {
+        widths.push(await viewportWidth(page));
+        if (widths.length >= 3 && widths.slice(-3).every(w => w === widths.at(-1))) return;
+        await page.waitForTimeout(150);
+    }
+    throw new Error(`the map's zoom never settled (${widths.slice(-3).join(', ')})`);
 }
 
 /* From an open note editor: a quick label, Save, the note's pin appears; Delete removes it. */
