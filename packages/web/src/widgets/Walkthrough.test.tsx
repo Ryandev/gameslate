@@ -47,6 +47,7 @@ function guide(over: Partial<GuideContext> = {}, routed: MapLandmark[] = [], ask
         locationName: () => 'Inside the Deku Tree',
         isHere: () => false,
         ask: p => asked.push(p),
+        keyNames: [],
         ...over,
     };
     return g;
@@ -71,6 +72,15 @@ describe('Walkthrough', () => {
         r.click(r.button('Hint'));
         expect(r.text()).toContain('Find the Slingshot');
         expect(r.text()).toContain('It is in a chest upstairs.');
+    });
+
+    it("picks out the catalogue's item names in the next step's title", () => {
+        const r = renderWalkthrough(midway, guide({ keyNames: ['Slingshot', 'Bombs'] }));
+        const names = [...r.container.querySelectorAll('.guide-next-title .key-name')];
+        expect(names.map(e => e.textContent)).toEqual(['Slingshot']);
+        expect(r.container.querySelector('.guide-next-title')?.textContent).toBe(
+            'Find the Slingshot',
+        );
     });
 
     it('lists the current chapter above the ones behind it', () => {

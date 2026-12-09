@@ -3,7 +3,13 @@ import type { Catalogue } from './catalogue.js';
 import { checkCatalogue } from './catalogue.js';
 import type { Condition, EvaluationContext } from './condition.js';
 import type { ReferenceEntry, Walkthrough, WalkthroughChapter } from './guide.js';
-import { findNextStep, getChapterStatus, getReferenceEntryStatus, getStepStatus } from './guide.js';
+import {
+    findNextStep,
+    getChapterStatus,
+    getReferenceEntryStatus,
+    getStepStatus,
+    ReferenceEntrySchema,
+} from './guide.js';
 import type { GameState } from './types.js';
 
 const state: GameState = {
@@ -27,6 +33,28 @@ const entry = (extra: Partial<ReferenceEntry>): ReferenceEntry => ({
     id: 'e',
     title: 'E',
     ...extra,
+});
+
+describe('ReferenceEntrySchema: where and uses', () => {
+    it('takes where to get a thing and its uses', () => {
+        const e = ReferenceEntrySchema.parse({
+            id: 'a',
+            title: 'A',
+            where: 'The shop',
+            uses: ['Cuts'],
+        });
+        expect(e.where).toBe('The shop');
+        expect(e.uses).toEqual(['Cuts']);
+    });
+    it.each([
+        ['an empty where', { where: '' }],
+        ['an empty uses list', { uses: [] }],
+        ['a blank use', { uses: [''] }],
+    ])('refuses %s', (_c, extra) => {
+        expect(ReferenceEntrySchema.safeParse({ id: 'a', title: 'A', ...extra }).success).toBe(
+            false,
+        );
+    });
 });
 
 describe('getReferenceEntryStatus', () => {

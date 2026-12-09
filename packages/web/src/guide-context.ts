@@ -14,6 +14,8 @@ export interface GuideContext {
     /** whether the player is in this location now */
     isHere: (locationId: string) => boolean;
     ask: (prompt: string) => void;
+    /** the catalogue's item names, picked out in a line of guide text as a game's text box does */
+    keyNames: readonly string[];
 }
 
 export interface GuideContextDeps {
@@ -45,5 +47,6 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         locationName: id => deps.locationNames?.[id]?.name,
         isHere: id => deps.gameState?.locationId === id,
         ask: deps.ask,
+        keyNames: (deps.catalogue?.items ?? []).map(i => i.label),
     };
 }

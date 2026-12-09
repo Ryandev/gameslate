@@ -156,6 +156,22 @@ function findRevealedItemEntry(
         : undefined;
 }
 
+/* a tick for held, a ring for missing (not yet, not a warning), words only for untracked */
+function SlotMark({
+    status,
+    text,
+    className,
+}: {
+    status: CollectibleStatus;
+    text: string;
+    className: string;
+}) {
+    if (status === 'collected') return <DoneMark label={text} />;
+    if (status === 'missing')
+        return <span className="guide-mark is-not_done" role="img" aria-label={text} />;
+    return <span className={`bomber-badge ${className}`}>{text}</span>;
+}
+
 function SlotDetail({
     item,
     entry,
@@ -181,11 +197,7 @@ function SlotDetail({
             <div className="mm-mask-detail-top">
                 <div className="mm-mask-detail-title-wrap">
                     <strong>{item.label}</strong>
-                    {status === 'collected' ? (
-                        <DoneMark label={pill.text} />
-                    ) : (
-                        <span className={`bomber-badge ${pill.className}`}>{pill.text}</span>
-                    )}
+                    <SlotMark status={status} text={pill.text} className={pill.className} />
                 </div>
                 <button
                     type="button"
@@ -198,7 +210,10 @@ function SlotDetail({
             </div>
             {entry && (
                 <div className="slot-detail-guide">
-                    {entry.summary && <p className="slot-detail-text">{entry.summary}</p>}
+                    {/* with its uses listed, the summary would say them twice */}
+                    {entry.summary && !entry.uses && (
+                        <p className="slot-detail-text">{entry.summary}</p>
+                    )}
                     <EntryDetails entry={entry} state={state} ctx={ctx} guide={guide} />
                     <div className="guide-acts">
                         <PinAction

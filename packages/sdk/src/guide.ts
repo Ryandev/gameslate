@@ -25,6 +25,10 @@ export const ReferenceEntrySchema = z
         /** e.g. ocarina note glyphs: up/down/left/right/a */
         sequence: z.array(z.string()).optional(),
         notes: z.array(z.string()).optional(),
+        /** where to get it: a detail's subheading */
+        where: z.string().min(1).optional(),
+        /** what it's for, one use a bullet, under `where` */
+        uses: z.array(z.string().min(1)).min(1).optional(),
         rows: z.array(z.object({ label: z.string(), detail: z.string() }).strict()).optional(),
         /** items needed first, shown with their icons and owned state */
         needs: z.array(Id).optional(),

@@ -108,6 +108,8 @@ describe("a pack's theme", () => {
             appBg: '#0b0f0d',
             trim: '#c9a23a',
             pageTop: '#dcc88c',
+            cursor: '#ffe14a',
+            highlight: '#ff7a6b',
             pageBottom: '#947b43',
         },
         logo: 'game_logo',
@@ -135,6 +137,7 @@ describe("a pack's theme", () => {
         ['an empty panel title', { tabTitles: { map: '' } }],
         ['a panel title too long for its plate', { tabTitles: { map: 'x'.repeat(25) } }],
         ['a page colour that is not #rrggbb', { colors: { pageTop: 'gold' } }],
+        ['a cursor colour that is not #rrggbb', { colors: { cursor: 'yellow' } }],
     ])('refuses %s', (_, bad) => {
         expect(PackDataSchema.safeParse({ ...packToData(pack), theme: bad }).success).toBe(false);
     });

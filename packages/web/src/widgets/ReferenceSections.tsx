@@ -56,6 +56,14 @@ function Sequence({ steps }: { steps: string[] }) {
 export function EntryDetails({ entry, state, ctx, guide }: Omit<EntryProps, 'hidden'>) {
     return (
         <>
+            {entry.where && <p className="entry-where">{entry.where}</p>}
+            {entry.uses && (
+                <ul className="entry-uses">
+                    {entry.uses.map(u => (
+                        <li key={u}>{u}</li>
+                    ))}
+                </ul>
+            )}
             {entry.notes?.map(n => (
                 <p key={n} className="mm-song-effect">
                     {n}

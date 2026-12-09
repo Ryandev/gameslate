@@ -174,8 +174,34 @@ describe('InventoryLayouts', () => {
             expect(slotClasses(r.container)).toEqual(['is-missing', 'is-owned']);
             expect(r.text()).toContain('1/2');
             r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
-            expect(r.text()).toContain('Uncollected');
+            const ring = r.container.querySelector('.mm-mask-detail .guide-mark.is-not_done');
+            expect(ring?.getAttribute('aria-label')).toBe('Uncollected');
+            expect(r.container.querySelector('.mm-mask-detail .bomber-badge')).toBeNull();
             expect(r.button('Ask Guide')).toBeDefined();
+        });
+
+        it('heads a detail with where to get it and lists its uses, without the summary', () => {
+            const guided = {
+                ...pouch,
+                itemGuide: [
+                    {
+                        id: 'g_potion',
+                        title: 'Potion',
+                        item: 'potion',
+                        summary: 'Blocks things.',
+                        where: 'The shop',
+                        uses: ['Blocks arrows', 'Bounces nuts'],
+                    },
+                ],
+            };
+            const r = renderLayouts(guided, {}, ['sword']);
+            r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
+            const detail = r.container.querySelector('.mm-mask-detail');
+            expect(detail?.querySelector('.entry-where')?.textContent).toBe('The shop');
+            expect(
+                [...(detail?.querySelectorAll('.entry-uses li') ?? [])].map(li => li.textContent),
+            ).toEqual(['Blocks arrows', 'Bounces nuts']);
+            expect(detail?.textContent).not.toContain('Blocks things.');
         });
 
         it("shows what a tapped item does and where it's found, from the guide's Ref entry", () => {

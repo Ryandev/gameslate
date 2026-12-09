@@ -10,6 +10,7 @@ export function stubGuide(overrides: Partial<GuideContext> = {}): GuideContext {
         locationName: () => undefined,
         isHere: () => false,
         ask: () => undefined,
+        keyNames: [],
         ...overrides,
     };
 }

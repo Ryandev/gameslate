@@ -42,6 +42,7 @@ const guide: GuideContext = {
     locationName: () => undefined,
     isHere: () => false,
     ask: () => undefined,
+    keyNames: [],
 };
 
 function renderSections(sections: ReferenceSection[], s: GameState | null) {

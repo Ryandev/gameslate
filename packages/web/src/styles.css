@@ -44,6 +44,9 @@
     --page-top: var(--surface-subtle);
     --page-bottom: var(--surface);
     --page-rim: var(--border-strong);
+    /* a page's cursor brackets, and names picked out in a text box */
+    --cursor: var(--trim);
+    --highlight: var(--accent-text);
 
     --radius-xs: 5px;
     --radius-sm: 7px;
@@ -3562,6 +3565,24 @@ select {
     cursor: pointer;
 }
 
+.entry-where {
+    margin: 2px 0 0;
+    font-weight: 700;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--ink);
+}
+.entry-uses {
+    margin: 2px 0 0;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink);
+}
+.entry-uses li::marker {
+    color: var(--secondary);
+}
+
 .slot-detail-text {
     margin: 6px 0 0;
     font-size: 13px;
@@ -3632,12 +3653,55 @@ select {
 }
 [data-frame='page'] .mm-mask-slot {
     border: none;
-    border-radius: 50%;
+    /* round where square, a pill where a wide grid's slots are 5:3 */
+    border-radius: 999px;
     background: color-mix(in srgb, var(--surface) 82%, transparent);
     box-shadow: none;
 }
+/* the selection cursor: four corner brackets round the picked slot, as a pause menu draws it */
 [data-frame='page'] .mm-mask-slot.is-selected {
-    box-shadow: 0 0 0 3px var(--trim);
+    overflow: visible;
+}
+[data-frame='page'] .mm-mask-slot.is-selected::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    pointer-events: none;
+    --arm: 14px;
+    --w: 3px;
+    background:
+        linear-gradient(var(--cursor) 0 0) top left / var(--arm) var(--w),
+        linear-gradient(var(--cursor) 0 0) top left / var(--w) var(--arm),
+        linear-gradient(var(--cursor) 0 0) top right / var(--arm) var(--w),
+        linear-gradient(var(--cursor) 0 0) top right / var(--w) var(--arm),
+        linear-gradient(var(--cursor) 0 0) bottom left / var(--arm) var(--w),
+        linear-gradient(var(--cursor) 0 0) bottom left / var(--w) var(--arm),
+        linear-gradient(var(--cursor) 0 0) bottom right / var(--arm) var(--w),
+        linear-gradient(var(--cursor) 0 0) bottom right / var(--w) var(--arm);
+    background-repeat: no-repeat;
+}
+/* the next step as the game's text box: dark, a speaker-style label, names picked out, a ▼ */
+.key-name {
+    font-style: normal;
+}
+[data-frame='page'] .guide-next {
+    position: relative;
+    background: color-mix(in srgb, black 55%, var(--surface));
+    border: 2px solid var(--border-strong);
+    border-radius: 18px;
+    padding: 14px 16px 12px;
+}
+[data-frame='page'] .guide-next .key-name {
+    color: var(--highlight);
+}
+[data-frame='page'] .guide-hint {
+    align-self: flex-end;
+    border: none;
+    background: transparent;
+    color: var(--secondary);
+}
+[data-frame='page'] .guide-hint::before {
+    content: '▼ ';
 }
 [data-frame='page'] .mm-mask-detail {
     background: var(--surface);
@@ -3737,4 +3801,18 @@ select {
 }
 .fm-plate-dot.on::after {
     background: var(--trim);
+}
+
+/* Chat in a 'page' theme: the guide answers in the game's text box, the player's questions sit on
+ * plates edged in the trim. */
+[data-frame='page'] .msg-reply {
+    background: color-mix(in srgb, black 55%, var(--surface));
+    border: 2px solid var(--border-strong);
+    border-radius: 18px;
+}
+[data-frame='page'] .msg-user {
+    background: color-mix(in srgb, var(--trim) 14%, var(--surface));
+    color: color-mix(in srgb, var(--trim) 30%, white);
+    border: 2px solid var(--trim);
+    border-radius: 14px;
 }

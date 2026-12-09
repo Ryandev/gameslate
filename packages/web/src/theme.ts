@@ -21,6 +21,8 @@ const VARIABLES: Record<ThemeColour, readonly string[]> = {
     pageTop: ['--page-top'],
     pageBottom: ['--page-bottom'],
     pageRim: ['--page-rim'],
+    cursor: ['--cursor'],
+    highlight: ['--highlight'],
 };
 
 /* each bundled heading font's stack (public/fonts/fonts.css), with the shared serif behind it */

@@ -10,6 +10,7 @@ import { findNextStep, getChapterStatus, getStepStatus } from '@gameslate/sdk';
 import { useState } from 'react';
 import type { GuideContext } from '../guide-context.js';
 import { AskAction, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
+import { splitOnNames } from './key-names.js';
 
 interface Shared {
     state: GameState;
@@ -114,7 +115,17 @@ function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
     return (
         <div className="guide-next">
             <span className="guide-next-kicker">Next · {next.chapter.title}</span>
-            <p className="guide-next-title">{next.step.title}</p>
+            <p className="guide-next-title">
+                {splitOnNames(next.step.title, props.guide.keyNames).map((run, i) =>
+                    run.isName ? (
+                        <em key={i} className="key-name">
+                            {run.text}
+                        </em>
+                    ) : (
+                        run.text
+                    ),
+                )}
+            </p>
             {shown ? (
                 <>
                     {!next.tracked && (
@@ -125,7 +136,11 @@ function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
                     <StepDetails {...props} chapter={next.chapter} step={next.step} />
                 </>
             ) : (
-                <button type="button" className="guide-act" onClick={() => setShown(true)}>
+                <button
+                    type="button"
+                    className="guide-act guide-hint"
+                    onClick={() => setShown(true)}
+                >
                     Hint
                 </button>
             )}

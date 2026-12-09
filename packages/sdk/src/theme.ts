@@ -48,6 +48,10 @@ export const PackThemeSchema = z
                 pageTop: HexColour,
                 pageBottom: HexColour,
                 pageRim: HexColour,
+                /** a page's selection cursor, its corner brackets */
+                cursor: HexColour,
+                /** names picked out in a text box (items in a step's title) */
+                highlight: HexColour,
             })
             .partial()
             .strict()
