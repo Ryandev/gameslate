@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GuideContext } from '../guide-context.js';
 import { pin, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
-import { Walkthrough } from './Walkthrough.js';
+import { orderChapters, Walkthrough } from './Walkthrough.js';
 
 const walkthrough: WalkthroughData = {
     chapters: [
@@ -68,6 +68,38 @@ describe('Walkthrough', () => {
         r.click(r.button('Show next step'));
         expect(r.text()).toContain('Find the Slingshot');
         expect(r.text()).toContain('It is in a chest upstairs.');
+    });
+
+    it('lists the current chapter above the ones behind it', () => {
+        const r = renderWalkthrough(midway, guide());
+        const titles = [...r.container.querySelectorAll('.ref-acc-title')].map(e => e.textContent);
+        expect(titles).toEqual(['Inside the Deku Tree', 'Kokiri Forest']);
+    });
+
+    it("says when the next step is one the game doesn't record", () => {
+        const end = state({ inventory: ['sword', 'slingshot'], flags: { gohma: true } });
+        const finale: WalkthroughData = {
+            chapters: [
+                ...walkthrough.chapters,
+                {
+                    id: 'castle',
+                    title: 'The castle',
+                    steps: [{ id: 'ganon', title: 'Beat Ganon', text: 'Hit the tail.' }],
+                },
+            ],
+        };
+        const r = render(
+            <Walkthrough
+                walkthrough={finale}
+                state={end}
+                ctx={{}}
+                guide={guide()}
+                shuffling="plain"
+            />,
+        );
+        r.click(r.button('Show next step'));
+        expect(r.text()).toContain('Beat Ganon');
+        expect(r.text()).toContain('doesn’t record this step');
     });
 
     it('opens the chapter the player is in, marked, and counts its tracked steps', () => {
@@ -155,5 +187,43 @@ describe('Walkthrough', () => {
     it("doesn't offer a step whose state isn't read as the next one", () => {
         const r = renderWalkthrough(state({ inventory: ['sword', 'slingshot'] }), guide());
         expect(r.text()).toContain('Every step the game tracks is done.');
+    });
+});
+
+describe('orderChapters', () => {
+    const ch = (id: string) => ({
+        id,
+        title: id,
+        steps: [{ id: `${id}_s`, title: 's', text: 't' }],
+    });
+    const story = ['forest', 'deku', 'castle', 'mountain'].map(ch);
+    const ids = (o: ReturnType<typeof orderChapters>) => [
+        o.recent.map(c => c.id),
+        o.ahead.map(c => c.id),
+    ];
+
+    it.each<[string, string | undefined, string[][]]>([
+        [
+            'mid-story: current first, back to the start; later ones after',
+            'castle',
+            [['castle', 'deku', 'forest'], ['mountain']],
+        ],
+        [
+            'a new game: the first chapter, the rest ahead',
+            'forest',
+            [['forest'], ['deku', 'castle', 'mountain']],
+        ],
+        [
+            'the last chapter: everything behind it',
+            'mountain',
+            [['mountain', 'castle', 'deku', 'forest'], []],
+        ],
+        [
+            'nothing open: all of them, newest first',
+            undefined,
+            [['mountain', 'castle', 'deku', 'forest'], []],
+        ],
+    ])('%s', (_, current, want) => {
+        expect(ids(orderChapters(story, current))).toEqual(want);
     });
 });

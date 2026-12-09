@@ -80,6 +80,39 @@ describe('findNextStep', () => {
         ],
     };
 
+    it('offers the first untracked step after the furthest done once no tracked one is open', () => {
+        const endGame: Walkthrough = {
+            chapters: [
+                chapter('temple', step('arrows', MET)),
+                chapter(
+                    'castle',
+                    step('note', UNKNOWN),
+                    step('barrier', MET),
+                    step('tower'),
+                    step('ganon'),
+                ),
+            ],
+        };
+        const next = findNextStep(endGame, state, ctx);
+        expect([next?.chapter.id, next?.step.id, next?.tracked]).toEqual([
+            'castle',
+            'tower',
+            false,
+        ]);
+    });
+
+    it("doesn't fall back to a step whose condition is only unread now", () => {
+        const unread: Walkthrough = {
+            chapters: [chapter('deku', step('slingshot', MET), step('gohma', UNKNOWN))],
+        };
+        expect(findNextStep(unread, state, ctx)).toBeNull();
+    });
+
+    it('is null with nothing done and nothing tracked open', () => {
+        const blank: Walkthrough = { chapters: [chapter('forest', step('a'), step('b'))] };
+        expect(findNextStep(blank, state, ctx)).toBeNull();
+    });
+
     it('takes the first step the save says is not done, passing untracked ones', () => {
         const next = findNextStep(walkthrough, state, ctx);
         expect([next?.chapter.id, next?.step.id]).toEqual(['deku', 'gohma']);
@@ -119,15 +152,16 @@ describe('findNextStep', () => {
         expect([next?.chapter.id, next?.step.id]).toEqual(['shadow', 'boots']);
     });
 
-    it('is null when every chapter is behind the player, though an early step reads open', () => {
+    it('offers no tracked step once every chapter is behind, though an early step reads open', () => {
         const ahead: Walkthrough = {
             chapters: [chapter('forest', step('shield', UNMET), step('sword', MET), step('x'))],
         };
-        expect(findNextStep(ahead, state, ctx)).toBeNull();
+        const next = findNextStep(ahead, state, ctx);
+        expect([next?.step.id, next?.tracked]).toEqual(['x', false]);
     });
 
-    it('is null when every tracked step is done', () => {
-        const done: Walkthrough = { chapters: [chapter('forest', step('sword', MET), step('x'))] };
+    it('is null when every tracked step is done and nothing follows', () => {
+        const done: Walkthrough = { chapters: [chapter('forest', step('x'), step('sword', MET))] };
         expect(findNextStep(done, state, ctx)).toBeNull();
     });
 });

@@ -126,6 +126,8 @@ export function getChapterStatus(
 export interface NextStep {
     chapter: WalkthroughChapter;
     step: WalkthroughStep;
+    /** false: the save can't show when this step is done (a final boss the game never saves) */
+    tracked: boolean;
 }
 
 /* A chapter is behind the player once its last tracked step (its boss, its milestone) is done. */
@@ -142,8 +144,9 @@ function chapterBehind(chapter: WalkthroughChapter, state: GameState, ctx: Evalu
  * anything earlier in it even when the save no longer shows it (a burnt shield, an item swapped
  * for its upgrade), and one early item from a later chapter doesn't make the chapter behind.
  * Chapters done out of order (one temple before another) leave the earlier one still to do.
- * Untracked steps are passed over: nothing says the player still has them to do. null: every
- * chapter is behind, or has nothing open the save can show.
+ * Untracked steps are passed over while a tracked one is open: nothing says the player still has
+ * them to do. With none open, the first step with no done condition after the furthest one done
+ * (the game's last fights, which it never saves), marked untracked. null: nothing left after that either.
  */
 export function findNextStep(
     walkthrough: Walkthrough,
@@ -153,9 +156,26 @@ export function findNextStep(
     for (const chapter of walkthrough.chapters) {
         if (chapterBehind(chapter, state, ctx)) continue;
         const step = chapter.steps.find(s => getStepStatus(s, state, ctx) === 'not_done');
-        if (step) return { chapter, step };
+        if (step) return { chapter, step, tracked: true };
     }
-    return null;
+    return firstUntrackedAfterFurthestDone(walkthrough, state, ctx);
+}
+
+function firstUntrackedAfterFurthestDone(
+    walkthrough: Walkthrough,
+    state: GameState,
+    ctx: EvaluationContext,
+): NextStep | null {
+    const all = walkthrough.chapters.flatMap(chapter =>
+        chapter.steps.map(step => ({ chapter, step })),
+    );
+    const status = all.map(({ step }) => getStepStatus(step, state, ctx));
+    const furthest = status.lastIndexOf('done');
+    if (furthest < 0) return null;
+    /* only a step with nothing to read: one whose flag is just unread now may be done already */
+    const at = all.findIndex(({ step }, i) => i > furthest && step.done === undefined);
+    const found = all[at];
+    return found ? { ...found, tracked: false } : null;
 }
 
 type Site = [string, Condition];

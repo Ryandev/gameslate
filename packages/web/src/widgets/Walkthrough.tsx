@@ -117,6 +117,11 @@ function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
             {shown ? (
                 <>
                     <p className="guide-next-title">{next.step.title}</p>
+                    {!next.tracked && (
+                        <p className="guide-next-note">
+                            The game doesn’t record this step, so this card stays on it.
+                        </p>
+                    )}
                     <StepDetails {...props} chapter={next.chapter} step={next.step} />
                 </>
             ) : (
@@ -136,7 +141,20 @@ const UNGUIDED: Record<Exclude<VariantShuffling, 'plain'>, string> = {
         'This game mode isn’t one the walkthrough knows, so it stays hidden rather than point the wrong way.',
 };
 
-/** The walkthrough: the next step, then every chapter in story order, crossed off from the save. */
+/**
+ * The chapter the player is in first, then the ones behind them, newest first; the chapters still
+ * ahead come after, in story order. With no current chapter, all of them newest first.
+ */
+export function orderChapters(
+    chapters: readonly WalkthroughChapter[],
+    currentId: string | undefined,
+): { recent: WalkthroughChapter[]; ahead: WalkthroughChapter[] } {
+    const at = chapters.findIndex(c => c.id === currentId);
+    if (at < 0) return { recent: [...chapters].reverse(), ahead: [] };
+    return { recent: chapters.slice(0, at + 1).reverse(), ahead: chapters.slice(at + 1) };
+}
+
+/** The walkthrough: the next step, then the chapters from the current one back, crossed off from the save. */
 export function Walkthrough(
     props: Shared & { walkthrough: WalkthroughData; shuffling: VariantShuffling },
 ) {
@@ -149,17 +167,22 @@ export function Walkthrough(
         );
     }
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
+    const { recent, ahead } = orderChapters(props.walkthrough.chapters, next?.chapter.id);
     return (
         <div className="guide-walkthrough">
             {/* keyed by step: a newly reached step starts hidden again */}
             <NextCard key={next?.step.id ?? 'done'} {...props} />
-            {props.walkthrough.chapters.map(chapter => (
+            {recent.map(chapter => (
                 <ChapterCard
                     key={chapter.id}
                     {...props}
                     chapter={chapter}
                     current={next?.chapter.id === chapter.id}
                 />
+            ))}
+            {ahead.length > 0 && <p className="guide-ahead">Still ahead</p>}
+            {ahead.map(chapter => (
+                <ChapterCard key={chapter.id} {...props} chapter={chapter} current={false} />
             ))}
         </div>
     );

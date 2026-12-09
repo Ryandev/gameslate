@@ -204,3 +204,18 @@
     color: var(--muted);
     text-decoration: line-through;
 }
+
+.guide-next-note {
+    margin: 2px 0 6px;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.guide-ahead {
+    margin: 14px 2px 6px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
