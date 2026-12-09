@@ -25,6 +25,7 @@ import {
     shownPinCount,
 } from './ui-check-gestures.mjs';
 import { checkLabelCollisions, checkPinAnchors } from './ui-check-pins.mjs';
+import { checkTheme } from './ui-check-theme.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -425,6 +426,7 @@ async function checkZeldaPanels(page, game) {
         const after = await strip.innerText().catch(() => '');
         expect(game, before !== '' && before !== after, `clock strip did not tick ("${before}")`);
     }
+    await checkTheme(page, game, expect);
     await checkZeldaInventory(page, game);
     await checkZeldaSideQuests(page, game);
     await checkZeldaReference(page, game);
