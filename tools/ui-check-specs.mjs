@@ -299,7 +299,9 @@ export async function checkSpecs(page, game, expect) {
 const WHERE_GAMES = new Set(['ship-of-harkinian']);
 
 async function checkWhereLines(page, game, expect) {
-    for (const label of [PANEL_LABEL.inventory, PANEL_LABEL.reference]) {
+    /* the pages this game has: Doom has no Ref */
+    const shown = new Set(await panelTabs(page));
+    for (const label of [PANEL_LABEL.inventory, PANEL_LABEL.reference].filter(l => shown.has(l))) {
         await openPanel(page, label);
         await openAllSections(page);
         const slots = page.locator('.mm-mask-slot:visible');
