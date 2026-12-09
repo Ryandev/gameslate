@@ -8,7 +8,7 @@ export async function checkTheme(page, game, expect) {
     const health = page.locator('.vital-health .vital-fill');
     if (await health.count()) {
         const fill = await health.first().evaluate(style, 'backgroundColor');
-        expect(game, fill === 'rgb(200, 62, 43)', `health meter recoloured by the theme (${fill})`);
+        expect(game, fill === 'rgb(216, 72, 58)', `health meter recoloured by the theme (${fill})`);
     }
     if (game === 'ship-of-harkinian') {
         const accent = await page

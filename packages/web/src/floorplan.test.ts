@@ -29,8 +29,6 @@ describe('parseVectorFloorplan', () => {
             {
                 kind: 'rect',
                 attrs: {
-                    fill: '#FCFBF7',
-                    stroke: '#3A3630',
                     strokeWidth: '1.65',
                     vectorEffect: 'non-scaling-stroke',
                     x: '1',
@@ -38,8 +36,14 @@ describe('parseVectorFloorplan', () => {
                     width: '3',
                     height: '4',
                 },
+                paint: { fill: 'var(--plan-room)', stroke: 'var(--plan-line)' },
             },
         ]);
+    });
+
+    it('passes an ink it has no variable for through unchanged', () => {
+        const parsed = parseVectorFloorplan(svg('<rect width="1" height="1" fill="#abcdef"/>'));
+        expect(parsed?.shapes[0]?.paint).toEqual({ fill: '#abcdef' });
     });
 
     it('drops text and shapes whose geometry is missing or not plain numbers', () => {

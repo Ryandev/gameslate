@@ -1,35 +1,36 @@
 :root {
-    /* Direction 1 · Printed Field Manual (Warm Vellum & Vermilion Ink) */
-    --app-bg: #f3f0e8;
-    --panel-bg: #f5f2eb;
-    --map-bg: #eae5da;
-    --surface: #fcfbf8;
-    --surface-subtle: #ede9df;
-    --input-bg: #fcfbf8;
+    /* Dark only (the maintainer, 2026-12-09, docs/game-skins.md). A game's theme moves these. */
+    color-scheme: dark;
+    --app-bg: #121311;
+    --panel-bg: #171815;
+    --map-bg: #1a1b18;
+    --surface: #1f201c;
+    --surface-subtle: #272822;
+    --input-bg: #1b1c19;
 
-    --border: #d8d2c5;
-    --border-subtle: #e8e3d8;
-    --border-strong: #bdb6a7;
+    --border: #36382f;
+    --border-subtle: #2b2d27;
+    --border-strong: #4d4f45;
 
-    --ink: #22201d;
-    --ink-strong: #11100e;
-    --muted: #757067;
+    --ink: #ecebe4;
+    --ink-strong: #ffffff;
+    --muted: #a7a498;
 
-    --accent: #c83e2b;
+    --accent: #e0594a;
     /* tints of the accent, so a game's theme that sets --accent moves them too */
-    --accent-text: color-mix(in srgb, var(--accent) 88%, black);
-    --accent-soft: color-mix(in srgb, var(--accent) 9%, transparent);
-    --accent-border: color-mix(in srgb, var(--accent) 28%, transparent);
-    --ink-on-accent: #ffffff;
+    --accent-text: color-mix(in srgb, var(--accent) 70%, white);
+    --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+    --accent-border: color-mix(in srgb, var(--accent) 40%, transparent);
+    --ink-on-accent: #160c0a;
 
-    --secondary: #2e6f4e;
+    --secondary: #4aa36f;
     /* meanings a game's theme doesn't recolour: something's wrong, and the vital meters */
-    --danger: #c83e2b;
-    --danger-text: #b23321;
-    --health: #c83e2b;
-    --magic: #2e6f4e;
-    --active-bg: #1e1d1a;
-    --active-ink: #faf8f5;
+    --danger: #e0594a;
+    --danger-text: #f08a7d;
+    --health: #d8483a;
+    --magic: #3fae6a;
+    --active-bg: #ecebe4;
+    --active-ink: #121311;
 
     --font-heading: 'Newsreader', Georgia, 'Times New Roman', serif;
     --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -45,8 +46,20 @@
     --radius-md: 10px;
     --radius-lg: 14px;
 
-    --elev-shadow: 0 1px 2px rgba(24, 23, 21, 0.06);
-    --pop-shadow: 0 12px 32px rgba(24, 23, 21, 0.14);
+    --elev-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --pop-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+
+    /* the registry floorplans' inks (floorplan.ts), from the map's colours so a theme moves them */
+    --plan-ground: var(--map-bg);
+    --plan-fill: color-mix(in srgb, var(--map-bg) 88%, var(--ink));
+    --plan-fill-alt: color-mix(in srgb, var(--map-bg) 92%, var(--ink));
+    --plan-fill-deep: color-mix(in srgb, var(--map-bg) 80%, var(--ink));
+    --plan-room: color-mix(in srgb, var(--map-bg) 72%, var(--ink));
+    --plan-water: color-mix(in srgb, var(--map-bg) 78%, #4a8fa0);
+    --plan-water-line: color-mix(in srgb, var(--map-bg) 45%, #4a8fa0);
+    --plan-line: color-mix(in srgb, var(--ink) 82%, var(--map-bg));
+    --plan-line-strong: var(--ink);
+    --plan-line-muted: var(--muted);
 }
 
 * {
@@ -932,7 +945,7 @@ select {
 }
 
 .map-landmark.kind-poi .landmark-dot {
-    background: #9a6b25;
+    background: #c99a3e;
 }
 
 .map-landmark.kind-npc {
@@ -943,14 +956,14 @@ select {
     width: 10px;
     height: 10px;
     border-radius: 3px;
-    background: #2a5c43;
+    background: #3f9a6a;
     border: 1.5px solid var(--surface);
 }
 
 .map-landmark.kind-npc .landmark-tag {
-    background: #f3f8f5;
-    border-color: #bbd4c6;
-    color: #1f4733;
+    background: color-mix(in srgb, #3f9a6a 18%, var(--surface));
+    border-color: color-mix(in srgb, #3f9a6a 45%, var(--surface));
+    color: color-mix(in srgb, #3f9a6a 45%, var(--ink));
 }
 
 .map-landmark.is-live-npc .landmark-dot {
@@ -965,15 +978,15 @@ select {
     width: 9px;
     height: 9px;
     border-radius: 2px;
-    background: #7d2938;
+    background: #c4495d;
     border: 1.5px solid var(--surface);
     transform: rotate(45deg);
 }
 
 .map-landmark.kind-enemy .landmark-tag {
-    background: #faf5f6;
-    border-color: #dfc3c8;
-    color: #63202c;
+    background: color-mix(in srgb, #c4495d 18%, var(--surface));
+    border-color: color-mix(in srgb, #c4495d 45%, var(--surface));
+    color: color-mix(in srgb, #c4495d 45%, var(--ink));
 }
 
 /* Keep 1x overview floorplans & 3D renders uncluttered: show enemy/NPC portrait tokens or markers at 1x, reveal name pills on zoom/hover/spotlight */
@@ -1018,7 +1031,7 @@ select {
 
 .landmark-token.is-enemy-ring {
     border-color: #c83e2b;
-    background: #fdf7f6;
+    background: color-mix(in srgb, #c83e2b 16%, var(--surface));
     box-shadow:
         0 0 0 2px rgba(200, 62, 43, 0.16),
         0 2px 5px rgba(24, 23, 21, 0.28);
@@ -1026,7 +1039,7 @@ select {
 
 .landmark-token.is-npc-ring {
     border-color: #2e6f4e;
-    background: #f5faf7;
+    background: color-mix(in srgb, #2e6f4e 16%, var(--surface));
     box-shadow:
         0 0 0 2px rgba(46, 111, 78, 0.16),
         0 2px 5px rgba(24, 23, 21, 0.26);
@@ -1034,12 +1047,12 @@ select {
 
 .landmark-token.is-entry-ring {
     border-color: #2e6f4e;
-    background: #faf8f2;
+    background: var(--surface);
 }
 
 .landmark-token.is-item-ring {
     border-color: #2f6db2;
-    background: #f5f9fd;
+    background: color-mix(in srgb, #2f6db2 16%, var(--surface));
 }
 
 /* Glyph tokens: pins without an extracted image show what they are, ringed by role
@@ -1063,58 +1076,58 @@ select {
 }
 
 .landmark-token.is-place-ring {
-    border-color: #4c4a44;
-    background: #faf8f2;
-    color: #2c2a26;
+    border-color: var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
 }
 
 .landmark-token.is-secret-ring {
     border-color: #b8862b;
-    background: #fdf8ec;
-    color: #8a5f12;
+    background: color-mix(in srgb, #b8862b 16%, var(--surface));
+    color: color-mix(in srgb, #b8862b 60%, var(--ink));
 }
 
 .landmark-token.is-mechanism-ring {
-    border-color: #5d5a52;
-    background: #f4f2ec;
-    color: #3a3833;
+    border-color: var(--border-strong);
+    background: var(--surface-subtle);
+    color: var(--ink);
 }
 
 /* Colour codes from the pack (a locked door and its key match): ring and glyph take the colour. */
 .landmark-token.is-glyph.tint-red {
     border-color: #c4302b;
     color: #c4302b;
-    background: #fdf3f2;
+    background: color-mix(in srgb, #c4302b 16%, var(--surface));
 }
 .landmark-token.is-glyph.tint-blue {
     border-color: #2160c4;
     color: #2160c4;
-    background: #f1f6fd;
+    background: color-mix(in srgb, #2160c4 16%, var(--surface));
 }
 .landmark-token.is-glyph.tint-yellow {
     border-color: #c99a06;
-    color: #9a7604;
-    background: #fdf9e8;
+    color: color-mix(in srgb, #c99a06 60%, var(--ink));
+    background: color-mix(in srgb, #c99a06 16%, var(--surface));
 }
 .landmark-token.is-glyph.tint-green {
     border-color: #2e8a4e;
     color: #2e8a4e;
-    background: #f1faf4;
+    background: color-mix(in srgb, #2e8a4e 16%, var(--surface));
 }
 .landmark-token.is-glyph.tint-purple {
     border-color: #7a3fb0;
     color: #7a3fb0;
-    background: #f7f2fc;
+    background: color-mix(in srgb, #7a3fb0 16%, var(--surface));
 }
 .landmark-token.is-glyph.tint-orange {
     border-color: #d06a14;
-    color: #b85a0c;
-    background: #fdf5ec;
+    color: color-mix(in srgb, #d06a14 60%, var(--ink));
+    background: color-mix(in srgb, #d06a14 16%, var(--surface));
 }
 .landmark-token.is-glyph.tint-grey {
-    border-color: #77746c;
-    color: #55534d;
-    background: #f5f4f1;
+    border-color: var(--muted);
+    color: var(--muted);
+    background: var(--surface-subtle);
 }
 
 .map-landmark.is-done .landmark-token.is-glyph {
@@ -1190,15 +1203,15 @@ select {
     width: 11px;
     height: 11px;
     border-radius: 50%;
-    background: #2b4c6f;
+    background: #4f86c0;
     border: 2px solid var(--surface);
     box-shadow: 0 1px 4px rgba(29, 55, 82, 0.3);
 }
 
 .map-landmark.kind-note .landmark-tag {
-    background: #f2f6fa;
-    border-color: #b5c9dc;
-    color: #1d3752;
+    background: color-mix(in srgb, #4f86c0 18%, var(--surface));
+    border-color: color-mix(in srgb, #4f86c0 45%, var(--surface));
+    color: color-mix(in srgb, #4f86c0 45%, var(--ink));
 }
 
 .custom-pin-preview {
@@ -1206,7 +1219,7 @@ select {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    border: 2px dashed #2b4c6f;
+    border: 2px dashed #4f86c0;
     background: rgba(43, 76, 111, 0.16);
     transform: translate(-50%, -50%);
     pointer-events: none;
@@ -1238,8 +1251,8 @@ select {
 }
 
 .note-quick-chip:hover {
-    border-color: #2b4c6f;
-    color: #1d3752;
+    border-color: #4f86c0;
+    color: color-mix(in srgb, #4f86c0 55%, var(--ink));
 }
 
 .spot-action-btn.danger-btn {
@@ -1348,9 +1361,9 @@ select {
 }
 
 .map-landmark.is-done .landmark-tag {
-    background: rgba(245, 242, 235, 0.88);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
     border-color: var(--border);
-    color: #888276;
+    color: var(--muted);
     font-weight: 500;
     text-decoration: line-through;
     text-decoration-color: rgba(117, 112, 103, 0.7);
@@ -1707,8 +1720,8 @@ select {
 }
 
 .mm-mask-slot.is-transform {
-    background: #faf6ec;
-    border-color: #d2c5a5;
+    background: color-mix(in srgb, #b8862b 10%, var(--surface));
+    border-color: color-mix(in srgb, #b8862b 40%, var(--surface));
 }
 
 .mm-mask-slot.is-missing {
@@ -1824,7 +1837,7 @@ select {
 }
 
 .mm-song-card.is-utility {
-    background: #faf8f2;
+    background: var(--surface);
     border-style: dashed;
 }
 
@@ -2362,7 +2375,7 @@ select {
 
 .mq-chapter-card.is-active {
     border-color: var(--accent-border);
-    background: #fefdfb;
+    background: var(--surface);
 }
 
 .mq-chapter-card.is-done {
@@ -2497,9 +2510,9 @@ select {
 }
 
 .bomber-badge.is-here-pill {
-    background: #f3f8f5;
-    border: 1px solid #bbd4c6;
-    color: #1f4733;
+    background: color-mix(in srgb, #3f9a6a 18%, var(--surface));
+    border: 1px solid color-mix(in srgb, #3f9a6a 45%, var(--surface));
+    color: color-mix(in srgb, #3f9a6a 45%, var(--ink));
 }
 
 .bomber-badge.is-done-pill {
@@ -2623,7 +2636,7 @@ select {
 .msg-user {
     align-self: flex-end;
     background: var(--ink);
-    color: #faf8f5;
+    color: var(--app-bg);
     padding: 9px 13px;
     border-radius: 12px 12px 3px 12px;
     font-size: 13.5px;
@@ -2834,7 +2847,7 @@ select {
 .settings-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(24, 23, 21, 0.38);
+    background: rgba(0, 0, 0, 0.6);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3152,7 +3165,7 @@ select {
     bottom: max(20px, env(safe-area-inset-bottom, 20px));
     transform: translateX(-50%);
     background: var(--ink-strong);
-    color: #faf8f5;
+    color: var(--app-bg);
     padding: 8px 14px;
     border-radius: var(--radius-sm);
     font-size: 12.5px;
@@ -3512,7 +3525,7 @@ select {
     align-items: center;
     gap: 10px;
     background: var(--ink-strong);
-    color: #faf8f5;
+    color: var(--app-bg);
     padding: 10px 12px;
     border-radius: var(--radius-sm);
     font-size: 13px;
@@ -3529,7 +3542,7 @@ select {
     padding: 6px 12px;
     border: 0;
     border-radius: var(--radius-sm);
-    background: #faf8f5;
+    background: var(--app-bg);
     color: var(--ink-strong);
     font-weight: 700;
     cursor: pointer;

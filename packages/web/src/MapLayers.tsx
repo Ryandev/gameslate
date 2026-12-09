@@ -102,12 +102,13 @@ function VectorFloorplan({
             style={rotate ? { transform: rotate } : undefined}
         >
             {plan.shapes.map((s, idx) => {
-                if (s.kind === 'rect') return <rect key={idx} {...s.attrs} />;
-                if (s.kind === 'line') return <line key={idx} {...s.attrs} />;
-                if (s.kind === 'polygon') return <polygon key={idx} {...s.attrs} />;
-                if (s.kind === 'polyline') return <polyline key={idx} {...s.attrs} />;
-                if (s.kind === 'circle') return <circle key={idx} {...s.attrs} />;
-                return <path key={idx} {...s.attrs} />;
+                if (s.kind === 'rect') return <rect key={idx} {...s.attrs} style={s.paint} />;
+                if (s.kind === 'line') return <line key={idx} {...s.attrs} style={s.paint} />;
+                if (s.kind === 'polygon') return <polygon key={idx} {...s.attrs} style={s.paint} />;
+                if (s.kind === 'polyline')
+                    return <polyline key={idx} {...s.attrs} style={s.paint} />;
+                if (s.kind === 'circle') return <circle key={idx} {...s.attrs} style={s.paint} />;
+                return <path key={idx} {...s.attrs} style={s.paint} />;
             })}
         </svg>
     );

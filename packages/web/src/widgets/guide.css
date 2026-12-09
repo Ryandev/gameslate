@@ -84,7 +84,7 @@
     white-space: nowrap;
 }
 .guide-pill.is-done {
-    background: rgba(46, 111, 78, 0.12);
+    background: color-mix(in srgb, var(--secondary) 16%, transparent);
     color: var(--secondary);
 }
 .guide-pill.is-not_done {

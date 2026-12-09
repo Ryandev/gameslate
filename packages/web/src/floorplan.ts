@@ -3,18 +3,19 @@
  * the printed field manual look, and the room polygons a tap or a nudge highlight is matched to.
  */
 
-// Direction 1 · Printed Field Manual SVG color remapping (warm vellum + carbon architectural ink)
-const FIELD_MANUAL_SVG_COLORS: Record<string, string> = {
-    '#090d16': '#EAE5DA',
-    '#131c2e': '#DFD9CC',
-    '#0a192f': '#D6E3E1',
-    '#1e3a5f': '#AFC4C1',
-    '#0e1624': '#E2DDD1',
-    '#1c2a42': '#CBC4B4',
-    '#13263e': '#FCFBF7',
-    '#38bdf8': '#3A3630',
-    '#7dd3fc': '#22201D',
-    '#64748b': '#6E695F',
+/* The registry floorplans' inks, as the map's own CSS variables (styles.css, --plan-*), so the
+ * app's palette and a game's theme recolour a floorplan without touching its shapes. */
+const PLAN_INKS: Record<string, string> = {
+    '#090d16': 'var(--plan-ground)',
+    '#131c2e': 'var(--plan-fill)',
+    '#0a192f': 'var(--plan-water)',
+    '#1e3a5f': 'var(--plan-water-line)',
+    '#0e1624': 'var(--plan-fill-alt)',
+    '#1c2a42': 'var(--plan-fill-deep)',
+    '#13263e': 'var(--plan-room)',
+    '#38bdf8': 'var(--plan-line)',
+    '#7dd3fc': 'var(--plan-line-strong)',
+    '#64748b': 'var(--plan-line-muted)',
 };
 
 export interface ParsedPolygon {
@@ -25,6 +26,9 @@ export interface ParsedPolygon {
 export interface VectorShape {
     kind: 'rect' | 'line' | 'polygon' | 'polyline' | 'circle' | 'path';
     attrs: Record<string, string>;
+    /* fill and stroke go in a style, not attributes: a CSS variable in a presentation attribute
+     * isn't something every browser reads (Safari on the phones and tablets this runs on) */
+    paint: { fill?: string; stroke?: string };
 }
 
 export interface ParsedVectorFloorplan {
@@ -37,7 +41,7 @@ function mapSvgColor(raw: string | null | undefined): string | undefined {
     const trimmed = raw.trim();
     if (trimmed === 'none') return 'none';
     if (/^#[0-9a-fA-F]{3,8}$/.test(trimmed)) {
-        return FIELD_MANUAL_SVG_COLORS[trimmed.toLowerCase()] ?? trimmed;
+        return PLAN_INKS[trimmed.toLowerCase()] ?? trimmed;
     }
     return undefined;
 }
@@ -70,12 +74,18 @@ function styleOf(el: Element, inherited: InheritedStyle): InheritedStyle {
     };
 }
 
+/** A drawn shape's paint, its fill and stroke. */
+function paintOf(style: InheritedStyle): VectorShape['paint'] {
+    const paint: VectorShape['paint'] = {};
+    if (style.fill) paint.fill = style.fill;
+    if (style.stroke && style.stroke !== 'none') paint.stroke = style.stroke;
+    return paint;
+}
+
 /** Presentation attributes for a drawn shape; strokes never scale with zoom. */
 function presentationAttrs(style: InheritedStyle): Record<string, string> {
     const attrs: Record<string, string> = {};
-    if (style.fill) attrs.fill = style.fill;
     if (style.stroke && style.stroke !== 'none') {
-        attrs.stroke = style.stroke;
         attrs.strokeWidth = style.strokeWidth ?? '1.2';
         attrs.vectorEffect = 'non-scaling-stroke';
     }
@@ -132,7 +142,12 @@ function walkShapes(el: Element, inherited: InheritedStyle, into: VectorShape[])
     }
     if (!isShapeKind(tag)) return;
     const geometry = geometryOf(el, tag);
-    if (geometry) into.push({ kind: tag, attrs: { ...presentationAttrs(style), ...geometry } });
+    if (geometry)
+        into.push({
+            kind: tag,
+            attrs: { ...presentationAttrs(style), ...geometry },
+            paint: paintOf(style),
+        });
 }
 
 /**
