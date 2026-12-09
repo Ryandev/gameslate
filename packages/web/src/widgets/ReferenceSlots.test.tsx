@@ -111,6 +111,7 @@ describe('ReferenceSections: a section drawn as slots', () => {
     it('shows a hidden slot once the player asks to see all', () => {
         const r = renderStones([]);
         r.click(r.button(/^All$/));
+        expect(r.button(/^All$/)?.getAttribute('aria-selected')).toBe('true');
         expect(slots(r)[2]?.className).toContain('is-missing');
         expect(r.text()).toContain('Opal');
     });

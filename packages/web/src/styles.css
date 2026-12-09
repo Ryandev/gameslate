@@ -3708,21 +3708,18 @@ select {
     box-shadow: none;
     padding: 0;
 }
-/* the Unlocked / All filter is a control on the page: words in the body font, 44 px to tap */
+/* the Unlocked / All switch is the tabs themselves, with no bar of its own round them */
 [data-frame='page'] .quickref-filter-bar {
     background: none;
     border: none;
     padding: 0;
 }
-[data-frame='page'] .quickref-filter-bar .d-pill {
-    font-family: var(--font-body);
-    font-size: 13px;
-    min-height: 44px;
-    color: var(--page-ink);
+.quickref-filter-bar .inv-subtabs {
+    flex: 1;
 }
-[data-frame='page'] .quickref-filter-bar .d-pill.active {
-    background: var(--surface);
-    color: var(--ink);
+/* a wide slot (a stone) is a rounded card, not a pill */
+[data-frame='page'] .slot-grid-wide .mm-mask-slot {
+    border-radius: 14px;
 }
 /* the details' close button: a 44 px target that doesn't move the layout */
 .mm-mask-detail .plain-icon-btn {

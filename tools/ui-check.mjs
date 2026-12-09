@@ -225,7 +225,9 @@ const refNav = page.locator('[data-panel-tab="reference"]').first();
 if (await refNav.count()) {
     await refNav.click();
     await page.waitForTimeout(300);
-    const allSongsBtn = page.locator('.quickref-panel .d-pill', { hasText: 'All' }).first();
+    const allSongsBtn = page
+        .locator('.quickref-panel .quickref-filter-bar [role="tab"]', { hasText: 'All' })
+        .first();
     if (await allSongsBtn.count()) {
         await allSongsBtn.click();
         await page.waitForTimeout(200);

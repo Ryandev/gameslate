@@ -90,6 +90,27 @@ function EntryCard(props: EntryProps) {
     );
 }
 
+/** Unlocked / All: a switch between two views, drawn as Missions' Main / Side tabs. */
+function ShowAllTabs(props: { showAll: boolean; onChange: (all: boolean) => void }) {
+    const tab = (all: boolean, label: string) => (
+        <button
+            type="button"
+            role="tab"
+            aria-selected={props.showAll === all}
+            className={`inv-subtab ${props.showAll === all ? 'active' : ''}`}
+            onClick={() => props.onChange(all)}
+        >
+            {label}
+        </button>
+    );
+    return (
+        <div className="inv-subtabs" role="tablist" aria-label="Filter">
+            {tab(false, 'Unlocked')}
+            {tab(true, 'All')}
+        </div>
+    );
+}
+
 function SectionBody({
     section,
     state,
@@ -119,22 +140,7 @@ function SectionBody({
             {gated && (
                 /* the count is the section's badge: said once */
                 <div className="quickref-filter-bar">
-                    <div className="depth-pills" role="tablist" aria-label="Filter">
-                        <button
-                            type="button"
-                            className={`d-pill ${!showAll ? 'active' : ''}`}
-                            onClick={() => setShowAll(false)}
-                        >
-                            Unlocked
-                        </button>
-                        <button
-                            type="button"
-                            className={`d-pill ${showAll ? 'active' : ''}`}
-                            onClick={() => setShowAll(true)}
-                        >
-                            All
-                        </button>
-                    </div>
+                    <ShowAllTabs showAll={showAll} onChange={setShowAll} />
                 </div>
             )}
             {shown.length === 0 && (

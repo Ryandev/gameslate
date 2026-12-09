@@ -26,7 +26,9 @@ export async function checkZeldaReference(page, game, expect, OUT_DIR) {
         `demo state has songs but Ref shows "${learnedLabel}"`,
     );
     // "All" in every gated section shows every song, learned or not
-    const allPills = page.locator(".quickref-panel .d-pill:has-text('All')");
+    const allPills = page.locator(
+        `.quickref-panel .quickref-filter-bar [role="tab"]:has-text('All')`,
+    );
     for (let i = 0; i < (await allPills.count()); i++) await allPills.nth(i).click();
     await page.waitForTimeout(150);
     const songs = await page.locator(`${gated} :is(.mm-song-card, .mm-mask-slot)`).count();
