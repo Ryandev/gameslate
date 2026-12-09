@@ -61,11 +61,14 @@ function renderWalkthrough(s: GameState, g: GuideContext) {
 const midway = state({ inventory: ['sword'], flags: { gohma: false } });
 
 describe('Walkthrough', () => {
-    it('keeps the next step behind a tap, then shows the first one not done', () => {
+    it('names the first step not done, and keeps its directions behind the Hint tap', () => {
         const r = renderWalkthrough(midway, guide());
         expect(r.text()).toContain('Next · Inside the Deku Tree');
+        expect(r.container.querySelector('.guide-next-title')?.textContent).toBe(
+            'Find the Slingshot',
+        );
         expect(r.text()).not.toContain('It is in a chest upstairs.');
-        r.click(r.button('Show next step'));
+        r.click(r.button('Hint'));
         expect(r.text()).toContain('Find the Slingshot');
         expect(r.text()).toContain('It is in a chest upstairs.');
     });
@@ -97,7 +100,7 @@ describe('Walkthrough', () => {
                 shuffling="plain"
             />,
         );
-        r.click(r.button('Show next step'));
+        r.click(r.button('Hint'));
         expect(r.text()).toContain('Beat Ganon');
         expect(r.text()).toContain('doesn’t record this step');
     });
@@ -113,21 +116,21 @@ describe('Walkthrough', () => {
         const routed: MapLandmark[] = [];
         const chest = pin('chest_1');
         const r = renderWalkthrough(midway, guide({ pinHere: () => chest }, routed));
-        r.click(r.button('Show next step'));
+        r.click(r.button('Hint'));
         r.click(r.button(/Show on map/));
         expect(routed).toEqual([chest]);
     });
 
     it("names the area when the step's pin is on another map", () => {
         const r = renderWalkthrough(midway, guide());
-        r.click(r.button('Show next step'));
+        r.click(r.button('Hint'));
         expect(r.button(/Show on map/)).toBeUndefined();
         expect(r.text()).toContain('On the map in Inside the Deku Tree');
     });
 
     it("names no area when the player is already in it and the pin isn't on the map", () => {
         const r = renderWalkthrough(midway, guide({ isHere: () => true }));
-        r.click(r.button('Show next step'));
+        r.click(r.button('Hint'));
         expect(r.text()).not.toContain('On the map in');
         expect(r.button(/Show on map/)).toBeUndefined();
     });
@@ -135,7 +138,7 @@ describe('Walkthrough', () => {
     it('asks the chat about the step as the guide wrote it', () => {
         const asked: string[] = [];
         const r = renderWalkthrough(midway, guide({}, [], asked));
-        r.click(r.button('Show next step'));
+        r.click(r.button('Hint'));
         r.click(r.button(/Ask about this/));
         expect(asked[0]).toContain('"Find the Slingshot"');
         expect(asked[0]).toContain('It is in a chest upstairs.');
@@ -143,7 +146,7 @@ describe('Walkthrough', () => {
 
     it('hides the next step again once the player reaches a new one', () => {
         const r = renderWalkthrough(midway, guide());
-        r.click(r.button('Show next step'));
+        r.click(r.button('Hint'));
         expect(r.text()).toContain('It is in a chest upstairs.');
         r.rerender(
             <Walkthrough
@@ -155,13 +158,13 @@ describe('Walkthrough', () => {
             />,
         );
         expect(r.text()).toContain('Next · Inside the Deku Tree');
-        expect(r.button('Show next step')).toBeDefined();
+        expect(r.button('Hint')).toBeDefined();
         expect(r.text()).not.toContain('Go down.');
     });
 
     it('strikes a need through once the player has it', () => {
         const r = renderWalkthrough(midway, guide());
-        r.click(r.button('Show next step'));
+        r.click(r.button('Hint'));
         expect(r.container.querySelector('.guide-need')?.className).toContain('is-done');
     });
 
@@ -180,7 +183,7 @@ describe('Walkthrough', () => {
         );
         expect(r.text()).toContain(says);
         expect(r.text()).not.toContain('Inside the Deku Tree');
-        expect(r.button('Show next step')).toBeUndefined();
+        expect(r.button('Hint')).toBeUndefined();
     });
 
     /* fail-loud: an unread flag isn't "not done", so it can't be named as the next step */

@@ -99,7 +99,7 @@ function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boo
     );
 }
 
-/** What to do next, behind a tap so a glance doesn't spoil it. */
+/** What to do next: the step's title, its directions behind a Hint tap so a glance spoils little. */
 function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
     const [shown, setShown] = useState(false);
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
@@ -114,9 +114,9 @@ function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
     return (
         <div className="guide-next">
             <span className="guide-next-kicker">Next · {next.chapter.title}</span>
+            <p className="guide-next-title">{next.step.title}</p>
             {shown ? (
                 <>
-                    <p className="guide-next-title">{next.step.title}</p>
                     {!next.tracked && (
                         <p className="guide-next-note">
                             The game doesn’t record this step, so this card stays on it.
@@ -126,7 +126,7 @@ function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
                 </>
             ) : (
                 <button type="button" className="guide-act" onClick={() => setShown(true)}>
-                    Show next step
+                    Hint
                 </button>
             )}
         </div>
