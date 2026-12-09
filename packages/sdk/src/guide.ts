@@ -49,9 +49,26 @@ export const ReferenceSectionSchema = z
         defaultOpen: z.boolean().optional(),
         /** a line under the heading: how the section works, what to look for */
         intro: z.string().optional(),
+        /** drawn as a grid of its entries' item icons, as a game's quest screen draws them, a tap
+         * opening the entry; every entry then names its `item` */
+        slots: z
+            .object({ columns: z.number().int().min(1).max(12) })
+            .strict()
+            .optional(),
         entries: z.array(ReferenceEntrySchema).min(1),
     })
-    .strict();
+    .strict()
+    .superRefine((section, ctx) => {
+        if (!section.slots) return;
+        section.entries.forEach((e, i) => {
+            if (e.item === undefined)
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['entries', i, 'item'],
+                    message: `a slot section's entry needs an item for its icon (${e.id})`,
+                });
+        });
+    });
 export type ReferenceSection = z.infer<typeof ReferenceSectionSchema>;
 
 export const WalkthroughStepSchema = z

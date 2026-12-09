@@ -38,7 +38,7 @@ the pack contract test keep it so).
 | Text box (Missions, Chat) | dark box, speaker label, ▼, highlighted words | box colours, highlight colour | nothing |
 | Highlighted words | catalogue names found in the text | nothing (items, places from the catalogue) | nothing |
 | Lettering | loads a font from local assets | font id, which text uses it | the font, traced from the game's glyphs |
-| Quest Status layout | a new generic layout: rows of icon groups and counters | the groups (medallions, stones, songs) | the icons, as now |
+| Quest Status layout | a Ref section with `slots: { columns }` draws its entries as icon slots, a tap opening the entry below; an entry not revealed yet keeps its place, blank | the sections (medallions, stones, songs, quest items), with where and uses | the icons, as now |
 
 Titles: the game's own menu words are its text (`data-licensing.md`: "Game text is the
 publisher's"), so committed titles are ours ("Items", "Quest"), and the game's title images come

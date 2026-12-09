@@ -1,0 +1,102 @@
+import type { ReferenceSection } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import type { GuideContext } from '../guide-context.js';
+import { state } from '../testing/fixtures.js';
+import { render } from '../testing/render.js';
+import { ReferenceSections } from './ReferenceSections.js';
+
+const stones: ReferenceSection = {
+    id: 'stones',
+    title: 'Stones',
+    slots: { columns: 3 },
+    entries: [
+        {
+            id: 'emerald',
+            title: 'Emerald',
+            item: 'emerald',
+            where: 'The forest',
+            uses: ['Opens the door'],
+        },
+        {
+            id: 'ruby',
+            title: 'Ruby',
+            item: 'ruby',
+            sequence: ['up', 'a'],
+        },
+        { id: 'opal', title: 'Opal', item: 'opal', revealWhen: { has: 'opal' } },
+    ],
+};
+
+const guide: GuideContext = {
+    iconFor: id => (id === 'emerald' ? `/icons/${id}.webp` : null),
+    itemLabel: id => id,
+    pinHere: () => null,
+    routeTo: () => undefined,
+    locationName: () => undefined,
+    isHere: () => false,
+    ask: () => undefined,
+    keyNames: [],
+};
+
+const renderStones = (inventory: string[] | undefined) =>
+    render(
+        <ReferenceSections
+            sections={[stones]}
+            state={state({ inventory })}
+            ctx={{}}
+            isOpen={() => true}
+            onToggle={() => undefined}
+            guide={guide}
+        />,
+    );
+
+const slots = (r: { container: HTMLElement }) => [
+    ...r.container.querySelectorAll<HTMLElement>('.mm-mask-slot'),
+];
+
+describe('ReferenceSections: a section drawn as slots', () => {
+    it('draws every entry in its place: held, not yet, and blank while hidden', () => {
+        const r = renderStones(['emerald']);
+        expect(
+            slots(r).map(s => s.className.match(/is-(owned|missing|untracked|blank)/)?.[1]),
+        ).toEqual(['owned', 'missing', 'blank']);
+        /* the hidden one gives nothing away */
+        expect(r.text()).not.toContain('Opal');
+        expect(slots(r)[0]?.querySelector('img')?.getAttribute('src')).toBe('/icons/emerald.webp');
+        expect(slots(r)[1]?.textContent).toBe('Ruby');
+    });
+
+    it('opens a tapped slot below the grid with where, uses and its sequence; a second tap closes it', () => {
+        const r = renderStones(['emerald']);
+        r.click(slots(r)[0]);
+        expect(slots(r)[0]?.className).toContain('is-selected');
+        const detail = r.container.querySelector('.mm-mask-detail');
+        expect(detail?.querySelector('.entry-where')?.textContent).toBe('The forest');
+        expect(
+            [...(detail?.querySelectorAll('.entry-uses li') ?? [])].map(l => l.textContent),
+        ).toEqual(['Opens the door']);
+        r.click(slots(r)[1]);
+        expect(r.container.querySelector('.mm-mask-detail [aria-label="sequence"]')).not.toBeNull();
+        r.click(slots(r)[1]);
+        expect(r.container.querySelector('.mm-mask-detail')).toBeNull();
+    });
+
+    it('shows a hidden slot once the player asks to see all', () => {
+        const r = renderStones([]);
+        r.click(r.button(/^All 3/));
+        expect(slots(r)[2]?.className).toContain('is-missing');
+        expect(r.text()).toContain('Opal');
+    });
+
+    it('marks every slot untracked when the inventory is not read', () => {
+        /* unknown, not missing: and a reveal it can't judge isn't hidden either */
+        const r = renderStones(undefined);
+        expect(slots(r).filter(s => s.className.includes('is-untracked'))).toHaveLength(3);
+    });
+
+    it('says the count once, as the badge', () => {
+        const r = renderStones(['emerald']);
+        expect(r.container.querySelector('.ref-acc-badge')?.textContent).toBe('1/3');
+        expect(r.text()).not.toMatch(/of 3 unlocked/);
+    });
+});

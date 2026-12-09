@@ -23,7 +23,7 @@ import { IconClose } from '../icons.js';
 import type { GuideContext } from '../guide-context.js';
 import type { AskGuide, IconUrl } from './common.js';
 import { DoneMark, PinAction } from './GuideBits.js';
-import { EntryDetails } from './ReferenceSections.js';
+import { EntryDetails } from './EntryDetails.js';
 
 const SLOT_STATUS = { met: 'collected', unmet: 'missing', unknown: 'untracked' } as const;
 

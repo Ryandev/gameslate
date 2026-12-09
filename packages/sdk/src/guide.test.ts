@@ -9,6 +9,7 @@ import {
     getReferenceEntryStatus,
     getStepStatus,
     ReferenceEntrySchema,
+    ReferenceSectionSchema,
 } from './guide.js';
 import type { GameState } from './types.js';
 
@@ -54,6 +55,30 @@ describe('ReferenceEntrySchema: where and uses', () => {
         expect(ReferenceEntrySchema.safeParse({ id: 'a', title: 'A', ...extra }).success).toBe(
             false,
         );
+    });
+});
+
+describe('ReferenceSectionSchema: slots', () => {
+    const section = (entries: unknown[]) => ({
+        id: 's',
+        title: 'S',
+        slots: { columns: 3 },
+        entries,
+    });
+    it('draws a section as slots when every entry names its item', () => {
+        const s = ReferenceSectionSchema.parse(section([{ id: 'a', title: 'A', item: 'a' }]));
+        expect(s.slots).toEqual({ columns: 3 });
+    });
+    it('refuses a slot without an item, naming the entry', () => {
+        const r = ReferenceSectionSchema.safeParse(
+            section([
+                { id: 'a', title: 'A', item: 'a' },
+                { id: 'b', title: 'B' },
+            ]),
+        );
+        expect(r.success).toBe(false);
+        expect(r.error?.issues[0]?.path).toEqual(['entries', 1, 'item']);
+        expect(r.error?.issues[0]?.message).toContain('(b)');
     });
 });
 

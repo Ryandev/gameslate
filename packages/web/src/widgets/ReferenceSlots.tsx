@@ -1,0 +1,146 @@
+import type { EvaluationContext, GameState, GuideStatus, ReferenceEntry } from '@gameslate/sdk';
+import { getReferenceEntryStatus } from '@gameslate/sdk';
+import { useState } from 'react';
+import type { GuideContext } from '../guide-context.js';
+import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
+import { IconClose } from '../icons.js';
+import { PinAction, StatusMark } from './GuideBits.js';
+import { EntryDetails, Sequence } from './EntryDetails.js';
+
+/*
+ * A Ref section drawn as a game's quest screen: its entries' item icons in a grid, greyed until
+ * held, a tap opening the entry below with the cursor on its slot. A slot whose entry isn't
+ * revealed yet stays in its place, blank, so the grid keeps the game's shape and gives nothing
+ * away.
+ */
+
+export interface SlotView {
+    entry: ReferenceEntry;
+    /** not revealed yet (and the player hasn't asked to see all): a blank slot */
+    hidden: boolean;
+}
+
+interface GridProps {
+    columns: number;
+    views: SlotView[];
+    state: GameState | null;
+    ctx: EvaluationContext;
+    guide: GuideContext;
+}
+
+const SLOT_CLASS: Record<GuideStatus, string> = {
+    done: 'is-owned',
+    not_done: 'is-missing',
+    untracked: 'is-untracked',
+};
+
+function EntrySlot(props: {
+    view: SlotView;
+    status: GuideStatus;
+    guide: GuideContext;
+    selected: boolean;
+    onToggle: () => void;
+}) {
+    const { entry, hidden } = props.view;
+    if (hidden)
+        return (
+            <span className="mm-mask-slot is-blank" role="listitem" aria-label="Not found yet" />
+        );
+    const icon = entry.item ? props.guide.iconFor(entry.item) : null;
+    return (
+        <button
+            type="button"
+            role="listitem"
+            className={`mm-mask-slot ${SLOT_CLASS[props.status]} ${props.selected ? 'is-selected' : ''}`}
+            title={entry.title}
+            aria-pressed={props.selected}
+            onClick={props.onToggle}
+        >
+            {icon ? (
+                <img src={icon} alt={entry.title} className="mm-mask-img" loading="lazy" />
+            ) : (
+                <span className="mm-mask-fallback">{entry.title}</span>
+            )}
+        </button>
+    );
+}
+
+function EntrySlotDetail(props: {
+    entry: ReferenceEntry;
+    status: GuideStatus;
+    state: GameState | null;
+    ctx: EvaluationContext;
+    guide: GuideContext;
+    onClose: () => void;
+}) {
+    const { entry, status, guide } = props;
+    const ref = useScrolledIntoView<HTMLDivElement>(entry.id, true);
+    return (
+        <div className="mm-mask-detail" ref={ref}>
+            <div className="mm-mask-detail-top">
+                <div className="mm-mask-detail-title-wrap">
+                    <strong>{entry.title}</strong>
+                    <StatusMark status={status} kind="item" />
+                </div>
+                <button
+                    type="button"
+                    className="plain-icon-btn"
+                    aria-label="Close details"
+                    onClick={props.onClose}
+                >
+                    <IconClose />
+                </button>
+            </div>
+            <div className="slot-detail-guide">
+                {entry.sequence && <Sequence steps={entry.sequence} />}
+                {entry.summary && !entry.uses && (
+                    <p className="slot-detail-text">{entry.summary}</p>
+                )}
+                <EntryDetails entry={entry} state={props.state} ctx={props.ctx} guide={guide} />
+                <div className="guide-acts">
+                    <PinAction guide={guide} pinId={entry.pinId} locationId={entry.locationId} />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export function ReferenceSlotGrid({ columns, views, state, ctx, guide }: GridProps) {
+    const [selected, setSelected] = useState<string | null>(null);
+    const statusOf = (e: ReferenceEntry): GuideStatus =>
+        state ? getReferenceEntryStatus(e, state, ctx) : 'untracked';
+    /* a slot that goes blank again (show all turned off) closes its detail */
+    const chosen = views.find(v => v.entry.id === selected && !v.hidden);
+    return (
+        <>
+            <div
+                className={`mm-mask-grid ${columns <= 4 ? 'slot-grid-wide' : ''}`}
+                style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+                role="list"
+            >
+                {views.map(v => (
+                    <EntrySlot
+                        key={v.entry.id}
+                        view={v}
+                        status={statusOf(v.entry)}
+                        guide={guide}
+                        selected={chosen?.entry.id === v.entry.id}
+                        onToggle={() =>
+                            setSelected(cur => (cur === v.entry.id ? null : v.entry.id))
+                        }
+                    />
+                ))}
+            </div>
+            {chosen && (
+                <EntrySlotDetail
+                    entry={chosen.entry}
+                    status={statusOf(chosen.entry)}
+                    state={state}
+                    ctx={ctx}
+                    guide={guide}
+                    onClose={() => setSelected(null)}
+                />
+            )}
+        </>
+    );
+}

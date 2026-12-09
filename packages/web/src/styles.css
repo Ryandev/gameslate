@@ -1735,6 +1735,11 @@ select {
     border-color: color-mix(in srgb, #b8862b 40%, var(--surface));
 }
 
+.mm-mask-slot.is-blank {
+    /* a slot not found yet: its place kept, nothing in it */
+    background: transparent;
+    border: 1.5px dashed var(--border-strong);
+}
 .mm-mask-slot.is-missing {
     background: var(--surface-subtle);
     box-shadow: none;

@@ -7,17 +7,9 @@ import type {
 import { getReferenceEntryStatus, getReferenceVisibility } from '@gameslate/sdk';
 import { useState } from 'react';
 import type { GuideContext } from '../guide-context.js';
-import { IconNoteBadge } from '../icons.js';
-import { AskAction, ItemIcon, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
-
-type Note = 'A' | 'up' | 'down' | 'left' | 'right';
-const NOTES: Record<string, Note> = {
-    a: 'A',
-    up: 'up',
-    down: 'down',
-    left: 'left',
-    right: 'right',
-};
+import { EntryDetails, Sequence } from './EntryDetails.js';
+import { AskAction, ItemIcon, PinAction, StatusMark } from './GuideBits.js';
+import { ReferenceSlotGrid } from './ReferenceSlots.js';
 
 export interface ReferenceSectionsProps {
     sections: ReferenceSection[];
@@ -35,53 +27,6 @@ interface EntryProps {
     state: GameState | null;
     ctx: EvaluationContext;
     guide: GuideContext;
-}
-
-function Sequence({ steps }: { steps: string[] }) {
-    return (
-        <div className="mm-song-notes" aria-label="sequence">
-            {steps.map((s, i) => {
-                const note = NOTES[s.toLowerCase()];
-                return note ? (
-                    <IconNoteBadge key={i} note={note} size={19} />
-                ) : (
-                    <span key={i}>{s}</span>
-                );
-            })}
-        </div>
-    );
-}
-
-/** An entry's notes, rows and needs: what a tap opens, in Ref and on an inventory slot. */
-export function EntryDetails({ entry, state, ctx, guide }: Omit<EntryProps, 'hidden'>) {
-    return (
-        <>
-            {entry.where && <p className="entry-where">{entry.where}</p>}
-            {entry.uses && (
-                <ul className="entry-uses">
-                    {entry.uses.map(u => (
-                        <li key={u}>{u}</li>
-                    ))}
-                </ul>
-            )}
-            {entry.notes?.map(n => (
-                <p key={n} className="mm-song-effect">
-                    {n}
-                </p>
-            ))}
-            {entry.rows && (
-                <div className="quickref-rows">
-                    {entry.rows.map(r => (
-                        <div key={r.label} className="quickref-row-item">
-                            <span className="quickref-row-lbl">{r.label}</span>
-                            <p className="quickref-row-detail">{r.detail}</p>
-                        </div>
-                    ))}
-                </div>
-            )}
-            {entry.needs && <NeedsLine guide={guide} needs={entry.needs} state={state} ctx={ctx} />}
-        </>
-    );
 }
 
 /** A row with a summary: the summary always, the rest only once the player taps it open. */
@@ -162,15 +107,14 @@ function SectionBody({
         visibility: state ? getReferenceVisibility(e, state, ctx) : 'unknown',
     }));
     const gated = section.entries.some(e => e.revealWhen);
-    const revealed = views.filter(v => v.visibility !== 'hidden').length;
-    const shown = showAll || !gated ? views : views.filter(v => v.visibility !== 'hidden');
+    /* a slot grid keeps every slot in its place, the hidden ones blank */
+    const shown =
+        showAll || !gated || section.slots ? views : views.filter(v => v.visibility !== 'hidden');
     return (
         <div className="ref-acc-body">
             {gated && (
+                /* the count is the section's badge: said once */
                 <div className="quickref-filter-bar">
-                    <span className="quickref-count-label">
-                        {revealed} of {views.length} unlocked
-                    </span>
                     <div className="depth-pills" role="tablist" aria-label="Filter">
                         <button
                             type="button"
@@ -193,18 +137,31 @@ function SectionBody({
                 <p className="empty-note">Nothing unlocked yet. Tap “All” to preview.</p>
             )}
             {section.intro && <p className="guide-intro">{section.intro}</p>}
-            <div className="mm-song-list">
-                {shown.map(v => (
-                    <EntryCard
-                        key={v.entry.id}
-                        entry={v.entry}
-                        hidden={v.visibility === 'hidden'}
-                        state={state}
-                        ctx={ctx}
-                        guide={guide}
-                    />
-                ))}
-            </div>
+            {section.slots ? (
+                <ReferenceSlotGrid
+                    columns={section.slots.columns}
+                    views={shown.map(v => ({
+                        entry: v.entry,
+                        hidden: v.visibility === 'hidden' && !showAll,
+                    }))}
+                    state={state}
+                    ctx={ctx}
+                    guide={guide}
+                />
+            ) : (
+                <div className="mm-song-list">
+                    {shown.map(v => (
+                        <EntryCard
+                            key={v.entry.id}
+                            entry={v.entry}
+                            hidden={v.visibility === 'hidden'}
+                            state={state}
+                            ctx={ctx}
+                            guide={guide}
+                        />
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

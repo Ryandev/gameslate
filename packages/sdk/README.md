@@ -92,6 +92,13 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
+- **Unreleased** (the next 0.4.x, contract 4 unchanged): a catalogue's `itemGuide` (an item's
+  entry, shown on its inventory slot); a reference entry's `where` (a detail's subheading) and
+  `uses` (one bullet each); a reference section's `slots: { columns }`, drawn as a grid of its
+  entries' item icons as a game's quest screen (every entry then names its `item`). A theme's
+  `frame` (`page`, the default, `trimmed` or `plain`), `nav` (`plates`, the default, or `tabs`),
+  `tabTitles`, `tabIcons`, `logo`, `headingFont`, and colours `pageTop`, `pageBottom`,
+  `pageRim`, `pageInk`, `trim`, `cursor`, `highlight`.
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
 - **0.4.1**: the guide. A reference entry may name its `item`, a `done` condition, a one-line
