@@ -3647,6 +3647,12 @@ select {
 
 /* A theme's plate navigation (ShellChrome's PlateNav): the panel's title on a plate between
  * plates to its neighbours, and a dot per panel. */
+/* plates and their dots are two rows: the bar grows to them */
+.fm-topbar.has-plates {
+    height: auto;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 6px);
+    padding-bottom: 2px;
+}
 .fm-plates {
     flex: 1;
     min-width: 0;

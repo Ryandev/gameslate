@@ -178,7 +178,7 @@ function PlateNav(props: {
 export function TopBar(props: TopBarProps) {
     const { currentPanel, openPanelOptions } = props;
     return (
-        <header className="fm-topbar">
+        <header className={`fm-topbar ${props.plateTitles ? 'has-plates' : ''}`}>
             {props.plateTitles ? (
                 <PlateNav
                     panels={props.enabledPanels}

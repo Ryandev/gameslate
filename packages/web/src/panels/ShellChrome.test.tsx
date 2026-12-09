@@ -148,6 +148,10 @@ describe('TopBar', () => {
             const { r } = plates('inventory');
             expect(r.container.querySelector('.fm-title-plate')?.textContent).toBe('Items');
             expect(r.container.querySelector('.fm-tab')).toBeNull();
+            /* two rows, plates and dots: the bar's fixed one-row height cut the plates off */
+            expect(r.container.querySelector('.fm-topbar')?.classList.contains('has-plates')).toBe(
+                true,
+            );
             expect(r.container.querySelector('.fm-logo')).toBeNull();
             expect(
                 plates('missions').r.container.querySelector('.fm-title-plate')?.textContent,

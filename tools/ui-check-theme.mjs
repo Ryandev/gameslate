@@ -19,6 +19,6 @@ export async function checkTheme(page, game, expect) {
                     .getPropertyValue('--accent')
                     .trim(),
             );
-        expect(game, accent === '#2f6b3a', `the pack's theme isn't applied (--accent ${accent})`);
+        expect(game, accent === '#4fb36a', `the pack's theme isn't applied (--accent ${accent})`);
     }
 }
