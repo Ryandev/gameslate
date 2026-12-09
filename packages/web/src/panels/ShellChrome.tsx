@@ -9,7 +9,6 @@ import {
     IconMap,
     IconMissions,
     IconPack,
-    IconSliders,
 } from '../icons.js';
 import type { NudgeCardState } from '../map-types.js';
 import type { RegistryStatus } from '../hooks/useRegistryData.js';
@@ -47,184 +46,73 @@ function CornerCog({ onOpenSettings }: { onOpenSettings: () => void }) {
     );
 }
 
-/** A page of the loop: a panel, or Settings, which is always last. */
+/** What the app shows: a panel, or Settings (the bar's cog). */
 export type Page = PanelId | 'settings';
 
 interface TopBarProps {
     enabledPanels: readonly PanelId[];
     current: Page;
     onSelect: (page: Page) => void;
-    openPanelOptions: PanelId | null;
-    setOpenPanelOptions: (panel: PanelId | null) => void;
     onOpenSettings: () => void;
     /** the game's logo (its pack's theme, extracted from the player's files) */
     logo: { src: string; alt: string } | null;
     /** the game's own icon for a tab, where its theme names one the player's assets have */
     tabIconSrc: (panel: PanelId) => string | null;
-    /** the theme's plate navigation and its titles (`nav: 'plates'`), or null for tabs */
-    plateTitles: Partial<Record<PanelId, string>> | null;
+    /** the theme's names for the panels, in our own words; a panel without one keeps the app's */
+    titles: Partial<Record<PanelId, string>>;
 }
 
-/** A page's mark under the plates: the game's own icon where its theme has one, else the app's. */
-function PageIcon(props: { page: Page; gameIconSrc: (pid: PanelId) => string | null }) {
-    if (props.page === 'settings') return <IconCog />;
-    const src = props.gameIconSrc(props.page);
-    if (src) return <img className="fm-plate-dot-img" src={src} alt="" />;
-    const Icon = TAB_ICON[props.page];
+/** A tab's icon: the game's own where its theme names one the player's assets have, else the
+ * app's (no theme, or the art not built yet). */
+function TabIcon(props: { panel: PanelId; gameIconSrc: string | null }) {
+    if (props.gameIconSrc) return <img className="fm-tab-icon" src={props.gameIconSrc} alt="" />;
+    const Icon = TAB_ICON[props.panel];
     return <Icon />;
 }
 
-/** A pause menu's way round its pages: the panel shown on a title plate, plates to the panels
- * either side (wrapping round), and a dot per panel. */
-function PlateNav(props: {
-    pages: readonly Page[];
-    current: Page;
-    onSelect: (page: Page) => void;
-    titles: Partial<Record<PanelId, string>>;
-    iconSrc: (pid: PanelId) => string | null;
-}) {
-    const { pages, current, onSelect } = props;
-    const titleOf = (pg: Page) =>
-        pg === 'settings' ? 'Settings' : (props.titles[pg] ?? TAB_LABEL[pg]);
-    const at = pages.indexOf(current);
-    const prev = pages[(at - 1 + pages.length) % pages.length];
-    const next = pages[(at + 1) % pages.length];
-    const side = (pg: Page | undefined, arrow: string, which: string) =>
-        pg &&
-        pages.length > 1 && (
+/**
+ * The bar, one layout for every game: its logo on the left, the panels' tabs centred, the
+ * settings cog on the right. A tab is its icon; the panel shown adds its name (every tab does
+ * where the bar has room, the stylesheet's call). Options live in each page, not here.
+ */
+export function TopBar(props: TopBarProps) {
+    const { current } = props;
+    return (
+        <header className="fm-topbar">
+            <div className="fm-topbar-logo">
+                {props.logo && (
+                    <img className="fm-logo" src={props.logo.src} alt={props.logo.alt} />
+                )}
+            </div>
+            <nav className="fm-panel-tabs" aria-label="Active Panel">
+                {props.enabledPanels.map(pid => {
+                    const name = props.titles[pid] ?? TAB_LABEL[pid];
+                    return (
+                        <button
+                            key={pid}
+                            type="button"
+                            className={`fm-tab ${current === pid ? 'active' : ''}`}
+                            data-panel-tab={pid}
+                            aria-label={name}
+                            aria-current={current === pid ? 'page' : undefined}
+                            onClick={() => props.onSelect(pid)}
+                        >
+                            <TabIcon panel={pid} gameIconSrc={props.tabIconSrc(pid)} />
+                            <span className="fm-tab-name">{name}</span>
+                        </button>
+                    );
+                })}
+            </nav>
             <button
                 type="button"
-                className="fm-side-plate"
-                aria-label={`${which}: ${titleOf(pg)}`}
-                onClick={() => onSelect(pg)}
+                className={`tool-btn icon-only fm-topbar-cog ${current === 'settings' ? 'active' : ''}`}
+                data-panel-tab="settings"
+                aria-label="Settings"
+                aria-current={current === 'settings' ? 'page' : undefined}
+                onClick={props.onOpenSettings}
             >
-                <span aria-hidden="true">{arrow}</span>
-                {/* Settings is its cog, as on its dot: the word doesn't fit a side plate */}
-                {pg === 'settings' ? (
-                    <span className="fm-side-plate-icon" aria-hidden="true">
-                        <IconCog />
-                    </span>
-                ) : (
-                    <span className="fm-side-plate-name">{titleOf(pg)}</span>
-                )}
+                <IconCog />
             </button>
-        );
-    return (
-        <nav className="fm-plates" aria-label="Active Panel">
-            <div className="fm-plates-row">
-                {side(prev, '◀', 'Previous')}
-                <div className="fm-title-plate" aria-current="page">
-                    {titleOf(current)}
-                </div>
-                {side(next, '▶', 'Next')}
-            </div>
-            <div className="fm-plate-dots">
-                {pages.map(pg => (
-                    <button
-                        key={pg}
-                        type="button"
-                        className={`fm-plate-dot ${pg === current ? 'on' : ''} ${pg === 'settings' ? 'is-settings' : ''}`}
-                        data-panel-tab={pg}
-                        aria-label={titleOf(pg)}
-                        onClick={() => onSelect(pg)}
-                    >
-                        <PageIcon page={pg} gameIconSrc={props.iconSrc} />
-                    </button>
-                ))}
-            </div>
-        </nav>
-    );
-}
-
-/** The bar's plates, with the game's logo beside them where the bar has room (a tablet; a
- * phone has none, and the stylesheet hides it). */
-function PlatesBar(props: TopBarProps & { titles: Partial<Record<PanelId, string>> }) {
-    return (
-        <>
-            {props.logo && (
-                <img className="fm-logo fm-plates-logo" src={props.logo.src} alt={props.logo.alt} />
-            )}
-            <PlateNav
-                pages={[...props.enabledPanels, 'settings']}
-                current={props.current}
-                onSelect={props.onSelect}
-                titles={props.titles}
-                iconSrc={props.tabIconSrc}
-            />
-        </>
-    );
-}
-
-/** With two or more panels on a screen: tabs, the game's logo, the panel's options toggle and the
- * settings cog. */
-export function TopBar(props: TopBarProps) {
-    const { current, openPanelOptions } = props;
-    return (
-        <header className={`fm-topbar ${props.plateTitles ? 'has-plates' : ''}`}>
-            {props.plateTitles ? (
-                <PlatesBar {...props} titles={props.plateTitles} />
-            ) : (
-                <>
-                    <nav className="fm-panel-tabs" aria-label="Active Panel">
-                        {props.enabledPanels.map(pid => {
-                            const Icon = TAB_ICON[pid];
-                            const gameIcon = props.tabIconSrc(pid);
-                            return (
-                                <button
-                                    key={pid}
-                                    type="button"
-                                    className={`fm-tab ${current === pid ? 'active' : ''}`}
-                                    data-panel-tab={pid}
-                                    onClick={() => props.onSelect(pid)}
-                                >
-                                    {gameIcon ? (
-                                        <img className="fm-tab-icon" src={gameIcon} alt="" />
-                                    ) : (
-                                        <Icon />
-                                    )}
-                                    <span>{TAB_LABEL[pid]}</span>
-                                </button>
-                            );
-                        })}
-                    </nav>
-                    {props.logo && (
-                        <img className="fm-logo" src={props.logo.src} alt={props.logo.alt} />
-                    )}
-                </>
-            )}
-
-            {/* with plates the bar is navigation only: options sit in each page, the place on the map */}
-            {!props.plateTitles && (
-                <div className="fm-topbar-right">
-                    {current !== 'reference' && current !== 'settings' ? (
-                        <button
-                            type="button"
-                            className={`tool-btn icon-only ${openPanelOptions === current ? 'active' : ''}`}
-                            aria-label={`${current} panel options`}
-                            title="Panel options"
-                            onClick={() =>
-                                props.setOpenPanelOptions(
-                                    openPanelOptions === current ? null : current,
-                                )
-                            }
-                        >
-                            <IconSliders />
-                        </button>
-                    ) : (
-                        /* keeps the slot, so the tabs and the cog don't move when switching tabs */
-                        <span className="tool-btn icon-only topbar-slot-empty" aria-hidden="true" />
-                    )}
-                    <button
-                        type="button"
-                        className="tool-btn icon-only"
-                        aria-label="Global settings"
-                        title="Panels, screens & pairing"
-                        onClick={props.onOpenSettings}
-                    >
-                        <IconCog />
-                    </button>
-                </div>
-            )}
         </header>
     );
 }

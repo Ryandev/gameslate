@@ -1,5 +1,5 @@
-/* Finding and opening panels in the UI checks, whether the game's theme shows tabs or plates:
- * every way to a panel (a tab, a plate's dot) carries data-panel-tab with the panel's id. */
+/* Finding and opening panels in the UI checks: every way to a page (a tab, the bar's cog for
+ * Settings) carries data-panel-tab with its id. */
 
 /** The app's own tab names, which the checks speak in. */
 export const PANEL_LABEL = {
@@ -24,8 +24,8 @@ export async function panelTabs(page) {
     return ids.filter(id => id !== 'settings').map(id => PANEL_LABEL[id]);
 }
 
-/** Opens Settings (a page of the plates' loop, or the cog where a theme keeps tabs) and the
- * section named, which starts closed. */
+/** Opens Settings (the bar's cog, or a lone panel's own) and the section named, which starts
+ * closed. */
 export async function openSettings(page, section) {
     const dot = page.locator('[data-panel-tab="settings"]');
     if ((await dot.count()) > 0) await dot.first().click();

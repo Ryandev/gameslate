@@ -4,14 +4,7 @@ import type { PanelId } from './appConfig.js';
 
 import { MapSlot } from './MapSlot.js';
 import { collectiblePinOnMap } from './nudge.js';
-import {
-    guideFor,
-    lastPlayedOf,
-    logoOf,
-    plateTitlesOf,
-    tabIconOf,
-    type Place,
-} from './app-props.js';
+import { guideFor, lastPlayedOf, logoOf, tabTitlesOf, tabIconOf, type Place } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
 import { usePlugins } from './hooks/usePlugins.js';
@@ -71,7 +64,7 @@ function SettingsSlot({ m }: { m: AppModel }) {
             showAdvancedAi={shell.showAdvancedAi}
             onToggleAdvancedAi={() => shell.setShowAdvancedAi(v => !v)}
             plugins={plugins}
-            panelTitles={plateTitlesOf(m) ?? undefined}
+            panelTitles={tabTitlesOf(m)}
         />
     );
 }
@@ -268,16 +261,14 @@ export function App() {
         </>
     );
 
-    const plateTitles = plateTitlesOf(m);
-    /* with plates every screen has two pages at least (a panel and Settings), so the bar shows */
-    const isSinglePanel =
-        plateTitles === null && nav.enabledPanels.length === 1 && !shell.showGlobalSettings;
+    /* one panel alone has its own header (title, options and cog) in place of the bar */
+    const isSinglePanel = nav.enabledPanels.length === 1 && !shell.showGlobalSettings;
     const chrome: PanelChromeProps = {
         isSinglePanel,
         openPanelOptions: nav.openPanelOptions,
         setOpenPanelOptions: nav.setOpenPanelOptions,
         onOpenGlobalSettings: openSettings,
-        optionsInPage: plateTitles !== null,
+        optionsInPage: !isSinglePanel,
     };
     const { currentPanel, page } = pageShown(
         nav.enabledPanels,
@@ -301,12 +292,10 @@ export function App() {
                     enabledPanels={nav.enabledPanels}
                     current={page}
                     onSelect={select}
-                    openPanelOptions={nav.openPanelOptions}
-                    setOpenPanelOptions={nav.setOpenPanelOptions}
                     onOpenSettings={openSettings}
                     logo={logoOf(m)}
                     tabIconSrc={tabIconOf(m)}
-                    plateTitles={plateTitles}
+                    titles={tabTitlesOf(m)}
                 />
             )}
 

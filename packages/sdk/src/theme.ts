@@ -68,10 +68,10 @@ export const PackThemeSchema = z
          * pages, a gradient (pageTop to pageBottom) in a rim, with the text on dark plates on them;
          * the map keeps its layout and takes only the colours. Unset, 'page': the default theme's */
         frame: z.enum(['plain', 'trimmed', 'page']).optional(),
-        /** 'plates': the tabs become a title plate for the panel shown, between plates to the
-         * panels either side (as a pause menu's pages turn), with a dot per panel; the default */
+        /** No longer read: every game has the one bar (logo, tabs, cog) since the maintainer's
+         * 2026-12-09 review. Still accepted, so plugins built on sdk 0.4.1 keep loading. */
         nav: z.enum(['tabs', 'plates']).optional(),
-        /** a title per panel for the plates, in our own words (a game's menu titles are its text,
+        /** a name per panel tab, in our own words (a game's menu titles are its text,
          * data-licensing.md); a panel without one keeps the app's name for it */
         tabTitles: perPanel(z.string().min(1).max(24)),
         /** the game's own icons on the panel tabs: icon ids its asset code extracts, as `logo` */

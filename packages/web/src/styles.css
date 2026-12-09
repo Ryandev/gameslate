@@ -113,92 +113,106 @@ select {
 }
 
 .fm-topbar {
-    height: calc(50px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) max(14px, env(safe-area-inset-right, 14px)) 0
-        max(14px, env(safe-area-inset-left, 14px));
+    height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 8px)) 0
+        max(8px, env(safe-area-inset-left, 8px));
     background: var(--panel-bg);
     border-bottom: 1px solid var(--border);
+    /* logo | tabs, centred | cog: the outer columns share the room left (the cog's has its 44 px) */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(44px, 1fr);
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+.fm-topbar-logo {
+    min-width: 0;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-shrink: 0;
+}
+.fm-logo {
+    height: 38px;
+    max-width: 100%;
+    width: auto;
+    object-fit: contain;
+    object-position: left center;
+}
+.fm-topbar-cog {
+    justify-self: end;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+}
+.fm-topbar-cog.active {
+    border-color: var(--trim);
+    color: var(--trim);
 }
 
 .fm-panel-tabs {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 4px;
-    background: var(--surface-subtle);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 3px;
+    gap: 2px;
 }
-
+/* a tab is its icon (a 44 px target); the panel shown adds its name */
 .fm-tab {
-    border: none;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 12px;
     background: transparent;
     color: var(--muted);
-    font-size: 12.5px;
-    font-weight: 600;
-    padding: 5px 11px;
-    border-radius: var(--radius-xs);
+    font: 700 12px var(--font-heading);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
+    gap: 7px;
     cursor: pointer;
-    transition:
-        background 0.12s ease,
-        color 0.12s ease;
 }
-
+.fm-tab svg,
 .fm-tab-icon {
-    width: 18px;
-    height: 18px;
-    object-fit: contain;
-}
-
-.fm-tab.active {
-    background: var(--active-bg);
-    color: var(--active-ink);
-}
-
-.fm-logo {
-    height: 38px;
-    width: auto;
+    width: 22px;
+    height: 22px;
     flex-shrink: 0;
-    /* next to the tabs, the settings pushed to the right */
-    margin-right: auto;
     object-fit: contain;
 }
-
-/* where the bar has room, the logo sits at its centre */
-@media (min-width: 720px) {
-    .fm-topbar {
-        position: relative;
-    }
-    .fm-logo {
-        position: absolute;
-        left: 50%;
-        top: calc(env(safe-area-inset-top, 0px) + 25px);
-        transform: translate(-50%, -50%);
-        margin: 0;
-    }
+.fm-tab:not(.active) .fm-tab-icon {
+    opacity: 0.62;
+    filter: grayscale(0.6);
 }
-
-/* with plates, the logo shows only where the bar has room, to their left */
-.fm-plates-logo {
+.fm-tab-name {
     display: none;
 }
+.fm-tab.active {
+    border-color: var(--trim);
+    background: color-mix(in srgb, var(--trim) 26%, var(--app-bg));
+    color: color-mix(in srgb, var(--trim) 30%, white);
+}
+.fm-tab.active .fm-tab-name {
+    display: inline;
+}
+/* where the bar has room, every tab names itself */
 @media (min-width: 720px) {
-    /* at the bar's left, so the plates stay centred */
-    .fm-topbar .fm-plates-logo {
-        display: block;
-        position: absolute;
-        left: 12px;
-        top: 50%;
-        transform: translateY(-50%);
-        margin: 0;
+    .fm-tab {
+        padding: 0 12px;
+    }
+    .fm-tab-name {
+        display: inline;
+    }
+}
+/* the narrowest phones: the logo gives its room to the tabs */
+@media (max-width: 370px) {
+    .fm-topbar {
+        gap: 2px;
+    }
+    .fm-topbar-logo {
+        display: none;
+    }
+    .fm-tab {
+        padding: 0 6px;
     }
 }
 
@@ -224,54 +238,11 @@ select {
     text-overflow: ellipsis;
     pointer-events: none;
 }
-/* with a theme's plates, a page's options button opens its page, top right */
+/* a page's options button sits in the page, top right (the bar holds only navigation) */
 .p-page-tools {
     display: flex;
     justify-content: flex-end;
     padding: 6px 12px 0;
-}
-
-.fm-topbar-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-@media (max-width: 460px) {
-    .fm-topbar {
-        padding-left: max(8px, env(safe-area-inset-left, 8px));
-        padding-right: max(8px, env(safe-area-inset-right, 8px));
-        gap: 4px;
-    }
-    .fm-panel-tabs {
-        gap: 2px;
-        padding: 2px;
-    }
-    .fm-topbar-right {
-        gap: 4px;
-        flex-shrink: 0;
-    }
-    .fm-topbar-right .tool-btn.icon-only {
-        width: 30px;
-        height: 30px;
-        padding: 0;
-    }
-    .fm-tab {
-        font-size: 11px;
-        padding: 5px 5px;
-        gap: 3px;
-    }
-    .fm-tab svg {
-        width: 12px;
-        height: 12px;
-    }
-}
-
-/* Five tabs (Map/Inventory/Missions/Ref/Chat) on the narrowest phones: labels only */
-@media (max-width: 390px) {
-    .fm-tab svg {
-        display: none;
-    }
 }
 
 .fm-main {
@@ -3850,139 +3821,6 @@ select {
     background: var(--surface);
     border: 2px solid var(--trim);
     border-radius: 16px;
-}
-
-/* A theme's plate navigation (ShellChrome's PlateNav): the panel's title on a plate between
- * plates to its neighbours, and a dot per panel. */
-/* plates and their dots are two rows: the bar grows to them */
-.fm-topbar.has-plates {
-    height: auto;
-    padding-top: calc(env(safe-area-inset-top, 0px) + 6px);
-    padding-bottom: 2px;
-}
-.fm-topbar.has-plates {
-    justify-content: center;
-}
-.fm-plates {
-    /* centred in the bar, whatever sits beside it */
-    flex: 0 1 560px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-.fm-plates-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-.fm-title-plate {
-    flex: 1;
-    min-width: 0;
-    padding: 7px 10px;
-    border-radius: 14px;
-    border: 2px solid var(--trim);
-    background: color-mix(in srgb, var(--trim) 28%, var(--app-bg));
-    color: color-mix(in srgb, var(--trim) 30%, white);
-    font-family: var(--font-heading);
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.fm-side-plate {
-    /* above the dots' touch areas, which reach up into the plates' row */
-    position: relative;
-    z-index: 1;
-    flex: 0 1 72px;
-    min-width: 0;
-    min-height: 44px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 4px 6px;
-    border-radius: 12px;
-    border: 1px solid var(--border-strong);
-    background: var(--surface);
-    color: var(--muted);
-    font: 700 10px var(--font-body);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    cursor: pointer;
-}
-.fm-side-plate > span:first-child {
-    color: var(--trim);
-    font-size: 12px;
-}
-.fm-side-plate-name {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.fm-plate-dots {
-    display: flex;
-    justify-content: center;
-}
-.fm-plate-dot {
-    position: relative;
-    /* a finger-sized target (44 px) round an 18 px mark */
-    width: 44px;
-    height: 44px;
-    margin: -8px 0;
-    padding: 0;
-    display: grid;
-    place-items: center;
-    border: none;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-}
-.fm-plate-dot svg,
-.fm-plate-dot-img {
-    width: 18px;
-    height: 18px;
-    object-fit: contain;
-    opacity: 0.6;
-}
-.fm-plate-dot-img {
-    filter: grayscale(0.7);
-}
-.fm-plate-dot.on {
-    color: var(--trim);
-}
-.fm-plate-dot.on svg,
-.fm-plate-dot.on .fm-plate-dot-img {
-    width: 22px;
-    height: 22px;
-    opacity: 1;
-    filter: none;
-}
-/* the page shown: a short trim rule under its mark */
-.fm-plate-dot.on::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    bottom: 6px;
-    width: 14px;
-    height: 2px;
-    border-radius: 1px;
-    background: var(--trim);
-    transform: translateX(-50%);
-}
-.fm-side-plate-icon {
-    display: grid;
-    place-items: center;
-    color: var(--trim);
-}
-.fm-side-plate-icon svg {
-    width: 18px;
-    height: 18px;
 }
 
 /* Settings, the last page: sections as cards (docs/game-skins.md, two levels) */

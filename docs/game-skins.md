@@ -32,7 +32,7 @@ the pack contract test keep it so).
 | Piece | Core (generic, any game) | Pack data (per game) | Plugin's asset code (player's PC) |
 |---|---|---|---|
 | Page panel | gradient panel, rim, inner line | two panel colours, rim colours | nothing |
-| Title plate per tab | plate between side plates, dots | a title per tab, in our words | or: the game's title images, extracted |
+| Tab names | the page shown names its tab | a name per tab, in our words | or: the game's title images, extracted |
 | Cursor | four corner brackets round the picked slot | colour, or four corner image ids | the corner images |
 | Name strip | name, mark, where, uses, action | nothing new (the item guide already has the text) | nothing |
 | Text box (Missions, Chat) | dark box, speaker label, ▼, highlighted words | box colours, highlight colour | nothing |
@@ -62,12 +62,17 @@ only from the extractor.
 
 ## Decided: Settings and the page rules (the maintainer, 2026-12-09)
 
-- **Settings is the last page of the loop** (… Chat ▶ Settings ▶ Map …), not a pop-up. The bar's
-  cog goes; its dot is a cog; it can't be hidden, so hidden pages can always be turned back on.
-- **One look for every game.** A game without a theme gets the default one (gold pages, plates),
-  so there is one Settings page and one navigation to build and learn.
-- **No swipe between pages.** It can't work on the Map page, where a drag pans the map; the
-  plates move between pages.
+- **Settings is a page, not a pop-up,** opened by the bar's cog, which every screen has; it can't
+  be hidden, so hidden pages can always be turned back on.
+- **One bar (decided, the maintainer, 2026-12-09, replacing the plates):** the game's logo on the
+  left, the panels' tabs centred, the cog on the right. A tab is its icon, the game's where the
+  theme names one, else the app's; the page shown adds its name, and a wide bar names every tab.
+  The narrowest phones drop the logo first. Options sit in each page; the place name on the map,
+  under its floor buttons; health and magic with the items. Why: plates, arrows and dots were
+  three ways of saying where you are, and reaching a page took several taps.
+- **One look for every game.** A game without a theme gets the default one (gold pages, the same
+  bar), so there is one Settings page and one navigation to build and learn.
+- **No swipe between pages.** It can't work on the Map page, where a drag pans the map.
 - **Two levels, no sub-pages.** A section is a gold card with its title on the gold; its items
   are dark cards on it and open in place, one at a time. Why: a plugin page with its own back
   button was the only sub-page in the app, and plugin rows drawn like their section's header

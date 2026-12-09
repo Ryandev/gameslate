@@ -48,11 +48,9 @@ export function tabIconOf(m: AppModel): (panel: PanelId) => string | null {
     return panel => url(icons[panel]);
 }
 
-/** The theme's plate navigation titles, or null where the theme keeps the tabs. */
-export function plateTitlesOf(m: AppModel): Partial<Record<PanelId, string>> | null {
-    const theme = m.pack?.theme;
-    /* plates are the default: a theme opts out with tabs */
-    return theme?.nav === 'tabs' ? null : (theme?.tabTitles ?? {});
+/** The theme's names for the panels; a panel without one keeps the app's. */
+export function tabTitlesOf(m: AppModel): Partial<Record<PanelId, string>> {
+    return m.pack?.theme?.tabTitles ?? {};
 }
 
 /** The place shown, as the map's corner names it. */
