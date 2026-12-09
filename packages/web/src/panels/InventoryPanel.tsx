@@ -191,13 +191,15 @@ export function InventoryPanel(props: InventoryPanelProps) {
             )}
 
             <div className="p-body">
-                {/* health and magic head the page, in its column; the place is the map's to name */}
-                {props.vitals.length > 0 && <VitalsStrip vitals={props.vitals} />}
-                {props.contextLabel && (
-                    <div className="sec-kicker">
-                        <span />
-                        <span>{props.contextLabel}</span>
-                    </div>
+                {/* health and magic head the page, with the age or form; the place is the map's */}
+                {props.vitals.length > 0 ? (
+                    <VitalsStrip vitals={props.vitals} context={props.contextLabel} />
+                ) : (
+                    props.contextLabel && (
+                        <div className="vitals-strip">
+                            <span className="vital-context">{props.contextLabel}</span>
+                        </div>
+                    )
                 )}
 
                 {options.showCounters && props.counters.length > 0 && <CountersGrid {...props} />}

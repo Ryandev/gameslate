@@ -115,8 +115,10 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
    one level is drawn like another.
 3. **Text on solid plates, 4.5:1 or better**, including struck-through and muted text.
 4. **Touch areas at least 44 px**, a dot or chevron included.
-5. **One meaning per colour.** Green: on, done. Red: missing health, destructive. Gold: the
-   theme. A status (Playing) takes the theme's trim, not green.
+5. **One meaning per colour.** Green: on, done. Red: missing health, destructive, a warning
+   (no connection, the AI's quota reached). Gold: the theme, and what's selected. A status
+   (Playing) takes the theme's trim, not green. The health and magic meters keep their own red
+   and green whatever the theme, as the games draw them.
 6. **Type:** the heading font for titles, the body font for text and counts; mono only for
    versions and paths.
 7. **Say a thing once.** No label repeating what sits right below it; no badge for what position

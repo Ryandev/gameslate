@@ -70,7 +70,9 @@ describe('InventoryPanel equipment list', () => {
         const body = container.querySelector('.p-body');
         expect(body?.firstElementChild?.className).toBe('vitals-strip');
         expect(body?.querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('40');
-        expect(body?.querySelector('.sec-kicker')?.textContent).toBe('Adult');
+        /* the age or form sits in the meters' card, not as a heading of its own */
+        expect(body?.querySelector('.vitals-strip .vital-context')?.textContent).toBe('Adult');
+        expect(body?.querySelector('.sec-kicker')?.textContent).not.toBe('Adult');
     });
 
     it("says Not tracked while the game's inventory isn't read", () => {

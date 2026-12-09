@@ -3683,6 +3683,26 @@ select {
 [data-frame='page'] .mm-mask-slot {
     --slot-inset: 15%;
 }
+/* a name in place of an icon stays inside the circle, and breaks between words */
+[data-frame='page'] .mm-mask-fallback {
+    padding: 0 var(--slot-inset);
+    overflow-wrap: normal;
+    hyphens: auto;
+    font-size: 9px;
+}
+/* the page's own buttons and the map's options: 44 px to tap */
+.p-page-tools .tool-btn.icon-only,
+.map-bar-top .tool-btn.icon-only {
+    min-width: 44px;
+    min-height: 44px;
+}
+/* the age or form, at the meters' end */
+.vital-context {
+    flex: 0 0 auto;
+    align-self: center;
+    color: var(--ink);
+    font-weight: 600;
+}
 /* a section's intro line, written on its page: the page's ink (it inherited the app's light text,
  * unreadable on the gold, 2026-12-09) */
 .guide-intro {

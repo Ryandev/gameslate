@@ -1,7 +1,7 @@
 import type { Vital } from '../vitals.js';
 
 /** Health and magic meters at the head of the Items page, for any pack with vital counters. */
-export function VitalsStrip({ vitals }: { vitals: Vital[] }) {
+export function VitalsStrip({ vitals, context }: { vitals: Vital[]; context?: string }) {
     return (
         <div className="vitals-strip">
             {vitals.map(v => (
@@ -21,6 +21,7 @@ export function VitalsStrip({ vitals }: { vitals: Vital[] }) {
                     <span className="vital-pct">{v.pct}%</span>
                 </div>
             ))}
+            {context && <span className="vital-context">{context}</span>}
         </div>
     );
 }
