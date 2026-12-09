@@ -103,10 +103,18 @@ describe('packViewsFor', () => {
 
 describe("a pack's theme", () => {
     const theme = {
-        colors: { accent: '#2f6b3a', appBg: '#f2ecdc', trim: '#c9a23a' },
+        colors: {
+            accent: '#2f6b3a',
+            appBg: '#0b0f0d',
+            trim: '#c9a23a',
+            pageTop: '#dcc88c',
+            pageBottom: '#947b43',
+        },
         logo: 'game_logo',
         headingFont: 'cinzel' as const,
-        frame: 'trimmed' as const,
+        frame: 'page' as const,
+        nav: 'plates' as const,
+        tabTitles: { inventory: 'Items', reference: 'Quest' },
         tabIcons: { map: 'dungeon_map', chat: 'bottle_fairy' },
     };
 
@@ -123,6 +131,10 @@ describe("a pack's theme", () => {
         ['a heading font the app does not bundle', { headingFont: 'papyrus' }],
         ['a frame it has no style for', { frame: 'gilded' }],
         ['an icon for a tab the app has not got', { tabIcons: { settings: 'cog' } }],
+        ['a navigation it has no style for', { nav: 'carousel' }],
+        ['an empty panel title', { tabTitles: { map: '' } }],
+        ['a panel title too long for its plate', { tabTitles: { map: 'x'.repeat(25) } }],
+        ['a page colour that is not #rrggbb', { colors: { pageTop: 'gold' } }],
     ])('refuses %s', (_, bad) => {
         expect(PackDataSchema.safeParse({ ...packToData(pack), theme: bad }).success).toBe(false);
     });

@@ -119,6 +119,58 @@ interface TopBarProps {
     logo: { src: string; alt: string } | null;
     /** the game's own icon for a tab, where its theme names one the player's assets have */
     tabIconSrc: (panel: PanelId) => string | null;
+    /** the theme's plate navigation and its titles (`nav: 'plates'`), or null for tabs */
+    plateTitles: Partial<Record<PanelId, string>> | null;
+}
+
+/** A pause menu's way round its pages: the panel shown on a title plate, plates to the panels
+ * either side (wrapping round), and a dot per panel. */
+function PlateNav(props: {
+    panels: readonly PanelId[];
+    current: PanelId;
+    onSelect: (panel: PanelId) => void;
+    titles: Partial<Record<PanelId, string>>;
+}) {
+    const { panels, current, onSelect } = props;
+    const titleOf = (pid: PanelId) => props.titles[pid] ?? TAB_LABEL[pid];
+    const at = panels.indexOf(current);
+    const prev = panels[(at - 1 + panels.length) % panels.length];
+    const next = panels[(at + 1) % panels.length];
+    const side = (pid: PanelId | undefined, arrow: string, which: string) =>
+        pid && (
+            <button
+                type="button"
+                className="fm-side-plate"
+                aria-label={`${which}: ${titleOf(pid)}`}
+                onClick={() => onSelect(pid)}
+            >
+                <span aria-hidden="true">{arrow}</span>
+                <span className="fm-side-plate-name">{titleOf(pid)}</span>
+            </button>
+        );
+    return (
+        <nav className="fm-plates" aria-label="Active Panel">
+            <div className="fm-plates-row">
+                {side(prev, '◀', 'Previous')}
+                <div className="fm-title-plate" aria-current="page">
+                    {titleOf(current)}
+                </div>
+                {side(next, '▶', 'Next')}
+            </div>
+            <div className="fm-plate-dots">
+                {panels.map(pid => (
+                    <button
+                        key={pid}
+                        type="button"
+                        className={`fm-plate-dot ${pid === current ? 'on' : ''}`}
+                        data-panel-tab={pid}
+                        aria-label={titleOf(pid)}
+                        onClick={() => onSelect(pid)}
+                    />
+                ))}
+            </div>
+        </nav>
+    );
 }
 
 /** With two or more panels on a screen: tabs, the game's logo, the panel's options toggle and the
@@ -127,29 +179,42 @@ export function TopBar(props: TopBarProps) {
     const { currentPanel, openPanelOptions } = props;
     return (
         <header className="fm-topbar">
-            <nav className="fm-panel-tabs" aria-label="Active Panel">
-                {props.enabledPanels.map(pid => {
-                    const Icon = TAB_ICON[pid];
-                    const gameIcon = props.tabIconSrc(pid);
-                    return (
-                        <button
-                            key={pid}
-                            type="button"
-                            className={`fm-tab ${currentPanel === pid ? 'active' : ''}`}
-                            onClick={() => props.onSelect(pid)}
-                        >
-                            {gameIcon ? (
-                                <img className="fm-tab-icon" src={gameIcon} alt="" />
-                            ) : (
-                                <Icon />
-                            )}
-                            <span>{TAB_LABEL[pid]}</span>
-                        </button>
-                    );
-                })}
-            </nav>
-
-            {props.logo && <img className="fm-logo" src={props.logo.src} alt={props.logo.alt} />}
+            {props.plateTitles ? (
+                <PlateNav
+                    panels={props.enabledPanels}
+                    current={currentPanel}
+                    onSelect={props.onSelect}
+                    titles={props.plateTitles}
+                />
+            ) : (
+                <>
+                    <nav className="fm-panel-tabs" aria-label="Active Panel">
+                        {props.enabledPanels.map(pid => {
+                            const Icon = TAB_ICON[pid];
+                            const gameIcon = props.tabIconSrc(pid);
+                            return (
+                                <button
+                                    key={pid}
+                                    type="button"
+                                    className={`fm-tab ${currentPanel === pid ? 'active' : ''}`}
+                                    data-panel-tab={pid}
+                                    onClick={() => props.onSelect(pid)}
+                                >
+                                    {gameIcon ? (
+                                        <img className="fm-tab-icon" src={gameIcon} alt="" />
+                                    ) : (
+                                        <Icon />
+                                    )}
+                                    <span>{TAB_LABEL[pid]}</span>
+                                </button>
+                            );
+                        })}
+                    </nav>
+                    {props.logo && (
+                        <img className="fm-logo" src={props.logo.src} alt={props.logo.alt} />
+                    )}
+                </>
+            )}
 
             <div className="fm-topbar-right">
                 <span className="fm-stage-caption">

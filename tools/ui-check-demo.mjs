@@ -27,6 +27,7 @@ import {
 import { checkLabelCollisions, checkPinAnchors } from './ui-check-pins.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
+import { openPanel, panelTabs } from './ui-check-nav.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -115,7 +116,7 @@ async function checkGame(browser, game, demo) {
     });
 
     await page.goto(`http://localhost:${PORT}/#token=${TOKEN}`);
-    await page.waitForSelector('.fm-tab');
+    await page.waitForSelector('[data-panel-tab]');
     // Wait for the live game state to arrive (not a fixed sleep): the app records the game id
     // once the daemon's state for it has been received.
     try {
@@ -135,7 +136,7 @@ async function checkGame(browser, game, demo) {
     }
     await page.waitForTimeout(300);
 
-    const tabs = await page.$$eval('.fm-tab', els => els.map(e => e.textContent.trim()));
+    const tabs = await panelTabs(page);
     const want = (GAME_CHECKS[game] ?? checkZelda).tabs;
     expect(game, JSON.stringify(tabs) === JSON.stringify(want), `tabs were ${tabs}`);
     expect(
@@ -159,7 +160,7 @@ async function checkGame(browser, game, demo) {
 
 /* Tapping a pin opens its card (hint, Mark as done, Ask AI, Dismiss); Dismiss closes it. */
 async function checkPinPopover(page, game) {
-    await page.click(".fm-tab:has-text('Map')");
+    await openPanel(page, 'Map');
     const pins = page.locator('.map-landmark');
     await pins
         .first()
@@ -280,7 +281,7 @@ async function checkDoom(page, game) {
     await checkPinGroups(page, game, expect);
     await checkWalkableRoute(page, game);
 
-    await page.click(".fm-tab:has-text('Inventory')");
+    await openPanel(page, 'Inventory');
     await page.waitForTimeout(300);
     const inv = await page.locator('body').innerText();
     for (const k of ['WEAPONS', 'KEYS', 'AMMO', '42/200']) {
@@ -291,7 +292,7 @@ async function checkDoom(page, game) {
         fullPage: true,
     });
 
-    await page.click(".fm-tab:has-text('Chat')");
+    await openPanel(page, 'Chat');
     await page.waitForTimeout(300);
     const chat = await page.locator('body').innerText();
     for (const chip of ['Secrets left (4)', 'Where is the exit?']) {
@@ -309,7 +310,7 @@ async function checkDoom(page, game) {
         'chip got no reply',
     );
     await page.reload();
-    await page.click(".fm-tab:has-text('Chat')");
+    await openPanel(page, 'Chat');
     await page.waitForTimeout(300);
     expect(game, (await page.locator('.msg-reply-text').count()) >= 1, 'chat turns lost on reload');
 }
@@ -325,7 +326,7 @@ const GAME_CHECKS = {
 
 async function checkZeldaInventory(page, game) {
     // Inventory subscreen
-    await page.click(".fm-tab:has-text('Inventory')");
+    await openPanel(page, 'Inventory');
     await page.waitForTimeout(300);
     const slots = await page.locator('.mm-mask-slot').count();
     if (game === '2ship2harkinian')
@@ -363,7 +364,7 @@ async function checkZeldaInventory(page, game) {
 
 async function checkZeldaSideQuests(page, game) {
     // Missions → Side Quests
-    await page.click(".fm-tab:has-text('Missions')");
+    await openPanel(page, 'Missions');
     await page.waitForTimeout(300);
     await page.click("button.inv-subtab:has-text('Side Quests')");
     await page.waitForTimeout(300);
@@ -379,7 +380,7 @@ async function checkZeldaSideQuests(page, game) {
 
 async function checkZeldaReference(page, game) {
     // Ref tab: accordion of >=4 sections; songs may be split across sections (OoT: songs + warps)
-    await page.click(".fm-tab:has-text('Ref')");
+    await openPanel(page, 'Ref');
     await page.waitForTimeout(300);
     const sections = await page.locator('.quickref-panel .ref-acc').count();
     expect(game, sections >= 4, `expected >=4 Ref sections, got ${sections}`);
@@ -436,8 +437,7 @@ async function checkZeldaPanels(page, game) {
     await page.click(".panel-toggle-row:has-text('Quick Reference')");
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
-    const tabsAfter = await page.$$eval('.fm-tab', els => els.map(e => e.textContent.trim()));
-    expect(game, !tabsAfter.includes('Ref'), 'Ref tab still visible after hiding it');
+    expect(game, !(await panelTabs(page)).includes('Ref'), 'Ref tab still visible after hiding it');
 }
 
 const browser = await chromium.launch();

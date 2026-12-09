@@ -7,6 +7,14 @@ export const THEME_HEADING_FONTS = ['cinzel'] as const;
 
 const IconId = z.string().min(1);
 
+/** One entry per panel the app has: a theme may give each its own icon or title. */
+const perPanel = <T extends z.ZodTypeAny>(value: T) =>
+    z
+        .object({ map: value, inventory: value, missions: value, reference: value, chat: value })
+        .partial()
+        .strict()
+        .optional();
+
 /**
  * A game's look in the app: colours for the shell's own roles, and its logo. Each colour is
  * optional (a pack sets the ones it changes); the app derives the tints (an accent's soft
@@ -34,8 +42,12 @@ export const PackThemeSchema = z
                 /** the current tab */
                 activeBg: HexColour,
                 activeInk: HexColour,
-                /** the gold line round a trimmed frame */
+                /** the gold line round a trimmed frame, and a page's inner line */
                 trim: HexColour,
+                /** a 'page' frame's panel, top to bottom, and its rim */
+                pageTop: HexColour,
+                pageBottom: HexColour,
+                pageRim: HexColour,
             })
             .partial()
             .strict()
@@ -46,20 +58,18 @@ export const PackThemeSchema = z
         /** titles and headings in one of the bundled display fonts */
         headingFont: z.enum(THEME_HEADING_FONTS).optional(),
         /** 'trimmed': cards and panels get a trim line inside their border, like a game menu's
-         * windows (the trim colour, else the accent) */
-        frame: z.enum(['plain', 'trimmed']).optional(),
+         * windows (the trim colour, else the accent). 'page': sections are drawn as a game menu's
+         * pages, a gradient (pageTop to pageBottom) in a rim, with the text on dark plates on them;
+         * the map keeps its layout and takes only the colours */
+        frame: z.enum(['plain', 'trimmed', 'page']).optional(),
+        /** 'plates': the tabs become a title plate for the panel shown, between plates to the
+         * panels either side (as a pause menu's pages turn), with a dot per panel */
+        nav: z.enum(['tabs', 'plates']).optional(),
+        /** a title per panel for the plates, in our own words (a game's menu titles are its text,
+         * data-licensing.md); a panel without one keeps the app's name for it */
+        tabTitles: perPanel(z.string().min(1).max(24)),
         /** the game's own icons on the panel tabs: icon ids its asset code extracts, as `logo` */
-        tabIcons: z
-            .object({
-                map: IconId,
-                inventory: IconId,
-                missions: IconId,
-                reference: IconId,
-                chat: IconId,
-            })
-            .partial()
-            .strict()
-            .optional(),
+        tabIcons: perPanel(IconId),
     })
     .strict();
 export type PackTheme = z.infer<typeof PackThemeSchema>;

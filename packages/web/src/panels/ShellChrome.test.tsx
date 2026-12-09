@@ -92,12 +92,14 @@ describe('TopBar', () => {
         currentPanel: PanelId,
         logo: { src: string; alt: string } | null = null,
         tabIconSrc: (panel: PanelId) => string | null = () => null,
+        plateTitles: Partial<Record<PanelId, string>> | null = null,
     ) =>
         render(
             <TopBar
                 enabledPanels={PANELS}
                 logo={logo}
                 tabIconSrc={tabIconSrc}
+                plateTitles={plateTitles}
                 currentPanel={currentPanel}
                 onSelect={() => undefined}
                 locationTitle="Forest"
@@ -118,6 +120,65 @@ describe('TopBar', () => {
         );
         expect(tabs[1]?.querySelector('img')).toBeNull();
         expect(tabs[1]?.querySelector('svg')).not.toBeNull();
+    });
+
+    describe("a theme's plate navigation", () => {
+        const plates = (currentPanel: PanelId) => {
+            const picked: PanelId[] = [];
+            const r = render(
+                <TopBar
+                    enabledPanels={PANELS}
+                    logo={{ src: '/icons/game_logo.webp', alt: 'Logo' }}
+                    tabIconSrc={() => null}
+                    plateTitles={{ inventory: 'Items', reference: 'Quest' }}
+                    currentPanel={currentPanel}
+                    onSelect={p => picked.push(p)}
+                    locationTitle="Forest"
+                    lastPlayed={false}
+                    openPanelOptions={null}
+                    setOpenPanelOptions={() => undefined}
+                    onOpenSettings={() => undefined}
+                />,
+            );
+            const side = [...r.container.querySelectorAll<HTMLElement>('.fm-side-plate')];
+            return { r, picked, side };
+        };
+
+        it("titles the panel shown, in the theme's words or the app's, with no tabs", () => {
+            const { r } = plates('inventory');
+            expect(r.container.querySelector('.fm-title-plate')?.textContent).toBe('Items');
+            expect(r.container.querySelector('.fm-tab')).toBeNull();
+            expect(r.container.querySelector('.fm-logo')).toBeNull();
+            expect(
+                plates('missions').r.container.querySelector('.fm-title-plate')?.textContent,
+            ).toBe('Missions');
+        });
+
+        it('turns to the panels either side, wrapping round at the ends', () => {
+            const { r, picked, side } = plates('map');
+            expect(side.map(b => b.getAttribute('aria-label'))).toEqual([
+                'Previous: Chat',
+                'Next: Items',
+            ]);
+            r.click(side[0]);
+            r.click(side[1]);
+            expect(picked).toEqual(['chat', 'inventory']);
+        });
+
+        it('has a dot per panel, the shown one marked, each one a way there', () => {
+            const { r, picked } = plates('reference');
+            const dots = [...r.container.querySelectorAll<HTMLElement>('.fm-plate-dot')];
+            expect(dots).toHaveLength(5);
+            expect(dots.map(d => d.classList.contains('on'))).toEqual([
+                false,
+                false,
+                false,
+                true,
+                false,
+            ]);
+            r.click(dots[2]);
+            expect(picked).toEqual(['missions']);
+        });
     });
 
     it("shows the game's logo between the tabs and the settings, and nothing without one", () => {

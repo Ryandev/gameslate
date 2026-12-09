@@ -47,3 +47,9 @@ export function tabIconOf(m: AppModel): (panel: PanelId) => string | null {
     const url = makeIconUrl(m.live.gameId, m.localAssets.icons);
     return panel => url(icons[panel]);
 }
+
+/** The theme's plate navigation titles, or null where the theme keeps the tabs. */
+export function plateTitlesOf(m: AppModel): Partial<Record<PanelId, string>> | null {
+    const theme = m.pack?.theme;
+    return theme?.nav === 'plates' ? (theme.tabTitles ?? {}) : null;
+}

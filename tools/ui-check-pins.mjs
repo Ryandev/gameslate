@@ -1,9 +1,11 @@
 /* Map pins sit where they point (yarn ui:demo; tools/ui-check-demo.mjs). */
 
+import { openPanel } from './ui-check-nav.mjs';
+
 /* Each pin's marker sits on its point, label shown or not: the label once took part in centring
  * the pin and moved the marker left by half its width (Mario Kart's item boxes, 2026-12-01). */
 export async function checkPinAnchors(page, game, expect) {
-    await page.click(".fm-tab:has-text('Map')");
+    await openPanel(page, 'Map');
     await page.waitForTimeout(300);
     const offsets = await page.$$eval('.map-landmark', els =>
         els

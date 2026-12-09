@@ -18,6 +18,9 @@ const VARIABLES: Record<ThemeColour, readonly string[]> = {
     activeBg: ['--active-bg'],
     activeInk: ['--active-ink'],
     trim: ['--trim'],
+    pageTop: ['--page-top'],
+    pageBottom: ['--page-bottom'],
+    pageRim: ['--page-rim'],
 };
 
 /* each bundled heading font's stack (public/fonts/fonts.css), with the shared serif behind it */
@@ -58,7 +61,8 @@ export function useApplyTheme(
     useEffect(() => {
         const vars = themeStyle(theme);
         for (const [name, value] of vars) root.style.setProperty(name, value);
-        if (theme?.frame === 'trimmed') root.dataset['frame'] = 'trimmed';
+        const frame = theme?.frame;
+        if (frame && frame !== 'plain') root.dataset['frame'] = frame;
         return () => {
             for (const [name] of vars) root.style.removeProperty(name);
             delete root.dataset['frame'];

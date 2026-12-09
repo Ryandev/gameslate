@@ -3,6 +3,8 @@
  * a user would. Each check was seen failing against a deliberately broken handler.
  */
 
+import { openPanel } from './ui-check-nav.mjs';
+
 const viewportWidth = page =>
     page.$eval(
         '.map-viewport',
@@ -236,7 +238,7 @@ async function checkActorToggles(page, report) {
  * circle), the walked trail grows, and a route marked from a pin's card is drawn from the player.
  */
 export async function checkLiveMarker(page, game, expect) {
-    await page.click(".fm-tab:has-text('Map')");
+    await openPanel(page, 'Map');
     if (!(await page.locator('.player-pin').count())) return;
     const report = (ok, msg) => expect(game, ok, msg);
     const a = await markerPos(page);
@@ -303,7 +305,7 @@ async function checkFloorTabs(page, report) {
 }
 
 export async function checkMapGestures(page, game, expect) {
-    await page.click(".fm-tab:has-text('Map')");
+    await openPanel(page, 'Map');
     const stage = page.locator('.map-stage');
     if (!(await stage.count())) return;
     const box = await stage.boundingBox();

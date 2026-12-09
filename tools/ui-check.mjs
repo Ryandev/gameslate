@@ -220,7 +220,7 @@ if (await invNav.count()) {
 }
 
 // Open the Ref tab -> verify Ocarina Melodies & Cycle/Forms quick-ref cards
-const refNav = page.locator('.fm-tab', { hasText: 'Ref' }).first();
+const refNav = page.locator('[data-panel-tab="reference"]').first();
 if (await refNav.count()) {
     await refNav.click();
     await page.waitForTimeout(300);

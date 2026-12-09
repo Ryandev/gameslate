@@ -40,6 +40,10 @@
     --font-title: var(--font-body);
     /* a trimmed frame's line (a game's theme sets it; else the accent) */
     --trim: var(--accent);
+    /* a 'page' frame's panel and rim (a game's theme sets them) */
+    --page-top: var(--surface-subtle);
+    --page-bottom: var(--surface);
+    --page-rim: var(--border-strong);
 
     --radius-xs: 5px;
     --radius-sm: 7px;
@@ -3597,4 +3601,134 @@ select {
 }
 [data-frame='trimmed'] .fm-tab.active {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--trim) 70%, transparent);
+}
+
+/* A theme's 'page' frame: sections are a game menu's pages, a gradient in a rim with a trim line
+ * inside, and every piece of text on them sits on a dark plate (docs/game-skins.md: the art
+ * frames, it never sits behind text). The map keeps its layout. */
+[data-frame='page'] :is(.ref-acc, .mm-mask-grid) {
+    background: linear-gradient(180deg, var(--page-top), var(--page-bottom));
+    border: none;
+    border-radius: 22px;
+    padding: 10px;
+    box-shadow:
+        inset 0 0 0 3px var(--page-rim),
+        inset 0 0 0 5px color-mix(in srgb, var(--trim) 55%, var(--page-top)),
+        var(--pop-shadow);
+}
+[data-frame='page'] .ref-acc-head {
+    background: var(--surface);
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+[data-frame='page'] .ref-acc-body {
+    border-top: none;
+    padding: 10px 0 0;
+}
+[data-frame='page'] :is(.guide-step, .guide-entry, .mm-song-card) {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+}
+[data-frame='page'] .mm-mask-slot {
+    border: none;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    box-shadow: none;
+}
+[data-frame='page'] .mm-mask-slot.is-selected {
+    box-shadow: 0 0 0 3px var(--trim);
+}
+[data-frame='page'] .mm-mask-detail {
+    background: var(--surface);
+    border: 2px solid var(--trim);
+    border-radius: 16px;
+}
+
+/* A theme's plate navigation (ShellChrome's PlateNav): the panel's title on a plate between
+ * plates to its neighbours, and a dot per panel. */
+.fm-plates {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.fm-plates-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.fm-title-plate {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 10px;
+    border-radius: 14px;
+    border: 2px solid var(--trim);
+    background: color-mix(in srgb, var(--trim) 28%, var(--app-bg));
+    color: color-mix(in srgb, var(--trim) 30%, white);
+    font-family: var(--font-heading);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.fm-side-plate {
+    flex: 0 1 72px;
+    min-width: 0;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--muted);
+    font: 700 10px var(--font-body);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+.fm-side-plate > span:first-child {
+    color: var(--trim);
+    font-size: 12px;
+}
+.fm-side-plate-name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.fm-plate-dots {
+    display: flex;
+    justify-content: center;
+}
+.fm-plate-dot {
+    position: relative;
+    width: 22px;
+    height: 14px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+.fm-plate-dot::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border-strong);
+    transform: translate(-50%, -50%);
+}
+.fm-plate-dot.on::after {
+    background: var(--trim);
 }

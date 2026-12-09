@@ -4,7 +4,7 @@ import { REGISTRY_URL, type PanelId } from './appConfig.js';
 
 import { MapPanel } from './MapPanel.js';
 import { collectiblePinOnMap } from './nudge.js';
-import { guideFor, lastPlayedOf, logoOf, tabIconOf } from './app-props.js';
+import { guideFor, lastPlayedOf, logoOf, plateTitlesOf, tabIconOf } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
 import { usePlugins } from './hooks/usePlugins.js';
@@ -387,6 +387,7 @@ export function App() {
                     onOpenSettings={openSettings}
                     logo={logoOf(m)}
                     tabIconSrc={tabIconOf(m)}
+                    plateTitles={plateTitlesOf(m)}
                 />
             )}
 
