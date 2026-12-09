@@ -129,6 +129,24 @@ function PlateNav(props: {
     );
 }
 
+/** The bar's plates, with the game's logo beside them where the bar has room (a tablet; a
+ * phone has none, and the stylesheet hides it). */
+function PlatesBar(props: TopBarProps & { titles: Partial<Record<PanelId, string>> }) {
+    return (
+        <>
+            {props.logo && (
+                <img className="fm-logo fm-plates-logo" src={props.logo.src} alt={props.logo.alt} />
+            )}
+            <PlateNav
+                pages={[...props.enabledPanels, 'settings']}
+                current={props.current}
+                onSelect={props.onSelect}
+                titles={props.titles}
+            />
+        </>
+    );
+}
+
 /** With two or more panels on a screen: tabs, the game's logo, the panel's options toggle and the
  * settings cog. */
 export function TopBar(props: TopBarProps) {
@@ -136,12 +154,7 @@ export function TopBar(props: TopBarProps) {
     return (
         <header className={`fm-topbar ${props.plateTitles ? 'has-plates' : ''}`}>
             {props.plateTitles ? (
-                <PlateNav
-                    pages={[...props.enabledPanels, 'settings']}
-                    current={current}
-                    onSelect={props.onSelect}
-                    titles={props.plateTitles}
-                />
+                <PlatesBar {...props} titles={props.plateTitles} />
             ) : (
                 <>
                     <nav className="fm-panel-tabs" aria-label="Active Panel">

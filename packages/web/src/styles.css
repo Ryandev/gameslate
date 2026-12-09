@@ -186,6 +186,19 @@ select {
     }
 }
 
+/* with plates, the logo shows only where the bar has room, to their left */
+.fm-plates-logo {
+    display: none;
+}
+@media (min-width: 720px) {
+    .fm-topbar .fm-plates-logo {
+        display: block;
+        position: static;
+        transform: none;
+        margin: 0 12px 0 0;
+    }
+}
+
 .fm-topbar-right {
     display: flex;
     align-items: center;

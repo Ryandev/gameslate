@@ -77,6 +77,26 @@ only from the extractor.
   next-step box is headed "Next", as its chapter is just below.
 - Mockups: `.harness/mockups/settings.html` and `fixes.html` (current against proposed).
 
+## The game's lettering: findings and the proposal (2026-12-09, needs a decision)
+
+A preview from the player's own `oot.o2r` (scratch code, on the PC) drew all 140 characters of
+`nes_font_static`. They are 16×16 I4 with the ink in the colour channels (alpha is opaque), and
+each character's advance is measured from its own pixels (rightmost inked column + 2; a space
+6). That means the game's width table (`sFontWidths`) is never copied into a repo.
+
+Proposal, for the maintainer to agree:
+
+- **sdk:** a new asset output kind, `font`: `{ id, glyphs: [{ char, width, height, ink, advance }] }`,
+  the bitmaps as bytes. The plugin's asset code fills it from the archive, as it does icons. That
+  needs sdk 0.4.2 and a core built on it: an older core refuses the kind.
+- **Core (daemon, generic):** it turns the glyphs into a TrueType file (one square contour per
+  inked pixel, so the font is the game's pixels at any size), writes `fonts/<id>.ttf`, and
+  serves it with local assets.
+- **Theme:** `gameFont: <id>` with where it's used (headings, plates, the text box's line). The
+  web loads it with `@font-face` once the file exists, and keeps the bundled heading font until
+  then. Long text stays in the body font.
+- **Not committed:** the font file, the bitmaps, the preview. Only the code and the ids.
+
 ## UI checklist
 
 A mockup or UI change passes these before it is shown (the `review-ui` lens runs them):

@@ -118,7 +118,8 @@ describe('TopBar', () => {
             expect(r.container.querySelector('.fm-topbar')?.classList.contains('has-plates')).toBe(
                 true,
             );
-            expect(r.container.querySelector('.fm-logo')).toBeNull();
+            /* the logo beside the plates, which the stylesheet shows only on a wide bar */
+            expect(r.container.querySelector('.fm-plates-logo')?.getAttribute('alt')).toBe('Logo');
             expect(
                 plates('missions').r.container.querySelector('.fm-title-plate')?.textContent,
             ).toBe('Missions');
