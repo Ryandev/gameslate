@@ -15,6 +15,7 @@ import {
 } from './icons.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
 import type { MapOptions } from './map-types.js';
+import { PlaceCaption } from './panels/PlaceCaption.js';
 
 /* The map's bottom bar: the active route banner and the camera tools. */
 
@@ -320,23 +321,28 @@ export function MapTopBar(props: {
     onNudge: () => void;
     standalone: boolean;
     optionsInPage: boolean;
+    place: { title: string; lastPlayed: boolean };
     optionsOpen: boolean;
     onToggleOptions: () => void;
     onOpenSettings: () => void;
 }) {
     return (
         <div className="map-bar-top">
-            <div className="seg-floors" role="tablist" aria-label="Map Floors">
-                {props.floors.map(layer => (
-                    <button
-                        key={layer.id}
-                        type="button"
-                        className={`fl-btn ${layer.id === props.activeFloorId ? 'active' : ''}`}
-                        onClick={() => props.onSelectFloor(layer.id)}
-                    >
-                        {layer.name}
-                    </button>
-                ))}
+            {/* the place shown, under its floors */}
+            <div className="map-floors-and-place">
+                <div className="seg-floors" role="tablist" aria-label="Map Floors">
+                    {props.floors.map(layer => (
+                        <button
+                            key={layer.id}
+                            type="button"
+                            className={`fl-btn ${layer.id === props.activeFloorId ? 'active' : ''}`}
+                            onClick={() => props.onSelectFloor(layer.id)}
+                        >
+                            {layer.name}
+                        </button>
+                    ))}
+                </div>
+                <PlaceCaption title={props.place.title} lastPlayed={props.place.lastPlayed} />
             </div>
             <div className="panel-tools">
                 <button

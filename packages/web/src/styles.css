@@ -202,13 +202,14 @@ select {
     }
 }
 
-.map-bar-bottom-right {
+.map-floors-and-place {
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 6px;
 }
-/* the place shown, in the map's bottom-right corner (not the bar's) */
+/* the place shown, under the map's floor buttons (not in the bar) */
 .map-place-caption {
     max-width: 60vw;
     padding: 3px 9px;

@@ -67,6 +67,13 @@ describe('MapPanel on arrival', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
+    it('names the place under its floor buttons (the maintainer, 2026-12-09)', () => {
+        const r = render(<MapPanel {...props({ place: { title: 'Street', lastPlayed: true } })} />);
+        expect(
+            r.container.querySelector('.map-floors-and-place > .map-place-caption')?.textContent,
+        ).toBe('Last played · Street');
+    });
+
     /* Regression (MapPanel split, #11): the new-place reset ran after the spotlight focus and
      * zoomed straight back out, so "On Map" opened the whole map instead of the objective. */
     it('opens zoomed in on a spotlight that was set before it mounted', async () => {
