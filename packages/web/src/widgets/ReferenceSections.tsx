@@ -95,11 +95,15 @@ function SectionBody({
     state,
     ctx,
     guide,
+    selected,
+    onSelect,
 }: {
     section: ReferenceSection;
     state: GameState | null;
     ctx: EvaluationContext;
     guide: GuideContext;
+    selected: string | null;
+    onSelect: (entryId: string | null) => void;
 }) {
     const [showAll, setShowAll] = useState(false);
     const views = section.entries.map(e => ({
@@ -128,7 +132,7 @@ function SectionBody({
                             className={`d-pill ${showAll ? 'active' : ''}`}
                             onClick={() => setShowAll(true)}
                         >
-                            All {views.length}
+                            All
                         </button>
                     </div>
                 </div>
@@ -139,6 +143,8 @@ function SectionBody({
             {section.intro && <p className="guide-intro">{section.intro}</p>}
             {section.slots ? (
                 <ReferenceSlotGrid
+                    selected={selected}
+                    onSelect={onSelect}
                     columns={section.slots.columns}
                     views={shown.map(v => ({
                         entry: v.entry,
@@ -175,6 +181,8 @@ export function ReferenceSections({
     onToggle,
     guide,
 }: ReferenceSectionsProps) {
+    /* one picked slot on the page: a tap in one section's grid moves the cursor from another */
+    const [selected, setSelected] = useState<string | null>(null);
     return (
         <>
             {sections.map(sec => {
@@ -195,7 +203,14 @@ export function ReferenceSections({
                         </button>
                         {open && (
                             <div id={`ref-acc-${sec.id}`}>
-                                <SectionBody section={sec} state={state} ctx={ctx} guide={guide} />
+                                <SectionBody
+                                    section={sec}
+                                    state={state}
+                                    ctx={ctx}
+                                    guide={guide}
+                                    selected={selected}
+                                    onSelect={setSelected}
+                                />
                             </div>
                         )}
                     </section>

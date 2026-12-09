@@ -1,6 +1,5 @@
 import type { EvaluationContext, GameState, GuideStatus, ReferenceEntry } from '@gameslate/sdk';
 import { getReferenceEntryStatus } from '@gameslate/sdk';
-import { useState } from 'react';
 import type { GuideContext } from '../guide-context.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
@@ -21,6 +20,9 @@ export interface SlotView {
 }
 
 interface GridProps {
+    /** the page's one picked slot (a pause menu has one cursor), by entry id */
+    selected: string | null;
+    onSelect: (entryId: string | null) => void;
     columns: number;
     views: SlotView[];
     state: GameState | null;
@@ -105,8 +107,8 @@ function EntrySlotDetail(props: {
     );
 }
 
-export function ReferenceSlotGrid({ columns, views, state, ctx, guide }: GridProps) {
-    const [selected, setSelected] = useState<string | null>(null);
+export function ReferenceSlotGrid(props: GridProps) {
+    const { selected, onSelect, columns, views, state, ctx, guide } = props;
     const statusOf = (e: ReferenceEntry): GuideStatus =>
         state ? getReferenceEntryStatus(e, state, ctx) : 'untracked';
     /* a slot that goes blank again (show all turned off) closes its detail */
@@ -125,9 +127,7 @@ export function ReferenceSlotGrid({ columns, views, state, ctx, guide }: GridPro
                         status={statusOf(v.entry)}
                         guide={guide}
                         selected={chosen?.entry.id === v.entry.id}
-                        onToggle={() =>
-                            setSelected(cur => (cur === v.entry.id ? null : v.entry.id))
-                        }
+                        onToggle={() => onSelect(selected === v.entry.id ? null : v.entry.id)}
                     />
                 ))}
             </div>
@@ -138,7 +138,7 @@ export function ReferenceSlotGrid({ columns, views, state, ctx, guide }: GridPro
                     state={state}
                     ctx={ctx}
                     guide={guide}
-                    onClose={() => setSelected(null)}
+                    onClose={() => onSelect(null)}
                 />
             )}
         </>

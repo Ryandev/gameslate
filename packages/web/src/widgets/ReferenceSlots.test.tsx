@@ -81,9 +81,36 @@ describe('ReferenceSections: a section drawn as slots', () => {
         expect(r.container.querySelector('.mm-mask-detail')).toBeNull();
     });
 
+    it('keeps one cursor on the page: a tap in another section moves it there', () => {
+        const songs: ReferenceSection = {
+            id: 'songs',
+            title: 'Songs',
+            slots: { columns: 2 },
+            entries: [{ id: 'lullaby', title: 'Lullaby', item: 'lullaby' }],
+        };
+        const r = render(
+            <ReferenceSections
+                sections={[stones, songs]}
+                state={state({ inventory: ['emerald'] })}
+                ctx={{}}
+                isOpen={() => true}
+                onToggle={() => undefined}
+                guide={guide}
+            />,
+        );
+        r.click(slots(r)[0]);
+        r.click(slots(r).find(s => s.title === 'Lullaby'));
+        expect(
+            slots(r)
+                .filter(s => s.className.includes('is-selected'))
+                .map(s => s.title),
+        ).toEqual(['Lullaby']);
+        expect(r.container.querySelectorAll('.mm-mask-detail')).toHaveLength(1);
+    });
+
     it('shows a hidden slot once the player asks to see all', () => {
         const r = renderStones([]);
-        r.click(r.button(/^All 3/));
+        r.click(r.button(/^All$/));
         expect(slots(r)[2]?.className).toContain('is-missing');
         expect(r.text()).toContain('Opal');
     });
