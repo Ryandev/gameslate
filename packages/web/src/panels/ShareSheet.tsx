@@ -82,7 +82,7 @@ export function ShareSheet(props: { onClose: () => void }) {
                 onClick={e => e.stopPropagation()}
             >
                 <div className="modal-header">
-                    <h2>Scan with your other device</h2>
+                    <h2>Scan to open GameSlate</h2>
                     <button
                         type="button"
                         className="tool-btn icon-only"

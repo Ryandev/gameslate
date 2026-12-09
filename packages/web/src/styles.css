@@ -2977,6 +2977,19 @@ select {
     gap: 6px;
 }
 
+/* in a Settings card, a switch is an item: a dark card on the gold, as the page rule says; a
+ * help line is written on the gold in its ink (both were light text on the gold, 2026-12-09) */
+.settings-card .opt-row-btn {
+    min-height: 44px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+[data-frame='page'] .settings-card .qr-help {
+    color: var(--page-ink);
+    font-weight: 500;
+}
 /* the share pop-up: a QR code large enough to scan across a room */
 .share-sheet {
     max-width: 420px;

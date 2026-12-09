@@ -25,4 +25,104 @@ export async function checkTheme(page, game, expect) {
             );
         expect(game, accent === '#c8a24a', `the pack's theme isn't applied (--accent ${accent})`);
     }
+    await checkTextOnPages(page, game, expect);
+}
+
+/* The gold behind a point `y` px down a page card, as #rrggbb. */
+function goldAt(top, bottom, y) {
+    const f = Math.min(1, Math.max(0, y / GOLD_RUN_PX));
+    const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+    const [a, b] = [hex(top), hex(bottom)];
+    return (
+        '#' +
+        a
+            .map((v, i) =>
+                Math.round(v + (b[i] - v) * f)
+                    .toString(16)
+                    .padStart(2, '0'),
+            )
+            .join('')
+    );
+}
+
+/* Contrast of two CSS colours (rgb()/rgba() or #rrggbb), WCAG. */
+function contrast(a, b) {
+    const lum = c => {
+        const m = c.startsWith('#')
+            ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
+            : c
+                  .match(/[\d.]+/g)
+                  .slice(0, 3)
+                  .map(Number);
+        const [r, g, bl] = m.map(v => {
+            const s = v / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+    };
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+}
+
+/* The page's gold runs from --page-top to --page-bottom over its first 240 px (styles.css). */
+const GOLD_RUN_PX = 240;
+
+/**
+ * Text written straight on a gold page (no panel of its own under it) reads at 4.5:1 against the
+ * gold behind it. Why: light text landed on the gold three times on 2026-12-09 (a section's
+ * intro, the share help, the Keep-awake switch), each caught only by a screenshot.
+ */
+async function checkTextOnPages(page, game, expect) {
+    const framed = await page.locator('html[data-frame="page"], [data-frame="page"]').count();
+    if (!framed) return;
+    await page.locator('[data-panel-tab="settings"]').first().click();
+    const closed = page.locator('.settings-card > .ref-acc-head[aria-expanded="false"]');
+    for (let left = await closed.count(); left > 0; left = await closed.count())
+        await closed.first().click();
+    await page.waitForTimeout(300);
+    const bad = await page.evaluate(() => {
+        const out = [];
+        for (const card of document.querySelectorAll(
+            '.settings-card, [data-frame="page"] .ref-acc',
+        )) {
+            const walker = document.createTreeWalker(card, window.NodeFilter.SHOW_TEXT);
+            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+                const text = n.textContent.trim();
+                const el = n.parentElement;
+                if (!text || !el || !el.getClientRects().length) continue;
+                /* on a panel of its own: some ancestor below the card paints a background */
+                let onPanel = false;
+                for (let a = el; a && a !== card; a = a.parentElement) {
+                    const s = window.getComputedStyle(a);
+                    if (
+                        (s.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+                            s.backgroundColor !== 'transparent') ||
+                        s.backgroundImage !== 'none'
+                    ) {
+                        onPanel = true;
+                        break;
+                    }
+                }
+                if (onPanel) continue;
+                const cs = window.getComputedStyle(card);
+                out.push({
+                    text: text.slice(0, 40),
+                    color: window.getComputedStyle(el).color,
+                    y: el.getBoundingClientRect().bottom - card.getBoundingClientRect().top,
+                    top: cs.getPropertyValue('--page-top').trim(),
+                    bottom: cs.getPropertyValue('--page-bottom').trim(),
+                });
+            }
+        }
+        return out;
+    });
+    for (const b of bad) {
+        const ratio = contrast(b.color, goldAt(b.top, b.bottom, b.y));
+        expect(
+            game,
+            ratio >= 4.5,
+            `text on the gold page under 4.5:1 (${ratio.toFixed(1)}): "${b.text}"`,
+        );
+    }
+    await page.keyboard.press('Escape');
 }
