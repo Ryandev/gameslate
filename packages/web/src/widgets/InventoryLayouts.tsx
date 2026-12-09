@@ -21,7 +21,7 @@ import { useState } from 'react';
 import { IconClose } from '../icons.js';
 import type { GuideContext } from '../guide-context.js';
 import type { AskGuide, IconUrl } from './common.js';
-import { PinAction } from './GuideBits.js';
+import { DoneMark, PinAction } from './GuideBits.js';
 import { EntryDetails } from './ReferenceSections.js';
 
 const SLOT_STATUS = { met: 'collected', unmet: 'missing', unknown: 'untracked' } as const;
@@ -181,7 +181,11 @@ function SlotDetail({
             <div className="mm-mask-detail-top">
                 <div className="mm-mask-detail-title-wrap">
                     <strong>{item.label}</strong>
-                    <span className={`bomber-badge ${pill.className}`}>{pill.text}</span>
+                    {status === 'collected' ? (
+                        <DoneMark label={pill.text} />
+                    ) : (
+                        <span className={`bomber-badge ${pill.className}`}>{pill.text}</span>
+                    )}
                 </div>
                 <button
                     type="button"

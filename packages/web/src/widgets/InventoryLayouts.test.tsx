@@ -161,6 +161,14 @@ describe('InventoryLayouts', () => {
                 ['is-owned', 'is-missing', 'is-untracked'].find(c => e.classList.contains(c)),
             );
 
+        it('marks a held item with a tick in its detail, not the word', () => {
+            const r = renderLayouts(pouch, {}, ['sword']);
+            r.click(r.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[1]);
+            const mark = r.container.querySelector('.mm-mask-detail .guide-mark.is-done');
+            expect(mark?.getAttribute('aria-label')).toBe('Collected');
+            expect(r.container.querySelector('.mm-mask-detail .bomber-badge')).toBeNull();
+        });
+
         it('shows held and missing items when the inventory is read', () => {
             const r = renderLayouts(pouch, {}, ['sword']);
             expect(slotClasses(r.container)).toEqual(['is-missing', 'is-owned']);
