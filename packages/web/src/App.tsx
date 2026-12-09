@@ -4,7 +4,15 @@ import type { PanelId } from './appConfig.js';
 
 import { MapSlot } from './MapSlot.js';
 import { collectiblePinOnMap } from './nudge.js';
-import { guideFor, lastPlayedOf, logoOf, tabTitlesOf, tabIconOf, type Place } from './app-props.js';
+import {
+    contextNotInStrip,
+    guideFor,
+    lastPlayedOf,
+    logoOf,
+    tabTitlesOf,
+    tabIconOf,
+    type Place,
+} from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
 import { usePlugins } from './hooks/usePlugins.js';
@@ -79,7 +87,7 @@ function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             guide={guideFor(m)}
             options={prefs.inventoryOptions}
             onChangeOptions={prefs.setInventoryOptions}
-            contextLabel={loc.contextLabel}
+            contextLabel={contextNotInStrip(loc.contextLabel, m.packViews?.statusStrip ?? null)}
             vitals={vitalsFor(pack, gameState)}
             counters={inventoryCounters}
             sortedItems={sortedInventoryItems}

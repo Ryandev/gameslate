@@ -1,3 +1,4 @@
+import type { StatusStripView } from '@gameslate/sdk';
 import type { PanelId } from './appConfig.js';
 import { makeIconUrl } from './widgets/common.js';
 import type { GuideContext } from './guide-context.js';
@@ -55,3 +56,16 @@ export function tabTitlesOf(m: AppModel): Partial<Record<PanelId, string>> {
 
 /** The place shown, as the map's corner names it. */
 export type Place = { title: string; lastPlayed: boolean };
+
+/**
+ * The age, form or act to show with the meters, or '' when the pack's status strip, shown above
+ * every page, already says it (MM's clock strip reads "Day 1": "say a thing once").
+ */
+export function contextNotInStrip(
+    label: string,
+    strip: Pick<StatusStripView, 'label' | 'detail' | 'right'> | null,
+): string {
+    if (!label || !strip) return label;
+    const said = [strip.label, strip.detail, strip.right].join(' ').toLowerCase();
+    return said.includes(label.toLowerCase()) ? '' : label;
+}
