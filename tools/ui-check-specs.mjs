@@ -288,6 +288,47 @@ export async function checkSpecs(page, game, expect) {
     await checkSettingsLevels(page, game, expect);
     await checkDark(page, game, expect);
     await checkBar(page, game, expect);
+    await checkWhereLines(page, game, expect);
+}
+
+/*
+ * ITEMS-05, QUEST-05: a tapped slot's details lead with where to get it, bold, in the body
+ * colour. Every slot on Items and Ref is tapped until one has a where line; a game whose
+ * entries all have one (WHERE_GAMES) must show it.
+ */
+const WHERE_GAMES = new Set(['ship-of-harkinian']);
+
+async function checkWhereLines(page, game, expect) {
+    for (const label of [PANEL_LABEL.inventory, PANEL_LABEL.reference]) {
+        await openPanel(page, label);
+        await openAllSections(page);
+        const slots = page.locator('.mm-mask-slot:visible');
+        let line = null;
+        for (let i = 0, n = await slots.count(); i < n && !line; i++) {
+            await slots.nth(i).click();
+            line = await page.evaluate(() => {
+                const el = document.querySelector('.entry-where');
+                if (!el || !el.getClientRects().length) return null;
+                const s = window.getComputedStyle(el);
+                const probe = document.createElement('i');
+                probe.style.color = 'var(--ink)';
+                el.parentElement.append(probe);
+                const ink = window.getComputedStyle(probe).color;
+                probe.remove();
+                return { weight: Number(s.fontWeight), color: s.color, ink };
+            });
+        }
+        if (!line) {
+            expect(game, !WHERE_GAMES.has(game), `${label}: no tapped slot shows where to get it`);
+            continue;
+        }
+        expect(game, line.weight >= 600, `${label}: the where line isn't bold (${line.weight})`);
+        expect(
+            game,
+            line.color === line.ink,
+            `${label}: the where line isn't in the body colour (${line.color}, body ${line.ink})`,
+        );
+    }
 }
 
 /** The bar at the phone width the demo runs at (360 px). */
