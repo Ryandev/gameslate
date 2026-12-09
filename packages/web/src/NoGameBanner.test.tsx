@@ -46,6 +46,7 @@ const topBar = (lastPlayed: boolean) => (
         enabledPanels={['map', 'inventory']}
         currentPanel="map"
         onSelect={() => undefined}
+        logo={null}
         locationTitle="Street"
         lastPlayed={lastPlayed}
         openPanelOptions={null}

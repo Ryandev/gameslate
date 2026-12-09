@@ -100,3 +100,21 @@ describe('packViewsFor', () => {
         expect(packViewsFor(old, state, {}).facts).toEqual(['here']);
     });
 });
+
+describe("a pack's theme", () => {
+    const theme = { colors: { accent: '#2f6b3a', appBg: '#f2ecdc' }, logo: 'game_logo' };
+
+    it('keeps the theme through packToData and the schema', () => {
+        const data = packToData({ ...pack, theme });
+        expect(PackDataSchema.parse(data).theme).toEqual(theme);
+    });
+
+    it.each([
+        ['a colour that is not #rrggbb', { colors: { accent: 'green' } }],
+        ['a short hex colour', { colors: { accent: '#2f6' } }],
+        ['a role the shell has no variable for', { colors: { glow: '#ffffff' } }],
+        ['an empty logo id', { logo: '' }],
+    ])('refuses %s', (_, bad) => {
+        expect(PackDataSchema.safeParse({ ...packToData(pack), theme: bad }).success).toBe(false);
+    });
+});

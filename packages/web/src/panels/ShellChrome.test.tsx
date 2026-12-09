@@ -88,10 +88,11 @@ describe('mapBuildFor', () => {
 
 describe('TopBar', () => {
     const PANELS: readonly PanelId[] = ['map', 'inventory', 'missions', 'reference', 'chat'];
-    const bar = (currentPanel: PanelId) =>
+    const bar = (currentPanel: PanelId, logo: { src: string; alt: string } | null = null) =>
         render(
             <TopBar
                 enabledPanels={PANELS}
+                logo={logo}
                 currentPanel={currentPanel}
                 onSelect={() => undefined}
                 locationTitle="Forest"
@@ -103,6 +104,18 @@ describe('TopBar', () => {
         ).container;
     const rightSlots = (currentPanel: PanelId) =>
         [...bar(currentPanel).querySelectorAll('.fm-topbar-right > *')].map(el => el.className);
+
+    it("shows the game's logo between the tabs and the settings, and nothing without one", () => {
+        const withLogo = bar('map', {
+            src: '/local-assets/g/icons/game_logo.webp',
+            alt: 'The Game',
+        });
+        const img = withLogo.querySelector(
+            'nav + img.fm-logo + .fm-topbar-right',
+        )?.previousElementSibling;
+        expect(img?.getAttribute('alt')).toBe('The Game');
+        expect(bar('map').querySelector('.fm-logo')).toBeNull();
+    });
 
     /* review fix (ui-polish-notes item 5): the options button vanished on Ref, so the tab bar's
      * right edge moved when switching tabs */

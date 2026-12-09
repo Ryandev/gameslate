@@ -115,9 +115,12 @@ interface TopBarProps {
     openPanelOptions: PanelId | null;
     setOpenPanelOptions: (panel: PanelId | null) => void;
     onOpenSettings: () => void;
+    /** the game's logo (its pack's theme, extracted from the player's files) */
+    logo: { src: string; alt: string } | null;
 }
 
-/** With two or more panels on a screen: tabs, the panel's options toggle and the settings cog. */
+/** With two or more panels on a screen: tabs, the game's logo, the panel's options toggle and the
+ * settings cog. */
 export function TopBar(props: TopBarProps) {
     const { currentPanel, openPanelOptions } = props;
     return (
@@ -138,6 +141,8 @@ export function TopBar(props: TopBarProps) {
                     );
                 })}
             </nav>
+
+            {props.logo && <img className="fm-logo" src={props.logo.src} alt={props.logo.alt} />}
 
             <div className="fm-topbar-right">
                 <span className="fm-stage-caption">

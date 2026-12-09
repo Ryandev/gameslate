@@ -18,6 +18,8 @@ import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { VitalsStrip } from './widgets/VitalsStrip.js';
 import { vitalsFor } from './vitals.js';
+import { useApplyTheme } from './theme.js';
+import { makeIconUrl } from './widgets/common.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
 import { NoGameBanner, useStreamStatus } from './NoGameBanner.js';
@@ -325,12 +327,20 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
     );
 }
 
+/** The game's logo for the header, once the player's assets have it. */
+function logoOf(m: AppModel): { src: string; alt: string } | null {
+    const id = m.pack?.theme?.logo;
+    const src = id ? makeIconUrl(m.live.gameId, m.localAssets.icons)(id) : null;
+    return src && m.pack ? { src, alt: m.pack.title } : null;
+}
+
 export function App() {
     const m = useAppModel();
     const { toastMsg, nav, panels, setActivePanel, loc, openSettings } = m;
     const settingsModal = <SettingsModal m={m} />;
     const hostSwitch = useHostSwitch();
     const stream = useStreamStatus(m.live.connStatus, m.live.isGameRunning);
+    useApplyTheme(m.pack?.theme?.colors);
     const toast = (
         <>
             {toastMsg && <div className="floating-toast">{toastMsg}</div>}
@@ -383,6 +393,7 @@ export function App() {
                     openPanelOptions={nav.openPanelOptions}
                     setOpenPanelOptions={nav.setOpenPanelOptions}
                     onOpenSettings={openSettings}
+                    logo={logoOf(m)}
                 />
             )}
 

@@ -11,6 +11,7 @@ export * from './pin-notes.js';
 export * from './pin-categories.js';
 export * from './chips.js';
 export * from './pack.js';
+export * from './theme.js';
 export * from './views.js';
 export * from './arrays.js';
 export * from './bytes.js';

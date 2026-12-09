@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CatalogueSchema } from './catalogue.js';
+import { PackThemeSchema } from './theme.js';
 import {
     createPackViewContext,
     type MissionLabels,
@@ -29,6 +30,8 @@ export const PackDataSchema = z.object({
             map: z.boolean().optional(),
         })
         .optional(),
+    /** the game's colours and logo in the app (sdk 0.4.1; an older core ignores it) */
+    theme: PackThemeSchema.optional(),
 });
 export type PackData = z.infer<typeof PackDataSchema>;
 
@@ -69,6 +72,7 @@ export function packToData(pack: GamePack): PackData {
         catalogue: pack.catalogue,
         world: pack.world,
         ...(pack.panels ? { panels: pack.panels } : {}),
+        ...(pack.theme ? { theme: pack.theme } : {}),
     };
 }
 

@@ -16,9 +16,10 @@
     --muted: #757067;
 
     --accent: #c83e2b;
-    --accent-text: #b23321;
-    --accent-soft: rgba(200, 62, 43, 0.09);
-    --accent-border: rgba(200, 62, 43, 0.28);
+    /* tints of the accent, so a game's theme that sets --accent moves them too */
+    --accent-text: color-mix(in srgb, var(--accent) 88%, black);
+    --accent-soft: color-mix(in srgb, var(--accent) 9%, transparent);
+    --accent-border: color-mix(in srgb, var(--accent) 28%, transparent);
     --ink-on-accent: #ffffff;
 
     --secondary: #2e6f4e;
@@ -120,6 +121,29 @@ select {
 .fm-tab.active {
     background: var(--active-bg);
     color: var(--active-ink);
+}
+
+.fm-logo {
+    height: 38px;
+    width: auto;
+    flex-shrink: 0;
+    /* next to the tabs, the settings pushed to the right */
+    margin-right: auto;
+    object-fit: contain;
+}
+
+/* where the bar has room, the logo sits at its centre */
+@media (min-width: 720px) {
+    .fm-topbar {
+        position: relative;
+    }
+    .fm-logo {
+        position: absolute;
+        left: 50%;
+        top: calc(env(safe-area-inset-top, 0px) + 25px);
+        transform: translate(-50%, -50%);
+        margin: 0;
+    }
 }
 
 .fm-topbar-right {
