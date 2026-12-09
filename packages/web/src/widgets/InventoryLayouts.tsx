@@ -47,6 +47,8 @@ export interface InventoryLayoutsProps {
     onAsk: AskGuide;
     /** counter id → opens the collectible checklist that this counter totals */
     onOpenCounter: (counterId: string) => void;
+    /** the collectible sets whose entries are loaded: a counter opens only one of these */
+    checklistSets: ReadonlySet<string>;
 }
 
 /* Unread is unknown, not none (a dash read as "none"); a value the pack's own format can't show
@@ -72,11 +74,14 @@ function CounterCards({
     state,
     iconUrl,
     onOpenCounter,
+    checklistSets,
 }: { layout: Extract<CatalogueLayout, { kind: 'counters' }> } & Omit<
     InventoryLayoutsProps,
     'onAsk'
 >) {
-    const opensChecklist = new Set(catalogue.collectibles.map(c => c.counter).filter(Boolean));
+    const opensChecklist = new Set(
+        catalogue.collectibles.filter(c => checklistSets.has(c.id)).map(c => c.counter),
+    );
     const shown = layoutCounterIds(layout, state);
     if (shown.length === 0) return null;
     return (

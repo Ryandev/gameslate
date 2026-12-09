@@ -26,7 +26,7 @@ function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
             gameState={state()}
             manifest={null}
             localIcons={new Set()}
-            collectiblesReady={false}
+            checklistSets={new Set()}
             options={{ showCounters: false, showEquipment: true, equippedFirst: false }}
             onChangeOptions={noop}
             locationTitle="Temple"
@@ -120,7 +120,11 @@ const twoTokenPack = packData({
     ],
 });
 
-function renderCounterRow(pack: PackData, gameState: GameState) {
+function renderCounterRow(
+    pack: PackData,
+    gameState: GameState,
+    loaded: ReadonlySet<string> = new Set(pack.catalogue.collectibles.map(c => c.id)),
+) {
     const { container } = render(
         <InventoryPanel
             isSinglePanel={false}
@@ -132,7 +136,7 @@ function renderCounterRow(pack: PackData, gameState: GameState) {
             gameState={gameState}
             manifest={null}
             localIcons={new Set(['small_key', 'boss_key', 'gold_skulltula'])}
-            collectiblesReady
+            checklistSets={loaded}
             options={{ showCounters: true, showEquipment: false, equippedFirst: false }}
             onChangeOptions={noop}
             locationTitle="Temple"
@@ -229,4 +233,28 @@ it("opens the checklist of the set its counter totals, whatever the set's icon",
     expect(renderCounterRow(pack, state({ counters: { coins: 3 } }))).toEqual([
         ['03', 'Coins', false, undefined, 'Coin checklist'],
     ]);
+});
+
+/* regression: once any set had entries, every counter opened a checklist, an unbuilt one as 0/0 */
+it("doesn't open a set's checklist until that set's entries have loaded", () => {
+    const pack = packData({
+        counters: [
+            { id: 'coins', label: 'Coins' },
+            { id: 'gems', label: 'Gems' },
+        ],
+        collectibles: [
+            { id: 'all_coins', title: 'Coins', noun: 'Coin', counter: 'coins', entries: [] },
+            { id: 'all_gems', title: 'Gems', noun: 'Gem', counter: 'gems' },
+        ],
+        counterRow: [
+            { kind: 'count', counter: 'coins' },
+            { kind: 'count', counter: 'gems' },
+        ],
+    });
+    const cells = renderCounterRow(
+        pack,
+        state({ counters: { coins: 3, gems: 1 } }),
+        new Set(['all_coins']),
+    );
+    expect(cells.map(c => c[4])).toEqual(['Coin checklist', null]);
 });

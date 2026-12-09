@@ -15,6 +15,7 @@ import type { PanelChromeProps } from './panels/PanelChrome.js';
 import { ReferencePanel } from './panels/ReferencePanel.js';
 import { AllPanelsHidden, MapPlaceholder, mapBuildFor, TopBar } from './panels/ShellChrome.js';
 import { StatusStrip } from './widgets/StatusStrip.js';
+import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { VitalsStrip } from './widgets/VitalsStrip.js';
 import { vitalsFor } from './vitals.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
@@ -183,7 +184,7 @@ function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             gameState={gameState}
             manifest={manifest}
             localIcons={localAssets.icons}
-            collectiblesReady={collectibleLoad.status === 'ready'}
+            checklistSets={loadedChecklistSets(collectibleLoad)}
             options={prefs.inventoryOptions}
             onChangeOptions={prefs.setInventoryOptions}
             locationTitle={loc.locationTitle}

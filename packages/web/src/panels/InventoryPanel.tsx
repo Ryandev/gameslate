@@ -22,8 +22,8 @@ interface InventoryPanelProps extends PanelChromeProps {
     gameState: GameState | null;
     manifest: GameManifest | null;
     localIcons: Set<string>;
-    /** collectible checklists can be opened (their entries have loaded) */
-    collectiblesReady: boolean;
+    /** the collectible sets whose checklists can open (their entries have loaded) */
+    checklistSets: ReadonlySet<string>;
     options: InventoryOptions;
     onChangeOptions: (next: InventoryOptions) => void;
     locationTitle: string;
@@ -147,8 +147,12 @@ function CountersGrid(props: InventoryPanelProps) {
                             : null
                     }
                     sheetSet={
-                        props.collectiblesReady && c.counterId !== undefined
-                            ? pack?.catalogue.collectibles.find(set => set.counter === c.counterId)
+                        c.counterId !== undefined
+                            ? pack?.catalogue.collectibles.find(
+                                  set =>
+                                      set.counter === c.counterId &&
+                                      props.checklistSets.has(set.id),
+                              )
                             : undefined
                     }
                     onOpenSheet={props.onOpenSheet}
@@ -200,6 +204,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         catalogue={pack.catalogue}
                         state={gameState}
                         iconUrl={makeIconUrl(gameId, localIcons)}
+                        checklistSets={props.checklistSets}
                         onAsk={props.onAsk}
                         onOpenCounter={counterId =>
                             props.onOpenSheet(

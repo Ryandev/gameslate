@@ -19,6 +19,7 @@ function renderLayouts(
             iconUrl={() => null}
             onAsk={noop}
             onOpenCounter={noop}
+            checklistSets={new Set()}
         />,
     );
 }
@@ -250,6 +251,7 @@ describe('InventoryLayouts', () => {
                 iconUrl={() => null}
                 onAsk={noop}
                 onOpenCounter={noop}
+                checklistSets={new Set()}
             />
         );
         const weapons = (...args: Parameters<typeof weaponsUi>) => render(weaponsUi(...args));
@@ -318,6 +320,7 @@ describe('InventoryLayouts', () => {
                         iconUrl={() => null}
                         onAsk={noop}
                         onOpenCounter={noop}
+                        checklistSets={new Set()}
                     />,
                 );
             expect(alien('comet').text()).not.toContain('Alien weapon');

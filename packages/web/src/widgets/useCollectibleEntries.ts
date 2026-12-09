@@ -11,6 +11,11 @@ export type CollectibleLoad =
 
 const EntriesSchema = z.array(CollectibleEntrySchema);
 
+/** The sets whose entries are loaded: only their checklists can open (another may be unbuilt). */
+export function loadedChecklistSets(load: CollectibleLoad): ReadonlySet<string> {
+    return new Set(load.status === 'ready' ? Object.keys(load.bySet) : []);
+}
+
 function readPath(root: unknown, dotted: string): unknown {
     let cur: unknown = root;
     for (const part of dotted.split('.')) {
