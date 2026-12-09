@@ -1,3 +1,4 @@
+import { stubGuide } from '../testing/guide.js';
 import type { GameState, PackData } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { inventoryCountersFor } from '../inventoryCounters.js';
@@ -26,6 +27,7 @@ function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
             gameState={state()}
             manifest={null}
             localIcons={new Set()}
+            guide={stubGuide()}
             checklistSets={new Set()}
             options={{ showCounters: false, showEquipment: true, equippedFirst: false }}
             onChangeOptions={noop}
@@ -136,6 +138,7 @@ function renderCounterRow(
             gameState={gameState}
             manifest={null}
             localIcons={new Set(['small_key', 'boss_key', 'gold_skulltula'])}
+            guide={stubGuide()}
             checklistSets={loaded}
             options={{ showCounters: true, showEquipment: false, equippedFirst: false }}
             onChangeOptions={noop}

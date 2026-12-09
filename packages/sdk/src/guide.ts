@@ -181,6 +181,15 @@ function firstUntrackedAfterFurthestDone(
 type Site = [string, Condition];
 
 /** Every condition in the guide, labelled for the pack contract check's messages. */
+/** Reference sections plus the item guide, as one list for the checks every entry passes. */
+export function guideSections(
+    reference: ReferenceSection[],
+    itemGuide: ReferenceEntry[] | undefined,
+): ReferenceSection[] {
+    if (!itemGuide?.length) return reference;
+    return [...reference, { id: 'itemGuide', title: 'Item guide', entries: itemGuide }];
+}
+
 export function guideConditionSites(
     reference: ReferenceSection[],
     walkthrough: Walkthrough | undefined,

@@ -232,6 +232,31 @@ describe('checkCatalogue: the guide', () => {
             'reference sec/f.done: unknown item "bow"',
         ],
         [
+            "an item guide entry's unknown item",
+            { itemGuide: [{ id: 'b', title: 'B', item: 'bow' }] },
+            'reference itemGuide/b.item: unknown item "bow"',
+        ],
+        [
+            "an item guide entry's reveal naming an unknown item",
+            { itemGuide: [{ id: 's', title: 'S', item: 'slingshot', revealWhen: { has: 'bow' } }] },
+            'reference itemGuide/s: unknown item "bow"',
+        ],
+        [
+            'an item guide entry naming no item',
+            { itemGuide: [{ id: 'n', title: 'N' }] },
+            'itemGuide n: names no item (a slot shows it by its item)',
+        ],
+        [
+            'two item guide entries for one item',
+            {
+                itemGuide: [
+                    { id: 'a', title: 'A', item: 'slingshot' },
+                    { id: 'b', title: 'B', item: 'slingshot' },
+                ],
+            },
+            'duplicate item guide item id "slingshot"',
+        ],
+        [
             'a step id used twice across chapters',
             { walkthrough: { chapters: [chapter('a', step('s')), chapter('b', step('s'))] } },
             'duplicate walkthrough step id "s"',

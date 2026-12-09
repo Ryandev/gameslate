@@ -7,6 +7,8 @@ import {
     guideConditionSites,
     guideIdGroups,
     guideItemReferences,
+    guideSections,
+    ReferenceEntrySchema,
     ReferenceSectionSchema,
     WalkthroughSchema,
 } from './guide.js';
@@ -297,6 +299,9 @@ export const CatalogueSchema = z
         missions: z.array(MissionSchema),
         collectibles: z.array(CollectibleSetSchema),
         reference: z.array(ReferenceSectionSchema),
+        /** each item's guide entry (what it does, where it is, needs, pin), shown when its inventory
+         * slot is tapped rather than as a Reference section: the slot already shows the item */
+        itemGuide: z.array(ReferenceEntrySchema).optional(),
         /** chapters of short steps, crossed off from the save (sdk 0.4.1) */
         walkthrough: WalkthroughSchema.optional(),
         chips: z.array(ChipSchema),
@@ -368,7 +373,10 @@ function slotSites(cat: Catalogue): Site[] {
 /** Every place a condition appears, labelled for error messages. */
 function conditionSites(cat: Catalogue): Site[] {
     const sites: Site[] = [...missionSites(cat), ...pinRuleSites(cat)];
-    append(sites, guideConditionSites(cat.reference, cat.walkthrough));
+    append(
+        sites,
+        guideConditionSites(guideSections(cat.reference, cat.itemGuide), cat.walkthrough),
+    );
     for (const set of cat.collectibles) {
         for (const e of set.entries ?? []) {
             if (e.collectedBy) sites.push([`collectibles ${set.id}/${e.id}`, e.collectedBy]);
@@ -409,6 +417,7 @@ function checkDuplicateIds(cat: Catalogue): string[] {
         ['mission', cat.missions.map(m => m.id)],
         ['collectible set', cat.collectibles.map(c => c.id)],
         ['reference section', cat.reference.map(r => r.id)],
+        ['item guide item', (cat.itemGuide ?? []).flatMap(e => (e.item ? [e.item] : []))],
         ['chip', cat.chips.map(c => c.id)],
         ['pin rule', cat.pinRules.map(r => r.id)],
         ['variant', (cat.variants ?? []).map(v => v.id)],
@@ -450,10 +459,14 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
         ...counterReferences(cat)
             .filter(([, id]) => !known.counters.has(id))
             .map(([where, id]) => `${where}: unknown counter "${id}"`),
-        ...guideItemReferences(cat.reference, cat.walkthrough)
+        ...guideItemReferences(guideSections(cat.reference, cat.itemGuide), cat.walkthrough)
             .filter(([, id]) => !known.items.has(id))
             .map(([where, id]) => `${where}: unknown item "${id}"`),
     ];
+    for (const e of cat.itemGuide ?? []) {
+        if (!e.item)
+            problems.push(`itemGuide ${e.id}: names no item (a slot shows it by its item)`);
+    }
     for (const set of cat.collectibles) {
         if (!set.entries && !set.localSource)
             problems.push(`collectibles ${set.id}: needs entries or a localSource`);

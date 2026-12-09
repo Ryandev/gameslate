@@ -185,6 +185,7 @@ function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             manifest={manifest}
             localIcons={localAssets.icons}
             checklistSets={loadedChecklistSets(collectibleLoad)}
+            guide={guideFor(m)}
             options={prefs.inventoryOptions}
             onChangeOptions={prefs.setInventoryOptions}
             locationTitle={loc.locationTitle}

@@ -1,3 +1,4 @@
+import { stubGuide } from '../testing/guide.js';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
@@ -10,6 +11,7 @@ function renderLayouts(
     counters: Record<string, number>,
     /** null: the game isn't reading its inventory */
     inventory: string[] | null = [],
+    guide = stubGuide(),
 ) {
     const { inventory: _unread, ...unread } = state({ counters });
     return render(
@@ -19,6 +21,7 @@ function renderLayouts(
             iconUrl={() => null}
             onAsk={noop}
             onOpenCounter={noop}
+            guide={guide}
             checklistSets={new Set()}
         />,
     );
@@ -176,6 +179,12 @@ describe('InventoryLayouts', () => {
                 notes: [`${id} is in a chest.`],
                 ...extra,
             });
+            const routed: string[] = [];
+            const pin = {
+                id: 'chest_1',
+                label: 'Chest',
+                world: [0, 0, 0] as [number, number, number],
+            };
             const r = renderLayouts(
                 {
                     ...pouch,
@@ -184,7 +193,7 @@ describe('InventoryLayouts', () => {
                             id: 'gear',
                             title: 'Gear',
                             entries: [
-                                entry('potion'),
+                                entry('potion', { needs: ['sword'], pinId: 'chest_1' }),
                                 entry('sword', { revealWhen: { flag: 'met_smith' } }),
                             ],
                         },
@@ -192,15 +201,38 @@ describe('InventoryLayouts', () => {
                 },
                 {},
                 ['sword'],
+                stubGuide({
+                    pinHere: id => (id === 'chest_1' ? pin : null),
+                    routeTo: lm => routed.push(lm.id),
+                }),
             );
             const slot = (i: number) =>
                 r.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[i];
             r.click(slot(0));
             expect(r.text()).toContain('potion does things.');
             expect(r.text()).toContain('potion is in a chest.');
+            /* its needs, and the pin to route to, as Ref showed them */
+            expect(r.container.querySelector('.guide-need')?.textContent).toContain('sword');
+            r.click(r.button(/Show on map/));
+            expect(routed).toEqual(['chest_1']);
             r.click(slot(1));
             /* its entry isn't revealed yet (the flag is unread): nothing of it shows */
             expect(r.text()).not.toContain('sword does things.');
+        });
+
+        it("shows an item guide entry, the pack's place for item text outside Ref", () => {
+            const r = renderLayouts(
+                {
+                    ...pouch,
+                    itemGuide: [
+                        { id: 'sword', title: 'Sword', item: 'sword', summary: 'Cuts grass.' },
+                    ],
+                },
+                {},
+                ['sword'],
+            );
+            r.click(r.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[1]);
+            expect(r.text()).toContain('Cuts grass.');
         });
 
         /* fail-loud: unknown is not false. An unread inventory (a menu) isn't an empty one */
@@ -251,6 +283,7 @@ describe('InventoryLayouts', () => {
                 iconUrl={() => null}
                 onAsk={noop}
                 onOpenCounter={noop}
+                guide={stubGuide()}
                 checklistSets={new Set()}
             />
         );
@@ -320,6 +353,7 @@ describe('InventoryLayouts', () => {
                         iconUrl={() => null}
                         onAsk={noop}
                         onOpenCounter={noop}
+                        guide={stubGuide()}
                         checklistSets={new Set()}
                     />,
                 );

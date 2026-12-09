@@ -52,7 +52,8 @@ function Sequence({ steps }: { steps: string[] }) {
     );
 }
 
-function EntryDetails({ entry, state, ctx, guide }: Omit<EntryProps, 'hidden'>) {
+/** An entry's notes, rows and needs: what a tap opens, in Ref and on an inventory slot. */
+export function EntryDetails({ entry, state, ctx, guide }: Omit<EntryProps, 'hidden'>) {
     return (
         <>
             {entry.notes?.map(n => (

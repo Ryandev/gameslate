@@ -1,3 +1,4 @@
+import type { GuideContext } from '../guide-context.js';
 import type { CollectibleSet, GameManifest, PackData, GameState } from '@gameslate/sdk';
 import type { InventoryOptions } from '../appConfig.js';
 import { humanizeId } from '../appConfig.js';
@@ -24,6 +25,7 @@ interface InventoryPanelProps extends PanelChromeProps {
     localIcons: Set<string>;
     /** the collectible sets whose checklists can open (their entries have loaded) */
     checklistSets: ReadonlySet<string>;
+    guide: GuideContext;
     options: InventoryOptions;
     onChangeOptions: (next: InventoryOptions) => void;
     locationTitle: string;
@@ -205,6 +207,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         state={gameState}
                         iconUrl={makeIconUrl(gameId, localIcons)}
                         checklistSets={props.checklistSets}
+                        guide={props.guide}
                         onAsk={props.onAsk}
                         onOpenCounter={counterId =>
                             props.onOpenSheet(

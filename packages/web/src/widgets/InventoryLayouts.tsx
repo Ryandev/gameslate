@@ -19,7 +19,10 @@ import {
 } from '@gameslate/sdk';
 import { useState } from 'react';
 import { IconClose } from '../icons.js';
+import type { GuideContext } from '../guide-context.js';
 import type { AskGuide, IconUrl } from './common.js';
+import { PinAction } from './GuideBits.js';
+import { EntryDetails } from './ReferenceSections.js';
 
 const SLOT_STATUS = { met: 'collected', unmet: 'missing', unknown: 'untracked' } as const;
 
@@ -49,6 +52,8 @@ export interface InventoryLayoutsProps {
     onOpenCounter: (counterId: string) => void;
     /** the collectible sets whose entries are loaded: a counter opens only one of these */
     checklistSets: ReadonlySet<string>;
+    /** a tapped slot shows its item's guide entry: needs, and the pin to route to */
+    guide: GuideContext;
 }
 
 /* Unread is unknown, not none (a dash read as "none"); a value the pack's own format can't show
@@ -133,14 +138,18 @@ function CounterCards({
     );
 }
 
-/** The guide's Ref entry for an item, once the player may see it (an unread reveal stays hidden). */
+/** An item's guide entry (the item guide's, else a Ref row's), once the player may see it: an
+ * unread reveal stays hidden. */
 function findRevealedItemEntry(
     catalogue: Catalogue,
     itemId: string,
     state: GameState,
     ctx: EvaluationContext,
 ): ReferenceEntry | undefined {
-    const entry = catalogue.reference.flatMap(s => s.entries).find(e => e.item === itemId);
+    const entry = [
+        ...(catalogue.itemGuide ?? []),
+        ...catalogue.reference.flatMap(s => s.entries),
+    ].find(e => e.item === itemId);
     if (!entry) return undefined;
     return !entry.revealWhen || evaluate(entry.revealWhen, state, ctx) === 'met'
         ? entry
@@ -151,11 +160,17 @@ function SlotDetail({
     item,
     entry,
     status,
+    state,
+    ctx,
+    guide,
     onClose,
     onAsk,
 }: {
     item: CatalogueItem;
     entry: ReferenceEntry | undefined;
+    state: GameState;
+    ctx: EvaluationContext;
+    guide: GuideContext;
     status: CollectibleStatus;
     onClose: () => void;
     onAsk: AskGuide;
@@ -177,12 +192,19 @@ function SlotDetail({
                     <IconClose />
                 </button>
             </div>
-            {entry?.summary && <p className="slot-detail-text">{entry.summary}</p>}
-            {entry?.notes?.map(note => (
-                <p key={note} className="slot-detail-text is-where">
-                    {note}
-                </p>
-            ))}
+            {entry && (
+                <div className="slot-detail-guide">
+                    {entry.summary && <p className="slot-detail-text">{entry.summary}</p>}
+                    <EntryDetails entry={entry} state={state} ctx={ctx} guide={guide} />
+                    <div className="guide-acts">
+                        <PinAction
+                            guide={guide}
+                            pinId={entry.pinId}
+                            locationId={entry.locationId}
+                        />
+                    </div>
+                </div>
+            )}
             {item.source && <div className="bomber-meta">{item.source}</div>}
             {status === 'missing' && (
                 <div className="bomber-actions">
@@ -261,6 +283,7 @@ function SlotGrid({
     state,
     iconUrl,
     onAsk,
+    guide,
 }: { layout: Extract<CatalogueLayout, { kind: 'slotGrid' }> } & Omit<
     InventoryLayoutsProps,
     'onOpenCounter'
@@ -306,6 +329,9 @@ function SlotGrid({
                 <SlotDetail
                     item={item}
                     entry={findRevealedItemEntry(catalogue, item.id, state, ctx)}
+                    state={state}
+                    ctx={ctx}
+                    guide={guide}
                     status={chosen.status}
                     onClose={() => setSelected(null)}
                     onAsk={onAsk}

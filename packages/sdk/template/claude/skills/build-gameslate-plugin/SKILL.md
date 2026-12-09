@@ -126,14 +126,25 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
 - **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
-  shown at the top of Missions with the next step behind a tap) and Reference rows that name
-  their `item` (its icon, Have / Not yet), a one-line `summary` and details that open on tap
+  shown at the top of Missions, the next step's title with its directions behind a Hint) and
+  Reference rows that name their `item` (its icon, a tick once held, greyed until then; the
+  inventory's tapped slot shows the same entry's summary and notes), a one-line `summary` and
+  details that open on tap
   (where to find it, `needs`, a `pinId` for Show on map). Ship of Harkinian's
   `catalogue/walkthrough.ts` and `catalogue/guide-reference.ts` are the worked example. What
   that taught:
   - Write a master walkthrough in your own words first, in the repo's git-ignored
     `private/<game>/master.md`, from sources kept beside it in `private/<game>/sources/`; cut
     the catalogue's short steps from it, and run `gameslate-plugin overlap` on both.
+  - Draft the text with the `guide-writer` agent (`.claude/agents/guide-writer.md`, on
+    Sonnet): it writes the master and the catalogue's titles, texts and summaries, passes the
+    overlap check, and hands back the steps that need wiring and the facts to check. Then wire
+    the conditions and pins yourself from the game's code, and check each listed fact against
+    it: rewording is cheap work, a wrong order or flag is what a player acts on (2026-12-09).
+  - Ref is for what the inventory can't show (songs, secrets, spells, how the game works). An
+    item already has a slot, and its slot's detail shows its Ref text, so don't give items a
+    Ref section too; a set worth a checklist (Pieces of Heart, bottles) gets a collectible set
+    whose counter opens it from the inventory.
   - Where an item is comes from the game's data where there is any (SoH's randomizer location
     table names every vanilla check's item, scene and chest flag), not from a guide or memory:
     on 2026-12-08 it placed the Spirit Temple's Silver Gauntlets and Mirror Shield chests on the
