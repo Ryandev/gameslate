@@ -8,7 +8,7 @@ export async function checkTheme(page, game, expect) {
     const style = (el, prop) => el.ownerDocument.defaultView.getComputedStyle(el)[prop];
     /* the meters show with the items only */
     if (await page.locator('[data-panel-tab="inventory"]').count())
-        await openPanel(page, 'inventory');
+        await openPanel(page, 'Inventory');
     const health = page.locator('.vital-health .vital-fill');
     if (await health.count()) {
         const fill = await health.first().evaluate(style, 'backgroundColor');
