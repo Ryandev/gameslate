@@ -1,0 +1,168 @@
+/*
+ * Slot geometry at iPad landscape, in Chrome and in WebKit (Safari's engine): every item and quest
+ * slot keeps its shape and stays clear of its neighbours (ITEMS-06). Why WebKit too: on
+ * 2026-12-09 the slots were round in Chrome but stretched into pills, and ran into each other on
+ * Quest, on the maintainer's iPad; only Safari drew them so. It was the icon pictures that
+ * stretched them, and the demo has none (game art is built only on the player's PC), so the check
+ * stands in for a built game: a manifest naming every icon and a large plain square for each.
+ */
+
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { openPanel } from './ui-check-nav.mjs';
+
+export const IPAD_LANDSCAPE = { width: 1180, height: 820 };
+/* a wide slot (a stone) is a card 60% as tall as it is wide (styles.css, .slot-grid-wide) */
+const WIDE_RATIO = 0.6;
+/* rounding of sub-pixel layout: a stretched slot is off by far more */
+const RATIO_SLACK = 0.04;
+
+/* larger than any slot, as the real icons are, so a slot that gives way to its picture shows it */
+const PLACEHOLDER_PX = 256;
+
+/** A plain opaque square PNG, `px` wide: no game art. */
+export function placeholderPng(px) {
+    const crc = buf => {
+        let c = ~0;
+        for (const b of buf) {
+            c ^= b;
+            for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+        }
+        return ~c >>> 0;
+    };
+    const chunk = (type, data) => {
+        const len = Buffer.alloc(4);
+        len.writeUInt32BE(data.length);
+        const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+        const sum = Buffer.alloc(4);
+        sum.writeUInt32BE(crc(body));
+        return Buffer.concat([len, body, sum]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(px, 0);
+    ihdr.writeUInt32BE(px, 4);
+    ihdr.set([8, 2, 0, 0, 0], 8); /* 8-bit RGB */
+    const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(px * 3, 0x88)]);
+    const raw = Buffer.concat(Array.from({ length: px }, () => row));
+    return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        chunk('IHDR', ihdr),
+        chunk('IDAT', zlib.deflateSync(raw)),
+        chunk('IEND', Buffer.alloc(0)),
+    ]);
+}
+
+/** Every id-like string in the pack: a superset of the icons its pages can ask for. */
+export function idsIn(value, into = new Set()) {
+    if (typeof value === 'string' && /^[a-z][a-z0-9_]*$/.test(value)) into.add(value);
+    else if (Array.isArray(value)) value.forEach(v => idsIn(v, into));
+    else if (value && typeof value === 'object') Object.values(value).forEach(v => idsIn(v, into));
+    return into;
+}
+
+/** Serves the game as if its icons were built: every id listed, each a placeholder square. */
+async function servePlaceholderIcons(ctx, origin, game) {
+    const resp = await fetch(`${origin}/api/packs/${encodeURIComponent(game)}`);
+    if (!resp.ok) throw new Error(`pack for ${game}: HTTP ${resp.status}`);
+    const icons = [...idsIn(await resp.json())];
+    const png = placeholderPng(PLACEHOLDER_PX);
+    await ctx.route(`**/local-assets/${game}/assets-manifest.json`, r =>
+        r.fulfill({ json: { icons } }),
+    );
+    await ctx.route(`**/local-assets/${game}/icons/**`, r =>
+        r.fulfill({ body: png, contentType: 'image/png' }),
+    );
+}
+
+/** Each visible slot's box and the shape it should have, grid by grid. */
+async function measureSlots(page) {
+    return page.$$eval('.mm-mask-grid', grids => {
+        /* every child of a slot stays inside its box (a picture or a name), to a pixel */
+        const inside = slot => {
+            const r = slot.getBoundingClientRect();
+            for (const c of slot.children) {
+                const k = c.getBoundingClientRect();
+                const within =
+                    k.left >= r.left - 1 &&
+                    k.right <= r.right + 1 &&
+                    k.top >= r.top - 1 &&
+                    k.bottom <= r.bottom + 1;
+                if (k.width > 0 && !within) return false;
+            }
+            return true;
+        };
+        const box = s => {
+            const r = s.getBoundingClientRect();
+            return { x: r.left, y: r.top, w: r.width, h: r.height, inside: inside(s) };
+        };
+        return grids
+            .filter(g => g.getClientRects().length > 0)
+            .map(g => ({
+                wide: g.classList.contains('slot-grid-wide'),
+                slots: [...g.querySelectorAll('.mm-mask-slot')].map(box),
+            }));
+    });
+}
+
+const overlaps = (a, b) =>
+    Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 &&
+    Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
+
+/** The problems with one page's slots, as messages. */
+export function slotProblems(grids) {
+    const problems = [];
+    for (const grid of grids) {
+        const want = grid.wide ? WIDE_RATIO : 1;
+        grid.slots.forEach((s, i) => {
+            const ratio = s.h / s.w;
+            if (Math.abs(ratio - want) > RATIO_SLACK)
+                problems.push(`slot ${i} is ${Math.round(s.w)}x${Math.round(s.h)}, not ${want}:1`);
+            if (!s.inside) problems.push(`slot ${i}'s content spills out of it`);
+            grid.slots.slice(i + 1).forEach((t, j) => {
+                if (overlaps(s, t)) problems.push(`slots ${i} and ${i + 1 + j} overlap`);
+            });
+        });
+    }
+    return problems;
+}
+
+/**
+ * Opens the demo in `browser` at iPad landscape and checks the slots on Inventory and on every
+ * Ref section (opened). `ready(page)` waits for the game's state.
+ */
+export async function checkSlotGeometry({ browser, engine, game, url, ready, expect, outDir }) {
+    const ctx = await browser.newContext({ viewport: IPAD_LANDSCAPE });
+    try {
+        await servePlaceholderIcons(ctx, new URL(url).origin, game);
+        const page = await ctx.newPage();
+        await page.goto(url);
+        await ready(page);
+        for (const label of ['Inventory', 'Ref']) {
+            await openPanel(page, label);
+            const heads = page.locator('.ref-acc-head[aria-expanded="false"]');
+            while ((await heads.count()) > 0) await heads.first().click();
+            /* the icons are lazy: scroll each into view, so it loads and takes its place */
+            for (const img of await page.locator('.mm-mask-img').all())
+                await img.scrollIntoViewIfNeeded();
+            await page.waitForTimeout(300);
+            /* a page with slots draws their icons, or the stand-in isn't being used */
+            const slotCount = await page.locator('.mm-mask-slot').count();
+            const icons = await page.locator('.mm-mask-img').count();
+            expect(
+                game,
+                slotCount === 0 || icons > 0,
+                `${engine} iPad ${label}: no slot icons drawn`,
+            );
+            const grids = await measureSlots(page);
+            /* ITEMS-06 */
+            for (const p of slotProblems(grids))
+                expect(game, false, `${engine} iPad ${label}: ${p}`);
+            await page.screenshot({
+                path: path.join(outDir, `demo-${game}-ipad-${engine}-${label.toLowerCase()}.png`),
+                fullPage: true,
+            });
+        }
+    } finally {
+        await ctx.close();
+    }
+}

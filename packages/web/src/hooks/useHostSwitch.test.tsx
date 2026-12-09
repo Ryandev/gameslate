@@ -79,7 +79,7 @@ describe('useHostSwitch', () => {
         expect(arrived.get(STORAGE_KEYS.pairingToken)).toBe('abc123');
     });
 
-    it('Check on an unreachable name stays, says so, and does not ask again', async () => {
+    it('SHELL-11: Check on an unreachable name stays, says so, and does not ask again', async () => {
         const { hook, store, navigate } = setup({ reachable: false });
         await settle();
         await act(() => hook.result.current.check());
@@ -91,7 +91,7 @@ describe('useHostSwitch', () => {
         expect(store.get(ASKED_KEY)).toBe('1');
     });
 
-    it('× hides the offer and remembers it was asked', async () => {
+    it('SHELL-11: × hides the offer and remembers it was asked', async () => {
         const { hook, store } = setup({ reachable: true });
         await settle();
         act(() => hook.result.current.dismiss());

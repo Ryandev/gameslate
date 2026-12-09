@@ -7,6 +7,7 @@
  *     hiding Ref in Settings removes the tab
  *   - Doom: map from local assets (Freedoom fixture) with pins, level-stats strip, weapon grid,
  *     pack chat chips (a chip answers offline and the turn survives a reload)
+ *   - Zelda: item and quest slots keep their shape at iPad landscape, in Chrome and WebKit
  *   - every game: no "No game streaming" banner while it runs; once it quits, the banner and the
  *     last game marked "Last played"
  * Screenshots land in `.harness/demo-*.png`.
@@ -16,7 +17,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, errors as playwrightErrors } from 'playwright';
+import { chromium, webkit, errors as playwrightErrors } from 'playwright';
 import {
     checkLiveMarker,
     checkMapGestures,
@@ -25,6 +26,8 @@ import {
     shownPinCount,
 } from './ui-check-gestures.mjs';
 import { checkLabelCollisions, checkPinAnchors } from './ui-check-pins.mjs';
+import { checkScreens } from './ui-check-screens.mjs';
+import { checkSpecs } from './ui-check-specs.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
 import { openPanel, openSettings, panelTabs } from './ui-check-nav.mjs';
@@ -154,6 +157,7 @@ async function checkGame(browser, game, demo) {
     expect(game, clash <= 0, `the tabs run ${clash}px under the cog at 360px`);
 
     await (GAME_CHECKS[game] ?? checkZelda).run(page, game);
+    await checkSpecs(page, game, expect);
     await checkVitals(page, game, expect);
     await checkPinPopover(page, game);
     await checkPinAnchors(page, game, expect);
@@ -411,6 +415,10 @@ async function checkZeldaPanels(page, game) {
 }
 
 const browser = await chromium.launch();
+/* Safari's engine: a missing install fails here, naming the fix, rather than skipping */
+const safari = await webkit.launch().catch(err => {
+    throw new Error(`WebKit won't start (run: yarn playwright install webkit): ${err.message}`);
+});
 try {
     const games = (
         process.env.GAMESLATE_DEMO_GAMES ?? '2ship2harkinian,ship-of-harkinian,doom'
@@ -420,6 +428,17 @@ try {
         let demo = null;
         try {
             demo = await startDemo(game);
+            /* before checkGame, which ends by quitting the game */
+            await checkScreens({
+                browser,
+                safari,
+                game,
+                port: PORT,
+                token: TOKEN,
+                expect,
+                root: ROOT,
+                outDir: OUT_DIR,
+            });
             await checkGame(browser, game, demo);
         } catch (err) {
             failures.push(`[${game}] ${err.message}`);
@@ -429,6 +448,7 @@ try {
     }
 } finally {
     await browser.close();
+    await safari.close();
 }
 
 if (failures.length) {

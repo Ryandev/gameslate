@@ -55,7 +55,7 @@ const slots = (r: { container: HTMLElement }) => [
 ];
 
 describe('ReferenceSections: a section drawn as slots', () => {
-    it('draws every entry in its place: held, not yet, and blank while hidden', () => {
+    it('QUEST-06: draws every entry in its place: held, not yet, and blank while hidden', () => {
         const r = renderStones(['emerald']);
         expect(
             slots(r).map(s => s.className.match(/is-(owned|missing|untracked|blank)/)?.[1]),
@@ -66,14 +66,15 @@ describe('ReferenceSections: a section drawn as slots', () => {
         expect(slots(r)[1]?.textContent).toBe('Ruby');
     });
 
-    it('names a slot under its icon, since icons can look alike (every song is a note)', () => {
+    it('QUEST-02: names a slot under its icon, since icons can look alike (every song is a note)', () => {
         const r = renderStones(['emerald']);
         const names = [...r.container.querySelectorAll('.slot-name')].map(n => n.textContent);
         /* the emerald has an icon; the ruby shows its name in the slot, and the opal is hidden */
         expect(names).toEqual(['Emerald']);
+        expect(slots(r)[1]?.textContent).toBe('Ruby');
     });
 
-    it('opens a tapped slot below the grid with where, uses and its sequence; a second tap closes it', () => {
+    it('QUEST-05: opens a tapped slot below the grid with where, uses and its sequence; a second tap closes it', () => {
         const r = renderStones(['emerald']);
         r.click(slots(r)[0]);
         expect(slots(r)[0]?.className).toContain('is-selected');
@@ -88,7 +89,7 @@ describe('ReferenceSections: a section drawn as slots', () => {
         expect(r.container.querySelector('.mm-mask-detail')).toBeNull();
     });
 
-    it('keeps one cursor on the page: a tap in another section moves it there', () => {
+    it('QUEST-04: keeps one cursor on the page: a tap in another section moves it there', () => {
         const songs: ReferenceSection = {
             id: 'songs',
             title: 'Songs',
@@ -115,8 +116,12 @@ describe('ReferenceSections: a section drawn as slots', () => {
         expect(r.container.querySelectorAll('.mm-mask-detail')).toHaveLength(1);
     });
 
-    it('shows a hidden slot once the player asks to see all', () => {
+    it('QUEST-03: shows a hidden slot once the player asks to see all', () => {
         const r = renderStones([]);
+        expect([...r.container.querySelectorAll('[role="tab"]')].map(t => t.textContent)).toEqual([
+            'Unlocked',
+            'All',
+        ]);
         r.click(r.button(/^All$/));
         expect(r.button(/^All$/)?.getAttribute('aria-selected')).toBe('true');
         expect(slots(r)[2]?.className).toContain('is-missing');

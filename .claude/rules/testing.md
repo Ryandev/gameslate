@@ -37,6 +37,24 @@ Before writing code, decide how it will be tested. If a function is hard to test
   looked like a pass (2026-12-08; the same split gave `check-and-commit` one bogus path). Pass
   paths literally or through `xargs -a <file>`.
 
+## Acceptance criteria
+
+What the maintainer asks for is written as criteria with ids in `docs/specs/` before it is built,
+and every criterion is named by the test or offline check that holds it (`docs/specs/README.md`).
+`tests/spec-trace.test.ts` fails on a criterion no test names. Why: until 2026-12-09 the requests
+lived in the chat and fixes were checked by screenshot; listing them found two promised Settings
+behaviours never built and the map ignoring beaten enemies' "hide" rule.
+
+- A report becomes a criterion (or a corrected one), then a failing test, then the fix.
+- A visual fix gets an offline check (`tools/ui-check-specs.mjs`, `ui-check-slots.mjs`) or an
+  approved screenshot (`tools/ui-baselines.mjs`), proved to fail without it, as a logic fix gets
+  a unit test. Prove a CSS check by appending the breakage to the built CSS for one run.
+- `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
+  `yarn playwright install webkit` (its system libraries need root:
+  `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
+- A deliberate change to an approved screen: `GAMESLATE_APPROVE_BASELINES=1 yarn ui:demo`, look at
+  `tests/ui-baselines/`, and commit the images with the change.
+
 ## Test if meaningful
 
 React components with logic (conditional rendering, user interaction) use React Testing Library,

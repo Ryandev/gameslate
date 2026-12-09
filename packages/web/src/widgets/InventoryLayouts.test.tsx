@@ -161,7 +161,7 @@ describe('InventoryLayouts', () => {
                 ['is-owned', 'is-missing', 'is-untracked'].find(c => e.classList.contains(c)),
             );
 
-        it('marks a held item with a tick in its detail, not the word', () => {
+        it('ITEMS-03: marks a held item with a tick in its detail, not the word', () => {
             const r = renderLayouts(pouch, {}, ['sword']);
             r.click(r.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[1]);
             const mark = r.container.querySelector('.mm-mask-detail .guide-mark.is-done');
@@ -169,18 +169,22 @@ describe('InventoryLayouts', () => {
             expect(r.container.querySelector('.mm-mask-detail .bomber-badge')).toBeNull();
         });
 
-        it('shows held and missing items when the inventory is read', () => {
+        it('ITEMS-03: shows held and missing items when the inventory is read', () => {
             const r = renderLayouts(pouch, {}, ['sword']);
             expect(slotClasses(r.container)).toEqual(['is-missing', 'is-owned']);
             expect(r.text()).toContain('1/2');
             r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
             const ring = r.container.querySelector('.mm-mask-detail .guide-mark.is-not_done');
             expect(ring?.getAttribute('aria-label')).toBe('Uncollected');
+            expect(ring?.classList.contains('is-not_done')).toBe(true);
+            expect(r.container.querySelector('.mm-mask-detail')?.textContent).not.toMatch(
+                /\b(Found|Not found|Collected|Uncollected|Not yet|Done)\b/,
+            );
             expect(r.container.querySelector('.mm-mask-detail .bomber-badge')).toBeNull();
             expect(r.button('Ask Guide')).toBeDefined();
         });
 
-        it("brings a tapped item's details into view", () => {
+        it("ITEMS-05: brings a tapped item's details into view", () => {
             const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
             try {
                 const r = renderLayouts(pouch, {}, ['sword']);
@@ -191,7 +195,7 @@ describe('InventoryLayouts', () => {
             }
         });
 
-        it('heads a detail with where to get it and lists its uses, without the summary', () => {
+        it('ITEMS-05: heads a detail with where to get it and lists its uses, without the summary', () => {
             const guided = {
                 ...pouch,
                 itemGuide: [

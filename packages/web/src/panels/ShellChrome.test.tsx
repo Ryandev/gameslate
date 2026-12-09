@@ -75,7 +75,7 @@ describe('TopBar', () => {
         return { r, picked, b: r.container };
     };
 
-    it("lays out the logo, the tabs and the cog, and keeps the logo's place without one", () => {
+    it("SHELL-02: lays out the logo, the tabs and the cog, and keeps the logo's place without one", () => {
         const { b } = bar('map', { logo: { src: '/icons/game_logo.webp', alt: 'The Game' } });
         const parts = [...(b.querySelector('.fm-topbar')?.children ?? [])].map(e => e.className);
         expect(parts).toEqual(['fm-topbar-logo', 'fm-panel-tabs', 'fm-topbar-end']);
@@ -84,7 +84,7 @@ describe('TopBar', () => {
         expect(bar('map').b.querySelector('.fm-topbar-logo')?.children).toHaveLength(0);
     });
 
-    it("draws the game's icon on a tab its theme names, and falls back to the app's on the rest", () => {
+    it("SHELL-05: draws the game's icon on a tab its theme names, and falls back to the app's on the rest", () => {
         const { b } = bar('map', {
             tabIconSrc: panel => (panel === 'map' ? '/icons/dungeon_map.webp' : null),
         });
@@ -96,7 +96,7 @@ describe('TopBar', () => {
         expect(tabs[1]?.querySelector('svg')).not.toBeNull();
     });
 
-    it("names every tab in the theme's words or the app's, the shown one marked", () => {
+    it("SHELL-03: names every tab in the theme's words or the app's, the shown one marked", () => {
         const { b } = bar('inventory', { titles: { inventory: 'Items', reference: 'Quest' } });
         const tabs = [...b.querySelectorAll('.fm-tab')];
         expect(tabs.map(t => t.getAttribute('aria-label'))).toEqual([
@@ -117,11 +117,14 @@ describe('TopBar', () => {
         ]);
     });
 
-    it('goes to a tapped panel, and the cog opens Settings, marked while it shows', () => {
+    it('SHELL-06: goes to a tapped panel, and the cog opens Settings, marked while it shows', () => {
         const { r, picked, b } = bar('map');
         r.click(b.querySelectorAll<HTMLElement>('.fm-tab')[2]);
         r.click(b.querySelector<HTMLElement>('.fm-topbar-cog') ?? undefined);
         expect(picked).toEqual(['missions', 'cog']);
+        /* SHELL-06: a plain cog, named only to a screen reader */
+        expect(b.querySelector('.fm-topbar-cog')?.textContent).toBe('');
+        expect(b.querySelector('.fm-topbar-cog')?.getAttribute('aria-label')).toBe('Settings');
         const onSettings = bar('settings').b;
         expect(onSettings.querySelector('.fm-topbar-cog')?.getAttribute('aria-current')).toBe(
             'page',
@@ -129,7 +132,7 @@ describe('TopBar', () => {
         expect(onSettings.querySelector('.fm-tab.active')).toBeNull();
     });
 
-    it('holds only navigation: options live in each page', () => {
+    it('SHELL-08: holds only navigation: options live in each page', () => {
         expect(bar('map').b.querySelector('[aria-label$="panel options"]')).toBeNull();
     });
 });

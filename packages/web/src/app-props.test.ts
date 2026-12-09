@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contextNotInStrip } from './app-props.js';
 
-describe('contextNotInStrip', () => {
+describe('ITEMS-09: contextNotInStrip', () => {
     it.each([
         ['no strip: the label shows', 'Adult', null, 'Adult'],
         ['the strip says it: dropped', 'Day 1', { label: 'Day 1', right: '06:00' }, ''],

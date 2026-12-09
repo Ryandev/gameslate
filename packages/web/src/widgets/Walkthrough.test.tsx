@@ -62,7 +62,7 @@ function renderWalkthrough(s: GameState, g: GuideContext) {
 const midway = state({ inventory: ['sword'], flags: { gohma: false } });
 
 describe('Walkthrough', () => {
-    it('names the first step not done, and keeps its directions behind the Hint tap', () => {
+    it('MISSIONS-03: names the first step not done, and keeps its directions behind the Hint tap', () => {
         const r = renderWalkthrough(midway, guide());
         expect(r.container.querySelector('.guide-next-kicker')?.textContent).toBe('Next');
         expect(r.container.querySelector('.guide-next-title')?.textContent).toBe(
@@ -89,7 +89,7 @@ describe('Walkthrough', () => {
         expect(titles).toEqual(['Inside the Deku Tree', 'Kokiri Forest']);
     });
 
-    it("says when the next step is one the game doesn't record", () => {
+    it("MISSIONS-07: says when the next step is one the game doesn't record", () => {
         const end = state({ inventory: ['sword', 'slingshot'], flags: { gohma: true } });
         const finale: WalkthroughData = {
             chapters: [
@@ -115,7 +115,7 @@ describe('Walkthrough', () => {
         expect(r.text()).toContain('doesn’t record this step');
     });
 
-    it('opens the chapter the player is in, first, and counts its tracked steps', () => {
+    it('MISSIONS-04: opens the chapter the player is in, first, and counts its tracked steps', () => {
         const r = renderWalkthrough(midway, guide());
         /* its place says it: first and open, so no "you are here" badge */
         expect(r.text()).not.toContain('You are here');
@@ -126,7 +126,18 @@ describe('Walkthrough', () => {
         expect(r.text()).toContain('Beat Gohma');
     });
 
-    it('marks each step with a tick once done and an empty ring until then, not words', () => {
+    it('MISSIONS-02: opens and closes a chapter on a tap of its heading', () => {
+        const r = renderWalkthrough(midway, guide());
+        const chapter = () => r.container.querySelector('.guide-chapter');
+        const head = () => chapter()?.querySelector<HTMLElement>('.ref-acc-head') ?? undefined;
+        r.click(head());
+        expect(chapter()?.classList.contains('is-open')).toBe(false);
+        expect(r.text()).not.toContain('Beat Gohma');
+        r.click(head());
+        expect(chapter()?.classList.contains('is-open')).toBe(true);
+    });
+
+    it('MISSIONS-05: marks each step with a tick once done and an empty ring until then, not words', () => {
         const marks = (s: GameState) =>
             [
                 ...renderWalkthrough(s, guide()).container.querySelectorAll(
@@ -189,7 +200,7 @@ describe('Walkthrough', () => {
         expect(r.text()).not.toContain('Go down.');
     });
 
-    it('strikes a need through once the player has it', () => {
+    it('ITEMS-04: strikes a need through once the player has it', () => {
         const r = renderWalkthrough(midway, guide());
         r.click(r.button('Hint'));
         expect(r.container.querySelector('.guide-need')?.className).toContain('is-done');
@@ -220,7 +231,7 @@ describe('Walkthrough', () => {
     });
 });
 
-describe('orderChapters', () => {
+describe('MISSIONS-01: orderChapters', () => {
     const ch = (id: string) => ({
         id,
         title: id,

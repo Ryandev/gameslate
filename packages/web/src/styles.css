@@ -16,7 +16,8 @@
     --ink-strong: #ffffff;
     --muted: #a7a498;
 
-    --accent: #e0594a;
+    /* the default theme's gold (THEME-01); red is only danger */
+    --accent: #c8a24a;
     /* tints of the accent, so a game's theme that sets --accent moves them too */
     --accent-text: color-mix(in srgb, var(--accent) 70%, white);
     --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -35,8 +36,9 @@
     --font-heading: 'Newsreader', Georgia, 'Times New Roman', serif;
     --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
-    /* section labels and chapter titles: a game's theme may give them its heading font */
-    --font-kicker: var(--font-mono);
+    /* section labels and chapter titles: a game's theme may give them its heading font.
+     * Monospace is only for versions and paths (THEME-06). */
+    --font-kicker: var(--font-body);
     --font-title: var(--font-body);
     /* a trimmed frame's line (a game's theme sets it; else the accent) */
     /* the default theme's gold: a theme colour, never the red that means missing or destructive */
@@ -275,7 +277,8 @@ select {
 .panel-tools {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    /* room for each button's 44 px touch area beside a 34 px neighbour (THEME-05) */
+    gap: 10px;
 }
 
 .tool-btn {
@@ -310,7 +313,8 @@ select {
 }
 
 .tool-btn.mono-btn {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11.5px;
 }
 
@@ -412,7 +416,8 @@ select {
 }
 
 .pop-subtitle {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10px;
     font-weight: 600;
     text-transform: uppercase;
@@ -422,7 +427,8 @@ select {
 }
 
 .pop-title {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     font-weight: 600;
     text-transform: uppercase;
@@ -471,7 +477,8 @@ select {
 }
 
 .opt-slider-value {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     color: var(--muted);
 }
 
@@ -565,7 +572,8 @@ select {
 .fl-btn {
     border: none;
     background: transparent;
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11.5px;
     font-weight: 600;
     padding: 5px 10px;
@@ -657,7 +665,8 @@ select {
 }
 
 .wayfind-dist-mono {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     font-weight: 600;
     color: var(--accent-text);
@@ -688,7 +697,8 @@ select {
 }
 
 .nudge-sug-kicker {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 9.5px;
     font-weight: 600;
     text-transform: uppercase;
@@ -703,7 +713,8 @@ select {
 }
 
 .wp-chip-dist {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     font-weight: 600;
     opacity: 0.78;
@@ -782,7 +793,8 @@ select {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--ink);
     flex-shrink: 0;
@@ -903,7 +915,8 @@ select {
     background: var(--surface);
     border: 2px solid var(--accent);
     color: var(--ink-strong);
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10px;
     font-weight: 700;
     display: flex;
@@ -1342,7 +1355,8 @@ select {
     border: 2px solid var(--surface);
     background: var(--ink-strong);
     color: var(--surface);
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11.5px;
     font-weight: 600;
     line-height: 22px;
@@ -1385,7 +1399,8 @@ select {
 }
 
 .spot-status-pill {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 9.5px;
     font-weight: 600;
     text-transform: uppercase;
@@ -1556,7 +1571,8 @@ select {
 }
 
 .counter-val {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 19px;
     font-weight: 600;
     color: var(--ink-strong);
@@ -1680,7 +1696,8 @@ select {
 }
 
 .mm-remains-status {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10px;
     color: var(--secondary);
     font-weight: 600;
@@ -1892,7 +1909,8 @@ select {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10px;
     font-weight: 700;
     flex-shrink: 0;
@@ -1951,7 +1969,8 @@ select {
 }
 
 .quickref-count-label {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--muted);
 }
@@ -1995,7 +2014,8 @@ select {
 }
 
 .ref-acc-badge {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     font-weight: 600;
     color: var(--ink);
@@ -2052,7 +2072,8 @@ select {
 }
 
 .quickref-row-lbl {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     font-weight: 600;
     text-transform: uppercase;
@@ -2075,7 +2096,8 @@ select {
 }
 
 .eq-dot {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -2136,7 +2158,8 @@ select {
 
 .goal-prog-pill {
     align-self: flex-start;
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     font-weight: 600;
     color: var(--accent-text);
@@ -2166,7 +2189,8 @@ select {
 }
 
 .goal-map-btn {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     font-weight: 600;
     padding: 4px 8px;
@@ -2185,13 +2209,15 @@ select {
 }
 
 .goal-open-tag {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     color: var(--muted);
 }
 
 .goal-failed-tag {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     font-weight: 600;
     color: var(--danger-text);
@@ -2307,7 +2333,8 @@ select {
 }
 
 .sq-owl-state {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10px;
     color: var(--secondary);
     font-weight: 600;
@@ -2435,7 +2462,8 @@ select {
 
 .mm-phase-step {
     text-align: center;
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     font-weight: 600;
     padding: 5px 4px;
@@ -2502,7 +2530,8 @@ select {
 }
 
 .bomber-reward {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     font-weight: 600;
     color: var(--ink);
@@ -2515,7 +2544,8 @@ select {
 }
 
 .bomber-badge {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 9.5px;
     font-weight: 600;
     text-transform: uppercase;
@@ -2555,7 +2585,8 @@ select {
     display: flex;
     flex-wrap: wrap;
     gap: 5px;
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--muted);
 }
@@ -2574,7 +2605,8 @@ select {
 }
 
 .bomber-ask-btn {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     font-weight: 600;
     padding: 4px 8px;
@@ -2592,7 +2624,8 @@ select {
 }
 
 .chat-config-bar {
-    padding: 8px 16px;
+    /* clear of the options button's touch area above (THEME-05) */
+    padding: 11px 16px 8px;
     background: var(--surface-subtle);
     border-bottom: 1px solid var(--border);
     display: flex;
@@ -2609,7 +2642,8 @@ select {
 }
 
 .d-pill {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     padding: 4px 8px;
     border-radius: var(--radius-xs);
@@ -2620,9 +2654,10 @@ select {
 }
 
 .d-pill.active {
-    background: var(--surface);
-    border-color: var(--border-strong);
-    color: var(--ink-strong);
+    /* the selection colours, as everywhere (THEME-04) */
+    background: var(--active-bg);
+    border-color: var(--active-bg);
+    color: var(--active-ink);
     font-weight: 600;
 }
 
@@ -2694,7 +2729,8 @@ select {
     border-top: 1px solid var(--border-subtle);
     display: flex;
     flex-wrap: wrap;
-    gap: 7px;
+    /* rows far enough apart for each chip's 44 px touch area (THEME-05) */
+    gap: 16px 7px;
 }
 
 .reply-act-btn {
@@ -2737,7 +2773,8 @@ select {
 }
 
 .reply-act-clear {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     font-weight: 600;
     padding: 6px 9px;
@@ -2787,7 +2824,8 @@ select {
     margin-top: 8px;
     padding-top: 6px;
     border-top: 1px solid var(--border-subtle);
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 10.5px;
     color: var(--muted);
 }
@@ -2805,7 +2843,8 @@ select {
 .prompt-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    /* rows far enough apart for each chip's 44 px touch area (THEME-05) */
+    gap: 18px 6px;
 }
 
 .pr-btn {
@@ -2951,7 +2990,8 @@ select {
 }
 
 .screens-count-mono {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11.5px;
     font-weight: 600;
     color: var(--muted);
@@ -3026,7 +3066,8 @@ select {
 }
 
 .ai-telemetry-line {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--muted);
     padding: 2px 0;
@@ -3042,7 +3083,8 @@ select {
     border-radius: var(--radius-xs);
     background: var(--surface);
     border: 1px solid var(--border);
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--ink);
 }
@@ -3060,6 +3102,8 @@ select {
 }
 
 .text-link-btn {
+    /* a whole touch-sized row: a link under a switch would otherwise share its edge (THEME-05) */
+    min-height: 44px;
     border: none;
     background: transparent;
     color: var(--accent-text);
@@ -3186,7 +3230,8 @@ select {
 }
 
 .collect-sub {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     color: var(--muted);
     margin-top: 2px;
@@ -3902,4 +3947,41 @@ select {
     color: color-mix(in srgb, var(--trim) 30%, white);
     border: 2px solid var(--trim);
     border-radius: 14px;
+}
+
+/* THEME-05: a control drawn smaller than a fingertip gets an invisible touch area of 44 px around
+ * its middle, so how it looks doesn't change. tools/ui-check-specs.mjs probes the area. */
+:is(
+    .text-link-btn,
+    .tool-btn,
+    .bomber-ask-btn,
+    .spot-action-btn,
+    .send-btn,
+    .inv-subtab,
+    .d-pill,
+    .reply-act-btn,
+    .pr-btn,
+    .fl-btn
+) {
+    position: relative;
+}
+:is(
+    .text-link-btn,
+    .tool-btn,
+    .bomber-ask-btn,
+    .spot-action-btn,
+    .send-btn,
+    .inv-subtab,
+    .d-pill,
+    .reply-act-btn,
+    .pr-btn,
+    .fl-btn
+)::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
 }

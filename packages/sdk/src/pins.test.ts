@@ -66,7 +66,7 @@ describe('isPinHidden', () => {
         expect(isPinHidden(pin, rules, state)).toBe(expected);
     });
 
-    it('hides a pin by its own hiddenWhen, but only on a definite met', () => {
+    it('MAP-05: hides a pin by its own hiddenWhen, but only on a definite met', () => {
         const pin = { id: 't', label: 'Shotgun', hiddenWhen: { not: { difficulty: 'day_2' } } };
         expect(isPinHidden(pin, [], { ...state, difficulty: 'day_1' })).toBe(true);
         expect(isPinHidden(pin, [], state)).toBe(false);

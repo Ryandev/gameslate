@@ -1,0 +1,336 @@
+/*
+ * Acceptance criteria only a rendered page can show (docs/specs/): scrolling, what each page
+ * holds, strike-through, sizes, fonts, colours. Each check names its criterion. Runs at phone
+ * size on the offline demo (ui-check-demo.mjs); `expect(game, ok, message)` records a failure.
+ */
+
+import { openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
+
+/* everything tappable answers a touch this big in both directions (THEME-05) */
+const TOUCH_PX = 44;
+
+/** Opens every closed section on the page shown, so its whole content is measured. */
+async function openAllSections(page) {
+    const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
+    for (let guard = 0; guard < 60 && (await closed.count()) > 0; guard++)
+        await closed.first().click();
+    await page.waitForTimeout(200);
+}
+
+/*
+ * Measured in the browser, one aspect each (each runs on its own in the page, so it holds its own
+ * helpers). `shown` is the page's visible elements below its main area.
+ */
+function shownElements() {
+    const main = document.querySelector('.fm-main, main') ?? document.body;
+    return [...main.querySelectorAll('*')].filter(
+        el => el.getClientRects().length > 0 && window.getComputedStyle(el).visibility !== 'hidden',
+    );
+}
+
+/** Struck-through text, and whether it's something finished (ITEMS-04). */
+function measureStruck(shown) {
+    return shown
+        .filter(el => window.getComputedStyle(el).textDecorationLine.includes('line-through'))
+        .filter(el => el.textContent.trim())
+        .map(el => ({
+            text: el.textContent.trim().slice(0, 30),
+            done: Boolean(el.closest('.is-done, .goal-done, .guide-need.is-done')),
+        }));
+}
+
+/**
+ * Each control's touch area, probed rather than measured: 21 px out from its middle on each side
+ * must still land on it (an invisible touch area counts; something on top of it doesn't). A
+ * control whose own middle can't be reached is clipped (a plugin closing), so it's left out (THEME-05).
+ */
+function measureTouch() {
+    const reach = 21;
+    const on = (el, x, y) => {
+        const hit = document.elementFromPoint(x, y);
+        return Boolean(hit) && (hit === el || el.contains(hit));
+    };
+    const out = [];
+    for (const el of document.querySelectorAll(
+        'button, [role="tab"], a[href], [role="button"], summary',
+    )) {
+        /* map pins keep their drawn size: close ones group into a "zoom in" cluster instead */
+        if (!el.getClientRects().length || el.closest('.map-landmark, .map-cluster')) continue;
+        el.scrollIntoView({ block: 'center', inline: 'center' });
+        const r = el.getBoundingClientRect();
+        const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+        if (!on(el, cx, cy)) continue;
+        const probes = [
+            [cx - reach, cy],
+            [cx + reach, cy],
+            [cx, cy - reach],
+            [cx, cy + reach],
+        ];
+        const by = probes
+            .filter(([x, y]) => !on(el, x, y))
+            .map(([x, y]) => String(document.elementFromPoint(x, y)?.className ?? 'nothing'));
+        const name = (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30);
+        out.push({
+            missed: by.length,
+            by: [...new Set(by)].join(' '),
+            name,
+            w: r.width,
+            h: r.height,
+        });
+    }
+    return out;
+}
+
+/** Text set in monospace (THEME-06). */
+function measureMono(shown) {
+    return shown
+        .filter(el => /mono/i.test(window.getComputedStyle(el).fontFamily))
+        .filter(el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+        .map(el => el.textContent.trim().slice(0, 40));
+}
+
+/** What's picked or current, and whether it's in the selection colours or the green (THEME-04). */
+function measurePicked(shown) {
+    const rgb = v => {
+        const probe = document.createElement('i');
+        probe.style.color = v;
+        document.body.append(probe);
+        const out = window.getComputedStyle(probe).color;
+        probe.remove();
+        return out;
+    };
+    const root = window.getComputedStyle(document.documentElement);
+    const [accent, active, green] = ['--accent', '--active-bg', '--secondary'].map(v =>
+        rgb(root.getPropertyValue(v).trim()),
+    );
+    const picked =
+        '[aria-current="page"], [aria-selected="true"], [aria-pressed="true"], .active, .is-selected';
+    return shown
+        .filter(el => el.matches(picked))
+        .map(el => {
+            const s = window.getComputedStyle(el);
+            const paints = [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+            return {
+                name: (el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30),
+                accent:
+                    paints.includes(accent) ||
+                    paints.includes(active) ||
+                    s.boxShadow.includes(accent),
+                green: paints.includes(green),
+            };
+        });
+}
+
+/** How a "Not tracked" label is set, against body text (MISSIONS-06). */
+function measureUntracked(shown) {
+    const body = parseFloat(window.getComputedStyle(document.body).fontSize);
+    return shown
+        .filter(el => /^not tracked$/i.test(el.textContent.trim()) && el.children.length === 0)
+        .map(el => {
+            const s = window.getComputedStyle(el);
+            return {
+                size: parseFloat(s.fontSize),
+                weight: Number(s.fontWeight),
+                upper: s.textTransform === 'uppercase',
+                body,
+            };
+        });
+}
+
+/** Where health and magic and the place name show (ITEMS-01, ITEMS-02, MAP-01, SHELL-07). */
+function measureWhere() {
+    return {
+        vitals: document.querySelectorAll('.vitals-strip').length,
+        place: [...document.querySelectorAll('.map-place-caption')].filter(
+            el => el.getClientRects().length > 0,
+        ).length,
+        placeInBar: document.querySelectorAll('.fm-topbar .map-place-caption').length,
+    };
+}
+
+/** Everything the page checks need, measured with its sections open. */
+async function measurePage(page) {
+    const shown = await page.evaluateHandle(shownElements);
+    const m = {
+        struck: await page.evaluate(measureStruck, shown),
+        mono: await page.evaluate(measureMono, shown),
+        picked: await page.evaluate(measurePicked, shown),
+        untracked: await page.evaluate(measureUntracked, shown),
+        ...(await page.evaluate(measureWhere)),
+    };
+    await shown.dispose();
+    return { ...m, tappable: await page.evaluate(measureTouch) };
+}
+
+/** The page scrolls inside itself, never the document (SHELL-10). */
+async function documentScrolls(page) {
+    const box = page.viewportSize();
+    await page.mouse.move(box.width / 2, box.height / 2);
+    await page.mouse.wheel(0, 4000);
+    await page.waitForTimeout(250);
+    return page.evaluate(() => {
+        const d = document.scrollingElement;
+        return d.scrollTop > 0 || d.scrollHeight > window.innerHeight + 1;
+    });
+}
+
+/* versions (0.5.9, v24.5.0), paths and addresses: what monospace is for (THEME-06) */
+const MONO_OK = /^(v?\d+(\.\d+)+\S*|[~./\w-]*\/[\w./~-]*|[\w.-]+:\d+|https?:\S+|\S+\.local\S*)$/;
+
+async function checkPage(page, game, label, expect) {
+    await openAllSections(page);
+    const m = await measurePage(page);
+    const at = `${label}:`;
+    /* ITEMS-01 */
+    expect(
+        game,
+        m.vitals > 0 === (label === 'Inventory') || m.vitals === 0,
+        `${at} health and magic shown`,
+    );
+    /* ITEMS-02, MAP-01, SHELL-07 */
+    expect(game, label === 'Map' || m.place === 0, `${at} the place name is shown off the map`);
+    expect(game, m.placeInBar === 0, `${at} the bar shows the place name`);
+    /* ITEMS-04 */
+    for (const s of m.struck)
+        expect(game, label === 'Missions' && s.done, `${at} "${s.text}" is struck through`);
+    /* THEME-05 */
+    for (const t of m.tappable)
+        expect(
+            game,
+            t.missed === 0,
+            `${at} "${t.name}" (${Math.round(t.w)}x${Math.round(t.h)}) has a touch area under ${TOUCH_PX}px (${t.by})`,
+        );
+    /* THEME-06 */
+    for (const text of m.mono) expect(game, MONO_OK.test(text), `${at} "${text}" is in monospace`);
+    /* THEME-04, MAP-03: what's picked is marked in the accent, never in the theme's green */
+    for (const s of m.picked)
+        expect(
+            game,
+            s.accent && !s.green,
+            `${at} "${s.name}" is picked without the selection colours${s.green ? ' (green)' : ''}`,
+        );
+    /* MISSIONS-06: "not tracked" stays quiet: no larger than body text, not bold, not capitals */
+    for (const u of m.untracked)
+        expect(
+            game,
+            u.size <= u.body && u.weight < 600 && !u.upper,
+            `${at} "Not tracked" is loud (${u.size}px, weight ${u.weight}${u.upper ? ', capitals' : ''})`,
+        );
+    /* SHELL-10 */
+    expect(game, !(await documentScrolls(page)), `${at} the document scrolls, not the page`);
+}
+
+/** Every page in turn, and the bar's own promises. */
+export async function checkSpecs(page, game, expect) {
+    for (const label of await panelTabs(page)) {
+        await openPanel(page, label);
+        await page.waitForTimeout(250);
+        await checkPage(page, game, label, expect);
+    }
+    await page.locator('[data-panel-tab="settings"]').first().click();
+    await checkPage(page, game, 'Settings', expect);
+    await checkSettingsLevels(page, game, expect);
+    await checkDark(page, game, expect);
+    await checkBar(page, game, expect);
+}
+
+/** The bar at the phone width the demo runs at (360 px). */
+async function checkBar(page, game, expect) {
+    await openPanel(page, PANEL_LABEL.inventory);
+    const bar = await page.evaluate(() => {
+        const vis = el => el && el.getClientRects().length > 0;
+        const current = document.querySelector('.fm-tab[aria-current="page"] .fm-tab-name');
+        const others = [...document.querySelectorAll('.fm-tab:not([aria-current]) .fm-tab-name')];
+        return {
+            /* the logo's place, not its picture: the demo has no game art */
+            logo:
+                window.getComputedStyle(document.querySelector('.fm-topbar-logo')).display !==
+                'none',
+            currentShown: vis(current),
+            ellipsis: current ? window.getComputedStyle(current).textOverflow : '',
+            othersShown: others.filter(vis).length,
+        };
+    });
+    /* SHELL-04: at 360 px the logo gives way first, and the current name shortens with "…" */
+    expect(game, !bar.logo, 'the logo still shows at 360px');
+    expect(
+        game,
+        bar.ellipsis === 'ellipsis',
+        `the current tab's name doesn't shorten (${bar.ellipsis})`,
+    );
+    /* SHELL-03: a phone names only the current tab */
+    expect(game, bar.currentShown && bar.othersShown === 0, "a phone shows other tabs' names");
+    /* SHELL-09: a sideways drag across the page doesn't change it */
+    const box = page.viewportSize();
+    await page.mouse.move(box.width - 30, box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(30, box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const still = await page.locator('[data-panel-tab="inventory"][aria-current="page"]').count();
+    expect(game, still === 1, 'a swipe changed the page');
+}
+
+/* the luminance of an rgb() colour, 0 (black) to 1 (white) */
+function luminance(css) {
+    const [r, g, b] = (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    const lin = c => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** THEME-01: dark whatever the game, and a game without a theme gets the default page. */
+async function checkDark(page, game, expect) {
+    const s = await page.evaluate(() => ({
+        bg: window.getComputedStyle(document.body).backgroundColor,
+        frame: document.documentElement.dataset.frame ?? '',
+        accent: window
+            .getComputedStyle(document.documentElement)
+            .getPropertyValue('--accent')
+            .trim(),
+        danger: window
+            .getComputedStyle(document.documentElement)
+            .getPropertyValue('--danger')
+            .trim(),
+    }));
+    /* the default theme's accent is its gold, not the danger red it once fell back to */
+    expect(game, s.accent !== s.danger, `the accent is the danger colour (${s.accent})`);
+    expect(game, luminance(s.bg) < 0.05, `the app's background isn't dark (${s.bg})`);
+    expect(game, s.frame === 'page', `the page frame is "${s.frame}", not the default page`);
+}
+
+/** SETTINGS-02: two levels: sections titled on the gold, items on dark cards, no sub-pages. */
+async function checkSettingsLevels(page, game, expect) {
+    const s = await page.evaluate(() => {
+        const clear = c => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
+        return {
+            nested: document.querySelectorAll('.settings-card .settings-card').length,
+            heads: [...document.querySelectorAll('.settings-card > .ref-acc-head')].map(h =>
+                clear(window.getComputedStyle(h).backgroundColor),
+            ),
+            items: [...document.querySelectorAll('.settings-card .plugin-block')].map(
+                el => window.getComputedStyle(el).backgroundColor,
+            ),
+        };
+    });
+    expect(game, s.nested === 0, 'a Settings section holds another section');
+    expect(
+        game,
+        s.heads.length > 0 && s.heads.every(Boolean),
+        'a section title sits on its own panel, not the gold',
+    );
+    for (const bg of s.items)
+        expect(
+            game,
+            !bg.startsWith('rgba(0, 0, 0, 0)') && luminance(bg) < 0.1,
+            `a Settings item isn't on a dark card (${bg})`,
+        );
+    /* tapping a plugin opens it in place: no dialog, no new page */
+    const plugin = page.locator('.plugin-block:not([open]) > summary').first();
+    if (await plugin.count()) {
+        await plugin.click();
+        expect(
+            game,
+            (await page.locator('[role="dialog"]').count()) === 0,
+            'a plugin opens a pop-up',
+        );
+    }
+}

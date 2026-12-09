@@ -1,6 +1,6 @@
 import type { PackData } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { packOffersPanel } from './common.js';
+import { makeIconUrl, packOffersPanel } from './common.js';
 
 function pack(over: Partial<PackData> = {}, referenceSections = 0): PackData {
     return {
@@ -39,5 +39,15 @@ describe('packOffersPanel', () => {
         ['chat, no pack', undefined, 'chat', true],
     ] as const)('%s', (_, p, panel, offered) => {
         expect(packOffersPanel(p, panel)).toBe(offered);
+    });
+});
+
+describe('makeIconUrl', () => {
+    it("SHELL-05: gives an icon's URL only once it's built, so a tab falls back to the app's", () => {
+        const url = makeIconUrl('game', new Set(['dungeon_map']));
+        expect(url('dungeon_map')).toBe('/local-assets/game/icons/dungeon_map.webp');
+        expect(url('kokiri_sword')).toBeNull();
+        expect(url(undefined)).toBeNull();
+        expect(makeIconUrl(null, new Set(['dungeon_map']))('dungeon_map')).toBeNull();
     });
 });

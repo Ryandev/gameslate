@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { readSaved, STORAGE_KEYS } from '../appConfig.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
-import { PluginsSection } from './PluginsSection.js';
+import { NotPaired, PluginsSection } from './PluginsSection.js';
 import { ShareSheet } from './ShareSheet.js';
 import {
     AiSection,
@@ -18,12 +18,13 @@ type SectionId = 'connection' | 'plugins' | 'share' | 'screen' | 'ai';
 const SECTION_IDS: readonly SectionId[] = ['connection', 'plugins', 'share', 'screen', 'ai'];
 const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id === v);
 
-/* which sections were open, per device; Connection opens by itself while not connected */
-function useOpenSections(connStatus: ConnStatus) {
+/* which sections were open, per device; Connection opens by itself while the PC or the game
+ * isn't connected (SETTINGS-03) */
+function useOpenSections(connStatus: ConnStatus, isGameRunning: boolean) {
     const [open, setOpen] = useState<ReadonlySet<SectionId>>(() => {
         const saved = readSaved(STORAGE_KEYS.settingsOpen);
         const ids = Array.isArray(saved) ? saved.filter(isSectionId) : [];
-        if (connStatus !== 'live') ids.push('connection');
+        if (connStatus !== 'live' || !isGameRunning) ids.push('connection');
         return new Set(ids);
     });
     const toggle = (id: SectionId) => {
@@ -89,7 +90,7 @@ const CONN_BADGE: Record<ConnStatus, string> = {
 /** Settings, behind the bar's cog: connection, plugins, sharing, this screen and the AI, each a
  * section that opens in place (docs/game-skins.md); the QR code opens in a pop-up. */
 export function SettingsPage(props: SettingsPageProps) {
-    const { isOpen, toggle } = useOpenSections(props.connStatus);
+    const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning);
     const [showQr, setShowQr] = useState(false);
     const plugins = props.plugins.data?.plugins.length;
     const card = (id: SectionId, title: string, badge: string | undefined, body: ReactNode) => (
@@ -113,6 +114,8 @@ export function SettingsPage(props: SettingsPageProps) {
                 <>
                     <StatusSummary {...props} />
                     {props.connStatus === 'unauthorized' && <TokenField {...props} />}
+                    {/* SETTINGS-04: only when the daemon says so: not loaded yet isn't unpaired */}
+                    {props.plugins.data?.paired === false && <NotPaired />}
                 </>,
             )}
             {card(

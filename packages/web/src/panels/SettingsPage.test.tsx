@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from '../appConfig.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
@@ -51,7 +52,7 @@ const heads = (r: ReturnType<typeof render>) =>
 describe('SettingsPage', () => {
     beforeEach(() => localStorage.clear());
 
-    it('lists its sections in order, closed while connected', () => {
+    it('SETTINGS-01: lists its sections in order, closed while connected', () => {
         expect(heads(settings())).toEqual([
             ['Connection', 'false'],
             ['Plugins', 'false'],
@@ -61,13 +62,43 @@ describe('SettingsPage', () => {
         ]);
     });
 
-    it('opens Connection by itself while not connected, with the token field when one is needed', () => {
+    it('SETTINGS-03: opens Connection by itself while not connected, with the token field when one is needed', () => {
         const r = settings({ connStatus: 'unauthorized' });
         expect(heads(r)[0]).toEqual(['Connection', 'true']);
         expect(r.container.querySelector('[aria-label="Server access token"]')).not.toBeNull();
     });
 
-    it('remembers which sections were open, on this device', () => {
+    it('SETTINGS-03: opens Connection by itself while no game runs', () => {
+        expect(heads(settings({ isGameRunning: false }))[0]).toEqual(['Connection', 'true']);
+    });
+
+    it('SETTINGS-04: warns an unpaired screen in Connection, and only when the daemon says so', () => {
+        const unpaired = {
+            ...plugins,
+            data: {
+                plugins: [],
+                job: null,
+                hidden: [],
+                refused: [],
+                installError: null,
+                paired: false,
+            },
+        };
+        const r = settings({ plugins: unpaired });
+        r.click(r.button(/^Connection/));
+        expect(r.container.querySelector('#settings-connection')?.textContent).toContain(
+            "isn't paired",
+        );
+        /* unknown (not loaded yet) isn't unpaired */
+        localStorage.clear();
+        const unknown = settings();
+        unknown.click(unknown.button(/^Connection/));
+        expect(unknown.container.querySelector('#settings-connection')?.textContent).not.toContain(
+            'paired',
+        );
+    });
+
+    it('SETTINGS-03: remembers which sections were open, on this device', () => {
         const r = settings();
         r.click(r.button(/^Plugins/));
         expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.settingsOpen) ?? '[]')).toEqual([
@@ -76,7 +107,7 @@ describe('SettingsPage', () => {
         expect(heads(settings())[1]).toEqual(['Plugins', 'true']);
     });
 
-    it('has no page switches, and shows the QR code in a pop-up that closes', () => {
+    it('SETTINGS-08: has no page switches, and shows the QR code in a pop-up that closes', () => {
         const r = settings();
         expect(r.container.querySelector('.panel-toggle-row')).toBeNull();
         r.click(r.button(/^Share/));
@@ -93,7 +124,24 @@ describe('SettingsPage', () => {
         expect(r.container.querySelector('[role="dialog"]')).toBeNull();
     });
 
-    it('keeps the screen awake from its own section, and says so on its card', () => {
+    it('SETTINGS-08: offers Copy link, and closes the QR pop-up with Esc or a tap outside it', () => {
+        const r = settings();
+        r.click(r.button(/^Share/));
+        expect(r.button('Copy link')).toBeDefined();
+        r.click(r.button('Show QR code'));
+        act(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        });
+        expect(r.container.querySelector('[role="dialog"]')).toBeNull();
+        r.click(r.button('Show QR code'));
+        /* a tap on the sheet itself keeps it */
+        r.click(r.container.querySelector<HTMLElement>('[role="dialog"]') ?? undefined);
+        expect(r.container.querySelector('[role="dialog"]')).not.toBeNull();
+        r.click(r.container.querySelector<HTMLElement>('.settings-backdrop') ?? undefined);
+        expect(r.container.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    it('SETTINGS-07: keeps the screen awake from its own section, and says so on its card', () => {
         const onToggleStayAwake = vi.fn();
         const r = settings({ onToggleStayAwake });
         r.click(r.button(/^This screen/));

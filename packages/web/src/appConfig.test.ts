@@ -1,6 +1,13 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { DisplayTurnSchema, loadJson, parseUrlHash, readSaved } from './appConfig.js';
+import {
+    DisplayTurnSchema,
+    loadJson,
+    parseInitialUrlConfig,
+    parseUrlHash,
+    readSaved,
+} from './appConfig.js';
 
 describe('parseUrlHash', () => {
     it('is empty without a hash', () => {
@@ -23,6 +30,15 @@ describe('parseUrlHash', () => {
             expect(parseUrlHash(hash).staleSetup).toBe(true);
         },
     );
+
+    it("SHELL-01: strips an older link's #panels= from the address, and keeps no choice of pages", () => {
+        localStorage.setItem('gameslate.panels', '{"map":false}');
+        history.replaceState(null, '', '/?x=1#panels=map');
+        expect(parseInitialUrlConfig()).toEqual({});
+        expect(window.location.hash).toBe('');
+        expect(window.location.search).toBe('?x=1');
+        expect(localStorage.getItem('gameslate.panels')).toBeNull();
+    });
 });
 
 describe('saved values', () => {

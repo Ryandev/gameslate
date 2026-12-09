@@ -64,7 +64,7 @@ describe('MapPanel on arrival', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
-    it('names the place under its floor buttons (the maintainer, 2026-12-09)', () => {
+    it('MAP-01: names the place under its floor buttons (the maintainer, 2026-12-09)', () => {
         const r = render(<MapPanel {...props({ place: { title: 'Street', lastPlayed: true } })} />);
         expect(
             r.container.querySelector('.map-floors-and-place > .map-place-caption')?.textContent,

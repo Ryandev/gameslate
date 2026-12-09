@@ -60,7 +60,7 @@ function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
 
 describe('InventoryPanel equipment list', () => {
     /* fail-loud: unknown is not false. An unread inventory isn't "no equipment" */
-    it('heads the page with health and magic, and names no place (the map does)', () => {
+    it('ITEMS-01: heads the page with health and magic, and names no place (the map does)', () => {
         const { container } = render(
             panel([], undefined, {
                 vitals: [{ role: 'health', label: 'Health', pct: 40 }],
@@ -260,7 +260,7 @@ it("opens the checklist of the set its counter totals, whatever the set's icon",
 });
 
 /* regression: once any set had entries, every counter opened a checklist, an unbuilt one as 0/0 */
-it("doesn't open a set's checklist until that set's entries have loaded", () => {
+it("ITEMS-08: doesn't open a set's checklist until that set's entries have loaded", () => {
     const pack = packData({
         counters: [
             { id: 'coins', label: 'Coins' },

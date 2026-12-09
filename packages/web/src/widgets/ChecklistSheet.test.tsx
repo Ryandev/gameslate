@@ -14,7 +14,7 @@ const ENTRIES: CollectibleEntry[] = [
 ];
 
 describe('ChecklistSheet', () => {
-    it('counts only the missing rows as still to find, not the untracked ones', () => {
+    it('ITEMS-07: counts only the missing rows as still to find, not the untracked ones', () => {
         const r = render(
             <ChecklistSheet
                 set={SET}

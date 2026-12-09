@@ -74,7 +74,7 @@ function isNpcVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     ) {
         return false;
     }
-    return !isLandmarkHidden(lm, ctx.gameState, ctx.pinRules);
+    return true;
 }
 
 function isEnemyVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
@@ -87,6 +87,9 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     const kind = effectiveLandmarkKind(lm);
     if (kind === 'calibration') return false;
     if (ctx.isSpotlighted(lm)) return true;
+    /* MAP-05: the pack says it isn't there (a beaten enemy that won't come back, an NPC on another
+     * day), whatever its kind. Until 2026-12-09 only NPC pins asked, so beaten enemies stayed. */
+    if (isLandmarkHidden(lm, ctx.gameState, ctx.pinRules)) return false;
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules).done;
     if (done && ctx.mapOptions.hideCompleted) return false;
     if (!inShownCategory(lm, ctx.categoryShown)) return false;

@@ -61,6 +61,27 @@ describe('isPinVisible', () => {
             false,
         );
     });
+    it('MAP-05: an enemy the save says is beaten for good is not drawn; unknown is', () => {
+        const gameState = {
+            phase: 'in_stage' as const,
+            provenance: { source: 'ram' as const, asOf: 0 },
+            locationId: 'tower',
+            position: null,
+            inventory: [],
+            objectives: {},
+            flags: { knuckle_beaten: true },
+        };
+        const knuckle = lm({ kind: 'enemy', hiddenWhen: { flag: 'knuckle_beaten' } });
+        expect(isPinVisible(knuckle, ctx({ gameState }))).toBe(false);
+        expect(
+            isPinVisible(
+                knuckle,
+                ctx({ gameState: { ...gameState, flags: { knuckle_beaten: false } } }),
+            ),
+        ).toBe(true);
+        /* fail-loud: a flag the game doesn't report leaves the pin drawn */
+        expect(isPinVisible(knuckle, ctx({ gameState: { ...gameState, flags: {} } }))).toBe(true);
+    });
     it('static NPC/enemy pins give way to live actors streamed for their room', () => {
         expect(
             isPinVisible(

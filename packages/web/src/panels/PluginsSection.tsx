@@ -217,7 +217,7 @@ function GameMaps(props: {
 }
 
 /** The pairing steps, shown up front: each address (IP or .local name) is paired on its own. */
-function NotPaired() {
+export function NotPaired() {
     return (
         <p className="plugin-job-note is-error" role="status">
             This screen isn&apos;t paired, so it can&apos;t build maps or change plugins. On the PC,

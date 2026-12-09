@@ -49,7 +49,7 @@ function setup(opaqueVerts: number, xluVerts: number) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('drawMesh', () => {
-    it('only clears to paper when no mesh is loaded for the layer', () => {
+    it('MAP-02: only clears to paper when no mesh is loaded for the layer', () => {
         const { calls, st, canvas, view } = setup(10, 4);
         clearMesh(st);
         drawMesh(st, canvas, view);

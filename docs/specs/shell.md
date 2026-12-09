@@ -1,0 +1,25 @@
+# Shell: the page, the bar, what every screen shows
+
+- **SHELL-01** Every page the game offers is always shown. There are no switches to hide a page,
+  and an old `#panels=` link is stripped from the address and ignored. _(the maintainer, 2026-12-09)_
+- **SHELL-02** The bar holds the game's logo on the left, the page tabs in the centre and the
+  Settings cog on the right, on every screen. _(the maintainer, 2026-12-09)_
+- **SHELL-03** A tab is an icon; the current tab adds its name. A tablet names every tab.
+  _(the maintainer, 2026-12-09)_
+- **SHELL-04** At 360 px wide the tabs never run under the cog: the logo goes first, then the
+  current tab's name shortens with "…". _(2026-12-09)_
+- **SHELL-05** A tab shows the game's icon where the theme names one, and the app's own icon
+  where it doesn't or the art isn't built. _(the maintainer, 2026-12-09)_
+- **SHELL-06** Settings is a plain cog with no name beside it. _(the maintainer, 2026-12-09)_
+- **SHELL-07** The bar never shows the place name. _(the maintainer, 2026-12-09)_
+- **SHELL-08** A page's options button sits in that page, not in the bar.
+  _(the maintainer, 2026-12-09)_
+- **SHELL-09** Pages don't change on a swipe; only the tabs change them (a swipe would fight
+  the map). _(the maintainer, 2026-12-09)_
+- **SHELL-10** Only a page's own content scrolls; the document itself never scrolls.
+  _(the maintainer, 2026-12-09)_
+- **SHELL-11** The offer to switch to the PC's `.local` name goes away once dismissed (×) or acted on
+  (Check), and isn't made again on that screen. Until then it may cover the tabs: decided, the
+  maintainer, 2026-12-08 (`docs/ui-polish-notes.md`).
+- **SHELL-12** With no game running, the app says so and how to start one; it never presents
+  a game as being played when it isn't. _(the maintainer, 2026-12-06)_

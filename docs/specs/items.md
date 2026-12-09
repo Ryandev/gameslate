@@ -1,0 +1,24 @@
+# Items
+
+- **ITEMS-01** Health and magic are a card at the top of the Items page and appear on no other
+  page. _(the maintainer, 2026-12-09)_
+- **ITEMS-02** The Items page shows no place name. _(the maintainer, 2026-12-09)_
+- **ITEMS-03** Held or not is shown by a mark: a tick or ring when held, a dashed empty ring
+  when not. No visible words for it: no "Found", "Not found", "Collected", "Uncollected", "Not
+  yet" or "Done" (a screen reader's label may say it). _(the maintainer, 2026-12-09)_
+- **ITEMS-04** Items, equipment and reference entries are never struck through. Strike-through
+  marks only what no longer matters: a finished mission or step, or a step's need once met.
+  _(the maintainer, 2026-12-09)_
+- **ITEMS-05** Tapping an item opens its details in the page, scrolled into view: where to get
+  it as a bold line in the body colour, then what it's for as bullets.
+  _(the maintainer, 2026-12-09)_
+- **ITEMS-06** Item and quest slots are round (wide ones rounded cards) and don't overlap, in
+  Chrome and in Safari at iPad size, with the icon inset inside the slot.
+  _(the maintainer, 2026-12-09)_
+- **ITEMS-07** A checklist's "N still to find" counts only rows known to be missing; a row the
+  game doesn't report is "not tracked", so 4/4 never shows "1 still to find".
+  _(the maintainer, 2026-12-09)_
+- **ITEMS-08** A counter opens its checklist only once that checklist's entries have loaded,
+  never as an empty 0/0. _(2026-12-09)_
+- **ITEMS-09** The age or form isn't repeated on Items when the status strip already says it.
+  _(the maintainer, 2026-12-09)_

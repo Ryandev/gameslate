@@ -65,12 +65,13 @@ const marks = (r: { container: HTMLElement }) =>
 const player = state({ inventory: ['slingshot'], flags: { fairy: false } });
 
 describe('ReferenceSections: guide rows', () => {
-    it('shows the summary and owned state, and the details only once tapped', () => {
+    it('QUEST-01: shows the summary and owned state, and the details only once tapped', () => {
         const r = renderSections([items], player);
         expect(r.text()).toContain('Shoots seeds at switches and eyes.');
         expect(marks(r)).toEqual(['Have', 'Not yet']);
         expect(r.container.querySelector('.guide-mark.is-done')?.textContent).toBe('✓');
         expect(r.text()).not.toContain('second floor');
+        expect(r.text()).not.toMatch(/\b(Found|Not found|Collected|Uncollected|Not yet|Have)\b/);
         r.click(r.button(/Fairy Slingshot/));
         expect(r.text()).toContain('A chest on the second floor of the Deku Tree.');
         expect(r.text()).toContain('Kokiri Sword');
@@ -89,10 +90,14 @@ describe('ReferenceSections: guide rows', () => {
     it.each<[string, GameState, string]>([
         ['a secret the save says is found', state({ flags: { fairy: true } }), 'Found'],
         ['one it says is not', state({ flags: { fairy: false } }), 'Not found'],
-        ["one whose flag isn't read", state({ flags: {} }), 'Not tracked'],
-    ])('%s', (_, s, said) => {
+    ])('ITEMS-03: marks %s, and says it only to a screen reader', (_, s, said) => {
         const r = renderSections([secrets], s);
-        expect([...marks(r), r.text()].some(x => x.includes(said))).toBe(true);
+        expect(marks(r)).toContain(said);
+        expect(r.text()).not.toMatch(/\b(Found|Not found|Collected|Uncollected|Not yet|Done)\b/);
+    });
+
+    it("says in words when a secret's flag isn't read", () => {
+        expect(renderSections([secrets], state({ flags: {} })).text()).toContain('Not tracked');
     });
 
     it('says an unread state in words, never as an empty mark', () => {

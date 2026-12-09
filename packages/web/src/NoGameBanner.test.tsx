@@ -88,7 +88,7 @@ describe('lastPlayedTitle', () => {
 });
 
 describe('NoGameBanner', () => {
-    it('says no game streams, links the setup steps, and marks the last game as not live', () => {
+    it('SHELL-12: says no game streams, links the setup steps, and marks the last game as not live', () => {
         const r = render(banner());
         expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
         expect(r.container.querySelector('a')?.getAttribute('href')).toBe(SETUP_URL);

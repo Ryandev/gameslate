@@ -3,7 +3,7 @@
  * Why: the first theme turned SoH's health bar green (2026-12-09).
  * `expect(game, ok, message)` records a failure, as in ui-check-demo.mjs.
  */
-import { openPanel } from './ui-check-nav.mjs';
+import { openPanel, panelTabs } from './ui-check-nav.mjs';
 export async function checkTheme(page, game, expect) {
     const style = (el, prop) => el.ownerDocument.defaultView.getComputedStyle(el)[prop];
     /* the meters show with the items only */
@@ -15,14 +15,10 @@ export async function checkTheme(page, game, expect) {
         expect(game, fill === 'rgb(216, 72, 58)', `health meter recoloured by the theme (${fill})`);
     }
     if (game === 'ship-of-harkinian') {
+        /* the theme's own setting, on the page root: the default accent is the same gold */
         const accent = await page
             .locator('html')
-            .evaluate(el =>
-                el.ownerDocument.defaultView
-                    .getComputedStyle(el)
-                    .getPropertyValue('--accent')
-                    .trim(),
-            );
+            .evaluate(el => el.style.getPropertyValue('--accent').trim());
         expect(game, accent === '#c8a24a', `the pack's theme isn't applied (--accent ${accent})`);
     }
     await checkTextOnPages(page, game, expect);
@@ -72,12 +68,26 @@ const GOLD_RUN_PX = 240;
  * gold behind it. Why: light text landed on the gold three times on 2026-12-09 (a section's
  * intro, the share help, the Keep-awake switch), each caught only by a screenshot.
  */
+/* THEME-02: on every page and in Settings, with every section open */
 async function checkTextOnPages(page, game, expect) {
     const framed = await page.locator('html[data-frame="page"], [data-frame="page"]').count();
     if (!framed) return;
+    for (const label of await panelTabs(page)) {
+        await openPanel(page, label);
+        await checkTextOnGold(page, game, label, expect);
+    }
     await page.locator('[data-panel-tab="settings"]').first().click();
-    const closed = page.locator('.settings-card > .ref-acc-head[aria-expanded="false"]');
-    for (let left = await closed.count(); left > 0; left = await closed.count())
+    await checkTextOnGold(page, game, 'Settings', expect);
+    await page.keyboard.press('Escape');
+}
+
+async function checkTextOnGold(page, game, where, expect) {
+    const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
+    for (
+        let left = await closed.count(), n = 0;
+        left > 0 && n < 60;
+        left = await closed.count(), n++
+    )
         await closed.first().click();
     await page.waitForTimeout(300);
     const bad = await page.evaluate(() => {
@@ -121,8 +131,7 @@ async function checkTextOnPages(page, game, expect) {
         expect(
             game,
             ratio >= 4.5,
-            `text on the gold page under 4.5:1 (${ratio.toFixed(1)}): "${b.text}"`,
+            `${where}: text on the gold page under 4.5:1 (${ratio.toFixed(1)}): "${b.text}"`,
         );
     }
-    await page.keyboard.press('Escape');
 }

@@ -1,0 +1,37 @@
+# Specs: acceptance criteria
+
+What the app must do, in the maintainer's words, each with an id that its tests name. Why: until
+2026-12-09 the maintainer's requests lived only in the chat; fixes were checked by screenshot and
+nothing tied a test to the promise it kept, so a later change could undo one unseen.
+
+## The rules
+
+- **A report or a request becomes criteria first,** then a test that fails, then the change.
+- **A recorded decision wins over a remembered request.** Before writing a criterion from a chat,
+  search `docs/` for a decision on it (`grep -rn "Decided" docs/`) and cite it. Why: on 2026-12-09
+  a criterion lifted from the chat said the `.local` toast shows from the bottom; the maintainer
+  had decided the next minute it stays at the top (`docs/ui-polish-notes.md`).
+- **One criterion, one checkable promise.** Say what the player sees or can do, not how the code
+  does it. Where it came from goes after it (who, when).
+- **Every criterion is named by at least one test or offline check**: `it('ITEMS-03: …')` in a
+  vitest file, or `/* ITEMS-03 */` beside an `expect(...)` in a `tools/ui-check*.mjs` check.
+  `tests/spec-trace.test.ts` fails on a criterion no test names, and on a test naming one that
+  doesn't exist.
+- **Taste is held by approved screenshots** (`tools/ui-baselines.mjs`): a criterion only a picture
+  can hold ("the gold reads as a page") is named there, with the screen that shows it.
+- **A criterion changes only when the maintainer changes it.** Replace its text and say when; retire
+  an id by deleting it with its tests, never by reusing it.
+- **Game-specific criteria** (one pack's floor names, songs, bottles) live in that plugin repo's
+  `docs/specs/`, held by its own tests in the same way.
+
+## Areas
+
+| File | Ids |
+|---|---|
+| [shell.md](shell.md) | `SHELL-`: the page, the bar, what every screen shows |
+| [map.md](map.md) | `MAP-`: the map page |
+| [items.md](items.md) | `ITEMS-`: the items page and its checklists |
+| [missions.md](missions.md) | `MISSIONS-`: missions and the walkthrough |
+| [quest.md](quest.md) | `QUEST-`: the reference page (Quest in a skinned game) |
+| [settings.md](settings.md) | `SETTINGS-`: Settings and plugins |
+| [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |

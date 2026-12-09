@@ -80,7 +80,7 @@ describe('PluginsSection', () => {
         expect(a.setFeature).toHaveBeenCalledWith('idtech1', 'live', false);
     });
 
-    it('shows a running job with progress and cancel, and no second build', () => {
+    it('SETTINGS-09: shows a running job with progress and cancel, and no second build', () => {
         const a = api({
             data: {
                 plugins: [plugin],
@@ -205,7 +205,7 @@ describe('PluginsSection: which plugin is open', () => {
         ...r.container.querySelectorAll<HTMLDetailsElement>('details.plugin-block'),
     ];
 
-    it("puts the playing game's plugin first, open and marked Playing", () => {
+    it("SETTINGS-05: puts the playing game's plugin first, open and marked Playing", () => {
         const r = render(<PluginsSection api={both()} gameId="doom" />);
         const [first, second] = blocks(r);
         expect(first?.querySelector('.plugin-name')?.textContent).toBe('idTech 1');
@@ -215,7 +215,7 @@ describe('PluginsSection: which plugin is open', () => {
         expect(second?.querySelector('.plugin-playing')).toBeNull();
     });
 
-    it('opens one plugin at a time', () => {
+    it('SETTINGS-05: opens one plugin at a time', () => {
         const r = render(<PluginsSection api={both()} gameId="doom" />);
         const [first, second] = blocks(r);
         act(() => {
@@ -278,7 +278,7 @@ describe('PluginsSection: building maps', () => {
             'Build maps now',
             /^Can't tell whether maps are built: EACCES: permission denied$/,
         ],
-    ])('says whether the maps are built: %j', (maps, button, status) => {
+    ])('SETTINGS-09: says whether the maps are built: %j', (maps, button, status) => {
         const r = render(<PluginsSection api={withGames([game({ maps })])} />);
         expect(r.button(button)?.disabled).toBe(false);
         const notes = [...r.container.querySelectorAll('.plugin-game .plugin-job-note')];
@@ -381,7 +381,7 @@ describe('PluginsSection: building maps', () => {
         expect(render(<PluginsSection api={api()} />).text()).not.toContain("isn't paired");
     });
 
-    it('names each game by title, sorted, with what to build from once and each folder', () => {
+    it('SETTINGS-06: names each game by title, sorted, with what to build from once and each folder', () => {
         const r = render(<PluginsSection api={withGames([beta, alpha])} />);
         const titles = [...r.container.querySelectorAll('.plugin-game > .sec-kicker')];
         expect(titles.map(t => t.textContent)).toEqual(['Alpha Game', 'Beta Game']);

@@ -13,6 +13,10 @@ Look for:
   output, `expect(x).toBeDefined()` where the value matters.
 - Weakened tests: deleted/skipped tests, loosened assertions, reformatted golden fixtures.
 - Fixtures that don't cover the edge cases the code branches on.
+- A change to behaviour an acceptance criterion covers (`docs/specs/`) whose test doesn't name
+  the criterion's id, or a request or report acted on without a criterion written first.
+- A visual fix (CSS, layout, colour, size) with neither an offline check (`tools/ui-check*.mjs`)
+  nor an approved screenshot (`tools/ui-baselines.mjs`) that fails without it.
 
 ## Input
 
