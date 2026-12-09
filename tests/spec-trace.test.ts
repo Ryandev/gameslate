@@ -2,6 +2,11 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { criteriaIn, referencesIn, traceRepo, traceSpecs } from '../tools/spec-trace.mjs';
 
+/*
+ * The same file is the core's `tests/spec-trace.test.ts` and the plugin template's
+ * `plugin/spec-trace.test.ts`; the template test fails when they differ.
+ */
+
 const spec = (text: string) => ({ file: 'docs/specs/demo.md', text });
 const holder = (file: string, text: string) => ({ file, text });
 
@@ -33,7 +38,8 @@ describe('spec trace', () => {
 
     it("holds every criterion in this repo's specs with a test, and names none that don't exist", () => {
         const t = traceRepo(path.resolve(import.meta.dirname, '..'));
-        expect(t.defined.size).toBeGreaterThan(0);
+        /* criteria files that parse to none would hold nothing: a new plugin may have no files yet */
+        if (t.specFiles > 0) expect(t.defined.size).toBeGreaterThan(0);
         expect({ unheld: t.unheld, unknown: t.unknown, duplicated: t.duplicated }).toEqual({
             unheld: [],
             unknown: [],

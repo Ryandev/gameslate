@@ -805,6 +805,10 @@ bundles; a package without a licence file fails the build) and copies the repo's
   versions** that made it. A newer Pillow or numpy changes pixels on its own: Pillow 12 changed its
   resample order, and numpy's matmul differs per CPU.
 - **Every bug fix gets a test that fails without the fix.** Break the code, watch it fail, restore.
+- **Acceptance criteria:** what the maintainer asks of this game (a floor's name, a song's colour,
+  a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise`, before it's
+  built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
+  `plugin/spec-trace.test.ts` (the core's, unchanged) fails on a criterion no test names.
 - **No game data in fixtures:** build synthetic ones (bytes you wrote) and record what the reference
   tool produced from them. A hand-made fixture's numbers are made up: never copy a position, value
   or text from your ROM census, a dump or the decomp into it, even beside a real flag id (ids

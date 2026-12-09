@@ -12,4 +12,4 @@ export interface SpecTrace {
 export function criteriaIn(markdown: string): string[];
 export function referencesIn(text: string, prefixes: readonly string[]): string[];
 export function traceSpecs(specs: readonly SpecFile[], holders: readonly SpecFile[]): SpecTrace;
-export function traceRepo(root: string): SpecTrace;
+export function traceRepo(root: string): SpecTrace & { specFiles: number };

@@ -2,7 +2,8 @@
  * Ties the acceptance criteria in docs/specs/ to the tests that hold them (docs/specs/README.md).
  * A criterion is a line `- **AREA-NN** …`; a test holds it by naming the id in its title or in a
  * comment beside its check. Pure functions plus one that reads the tree, so the test can feed
- * both made-up and real input.
+ * both made-up and real input. The plugin template carries this file unchanged
+ * (packages/sdk/template/tools/), so a game's own criteria are held the same way.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -53,8 +54,10 @@ export function traceSpecs(specs, holders) {
     return { defined, heldBy, unheld, unknown, duplicated };
 }
 
-/* Files that may hold a criterion: vitest files and the offline/live UI checks. */
+/* Files that may hold a criterion: vitest files and the offline/live UI checks; not this tool's
+ * own test, whose made-up ids aren't criteria. */
 const HOLDER = /(\.test\.tsx?$)|(^tools\/ui-(check|baselines)[\w-]*\.mjs$)/;
+const OWN_TEST = /(^|\/)spec-trace\.test\.ts$/;
 
 /** Reads the repo at root (tracked and new, not ignored files) and traces it. */
 export function traceRepo(root) {
@@ -66,8 +69,6 @@ export function traceRepo(root) {
         .filter(f => f !== '' && fs.existsSync(path.join(root, f)));
     const read = f => ({ file: f, text: fs.readFileSync(path.join(root, f), 'utf8') });
     const specs = listed.filter(f => /^docs\/specs\/(?!README)[\w-]+\.md$/.test(f)).map(read);
-    const holders = listed
-        .filter(f => HOLDER.test(f) && f !== 'tests/spec-trace.test.ts')
-        .map(read);
-    return traceSpecs(specs, holders);
+    const holders = listed.filter(f => HOLDER.test(f) && !OWN_TEST.test(f)).map(read);
+    return { ...traceSpecs(specs, holders), specFiles: specs.length };
 }

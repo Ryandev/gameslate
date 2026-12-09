@@ -159,6 +159,10 @@ describe('the plugin template', () => {
         ['tools/check-and-commit.mjs', 'tools/check-and-commit.mjs'],
         ['tools/check-and-commit.d.mts', 'tools/check-and-commit.d.mts'],
         ['plugin/check-and-commit.test.ts', 'tests/check-and-commit.test.ts'],
+        /* acceptance criteria tied to their tests, in plugin repos as in the core */
+        ['tools/spec-trace.mjs', 'tools/spec-trace.mjs'],
+        ['tools/spec-trace.d.mts', 'tools/spec-trace.d.mts'],
+        ['plugin/spec-trace.test.ts', 'tests/spec-trace.test.ts'],
     ])("gives every new plugin repo the core's %s, unchanged", (file, core) => {
         const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
         const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
