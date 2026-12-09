@@ -177,6 +177,9 @@ const SOH_SAVE = {
         itemGetInf: [0, 0, 0x40, 0, 0, 0, 0, 0],
     },
     inventory: [
+        'kokiri_sword',
+        'slingshot',
+        'boomerang',
         'master_sword',
         'hylian_shield',
         'zora_tunic',
@@ -222,7 +225,17 @@ function sohFrame(t) {
             ...SOH_SAVE,
             equipped: 'master_sword',
             objectives: { water_medallion: 'incomplete' },
-            flags: { is_adult: true },
+            /* the child era behind them, as the decoder sends it in game: the guide reads these */
+            flags: {
+                is_adult: true,
+                showed_mido: true,
+                deku_tree_clear: true,
+                zeldas_letter_obtained: true,
+                dodongo_opened: true,
+                dodongo_clear: true,
+                king_zora_moved: true,
+                jabu_clear: true,
+            },
         },
     };
 }
