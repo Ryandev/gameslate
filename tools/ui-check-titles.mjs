@@ -24,6 +24,15 @@ const stripOf = page =>
         };
     });
 
+/* SHELL-15: a page's or the map's tool buttons (options, Note, Nudge) are drawn one height */
+const toolHeights = page =>
+    page.$$eval('.p-page-tools .tool-btn, .map-bar-top .tool-btn', els =>
+        els
+            .filter(e => e.getClientRects().length > 0)
+            .map(e => Math.round(e.getBoundingClientRect().height)),
+    );
+const TOOL_BTN_PX = 34;
+
 /* how far the page's column (the Map's .fm-main) starts below the bar, less any warning banner:
  * anything else in that gap is pinned (SHELL-14) */
 const pinnedGap = page =>
@@ -72,6 +81,12 @@ export async function checkTitleStrips(page, game, expect) {
             `${PANEL_LABEL[id]}: ${gap} px pinned between the bar and its column`,
         );
         expect(game, !stripCut, `${PANEL_LABEL[id]}: the status strip's text is cut off`);
+        const heights = await toolHeights(page);
+        expect(
+            game,
+            heights.every(h => h === TOOL_BTN_PX),
+            `${PANEL_LABEL[id]}: tool buttons ${heights.join('/')} px tall, not all ${TOOL_BTN_PX}`,
+        );
         if (id === 'map') {
             expect(game, strip === null, 'the Map has a title strip');
             continue;

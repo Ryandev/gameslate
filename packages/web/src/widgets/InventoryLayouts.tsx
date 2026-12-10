@@ -24,6 +24,7 @@ import type { GuideContext } from '../guide-context.js';
 import type { AskGuide, IconUrl } from './common.js';
 import { DoneMark, PinAction } from './GuideBits.js';
 import { EntryDetails } from './EntryDetails.js';
+import { slotGridColumns } from './slot-columns.js';
 
 const SLOT_STATUS = { met: 'collected', unmet: 'missing', unknown: 'untracked' } as const;
 
@@ -335,7 +336,7 @@ function SlotGrid({
             <div
                 className={`mm-mask-grid ${layout.columns <= 4 ? 'slot-grid-wide' : ''}`}
                 style={{
-                    gridTemplateColumns: `repeat(${layout.columns}, minmax(0, var(--slot-max)))`,
+                    gridTemplateColumns: slotGridColumns(layout.columns, slots.length),
                 }}
                 role="list"
             >

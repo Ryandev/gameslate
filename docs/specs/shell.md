@@ -26,6 +26,8 @@
 - **SHELL-11** The offer to switch to the PC's `.local` name goes away once dismissed (×) or acted on
   (Check), and isn't made again on that screen. Until then it may cover the tabs: decided, the
   maintainer, 2026-12-08 (`docs/ui-polish-notes.md`).
+- **SHELL-15** A page's options button is drawn the same height as the tool buttons beside it
+  (the Map's Note and Nudge), its touch area still 44 px. _(the maintainer, 2026-12-10)_
 - **SHELL-14** Nothing is pinned under the bar: a page's content, its options and Chat's hint style
   sit in the page's scrolling column, under its title. A pack's status strip (Majora's Mask's
   clock) shows on Items alone, under its title, and on no other page, Settings and the Map

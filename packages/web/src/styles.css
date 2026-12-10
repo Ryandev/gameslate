@@ -3822,11 +3822,11 @@ select {
     hyphens: auto;
     font-size: 9px;
 }
-/* the page's own buttons and the map's options: 44 px to tap */
+/* the page's own buttons and the map's options: as wide as Note and Nudge, and as tall as every
+ * tool button (34 px, SHELL-15); the touch area reaches 44 px (THEME-05, the ::after below) */
 .p-page-tools .tool-btn.icon-only,
 .map-bar-top .tool-btn.icon-only {
     min-width: 44px;
-    min-height: 44px;
 }
 /* the age or form, at the meters' end */
 .vital-context {

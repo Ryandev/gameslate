@@ -5,6 +5,7 @@ import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
 import { PinAction, StatusMark } from './GuideBits.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
+import { slotGridColumns } from './slot-columns.js';
 
 /*
  * A Ref section drawn as a game's quest screen: its entries' item icons in a grid, greyed until
@@ -126,7 +127,7 @@ export function ReferenceSlotGrid(props: GridProps) {
         <>
             <div
                 className={`mm-mask-grid ${columns <= 4 ? 'slot-grid-wide' : ''}`}
-                style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, var(--slot-max)))` }}
+                style={{ gridTemplateColumns: slotGridColumns(columns, views.length) }}
                 role="list"
             >
                 {views.map(v => (
