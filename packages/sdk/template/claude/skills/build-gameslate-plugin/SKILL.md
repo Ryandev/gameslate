@@ -817,7 +817,10 @@ bundles; a package without a licence file fails the build) and copies the repo's
    and the names, and decode them from a real dump before committing. Look first at what is 2D at
    all: Super Mario 64's caps, keys and logo are models, so its HUD's star, coin and head were all
    there was. Test that every icon the pack names (theme `tabIcons`, counters' `icon`) is one the
-   extractor builds.
+   extractor builds. A list read in order (Paper Mario's `tools/splat_ext/icon.yaml`: each
+   icon's format and size, back to back in one ROM block) gives offsets as sums of the sizes
+   before each; check the total lands exactly on the block's end (`splat.yaml`'s next segment)
+   before trusting any of them. Decode with gameslate-n64's `plugin/n64-texture.ts` (RGBA16, CI4).
 20. **A theme from the game's own screens.** Run its attract demos (`gameslate drive attract`)
    and sample the screens' main colours; a game whose demo shows only a pak prompt gets the
    series' colours, said so in its comment. Give a game four seeds (a dark base, an accent, its
