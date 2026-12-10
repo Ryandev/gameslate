@@ -22,3 +22,6 @@
   never as an empty 0/0. _(2026-12-09)_
 - **ITEMS-09** The age or form isn't repeated on Items when the status strip already says it.
   _(the maintainer, 2026-12-09)_
+- **ITEMS-10** On a wide screen (an iPad) item and quest slots stop growing at an icon's useful
+  size (96 px, 160 px for a wide slot) and the row centres, rather than stretching to fill the
+  column. _(the maintainer, 2026-12-10)_

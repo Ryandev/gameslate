@@ -13,19 +13,28 @@ describe('slot geometry', () => {
         expect(
             slotProblems([
                 { wide: false, slots: [slot(0, 0, 80, 80), slot(90, 0, 80, 81)] },
-                { wide: true, slots: [slot(0, 0, 200, 120)] },
+                { wide: true, slots: [slot(0, 0, 150, 90)] },
             ]),
         ).toEqual([]);
     });
 
     it('ITEMS-06: flags a stretched slot, a spill and an overlap', () => {
         expect(
-            slotProblems([{ wide: false, slots: [slot(0, 0, 160, 80), spilling(100, 0, 80, 80)] }]),
+            slotProblems([{ wide: false, slots: [slot(0, 0, 90, 45), spilling(60, 0, 80, 80)] }]),
         ).toEqual([
-            'slot 0 is 160x80, not 1:1',
+            'slot 0 is 90x45, not 1:1',
             'slots 0 and 1 overlap',
             "slot 1's content spills out of it",
         ]);
+    });
+
+    it('ITEMS-10: flags a slot grown past its cap, square or wide', () => {
+        expect(
+            slotProblems([
+                { wide: false, slots: [slot(0, 0, 96, 96), slot(100, 0, 116, 116)] },
+                { wide: true, slots: [slot(0, 0, 160, 96), slot(170, 0, 200, 120)] },
+            ]),
+        ).toEqual(['slot 1 is 116 px wide, over 96', 'slot 1 is 200 px wide, over 160']);
     });
 });
 

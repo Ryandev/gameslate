@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { CustomMapPin, EnemyActor, MapLandmark } from '@gameslate/sdk';
 import { IconCheck } from './icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { openNearestPin } from './pin-hit.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
 
 /* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
@@ -59,10 +60,7 @@ export function MapPinButton(props: {
                     ? `${lm.label} (${done.auto ? 'Opened' : 'Done'})`
                     : `Tap for options: ${lm.label}`
             }
-            onClick={e => {
-                e.stopPropagation();
-                props.onOpen(lm);
-            }}
+            onClick={e => openNearestPin(e, () => props.onOpen(lm))}
         >
             {tokenUrl ? (
                 <span className={`landmark-token ${PIN_RING_CLASS[kind] ?? 'is-item-ring'}`}>
@@ -111,15 +109,16 @@ export function LiveActorPin(props: {
             className={`map-landmark ${look.className} has-token`}
             style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
             title={`${actor.label} (${look.title})`}
-            onClick={e => {
-                e.stopPropagation();
-                props.onOpen({
-                    id: actor.id,
-                    label: actor.label,
-                    world: [actor.x, actor.y, actor.z],
-                    kind,
-                });
-            }}
+            onClick={e =>
+                openNearestPin(e, () =>
+                    props.onOpen({
+                        id: actor.id,
+                        label: actor.label,
+                        world: [actor.x, actor.y, actor.z],
+                        kind,
+                    }),
+                )
+            }
         >
             {tokenUrl ? (
                 <span className={`landmark-token ${look.ring}`}>

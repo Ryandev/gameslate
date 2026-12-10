@@ -960,6 +960,19 @@ select {
     cursor: pointer;
 }
 
+/* MAP-07: a pin takes taps across 44 px however small it's drawn; pin-hit.ts hands an overlapping
+ * tap to the nearest pin */
+.map-landmark::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+}
+
 .landmark-dot {
     width: 10px;
     height: 10px;
@@ -1720,8 +1733,12 @@ select {
 }
 
 .mm-mask-grid {
+    /* ITEMS-10: a slot stops growing at an icon's useful size, so an iPad's wide column doesn't
+     * blow them up to 220 px; the row centres in the space left */
+    --slot-max: 96px;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, var(--slot-max)));
+    justify-content: center;
     gap: 6px;
 }
 
@@ -3223,6 +3240,9 @@ select {
 .mm-mask-grid.slot-grid-wide .mm-mask-slot {
     padding-bottom: 60%;
 }
+.mm-mask-grid.slot-grid-wide {
+    --slot-max: 160px;
+}
 
 /* --- Tappable inventory counters (open a checklist) --- */
 .counter-cell.is-tappable,
@@ -3730,6 +3750,14 @@ select {
 [data-frame='page'] .mm-mask-slot.is-blank {
     background: transparent;
     border: 2px dashed color-mix(in srgb, var(--page-ink) 60%, transparent);
+}
+/* its 2 px border adds to the padding-made height but not the width: take it back off, so a blank
+ * slot is as square as the others (4 px taller showed once slots were capped, ITEMS-10) */
+[data-frame='page'] .mm-mask-slot.is-blank {
+    padding-bottom: calc(100% - 4px);
+}
+[data-frame='page'] .slot-grid-wide .mm-mask-slot.is-blank {
+    padding-bottom: calc(60% - 4px);
 }
 /* a held slot is ringed: without its icon (not extracted yet) its name alone wouldn't say so */
 [data-frame='page'] .mm-mask-slot.is-owned {

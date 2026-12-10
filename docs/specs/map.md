@@ -14,3 +14,5 @@
 - **MAP-06** Floor buttons show only when a place has more than one floor: a single one switched
   nothing and repeated the place's name. _(the UI checklist the maintainer approved, 2026-12-09;
   found by the review of the map)_
+- **MAP-07** A pin takes taps across 44 px however small it's drawn, and where two pins' tap areas
+  overlap, a tap opens the pin nearest it (the maintainer, 2026-12-10).

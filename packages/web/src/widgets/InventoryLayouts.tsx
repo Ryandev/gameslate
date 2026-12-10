@@ -334,7 +334,9 @@ function SlotGrid({
             </div>
             <div
                 className={`mm-mask-grid ${layout.columns <= 4 ? 'slot-grid-wide' : ''}`}
-                style={{ gridTemplateColumns: `repeat(${layout.columns}, minmax(0, 1fr))` }}
+                style={{
+                    gridTemplateColumns: `repeat(${layout.columns}, minmax(0, var(--slot-max)))`,
+                }}
                 role="list"
             >
                 {slots.map(({ id, status }) => (

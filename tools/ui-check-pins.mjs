@@ -23,6 +23,7 @@ export async function checkPinAnchors(page, game, expect) {
     expect(game, offsets.length > 0, 'no pins on the map');
     const worst = Math.max(...offsets);
     expect(game, worst < 3, `a pin's marker is ${worst.toFixed(1)}px off its point`);
+    await checkPinHitAreas(page.locator('.map-landmark'), game, expect);
 }
 
 /* No shown pin label covers another, or the player's arrow (the label collision pass,
@@ -57,4 +58,21 @@ export async function checkLabelCollisions(page, game, expect) {
         return found;
     });
     expect(game, clashes.length === 0, `pin labels overlap: ${clashes.join(', ')}`);
+}
+
+/* MAP-07: every map pin takes taps across 44 px, however small it's drawn (its ::before). */
+export const PIN_HIT_PX = 44;
+
+export async function checkPinHitAreas(pins, game, expect) {
+    const sizes = await pins.evaluateAll(els =>
+        els.map(el => {
+            const s = el.ownerDocument.defaultView.getComputedStyle(el, '::before');
+            return Math.min(parseFloat(s.width) || 0, parseFloat(s.height) || 0);
+        }),
+    );
+    expect(
+        game,
+        sizes.every(px => px >= PIN_HIT_PX),
+        `map pins take taps across under ${PIN_HIT_PX} px (${Math.min(...sizes)} px)`,
+    );
 }

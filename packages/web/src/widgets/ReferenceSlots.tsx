@@ -126,7 +126,7 @@ export function ReferenceSlotGrid(props: GridProps) {
         <>
             <div
                 className={`mm-mask-grid ${columns <= 4 ? 'slot-grid-wide' : ''}`}
-                style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+                style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, var(--slot-max)))` }}
                 role="list"
             >
                 {views.map(v => (

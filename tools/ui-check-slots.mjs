@@ -16,6 +16,9 @@ export const IPAD_LANDSCAPE = { width: 1180, height: 820 };
 const WIDE_RATIO = 0.6;
 /* rounding of sub-pixel layout: a stretched slot is off by far more */
 const RATIO_SLACK = 0.04;
+/* ITEMS-10: the largest a slot grows (styles.css, --slot-max), square and wide */
+const SLOT_MAX_PX = 96;
+const WIDE_SLOT_MAX_PX = 160;
 
 /* larger than any slot, as the real icons are, so a slot that gives way to its picture shows it */
 const PLACEHOLDER_PX = 256;
@@ -118,6 +121,9 @@ export function slotProblems(grids) {
             if (Math.abs(ratio - want) > RATIO_SLACK)
                 problems.push(`slot ${i} is ${Math.round(s.w)}x${Math.round(s.h)}, not ${want}:1`);
             if (!s.inside) problems.push(`slot ${i}'s content spills out of it`);
+            const max = grid.wide ? WIDE_SLOT_MAX_PX : SLOT_MAX_PX;
+            if (s.w > max + 1)
+                problems.push(`slot ${i} is ${Math.round(s.w)} px wide, over ${max}`);
             grid.slots.slice(i + 1).forEach((t, j) => {
                 if (overlaps(s, t)) problems.push(`slots ${i} and ${i + 1 + j} overlap`);
             });
@@ -154,7 +160,7 @@ export async function checkSlotGeometry({ browser, engine, game, url, ready, exp
                 `${engine} iPad ${label}: no slot icons drawn`,
             );
             const grids = await measureSlots(page);
-            /* ITEMS-06 */
+            /* ITEMS-06, ITEMS-10 */
             for (const p of slotProblems(grids))
                 expect(game, false, `${engine} iPad ${label}: ${p}`);
             await page.screenshot({
