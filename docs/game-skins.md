@@ -135,6 +135,24 @@ textures, map its pages to our tabs, check the result against the game's own pau
 (a screenshot from a shared save's boot recipe, or the maintainer's). A game whose menu art can't
 be extracted keeps a colour theme.
 
+### N64 icons from the ROM (2026-12-10)
+
+Every N64 game has a theme (gameslate-n64 0.136.0). Icons come from the game's own HUD or menu
+pictures, decoded on the player's PC from their ROM, where a decomp says where each sits:
+
+| Game | Icons (release) | Not drawn, and why |
+|---|---|---|
+| Super Mario 64 | Power Star, coin, Mario's head (0.137.0) | caps, keys and the logo are 3D models |
+| Paper Mario | heart, flower, coin, Star Point, Star Piece, boots, hammer (0.138.0) | partners are sprites, not icons |
+| Banjo-Kazooie | honeycombs, egg, feathers, Mumbo token, Jinjo, head (0.139.0); note, tinted as the HUD's code draws it (0.142.0) | the jiggy is a model |
+| Mario Kart 64 | 15 items, 8 drivers (0.140.0) | |
+| Diddy Kong Racing | balloons, banana, trophy, key, amulets (0.141.0) | |
+| Star Fox 64 | Arwing, bomb, gold ring, team portraits (0.143.0) | |
+| Dr. Mario 64 | none yet | the art is compressed, with relocated pointers in its animation data: more than an icon pass |
+
+The others keep the app's icons with their theme until someone maps their art. A tint is applied
+only where the game's drawing code sets it; never guessed.
+
 ## Risks
 
 - Readability: game fonts are made for TV-sized short lines. Long text stays in the app's font.
