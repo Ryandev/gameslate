@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { AssetOutputSchema, NOTES_MAX_CHARS } from './assets.js';
+import {
+    AssetOutputSchema,
+    FloorplanDrawingSchema,
+    floorplanToSvg,
+    NOTES_MAX_CHARS,
+} from './assets.js';
 import { MISSION_LABEL_MAX_CHARS, MISSION_LABELS_MAX } from './mission-labels.js';
 
 const notes = (json: string) => AssetOutputSchema.safeParse({ kind: 'notes', id: 'n', json });
@@ -45,5 +50,27 @@ describe('labels outputs', () => {
         ['a list', ['x']],
     ])('refuse %s', (_what, missions) => {
         expect(labels(missions).success).toBe(false);
+    });
+});
+
+describe('floorplanToSvg', () => {
+    const drawing = {
+        width: 10,
+        height: 20,
+        layers: [{ fill: '#112233', paths: ['M0 0L1 1Z'] }],
+    };
+
+    it('MAP-08: draws no backdrop, so the page shows through around the floors', () => {
+        const svg = floorplanToSvg(FloorplanDrawingSchema.parse(drawing));
+        expect(svg).not.toContain('<rect');
+        expect(svg).toContain('<g fill="#112233"');
+    });
+
+    it("MAP-08: ignores an older plugin's background colour, still accepting it", () => {
+        const svg = floorplanToSvg(
+            FloorplanDrawingSchema.parse({ ...drawing, background: '#0f1720' }),
+        );
+        expect(svg).not.toContain('#0f1720');
+        expect(svg).not.toContain('<rect');
     });
 });

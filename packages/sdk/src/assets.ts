@@ -50,7 +50,9 @@ export type FloorplanLayer = z.infer<typeof FloorplanLayerSchema>;
 export const FloorplanDrawingSchema = z.object({
     width: Size,
     height: Size,
-    background: Colour,
+    /** Ignored since 2026-12-10: a map has no backdrop, the page shows through it (MAP-08).
+     * Accepted so plugins built against sdk 0.4.2 or older, which send it, still validate. */
+    background: Colour.optional(),
     /** bottom to top */
     layers: z.array(FloorplanLayerSchema).max(100),
 });
@@ -81,7 +83,6 @@ export function floorplanToSvg(drawing: FloorplanDrawing): string {
     const { width: w, height: h } = drawing;
     return [
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`,
-        `  <rect x="0" y="0" width="${w}" height="${h}" fill="${drawing.background}"/>`,
         ...drawing.layers.flatMap(layerToSvg),
         '</svg>',
         '',
