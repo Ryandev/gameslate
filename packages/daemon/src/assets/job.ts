@@ -43,6 +43,8 @@ export interface AssetJob {
     /** files the core adds from elsewhere, under the name the plugin sees */
     namedInputs?: ReadonlyArray<{ path: string; name: string }>;
     pick: InputPick;
+    /** a source that builds only some of the game's assets: the run never drops earlier ones */
+    partial?: boolean;
     outDir: string;
     /** the pin categories the game's pack declares, which the pins it extracts are checked
      * against */
@@ -233,6 +235,13 @@ function pinCategoryReport(run: Run, written: LocalManifest): JobResult['undecla
     ];
 }
 
+/* Whether the run lists exactly what it built. Without recorded entries (first run, or older
+ * stamps) a failed asset's earlier listing isn't known, and a partial source builds only some of
+ * the game's assets: both add to the earlier index rather than replace it. */
+function replacesIndex(run: Run): boolean {
+    return !run.result.cancelled && run.stamps.knowIndex && !run.job.partial;
+}
+
 /**
  * Runs a job: lists in the job's own sandbox, skips assets already up to date, and builds the
  * rest in that sandbox or, with `parallel`, across builder threads (each with its own sandbox).
@@ -298,11 +307,7 @@ export async function runAssetJob(
             if (!run.result.cancelled) failRemaining(run, queue);
             failHeld(run);
         }
-        /* without recorded entries (first run, or older stamps) a failed asset's earlier listing
-         * isn't known, so the run adds to the earlier index rather than replacing it */
-        const written = run.writer.finish({
-            complete: !run.result.cancelled && run.stamps.knowIndex,
-        });
+        const written = run.writer.finish({ complete: replacesIndex(run) });
         run.result.undeclaredPinCategories = pinCategoryReport(run, written);
         run.stamps.save();
         recordRun(

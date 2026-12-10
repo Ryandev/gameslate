@@ -58,6 +58,9 @@ const InputLocation = z.object({
     /** folders inside the picked one whose files are inputs too, named `<subfolder>/<file>`
      * (e.g. a port's `mods`) */
     subfolders: z.array(FileName).max(10).optional(),
+    /** builds only some of the game's assets (icons from a cartridge, where maps need a port's
+     * archive): a build from it adds to what other sources built and drops none of it */
+    partial: z.boolean().optional(),
 });
 
 export const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'a sha256 in lower-case hex');

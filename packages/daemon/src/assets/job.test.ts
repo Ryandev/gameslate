@@ -49,6 +49,7 @@ async function run(
         coreVersion?: string;
         wasm?: WasmFile[];
         pinCategories?: DeclaredPinCategories;
+        partial?: boolean;
     } = {},
 ) {
     const dir = opts.dir ?? tmp();
@@ -67,6 +68,7 @@ async function run(
             wasm: opts.wasm,
             inputs: [input],
             pick: 'files',
+            partial: opts.partial,
             outDir: out,
         },
         {
@@ -839,6 +841,22 @@ globalThis.__gsAssets = {
         const navs = (out: string): unknown =>
             JSON.parse(fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8')).navs;
         const listing = (ids: string[]) => GUEST.replace("['a', 'bad', 'c']", JSON.stringify(ids));
+
+        /* a cartridge builds a Zelda port's icons but not its maps: a build from it must not
+         * drop the maps an archive build made (the review of OoT's cartridge icons, 2026-12-10) */
+        it('drops nothing an earlier run built when the run is from a partial source', async () => {
+            const first = await run({ code: listing(['a', 'c']) });
+            expect(navs(first.out)).toEqual(['a', 'c']);
+            const part = await run({
+                code: listing(['c']),
+                dir: first.dir,
+                input: [1],
+                partial: true,
+            });
+            expect(navs(part.out)).toEqual(['a', 'c']);
+            const whole = await run({ code: listing(['c']), dir: first.dir, input: [2] });
+            expect(navs(whole.out)).toEqual(['c']);
+        });
 
         it('keeps up-to-date assets listed when another tool overwrote the index', async () => {
             const first = await run();

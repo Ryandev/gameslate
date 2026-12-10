@@ -94,6 +94,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **Unreleased**: an input location may be `partial`: it builds only some of the game's assets
+  (icons from a cartridge where maps need a port's archive), and a build from it keeps
+  everything other sources built. Without it, a complete build lists exactly what it built.
 - **0.4.1**: the guide. A reference entry may name its `item`, a `done` condition, a one-line
   `summary` (rows with one open on tap), `needs` (item ids) and a `pinId` / `locationId`; a
   section may have an `intro`. A catalogue may carry a `walkthrough`: chapters of steps (`title`,

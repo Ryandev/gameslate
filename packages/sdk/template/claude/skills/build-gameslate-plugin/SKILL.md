@@ -55,6 +55,9 @@ Each manifest game has:
 - `id`, `title`, and optional `aliases` (short names a player may type);
 - optional `inputs[]`, only for asset extractors: a `label`, the `folders` under `~` where the
   player's files usually are, and `subfolders` whose files count too, such as a port's `mods/`.
+  Mark a location `partial: true` when it builds only some of the game's assets: a complete
+  build from any other location drops what it didn't build, so a cartridge source that makes
+  only icons would wipe the maps a port's archive made (caught in review, 2026-12-10).
   Hidden folders are refused except under `~/.var/app`, `~/.local/share` and `~/.steam`.
   Every game your assets module extracts needs them: the app offers Build only for a game with
   input folders. Super Mario 64, Diddy Kong Racing, Banjo-Kazooie, Conker and Donkey Kong 64 had
