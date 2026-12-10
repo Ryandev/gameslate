@@ -5,6 +5,7 @@
  */
 
 import { forEachSubtab, openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
+import { checkTitleStrips } from './ui-check-titles.mjs';
 
 /* everything tappable answers a touch this big in both directions (THEME-05) */
 const TOUCH_PX = 44;
@@ -343,28 +344,32 @@ async function checkWhereLines(page, game, expect) {
 async function checkBar(page, game, expect) {
     await openPanel(page, PANEL_LABEL.inventory);
     const bar = await page.evaluate(() => {
-        const vis = el => el && el.getClientRects().length > 0;
-        const current = document.querySelector('.fm-tab[aria-current="page"] .fm-tab-name');
-        const others = [...document.querySelectorAll('.fm-tab:not([aria-current]) .fm-tab-name')];
+        const tabs = [...document.querySelectorAll('.fm-tab')];
+        const icons = tabs.map(t => t.querySelector('img, svg')).filter(Boolean);
+        const logo = document.querySelector('.fm-topbar-logo');
         return {
             /* the logo's place, not its picture: the demo has no game art */
-            logo:
-                window.getComputedStyle(document.querySelector('.fm-topbar-logo')).display !==
-                'none',
-            currentShown: vis(current),
-            ellipsis: current ? window.getComputedStyle(current).textOverflow : '',
-            othersShown: others.filter(vis).length,
+            logo: logo.getClientRects().length > 0 && logo.getBoundingClientRect().width > 0,
+            names: tabs.map(t => t.textContent.trim()).filter(Boolean),
+            iconPx: icons.map(i => Math.round(i.getBoundingClientRect().width)),
+            dimmed: icons.filter(i => {
+                const s = window.getComputedStyle(i);
+                return Number(s.opacity) < 1 || s.filter !== 'none';
+            }).length,
         };
     });
-    /* SHELL-04: at 360 px the logo gives way first, and the current name shortens with "…" */
-    expect(game, !bar.logo, 'the logo still shows at 360px');
+    /* SHELL-04: at 360 px the logo still has its place */
+    expect(game, bar.logo, 'the logo has no room at 360px');
+    /* SHELL-03: no tab carries a name */
+    expect(game, bar.names.length === 0, `tabs show names: ${bar.names.join(', ')}`);
+    /* SHELL-13: 28 px icons, none greyed or faded */
     expect(
         game,
-        bar.ellipsis === 'ellipsis',
-        `the current tab's name doesn't shorten (${bar.ellipsis})`,
+        bar.iconPx.every(px => px === 28),
+        `tab icons are ${bar.iconPx.join('/')} px`,
     );
-    /* SHELL-03: a phone names only the current tab */
-    expect(game, bar.currentShown && bar.othersShown === 0, "a phone shows other tabs' names");
+    expect(game, bar.dimmed === 0, `${bar.dimmed} tab icons are faded`);
+    await checkTitleStrips(page, game, expect);
     /* SHELL-09: a sideways drag across the page doesn't change it */
     const box = page.viewportSize();
     await page.mouse.move(box.width - 30, box.height / 2);

@@ -29,16 +29,29 @@ function OptionsButton(
     );
 }
 
-/** A panel's options button, at the top of its page (the bar holds only the pages and the cog). */
-export function PanelHeader(
+/** The pages with options of their own, opened from their title strip (the Map's are in its
+ * toolbar). */
+export const PAGES_WITH_OPTIONS: ReadonlySet<PanelId> = new Set<PanelId>([
+    'inventory',
+    'missions',
+    'chat',
+]);
+
+/**
+ * A page's title strip (SHELL-08): its name, and its options button at the right end where it
+ * has options. Every page but the Map has one.
+ */
+export function PageTitleStrip(
     props: PanelChromeProps & {
-        /** the panel whose options the sliders button toggles */
-        optionsFor: { id: PanelId; label: string };
+        title: string;
+        /** the panel whose options the button opens, with the app's name for it; none, no button */
+        optionsFor: { id: PanelId; label: string } | null;
     },
 ) {
     return (
         <div className="p-page-tools">
-            <OptionsButton {...props} />
+            <h1 className="p-page-title">{props.title}</h1>
+            {props.optionsFor && <OptionsButton {...props} optionsFor={props.optionsFor} />}
         </div>
     );
 }

@@ -23,13 +23,18 @@ const TAB_ICON: Record<PanelId, ComponentType> = {
     reference: IconBook,
     chat: IconChat,
 };
-const TAB_LABEL: Record<PanelId, string> = {
+export const TAB_LABEL: Record<PanelId, string> = {
     map: 'Map',
     inventory: 'Inventory',
     missions: 'Missions',
     reference: 'Ref',
     chat: 'Chat',
 };
+
+/** A page's name in its title strip: the theme's words for it, else the app's. */
+export function pageTitle(page: Page, titles: Partial<Record<PanelId, string>>): string {
+    return page === 'settings' ? 'Settings' : (titles[page] ?? TAB_LABEL[page]);
+}
 
 /** What the app shows: a panel, or Settings (the bar's cog). */
 export type Page = PanelId | 'settings';
@@ -57,8 +62,8 @@ function TabIcon(props: { panel: PanelId; gameIconSrc: string | null }) {
 
 /**
  * The bar, one layout for every game: its logo on the left, the panels' tabs centred, the
- * settings cog on the right. A tab is its icon; the panel shown adds its name (every tab does
- * where the bar has room, the stylesheet's call). Options live in each page, not here.
+ * settings cog on the right. A tab is its icon alone (SHELL-03), named to a screen reader; the
+ * page's name is in its title strip, and its options there too (SHELL-08).
  */
 export function TopBar(props: TopBarProps) {
     const { current } = props;
@@ -71,7 +76,7 @@ export function TopBar(props: TopBarProps) {
             </div>
             <nav className="fm-panel-tabs" aria-label="Active Panel">
                 {props.enabledPanels.map(pid => {
-                    const name = props.titles[pid] ?? TAB_LABEL[pid];
+                    const name = pageTitle(pid, props.titles);
                     return (
                         <button
                             key={pid}
@@ -83,7 +88,6 @@ export function TopBar(props: TopBarProps) {
                             onClick={() => props.onSelect(pid)}
                         >
                             <TabIcon panel={pid} gameIconSrc={props.tabIconSrc(pid)} />
-                            <span className="fm-tab-name">{name}</span>
                         </button>
                     );
                 })}

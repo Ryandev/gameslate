@@ -15,7 +15,7 @@ import type { AskCompanion, MissionsOptions } from '../appConfig.js';
 import { humanizeId } from '../appConfig.js';
 import { MissionList, TimelineList } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
-import { OptionTogglesPopover, PanelHeader } from './PanelChrome.js';
+import { OptionTogglesPopover } from './PanelChrome.js';
 import type { GuideContext } from '../guide-context.js';
 import { Walkthrough } from '../widgets/Walkthrough.js';
 
@@ -407,8 +407,6 @@ export function MissionsPanel(props: MissionsPanelProps) {
     const shown: MissionsSubTab = sideEmpty ? 'main' : props.subTab;
     return (
         <section className="standalone-panel inv-panel missions-panel">
-            <PanelHeader {...props} optionsFor={{ id: 'missions', label: 'Missions' }} />
-
             {props.openPanelOptions === 'missions' && <MissionsOptionsPopover {...props} />}
 
             <div className="p-body">

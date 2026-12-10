@@ -19,9 +19,9 @@ import { usePlugins } from './hooks/usePlugins.js';
 import { SettingsPage } from './panels/SettingsPage.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
-import type { PanelChromeProps } from './panels/PanelChrome.js';
+import { PAGES_WITH_OPTIONS, PageTitleStrip, type PanelChromeProps } from './panels/PanelChrome.js';
 import { ReferencePanel } from './panels/ReferencePanel.js';
-import { TopBar, type Page } from './panels/ShellChrome.js';
+import { TAB_LABEL, TopBar, pageTitle, type Page } from './panels/ShellChrome.js';
 import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
@@ -292,6 +292,18 @@ export function App() {
             {/* Pack status strip (e.g. MM's 3-day clock), computed by the pack */}
             {strip ? <StatusStrip view={strip} /> : null}
 
+            {/* SHELL-08: every page but the Map opens with its title, and its options there */}
+            {page !== 'map' && (
+                <PageTitleStrip
+                    {...chrome}
+                    title={pageTitle(page, tabTitlesOf(m))}
+                    optionsFor={
+                        page !== 'settings' && PAGES_WITH_OPTIONS.has(page)
+                            ? { id: page, label: TAB_LABEL[page] }
+                            : null
+                    }
+                />
+            )}
             {page === 'settings' ? (
                 <SettingsSlot m={m} />
             ) : (

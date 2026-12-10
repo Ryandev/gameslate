@@ -4,7 +4,7 @@ import type { AskCompanion, ChatOptions, DisplayTurn, WaypointAction } from '../
 import { IconChat, IconCheck, IconRoute, IconSend } from '../icons.js';
 import type { ContextualPromptChip } from '../chat-chips.js';
 import type { PanelChromeProps } from './PanelChrome.js';
-import { InlineOptions, OptionToggle, PanelHeader } from './PanelChrome.js';
+import { InlineOptions, OptionToggle } from './PanelChrome.js';
 
 type ContextualPrompt = ContextualPromptChip;
 
@@ -204,8 +204,6 @@ export function ChatPanel(props: ChatPanelProps) {
     const { turns, locationTitle } = props;
     return (
         <section className="standalone-panel chat-panel">
-            <PanelHeader {...props} optionsFor={{ id: 'chat', label: 'Chat' }} />
-
             {/* Always-accessible compact Hint Style bar + expanded Chat Options when Sliders clicked */}
             <HintStyleBar options={props.options} onChange={props.onChangeOptions} />
             {props.openPanelOptions === 'chat' && <ChatOptionsBlock {...props} />}

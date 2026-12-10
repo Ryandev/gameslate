@@ -4,16 +4,19 @@
   and an old `#panels=` link is stripped from the address and ignored. _(the maintainer, 2026-12-09)_
 - **SHELL-02** The bar holds the game's logo on the left, the page tabs in the centre and the
   Settings cog on the right, on every screen. _(the maintainer, 2026-12-09)_
-- **SHELL-03** A tab is an icon; the current tab adds its name. A tablet names every tab.
-  _(the maintainer, 2026-12-09)_
-- **SHELL-04** At 360 px wide the tabs never run under the cog: the logo goes first, then the
-  current tab's name shortens with "…". _(2026-12-09)_
+- **SHELL-03** A tab is its icon alone, on every screen; the current one sits in its gold plate.
+  The page's name is in its title strip (SHELL-08), not the bar. _(the maintainer, 2026-12-10;
+  replaces 2026-12-09's "the current tab adds its name, a tablet names every tab")_
+- **SHELL-04** At 360 px wide the logo, the tabs and the cog all show, and no tab runs under
+  the cog. _(2026-12-10; replaces 2026-12-09's "the logo goes first", which tab names needed)_
 - **SHELL-05** A tab shows the game's icon where the theme names one, and the app's own icon
   where it doesn't or the art isn't built. _(the maintainer, 2026-12-09)_
 - **SHELL-06** Settings is a plain cog with no name beside it. _(the maintainer, 2026-12-09)_
 - **SHELL-07** The bar never shows the place name. _(the maintainer, 2026-12-09)_
-- **SHELL-08** A page's options button sits in that page, not in the bar.
-  _(the maintainer, 2026-12-09)_
+- **SHELL-08** Every page but the Map opens with a title strip: the page's name, and at its right
+  end the page's options button where the page has options. The Map has no title (it's obvious)
+  and keeps its options in its own toolbar. Options are never in the bar.
+  _(the maintainer, 2026-12-10; replaces 2026-12-09's "the options button sits in that page")_
 - **SHELL-09** Pages don't change on a swipe; only the tabs change them (a swipe would fight
   the map). _(the maintainer, 2026-12-09)_
 - **SHELL-10** Only a page's own content scrolls; the document itself never scrolls.
@@ -21,5 +24,7 @@
 - **SHELL-11** The offer to switch to the PC's `.local` name goes away once dismissed (×) or acted on
   (Check), and isn't made again on that screen. Until then it may cover the tabs: decided, the
   maintainer, 2026-12-08 (`docs/ui-polish-notes.md`).
+- **SHELL-13** Tab icons are 28 px and in full colour whether or not their page is shown: with no
+  names in the bar, the icons alone say which page is which. _(the maintainer, 2026-12-10)_
 - **SHELL-12** With no game running, the app says so and how to start one; it never presents
   a game as being played when it isn't. _(the maintainer, 2026-12-06)_

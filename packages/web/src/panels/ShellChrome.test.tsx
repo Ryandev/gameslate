@@ -96,7 +96,7 @@ describe('TopBar', () => {
         expect(tabs[1]?.querySelector('svg')).not.toBeNull();
     });
 
-    it("SHELL-03: names every tab in the theme's words or the app's, the shown one marked", () => {
+    it("SHELL-03: a tab is its icon alone, named to a screen reader in the theme's words or the app's", () => {
         const { b } = bar('inventory', { titles: { inventory: 'Items', reference: 'Quest' } });
         const tabs = [...b.querySelectorAll('.fm-tab')];
         expect(tabs.map(t => t.getAttribute('aria-label'))).toEqual([
@@ -106,8 +106,8 @@ describe('TopBar', () => {
             'Quest',
             'Chat',
         ]);
-        /* each tab carries its name; the stylesheet shows it on the active tab, or all where wide */
-        expect(tabs.map(t => t.querySelector('.fm-tab-name')?.textContent)).toHaveLength(5);
+        /* no name in the bar: the page's own title strip says it (SHELL-08) */
+        expect(tabs.map(t => t.textContent)).toEqual(['', '', '', '', '']);
         expect(tabs.map(t => t.getAttribute('aria-current'))).toEqual([
             null,
             'page',

@@ -182,56 +182,27 @@ select {
 }
 .fm-tab svg,
 .fm-tab-icon {
-    width: 22px;
-    height: 22px;
+    /* SHELL-13: the icons alone name the pages, so they're big and in full colour */
+    width: 28px;
+    height: 28px;
     flex-shrink: 0;
     object-fit: contain;
-}
-.fm-tab:not(.active) .fm-tab-icon {
-    opacity: 0.62;
-    filter: grayscale(0.6);
-}
-.fm-tab-name {
-    display: none;
 }
 .fm-tab.active {
     border-color: var(--trim);
     background: color-mix(in srgb, var(--trim) 26%, var(--app-bg));
     color: color-mix(in srgb, var(--trim) 30%, white);
 }
-.fm-tab:not(.active) {
+.fm-tab {
     flex-shrink: 0;
 }
-/* where room runs out, the shown tab's name shortens rather than run under the cog */
-.fm-tab.active {
-    min-width: 44px;
-    overflow: hidden;
-}
-.fm-tab.active .fm-tab-name {
-    display: inline;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-/* where the bar has room, every tab names itself */
-@media (min-width: 720px) {
-    .fm-tab {
-        padding: 0 12px;
-    }
-    .fm-tab-name {
-        display: inline;
-    }
-}
-/* the narrowest phones: the logo gives its room to the tabs */
+/* the narrowest phones: a little less room round each tab, so the logo still fits (SHELL-04) */
 @media (max-width: 370px) {
     .fm-topbar {
         gap: 2px;
     }
-    .fm-topbar-logo {
-        display: none;
-    }
     .fm-tab {
-        padding: 0 6px;
+        padding: 0 4px;
     }
 }
 
@@ -268,10 +239,26 @@ select {
     pointer-events: none;
 }
 /* a page's options button sits in the page, top right (the bar holds only navigation) */
+/* SHELL-08: a page's title strip, its name and its options at the right end */
 .p-page-tools {
     display: flex;
-    justify-content: flex-end;
-    padding: 6px 12px 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 2px 12px 2px 16px;
+    flex-shrink: 0;
+}
+.p-page-title {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 700 16px var(--font-heading);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent-text);
 }
 
 .fm-main {

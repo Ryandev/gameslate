@@ -7,7 +7,7 @@ import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
 import { VitalsStrip } from '../widgets/VitalsStrip.js';
 import type { Vital } from '../vitals.js';
 import type { PanelChromeProps } from './PanelChrome.js';
-import { OptionTogglesPopover, PanelHeader } from './PanelChrome.js';
+import { OptionTogglesPopover } from './PanelChrome.js';
 
 export interface InventoryCounter {
     label: string;
@@ -182,8 +182,6 @@ export function InventoryPanel(props: InventoryPanelProps) {
             : props.sortedItems;
     return (
         <section className="standalone-panel inv-panel">
-            <PanelHeader {...props} optionsFor={{ id: 'inventory', label: 'Inventory' }} />
-
             {props.openPanelOptions === 'inventory' && (
                 <OptionTogglesPopover
                     title="Inventory Options"
