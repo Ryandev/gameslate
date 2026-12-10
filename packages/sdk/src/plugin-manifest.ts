@@ -51,17 +51,23 @@ const HomeFolder = z.string().superRefine((p, ctx) => {
     if (problem) ctx.addIssue({ code: 'custom', message: problem });
 });
 
-/** Where to find the files an extractor builds from, offered to the player to pick from. */
-const InputLocation = z.object({
-    label: z.string().min(1).max(100),
-    folders: z.array(HomeFolder).min(1).max(20),
-    /** folders inside the picked one whose files are inputs too, named `<subfolder>/<file>`
-     * (e.g. a port's `mods`) */
-    subfolders: z.array(FileName).max(10).optional(),
-    /** builds only some of the game's assets (icons from a cartridge, where maps need a port's
-     * archive): a build from it adds to what other sources built and drops none of it */
-    partial: z.boolean().optional(),
-});
+/**
+ * Where to find the files an extractor builds from, offered to the player to pick from. Strict, as
+ * the rest of the manifest: a core that dropped a key it didn't know would treat a `partial`
+ * source as complete, and a build from it would wipe the maps other sources made (sdk 0.4.1 did).
+ */
+const InputLocation = z
+    .object({
+        label: z.string().min(1).max(100),
+        folders: z.array(HomeFolder).min(1).max(20),
+        /** folders inside the picked one whose files are inputs too, named `<subfolder>/<file>`
+         * (e.g. a port's `mods`) */
+        subfolders: z.array(FileName).max(10).optional(),
+        /** builds only some of the game's assets (icons from a cartridge, where maps need a port's
+         * archive): a build from it adds to what other sources built and drops none of it */
+        partial: z.boolean().optional(),
+    })
+    .strict();
 
 export const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'a sha256 in lower-case hex');
 const Sha256 = Sha256Schema;

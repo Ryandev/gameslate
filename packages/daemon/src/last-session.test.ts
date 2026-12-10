@@ -235,7 +235,9 @@ const savedFile = (): unknown => JSON.parse(fs.readFileSync(sessionFile(), 'utf8
 
 function idleDaemon(packs: PackCatalog): GameSlateDaemon {
     const daemon = new GameSlateDaemon({
-        port: 17300 + Math.floor(Math.random() * 400),
+        /* nothing connects to it: the system's free port, never one a parallel test drew
+         * (server-access.test.ts draws from 17310-18809, and on 2026-12-10 took this one) */
+        port: 0,
         webDistDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),

@@ -97,6 +97,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 - **Unreleased**: an input location may be `partial`: it builds only some of the game's assets
   (icons from a cartridge where maps need a port's archive), and a build from it keeps
   everything other sources built. Without it, a complete build lists exactly what it built.
+  An input location is now strict, like the rest of the manifest: a key the core doesn't know
+  is refused, not dropped. **A plugin with a `partial` input needs a core on sdk >= 0.4.2:** an
+  0.4.1 core drops the field, treats the source as complete, and a build from it removes the
+  maps other sources made.
   A theme's `nav` is no longer read (every game has the one bar: logo, tabs, cog) but is still
   accepted, so 0.4.1 plugins load; `tabTitles` name the tabs. A new plugin scaffold carries the
   acceptance-criteria trace (`plugin/spec-trace.test.ts`, `tools/spec-trace.mjs`): every

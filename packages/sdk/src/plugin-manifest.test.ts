@@ -66,6 +66,14 @@ describe('the manifest', () => {
         ]);
     });
 
+    it('refuses an input key it does not know, so a partial source is never read as complete', () => {
+        const rom = { label: 'ROM', folders: ['~/roms'] };
+        expect(issues(manifest({}, { inputs: [{ ...rom, partial: true }] }))).toEqual([]);
+        expect(issues(manifest({}, { inputs: [{ ...rom, partal: true }] }))).toEqual([
+            expect.stringMatching(/Unrecognized key.*partal/),
+        ]);
+    });
+
     it('takes downloads, each read as downloads/<id>', () => {
         const download = { id: 'soh-source', url: 'https://example.com/a.tar.gz', sha256: sha };
         const parsed = PluginManifestSchema.parse(manifest({}, { downloads: [download] }));
