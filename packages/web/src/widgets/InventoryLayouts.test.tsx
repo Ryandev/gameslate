@@ -11,7 +11,7 @@ function renderLayouts(
     counters: Record<string, number>,
     /** null: the game isn't reading its inventory */
     inventory: string[] | null = [],
-    guide = stubGuide(),
+    { guide = stubGuide(), hideNotFound = false } = {},
 ) {
     const { inventory: _unread, ...unread } = state({ counters });
     return render(
@@ -23,6 +23,7 @@ function renderLayouts(
             onOpenCounter={noop}
             guide={guide}
             checklistSets={new Set()}
+            hideNotFound={hideNotFound}
         />,
     );
 }
@@ -184,6 +185,22 @@ describe('InventoryLayouts', () => {
             expect(r.button('Ask Guide')).toBeDefined();
         });
 
+        it('ITEMS-12: hiding items not found yet draws an empty slot with no picture, name or detail', () => {
+            const r = renderLayouts(pouch, {}, ['sword'], { hideNotFound: true });
+            const blanks = r.container.querySelectorAll('.mm-mask-slot.is-blank');
+            expect(blanks).toHaveLength(1);
+            expect(blanks[0]?.tagName).toBe('SPAN');
+            expect(blanks[0]?.getAttribute('aria-label')).toBe('Not found yet');
+            expect(r.text()).not.toContain('Potion');
+            expect(slotClasses(r.container)).toEqual([undefined, 'is-owned']);
+        });
+
+        it("ITEMS-12: an unread inventory isn't hidden as not found: unknown keeps its slot", () => {
+            const r = renderLayouts(pouch, {}, null, { hideNotFound: true });
+            expect(r.container.querySelector('.mm-mask-slot.is-blank')).toBeNull();
+            expect(slotClasses(r.container)).toEqual(['is-untracked', 'is-untracked']);
+        });
+
         it("ITEMS-05: brings a tapped item's details into view", () => {
             const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
             try {
@@ -250,10 +267,12 @@ describe('InventoryLayouts', () => {
                 },
                 {},
                 ['sword'],
-                stubGuide({
-                    pinHere: id => (id === 'chest_1' ? pin : null),
-                    routeTo: lm => routed.push(lm.id),
-                }),
+                {
+                    guide: stubGuide({
+                        pinHere: id => (id === 'chest_1' ? pin : null),
+                        routeTo: lm => routed.push(lm.id),
+                    }),
+                },
             );
             const slot = (i: number) =>
                 r.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[i];

@@ -25,6 +25,9 @@
 - **ITEMS-11** A row of slots shorter than its grid is centred, each slot the size a full row's
   would be, neither leaving empty columns on its right nor growing to fill them (Quest Items' two
   cards under the Spiritual Stones' three). _(the maintainer, 2026-12-10)_
+- **ITEMS-12** Items' options offer "Hide items not found yet" (off at first), against spoilers: an
+  item not found is an empty slot, with no picture, name or detail to tap. An item whose state
+  isn't read keeps its slot. _(the maintainer, 2026-12-10)_
 - **ITEMS-10** On a wide screen (an iPad) item and quest slots stop growing at an icon's useful
   size (96 px, 160 px for a wide slot) and the row centres, rather than stretching to fill the
   column. _(the maintainer, 2026-12-10)_

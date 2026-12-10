@@ -268,3 +268,83 @@ describe('MISSIONS-01: orderChapters', () => {
         expect(ids(orderChapters(story, current))).toEqual(want);
     });
 });
+
+describe('Walkthrough chapters', () => {
+    const story: WalkthroughData = {
+        chapters: [
+            ...walkthrough.chapters,
+            {
+                id: 'dodongo',
+                title: "Dodongo's Cavern",
+                steps: [
+                    {
+                        id: 'king',
+                        title: 'Beat King Dodongo',
+                        text: 'Bombs.',
+                        done: { flag: 'kd' },
+                    },
+                ],
+            },
+        ],
+    };
+    const show = (s: GameState, opts: { hideFinished?: boolean; hideAhead?: boolean } = {}) =>
+        render(
+            <Walkthrough
+                walkthrough={story}
+                state={s}
+                ctx={{}}
+                guide={guide()}
+                shuffling="plain"
+                {...opts}
+            />,
+        );
+    const head = (r: ReturnType<typeof show>, title: string) =>
+        [...r.container.querySelectorAll('.guide-chapter')].find(
+            c => c.querySelector('.ref-acc-title')?.textContent === title,
+        );
+    const titles = (r: ReturnType<typeof show>) =>
+        [...r.container.querySelectorAll('.guide-chapter .ref-acc-title')].map(e => e.textContent);
+
+    it('MISSIONS-14: a finished chapter shows the tick in place of its count; an unfinished one its count', () => {
+        const r = show(midway);
+        const forest = head(r, 'Kokiri Forest');
+        expect(forest?.querySelector('.guide-mark.is-done')?.getAttribute('aria-label')).toBe(
+            'Chapter done',
+        );
+        expect(forest?.querySelector('.ref-acc-badge')).toBeNull();
+        const deku = head(r, 'Inside the Deku Tree');
+        expect(deku?.querySelector('.ref-acc-badge')?.textContent).toBe('0/2');
+        expect(deku?.querySelector('.ref-acc-head .guide-mark')).toBeNull();
+    });
+
+    it("MISSIONS-14: a chapter with a step the game doesn't record keeps its count, never the tick", () => {
+        /* gohma unread: the tracked step is done, the other is unknown */
+        const r = show(state({ inventory: ['sword', 'slingshot'], flags: { kd: false } }));
+        const deku = head(r, 'Inside the Deku Tree');
+        expect(deku?.querySelector('.ref-acc-badge')?.textContent).toBe('1/1');
+        expect(deku?.querySelector('.ref-acc-head .guide-mark')).toBeNull();
+    });
+
+    it('MISSIONS-15: hiding finished chapters drops them, but never the current one', () => {
+        const all = state({ inventory: ['sword', 'slingshot'], flags: { gohma: true, kd: false } });
+        expect(titles(show(all))).toEqual([
+            "Dodongo's Cavern",
+            'Inside the Deku Tree',
+            'Kokiri Forest',
+        ]);
+        expect(titles(show(all, { hideFinished: true }))).toEqual(["Dodongo's Cavern"]);
+        /* the current chapter stays, its finished steps with it */
+        const r = show(midway, { hideFinished: true });
+        expect(titles(r)).toEqual(['Inside the Deku Tree', "Dodongo's Cavern"]);
+    });
+
+    it('MISSIONS-16: hiding what is ahead counts the chapters still to come without naming them', () => {
+        const r = show(midway, { hideAhead: true });
+        expect(titles(r)).toEqual(['Inside the Deku Tree', 'Kokiri Forest']);
+        expect(r.container.querySelector('.guide-ahead')?.textContent).toBe(
+            'Still ahead: 1 more chapter',
+        );
+        expect(r.text()).not.toContain('Dodongo');
+        expect(titles(show(midway))).toContain("Dodongo's Cavern");
+    });
+});

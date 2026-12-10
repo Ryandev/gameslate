@@ -1,7 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { activePanelFromSaved, chatOptionsFromSaved, mapOptionsFromSaved } from './prefs.js';
+import {
+    activePanelFromSaved,
+    chatOptionsFromSaved,
+    inventoryOptionsFromSaved,
+    mapOptionsFromSaved,
+    missionsOptionsFromSaved,
+} from './prefs.js';
 
 describe('saved preferences', () => {
+    it('MISSIONS-15, MISSIONS-16, ITEMS-12: the hiding options start off, and a saved choice is kept', () => {
+        expect(missionsOptionsFromSaved({})).toMatchObject({
+            hideFinishedChapters: false,
+            hideAhead: false,
+        });
+        expect(inventoryOptionsFromSaved({}).hideNotFound).toBe(false);
+        expect(missionsOptionsFromSaved({ hideAhead: true }).hideAhead).toBe(true);
+        expect(inventoryOptionsFromSaved({ hideNotFound: true }).hideNotFound).toBe(true);
+    });
+
     it('falls back to the Map for an unknown saved panel', () => {
         expect(activePanelFromSaved('chat')).toBe('chat');
         expect(activePanelFromSaved('quests')).toBe('map');

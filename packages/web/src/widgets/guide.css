@@ -223,10 +223,6 @@
     line-height: 1.5;
     color: var(--ink);
 }
-.guide-chapter.is-done .ref-acc-title {
-    color: var(--muted);
-    text-decoration: line-through;
-}
 
 .guide-next-note {
     margin: 2px 0 6px;

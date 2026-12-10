@@ -33,7 +33,12 @@ function panel(
             localIcons={new Set()}
             guide={stubGuide()}
             checklistSets={new Set()}
-            options={{ showCounters: false, showEquipment: true, equippedFirst: false }}
+            options={{
+                showCounters: false,
+                showEquipment: true,
+                equippedFirst: false,
+                hideNotFound: false,
+            }}
             onChangeOptions={noop}
             contextLabel={more.contextLabel ?? ''}
             vitals={more.vitals ?? []}
@@ -161,7 +166,12 @@ function renderCounterRow(
             localIcons={new Set(['small_key', 'boss_key', 'gold_skulltula'])}
             guide={stubGuide()}
             checklistSets={loaded}
-            options={{ showCounters: true, showEquipment: false, equippedFirst: false }}
+            options={{
+                showCounters: true,
+                showEquipment: false,
+                equippedFirst: false,
+                hideNotFound: false,
+            }}
             onChangeOptions={noop}
             contextLabel=""
             vitals={[]}

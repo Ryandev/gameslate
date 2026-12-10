@@ -12,6 +12,7 @@ import type {
 } from '@gameslate/sdk';
 import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@gameslate/sdk';
 import type { AskCompanion, MissionsOptions } from '../appConfig.js';
+import { missionsOptionRows } from './missions-options.js';
 import { humanizeId } from '../appConfig.js';
 import { MissionList, TimelineList } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
@@ -44,11 +45,6 @@ interface MissionsPanelProps extends PanelChromeProps {
     onPlotRouteToLandmark: (lm: MapLandmark) => void;
     guide: GuideContext;
 }
-
-const OPTION_ROWS = [
-    ['hideCompletedSideQuests', 'Hide completed side quests'],
-    ['showPersonalNotes', 'Show personal field notes'],
-] as const;
 
 /** What an objective row shows, from the objective and the live state. */
 export function objectiveRowView({
@@ -324,7 +320,7 @@ function MissionsOptionsPopover(props: MissionsPanelProps) {
     return (
         <OptionTogglesPopover
             title="Missions Options"
-            rows={OPTION_ROWS}
+            rows={missionsOptionRows(Boolean(props.pack?.catalogue.walkthrough))}
             options={props.options}
             onChange={props.onChangeOptions}
             onClose={() => props.setOpenPanelOptions(null)}
@@ -349,6 +345,8 @@ function MainQuests(props: TabProps) {
                     ctx={ctx}
                     guide={props.guide}
                     shuffling={variantShuffling(gameState, pack.catalogue)}
+                    hideFinished={props.options.hideFinishedChapters}
+                    hideAhead={props.options.hideAhead}
                 />
             )}
             {/* the walkthrough's open chapter is the area's steps: a second list repeated them
@@ -360,7 +358,7 @@ function MainQuests(props: TabProps) {
                     group="main"
                     state={gameState}
                     ctx={ctx}
-                    hideDone={false}
+                    hideDone={props.options.hideFinishedChapters}
                     onAsk={ask}
                 />
             )}

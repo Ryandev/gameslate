@@ -56,6 +56,8 @@ export interface InventoryLayoutsProps {
     checklistSets: ReadonlySet<string>;
     /** a tapped slot shows its item's guide entry: needs, and the pin to route to */
     guide: GuideContext;
+    /** ITEMS-12: an item not found yet is an empty slot, its picture, name and entry withheld */
+    hideNotFound?: boolean;
 }
 
 /* Unread is unknown, not none (a dash read as "none"); a value the pack's own format can't show
@@ -306,6 +308,7 @@ function SlotGrid({
     iconUrl,
     onAsk,
     guide,
+    hideNotFound,
 }: { layout: Extract<CatalogueLayout, { kind: 'slotGrid' }> } & Omit<
     InventoryLayoutsProps,
     'onOpenCounter'
@@ -316,7 +319,9 @@ function SlotGrid({
         ...slot,
         status: slotStatus(slot, state),
     }));
-    const chosen = slots.find(slot => slot.id === selected);
+    /* unknown isn't "not found": an unread slot keeps its picture (fail-loud) */
+    const blank = (status: CollectibleStatus) => Boolean(hideNotFound) && status === 'missing';
+    const chosen = slots.find(slot => slot.id === selected && !blank(slot.status));
     /* a selected slot that stops applying (the level changed) is deselected, so its detail
      * doesn't reopen when the player comes back */
     if (selected !== null && !chosen) setSelected(null);
@@ -341,18 +346,27 @@ function SlotGrid({
                 data-columns={layout.columns}
                 role="list"
             >
-                {slots.map(({ id, status }) => (
-                    <Slot
-                        key={id}
-                        id={id}
-                        status={status}
-                        catalogue={catalogue}
-                        state={state}
-                        iconUrl={iconUrl}
-                        selected={selected === id}
-                        onToggle={() => setSelected(cur => (cur === id ? null : id))}
-                    />
-                ))}
+                {slots.map(({ id, status }) =>
+                    blank(status) ? (
+                        <span
+                            key={id}
+                            className="mm-mask-slot is-blank"
+                            role="listitem"
+                            aria-label="Not found yet"
+                        />
+                    ) : (
+                        <Slot
+                            key={id}
+                            id={id}
+                            status={status}
+                            catalogue={catalogue}
+                            state={state}
+                            iconUrl={iconUrl}
+                            selected={selected === id}
+                            onToggle={() => setSelected(cur => (cur === id ? null : id))}
+                        />
+                    ),
+                )}
             </div>
             {chosen && item && (
                 <SlotDetail

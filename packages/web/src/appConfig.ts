@@ -11,11 +11,17 @@ export interface InventoryOptions {
     showEquipment: boolean;
     showFieldManual?: boolean;
     equippedFirst: boolean;
+    /** an item not found yet is an empty slot: no picture, no name (ITEMS-12) */
+    hideNotFound: boolean;
 }
 
 export interface MissionsOptions {
     hideCompletedSideQuests: boolean;
     showPersonalNotes: boolean;
+    /** finished chapters (or main quests) leave the list; the current one keeps its steps (MISSIONS-15) */
+    hideFinishedChapters: boolean;
+    /** chapters still ahead are counted, not named (MISSIONS-16) */
+    hideAhead: boolean;
 }
 
 export interface ChatOptions {

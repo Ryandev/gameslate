@@ -37,6 +37,7 @@ function measureStruck(shown) {
         .map(el => ({
             text: el.textContent.trim().slice(0, 30),
             done: Boolean(el.closest('.is-done, .goal-done, .guide-need.is-done')),
+            chapter: el.matches('.guide-chapter .ref-acc-title'),
         }));
 }
 
@@ -237,9 +238,13 @@ function checkPlacement(m, { game, label, at, expect }) {
 
 /** How things are drawn: strike-through, touch areas, fonts, selection colours. */
 function checkDrawing(m, { game, label, at, expect }) {
-    /* ITEMS-04 */
+    /* ITEMS-04; MISSIONS-14: a finished chapter has its tick and its name as written */
     for (const s of m.struck)
-        expect(game, label === 'Missions' && s.done, `${at} "${s.text}" is struck through`);
+        expect(
+            game,
+            label === 'Missions' && s.done && !s.chapter,
+            `${at} "${s.text}" is struck through`,
+        );
     /* THEME-05 */
     for (const t of m.tappable)
         expect(

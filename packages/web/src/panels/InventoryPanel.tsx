@@ -47,7 +47,10 @@ function optionRows(pack: PackData | undefined): Array<readonly [InventoryOption
         ['showCounters', 'Key & token counters'],
         ['showEquipment', 'Equipment & items'],
         ...(pack && pack.catalogue.inventoryLayouts.length > 0
-            ? ([['showFieldManual', 'Status & capacity subscreen']] as const)
+            ? ([
+                  ['showFieldManual', 'Status & capacity subscreen'],
+                  ['hideNotFound', 'Hide items not found yet'],
+              ] as const)
             : []),
         ['equippedFirst', 'Pin equipped items first'],
     ];
@@ -215,6 +218,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         iconUrl={makeIconUrl(gameId, localIcons)}
                         checklistSets={props.checklistSets}
                         guide={props.guide}
+                        hideNotFound={options.hideNotFound}
                         onAsk={props.onAsk}
                         onOpenCounter={counterId =>
                             props.onOpenSheet(

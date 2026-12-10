@@ -39,12 +39,15 @@ const SavedInventoryOptionsSchema = z
         showEquipment: optBool,
         showFieldManual: optBool,
         equippedFirst: optBool,
+        hideNotFound: optBool,
     })
     .catch({});
 const SavedMissionsOptionsSchema = z
     .object({
         hideCompletedSideQuests: optBool,
         showPersonalNotes: optBool,
+        hideFinishedChapters: optBool,
+        hideAhead: optBool,
     })
     .catch({});
 const SavedChatOptionsSchema = z
@@ -87,6 +90,7 @@ export function inventoryOptionsFromSaved(raw: unknown): InventoryOptions {
         showEquipment: saved.showEquipment ?? true,
         showFieldManual: saved.showFieldManual ?? true,
         equippedFirst: saved.equippedFirst ?? true,
+        hideNotFound: saved.hideNotFound ?? false,
     };
 }
 
@@ -95,6 +99,8 @@ export function missionsOptionsFromSaved(raw: unknown): MissionsOptions {
     return {
         hideCompletedSideQuests: saved.hideCompletedSideQuests ?? false,
         showPersonalNotes: saved.showPersonalNotes ?? true,
+        hideFinishedChapters: saved.hideFinishedChapters ?? false,
+        hideAhead: saved.hideAhead ?? false,
     };
 }
 

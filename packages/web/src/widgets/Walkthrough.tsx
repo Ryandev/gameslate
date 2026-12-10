@@ -9,7 +9,7 @@ import type {
 import { findNextStep, getChapterStatus, getStepStatus } from '@gameslate/sdk';
 import { useState } from 'react';
 import type { GuideContext } from '../guide-context.js';
-import { AskAction, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
+import { AskAction, DoneMark, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
 import { splitOnNames } from './key-names.js';
 
 interface Shared {
@@ -69,6 +69,21 @@ function StepRow(props: Shared & { chapter: WalkthroughChapter; step: Walkthroug
     );
 }
 
+/**
+ * Every step done, as the save shows it. Stricter than the sdk's chapter status, which leaves out
+ * a step the game doesn't record: a chapter with one is never shown as all done (MISSIONS-14).
+ */
+export function isChapterFinished(
+    chapter: WalkthroughChapter,
+    state: GameState,
+    ctx: EvaluationContext,
+): boolean {
+    return (
+        chapter.steps.length > 0 &&
+        chapter.steps.every(s => getStepStatus(s, state, ctx) === 'done')
+    );
+}
+
 function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boolean }) {
     const { chapter, state, ctx, current } = props;
     const [open, setOpen] = useState(current);
@@ -76,6 +91,7 @@ function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boo
     const steps = chapter.steps.map(s => getStepStatus(s, state, ctx));
     const tracked = steps.filter(s => s !== 'untracked').length;
     const done = steps.filter(s => s === 'done').length;
+    const finished = isChapterFinished(chapter, state, ctx);
     return (
         <section className={`ref-acc guide-chapter is-${status} ${open ? 'is-open' : ''}`}>
             <button
@@ -85,7 +101,13 @@ function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boo
                 onClick={() => setOpen(!open)}
             >
                 <span className="ref-acc-title">{chapter.title}</span>
-                {tracked > 0 && <span className="ref-acc-badge">{`${done}/${tracked}`}</span>}
+                {/* MISSIONS-14: a finished chapter gets the tick in place of its count, and its
+                    name stays as written: struck through read as dropped, not achieved */}
+                {finished ? (
+                    <DoneMark label="Chapter done" />
+                ) : (
+                    tracked > 0 && <span className="ref-acc-badge">{`${done}/${tracked}`}</span>
+                )}
                 <span className="ref-acc-chev" aria-hidden="true" />
             </button>
             {open && (
@@ -171,7 +193,14 @@ export function orderChapters(
 
 /** The walkthrough: the next step, then the chapters from the current one back, crossed off from the save. */
 export function Walkthrough(
-    props: Shared & { walkthrough: WalkthroughData; shuffling: VariantShuffling },
+    props: Shared & {
+        walkthrough: WalkthroughData;
+        shuffling: VariantShuffling;
+        /** MISSIONS-15: finished chapters leave the list; the current one stays whole */
+        hideFinished?: boolean;
+        /** MISSIONS-16: chapters still ahead are counted, not named */
+        hideAhead?: boolean;
+    },
 ) {
     if (props.shuffling !== 'plain') {
         return (
@@ -187,18 +216,32 @@ export function Walkthrough(
         <div className="guide-walkthrough">
             {/* keyed by step: a newly reached step starts hidden again */}
             <NextCard key={next?.step.id ?? 'done'} {...props} />
-            {recent.map(chapter => (
-                <ChapterCard
-                    key={chapter.id}
-                    {...props}
-                    chapter={chapter}
-                    current={next?.chapter.id === chapter.id}
-                />
-            ))}
-            {ahead.length > 0 && <p className="guide-ahead">Still ahead</p>}
-            {ahead.map(chapter => (
-                <ChapterCard key={chapter.id} {...props} chapter={chapter} current={false} />
-            ))}
+            {recent
+                .filter(
+                    chapter =>
+                        !props.hideFinished ||
+                        next?.chapter.id === chapter.id ||
+                        !isChapterFinished(chapter, props.state, props.ctx),
+                )
+                .map(chapter => (
+                    <ChapterCard
+                        key={chapter.id}
+                        {...props}
+                        chapter={chapter}
+                        current={next?.chapter.id === chapter.id}
+                    />
+                ))}
+            {ahead.length > 0 && (
+                <p className="guide-ahead">
+                    {props.hideAhead
+                        ? `Still ahead: ${ahead.length} more ${ahead.length === 1 ? 'chapter' : 'chapters'}`
+                        : 'Still ahead'}
+                </p>
+            )}
+            {!props.hideAhead &&
+                ahead.map(chapter => (
+                    <ChapterCard key={chapter.id} {...props} chapter={chapter} current={false} />
+                ))}
         </div>
     );
 }
