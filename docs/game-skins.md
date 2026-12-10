@@ -152,7 +152,11 @@ pictures, decoded on the player's PC from their ROM, where a decomp says where e
 | Diddy Kong Racing | balloons, banana, trophy, key, amulets (0.141.0) | |
 | Star Fox 64 | Arwing, bomb, gold ring, team portraits (0.143.0) | |
 | F-Zero X | 30 pilot portraits, the race's "1st" marker (0.144.0) | the machines are 3D models |
+| Donkey Kong 64 | melon, banana coin, orange, crystal coconut, film, golden banana (0.145.0) | ammo's picture follows the kong; the kong heads didn't assemble into a face from their cells |
 | Dr. Mario 64 | none yet | the art is compressed, with relocated pointers in its animation data: more than an icon pass |
+| GoldenEye 007 | none | the HUD's ammo icons sit in the game's compressed texture bank; its decoder would have to be ported from `n64decomp/007`, which carries no licence |
+| Kirby 64 | none | the HUD art is greyscale (I4/IA4), tinted by the drawing code, among 1,000+ unnamed pictures; the one colour logo is painted into the title screen's checkered background |
+| Smash Bros. 64 | none | its pack shows per-player counters, with no slots: a stock icon can't follow the fighter a counter holds, and the art needs a VPK0 decoder |
 
 The others keep the app's icons with their theme until someone maps their art. A tint is applied
 only where the game's drawing code sets it; never guessed.
