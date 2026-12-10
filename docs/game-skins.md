@@ -154,6 +154,7 @@ pictures, decoded on the player's PC from their ROM, where a decomp says where e
 | F-Zero X | 30 pilot portraits, the race's "1st" marker (0.144.0) | the machines are 3D models |
 | Donkey Kong 64 | melon, banana coin, orange, crystal coconut, film, golden banana (0.145.0) | ammo's picture follows the kong; the kong heads didn't assemble into a face from their cells |
 | Harvest Moon 64 | all 28 tools and 21 key items, as the pause screen draws them (0.147.0) | the rucksack's goods have no grid to show them |
+| Mario Golf 64 | 17 golfers' faces (0.149.0) | Metal Mario: the game's strip has Bowser's face in his place |
 | Dr. Mario 64 | none yet | the art is compressed, with relocated pointers in its animation data: more than an icon pass |
 | GoldenEye 007 | none | the HUD's ammo icons sit in the game's compressed texture bank; its decoder would have to be ported from `n64decomp/007`, which carries no licence |
 | Kirby 64 | none | the HUD art is greyscale (I4/IA4), tinted by the drawing code, among 1,000+ unnamed pictures; the one colour logo is painted into the title screen's checkered background |
