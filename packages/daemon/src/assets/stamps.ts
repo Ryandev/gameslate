@@ -16,8 +16,11 @@ import { AssetIndexSchema, type AssetIndex } from './writer.js';
  */
 
 const STAMPS_FILE = '.extract-stamps.json';
-/** Bump when the writer's output layout changes, so old outputs are rebuilt. */
-const OUTPUT_LAYOUT_VERSION = 1;
+/** Bump when what the writer writes changes (its layout, or the SVG it draws), so old outputs are
+ * rebuilt: the core's version (coreVersion) is not bumped when the writer changes. stamps.test.ts
+ * pins the SVG to this number. 2: maps lost their backdrop (MAP-08, 2026-12-10), and Super
+ * Mario 64's maps built before it stayed black, "up to date". */
+export const OUTPUT_LAYOUT_VERSION = 2;
 const HASH_CHUNK_BYTES = 1 << 20;
 
 /* v3 records each asset's files and index entries; an older file (an earlier build) just means

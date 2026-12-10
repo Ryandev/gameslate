@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { FloorplanDrawingSchema, floorplanToSvg } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { AssetStamps, fileIdentity, runKey } from './stamps.js';
+import { AssetStamps, OUTPUT_LAYOUT_VERSION, fileIdentity, runKey } from './stamps.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-stamps-'));
 
@@ -108,5 +110,33 @@ describe('AssetStamps', () => {
         stamps.built('a', { ...written, files: ['atlases/a.png'] });
         expect(stamps.getFiles('a')).toEqual(['atlases/a.png']);
         expect(() => stamps.getFiles('b')).toThrow('b has no stamp');
+    });
+});
+
+describe('OUTPUT_LAYOUT_VERSION', () => {
+    /* A change to the SVG the writer draws must bump the version, or earlier builds count as up
+     * to date and keep the old drawing: on 2026-12-10 Super Mario 64's maps kept their black
+     * backdrop after MAP-08. On a deliberate change, bump the version and record the new hash. */
+    it('moves with the SVG the writer draws', () => {
+        const drawing = FloorplanDrawingSchema.parse({
+            width: 10,
+            height: 20,
+            background: '#0f1720',
+            layers: [
+                { fill: '#112233', fillRule: 'evenodd', paths: ['M0 0L1 1Z'] },
+                {
+                    stroke: '#445566',
+                    strokeWidth: 2,
+                    strokeOpacity: 0.5,
+                    lineCap: 'round',
+                    paths: ['M0 0L5 5'],
+                },
+            ],
+        });
+        const svgHash = crypto.createHash('sha256').update(floorplanToSvg(drawing)).digest('hex');
+        expect({ version: OUTPUT_LAYOUT_VERSION, svgHash }).toEqual({
+            version: 2,
+            svgHash: 'aa30089525b282801d25ef5f9bcf06d589fde52496857ea1cc438225e9efee8f',
+        });
     });
 });
