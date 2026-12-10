@@ -66,6 +66,13 @@ const InputLocation = z
         /** builds only some of the game's assets (icons from a cartridge, where maps need a port's
          * archive): a build from it adds to what other sources built and drops none of it */
         partial: z.boolean().optional(),
+        /** the file types it takes (`.z64`): a folder holding none of them, such as an emulator
+         * front-end's placeholder folder, isn't offered while another one holds some */
+        extensions: z
+            .array(z.string().regex(/^\.[a-z0-9]{1,8}$/, 'a lower-case extension, like .z64'))
+            .min(1)
+            .max(20)
+            .optional(),
     })
     .strict();
 

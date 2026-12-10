@@ -94,6 +94,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.4.3**: an input location may name the file types it takes (`extensions: ['.z64']`): a
+  folder holding none of them (an emulator front-end's placeholder folder) isn't offered while
+  another folder holds some. A support block's `icons` may be `rom`: icons decoded from the
+  game's own files. **A plugin using `extensions` needs a core on sdk >= 0.4.3**: an older core
+  refuses the key, and the plugin doesn't load.
 - **0.4.2**: an input location may be `partial`: it builds only some of the game's assets
   (icons from a cartridge where maps need a port's archive), and a build from it keeps
   everything other sources built. Without it, a complete build lists exactly what it built.

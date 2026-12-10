@@ -10,7 +10,14 @@ import type { GamePlugin } from '@gameslate/sources';
 import { recordRun } from './assets/build-record.js';
 import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assetJobFor, folderInputs, PluginControl, registryInputsFor } from './plugin-control.js';
+import {
+    assetJobFor,
+    folderInputs,
+    offeredFolders,
+    offeredInputs,
+    PluginControl,
+    registryInputsFor,
+} from './plugin-control.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginSettings } from './plugin-settings.js';
 import { routeServer } from './testing/route-server.js';
@@ -152,6 +159,43 @@ describe('PluginControl', () => {
             { label: 'Steam copy', folder: '~/emu/g' },
             { label: 'Steam copy', folder: '~/games/g' },
         ]);
+    });
+
+    describe('the folders offered for an input', () => {
+        const put = (folder: string, file: string) => {
+            fs.mkdirSync(path.join(home, folder), { recursive: true });
+            fs.writeFileSync(path.join(home, folder, file), 'x');
+        };
+        const roms = {
+            label: 'ROM',
+            folders: ['~/emu/n64', '~/content/n64'],
+            extensions: ['.z64', '.n64'],
+        };
+
+        /* EmuDeck's ~/Emulation/roms/n64 holds only placeholder .txt files, ahead of the folder
+         * with the ROMs: the PC listed both under one name and built from the empty one first
+         * (the maintainer, 2026-12-10) */
+        it('offers only folders holding a file the input takes, and builds from the first of them', () => {
+            put('emu/n64', 'systeminfo.txt');
+            put('content/n64', 'Game.Z64');
+            expect(offeredFolders(roms)).toEqual(['~/content/n64']);
+            const game = { id: 'g', title: 'G', inputs: [roms], downloads: [], builds: [] };
+            expect(offeredInputs(game)?.dir).toBe(path.join(home, 'content/n64'));
+        });
+
+        it('with no such file anywhere yet, offers every folder that exists', () => {
+            put('emu/n64', 'systeminfo.txt');
+            fs.mkdirSync(path.join(home, 'content/n64'), { recursive: true });
+            expect(offeredFolders(roms)).toEqual(['~/emu/n64', '~/content/n64']);
+        });
+
+        it('without extensions, a folder holding any file is preferred to an empty one', () => {
+            fs.mkdirSync(path.join(home, 'emu/n64'), { recursive: true });
+            put('content/n64', 'anything.bin');
+            expect(offeredFolders({ label: 'Files', folders: roms.folders })).toEqual([
+                '~/content/n64',
+            ]);
+        });
     });
 
     it("switching live reading off saves it and drops that plugin's memory sources", () => {

@@ -8,7 +8,7 @@ import {
     SUPPORT_TABLE_START,
 } from './game-support.js';
 import { checkLimitationsSection } from './game-support-limitations.js';
-import type { SupportCodeContext } from './game-support.js';
+import type { GameSupport, SupportCodeContext } from './game-support.js';
 import type { PinRule } from './catalogue.js';
 import type { GamePack } from './pack.js';
 import type { GameManifest, MapLandmark as Landmark } from './registry.js';
@@ -525,6 +525,26 @@ describe('game-support', () => {
             ]);
         expect(row(true)).toContain('| exits, POIs, notes |');
         expect(row(false)).toContain('| exits, notes |');
+    });
+
+    it('names where the item icons come from: an HD pack, the game itself, or nothing', () => {
+        const { support } = parseGameSupportReadme(SAMPLE_README);
+        const cell = (icons: GameSupport['panels']['inventory']['icons']) =>
+            renderSupportTable([
+                {
+                    support: {
+                        ...support,
+                        panels: {
+                            ...support.panels,
+                            inventory: { ...support.panels.inventory, icons, equipment: false },
+                        },
+                    },
+                    readmeRelPath: 'r',
+                },
+            ]);
+        expect(cell('rom')).toContain('game icons');
+        expect(cell('extracted_hd')).toContain('HD icons');
+        expect(cell('none')).not.toMatch(/icons/);
     });
 
     it('lists every pins flag, in order, when all are set', () => {

@@ -74,6 +74,15 @@ describe('the manifest', () => {
         ]);
     });
 
+    it('takes the file types an input takes, lower-case with their dot', () => {
+        const rom = { label: 'ROM', folders: ['~/roms'] };
+        expect(
+            issues(manifest({}, { inputs: [{ ...rom, extensions: ['.z64', '.n64'] }] })),
+        ).toEqual([]);
+        for (const bad of [['z64'], ['.Z64'], []])
+            expect(issues(manifest({}, { inputs: [{ ...rom, extensions: bad }] }))).not.toEqual([]);
+    });
+
     it('takes downloads, each read as downloads/<id>', () => {
         const download = { id: 'soh-source', url: 'https://example.com/a.tar.gz', sha256: sha };
         const parsed = PluginManifestSchema.parse(manifest({}, { downloads: [download] }));

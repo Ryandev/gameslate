@@ -76,6 +76,27 @@ export function folderInputs(dir: string, subfolders: readonly string[]): string
 
 const expandHome = (folder: string): string => path.join(os.homedir(), folder.slice(2));
 
+type InputLocation = PluginManifest['games'][number]['inputs'][number];
+
+/** Whether `folder` holds a file the location takes: any file, when it names no extensions. */
+function holdsInputs(location: InputLocation, folder: string): boolean {
+    const files = folderInputs(expandHome(folder), location.subfolders ?? []);
+    const takes = location.extensions;
+    return takes
+        ? files.some(f => takes.includes(path.extname(f).toLowerCase()))
+        : files.length > 0;
+}
+
+/**
+ * The folders to offer for one input location: those that exist and hold a file it takes, or,
+ * when none does (no files added yet), every one that exists, so a build can say what's missing.
+ */
+export function offeredFolders(location: InputLocation): string[] {
+    const existing = location.folders.filter(f => fs.existsSync(expandHome(f)));
+    const holding = existing.filter(f => holdsInputs(location, f));
+    return holding.length > 0 ? holding : existing;
+}
+
 /** The game's registry manifest as an extraction input, when its plugin carries one: renders
  * must line up with the maps and pins the web app shows. */
 export function registryInputsFor(
@@ -121,7 +142,7 @@ export function offeredInputs(
     game: PluginManifest['games'][number],
 ): { dir: string; inputs: string[] } | null {
     for (const location of game.inputs) {
-        const folder = location.folders.find(f => fs.existsSync(expandHome(f)));
+        const [folder] = offeredFolders(location);
         if (folder) {
             const dir = expandHome(folder);
             return { dir, inputs: folderInputs(dir, location.subfolders ?? []) };
@@ -410,12 +431,10 @@ export class PluginControl {
     private sourcesFor(
         game: PluginManifest['games'][number],
     ): PluginView['games'][number]['sources'] {
-        /* every one that exists: a folder can exist and hold none of the game's files (EmuDeck's
-         * placeholder folders), and only the player knows which holds theirs */
+        /* a folder can exist and hold none of the game's files (EmuDeck's placeholder folders):
+         * it's offered only while no other folder holds any (offeredFolders) */
         return game.inputs.flatMap(input =>
-            input.folders
-                .filter(folder => fs.existsSync(expandHome(folder)))
-                .map(folder => ({ label: input.label, folder })),
+            offeredFolders(input).map(folder => ({ label: input.label, folder })),
         );
     }
 }

@@ -84,7 +84,9 @@ export const GameSupportSchema = z.object({
             items: z.enum(['full', 'partial', 'none']),
             equipment: z.boolean(),
             counters: z.boolean(),
-            icons: z.enum(['extracted_hd', 'glyphs', 'none']),
+            /** extracted_hd: a port's HD pack; rom: decoded from the game's own files (a cartridge
+             * ROM's HUD and menu pictures); glyphs: drawn by the app; none */
+            icons: z.enum(['extracted_hd', 'rom', 'glyphs', 'none']),
         }),
         missions: z.object({
             main: z.boolean(),
@@ -360,11 +362,18 @@ function pinsCell(p: GameSupport['map']['pins']): string {
     return parts.length > 0 ? parts.join(', ') : '—';
 }
 
+const ICONS_CELL: Record<GameSupport['panels']['inventory']['icons'], string> = {
+    extracted_hd: 'HD icons',
+    rom: 'game icons',
+    glyphs: '',
+    none: '',
+};
+
 function invMissionsCell(panels: GameSupport['panels']): string {
     const inv = [
         panels.inventory.items !== 'none' ? `items (${panels.inventory.items})` : '',
         panels.inventory.equipment ? 'gear' : '',
-        panels.inventory.icons === 'extracted_hd' ? 'HD icons' : '',
+        ICONS_CELL[panels.inventory.icons],
     ].filter(Boolean);
     const mis = [
         panels.missions.main ? 'main' : '',
