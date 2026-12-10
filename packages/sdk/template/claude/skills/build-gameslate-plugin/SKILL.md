@@ -796,6 +796,19 @@ bundles; a package without a licence file fails the build) and copies the repo's
    "lift") as a guess until a node shows what he stands on: LoD's were a fixed walkway and two
    pitched planks. Before saying a map has a floor somewhere else, look at the screen: LoD's final
    arena is a black void, and its 44-node lead was the boss's jointed body.
+18. **Icons from a ROM, placed by a port's layouts (Ocarina of Time, Majora's Mask in
+   gameslate-shipofharkinian).** When a PC port's extractor lists each ROM file and texture (SoH's
+   and 2Ship's `filelists/*.txt` and texture XMLs: file, offset, format, size), pin the port's
+   source as a `downloads` entry and read those layouts on the player's PC: no offset is copied
+   into the plugin. The cartridge's file table is found by its first entry (`0, 0x1060, 0, 0`) in
+   the first 256 KB (OoT's at 0x7960, MM's at 0x1A500); a file's index is its line in the list.
+   Majora's Mask's icon files are yar archives: a table of words, then Yaz0 blocks, where word 0
+   is the table's size, each later word is a block's start counted from the table's end, and the
+   **last word is where the last block ends**, so n words hold n − 1 blocks (reading it as a block
+   decoded zeros and failed). Draw every icon on one contact sheet from a real dump and look at
+   it before committing; it caught that bug, and it shows a wrong offset at once. An icon ref
+   that names its file (`object_mag/gX`) is checked against where the layout places it. A source
+   that builds only icons must be a `partial` input location (§2), or a build from it drops maps.
 
 ## 6. Tests
 
