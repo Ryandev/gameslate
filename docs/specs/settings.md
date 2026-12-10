@@ -19,3 +19,8 @@
   _(the maintainer, 2026-12-09)_
 - **SETTINGS-09** A map build shows its state: the button says Build or Rebuild, and while a
   build runs it shows progress and can't be pressed again. _(the maintainer, 2026-12-06)_
+- **SETTINGS-10** A map build is offered only folders holding a file the game takes, so an
+  emulator front-end's placeholder folder (EmuDeck's `~/Emulation/roms/n64`, only `.txt` files)
+  isn't picked over the folder with the ROMs; with no such file anywhere yet, every folder that
+  exists is offered. _(the maintainer, 2026-12-10: approved fixing the duplicate N64 folder,
+  overnight item 5)_

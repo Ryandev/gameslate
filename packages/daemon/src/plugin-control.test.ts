@@ -175,6 +175,7 @@ describe('PluginControl', () => {
         /* EmuDeck's ~/Emulation/roms/n64 holds only placeholder .txt files, ahead of the folder
          * with the ROMs: the PC listed both under one name and built from the empty one first
          * (the maintainer, 2026-12-10) */
+        /* SETTINGS-10 */
         it('offers only folders holding a file the input takes, and builds from the first of them', () => {
             put('emu/n64', 'systeminfo.txt');
             put('content/n64', 'Game.Z64');
