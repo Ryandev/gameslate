@@ -154,14 +154,14 @@ pictures, decoded on the player's PC from their ROM, where a decomp says where e
 | F-Zero X | 30 pilot portraits, the race's "1st" marker (0.144.0) | the machines are 3D models |
 | Donkey Kong 64 | melon, banana coin, orange, crystal coconut, film, golden banana (0.145.0) | ammo's picture follows the kong; the kong heads didn't assemble into a face from their cells |
 | Harvest Moon 64 | all 28 tools and 21 key items, as the pause screen draws them (0.147.0) | the rucksack's goods have no grid to show them |
-| Mario Golf 64 | 17 golfers' faces (0.149.0) | Metal Mario: the game's strip has Bowser's face in his place |
+| Mario Golf 64 | all 18 golfers' faces, as the round's HUD shows them (0.150.0) | |
 | Dr. Mario 64 | none yet | the art is compressed, with relocated pointers in its animation data: more than an icon pass |
 | GoldenEye 007 | none | the HUD's ammo icons sit in the game's compressed texture bank; its decoder would have to be ported from `n64decomp/007`, which carries no licence |
 | Kirby 64 | none | the HUD art is greyscale (I4/IA4), tinted by the drawing code, among 1,000+ unnamed pictures; the one colour logo is painted into the title screen's checkered background |
 | Smash Bros. 64 | none | its pack shows per-player counters, with no slots: a stock icon can't follow the fighter a counter holds, and the art needs a VPK0 decoder |
 | Wave Race 64, Yoshi's Story, Pokémon Stadium, Mario Party, Quest 64 | none | their decomps carry no licence (checked upstream, 2026-12-10), so no art positions are taken from them |
 | Pokémon Puzzle League | none | no counter or slot the game draws a picture for |
-| Conker's Bad Fur Day | none yet | the cash counter is a 3D model (`hud_drawModel`), and the HUD's 2D art sits in a compressed texture pool, a bigger job than an icon pass |
+| Conker's Bad Fur Day | none | its counters are drawn as 3D models: the chocolate (`hud_drawBlocks`, one block a point of energy) and the cash (`hud_drawModel`) |
 
 The others keep the app's icons with their theme until someone maps their art. A tint is applied
 only where the game's drawing code sets it; never guessed.

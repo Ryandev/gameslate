@@ -847,6 +847,11 @@ bundles; a package without a licence file fails the build) and copies the repo's
    that each id table copied from the decomp occurs once in the ROM, and which items share a
    picture. An image leaves `buildAsset` as raw RGBA (the sandbox swaps in its binary reference
    later), so hold it to `pixels.length === width * height * 4`, not to `AssetOutputSchema`.
+   Before writing that the game has no picture of something, find every loader of that kind of
+   picture (grep the decomp for each table and function that opens one), not just the first one
+   you read: Mario Golf's menu strip has Bowser's face in Metal Mario's place, but the round's HUD
+   loads a face of his own (2026-12-10). Prefer the table in the pack's own order to a reordering
+   you copy by hand, and pin each copied table in the ROM-gated test.
 20. **A theme from the game's own screens.** Run its attract demos (`gameslate drive attract`)
    and sample the screens' main colours; a game whose demo shows only a pak prompt gets the
    series' colours, said so in its comment. Give a game four seeds (a dark base, an accent, its
