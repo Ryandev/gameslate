@@ -843,6 +843,10 @@ bundles; a package without a licence file fails the build) and copies the repo's
    sheet a distinct first pixel in the test's synthetic bank, so a wrong frame offset fails
    rather than decodes the same picture everywhere. Shared pictures in the game's data (one
    picture for two items) stay shared: say so in the README.
+   In the ROM-gated test, build the icon asset with the maps and pin what only the ROM can say:
+   that each id table copied from the decomp occurs once in the ROM, and which items share a
+   picture. An image leaves `buildAsset` as raw RGBA (the sandbox swaps in its binary reference
+   later), so hold it to `pixels.length === width * height * 4`, not to `AssetOutputSchema`.
 20. **A theme from the game's own screens.** Run its attract demos (`gameslate drive attract`)
    and sample the screens' main colours; a game whose demo shows only a pak prompt gets the
    series' colours, said so in its comment. Give a game four seeds (a dark base, an accent, its
