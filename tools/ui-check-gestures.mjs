@@ -119,10 +119,16 @@ const doubleTapAt = (page, spot) =>
         };
         fire('touchstart');
         fire('touchend');
+        const first = Date.now();
         await new Promise(resolve => setTimeout(resolve, 80));
+        const gapMs = Date.now() - first;
         fire('touchstart');
         fire('touchend');
+        return gapMs;
     }, spot);
+
+/* the app's DOUBLE_TAP_MS (useMapGestures.ts): two taps further apart are two single taps */
+const DOUBLE_TAP_MS = 280;
 
 /* the zoom eases in: wait for it, with room for a loaded runner */
 async function zoomedPast(page, width, timeoutMs = 3000) {
@@ -211,8 +217,21 @@ async function checkNoteGestures(page, report) {
 
     await page.waitForTimeout(700); // let the long-press tap suppression lapse
     const w0 = await viewportWidth(page);
-    await doubleTapAt(page, spot);
-    report(await zoomedPast(page, w0 * 1.3), 'double-tap did not zoom in');
+    /*
+     * A loaded runner can delay the 80 ms timer between the taps past the app's double-tap window,
+     * and then it never sent a double-tap: send it again (failed once in a full verify, 2026-12-10,
+     * not reproduced). Any other failure says the gap and widths, to tell a slow runner from the app.
+     */
+    let gapMs = await doubleTapAt(page, spot);
+    for (let tries = 1; gapMs >= DOUBLE_TAP_MS && tries < 3; tries++) {
+        await page.waitForTimeout(DOUBLE_TAP_MS * 2);
+        gapMs = await doubleTapAt(page, spot);
+    }
+    const zoomed = await zoomedPast(page, w0 * 1.3);
+    report(
+        zoomed,
+        `double-tap did not zoom in (taps ${Math.round(gapMs)} ms apart; map ${Math.round(w0)} px wide before, ${Math.round(await viewportWidth(page))} after)`,
+    );
 }
 
 const markerPos = page =>
