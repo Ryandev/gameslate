@@ -825,7 +825,12 @@ bundles; a package without a licence file fails the build) and copies the repo's
    CI8). For HUD pictures, start from the HUD's own code (Banjo-Kazooie's `src/core2/fx/*score.c`
    names the asset each counter draws): the asset list's similar names (`SPRITE_LIVE_JIGGY`)
    were the collectibles as characters, with eyes. A greyscale sprite the game tints as it draws
-   it has no colour of its own: leave it to the app's icon rather than guess the tint.
+   it has no colour of its own: leave it to the app's icon rather than guess the tint. When the
+   decomp's asset tool keeps a config that names every asset with its sha1 (Diddy Kong Racing's
+   `tools/dkr_assets_tool_extract.json`), find each picture's index on a real dump by that hash
+   rather than counting entries in the config. A picture that comes out striped on every other
+   row is stored line-swapped for the RDP: undo it only where the game's own flag says so
+   (DKR's RENDER_LINE_SWAP), with 8-byte halves for 32-bit pixels and 4-byte ones otherwise.
 20. **A theme from the game's own screens.** Run its attract demos (`gameslate drive attract`)
    and sample the screens' main colours; a game whose demo shows only a pak prompt gets the
    series' colours, said so in its comment. Give a game four seeds (a dark base, an accent, its
