@@ -820,7 +820,11 @@ bundles; a package without a licence file fails the build) and copies the repo's
    extractor builds. A list read in order (Paper Mario's `tools/splat_ext/icon.yaml`: each
    icon's format and size, back to back in one ROM block) gives offsets as sums of the sizes
    before each; check the total lands exactly on the block's end (`splat.yaml`'s next segment)
-   before trusting any of them. Decode with gameslate-n64's `plugin/n64-texture.ts` (RGBA16, CI4).
+   before trusting any of them. Decode with gameslate-n64's `plugin/n64-texture.ts` (RGBA16, CI4,
+   CI8). For HUD pictures, start from the HUD's own code (Banjo-Kazooie's `src/core2/fx/*score.c`
+   names the asset each counter draws): the asset list's similar names (`SPRITE_LIVE_JIGGY`)
+   were the collectibles as characters, with eyes. A greyscale sprite the game tints as it draws
+   it has no colour of its own: leave it to the app's icon rather than guess the tint.
 20. **A theme from the game's own screens.** Run its attract demos (`gameslate drive attract`)
    and sample the screens' main colours; a game whose demo shows only a pak prompt gets the
    series' colours, said so in its comment. Give a game four seeds (a dark base, an accent, its
