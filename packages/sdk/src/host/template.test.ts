@@ -176,6 +176,18 @@ describe('the plugin template', () => {
         expect(pkg).toMatch(/"packageManager": "yarn@4\./);
     });
 
+    /* the sandbox has no TextDecoder; Node does, so only this scan catches it before a real job */
+    it("gives every new plugin repo the scan for what the sandbox doesn't have", () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+        initPlugin({ ...opts, dir, id: 'p' });
+        const scan = fs.readFileSync(path.join(dir, 'plugin/sandbox-globals.test.ts'), 'utf8');
+        expect(scan).toContain('new Text(De|En)coder');
+        expect(fs.readFileSync(path.join(dir, 'plugin/live.ts'), 'utf8')).not.toMatch(
+            /new Text(De|En)coder/,
+        );
+    });
+
     it('refuses a bad id or a folder that is not empty', () => {
         const base = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-'));
         const opts = { name: 'x', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
