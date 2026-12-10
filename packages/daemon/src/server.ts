@@ -12,12 +12,12 @@ import type {
 } from '@gameslate/sdk';
 import type { AccessPolicy, TokenScope } from './access.js';
 import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
-import { handleHttp, handleUpgrade, type HttpContext } from './http-routes.js';
+import { handleHttp, handleUpgrade, listeningPort, type HttpContext } from './http-routes.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './launch-descent.js';
 import { newLiveSession } from './live-session.js';
 import { LlmProxy } from './llm-proxy.js';
-import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
+import { getPrimaryLanIp, pairingUrls, startMdnsResponder, type PairingUrls } from './mdns.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
@@ -194,14 +194,12 @@ export class GameSlateDaemon {
         };
     }
 
-    getPairingUrls(): { mdnsUrl: string; lanUrl: string | null } {
-        const ip = getPrimaryLanIp();
-        const { pairingToken, mdnsFqdn } = this.policy;
-        const suffix = pairingToken ? `#token=${pairingToken}` : '';
-        return {
-            mdnsUrl: `http://${mdnsFqdn}:${this.opts.port}/${suffix}`,
-            lanUrl: ip ? `http://${ip}:${this.opts.port}/${suffix}` : null,
-        };
+    get port(): number {
+        return listeningPort(this.httpServer);
+    }
+
+    getPairingUrls(): PairingUrls {
+        return pairingUrls(this.policy, this.opts.port, getPrimaryLanIp());
     }
 
     async start(): Promise<void> {

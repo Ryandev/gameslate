@@ -16,21 +16,34 @@ describe('hostNamesFor', () => {
 
 describe('host routes on a running daemon', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-hostnames-'));
-    const port = 16700 + Math.floor(Math.random() * 500);
-    const base = `http://127.0.0.1:${port}`;
+    let base = '';
     const daemon = new GameSlateDaemon(
         {
-            port,
+            port: 0,
             webDistDir: tmp,
             configDir: tmp,
             ipcSocketPath: path.join(tmp, 's.sock'),
         },
         'abc123',
     );
-    beforeAll(() => daemon.start());
+    beforeAll(async () => {
+        await daemon.start();
+        base = `http://127.0.0.1:${daemon.port}`;
+    });
     afterAll(async () => {
         await daemon.stop();
         fs.rmSync(tmp, { recursive: true, force: true });
+    });
+
+    it('reports the port the system gave for port 0, and refuses to before it listens', () => {
+        expect(daemon.port).toBeGreaterThan(0);
+        const idle = new GameSlateDaemon({
+            port: 0,
+            webDistDir: tmp,
+            configDir: tmp,
+            ipcSocketPath: path.join(tmp, 'idle.sock'),
+        });
+        expect(() => idle.port).toThrow(/not listening/);
     });
 
     it("/api/hostnames gives this machine's names, without the pairing token", async () => {

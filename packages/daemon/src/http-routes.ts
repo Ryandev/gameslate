@@ -118,3 +118,13 @@ function serveHealth(ctx: HttpContext, res: http.ServerResponse): void {
         }),
     );
 }
+
+/**
+ * The port a daemon listens on: the configured one, or the one the system gave for port 0 (tests,
+ * so parallel files never collide). Throws before it listens.
+ */
+export function listeningPort(server: http.Server | null): number {
+    const address = server?.address();
+    if (!address || typeof address === 'string') throw new Error('the daemon is not listening yet');
+    return address.port;
+}

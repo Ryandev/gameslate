@@ -171,11 +171,10 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
         );
         fs.writeFileSync(path.join(localAssetsDir, `${OTHER}/icons/mask.webp`), 'RIFFwebp');
 
-        const port = 14310 + Math.floor(Math.random() * 1000);
         const token = 'deadbeefcafebabe0123456789abcdef';
         const daemon = new GameSlateDaemon(
             {
-                port,
+                port: 0,
                 webDistDir: tmpDir,
                 localAssetsDir,
                 configDir: tmpDir,
@@ -189,6 +188,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
         );
 
         await daemon.start();
+        const port = daemon.port;
         try {
             // 1. Verify strict CSP header on HTML + /local-assets/ WebP & path-traversal protection
             const htmlResp = await fetch(`http://127.0.0.1:${port}/`);
@@ -409,7 +409,6 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             path.join(tmpDir, 'index.html'),
             '<!doctype html><html><body>ok</body></html>',
         );
-        const port = 15310 + Math.floor(Math.random() * 500);
 
         const sample: GameState = {
             ...inStreet({ x: 0, y: 0, z: 0, headingDeg: 0 }),
@@ -418,13 +417,14 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
 
         // Start zero-token daemon, ingest OoT state, then stop game (persisting last-session.json)
         const daemon1 = new GameSlateDaemon({
-            port,
+            port: 0,
             webDistDir: tmpDir,
             configDir: tmpDir,
             ipcSocketPath: path.join(tmpDir, 'gs1.sock'),
         });
         daemon1.setPacks(testPacks());
         await daemon1.start();
+        const port = daemon1.port;
         try {
             daemon1.ingestGameState(GAME, 1, ['location', 'map_2d'], sample);
             daemon1.ingestGameStopped(GAME);
@@ -529,11 +529,10 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             }),
             { mode: 0o600 },
         );
-        const port = 15850 + Math.floor(Math.random() * 400);
         const token = '0123456789abcdef0123456789abcdef';
         const daemon = new GameSlateDaemon(
             {
-                port,
+                port: 0,
                 webDistDir: tmpDir,
                 configDir: tmpDir,
                 ipcSocketPath: path.join(tmpDir, 'gs-llm.sock'),
@@ -544,6 +543,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
         const origFetch = globalThis.fetch;
         const upstreamCalls: Array<{ model: string; thinking?: unknown; maxTokens?: number }> = [];
         await daemon.start();
+        const port = daemon.port;
         try {
             // Intercept only Anthropic upstream calls while allowing local HTTP calls to 127.0.0.1
             globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {

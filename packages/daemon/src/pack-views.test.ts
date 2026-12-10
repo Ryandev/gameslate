@@ -276,12 +276,11 @@ describe('/api/packs', () => {
     afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
     it("serves a covered game's pack data, and 404 for any other", async () => {
-        const port = 16300 + Math.floor(Math.random() * 400);
         const { daemon } = daemonWithFrames(
             new PackCatalog([pack], [], NO_MISSION_LABELS, new Map()),
-            port,
         );
         await daemon.start();
+        const port = daemon.port;
         try {
             const ok = await fetch(`http://127.0.0.1:${port}/api/packs/g`);
             expect(ok.status).toBe(200);
@@ -294,7 +293,6 @@ describe('/api/packs', () => {
 
     /* phones cache hard: the pack is revalidated every time, so a rebuild's labels show */
     it('answers a pack the device already has with 304, and a relabelled one in full', async () => {
-        const port = 16300 + Math.floor(Math.random() * 400);
         let labels: Record<string, string> = {};
         const starred: GamePack = {
             ...pack,
@@ -305,9 +303,9 @@ describe('/api/packs', () => {
         };
         const { daemon } = daemonWithFrames(
             new PackCatalog([starred], [], () => extracted(labels), new Map()),
-            port,
         );
         await daemon.start();
+        const port = daemon.port;
         try {
             const url = `http://127.0.0.1:${port}/api/packs/g`;
             const first = await fetch(url);

@@ -143,3 +143,21 @@ export function startMdnsResponder(fqdn: string, getIp: () => string | null): ()
         }
     };
 }
+
+export interface PairingUrls {
+    mdnsUrl: string;
+    lanUrl: string | null;
+}
+
+/** The links a phone pairs with: by the mDNS name, and by the LAN IP when there is one. */
+export function pairingUrls(
+    policy: { pairingToken: string | null; mdnsFqdn: string },
+    port: number,
+    ip: string | null,
+): PairingUrls {
+    const suffix = policy.pairingToken ? `#token=${policy.pairingToken}` : '';
+    return {
+        mdnsUrl: `http://${policy.mdnsFqdn}:${port}/${suffix}`,
+        lanUrl: ip ? `http://${ip}:${port}/${suffix}` : null,
+    };
+}

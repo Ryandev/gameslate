@@ -121,10 +121,9 @@ const markPinDone = (port: number, token: string | undefined): Promise<Reply[]> 
 
 function startDaemon(token: string | null, scope: TokenScope) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-access-'));
-    const port = 17700 + Math.floor(Math.random() * 1500);
     const daemon = new GameSlateDaemon(
         {
-            port,
+            port: 0,
             webDistDir: tmp,
             configDir: tmp,
             ipcSocketPath: path.join(tmp, 's.sock'),
@@ -158,7 +157,10 @@ function startDaemon(token: string | null, scope: TokenScope) {
         }),
     );
     return {
-        port,
+        /* the port the system gave (port 0): read once started */
+        get port() {
+            return daemon.port;
+        },
         start: () => daemon.start(),
         stop: async () => {
             await daemon.stop();

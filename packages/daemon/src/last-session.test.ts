@@ -69,15 +69,15 @@ function savedSession(saved: object): void {
 /** What a screen connecting to an idle daemon gets before the heartbeat a second screen
  * triggers: the welcome (hello, and any views) is all sent before it. */
 async function welcomeFrames(packs: PackCatalog): Promise<ServerWsMessage[]> {
-    const port = 17300 + Math.floor(Math.random() * 400);
     const daemon = new GameSlateDaemon({
-        port,
+        port: 0,
         webDistDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),
     });
     daemon.setPacks(packs);
     await daemon.start();
+    const port = daemon.port;
     const sockets: WebSocket[] = [];
     try {
         const frames: ServerWsMessage[] = [];

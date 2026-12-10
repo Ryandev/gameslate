@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
  * Test files run in parallel, so two that draw a daemon's port from overlapping ranges can take
  * the same one, and one fails with EADDRINUSE. Why: on 2026-12-10 last-session.test.ts
  * (17300-17699) collided with server-access.test.ts (17310-18809) and killed a commit's check.
- * Each file keeps its own range; a daemon nothing connects to takes port 0.
+ * Each file kept its own range until 2026-12-10; now every test daemon takes port 0 and reads the
+ * port it was given (`daemon.port`), and no file draws one: other processes on the machine (another
+ * agent's checks) could hold a drawn port too.
  */
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -64,9 +66,8 @@ describe('test port ranges', () => {
         expect(overlaps(ranges)).toEqual(['a.test.ts 17300-17699 overlaps b.test.ts 17310-18809']);
     });
 
-    it('gives each test file its own range', () => {
-        const ranges = portRanges(testFiles());
-        expect(ranges.length).toBeGreaterThan(0);
-        expect(overlaps(ranges)).toEqual([]);
+    /* since 2026-12-10 every test daemon takes port 0 and reads the one it got (`daemon.port`) */
+    it('draws no random port in any test file', () => {
+        expect(portRanges(testFiles()).map(r => `${r.file} ${r.from}-${r.to}`)).toEqual([]);
     });
 });
