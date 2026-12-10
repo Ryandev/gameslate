@@ -219,12 +219,38 @@ export function readRequestBody(req: IncomingMessage, maxChars: number): Promise
  *
  * The state is deliberately NOT checked against GameStateSchema yet: floats read from memory can be
  * NaN mid-load, which the strict schema rejects, so every such sample would be dropped. Until that
- * is decided (strict, or NaN positions → null first) it is only required to be an object.
+ * is decided (strict, or NaN positions → null first) it is checked only for the shape the daemon
+ * reads: GameState's required fields, a position (or null) and actors with their coordinates, any
+ * number allowed, NaN included. Before 2026-12-10 it was only required to be an object, and a state
+ * without `position` crashed the state diff (`positionMoved`) instead of being refused here.
  */
-const BridgeStateSchema = z.custom<GameState>(
-    v => typeof v === 'object' && v !== null && !Array.isArray(v),
-    'state must be an object',
-);
+const AnyNumberSchema = z.custom<number>(v => typeof v === 'number', 'expected a number');
+const BridgeActorsSchema = z
+    .array(z.object({ x: AnyNumberSchema, y: AnyNumberSchema, z: AnyNumberSchema }).passthrough())
+    .optional();
+const BridgeStateShapeSchema = z
+    .object({
+        phase: z.string(),
+        locationId: z.string(),
+        position: z
+            .object({
+                x: AnyNumberSchema,
+                y: AnyNumberSchema,
+                z: AnyNumberSchema,
+                headingDeg: AnyNumberSchema,
+            })
+            .passthrough()
+            .nullable(),
+        enemies: BridgeActorsSchema,
+        npcs: BridgeActorsSchema,
+        objectives: z.record(z.string(), z.unknown()),
+        flags: z.record(z.string(), z.unknown()),
+    })
+    .passthrough();
+const BridgeStateSchema = z.custom<GameState>(v => BridgeStateShapeSchema.safeParse(v).success, {
+    message:
+        'state lacks a field the daemon reads (phase, locationId, position, objectives, flags or actor coordinates)',
+});
 /* An older wrapper may list a capability this daemon doesn't know: keep the ones it does. */
 const CapabilitiesSchema = z.array(z.unknown()).transform(caps =>
     caps.flatMap(c => {

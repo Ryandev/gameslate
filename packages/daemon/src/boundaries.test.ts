@@ -110,11 +110,29 @@ describe('persisted files', () => {
 });
 
 describe('launch-wrapper IPC', () => {
-    const state = { locationId: 'deku_tree', position: { x: Number.NaN, y: 0, z: 0 } };
+    const state = {
+        phase: 'in_stage',
+        provenance: { source: 'ram' },
+        locationId: 'deku_tree',
+        position: { x: Number.NaN, y: 0, z: 0, headingDeg: 0 },
+        objectives: {},
+        flags: {},
+    };
+    const without = (key: string) =>
+        Object.fromEntries(Object.entries(state).filter(([k]) => k !== key));
 
     it('keeps a state sample with NaN floats (the strict GameState check is an open decision)', () => {
         const r = IpcMessageSchema.safeParse({ type: 'bridge:state', gameId: 'g', state });
         expect(r.success).toBe(true);
+        const nullPosition = {
+            ...state,
+            position: null,
+            enemies: [{ id: 'e', x: Number.NaN, y: 0, z: 0 }],
+        };
+        expect(
+            IpcMessageSchema.safeParse({ type: 'bridge:state', gameId: 'g', state: nullPosition })
+                .success,
+        ).toBe(true);
     });
     it('keeps known capabilities and drops ones this daemon does not know', () => {
         const r = IpcMessageSchema.parse({
@@ -130,6 +148,11 @@ describe('launch-wrapper IPC', () => {
         [{ type: 'bridge:state', gameId: 'g' }],
         [{ type: 'bridge:state', gameId: 'g', state: [1] }],
         [{ type: 'bridge:state', gameId: 'g', state: 'x' }],
+        /* a state the daemon would crash on reading (positionMoved, actorChange) */
+        [{ type: 'bridge:state', gameId: 'g', state: without('position') }],
+        [{ type: 'bridge:state', gameId: 'g', state: { ...state, position: { x: 0, y: 0 } } }],
+        [{ type: 'bridge:state', gameId: 'g', state: { ...state, enemies: [{ id: 'e' }] } }],
+        [{ type: 'bridge:state', gameId: 'g', state: without('flags') }],
         [{ type: 'bridge:unsupported', detail: '' }],
         [{ type: 'bridge:stopped' }],
         [{ type: 'something-else' }],

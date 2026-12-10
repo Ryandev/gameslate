@@ -6,7 +6,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProcStat } from './launch-descent.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 
-const state = { locationId: 'a', inventory: [], objectives: {}, flags: {} };
+const state = {
+    phase: 'in_stage',
+    provenance: { source: 'ram' },
+    locationId: 'a',
+    position: null,
+    inventory: [],
+    objectives: {},
+    flags: {},
+};
 
 let dir = '';
 let ipc: LaunchWrapperIpc | null = null;
