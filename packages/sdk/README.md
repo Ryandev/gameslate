@@ -94,7 +94,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
-- **Unreleased**: an input location may be `partial`: it builds only some of the game's assets
+- **0.4.2**: an input location may be `partial`: it builds only some of the game's assets
   (icons from a cartridge where maps need a port's archive), and a build from it keeps
   everything other sources built. Without it, a complete build lists exactly what it built.
   An input location is now strict, like the rest of the manifest: a key the core doesn't know
@@ -104,7 +104,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   A theme's `nav` is no longer read (every game has the one bar: logo, tabs, cog) but is still
   accepted, so 0.4.1 plugins load; `tabTitles` name the tabs. A new plugin scaffold carries the
   acceptance-criteria trace (`plugin/spec-trace.test.ts`, `tools/spec-trace.mjs`): every
-  criterion in its `docs/specs/` is named by a test.
+  criterion in its `docs/specs/` is named by a test. It also carries `plugin/sandbox-globals.test.ts`, which fails
+  on a `TextDecoder` or `TextEncoder` in plugin code: the core's sandbox has neither.
 - **0.4.1**: the guide. A reference entry may name its `item`, a `done` condition, a one-line
   `summary` (rows with one open on tap), `needs` (item ids) and a `pinId` / `locationId`; a
   section may have an `intro`. A catalogue may carry a `walkthrough`: chapters of steps (`title`,
