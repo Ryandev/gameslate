@@ -813,7 +813,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
    extracts its textures from the ROM lists where each one sits, per version (n64decomp/sm64's
    `assets.json`: `[width, height, bytes, {us: [block start, offset inside the decompressed
    block]}]`), and its source names them (`bin/segment2.c`'s `texture_hud_char_star`). Few
-   enough to pin: write the offsets in, citing the decomp commit the plugin's addresses come from
+   enough to pin (Mario Kart 64's `assets/*.json` give the same: block, offset, size, format and
+   palette per picture): write the offsets in, citing the decomp commit the plugin's addresses come from
    and the names, and decode them from a real dump before committing. Look first at what is 2D at
    all: Super Mario 64's caps, keys and logo are models, so its HUD's star, coin and head were all
    there was. Test that every icon the pack names (theme `tabIcons`, counters' `icon`) is one the
