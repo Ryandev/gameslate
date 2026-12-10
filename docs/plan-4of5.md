@@ -1,5 +1,10 @@
 # Plan: every game to 4/5
 
+**Decided (the maintainer, 2026-12-10): N64 is unparked for skins only.** The N64 games get
+themes (colours, frames, the one bar) and, where a decomp maps their art, icons and a logo built
+from the player's ROM; guide text where it fits. No new integrations: no new games, memory
+reads, sources or map work. Mockups first (`docs/game-skins.md`).
+
 **Decided (the maintainer, 2026-12-08): N64 is parked.** The work open on 2026-12-07 is done but for
 what only the PC settles (Conker's live map, the live checks each pack README lists under "What a PC
 run would settle"). Castlevania: Legacy of Darkness is rated 4 (left to Claude's judgement). Work
