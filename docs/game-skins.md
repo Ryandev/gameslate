@@ -151,6 +151,7 @@ pictures, decoded on the player's PC from their ROM, where a decomp says where e
 | Mario Kart 64 | 15 items, 8 drivers (0.140.0) | |
 | Diddy Kong Racing | balloons, banana, trophy, key, amulets (0.141.0) | |
 | Star Fox 64 | Arwing, bomb, gold ring, team portraits (0.143.0) | |
+| F-Zero X | 30 pilot portraits, the race's "1st" marker (0.144.0) | the machines are 3D models |
 | Dr. Mario 64 | none yet | the art is compressed, with relocated pointers in its animation data: more than an icon pass |
 
 The others keep the app's icons with their theme until someone maps their art. A tint is applied
