@@ -159,6 +159,9 @@ pictures, decoded on the player's PC from their ROM, where a decomp says where e
 | GoldenEye 007 | none | the HUD's ammo icons sit in the game's compressed texture bank; its decoder would have to be ported from `n64decomp/007`, which carries no licence |
 | Kirby 64 | none | the HUD art is greyscale (I4/IA4), tinted by the drawing code, among 1,000+ unnamed pictures; the one colour logo is painted into the title screen's checkered background |
 | Smash Bros. 64 | none | its pack shows per-player counters, with no slots: a stock icon can't follow the fighter a counter holds, and the art needs a VPK0 decoder |
+| Wave Race 64, Yoshi's Story, Pokémon Stadium, Mario Party, Quest 64 | none | their decomps carry no licence (checked upstream, 2026-12-10), so no art positions are taken from them |
+| Pokémon Puzzle League | none | no counter or slot the game draws a picture for |
+| Conker's Bad Fur Day | none yet | the cash counter is a 3D model (`hud_drawModel`), and the HUD's 2D art sits in a compressed texture pool, a bigger job than an icon pass |
 
 The others keep the app's icons with their theme until someone maps their art. A tint is applied
 only where the game's drawing code sets it; never guessed.
