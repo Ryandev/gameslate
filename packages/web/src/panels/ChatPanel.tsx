@@ -209,6 +209,7 @@ export function ChatPanel(props: ChatPanelProps) {
             {props.openPanelOptions === 'chat' && <ChatOptionsBlock {...props} />}
 
             <div className="chat-feed" ref={props.chatLogRef}>
+                {props.titleStrip}
                 {turns.length === 0 && (
                     <div className="chat-empty-state">
                         <h3>{locationTitle}</h3>

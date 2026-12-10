@@ -239,14 +239,16 @@ select {
     pointer-events: none;
 }
 /* a page's options button sits in the page, top right (the bar holds only navigation) */
-/* SHELL-08: a page's title strip, its name and its options at the right end */
+/* SHELL-08: a page's title strip, its name and its options at the right end: the first thing in
+ * the page's scrolling column, on the column's own background, inside its padding */
 .p-page-tools {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
     min-height: 44px;
-    padding: 2px 12px 2px 16px;
+    padding: 0;
+    background: none;
     flex-shrink: 0;
 }
 .p-page-title {

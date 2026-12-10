@@ -1,4 +1,5 @@
 /* The sections of Settings (SettingsPage.tsx lays them out as cards). */
+import type { ReactNode } from 'react';
 import type { ServerLlmStatus } from '@gameslate/sdk';
 import type { ChatOptions } from '../appConfig.js';
 import { IconQr } from '../icons.js';
@@ -11,6 +12,8 @@ import { OptionToggle } from './PanelChrome.js';
 export type ConnStatus = 'connecting' | 'live' | 'offline' | 'unauthorized';
 
 export interface SettingsPageProps {
+    /** the page's title strip, first in its scrolling column (SHELL-08); none in a test */
+    titleStrip?: ReactNode;
     connStatus: ConnStatus;
     isGameRunning: boolean;
     gameId: string | null;

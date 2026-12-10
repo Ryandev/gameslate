@@ -410,6 +410,7 @@ export function MissionsPanel(props: MissionsPanelProps) {
             {props.openPanelOptions === 'missions' && <MissionsOptionsPopover {...props} />}
 
             <div className="p-body">
+                {props.titleStrip}
                 {/* the page's own heading, not a section: it sits on the page, not a card */}
                 <div className="sec-kicker page-kicker">
                     <span>{props.locationTitle}</span>

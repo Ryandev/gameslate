@@ -193,6 +193,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
             )}
 
             <div className="p-body">
+                {props.titleStrip}
                 {/* health and magic head the page, with the age or form; the place is the map's */}
                 {props.vitals.length > 0 ? (
                     <VitalsStrip vitals={props.vitals} context={props.contextLabel} />

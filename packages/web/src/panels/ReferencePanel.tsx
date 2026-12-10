@@ -22,6 +22,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
     return (
         <section className="standalone-panel inv-panel quickref-panel">
             <div className="p-body">
+                {props.titleStrip}
                 <ReferenceSections
                     sections={pack.catalogue.reference}
                     state={gameState}

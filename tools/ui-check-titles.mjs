@@ -7,7 +7,15 @@ const stripOf = page =>
     page.evaluate(() => {
         const strip = document.querySelector('.p-page-tools');
         if (!strip || strip.getClientRects().length === 0) return null;
+        /* it scrolls with the page's cards: its nearest scrolling ancestor is the page's own
+         * column (Settings sits outside .fm-main), and it has no background of its own */
+        let scroller = strip.parentElement;
+        while (scroller && !/(auto|scroll)/.test(window.getComputedStyle(scroller).overflowY))
+            scroller = scroller.parentElement;
+        const bg = window.getComputedStyle(strip).backgroundColor;
         return {
+            inColumn: Boolean(scroller?.matches('.p-body, .chat-feed, .settings-page')),
+            ownBackground: !(bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)'),
             title: strip.querySelector('.p-page-title')?.textContent.trim() ?? '',
             lastIsOptions: /panel options$/.test(
                 strip.lastElementChild?.getAttribute('aria-label') ?? '',
@@ -28,6 +36,16 @@ export async function checkTitleStrips(page, game, expect) {
             continue;
         }
         expect(game, Boolean(strip?.title), `${PANEL_LABEL[id]} has no title strip`);
+        expect(
+            game,
+            strip?.inColumn,
+            `${PANEL_LABEL[id]}'s title strip is pinned, not in its scrolling column`,
+        );
+        expect(
+            game,
+            !strip?.ownBackground,
+            `${PANEL_LABEL[id]}'s title strip has a background of its own`,
+        );
         if (['inventory', 'missions', 'chat'].includes(id))
             expect(
                 game,
@@ -38,5 +56,10 @@ export async function checkTitleStrips(page, game, expect) {
     await page.locator('[data-panel-tab="settings"]').first().click();
     const settings = await stripOf(page);
     expect(game, settings?.title === 'Settings', "Settings isn't titled");
+    expect(
+        game,
+        settings?.inColumn,
+        "Settings' title strip is pinned, not in its scrolling column",
+    );
     await page.locator('[data-panel-tab="inventory"]').first().click();
 }

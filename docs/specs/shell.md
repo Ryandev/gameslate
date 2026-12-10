@@ -15,7 +15,9 @@
 - **SHELL-07** The bar never shows the place name. _(the maintainer, 2026-12-09)_
 - **SHELL-08** Every page but the Map opens with a title strip: the page's name, and at its right
   end the page's options button where the page has options. The Map has no title (it's obvious)
-  and keeps its options in its own toolbar. Options are never in the bar.
+  and keeps its options in its own toolbar. Options are never in the bar. The strip is the first
+  thing in the page's scrolling column, scrolls away with its cards, and has no background of its
+  own (the maintainer, 2026-12-10: "part of that column of cards that scrolls", not pinned).
   _(the maintainer, 2026-12-10; replaces 2026-12-09's "the options button sits in that page")_
 - **SHELL-09** Pages don't change on a swipe; only the tabs change them (a swipe would fight
   the map). _(the maintainer, 2026-12-09)_

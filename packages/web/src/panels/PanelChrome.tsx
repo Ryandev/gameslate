@@ -2,14 +2,20 @@ import type { ReactNode } from 'react';
 import type { PanelId } from '../appConfig.js';
 import { IconCheck, IconClose, IconSliders } from '../icons.js';
 
-/** Which panel's inline options are open, shared by every panel's header. */
-export interface PanelChromeProps {
+/** Which panel's inline options are open, shared by every page's title strip. */
+export interface PanelOptionsState {
     openPanelOptions: PanelId | null;
     setOpenPanelOptions: (next: PanelId | null) => void;
 }
 
+export interface PanelChromeProps extends PanelOptionsState {
+    /** the page's title strip, drawn first in its scrolling column so it scrolls with the cards
+     * (SHELL-08); none in a component test */
+    titleStrip?: ReactNode;
+}
+
 function OptionsButton(
-    props: PanelChromeProps & {
+    props: PanelOptionsState & {
         optionsFor: { id: PanelId; label: string };
     },
 ) {
@@ -42,7 +48,7 @@ export const PAGES_WITH_OPTIONS: ReadonlySet<PanelId> = new Set<PanelId>([
  * has options. Every page but the Map has one.
  */
 export function PageTitleStrip(
-    props: PanelChromeProps & {
+    props: PanelOptionsState & {
         title: string;
         /** the panel whose options the button opens, with the app's name for it; none, no button */
         optionsFor: { id: PanelId; label: string } | null;

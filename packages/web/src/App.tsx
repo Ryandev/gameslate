@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 
 import type { PanelId } from './appConfig.js';
@@ -32,12 +33,13 @@ import { NoGameBanner, useStreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 
-function SettingsSlot({ m }: { m: AppModel }) {
+function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode }) {
     const { prefs, shell, serverLlm, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } =
         m;
     const plugins = usePlugins(true, prefs.pairingToken);
     return (
         <SettingsPage
+            titleStrip={titleStrip}
             connStatus={live.connStatus}
             isGameRunning={live.isGameRunning}
             gameId={gameId}
@@ -250,15 +252,31 @@ export function App() {
         </>
     );
 
-    const chrome: PanelChromeProps = {
-        openPanelOptions: nav.openPanelOptions,
-        setOpenPanelOptions: nav.setOpenPanelOptions,
-    };
     const { currentPanel, page } = pageShown(
         nav.enabledPanels,
         nav.activePanel,
         shell.showGlobalSettings,
     );
+    /* SHELL-08: every page but the Map opens with its title, and its options there, first in
+     * the page's own scrolling column */
+    const titleStrip =
+        page === 'map' ? null : (
+            <PageTitleStrip
+                openPanelOptions={nav.openPanelOptions}
+                setOpenPanelOptions={nav.setOpenPanelOptions}
+                title={pageTitle(page, tabTitlesOf(m))}
+                optionsFor={
+                    page !== 'settings' && PAGES_WITH_OPTIONS.has(page)
+                        ? { id: page, label: TAB_LABEL[page] }
+                        : null
+                }
+            />
+        );
+    const chrome: PanelChromeProps = {
+        openPanelOptions: nav.openPanelOptions,
+        setOpenPanelOptions: nav.setOpenPanelOptions,
+        titleStrip,
+    };
     const select = (next: Page) => {
         if (next === 'settings') return openSettings();
         shell.setShowGlobalSettings(false);
@@ -292,20 +310,8 @@ export function App() {
             {/* Pack status strip (e.g. MM's 3-day clock), computed by the pack */}
             {strip ? <StatusStrip view={strip} /> : null}
 
-            {/* SHELL-08: every page but the Map opens with its title, and its options there */}
-            {page !== 'map' && (
-                <PageTitleStrip
-                    {...chrome}
-                    title={pageTitle(page, tabTitlesOf(m))}
-                    optionsFor={
-                        page !== 'settings' && PAGES_WITH_OPTIONS.has(page)
-                            ? { id: page, label: TAB_LABEL[page] }
-                            : null
-                    }
-                />
-            )}
             {page === 'settings' ? (
-                <SettingsSlot m={m} />
+                <SettingsSlot m={m} titleStrip={titleStrip} />
             ) : (
                 <CurrentPanel m={m} currentPanel={currentPanel} chrome={chrome} place={place} />
             )}

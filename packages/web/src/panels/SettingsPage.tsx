@@ -106,6 +106,7 @@ export function SettingsPage(props: SettingsPageProps) {
     );
     return (
         <div className="settings-page">
+            {props.titleStrip}
             {showQr && <ShareSheet onClose={() => setShowQr(false)} />}
             {card(
                 'connection',
