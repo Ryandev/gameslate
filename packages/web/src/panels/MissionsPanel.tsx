@@ -162,7 +162,22 @@ export function ObjectiveRow(props: ObjectiveRowProps) {
     );
 }
 
-function AreaObjectives(props: MissionsPanelProps) {
+type AreaObjectivesProps = Pick<
+    MissionsPanelProps,
+    | 'pack'
+    | 'gameState'
+    | 'locationTitle'
+    | 'activeObjectives'
+    | 'spotlight'
+    | 'activeTrail'
+    | 'pinnableObjectiveIds'
+    | 'sendSpotlight'
+    | 'askCompanion'
+>;
+
+/* The page's heading names the place (the game when the place is unknown), so the card doesn't
+ * repeat it (MISSIONS-13). */
+export function AreaObjectives(props: AreaObjectivesProps) {
     const { pack, gameState, locationTitle, activeObjectives, spotlight, activeTrail } = props;
     const shuffled = gameState ? variantShuffling(gameState, pack?.catalogue) !== 'plain' : false;
     const doneCount = activeObjectives.filter(
@@ -176,11 +191,9 @@ function AreaObjectives(props: MissionsPanelProps) {
                         ? 'Current Area Objectives'
                         : 'Mission Objectives'}
                 </span>
-                <span>
-                    {activeObjectives.length > 0
-                        ? `${doneCount}/${activeObjectives.length}`
-                        : locationTitle}
-                </span>
+                {activeObjectives.length > 0 && (
+                    <span>{`${doneCount}/${activeObjectives.length}`}</span>
+                )}
             </div>
             {activeObjectives.length > 0 ? (
                 <div className="goal-list">
@@ -202,9 +215,7 @@ function AreaObjectives(props: MissionsPanelProps) {
                     ))}
                 </div>
             ) : (
-                <p className="empty-note">
-                    No objectives for {locationTitle}. Ask about it in Chat.
-                </p>
+                <p className="empty-note">No objectives here yet. Ask about it in Chat.</p>
             )}
         </div>
     );

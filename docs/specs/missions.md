@@ -31,3 +31,7 @@
   on Missions; when the place has none, the card says so in words on a dark plate, never as pale
   text on the gold. _(the UI checklist, 2026-12-09; found in the N64 skin screenshots,
   2026-12-10)_
+- **MISSIONS-13** The objectives card doesn't repeat the name the page's heading gives: with
+  nothing to list it says "No objectives here yet" and its corner holds only a count. _(the UI
+  checklist's "no repetition", 2026-12-09; found in the N64 skin screenshots, 2026-12-10, where an
+  unknown place showed the game's name three times)_

@@ -2,7 +2,7 @@ import type { GameState, ObjectiveMeta } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { state } from '../testing/fixtures.js';
-import { ObjectiveRow, SubTabs } from './MissionsPanel.js';
+import { AreaObjectives, ObjectiveRow, SubTabs } from './MissionsPanel.js';
 
 const lamp: ObjectiveMeta = { id: 'light', label: 'Light the cave', completedByItems: ['lamp'] };
 
@@ -94,5 +94,42 @@ describe('an open objective', () => {
         );
         expect(r.text()).not.toContain('Active');
         expect(r.container.querySelector('.goal-open-tag')).toBeNull();
+    });
+});
+
+describe('the area objectives card', () => {
+    it('MISSIONS-13: names neither the place nor the game: the page heading already does', () => {
+        const r = render(
+            <AreaObjectives
+                pack={undefined}
+                gameState={state()}
+                locationTitle="Star Fox 64"
+                activeObjectives={[]}
+                spotlight={null}
+                activeTrail={null}
+                pinnableObjectiveIds={new Set()}
+                sendSpotlight={() => undefined}
+                askCompanion={() => Promise.resolve()}
+            />,
+        );
+        expect(r.text()).not.toContain('Star Fox 64');
+        expect(r.text()).toContain('No objectives here yet');
+    });
+
+    it('counts what it lists in its corner', () => {
+        const r = render(
+            <AreaObjectives
+                pack={undefined}
+                gameState={state({ inventory: ['lamp'] })}
+                locationTitle="Cave"
+                activeObjectives={[lamp]}
+                spotlight={null}
+                activeTrail={null}
+                pinnableObjectiveIds={new Set()}
+                sendSpotlight={() => undefined}
+                askCompanion={() => Promise.resolve()}
+            />,
+        );
+        expect(r.text()).toContain('1/1');
     });
 });
