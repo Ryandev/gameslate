@@ -825,7 +825,9 @@ bundles; a package without a licence file fails the build) and copies the repo's
    CI8). For HUD pictures, start from the HUD's own code (Banjo-Kazooie's `src/core2/fx/*score.c`
    names the asset each counter draws): the asset list's similar names (`SPRITE_LIVE_JIGGY`)
    were the collectibles as characters, with eyes. A greyscale sprite the game tints as it draws
-   it has no colour of its own: leave it to the app's icon rather than guess the tint. When the
+   it has no colour of its own: leave it to the app's icon rather than guess the tint, unless the
+   drawing code sets the colour itself (Banjo-Kazooie's note: vertex colours under
+   G_CC_MODULATEIA in `common2score.c`), and then apply exactly that. When the
    decomp's asset tool keeps a config that names every asset with its sha1 (Diddy Kong Racing's
    `tools/dkr_assets_tool_extract.json`), find each picture's index on a real dump by that hash
    rather than counting entries in the config. A picture that comes out striped on every other
