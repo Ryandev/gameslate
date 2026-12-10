@@ -25,6 +25,7 @@
     "test:coverage": "vitest run --coverage",
     "check": "yarn typecheck && yarn lint:caps && yarn format:check && yarn test",
     "check-and-commit": "node tools/check-and-commit.mjs",
+    "plugins:claude": "node tools/plugin-claude-sync.mjs",
     "verify": "node tools/verify.mjs",
     "postinstall": "git config core.hooksPath .githooks || true"
   },

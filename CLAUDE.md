@@ -38,7 +38,8 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 
 - **Refine as you go.** Every game added or fixed leaves the tools and skills better: what a
   review, a route or a live run taught goes into the plugin skills
-  (`packages/sdk/template/claude/skills`, synced to the plugin repos) or into `gameslate drive` /
+  (`packages/sdk/template/claude/skills`, synced to the plugin repos with
+  `yarn plugins:claude --write`) or into `gameslate drive` /
   `gameslate-plugin`, in the same change. Brief agents to do the same (`game-packs.md`).
 - No `any`, no type assertions (`as`) outside tests. Validate untrusted input once, at the
   boundary, with zod.

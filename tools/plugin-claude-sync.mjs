@@ -1,0 +1,111 @@
+/*
+ * Keeps each plugin repo's agent files (.claude/) in step with the sdk template
+ * (packages/sdk/template/claude/), where the plugin skills are refined. A repo's copy that is an
+ * earlier template version is brought up to date; one that matches no template version was edited
+ * in the repo, and is reported, never overwritten. Why: until 2026-12-10 the copies sat at the
+ * sdk 0.4.0 template for weeks, missing the guide-writer agent and the guide's lessons, and no
+ * tool said so.
+ *
+ *   node tools/plugin-claude-sync.mjs           report each repo's state
+ *   node tools/plugin-claude-sync.mjs --write   update the out-of-date copies
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TEMPLATE = 'packages/sdk/template/claude';
+
+/** Every file under `dir`, relative to it, sorted. */
+export function filesUnder(dir) {
+    return fs
+        .readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter(e => e.isFile())
+        .map(e => path.relative(dir, path.join(e.parentPath, e.name)))
+        .sort();
+}
+
+/**
+ * How a repo's copy stands against the template: 'same'; 'missing'; 'older' (it is an earlier
+ * template version, safe to replace); or 'edited' (no template version matches).
+ */
+export function classify(template, copy, earlier) {
+    if (copy === undefined) return 'missing';
+    if (copy === template) return 'same';
+    return earlier.includes(copy) ? 'older' : 'edited';
+}
+
+/** Each template file's state in one repo; `earlierOf(file)` gives its earlier texts. */
+export function planRepo(templateDir, repoClaudeDir, earlierOf) {
+    return filesUnder(templateDir).map(file => {
+        const target = path.join(repoClaudeDir, file);
+        const copy = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : undefined;
+        const template = fs.readFileSync(path.join(templateDir, file), 'utf8');
+        return { file, state: classify(template, copy, earlierOf(file)) };
+    });
+}
+
+/** Writes the template's version of every 'older' or 'missing' file; returns what it wrote. */
+export function applyPlan(templateDir, repoClaudeDir, plan) {
+    const written = plan.filter(p => p.state === 'older' || p.state === 'missing');
+    for (const { file } of written) {
+        const target = path.join(repoClaudeDir, file);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.copyFileSync(path.join(templateDir, file), target);
+    }
+    return written.map(p => p.file);
+}
+
+/* every committed version of a template file, from git */
+function gitEarlierOf(file) {
+    const rel = `${TEMPLATE}/${file}`;
+    const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+    return git('log', '--format=%H', '--', rel)
+        .split('\n')
+        .filter(Boolean)
+        .flatMap(sha => {
+            try {
+                return [git('show', `${sha}:${rel}`)];
+            } catch {
+                /* the commit that deleted or renamed it has no such file: no version to match */
+                return [];
+            }
+        });
+}
+
+/* the plugin repos beside the core: ../gameslate-<name> with a plugin manifest */
+function pluginRepos() {
+    const parent = path.dirname(ROOT);
+    return fs
+        .readdirSync(parent)
+        .filter(n => n.startsWith('gameslate-'))
+        .map(n => path.join(parent, n))
+        .filter(d => fs.existsSync(path.join(d, 'plugin/manifest.json')));
+}
+
+function main() {
+    const write = process.argv.includes('--write');
+    const templateDir = path.join(ROOT, TEMPLATE);
+    const cache = new Map();
+    const earlierOf = f => cache.get(f) ?? cache.set(f, gitEarlierOf(f)).get(f);
+    let stale = 0;
+    for (const repo of pluginRepos()) {
+        const claude = path.join(repo, '.claude');
+        const plan = planRepo(templateDir, claude, earlierOf);
+        const written = write ? applyPlan(templateDir, claude, plan) : [];
+        for (const { file, state } of plan.filter(p => p.state !== 'same')) {
+            const done = written.includes(file) ? ' (updated)' : '';
+            if (!done) stale++;
+            console.log(`${path.basename(repo)}: ${file} ${state}${done}`);
+        }
+    }
+    if (stale) {
+        console.log(
+            `${stale} out of step${write ? ' (edited copies are left for you)' : ': --write updates the older ones'}`,
+        );
+        process.exitCode = 1;
+    } else console.log('every plugin repo matches the template');
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();
