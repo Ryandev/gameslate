@@ -809,6 +809,22 @@ bundles; a package without a licence file fails the build) and copies the repo's
    it before committing; it caught that bug, and it shows a wrong offset at once. An icon ref
    that names its file (`object_mag/gX`) is checked against where the layout places it. A source
    that builds only icons must be a `partial` input location (§2), or a build from it drops maps.
+19. **Icons from a decomp's asset list (Super Mario 64 in gameslate-n64).** A decomp that
+   extracts its textures from the ROM lists where each one sits, per version (n64decomp/sm64's
+   `assets.json`: `[width, height, bytes, {us: [block start, offset inside the decompressed
+   block]}]`), and its source names them (`bin/segment2.c`'s `texture_hud_char_star`). Few
+   enough to pin: write the offsets in, citing the decomp commit the plugin's addresses come from
+   and the names, and decode them from a real dump before committing. Look first at what is 2D at
+   all: Super Mario 64's caps, keys and logo are models, so its HUD's star, coin and head were all
+   there was. Test that every icon the pack names (theme `tabIcons`, counters' `icon`) is one the
+   extractor builds.
+20. **A theme from the game's own screens.** Run its attract demos (`gameslate drive attract`)
+   and sample the screens' main colours; a game whose demo shows only a pak prompt gets the
+   series' colours, said so in its comment. Give a game four seeds (a dark base, an accent, its
+   pages' top and bottom) and derive the rest in one helper (gameslate-n64's `n64-theme.ts`), with
+   a test holding every text pair to 4.5:1: a page that runs from light to mid-tone has no
+   lettering that reads at both ends, so keep each page in one tone range (nine games failed
+   that first). Never red or green as the accent: danger and done.
 
 ## 6. Tests
 
