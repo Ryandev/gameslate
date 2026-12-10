@@ -94,6 +94,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **Unreleased**: the support table names a game's counters beside its game icons when it has
+  no item grid (they were dropped).
 - **0.4.3**: an input location may name the file types it takes (`extensions: ['.z64']`): a
   folder holding none of them (an emulator front-end's placeholder folder) isn't offered while
   another folder holds some. A support block's `icons` may be `rom`: icons decoded from the

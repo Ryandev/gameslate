@@ -373,6 +373,8 @@ function invMissionsCell(panels: GameSupport['panels']): string {
     const inv = [
         panels.inventory.items !== 'none' ? `items (${panels.inventory.items})` : '',
         panels.inventory.equipment ? 'gear' : '',
+        /* with no item grid the counters are the inventory, so they're named beside the icons */
+        panels.inventory.items === 'none' && panels.inventory.counters ? 'counters' : '',
         ICONS_CELL[panels.inventory.icons],
     ].filter(Boolean);
     const mis = [
@@ -380,7 +382,7 @@ function invMissionsCell(panels: GameSupport['panels']): string {
         panels.missions.side ? 'side' : '',
         panels.missions.collectibles ? 'collectibles' : '',
     ].filter(Boolean);
-    const left = inv.length ? inv.join('+') : panels.inventory.counters ? 'counters' : '—';
+    const left = inv.length ? inv.join('+') : '—';
     const right = mis.length ? `missions (${mis.join('+')})` : 'no missions';
     return `${left}; ${right}`;
 }

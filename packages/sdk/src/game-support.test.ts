@@ -547,6 +547,31 @@ describe('game-support', () => {
         expect(cell('none')).not.toMatch(/icons/);
     });
 
+    it('keeps the counters in the cell when a game with no item grid has game icons', () => {
+        const { support } = parseGameSupportReadme(SAMPLE_README);
+        const cell = (icons: GameSupport['panels']['inventory']['icons']) =>
+            renderSupportTable([
+                {
+                    support: {
+                        ...support,
+                        panels: {
+                            ...support.panels,
+                            inventory: {
+                                ...support.panels.inventory,
+                                items: 'none',
+                                equipment: false,
+                                counters: true,
+                                icons,
+                            },
+                        },
+                    },
+                    readmeRelPath: 'r',
+                },
+            ]);
+        expect(cell('rom')).toContain('| counters+game icons;');
+        expect(cell('none')).toContain('| counters;');
+    });
+
     it('lists every pins flag, in order, when all are set', () => {
         const { support } = parseGameSupportReadme(SAMPLE_README);
         const pins = {
