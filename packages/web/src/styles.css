@@ -238,6 +238,14 @@ select {
 .map-bar-top > .map-place-row {
     pointer-events: none;
 }
+.map-status-row .mm-moonfall-strip {
+    /* as wide as its text, never squeezed by the map's chrome row: not a size container here,
+     * since one counts none of its contents' width (it collapsed to an empty box) */
+    container-type: normal;
+    flex: 0 0 auto;
+    width: max-content;
+    max-width: 100%;
+}
 /* a page's options button sits in the page, top right (the bar holds only navigation) */
 /* SHELL-08: a page's title strip, its name and its options at the right end: the first thing in
  * the page's scrolling column, on the column's own background, inside its padding */
@@ -409,9 +417,12 @@ select {
 }
 
 .inline-panel-options {
+    /* a card in the page's column, under its title (SHELL-14) */
     background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
     padding: 12px 16px;
+    flex-shrink: 0;
 }
 
 .pop-subtitle {
@@ -782,13 +793,15 @@ select {
 }
 
 .mm-moonfall-strip {
+    /* a card in the page's column under its title, or in the map's chrome (SHELL-14) */
     position: relative;
     container: status-strip / inline-size;
-    height: 27px;
-    padding: 0 max(14px, env(safe-area-inset-right, 14px)) 2px
-        max(14px, env(safe-area-inset-left, 14px));
+    height: 32px;
+    padding: 0 12px 2px;
     background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2660,10 +2673,11 @@ select {
 }
 
 .chat-config-bar {
-    /* clear of the options button's touch area above (THEME-05) */
-    padding: 11px 16px 8px;
-    background: var(--surface-subtle);
-    border-bottom: 1px solid var(--border);
+    /* a card in Chat's column under its title (SHELL-14) */
+    padding: 6px 8px 6px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
     display: flex;
     justify-content: space-between;
     align-items: center;

@@ -55,7 +55,9 @@ export function tabTitlesOf(m: AppModel): Partial<Record<PanelId, string>> {
 }
 
 /** The place shown, as the map's corner names it. */
-export type Place = { title: string; lastPlayed: boolean };
+/** where the player is, as the map's chrome shows it, with the pack's status strip (a clock) when
+ * it has one: the map has no column, so it draws the strip in its own top chrome (SHELL-14) */
+export type Place = { title: string; lastPlayed: boolean; strip?: StatusStripView | null };
 
 /**
  * The age, form or act to show with the meters, or '' when the pack's status strip, shown above

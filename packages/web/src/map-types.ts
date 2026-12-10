@@ -11,6 +11,7 @@ import type {
     SpotlightTarget,
 } from '@gameslate/sdk';
 import type { ReplyAction } from './llm.js';
+import type { Place } from './app-props.js';
 
 /* The map panel's props and the shapes its parts share. */
 
@@ -86,7 +87,7 @@ export interface MapPanelProps {
     optionsOpen: boolean;
     onToggleOptions: () => void;
     /** the place shown, named in the map's corner */
-    place: { title: string; lastPlayed: boolean };
+    place: Place;
     spotlight?: { target: SpotlightTarget | null; seq: number } | null;
     activeTrail?: { trail: MapTrail | null; seq: number } | null;
     nudgeCard?: NudgeCardState | null;

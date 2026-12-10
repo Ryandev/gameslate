@@ -407,10 +407,10 @@ export function MissionsPanel(props: MissionsPanelProps) {
     const shown: MissionsSubTab = sideEmpty ? 'main' : props.subTab;
     return (
         <section className="standalone-panel inv-panel missions-panel">
-            {props.openPanelOptions === 'missions' && <MissionsOptionsPopover {...props} />}
-
             <div className="p-body">
                 {props.titleStrip}
+                {/* the options open in the column under the title, never pinned (SHELL-14) */}
+                {props.openPanelOptions === 'missions' && <MissionsOptionsPopover {...props} />}
                 {/* the page's own heading, not a section: it sits on the page, not a card */}
                 <div className="sec-kicker page-kicker">
                     <span>{props.locationTitle}</span>

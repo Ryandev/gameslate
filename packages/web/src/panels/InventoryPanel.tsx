@@ -182,18 +182,18 @@ export function InventoryPanel(props: InventoryPanelProps) {
             : props.sortedItems;
     return (
         <section className="standalone-panel inv-panel">
-            {props.openPanelOptions === 'inventory' && (
-                <OptionTogglesPopover
-                    title="Inventory Options"
-                    rows={optionRows(pack)}
-                    options={options}
-                    onChange={props.onChangeOptions}
-                    onClose={() => props.setOpenPanelOptions(null)}
-                />
-            )}
-
             <div className="p-body">
                 {props.titleStrip}
+                {/* the options open in the column under the title, never pinned (SHELL-14) */}
+                {props.openPanelOptions === 'inventory' && (
+                    <OptionTogglesPopover
+                        title="Inventory Options"
+                        rows={optionRows(pack)}
+                        options={options}
+                        onChange={props.onChangeOptions}
+                        onClose={() => props.setOpenPanelOptions(null)}
+                    />
+                )}
                 {/* health and magic head the page, with the age or form; the place is the map's */}
                 {props.vitals.length > 0 ? (
                     <VitalsStrip vitals={props.vitals} context={props.contextLabel} />

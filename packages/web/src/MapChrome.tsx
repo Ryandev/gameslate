@@ -15,6 +15,8 @@ import {
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
 import type { MapOptions } from './map-types.js';
 import { PlaceCaption } from './panels/PlaceCaption.js';
+import type { Place } from './app-props.js';
+import { StatusStrip } from './widgets/StatusStrip.js';
 
 /* The map's bottom bar: the active route banner and the camera tools. */
 
@@ -318,7 +320,7 @@ export function MapTopBar(props: {
     onNote: () => void;
     nudgeActive: boolean;
     onNudge: () => void;
-    place: { title: string; lastPlayed: boolean };
+    place: Place;
     optionsOpen: boolean;
     onToggleOptions: () => void;
 }) {
@@ -374,6 +376,12 @@ export function MapTopBar(props: {
             <div className="map-place-row">
                 <PlaceCaption title={props.place.title} lastPlayed={props.place.lastPlayed} />
             </div>
+            {/* the map has no column: a pack's status strip (a clock) sits in its own chrome (SHELL-14) */}
+            {props.place.strip && (
+                <div className="map-place-row map-status-row">
+                    <StatusStrip view={props.place.strip} />
+                </div>
+            )}
         </div>
     );
 }

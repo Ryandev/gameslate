@@ -259,18 +259,24 @@ export function App() {
     );
     /* SHELL-08: every page but the Map opens with its title, and its options there, first in
      * the page's own scrolling column */
+    const strip = m.packViews?.statusStrip ?? null;
+    /* SHELL-14: a pack's status strip (MM's clock) is drawn in the page's column under its title,
+     * never pinned under the bar */
     const titleStrip =
         page === 'map' ? null : (
-            <PageTitleStrip
-                openPanelOptions={nav.openPanelOptions}
-                setOpenPanelOptions={nav.setOpenPanelOptions}
-                title={pageTitle(page, tabTitlesOf(m))}
-                optionsFor={
-                    page !== 'settings' && PAGES_WITH_OPTIONS.has(page)
-                        ? { id: page, label: TAB_LABEL[page] }
-                        : null
-                }
-            />
+            <>
+                <PageTitleStrip
+                    openPanelOptions={nav.openPanelOptions}
+                    setOpenPanelOptions={nav.setOpenPanelOptions}
+                    title={pageTitle(page, tabTitlesOf(m))}
+                    optionsFor={
+                        page !== 'settings' && PAGES_WITH_OPTIONS.has(page)
+                            ? { id: page, label: TAB_LABEL[page] }
+                            : null
+                    }
+                />
+                {strip ? <StatusStrip view={strip} /> : null}
+            </>
         );
     const chrome: PanelChromeProps = {
         openPanelOptions: nav.openPanelOptions,
@@ -282,9 +288,8 @@ export function App() {
         shell.setShowGlobalSettings(false);
         setActivePanel(next);
     };
-    const strip = m.packViews?.statusStrip ?? null;
     const lastPlayed = lastPlayedOf(m, stream);
-    const place: Place = { title: loc.locationTitle, lastPlayed: lastPlayed !== null };
+    const place: Place = { title: loc.locationTitle, lastPlayed: lastPlayed !== null, strip };
 
     return (
         <div className="fm-shell is-tabbed-shell">
@@ -306,9 +311,6 @@ export function App() {
                 lastPlayed={lastPlayed}
             />
             <PackProblemBanner load={m.packLoad} assetProblems={m.assetProblems} />
-
-            {/* Pack status strip (e.g. MM's 3-day clock), computed by the pack */}
-            {strip ? <StatusStrip view={strip} /> : null}
 
             {page === 'settings' ? (
                 <SettingsSlot m={m} titleStrip={titleStrip} />

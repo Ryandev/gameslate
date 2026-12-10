@@ -26,6 +26,12 @@
 - **SHELL-11** The offer to switch to the PC's `.local` name goes away once dismissed (×) or acted on
   (Check), and isn't made again on that screen. Until then it may cover the tabs: decided, the
   maintainer, 2026-12-08 (`docs/ui-polish-notes.md`).
+- **SHELL-14** Nothing is pinned under the bar: a page's content, its options, a pack's status
+  strip (Majora's Mask's clock) and Chat's hint style all sit in the page's scrolling column, under
+  its title. The Map, which has no column, carries the status strip in its own top chrome. The one
+  exception is a warning that must show on every page (no connection, no game, a game or pack
+  that can't be read). _(the maintainer, 2026-12-10: "I dont want stuff pinned underneath the
+  header bar")_
 - **SHELL-13** Tab icons are 28 px and in full colour whether or not their page is shown: with no
   names in the bar, the icons alone say which page is which. _(the maintainer, 2026-12-10)_
 - **SHELL-12** With no game running, the app says so and how to start one; it never presents

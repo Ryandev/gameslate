@@ -1,5 +1,6 @@
 /* SHELL-08: every page but the Map opens with a title strip naming it, the options button at its
- * end where the page has options; the Map has none (yarn ui:demo; tools/ui-check-specs.mjs). */
+ * end where the page has options; the Map has none. SHELL-14: nothing but a warning banner sits
+ * between the bar and the page's column (yarn ui:demo; tools/ui-check-specs.mjs). */
 
 import { PANEL_LABEL, openPanel } from './ui-check-nav.mjs';
 
@@ -23,6 +24,35 @@ const stripOf = page =>
         };
     });
 
+/* how far the page's column (the Map's .fm-main) starts below the bar, less any warning banner:
+ * anything else in that gap is pinned (SHELL-14) */
+const pinnedGap = page =>
+    page.evaluate(() => {
+        const bar = document.querySelector('.fm-topbar').getBoundingClientRect();
+        const strip = document.querySelector('.p-page-tools');
+        let column = document.querySelector('.fm-main');
+        if (strip && strip.getClientRects().length > 0) {
+            column = strip.parentElement;
+            while (column && !/(auto|scroll)/.test(window.getComputedStyle(column).overflowY))
+                column = column.parentElement;
+        }
+        const banners = [...document.querySelectorAll('.no-game, .unsupported-game')]
+            .filter(b => b.getClientRects().length > 0)
+            .reduce((sum, b) => sum + b.getBoundingClientRect().height, 0);
+        /* a pack's status strip, wherever it is drawn, shows its text whole */
+        const phase = document.querySelector('.mm-moonfall-phase');
+        const stripCut =
+            phase !== null &&
+            phase.getClientRects().length > 0 &&
+            (phase.clientWidth === 0 || phase.scrollWidth > phase.clientWidth + 1);
+        return {
+            gap: Math.round(column.getBoundingClientRect().top - bar.bottom - banners),
+            stripCut,
+        };
+    });
+
+const MAX_GAP_PX = 2;
+
 export async function checkTitleStrips(page, game, expect) {
     const offered = await page.$$eval('.fm-tab[data-panel-tab]', els =>
         els.map(e => e.getAttribute('data-panel-tab')),
@@ -31,6 +61,13 @@ export async function checkTitleStrips(page, game, expect) {
         await openPanel(page, PANEL_LABEL[id]);
         await page.waitForTimeout(150);
         const strip = await stripOf(page);
+        const { gap, stripCut } = await pinnedGap(page);
+        expect(
+            game,
+            gap <= MAX_GAP_PX,
+            `${PANEL_LABEL[id]}: ${gap} px pinned between the bar and its column`,
+        );
+        expect(game, !stripCut, `${PANEL_LABEL[id]}: the status strip's text is cut off`);
         if (id === 'map') {
             expect(game, strip === null, 'the Map has a title strip');
             continue;
@@ -55,6 +92,12 @@ export async function checkTitleStrips(page, game, expect) {
     }
     await page.locator('[data-panel-tab="settings"]').first().click();
     const settings = await stripOf(page);
+    const { gap: settingsGap } = await pinnedGap(page);
+    expect(
+        game,
+        settingsGap <= MAX_GAP_PX,
+        `Settings: ${settingsGap} px pinned between the bar and its column`,
+    );
     expect(game, settings?.title === 'Settings', "Settings isn't titled");
     expect(
         game,
