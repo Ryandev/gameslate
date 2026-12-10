@@ -835,6 +835,14 @@ bundles; a package without a licence file fails the build) and copies the repo's
    same change: a header that cites a notice the file doesn't have is a broken claim. A picture that comes out striped on every other
    row is stored line-swapped for the RDP: undo it only where the game's own flag says so
    (DKR's RENDER_LINE_SWAP), with 8-byte halves for 32-bit pixels and 4-byte ones otherwise.
+   When the art sits behind sprite banks and animations (Harvest Moon 64), follow the exact chain
+   the menu's own load function takes (`loadPauseScreenItemSprites`: item → animation index →
+   script → animation → first frame → sheet → texture and palette) and read each header field
+   at the width and byte order its parser uses: Harvest Moon 64 mixes big-endian flags with
+   little-endian sizes, and a prototype that guessed both came out all one sprite. Give each
+   sheet a distinct first pixel in the test's synthetic bank, so a wrong frame offset fails
+   rather than decodes the same picture everywhere. Shared pictures in the game's data (one
+   picture for two items) stay shared: say so in the README.
 20. **A theme from the game's own screens.** Run its attract demos (`gameslate drive attract`)
    and sample the screens' main colours; a game whose demo shows only a pak prompt gets the
    series' colours, said so in its comment. Give a game four seeds (a dark base, an accent, its
