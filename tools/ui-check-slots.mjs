@@ -179,6 +179,19 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
                 slotCount === 0 || icons > 0,
                 `${engine} ${size} ${label}: no slot icons drawn`,
             );
+            /* ITEMS-13: a checklist card's arrow sits level with its icon, beside it */
+            for (const p of await page.$$eval('.counter-chev', chevs =>
+                chevs.flatMap(c => {
+                    const icon = c.parentElement?.querySelector('.counter-hd-icon');
+                    if (!icon) return [];
+                    const a = c.getBoundingClientRect();
+                    const b = icon.getBoundingClientRect();
+                    const off = Math.abs(a.top + a.height / 2 - (b.top + b.height / 2));
+                    const beside = a.left >= b.right && a.left - b.right <= 16;
+                    return off > 2 || !beside ? [`arrow ${Math.round(off)} px off its icon`] : [];
+                }),
+            ))
+                expect(game, false, `${engine} ${size} ${label}: ${p}`);
             const grids = await measureSlots(page);
             /* ITEMS-06, ITEMS-10 */
             for (const p of slotProblems(grids))

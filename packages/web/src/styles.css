@@ -3280,14 +3280,17 @@ select {
     position: relative;
 }
 
-.counter-cell.is-tappable::after,
-.sq-upgrade-card.is-tappable::after {
-    content: '';
-    position: absolute;
-    right: 10px;
-    bottom: 12px;
-    width: 6px;
-    height: 6px;
+/* ITEMS-13: the arrow sits beside the icon, level with it */
+.counter-icon-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.counter-chev {
+    flex: 0 0 auto;
+    width: 7px;
+    height: 7px;
+    margin-right: 2px;
     border-right: 1.5px solid var(--muted);
     border-top: 1.5px solid var(--muted);
     transform: rotate(45deg);

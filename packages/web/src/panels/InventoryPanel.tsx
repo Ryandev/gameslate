@@ -8,6 +8,7 @@ import { VitalsStrip } from '../widgets/VitalsStrip.js';
 import type { Vital } from '../vitals.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
+import { CounterIcon } from '../widgets/CounterIcon.js';
 
 export interface InventoryCounter {
     label: string;
@@ -68,14 +69,7 @@ function CounterCell(props: {
         <>
             <div className="counter-top-row">
                 <div className={`counter-val ${c.muted ? 'is-muted' : ''}`}>{c.value}</div>
-                {iconSrc && (
-                    <img
-                        src={iconSrc}
-                        alt=""
-                        className={`counter-hd-icon ${c.muted ? 'is-muted' : ''}`}
-                        loading="lazy"
-                    />
-                )}
+                <CounterIcon src={iconSrc} muted={c.muted} opens={Boolean(sheetSet)} />
             </div>
             <div className="counter-lbl">{c.label}</div>
         </>

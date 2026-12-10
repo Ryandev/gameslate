@@ -25,6 +25,7 @@ import type { AskGuide, IconUrl } from './common.js';
 import { DoneMark, PinAction } from './GuideBits.js';
 import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
+import { CounterIcon } from './CounterIcon.js';
 
 const SLOT_STATUS = { met: 'collected', unmet: 'missing', unknown: 'untracked' } as const;
 
@@ -109,14 +110,7 @@ function CounterCards({
                         <>
                             <div className="counter-top-row">
                                 <CounterValue reading={reading} />
-                                {icon && (
-                                    <img
-                                        src={icon}
-                                        alt=""
-                                        className="counter-hd-icon"
-                                        loading="lazy"
-                                    />
-                                )}
+                                <CounterIcon src={icon} opens={tappable} />
                             </div>
                             <div className="counter-lbl">{counter.label}</div>
                         </>
