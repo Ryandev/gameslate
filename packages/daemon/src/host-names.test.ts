@@ -16,7 +16,7 @@ describe('hostNamesFor', () => {
 
 describe('host routes on a running daemon', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-hostnames-'));
-    const port = 16310 + Math.floor(Math.random() * 500);
+    const port = 16700 + Math.floor(Math.random() * 500);
     const base = `http://127.0.0.1:${port}`;
     const daemon = new GameSlateDaemon(
         {

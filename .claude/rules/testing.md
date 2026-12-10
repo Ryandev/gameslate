@@ -107,6 +107,10 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
 - A test about something else gets a budget with room for a loaded machine (seconds, not the
   production 250 ms); the budget is proved by its own test, on an injected clock.
 
+- Test files run in parallel. A daemon a test starts takes port 0 when nothing connects to it,
+  else a random range no other file uses (`tests/test-ports.test.ts` fails on an overlap; on
+  2026-12-10 two overlapping ranges killed a commit's check with EADDRINUSE).
+
 Why: on 2026-12-05 and 06 the endless-loop test (1963 ms against a 1000 ms bound), the builder
 deadline (2 s) and the WebAssembly reach test (300 ms, first call compiling) failed in loaded
 full checks and passed on rerun, blocking commits and deploys.
