@@ -23,3 +23,7 @@
 - **MISSIONS-10** Main and Side Quests are offered as tabs only when Side Quests has something;
   a game with none shows no dead tab. _(the UI checklist, 2026-12-09; found by the review of
   Missions)_
+- **MISSIONS-11** On a game whose theme draws pages, every Missions section (side quests,
+  schedules) is a gold card with its title on the gold, as Ref's are. _(the UI checklist the
+  maintainer approved, 2026-12-09: "section titles on the gold, items on dark panels"; found by
+  the review of Missions)_

@@ -3648,7 +3648,7 @@ select {
 /* A theme's 'page' frame: sections are a game menu's pages, a gradient in a rim with a trim line
  * inside, and every piece of text on them sits on a dark plate (docs/game-skins.md: the art
  * frames, it never sits behind text). The map keeps its layout. */
-[data-frame='page'] :is(.ref-acc, .mm-mask-grid) {
+[data-frame='page'] :is(.ref-acc, .mm-mask-grid, .goal-section) {
     /* a fixed run, so a short closed card and a tall open one share their tones */
     background: var(--page-bottom)
         linear-gradient(180deg, var(--page-top) 0, var(--page-bottom) 240px) no-repeat;
@@ -3661,6 +3661,13 @@ select {
         var(--pop-shadow);
 }
 /* a section's title is written on its page, not on a plate: plates are its items */
+[data-frame='page'] .goal-section .sec-kicker {
+    color: var(--page-ink);
+    padding: 4px 8px 0;
+}
+[data-frame='page'] .goal-section + .goal-section {
+    margin-top: 12px;
+}
 [data-frame='page'] .ref-acc-head {
     background: transparent;
     color: var(--page-ink);

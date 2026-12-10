@@ -162,6 +162,19 @@ function measureWhere() {
                 })
                 .map(b => (b.getAttribute('aria-label') ?? b.textContent).trim());
         })(),
+        /* MISSIONS-11: on a page theme, a section's title sits on its gold card */
+        bareKickers:
+            document.documentElement.dataset.frame !== 'page'
+                ? []
+                : [...document.querySelectorAll('.standalone-panel .sec-kicker:not(.page-kicker)')]
+                      .filter(el => el.getClientRects().length > 0)
+                      .filter(el => {
+                          for (let a = el.parentElement; a; a = a.parentElement)
+                              if (window.getComputedStyle(a).backgroundImage.includes('gradient'))
+                                  return false;
+                          return true;
+                      })
+                      .map(el => el.textContent.trim()),
         walkthrough: document.querySelectorAll('.guide-next').length,
         objectives: document.querySelectorAll('.goal-item').length,
     };
@@ -209,6 +222,10 @@ function checkPlacement(m, { game, label, at, expect }) {
     expect(game, m.placeInBar === 0, `${at} the bar shows the place name`);
     for (const name of m.placeUnder)
         expect(game, false, `${at} the place name runs under "${name}"`);
+    /* MISSIONS-11 */
+    if (label === 'Missions')
+        for (const k of m.bareKickers)
+            expect(game, false, `${at} section "${k}" isn't on a page card`);
     /* MISSIONS-08 */
     expect(
         game,

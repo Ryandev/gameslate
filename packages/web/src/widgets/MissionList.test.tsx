@@ -67,4 +67,11 @@ describe('MissionList', () => {
         expect(r.text()).toContain('0/1');
         expect(r.button('Ask Guide')).toBeDefined();
     });
+
+    it('MISSIONS-11: each section is one card, its title and its rows inside it', () => {
+        const { container } = renderMissions({});
+        const card = container.querySelector('.goal-section');
+        expect(card?.querySelector('.sec-kicker')?.textContent).toMatch(/Greece/);
+        expect(card?.querySelectorAll('.goal-item')).toHaveLength(1);
+    });
 });

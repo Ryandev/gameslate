@@ -169,7 +169,7 @@ function AreaObjectives(props: MissionsPanelProps) {
         o => getObjectiveStatus(o, gameState, shuffled) === 'complete',
     ).length;
     return (
-        <div>
+        <div className="goal-section">
             <div className="sec-kicker">
                 <span>
                     {pack && pack.catalogue.missions.length > 0
@@ -213,7 +213,7 @@ function AreaObjectives(props: MissionsPanelProps) {
 function PersonalNotes(props: MissionsPanelProps) {
     const { customPins, manifest, gameState } = props;
     return (
-        <div>
+        <div className="goal-section">
             <div className="sec-kicker">
                 <span>Personal Field Notes</span>
                 <span>{customPins.length} Saved</span>
@@ -401,7 +401,8 @@ export function MissionsPanel(props: MissionsPanelProps) {
             {props.openPanelOptions === 'missions' && <MissionsOptionsPopover {...props} />}
 
             <div className="p-body">
-                <div className="sec-kicker">
+                {/* the page's own heading, not a section: it sits on the page, not a card */}
+                <div className="sec-kicker page-kicker">
                     <span>{props.locationTitle}</span>
                     <span>{props.contextLabel}</span>
                 </div>

@@ -112,7 +112,7 @@ export function MissionList({ missions, group, state, ctx, hideDone, onAsk }: Mi
             {groupBySection(visible).map(([section, list]) => {
                 const done = list.filter(m => getMissionStatus(m, state, ctx) === 'done').length;
                 return (
-                    <div key={section || group}>
+                    <div key={section || group} className="goal-section">
                         {section && (
                             <div className="sec-kicker">
                                 <span>{section}</span>
@@ -150,7 +150,7 @@ const TIMELINE_PILL: Record<TimelineView['entries'][number]['status'], string> =
 /** A pack-computed schedule (e.g. Bombers' Notebook), rendered generically. */
 export function TimelineList({ timeline, onAsk }: { timeline: TimelineView; onAsk: AskGuide }) {
     return (
-        <div>
+        <div className="goal-section">
             <div className="sec-kicker">
                 <span>{timeline.title}</span>
                 {timeline.subtitle && <span>{timeline.subtitle}</span>}

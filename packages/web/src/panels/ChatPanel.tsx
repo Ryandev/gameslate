@@ -185,7 +185,7 @@ function Composer(props: ChatPanelProps) {
                 type="text"
                 value={draft}
                 onChange={e => props.onChangeDraft(e.currentTarget.value)}
-                placeholder={`Ask about ${props.locationTitle}…`}
+                placeholder="Ask a question…"
             />
             <button
                 type="submit"
