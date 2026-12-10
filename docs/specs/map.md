@@ -14,6 +14,10 @@
 - **MAP-06** Floor buttons show only when a place has more than one floor: a single one switched
   nothing and repeated the place's name. _(the UI checklist the maintainer approved, 2026-12-09;
   found by the review of the map)_
+- **MAP-09** With no floor buttons, the place name takes their place in the map's top-left corner,
+  beside the tools, wrapping to two lines rather than being cut off; with floor buttons it sits
+  under them (MAP-01). The Map shows no status strip (Majora's Mask's clock). _(the maintainer,
+  2026-12-10)_
 - **MAP-08** A drawn map has no backdrop of its own: only its floors, walls and marks are drawn,
   so the page shows through around them, as on the Zelda and Doom maps. A plugin's `background`
   colour is ignored. _(the maintainer, 2026-12-10: black backgrounds on Super Mario 64's and

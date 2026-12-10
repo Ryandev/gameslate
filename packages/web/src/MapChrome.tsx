@@ -16,7 +16,6 @@ import { GROUP_BELOW_ZOOM } from './map-clusters.js';
 import type { MapOptions } from './map-types.js';
 import { PlaceCaption } from './panels/PlaceCaption.js';
 import type { Place } from './app-props.js';
-import { StatusStrip } from './widgets/StatusStrip.js';
 
 /* The map's bottom bar: the active route banner and the camera tools. */
 
@@ -324,11 +323,15 @@ export function MapTopBar(props: {
     optionsOpen: boolean;
     onToggleOptions: () => void;
 }) {
+    const hasFloorButtons = props.floors.length > 1;
+    const placeCaption = (
+        <PlaceCaption title={props.place.title} lastPlayed={props.place.lastPlayed} />
+    );
     return (
-        <div className="map-bar-top">
+        <div className={`map-bar-top ${hasFloorButtons ? '' : 'has-place-in-corner'}`}>
             <div className="map-floors-and-place">
                 {/* one floor switches nothing: its button only repeated the place (MAP-06) */}
-                {props.floors.length > 1 && (
+                {hasFloorButtons && (
                     <div className="seg-floors" role="tablist" aria-label="Map Floors">
                         {props.floors.map(layer => (
                             <button
@@ -342,11 +345,14 @@ export function MapTopBar(props: {
                         ))}
                     </div>
                 )}
+                {/* with no floor buttons the place takes their corner (MAP-09) */}
+                {!hasFloorButtons && placeCaption}
             </div>
             <div className="panel-tools">
                 <button
                     type="button"
                     className={`tool-btn ${props.noteActive ? 'active' : ''}`}
+                    aria-label="Note"
                     title="Drop a breadcrumb note at your position (or long-press / right-click any spot on the map)"
                     onClick={props.onNote}
                 >
@@ -356,6 +362,7 @@ export function MapTopBar(props: {
                 <button
                     type="button"
                     className={`tool-btn ${props.nudgeActive ? 'active' : ''}`}
+                    aria-label="Nudge"
                     title="Get a subtle nudge on what to do next"
                     onClick={props.onNudge}
                 >
@@ -372,16 +379,9 @@ export function MapTopBar(props: {
                     <IconSliders />
                 </button>
             </div>
-            {/* its own row under the floors, the whole width: beside the tools a phone had no room */}
-            <div className="map-place-row">
-                <PlaceCaption title={props.place.title} lastPlayed={props.place.lastPlayed} />
-            </div>
-            {/* the map has no column: a pack's status strip (a clock) sits in its own chrome (SHELL-14) */}
-            {props.place.strip && (
-                <div className="map-place-row map-status-row">
-                    <StatusStrip view={props.place.strip} />
-                </div>
-            )}
+            {/* under the floor buttons, its own row the whole width: beside the tools a phone had
+             * no room for both */}
+            {hasFloorButtons && <div className="map-place-row">{placeCaption}</div>}
         </div>
     );
 }

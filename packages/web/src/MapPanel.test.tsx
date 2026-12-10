@@ -9,6 +9,13 @@ import { oneLayerMap, pin, state } from './testing/fixtures.js';
 
 const noop = () => {};
 
+function twoFloors() {
+    const map = oneLayerMap([]);
+    const [layer] = map.layers;
+    if (!layer) throw new Error('no layer');
+    return { ...map, layers: [layer, { ...layer, id: 'f2', name: 'f2' }] };
+}
+
 function props(over: Partial<MapPanelProps> = {}): MapPanelProps {
     return {
         registryBaseUrl: '/registry',
@@ -65,21 +72,32 @@ describe('MapPanel on arrival', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it('MAP-01: names the place under its floor buttons (the maintainer, 2026-12-09)', () => {
-        const r = render(<MapPanel {...props({ place: { title: 'Street', lastPlayed: true } })} />);
+        const r = render(
+            <MapPanel
+                {...props({ mapConfig: twoFloors(), place: { title: 'Street', lastPlayed: true } })}
+            />,
+        );
         expect(
             r.container.querySelector('.map-floors-and-place ~ .map-place-row .map-place-caption')
                 ?.textContent,
         ).toBe('Last played · Street');
     });
 
+    it('MAP-09: with no floor buttons, names the place in their corner, not a row below', () => {
+        const r = render(
+            <MapPanel {...props({ place: { title: 'Street', lastPlayed: false } })} />,
+        );
+        expect(r.container.querySelectorAll('.fl-btn')).toHaveLength(0);
+        expect(
+            r.container.querySelector('.map-floors-and-place > .map-place-caption')?.textContent,
+        ).toBe('Street');
+        expect(r.container.querySelector('.map-place-row')).toBeNull();
+    });
+
     it('MAP-06: shows floor buttons only when there is more than one floor', () => {
         const one = render(<MapPanel {...props()} />);
         expect(one.container.querySelectorAll('.fl-btn')).toHaveLength(0);
-        const map = oneLayerMap([]);
-        const [layer] = map.layers;
-        if (!layer) throw new Error('no layer');
-        const two = { ...map, layers: [layer, { ...layer, id: 'f2', name: 'f2' }] };
-        const r = render(<MapPanel {...props({ mapConfig: two })} />);
+        const r = render(<MapPanel {...props({ mapConfig: twoFloors() })} />);
         expect([...r.container.querySelectorAll('.fl-btn')].map(b => b.textContent)).toEqual([
             'f1',
             'f2',

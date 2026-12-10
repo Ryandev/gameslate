@@ -48,6 +48,7 @@ const pinnedGap = page =>
         return {
             gap: Math.round(column.getBoundingClientRect().top - bar.bottom - banners),
             stripCut,
+            hasStrip: phase !== null && phase.getClientRects().length > 0,
         };
     });
 
@@ -61,7 +62,10 @@ export async function checkTitleStrips(page, game, expect) {
         await openPanel(page, PANEL_LABEL[id]);
         await page.waitForTimeout(150);
         const strip = await stripOf(page);
-        const { gap, stripCut } = await pinnedGap(page);
+        const { gap, stripCut, hasStrip } = await pinnedGap(page);
+        /* a pack's status strip (a clock) shows on Items alone (SHELL-14) */
+        if (id !== 'inventory')
+            expect(game, !hasStrip, `${PANEL_LABEL[id]} shows the status strip; Items alone does`);
         expect(
             game,
             gap <= MAX_GAP_PX,
@@ -92,7 +96,8 @@ export async function checkTitleStrips(page, game, expect) {
     }
     await page.locator('[data-panel-tab="settings"]').first().click();
     const settings = await stripOf(page);
-    const { gap: settingsGap } = await pinnedGap(page);
+    const { gap: settingsGap, hasStrip: settingsStrip } = await pinnedGap(page);
+    expect(game, !settingsStrip, 'Settings shows the status strip; Items alone does');
     expect(
         game,
         settingsGap <= MAX_GAP_PX,
@@ -105,4 +110,21 @@ export async function checkTitleStrips(page, game, expect) {
         "Settings' title strip is pinned, not in its scrolling column",
     );
     await page.locator('[data-panel-tab="inventory"]').first().click();
+}
+
+/** The pack's status strip (a clock, a level's stats), read where it shows: on Items (SHELL-14). */
+export async function statusStripOnItems(page) {
+    await openPanel(page, PANEL_LABEL.inventory);
+    return page
+        .locator('.mm-moonfall-strip')
+        .innerText()
+        .catch(() => '');
+}
+
+/** A live clock in the status strip reaches the screen: the demo's advances a minute a frame. */
+export async function checkClockTicks(page, game, expect) {
+    const before = await statusStripOnItems(page);
+    await page.waitForTimeout(1500);
+    const after = await statusStripOnItems(page);
+    expect(game, before !== '' && before !== after, `clock strip did not tick ("${before}")`);
 }

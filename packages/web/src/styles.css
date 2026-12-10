@@ -207,6 +207,7 @@ select {
 }
 
 .map-floors-and-place {
+    flex: 1 1 0;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -229,6 +230,33 @@ select {
     text-overflow: ellipsis;
     pointer-events: none;
 }
+/* with no floor buttons, the place in their corner beside the tools: it wraps to two lines on a
+ * phone rather than being cut (MAP-09) */
+.map-floors-and-place > .map-place-caption {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    /* two lines and the padding, so a third never shows under the box */
+    line-height: 1.3;
+    max-height: calc(2 * 1.3em + 6px);
+}
+/* on a phone the place shares the row with the tools: Note and Nudge show their icons alone
+ * (their names stay for screen readers), so the place fits on one line (MAP-09) */
+@media (max-width: 520px) {
+    .map-bar-top.has-place-in-corner .panel-tools .tool-btn > span {
+        display: none;
+    }
+    .map-bar-top.has-place-in-corner .panel-tools .tool-btn {
+        min-width: 44px;
+        justify-content: center;
+        padding: 0;
+    }
+}
+.map-bar-top > .panel-tools {
+    flex: 0 0 auto;
+}
 /* the bar's second row: the place, left, under the floors (MAP-01) */
 .map-place-row {
     flex: 0 0 100%;
@@ -237,14 +265,6 @@ select {
 }
 .map-bar-top > .map-place-row {
     pointer-events: none;
-}
-.map-status-row .mm-moonfall-strip {
-    /* as wide as its text, never squeezed by the map's chrome row: not a size container here,
-     * since one counts none of its contents' width (it collapsed to an empty box) */
-    container-type: normal;
-    flex: 0 0 auto;
-    width: max-content;
-    max-width: 100%;
 }
 /* a page's options button sits in the page, top right (the bar holds only navigation) */
 /* SHELL-08: a page's title strip, its name and its options at the right end: the first thing in

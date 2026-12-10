@@ -260,8 +260,8 @@ export function App() {
     /* SHELL-08: every page but the Map opens with its title, and its options there, first in
      * the page's own scrolling column */
     const strip = m.packViews?.statusStrip ?? null;
-    /* SHELL-14: a pack's status strip (MM's clock) is drawn in the page's column under its title,
-     * never pinned under the bar */
+    /* SHELL-14: a pack's status strip (MM's clock) is drawn on Items alone, under its title, never
+     * pinned under the bar (the maintainer, 2026-12-10) */
     const titleStrip =
         page === 'map' ? null : (
             <>
@@ -275,7 +275,7 @@ export function App() {
                             : null
                     }
                 />
-                {strip ? <StatusStrip view={strip} /> : null}
+                {strip && page === 'inventory' ? <StatusStrip view={strip} /> : null}
             </>
         );
     const chrome: PanelChromeProps = {
@@ -289,7 +289,7 @@ export function App() {
         setActivePanel(next);
     };
     const lastPlayed = lastPlayedOf(m, stream);
-    const place: Place = { title: loc.locationTitle, lastPlayed: lastPlayed !== null, strip };
+    const place: Place = { title: loc.locationTitle, lastPlayed: lastPlayed !== null };
 
     return (
         <div className="fm-shell is-tabbed-shell">

@@ -27,6 +27,7 @@ import {
     shownPinCount,
 } from './ui-check-gestures.mjs';
 import { checkLabelCollisions, checkPinAnchors } from './ui-check-pins.mjs';
+import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
@@ -280,7 +281,9 @@ async function checkDoom(page, game) {
         .waitFor({ timeout: 5000 })
         .catch(() => undefined);
     const strip = await page.locator('body').innerText();
-    expect(game, /E1M1/.test(strip) && /K 3\/24/.test(strip), 'level-stats strip missing');
+    const stats = await statusStripOnItems(page);
+    await openPanel(page, 'Map');
+    expect(game, /E1M1/.test(stats) && /K 3\/24/.test(stats), 'level-stats strip missing on Items');
     /* the caption under the floors sets it in capitals */
     expect(game, /outer prison/i.test(strip), 'map title from the local manifest missing');
     /* item labels only show when zoomed in, so look for the pins themselves */
@@ -411,13 +414,7 @@ async function checkZeldaSideQuests(page, game) {
 
 async function checkZeldaPanels(page, game) {
     // Live counters must reach the screen: the demo MM clock advances one minute per frame.
-    if (game === '2ship2harkinian') {
-        const strip = page.locator('.mm-moonfall-strip');
-        const before = await strip.innerText().catch(() => '');
-        await page.waitForTimeout(1500);
-        const after = await strip.innerText().catch(() => '');
-        expect(game, before !== '' && before !== after, `clock strip did not tick ("${before}")`);
-    }
+    if (game === '2ship2harkinian') await checkClockTicks(page, game, expect);
     await checkZeldaInventory(page, game);
     await checkZeldaSideQuests(page, game);
     await checkZeldaReference(page, game, expect, OUT_DIR);
