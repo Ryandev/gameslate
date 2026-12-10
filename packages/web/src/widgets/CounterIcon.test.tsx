@@ -1,23 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
-import { CounterIcon } from './CounterIcon.js';
+import { CounterIcon, CounterLabelRow } from './CounterIcon.js';
 
-describe('CounterIcon', () => {
-    it("ITEMS-13: a card that opens a checklist has its arrow beside the icon, in the icon's row", () => {
-        const { container } = render(<CounterIcon src="bottle.webp" opens />);
-        const group = container.querySelector('.counter-icon-group');
-        expect([...(group?.children ?? [])].map(e => e.className.trim())).toEqual([
-            'counter-hd-icon',
-            'counter-chev',
+describe('CounterLabelRow', () => {
+    it("ITEMS-13: a card that opens a checklist has its arrow in the label's row, in an icon-wide box", () => {
+        const row = render(<CounterLabelRow label="Bottles" opens />).container.querySelector(
+            '.counter-bottom-row',
+        );
+        expect([...(row?.children ?? [])].map(e => e.className)).toEqual([
+            'counter-lbl',
+            'counter-chev-slot',
         ]);
+        expect(row?.querySelector('.counter-chev-slot .counter-chev')).not.toBeNull();
     });
 
-    it('ITEMS-13: the arrow shows without an icon, and a card that opens nothing has none', () => {
-        expect(
-            render(<CounterIcon src={null} opens />).container.querySelector('.counter-chev'),
-        ).not.toBeNull();
-        const plain = render(<CounterIcon src="wallet.webp" opens={false} />).container;
-        expect(plain.querySelector('.counter-chev')).toBeNull();
-        expect(plain.querySelector('img')?.getAttribute('src')).toBe('wallet.webp');
+    it('ITEMS-13: a card that opens nothing has no arrow', () => {
+        const { container } = render(<CounterLabelRow label="Wallet" opens={false} />);
+        expect(container.querySelector('.counter-chev')).toBeNull();
+        expect(container.querySelector('.counter-lbl')?.textContent).toBe('Wallet');
+    });
+});
+
+describe('CounterIcon', () => {
+    it('draws the icon, muted when asked, and nothing without one', () => {
+        const { container } = render(<CounterIcon src="wallet.webp" muted />);
+        expect(container.querySelector('img')?.className).toBe('counter-hd-icon is-muted');
+        expect(render(<CounterIcon src={null} />).container.querySelector('img')).toBeNull();
     });
 });

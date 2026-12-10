@@ -1597,6 +1597,11 @@ select {
     box-shadow: var(--elev-shadow);
 }
 
+:root {
+    /* a counter's icon, and the box its checklist arrow is centred in under it (ITEMS-13) */
+    --counter-icon-px: 22px;
+}
+
 .counter-top-row {
     display: flex;
     align-items: center;
@@ -1605,8 +1610,8 @@ select {
 }
 
 .counter-hd-icon {
-    width: 22px;
-    height: 22px;
+    width: var(--counter-icon-px);
+    height: var(--counter-icon-px);
     object-fit: contain;
     flex-shrink: 0;
 }
@@ -3280,17 +3285,21 @@ select {
     position: relative;
 }
 
-/* ITEMS-13: the arrow sits beside the icon, level with it */
-.counter-icon-group {
+/* ITEMS-13: the arrow sits in the label's row, centred under the icon */
+.counter-bottom-row {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
 }
+.counter-chev-slot {
+    flex: 0 0 var(--counter-icon-px);
+    display: flex;
+    justify-content: center;
+}
 .counter-chev {
-    flex: 0 0 auto;
     width: 7px;
     height: 7px;
-    margin-right: 2px;
     border-right: 1.5px solid var(--muted);
     border-top: 1.5px solid var(--muted);
     transform: rotate(45deg);

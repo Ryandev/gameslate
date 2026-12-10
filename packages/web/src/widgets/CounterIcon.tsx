@@ -1,9 +1,7 @@
-/**
- * A counter's icon, with the arrow that says the card opens a checklist beside it, level with the
- * icon rather than in the card's corner (ITEMS-13).
- */
-export function CounterIcon(props: { src: string | null; muted?: boolean; opens: boolean }) {
-    const icon = props.src && (
+/** A counter's icon, in the card's top row. */
+export function CounterIcon(props: { src: string | null; muted?: boolean }) {
+    if (!props.src) return null;
+    return (
         <img
             src={props.src}
             alt=""
@@ -11,11 +9,21 @@ export function CounterIcon(props: { src: string | null; muted?: boolean; opens:
             loading="lazy"
         />
     );
-    if (!props.opens) return icon || null;
+}
+
+/**
+ * A counter's label, and on a card that opens a checklist the arrow, in a box as wide as the icon
+ * above it: so the arrow sits in the label's row, centred under the icon (ITEMS-13).
+ */
+export function CounterLabelRow(props: { label: string; opens: boolean }) {
     return (
-        <span className="counter-icon-group">
-            {icon}
-            <span className="counter-chev" aria-hidden="true" />
-        </span>
+        <div className="counter-bottom-row">
+            <div className="counter-lbl">{props.label}</div>
+            {props.opens && (
+                <span className="counter-chev-slot" aria-hidden="true">
+                    <span className="counter-chev" />
+                </span>
+            )}
+        </div>
     );
 }

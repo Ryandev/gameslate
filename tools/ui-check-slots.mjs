@@ -179,16 +179,24 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
                 slotCount === 0 || icons > 0,
                 `${engine} ${size} ${label}: no slot icons drawn`,
             );
-            /* ITEMS-13: a checklist card's arrow sits level with its icon, beside it */
+            /* ITEMS-13: a checklist card's arrow sits in its label's row, centred under its icon */
             for (const p of await page.$$eval('.counter-chev', chevs =>
                 chevs.flatMap(c => {
-                    const icon = c.parentElement?.querySelector('.counter-hd-icon');
-                    if (!icon) return [];
-                    const a = c.getBoundingClientRect();
-                    const b = icon.getBoundingClientRect();
-                    const off = Math.abs(a.top + a.height / 2 - (b.top + b.height / 2));
-                    const beside = a.left >= b.right && a.left - b.right <= 16;
-                    return off > 2 || !beside ? [`arrow ${Math.round(off)} px off its icon`] : [];
+                    const card = c.closest('.counter-cell, .sq-upgrade-card');
+                    const icon = card?.querySelector('.counter-hd-icon');
+                    const label = card?.querySelector('.counter-lbl');
+                    if (!icon || !label) return [];
+                    const mid = r => [r.left + r.width / 2, r.top + r.height / 2];
+                    const [ax, ay] = mid(c.getBoundingClientRect());
+                    const [ix] = mid(icon.getBoundingClientRect());
+                    const [, ly] = mid(label.getBoundingClientRect());
+                    const across = Math.abs(ax - ix);
+                    const down = Math.abs(ay - ly);
+                    return across > 2 || down > 3
+                        ? [
+                              `arrow ${Math.round(across)} px across from its icon, ${Math.round(down)} px off its label's row`,
+                          ]
+                        : [];
                 }),
             ))
                 expect(game, false, `${engine} ${size} ${label}: ${p}`);
