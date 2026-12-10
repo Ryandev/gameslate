@@ -10,8 +10,8 @@ export interface PanelOptionsState {
 
 export interface PanelChromeProps extends PanelOptionsState {
     /** the page's title strip, drawn first in its scrolling column so it scrolls with the cards
-     * (SHELL-08); none in a component test */
-    titleStrip?: ReactNode;
+     * (SHELL-08); required, so a page can't drop its title unnoticed (null in a component test) */
+    titleStrip: ReactNode;
 }
 
 function OptionsButton(

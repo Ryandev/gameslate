@@ -317,15 +317,23 @@ describe('Walkthrough chapters', () => {
         expect(deku?.querySelector('.ref-acc-head .guide-mark')).toBeNull();
     });
 
-    it("MISSIONS-14: a chapter with a step the game doesn't record keeps its count, never the tick", () => {
+    it("MISSIONS-14: a chapter with a step the game doesn't record keeps its count, never full or the tick", () => {
         /* gohma unread: the tracked step is done, the other is unknown */
         const r = show(state({ inventory: ['sword', 'slingshot'], flags: { kd: false } }));
         const deku = head(r, 'Inside the Deku Tree');
-        expect(deku?.querySelector('.ref-acc-badge')?.textContent).toBe('1/1');
+        expect(deku?.querySelector('.ref-acc-badge')?.textContent).toBe('1/2');
         expect(deku?.querySelector('.ref-acc-head .guide-mark')).toBeNull();
     });
 
-    it('MISSIONS-15: hiding finished chapters drops them, but never the current one', () => {
+    it('MISSIONS-15: a chapter ahead that was finished out of order is hidden and not counted', () => {
+        const early = state({ inventory: ['sword'], flags: { gohma: false, kd: true } });
+        expect(titles(show(early))).toContain("Dodongo's Cavern");
+        expect(titles(show(early, { hideFinished: true }))).not.toContain("Dodongo's Cavern");
+        const counted = show(early, { hideFinished: true, hideAhead: true });
+        expect(counted.container.querySelector('.guide-ahead')).toBeNull();
+    });
+
+    it('MISSIONS-15: hiding finished chapters drops them, and the current one stays', () => {
         const all = state({ inventory: ['sword', 'slingshot'], flags: { gohma: true, kd: false } });
         expect(titles(show(all))).toEqual([
             "Dodongo's Cavern",
@@ -333,7 +341,7 @@ describe('Walkthrough chapters', () => {
             'Kokiri Forest',
         ]);
         expect(titles(show(all, { hideFinished: true }))).toEqual(["Dodongo's Cavern"]);
-        /* the current chapter stays, its finished steps with it */
+        /* an unfinished chapter stays, its finished steps with it */
         const r = show(midway, { hideFinished: true });
         expect(titles(r)).toEqual(['Inside the Deku Tree', "Dodongo's Cavern"]);
     });

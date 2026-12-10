@@ -333,7 +333,7 @@ type TabProps = MissionsPanelProps & {
     onAsk: (prompt: string) => void;
 };
 
-function MainQuests(props: TabProps) {
+export function MainQuests(props: TabProps) {
     const { pack, gameState, ctx, onAsk: ask } = props;
     const walkthrough = pack?.catalogue.walkthrough;
     return (

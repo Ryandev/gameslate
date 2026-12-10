@@ -144,7 +144,8 @@
 }
 .guide-mark.is-done {
     background: var(--secondary);
-    color: #fff;
+    /* dark on the green: white was 3.1:1, under text contrast (THEME-07) */
+    color: var(--ink-on-accent);
 }
 .guide-mark.is-not_done {
     border: 1.5px dashed var(--border-strong);

@@ -1,8 +1,9 @@
-import type { GameState, ObjectiveMeta } from '@gameslate/sdk';
+import type { CatalogueMission, GameState, ObjectiveMeta } from '@gameslate/sdk';
+import { createEvaluationContext } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
-import { state } from '../testing/fixtures.js';
-import { AreaObjectives, ObjectiveRow, SubTabs } from './MissionsPanel.js';
+import { packData, state } from '../testing/fixtures.js';
+import { AreaObjectives, MainQuests, ObjectiveRow, SubTabs } from './MissionsPanel.js';
 
 const lamp: ObjectiveMeta = { id: 'light', label: 'Light the cave', completedByItems: ['lamp'] };
 
@@ -131,5 +132,38 @@ describe('the area objectives card', () => {
             />,
         );
         expect(r.text()).toContain('1/1');
+    });
+});
+
+describe('Main Quests without a walkthrough', () => {
+    const missions: CatalogueMission[] = [
+        { id: 'escort', title: 'Escort the convoy', group: 'main', done: { flag: 'escort' } },
+        { id: 'scout', title: 'Scout the ridge', group: 'main', done: { flag: 'scout' } },
+    ];
+    const show = (hideFinishedChapters: boolean) => {
+        const gameState = state({ flags: { escort: true, scout: false } });
+        const pack = packData({ missions });
+        const props = {
+            pack,
+            gameState,
+            ctx: createEvaluationContext(pack.catalogue, gameState),
+            options: { hideFinishedChapters },
+            locationTitle: 'Greece',
+            activeObjectives: [],
+            spotlight: null,
+            activeTrail: null,
+            pinnableObjectiveIds: new Set<string>(),
+            sendSpotlight: () => undefined,
+            askCompanion: () => Promise.resolve(),
+            onAsk: () => undefined,
+        };
+        return render(<MainQuests {...(props as unknown as Parameters<typeof MainQuests>[0])} />);
+    };
+
+    it('MISSIONS-15: "Hide finished chapters" hides the completed main quests instead', () => {
+        expect(show(false).text()).toContain('Escort the convoy');
+        const hidden = show(true).text();
+        expect(hidden).not.toContain('Escort the convoy');
+        expect(hidden).toContain('Scout the ridge');
     });
 });

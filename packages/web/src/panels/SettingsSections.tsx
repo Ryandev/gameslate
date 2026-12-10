@@ -12,8 +12,8 @@ import { OptionToggle } from './PanelChrome.js';
 export type ConnStatus = 'connecting' | 'live' | 'offline' | 'unauthorized';
 
 export interface SettingsPageProps {
-    /** the page's title strip, first in its scrolling column (SHELL-08); none in a test */
-    titleStrip?: ReactNode;
+    /** the page's title strip, first in its scrolling column (SHELL-08); null in a test */
+    titleStrip: ReactNode;
     connStatus: ConnStatus;
     isGameRunning: boolean;
     gameId: string | null;

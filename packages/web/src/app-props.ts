@@ -55,7 +55,6 @@ export function tabTitlesOf(m: AppModel): Partial<Record<PanelId, string>> {
 }
 
 /** The place shown, as the map's corner names it. */
-/** where the player is, as the map's chrome names it */
 export type Place = { title: string; lastPlayed: boolean };
 
 /**

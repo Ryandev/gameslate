@@ -124,6 +124,8 @@ const overlaps = (a, b) =>
 export function slotProblems(grids) {
     const problems = [];
     for (const grid of grids) {
+        /* without its column count the full-row check (ITEMS-11) can't run: say so, don't pass */
+        if (!(grid.columns > 0)) problems.push('a slot grid has no data-columns');
         const want = grid.wide ? WIDE_RATIO : 1;
         grid.slots.forEach((s, i) => {
             const ratio = s.h / s.w;
@@ -135,7 +137,7 @@ export function slotProblems(grids) {
                 problems.push(`slot ${i} is ${Math.round(s.w)} px wide, over ${max}`);
             /* ITEMS-11: no wider than a full row's slot, however few the row holds */
             const fullRow = (grid.contentWidth - (grid.columns - 1) * grid.gap) / grid.columns;
-            if (grid.columns > 0 && s.w > Math.min(max, fullRow) + 1)
+            if (s.w > fullRow + 1)
                 problems.push(
                     `slot ${i} is ${Math.round(s.w)} px wide, over a full row's ${Math.round(fullRow)}`,
                 );
@@ -185,12 +187,12 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
                     const card = c.closest('.counter-cell, .sq-upgrade-card');
                     const icon = card?.querySelector('.counter-hd-icon');
                     const label = card?.querySelector('.counter-lbl');
-                    if (!icon || !label) return [];
+                    if (!label) return ['an arrow with no label row beside it'];
                     const mid = r => [r.left + r.width / 2, r.top + r.height / 2];
                     const [ax, ay] = mid(c.getBoundingClientRect());
-                    const [ix] = mid(icon.getBoundingClientRect());
                     const [, ly] = mid(label.getBoundingClientRect());
-                    const across = Math.abs(ax - ix);
+                    /* a card without a picture has nothing to sit under: its row is still checked */
+                    const across = icon ? Math.abs(ax - mid(icon.getBoundingClientRect())[0]) : 0;
                     const down = Math.abs(ay - ly);
                     return across > 2 || down > 3
                         ? [

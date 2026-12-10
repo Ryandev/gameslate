@@ -22,6 +22,7 @@ const plugins: PluginsApi = {
 
 function settings(over: Partial<SettingsPageProps> = {}) {
     const props: SettingsPageProps = {
+        titleStrip: null,
         connStatus: 'live',
         isGameRunning: true,
         gameId: 'doom',

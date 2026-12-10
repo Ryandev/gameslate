@@ -106,7 +106,11 @@ function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boo
                 {finished ? (
                     <DoneMark label="Chapter done" />
                 ) : (
-                    tracked > 0 && <span className="ref-acc-badge">{`${done}/${tracked}`}</span>
+                    /* out of every step: counting only the tracked ones gave a full "4/4" beside
+                       the ticks, for a chapter that isn't known to be finished (review, 2026-12-10) */
+                    tracked > 0 && (
+                        <span className="ref-acc-badge">{`${done}/${chapter.steps.length}`}</span>
+                    )
                 )}
                 <span className="ref-acc-chev" aria-hidden="true" />
             </button>
@@ -211,26 +215,25 @@ export function Walkthrough(
         );
     }
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
-    const { recent, ahead } = orderChapters(props.walkthrough.chapters, next?.chapter.id);
+    /* the current chapter is never finished (it holds the next step), so it always stays; a
+     * chapter ahead can be, when it was done out of order */
+    const shown = (chapter: WalkthroughChapter) =>
+        !props.hideFinished || !isChapterFinished(chapter, props.state, props.ctx);
+    const ordered = orderChapters(props.walkthrough.chapters, next?.chapter.id);
+    const recent = ordered.recent.filter(shown);
+    const ahead = ordered.ahead.filter(shown);
     return (
         <div className="guide-walkthrough">
             {/* keyed by step: a newly reached step starts hidden again */}
             <NextCard key={next?.step.id ?? 'done'} {...props} />
-            {recent
-                .filter(
-                    chapter =>
-                        !props.hideFinished ||
-                        next?.chapter.id === chapter.id ||
-                        !isChapterFinished(chapter, props.state, props.ctx),
-                )
-                .map(chapter => (
-                    <ChapterCard
-                        key={chapter.id}
-                        {...props}
-                        chapter={chapter}
-                        current={next?.chapter.id === chapter.id}
-                    />
-                ))}
+            {recent.map(chapter => (
+                <ChapterCard
+                    key={chapter.id}
+                    {...props}
+                    chapter={chapter}
+                    current={next?.chapter.id === chapter.id}
+                />
+            ))}
             {ahead.length > 0 && (
                 <p className="guide-ahead">
                     {props.hideAhead

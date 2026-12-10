@@ -4,6 +4,7 @@ import { render } from '../testing/render.js';
 import { ChatPanel } from './ChatPanel.js';
 
 const props = {
+    titleStrip: null,
     openPanelOptions: null,
     setOpenPanelOptions: vi.fn(),
     gameTitle: 'A Hand-made Game',

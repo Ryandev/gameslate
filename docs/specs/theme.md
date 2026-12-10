@@ -13,3 +13,5 @@
 - **THEME-05** Everything tappable is at least 44 px in both directions. _(2026-12-09)_
 - **THEME-06** Counts are in the body font; monospace is only for versions and paths.
   _(the maintainer, 2026-12-09)_
+- **THEME-07** The done tick, a mark on its green plate, is at 4.5:1 or better against it, as
+  text is. _(UI review, 2026-12-10: white on the green was 3.1:1)_

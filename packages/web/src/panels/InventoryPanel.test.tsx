@@ -24,6 +24,7 @@ function panel(
 ) {
     return (
         <InventoryPanel
+            titleStrip={null}
             openPanelOptions={null}
             setOpenPanelOptions={noop}
             pack={pack}
@@ -157,6 +158,7 @@ function renderCounterRow(
 ) {
     const { container } = render(
         <InventoryPanel
+            titleStrip={null}
             openPanelOptions={null}
             setOpenPanelOptions={noop}
             pack={pack}

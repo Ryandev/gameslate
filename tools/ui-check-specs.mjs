@@ -279,6 +279,18 @@ async function checkPage(page, { game, label, expect, where = label }) {
     checkDrawing(m, { game, label, at, expect });
     /* SHELL-10 */
     expect(game, !(await documentScrolls(page)), `${at} the document scrolls, not the page`);
+    /* THEME-07: the done tick is text on its green plate, so it needs text contrast */
+    for (const { fg, bg } of await page.$$eval('.guide-mark.is-done', marks =>
+        marks.map(m => {
+            const s = window.getComputedStyle(m);
+            return { fg: s.color, bg: s.backgroundColor };
+        }),
+    ))
+        expect(
+            game,
+            contrast(fg, bg) >= 4.5,
+            `${at} a done tick is ${contrast(fg, bg).toFixed(1)}:1 on its plate, under 4.5`,
+        );
 }
 
 /* A page with sub-tabs (Missions' Main and Side Quests) is checked on each (forEachSubtab). */
@@ -391,6 +403,11 @@ function luminance(css) {
     const lin = c => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
+
+const contrast = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+};
 
 /** THEME-01: dark whatever the game, and a game without a theme gets the default page. */
 async function checkDark(page, game, expect) {

@@ -19,6 +19,15 @@ describe('MAP-07: the nearest pin takes a tap', () => {
         expect(nearestPin(a, 105, 100)).toBe(a);
     });
 
+    /* a pin's name label reaches past its 44 px area: a tap at the label's far end was nearer
+     * another pin's centre and opened that one (review, 2026-12-10) */
+    it('keeps a tap outside every pin’s area, such as on its label, with the pin tapped', () => {
+        const layer = document.createElement('div');
+        const a = pinAt(layer, 100, 100);
+        pinAt(layer, 200, 100);
+        expect(nearestPin(a, 170, 100)).toBe(a);
+    });
+
     it('opens the tapped pin when it is nearest, and forwards otherwise', () => {
         const layer = document.createElement('div');
         const a = pinAt(layer, 100, 100);
@@ -47,18 +56,22 @@ describe('MAP-07: the nearest pin takes a tap', () => {
     it('opens its own pin for a keyboard press or a forwarded tap', () => {
         const layer = document.createElement('div');
         const a = pinAt(layer, 100, 100);
-        pinAt(layer, 101, 100);
+        const b = pinAt(layer, 130, 100);
+        const clicked = vi.fn();
+        b.addEventListener('click', clicked);
         const open = vi.fn();
+        /* at b's centre, so only the detail-0 rule keeps it with a */
         openNearestPin(
             {
                 detail: 0,
-                clientX: 0,
-                clientY: 0,
+                clientX: 130,
+                clientY: 100,
                 currentTarget: a,
                 stopPropagation: () => {},
             } as never,
             open,
         );
         expect(open).toHaveBeenCalledTimes(1);
+        expect(clicked).not.toHaveBeenCalled();
     });
 });
