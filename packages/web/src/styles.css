@@ -1758,10 +1758,12 @@ select {
     /* ITEMS-10: a slot stops growing at an icon's useful size, so an iPad's wide column doesn't
      * blow them up to 220 px; the row centres in the space left */
     --slot-max: 96px;
+    /* read by slotGridColumns (slot-columns.ts) */
+    --slot-gap: 6px;
     display: grid;
     grid-template-columns: repeat(6, minmax(0, var(--slot-max)));
     justify-content: center;
-    gap: 6px;
+    gap: var(--slot-gap);
 }
 
 .mm-mask-slot {

@@ -338,6 +338,7 @@ function SlotGrid({
                 style={{
                     gridTemplateColumns: slotGridColumns(layout.columns, slots.length),
                 }}
+                data-columns={layout.columns}
                 role="list"
             >
                 {slots.map(({ id, status }) => (

@@ -1,9 +1,12 @@
 /**
- * A slot grid's columns: the layout's own number, but never more than it has slots, so a short
- * row (Quest Items' two cards in a grid of three) centres instead of leaving an empty column on
- * its right (ITEMS-11). Whether it's a grid of wide slots still follows the layout's number.
+ * A slot grid's columns. A short row (Quest Items' two cards in a grid of three) takes only its
+ * slots' columns, each as wide as a full row's would be, so it centres at the same size instead
+ * of leaving an empty column on its right or growing to fill it (ITEMS-11). A slot stops growing
+ * at --slot-max (ITEMS-10); --slot-gap is the grid's gap (styles.css, .mm-mask-grid).
  */
 export function slotGridColumns(declared: number, slotCount: number): string {
-    const columns = Math.max(1, Math.min(declared, slotCount));
-    return `repeat(${columns}, minmax(0, var(--slot-max)))`;
+    const full = Math.max(1, declared);
+    const columns = Math.max(1, Math.min(full, slotCount));
+    const fullRowSlot = `calc((100% - ${full - 1} * var(--slot-gap)) / ${full})`;
+    return `repeat(${columns}, min(var(--slot-max), ${fullRowSlot}))`;
 }

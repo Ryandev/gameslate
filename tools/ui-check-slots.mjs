@@ -12,6 +12,8 @@ import zlib from 'node:zlib';
 import { openPanel } from './ui-check-nav.mjs';
 
 export const IPAD_LANDSCAPE = { width: 1180, height: 820 };
+/* a phone, where a short row's slots would otherwise grow to fill the row (ITEMS-11) */
+export const PHONE = { width: 390, height: 844 };
 /* a wide slot (a stone) is a card 60% as tall as it is wide (styles.css, .slot-grid-wide) */
 const WIDE_RATIO = 0.6;
 /* rounding of sub-pixel layout: a stretched slot is off by far more */
@@ -100,10 +102,17 @@ async function measureSlots(page) {
         };
         return grids
             .filter(g => g.getClientRects().length > 0)
-            .map(g => ({
-                wide: g.classList.contains('slot-grid-wide'),
-                slots: [...g.querySelectorAll('.mm-mask-slot')].map(box),
-            }));
+            .map(g => {
+                const cs = window.getComputedStyle(g);
+                return {
+                    wide: g.classList.contains('slot-grid-wide'),
+                    columns: Number(g.dataset.columns),
+                    contentWidth:
+                        g.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+                    gap: parseFloat(cs.columnGap),
+                    slots: [...g.querySelectorAll('.mm-mask-slot')].map(box),
+                };
+            });
     });
 }
 
@@ -124,6 +133,12 @@ export function slotProblems(grids) {
             const max = grid.wide ? WIDE_SLOT_MAX_PX : SLOT_MAX_PX;
             if (s.w > max + 1)
                 problems.push(`slot ${i} is ${Math.round(s.w)} px wide, over ${max}`);
+            /* ITEMS-11: no wider than a full row's slot, however few the row holds */
+            const fullRow = (grid.contentWidth - (grid.columns - 1) * grid.gap) / grid.columns;
+            if (grid.columns > 0 && s.w > Math.min(max, fullRow) + 1)
+                problems.push(
+                    `slot ${i} is ${Math.round(s.w)} px wide, over a full row's ${Math.round(fullRow)}`,
+                );
             grid.slots.slice(i + 1).forEach((t, j) => {
                 if (overlaps(s, t)) problems.push(`slots ${i} and ${i + 1 + j} overlap`);
             });
@@ -133,11 +148,16 @@ export function slotProblems(grids) {
 }
 
 /**
- * Opens the demo in `browser` at iPad landscape and checks the slots on Inventory and on every
- * Ref section (opened). `ready(page)` waits for the game's state.
+ * Opens the demo in `browser` at iPad landscape, then on a phone, and checks the slots on
+ * Inventory and on every Ref section (opened). `ready(page)` waits for the game's state.
  */
-export async function checkSlotGeometry({ browser, engine, game, url, ready, expect, outDir }) {
-    const ctx = await browser.newContext({ viewport: IPAD_LANDSCAPE });
+export async function checkSlotGeometry(opts) {
+    await checkSlotsAt({ ...opts, size: 'iPad', viewport: IPAD_LANDSCAPE });
+    await checkSlotsAt({ ...opts, size: 'phone', viewport: PHONE });
+}
+
+async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir, size, viewport }) {
+    const ctx = await browser.newContext({ viewport });
     try {
         await servePlaceholderIcons(ctx, new URL(url).origin, game);
         const page = await ctx.newPage();
@@ -157,14 +177,17 @@ export async function checkSlotGeometry({ browser, engine, game, url, ready, exp
             expect(
                 game,
                 slotCount === 0 || icons > 0,
-                `${engine} iPad ${label}: no slot icons drawn`,
+                `${engine} ${size} ${label}: no slot icons drawn`,
             );
             const grids = await measureSlots(page);
             /* ITEMS-06, ITEMS-10 */
             for (const p of slotProblems(grids))
-                expect(game, false, `${engine} iPad ${label}: ${p}`);
+                expect(game, false, `${engine} ${size} ${label}: ${p}`);
             await page.screenshot({
-                path: path.join(outDir, `demo-${game}-ipad-${engine}-${label.toLowerCase()}.png`),
+                path: path.join(
+                    outDir,
+                    `demo-${game}-${size.toLowerCase()}-${engine}-${label.toLowerCase()}.png`,
+                ),
                 fullPage: true,
             });
         }
