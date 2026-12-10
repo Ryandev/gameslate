@@ -326,7 +326,11 @@ function SlotGrid({
         <div>
             <div className="sec-kicker">
                 <span>{layout.title}</span>
-                <span>{state.inventory ? slotCountText(slots) : 'Not tracked'}</span>
+                {state.inventory ? (
+                    <span>{slotCountText(slots)}</span>
+                ) : (
+                    <span className="is-untracked">Not tracked</span>
+                )}
             </div>
             <div
                 className={`mm-mask-grid ${layout.columns <= 4 ? 'slot-grid-wide' : ''}`}

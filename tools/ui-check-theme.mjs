@@ -3,7 +3,7 @@
  * Why: the first theme turned SoH's health bar green (2026-12-09).
  * `expect(game, ok, message)` records a failure, as in ui-check-demo.mjs.
  */
-import { openPanel, panelTabs } from './ui-check-nav.mjs';
+import { forEachSubtab, openPanel, panelTabs } from './ui-check-nav.mjs';
 export async function checkTheme(page, game, expect) {
     const style = (el, prop) => el.ownerDocument.defaultView.getComputedStyle(el)[prop];
     /* the meters show with the items only */
@@ -74,7 +74,9 @@ async function checkTextOnPages(page, game, expect) {
     if (!framed) return;
     for (const label of await panelTabs(page)) {
         await openPanel(page, label);
-        await checkTextOnGold(page, game, label, expect);
+        await forEachSubtab(page, name =>
+            checkTextOnGold(page, game, name ? `${label} (${name})` : label, expect),
+        );
     }
     await page.locator('[data-panel-tab="settings"]').first().click();
     await checkTextOnGold(page, game, 'Settings', expect);
@@ -92,9 +94,22 @@ async function checkTextOnGold(page, game, where, expect) {
     await page.waitForTimeout(300);
     const bad = await page.evaluate(() => {
         const out = [];
-        for (const card of document.querySelectorAll(
-            '.settings-card, [data-frame="page"] .ref-acc',
-        )) {
+        /* a gold card is any element painted with the page's gradient, found by its colour, not by a
+         * list of classes: the list missed Missions' cards until 2026-12-10 (an empty objectives
+         * line on the gold at 1.3:1) */
+        const rgb = hex => {
+            const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+            return m
+                ? `rgb(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)})`
+                : null;
+        };
+        const cards = new Set(document.querySelectorAll('.settings-card'));
+        for (const el of document.querySelectorAll('[data-frame="page"] *')) {
+            const s = window.getComputedStyle(el);
+            const gold = rgb(s.getPropertyValue('--page-top').trim());
+            if (gold && s.backgroundImage.includes(gold)) cards.add(el);
+        }
+        for (const card of cards) {
             const walker = document.createTreeWalker(card, window.NodeFilter.SHOW_TEXT);
             for (let n = walker.nextNode(); n; n = walker.nextNode()) {
                 const text = n.textContent.trim();

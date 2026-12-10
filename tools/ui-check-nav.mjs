@@ -35,3 +35,22 @@ export async function openSettings(page, section) {
 export async function openPanel(page, label) {
     await page.click(`[data-panel-tab="${idOf(label)}"]`);
 }
+
+/*
+ * Runs `visit` on each of the open page's sub-tabs (Missions' Main and Side Quests), with the
+ * tab's name, or once with null when it has none. Whichever an earlier check left picked hides
+ * the others: Main Quests' Next box went unmeasured until 2026-12-09, and an empty objectives
+ * line on the gold until 2026-12-10.
+ */
+export async function forEachSubtab(page, visit) {
+    const tabs = page.locator(
+        'main .inv-subtab:not(:disabled):visible, .fm-main .inv-subtab:not(:disabled):visible',
+    );
+    const names = await tabs.allTextContents();
+    if (names.length === 0) return visit(null);
+    for (const name of names) {
+        await tabs.filter({ hasText: name }).first().click();
+        await page.waitForTimeout(250);
+        await visit(name.trim());
+    }
+}

@@ -8,6 +8,7 @@
  *   - Doom: map from local assets (Freedoom fixture) with pins, level-stats strip, weapon grid,
  *     pack chat chips (a chip answers offline and the turn survives a reload)
  *   - Zelda: item and quest slots keep their shape at iPad landscape, in Chrome and WebKit
+ *   - a game with no guide or map (Super Mario 64): Missions' empty card, its theme's pages
  *   - every game: no "No game streaming" banner while it runs; once it quits, the banner and the
  *     last game marked "Last played"
  * Screenshots land in `.harness/demo-*.png`.
@@ -26,6 +27,7 @@ import {
     shownPinCount,
 } from './ui-check-gestures.mjs';
 import { checkLabelCollisions, checkPinAnchors } from './ui-check-pins.mjs';
+import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
@@ -159,11 +161,16 @@ async function checkGame(browser, game, demo) {
     await (GAME_CHECKS[game] ?? checkZelda).run(page, game);
     await checkSpecs(page, game, expect);
     await checkVitals(page, game, expect);
-    await checkPinPopover(page, game);
-    await checkPinAnchors(page, game, expect);
-    await checkMapNotes(page, game, expect);
-    await checkMapGestures(page, game, expect);
-    await checkLiveMarker(page, game, expect);
+    /* THEME-02 holds on every game's pages, not only the Zelda ports' (it ran only in their
+     * checks until 2026-12-10, and an empty objectives line on the gold went unseen) */
+    await checkTheme(page, game, expect);
+    if (game in DEMO_LOCAL_ASSETS) {
+        await checkPinPopover(page, game);
+        await checkPinAnchors(page, game, expect);
+        await checkMapNotes(page, game, expect);
+        await checkMapGestures(page, game, expect);
+        await checkLiveMarker(page, game, expect);
+    }
     await checkGameQuits(page, game, demo);
 
     expect(game, errors.length === 0, `page errors: ${errors.join(' | ')}`);
@@ -335,7 +342,17 @@ const checkZelda = {
 
 const GAME_CHECKS = {
     doom: { tabs: ['Map', 'Inventory', 'Missions', 'Chat'], run: checkDoom },
+    /* a game with no written guide: the N64 games' usual Missions, its empty card on the gold */
+    'super-mario-64': { tabs: ['Map', 'Inventory', 'Missions', 'Ref', 'Chat'], run: checkNoGuide },
 };
+
+/* MISSIONS-12: the empty card is there (its contrast is THEME-02's, checked on every game) */
+async function checkNoGuide(page, game) {
+    await openPanel(page, 'Missions');
+    await page.waitForTimeout(300);
+    const empty = page.locator('.goal-section .empty-note');
+    expect(game, (await empty.count()) > 0, "Missions' empty objectives line missing");
+}
 
 async function checkZeldaInventory(page, game) {
     // Inventory subscreen
@@ -401,7 +418,6 @@ async function checkZeldaPanels(page, game) {
         const after = await strip.innerText().catch(() => '');
         expect(game, before !== '' && before !== after, `clock strip did not tick ("${before}")`);
     }
-    await checkTheme(page, game, expect);
     await checkZeldaInventory(page, game);
     await checkZeldaSideQuests(page, game);
     await checkZeldaReference(page, game, expect, OUT_DIR);
@@ -422,7 +438,7 @@ const safari = await webkit.launch().catch(err => {
 });
 try {
     const games = (
-        process.env.GAMESLATE_DEMO_GAMES ?? '2ship2harkinian,ship-of-harkinian,doom'
+        process.env.GAMESLATE_DEMO_GAMES ?? '2ship2harkinian,ship-of-harkinian,doom,super-mario-64'
     ).split(',');
     for (const game of games) {
         /* a demo that won't start is this game's failure; the other games still run */

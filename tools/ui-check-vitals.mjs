@@ -3,6 +3,8 @@ import { openPanel } from './ui-check-nav.mjs';
 
 /* Health and magic meters, from the pack's vital counter roles (tools/demo-session.mjs values) */
 const DEMO_VITALS = {
+    /* Mario's power meter, 6 of 8 wedges */
+    'super-mario-64': [['Power', '75']],
     'ship-of-harkinian': [
         ['Health', '85'],
         ['Magic', '100'],

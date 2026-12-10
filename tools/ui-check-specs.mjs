@@ -4,7 +4,7 @@
  * size on the offline demo (ui-check-demo.mjs); `expect(game, ok, message)` records a failure.
  */
 
-import { openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
+import { forEachSubtab, openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
 
 /* everything tappable answers a touch this big in both directions (THEME-05) */
 const TOUCH_PX = 44;
@@ -275,22 +275,11 @@ async function checkPage(page, { game, label, expect, where = label }) {
     expect(game, !(await documentScrolls(page)), `${at} the document scrolls, not the page`);
 }
 
-/*
- * A page with sub-tabs (Missions' Main and Side Quests) is checked on each: the one an earlier
- * check left picked hid the other, so Main Quests' Next box and chapters went unmeasured until
- * 2026-12-09.
- */
-async function checkEachSubtab(page, game, label, expect) {
-    const tabs = page.locator(
-        'main .inv-subtab:not(:disabled):visible, .fm-main .inv-subtab:not(:disabled):visible',
+/* A page with sub-tabs (Missions' Main and Side Quests) is checked on each (forEachSubtab). */
+function checkEachSubtab(page, game, label, expect) {
+    return forEachSubtab(page, name =>
+        checkPage(page, { game, label, expect, where: name ? `${label} (${name})` : undefined }),
     );
-    const names = await tabs.allTextContents();
-    if (names.length === 0) return checkPage(page, { game, label, expect });
-    for (const name of names) {
-        await tabs.filter({ hasText: name }).first().click();
-        await page.waitForTimeout(250);
-        await checkPage(page, { game, label, expect, where: `${label} (${name.trim()})` });
-    }
 }
 
 /** Every page in turn, and the bar's own promises. */

@@ -102,7 +102,11 @@ function EquipmentList(props: {
         <div>
             <div className="sec-kicker">
                 <span>Equipment & Items</span>
-                <span>{items ? `${items.length} Items` : 'Not tracked'}</span>
+                {items ? (
+                    <span>{items.length} Items</span>
+                ) : (
+                    <span className="is-untracked">Not tracked</span>
+                )}
             </div>
             {!items ? (
                 <p className="empty-note">The game isn't reporting its items right now.</p>

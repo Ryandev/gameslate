@@ -11,6 +11,7 @@
  *   yarn demo ship-of-harkinian        # Water Temple (Adult Link)
  *   yarn demo 2ship2harkinian          # Woodfall Temple
  *   yarn demo doom                     # Freedoom E1M1 (map from tools/fixtures/doom-freedoom)
+ *   yarn demo super-mario-64           # a game with no written guide: counters only
  */
 
 import { spawn } from 'node:child_process';
@@ -19,6 +20,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.GAMESLATE_PORT ?? 4310);
@@ -38,12 +40,7 @@ fs.writeFileSync(
     JSON.stringify({ pairingToken: token }, null, 2),
 );
 /* Maps come from the player's own files (local assets), which the demo has none of: it installs
- * a Freedoom extraction for Doom, and hand-made stand-ins for the Zelda ports' built maps. */
-const DEMO_LOCAL_ASSETS = {
-    doom: 'tools/fixtures/doom-freedoom',
-    'ship-of-harkinian': 'tools/fixtures/zelda-demo/ship-of-harkinian',
-    '2ship2harkinian': 'tools/fixtures/zelda-demo/2ship2harkinian',
-};
+ * stand-ins for the games that have them (demo-games.mjs). */
 if (DEMO_LOCAL_ASSETS[gameArg]) {
     fs.cpSync(
         path.join(ROOT, DEMO_LOCAL_ASSETS[gameArg]),
@@ -383,12 +380,41 @@ function ts2Frame(t) {
     };
 }
 
+/* A game with no written guide and no map in the demo (the N64 games' usual shape): counters only,
+ * no objectives at its place, so Missions shows its empty objectives card on the gold. */
+function sm64Frame() {
+    return {
+        type: 'bridge:state',
+        gameId: 'super-mario-64',
+        stateSchemaVersion: 1,
+        capabilities: ['stats', 'objectives', 'inventory'],
+        state: {
+            phase: 'in_stage',
+            provenance: { source: 'ram', asOf: Date.now(), frame: tick * 12 },
+            locationId: 'castle_grounds',
+            position: null,
+            objectives: {},
+            flags: {},
+            counters: {
+                wedges: 6,
+                lives: 4,
+                coins: 64,
+                stars: 37,
+                savedStars: 37,
+                act: 2,
+                coinScore: 88,
+            },
+        },
+    };
+}
+
 /* One demo frame for the chosen game: its state at time t (seconds-ish). */
 function frameFor(t) {
     if (gameArg.startsWith('perfect')) return perfectDarkFrame(t);
     if (gameArg.includes('soh') || gameArg.includes('ship-of')) return sohFrame(t);
     if (gameArg === 'doom') return doomFrame(t);
     if (gameArg.includes('2ship')) return twoShipFrame(t);
+    if (gameArg === 'super-mario-64') return sm64Frame();
     return ts2Frame(t);
 }
 

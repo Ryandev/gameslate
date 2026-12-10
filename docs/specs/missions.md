@@ -27,3 +27,7 @@
   schedules) is a gold card with its title on the gold, as Ref's are. _(the UI checklist the
   maintainer approved, 2026-12-09: "section titles on the gold, items on dark panels"; found by
   the review of Missions)_
+- **MISSIONS-12** A game with no written guide (the N64 games) shows its place's objectives card
+  on Missions; when the place has none, the card says so in words on a dark plate, never as pale
+  text on the gold. _(the UI checklist, 2026-12-09; found in the N64 skin screenshots,
+  2026-12-10)_
