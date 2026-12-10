@@ -830,7 +830,9 @@ bundles; a package without a licence file fails the build) and copies the repo's
    G_CC_MODULATEIA in `common2score.c`), and then apply exactly that. When the
    decomp's asset tool keeps a config that names every asset with its sha1 (Diddy Kong Racing's
    `tools/dkr_assets_tool_extract.json`), find each picture's index on a real dump by that hash
-   rather than counting entries in the config. A picture that comes out striped on every other
+   rather than counting entries in the config. Before writing a `/*! Derived from */` header,
+   read the decomp's licence (`gh api repos/<owner>/<repo>/license`) and add the notice in the
+   same change: a header that cites a notice the file doesn't have is a broken claim. A picture that comes out striped on every other
    row is stored line-swapped for the RDP: undo it only where the game's own flag says so
    (DKR's RENDER_LINE_SWAP), with 8-byte halves for 32-bit pixels and 4-byte ones otherwise.
 20. **A theme from the game's own screens.** Run its attract demos (`gameslate drive attract`)
