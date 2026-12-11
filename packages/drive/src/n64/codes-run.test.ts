@@ -306,9 +306,9 @@ describe('drive codes with a Project64 list', () => {
 
 describe('describeTarget for a byte code carrying more', () => {
     it('shows the byte read and the value the list gave', () => {
-        expect(describeTarget(parseCheats('X\n80000010 FFFF')[0].targets[0])).toBe(
-            'u8 0x80000010 (writes 255, listed as FFFF)',
-        );
+        const [target] = parseCheats('X\n80000010 FFFF')[0]?.targets ?? [];
+        if (!target) throw new Error('no target parsed');
+        expect(describeTarget(target)).toBe('u8 0x80000010 (writes 255, listed as FFFF)');
     });
 });
 

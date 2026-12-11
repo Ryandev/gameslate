@@ -378,9 +378,22 @@ export async function runDrive(args: readonly string[]): Promise<number> {
     return 0;
 }
 
+/** The subcommands that take the rest of the command line as they find it. */
+const LINE_COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<number> | number> =
+    new Map<string, (args: readonly string[]) => Promise<number> | number>([
+        ['tas', tas],
+        ['attract', attract],
+        ['ra', ra],
+        ['find', a => searchSnapshots('find', a)],
+        ['codes', a => searchSnapshots('codes', a)],
+        ['m64', m64],
+    ]);
+
 async function runCommand(args: readonly string[]): Promise<number> {
     const [command, first, ...rest] = args;
     const pid = Number(first);
+    const lineCommand = command === undefined ? undefined : LINE_COMMANDS.get(command);
+    if (lineCommand) return lineCommand(args.slice(1));
     switch (command) {
         case 'freeze':
         case 'thaw':
@@ -405,17 +418,8 @@ async function runCommand(args: readonly string[]): Promise<number> {
             if (!first) break;
             await press([first, ...rest]);
             return 0;
-        case 'tas':
-            return tas(args.slice(1));
-        case 'attract':
-            return attract(args.slice(1));
-        case 'ra':
-            return ra(args.slice(1));
-        case 'find':
-        case 'codes':
-            return searchSnapshots(command, args.slice(1));
-        case 'm64':
-            return m64(args.slice(1));
+        case undefined:
+            break;
     }
     return usage();
 }

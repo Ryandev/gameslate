@@ -80,11 +80,12 @@ async function takeSample(
     Omit<PsxSample, 'frame' | 'reason' | 'runMs'> & { resumedAt: number; values: number[] }
 > {
     await pause(host);
-    const { ram, values } = host.frozen(() => ({
+    const { ram, read } = host.frozen(() => ({
         ram: host.readRam(),
-        values: watches.map(w => host.peek(w)),
+        read: watches.map(w => ({ spec: w.spec, value: host.peek(w) })),
     }));
-    const watched = Object.fromEntries(watches.map((w, i) => [w.spec, values[i]]));
+    const values = read.map(r => r.value);
+    const watched = Object.fromEntries(read.map(r => [r.spec, r.value]));
     const screen = await host.screenshot();
     if (!sameBytes(ram, host.readRam()))
         throw new Error("the RAM moved while RetroArch shot the screen: the two aren't one frame");

@@ -49,7 +49,9 @@ describe('findAddresses: byte order', () => {
         expect(found[0]).toMatchObject({ address: 0x80000010, width: 4, values: [300, 700, 1200] });
         /* the low half of a little-endian word is at its own address, not 2 bytes on */
         expect(found[0]?.also).toContainEqual({ address: 0x80000010, width: 2 });
-        expect(valueAt(at[1], 0x80000010, 2, false)).toBe(700);
+        const second = at[1];
+        if (!second) throw new Error('no second snapshot');
+        expect(valueAt(second, 0x80000010, 2, false)).toBe(700);
     });
 
     it('reads a signed 16-bit value little-endian', () => {
