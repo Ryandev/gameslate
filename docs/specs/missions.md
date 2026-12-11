@@ -37,8 +37,9 @@
   unknown place showed the game's name three times)_
 - **MISSIONS-14** A walkthrough chapter whose every step is done shows a green tick in place of its
   count, and its name as written, never struck through: struck through read as dropped, not
-  achieved. A chapter with a step the game doesn't record keeps its count, out of every step, so
-  a full count only ever appears as the tick. _(the maintainer, 2026-12-10; the full count beside
+  achieved. A step the game doesn't record is counted aside, as a section's missions are
+  (MISSIONS-17): "1/1 · 1 not tracked", never "1/2" (one to do that isn't known to be) nor a bare
+  full count, which only ever appears as the tick. _(the maintainer, 2026-12-10; the full count beside
   the ticks found in review, 2026-12-10)_
 - **MISSIONS-15** Missions' options offer "Hide finished chapters" (off at first): finished
   chapters leave the list, a chapter ahead finished out of order too, the current chapter stays

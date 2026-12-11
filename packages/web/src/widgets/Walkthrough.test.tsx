@@ -321,7 +321,8 @@ describe('Walkthrough chapters', () => {
         /* gohma unread: the tracked step is done, the other is unknown */
         const r = show(state({ inventory: ['sword', 'slingshot'], flags: { kd: false } }));
         const deku = head(r, 'Inside the Deku Tree');
-        expect(deku?.querySelector('.ref-acc-badge')?.textContent).toBe('1/2');
+        expect(deku?.querySelector('.ref-acc-badge')?.textContent).toBe('1/1 · 1 not tracked');
+        expect(deku?.querySelector('.ref-acc-badge .is-untracked')).not.toBeNull();
         expect(deku?.querySelector('.ref-acc-head .guide-mark')).toBeNull();
     });
 

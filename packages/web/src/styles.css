@@ -2073,6 +2073,11 @@ select {
     font-weight: 600;
 }
 
+/* a count's unread part, said quietly (MISSIONS-14, MISSIONS-06) */
+.ref-acc-badge .is-untracked {
+    font-style: italic;
+    font-weight: 500;
+}
 .ref-acc-badge {
     font-family: var(--font-body);
     font-variant-numeric: tabular-nums;

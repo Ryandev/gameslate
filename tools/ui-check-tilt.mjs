@@ -27,10 +27,10 @@ function emptyMesh() {
     return Buffer.concat([header, Buffer.alloc(3 * 36)]);
 }
 
-/** The map layer ids the game's local manifest names. */
+/** The map layer ids the game's local manifest names; the check runs only on games with one. */
 async function mapLayerIds(origin, game) {
     const resp = await fetch(`${origin}/local-assets/${game}/manifest.json`);
-    if (!resp.ok) return [];
+    if (!resp.ok) throw new Error(`MAP-02: ${game}'s local manifest: HTTP ${resp.status}`);
     const manifest = await resp.json();
     return Object.values(manifest.locations ?? {}).flatMap(loc =>
         (loc.map?.layers ?? []).map(layer => layer.id),
@@ -43,6 +43,9 @@ async function pageWithMesh(shared, game) {
     const layers = await mapLayerIds(origin, game);
     if (layers.length === 0) return null;
     const resp = await fetch(`${origin}/local-assets/${game}/assets-manifest.json`);
+    /* a fixture with no assets list (404) has no built assets: an empty one is its real state */
+    if (!resp.ok && resp.status !== 404)
+        throw new Error(`MAP-02: ${game}'s assets list: HTTP ${resp.status}`);
     const real = resp.ok ? await resp.json() : {};
     const page = await shared.context().newPage();
     await page.route(`**/local-assets/${game}/assets-manifest.json`, r =>

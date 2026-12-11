@@ -11,6 +11,7 @@ import { useState } from 'react';
 import type { GuideContext } from '../guide-context.js';
 import { AskAction, DoneMark, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
 import { splitOnNames } from './key-names.js';
+import { sectionCount } from './MissionList.js';
 
 interface Shared {
     state: GameState;
@@ -89,8 +90,10 @@ function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boo
     const [open, setOpen] = useState(current);
     const status = getChapterStatus(chapter, state, ctx);
     const steps = chapter.steps.map(s => getStepStatus(s, state, ctx));
-    const tracked = steps.filter(s => s !== 'untracked').length;
-    const done = steps.filter(s => s === 'done').length;
+    /* counted as Missions counts a section: an unread step aside, neither done nor to do */
+    const { count, untracked } = sectionCount(
+        steps.map(s => (s === 'untracked' ? 'unknown' : s === 'done' ? 'done' : 'active')),
+    );
     const finished = isChapterFinished(chapter, state, ctx);
     return (
         <section className={`ref-acc guide-chapter is-${status} ${open ? 'is-open' : ''}`}>
@@ -106,10 +109,15 @@ function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boo
                 {finished ? (
                     <DoneMark label="Chapter done" />
                 ) : (
-                    /* out of every step: counting only the tracked ones gave a full "4/4" beside
-                       the ticks, for a chapter that isn't known to be finished (review, 2026-12-10) */
-                    tracked > 0 && (
-                        <span className="ref-acc-badge">{`${done}/${chapter.steps.length}`}</span>
+                    /* MISSIONS-14: an unread step is said aside ("1/1 · 1 not tracked"), so a bare
+                       full count only ever appears as the tick */
+                    count !== null && (
+                        <span className="ref-acc-badge">
+                            {count}
+                            {untracked > 0 && (
+                                <span className="is-untracked"> · {untracked} not tracked</span>
+                            )}
+                        </span>
                     )
                 )}
                 <span className="ref-acc-chev" aria-hidden="true" />

@@ -127,17 +127,24 @@ function measurePicked(shown) {
 /** How a "Not tracked" label is set, against body text (MISSIONS-06). */
 function measureUntracked(shown) {
     const body = parseFloat(window.getComputedStyle(document.body).fontSize);
-    return shown
-        .filter(el => /^not tracked$/i.test(el.textContent.trim()) && el.children.length === 0)
-        .map(el => {
-            const s = window.getComputedStyle(el);
-            return {
-                size: parseFloat(s.fontSize),
-                weight: Number(s.fontWeight),
-                upper: s.textTransform === 'uppercase',
-                body,
-            };
-        });
+    return (
+        shown
+            /* alone, or a count's unread part ("· 1 not tracked") */
+            .filter(
+                el =>
+                    /^(?:· \d+ )?not tracked$/i.test(el.textContent.trim()) &&
+                    el.children.length === 0,
+            )
+            .map(el => {
+                const s = window.getComputedStyle(el);
+                return {
+                    size: parseFloat(s.fontSize),
+                    weight: Number(s.fontWeight),
+                    upper: s.textTransform === 'uppercase',
+                    body,
+                };
+            })
+    );
 }
 
 /** Where health and magic and the place name show (ITEMS-01, ITEMS-02, MAP-01, SHELL-07). */
