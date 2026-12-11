@@ -885,6 +885,11 @@ bundles; a package without a licence file fails the build) and copies the repo's
   (`describe.runIf(process.env.MK64_ROM)`), read it in `beforeAll` (a describe body runs at
   collection even when skipped, and a missing file fails the whole file), and pin live facts:
   positions read in a real race must land on the decoded floors.
+  The normal check skips them, so a change to what an extractor lists or outputs runs them with
+  the ROMs set (one variable per game) before it's committed; a build from the ROM isn't a
+  substitute. On 2026-12-11 five ROM-gated tests had failed since that day's icons: four still
+  counted only the maps, and one searched a `.v64` dump's raw bytes. Search the game's bytes as
+  `readRom` hands them back (big-endian), never the file as read from disk.
 - **Get an independent review** of a decoder against the decomp's source (the
   `review-correctness` lens, or a fresh agent given the code and the decomp's paths, not your
   conclusions). On Mario Kart 64 it found three real bugs the renders didn't show.
