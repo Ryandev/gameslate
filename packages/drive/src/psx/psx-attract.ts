@@ -166,11 +166,19 @@ export function writePsxSample(root: string, sample: PsxSample): string {
 /** What the run records beside its samples: the disc, the setup and the plan. */
 export function writePsxRunRecord(
     root: string,
-    run: { buildId: string; core: string; fps: number; plan: PsxAttractPlan },
+    run: {
+        buildId: string;
+        /** the sha1 of the disc image's data track, beside the build id the EXE gives */
+        dataTrackSha1: string;
+        core: string;
+        fps: number;
+        plan: PsxAttractPlan;
+    },
 ): void {
     fs.mkdirSync(root, { recursive: true });
     const record = {
         buildId: run.buildId,
+        dataTrackSha1: run.dataTrackSha1,
         core: path.basename(run.core),
         fps: run.fps,
         frames: run.plan.frames,

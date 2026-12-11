@@ -881,7 +881,8 @@ as the console holds it), `ram.json` (`{"platform":"psx","byteOrder":"little"}`)
 drawn from it as the N64's is) and `sample.json` (why it was taken, how long the game had run,
 the watched values), under
 `~/.cache/gameslate/snapshots/<SERIAL>.<exe crc32>/attract-retroarch-pcsx_rearmed-<start>/<frame>/`,
-with `run.json` beside them. Each run has its own folder.
+with `run.json` beside them (the build id, the sha1 of the disc image's data track, the core, its
+frame rate and the plan). Each run has its own folder.
 
 **Frames are counted by the clock**, not stepped: RetroArch keeps the core's rate with its frame
 limiter (`vrr_runloop_enable`; there's no vsync or audio to pace it here), and a sample's frame is

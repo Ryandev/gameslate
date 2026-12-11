@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import crypto from 'node:crypto';
 import dgram from 'node:dgram';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -88,6 +89,24 @@ function writeWorkDir(port: number): string {
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const exited = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
+
+const HASH_CHUNK_BYTES = 1 << 20;
+
+/** The sha1 of a file, read in chunks (a disc's data track is hundreds of MB). */
+export function sha1OfFile(file: string): string {
+    const hash = crypto.createHash('sha1');
+    const fd = fs.openSync(file, 'r');
+    try {
+        const chunk = Buffer.alloc(HASH_CHUNK_BYTES);
+        for (;;) {
+            const n = fs.readSync(fd, chunk, 0, HASH_CHUNK_BYTES, null);
+            if (n === 0) return hash.digest('hex');
+            hash.update(chunk.subarray(0, n));
+        }
+    } finally {
+        fs.closeSync(fd);
+    }
+}
 
 /** Keeps why `child` failed to spawn (a wrong path, not executable): without a listener its
  * 'error' would end drive unexplained. */
@@ -324,6 +343,7 @@ export async function runPsxAttract(run: {
         const root = psxSnapshotRoot(image.buildId, plan.core, new Date(started.at));
         writePsxRunRecord(root, {
             buildId: image.buildId,
+            dataTrackSha1: sha1OfFile(image.path),
             core: plan.core,
             fps: started.fps,
             plan,

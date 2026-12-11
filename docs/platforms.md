@@ -169,3 +169,40 @@ interface ConsoleImage {
 
 - The unit is the console, with emulator quirks inside its folder (the PS1's mirrors).
 - PS1 landed before the restructure (`bbd7b54`); steps 1-3 move it with the N64.
+
+## Proposed: verifying a PS1 address
+
+**Proposed (2026-12-11), awaiting the maintainer's decision.** Until it is decided, no PS1 address
+ships on this route, and `.claude/rules/memory-offsets.md` stays the N64's. When it is decided, it
+moves there, and that file's "N64 games without a usable decomp" heading loses its "(N64)" where
+the PS1 shares a rule.
+
+The emulator is the container, the core finds the 2 MB RAM by the boot EXE's code
+(`packages/sources/src/platforms/psx/`), and the plugin reads guest addresses (`0x80…` KSEG0,
+little-endian, 32-bit pointers).
+
+- **Pin the build** by its id, `<SERIAL>.<exe crc32>` (`SLUS-01040.130240e8`): the disc serial
+  from `SYSTEM.CNF` and the CRC-32 of the whole boot PS-X EXE, so revisions sharing a serial
+  differ, and an unknown one is refused. Beside it, pin the **sha1 of the disc image's data
+  track**, as the N64 pins the ROM's sha1: the EXE's CRC doesn't cover the rest of the disc (its
+  data files, a patched image). `drive attract` records it in each run's `run.json`
+  (`dataTrackSha1`), and evidence counts only from runs on that image.
+- **A decomp that builds the player's EXE byte-identical**, where one exists: compare the build's
+  EXE with the disc's (its CRC is the build id's), take globals from its symbol map, and field
+  offsets from an `offsetof` probe compiled for MIPS little-endian (`mipsel`) against its headers.
+  rood-reverse (Vagrant Story, CC0) is the first to try.
+- **Otherwise, every requirement of the N64's route without a decomp applies**
+  (`memory-offsets.md`: the decomp search recorded first, three snapshots against the screen with
+  one a change, a live run before `live_route`, two instances for a stride or a field offset,
+  bounded values, and the cheat-code rules: a lead, never a source, for the pinned revision,
+  its URL recorded, the list never copied), with these substitutions:
+  - `drive attract` on the disc (RetroArch, pcsx_rearmed's HLE BIOS; `docs/emulator-driving.md`,
+    "PS1") stands in for the TAS replay;
+  - PS1 GameShark lists stand in for the N64's (`drive codes` reads them);
+  - the build id and data-track sha1 above stand in for the ROM header and the ROM's sha1;
+  - a PS1 run's frames are named by the clock, so the evidence names the snapshot folders (the
+    run folder and frame folder), not frame numbers.
+- **A PS1 run can neither poke nor press yet.** `drive attract` on a disc sends no input and
+  writes nothing, so there is no poke-and-watch and no boot recipe: the only evidence is what the
+  attract demos show by themselves. A value the demos never change on screen (most of a save
+  file, a menu-only setting) stays unshipped until drive can poke or press on the PS1.

@@ -197,12 +197,13 @@ describe('PlayStation snapshots on disk', () => {
         const plan = planPsxAttract('3600', new Map([['every', '1200'], ...RA]));
         writePsxRunRecord(root, {
             buildId: 'SLUS-01040.1a2b3c4d',
+            dataTrackSha1: 'da39a3ee5e6b4b0d3255bfef95601890afd80709',
             core: '/cores/pcsx_rearmed_libretro.so',
             fps: 60,
             plan,
         });
         expect(fs.readFileSync(path.join(root, 'run.json'), 'utf8')).toBe(
-            '{\n "buildId": "SLUS-01040.1a2b3c4d",\n "core": "pcsx_rearmed_libretro.so",\n "fps": 60,\n "frames": 3600,\n "every": 1200,\n "watch": []\n}\n',
+            '{\n "buildId": "SLUS-01040.1a2b3c4d",\n "dataTrackSha1": "da39a3ee5e6b4b0d3255bfef95601890afd80709",\n "core": "pcsx_rearmed_libretro.so",\n "fps": 60,\n "frames": 3600,\n "every": 1200,\n "watch": []\n}\n',
         );
     });
 });

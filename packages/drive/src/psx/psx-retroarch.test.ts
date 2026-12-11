@@ -16,6 +16,7 @@ import {
     refuseTakenPort,
     runPsxAttract,
     signalUnlessGone,
+    sha1OfFile,
     spawnErrorOf,
 } from './psx-retroarch.js';
 
@@ -116,6 +117,22 @@ describe("the console's RAM as the run reads it", () => {
         expect(psxReads(memory).readRam()).toHaveLength(PSX_RAM_BYTES);
         const gone = { ...memory, read: () => null } as unknown as ConsoleMemory;
         expect(() => psxReads(gone).readRam()).toThrow(/can't read 0x80000000/);
+    });
+});
+
+describe("the disc's data track", () => {
+    it('is hashed whole, past the first chunk', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-sha1-'));
+        try {
+            const file = path.join(dir, 'track.bin');
+            fs.writeFileSync(file, Buffer.alloc(3 * 1024 * 1024 + 5, 0x41));
+            /* sha1 of 3 MiB + 5 bytes of "A", as `sha1sum` gives it */
+            expect(sha1OfFile(file)).toBe('585156a321d13f09e6912fec042a48803072f84d');
+            fs.writeFileSync(file, '');
+            expect(sha1OfFile(file)).toBe('da39a3ee5e6b4b0d3255bfef95601890afd80709');
+        } finally {
+            fs.rmSync(dir, { recursive: true });
+        }
     });
 });
 

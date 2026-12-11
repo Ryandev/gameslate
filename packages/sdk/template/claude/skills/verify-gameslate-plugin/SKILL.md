@@ -166,10 +166,12 @@ had no network pad, so its presses went nowhere). Instead:
    (`snapshots/<SERIAL>.<exe crc32>/attract-…/`), RAM little-endian (`ram.json` says so), and
    `drive find`/`codes` read them as they are, PS1 GameShark lists included. Frames are counted
    by the clock (a few frames late, ~3% ahead of the game's own vsync count): pick snapshots by
-   name, never read a frame number as exact. Never `--watch` a timer: every change pauses for a
-   sample. Check a first run's RAM is the console's: the boot PS-X EXE's text at its load
-   address (Vagrant Story: 91.8% equal at 0x80010000, 2026-12-11) and `screen.png` showing the
-   game (docs/emulator-driving.md, "PS1").
+   name, never read a frame number as exact. Never `--watch` a timer (the run refuses one that
+   changes at every poll): `--every` it. Check a first run's RAM is the console's: the boot PS-X
+   EXE's text at its load address (Vagrant Story: 91.8% equal at 0x80010000, 2026-12-11) and
+   `screen.png` showing the game (docs/emulator-driving.md, "PS1"). No PS1 address ships from
+   snapshots yet: the route is proposed, not decided (docs/platforms.md, "Proposed: verifying a
+   PS1 address"), and a PS1 run can't poke or press.
 2. **Attract demos on the PC:** launch the game with `gs-game`, send no input, and sample the
    daemon's state and position while the demos play. SM64's demos alone covered seven courses.
    Packs report a demo as `menu` or `cutscene` with no position, so read the same addresses
