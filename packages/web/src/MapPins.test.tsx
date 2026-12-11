@@ -1,0 +1,70 @@
+import type { MapLandmark } from '@gameslate/sdk';
+import { describe, expect, it, vi } from 'vitest';
+import { MapPinButton } from './MapPins.js';
+import { pin } from './testing/fixtures.js';
+import { render } from './testing/render.js';
+
+/* A map pin as a button: how it looks (the game's token, a glyph, or a plain dot), whether it says
+ * it's done, and what a press opens. */
+
+function pinButton(over: Partial<Parameters<typeof MapPinButton>[0]> = {}) {
+    const onOpen = vi.fn<(lm: MapLandmark) => void>();
+    const r = render(
+        <MapPinButton
+            lm={pin('blue_key')}
+            kind="item"
+            left="10%"
+            top="20%"
+            tokenUrl={null}
+            isSpotlighted={false}
+            done={{ done: false, auto: false }}
+            onOpen={onOpen}
+            {...over}
+        />,
+    );
+    const button = r.container.querySelector('button');
+    if (!button) throw new Error('no pin button');
+    return { ...r, button, onOpen };
+}
+
+describe('a map pin', () => {
+    it.each([
+        [
+            "the game's token, when the player's assets have one",
+            { tokenUrl: '/local-assets/g/icons/key.webp' },
+            '.landmark-token img',
+        ],
+        [
+            'a glyph in its role ring, with no token',
+            { glyph: { glyph: 'key', role: 'item' } },
+            '.role-item',
+        ],
+        ['a plain dot, with neither', {}, '.landmark-dot'],
+    ] as const)('shows %s', (_name, over, selector) => {
+        const { container } = pinButton(over);
+        expect(container.querySelector(selector)).not.toBeNull();
+    });
+
+    it.each([
+        [
+            'not done: it offers its options',
+            { done: false, auto: false },
+            'Tap for options: blue key',
+            false,
+        ],
+        ['ticked off by the player', { done: true, auto: false }, 'blue key (Done)', true],
+        ['done by the game itself', { done: true, auto: true }, 'blue key (Opened)', true],
+    ] as const)('%s', (_name, done, title, ticked) => {
+        const { button } = pinButton({ done });
+        expect(button.title).toBe(title);
+        expect(button.classList.contains('is-done')).toBe(ticked);
+        expect(button.querySelector('svg') !== null).toBe(ticked);
+    });
+
+    it('opens its own landmark on a press with no pointer (a keyboard, or a tap handed on)', () => {
+        const lm = pin('red_door');
+        const { button, onOpen, click } = pinButton({ lm });
+        click(button);
+        expect(onOpen).toHaveBeenCalledWith(lm);
+    });
+});
