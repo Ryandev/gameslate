@@ -1,15 +1,20 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+    discFileFromCommandLine,
     findMappedPeExecutables,
     n64BuildId,
     parseElfFile,
     parseProcMaps,
+    psxBuildId,
     readCommandLine,
     romFileFromCommandLine,
+    withPsxRamAnchor,
     withRamAnchor,
+    type DiscFs,
     type GamePlugin,
     type N64Rom,
+    type PsxDisc,
 } from '@gameslate/sources';
 
 /**
@@ -35,6 +40,8 @@ export interface PluginMatch {
     peExePath?: string;
     /** the N64 game an emulator is running (the plugin reads the console's memory) */
     n64Rom?: N64Rom;
+    /** the PlayStation game an emulator is running (the plugin reads the console's 2 MB RAM) */
+    psxDisc?: PsxDisc;
     unsupportedDetail?: string;
 }
 
@@ -58,6 +65,44 @@ export function matchN64Rom(
     /* said to the player, not swallowed with the /proc errors below: the game would never attach */
     try {
         return { plugin, n64Rom: withRamAnchor(rom, file.path, anchor, readBytes) };
+    } catch (e) {
+        return {
+            unsupportedDetail: `${plugin.gameId}: ${e instanceof Error ? e.message : String(e)}`,
+        };
+    }
+}
+
+/**
+ * An emulator started with a PlayStation disc: the plugin that verified that disc's build
+ * (`<SERIAL>.<exe-crc32>`). A disc whose serial a plugin knows with a different executable CRC is
+ * reported as an unverified revision; any other PSX disc stays quiet.
+ */
+export function matchPsxDisc(
+    commandLine: readonly string[],
+    plugins: readonly GamePlugin[],
+    discFs?: DiscFs,
+    readBytes?: (path: string, offset: number, length: number) => Uint8Array | null,
+): PluginMatch | null {
+    const file = discFileFromCommandLine(commandLine, discFs);
+    if (!file) return null;
+    const { disc } = file;
+    const buildId = psxBuildId(disc);
+    const plugin = plugins.find(p => p.supportedBuildIds.has(buildId));
+    if (!plugin) {
+        const serialPrefix = `${disc.serial}.`;
+        const sameSerial = plugins.find(p =>
+            [...p.supportedBuildIds.keys()].some(id => id.startsWith(serialPrefix)),
+        );
+        return sameSerial
+            ? {
+                  unsupportedDetail: `${disc.serial} (buildId ${buildId} not in verified offset table)`,
+              }
+            : null;
+    }
+    const anchor = plugin.supportedBuildIds.get(buildId)?.ramAnchor;
+    if (!anchor) return { plugin, psxDisc: disc };
+    try {
+        return { plugin, psxDisc: withPsxRamAnchor(disc, file.path, anchor, readBytes) };
     } catch (e) {
         return {
             unsupportedDetail: `${plugin.gameId}: ${e instanceof Error ? e.message : String(e)}`,
@@ -113,9 +158,11 @@ function argumentsAsPaths(pid: number): string[] {
 
 export function matchPluginForPid(pid: number, plugins: readonly GamePlugin[]): PluginMatch {
     try {
+        const argPaths = argumentsAsPaths(pid);
         return (
             matchNative(pid, plugins) ??
-            matchN64Rom(argumentsAsPaths(pid), plugins) ??
+            matchN64Rom(argPaths, plugins) ??
+            matchPsxDisc(argPaths, plugins) ??
             matchMappedPe(pid, plugins)
         );
     } catch {

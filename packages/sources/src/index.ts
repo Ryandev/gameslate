@@ -12,3 +12,5 @@ export * from './png.js';
 /* the plugin contract lives in the sdk (what plugins build against); re-exported for the core */
 export * from '@gameslate/sdk/plugin';
 export * from './n64-live-copy.js';
+export * from './psx.js';
+export * from './psx-process.js';

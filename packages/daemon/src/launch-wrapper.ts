@@ -8,6 +8,7 @@ import {
     type GamePlugin,
     type N64Rom,
     type PluginSession,
+    type PsxDisc,
 } from '@gameslate/sources';
 import type { IpcMessage } from './boundaries.js';
 import type { PackProvider } from './pack-views.js';
@@ -167,9 +168,10 @@ class WrappedGame {
         plugin: GamePlugin,
         reader: LinuxProcMemoryReader,
         n64Rom: N64Rom | undefined,
+        psxDisc: PsxDisc | undefined,
     ): PluginSession | null {
         try {
-            return openPluginSession(plugin, reader, n64Rom);
+            return openPluginSession(plugin, reader, n64Rom, psxDisc);
         } catch (e) {
             const detail = `${plugin.gameId}: ${e instanceof Error ? e.message : String(e)}`;
             if (detail !== this.lastOpenError)
@@ -182,7 +184,7 @@ class WrappedGame {
     /* A verified build id is required; a game with an unknown build is reported, never read. */
     private scan(rootPid: number): void {
         for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
-            const { plugin, peExePath, n64Rom, unsupportedDetail } = matchPluginForPid(
+            const { plugin, peExePath, n64Rom, psxDisc, unsupportedDetail } = matchPluginForPid(
                 pid,
                 this.plugins,
             );
@@ -191,7 +193,7 @@ class WrappedGame {
             if (!plugin) continue;
             const reader = LinuxProcMemoryReader.open(pid, peExePath);
             if (!reader) continue;
-            const created = this.open(plugin, reader, n64Rom);
+            const created = this.open(plugin, reader, n64Rom, psxDisc);
             if (!created) continue;
             this.pid = pid;
             this.plugin = plugin;

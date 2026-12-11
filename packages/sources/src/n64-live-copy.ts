@@ -48,9 +48,14 @@ export class LiveCopyPicker {
     constructor(private readonly now: () => number = () => Date.now()) {}
 
     /** The live copy's base, 'pending' until the second sample, or throws when it isn't clear. */
-    pick(key: string, mem: ProcessMemory, bases: readonly bigint[]): bigint | 'pending' {
+    pick(
+        key: string,
+        mem: ProcessMemory,
+        bases: readonly bigint[],
+        sampleBytes: number = SAMPLE_BYTES,
+    ): bigint | 'pending' {
         const words = bases.map(base => {
-            const bytes = mem.read(base, SAMPLE_BYTES);
+            const bytes = mem.read(base, sampleBytes);
             if (!bytes)
                 throw new Error(
                     `could not read the copy of the game's RAM at 0x${base.toString(16)}`,

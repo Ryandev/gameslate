@@ -39,14 +39,24 @@ const ENRICH_MAX_INTERVAL_MS = 60_000;
 /** The Steam launch option that runs a game through GameSlate (README, install step 5). */
 export const STEAM_LAUNCH_OPTION = '~/.local/bin/gameslate run -- %command%';
 const N64_LAUNCHER = '~/.local/bin/n64-gameslate';
+const PS1_LAUNCHER = '~/.local/bin/ps1-gameslate';
 
 /**
  * What the player is told about a game GameSlate can read but didn't launch: memory is read only
  * from games launched through GameSlate ("Closing the sandbox" item 4).
  */
-export function launchThroughGameSlate(title: string, n64Rom: boolean): string {
+export function launchThroughGameSlate(
+    title: string,
+    consoleLauncher: boolean | 'n64' | 'psx' = false,
+): string {
     const steam = `Launch ${title} through GameSlate to read it: in Steam, set its launch options to ${STEAM_LAUNCH_OPTION}`;
-    return n64Rom ? `${steam} (for ChimeraOS's N64 launcher, use ${N64_LAUNCHER})` : steam;
+    if (consoleLauncher === true || consoleLauncher === 'n64') {
+        return `${steam} (for ChimeraOS's N64 launcher, use ${N64_LAUNCHER})`;
+    }
+    if (consoleLauncher === 'psx') {
+        return `${steam} (for ChimeraOS's PS1 launcher, use ${PS1_LAUNCHER})`;
+    }
+    return steam;
 }
 
 /** A game that runs but isn't read, and what the player is told. */
@@ -187,12 +197,17 @@ export class DirectAttach {
         let unsupported: string | null = null;
         for (const pid of this.ownProcessIds()) {
             if (wrapperOf(pid, wrappers, this.readStat) !== null) continue;
-            const { plugin, n64Rom, unsupportedDetail } = matchPluginForPid(pid, this.plugins);
+            const { plugin, n64Rom, psxDisc, unsupportedDetail } = matchPluginForPid(
+                pid,
+                this.plugins,
+            );
             if (plugin) {
                 const title = this.host.titleOf(plugin.gameId);
+                const launcher =
+                    n64Rom !== undefined ? 'n64' : psxDisc !== undefined ? 'psx' : false;
                 return {
                     kind: 'not-launched',
-                    notice: launchThroughGameSlate(title, n64Rom !== undefined),
+                    notice: launchThroughGameSlate(title, launcher),
                 };
             }
             unsupported ??= unsupportedDetail ?? null;
@@ -261,7 +276,7 @@ export class DirectAttach {
 
     /** Whether it attached to `pid`, a descendant of a connected wrapper, as `gameId`. */
     private attachTo(pid: number, gameId: string): boolean {
-        const { plugin, peExePath, n64Rom } = matchPluginForPid(pid, this.plugins);
+        const { plugin, peExePath, n64Rom, psxDisc } = matchPluginForPid(pid, this.plugins);
         if (plugin?.gameId !== gameId) return false;
         const startTime = this.readStat(pid)?.startTime;
         if (startTime === undefined) return false;
@@ -269,7 +284,7 @@ export class DirectAttach {
         if (!reader) return false;
         let created: ReturnType<typeof openPluginSession>;
         try {
-            created = openPluginSession(plugin, reader, n64Rom);
+            created = openPluginSession(plugin, reader, n64Rom, psxDisc);
         } catch (e) {
             /* One process that matched but can't be read (an emulator's RAM not found, or found
              * twice) mustn't end the scan: the next pid may be the game. */

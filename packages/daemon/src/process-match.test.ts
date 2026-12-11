@@ -2,9 +2,16 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { GamePlugin } from '@gameslate/sources';
+import {
+    PSX_EXE_HEADER_BYTES,
+    PSX_ISO_SECTOR_BYTES,
+    psxBuildId,
+    readPsxDisc,
+    type DiscFs,
+    type GamePlugin,
+} from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
-import { knownUnsupported, matchN64Rom, matchPluginForPid } from './process-match.js';
+import { knownUnsupported, matchN64Rom, matchPluginForPid, matchPsxDisc } from './process-match.js';
 
 const plugin = (
     unsupportedExecutables?: GamePlugin['unsupportedExecutables'],
@@ -89,6 +96,73 @@ describe('matchN64Rom with a RAM anchor', () => {
                 /^g: \/roms\/game.z64 has no 64 bytes at 0x1300/,
             ),
         });
+    });
+});
+
+function psxIsoImage(): Uint8Array {
+    const img = new Uint8Array(32 * PSX_ISO_SECTOR_BYTES);
+    const ascii = (s: string) => Uint8Array.from(s, c => c.charCodeAt(0));
+    const pvdOff = 16 * PSX_ISO_SECTOR_BYTES;
+    img[pvdOff] = 1;
+    img.set(ascii('CD001'), pvdOff + 1);
+    const pvdView = new DataView(img.buffer, pvdOff, PSX_ISO_SECTOR_BYTES);
+    img[pvdOff + 156] = 34;
+    pvdView.setUint32(156 + 2, 18, true);
+    pvdView.setUint32(156 + 10, PSX_ISO_SECTOR_BYTES, true);
+
+    const sys = ascii('BOOT = cdrom:\\SLUS_010.41;1\r\n');
+    img.set(sys, 20 * PSX_ISO_SECTOR_BYTES);
+
+    const exe = new Uint8Array(PSX_EXE_HEADER_BYTES + 128);
+    exe.set(ascii('PS-X EXE'), 0);
+    const exeView = new DataView(exe.buffer);
+    exeView.setUint32(0x18, 0x80010000, true);
+    exeView.setUint32(0x1c, 128, true);
+    img.set(exe, 22 * PSX_ISO_SECTOR_BYTES);
+
+    const rootOff = 18 * PSX_ISO_SECTOR_BYTES;
+    const rootView = new DataView(img.buffer, rootOff, PSX_ISO_SECTOR_BYTES);
+    let cur = 0;
+    const put = (name: string, lba: number, size: number) => {
+        const nb = ascii(name);
+        const len = 33 + nb.length + ((33 + nb.length) % 2);
+        img[rootOff + cur] = len;
+        rootView.setUint32(cur + 2, lba, true);
+        rootView.setUint32(cur + 10, size, true);
+        img[rootOff + cur + 32] = nb.length;
+        img.set(nb, rootOff + cur + 33);
+        cur += len;
+    };
+    put('SYSTEM.CNF;1', 20, sys.length);
+    put('SLUS_010.41;1', 22, exe.length);
+    return img;
+}
+
+describe('matchPsxDisc', () => {
+    const image = psxIsoImage();
+    const slice = (o: number, l: number) =>
+        o >= 0 && o + l <= image.length ? image.subarray(o, o + l) : null;
+    const disc = readPsxDisc(slice)!;
+    const buildId = psxBuildId(disc);
+    const discFs: DiscFs = {
+        readText: p => (p === '/roms/cc.cue' ? 'FILE "cc.bin" BINARY\n' : null),
+        openSliceReader: (p, run) => (p === '/roms/cc.bin' ? run(slice) : null),
+    };
+
+    it('matches the plugin that verified the PSX disc on the command line', () => {
+        const psx = plugin(undefined, [buildId]);
+        const match = matchPsxDisc(['retroarch', '/roms/cc.cue'], [plugin(), psx], discFs);
+        expect(match?.plugin).toBe(psx);
+        expect(match?.psxDisc?.serial).toBe('SLUS-01041');
+    });
+
+    it('reports an unverified executable CRC for a known serial, and stays quiet for unknown games', () => {
+        const otherRev = plugin(undefined, ['SLUS-01041.00000000']);
+        expect(matchPsxDisc(['retroarch', '/roms/cc.cue'], [otherRev], discFs)).toEqual({
+            unsupportedDetail: `SLUS-01041 (buildId ${buildId} not in verified offset table)`,
+        });
+        const otherGame = plugin(undefined, ['SCUS-94163.12345678']);
+        expect(matchPsxDisc(['retroarch', '/roms/cc.cue'], [otherGame], discFs)).toBeNull();
     });
 });
 

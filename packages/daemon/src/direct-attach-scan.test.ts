@@ -289,9 +289,12 @@ describe("filling a wrapper's state from its own game", () => {
 });
 
 describe('launchThroughGameSlate', () => {
-    it('shows the Steam launch option', () => {
+    it('shows the Steam launch option, plus console wrapper hints for N64 and PS1', () => {
         expect(launchThroughGameSlate('Perfect Dark', false)).toBe(
             'Launch Perfect Dark through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%',
+        );
+        expect(launchThroughGameSlate('Chrono Cross', 'psx')).toContain(
+            '~/.local/bin/ps1-gameslate',
         );
     });
 });

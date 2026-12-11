@@ -2,10 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+    discFromCommandLine,
     LinuxProcMemoryReader,
     encodePng,
     findViCurr,
     n64MemoryOf,
+    PsxMemory,
+    psxMemoryOf,
     readCommandLine,
     readScreen,
     romFromCommandLine,
@@ -42,19 +45,31 @@ const ATTACH_RETRY_MS = 500;
 async function attach(pid: number): Promise<GameMemory> {
     const reader = LinuxProcMemoryReader.open(pid);
     if (!reader) throw new Error(`can't read process ${pid}`);
+    const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
     const commandLine = readCommandLine(pid);
-    const rom = romFromCommandLine(commandLine);
-    if (!rom) throw new Error(`process ${pid} has no N64 ROM on its command line`);
+    const resolvedArgs = commandLine.map(arg => path.resolve(cwd, arg));
+    const rom = romFromCommandLine(resolvedArgs);
+    const disc = rom ? null : discFromCommandLine(resolvedArgs);
+    if (!rom && !disc) {
+        reader.close();
+        throw new Error(`process ${pid} has no N64 ROM or PSX disc on its command line`);
+    }
     const mem = {
-        regions: () => reader.readableRegions(),
+        regions: () => (disc ? reader.sharedReadableRegions() : reader.readableRegions()),
         read: (a: bigint, n: number) => reader.read(a, n),
     };
+    const memPath = `/proc/${pid}/mem`;
     for (let i = 0; i < ATTACH_TRIES; i++) {
-        const memory = n64MemoryOf(mem, rom, commandLine, { memPath: `/proc/${pid}/mem` });
+        const memory = rom
+            ? n64MemoryOf(mem, rom, commandLine, { memPath })
+            : disc
+              ? psxMemoryOf(mem, disc, commandLine, { memPath })
+              : null;
         if (memory) return memory;
         await new Promise(resolve => setTimeout(resolve, ATTACH_RETRY_MS));
     }
-    throw new Error(`no N64 RAM found in process ${pid} (has the game booted?)`);
+    reader.close();
+    throw new Error(`no emulated console RAM found in process ${pid} (has the game booted?)`);
 }
 
 /* runs `read` with the emulator stopped, so the frame and values are one moment */
@@ -79,7 +94,11 @@ function peek(memory: GameMemory, spec: string): number {
     const { address, size } = parsePeek(spec);
     const buf = memory.read(address, size);
     if (!buf) throw new Error(`can't read ${spec}`);
-    return size === 1 ? buf.readInt8(0) : size === 2 ? buf.readInt16BE(0) : buf.readInt32BE(0);
+    if (size === 1) return buf.readInt8(0);
+    if (memory instanceof PsxMemory) {
+        return size === 2 ? buf.readInt16LE(0) : buf.readInt32LE(0);
+    }
+    return size === 2 ? buf.readInt16BE(0) : buf.readInt32BE(0);
 }
 
 const DEFAULT_HOLD_MS = 100;

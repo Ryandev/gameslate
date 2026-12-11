@@ -1,5 +1,5 @@
 import { Worker } from 'node:worker_threads';
-import type { BootCodeHit } from './n64.js';
+import type { BootCodeHit, MemoryRegion } from './n64.js';
 
 /*
  * Searching an emulator's memory for the game's code without stalling the daemon: an emulator
@@ -8,14 +8,16 @@ import type { BootCodeHit } from './n64.js';
  * caller judges the hits (rdramFromHits) and retries until the search is done.
  */
 
-interface Region {
-    start: bigint;
-    end: bigint;
+interface SearchRegion {
+    start: string;
+    end: string;
+    sharedId?: string;
+    fileOffset?: string;
 }
 
 interface SearchJob {
     memPath: string;
-    regions: Array<{ start: string; end: string }>;
+    regions: SearchRegion[];
     needle: Uint8Array;
 }
 
@@ -41,7 +43,14 @@ try {
             if (got !== want) throw new Error('could not read the emulator memory at 0x' + at.toString(16));
             const view = buf.subarray(0, got);
             for (let i = view.indexOf(pattern); i >= 0 && i < CHUNK; i = view.indexOf(pattern, i + 1)) {
-                if ((at + i) % 4 === 0) hits.push({ at: String(at + i), start: r.start, end: r.end });
+                if ((at + i) % 4 === 0) {
+                    hits.push({
+                        at: String(at + i),
+                        start: r.start,
+                        end: r.end,
+                        ...(r.sharedId !== undefined ? { sharedId: r.sharedId, fileOffset: r.fileOffset ?? '0' } : {}),
+                    });
+                }
             }
         }
     }
@@ -51,27 +60,38 @@ try {
 }
 `;
 
+interface ReplyHit {
+    at: string;
+    start: string;
+    end: string;
+    sharedId?: string;
+    fileOffset?: string;
+}
+
 interface Reply {
-    hits: Array<{ at: string; start: string; end: string }>;
+    hits: ReplyHit[];
 }
 
 const isDecimal = (v: unknown): v is string => typeof v === 'string' && /^\d+$/.test(v);
 
-/* The worker's reply, checked: it crosses a thread boundary as untyped data. */
-function isReply(v: unknown): v is Reply {
-    if (typeof v !== 'object' || v === null || !('hits' in v) || !Array.isArray(v.hits)) {
+function isReplyHit(h: unknown): h is ReplyHit {
+    if (typeof h !== 'object' || h === null || !('at' in h) || !('start' in h) || !('end' in h)) {
         return false;
     }
-    return v.hits.every(
-        (h: unknown) =>
-            typeof h === 'object' &&
-            h !== null &&
-            'at' in h &&
-            'start' in h &&
-            'end' in h &&
-            isDecimal(h.at) &&
-            isDecimal(h.start) &&
-            isDecimal(h.end),
+    if (!isDecimal(h.at) || !isDecimal(h.start) || !isDecimal(h.end)) return false;
+    if ('sharedId' in h && h.sharedId !== undefined && typeof h.sharedId !== 'string') return false;
+    if ('fileOffset' in h && h.fileOffset !== undefined && !isDecimal(h.fileOffset)) return false;
+    return true;
+}
+
+/* The worker's reply, checked: it crosses a thread boundary as untyped data. */
+function isReply(v: unknown): v is Reply {
+    return (
+        typeof v === 'object' &&
+        v !== null &&
+        'hits' in v &&
+        Array.isArray(v.hits) &&
+        v.hits.every(isReplyHit)
     );
 }
 
@@ -147,7 +167,13 @@ export class MemorySearches {
                 finishedAt: this.now(),
                 hits: raw.hits.map(h => ({
                     at: BigInt(h.at),
-                    region: { start: BigInt(h.start), end: BigInt(h.end) },
+                    region: {
+                        start: BigInt(h.start),
+                        end: BigInt(h.end),
+                        ...(h.sharedId !== undefined
+                            ? { sharedId: h.sharedId, fileOffset: BigInt(h.fileOffset ?? '0') }
+                            : {}),
+                    },
                 })),
             });
         });
@@ -162,12 +188,18 @@ export class MemorySearches {
 /** A search job over a process's memory file (`/proc/<pid>/mem`, or any file laid out by address). */
 export function searchJob(
     memPath: string,
-    regions: readonly Region[],
+    regions: readonly MemoryRegion[],
     needle: Uint8Array,
 ): SearchJob {
     return {
         memPath,
-        regions: regions.map(r => ({ start: r.start.toString(), end: r.end.toString() })),
+        regions: regions.map(r => ({
+            start: r.start.toString(),
+            end: r.end.toString(),
+            ...(r.sharedId !== undefined
+                ? { sharedId: r.sharedId, fileOffset: (r.fileOffset ?? 0n).toString() }
+                : {}),
+        })),
         needle,
     };
 }

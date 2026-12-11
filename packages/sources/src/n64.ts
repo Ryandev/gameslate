@@ -167,9 +167,19 @@ export function swapWords(bytes: Uint8Array): Uint8Array {
     return out;
 }
 
+/** A readable memory region of a process, with its kernel shared-mapping identity when mapped
+ * `rw-s` (`dev:inode` and byte offset into that backing file), so hardware RAM mirrors mapped
+ * several times from one `memfd` are recognised as one RAM rather than several copies. */
+export interface MemoryRegion {
+    start: bigint;
+    end: bigint;
+    sharedId?: string;
+    fileOffset?: bigint;
+}
+
 /** What the RDRAM search needs from a process: its readable regions and reads. */
 export interface ProcessMemory {
-    regions(): Array<{ start: bigint; end: bigint }>;
+    regions(): MemoryRegion[];
     read(address: bigint, byteLength: number): Uint8Array | null;
 }
 
@@ -219,7 +229,7 @@ function isLiveRam(
 /** Where the game's code was found in the emulator's memory, and the region it was in. */
 export interface BootCodeHit {
     at: bigint;
-    region: { start: bigint; end: bigint };
+    region: MemoryRegion;
 }
 
 /** Regions big enough to hold the console's RAM. */
@@ -227,11 +237,7 @@ export const searchableRegions = (mem: ProcessMemory) =>
     mem.regions().filter(r => r.end - r.start >= BigInt(RDRAM_BYTES) / 2n);
 
 /** Word-aligned spots in one region where the game's code sits. */
-function bootCodeHits(
-    mem: ProcessMemory,
-    region: { start: bigint; end: bigint },
-    needle: Uint8Array,
-): BootCodeHit[] {
+function bootCodeHits(mem: ProcessMemory, region: MemoryRegion, needle: Uint8Array): BootCodeHit[] {
     const hits: BootCodeHit[] = [];
     const { start, end } = region;
     for (let at = start; at < end; at += BigInt(SCAN_CHUNK_BYTES)) {
