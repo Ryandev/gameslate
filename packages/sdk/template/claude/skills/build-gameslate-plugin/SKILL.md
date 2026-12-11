@@ -872,8 +872,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
   resample order, and numpy's matmul differs per CPU.
 - **Every bug fix gets a test that fails without the fix.** Break the code, watch it fail, restore.
 - **Acceptance criteria:** what the maintainer asks of this game (a floor's name, a song's colour,
-  a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise`, before it's
-  built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
+  a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise` (the prefix is
+  letters only: the trace reads no `TS2-01`, and finds no criteria at all), before it's built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
   `plugin/spec-trace.test.ts` (the core's, unchanged) fails on a criterion no test names.
   The trace only sees the id, so name it on the test that checks the promise itself: a criterion
   for "the coin on the Coins counter" is held by a test of which picture each counter shows, not

@@ -160,6 +160,10 @@ pictures, decoded on the player's PC from their ROM, where a decomp says where e
 | Kirby 64 | none | the HUD art is greyscale (I4/IA4), tinted by the drawing code, among 1,000+ unnamed pictures; the one colour logo is painted into the title screen's checkered background |
 | Smash Bros. 64 | none | its pack shows per-player counters, with no slots: a stock icon can't follow the fighter a counter holds, and the art needs a VPK0 decoder |
 | Wave Race 64, Yoshi's Story, Pokémon Stadium, Mario Party, Quest 64 | none | their decomps carry no licence (checked upstream, 2026-12-10), so no art positions are taken from them |
+| Body Harvest, Bomberman Hero, Mario Party 3 | none | the same: their decomps carry no licence, and each plugin takes facts only (its README's Licence line) |
+| Castlevania: Legacy of Darkness, Mario Tennis | none | no decomp maps their art: Legacy of Darkness has none (its addresses come from Castlevania 64's), and Mario Tennis's only covers the boot chain |
+| Space Station Silicon Valley | none yet | its decomp (mkst/sssv) is CC0 but names no HUD picture: the art sits unnamed in its overlays, so a power cell's picture would need a search like Kirby 64's (2026-12-11) |
+| Doom 64 | the eight weapon pickups and six keys, from the ROM's WAD (gameslate-n64 e4a9f92, next release) | the fist and pistol have no pickup; the sprites' packing and layout are known only from the GPL DOOM64-RE, so the reader was built in a clean room, as the map decompressor was |
 | Pokémon Puzzle League | none | no counter or slot the game draws a picture for |
 | Conker's Bad Fur Day | none | its counters are drawn as 3D models: the chocolate (`hud_drawBlocks`, one block a point of energy) and the cash (`hud_drawModel`) |
 | Perfect Dark (gameslate-perfectdark) | none; its theme is its blue menu palette, `g_MenuColours[1]` (0.4.0) | its weapons and gadgets are 3D models; the menus' only pictures are the mission-select thumbnail of each stage and the completion stars (`g_TexGeneralConfigs` 13–36, `mainmenu.c`), and a stage picture would need a new place in the app |
