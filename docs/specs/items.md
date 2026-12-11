@@ -3,9 +3,12 @@
 - **ITEMS-01** Health and magic are a card at the top of the Items page and appear on no other
   page. _(the maintainer, 2026-12-09)_
 - **ITEMS-02** The Items page shows no place name. _(the maintainer, 2026-12-09)_
-- **ITEMS-03** Held or not is shown by a mark: a tick or ring when held, a dashed empty ring
-  when not. No visible words for it: no "Found", "Not found", "Collected", "Uncollected", "Not
-  yet" or "Done" (a screen reader's label may say it). _(the maintainer, 2026-12-09)_
+- **ITEMS-03** Held or not is shown without words: a slot you don't have is greyed (its picture,
+  or its name when there's no picture), one you have is in full colour with no ring round it; a
+  detail or a list row marks held with a tick and not held with a dashed empty ring. No visible
+  words for it: no "Found", "Not found", "Collected", "Uncollected", "Not yet" or "Done" (a screen
+  reader's label may say it). _(the maintainer, 2026-12-09; the ring dropped 2026-12-11: "why not
+  grey out if you don't have it instead?")_
 - **ITEMS-04** Items, equipment and reference entries are never struck through. Strike-through
   marks only what no longer matters: a finished mission or step, or a step's need once met.
   _(the maintainer, 2026-12-09)_
@@ -40,10 +43,13 @@
 - **ITEMS-10** On a wide screen (an iPad) item and quest slots stop growing at an icon's useful
   size (96 px, 160 px for a wide slot) and the row centres, rather than stretching to fill the
   column. _(the maintainer, 2026-12-10)_
-- **ITEMS-16** Items' own list ("Equipment & Items") leaves out what another part of the guide
+- **ITEMS-16** Items' own list ("Gear", ITEMS-18) leaves out what another part of the guide
   already shows: a slot grid's items, a reference entry that names its item (Quest's spiritual
   stones), and the items a reference entry is revealed by. Found 2026-12-11 by a mockup: Ocarina
   of Time's three stones showed on Quest and again under Items.
 - **ITEMS-17** An item slot on a game's page is filled opaque, so a name on it reads at 4.5:1
   against the theme's surface, as the theme test holds. Found 2026-12-11 by a UI review of the 28
   N64 themes: with 18% of the page let through, 11 fell under 4.5:1 (Paper Mario 3.57).
+- **ITEMS-18** Items' own list of what the game reports is headed "Gear", and its option says
+  the same: the gear you carry, under a short word. _(the maintainer, 2026-12-11: "Equipment &
+  Items" repeated the page's "Items" title)_

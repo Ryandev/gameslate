@@ -3812,11 +3812,9 @@ select {
 [data-frame='page'] .slot-grid-wide .mm-mask-slot.is-blank {
     padding-bottom: calc(60% - 4px);
 }
-/* a held slot is ringed: without its icon (not extracted yet) its name alone wouldn't say so */
-[data-frame='page'] .mm-mask-slot.is-owned {
-    box-shadow: inset 0 0 0 2px var(--trim);
-}
-/* a slot not held yet: greyed by its slot, its name still readable (4.5:1) */
+/* held or not is said by greying what you don't have, with no ring on what you do (ITEMS-03):
+ * a missing slot's picture is greyed, and its name, when there's no picture yet, is in the
+ * muted ink, still readable (4.5:1); a held one's name keeps the full ink */
 [data-frame='page'] .mm-mask-slot.is-missing .mm-mask-fallback {
     opacity: 1;
 }

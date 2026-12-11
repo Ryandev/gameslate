@@ -46,7 +46,7 @@ type InventoryOptionKey = keyof InventoryOptions;
 function optionRows(pack: PackData | undefined): Array<readonly [InventoryOptionKey, string]> {
     return [
         ['showCounters', 'Key & token counters'],
-        ['showEquipment', 'Equipment & items'],
+        ['showEquipment', 'Gear'],
         ...(pack && pack.catalogue.inventoryLayouts.length > 0
             ? ([
                   ['showFieldManual', 'Status & capacity subscreen'],
@@ -98,7 +98,7 @@ function EquipmentList(props: {
     return (
         <div>
             <div className="sec-kicker">
-                <span>Equipment & Items</span>
+                <span>Gear</span>
                 {items ? (
                     <span>{items.length} Items</span>
                 ) : (
@@ -132,7 +132,7 @@ function EquipmentList(props: {
                     })}
                 </div>
             ) : (
-                <p className="empty-note">No equipment recorded yet.</p>
+                <p className="empty-note">No gear recorded yet.</p>
             )}
         </div>
     );

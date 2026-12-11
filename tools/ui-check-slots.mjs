@@ -207,6 +207,46 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
     }
 }
 
+/* ITEMS-03: what you don't have is greyed, what you have carries no ring; a page with neither
+ * kind of slot is skipped (the Map), one with only one kind can't compare and says so */
+async function heldProblems(page) {
+    return page.$$eval('[data-frame="page"] .mm-mask-slot', slots => {
+        const owned = slots.filter(s => s.classList.contains('is-owned'));
+        const missing = slots.filter(s => s.classList.contains('is-missing'));
+        if (owned.length === 0 && missing.length === 0) return [];
+        const out = [];
+        for (const s of owned) {
+            const ring = window.getComputedStyle(s).boxShadow;
+            if (ring !== 'none') out.push(`a held slot is ringed (${ring})`);
+        }
+        /* a name stands in until the picture is built; the demo has pictures, so a name is set in
+           a copy of a real slot of each kind and its ink read there */
+        const nameInk = slot => {
+            if (!slot?.parentElement) return null;
+            const probe = slot.cloneNode(true);
+            probe.querySelector('.mm-mask-img')?.remove();
+            const name = probe.querySelector('.mm-mask-fallback') ?? document.createElement('span');
+            name.className = 'mm-mask-fallback';
+            name.textContent = 'Name';
+            probe.append(name);
+            slot.parentElement.append(probe);
+            const ink = window.getComputedStyle(name).color;
+            probe.remove();
+            return ink;
+        };
+        const ownedInk = nameInk(owned[0]);
+        const missingInk = nameInk(missing[0]);
+        if (ownedInk && missingInk && ownedInk === missingInk)
+            out.push(`a missing slot's name is in the held one's ink (${ownedInk}), not greyed`);
+        for (const s of missing) {
+            const img = s.querySelector('.mm-mask-img');
+            if (img && !/grayscale/.test(window.getComputedStyle(img).filter))
+                out.push("a missing slot's picture isn't greyed");
+        }
+        return [...new Set(out)];
+    });
+}
+
 /* pages ITEMS-15 found no counter card on, so a game that loses them all fails loud */
 const countersMeasured = { missed: 0 };
 
@@ -266,5 +306,6 @@ async function cardProblems(page) {
             .find(c => /^rgba\((?:[^,]+,){3}\s*(?:0|0?\.\d+)\)$|\/\s*(?:0|0?\.\d+)\)$/.test(c)),
     );
     if (seeThrough) problems.push(`a slot's fill lets the page through (${seeThrough})`);
+    problems.push(...(await heldProblems(page)));
     return problems;
 }

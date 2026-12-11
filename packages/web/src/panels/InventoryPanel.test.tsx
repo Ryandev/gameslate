@@ -11,21 +11,19 @@ const noop = () => undefined;
 /* a pack whose slot grid shows the sword, so the equipment list leaves it out */
 const swordGrid = packData({
     items: [{ id: 'sword', label: 'Sword' }],
-    inventoryLayouts: [
-        { kind: 'slotGrid', id: 'gear', title: 'Gear', columns: 4, slots: ['sword'] },
-    ],
+    inventoryLayouts: [{ kind: 'slotGrid', id: 'kit', title: 'Kit', columns: 4, slots: ['sword'] }],
 });
 
 /* the panel with its props, `more` for what a test changes */
 function panel(
     sortedItems: string[] | undefined,
     pack?: PackData,
-    more: { vitals?: Vital[]; contextLabel?: string } = {},
+    more: { vitals?: Vital[]; contextLabel?: string; optionsOpen?: boolean } = {},
 ) {
     return (
         <InventoryPanel
             titleStrip={null}
-            openPanelOptions={null}
+            openPanelOptions={more.optionsOpen === true ? 'inventory' : null}
             setOpenPanelOptions={noop}
             pack={pack}
             gameId="game"
@@ -53,8 +51,8 @@ function panel(
 
 function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
     const { container } = render(panel(sortedItems, pack));
-    const kicker = [...container.querySelectorAll('.sec-kicker')].find(k =>
-        k.textContent?.startsWith('Equipment & Items'),
+    const kicker = [...container.querySelectorAll('.sec-kicker')].find(
+        k => k.firstElementChild?.textContent === 'Gear',
     );
     const section = kicker?.parentElement;
     return {
@@ -89,10 +87,23 @@ describe('InventoryPanel equipment list', () => {
         });
     });
 
+    it('ITEMS-18: heads the list "Gear", and its option says the same', () => {
+        const { container } = render(panel([], undefined, { optionsOpen: true }));
+        const heads = [...container.querySelectorAll('.sec-kicker')].map(
+            k => k.firstElementChild?.textContent,
+        );
+        expect(heads).toContain('Gear');
+        expect(container.textContent).not.toMatch(/Equipment & items/i);
+        const options = [...container.querySelectorAll('.opt-row-btn > span:first-child')].map(
+            l => l.textContent,
+        );
+        expect(options).toContain('Gear');
+    });
+
     it('says it holds nothing when the inventory is read and empty', () => {
         expect(renderEquipment([])).toEqual({
             count: '0 Items',
-            note: 'No equipment recorded yet.',
+            note: 'No gear recorded yet.',
             items: [],
         });
     });
