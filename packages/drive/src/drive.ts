@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { encodePng, type ConsoleMemory } from '@gameslate/sources';
+import { encodePng, PLATFORMS, type ConsoleMemory, type Platform } from '@gameslate/sources';
 import { findViCurr, readScreen } from '@gameslate/sources/consoles';
 import { attachConsole, peekValue } from './common/console-attach.js';
 import { n64Screen } from './n64/n64-screen.js';
@@ -16,6 +16,7 @@ import { pokedFrames } from './n64/poke.js';
 import { runFind } from './common/find-run.js';
 import { noPokes, platformOfSeries } from './common/snapshot-series.js';
 import { runPsxCodes } from './psx/psx-codes.js';
+import { runPsxAttract } from './psx/psx-retroarch.js';
 import { bizhawkVersionFlag, bizhawkVersionFor, movieOrigin, parseWatch } from './n64/bizhawk.js';
 import { type BizhawkHost, runBizhawkTas, windowsBizhawkHost } from './n64/bizhawk-run.js';
 import { collectBizhawkRun } from './n64/bizhawk-collect.js';
@@ -27,9 +28,10 @@ import { X11Keyboard } from './common/x11-input.js';
 import { USAGE, helpFor } from './usage.js';
 
 /*
- * `gameslate drive …`: what an agent needs to verify a plugin against a running N64 emulator
+ * `gameslate drive …`: what an agent needs to verify a plugin against a running emulator
  * without a person (docs/emulator-driving.md). Freeze and resume the emulator, read the screen
- * the game drew (from RDRAM), read guest values, and press keys in its window.
+ * the game drew (the N64's, from RDRAM), read guest values, and press keys in its window. Each
+ * console's tooling is in its folder (n64/, psx/); what they share in common/.
  */
 
 /* runs `read` with the emulator stopped, so the frame and values are one moment */
@@ -197,11 +199,23 @@ export async function tasInBizhawk(
     return 0;
 }
 
-/** `attract <rom> <frames>`: an idle movie for the ROM, replayed in BizHawk or RetroArch with its snapshots. */
+/** The platform whose game `file` is ("n64", "psx"), or undefined when none reads it. */
+export function platformOfGame(file: string, platforms: readonly Platform[]): string | undefined {
+    const args = [path.resolve(file)];
+    return platforms.find(p => p.identify(args) !== null)?.id;
+}
+
+/**
+ * `attract <rom> <frames>`: an idle movie for the ROM, replayed in BizHawk or RetroArch with its
+ * snapshots; or for a PlayStation disc, the disc played in RetroArch and sampled (psx/).
+ */
 async function attract(args: readonly string[]): Promise<number> {
     const { flags, rest } = splitFlags(args);
     const [rom, length] = rest;
     if (rest.length !== 2 || !rom || !length) return usage();
+    const log = (line: string) => process.stderr.write(`${line}\n`);
+    if (platformOfGame(rom, PLATFORMS) === 'psx')
+        return runPsxAttract({ disc: rom, length, flags, log });
     const romFile = fs.readFileSync(rom);
     const romSha1 = sha1(romFile);
     const after = resumeFrame(flags.get('resume'));
@@ -215,7 +229,6 @@ async function attract(args: readonly string[]): Promise<number> {
     });
     /* the frames a recipe pressed on, to line up with the snapshots when adjusting it */
     for (const p of presses) process.stderr.write(`press ${p.button} at frame ${p.frame}\n`);
-    const log = (line: string) => process.stderr.write(`${line}\n`);
     if (emulator.emulator === 'retroarch') {
         const { retroarch, core } = emulator;
         const run = { retroarch, core, movieFile, rom, romSha1, targets, flags, log };

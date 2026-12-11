@@ -2,12 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import type { ConsoleImage, Platform } from '@gameslate/sources';
 import { storedZip } from './n64/m64-bk2.js';
 import { movieSyncSettings } from './n64/bk2-settings.js';
 import {
     bizhawkMovieCopy,
     collectRunId,
     parsePeek,
+    platformOfGame,
     resumeFrame,
     runDrive,
     splitFlags,
@@ -442,5 +444,31 @@ describe('drive find and codes, by the console that made the series', () => {
         } finally {
             fs.rmSync(dir, { recursive: true });
         }
+    });
+});
+
+describe('platformOfGame', () => {
+    const platform = (id: string, ext: string): Platform => {
+        const self: Platform = {
+            id,
+            label: id,
+            identify: args =>
+                args[0]?.endsWith(ext)
+                    ? ({ platform: self, buildId: id, path: args[0] } as ConsoleImage)
+                    : null,
+        };
+        return self;
+    };
+    const platforms = [platform('n64', '.z64'), platform('psx', '.cue')];
+
+    it('names the platform whose game the file is, by an absolute path', () => {
+        expect(platformOfGame('discs/game.cue', platforms)).toBe('psx');
+        expect(platformOfGame('game.z64', platforms)).toBe('n64');
+        expect(platformOfGame('notes.txt', platforms)).toBeUndefined();
+        const seen: string[] = [];
+        platformOfGame('game.cue', [
+            { id: 'x', label: 'x', identify: args => (seen.push(...args), null) },
+        ]);
+        expect(seen).toEqual([path.resolve('game.cue')]);
     });
 });

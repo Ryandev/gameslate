@@ -32,8 +32,11 @@ export function consoleImageOf(
     throw new Error(`process ${pid} has no game for any console on its command line (${tried})`);
 }
 
-/** The emulated console's RAM in process `pid`, once the game has booted. */
-export async function attachConsole(pid: number): Promise<ConsoleMemory> {
+/** The emulated console's RAM in process `pid`, once the game has booted, and how to let go of
+ * the process (its reader stays open while the memory is read). */
+export async function openConsole(
+    pid: number,
+): Promise<{ memory: ConsoleMemory; close: () => void }> {
     /* relative paths are the emulator's own, not ours (`cd ~/roms && retroarch cc.cue`) */
     const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
     const commandLine = readCommandLine(pid);
@@ -54,7 +57,7 @@ export async function attachConsole(pid: number): Promise<ConsoleMemory> {
     try {
         for (let i = 0; i < ATTACH_TRIES; i++) {
             const memory = image.attach(mem, commandLine, { memPath: `/proc/${pid}/mem` });
-            if (memory) return memory;
+            if (memory) return { memory, close: () => reader.close() };
             await new Promise(resolve => setTimeout(resolve, ATTACH_RETRY_MS));
         }
         throw new Error(`no emulated console RAM found in process ${pid} (has the game booted?)`);
@@ -62,6 +65,12 @@ export async function attachConsole(pid: number): Promise<ConsoleMemory> {
         reader.close();
         throw e;
     }
+}
+
+/** The emulated console's RAM in process `pid`, once the game has booted (for one command: the
+ * reader closes when the process ends). */
+export async function attachConsole(pid: number): Promise<ConsoleMemory> {
+    return (await openConsole(pid)).memory;
 }
 
 /** A peeked value, signed, in the console's byte order. */
