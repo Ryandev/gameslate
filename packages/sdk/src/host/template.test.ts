@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { buildPlugin } from '../../build/build-plugin.mjs';
 import { initPlugin } from '../../build/init-plugin.mjs';
 import { Bytes, checkCatalogue, PluginManifestSchema, SDK_API } from '../index.js';
@@ -186,6 +187,19 @@ describe('the plugin template', () => {
         expect(fs.readFileSync(path.join(dir, 'plugin/live.ts'), 'utf8')).not.toMatch(
             /new Text(De|En)coder/,
         );
+    });
+
+    it("compiles a new plugin with every strictness flag the core's own code has", () => {
+        /* Why: until 2026-12-11 the template lacked six of them, and gameslate-psx (scaffolded
+         * from it) shipped unused code the core's flags would have refused. */
+        const options = (file: string): Record<string, unknown> =>
+            z
+                .object({ compilerOptions: z.record(z.string(), z.unknown()) })
+                .parse(JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'))).compilerOptions;
+        const core = options('tsconfig.strict.json');
+        const template = options('packages/sdk/template/tsconfig.json');
+        const missing = Object.entries(core).filter(([flag, value]) => template[flag] !== value);
+        expect(missing).toEqual([]);
     });
 
     it('refuses a bad id or a folder that is not empty', () => {
