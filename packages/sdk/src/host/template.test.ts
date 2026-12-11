@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -201,6 +202,42 @@ describe('the plugin template', () => {
         const missing = Object.entries(core).filter(([flag, value]) => template[flag] !== value);
         expect(missing).toEqual([]);
     });
+
+    it("lints a new plugin with the core's type-safety rules, clean, in its check", () => {
+        /* Why: until 2026-12-11 the template had no lint, and gameslate-psx (scaffolded from it)
+         * carried `as` casts the core's rules refuse. */
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+        initPlugin({ ...opts, dir, id: 'p' });
+        const pkg = z
+            .object({ scripts: z.record(z.string(), z.string()) })
+            .parse(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')));
+        expect(pkg.scripts.check).toContain('yarn lint:caps');
+        /* the core's packages stand in for the plugin's install; only tracked files are linted */
+        fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
+        execFileSync('git', ['init', '-q'], { cwd: dir });
+        execFileSync('git', ['add', '.'], { cwd: dir });
+        const capsBefore = fs.readFileSync(path.join(dir, 'lint-caps.json'), 'utf8');
+        const out = execFileSync('node', ['tools/lint-caps.mjs'], {
+            cwd: dir,
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        for (const folder of ['.', 'plugin', 'tools'])
+            expect(out).toMatch(
+                new RegExp(`^${folder.replace('.', '\\.')} +errors +0  warnings +0 `, 'm'),
+            );
+        expect(fs.readFileSync(path.join(dir, 'lint-caps.json'), 'utf8')).toBe(capsBefore);
+        /* the rules bite: a cast in tracked plugin code is over the 0/0 cap */
+        fs.writeFileSync(
+            path.join(dir, 'plugin/cast.ts'),
+            'export const n = JSON.parse("1") as number;\n',
+        );
+        execFileSync('git', ['add', 'plugin/cast.ts'], { cwd: dir });
+        expect(() =>
+            execFileSync('node', ['tools/lint-caps.mjs'], { cwd: dir, stdio: 'pipe' }),
+        ).toThrow(/plugin: errors \d+ > cap 0|plugin: warnings \d+ > cap 0/);
+    }, 120_000);
 
     it('refuses a bad id or a folder that is not empty', () => {
         const base = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-'));

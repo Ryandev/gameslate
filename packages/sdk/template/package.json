@@ -7,18 +7,22 @@
   "packageManager": "yarn@4.14.1",
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "lint:caps": "node tools/lint-caps.mjs",
     "test": "vitest run",
     "build": "gameslate-plugin build plugin --out dist/{{id}} --tested-with {{coreVersion}}",
     "validate": "gameslate-plugin validate dist/{{id}}",
-    "check": "yarn typecheck && yarn test && yarn build && yarn validate",
+    "check": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate",
     "check-and-commit": "node tools/check-and-commit.mjs"
   },
   "dependencies": {
     "@gameslate/sdk": "^{{sdkVersion}}"
   },
   "devDependencies": {
+    "@eslint/js": "^9",
     "@types/node": "^22.10.0",
+    "eslint": "^9",
     "typescript": "~5.7.0",
+    "typescript-eslint": "^8",
     "vitest": "~2.1.8"
   }
 }

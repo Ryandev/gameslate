@@ -48,6 +48,14 @@ went in anyway (gameslate-n64, 2026-12-06). You get:
   and test helpers in `plugin/` never ship.
 - `tools/check-and-commit.mjs` (the `check-and-commit` script) and its test,
   `plugin/check-and-commit.test.ts`: copies of the core's, kept as they are;
+- `eslint.config.mjs`, `tools/lint-caps.mjs` and `lint-caps.json`: the core's type-safety rules
+  (no `any`, no `as` outside tests, no `!`, exhaustive switches) and its ratchet. `check` runs
+  `yarn lint:caps`, which lints the tracked files and fails when a top folder's errors or warnings
+  rise above its cap; a new scaffold is at 0/0, so keep it there. After fixing warnings, `yarn
+  lint:caps --update` lowers the caps; commit `lint-caps.json` with the fix. Caps never rise. A
+  cast goes away through a zod parse or a type guard, never through a different cast. Why: until
+  2026-12-11 the template had no lint, and a plugin scaffolded from it shipped `as` casts the
+  core refuses;
 - CI, and `.claude/skills/`: this skill and `verify-gameslate-plugin`.
 
 Each manifest game has:
