@@ -732,7 +732,8 @@ gameslate drive find $D --at 7200,9400,10000 --changes changed,same # moved, the
 The N64's cheat devices (GameShark, Action Replay, Xploder; there was no N64 Game Genie) wrote
 plain guest addresses, and public lists exist for nearly every game, including those without a
 decomp. A code is a lead to a RAM value; `drive codes` reads every value a list names across a
-snapshot series, so the confirm step starts from a handful of addresses instead of 8 MB.
+snapshot series, so the confirm step starts from a handful of addresses instead of 8 MB. PS1
+GameShark lists are read over a PS1 series in the same way ("PS1", below).
 
 ```sh
 cat > $SCRATCH/cheats.txt <<'LIST'
@@ -845,6 +846,64 @@ game that matched isn't read), and `state:full` the state. It uses `dist/plugins
   seconds, until the copy that changes shows itself (`LiveCopyPicker`); it then attaches.
 - `pkill -f <pattern>` also matches the shell running it (its command line has the pattern) and
   kills it; kill by pid from `ps -eo pid,args | grep [p]attern` instead.
+
+## PS1 (`drive attract` on a disc, `peek`, `find`, `codes`)
+
+```sh
+gameslate drive attract <disc.cue|.m3u> 3600 --every 1200 [--watch 0x8xxxxxxx:<1|2|4>,…] \
+    --retroarch ~/Apps/emulators/RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage \
+    --core ~/Apps/emulators/stable-cores/pcsx_rearmed_libretro.so [--port <n>]
+gameslate drive peek <pid> 0x80010000:4      # a running PS1 emulator: KSEG0/KSEG1, little-endian
+gameslate drive find <snapshot dir> --values 1160,2321,3488
+gameslate drive codes <snapshot dir> <cheats.txt>   # PS1 GameShark lists
+```
+
+**No BIOS.** BizHawk's PS1 core (and SwanStation, Beetle PSX) need a console BIOS file; there is
+none on this machine, and a BIOS is copyrighted: never download one. `pcsx_rearmed` has a
+built-in HLE BIOS, so it is the only core `drive attract` takes for a disc (the core option
+`pcsx_rearmed_bios = "HLE"`, chosen rather than fallen back to). The HLE BIOS boots most games,
+not all: a game that hangs at boot under it can't be driven here.
+
+**How a run works** (`packages/drive/src/psx/`). The disc is identified as the daemon identifies
+it (the psx platform: `SYSTEM.CNF`'s boot PS-X EXE), and keyed by its build id. RetroArch runs it
+natively with a throwaway config in `~/.cache/gameslate/retroarch-psx/` (no audio, no saves, none
+of the player's history touched), and the console's 2 MB RAM is found through `/proc` by the
+platform's own attach, as the daemon's live path does. Nothing is pressed. At each sample:
+FRAMEADVANCE pauses RetroArch (the RAM is read until two reads agree), the process is frozen
+(SIGSTOP) while the RAM is read, SCREENSHOT shoots the paused frame (the RAM is checked again:
+the screen is that RAM's frame), and PAUSE_TOGGLE runs it again (the RAM must move). A run that
+can't pause, resume or keep the two together stops, saying which. RetroArch is closed through its
+own process group at the end. Each sample files `ram.bin` (the RAM from 0x80000000, little-endian
+as the console holds it), `ram.json` (`{"platform":"psx","byteOrder":"little"}`), `screen.png`
+(RetroArch's shot of the core's frame; the PS1's VRAM isn't in main RAM, so the screen can't be
+drawn from it as the N64's is) and `sample.json` (why it was taken, how long the game had run,
+the watched values), under
+`~/.cache/gameslate/snapshots/<SERIAL>.<exe crc32>/attract-retroarch-pcsx_rearmed-<start>/<frame>/`,
+with `run.json` beside them. Each run has its own folder.
+
+**Frames are counted by the clock**, not stepped: RetroArch keeps the core's rate with its frame
+limiter (`vrr_runloop_enable`; there's no vsync or audio to pace it here), and a sample's frame is
+the time the game has run (paused time left out) times the core's rate from its log. A sample
+lands a few frames past its `--every` frame (1202 for 1200), and the count runs about 3% ahead of
+the game's own: Vagrant Story's vsync counter read 1160, 2321 and 3488 at frames 1202, 2400 and
+3600. Use the frame names to order and pick snapshots, not as exact frames.
+
+**`--watch`** samples whenever a watched value changes (polled every 50 ms, without pausing), and
+at the end. Don't watch a value that changes every frame (a timer): each sample pauses the game,
+so it would sample all the way through (an early run took four samples in 30 frames before it was
+stopped).
+
+**`find` and `codes`** read a series by its `ram.json`: candidates in the console's byte order,
+PS1 GameShark lists for a PS1 series (`psx/psx-gameshark.ts`: `30`/`80` 8/16-bit writes,
+`10`/`11`/`20`/`21` adds and subtracts, `D0`-`D3` and `E0`-`E3` 16/8-bit compares, `C0` master
+code, `50` repeaters; `C1`, `C2` with its destination line, `D4`-`D6` skipped). `--rom`,
+`--version`, `--flag-base` and `--poked` are the N64's and refused. `drive frame` stays N64-only.
+
+**Proven on 2026-12-11: Vagrant Story (US), `SLUS-01040.130240e8`**, 3600 frames sampled every
+1200: the boot EXE's 335872 bytes of text are 91.8% equal at its load address 0x80010000 (an
+unbroken 128308-byte run; the rest is data the game has written), `jr ra` appears 1105 times
+little-endian and never big-endian, the screens show the intro and then the title, and
+`drive find --values 1160,2321,3488` names the vsync counter at 0x80030FE8 alone.
 
 ## What didn't
 

@@ -134,15 +134,24 @@ interface ConsoleImage {
 2. Move the N64 files into `platforms/n64/` and the PS1 files into `platforms/psx/`, each behind
    the interface, no behaviour change (the N64 tests and a TAS replay prove it). **Done**
    (`c2e22cb`), with `platform-contract.test.ts` (brought forward from step 3, as it tests what
-   this step added). The TAS replay is still to run (the step was a move; the N64 unit tests
-   pass unchanged).
+   this step added). Proved 2026-12-11 by Gopher64 + Dr. Mario 64's attract demo, `drive peek`
+   of 7 addresses (osTvType, osMemSize, boot and code words) identical from main's and the
+   branch's builds, twice (before and after the review fixes).
 3. Switch the daemon to the platforms list; delete the `n64Rom` and `psxDisc` fields; add both
    lint rules (no console names outside `platforms/`, no platform importing another). **Done**
    (`19389b3`). The console-name rule covers `packages/daemon/src` and the generic
    `packages/sources/src/*.ts`, outside tests and import paths.
-4. Then `drive`, if its emulator code is worth the same split. Not started: `drive`'s
-   `console-attach.ts` still picks the console itself (`romFromCommandLine`, then
-   `discFromCommandLine`), through `@gameslate/sources/consoles`.
+4. Then `drive`. **Done** (branch `drive-psx`): `console-attach.ts` identifies the command line
+   through `PLATFORMS` and attaches through the image, as the daemon does; drive's code moved
+   into `packages/drive/src/n64/` (BizHawk, movies, the RetroArch N64 replay, N64 cheat leads,
+   pokes and presses), `common/` (attach, RetroArch's network commands and RetroPad, X11 input,
+   the Windows host, the snapshot series, `find`, cheat lines and their report) and `psx/` (PS1
+   attract runs in RetroArch with pcsx_rearmed's HLE BIOS, PS1 GameShark lists); the commands
+   stay in `src/*.ts`. ESLint, from the same folder lists, keeps drive's console folders from
+   importing each other or the commands, and `common/` from importing a console's folder or
+   `@gameslate/sources/consoles` (`tests/platform-lint.test.ts`). A snapshot's RAM says how it
+   reads (`ram.json`), so `find` and `codes` work on either console's series
+   (`docs/emulator-driving.md`, "PS1").
 5. Review fixes (2026-12-11, `8f97f8f`): the consoles entry point and the wider lint rules above, the image
    carrying its platform, `matchConsole` going on past an unreadable file, the N64's own guard
    against `rw-s` collapse (in `liveRdramBases`, with a test), `LiveCopyPicker`'s sample size
