@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
-import { PageTitleStrip } from './PanelChrome.js';
+import type { PanelId } from '../appConfig.js';
+import { OptionTogglesPopover, PageTitleStrip } from './PanelChrome.js';
 
 describe('PageTitleStrip', () => {
     it("SHELL-08: names the page and puts its options button at the strip's end", () => {
@@ -28,5 +29,49 @@ describe('PageTitleStrip', () => {
         );
         expect(r.container.querySelector('.p-page-title')?.textContent).toBe('Quest');
         expect(r.container.querySelector('button')).toBeNull();
+    });
+});
+
+describe("a page's options", () => {
+    it.each([
+        ["closed: the button opens this page's options", null, 'inventory'],
+        ['open: the same button closes them', 'inventory', null],
+        ["another page's open: this page's take over", 'chat', 'inventory'],
+    ] as const)('%s', (_name, open, next) => {
+        const set = vi.fn<(next: PanelId | null) => void>();
+        const r = render(
+            <PageTitleStrip
+                openPanelOptions={open}
+                setOpenPanelOptions={set}
+                title="Items"
+                optionsFor={{ id: 'inventory', label: 'Inventory' }}
+            />,
+        );
+        r.click(r.container.querySelector('button') ?? undefined);
+        expect(set).toHaveBeenCalledWith(next);
+    });
+
+    it('a switch flips its own option and keeps the others; the cross closes', () => {
+        const onChange = vi.fn<(next: { a?: boolean; b?: boolean }) => void>();
+        const onClose = vi.fn<() => void>();
+        const r = render(
+            <OptionTogglesPopover
+                title="Missions options"
+                rows={[
+                    ['a', 'Hide finished chapters'],
+                    ['b', 'Hide chapters still ahead'],
+                ]}
+                options={{ a: false, b: true }}
+                onChange={onChange}
+                onClose={onClose}
+            />,
+        );
+        r.click(r.button('Hide finished chapters'));
+        expect(onChange).toHaveBeenLastCalledWith({ a: true, b: true });
+        r.click(r.button('Hide chapters still ahead'));
+        expect(onChange).toHaveBeenLastCalledWith({ a: false, b: false });
+        expect(r.container.querySelectorAll('.chk.on')).toHaveLength(1);
+        r.click(r.container.querySelector<HTMLButtonElement>('[aria-label="Close"]') ?? undefined);
+        expect(onClose).toHaveBeenCalledOnce();
     });
 });
