@@ -875,6 +875,11 @@ bundles; a package without a licence file fails the build) and copies the repo's
   a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise`, before it's
   built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
   `plugin/spec-trace.test.ts` (the core's, unchanged) fails on a criterion no test names.
+  The trace only sees the id, so name it on the test that checks the promise itself: a criterion
+  for "the coin on the Coins counter" is held by a test of which picture each counter shows, not
+  by one that the coin decodes. Prove it by breaking the promise (drop the counter's icon), not
+  the code under it. Why: on 2026-12-11 six N64 icon criteria were named on decoder tests, so a
+  counter could lose its picture with every criterion still held.
 - **No game data in fixtures:** build synthetic ones (bytes you wrote) and record what the reference
   tool produced from them. A hand-made fixture's numbers are made up: never copy a position, value
   or text from your ROM census, a dump or the decomp into it, even beside a real flag id (ids
