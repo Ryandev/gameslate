@@ -56,7 +56,7 @@ describe('romFromCommandLine', () => {
             '/emu/retroarch.cfg',
         ];
         const read = (path: string) =>
-            path === rom ? files['/roms/game.v64'].subarray(0, 0x1040) : null;
+            path === rom ? (files['/roms/game.v64']?.subarray(0, 0x1040) ?? null) : null;
         expect(romFromCommandLine(retroarch, read)).toMatchObject({ gameCode: 'NTST', version: 2 });
     });
 });

@@ -146,7 +146,10 @@ export class MemorySearches {
         const fail = (error: string) => finish({ state: 'failed', error, finishedAt: this.now() });
         worker.once('message', (raw: unknown) => {
             const reply = ReplySchema.safeParse(raw);
-            if (!reply.success) return fail('the memory search sent a malformed reply');
+            if (!reply.success) {
+                fail('the memory search sent a malformed reply');
+                return;
+            }
             finish({
                 state: 'done',
                 finishedAt: this.now(),
