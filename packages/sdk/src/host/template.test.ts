@@ -213,6 +213,11 @@ describe('the plugin template', () => {
             .object({ scripts: z.record(z.string(), z.string()) })
             .parse(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')));
         expect(pkg.scripts.check).toContain('yarn lint:caps');
+        /* Plug'n'Play repos (gameslate-n64 among them) have no node_modules/.bin: ESLint runs
+         * through its API, which resolves under PnP as under node_modules. */
+        expect(fs.readFileSync(path.join(dir, 'tools/lint-caps.mjs'), 'utf8')).not.toContain(
+            'node_modules/.bin',
+        );
         /* the core's packages stand in for the plugin's install; only tracked files are linted */
         fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
         execFileSync('git', ['init', '-q'], { cwd: dir });
