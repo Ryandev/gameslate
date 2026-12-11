@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
@@ -34,5 +35,123 @@ describe('ChatPanel', () => {
         const input = r.container.querySelector('.composer-input');
         expect(input?.getAttribute('placeholder')).toBe('Ask a question…');
         expect(r.container.innerHTML.match(/The Old Mill/g)).toHaveLength(1);
+    });
+});
+
+type Props = Parameters<typeof ChatPanel>[0];
+const chat = (over: Partial<Record<keyof Props, unknown>>) => {
+    const p = { ...props, ...over } as unknown as Props;
+    return { r: render(<ChatPanel {...p} />), p };
+};
+
+const waypoint = {
+    kind: 'waypoint' as const,
+    id: 'w',
+    label: 'Route to the mill',
+    targetName: 'The Mill',
+    landmarkId: 'mill',
+    world: [0, 0, 0] as [number, number, number],
+    layerId: 'f1',
+};
+const followup = {
+    kind: 'followup' as const,
+    id: 'f',
+    label: 'Tell me more',
+    prompt: 'more',
+    tierOverride: 3 as const,
+};
+const reply = { role: 'assistant' as const, content: 'Go north.', actions: [waypoint, followup] };
+const trailTo = (landmarkId: string) => ({ trail: { waypoints: [{ landmarkId }] } });
+
+describe("Chat's options", () => {
+    it('each switch flips its own option and keeps the others', () => {
+        const onChangeOptions = vi.fn();
+        const { r } = chat({ openPanelOptions: 'chat', onChangeOptions });
+        r.click(r.button('Draw AI routes onto Map'));
+        expect(onChangeOptions).toHaveBeenLastCalledWith({ hintTier: 2, drawMapTrails: false });
+        r.click(r.button('Fast responses (Haiku 4.5)'));
+        expect(onChangeOptions).toHaveBeenLastCalledWith({
+            hintTier: 2,
+            drawMapTrails: true,
+            fastMode: true,
+        });
+    });
+
+    it.each([
+        ['an empty chat has nothing to clear', [], false],
+        ['a chat with turns offers to clear it, for this game', [reply], true],
+    ] as const)('%s', (_name, turns, offered) => {
+        const onClearChat = vi.fn();
+        const setOpenPanelOptions = vi.fn();
+        const { r } = chat({ openPanelOptions: 'chat', turns, onClearChat, setOpenPanelOptions });
+        const clear = r.button('Clear chat for A Hand-made Game');
+        expect(clear !== undefined).toBe(offered);
+        if (!clear) return;
+        r.click(clear);
+        expect(onClearChat).toHaveBeenCalledOnce();
+        expect(setOpenPanelOptions).toHaveBeenCalledWith(null);
+    });
+});
+
+describe("a reply's buttons", () => {
+    it.each([
+        [
+            "no route yet: the reply's own words",
+            null,
+            true,
+            { label: 'Route to the mill', clear: false },
+        ],
+        [
+            'its route is on, with a map: view it',
+            trailTo('mill'),
+            true,
+            { label: 'View waypoint: The Mill', clear: true },
+        ],
+        [
+            'its route is on, no map: say it is set',
+            trailTo('mill'),
+            false,
+            { label: 'Waypoint set: The Mill', clear: true },
+        ],
+        [
+            "another reply's route is on",
+            trailTo('gate'),
+            true,
+            { label: 'Route to the mill', clear: false },
+        ],
+    ] as const)('waypoint: %s', (_name, activeTrail, mapEnabled, shows) => {
+        const { r } = chat({ turns: [reply], activeTrail, mapEnabled });
+        expect(r.button(shows.label)).toBeDefined();
+        expect(r.button('Clear waypoint') !== undefined).toBe(shows.clear);
+    });
+
+    it('a follow-up asks its own prompt at its own tier, and waits while a reply streams', () => {
+        const askCompanion = vi.fn();
+        const idle = chat({ turns: [reply], askCompanion }).r;
+        idle.click(idle.button('Tell me more'));
+        expect(askCompanion).toHaveBeenCalledWith('more', { tier: 3 });
+        expect(chat({ turns: [reply], streaming: true }).r.button('Tell me more')?.disabled).toBe(
+            true,
+        );
+    });
+});
+
+describe('the question box', () => {
+    it.each([
+        ['sends the trimmed question and empties the box', '  where now? ', false, 'where now?'],
+        ['sends nothing blank', '   ', false, null],
+        ['sends nothing while a reply streams', 'where now?', true, null],
+    ] as const)('%s', (_name, draft, streaming, asked) => {
+        const askCompanion = vi.fn();
+        const onChangeDraft = vi.fn();
+        const { r } = chat({ draft, streaming, askCompanion, onChangeDraft });
+        const form = r.container.querySelector('form');
+        act(() => {
+            form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        });
+        if (asked) {
+            expect(askCompanion).toHaveBeenCalledWith(asked);
+            expect(onChangeDraft).toHaveBeenCalledWith('');
+        } else expect(askCompanion).not.toHaveBeenCalled();
     });
 });
