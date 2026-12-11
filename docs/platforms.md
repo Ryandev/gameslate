@@ -54,24 +54,26 @@ packages/sources/src/
 
 As built (`platforms/platform.ts`). The proposal had `Platform<Image>` with
 `attach(mem, image, build)`; a list of platforms over different image types can't be typed
-without a cast, so `identify` returns the image with its own methods, and the platform's file
-access is given when it's created (`createN64Platform({ readHead, readBytes })`,
-`createPsxPlatform({ discFs, readBytes })`) instead of on each call.
+without a cast, so `identify` returns the image with its own methods and its platform, and the
+platform's file access is given when it's created (`createN64Platform({ readHead, readBytes })`,
+`createPsxPlatform({ discFs, readBytes })`) instead of on each call. `Platform<I>` keeps the
+image's own type for a caller holding one platform (`Platform<N64Image>` gives `.rom`).
 
 ```ts
-interface Platform {
+interface Platform<I extends ConsoleImage = ConsoleImage> {
     id: string;                         /* "n64", "psx" */
     label: string;                      /* "Nintendo 64", for notices */
     launcherHint?: string;              /* "for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate" */
     /** the game an emulator was started with, from its arguments; null when none is this
      *  platform's; throws, naming the file, when one is there but can't be read */
-    identify(args: readonly string[]): ConsoleImage | null;
+    identify(args: readonly string[]): I | null;
 }
 interface ConsoleImage {
+    platform: Platform;                 /* the platform that read it */
     buildId: string;
     path: string;
     /** with the bytes its plugin's BuildSupport.ramAnchor names, read from its file; throws */
-    withRamAnchor(anchor: N64RamAnchor): ConsoleImage;
+    withRamAnchor(anchor: N64RamAnchor): this;
     /** "SLUS-01041 (buildId … not in verified offset table)" when a plugin knows another build */
     unverifiedRevision(verifiedBuildIds: readonly string[]): string | null;
     /** the console's RAM as a GameMemory the plugin reads with console addresses; null while the
@@ -81,8 +83,13 @@ interface ConsoleImage {
 ```
 
 - `process-match.ts` loops over the platforms list instead of naming one: a match is
-  `{ plugin, console?: { platform, image } }`, one field however many consoles there are.
-- `openPluginSession` calls `match.console.image.attach(…)`. The daemon never names a console.
+  `{ plugin, console?: ConsoleImage }` (the image carries its platform, so the two can't
+  mismatch), one field however many consoles there are. A platform that can't read its file
+  doesn't stop the others: a later verified match wins, else its detail is said.
+- `openPluginSession` calls `match.console.attach(…)`. The daemon never names a console.
+- **Two entry points.** `@gameslate/sources` has the generic modules, `platforms/common/`, the
+  interface and `PLATFORMS`; each console's own modules are `@gameslate/sources/consoles`, for
+  `drive` and tests. ESLint refuses the consoles entry in `packages/daemon/src` outside tests.
 - The notice uses `platform.launcherHint`; `launchThroughGameSlate` loses its flag.
 - `BuildSupport.ramAnchor` becomes per-platform data the sdk types by platform
   (`{ platform: 'n64', romOffset, ramAddress }`), so a PS1 anchor can't be given to the N64 shim.
@@ -93,8 +100,11 @@ interface ConsoleImage {
 
 - **A platform never imports or edits another platform's folder.** What two consoles share moves
   to `common/` first, in its own commit, with its own tests; a console's folder imports only
-  `common/`, the generic sources (`memory.ts`) and the sdk. A lint rule enforces the imports
-  (`no-restricted-imports`: `platforms/<a>/` may not reach `platforms/<b>/`). Why: adding the PS1
+  `common/`, the generic sources (`memory.ts`) and the sdk. Lint rules enforce it
+  (`@typescript-eslint/no-restricted-imports`, built from the folders on disk): `platforms/<a>/`
+  may not import `platforms/<b>/` (statically or with `import()`), the package's barrels, or the
+  `PLATFORMS` value (the interface's types stay allowed); the generic sources and `common/` may
+  not import a console's folder. `tests/platform-lint.test.ts` checks the rules fire. Why: adding the PS1
   edited the N64's search and live-copy code to fit it (2026-12-11), which could have broken
   every N64 game.
 - **Adding a console touches only `platforms/<id>/` and one line in the list.** If it needs more,
@@ -102,8 +112,10 @@ interface ConsoleImage {
 - **The contract test** runs every platform against a fake emulator: identifies its own image and
   no other platform's, attaches to RAM placed at a random offset, refuses an ambiguous or missing
   match loudly. A new platform gets these for free.
-- **A lint rule** like the game-id one: no `n64`/`psx` names outside `platforms/` (and `drive`,
-  which drives emulators and is tooling).
+- **A lint rule** like the game-id one: no console names (each folder's name plus the aliases
+  in `CONSOLE_ALIASES`, `eslint.config.mjs`: a new console adds its other names there) in the
+  daemon, the generic sources or `common/` (`drive`, which drives emulators, and tests are
+  exempt).
 - **Generic code changes for one console get their own commit and the N64 checks**: the shared
   `memory.ts` change on `psx-core` (rw-s mirrors) is that kind.
 
@@ -130,7 +142,12 @@ interface ConsoleImage {
    `packages/sources/src/*.ts`, outside tests and import paths.
 4. Then `drive`, if its emulator code is worth the same split. Not started: `drive`'s
    `console-attach.ts` still picks the console itself (`romFromCommandLine`, then
-   `discFromCommandLine`), through the per-console exports `index.ts` keeps.
+   `discFromCommandLine`), through `@gameslate/sources/consoles`.
+5. Review fixes (2026-12-11, `daaa870`): the consoles entry point and the wider lint rules above, the image
+   carrying its platform, `matchConsole` going on past an unreadable file, the N64's own guard
+   against `rw-s` collapse (in `liveRdramBases`, with a test), `LiveCopyPicker`'s sample size
+   given by each console, and the code search resuming one byte after a misaligned match, as
+   the worker does.
 
 ## Settled in the discussion
 
