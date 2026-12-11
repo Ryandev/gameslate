@@ -3,7 +3,7 @@ import type { CatalogueMission } from '@gameslate/sdk';
 import { createEvaluationContext } from '@gameslate/sdk';
 import { render } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
-import { MissionList } from './MissionList.js';
+import { MissionList, sectionCount } from './MissionList.js';
 
 const noop = () => undefined;
 
@@ -73,5 +73,36 @@ describe('MissionList', () => {
         const card = container.querySelector('.goal-section');
         expect(card?.querySelector('.sec-kicker')?.textContent).toMatch(/Greece/);
         expect(card?.querySelectorAll('.goal-item')).toHaveLength(1);
+    });
+});
+
+/* MISSIONS-18 */
+it("puts a mission's detail on its own row, not beside the status", () => {
+    const s = state({ flags: {} });
+    const catalogue = packData({ missions: [{ ...escort, detail: 'Through Greece.' }] }).catalogue;
+    const { container } = render(
+        <MissionList
+            missions={catalogue.missions}
+            group="main"
+            state={s}
+            ctx={createEvaluationContext(catalogue, s)}
+            hideDone={false}
+            onAsk={noop}
+        />,
+    );
+    const detail = container.querySelector('.goal-item-detail');
+    expect(detail?.textContent).toBe('Through Greece.');
+    expect(detail?.parentElement?.classList.contains('goal-item')).toBe(true);
+});
+
+/* MISSIONS-17 */
+describe("a section's count", () => {
+    it.each([
+        [['done', 'active', 'done'], '2/3', 0],
+        [['done', 'unknown', 'active'], '1/2', 1],
+        [['unknown', 'unknown'], null, 2],
+        [['failed', 'done'], '1/2', 0],
+    ] as const)('%j counts %s, %i not tracked', (statuses, count, untracked) => {
+        expect(sectionCount([...statuses])).toEqual({ count, untracked });
     });
 });

@@ -2193,6 +2193,12 @@ select {
     min-width: 0;
 }
 
+/* a mission's detail: a full-width row under its title line (MISSIONS-18) */
+.goal-item-detail {
+    flex-basis: 100%;
+    margin: -6px 0 0;
+}
+
 /* a sequence's steps: a full-width row under the title, not a third column beside it */
 .mission-steps {
     flex-basis: 100%;
@@ -3744,6 +3750,10 @@ select {
     color: var(--page-ink);
     padding: 4px 8px 0;
 }
+/* on the gold, the quiet "not tracked" keeps the page's ink: muted grey is 1:1 there (MISSIONS-17) */
+[data-frame='page'] .goal-section .sec-kicker .is-untracked {
+    color: var(--page-ink);
+}
 [data-frame='page'] .goal-section + .goal-section {
     margin-top: 12px;
 }
@@ -3779,7 +3789,9 @@ select {
     border: none;
     /* round where square, a pill where a wide grid's slots are 5:3 */
     border-radius: 999px;
-    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    /* opaque, so a name on it reads against the surface the theme tests, not the page showing
+     * through (ITEMS-17: 11 N64 themes fell under 4.5:1 with 18% of the page let in) */
+    background: var(--surface);
     box-shadow: none;
 }
 /* a slot not found yet is an empty place cut in the page, not a dark one */

@@ -44,3 +44,6 @@
   already shows: a slot grid's items, a reference entry that names its item (Quest's spiritual
   stones), and the items a reference entry is revealed by. Found 2026-12-11 by a mockup: Ocarina
   of Time's three stones showed on Quest and again under Items.
+- **ITEMS-17** An item slot on a game's page is filled opaque, so a name on it reads at 4.5:1
+  against the theme's surface, as the theme test holds. Found 2026-12-11 by a UI review of the 28
+  N64 themes: with 18% of the page let through, 11 fell under 4.5:1 (Paper Mario 3.57).

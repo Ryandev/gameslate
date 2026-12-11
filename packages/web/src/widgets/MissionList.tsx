@@ -59,7 +59,6 @@ function MissionRow({
         <div className={`goal-item ${status === 'done' ? 'is-done' : ''}`}>
             <div className="goal-item-main">
                 <span>{mission.title}</span>
-                {mission.detail && <span className="sq-fairy-reward">{mission.detail}</span>}
                 {progress && status !== 'done' && (
                     <span className="goal-prog-pill">
                         {progress.current}/{progress.target}
@@ -78,6 +77,8 @@ function MissionRow({
                     </button>
                 )}
             </div>
+            {/* the whole row's width, not squeezed beside the status (MISSIONS-18) */}
+            {mission.detail && <p className="sq-fairy-reward goal-item-detail">{mission.detail}</p>}
             {progress && status === 'active' && progress.current > 0 && (
                 <div className="goal-prog-bar" aria-hidden="true">
                     <div className="goal-prog-fill" style={{ width: `${pct}%` }} />
@@ -110,15 +111,13 @@ export function MissionList({ missions, group, state, ctx, hideDone, onAsk }: Mi
     return (
         <>
             {groupBySection(visible).map(([section, list]) => {
-                const done = list.filter(m => getMissionStatus(m, state, ctx) === 'done').length;
+                const statuses = list.map(m => getMissionStatus(m, state, ctx));
                 return (
                     <div key={section || group} className="goal-section">
                         {section && (
                             <div className="sec-kicker">
                                 <span>{section}</span>
-                                <span>
-                                    {done}/{list.length}
-                                </span>
+                                <SectionCount statuses={statuses} />
                             </div>
                         )}
                         <div className="goal-list">
@@ -181,5 +180,32 @@ export function TimelineList({ timeline, onAsk }: { timeline: TimelineView; onAs
                 ))}
             </div>
         </div>
+    );
+}
+
+/**
+ * A section's "done/total", over the missions whose state is read (MISSIONS-17): an unread one is
+ * neither done nor not done, so it is counted aside rather than as "0 of". `count` is null when
+ * none is read.
+ */
+export function sectionCount(statuses: MissionStatus[]): {
+    count: string | null;
+    untracked: number;
+} {
+    const untracked = statuses.filter(s => s === 'unknown').length;
+    if (untracked === statuses.length) return { count: null, untracked };
+    const done = statuses.filter(s => s === 'done').length;
+    return { count: `${done}/${statuses.length - untracked}`, untracked };
+}
+
+/** The count, with what isn't read said quietly (MISSIONS-06). */
+function SectionCount({ statuses }: { statuses: MissionStatus[] }) {
+    const { count, untracked } = sectionCount(statuses);
+    if (count === null) return <span className="is-untracked">Not tracked</span>;
+    return (
+        <span>
+            {count}
+            {untracked > 0 && <span className="is-untracked"> · {untracked} not tracked</span>}
+        </span>
     );
 }

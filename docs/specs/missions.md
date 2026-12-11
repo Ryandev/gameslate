@@ -47,3 +47,9 @@
 - **MISSIONS-16** Missions' options offer "Hide chapters still ahead" (off at first), against
   spoilers: the chapters still to come are counted ("Still ahead: 3 more chapters"), not named.
   _(the maintainer, 2026-12-10)_
+- **MISSIONS-17** A section's count is over the missions whose state is read: "1/2 · 1 not
+  tracked", or "Not tracked" when none is, never "0/7" for missions that aren't read. Found
+  2026-12-11 by a UI review of the N64 Missions pages.
+- **MISSIONS-18** A mission's detail line runs the whole width of its row, under the title and
+  the status, not squeezed beside them. Found 2026-12-11 by a UI review: F-Zero X's cups wrapped
+  their track lists to six lines in a third of the row.

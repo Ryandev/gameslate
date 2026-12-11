@@ -181,51 +181,8 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
                 slotCount === 0 || icons > 0,
                 `${engine} ${size} ${label}: no slot icons drawn`,
             );
-            /* ITEMS-13: a checklist card's arrow sits in its label's row, centred under its icon */
-            for (const p of await page.$$eval('.counter-chev', chevs =>
-                chevs.flatMap(c => {
-                    const card = c.closest('.counter-cell, .sq-upgrade-card');
-                    const icon = card?.querySelector('.counter-hd-icon');
-                    const label = card?.querySelector('.counter-lbl');
-                    if (!label) return ['an arrow with no label row beside it'];
-                    const mid = r => [r.left + r.width / 2, r.top + r.height / 2];
-                    const [ax, ay] = mid(c.getBoundingClientRect());
-                    const [, ly] = mid(label.getBoundingClientRect());
-                    /* a card without a picture has nothing to sit under: its row is still checked */
-                    const across = icon ? Math.abs(ax - mid(icon.getBoundingClientRect())[0]) : 0;
-                    const down = Math.abs(ay - ly);
-                    return across > 2 || down > 3
-                        ? [
-                              `arrow ${Math.round(across)} px across from its icon, ${Math.round(down)} px off its label's row`,
-                          ]
-                        : [];
-                }),
-            ))
+            for (const p of await cardProblems(page))
                 expect(game, false, `${engine} ${size} ${label}: ${p}`);
-            /* ITEMS-15: a counter card's top row keeps an icon's height even with no icon and the
-               small "Not tracked", so it lines up with a card beside it that has one. The demo's
-               counters all show large values, so the check builds that card from a real one. */
-            const rowProblem = await page.$$eval('.counter-top-row', rows => {
-                const real = rows.find(r => r.getBoundingClientRect().height > 0);
-                if (!real?.parentElement) return null;
-                const probe = real.cloneNode(true);
-                probe.querySelector('.counter-hd-icon')?.remove();
-                const val = probe.querySelector('.counter-val');
-                if (val) {
-                    val.className = 'counter-val is-untracked';
-                    val.textContent = 'Not tracked';
-                }
-                real.parentElement.append(probe);
-                const { height } = probe.getBoundingClientRect();
-                const icon = parseFloat(
-                    window.getComputedStyle(probe).getPropertyValue('--counter-icon-px'),
-                );
-                probe.remove();
-                return height + 0.5 < icon
-                    ? `a counter card with no icon is ${height.toFixed(1)} px tall at the top, under the icon's ${icon} px`
-                    : null;
-            });
-            if (rowProblem) expect(game, false, `${engine} ${size} ${label}: ${rowProblem}`);
             const grids = await measureSlots(page);
             /* ITEMS-06, ITEMS-10 */
             for (const p of slotProblems(grids))
@@ -241,4 +198,60 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
     } finally {
         await ctx.close();
     }
+}
+
+/** What's wrong with the page's counter cards and slot fills (ITEMS-13, ITEMS-15, ITEMS-17). */
+async function cardProblems(page) {
+    /* ITEMS-13: a checklist card's arrow sits in its label's row, centred under its icon */
+    const problems = await page.$$eval('.counter-chev', chevs =>
+        chevs.flatMap(c => {
+            const card = c.closest('.counter-cell, .sq-upgrade-card');
+            const icon = card?.querySelector('.counter-hd-icon');
+            const label = card?.querySelector('.counter-lbl');
+            if (!label) return ['an arrow with no label row beside it'];
+            const mid = r => [r.left + r.width / 2, r.top + r.height / 2];
+            const [ax, ay] = mid(c.getBoundingClientRect());
+            const [, ly] = mid(label.getBoundingClientRect());
+            /* a card without a picture has nothing to sit under: its row is still checked */
+            const across = icon ? Math.abs(ax - mid(icon.getBoundingClientRect())[0]) : 0;
+            const down = Math.abs(ay - ly);
+            return across > 2 || down > 3
+                ? [
+                      `arrow ${Math.round(across)} px across from its icon, ${Math.round(down)} px off its label's row`,
+                  ]
+                : [];
+        }),
+    );
+    /* ITEMS-15: a counter card's top row keeps an icon's height even with no icon and the small
+       "Not tracked", so it lines up with a card beside it that has one. The demo's counters all
+       show large values, so the check builds that card from a real one. */
+    const rowProblem = await page.$$eval('.counter-top-row', rows => {
+        const real = rows.find(r => r.getBoundingClientRect().height > 0);
+        if (!real?.parentElement) return null;
+        const probe = real.cloneNode(true);
+        probe.querySelector('.counter-hd-icon')?.remove();
+        const val = probe.querySelector('.counter-val');
+        if (val) {
+            val.className = 'counter-val is-untracked';
+            val.textContent = 'Not tracked';
+        }
+        real.parentElement.append(probe);
+        const { height } = probe.getBoundingClientRect();
+        const icon = parseFloat(
+            window.getComputedStyle(probe).getPropertyValue('--counter-icon-px'),
+        );
+        probe.remove();
+        return height + 0.5 < icon
+            ? `a counter card with no icon is ${height.toFixed(1)} px tall at the top, under the icon's ${icon} px`
+            : null;
+    });
+    if (rowProblem) problems.push(rowProblem);
+    /* ITEMS-17: a slot on a page is opaque, so its name reads against the theme's surface */
+    const seeThrough = await page.$$eval('.mm-mask-slot:not(.is-blank)', slots =>
+        slots
+            .map(s => window.getComputedStyle(s).backgroundColor)
+            .find(c => /rgba?\([^)]*,\s*0?\.\d+\)$|color\(.* \/ 0?\.\d+\)$/.test(c)),
+    );
+    if (seeThrough) problems.push(`a slot's fill lets the page through (${seeThrough})`);
+    return problems;
 }

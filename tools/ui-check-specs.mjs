@@ -4,6 +4,7 @@
  * size on the offline demo (ui-check-demo.mjs); `expect(game, ok, message)` records a failure.
  */
 
+import { detailSqueezed } from './ui-check-missions.mjs';
 import { forEachSubtab, openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
 import { checkTitleStrips } from './ui-check-titles.mjs';
 
@@ -279,6 +280,10 @@ async function checkPage(page, { game, label, expect, where = label }) {
     checkDrawing(m, { game, label, at, expect });
     /* SHELL-10 */
     expect(game, !(await documentScrolls(page)), `${at} the document scrolls, not the page`);
+    if (label === 'Missions') {
+        const squeezed = await detailSqueezed(page);
+        if (squeezed) expect(game, false, `${at} ${squeezed}`);
+    }
     /* THEME-07: the done tick is text on its green plate, so it needs text contrast */
     for (const { fg, bg } of await page.$$eval('.guide-mark.is-done', marks =>
         marks.map(m => {
