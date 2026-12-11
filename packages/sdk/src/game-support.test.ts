@@ -547,29 +547,43 @@ describe('game-support', () => {
         expect(cell('none')).not.toMatch(/icons/);
     });
 
-    it('keeps the counters in the cell when a game with no item grid has game icons', () => {
+    it.each([
+        [
+            'no item grid, game icons',
+            { items: 'none', equipment: false, counters: true, icons: 'rom' },
+            '| counters+game icons;',
+        ],
+        [
+            'no item grid, no icons',
+            { items: 'none', equipment: false, counters: true, icons: 'none' },
+            '| counters;',
+        ],
+        [
+            'no item grid, gear',
+            { items: 'none', equipment: true, counters: true, icons: 'none' },
+            '| gear+counters;',
+        ],
+        [
+            'an item grid: its counters go unnamed',
+            { items: 'full', equipment: false, counters: true, icons: 'none' },
+            '| items (full);',
+        ],
+        ['nothing', { items: 'none', equipment: false, counters: false, icons: 'none' }, '| —;'],
+    ] as const)('names the inventory: %s', (_, inventory, cell) => {
         const { support } = parseGameSupportReadme(SAMPLE_README);
-        const cell = (icons: GameSupport['panels']['inventory']['icons']) =>
-            renderSupportTable([
-                {
-                    support: {
-                        ...support,
-                        panels: {
-                            ...support.panels,
-                            inventory: {
-                                ...support.panels.inventory,
-                                items: 'none',
-                                equipment: false,
-                                counters: true,
-                                icons,
-                            },
-                        },
+        const table = renderSupportTable([
+            {
+                support: {
+                    ...support,
+                    panels: {
+                        ...support.panels,
+                        inventory: { ...support.panels.inventory, ...inventory },
                     },
-                    readmeRelPath: 'r',
                 },
-            ]);
-        expect(cell('rom')).toContain('| counters+game icons;');
-        expect(cell('none')).toContain('| counters;');
+                readmeRelPath: 'r',
+            },
+        ]);
+        expect(table).toContain(cell);
     });
 
     it('lists every pins flag, in order, when all are set', () => {
