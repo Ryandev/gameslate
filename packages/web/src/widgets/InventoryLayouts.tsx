@@ -110,7 +110,9 @@ function CounterCards({
                         <>
                             <div className="counter-top-row">
                                 <CounterValue reading={reading} />
-                                <CounterIcon src={icon} />
+                                {/* an unread value's picture is greyed: in full colour it reads as a
+                                    value (F-Zero X's "1ST" on an untracked Place, ITEMS-14) */}
+                                <CounterIcon src={icon} muted={reading.kind !== 'shown'} />
                             </div>
                             <CounterLabelRow label={counter.label} opens={tappable} />
                         </>

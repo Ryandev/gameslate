@@ -202,6 +202,30 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
                 }),
             ))
                 expect(game, false, `${engine} ${size} ${label}: ${p}`);
+            /* ITEMS-15: a counter card's top row keeps an icon's height even with no icon and the
+               small "Not tracked", so it lines up with a card beside it that has one. The demo's
+               counters all show large values, so the check builds that card from a real one. */
+            const rowProblem = await page.$$eval('.counter-top-row', rows => {
+                const real = rows.find(r => r.getBoundingClientRect().height > 0);
+                if (!real?.parentElement) return null;
+                const probe = real.cloneNode(true);
+                probe.querySelector('.counter-hd-icon')?.remove();
+                const val = probe.querySelector('.counter-val');
+                if (val) {
+                    val.className = 'counter-val is-untracked';
+                    val.textContent = 'Not tracked';
+                }
+                real.parentElement.append(probe);
+                const { height } = probe.getBoundingClientRect();
+                const icon = parseFloat(
+                    window.getComputedStyle(probe).getPropertyValue('--counter-icon-px'),
+                );
+                probe.remove();
+                return height + 0.5 < icon
+                    ? `a counter card with no icon is ${height.toFixed(1)} px tall at the top, under the icon's ${icon} px`
+                    : null;
+            });
+            if (rowProblem) expect(game, false, `${engine} ${size} ${label}: ${rowProblem}`);
             const grids = await measureSlots(page);
             /* ITEMS-06, ITEMS-10 */
             for (const p of slotProblems(grids))

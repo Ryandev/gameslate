@@ -1607,6 +1607,9 @@ select {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    /* every card keeps an icon's height, so a card without one lines up with its neighbours
+       (ITEMS-15) */
+    min-height: var(--counter-icon-px);
 }
 
 .counter-hd-icon {

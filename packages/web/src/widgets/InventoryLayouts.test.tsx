@@ -11,14 +11,14 @@ function renderLayouts(
     counters: Record<string, number>,
     /** null: the game isn't reading its inventory */
     inventory: string[] | null = [],
-    { guide = stubGuide(), hideNotFound = false } = {},
+    { guide = stubGuide(), hideNotFound = false, icons = false } = {},
 ) {
     const { inventory: _unread, ...unread } = state({ counters });
     return render(
         <InventoryLayouts
             catalogue={packData(catalogue).catalogue}
             state={inventory === null ? unread : state({ counters, inventory })}
-            iconUrl={() => null}
+            iconUrl={id => (icons && id ? `/icons/${id}.webp` : null)}
             onAsk={noop}
             onOpenCounter={noop}
             guide={guide}
@@ -55,6 +55,29 @@ describe('InventoryLayouts', () => {
         expect([...container.querySelectorAll('.counter-val')].map(e => e.textContent)).toEqual([
             '4',
             'Not tracked',
+        ]);
+    });
+
+    /* ITEMS-14 */
+    it("greys a counter's icon while its value isn't read, so the picture doesn't read as a value", () => {
+        const { container } = renderLayouts(
+            {
+                counters: [
+                    { id: 'p1', label: 'Player 1', icon: 'one' },
+                    { id: 'p2', label: 'Player 2', icon: 'two' },
+                ],
+                inventoryLayouts: [
+                    { kind: 'counters', id: 'b', title: 'Bottles', counters: ['p1', 'p2'] },
+                ],
+            },
+            { p1: 4 },
+            [],
+            { icons: true },
+        );
+        const icons = [...container.querySelectorAll('.counter-hd-icon')];
+        expect(icons.map(i => [i.getAttribute('src'), i.classList.contains('is-muted')])).toEqual([
+            ['/icons/one.webp', false],
+            ['/icons/two.webp', true],
         ]);
     });
 

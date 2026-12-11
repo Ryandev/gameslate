@@ -28,6 +28,12 @@
 - **ITEMS-13** A counter card that opens a checklist (Bottles, Pieces of Heart) has its arrow in
   its label's row, centred under its icon, not in the card's corner. _(the maintainer, 2026-12-10,
   from the arrow-under mockup)_
+- **ITEMS-14** A counter whose value isn't read shows its icon greyed, as a counter at zero does:
+  in full colour the picture reads as a value (F-Zero X's "1ST" on an untracked Place card).
+  _(UI review, 2026-12-11, of the icons built from the player's ROMs; fail-loud: unknown is no
+  value)_
+- **ITEMS-15** Counter cards side by side line their values up, whether or not a card has an icon.
+  _(UI review, 2026-12-11: an icon pushed its card's "Not tracked" 4 px below its neighbour's)_
 - **ITEMS-12** Items' options offer "Hide items not found yet" (off at first), against spoilers: an
   item not found is an empty slot, with no picture, name or detail to tap. An item whose state
   isn't read keeps its slot. _(the maintainer, 2026-12-10)_
