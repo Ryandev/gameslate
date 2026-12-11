@@ -1,12 +1,18 @@
 import { Bytes } from '@gameslate/sdk';
 import {
+    codeHits,
+    distinctBases,
+    oneBase,
+    regionsAtLeast,
+} from './platforms/common/code-search.js';
+import {
     SIGNATURE_BYTES,
     type BootCodeHit,
     type ConsoleMemory,
     type MemoryRegion,
     type ProcessMemory,
     type RamAnchor,
-} from './n64.js';
+} from './platforms/common/console-memory.js';
 import {
     KSEG_MASK,
     LATER_EXE_OFFSET,
@@ -29,13 +35,12 @@ import {
  * native byte order without word swapping.
  * Fastmem emulators map the console's four 2 MB hardware RAM mirrors (`0x000000..0x7fffff`) from
  * one shared `memfd`/`/dev/shm` inode (`rw-s`); `livePsxRamBases` collapses aliases of the same
- * kernel backing offset into one base while keeping independent copies distinct.
+ * kernel backing offset into one base while keeping independent copies distinct (distinctBases).
  */
 
 const KSEG0 = 0x80000000n;
 const KSEG1 = 0xa0000000n;
 const SIGN_EXTENDED = 0xffffffff00000000n;
-const SCAN_CHUNK_BYTES = 16 * 1024 * 1024;
 
 /* A plugin's `ramAnchor` (the sdk's N64RamAnchor): for a PSX game its `romOffset` is an offset
  * into the boot PS-X EXE file, not into a ROM. An address past the 2 MB RAM is the plugin's
@@ -94,32 +99,7 @@ function isLivePsxRam(
 
 /** Regions big enough to hold the PlayStation's 2 MB main RAM. */
 export const psxSearchableRegions = (mem: ProcessMemory): MemoryRegion[] =>
-    mem.regions().filter(r => r.end - r.start >= BigInt(PSX_RAM_BYTES));
-
-function indexOf(haystack: Uint8Array, needle: Uint8Array, from: number): number {
-    return Buffer.from(haystack.buffer, haystack.byteOffset, haystack.byteLength).indexOf(
-        needle,
-        from,
-    );
-}
-
-function psxCodeHits(mem: ProcessMemory, region: MemoryRegion, needle: Uint8Array): BootCodeHit[] {
-    const hits: BootCodeHit[] = [];
-    const { start, end } = region;
-    for (let at = start; at < end; at += BigInt(SCAN_CHUNK_BYTES)) {
-        const span = BigInt(SCAN_CHUNK_BYTES + SIGNATURE_BYTES);
-        const chunk = mem.read(at, Number(end - at < span ? end - at : span));
-        if (!chunk) throw new Error(`could not read the emulator's memory at 0x${at.toString(16)}`);
-        for (
-            let i = indexOf(chunk, needle, 0);
-            i >= 0 && i < SCAN_CHUNK_BYTES;
-            i = indexOf(chunk, needle, i + 4)
-        ) {
-            if ((at + BigInt(i)) % 4n === 0n) hits.push({ at: at + BigInt(i), region });
-        }
-    }
-    return hits;
-}
+    regionsAtLeast(mem, PSX_RAM_BYTES);
 
 /**
  * Distinct live PSX RAM candidate bases from `hits`. Virtual aliases mapped `rw-s` from the same
@@ -131,23 +111,13 @@ export function livePsxRamBases(
     hits: readonly BootCodeHit[],
     anchor: Pick<RamAnchor, 'ramOffset' | 'romOffset'>,
 ): bigint[] {
-    const live: bigint[] = [];
-    const seenBases = new Set<bigint>();
-    const seenShared = new Set<string>();
-    for (const { at, region } of hits) {
-        const base = at - BigInt(anchor.ramOffset);
-        if (seenBases.has(base)) continue;
-        if (!isLivePsxRam(mem, base, { at, romOffset: anchor.romOffset }, region)) continue;
-        if (region.shared) {
-            const backingOffset = region.shared.fileOffset + (base - region.start);
-            const aliasKey = `${region.shared.id}:${backingOffset.toString(16)}`;
-            if (seenShared.has(aliasKey)) continue;
-            seenShared.add(aliasKey);
-        }
-        seenBases.add(base);
-        live.push(base);
-    }
-    return live;
+    return distinctBases(
+        hits
+            .map(({ at, region }) => ({ at, region, base: at - BigInt(anchor.ramOffset) }))
+            .filter(({ at, region, base }) =>
+                isLivePsxRam(mem, base, { at, romOffset: anchor.romOffset }, region),
+            ),
+    );
 }
 
 /** As `livePsxRamBases`, requiring a single unambiguous RAM base. */
@@ -156,17 +126,13 @@ export function psxRamFromHits(
     hits: readonly BootCodeHit[],
     anchor: Pick<RamAnchor, 'ramOffset' | 'romOffset'>,
 ): bigint | null {
-    const live = livePsxRamBases(mem, hits, anchor);
-    if (live.length > 1) {
-        throw new Error(`the game's RAM is in ${live.length} places in the emulator's memory`);
-    }
-    return live[0] ?? null;
+    return oneBase(livePsxRamBases(mem, hits, anchor));
 }
 
 /** Synchronously locates PSX 2 MB main RAM in `mem`. */
 export function findPsxRam(mem: ProcessMemory, disc: PsxDisc): bigint | null {
     for (const anchor of psxBootAnchors(disc)) {
-        const hits = psxSearchableRegions(mem).flatMap(r => psxCodeHits(mem, r, anchor.needle));
+        const hits = psxSearchableRegions(mem).flatMap(r => codeHits(mem, r, anchor.needle));
         const ram = psxRamFromHits(mem, hits, anchor);
         if (ram !== null) return ram;
     }

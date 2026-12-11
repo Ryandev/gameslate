@@ -1,4 +1,4 @@
-import type { ProcessMemory } from '../n64.js';
+import type { ProcessMemory } from '../platforms/common/console-memory.js';
 import {
     PSX_EXE_HEADER_BYTES,
     PSX_ISO_SECTOR_BYTES,

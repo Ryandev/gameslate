@@ -18,7 +18,7 @@ the idtech1 plugin already knows how to draw).
 | Step | N64 today (`packages/sources/src/n64*.ts`) | PSX |
 |---|---|---|
 | Which game | the ROM file on the emulator's command line; header code + version is the build id | the disc image on the command line (`.cue`/`.bin`, `.chd`, `.pbp`); the build id is the disc serial (`SLUS-00067`) from `SYSTEM.CNF`'s `BOOT` line, plus the executable's hash when a serial has revisions |
-| Find RAM | scan the emulator process for the game's boot code (`bootAnchors`), pick the live copy (`n64-live-copy.ts`) | scan for the main executable's code: its first bytes sit in RAM at the load address named in its PS-X EXE header (read from the disc), so the same anchor search works; 2 MB, at guest 0x80000000 (KSEG0) |
+| Find RAM | scan the emulator process for the game's boot code (`bootAnchors`), pick the live copy (`platforms/common/live-copy.ts`) | scan for the main executable's code: its first bytes sit in RAM at the load address named in its PS-X EXE header (read from the disc), so the same anchor search works; 2 MB, at guest 0x80000000 (KSEG0) |
 | Byte order | big-endian; some cores swap words (`swapWords`) | little-endian, no swap: `GameMemory` reads need an `LE` variant per pack |
 | Attach | the launch wrapper (`gameslate run`) ptraces the emulator, because Yama's ptrace scope 1 lets only an ancestor read it | the same wrapper, unchanged |
 | Assets | ROM tables and decompressors per game (`mio0`, `yay0`, inflate) | the disc's ISO 9660 file system, then each game's archives; `.chd` needs a decompressor (libchdr is BSD-3-Clause, so it can be compiled to WebAssembly for the sandbox) |

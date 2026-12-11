@@ -1,0 +1,69 @@
+import type { BootCodeHit, MemoryRegion, ProcessMemory, RamAnchor } from './console-memory.js';
+import type { LiveCopyPicker } from './live-copy.js';
+import { searchJob, type MemorySearches } from './ram-search.js';
+
+/*
+ * Finding a console's RAM in a running emulator across polls: each anchor's search runs in the
+ * background (MemorySearches), the console judges its hits, and a shadow copy beside the live one
+ * is told apart by which one changes (LiveCopyPicker).
+ */
+
+/** How long the search may find nothing before it says so. */
+export const RAM_NOT_FOUND_MS = 60_000;
+
+/** Where a background search reads, and the state it keeps between polls. */
+export interface RamSearch {
+    /** the process's memory file (`/proc/<pid>/mem`) */
+    memPath: string;
+    searches?: MemorySearches;
+    picker?: LiveCopyPicker;
+}
+
+/** What one console's search looks for, and how it judges what it finds. */
+export interface RamLookup {
+    /** the search key of anchor `i` (one per emulator process, game and anchor) */
+    keyOf(anchorIndex: number): string;
+    anchors: readonly RamAnchor[];
+    /** the regions that can hold the console's RAM */
+    regions(): MemoryRegion[];
+    /** where live RAM may start, judged from the anchor's hits */
+    liveBases(hits: readonly BootCodeHit[], anchor: RamAnchor): bigint[];
+    /** how much of each candidate the picker compares (its default when absent) */
+    sampleBytes?: number;
+    /** the error once every search has found nothing for RAM_NOT_FOUND_MS */
+    notFound(emptyMs: number): Error;
+}
+
+/**
+ * Where the console's RAM starts, or null while a search is pending or the game hasn't booted
+ * yet (its code isn't in RAM): callers retry. Anchors are tried in order, a later one only once
+ * the earlier ones found no live RAM. Throws when RAM shows up in more than one place and no copy
+ * is clearly the live one, and once nothing has been found for RAM_NOT_FOUND_MS.
+ */
+export function locateRam(
+    mem: ProcessMemory,
+    lookup: RamLookup,
+    search: Required<RamSearch>,
+): bigint | null {
+    const { memPath, searches, picker } = search;
+    for (const [i, anchor] of lookup.anchors.entries()) {
+        const key = lookup.keyOf(i);
+        const hits = searches.hits(key, () => searchJob(memPath, lookup.regions(), anchor.needle));
+        if (hits === 'pending') return null;
+        const bases = lookup.liveBases(hits, anchor);
+        if (bases.length === 0) continue;
+        /* a shadow copy beside the live one: tell them apart by which one changes */
+        const base =
+            bases.length === 1 ? bases[0] : picker.pick(key, mem, bases, lookup.sampleBytes);
+        if (base === 'pending') return null;
+        if (base === undefined) continue;
+        for (const j of lookup.anchors.keys()) searches.forget(lookup.keyOf(j));
+        return base;
+    }
+    /* every search finished and none found RAM: a game boots in seconds, so after this long its
+     * code isn't coming, and the player is told rather than left with a blank screen (Mario
+     * Tennis, 2026-12-05, drew over its boot code and was never found, silently) */
+    const emptyMs = searches.emptyFor(lookup.keyOf(0));
+    if (emptyMs >= RAM_NOT_FOUND_MS) throw lookup.notFound(emptyMs);
+    return null;
+}

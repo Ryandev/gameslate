@@ -1,4 +1,5 @@
-import { RDRAM_BYTES, swapWords, type ProcessMemory } from '../n64.js';
+import { RDRAM_BYTES, swapWords } from '../n64.js';
+import type { ProcessMemory } from '../platforms/common/console-memory.js';
 
 /* Synthetic N64 ROMs and emulator processes for tests (no game data). */
 

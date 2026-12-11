@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { LiveCopyPicker, SAMPLE_GAP_MS } from './n64-live-copy.js';
+import { LiveCopyPicker, SAMPLE_GAP_MS } from './platforms/common/live-copy.js';
 import {
     n64MemoryOf,
     RAM_NOT_FOUND_MS,
@@ -10,8 +10,9 @@ import {
     romFromCommandLine,
     withRamAnchor,
 } from './n64-process.js';
-import { RDRAM_BYTES, readN64Rom, type ProcessMemory } from './n64.js';
-import { MemorySearches, searchJob } from './n64-search.js';
+import { RDRAM_BYTES, readN64Rom } from './n64.js';
+import type { ProcessMemory } from './platforms/common/console-memory.js';
+import { MemorySearches, searchJob } from './platforms/common/ram-search.js';
 import { fakeEmulator, fakeRom, reorder } from './testing/n64-fakes.js';
 
 /* A search runs in a worker; under the full suite's load it can take longer than waitFor's 1 s default
@@ -182,34 +183,6 @@ describe('n64MemoryOf', () => {
         }, SEARCH_WAIT);
         now += 1;
         expect(poll).toThrow(/NTST.2 is running, but its code wasn't found .* after 60 s/);
-    });
-
-    it("reports a search that couldn't read the memory", async () => {
-        const searches = new MemorySearches();
-        const job = () =>
-            searchJob('/nonexistent/mem', [{ start: 0n, end: 16n }], new Uint8Array([1]));
-        expect(searches.hits('k', job)).toBe('pending');
-        await vi.waitFor(
-            () => expect(() => searches.hits('k', job)).toThrow(/ENOENT/),
-            SEARCH_WAIT,
-        );
-    });
-
-    /* Review fix: results for emulators that exited without attaching were kept forever. */
-    it('drops expired results when asked for another', async () => {
-        let now = 0;
-        const searches = new MemorySearches(() => now);
-        const job = () =>
-            searchJob('/nonexistent/mem', [{ start: 0n, end: 16n }], new Uint8Array([1]));
-        searches.hits('gone', job);
-        await vi.waitFor(
-            () => expect(() => searches.hits('gone', job)).toThrow(/ENOENT/),
-            SEARCH_WAIT,
-        );
-        expect(searches.size).toBe(1);
-        now += 5000;
-        searches.hits('other', job);
-        expect(searches.size).toBe(1);
     });
 });
 

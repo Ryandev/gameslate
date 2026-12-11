@@ -1,10 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { N64RamAnchor } from '@gameslate/sdk/plugin';
-import { LiveCopyPicker } from './n64-live-copy.js';
-import { RAM_NOT_FOUND_MS } from './n64-process.js';
-import { MemorySearches, searchJob } from './n64-search.js';
-import { SIGNATURE_BYTES, type ConsoleMemory, type ProcessMemory } from './n64.js';
+import {
+    SIGNATURE_BYTES,
+    type ConsoleMemory,
+    type ProcessMemory,
+} from './platforms/common/console-memory.js';
+import { LiveCopyPicker } from './platforms/common/live-copy.js';
+import { locateRam, type RamSearch } from './platforms/common/ram-locator.js';
+import { MemorySearches } from './platforms/common/ram-search.js';
 import {
     PSX_RAM_BYTES,
     psxBuildId,
@@ -215,31 +219,24 @@ export function psxMemoryOf(
     mem: ProcessMemory,
     disc: PsxDisc,
     commandLine: readonly string[],
-    search: { memPath: string; searches?: MemorySearches; picker?: LiveCopyPicker },
+    search: RamSearch,
 ): ConsoleMemory | null {
     const { memPath, searches = backgroundSearches, picker = backgroundPicker } = search;
-    const anchors = psxBootAnchors(disc);
     const id = psxBuildId(disc);
-    const keyOf = (anchorIndex: number) => `${memPath}:psx:${id}:${anchorIndex}`;
-    for (const [i, anchor] of anchors.entries()) {
-        const key = keyOf(i);
-        const hits = searches.hits(key, () =>
-            searchJob(memPath, psxSearchableRegions(mem), anchor.needle),
-        );
-        if (hits === 'pending') return null;
-        const bases = livePsxRamBases(mem, hits, anchor);
-        if (bases.length === 0) continue;
-        const ramBase = bases.length === 1 ? bases[0] : picker.pick(key, mem, bases, PSX_RAM_BYTES);
-        if (ramBase === 'pending') return null;
-        if (ramBase === undefined) continue;
-        for (const j of anchors.keys()) searches.forget(keyOf(j));
-        return new PsxMemory(mem, ramBase, disc, commandLine);
-    }
-    const emptyMs = searches.emptyFor(keyOf(0));
-    if (emptyMs >= RAM_NOT_FOUND_MS) {
-        throw new Error(
-            `${id} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: the game may overwrite its boot code (its build then needs a ramAnchor), or, launched from an .m3u, be on a later disc (only the playlist's first disc is identified)`,
-        );
-    }
-    return null;
+    const ramBase = locateRam(
+        mem,
+        {
+            keyOf: i => `${memPath}:psx:${id}:${i}`,
+            anchors: psxBootAnchors(disc),
+            regions: () => psxSearchableRegions(mem),
+            liveBases: (hits, anchor) => livePsxRamBases(mem, hits, anchor),
+            sampleBytes: PSX_RAM_BYTES,
+            notFound: emptyMs =>
+                new Error(
+                    `${id} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: the game may overwrite its boot code (its build then needs a ramAnchor), or, launched from an .m3u, be on a later disc (only the playlist's first disc is identified)`,
+                ),
+        },
+        { memPath, searches, picker },
+    );
+    return ramBase === null ? null : new PsxMemory(mem, ramBase, disc, commandLine);
 }

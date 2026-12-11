@@ -8,14 +8,17 @@ import {
     readN64Rom,
     ROM_HEAD_BYTES,
     searchableRegions,
-    SIGNATURE_BYTES,
     toBigEndianRom,
-    type ConsoleMemory,
     type N64Rom,
-    type ProcessMemory,
 } from './n64.js';
-import { LiveCopyPicker } from './n64-live-copy.js';
-import { MemorySearches, searchJob } from './n64-search.js';
+import {
+    SIGNATURE_BYTES,
+    type ConsoleMemory,
+    type ProcessMemory,
+} from './platforms/common/console-memory.js';
+import { LiveCopyPicker } from './platforms/common/live-copy.js';
+import { locateRam, RAM_NOT_FOUND_MS, type RamSearch } from './platforms/common/ram-locator.js';
+import { MemorySearches } from './platforms/common/ram-search.js';
 
 /*
  * Attaching to an emulator running an N64 game: which game comes from the ROM file on its
@@ -103,8 +106,7 @@ export function withRamAnchor(
     return { ...rom, ramAnchor: { ...anchor, code } };
 }
 
-/** How long the search may find nothing before it says so. */
-export const RAM_NOT_FOUND_MS = 60_000;
+export { RAM_NOT_FOUND_MS };
 
 const backgroundSearches = new MemorySearches();
 const backgroundPicker = new LiveCopyPicker();
@@ -119,34 +121,24 @@ export function n64MemoryOf(
     mem: ProcessMemory,
     rom: N64Rom,
     commandLine: readonly string[],
-    search: { memPath: string; searches?: MemorySearches; picker?: LiveCopyPicker },
+    search: RamSearch,
 ): ConsoleMemory | null {
     const { memPath, searches = backgroundSearches, picker = backgroundPicker } = search;
-    const anchors = bootAnchors(rom);
-    const keys = anchors.map((_, i) => `${memPath}:${n64BuildId(rom)}:${i}`);
-    /* the entry code first; the later code only once that search found no live RAM */
-    for (const [i, anchor] of anchors.entries()) {
-        const key = keys[i] ?? '';
-        const hits = searches.hits(key, () =>
-            searchJob(memPath, searchableRegions(mem), anchor.needle),
-        );
-        if (hits === 'pending') return null;
-        const bases = liveRdramBases(mem, hits, anchor);
-        if (bases.length === 0) continue;
-        /* a shadow copy beside the live one: tell them apart by which one changes */
-        const rdram = bases.length === 1 ? bases[0] : picker.pick(key, mem, bases);
-        if (rdram === 'pending') return null;
-        if (rdram === undefined) continue;
-        for (const k of keys) searches.forget(k);
-        return new N64Memory(mem, rdram, rom, commandLine);
-    }
-    /* every search finished and none found RAM: a game boots in seconds, so after this long its
-     * code isn't coming, and the player is told rather than left with a blank screen (Mario
-     * Tennis, 2026-12-05, drew over its boot code and was never found, silently) */
-    const emptyMs = searches.emptyFor(keys[0] ?? '');
-    if (emptyMs >= RAM_NOT_FOUND_MS)
-        throw new Error(
-            `${n64BuildId(rom)} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: the game may draw over its boot code (its build then needs a ramAnchor)`,
-        );
-    return null;
+    const id = n64BuildId(rom);
+    const rdram = locateRam(
+        mem,
+        {
+            keyOf: i => `${memPath}:${id}:${i}`,
+            /* the entry code first; the later code only once that search found no live RAM */
+            anchors: bootAnchors(rom),
+            regions: () => searchableRegions(mem),
+            liveBases: (hits, anchor) => liveRdramBases(mem, hits, anchor),
+            notFound: emptyMs =>
+                new Error(
+                    `${id} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: the game may draw over its boot code (its build then needs a ramAnchor)`,
+                ),
+        },
+        { memPath, searches, picker },
+    );
+    return rdram === null ? null : new N64Memory(mem, rdram, rom, commandLine);
 }

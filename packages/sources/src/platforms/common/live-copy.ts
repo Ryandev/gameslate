@@ -1,4 +1,4 @@
-import type { ProcessMemory } from './n64.js';
+import type { ProcessMemory } from './console-memory.js';
 
 /*
  * Some emulators keep a second, full copy of the console's RAM that passes every static check
@@ -9,7 +9,8 @@ import type { ProcessMemory } from './n64.js';
  * be a guess, and a guess shows wrong state.
  */
 
-/** RDRAM's first 4 MB (every console has them): enough to see a running game change. */
+/** The first 4 MB of an N64's RDRAM (every one has them), unless the console says otherwise:
+ * enough to see a running game change. */
 const SAMPLE_BYTES = 4 * 1024 * 1024;
 /** how long apart the two samples are, at least */
 export const SAMPLE_GAP_MS = 300;

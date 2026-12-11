@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-    crc32,
     findRdram,
     ipl3LoadOffset,
     N64Memory,
@@ -8,8 +7,9 @@ import {
     readN64Rom,
     swapWords,
     toBigEndianRom,
-    type ProcessMemory,
 } from './n64.js';
+import type { ProcessMemory } from './platforms/common/console-memory.js';
+import { crc32 } from './platforms/common/crc32.js';
 import { fakeEmulator, fakeRom, reorder } from './testing/n64-fakes.js';
 
 describe('N64 ROM headers', () => {

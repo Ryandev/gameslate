@@ -1,5 +1,19 @@
 import { Bytes } from '@gameslate/sdk';
-import type { GameMemory, N64RamAnchor } from '@gameslate/sdk/plugin';
+import type { N64RamAnchor } from '@gameslate/sdk/plugin';
+import {
+    codeHits,
+    distinctBases,
+    oneBase,
+    regionsAtLeast,
+} from './platforms/common/code-search.js';
+import {
+    SIGNATURE_BYTES,
+    type BootCodeHit,
+    type ConsoleMemory,
+    type ProcessMemory,
+    type RamAnchor,
+} from './platforms/common/console-memory.js';
+import { crc32 } from './platforms/common/crc32.js';
 
 /*
  * Reading an emulated Nintendo 64's RAM (RDRAM) from inside the emulator's process, so a plugin
@@ -24,8 +38,6 @@ const BOOT_CODE_OFFSET = 0x1000;
  * Mask's low framebuffer ends at 0x80080060, over its entry point at 0x80080000), while the
  * boot segment after it stays resident. */
 const LATER_CODE_OFFSET = 0x2000;
-/* Enough of the game's code to be unique in the emulator's memory */
-export const SIGNATURE_BYTES = 64;
 /** How much of a ROM file the anchors need. */
 export const ROM_HEAD_BYTES = LATER_CODE_OFFSET + SIGNATURE_BYTES;
 const KSEG_MASK = 0x1fffffff;
@@ -35,7 +47,6 @@ const KSEG1 = 0xa0000000n;
 const SIGN_EXTENDED = 0xffffffff00000000n;
 /* 4 MB without the Expansion Pak, 8 MB with it */
 export const RDRAM_BYTES = 8 * 1024 * 1024;
-const SCAN_CHUNK_BYTES = 16 * 1024 * 1024;
 
 export interface N64Rom {
     /** e.g. "CZLE": category, game, region */
@@ -88,19 +99,6 @@ const IPL3_LOAD_OFFSETS = new Map([
     [0xacc8580a, 0x200000], // CIC-6106
 ]);
 
-const CRC32_TABLE = Array.from({ length: 256 }, (_, n) => {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    return c >>> 0;
-});
-
-/** CRC-32 (IEEE, as zlib computes it). */
-export function crc32(bytes: Uint8Array): number {
-    let c = 0xffffffff;
-    for (const b of bytes) c = (CRC32_TABLE[(c ^ b) & 0xff] ?? 0) ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-}
-
 /** How far below the header's entry point a boot chip loads the game, by its boot code's CRC32. */
 export const ipl3LoadOffset = (bootCrc: number): number => IPL3_LOAD_OFFSETS.get(bootCrc) ?? 0;
 
@@ -122,15 +120,6 @@ export function readN64Rom(image: Uint8Array): N64Rom | null {
             ? { laterCode: rom.slice(LATER_CODE_OFFSET, LATER_CODE_OFFSET + SIGNATURE_BYTES) }
             : {}),
     };
-}
-
-/** Code from the ROM to search the emulator for, as the emulator stores it. */
-export interface RamAnchor {
-    needle: Uint8Array;
-    /** where it sits past the start of RDRAM */
-    ramOffset: number;
-    /** where it is in the ROM (a copy of the cartridge has the header that far before it) */
-    romOffset: number;
 }
 
 /** Code the game copies into RAM: the entry code first, then the later code, then any its
@@ -165,35 +154,6 @@ export function swapWords(bytes: Uint8Array): Uint8Array {
         out[i + 3] = bytes[i] ?? 0;
     }
     return out;
-}
-
-/** Where a `rw-s` mapping's bytes live: its backing file (`dev:inode`) and the byte offset into it. */
-export interface SharedMapping {
-    id: string;
-    fileOffset: bigint;
-}
-
-/** A readable memory region of a process, with its shared-mapping identity when mapped `rw-s`,
- * so hardware RAM mirrors mapped several times from one `memfd` are recognised as one RAM rather
- * than several copies. */
-export interface MemoryRegion {
-    start: bigint;
-    end: bigint;
-    shared?: SharedMapping;
-}
-
-/** What the RDRAM search needs from a process: its readable regions and reads. */
-export interface ProcessMemory {
-    regions(): MemoryRegion[];
-    read(address: bigint, byteLength: number): Uint8Array | null;
-}
-
-/* Buffer's native search: scanning an emulator's gigabyte of memory byte by byte in JS took minutes. */
-function indexOf(haystack: Uint8Array, needle: Uint8Array, from: number): number {
-    return Buffer.from(haystack.buffer, haystack.byteOffset, haystack.byteLength).indexOf(
-        needle,
-        from,
-    );
 }
 
 /* osMemSize, which the boot code sets (n64brew: "Memory map"): 4 MB, or 8 MB with an Expansion Pak */
@@ -231,36 +191,8 @@ function isLiveRam(
     return base + BigInt(MIN_RAM_BYTES) <= regionEnd;
 }
 
-/** Where the game's code was found in the emulator's memory, and the region it was in. */
-export interface BootCodeHit {
-    at: bigint;
-    region: MemoryRegion;
-}
-
 /** Regions big enough to hold the console's RAM. */
-export const searchableRegions = (mem: ProcessMemory) =>
-    mem.regions().filter(r => r.end - r.start >= BigInt(RDRAM_BYTES) / 2n);
-
-/** Word-aligned spots in one region where the game's code sits. */
-function bootCodeHits(mem: ProcessMemory, region: MemoryRegion, needle: Uint8Array): BootCodeHit[] {
-    const hits: BootCodeHit[] = [];
-    const { start, end } = region;
-    for (let at = start; at < end; at += BigInt(SCAN_CHUNK_BYTES)) {
-        const span = BigInt(SCAN_CHUNK_BYTES + SIGNATURE_BYTES);
-        const chunk = mem.read(at, Number(end - at < span ? end - at : span));
-        /* skipping an unreadable stretch could make a second copy look unique */
-        if (!chunk) throw new Error(`could not read the emulator's memory at 0x${at.toString(16)}`);
-        for (
-            let i = indexOf(chunk, needle, 0);
-            i >= 0 && i < SCAN_CHUNK_BYTES;
-            i = indexOf(chunk, needle, i + 4)
-        ) {
-            /* RDRAM is word-aligned */
-            if (i % 4 === 0) hits.push({ at: at + BigInt(i), region });
-        }
-    }
-    return hits;
-}
+export const searchableRegions = (mem: ProcessMemory) => regionsAtLeast(mem, RDRAM_BYTES / 2);
 
 /**
  * Where RDRAM may start, judged from where the game's code was found: the copy sits entryOffset
@@ -273,16 +205,15 @@ export function liveRdramBases(
     hits: readonly BootCodeHit[],
     anchor: Pick<RamAnchor, 'ramOffset' | 'romOffset'>,
 ): bigint[] {
-    const live = new Set<bigint>();
-    for (const { at, region } of hits) {
-        const base = at - BigInt(anchor.ramOffset);
-        if (
-            base >= region.start &&
-            isLiveRam(mem, base, { at, romOffset: anchor.romOffset }, region.end)
-        )
-            live.add(base);
-    }
-    return [...live];
+    return distinctBases(
+        hits
+            .map(({ at, region }) => ({ at, region, base: at - BigInt(anchor.ramOffset) }))
+            .filter(
+                ({ at, region, base }) =>
+                    base >= region.start &&
+                    isLiveRam(mem, base, { at, romOffset: anchor.romOffset }, region.end),
+            ),
+    );
 }
 
 /** As liveRdramBases, but one place only: throws when live RAM shows up in more than one. */
@@ -291,26 +222,17 @@ export function rdramFromHits(
     hits: readonly BootCodeHit[],
     anchor: Pick<RamAnchor, 'ramOffset' | 'romOffset'>,
 ): bigint | null {
-    const live = liveRdramBases(mem, hits, anchor);
-    if (live.length > 1) {
-        throw new Error(`the game's RAM is in ${live.length} places in the emulator's memory`);
-    }
-    return live[0] ?? null;
+    return oneBase(liveRdramBases(mem, hits, anchor));
 }
 
 /** Where RDRAM starts in the emulator's address space, searched synchronously (rdramFromHits). */
 export function findRdram(mem: ProcessMemory, rom: N64Rom): bigint | null {
     for (const anchor of bootAnchors(rom)) {
-        const hits = searchableRegions(mem).flatMap(r => bootCodeHits(mem, r, anchor.needle));
+        const hits = searchableRegions(mem).flatMap(r => codeHits(mem, r, anchor.needle));
         const rdram = rdramFromHits(mem, hits, anchor);
         if (rdram !== null) return rdram;
     }
     return null;
-}
-
-/** An emulated console's RAM as a plugin reads it, and the byte order its values are in. */
-export interface ConsoleMemory extends GameMemory {
-    readonly byteOrder: 'big' | 'little';
 }
 
 /**

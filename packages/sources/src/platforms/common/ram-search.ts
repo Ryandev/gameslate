@@ -1,12 +1,13 @@
 import { Worker } from 'node:worker_threads';
 import { z } from 'zod';
-import type { BootCodeHit, MemoryRegion } from './n64.js';
+import type { BootCodeHit, MemoryRegion } from './console-memory.js';
 
 /*
  * Searching an emulator's memory for the game's code without stalling the daemon: an emulator
  * maps gigabytes (Gopher64: ~1.6 GB of private memory), which takes seconds to read. A worker
  * thread reads `/proc/<pid>/mem` into one reused buffer and reports where the bytes are; the
- * caller judges the hits (rdramFromHits) and retries until the search is done.
+ * caller judges the hits (each console's live-RAM check, through locateRam) and retries until the
+ * search is done.
  */
 
 /* bigints cross the thread boundary as decimal strings */

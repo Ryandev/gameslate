@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LiveCopyPicker, SAMPLE_GAP_MS } from './n64-live-copy.js';
-import type { ProcessMemory } from './n64.js';
+import { LiveCopyPicker, SAMPLE_GAP_MS } from './live-copy.js';
+import type { ProcessMemory } from './console-memory.js';
 
 const COPY_BYTES = 4 * 1024 * 1024;
 const A = 0x10000000n;
