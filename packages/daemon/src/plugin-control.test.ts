@@ -184,6 +184,7 @@ describe('PluginControl', () => {
             expect(offeredInputs(game)?.dir).toBe(path.join(home, 'content/n64'));
         });
 
+        /* SETTINGS-10 */
         it('with no such file anywhere yet, offers every folder that exists', () => {
             put('emu/n64', 'systeminfo.txt');
             fs.mkdirSync(path.join(home, 'content/n64'), { recursive: true });

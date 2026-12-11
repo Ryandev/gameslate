@@ -37,12 +37,22 @@ describe('a map pin', () => {
         [
             'a glyph in its role ring, with no token',
             { glyph: { glyph: 'key', role: 'item' } },
-            '.role-item',
+            '.landmark-token.is-glyph.is-item-ring svg',
         ],
         ['a plain dot, with neither', {}, '.landmark-dot'],
     ] as const)('shows %s', (_name, over, selector) => {
         const { container } = pinButton(over);
         expect(container.querySelector(selector)).not.toBeNull();
+        const dot = container.querySelector('.landmark-dot') !== null;
+        expect(dot).toBe(selector === '.landmark-dot');
+    });
+
+    it.each([
+        ["the game's token", { tokenUrl: '/local-assets/g/icons/key.webp' }],
+        ['a glyph', { glyph: { glyph: 'key', role: 'item' } }],
+    ] as const)('%s carries the done tick on the token', (_name, over) => {
+        const { container } = pinButton({ ...over, done: { done: true, auto: false } });
+        expect(container.querySelector('.token-done-pip svg')).not.toBeNull();
     });
 
     it.each([

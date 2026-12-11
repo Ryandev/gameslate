@@ -63,17 +63,18 @@ describe('the Chat AI section', () => {
         expect(status(aiSection(over))).toBe(label);
     });
 
+    /* SETTINGS-11 */
     it.each([
         [
             'healthy, with use',
             { status: 'allowed', utilization5h: 0.42, utilization7d: 0.1 },
             'Quota healthy · 5h: 42% · 7d: 10%',
-            '',
+            null,
         ],
         [
             'near the limit',
             { status: 'warning', utilization5h: 0.9 },
-            'Quota healthy · 5h: 90%',
+            'Nearing the limit · 5h: 90%',
             'is-warn',
         ],
         [
@@ -91,7 +92,8 @@ describe('the Chat AI section', () => {
             '.ai-quota-box',
         );
         for (const part of says.split(' · ')) expect(box?.textContent).toContain(part);
-        if (tone) expect(box?.classList.contains(tone)).toBe(true);
+        const tones = ['is-warn', 'is-limited'].filter(c => box?.classList.contains(c));
+        expect(tones).toEqual(tone ? [tone] : []);
     });
 
     it.each([

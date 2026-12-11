@@ -122,7 +122,9 @@ function QuotaBox(props: { quota: NonNullable<ServerLlmStatus['quota']> }) {
             <span>
                 {quota.status === 'rate_limited'
                     ? `Limit reached (${quota.limitingWindow ?? '5-hour'}) · Resets in ${formatQuotaWait(quota.blockedUntil)}`
-                    : `Quota healthy`}
+                    : quota.status === 'warning'
+                      ? 'Nearing the limit'
+                      : 'Quota healthy'}
             </span>
             {quota.utilization5h !== undefined && (
                 <span>

@@ -24,3 +24,7 @@
   isn't picked over the folder with the ROMs; with no such file anywhere yet, every folder that
   exists is offered. _(the maintainer, 2026-12-10: approved fixing the duplicate N64 folder,
   overnight item 5)_
+- **SETTINGS-11** The Chat AI section's quota line says what its colour says: "Quota healthy"
+  only when it is, "Nearing the limit" in the warning colour, "Limit reached" with when it resets.
+  _(review, 2026-12-11: a near-limit quota read "Quota healthy" in the warning colour; wording
+  for the maintainer to confirm)_

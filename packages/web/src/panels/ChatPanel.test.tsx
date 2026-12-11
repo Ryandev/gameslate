@@ -146,12 +146,16 @@ describe('the question box', () => {
         const onChangeDraft = vi.fn();
         const { r } = chat({ draft, streaming, askCompanion, onChangeDraft });
         const form = r.container.querySelector('form');
+        if (!form) throw new Error('no question box form');
         act(() => {
-            form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
         });
         if (asked) {
             expect(askCompanion).toHaveBeenCalledWith(asked);
             expect(onChangeDraft).toHaveBeenCalledWith('');
-        } else expect(askCompanion).not.toHaveBeenCalled();
+        } else {
+            expect(askCompanion).not.toHaveBeenCalled();
+            expect(onChangeDraft).not.toHaveBeenCalled();
+        }
     });
 });
