@@ -89,6 +89,30 @@ Why: on 2026-12-08 Castlevania: Legacy of Darkness's status byte had read 0x10 t
 the HUD showed GOOD, so reading alone couldn't say which bit was which; poked, 0x08 showed POISON
 and 0x04 VAMP.
 
+## Emulated consoles (PS1)
+
+**Proposed (2026-12-11), awaiting the maintainer's decision.** The PlayStation's route, the
+N64's adapted: the emulator is the container, the core finds the 2 MB RAM by the boot EXE's
+code (`packages/sources/src/platforms/psx/`), and the plugin reads guest addresses (`0x80…` KSEG0,
+little-endian, 32-bit pointers).
+
+- **Pin the build** by its id, `<SERIAL>.<exe crc32>` (`SLUS-01040.130240e8`): the disc serial
+  from `SYSTEM.CNF` and the CRC-32 of the whole boot PS-X EXE. Revisions sharing a serial differ
+  in the CRC; an unknown one is refused.
+- **A decomp that builds the player's EXE byte-identical**, where one exists: compare the build's
+  EXE with the disc's (its CRC is the build id's), take globals from its symbol map, and field
+  offsets from an `offsetof` probe compiled for MIPS little-endian (`mipsel`) against its headers.
+  rood-reverse (Vagrant Story, CC0) is the first to try.
+- **Otherwise, from snapshots**: the N64's TAS route above, with `drive attract` on the disc
+  (RetroArch, pcsx_rearmed's HLE BIOS; docs/emulator-driving.md, "PS1") standing in for the TAS:
+  search for a decomp first and record it, find with `drive find`/`codes` (PS1 GameShark lists
+  as leads, never sources), and confirm each address in **at least three snapshots whose
+  `screen.png` shows its value**, one of them a change, before it ships as tracked. Record the
+  evidence beside the address: the build id, the run folder, the frames and what the screen showed.
+  A PS1 run's frame names come from the clock, so name the snapshot folders, not frame numbers.
+- **A value the screen never shows isn't shipped**, and values stay bounded so a wrong address
+  throws, as on the N64.
+
 ## Leads from cheat codes (N64)
 
 GameShark and Action Replay lists name RAM addresses directly, for nearly every N64 game in the
