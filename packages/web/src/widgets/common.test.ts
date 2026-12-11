@@ -1,6 +1,7 @@
 import type { PackData } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { makeIconUrl, packOffersPanel } from './common.js';
+import { packData } from '../testing/fixtures.js';
+import { itemsShownElsewhere, makeIconUrl, packOffersPanel } from './common.js';
 
 function pack(over: Partial<PackData> = {}, referenceSections = 0): PackData {
     return {
@@ -49,5 +50,31 @@ describe('makeIconUrl', () => {
         expect(url('kokiri_sword')).toBeNull();
         expect(url(undefined)).toBeNull();
         expect(makeIconUrl(null, new Set(['dungeon_map']))('dungeon_map')).toBeNull();
+    });
+});
+
+/* ITEMS-16 */
+describe("the items Items' own list leaves out, as another part of the guide shows them", () => {
+    it('takes the slot grids, the entries that name an item, and those an item reveals', () => {
+        const { catalogue } = packData({
+            items: ['sword', 'stone', 'map', 'boots'].map(id => ({ id, label: id })),
+            inventoryLayouts: [
+                { kind: 'slotGrid', id: 'g', title: 'Items', columns: 3, slots: ['sword'] },
+            ],
+            reference: [
+                {
+                    id: 'quest',
+                    title: 'Quest',
+                    slots: { columns: 3 },
+                    entries: [{ id: 'stone-entry', title: 'Stone', item: 'stone' }],
+                },
+                {
+                    id: 'places',
+                    title: 'Places',
+                    entries: [{ id: 'temple', title: 'Temple', revealWhen: { has: 'map' } }],
+                },
+            ],
+        });
+        expect([...itemsShownElsewhere(catalogue)].sort()).toEqual(['map', 'stone', 'sword']);
     });
 });

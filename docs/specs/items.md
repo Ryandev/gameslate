@@ -40,3 +40,7 @@
 - **ITEMS-10** On a wide screen (an iPad) item and quest slots stop growing at an icon's useful
   size (96 px, 160 px for a wide slot) and the row centres, rather than stretching to fill the
   column. _(the maintainer, 2026-12-10)_
+- **ITEMS-16** Items' own list ("Equipment & Items") leaves out what another part of the guide
+  already shows: a slot grid's items, a reference entry that names its item (Quest's spiritual
+  stones), and the items a reference entry is revealed by. Found 2026-12-11 by a mockup: Ocarina
+  of Time's three stones showed on Quest and again under Items.

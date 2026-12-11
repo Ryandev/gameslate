@@ -44,6 +44,8 @@ export function itemsShownElsewhere(catalogue: Catalogue): Set<string> {
     }
     for (const section of catalogue.reference) {
         for (const entry of section.entries) {
+            /* an entry naming its item shows it (Quest's slot sections: the spiritual stones) */
+            if (entry.item) ids.add(entry.item);
             if (entry.revealWhen)
                 collectReferences(entry.revealWhen).items.forEach(id => ids.add(id));
         }
