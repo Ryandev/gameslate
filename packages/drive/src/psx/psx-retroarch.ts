@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { ConsoleMemory } from '@gameslate/sources';
-import { PSX_RAM_BYTES, psxPlatform } from '@gameslate/sources/consoles';
+import { PSX_RAM_BYTES, psxPlatform } from '@gameslate/sources/consoles/psx';
 import { openConsole } from '../common/console-attach.js';
 import { portOf, retroArchCommand } from '../common/retroarch-command.js';
 import {

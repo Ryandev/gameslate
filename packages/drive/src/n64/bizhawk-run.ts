@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { encodePng } from '@gameslate/sources';
-import { findViCurrIfSet, readScreen } from '@gameslate/sources/consoles';
+import { findViCurrIfSet, readScreen } from '@gameslate/sources/consoles/n64';
 import {
     type Watch,
     HEARTBEAT_PREFIX,
@@ -25,7 +25,7 @@ import {
     sizeOf,
     textOf,
     writeRunRecord,
-} from '../common/run-files.js';
+} from './run-files.js';
 import {
     killWindowsProcess,
     localAppData,
@@ -33,7 +33,7 @@ import {
     windowsProcessAlive,
     windowsProcessesNamed,
     wslDistro,
-} from '../common/windows-host.js';
+} from './windows-host.js';
 
 /* the run's API in one place for drive.ts, m64-run.ts and the tests */
 export { LostSightError, nodeRunFiles, ensureBizhawk };

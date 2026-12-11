@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PSX_RAM_BYTES } from '@gameslate/sources/consoles';
-import { loadSeries, noPokes } from '../common/snapshot-series.js';
+import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';
+import { loadSeries } from '../common/snapshot-series.js';
+import { PSX_SERIES } from './psx-codes.js';
 import {
     coreFpsFromLog,
     parsePsxWatch,
@@ -148,7 +149,7 @@ describe('PlayStation snapshots on disk', () => {
             '{"frame":1200,"reason":"every","runMs":20012,"watched":{"0x80000010:4":305419896}}\n',
         );
         expect(fs.readFileSync(path.join(dir, 'screen.png'), 'utf8')).toBe('png');
-        const [snap] = loadSeries(root, { allowPoked: false, pokedFrames: noPokes });
+        const [snap] = loadSeries(root, { ...PSX_SERIES, allowPoked: false });
         expect(snap?.ram.readUInt32LE(0x10)).toBe(0x12345678);
         expect(snap?.layout).toEqual({ platform: 'psx', byteOrder: 'little' });
     });

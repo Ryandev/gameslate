@@ -44,10 +44,15 @@ describe('drive codes on PlayStation snapshots', () => {
         expect(out).toContain('30000021 0009  u8 0x80000021 (writes 9): 3 → 3');
     });
 
-    it("refuses the N64's options and an address past the RAM", () => {
-        expect(() => run('x\n80000010 0001', [['rom', 'game.z64']])).toThrow(
-            /--rom doesn't apply to PlayStation snapshots/,
-        );
+    it('renders a step and a less-than condition as the device means them', () => {
+        const { out } = run('Heal\n10000010 0001\nLow HP\nD2000010 0005\nLess\n21000021 0002');
+        expect(out).toContain('10000010 0001  u16 0x80000010 (adds 1): 288 → 281');
+        expect(out).toContain('D2000010 0005  u16 0x80000010 (if < 5): 288 → 281');
+        expect(out).toContain('21000021 0002  u8 0x80000021 (subtracts 2): 3 → 3');
+    });
+
+    /* the N64's options are refused before this, by the console's flags (drive.test.ts) */
+    it('refuses an address past the RAM', () => {
         expect(() => run('x\n80000100 0001')).toThrow(/past the snapshots' .* MB of RAM/);
     });
 });

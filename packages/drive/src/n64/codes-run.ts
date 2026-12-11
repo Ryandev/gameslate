@@ -3,9 +3,10 @@ import path from 'node:path';
 import { RAM_BASE } from '../common/find.js';
 import type { Cheat } from '../common/cheats.js';
 import { printCodes } from '../common/codes-report.js';
-import { allowsPoked, loadSeries } from '../common/snapshot-series.js';
+import { allowsPoked, loadSeries, type SeriesReading } from '../common/snapshot-series.js';
+import { N64_OLD_RAM_FORMATS } from './n64-snapshots.js';
 import { pokedFrames } from './poke.js';
-import { toBigEndianRom } from '@gameslate/sources/consoles';
+import { toBigEndianRom } from '@gameslate/sources/consoles/n64';
 import { parseCheats } from './gameshark.js';
 import { isProject64, parseProject64, romCountry, romCrcPair } from './project64.js';
 import {
@@ -111,6 +112,15 @@ function readScriptHawk(text: string, flags: ReadonlyMap<string, string>): Cheat
     return hawkCheats(module, version);
 }
 
+/** An N64 series: BizHawk runs leave poke markers (poke.ts), and its RAM is rdram.bin. */
+export const N64_SERIES: SeriesReading = { pokedFrames, oldFormats: N64_OLD_RAM_FORMATS };
+
+/** The flags `drive find` and `codes` take on an N64 series beyond every console's. */
+export const N64_SEARCH_FLAGS = {
+    find: ['poked'],
+    codes: ['rom', 'version', 'flag-base', 'poked'],
+} as const;
+
 /** Runs `drive codes <dir> <cheats.txt> [--at …]` over N64 snapshots: GameShark and Project64
  * lists, ScriptHawk modules and flag lists. */
 export function runCodes(
@@ -118,7 +128,7 @@ export function runCodes(
     cheatsFile: string,
     flags: ReadonlyMap<string, string>,
 ): number {
-    const series = loadSeries(dir, { allowPoked: allowsPoked(flags), pokedFrames });
+    const series = loadSeries(dir, { ...N64_SERIES, allowPoked: allowsPoked(flags) });
     const other = series.find(s => s.layout.platform !== 'n64');
     if (other) throw new Error(`${dir} holds ${other.layout.platform} snapshots, not N64`);
     const text = fs.readFileSync(cheatsFile, 'utf8');

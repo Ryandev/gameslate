@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { encodePng } from '@gameslate/sources';
-import { findViCurrIfSet, readScreen } from '@gameslate/sources/consoles';
+import { findViCurrIfSet, readScreen } from '@gameslate/sources/consoles/n64';
 import type { MovieFrame } from './bk2.js';
 import { retroArchCommand } from '../common/retroarch-command.js';
 import { FRAMES_NAMED, finishPlay, logInexact } from './inexact-snapshot.js';

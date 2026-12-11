@@ -5,13 +5,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findAddresses, rankNamedFirst, type Snapshot } from '../common/find.js';
 import { findElf, readDecomp, runFind as runFindOver, type Decomp } from '../common/find-run.js';
 import { allowsPoked, loadSeries as loadSeriesOf, snapshotsAt } from '../common/snapshot-series.js';
-import { pokedFrames } from './poke.js';
+import { N64_SERIES } from './codes-run.js';
 
 /* N64 series: rdram.bin snapshots, with the poke markers BizHawk runs leave (poke.ts) */
 const loadSeries = (dir: string, allowPoked = false) =>
-    loadSeriesOf(dir, { allowPoked, pokedFrames });
+    loadSeriesOf(dir, { ...N64_SERIES, allowPoked });
 const runFind = (dir: string, flags: ReadonlyMap<string, string>) =>
-    runFindOver(dir, flags, pokedFrames);
+    runFindOver(dir, flags, N64_SERIES);
 import { refsTouching } from '../common/code-refs.js';
 
 describe('drive find on a snapshot folder', () => {

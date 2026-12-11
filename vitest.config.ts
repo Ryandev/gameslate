@@ -7,6 +7,15 @@ export default defineConfig({
             '@gameslate/sdk/host': path.resolve(__dirname, 'packages/sdk/src/host/index.ts'),
             '@gameslate/sdk/plugin': path.resolve(__dirname, 'packages/sdk/src/plugin/index.ts'),
             '@gameslate/sdk': path.resolve(__dirname, 'packages/sdk/src/index.ts'),
+            /* the console subpaths before the aggregate: an alias also matches what follows it */
+            '@gameslate/sources/consoles/n64': path.resolve(
+                __dirname,
+                'packages/sources/src/consoles/n64.ts',
+            ),
+            '@gameslate/sources/consoles/psx': path.resolve(
+                __dirname,
+                'packages/sources/src/consoles/psx.ts',
+            ),
             '@gameslate/sources/consoles': path.resolve(
                 __dirname,
                 'packages/sources/src/consoles.ts',

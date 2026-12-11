@@ -9,7 +9,6 @@ import {
     bizhawkMovieCopy,
     collectRunId,
     parsePeek,
-    platformOfGame,
     resumeFrame,
     runDrive,
     splitFlags,
@@ -22,6 +21,7 @@ import { pokesKey, readAlterations, readPokes } from './n64/poke.js';
 import { sha1 } from './n64/tas-run.js';
 import { tasInput } from './n64/altered-run.js';
 import { frameDir, writeRamSnapshot } from './common/snapshot-series.js';
+import { platformOfGame } from './drive-consoles.js';
 
 describe('gameslate drive', () => {
     it.each([
@@ -421,6 +421,44 @@ describe('drive find and codes, by the console that made the series', () => {
             fs.writeFileSync(cheats, 'Count\n30000008 0063');
             const codes = await quiet(() => runDrive(['codes', dir, cheats]));
             expect(codes.out).toContain('u8 0x80000008 (writes 99): 5 → 9 → 12');
+        } finally {
+            fs.rmSync(dir, { recursive: true });
+        }
+    });
+
+    it("refuses the N64's flags on a PlayStation series: no PlayStation run pokes", async () => {
+        const dir = series((dir, frame, value) => {
+            const ram = Buffer.alloc(32);
+            ram.writeUInt32LE(value, 8);
+            writeRamSnapshot(frameDir(dir, frame), ram, { platform: 'psx', byteOrder: 'little' });
+        });
+        try {
+            await expect(
+                runDrive(['find', dir, '--values', '5,9,12', '--poked', 'allow']),
+            ).rejects.toThrow(/--poked doesn't apply to find on psx snapshots/);
+            const cheats = path.join(dir, 'cheats.txt');
+            fs.writeFileSync(cheats, 'Count\n30000008 0063');
+            await expect(runDrive(['codes', dir, cheats, '--rom', 'x.z64'])).rejects.toThrow(
+                /--rom doesn't apply to codes on psx snapshots/,
+            );
+            await expect(
+                runDrive(['find', dir, '--values', '5,9', '--at', '600,1200x']),
+            ).rejects.toThrow(/"1200x" isn't a frame/);
+        } finally {
+            fs.rmSync(dir, { recursive: true });
+        }
+    });
+
+    it("names a console drive can't search, instead of reading it as another's", async () => {
+        const dir = series((dir, frame, value) => {
+            const ram = Buffer.alloc(32);
+            ram.writeUInt32LE(value, 8);
+            writeRamSnapshot(frameDir(dir, frame), ram, { platform: 'gba', byteOrder: 'little' });
+        });
+        try {
+            await expect(runDrive(['find', dir, '--values', '5,9,12'])).rejects.toThrow(
+                "drive can't search snapshots of gba yet",
+            );
         } finally {
             fs.rmSync(dir, { recursive: true });
         }

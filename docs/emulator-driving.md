@@ -154,7 +154,7 @@ How it works, and the traps found on the way:
 - **The screen**: GLideN64 never copied frames to RDRAM and RetroArch's own screenshots came back
   black under WSLg, so the tool sets **angrylion** (software, draws into RDRAM): the frame is in
   every state. RetroArch's `READ_CORE_MEMORY` reads RDRAM while it's paused (words come back
-  little-endian, `drive/retroarch-command.ts` swaps them); avoid `GET_STATUS`, which crashed it.
+  little-endian, `drive/src/n64/core-memory.ts` swaps them); avoid `GET_STATUS`, which crashed it.
 - **The emulator setup is part of sync**: the movie's sync settings say Core 2 (dynarec), PakType
   1 (`NO_PAK` in BizHawk's enum), Rsp 0 (HLE), VideoPlugin 2 (Glide64mk2). The tool sets the
   dynarec and no pak; angrylion forces the LLE parallel RSP, and the 2014 mupen64plus and

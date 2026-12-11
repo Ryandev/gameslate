@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PSX_RAM_BYTES } from '@gameslate/sources/consoles';
+import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';
 import { frameDir, writeRamSnapshot } from '../common/snapshot-series.js';
 
 /*

@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./consoles": "./src/consoles.ts"
+    "./consoles": "./src/consoles.ts",
+    "./consoles/n64": "./src/consoles/n64.ts",
+    "./consoles/psx": "./src/consoles/psx.ts"
   },
   "dependencies": {
     "@gameslate/sdk": "workspace:^",

@@ -352,7 +352,7 @@ Script the route per game as inputs plus checks, such as "Start until game state
   boot load, before the file is entered), enter the file, and compare your count with the one
   the game computes from them (SM64's `numStars`, shown on the HUD). Two traps: mupen64plus-next
   answers `READ_CORE_MEMORY` and takes `WRITE_CORE_MEMORY` in host order (little-endian words),
-  so read and write aligned words and swap them (`retroarch-command.ts` does for reads); and in
+  so read and write aligned words and swap them (drive's `n64/core-memory.ts` does for reads); and in
   JavaScript `0x8033bac6 & ~3` is negative, so align with `(a & ~3) >>> 0`. A second Start on
   SM64's file select already enters file A: check the "in a level" pointer is still null before
   writing.

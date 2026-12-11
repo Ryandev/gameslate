@@ -1,4 +1,4 @@
-import { toBigEndianRom } from '@gameslate/sources/consoles';
+import { toBigEndianRom } from '@gameslate/sources/consoles/n64';
 import type { N64Button, N64Pad } from './bk2.js';
 
 /*

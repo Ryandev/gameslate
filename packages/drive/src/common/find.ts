@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /*
  * `gameslate drive find`: which RAM addresses move in step with an event, across a series of
  * snapshots (each the console's RAM from guest address 0x80000000, in its own byte order:
@@ -11,12 +13,12 @@ export const RAM_BASE = 0x80000000;
 
 export type Width = 1 | 2 | 4;
 
-/** How a snapshot's RAM reads: the console that made it and its byte order. */
-export interface RamLayout {
-    /** the platform id (docs/platforms.md): "n64", "psx" */
-    platform: string;
-    byteOrder: 'big' | 'little';
-}
+/** How a snapshot's RAM reads: the platform id that made it (docs/platforms.md) and its byte
+ * order; filed beside the RAM as ram.json (snapshot-series.ts). */
+export const RamLayoutSchema = z
+    .object({ platform: z.string().regex(/^[a-z0-9]+$/), byteOrder: z.enum(['big', 'little']) })
+    .strict();
+export type RamLayout = z.infer<typeof RamLayoutSchema>;
 
 /** The console's RAM at one frame. */
 export interface Snapshot {

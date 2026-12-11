@@ -1,0 +1,81 @@
+import path from 'node:path';
+import type { Platform } from '@gameslate/sources';
+import { CODES_FLAGS } from './common/codes-report.js';
+import { FIND_FLAGS, runFind } from './common/find-run.js';
+import { platformOfSeries, type SeriesReading } from './common/snapshot-series.js';
+
+/*
+ * What drive does for each console, in one table the commands look up by platform id (drive.ts
+ * builds it from each console's folder). A console drive has no entry for is refused by name,
+ * never sent to another console's code.
+ */
+
+export interface DriveConsole {
+    /** the platform id, as the sources' platform and a snapshot's ram.json name it */
+    id: string;
+    /** `drive attract <game> <frames> …` for this console's game */
+    attract?: (run: {
+        game: string;
+        length: string;
+        flags: ReadonlyMap<string, string>;
+        log: (line: string) => void;
+    }) => Promise<number>;
+    /** `drive codes` over this console's series, with its own cheat lists */
+    codes: (dir: string, cheats: string, flags: ReadonlyMap<string, string>) => number;
+    /** how its series are read: its poke markers, its older RAM files */
+    series: SeriesReading;
+    /** the flags `find` and `codes` take on its series beyond every console's */
+    searchFlags: { find: readonly string[]; codes: readonly string[] };
+}
+
+/** The console with `id`; throws, saying what drive can't do, when there is none. */
+export function driveConsole(
+    consoles: readonly DriveConsole[],
+    id: string,
+    doing: string,
+): DriveConsole {
+    const known = consoles.find(c => c.id === id);
+    if (!known) throw new Error(`drive can't ${doing} ${id} yet`);
+    return known;
+}
+
+/** The platform whose game `file` is ("n64", "psx"), or undefined when none reads it. */
+export function platformOfGame(file: string, platforms: readonly Platform[]): string | undefined {
+    const args = [path.resolve(file)];
+    return platforms.find(p => p.identify(args) !== null)?.id;
+}
+
+function refuseFlags(
+    flags: ReadonlyMap<string, string>,
+    allowed: readonly string[],
+    on: string,
+): void {
+    const other = [...flags.keys()].find(f => !allowed.includes(f));
+    if (other) throw new Error(`--${other} doesn't apply to ${on}`);
+}
+
+/** `find <dir>` or `codes <dir> <cheats>`, over a series of whichever console made it. */
+export function searchSeries(
+    consoles: readonly DriveConsole[],
+    search: {
+        command: 'find' | 'codes';
+        dir: string;
+        cheats?: string;
+        flags: ReadonlyMap<string, string>;
+    },
+): number {
+    const { command, dir, cheats, flags } = search;
+    const id = platformOfSeries(
+        dir,
+        consoles.flatMap(c => c.series.oldFormats),
+    );
+    const console = driveConsole(consoles, id, `search snapshots of`);
+    const on = `${command} on ${id} snapshots`;
+    if (command === 'find') {
+        refuseFlags(flags, [...FIND_FLAGS, ...console.searchFlags.find], on);
+        return runFind(dir, flags, console.series);
+    }
+    if (cheats === undefined) throw new Error('codes needs a cheat list');
+    refuseFlags(flags, [...CODES_FLAGS, ...console.searchFlags.codes], on);
+    return console.codes(dir, cheats, flags);
+}

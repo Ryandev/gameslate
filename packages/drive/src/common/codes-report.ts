@@ -1,6 +1,6 @@
 import type { Cheat, CodeTarget } from './cheats.js';
 import { hexAddress, RAM_BASE, typeName, valueAt, type Snapshot } from './find.js';
-import { snapshotsAt } from './snapshot-series.js';
+import { atFrames as atFramesOf, snapshotsAt } from './snapshot-series.js';
 
 /* `gameslate drive codes`: each RAM value a cheat list names, read at every snapshot of a series,
  * whichever console made them (each console reads its own lists: n64/codes-run.ts, psx/psx-codes.ts) */
@@ -120,6 +120,9 @@ export function describeOptions(options: Cheat['options']): string | undefined {
     return `      values: ${shown.join(', ')}${more}`;
 }
 
+/** The flags `drive codes` takes on any console's series (a console's lists may take more). */
+export const CODES_FLAGS: readonly string[] = ['at'];
+
 /** What `printCodes` reports on: a loaded series and the cheats a console's lists name. */
 export interface CodesRun {
     dir: string;
@@ -145,8 +148,7 @@ export function printCodes(run: CodesRun): number {
         );
     if (series.some(s => s.ram.length !== first.ram.length))
         throw new Error(`${dir}: the snapshots differ in RAM size`);
-    const atList = flags.get('at');
-    const atFrames = atList ? atList.split(',').map(Number) : series.map(s => s.frame);
+    const atFrames = atFramesOf(flags, series);
     const at = snapshotsAt(series, atFrames);
     const cheats = run.read();
     if (!cheats.some(c => c.targets.length > 0))

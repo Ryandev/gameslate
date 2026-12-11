@@ -3,7 +3,6 @@
 // caps only go down (`yarn lint:caps` fails if a count rises), and a rule is promoted to
 // `error` once every package reaches zero.
 import fs from 'node:fs';
-import path from 'node:path';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -45,13 +44,15 @@ const GAME_ID_RULE = {
  * re-export every console), or the PLATFORMS list (it holds every console); types stay allowed. */
 const BARREL_MESSAGE =
     "A platform imports common/, the generic sources and the sdk, not the package's barrels, which carry every console (docs/platforms.md).";
+function otherPlatformImportRules(own) {
+    return PLATFORM_FOLDERS.filter(other => other !== own).map(other => ({
+        regex: `(^|/)${other}/`,
+        message: `A platform never imports another platform's folder: move what ${own} and ${other} share into platforms/common/ (docs/platforms.md).`,
+    }));
+}
 function platformImportRules(own) {
-    const others = PLATFORM_FOLDERS.filter(other => other !== own);
     return [
-        ...others.map(other => ({
-            regex: `(^|/)${other}/`,
-            message: `A platform never imports another platform's folder: move what ${own} and ${other} share into platforms/common/ (docs/platforms.md).`,
-        })),
+        ...otherPlatformImportRules(own),
         { regex: '^@gameslate/sources(/consoles)?$', message: BARREL_MESSAGE },
         { regex: '^(\\.\\./)+(index|consoles)\\.js$', message: BARREL_MESSAGE },
         {
@@ -62,7 +63,7 @@ function platformImportRules(own) {
         },
     ];
 }
-function dynamicImportRules(own) {
+function crossPlatformDynamicImportRules(own) {
     const others = PLATFORM_FOLDERS.filter(other => other !== own).join('|');
     const message = `A platform never imports another platform's folder, dynamically or not (docs/platforms.md).`;
     return [
@@ -71,6 +72,11 @@ function dynamicImportRules(own) {
             selector: `ImportExpression TemplateElement[value.raw=/(^|\\/)(${others})\\//]`,
             message,
         },
+    ];
+}
+function dynamicImportRules(own) {
+    return [
+        ...crossPlatformDynamicImportRules(own),
         {
             selector: 'ImportExpression > Literal[value=/^@gameslate\\/sources/]',
             message: BARREL_MESSAGE,
@@ -96,38 +102,96 @@ const CONSOLE_FOLDER_IMPORT_RULES = [
 
 /* drive splits the same way (docs/platforms.md step 4): `packages/drive/src/<console>/` drives
  * that console's emulators (its folder named as under platforms/), `common/` holds what they
- * share, and the commands in `src/*.ts` dispatch to them. A console's folder never imports another
- * console's or the commands; common/ imports no console, nor the consoles entry point. */
+ * share, and the commands in `src/*.ts` dispatch to them. A console's folder imports only its own
+ * console's sources (`@gameslate/sources/consoles/<id>`), never another console's folder or
+ * sources, nor the commands; common/ imports no console and no console's sources. */
 const DRIVE_DIR = 'packages/drive/src';
 const DRIVE_COMMAND_FILES = fs
     .readdirSync(new URL(DRIVE_DIR, import.meta.url), { withFileTypes: true })
     .filter(entry => entry.isFile() && /^[^.]+\.ts$/.test(entry.name))
     .map(entry => entry.name.replace(/\.ts$/, ''));
-const DRIVE_COMMANDS = {
-    regex: `^(\\.\\./)+(${DRIVE_COMMAND_FILES.join('|')})\\.js$`,
-    message:
-        "drive's console folders and common/ don't import the commands (src/*.ts): they import common/.",
-};
-function driveConsoleImportRules(own) {
+const DRIVE_COMMANDS_PATH = `^((\\.\\./)+(${DRIVE_COMMAND_FILES.join('|')})\\.js|@gameslate/drive)$`;
+const DRIVE_COMMANDS_MESSAGE =
+    "drive's console folders and common/ don't import the commands (src/*.ts, @gameslate/drive): they import common/.";
+const CONSOLES_SUBPATH = '@gameslate/sources/consoles';
+
+/** The import paths drive's `own` folder (a console's, or common/) may not name, as regexes. */
+function driveForbiddenPaths(own) {
+    if (own === 'common')
+        return [
+            {
+                regex: `^(\\.\\./)+${CONSOLE_FOLDER}/`,
+                message:
+                    "drive's common/ is for every console: it reaches one through PLATFORMS and the Platform interface, never a console's folder (docs/platforms.md).",
+            },
+            {
+                regex: `^${CONSOLES_SUBPATH}(/|$)`,
+                message:
+                    "drive's common/ is for every console: a console's sources are for its own folder (docs/platforms.md).",
+            },
+        ];
+    const others = PLATFORM_FOLDERS.filter(other => other !== own).join('|');
     return [
-        ...PLATFORM_FOLDERS.filter(other => other !== own).map(other => ({
-            regex: `^(\\.\\./)+${other}/`,
-            message: `drive's ${own}/ never imports ${other}/: move what they share into drive's common/ (docs/platforms.md).`,
-        })),
+        {
+            regex: `^(\\.\\./)+(${others})/`,
+            message: `drive's ${own}/ never imports another console's folder: move what they share into drive's common/ (docs/platforms.md).`,
+        },
+        {
+            regex: `^${CONSOLES_SUBPATH}(/(${others}))?$`,
+            message: `drive's ${own}/ imports only its own console's sources, ${CONSOLES_SUBPATH}/${own} (docs/platforms.md).`,
+        },
     ];
 }
-const DRIVE_COMMON_IMPORT_RULES = [
-    {
-        regex: `^(\\.\\./)+${CONSOLE_FOLDER}/`,
-        message:
-            "drive's common/ is for every console: it reaches one through PLATFORMS and the Platform interface, never a console's folder (docs/platforms.md).",
-    },
-    {
-        regex: '^@gameslate/sources/consoles$',
-        message:
-            "drive's common/ is for every console: the consoles entry point carries each console's own modules (docs/platforms.md).",
-    },
-];
+/** The same paths as dynamic `import()`s, which the import rules don't see. */
+function driveDynamicImportRules(paths) {
+    return paths.flatMap(({ regex, message }) => [
+        {
+            selector: `ImportExpression > Literal[value=/${regex.replaceAll('/', '\\/')}/]`,
+            message,
+        },
+        {
+            selector: `ImportExpression > TemplateLiteral > TemplateElement:first-child[value.raw=/${regex.replaceAll('/', '\\/')}/]`,
+            message,
+        },
+    ]);
+}
+const DRIVE_COMMANDS_RULE = { regex: DRIVE_COMMANDS_PATH, message: DRIVE_COMMANDS_MESSAGE };
+/** drive's lint blocks for `own`: tests may run the commands end to end (runDrive), and every
+ * other rule holds for them too, dynamic imports included (re-enabled after the test override). */
+function driveBlocks(own) {
+    const folder = `${DRIVE_DIR}/${own}`;
+    const paths = driveForbiddenPaths(own);
+    const named = own === 'common' ? [GAME_ID_RULE, ...CONSOLE_NAME_RULES] : [GAME_ID_RULE];
+    return {
+        source: [
+            {
+                files: [`${folder}/**`],
+                rules: {
+                    '@typescript-eslint/no-restricted-imports': [
+                        'error',
+                        { patterns: [...paths, DRIVE_COMMANDS_RULE] },
+                    ],
+                    'no-restricted-syntax': [
+                        'error',
+                        ...named,
+                        ...driveDynamicImportRules([...paths, DRIVE_COMMANDS_RULE]),
+                    ],
+                },
+            },
+            {
+                files: [`${folder}/**/*.test.ts`],
+                rules: {
+                    '@typescript-eslint/no-restricted-imports': ['error', { patterns: paths }],
+                },
+            },
+        ],
+        tests: {
+            files: [`${folder}/**/*.test.ts`],
+            rules: { 'no-restricted-syntax': ['error', ...driveDynamicImportRules(paths)] },
+        },
+    };
+}
+const DRIVE_BLOCKS = ['common', ...PLATFORM_FOLDERS].map(driveBlocks);
 
 const CONSOLES_ENTRY_MESSAGE =
     'The daemon reaches a console only through PLATFORMS and the Platform interface; @gameslate/sources/consoles is for drive and tests (docs/platforms.md).';
@@ -241,6 +305,16 @@ export default tseslint.config(
             ],
         },
     },
+    /* a console's entry point (`@gameslate/sources/consoles/<id>`) carries only that console */
+    ...PLATFORM_FOLDERS.map(own => ({
+        files: [`packages/sources/src/consoles/${own}.ts`],
+        rules: {
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                { patterns: otherPlatformImportRules(own) },
+            ],
+        },
+    })),
     ...PLATFORM_FOLDERS.map(own => ({
         files: [`${PLATFORMS_DIR}/${own}/**`],
         rules: {
@@ -251,38 +325,7 @@ export default tseslint.config(
             'no-restricted-syntax': ['error', GAME_ID_RULE, ...dynamicImportRules(own)],
         },
     })),
-    /* tests may run the commands end to end (runDrive); the console rules hold for them too */
-    ...[`${DRIVE_DIR}/common`, ...PLATFORM_FOLDERS.map(own => `${DRIVE_DIR}/${own}`)].flatMap(
-        folder => {
-            const own = path.basename(folder);
-            const patterns =
-                own === 'common' ? DRIVE_COMMON_IMPORT_RULES : driveConsoleImportRules(own);
-            const imports = withCommands => [
-                'error',
-                { patterns: withCommands ? [...patterns, DRIVE_COMMANDS] : patterns },
-            ];
-            const syntax =
-                own === 'common'
-                    ? {}
-                    : {
-                          'no-restricted-syntax': [
-                              'error',
-                              GAME_ID_RULE,
-                              ...dynamicImportRules(own),
-                          ],
-                      };
-            return [
-                {
-                    files: [`${folder}/**`],
-                    rules: { '@typescript-eslint/no-restricted-imports': imports(true), ...syntax },
-                },
-                {
-                    files: [`${folder}/**/*.test.ts`],
-                    rules: { '@typescript-eslint/no-restricted-imports': imports(false) },
-                },
-            ];
-        },
-    ),
+    ...DRIVE_BLOCKS.flatMap(blocks => blocks.source),
     {
         /* Consoles reach the daemon only through PLATFORMS (docs/platforms.md); tests may build one. */
         files: ['packages/daemon/src/**'],
@@ -291,12 +334,10 @@ export default tseslint.config(
             '@typescript-eslint/no-restricted-imports': [
                 'error',
                 {
-                    paths: [
-                        { name: '@gameslate/sources/consoles', message: CONSOLES_ENTRY_MESSAGE },
-                    ],
                     patterns: [
+                        { regex: `^${CONSOLES_SUBPATH}(/|$)`, message: CONSOLES_ENTRY_MESSAGE },
                         {
-                            regex: `(^|/)sources/src/(consoles\\.js$|platforms/${CONSOLE_FOLDER}/)`,
+                            regex: `(^|/)sources/src/(consoles(\\.js$|/)|platforms/${CONSOLE_FOLDER}/)`,
                             message: CONSOLES_ENTRY_MESSAGE,
                         },
                     ],
@@ -324,6 +365,12 @@ export default tseslint.config(
         files: ['tests/**', '**/*.test.ts', '**/*.test.tsx', 'tools/**'],
         rules: { 'no-restricted-syntax': 'off' },
     },
+    /* ...but a drive test still never reaches another console dynamically */
+    ...DRIVE_BLOCKS.map(blocks => blocks.tests),
+    ...PLATFORM_FOLDERS.map(own => ({
+        files: [`${PLATFORMS_DIR}/${own}/**/*.test.ts`],
+        rules: { 'no-restricted-syntax': ['error', ...crossPlatformDynamicImportRules(own)] },
+    })),
     {
         /* The gameslate commands are CLIs: stdout is their output. */
         files: [

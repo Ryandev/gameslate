@@ -88,8 +88,10 @@ interface ConsoleImage {
   doesn't stop the others: a later verified match wins, else its detail is said.
 - `openPluginSession` calls `match.console.attach(…)`. The daemon never names a console.
 - **Two entry points.** `@gameslate/sources` has the generic modules, `platforms/common/`, the
-  interface and `PLATFORMS`; each console's own modules are `@gameslate/sources/consoles`, for
-  `drive` and tests. ESLint refuses the consoles entry in `packages/daemon/src` outside tests.
+  interface and `PLATFORMS`; each console's own modules are `@gameslate/sources/consoles/<id>`
+  (`consoles/n64`, `consoles/psx`), for `drive` and tests, and `@gameslate/sources/consoles` has
+  them all (for the daemon's tests and drive's commands). ESLint refuses every consoles entry in
+  `packages/daemon/src` outside tests.
 - The notice uses `platform.launcherHint`; `launchThroughGameSlate` loses its flag.
 - `BuildSupport.ramAnchor` becomes per-platform data the sdk types by platform
   (`{ platform: 'n64', romOffset, ramAddress }`), so a PS1 anchor can't be given to the N64 shim.
@@ -145,13 +147,18 @@ interface ConsoleImage {
    through `PLATFORMS` and attaches through the image, as the daemon does; drive's code moved
    into `packages/drive/src/n64/` (BizHawk, movies, the RetroArch N64 replay, N64 cheat leads,
    pokes and presses), `common/` (attach, RetroArch's network commands and RetroPad, X11 input,
-   the Windows host, the snapshot series, `find`, cheat lines and their report) and `psx/` (PS1
+   the snapshot series, `find`, cheat lines and their report) and `psx/` (PS1
    attract runs in RetroArch with pcsx_rearmed's HLE BIOS, PS1 GameShark lists); the commands
-   stay in `src/*.ts`. ESLint, from the same folder lists, keeps drive's console folders from
-   importing each other or the commands, and `common/` from importing a console's folder or
-   `@gameslate/sources/consoles` (`tests/platform-lint.test.ts`). A snapshot's RAM says how it
-   reads (`ram.json`), so `find` and `codes` work on either console's series
-   (`docs/emulator-driving.md`, "PS1").
+   stay in `src/*.ts`, and look a console up in one table (`DriveConsole`, `drive-consoles.ts`:
+   its attract, its cheat lists, how its series reads, the flags it takes); a console with no
+   entry is refused by name. ESLint, from the same folder lists, keeps drive's console folders
+   importing only their own console's sources (`@gameslate/sources/consoles/<id>`), never each
+   other or the commands, and `common/` from importing a console's folder or sources or naming
+   a console; dynamic `import()`s too, in tests as well (`tests/platform-lint.test.ts`). What
+   only one console uses stays in its folder until a second needs it (the Windows host and run
+   files, the N64's `READ_CORE_MEMORY` swap, its `rdram.bin`, which `common/` reads only as an
+   old format the N64 names). A snapshot's RAM says how it reads (`ram.json`), so `find` and
+   `codes` work on either console's series (`docs/emulator-driving.md`, "PS1").
 5. Review fixes (2026-12-11, `8f97f8f`): the consoles entry point and the wider lint rules above, the image
    carrying its platform, `matchConsole` going on past an unreadable file, the N64's own guard
    against `rw-s` collapse (in `liveRdramBases`, with a test), `LiveCopyPicker`'s sample size

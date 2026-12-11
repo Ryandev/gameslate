@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { encodePng, PLATFORMS, type ConsoleMemory, type Platform } from '@gameslate/sources';
-import { findViCurr, readScreen } from '@gameslate/sources/consoles';
+import { encodePng, PLATFORMS, type ConsoleMemory } from '@gameslate/sources';
+import { findViCurr, readScreen } from '@gameslate/sources/consoles/n64';
 import { attachConsole, peekValue } from './common/console-attach.js';
 import { n64Screen } from './n64/n64-screen.js';
 import { readBk2 } from './n64/bk2.js';
@@ -11,12 +11,10 @@ import { pressHold } from './n64/boot-steps.js';
 import { type TasInput, planAlteredTas, refusePressesOff, tasInput } from './n64/altered-run.js';
 import { movieForBizhawk } from './n64/bk2-settings.js';
 import { convertM64 } from './n64/m64-run.js';
-import { runCodes } from './n64/codes-run.js';
-import { pokedFrames } from './n64/poke.js';
-import { runFind } from './common/find-run.js';
-import { noPokes, platformOfSeries } from './common/snapshot-series.js';
-import { runPsxCodes } from './psx/psx-codes.js';
+import { N64_SEARCH_FLAGS, N64_SERIES, runCodes } from './n64/codes-run.js';
+import { PSX_SEARCH_FLAGS, PSX_SERIES, runPsxCodes } from './psx/psx-codes.js';
 import { runPsxAttract } from './psx/psx-retroarch.js';
+import { driveConsole, platformOfGame, searchSeries, type DriveConsole } from './drive-consoles.js';
 import { bizhawkVersionFlag, bizhawkVersionFor, movieOrigin, parseWatch } from './n64/bizhawk.js';
 import { type BizhawkHost, runBizhawkTas, windowsBizhawkHost } from './n64/bizhawk-run.js';
 import { collectBizhawkRun } from './n64/bizhawk-collect.js';
@@ -199,23 +197,31 @@ export async function tasInBizhawk(
     return 0;
 }
 
-/** The platform whose game `file` is ("n64", "psx"), or undefined when none reads it. */
-export function platformOfGame(file: string, platforms: readonly Platform[]): string | undefined {
-    const args = [path.resolve(file)];
-    return platforms.find(p => p.identify(args) !== null)?.id;
+/** `attract <game> <frames>`: the console that reads the game runs it idle (its attract). */
+async function attract(args: readonly string[]): Promise<number> {
+    const { flags, rest } = splitFlags(args);
+    const [game, length] = rest;
+    if (rest.length !== 2 || !game || !length) return usage();
+    const log = (line: string) => process.stderr.write(`${line}\n`);
+    /* a missing file says so (ENOENT), not "no console reads it" */
+    fs.accessSync(game, fs.constants.R_OK);
+    const id = platformOfGame(game, PLATFORMS);
+    if (id === undefined) throw new Error(`${game} isn't a game any console here reads`);
+    const run = driveConsole(CONSOLES, id, 'run attract demos on').attract;
+    if (!run) throw new Error(`drive can't run attract demos on ${id} yet`);
+    return run({ game, length, flags, log });
 }
 
 /**
- * `attract <rom> <frames>`: an idle movie for the ROM, replayed in BizHawk or RetroArch with its
- * snapshots; or for a PlayStation disc, the disc played in RetroArch and sampled (psx/).
+ * The N64's attract: an idle movie for the ROM, replayed in BizHawk or RetroArch with its
+ * snapshots.
  */
-async function attract(args: readonly string[]): Promise<number> {
-    const { flags, rest } = splitFlags(args);
-    const [rom, length] = rest;
-    if (rest.length !== 2 || !rom || !length) return usage();
-    const log = (line: string) => process.stderr.write(`${line}\n`);
-    if (platformOfGame(rom, PLATFORMS) === 'psx')
-        return runPsxAttract({ disc: rom, length, flags, log });
+async function attractN64({
+    game: rom,
+    length,
+    flags,
+    log,
+}: Parameters<NonNullable<DriveConsole['attract']>>[0]): Promise<number> {
     const romFile = fs.readFileSync(rom);
     const romSha1 = sha1(romFile);
     const after = resumeFrame(flags.get('resume'));
@@ -337,18 +343,31 @@ async function m64(args: readonly string[]): Promise<number> {
     return rest.length === 2 && movie && rom ? convertM64(movie, rom, flags) : usage();
 }
 
+/** What drive does per console (drive-consoles.ts): each console's folder supplies its own. */
+const CONSOLES: readonly DriveConsole[] = [
+    {
+        id: 'n64',
+        attract: attractN64,
+        codes: runCodes,
+        series: N64_SERIES,
+        searchFlags: N64_SEARCH_FLAGS,
+    },
+    {
+        id: 'psx',
+        attract: ({ game, ...run }) => runPsxAttract({ disc: game, ...run }),
+        codes: runPsxCodes,
+        series: PSX_SERIES,
+        searchFlags: PSX_SEARCH_FLAGS,
+    },
+];
+
 /** `find <dir>` or `codes <dir> <cheats.txt>`, over a snapshot series of whichever console
- * made it (only N64 runs poke, and each console reads its own cheat lists). */
+ * made it. */
 function searchSnapshots(command: 'find' | 'codes', args: readonly string[]): number {
     const { flags, rest } = splitFlags(args);
     const [dir, cheats] = rest;
     if (!dir || rest.length !== (command === 'find' ? 1 : 2)) return usage();
-    const platform = platformOfSeries(dir);
-    if (platform !== 'n64' && platform !== 'psx')
-        throw new Error(`${dir} holds ${platform} snapshots, which drive can't search yet`);
-    if (command === 'find') return runFind(dir, flags, platform === 'n64' ? pokedFrames : noPokes);
-    if (!cheats) return usage();
-    return platform === 'n64' ? runCodes(dir, cheats, flags) : runPsxCodes(dir, cheats, flags);
+    return searchSeries(CONSOLES, { command, dir, cheats, flags });
 }
 
 /** Runs one `drive` subcommand, or prints the help it asks for; the exit code. */

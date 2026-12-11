@@ -19,7 +19,13 @@ import {
     rankNamedFirst,
     type FindQuery,
 } from './find.js';
-import { allowsPoked, loadSeries, snapshotsAt, type PokedFrames } from './snapshot-series.js';
+import {
+    allowsPoked,
+    atFrames as atFramesOf,
+    loadSeries,
+    snapshotsAt,
+    type SeriesReading,
+} from './snapshot-series.js';
 
 /* `gameslate drive find`: loads a snapshot series, searches it, and names the code that touches each hit */
 
@@ -80,20 +86,28 @@ function queryOf(flags: ReadonlyMap<string, string>): FindQuery {
     throw new Error('give --values or --changes (one of them)');
 }
 
+/** The flags `drive find` takes on any console's series (a console may take more: its pokes). */
+export const FIND_FLAGS: readonly string[] = [
+    'values',
+    'changes',
+    'at',
+    'limit',
+    'decomp',
+    'objdump',
+];
+
 /**
- * Runs `drive find <dir> …` with its flags already split; prints the ranked candidates.
- * `pokedFrames` reads the poke markers a run that pokes leaves (n64/poke.ts).
+ * Runs `drive find <dir> …` with its flags already split; prints the ranked candidates. The
+ * series is read as its console reads it (`reading`: its poke markers, its older RAM files).
  */
 export function runFind(
     dir: string,
     flags: ReadonlyMap<string, string>,
-    pokedFrames: PokedFrames,
+    reading: SeriesReading,
 ): number {
-    const series = loadSeries(dir, { allowPoked: allowsPoked(flags), pokedFrames });
-    if (series.length === 0)
-        throw new Error(`${dir} has no snapshots (<frame>/ram.bin or <frame>/rdram.bin)`);
-    const atList = flags.get('at');
-    const atFrames = atList ? atList.split(',').map(Number) : series.map(s => s.frame);
+    const series = loadSeries(dir, { ...reading, allowPoked: allowsPoked(flags) });
+    if (series.length === 0) throw new Error(`${dir} has no snapshots`);
+    const atFrames = atFramesOf(flags, series);
     const at = snapshotsAt(series, atFrames);
     const limit = Number(flags.get('limit') ?? DEFAULT_LIMIT);
     if (!Number.isInteger(limit) || limit <= 0) throw new Error(`--limit ${limit} isn't a count`);

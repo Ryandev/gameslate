@@ -1,11 +1,6 @@
-/* Each console's own modules, for drive's emulator tooling and the tests. The daemon reaches a
+/* Every console's own modules, for the daemon's tests and drive's commands. A console's tooling
+ * takes its own entry (`@gameslate/sources/consoles/<id>`), never this one; the daemon reaches a
  * console only through the Platform interface and PLATFORMS (`@gameslate/sources`); ESLint
- * refuses this entry point there (docs/platforms.md). */
-export * from './platforms/n64/n64.js';
-export * from './platforms/n64/n64-platform.js';
-export * from './platforms/n64/n64-process.js';
-export * from './platforms/n64/n64-video.js';
-export * from './platforms/psx/psx-disc.js';
-export * from './platforms/psx/psx.js';
-export * from './platforms/psx/psx-platform.js';
-export * from './platforms/psx/psx-process.js';
+ * enforces both (docs/platforms.md). */
+export * from './consoles/n64.js';
+export * from './consoles/psx.js';

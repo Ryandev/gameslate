@@ -27,6 +27,9 @@ const DAEMON = 'packages/daemon/src/process-match.ts';
 const DRIVE_N64 = 'packages/drive/src/n64/tas-run.ts';
 const DRIVE_N64_TEST = 'packages/drive/src/n64/tas-run.test.ts';
 const DRIVE_COMMON = 'packages/drive/src/common/find.ts';
+const DRIVE_COMMON_TEST = 'packages/drive/src/common/find.test.ts';
+const DRIVE_PSX = 'packages/drive/src/psx/psx-attract.ts';
+const PSX_ENTRY = 'packages/sources/src/consoles/psx.ts';
 
 describe('the platform lint rules', () => {
     it.each([
@@ -108,6 +111,102 @@ describe('the platform lint rules', () => {
             "import { readScreen } from '@gameslate/sources/consoles';\nexport const r = readScreen;",
             IMPORTS,
         ],
+        [
+            "the daemon importing a console's entry",
+            DAEMON,
+            "import { psxPlatform } from '@gameslate/sources/consoles/psx';\nexport const p = psxPlatform;",
+            IMPORTS,
+        ],
+        [
+            "drive's console folder importing the consoles entry",
+            DRIVE_N64,
+            "import { readScreen } from '@gameslate/sources/consoles';\nexport const r = readScreen;",
+            IMPORTS,
+        ],
+        [
+            "drive's console folder importing another console's sources",
+            DRIVE_PSX,
+            "import { readScreen } from '@gameslate/sources/consoles/n64';\nexport const r = readScreen;",
+            IMPORTS,
+        ],
+        [
+            "drive's console folder importing another console's sources dynamically",
+            DRIVE_PSX,
+            "export const later = () => import('@gameslate/sources/consoles/n64');",
+            SYNTAX,
+        ],
+        [
+            "drive's console folder importing the commands dynamically",
+            DRIVE_N64,
+            "export const later = () => import('../drive.js');",
+            SYNTAX,
+        ],
+        [
+            "drive's console folder importing the drive package",
+            DRIVE_N64,
+            "import { runDrive } from '@gameslate/drive';\nexport const r = runDrive;",
+            IMPORTS,
+        ],
+        [
+            "drive's console test importing another console dynamically",
+            DRIVE_N64_TEST,
+            "export const later = () => import('../psx/psx-attract.js');",
+            SYNTAX,
+        ],
+        [
+            "drive's common/ test importing a console's folder dynamically",
+            DRIVE_COMMON_TEST,
+            'export const later = () => import(`../n64/${"bk2"}.js`);',
+            SYNTAX,
+        ],
+        [
+            "drive's common/ importing a console's sources",
+            DRIVE_COMMON,
+            "import { psxPlatform } from '@gameslate/sources/consoles/psx';\nexport const p = psxPlatform;",
+            IMPORTS,
+        ],
+        [
+            "drive's common/ importing a console's folder dynamically",
+            DRIVE_COMMON,
+            "export const later = () => import('../psx/psx-attract.js');",
+            SYNTAX,
+        ],
+        [
+            "drive's common/ importing the consoles entry dynamically",
+            DRIVE_COMMON,
+            "export const later = () => import('@gameslate/sources/consoles');",
+            SYNTAX,
+        ],
+        [
+            "drive's common/ importing the commands dynamically",
+            DRIVE_COMMON,
+            "export const later = () => import('../drive.js');",
+            SYNTAX,
+        ],
+        [
+            "drive's common/ naming a console",
+            DRIVE_COMMON,
+            "export const byteOrder = { psx: 'little' };",
+            SYNTAX,
+        ],
+        [
+            "drive's common/ naming a game",
+            DRIVE_COMMON,
+            "export const game = 'perfect-dark';",
+            SYNTAX,
+        ],
+        [
+            "a console's entry carrying another console",
+            PSX_ENTRY,
+            "export * from '../platforms/n64/n64.js';",
+            IMPORTS,
+        ],
+        [
+            "a platform's test importing another platform dynamically",
+            'packages/sources/src/platforms/psx/psx.test.ts',
+            "export const later = () => import('../n64/n64.js');",
+            SYNTAX,
+        ],
         ['the daemon naming a console', DAEMON, 'export const n64 = 1;', SYNTAX],
         [
             'the daemon naming a console by another name',
@@ -132,7 +231,12 @@ describe('the platform lint rules', () => {
         [
             "drive's console folder importing its console's sources",
             DRIVE_N64,
-            "import { readScreen } from '@gameslate/sources/consoles';\nexport const r = readScreen;",
+            "import { readScreen } from '@gameslate/sources/consoles/n64';\nexport const r = readScreen;",
+        ],
+        [
+            "drive's PlayStation folder importing its console's sources",
+            DRIVE_PSX,
+            "import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';\nexport const n = PSX_RAM_BYTES;",
         ],
         [
             "drive's console test running the commands",

@@ -7,7 +7,7 @@ import {
     keepTaken,
     logNameFor,
 } from './bizhawk-run.js';
-import { findRunRecord, sizeOf } from '../common/run-files.js';
+import { findRunRecord, sizeOf } from './run-files.js';
 
 /* the run's copies of someone else's movie and the player's ROM (bizhawk-run.ts's startRun) */
 const RUN_INPUT = /^(movie\.bk2|rom\..*|resume\.state)$/;

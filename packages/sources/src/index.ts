@@ -1,6 +1,6 @@
 /* The generic sources layer: ELF/PE parsing, /proc memory reads, the consoles read inside
  * emulators (only through the Platform interface and PLATFORMS; each console's own modules are
- * `@gameslate/sources/consoles`, for drive and tests), PNG encoding, and the GamePlugin contract.
+ * `@gameslate/sources/consoles/<id>`, for drive and tests), PNG encoding, and the GamePlugin contract.
  * Game-specific sources live in the plugin repos, each listed in its plugin's live.ts. */
 export * from './elf.js';
 export * from './pe.js';
