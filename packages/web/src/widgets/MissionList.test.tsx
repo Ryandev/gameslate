@@ -95,6 +95,30 @@ it("puts a mission's detail on its own row, not beside the status", () => {
     expect(detail?.parentElement?.classList.contains('goal-item')).toBe(true);
 });
 
+/* MISSIONS-19 */
+it('counts the whole section when finished missions are hidden', () => {
+    const s = state({ flags: { escort_done: true, escort_failed: false, scout_done: false } });
+    const missions = [
+        escort,
+        { ...escort, id: 'scout', title: 'Scout', done: { flag: 'scout_done' }, failed: undefined },
+    ];
+    const catalogue = packData({ missions }).catalogue;
+    const { container } = render(
+        <MissionList
+            missions={catalogue.missions}
+            group="main"
+            state={s}
+            ctx={createEvaluationContext(catalogue, s)}
+            hideDone
+            onAsk={noop}
+        />,
+    );
+    expect(container.querySelector('.sec-kicker span:last-child')?.textContent).toBe('1/2');
+    expect([...container.querySelectorAll('.goal-item')].map(r => r.textContent)).toEqual([
+        expect.stringContaining('Scout'),
+    ]);
+});
+
 /* MISSIONS-17 */
 it("says what a section's count leaves out, quietly", () => {
     const shown = (flags: Record<string, boolean>) => {

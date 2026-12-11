@@ -102,16 +102,14 @@ function MissionRow({
 
 /** Any pack's main or side missions, grouped by section, with status from conditions. */
 export function MissionList({ missions, group, state, ctx, hideDone, onAsk }: MissionListProps) {
-    const visible = missions.filter(
-        m =>
-            m.group === group &&
-            isMissionAvailable(m, state, ctx) &&
-            !(hideDone && getMissionStatus(m, state, ctx) === 'done'),
-    );
+    const available = missions.filter(m => m.group === group && isMissionAvailable(m, state, ctx));
     return (
         <>
-            {groupBySection(visible).map(([section, list]) => {
+            {groupBySection(available).map(([section, list]) => {
+                /* the count is the section's, the hidden finished ones included (MISSIONS-19) */
                 const statuses = list.map(m => getMissionStatus(m, state, ctx));
+                const shown = list.filter((_, i) => !(hideDone && statuses[i] === 'done'));
+                if (shown.length === 0) return null;
                 return (
                     <div key={section || group} className="goal-section">
                         {section && (
@@ -121,7 +119,7 @@ export function MissionList({ missions, group, state, ctx, hideDone, onAsk }: Mi
                             </div>
                         )}
                         <div className="goal-list">
-                            {list.map(m => (
+                            {shown.map(m => (
                                 <MissionRow
                                     key={m.id}
                                     mission={m}

@@ -53,3 +53,6 @@
 - **MISSIONS-18** A mission's detail line runs the whole width of its row, under the title and
   the status, not squeezed beside them. Found 2026-12-11 by a UI review: F-Zero X's cups wrapped
   their track lists to six lines in a third of the row.
+- **MISSIONS-19** With finished missions hidden, a section's count is still the section's
+  ("1/2"), not of the rows left showing ("0/1"); a section with nothing left to show is gone.
+  Found 2026-12-11 by a correctness review.
