@@ -3,48 +3,35 @@ import path from 'node:path';
 import type { Bytes } from '@gameslate/sdk';
 import {
     LinuxProcMemoryReader,
+    PLATFORMS,
     readCommandLine,
+    type ConsoleImage,
     type ConsoleMemory,
-    type ProcessMemory,
+    type Platform,
 } from '@gameslate/sources';
-import {
-    discFromCommandLine,
-    n64MemoryOf,
-    psxMemoryOf,
-    romFromCommandLine,
-} from '@gameslate/sources/consoles';
 
 /* RAM is searched for in the background: a few seconds the first time */
 const ATTACH_TRIES = 120;
 const ATTACH_RETRY_MS = 500;
 
-type Search = (mem: ProcessMemory, memPath: string) => ConsoleMemory | null;
-
-/* The console an emulator runs, from the game on its command line; PlayStation RAM mirrors are
- * told apart by their shared-mapping identity. */
-function searchFor(
+/**
+ * The console game an emulator runs, from its arguments (paths resolved against its working
+ * directory): the first platform that finds its own image there, as the daemon matches
+ * (docs/platforms.md). Throws when none does, naming the consoles tried.
+ */
+export function consoleImageOf(
     pid: number,
-    commandLine: readonly string[],
     args: readonly string[],
-): { search: Search; shared: boolean } {
-    const rom = romFromCommandLine(args);
-    if (rom) {
-        return {
-            shared: false,
-            search: (mem, memPath) => n64MemoryOf(mem, rom, commandLine, { memPath }),
-        };
+    platforms: readonly Platform[],
+): ConsoleImage {
+    for (const platform of platforms) {
+        const image = platform.identify(args);
+        if (image) return image;
     }
-    const disc = discFromCommandLine(args);
-    if (disc) {
-        return {
-            shared: true,
-            search: (mem, memPath) => psxMemoryOf(mem, disc, commandLine, { memPath }),
-        };
-    }
-    throw new Error(`process ${pid} has no N64 ROM or PSX disc on its command line`);
+    const tried = platforms.map(p => p.label).join(', ');
+    throw new Error(`process ${pid} has no game for any console on its command line (${tried})`);
 }
 
-/** The emulated console's RAM in process `pid`, once the game has booted. */
 /** `frame` reads the N64's video registers and framebuffer: refuse another console's memory
  * rather than decode it as an N64 screen. */
 export function n64Screen(memory: ConsoleMemory): ConsoleMemory {
@@ -54,24 +41,28 @@ export function n64Screen(memory: ConsoleMemory): ConsoleMemory {
     return memory;
 }
 
+/** The emulated console's RAM in process `pid`, once the game has booted. */
 export async function attachConsole(pid: number): Promise<ConsoleMemory> {
     /* relative paths are the emulator's own, not ours (`cd ~/roms && retroarch cc.cue`) */
     const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
     const commandLine = readCommandLine(pid);
-    const { search, shared } = searchFor(
+    const image = consoleImageOf(
         pid,
-        commandLine,
         commandLine.map(arg => path.resolve(cwd, arg)),
+        PLATFORMS,
     );
     const reader = LinuxProcMemoryReader.open(pid);
     if (!reader) throw new Error(`can't read process ${pid}`);
+    /* as the daemon attaches (openPluginSession): regions keep their rw-s identity, so a console
+     * whose RAM is mapped as mirrors (the PlayStation's) sees one RAM, and each platform guards
+     * its own search against what that collapses */
     const mem = {
-        regions: () => (shared ? reader.sharedReadableRegions() : reader.readableRegions()),
+        regions: () => reader.sharedReadableRegions(),
         read: (a: bigint, n: number) => reader.read(a, n),
     };
     try {
         for (let i = 0; i < ATTACH_TRIES; i++) {
-            const memory = search(mem, `/proc/${pid}/mem`);
+            const memory = image.attach(mem, commandLine, { memPath: `/proc/${pid}/mem` });
             if (memory) return memory;
             await new Promise(resolve => setTimeout(resolve, ATTACH_RETRY_MS));
         }
