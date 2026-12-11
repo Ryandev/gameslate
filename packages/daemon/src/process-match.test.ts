@@ -166,6 +166,21 @@ describe('matchPsxDisc', () => {
         expect(matchPsxDisc(['retroarch', '/roms/cc.cue'], [otherGame], discFs)).toBeNull();
     });
 
+    it("says a disc can't be read rather than hiding it as no game", () => {
+        const denied: DiscFs = {
+            ...discFs,
+            stamp: () => {
+                throw Object.assign(new Error("EACCES: permission denied, stat '/roms/cc.bin'"), {
+                    code: 'EACCES',
+                });
+            },
+        };
+        expect(matchPsxDisc(['retroarch', '/roms/cc.cue'], [plugin()], denied)).toEqual({
+            unsupportedDetail:
+                "a PlayStation disc on the command line couldn't be read: EACCES: permission denied, stat '/roms/cc.bin'",
+        });
+    });
+
     describe('with a RAM anchor', () => {
         const anchored: GamePlugin = {
             ...plugin(),

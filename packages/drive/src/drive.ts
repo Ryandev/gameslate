@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { encodePng, findViCurr, readScreen, type ConsoleMemory } from '@gameslate/sources';
-import { attachConsole, peekValue } from './console-attach.js';
+import { attachConsole, n64Screen, peekValue } from './console-attach.js';
 import { readBk2 } from './bk2.js';
 import { attractMovie } from './attract.js';
 import { pressHold } from './boot-steps.js';
@@ -345,7 +345,7 @@ async function runCommand(args: readonly string[]): Promise<number> {
             return 0;
         case 'frame': {
             if (!rest[0]) break;
-            const memory = await attachConsole(pid);
+            const memory = n64Screen(await attachConsole(pid));
             const viCurr = findViCurr(memory);
             const screen = frozen(pid, () => readScreen(memory, viCurr));
             fs.writeFileSync(rest[0], encodePng(screen));

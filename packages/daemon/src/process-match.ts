@@ -83,7 +83,16 @@ export function matchPsxDisc(
     discFs?: DiscFs,
     readBytes?: (path: string, offset: number, length: number) => Uint8Array | null,
 ): PluginMatch | null {
-    const file = discFileFromCommandLine(commandLine, discFs);
+    let file: ReturnType<typeof discFileFromCommandLine>;
+    try {
+        file = discFileFromCommandLine(commandLine, discFs);
+    } catch (e) {
+        /* a disc that's there but can't be read (EACCES, EIO, a parser fault) is said to the
+         * player; matchPluginForPid's catch would hide it as "not a game" */
+        return {
+            unsupportedDetail: `a PlayStation disc on the command line couldn't be read: ${e instanceof Error ? e.message : String(e)}`,
+        };
+    }
     if (!file) return null;
     const { disc } = file;
     const buildId = psxBuildId(disc);

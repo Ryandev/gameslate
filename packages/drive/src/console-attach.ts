@@ -43,6 +43,15 @@ function searchFor(
 }
 
 /** The emulated console's RAM in process `pid`, once the game has booted. */
+/** `frame` reads the N64's video registers and framebuffer: refuse another console's memory
+ * rather than decode it as an N64 screen. */
+export function n64Screen(memory: ConsoleMemory): ConsoleMemory {
+    if (memory.byteOrder !== 'big') {
+        throw new Error("frame reads an N64's screen, and this emulator isn't running an N64 game");
+    }
+    return memory;
+}
+
 export async function attachConsole(pid: number): Promise<ConsoleMemory> {
     /* relative paths are the emulator's own, not ours (`cd ~/roms && retroarch cc.cue`) */
     const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
