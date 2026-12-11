@@ -978,6 +978,7 @@ __metadata:
     "@gameslate/sdk": "workspace:^"
     "@types/debug": "npm:^4"
     debug: "npm:^4"
+    zod: "npm:^3.24.1"
   languageName: unknown
   linkType: soft
 

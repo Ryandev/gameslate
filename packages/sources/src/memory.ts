@@ -4,9 +4,9 @@ import { parseElfFile, type ElfSymbol } from './elf.js';
 import { parsePeFile, type PeBinaryInfo } from './pe.js';
 import { Bytes, SignatureSchema } from '@gameslate/sdk';
 import { scanImage } from './signature-scan.js';
-import type { N64Rom, MemoryRegion } from './n64.js';
+import type { N64Rom, MemoryRegion, SharedMapping } from './n64.js';
 import { n64MemoryOf } from './n64-process.js';
-import type { PsxDisc } from './psx.js';
+import type { PsxDisc } from './psx-disc.js';
 import { psxMemoryOf } from './psx-process.js';
 import type { GameMemory, GamePlugin, PluginSession } from '@gameslate/sdk/plugin';
 
@@ -15,8 +15,7 @@ export interface MemoryMapping {
     end: bigint;
     readable: boolean;
     pathname: string;
-    sharedId?: string;
-    fileOffset?: bigint;
+    shared?: SharedMapping;
 }
 
 export interface MemoryReader {
@@ -34,19 +33,19 @@ export interface MemoryReader {
     imageRegions(): Array<{ start: bigint; end: bigint }>;
     /** every readable region (what the search for an emulated console's RAM covers) */
     readableRegions(): Array<{ start: bigint; end: bigint }>;
-    /** readable regions annotated with kernel shared-mapping identity (`rw-s` `dev:inode`) */
-    sharedReadableRegions?(): MemoryRegion[];
+    /** as `readableRegions`, with each `rw-s` region's backing file and offset */
+    sharedReadableRegions(): MemoryRegion[];
     close(): void;
 }
 
-function sharedMappingOf(
-    perms: string,
-    offsetHex: string,
-    dev: string,
-    inode: string,
-): Pick<MemoryMapping, 'sharedId' | 'fileOffset'> {
-    if (!perms.includes('s') || inode === '0' || !/^[0-9a-fA-F]+$/.test(offsetHex)) return {};
-    return { sharedId: `${dev}:${inode}`, fileOffset: BigInt('0x' + offsetHex) };
+/* A `rw-s` mapping of a file (inode 0 is anonymous shared memory, with no file to alias). */
+function sharedMappingOf(line: string, parts: readonly string[]): SharedMapping | undefined {
+    const [, perms, offsetHex, dev, inode] = parts;
+    if (!perms?.includes('s') || inode === '0') return undefined;
+    if (!offsetHex || !dev || !inode || !/^[0-9a-fA-F]+$/.test(offsetHex)) {
+        throw new Error(`a shared mapping in /proc/<pid>/maps without its offset or file: ${line}`);
+    }
+    return { id: `${dev}:${inode}`, fileOffset: BigInt('0x' + offsetHex) };
 }
 
 function parseProcMapsLine(line: string): MemoryMapping | null {
@@ -57,12 +56,13 @@ function parseProcMapsLine(line: string): MemoryMapping | null {
     const perms = parts[1];
     if (!startHex || !endHex || !perms) return null;
     const pathname = parts.length >= 6 ? parts.slice(5).join(' ') : '';
+    const shared = sharedMappingOf(trimmed, parts);
     return {
         start: BigInt('0x' + startHex),
         end: BigInt('0x' + endHex),
         readable: perms.includes('r'),
         pathname,
-        ...sharedMappingOf(perms, parts[2] ?? '0', parts[3] ?? '', parts[4] ?? '0'),
+        ...(shared ? { shared } : {}),
     };
 }
 
@@ -91,13 +91,7 @@ export function readableRegionsOf(
 export function sharedReadableRegionsOf(mappings: readonly MemoryMapping[]): MemoryRegion[] {
     return mappings
         .filter(m => m.readable && !GPU_DEVICE.test(m.pathname))
-        .map(m => ({
-            start: m.start,
-            end: m.end,
-            ...(m.sharedId !== undefined
-                ? { sharedId: m.sharedId, fileOffset: m.fileOffset ?? 0n }
-                : {}),
-        }));
+        .map(m => ({ start: m.start, end: m.end, ...(m.shared ? { shared: m.shared } : {}) }));
 }
 
 export interface MappedPeExecutable {
@@ -367,7 +361,7 @@ export function openPluginSession(
             : psxDisc
               ? psxMemoryOf(
                     {
-                        regions: () => reader.sharedReadableRegions?.() ?? reader.readableRegions(),
+                        regions: () => reader.sharedReadableRegions(),
                         read: (a, n) => reader.read(a, n),
                     },
                     psxDisc,

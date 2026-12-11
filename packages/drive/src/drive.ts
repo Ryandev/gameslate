@@ -1,19 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-    discFromCommandLine,
-    LinuxProcMemoryReader,
-    encodePng,
-    findViCurr,
-    n64MemoryOf,
-    PsxMemory,
-    psxMemoryOf,
-    readCommandLine,
-    readScreen,
-    romFromCommandLine,
-    type GameMemory,
-} from '@gameslate/sources';
+import { encodePng, findViCurr, readScreen, type ConsoleMemory } from '@gameslate/sources';
+import { attachConsole, peekValue } from './console-attach.js';
 import { readBk2 } from './bk2.js';
 import { attractMovie } from './attract.js';
 import { pressHold } from './boot-steps.js';
@@ -38,40 +27,6 @@ import { USAGE, helpFor } from './usage.js';
  * the game drew (from RDRAM), read guest values, and press keys in its window.
  */
 
-/* RAM is searched for in the background: a few seconds the first time */
-const ATTACH_TRIES = 120;
-const ATTACH_RETRY_MS = 500;
-
-async function attach(pid: number): Promise<GameMemory> {
-    const reader = LinuxProcMemoryReader.open(pid);
-    if (!reader) throw new Error(`can't read process ${pid}`);
-    const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
-    const commandLine = readCommandLine(pid);
-    const resolvedArgs = commandLine.map(arg => path.resolve(cwd, arg));
-    const rom = romFromCommandLine(resolvedArgs);
-    const disc = rom ? null : discFromCommandLine(resolvedArgs);
-    if (!rom && !disc) {
-        reader.close();
-        throw new Error(`process ${pid} has no N64 ROM or PSX disc on its command line`);
-    }
-    const mem = {
-        regions: () => (disc ? reader.sharedReadableRegions() : reader.readableRegions()),
-        read: (a: bigint, n: number) => reader.read(a, n),
-    };
-    const memPath = `/proc/${pid}/mem`;
-    for (let i = 0; i < ATTACH_TRIES; i++) {
-        const memory = rom
-            ? n64MemoryOf(mem, rom, commandLine, { memPath })
-            : disc
-              ? psxMemoryOf(mem, disc, commandLine, { memPath })
-              : null;
-        if (memory) return memory;
-        await new Promise(resolve => setTimeout(resolve, ATTACH_RETRY_MS));
-    }
-    reader.close();
-    throw new Error(`no emulated console RAM found in process ${pid} (has the game booted?)`);
-}
-
 /* runs `read` with the emulator stopped, so the frame and values are one moment */
 function frozen<T>(pid: number, read: () => T): T {
     process.kill(pid, 'SIGSTOP');
@@ -82,7 +37,7 @@ function frozen<T>(pid: number, read: () => T): T {
     }
 }
 
-/** One value: `0x8011acb4:2` (size 1, 2 or 4; read signed, big-endian). */
+/** One value: `0x8011acb4:2` (size 1, 2 or 4; read signed, in the console's byte order). */
 export function parsePeek(spec: string): { address: bigint; size: 1 | 2 | 4 } {
     const m = /^0x([0-9a-fA-F]{1,8}):([124])$/.exec(spec);
     if (!m?.[1] || !m[2]) throw new Error(`"${spec}" isn't 0x<address>:<1|2|4>`);
@@ -90,15 +45,11 @@ export function parsePeek(spec: string): { address: bigint; size: 1 | 2 | 4 } {
     return { address: BigInt(`0x${m[1]}`), size: size === 1 ? 1 : size === 2 ? 2 : 4 };
 }
 
-function peek(memory: GameMemory, spec: string): number {
+function peek(memory: ConsoleMemory, spec: string): number {
     const { address, size } = parsePeek(spec);
     const buf = memory.read(address, size);
     if (!buf) throw new Error(`can't read ${spec}`);
-    if (size === 1) return buf.readInt8(0);
-    if (memory instanceof PsxMemory) {
-        return size === 2 ? buf.readInt16LE(0) : buf.readInt32LE(0);
-    }
-    return size === 2 ? buf.readInt16BE(0) : buf.readInt32BE(0);
+    return peekValue(buf, size, memory.byteOrder);
 }
 
 const DEFAULT_HOLD_MS = 100;
@@ -394,7 +345,7 @@ async function runCommand(args: readonly string[]): Promise<number> {
             return 0;
         case 'frame': {
             if (!rest[0]) break;
-            const memory = await attach(pid);
+            const memory = await attachConsole(pid);
             const viCurr = findViCurr(memory);
             const screen = frozen(pid, () => readScreen(memory, viCurr));
             fs.writeFileSync(rest[0], encodePng(screen));
@@ -402,7 +353,7 @@ async function runCommand(args: readonly string[]): Promise<number> {
             return 0;
         }
         case 'peek': {
-            const memory = await attach(pid);
+            const memory = await attachConsole(pid);
             const values = frozen(pid, () => rest.map(spec => [spec, peek(memory, spec)]));
             process.stdout.write(`${JSON.stringify(Object.fromEntries(values))}\n`);
             return 0;

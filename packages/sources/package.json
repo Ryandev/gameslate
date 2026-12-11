@@ -8,7 +8,8 @@
   },
   "dependencies": {
     "@gameslate/sdk": "workspace:^",
-    "debug": "^4"
+    "debug": "^4",
+    "zod": "^3.24.1"
   },
   "devDependencies": {
     "@types/debug": "^4"

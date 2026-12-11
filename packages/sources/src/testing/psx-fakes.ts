@@ -4,26 +4,28 @@ import {
     PSX_ISO_SECTOR_BYTES,
     PSX_RAM_BYTES,
     PSX_RAW_SECTOR_BYTES,
-} from '../psx.js';
+} from '../psx-disc.js';
 
 export function fakePsxImage(opts?: {
-    rawMode2?: boolean;
+    /** raw 2352-byte Mode 2 Form 1 (the default) or Mode 1 sectors, or a 2048-byte `.iso` */
+    sectors?: 'mode2' | 'mode1' | 'iso';
     bootPath?: string;
     loadAddress?: number;
 }): { image: Uint8Array; exe: Uint8Array } {
-    const rawMode2 = opts?.rawMode2 ?? true;
-    const stride = rawMode2 ? PSX_RAW_SECTOR_BYTES : PSX_ISO_SECTOR_BYTES;
-    const dataOff = rawMode2 ? 24 : 0;
+    const sectors = opts?.sectors ?? 'mode2';
+    const raw = sectors !== 'iso';
+    const stride = raw ? PSX_RAW_SECTOR_BYTES : PSX_ISO_SECTOR_BYTES;
+    const dataOff = sectors === 'mode2' ? 24 : sectors === 'mode1' ? 16 : 0;
     const image = new Uint8Array(64 * stride);
     const ascii = (s: string) => Uint8Array.from(s, c => c.charCodeAt(0));
 
     const putSector = (lba: number, payload: Uint8Array) => {
-        if (rawMode2) {
+        if (raw) {
             const base = lba * stride;
             image[base] = 0x00;
             image.fill(0xff, base + 1, base + 11);
             image[base + 11] = 0x00;
-            image[base + 15] = 0x02;
+            image[base + 15] = sectors === 'mode2' ? 0x02 : 0x01;
         }
         image.set(payload.subarray(0, PSX_ISO_SECTOR_BYTES), lba * stride + dataOff);
     };

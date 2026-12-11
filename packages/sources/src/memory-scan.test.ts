@@ -19,6 +19,7 @@ describe('GameMemory.scan', () => {
             resolveSymbol: () => null,
             imageRegions: () => [{ start: 0x400000n, end: 0x400040n }],
             readableRegions: () => [],
+            sharedReadableRegions: () => [],
             read: (address, length) => {
                 reads++;
                 const at = Number(address - 0x400000n);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseProcMaps, readableRegionsOf } from './memory.js';
+import { parseProcMaps, readableRegionsOf, sharedReadableRegionsOf } from './memory.js';
 
 /* lines from RetroArch's maps on the gaming PC, 2026-12-05, running Mario Tennis */
 const MAPS = `
@@ -11,6 +11,9 @@ const MAPS = `
 7e86ee001000-7e872e000000 ---p 00000000 00:00 0
 `;
 
+/* a PlayStation core's RAM mirror mapped from 2 MB into its memfd (a made-up line in the kernel's format) */
+const MIRROR = '7e8740000000-7e8740200000 rw-s 00200000 00:01 1025 /memfd:lightrec_memfd (deleted)';
+
 describe('readableRegionsOf', () => {
     it("offers readable memory but not a GPU device's buffers, which fail a read with EIO", () => {
         expect(readableRegionsOf(parseProcMaps(MAPS))).toEqual([
@@ -19,5 +22,32 @@ describe('readableRegionsOf', () => {
             /* shared memory files can hold an emulator's RAM: kept */
             { start: 0x7e8739d5a000n, end: 0x7e873ad5b000n },
         ]);
+    });
+});
+
+describe('sharedReadableRegionsOf', () => {
+    it("names each rw-s file mapping's dev:inode and hex offset; private and GPU mappings have none", () => {
+        expect(sharedReadableRegionsOf(parseProcMaps(`${MAPS}${MIRROR}\n`))).toEqual([
+            { start: 0x7e868cffb000n, end: 0x7e868d7fb000n },
+            {
+                start: 0x7e8674000000n,
+                end: 0x7e8678000000n,
+                shared: { id: '00:01:77', fileOffset: 0n },
+            },
+            {
+                start: 0x7e8739d5a000n,
+                end: 0x7e873ad5b000n,
+                shared: { id: '00:19:88', fileOffset: 0n },
+            },
+            {
+                start: 0x7e8740000000n,
+                end: 0x7e8740200000n,
+                shared: { id: '00:01:1025', fileOffset: 0x200000n },
+            },
+        ]);
+    });
+
+    it('throws on a shared mapping line missing its offset or file', () => {
+        expect(() => parseProcMaps('7e8740000000-7e8740200000 rw-s')).toThrow(/without its offset/);
     });
 });

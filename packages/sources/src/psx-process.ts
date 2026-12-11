@@ -1,33 +1,34 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { GameMemory, N64RamAnchor } from '@gameslate/sdk/plugin';
+import type { N64RamAnchor } from '@gameslate/sdk/plugin';
 import { LiveCopyPicker } from './n64-live-copy.js';
 import { RAM_NOT_FOUND_MS } from './n64-process.js';
 import { MemorySearches, searchJob } from './n64-search.js';
-import { SIGNATURE_BYTES, type ProcessMemory } from './n64.js';
+import { SIGNATURE_BYTES, type ConsoleMemory, type ProcessMemory } from './n64.js';
 import {
-    livePsxRamBases,
     PSX_RAM_BYTES,
-    psxBootAnchors,
     psxBuildId,
-    PsxMemory,
-    psxSearchableRegions,
     readPsxBootExe,
     readPsxDisc,
     type PsxDisc,
     type ReadDiscSlice,
-} from './psx.js';
+} from './psx-disc.js';
+import { livePsxRamBases, psxBootAnchors, PsxMemory, psxSearchableRegions } from './psx.js';
 
 /*
  * Attaching to an emulator running a PlayStation (PSX) game: which game comes from the disc image
  * (`.cue`, `.m3u`, `.bin`, `.img`, `.iso`) on its command line, and its 2 MB RAM from the boot
  * PS-X EXE's code (`psx.ts`).
+ *
+ * An `.m3u` playlist is identified by its first entry only: a multi-disc game (Chrono Cross)
+ * keeps disc 1's build id after the player swaps discs, as nothing on the command line changes.
  */
 
 const DISC_ARG = /\.(cue|m3u|bin|img|iso)$/i;
 const CUE_EXT = /\.cue$/i;
 const M3U_EXT = /\.m3u$/i;
 const MAX_TEXT_DESCRIPTOR_BYTES = 65536;
+const MAX_CACHED_READS = 16;
 
 /** Extracts the first `FILE "..."` track path from a `.cue` sheet, resolved beside `cuePath`. */
 export function parseCueTrackPath(cueText: string, cueDir: string): string | null {
@@ -46,41 +47,86 @@ export function parseM3uFirstEntry(m3uText: string, m3uDir: string): string | nu
     return null;
 }
 
+/** What identifying a disc reads from the file system; a file that isn't there is null. */
 export interface DiscFs {
     readText(filePath: string): string | null;
+    /** when the file last changed and its size: a disc is read again only once these change */
+    stamp(filePath: string): { size: number; mtimeMs: number } | null;
     openSliceReader<T>(filePath: string, run: (readSlice: ReadDiscSlice) => T): T | null;
 }
 
-const nodeDiscFs: DiscFs = {
-    readText(filePath: string): string | null {
-        try {
-            const stat = fs.statSync(filePath);
-            if (!stat.isFile() || stat.size > MAX_TEXT_DESCRIPTOR_BYTES) return null;
-            return fs.readFileSync(filePath, 'utf8');
-        } catch {
+/* A path the command line names that isn't a file (gone, or a directory) is expected: it simply
+ * isn't a disc. Any other failure (EACCES, EIO) is thrown. */
+function fileStat(filePath: string): fs.Stats | null {
+    try {
+        const stat = fs.statSync(filePath);
+        return stat.isFile() ? stat : null;
+    } catch (e) {
+        if (e instanceof Error && 'code' in e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) {
             return null;
         }
+        throw e;
+    }
+}
+
+export const nodeDiscFs: DiscFs = {
+    readText(filePath: string): string | null {
+        const stat = fileStat(filePath);
+        if (!stat || stat.size > MAX_TEXT_DESCRIPTOR_BYTES) return null;
+        return fs.readFileSync(filePath, 'utf8');
+    },
+    stamp(filePath: string) {
+        const stat = fileStat(filePath);
+        return stat ? { size: stat.size, mtimeMs: stat.mtimeMs } : null;
     },
     openSliceReader<T>(filePath: string, run: (readSlice: ReadDiscSlice) => T): T | null {
-        let fd: number | null = null;
+        const stat = fileStat(filePath);
+        if (!stat) return null;
+        const fd = fs.openSync(filePath, 'r');
         try {
-            const stat = fs.statSync(filePath);
-            if (!stat.isFile()) return null;
-            fd = fs.openSync(filePath, 'r');
-            const activeFd = fd;
-            const fileSize = stat.size;
             return run((offset, length) => {
-                if (offset < 0 || length <= 0 || offset + length > fileSize) return null;
+                if (offset < 0 || length <= 0 || offset + length > stat.size) return null;
                 const buf = new Uint8Array(length);
-                return fs.readSync(activeFd, buf, 0, length, offset) === length ? buf : null;
+                return fs.readSync(fd, buf, 0, length, offset) === length ? buf : null;
             });
-        } catch {
-            return null;
         } finally {
-            if (fd !== null) fs.closeSync(fd);
+            fs.closeSync(fd);
         }
     },
 };
+
+/* Results of reading a disc file, by its path, size and change time: an emulator's command line
+ * is matched on every scan, and identifying a disc reads and checksums its whole boot EXE. */
+class StampedReads<T> {
+    private readonly entries = new Map<string, { value: T }>();
+
+    get(discFs: DiscFs, filePath: string, what: string, read: () => T): T | null {
+        const stamp = discFs.stamp(filePath);
+        if (!stamp) return null;
+        const key = `${filePath}\0${stamp.size}\0${stamp.mtimeMs}\0${what}`;
+        const known = this.entries.get(key);
+        if (known) return known.value;
+        const value = read();
+        this.entries.set(key, { value });
+        const oldest = this.entries.keys().next().value;
+        if (this.entries.size > MAX_CACHED_READS && oldest !== undefined) {
+            this.entries.delete(oldest);
+        }
+        return value;
+    }
+}
+
+/* one cache per file system, so a test's fake files never answer for another's */
+const discReads = new WeakMap<DiscFs, StampedReads<PsxDisc | null>>();
+const exeReads = new WeakMap<DiscFs, StampedReads<Uint8Array | null>>();
+
+function readsFor<T>(caches: WeakMap<DiscFs, StampedReads<T>>, discFs: DiscFs): StampedReads<T> {
+    const known = caches.get(discFs);
+    if (known) return known;
+    const created = new StampedReads<T>();
+    caches.set(discFs, created);
+    return created;
+}
 
 function resolveDataTrackPath(argPath: string, discFs: DiscFs): string | null {
     let cur = argPath;
@@ -108,7 +154,9 @@ export function discFileFromCommandLine(
         if (!DISC_ARG.test(arg)) continue;
         const trackPath = resolveDataTrackPath(arg, discFs);
         if (!trackPath) continue;
-        const disc = discFs.openSliceReader(trackPath, readPsxDisc);
+        const disc = readsFor(discReads, discFs).get(discFs, trackPath, 'disc', () =>
+            discFs.openSliceReader(trackPath, readPsxDisc),
+        );
         if (disc) return { disc, path: trackPath };
     }
     return null;
@@ -129,11 +177,14 @@ export function readPsxExeBytes(
     length: number,
     discFs: DiscFs = nodeDiscFs,
 ): Uint8Array | null {
-    return discFs.openSliceReader(trackPath, readSlice => {
-        const boot = readPsxBootExe(readSlice);
-        if (!boot || offset < 0 || offset + length > boot.exe.length) return null;
-        return boot.exe.slice(offset, offset + length);
-    });
+    const what = `exe@${offset}+${length}`;
+    return readsFor(exeReads, discFs).get(discFs, trackPath, what, () =>
+        discFs.openSliceReader(trackPath, readSlice => {
+            const boot = readPsxBootExe(readSlice);
+            if (!boot || offset < 0 || offset + length > boot.exe.length) return null;
+            return boot.exe.slice(offset, offset + length);
+        }),
+    );
 }
 
 /** Attaches a plugin-declared `ramAnchor` (offset within the boot PS-X EXE) to `disc`. */
@@ -165,13 +216,13 @@ export function psxMemoryOf(
     disc: PsxDisc,
     commandLine: readonly string[],
     search: { memPath: string; searches?: MemorySearches; picker?: LiveCopyPicker },
-): GameMemory | null {
+): ConsoleMemory | null {
     const { memPath, searches = backgroundSearches, picker = backgroundPicker } = search;
     const anchors = psxBootAnchors(disc);
     const id = psxBuildId(disc);
-    const keys = anchors.map((_, i) => `${memPath}:psx:${id}:${i}`);
+    const keyOf = (anchorIndex: number) => `${memPath}:psx:${id}:${anchorIndex}`;
     for (const [i, anchor] of anchors.entries()) {
-        const key = keys[i] ?? '';
+        const key = keyOf(i);
         const hits = searches.hits(key, () =>
             searchJob(memPath, psxSearchableRegions(mem), anchor.needle),
         );
@@ -181,13 +232,13 @@ export function psxMemoryOf(
         const ramBase = bases.length === 1 ? bases[0] : picker.pick(key, mem, bases, PSX_RAM_BYTES);
         if (ramBase === 'pending') return null;
         if (ramBase === undefined) continue;
-        for (const k of keys) searches.forget(k);
+        for (const j of anchors.keys()) searches.forget(keyOf(j));
         return new PsxMemory(mem, ramBase, disc, commandLine);
     }
-    const emptyMs = searches.emptyFor(keys[0] ?? '');
+    const emptyMs = searches.emptyFor(keyOf(0));
     if (emptyMs >= RAM_NOT_FOUND_MS) {
         throw new Error(
-            `${id} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: the game may overwrite its boot code (its build then needs a ramAnchor)`,
+            `${id} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: the game may overwrite its boot code (its build then needs a ramAnchor), or, launched from an .m3u, be on a later disc (only the playlist's first disc is identified)`,
         );
     }
     return null;

@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import { z } from 'zod';
 import type { BootCodeHit, MemoryRegion } from './n64.js';
 
 /*
@@ -8,11 +9,11 @@ import type { BootCodeHit, MemoryRegion } from './n64.js';
  * caller judges the hits (rdramFromHits) and retries until the search is done.
  */
 
+/* bigints cross the thread boundary as decimal strings */
 interface SearchRegion {
     start: string;
     end: string;
-    sharedId?: string;
-    fileOffset?: string;
+    shared?: { id: string; fileOffset: string };
 }
 
 interface SearchJob {
@@ -48,7 +49,7 @@ try {
                         at: String(at + i),
                         start: r.start,
                         end: r.end,
-                        ...(r.sharedId !== undefined ? { sharedId: r.sharedId, fileOffset: r.fileOffset ?? '0' } : {}),
+                        ...(r.shared ? { shared: r.shared } : {}),
                     });
                 }
             }
@@ -60,40 +61,22 @@ try {
 }
 `;
 
-interface ReplyHit {
-    at: string;
-    start: string;
-    end: string;
-    sharedId?: string;
-    fileOffset?: string;
-}
-
-interface Reply {
-    hits: ReplyHit[];
-}
-
-const isDecimal = (v: unknown): v is string => typeof v === 'string' && /^\d+$/.test(v);
-
-function isReplyHit(h: unknown): h is ReplyHit {
-    if (typeof h !== 'object' || h === null || !('at' in h) || !('start' in h) || !('end' in h)) {
-        return false;
-    }
-    if (!isDecimal(h.at) || !isDecimal(h.start) || !isDecimal(h.end)) return false;
-    if ('sharedId' in h && h.sharedId !== undefined && typeof h.sharedId !== 'string') return false;
-    if ('fileOffset' in h && h.fileOffset !== undefined && !isDecimal(h.fileOffset)) return false;
-    return true;
-}
+const Decimal = z.string().regex(/^\d+$/).transform(BigInt);
 
 /* The worker's reply, checked: it crosses a thread boundary as untyped data. */
-function isReply(v: unknown): v is Reply {
-    return (
-        typeof v === 'object' &&
-        v !== null &&
-        'hits' in v &&
-        Array.isArray(v.hits) &&
-        v.hits.every(isReplyHit)
-    );
-}
+const ReplySchema = z.object({
+    hits: z.array(
+        z.object({
+            at: Decimal,
+            start: Decimal,
+            end: Decimal,
+            shared: z
+                .object({ id: z.string().min(1), fileOffset: Decimal })
+                .strict()
+                .optional(),
+        }),
+    ),
+});
 
 type Search =
     | { state: 'running' }
@@ -161,19 +144,14 @@ export class MemorySearches {
         const finish = (search: Search) => this.searches.set(key, search);
         const fail = (error: string) => finish({ state: 'failed', error, finishedAt: this.now() });
         worker.once('message', (raw: unknown) => {
-            if (!isReply(raw)) return fail('the memory search sent a malformed reply');
+            const reply = ReplySchema.safeParse(raw);
+            if (!reply.success) return fail('the memory search sent a malformed reply');
             finish({
                 state: 'done',
                 finishedAt: this.now(),
-                hits: raw.hits.map(h => ({
-                    at: BigInt(h.at),
-                    region: {
-                        start: BigInt(h.start),
-                        end: BigInt(h.end),
-                        ...(h.sharedId !== undefined
-                            ? { sharedId: h.sharedId, fileOffset: BigInt(h.fileOffset ?? '0') }
-                            : {}),
-                    },
+                hits: reply.data.hits.map(({ at, start, end, shared }) => ({
+                    at,
+                    region: { start, end, ...(shared ? { shared } : {}) },
                 })),
             });
         });
@@ -196,8 +174,8 @@ export function searchJob(
         regions: regions.map(r => ({
             start: r.start.toString(),
             end: r.end.toString(),
-            ...(r.sharedId !== undefined
-                ? { sharedId: r.sharedId, fileOffset: (r.fileOffset ?? 0n).toString() }
+            ...(r.shared
+                ? { shared: { id: r.shared.id, fileOffset: r.shared.fileOffset.toString() } }
                 : {}),
         })),
         needle,

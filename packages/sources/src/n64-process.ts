@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import type { GameMemory, N64RamAnchor } from '@gameslate/sdk/plugin';
+import type { N64RamAnchor } from '@gameslate/sdk/plugin';
 import {
     bootAnchors,
     N64Memory,
@@ -10,6 +10,7 @@ import {
     searchableRegions,
     SIGNATURE_BYTES,
     toBigEndianRom,
+    type ConsoleMemory,
     type N64Rom,
     type ProcessMemory,
 } from './n64.js';
@@ -119,7 +120,7 @@ export function n64MemoryOf(
     rom: N64Rom,
     commandLine: readonly string[],
     search: { memPath: string; searches?: MemorySearches; picker?: LiveCopyPicker },
-): GameMemory | null {
+): ConsoleMemory | null {
     const { memPath, searches = backgroundSearches, picker = backgroundPicker } = search;
     const anchors = bootAnchors(rom);
     const keys = anchors.map((_, i) => `${memPath}:${n64BuildId(rom)}:${i}`);

@@ -2,26 +2,65 @@ import { describe, expect, it } from 'vitest';
 import type { ProcessMemory } from './n64.js';
 import {
     bootPathToSerial,
-    findPsxRam,
+    parseSystemCnfBoot,
     PSX_RAM_BYTES,
     psxBuildId,
-    PsxMemory,
     readPsxDisc,
-} from './psx.js';
+} from './psx-disc.js';
+import { findPsxRam, psxBootAnchors, PsxMemory } from './psx.js';
 import { fakePsxEmulator, fakePsxImage, sliceReaderOf } from './testing/psx-fakes.js';
 
 describe('PSX disc headers and RAM search', () => {
-    it('reads the same build id and boot anchors from raw Mode 2 .bin and 2048-byte .iso', () => {
-        const raw = fakePsxImage({ rawMode2: true });
-        const iso = fakePsxImage({ rawMode2: false });
+    it('reads the same build id and boot anchors from raw Mode 2 or Mode 1 .bin and 2048-byte .iso', () => {
+        const raw = fakePsxImage({ sectors: 'mode2' });
+        const mode1 = fakePsxImage({ sectors: 'mode1' });
+        const iso = fakePsxImage({ sectors: 'iso' });
         const dRaw = readPsxDisc(sliceReaderOf(raw.image));
-        const dIso = readPsxDisc(sliceReaderOf(iso.image));
         expect(dRaw).not.toBeNull();
         expect(dRaw?.serial).toBe('SLUS-01041');
         expect(dRaw?.volumeId).toBe('PSXFAKE');
         expect(dRaw?.loadAddress).toBe(0x80010000);
-        expect(psxBuildId(dRaw!)).toBe(psxBuildId(dIso!));
+        expect(psxBuildId(readPsxDisc(sliceReaderOf(mode1.image))!)).toBe(psxBuildId(dRaw!));
+        expect(psxBuildId(readPsxDisc(sliceReaderOf(iso.image))!)).toBe(psxBuildId(dRaw!));
         expect(bootPathToSerial('BIN\\SCUS_941.63;1')).toBe('SCUS-94163');
+    });
+
+    it.each([
+        ['cdrom:', 'BOOT = cdrom:\\SLUS_010.41;1\r\n', 'SLUS_010.41'],
+        ['cdrom0:', 'BOOT=cdrom0:\\SLUS_010.41;1\r\n', 'SLUS_010.41'],
+        ['a nested path', 'BOOT = cdrom:\\BIN\\SCUS_941.63;1', 'BIN\\SCUS_941.63'],
+        ['no BOOT line', 'TCB = 4\r\n', null],
+    ])("reads SYSTEM.CNF's boot path with %s", (_, text, bootPath) => {
+        expect(parseSystemCnfBoot(text)).toBe(bootPath);
+    });
+
+    it('is not a PSX disc when the boot EXE would load past the 2 MB RAM', () => {
+        const { image } = fakePsxImage({ loadAddress: 0x801fffe0 });
+        expect(readPsxDisc(sliceReaderOf(image))).toBeNull();
+    });
+
+    it.each([
+        ['the last 64 bytes of KSEG0 RAM', 0x801fffc0, 0x1fffc0],
+        ['a KSEG1 address', 0xa0010000, 0x10000],
+    ])("takes a plugin's RAM anchor at %s", (_, ramAddress, ramOffset) => {
+        const disc = readPsxDisc(sliceReaderOf(fakePsxImage().image))!;
+        const code = new Uint8Array(64);
+        const anchors = psxBootAnchors({
+            ...disc,
+            ramAnchor: { romOffset: 0x900, ramAddress, code },
+        });
+        expect(anchors.at(-1)).toEqual({ needle: code, ramOffset, romOffset: 0x900 });
+    });
+
+    it.each([
+        ['running past the end of RAM', 0x801fffc4],
+        ['past the 2 MB RAM', 0x80200000],
+    ])("refuses a plugin's RAM anchor %s", (_, ramAddress) => {
+        const disc = readPsxDisc(sliceReaderOf(fakePsxImage().image))!;
+        const ramAnchor = { romOffset: 0x900, ramAddress, code: new Uint8Array(64) };
+        expect(() => psxBootAnchors({ ...disc, ramAnchor })).toThrow(
+            `the RAM anchor at 0x${ramAddress.toString(16)} is outside the PlayStation's 2 MB RAM`,
+        );
     });
 
     it('finds 2 MB PSX RAM and reads guest KSEG0/KSEG1 addresses little-endian', () => {
@@ -54,8 +93,7 @@ describe('PSX disc headers and RAM search', () => {
                 [0n, 0x200000n, 0x400000n, 0x600000n].map(off => ({
                     start: 0x10000000n + off,
                     end: 0x10200000n + off,
-                    sharedId: '00:42:440932',
-                    fileOffset: 0n,
+                    shared: { id: '00:42:440932', fileOffset: 0n },
                 })),
             read: (address, length) => {
                 const mirrorOffset = (address - 0x10000000n) % BigInt(PSX_RAM_BYTES);

@@ -167,14 +167,19 @@ export function swapWords(bytes: Uint8Array): Uint8Array {
     return out;
 }
 
-/** A readable memory region of a process, with its kernel shared-mapping identity when mapped
- * `rw-s` (`dev:inode` and byte offset into that backing file), so hardware RAM mirrors mapped
- * several times from one `memfd` are recognised as one RAM rather than several copies. */
+/** Where a `rw-s` mapping's bytes live: its backing file (`dev:inode`) and the byte offset into it. */
+export interface SharedMapping {
+    id: string;
+    fileOffset: bigint;
+}
+
+/** A readable memory region of a process, with its shared-mapping identity when mapped `rw-s`,
+ * so hardware RAM mirrors mapped several times from one `memfd` are recognised as one RAM rather
+ * than several copies. */
 export interface MemoryRegion {
     start: bigint;
     end: bigint;
-    sharedId?: string;
-    fileOffset?: bigint;
+    shared?: SharedMapping;
 }
 
 /** What the RDRAM search needs from a process: its readable regions and reads. */
@@ -303,11 +308,17 @@ export function findRdram(mem: ProcessMemory, rom: N64Rom): bigint | null {
     return null;
 }
 
+/** An emulated console's RAM as a plugin reads it, and the byte order its values are in. */
+export interface ConsoleMemory extends GameMemory {
+    readonly byteOrder: 'big' | 'little';
+}
+
 /**
  * The console's memory as a plugin reads it: guest addresses (KSEG0 0x80000000 or KSEG1
  * 0xA0000000), bytes in the console's big-endian order.
  */
-export class N64Memory implements GameMemory {
+export class N64Memory implements ConsoleMemory {
+    readonly byteOrder = 'big';
     readonly buildId: string;
     readonly commandLine: readonly string[];
     readonly moduleBase = 0n;

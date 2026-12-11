@@ -146,6 +146,7 @@ describe('matchPsxDisc', () => {
     const buildId = psxBuildId(disc);
     const discFs: DiscFs = {
         readText: p => (p === '/roms/cc.cue' ? 'FILE "cc.bin" BINARY\n' : null),
+        stamp: p => (p === '/roms/cc.bin' ? { size: image.length, mtimeMs: 1 } : null),
         openSliceReader: (p, run) => (p === '/roms/cc.bin' ? run(slice) : null),
     };
 
@@ -163,6 +164,44 @@ describe('matchPsxDisc', () => {
         });
         const otherGame = plugin(undefined, ['SCUS-94163.12345678']);
         expect(matchPsxDisc(['retroarch', '/roms/cc.cue'], [otherGame], discFs)).toBeNull();
+    });
+
+    describe('with a RAM anchor', () => {
+        const anchored: GamePlugin = {
+            ...plugin(),
+            supportedBuildIds: new Map([
+                [
+                    buildId,
+                    { region: 'us', ramAnchor: { romOffset: 0x840, ramAddress: 0x80010040 } },
+                ],
+            ]),
+        };
+
+        it("reads the anchor's bytes from the boot EXE of the disc that matched", () => {
+            const code = new Uint8Array(64).fill(7);
+            const read = (p: string, offset: number, length: number) =>
+                p === '/roms/cc.bin' && offset === 0x840 && length === 64 ? code : null;
+            const match = matchPsxDisc(['retroarch', '/roms/cc.cue'], [anchored], discFs, read);
+            expect(match?.psxDisc?.ramAnchor).toEqual({
+                romOffset: 0x840,
+                ramAddress: 0x80010040,
+                code,
+            });
+        });
+
+        it("names the game when the disc can't give them", () => {
+            const match = matchPsxDisc(
+                ['retroarch', '/roms/cc.cue'],
+                [anchored],
+                discFs,
+                () => null,
+            );
+            expect(match).toEqual({
+                unsupportedDetail: expect.stringMatching(
+                    /^g: \/roms\/cc.bin has no 64 bytes at 0x840/,
+                ),
+            });
+        });
     });
 });
 

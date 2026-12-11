@@ -1,18 +1,28 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GamePlugin } from '@gameslate/sdk/plugin';
 import { LiveCopyPicker, SAMPLE_GAP_MS } from './n64-live-copy.js';
-import { MemorySearches } from './n64-search.js';
-import { PSX_RAM_BYTES, psxBuildId } from './psx.js';
+import { openPluginSession, type MemoryReader } from './memory.js';
+import type { MemoryRegion } from './n64.js';
+import { MemorySearches, searchJob } from './n64-search.js';
+import { PSX_RAM_BYTES, psxBuildId, readPsxDisc } from './psx-disc.js';
 import {
     discFileFromCommandLine,
+    nodeDiscFs,
     parseCueTrackPath,
     parseM3uFirstEntry,
     psxMemoryOf,
+    readPsxExeBytes,
     withPsxRamAnchor,
+    type DiscFs,
 } from './psx-process.js';
-import { fakePsxEmulator, fakePsxImage } from './testing/psx-fakes.js';
+import { fakePsxEmulator, fakePsxImage, sliceReaderOf } from './testing/psx-fakes.js';
+
+/* A search runs in a worker; under the full suite's load it can take longer than waitFor's 1 s
+ * default (as in n64-process.test.ts). */
+const SEARCH_WAIT = { timeout: 5000 };
 
 describe('PSX command-line disc resolution and background RAM attach', () => {
     it('resolves .bin, .cue and .m3u command-line arguments to the underlying disc', () => {
@@ -65,13 +75,10 @@ describe('PSX command-line disc resolution and background RAM attach', () => {
             const shadow = fakePsxEmulator(exe, 0n, 0);
             const live = fakePsxEmulator(exe, BigInt(PSX_RAM_BYTES), 0);
             const memFile = path.join(dir, 'proc.mem');
-            const flushMemFile = () => {
-                const combined = new Uint8Array(PSX_RAM_BYTES * 2);
-                combined.set(shadow.ram, 0);
-                combined.set(live.ram, PSX_RAM_BYTES);
-                fs.writeFileSync(memFile, combined);
-            };
-            flushMemFile();
+            const combined = new Uint8Array(PSX_RAM_BYTES * 2);
+            combined.set(shadow.ram, 0);
+            combined.set(live.ram, PSX_RAM_BYTES);
+            fs.writeFileSync(memFile, combined);
 
             let clock = 1000;
             const searches = new MemorySearches(() => clock);
@@ -83,36 +90,176 @@ describe('PSX command-line disc resolution and background RAM attach', () => {
                 ],
                 read: (a: bigint, n: number) => shadow.read(a, n) ?? live.read(a, n),
             };
-
-            /* First call kicks off the background worker; wait until it finishes and takes sample 1 */
-            let attached = psxMemoryOf(procMem, disc, ['emu', binPath], {
-                memPath: memFile,
-                searches,
-                picker,
-            });
-            for (let i = 0; i < 40 && attached === null; i++) {
-                await new Promise(r => setTimeout(r, 25));
-                attached = psxMemoryOf(procMem, disc, ['emu', binPath], {
+            const poll = () =>
+                psxMemoryOf(procMem, disc, ['emu', binPath], {
                     memPath: memFile,
                     searches,
                     picker,
                 });
-            }
-            expect(attached).toBeNull();
+            const key = `${memFile}:psx:${psxBuildId(disc)}:0`;
 
-            /* Advance live RAM words and clock past SAMPLE_GAP_MS; second sample picks live 2 MB */
+            await vi.waitFor(() => {
+                expect(poll()).toBeNull();
+                expect(searches.hits(key, () => searchJob(memFile, [], new Uint8Array(1)))).toEqual(
+                    [
+                        expect.objectContaining({ at: 0x10000n }),
+                        expect.objectContaining({ at: BigInt(PSX_RAM_BYTES + 0x10000) }),
+                    ],
+                );
+            }, SEARCH_WAIT);
+            /* the search is done and the picker has its first sample: two copies, so still none */
+            expect(poll()).toBeNull();
+
+            /* the game runs: the live copy's words change, the shadow's don't */
             const liveView = new DataView(live.ram.buffer);
             for (let i = 0; i < 120; i++) liveView.setUint32(0x50000 + i * 4, i + 1, true);
             clock += SAMPLE_GAP_MS + 10;
-            attached = psxMemoryOf(procMem, disc, ['emu', binPath], {
-                memPath: memFile,
-                searches,
-                picker,
-            });
-            expect(attached).not.toBeNull();
+            const attached = poll();
             expect(attached?.read(0x80050000n, 4)?.readUInt32LE(0)).toBe(1);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
+    });
+
+    /* Beetle PSX and PCSX-ReARMed map RAM's four hardware mirrors from one memfd at offset 0: the
+     * background search must carry that identity to the hits, or the mirrors look like four copies */
+    it("attaches to mirrors of one shared mapping as one RAM, found by the worker's search", async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-psx-mirror-'));
+        try {
+            const { image, exe } = fakePsxImage();
+            const disc = readPsxDisc(sliceReaderOf(image))!;
+            const ram = fakePsxEmulator(exe, 0n, 0).ram;
+            new DataView(ram.buffer).setUint32(0x71234, 0xdeadbeef, true);
+            const mirrors = [0, 1, 2, 3].map(k => BigInt(k * PSX_RAM_BYTES));
+            const memFile = path.join(dir, 'proc.mem');
+            const file = new Uint8Array(PSX_RAM_BYTES * 4);
+            for (const start of mirrors) file.set(ram, Number(start));
+            fs.writeFileSync(memFile, file);
+
+            const procMem = {
+                regions: () =>
+                    mirrors.map(start => ({
+                        start,
+                        end: start + BigInt(PSX_RAM_BYTES),
+                        shared: { id: '00:01:1025', fileOffset: 0n },
+                    })),
+                read: (a: bigint, n: number) => {
+                    const at = Number(a);
+                    return at >= 0 && at + n <= file.length ? file.subarray(at, at + n) : null;
+                },
+            };
+            const searches = new MemorySearches();
+            const picker = new LiveCopyPicker();
+            const pick = vi.spyOn(picker, 'pick');
+            const memory = await vi.waitFor(() => {
+                const m = psxMemoryOf(procMem, disc, [], { memPath: memFile, searches, picker });
+                expect(m).not.toBeNull();
+                return m;
+            }, SEARCH_WAIT);
+            expect(pick).not.toHaveBeenCalled();
+            expect(memory?.read(0x80071234n, 4)?.readUInt32LE(0)).toBe(0xdeadbeef);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('openPluginSession for a PlayStation game', () => {
+    it("searches the reader's regions with their shared-mapping identity", () => {
+        const disc = readPsxDisc(sliceReaderOf(fakePsxImage().image))!;
+        const sharedReadableRegions = vi.fn((): MemoryRegion[] => []);
+        const close = vi.fn();
+        const reader: MemoryReader = {
+            pid: process.pid,
+            exePath: '/usr/bin/retroarch',
+            buildId: null,
+            isPie: true,
+            moduleBase: 0n,
+            symbols: new Map(),
+            refreshMappings: () => {},
+            isValidRange: () => false,
+            resolveSymbol: () => null,
+            read: () => null,
+            imageRegions: () => [],
+            readableRegions: () => {
+                throw new Error('a PSX search must keep the shared-mapping identity');
+            },
+            sharedReadableRegions,
+            close,
+        };
+        const plugin: GamePlugin = {
+            gameId: 'g',
+            stateSchemaVersion: 1,
+            capabilities: [],
+            supportedBuildIds: new Map([[psxBuildId(disc), { region: 'us' }]]),
+            executableHints: [],
+            createSession: () => null,
+        };
+        /* the search has only started: no session yet, and the reader is closed */
+        expect(openPluginSession(plugin, reader, undefined, disc)).toBeNull();
+        expect(sharedReadableRegions).toHaveBeenCalled();
+        expect(close).toHaveBeenCalled();
+    });
+});
+
+describe('reading disc files', () => {
+    let dir = '';
+    beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-psx-fs-'));
+    });
+    afterEach(() => {
+        vi.restoreAllMocks();
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('is no disc when the named path is missing, under a file, or a folder', () => {
+        const file = path.join(dir, 'notes.txt');
+        fs.writeFileSync(file, 'x');
+        fs.mkdirSync(path.join(dir, 'folder.bin'));
+        const run = () => 'read';
+        expect(nodeDiscFs.openSliceReader(path.join(dir, 'gone.bin'), run)).toBeNull();
+        expect(nodeDiscFs.openSliceReader(path.join(file, 'x.bin'), run)).toBeNull();
+        expect(nodeDiscFs.openSliceReader(path.join(dir, 'folder.bin'), run)).toBeNull();
+        expect(nodeDiscFs.readText(path.join(dir, 'gone.cue'))).toBeNull();
+    });
+
+    /* a disc that can't be read, or a parser bug, is not "not a PSX disc" */
+    it('throws what reading the disc throws', () => {
+        const bin = path.join(dir, 'game.bin');
+        fs.writeFileSync(bin, fakePsxImage().image);
+        expect(() =>
+            nodeDiscFs.openSliceReader(bin, () => {
+                throw new Error('a parser bug');
+            }),
+        ).toThrow('a parser bug');
+        vi.spyOn(fs, 'statSync').mockImplementation(() => {
+            throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+        });
+        expect(() => discFileFromCommandLine(['emu', bin])).toThrow(/EACCES/);
+    });
+
+    it('identifies a disc once until its file changes', () => {
+        const { image } = fakePsxImage();
+        const files = { size: image.length, mtimeMs: 1 };
+        const reads: string[] = [];
+        const discFs: DiscFs = {
+            readText: () => null,
+            stamp: () => ({ ...files }),
+            openSliceReader: (p, run) => {
+                reads.push(p);
+                return run(sliceReaderOf(image));
+            },
+        };
+        const first = discFileFromCommandLine(['emu', '/roms/cc.bin'], discFs);
+        expect(discFileFromCommandLine(['emu', '/roms/cc.bin'], discFs)).toEqual(first);
+        expect(reads).toEqual(['/roms/cc.bin']);
+        expect(readPsxExeBytes('/roms/cc.bin', 0x900, 64, discFs)).toEqual(
+            readPsxExeBytes('/roms/cc.bin', 0x900, 64, discFs),
+        );
+        expect(reads).toHaveLength(2);
+
+        files.mtimeMs = 2;
+        expect(discFileFromCommandLine(['emu', '/roms/cc.bin'], discFs)).toEqual(first);
+        expect(reads).toHaveLength(3);
     });
 });
