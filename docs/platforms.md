@@ -123,7 +123,7 @@ interface ConsoleImage {
 
 1. Add `platforms/platform.ts` and `common/`: move the shared search, live-copy picker and
    mapping collapse out of `n64-search.ts` / `n64-live-copy.ts` into `common/`, no behaviour
-   change. **Done** (`abd315e`): `common/` holds `ram-search.ts` (the worker search,
+   change. **Done** (`29d457b`): `common/` holds `ram-search.ts` (the worker search,
    `MemorySearches`), `live-copy.ts`, `code-search.ts` (the synchronous search, `distinctBases`:
    the `rw-s` alias collapse, `oneBase`), `ram-locator.ts` (the attach loop both consoles ran,
    `locateRam`, `RAM_NOT_FOUND_MS`), `console-memory.ts` (the shared types) and `crc32.ts`. Each
@@ -133,17 +133,17 @@ interface ConsoleImage {
    `/proc` mappings start page-aligned.
 2. Move the N64 files into `platforms/n64/` and the PS1 files into `platforms/psx/`, each behind
    the interface, no behaviour change (the N64 tests and a TAS replay prove it). **Done**
-   (`a3fc130`), with `platform-contract.test.ts` (brought forward from step 3, as it tests what
+   (`c2e22cb`), with `platform-contract.test.ts` (brought forward from step 3, as it tests what
    this step added). The TAS replay is still to run (the step was a move; the N64 unit tests
    pass unchanged).
 3. Switch the daemon to the platforms list; delete the `n64Rom` and `psxDisc` fields; add both
    lint rules (no console names outside `platforms/`, no platform importing another). **Done**
-   (`4df17a4`). The console-name rule covers `packages/daemon/src` and the generic
+   (`19389b3`). The console-name rule covers `packages/daemon/src` and the generic
    `packages/sources/src/*.ts`, outside tests and import paths.
 4. Then `drive`, if its emulator code is worth the same split. Not started: `drive`'s
    `console-attach.ts` still picks the console itself (`romFromCommandLine`, then
    `discFromCommandLine`), through `@gameslate/sources/consoles`.
-5. Review fixes (2026-12-11, `daaa870`): the consoles entry point and the wider lint rules above, the image
+5. Review fixes (2026-12-11, `8f97f8f`): the consoles entry point and the wider lint rules above, the image
    carrying its platform, `matchConsole` going on past an unreadable file, the N64's own guard
    against `rw-s` collapse (in `liveRdramBases`, with a test), `LiveCopyPicker`'s sample size
    given by each console, and the code search resuming one byte after a misaligned match, as
