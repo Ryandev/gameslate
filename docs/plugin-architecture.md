@@ -432,6 +432,12 @@ console addresses (main RAM at `0x80000000`, big-endian) in any emulator. So:
   its address must lie in the 2 MB RAM. An `.m3u` is identified by its first entry only, so a
   multi-disc game keeps disc 1's build id after a disc swap. ChimeraOS's PS1 launcher runs
   through `deploy/ps1-gameslate`.
+- **Layout** (`docs/platforms.md`, 2026-12-11): each console is a folder under
+  `packages/sources/src/platforms/` (`n64/`, `psx/`) behind the `Platform` interface
+  (`platforms/platform.ts`, with the `PLATFORMS` list the daemon loops over); what more than one
+  uses (the background RAM search, the live-copy picker, the `rw-s` alias collapse) sits in
+  `platforms/common/`. `platform-contract.test.ts` holds every platform to the same checks, and
+  ESLint keeps one platform from importing another's folder.
 
 ## Launching and memory access
 

@@ -52,26 +52,42 @@ packages/sources/src/
 
 ### The interface
 
+As built (`platforms/platform.ts`). The proposal had `Platform<Image>` with
+`attach(mem, image, build)`; a list of platforms over different image types can't be typed
+without a cast, so `identify` returns the image with its own methods, and the platform's file
+access is given when it's created (`createN64Platform({ readHead, readBytes })`,
+`createPsxPlatform({ discFs, readBytes })`) instead of on each call.
+
 ```ts
-interface Platform<Image> {
-    id: 'n64' | 'psx' | …;              /* also the build-id prefix it owns */
+interface Platform {
+    id: string;                         /* "n64", "psx" */
     label: string;                      /* "Nintendo 64", for notices */
-    launcherHint?: string;              /* "~/.local/bin/n64-gameslate" */
-    /** the game an emulator was started with, from its arguments; null when it isn't this
-     *  platform's file */
-    identify(args: string[], files: FileReader): { buildId: string; image: Image } | null;
-    /** the console's RAM inside the emulator, as a GameMemory the plugin reads with console
-     *  addresses; throws (naming why) when it can't be pinned */
-    attach(mem: ProcessMemory, image: Image, build: BuildSupport): GameMemory;
+    launcherHint?: string;              /* "for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate" */
+    /** the game an emulator was started with, from its arguments; null when none is this
+     *  platform's; throws, naming the file, when one is there but can't be read */
+    identify(args: readonly string[]): ConsoleImage | null;
+}
+interface ConsoleImage {
+    buildId: string;
+    path: string;
+    /** with the bytes its plugin's BuildSupport.ramAnchor names, read from its file; throws */
+    withRamAnchor(anchor: N64RamAnchor): ConsoleImage;
+    /** "SLUS-01041 (buildId … not in verified offset table)" when a plugin knows another build */
+    unverifiedRevision(verifiedBuildIds: readonly string[]): string | null;
+    /** the console's RAM as a GameMemory the plugin reads with console addresses; null while the
+     *  search runs; throws (naming why) when it can't be pinned */
+    attach(mem: ProcessMemory, commandLine: readonly string[], search: RamSearch): ConsoleMemory | null;
 }
 ```
 
 - `process-match.ts` loops over the platforms list instead of naming one: a match is
   `{ plugin, console?: { platform, image } }`, one field however many consoles there are.
-- `openPluginSession` calls `match.console.platform.attach(…)`. The daemon never names a console.
+- `openPluginSession` calls `match.console.image.attach(…)`. The daemon never names a console.
 - The notice uses `platform.launcherHint`; `launchThroughGameSlate` loses its flag.
 - `BuildSupport.ramAnchor` becomes per-platform data the sdk types by platform
   (`{ platform: 'n64', romOffset, ramAddress }`), so a PS1 anchor can't be given to the N64 shim.
+  **Not done:** it is an sdk change, which needs a publish; steps 1-3 left the sdk alone and
+  `ramAnchor` keeps the `N64RamAnchor` shape (for the PS1 its `romOffset` is into the boot EXE).
 
 ### How it stays safe to extend
 
@@ -95,12 +111,26 @@ interface Platform<Image> {
 
 1. Add `platforms/platform.ts` and `common/`: move the shared search, live-copy picker and
    mapping collapse out of `n64-search.ts` / `n64-live-copy.ts` into `common/`, no behaviour
-   change.
+   change. **Done** (`abd315e`): `common/` holds `ram-search.ts` (the worker search,
+   `MemorySearches`), `live-copy.ts`, `code-search.ts` (the synchronous search, `distinctBases`:
+   the `rw-s` alias collapse, `oneBase`), `ram-locator.ts` (the attach loop both consoles ran,
+   `locateRam`, `RAM_NOT_FOUND_MS`), `console-memory.ts` (the shared types) and `crc32.ts`. Each
+   console still judges its own hits (osMemSize for the N64, cached PS-X EXE copies for the PS1).
+   One unification: the N64's search now checks word alignment on the address, as the PS1's and
+   the worker's did, not on the offset into its 16 MB chunk; the same for every mapping, as
+   `/proc` mappings start page-aligned.
 2. Move the N64 files into `platforms/n64/` and the PS1 files into `platforms/psx/`, each behind
-   the interface, no behaviour change (the N64 tests and a TAS replay prove it).
+   the interface, no behaviour change (the N64 tests and a TAS replay prove it). **Done**
+   (`a3fc130`), with `platform-contract.test.ts` (brought forward from step 3, as it tests what
+   this step added). The TAS replay is still to run (the step was a move; the N64 unit tests
+   pass unchanged).
 3. Switch the daemon to the platforms list; delete the `n64Rom` and `psxDisc` fields; add both
-   lint rules (no console names outside `platforms/`, no platform importing another).
-4. Then `drive`, if its emulator code is worth the same split.
+   lint rules (no console names outside `platforms/`, no platform importing another). **Done**
+   (`4df17a4`). The console-name rule covers `packages/daemon/src` and the generic
+   `packages/sources/src/*.ts`, outside tests and import paths.
+4. Then `drive`, if its emulator code is worth the same split. Not started: `drive`'s
+   `console-attach.ts` still picks the console itself (`romFromCommandLine`, then
+   `discFromCommandLine`), through the per-console exports `index.ts` keeps.
 
 ## Settled in the discussion
 
