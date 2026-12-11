@@ -10,8 +10,8 @@ const FPS = 60;
 const FRAME_MS = 1000 / FPS;
 
 /**
- * A RetroArch on a fake clock: the game counts its frames into RAM word 0 while it runs, and a
- * watched byte at 0x80000010 that turns to 1 at `flipAt` (a demo's scene change).
+ * A RetroArch on a fake clock: the game counts its frames into RAM word 0 while it runs, and
+ * holds `watchAt(frame)` in a watched byte at 0x80000010 (a demo's scene change, say).
  */
 class FakeRetroArch implements PsxHost {
     clock = 0;
@@ -26,7 +26,7 @@ class FakeRetroArch implements PsxHost {
             ignoreResume?: boolean;
             runsDuringShot?: boolean;
         } = {},
-        private readonly flipAt = Infinity,
+        private readonly watchAt: (frame: number) => number = () => 0,
     ) {}
 
     private tick(): void {
@@ -50,7 +50,7 @@ class FakeRetroArch implements PsxHost {
         this.tick();
         const ram = Buffer.alloc(32);
         ram.writeUInt32LE(this.frame, 0);
-        ram.writeUInt8(this.frame >= this.flipAt ? 1 : 0, 0x10);
+        ram.writeUInt8(this.watchAt(this.frame), 0x10);
         return ram;
     };
     frozen = <T>(read: () => T) => {
@@ -69,12 +69,20 @@ class FakeRetroArch implements PsxHost {
     checkAlive = () => {};
 }
 
-async function run(host: FakeRetroArch, flags: Array<[string, string]>, frames = '1800') {
+/** a byte that turns to 1 at `frame` and stays */
+const flipAt = (at: number) => (frame: number) => (frame >= at ? 1 : 0);
+
+async function run(
+    host: FakeRetroArch,
+    flags: Array<[string, string]>,
+    frames = '1800',
+    fps = FPS,
+) {
     const samples: PsxSample[] = [];
     const plan = planPsxAttract(frames, new Map([...flags, ...RA]));
     const taken = await samplePsxAttract(plan, {
         host,
-        fps: FPS,
+        fps,
         startedAt: 0,
         file: s => samples.push(s),
     });
@@ -119,7 +127,7 @@ describe('samplePsxAttract', () => {
     });
 
     it('samples on a watched change, and at the end of a watched run', async () => {
-        const host = new FakeRetroArch({}, 450);
+        const host = new FakeRetroArch({}, flipAt(450));
         const { samples } = await run(host, [['watch', '0x80000010:1']], '900');
         expect(samples.map(s => s.reason)).toEqual(['watch', 'end']);
         expect(samples[0]?.frame).toBeGreaterThanOrEqual(450);
@@ -147,18 +155,52 @@ describe('samplePsxAttract', () => {
     });
 
     it('names two samples in one frame apart', async () => {
-        /* the watched byte turns at frame 600, where --every also samples */
-        const host = new FakeRetroArch({}, 600);
+        /* a core at 2 frames a second: its frame 2 lasts 500 ms, long enough to sample --every's
+         * frame 2 and, after the byte turns just past it (the game's 61st 60 Hz frame, run
+         * while resuming), a watch sample that falls in frame 2 too */
+        const host = new FakeRetroArch({}, flipAt(61));
         const { samples } = await run(
             host,
             [
-                ['every', '600'],
+                ['every', '2'],
                 ['watch', '0x80000010:1'],
             ],
-            '1200',
+            '4',
+            2,
         );
-        const frames = samples.map(s => s.frame);
-        expect(new Set(frames).size).toBe(frames.length);
-        expect(frames).toEqual([...frames].sort((a, b) => a - b));
+        expect(samples.map(s => [s.frame, s.reason])).toEqual([
+            [2, 'every'],
+            [3, 'watch'],
+            [4, 'every'],
+        ]);
+        expect(samples.map(s => s.runMs)[1]).toBeLessThan(1500);
+    });
+
+    it('compares the next poll with the values the sample froze', async () => {
+        /* the byte turns 0 → 1 at frame 450 and 1 → 2 at 456, while the first sample resumes:
+         * a read taken after the resume would see 2 already and miss the second change */
+        const host = new FakeRetroArch({}, frame => (frame >= 456 ? 2 : frame >= 450 ? 1 : 0));
+        const { samples } = await run(host, [['watch', '0x80000010:1']], '900');
+        expect(samples.map(s => [s.reason, s.watched['0x80000010:1']])).toEqual([
+            ['watch', 1],
+            ['watch', 2],
+            ['end', 2],
+        ]);
+    });
+
+    it('refuses a watch that changes at every poll: a timer, not an event', async () => {
+        const host = new FakeRetroArch({}, frame => frame % 256);
+        await expect(run(host, [['watch', '0x80000010:1']], '900')).rejects.toThrow(
+            /--watch 0x80000010:1 changed at every poll .*a timer, not an event: sample it with --every/,
+        );
+        /* the first change, then two at the next poll each; the third such is refused at once,
+         * not at the end of the run */
+        expect(host.log.filter(l => l === 'FRAMEADVANCE')).toHaveLength(3);
+    });
+
+    it('refuses an --every the loop falls behind, instead of dropping frames', async () => {
+        await expect(run(new FakeRetroArch(), [['every', '3']], '60')).rejects.toThrow(
+            /--every frames \d+, \d+.* all came due by frame \d+: a sample takes longer than --every/,
+        );
     });
 });

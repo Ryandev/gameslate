@@ -1,8 +1,23 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
+import dgram from 'node:dgram';
 import { describe, expect, it } from 'vitest';
-import { PSX_CORE_OPTIONS, psxRetroArchConfig, runPsxAttract } from './psx-retroarch.js';
+import { Bytes } from '@gameslate/sdk';
+import { encodePng, type ConsoleMemory } from '@gameslate/sources';
+import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';
+import {
+    commandPortFromLog,
+    isWholePng,
+    PSX_CORE_OPTIONS,
+    psxReads,
+    psxRetroArchConfig,
+    refuseTakenPort,
+    runPsxAttract,
+    signalUnlessGone,
+    spawnErrorOf,
+} from './psx-retroarch.js';
 
 describe("RetroArch's config for a PlayStation run (golden)", () => {
     it('keeps the core rate by its frame limiter and touches nothing of the player', () => {
@@ -75,5 +90,90 @@ describe('runPsxAttract refuses before it launches anything', () => {
         } finally {
             fs.rmSync(dir, { recursive: true });
         }
+    });
+});
+
+describe("the console's RAM as the run reads it", () => {
+    /* RAM where 0x80000010 holds 20 01: little-endian, the PlayStation's 0x0120 */
+    const ram = new Uint8Array(PSX_RAM_BYTES);
+    ram.set([0x20, 0x01, 0x02, 0x03], 0x10);
+    const memory = {
+        byteOrder: 'little',
+        read: (address: bigint, n: number) => {
+            const at = Number(address - 0x80000000n);
+            return at >= 0 && at + n <= ram.length ? new Bytes(ram.slice(at, at + n)) : null;
+        },
+    } as unknown as ConsoleMemory;
+
+    it('peeks a watched value little-endian', () => {
+        const { peek } = psxReads(memory);
+        expect(peek({ spec: '0x80000010:2', address: 0x80000010, size: 2 })).toBe(0x0120);
+        expect(peek({ spec: '0x80000010:1', address: 0x80000010, size: 1 })).toBe(0x20);
+        expect(peek({ spec: '0x80000010:4', address: 0x80000010, size: 4 })).toBe(0x03020120);
+    });
+
+    it('reads the whole 2 MB, and says when it cannot', () => {
+        expect(psxReads(memory).readRam()).toHaveLength(PSX_RAM_BYTES);
+        const gone = { ...memory, read: () => null } as unknown as ConsoleMemory;
+        expect(() => psxReads(gone).readRam()).toThrow(/can't read 0x80000000/);
+    });
+});
+
+describe('launching RetroArch', () => {
+    it("keeps why it didn't start, instead of an unhandled 'error'", async () => {
+        const child = spawn('/nonexistent/retroarch', [], { stdio: 'ignore' });
+        const error = spawnErrorOf(child);
+        await new Promise(resolve => child.once('error', resolve));
+        expect(error()?.message).toMatch(/ENOENT/);
+    });
+});
+
+describe('closing RetroArch', () => {
+    const failing = (code: string) => () => {
+        throw Object.assign(new Error(code), { code });
+    };
+
+    it('takes a process gone already (ESRCH) as closed, and throws anything else', () => {
+        expect(signalUnlessGone(-42, 'SIGTERM', () => {})).toBe(true);
+        expect(signalUnlessGone(-42, 'SIGTERM', failing('ESRCH'))).toBe(false);
+        expect(() => signalUnlessGone(-42, 'SIGTERM', failing('EPERM'))).toThrow('EPERM');
+    });
+});
+
+describe("RetroArch's screenshot", () => {
+    const png = encodePng({ width: 2, height: 2, pixels: new Uint8Array(16).fill(0xff) });
+
+    it('is taken only once written to its IEND chunk', () => {
+        expect(isWholePng(png)).toBe(true);
+        expect(isWholePng(png.subarray(0, png.length - 1))).toBe(false);
+        expect(isWholePng(png.subarray(0, png.length - 12))).toBe(false);
+        expect(isWholePng(png.subarray(8))).toBe(false);
+        expect(isWholePng(new Uint8Array())).toBe(false);
+    });
+});
+
+describe("RetroArch's command port", () => {
+    it('is ours once its log brings it up on our port', () => {
+        const up = '[INFO] [NetCMD] bringing_up_command_interface_at_port 55412.\n';
+        expect(commandPortFromLog(up, 55412)).toBe('up');
+        expect(commandPortFromLog(up, 55355)).toBeNull();
+        expect(commandPortFromLog('[INFO] [Core] Geometry: 320x240\n', 55412)).toBeNull();
+        expect(() =>
+            commandPortFromLog(`${up}[ERROR] [NetCMD] Failed to bind socket.\n`, 55412),
+        ).toThrow(/network commands didn't start: \[ERROR\] \[NetCMD\] Failed to bind socket\./);
+    });
+
+    it('is refused before launch when another program holds it', async () => {
+        const other = dgram.createSocket('udp4');
+        await new Promise<void>(resolve => other.bind(0, resolve));
+        const { port } = other.address();
+        try {
+            await expect(refuseTakenPort(port)).rejects.toThrow(
+                `UDP port ${port} is taken (another RetroArch?)`,
+            );
+        } finally {
+            await new Promise<void>(resolve => other.close(() => resolve()));
+        }
+        await expect(refuseTakenPort(port)).resolves.toBeUndefined();
     });
 });

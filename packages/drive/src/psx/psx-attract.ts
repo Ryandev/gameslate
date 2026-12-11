@@ -84,12 +84,14 @@ export function planPsxAttract(length: string, flags: ReadonlyMap<string, string
     if (frames > MAX_FRAMES) throw new Error(`${frames} frames is over an hour (${MAX_FRAMES})`);
     const every = flags.get('every');
     const step = every === undefined ? undefined : positiveInt('--every', every);
+    if (step !== undefined && step > frames)
+        throw new Error(`--every ${step} is longer than the run (${frames} frames)`);
     const everyFrames = step
         ? Array.from({ length: Math.floor(frames / step) }, (_, i) => (i + 1) * step)
         : [];
     const watches = parsePsxWatches(flags.get('watch'));
     if (everyFrames.length === 0 && watches.length === 0)
-        throw new Error('this run would snapshot nothing: give --watch, or an --every inside it');
+        throw new Error('this run would snapshot nothing: give --every or --watch');
     const retroarch = flags.get('retroarch');
     const core = flags.get('core');
     if (!retroarch || !core)

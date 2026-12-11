@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import dgram from 'node:dgram';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -88,13 +89,99 @@ function writeWorkDir(port: number): string {
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 const exited = (child: ChildProcess) => child.exitCode !== null || child.signalCode !== null;
 
+/** Keeps why `child` failed to spawn (a wrong path, not executable): without a listener its
+ * 'error' would end drive unexplained. */
+export function spawnErrorOf(child: ChildProcess): () => Error | null {
+    let error: Error | null = null;
+    child.on('error', e => {
+        error = e;
+    });
+    return () => error;
+}
+
+/** Sends `signal` to process (group) `pid`; false when it has gone already (ESRCH), any other
+ * failure thrown. */
+export function signalUnlessGone(
+    pid: number,
+    signal: NodeJS.Signals,
+    kill: (pid: number, signal: NodeJS.Signals) => void = (p, s) => process.kill(p, s),
+): boolean {
+    try {
+        kill(pid, signal);
+        return true;
+    } catch (e) {
+        if (e instanceof Error && 'code' in e && e.code === 'ESRCH') return false;
+        throw e;
+    }
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+/* the last chunk of every PNG: length 0, "IEND", its CRC */
+const PNG_IEND = Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+
+/** Whether `png` is a PNG written to its end (its IEND chunk last), not one half written. */
+export function isWholePng(png: Uint8Array): boolean {
+    const bytes = Buffer.from(png);
+    return (
+        bytes.length >= PNG_SIGNATURE.length + PNG_IEND.length &&
+        bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE) &&
+        bytes.subarray(bytes.length - PNG_IEND.length).equals(PNG_IEND)
+    );
+}
+
+/**
+ * Whether RetroArch's log says its network commands listen on `port`: 'up' once it says so,
+ * null before; throws when it says it couldn't (another program holds the port).
+ */
+export function commandPortFromLog(log: string, port: number): 'up' | null {
+    const failed = /^\[ERROR\] \[NetCMD\][^\n]*/m.exec(log);
+    if (failed) throw new Error(`RetroArch's network commands didn't start: ${failed[0]}`);
+    return log.includes(`[NetCMD] bringing_up_command_interface_at_port ${port}.`) ? 'up' : null;
+}
+
+/** Refuses a UDP `port` some other program holds: a command sent there would reach it (another
+ * RetroArch, paused by our FRAMEADVANCE), not the one we launch. */
+export async function refuseTakenPort(port: number): Promise<void> {
+    const socket = dgram.createSocket('udp4');
+    try {
+        await new Promise<void>((resolve, reject) => {
+            socket.once('error', reject);
+            socket.bind(port, resolve);
+        });
+    } catch (cause) {
+        throw new Error(`UDP port ${port} is taken (another RetroArch?): give --port <free port>`, {
+            cause,
+        });
+    } finally {
+        socket.close();
+    }
+}
+
+/** The console's RAM through its `memory`, and a watched value read little-endian from it. */
+export function psxReads(memory: ConsoleMemory): Pick<PsxHost, 'readRam' | 'peek'> {
+    const read = (address: bigint, size: number) => {
+        const bytes = memory.read(address, size);
+        if (!bytes) throw new Error(`can't read 0x${address.toString(16)} in the console's RAM`);
+        return Buffer.from(bytes.data);
+    };
+    return {
+        readRam: () => read(RAM_BASE, PSX_RAM_BYTES),
+        peek: (w: PsxWatch) => read(BigInt(w.address), w.size).readUIntLE(0, w.size),
+    };
+}
+
 /** One RetroArch playing the disc, from launch to its close (by its own PID's group). */
 class PsxRetroArch {
+    /** why spawning failed, once it has */
+    private readonly spawnError: () => Error | null;
+
     private constructor(
         readonly child: ChildProcess,
         readonly logFile: string,
         readonly port: number,
-    ) {}
+    ) {
+        this.spawnError = spawnErrorOf(child);
+    }
 
     static launch(retroarch: string, core: string, disc: string, port: number): PsxRetroArch {
         const config = writeWorkDir(port);
@@ -117,16 +204,21 @@ class PsxRetroArch {
     }
 
     checkAlive(): void {
+        const failed = this.spawnError();
+        if (failed) throw new Error(`RetroArch didn't start: ${failed.message}`, { cause: failed });
         if (exited(this.child)) throw new Error(`RetroArch exited (see ${this.logFile})`);
     }
 
-    /** The core's frame rate once it has started, and when (Date.now()). */
+    /** The core's frame rate once it has started, and when (Date.now()); by then its network
+     * commands listen on our port, as its log says. */
     async coreStarted(): Promise<{ fps: number; at: number }> {
         const deadline = Date.now() + STARTUP_TIMEOUT_MS;
         while (Date.now() < deadline) {
             this.checkAlive();
-            const fps = coreFpsFromLog(fs.readFileSync(this.logFile, 'utf8'));
-            if (fps !== null) return { fps, at: Date.now() };
+            const log = fs.readFileSync(this.logFile, 'utf8');
+            const fps = coreFpsFromLog(log);
+            const port = commandPortFromLog(log, this.port);
+            if (fps !== null && port === 'up') return { fps, at: Date.now() };
             await sleep(FILE_POLL_MS);
         }
         throw new Error(
@@ -149,43 +241,56 @@ class PsxRetroArch {
             const [png] = fs.readdirSync(SHOTS_DIR).filter(f => f.endsWith('.png'));
             const file = png && path.join(SHOTS_DIR, png);
             const size = file ? fs.statSync(file).size : -1;
-            if (file && size > 0 && size === lastSize) return fs.readFileSync(file);
+            if (file && size > 0 && size === lastSize) {
+                const png = fs.readFileSync(file);
+                if (isWholePng(png)) return png;
+            }
             lastSize = size;
         }
         throw new Error(`RetroArch wrote no screenshot in ${SCREENSHOT_TIMEOUT_MS / 1000} s`);
     }
 
+    /** Ends RetroArch and what it started; a group gone already is closed. */
     async close(): Promise<void> {
         const pid = this.child.pid;
         if (pid === undefined || exited(this.child)) return;
-        process.kill(-pid, 'SIGCONT');
-        process.kill(-pid, 'SIGTERM');
+        if (!signalUnlessGone(-pid, 'SIGCONT') || !signalUnlessGone(-pid, 'SIGTERM')) return;
         const deadline = Date.now() + EXIT_TIMEOUT_MS;
         while (!exited(this.child) && Date.now() < deadline) await sleep(FILE_POLL_MS);
-        if (!exited(this.child)) process.kill(-pid, 'SIGKILL');
+        if (!exited(this.child)) signalUnlessGone(-pid, 'SIGKILL');
     }
 }
 
 function hostFor(ra: PsxRetroArch, memory: ConsoleMemory): PsxHost {
-    const read = (address: bigint, size: number) => {
-        const bytes = memory.read(address, size);
-        if (!bytes) throw new Error(`can't read 0x${address.toString(16)} in the console's RAM`);
-        return Buffer.from(bytes.data);
-    };
+    const reads = psxReads(memory);
+    /* a read that fails because RetroArch has gone says so, not "can't read" */
+    const alive =
+        <A extends unknown[], R>(f: (...args: A) => R) =>
+        (...args: A): R => {
+            try {
+                return f(...args);
+            } catch (e) {
+                ra.checkAlive();
+                throw e;
+            }
+        };
     return {
         now: () => Date.now(),
         sleep,
         command: text => ra.command(text),
-        readRam: () => read(RAM_BASE, PSX_RAM_BYTES),
+        readRam: alive(reads.readRam),
         frozen: run => {
-            process.kill(ra.pid, 'SIGSTOP');
+            if (!signalUnlessGone(ra.pid, 'SIGSTOP')) {
+                ra.checkAlive();
+                throw new Error(`RetroArch (process ${ra.pid}) has gone`);
+            }
             try {
                 return run();
             } finally {
-                process.kill(ra.pid, 'SIGCONT');
+                signalUnlessGone(ra.pid, 'SIGCONT');
             }
         },
-        peek: (w: PsxWatch) => read(BigInt(w.address), w.size).readUIntLE(0, w.size),
+        peek: alive(reads.peek),
         screenshot: () => ra.screenshot(),
         checkAlive: () => ra.checkAlive(),
     };
@@ -206,7 +311,9 @@ export async function runPsxAttract(run: {
     const disc = path.resolve(run.disc);
     const image = psxPlatform.identify([disc]);
     if (!image) throw new Error(`${run.disc} isn't a PlayStation disc (.cue, .m3u, .bin, .iso)`);
-    const ra = PsxRetroArch.launch(plan.retroarch, plan.core, disc, portOf(run.flags));
+    const port = portOf(run.flags);
+    await refuseTakenPort(port);
+    const ra = PsxRetroArch.launch(plan.retroarch, plan.core, disc, port);
     let closeConsole = () => {};
     try {
         const started = await ra.coreStarted();
@@ -233,7 +340,10 @@ export async function runPsxAttract(run: {
         });
         return 0;
     } finally {
-        closeConsole();
-        await ra.close();
+        try {
+            closeConsole();
+        } finally {
+            await ra.close();
+        }
     }
 }

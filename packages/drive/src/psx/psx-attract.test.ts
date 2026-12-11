@@ -65,7 +65,33 @@ describe('planPsxAttract', () => {
     });
 
     it.each([
-        ['a run that would snapshot nothing', '600', [['every', '1200']], /snapshot nothing/],
+        ['1900', '600', [600, 1200, 1800]],
+        ['1800', '600', [600, 1200, 1800]],
+        ['600', '600', [600]],
+        ['599', '1', Array.from({ length: 599 }, (_, i) => i + 1)],
+    ])('a run of %s frames, every %s, samples at its multiples', (length, every, frames) => {
+        expect(planPsxAttract(length, new Map([['every', every], ...RA])).everyFrames).toEqual(
+            frames,
+        );
+    });
+
+    it.each([
+        [
+            'an --every longer than the run',
+            '600',
+            [['every', '1200']],
+            /--every 1200 is longer than the run \(600 frames\)/,
+        ],
+        [
+            'an --every longer than a watched run',
+            '600',
+            [
+                ['every', '1200'],
+                ['watch', '0x80000010:1'],
+            ],
+            /--every 1200 is longer than the run/,
+        ],
+        ['a run that would snapshot nothing', '600', [], /give --every or --watch/],
         ['a length that is no count', '60s', [['every', '10']], /isn't a whole number/],
         ['over an hour', '216001', [['every', '10']], /over an hour/],
         [

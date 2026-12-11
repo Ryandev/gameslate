@@ -872,8 +872,10 @@ platform's own attach, as the daemon's live path does. Nothing is pressed. At ea
 FRAMEADVANCE pauses RetroArch (the RAM is read until two reads agree), the process is frozen
 (SIGSTOP) while the RAM is read, SCREENSHOT shoots the paused frame (the RAM is checked again:
 the screen is that RAM's frame), and PAUSE_TOGGLE runs it again (the RAM must move). A run that
-can't pause, resume or keep the two together stops, saying which. RetroArch is closed through its
-own process group at the end. Each sample files `ram.bin` (the RAM from 0x80000000, little-endian
+can't pause, resume or keep the two together stops, saying which. The command port must be free
+before launch (another RetroArch on it would take our pauses: `--port` picks another) and
+RetroArch's log must say it listens there; a screenshot counts once its PNG ends in its IEND
+chunk. RetroArch is closed through its own process group at the end. Each sample files `ram.bin` (the RAM from 0x80000000, little-endian
 as the console holds it), `ram.json` (`{"platform":"psx","byteOrder":"little"}`), `screen.png`
 (RetroArch's shot of the core's frame; the PS1's VRAM isn't in main RAM, so the screen can't be
 drawn from it as the N64's is) and `sample.json` (why it was taken, how long the game had run,
@@ -889,15 +891,20 @@ the game's own: Vagrant Story's vsync counter read 1160, 2321 and 3488 at frames
 3600. Use the frame names to order and pick snapshots, not as exact frames.
 
 **`--watch`** samples whenever a watched value changes (polled every 50 ms, without pausing), and
-at the end. Don't watch a value that changes every frame (a timer): each sample pauses the game,
-so it would sample all the way through (an early run took four samples in 30 frames before it was
-stopped).
+at the end. A change is counted from the values the last sample froze, so one that lands while
+the game resumes still counts. A value that changes at every poll is a timer, not an event: the
+run stops at the third such sample in a row and says to sample it with `--every` (an early run
+took four samples in 30 frames before it was stopped by hand). An `--every` longer than the run,
+or one the loop can't keep up with (two of its frames due at one poll), is refused rather than
+dropped.
 
 **`find` and `codes`** read a series by its `ram.json`: candidates in the console's byte order,
 PS1 GameShark lists for a PS1 series (`psx/psx-gameshark.ts`: `30`/`80` 8/16-bit writes,
 `10`/`11`/`20`/`21` adds and subtracts, `D0`-`D3` and `E0`-`E3` 16/8-bit compares, `C0` master
 code, `50` repeaters; `C1`, `C2` with its destination line, `D4`-`D6` skipped). `--rom`,
-`--version`, `--flag-base` and `--poked` are the N64's and refused. `drive frame` stays N64-only.
+`--version`, `--flag-base` and `--poked` are the N64's: each console names the flags it takes
+(`DriveConsole`, `packages/drive/src/drive-consoles.ts`), and the others are refused. `drive frame`
+stays N64-only.
 
 **Proven on 2026-12-11: Vagrant Story (US), `SLUS-01040.130240e8`**, 3600 frames sampled every
 1200: the boot EXE's 335872 bytes of text are 91.8% equal at its load address 0x80010000 (an

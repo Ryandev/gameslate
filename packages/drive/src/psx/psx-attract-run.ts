@@ -76,17 +76,20 @@ async function resume(host: PsxHost, paused: Uint8Array): Promise<number> {
 async function takeSample(
     host: PsxHost,
     watches: readonly PsxWatch[],
-): Promise<Omit<PsxSample, 'frame' | 'reason' | 'runMs'> & { resumedAt: number }> {
+): Promise<
+    Omit<PsxSample, 'frame' | 'reason' | 'runMs'> & { resumedAt: number; values: number[] }
+> {
     await pause(host);
-    const { ram, watched } = host.frozen(() => ({
+    const { ram, values } = host.frozen(() => ({
         ram: host.readRam(),
-        watched: Object.fromEntries(watches.map(w => [w.spec, host.peek(w)])),
+        values: watches.map(w => host.peek(w)),
     }));
+    const watched = Object.fromEntries(watches.map((w, i) => [w.spec, values[i]]));
     const screen = await host.screenshot();
     if (!sameBytes(ram, host.readRam()))
         throw new Error("the RAM moved while RetroArch shot the screen: the two aren't one frame");
     const resumedAt = await resume(host, ram);
-    return { ram, screen, watched, resumedAt };
+    return { ram, screen, watched, values, resumedAt };
 }
 
 /** The reason to sample now, if any. */
@@ -102,6 +105,49 @@ function dueReason(
     return watchedChanged ? 'watch' : null;
 }
 
+/** Watch samples in a row taken at the first poll after the last sample: past this, the watched
+ * value is a clock (a vsync counter), not an event. */
+const EVERY_POLL_LIMIT = 3;
+
+/* the watches whose value moved since `before` */
+const movedWatches = (
+    watches: readonly PsxWatch[],
+    before: readonly number[],
+    now: readonly number[],
+) => watches.filter((_, i) => now[i] !== before[i]).map(w => w.spec);
+
+/* more than one --every frame due at one poll: the loop fell behind and would drop the rest */
+function refuseSkippedFrames(due: readonly number[], frame: number): void {
+    const late = due.filter(e => e <= frame);
+    if (late.length > 1)
+        throw new Error(
+            `--every frames ${late.join(', ')} all came due by frame ${frame}: a sample takes longer than --every, so a longer --every is needed`,
+        );
+}
+
+/** What the loop keeps between polls. */
+interface LoopState {
+    ranMs: number;
+    resumedAt: number;
+    lastFrame: number;
+    taken: number;
+    everyLeft: number[];
+    /** the watched values the next poll compares with: the last sample's, or the first read */
+    watched: number[];
+    pollsSinceSample: number;
+    watchesInARow: number;
+}
+
+/* a watch sample at the first poll after the last one, EVERY_POLL_LIMIT times running, is a timer */
+function refuseTimerWatch(state: LoopState, reason: SampleReason, moved: readonly string[]): void {
+    state.watchesInARow =
+        reason === 'watch' && state.pollsSinceSample === 1 ? state.watchesInARow + 1 : 0;
+    if (state.watchesInARow >= EVERY_POLL_LIMIT)
+        throw new Error(
+            `--watch ${moved.join(', ')} changed at every poll (${EVERY_POLL_LIMIT} samples in a row): a timer, not an event: sample it with --every`,
+        );
+}
+
 /**
  * Runs the plan on a started game whose core runs at `fps`, from `startedAt` (the core's first
  * frame, by the host's clock); hands each sample to `file` as it is taken.
@@ -111,33 +157,44 @@ export async function samplePsxAttract(
     run: { host: PsxHost; fps: number; startedAt: number; file: (s: PsxSample) => void },
 ): Promise<number> {
     const { host, fps } = run;
-    let ranMs = 0;
-    let resumedAt = run.startedAt;
-    let lastFrame = -1;
-    let taken = 0;
-    const everyLeft = [...plan.everyFrames];
-    let watched = plan.watches.map(w => host.peek(w));
+    const state: LoopState = {
+        ranMs: 0,
+        resumedAt: run.startedAt,
+        lastFrame: -1,
+        taken: 0,
+        everyLeft: [...plan.everyFrames],
+        watched: plan.watches.map(w => host.peek(w)),
+        pollsSinceSample: 0,
+        watchesInARow: 0,
+    };
     for (;;) {
         host.checkAlive();
-        const runMs = ranMs + host.now() - resumedAt;
+        state.pollsSinceSample++;
+        const runMs = state.ranMs + host.now() - state.resumedAt;
         const frame = Math.floor((runMs * fps) / 1000);
         const now = plan.watches.map(w => host.peek(w));
-        const changed = now.some((v, i) => v !== watched[i]);
-        watched = now;
-        const reason = dueReason(frame, everyLeft[0], plan, changed);
+        const moved = movedWatches(plan.watches, state.watched, now);
+        state.watched = now;
+        refuseSkippedFrames(state.everyLeft, frame);
+        const reason = dueReason(frame, state.everyLeft[0], plan, moved.length > 0);
         if (reason !== null) {
-            ranMs = runMs;
+            refuseTimerWatch(state, reason, moved);
+            state.ranMs = runMs;
             /* two samples in one frame (a watch right after an --every) keep both */
-            const named = Math.max(Math.min(frame, plan.frames), lastFrame + 1);
-            const { resumedAt: at, ...sample } = await takeSample(host, plan.watches);
-            resumedAt = at;
+            const named = Math.max(Math.min(frame, plan.frames), state.lastFrame + 1);
+            const { resumedAt, values, ...sample } = await takeSample(host, plan.watches);
+            state.resumedAt = resumedAt;
             run.file({ ...sample, frame: named, reason, runMs });
-            lastFrame = named;
-            taken++;
-            while (everyLeft[0] !== undefined && everyLeft[0] <= named) everyLeft.shift();
-            watched = plan.watches.map(w => host.peek(w));
+            state.lastFrame = named;
+            state.taken++;
+            state.pollsSinceSample = 0;
+            while (state.everyLeft[0] !== undefined && state.everyLeft[0] <= named)
+                state.everyLeft.shift();
+            /* the values the sample froze, not a read after it ran again: a change in between
+             * is still a change */
+            state.watched = values;
         }
-        if (frame >= plan.frames) return taken;
+        if (frame >= plan.frames) return state.taken;
         await host.sleep(POLL_MS);
     }
 }
