@@ -9,7 +9,7 @@ import {
     symbolFor,
     type CodeRef,
     type RefIndex,
-} from './code-refs.js';
+} from '../common/code-refs.js';
 import {
     describeCandidate,
     findAddresses,
@@ -19,7 +19,7 @@ import {
     rankNamedFirst,
     type FindQuery,
     type Snapshot,
-} from './find.js';
+} from '../common/find.js';
 import { pokedFrames } from './poke.js';
 
 /* `gameslate drive find`: loads a snapshot series, searches it, and names the code that touches each hit */

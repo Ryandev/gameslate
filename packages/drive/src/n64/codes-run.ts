@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { allowsPoked, loadSeries, snapshotsAt } from './find-run.js';
-import { hexAddress, RAM_BASE, typeName, valueAt, type Snapshot } from './find.js';
+import { hexAddress, RAM_BASE, typeName, valueAt, type Snapshot } from '../common/find.js';
 import { toBigEndianRom } from '@gameslate/sources/consoles';
 import { parseCheats, type Cheat, type CodeTarget } from './gameshark.js';
 import { isProject64, parseProject64, romCountry, romCrcPair } from './project64.js';

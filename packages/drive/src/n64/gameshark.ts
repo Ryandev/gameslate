@@ -5,7 +5,7 @@
  * docs/emulator-driving.md, "Leads from cheat codes", has the method.
  */
 
-import { RAM_BASE, type Width } from './find.js';
+import { RAM_BASE, type Width } from '../common/find.js';
 
 type Compare = '==' | '!=';
 

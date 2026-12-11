@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { storedZip } from './m64-bk2.js';
-import { movieSyncSettings } from './bk2-settings.js';
+import { storedZip } from './n64/m64-bk2.js';
+import { movieSyncSettings } from './n64/bk2-settings.js';
 import {
     bizhawkMovieCopy,
     collectRunId,
@@ -13,12 +13,12 @@ import {
     splitFlags,
     tasInBizhawk,
 } from './drive.js';
-import { type BizhawkHost, nodeRunFiles } from './bizhawk-run.js';
-import { idleMovie } from './attract.js';
-import { readBk2 } from './bk2.js';
-import { pokesKey, readAlterations, readPokes } from './poke.js';
-import { sha1 } from './tas-run.js';
-import { tasInput } from './altered-run.js';
+import { type BizhawkHost, nodeRunFiles } from './n64/bizhawk-run.js';
+import { idleMovie } from './n64/attract.js';
+import { readBk2 } from './n64/bk2.js';
+import { pokesKey, readAlterations, readPokes } from './n64/poke.js';
+import { sha1 } from './n64/tas-run.js';
+import { tasInput } from './n64/altered-run.js';
 
 describe('gameslate drive', () => {
     it.each([

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { findAddresses, rankNamedFirst, type Snapshot } from './find.js';
+import { findAddresses, rankNamedFirst, type Snapshot } from '../common/find.js';
 import {
     allowsPoked,
     findElf,
@@ -12,7 +12,7 @@ import {
     snapshotsAt,
     type Decomp,
 } from './find-run.js';
-import { refsTouching } from './code-refs.js';
+import { refsTouching } from '../common/code-refs.js';
 
 describe('drive find on a snapshot folder', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-find-'));

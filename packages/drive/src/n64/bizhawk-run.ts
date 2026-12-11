@@ -25,7 +25,7 @@ import {
     sizeOf,
     textOf,
     writeRunRecord,
-} from './run-files.js';
+} from '../common/run-files.js';
 import {
     killWindowsProcess,
     localAppData,
@@ -33,7 +33,7 @@ import {
     windowsProcessAlive,
     windowsProcessesNamed,
     wslDistro,
-} from './windows-host.js';
+} from '../common/windows-host.js';
 
 /* the run's API in one place for drive.ts, m64-run.ts and the tests */
 export { LostSightError, nodeRunFiles, ensureBizhawk };

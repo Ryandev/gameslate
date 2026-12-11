@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readBk2 } from './bk2.js';
 import { type BizhawkHost, nodeRunFiles } from './bizhawk-run.js';
 import { sha1 } from './tas-run.js';
-import { runDrive } from './drive.js';
+import { runDrive } from '../drive.js';
 import type { M64Movie } from './m64.js';
 import { bk2Header, inputLog, m64ToBk2, storedZip } from './m64-bk2.js';
 import { convertM64, describeReport, inexactPath, pollLua, runM64Pass } from './m64-run.js';

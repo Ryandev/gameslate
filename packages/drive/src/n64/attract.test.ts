@@ -12,7 +12,7 @@ import {
     everyFrames,
     idleMovie,
 } from './attract.js';
-import { runDrive } from './drive.js';
+import { runDrive } from '../drive.js';
 import { SAVERAM_BYTES } from './n64-saveram.js';
 import { STICK_PUSH } from './boot-steps.js';
 

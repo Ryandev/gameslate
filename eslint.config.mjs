@@ -3,6 +3,7 @@
 // caps only go down (`yarn lint:caps` fails if a count rises), and a rule is promoted to
 // `error` once every package reaches zero.
 import fs from 'node:fs';
+import path from 'node:path';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -90,6 +91,41 @@ const CONSOLE_FOLDER_IMPORT_RULES = [
         allowTypeImports: true,
         message:
             'The PLATFORMS list is for the daemon: generic sources take a platform or an image.',
+    },
+];
+
+/* drive splits the same way (docs/platforms.md step 4): `packages/drive/src/<console>/` drives
+ * that console's emulators (its folder named as under platforms/), `common/` holds what they
+ * share, and the commands in `src/*.ts` dispatch to them. A console's folder never imports another
+ * console's or the commands; common/ imports no console, nor the consoles entry point. */
+const DRIVE_DIR = 'packages/drive/src';
+const DRIVE_COMMAND_FILES = fs
+    .readdirSync(new URL(DRIVE_DIR, import.meta.url), { withFileTypes: true })
+    .filter(entry => entry.isFile() && /^[^.]+\.ts$/.test(entry.name))
+    .map(entry => entry.name.replace(/\.ts$/, ''));
+const DRIVE_COMMANDS = {
+    regex: `^(\\.\\./)+(${DRIVE_COMMAND_FILES.join('|')})\\.js$`,
+    message:
+        "drive's console folders and common/ don't import the commands (src/*.ts): they import common/.",
+};
+function driveConsoleImportRules(own) {
+    return [
+        ...PLATFORM_FOLDERS.filter(other => other !== own).map(other => ({
+            regex: `^(\\.\\./)+${other}/`,
+            message: `drive's ${own}/ never imports ${other}/: move what they share into drive's common/ (docs/platforms.md).`,
+        })),
+    ];
+}
+const DRIVE_COMMON_IMPORT_RULES = [
+    {
+        regex: `^(\\.\\./)+${CONSOLE_FOLDER}/`,
+        message:
+            "drive's common/ is for every console: it reaches one through PLATFORMS and the Platform interface, never a console's folder (docs/platforms.md).",
+    },
+    {
+        regex: '^@gameslate/sources/consoles$',
+        message:
+            "drive's common/ is for every console: the consoles entry point carries each console's own modules (docs/platforms.md).",
     },
 ];
 
@@ -215,6 +251,38 @@ export default tseslint.config(
             'no-restricted-syntax': ['error', GAME_ID_RULE, ...dynamicImportRules(own)],
         },
     })),
+    /* tests may run the commands end to end (runDrive); the console rules hold for them too */
+    ...[`${DRIVE_DIR}/common`, ...PLATFORM_FOLDERS.map(own => `${DRIVE_DIR}/${own}`)].flatMap(
+        folder => {
+            const own = path.basename(folder);
+            const patterns =
+                own === 'common' ? DRIVE_COMMON_IMPORT_RULES : driveConsoleImportRules(own);
+            const imports = withCommands => [
+                'error',
+                { patterns: withCommands ? [...patterns, DRIVE_COMMANDS] : patterns },
+            ];
+            const syntax =
+                own === 'common'
+                    ? {}
+                    : {
+                          'no-restricted-syntax': [
+                              'error',
+                              GAME_ID_RULE,
+                              ...dynamicImportRules(own),
+                          ],
+                      };
+            return [
+                {
+                    files: [`${folder}/**`],
+                    rules: { '@typescript-eslint/no-restricted-imports': imports(true), ...syntax },
+                },
+                {
+                    files: [`${folder}/**/*.test.ts`],
+                    rules: { '@typescript-eslint/no-restricted-imports': imports(false) },
+                },
+            ];
+        },
+    ),
     {
         /* Consoles reach the daemon only through PLATFORMS (docs/platforms.md); tests may build one. */
         files: ['packages/daemon/src/**'],

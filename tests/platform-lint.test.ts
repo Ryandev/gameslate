@@ -24,6 +24,9 @@ async function errorRules(file: string, code: string): Promise<string[]> {
 const PSX = 'packages/sources/src/platforms/psx/psx.ts';
 const COMMON = 'packages/sources/src/platforms/common/code-search.ts';
 const DAEMON = 'packages/daemon/src/process-match.ts';
+const DRIVE_N64 = 'packages/drive/src/n64/tas-run.ts';
+const DRIVE_N64_TEST = 'packages/drive/src/n64/tas-run.test.ts';
+const DRIVE_COMMON = 'packages/drive/src/common/find.ts';
 
 describe('the platform lint rules', () => {
     it.each([
@@ -69,6 +72,42 @@ describe('the platform lint rules', () => {
             "import { n64Platform } from '@gameslate/sources/consoles';\nexport const p = n64Platform;",
             IMPORTS,
         ],
+        [
+            "drive's console folder importing another's",
+            DRIVE_N64,
+            "import { x } from '../psx/psx-attract.js';\nexport const y = x;",
+            IMPORTS,
+        ],
+        [
+            "drive's console folder importing another's dynamically",
+            DRIVE_N64,
+            "export const later = () => import('../psx/psx-attract.js');",
+            SYNTAX,
+        ],
+        [
+            "drive's console folder importing the commands",
+            DRIVE_N64,
+            "import { runDrive } from '../drive.js';\nexport const r = runDrive;",
+            IMPORTS,
+        ],
+        [
+            "drive's console test importing another console's folder",
+            DRIVE_N64_TEST,
+            "import { x } from '../psx/psx-attract.js';\nexport const y = x;",
+            IMPORTS,
+        ],
+        [
+            "drive's common/ importing a console's folder",
+            DRIVE_COMMON,
+            "import { readBk2 } from '../n64/bk2.js';\nexport const r = readBk2;",
+            IMPORTS,
+        ],
+        [
+            "drive's common/ importing the consoles entry",
+            DRIVE_COMMON,
+            "import { readScreen } from '@gameslate/sources/consoles';\nexport const r = readScreen;",
+            IMPORTS,
+        ],
         ['the daemon naming a console', DAEMON, 'export const n64 = 1;', SYNTAX],
         [
             'the daemon naming a console by another name',
@@ -80,6 +119,35 @@ describe('the platform lint rules', () => {
         'refuses %s',
         async (_what, file, code, rule) => {
             expect(await errorRules(file, code)).toContain(rule);
+        },
+        LINT_TIMEOUT_MS,
+    );
+
+    it.each([
+        [
+            "drive's console folder importing common/",
+            DRIVE_N64,
+            "import { RAM_BASE } from '../common/find.js';\nexport const b = RAM_BASE;",
+        ],
+        [
+            "drive's console folder importing its console's sources",
+            DRIVE_N64,
+            "import { readScreen } from '@gameslate/sources/consoles';\nexport const r = readScreen;",
+        ],
+        [
+            "drive's console test running the commands",
+            DRIVE_N64_TEST,
+            "import { runDrive } from '../drive.js';\nexport const r = runDrive;",
+        ],
+        [
+            "drive's common/ reaching consoles through PLATFORMS",
+            DRIVE_COMMON,
+            "import { PLATFORMS } from '@gameslate/sources';\nexport const all = PLATFORMS;",
+        ],
+    ])(
+        'allows %s',
+        async (_what, file, code) => {
+            expect(await errorRules(file, code)).not.toContain(IMPORTS);
         },
         LINT_TIMEOUT_MS,
     );

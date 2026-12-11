@@ -1800,7 +1800,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   - `savestate_file_compression = "false"` is set.
 
   Then send `SAVE_STATE` over the network port. The state lands in a `Mupen64Plus-Next/` folder
-  under `savestate_directory`. Draw it with `rdramFromState` (`packages/drive/src/retroarch-state.ts`)
+  under `savestate_directory`. Draw it with `rdramFromState` (`packages/drive/src/n64/retroarch-state.ts`)
   and `readScreen`. GLideN64 doesn't write the framebuffer to RDRAM, so this needs angrylion.
   Kill RetroArch by pid: `pkill -f <rom>` also matches the shell running it.
 - **A HUD slot can change meaning.** Before calling a read wrong because the HUD disagrees, read

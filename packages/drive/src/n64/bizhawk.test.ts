@@ -9,7 +9,7 @@ import {
     windowsAsset,
     windowsPath,
 } from './bizhawk.js';
-import { killCommand, powershell, startCommand, windowsArg } from './windows-host.js';
+import { killCommand, powershell, startCommand, windowsArg } from '../common/windows-host.js';
 
 const asset = (name: string) => ({ name, browser_download_url: `https://example.com/${name}` });
 

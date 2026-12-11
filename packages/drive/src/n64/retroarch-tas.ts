@@ -1,7 +1,7 @@
 import { readBk2 } from './bk2.js';
 import { moviePak, type MoviePak } from './bk2-settings.js';
 import { type N64Core, n64CoreOf, parseCoreOptions } from './n64-cores.js';
-import { portOf } from './retroarch-command.js';
+import { portOf } from '../common/retroarch-command.js';
 import {
     type TasRunOptions,
     allowsOppositeC,

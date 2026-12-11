@@ -6,7 +6,7 @@ import path from 'node:path';
 import { encodePng } from '@gameslate/sources';
 import { findViCurrIfSet, readScreen } from '@gameslate/sources/consoles';
 import type { MovieFrame } from './bk2.js';
-import { retroArchCommand } from './retroarch-command.js';
+import { retroArchCommand } from '../common/retroarch-command.js';
 import { FRAMES_NAMED, finishPlay, frameDir, logInexact } from './inexact-snapshot.js';
 import { type N64Core, n64CoreOf } from './n64-cores.js';
 import { encodeReplay, padEvents } from './retroarch-replay.js';

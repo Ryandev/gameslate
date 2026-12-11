@@ -11,7 +11,7 @@ import {
     windowsBizhawkHost,
 } from './bizhawk-run.js';
 import { HEARTBEAT_FRAMES, bizhawkVersionFlag } from './bizhawk.js';
-import { textOf } from './run-files.js';
+import { textOf } from '../common/run-files.js';
 import { checkM64Rom, M64_BUTTON_BITS, parseM64, type M64Movie } from './m64.js';
 import {
     checkPass,

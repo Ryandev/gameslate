@@ -10,7 +10,7 @@
  * chains, version detection, flag lists) is not run.
  */
 
-import { RAM_BASE, type Width } from './find.js';
+import { RAM_BASE, type Width } from '../common/find.js';
 import { newCheat, type Cheat, type Lead } from './gameshark.js';
 
 /** One `Game.Memory` entry: an address per release. */

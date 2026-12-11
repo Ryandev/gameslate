@@ -12,7 +12,7 @@ import {
 } from './bizhawk-run.js';
 import { HEARTBEAT_PREFIX, snapshotLua } from './bizhawk.js';
 import { collectBizhawkRun } from './bizhawk-collect.js';
-import { writeRunRecord } from './run-files.js';
+import { writeRunRecord } from '../common/run-files.js';
 import { isPoked, writePokes } from './poke.js';
 
 /* reads the run folder as it is, with no waits */

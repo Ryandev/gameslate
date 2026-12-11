@@ -50,7 +50,7 @@ An unattended WSLg run never gives the emulator the keyboard, so XTEST routes st
 key. RetroArch's network RetroPad takes buttons over UDP instead: start RetroArch with an appended
 config of `network_remote_enable = "true"`, `network_remote_enable_user_p1 = "true"` and
 `pause_nonactive = "false"`, and press `pad:<BUTTON>` keys (`pad:START 120 pad:B 6000`;
-`packages/drive/src/retroarch-pad.ts`). With mupen64plus-next, RetroPad B is the N64's A.
+`packages/drive/src/common/retroarch-pad.ts`). With mupen64plus-next, RetroPad B is the N64's A.
 On 2026-12-01 this took Mario Kart 64 and F-Zero X from the title to a Grand Prix race with
 nobody at the machine. Sticks go the same way: `pad:LSTICK:<x>,<y>` (and `RSTICK`), each -1..1,
 sent as RETRO_DEVICE_ANALOG messages (input_remote.c stores them as int16 per axis).
@@ -856,7 +856,7 @@ game that matched isn't read), and `state:full` the state. It uses `dist/plugins
 ## Decisions taken
 
 1. **Input without Python:** `gameslate drive` speaks X11 itself
-   (`packages/drive/src/x11-input.ts`): connection setup, `QueryExtension("XTEST")`,
+   (`packages/drive/src/common/x11-input.ts`): connection setup, `QueryExtension("XTEST")`,
    `GetKeyboardMapping`, and XTEST `FakeInput`. That's about 200 lines with no dependency and no
    install, and it reads `~/.Xauthority` when the display needs a cookie.
 2. **Where it lives:** `gameslate drive` in the daemon bundle, beside the N64 memory finder it
