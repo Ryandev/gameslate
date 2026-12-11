@@ -5,10 +5,10 @@ import {
     SIGNATURE_BYTES,
     type ConsoleMemory,
     type ProcessMemory,
-} from './platforms/common/console-memory.js';
-import { LiveCopyPicker } from './platforms/common/live-copy.js';
-import { locateRam, type RamSearch } from './platforms/common/ram-locator.js';
-import { MemorySearches } from './platforms/common/ram-search.js';
+} from '../common/console-memory.js';
+import { LiveCopyPicker } from '../common/live-copy.js';
+import { locateRam, type RamSearch } from '../common/ram-locator.js';
+import { MemorySearches } from '../common/ram-search.js';
 import {
     PSX_RAM_BYTES,
     psxBuildId,

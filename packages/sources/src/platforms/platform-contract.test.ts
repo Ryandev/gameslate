@@ -1,0 +1,230 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import type { ProcessMemory } from './common/console-memory.js';
+import { LiveCopyPicker, SAMPLE_GAP_MS } from './common/live-copy.js';
+import { RAM_NOT_FOUND_MS } from './common/ram-locator.js';
+import { MemorySearches } from './common/ram-search.js';
+import { RDRAM_BYTES, ROM_HEAD_BYTES } from './n64/n64.js';
+import { createN64Platform } from './n64/n64-platform.js';
+import { fakeEmulator, fakeRom } from './n64/testing/n64-fakes.js';
+import { PLATFORMS, type Platform } from './platform.js';
+import { PSX_EXE_HEADER_BYTES, PSX_RAM_BYTES, psxBuildId, readPsxDisc } from './psx/psx-disc.js';
+import { createPsxPlatform } from './psx/psx-platform.js';
+import { fakePsxEmulator, fakePsxImage, sliceReaderOf } from './psx/testing/psx-fakes.js';
+
+/*
+ * What every console behind the Platform interface does, checked against a fake emulator: a
+ * new platform adds a fixture here and gets these checks (docs/platforms.md).
+ */
+
+type Files = ReadonlyMap<string, Uint8Array>;
+
+interface PlatformFixture {
+    id: string;
+    /** the platform, reading files from `files` instead of the disk */
+    create(files: Files): Platform;
+    /** where its game image sits, named as its emulators take it */
+    imageFile: string;
+    image: Uint8Array;
+    buildId: string;
+    ramBytes: number;
+    /** the console's RAM after the game booted, as the emulator holds it */
+    ram(): Uint8Array;
+    /** what a plugin reads at a console address once attached */
+    probe: { address: bigint; bytes: Uint8Array };
+}
+
+const rom = fakeRom();
+const psx = fakePsxImage();
+
+const FIXTURES: PlatformFixture[] = [
+    {
+        id: 'n64',
+        create: files =>
+            createN64Platform({
+                readHead: p => files.get(p)?.subarray(0, ROM_HEAD_BYTES) ?? null,
+                readBytes: (p, offset, length) =>
+                    files.get(p)?.slice(offset, offset + length) ?? null,
+            }),
+        imageFile: '/roms/game.z64',
+        image: rom,
+        buildId: 'NTST.2',
+        ramBytes: RDRAM_BYTES,
+        ram: () => fakeEmulator(rom, 0n, 0).ram,
+        probe: { address: 0x80000400n, bytes: rom.slice(0x1000, 0x1004) },
+    },
+    {
+        id: 'psx',
+        create: files =>
+            createPsxPlatform({
+                discFs: {
+                    readText: () => null,
+                    stamp: p => {
+                        const bytes = files.get(p);
+                        return bytes ? { size: bytes.length, mtimeMs: 1 } : null;
+                    },
+                    openSliceReader: (p, run) => {
+                        const bytes = files.get(p);
+                        return bytes ? run(sliceReaderOf(bytes)) : null;
+                    },
+                },
+            }),
+        imageFile: '/roms/game.bin',
+        image: psx.image,
+        buildId: psxBuildId(readPsxDisc(sliceReaderOf(psx.image))!),
+        ramBytes: PSX_RAM_BYTES,
+        ram: () => fakePsxEmulator(psx.exe, 0n, 0).ram,
+        probe: {
+            address: 0x80010000n,
+            bytes: psx.exe.slice(PSX_EXE_HEADER_BYTES, PSX_EXE_HEADER_BYTES + 4),
+        },
+    },
+];
+
+/* A search runs in a worker, and a full check loads the machine: room to finish, not a budget. */
+const SEARCH_WAIT = { timeout: 20_000, interval: 5 };
+const REGION_START = 0x100000n;
+
+const dirs: string[] = [];
+afterAll(() => {
+    for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+/* An emulator process: one region at REGION_START holding `bytes`, and its memory file laid out
+ * by address, as /proc/<pid>/mem is. */
+function emulatorWith(bytes: Uint8Array): { mem: ProcessMemory; memPath: string } {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-platform-'));
+    dirs.push(dir);
+    const memPath = path.join(dir, 'mem');
+    const fd = fs.openSync(memPath, 'w');
+    fs.writeSync(fd, bytes, 0, bytes.length, Number(REGION_START));
+    fs.closeSync(fd);
+    return {
+        memPath,
+        mem: {
+            regions: () => [{ start: REGION_START, end: REGION_START + BigInt(bytes.length) }],
+            read: (address, length) => {
+                const at = Number(address - REGION_START);
+                return at >= 0 && at + length <= bytes.length
+                    ? bytes.subarray(at, at + length)
+                    : null;
+            },
+        },
+    };
+}
+
+/* The console's RAM copied into one region at each of `offsets`. */
+function regionWithRamAt(fixture: PlatformFixture, offsets: readonly number[]): Uint8Array {
+    const ram = fixture.ram().subarray(0, fixture.ramBytes);
+    const region = new Uint8Array(Math.max(...offsets) + fixture.ramBytes);
+    for (const offset of offsets) region.set(ram, offset);
+    return region;
+}
+
+/* Remembers whether the last search asked about was still running. */
+class WatchedSearches extends MemorySearches {
+    lastPending = false;
+    override hits(...args: Parameters<MemorySearches['hits']>): ReturnType<MemorySearches['hits']> {
+        const hits = super.hits(...args);
+        this.lastPending = hits === 'pending';
+        return hits;
+    }
+}
+
+function errorOf(run: () => unknown): string {
+    try {
+        run();
+    } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+    }
+    return 'no error';
+}
+
+it('lists every platform once, by its own id', () => {
+    const ids = PLATFORMS.map(p => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.sort()).toEqual(FIXTURES.map(f => f.id).sort());
+});
+
+describe.each(FIXTURES)('the $id platform', fixture => {
+    const platform = fixture.create(new Map([[fixture.imageFile, fixture.image]]));
+    const listed = PLATFORMS.find(p => p.id === fixture.id);
+
+    it('is named for notices', () => {
+        expect(listed?.label).toBe(platform.label);
+        expect(platform.label).not.toBe('');
+    });
+
+    it('identifies its own image from the command line', () => {
+        const image = platform.identify(['emulator', '--fullscreen', fixture.imageFile]);
+        expect(image?.buildId).toBe(fixture.buildId);
+        expect(image?.path).toBe(fixture.imageFile);
+        expect(platform.identify(['emulator', '--fullscreen'])).toBeNull();
+    });
+
+    it.each(FIXTURES.filter(other => other.id !== fixture.id))(
+        "doesn't take the $id platform's image for its own, even named as its own",
+        other => {
+            const files = new Map([
+                [other.imageFile, other.image],
+                [fixture.imageFile, other.image],
+            ]);
+            const fooled = fixture.create(files);
+            expect(fooled.identify(['emulator', other.imageFile])).toBeNull();
+            expect(fooled.identify(['emulator', fixture.imageFile])).toBeNull();
+        },
+    );
+
+    it.each([0, 0x2c40, 0x13a000])(
+        'attaches to its RAM placed %i bytes into a mapping',
+        async offset => {
+            const image = platform.identify(['emulator', fixture.imageFile]);
+            if (!image) throw new Error('not identified');
+            const { mem, memPath } = emulatorWith(regionWithRamAt(fixture, [offset]));
+            const searches = new MemorySearches();
+            const memory = await vi.waitFor(() => {
+                const m = image.attach(mem, ['emulator', fixture.imageFile], { memPath, searches });
+                if (!m) throw new Error('still searching');
+                return m;
+            }, SEARCH_WAIT);
+            expect(memory.buildId).toBe(fixture.buildId);
+            expect(memory.commandLine).toEqual(['emulator', fixture.imageFile]);
+            expect(memory.read(fixture.probe.address, 4)?.data).toEqual(fixture.probe.bytes);
+        },
+    );
+
+    it('refuses to choose between two copies of its RAM that look the same', async () => {
+        const image = platform.identify(['emulator', fixture.imageFile]);
+        if (!image) throw new Error('not identified');
+        const { mem, memPath } = emulatorWith(
+            regionWithRamAt(fixture, [0, fixture.ramBytes + 0x1000]),
+        );
+        const searches = new MemorySearches();
+        let now = 0;
+        const picker = new LiveCopyPicker(() => now);
+        await vi.waitFor(() => {
+            const error = errorOf(() => image.attach(mem, [], { memPath, searches, picker }));
+            now += SAMPLE_GAP_MS;
+            expect(error).toMatch(/the game's RAM is in 2 places/);
+        }, SEARCH_WAIT);
+    });
+
+    it('says its RAM was not found, rather than wait forever', async () => {
+        const image = platform.identify(['emulator', fixture.imageFile]);
+        if (!image) throw new Error('not identified');
+        const { mem, memPath } = emulatorWith(new Uint8Array(fixture.ramBytes * 2));
+        let now = 0;
+        const searches = new WatchedSearches(() => now);
+        await vi.waitFor(() => {
+            const error = errorOf(() => image.attach(mem, [], { memPath, searches }));
+            /* time passes between finished searches, short of their reuse window (5 s) */
+            if (!searches.lastPending) now += 4_000;
+            expect(error).toMatch(
+                new RegExp(`^${fixture.buildId} is running, but its code wasn't found`),
+            );
+        }, SEARCH_WAIT);
+        expect(now).toBeGreaterThanOrEqual(RAM_NOT_FOUND_MS);
+    });
+});

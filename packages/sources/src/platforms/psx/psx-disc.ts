@@ -1,7 +1,7 @@
 import { Bytes } from '@gameslate/sdk';
 import type { N64RamAnchor } from '@gameslate/sdk/plugin';
-import { SIGNATURE_BYTES } from './platforms/common/console-memory.js';
-import { crc32 } from './platforms/common/crc32.js';
+import { SIGNATURE_BYTES } from '../common/console-memory.js';
+import { crc32 } from '../common/crc32.js';
 
 /*
  * Identifying a PlayStation (PSX) disc image: `SYSTEM.CNF` on its ISO 9660 file system names the

@@ -15,10 +15,10 @@ import {
     SIGNATURE_BYTES,
     type ConsoleMemory,
     type ProcessMemory,
-} from './platforms/common/console-memory.js';
-import { LiveCopyPicker } from './platforms/common/live-copy.js';
-import { locateRam, RAM_NOT_FOUND_MS, type RamSearch } from './platforms/common/ram-locator.js';
-import { MemorySearches } from './platforms/common/ram-search.js';
+} from '../common/console-memory.js';
+import { LiveCopyPicker } from '../common/live-copy.js';
+import { locateRam, RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
+import { MemorySearches } from '../common/ram-search.js';
 
 /*
  * Attaching to an emulator running an N64 game: which game comes from the ROM file on its

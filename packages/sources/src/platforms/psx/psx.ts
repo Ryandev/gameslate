@@ -1,10 +1,5 @@
 import { Bytes } from '@gameslate/sdk';
-import {
-    codeHits,
-    distinctBases,
-    oneBase,
-    regionsAtLeast,
-} from './platforms/common/code-search.js';
+import { codeHits, distinctBases, oneBase, regionsAtLeast } from '../common/code-search.js';
 import {
     SIGNATURE_BYTES,
     type BootCodeHit,
@@ -12,7 +7,7 @@ import {
     type MemoryRegion,
     type ProcessMemory,
     type RamAnchor,
-} from './platforms/common/console-memory.js';
+} from '../common/console-memory.js';
 import {
     KSEG_MASK,
     LATER_EXE_OFFSET,

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { LiveCopyPicker, SAMPLE_GAP_MS } from './platforms/common/live-copy.js';
+import { LiveCopyPicker, SAMPLE_GAP_MS } from '../common/live-copy.js';
 import {
     n64MemoryOf,
     RAM_NOT_FOUND_MS,
@@ -11,8 +11,8 @@ import {
     withRamAnchor,
 } from './n64-process.js';
 import { RDRAM_BYTES, readN64Rom } from './n64.js';
-import type { ProcessMemory } from './platforms/common/console-memory.js';
-import { MemorySearches, searchJob } from './platforms/common/ram-search.js';
+import type { ProcessMemory } from '../common/console-memory.js';
+import { MemorySearches, searchJob } from '../common/ram-search.js';
 import { fakeEmulator, fakeRom, reorder } from './testing/n64-fakes.js';
 
 /* A search runs in a worker; under the full suite's load it can take longer than waitFor's 1 s default

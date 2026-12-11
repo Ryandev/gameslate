@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ProcessMemory } from './platforms/common/console-memory.js';
+import type { ProcessMemory } from '../common/console-memory.js';
 import {
     bootPathToSerial,
     parseSystemCnfBoot,

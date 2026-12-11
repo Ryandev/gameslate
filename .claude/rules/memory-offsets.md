@@ -28,7 +28,7 @@ in the code and the PR, and don't ship it as tracked.
 ## Emulated consoles (N64)
 
 The emulator is only the container: the core finds the console's RAM by the game's own code
-(`packages/sources/src/n64.ts`) and the plugin reads guest addresses (`0x80…`, big-endian,
+(`packages/sources/src/platforms/n64/n64.ts`) and the plugin reads guest addresses (`0x80…`, big-endian,
 32-bit pointers). The build id is the ROM header's code and version (`CZLE.2`).
 
 - Offsets and addresses come from a decompilation build that is **byte-identical to the

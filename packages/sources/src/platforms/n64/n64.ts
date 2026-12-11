@@ -1,19 +1,14 @@
 import { Bytes } from '@gameslate/sdk';
 import type { N64RamAnchor } from '@gameslate/sdk/plugin';
-import {
-    codeHits,
-    distinctBases,
-    oneBase,
-    regionsAtLeast,
-} from './platforms/common/code-search.js';
+import { codeHits, distinctBases, oneBase, regionsAtLeast } from '../common/code-search.js';
 import {
     SIGNATURE_BYTES,
     type BootCodeHit,
     type ConsoleMemory,
     type ProcessMemory,
     type RamAnchor,
-} from './platforms/common/console-memory.js';
-import { crc32 } from './platforms/common/crc32.js';
+} from '../common/console-memory.js';
+import { crc32 } from '../common/crc32.js';
 
 /*
  * Reading an emulated Nintendo 64's RAM (RDRAM) from inside the emulator's process, so a plugin

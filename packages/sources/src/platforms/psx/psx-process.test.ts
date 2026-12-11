@@ -3,10 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GamePlugin } from '@gameslate/sdk/plugin';
-import { openPluginSession, type MemoryReader } from './memory.js';
-import type { MemoryRegion } from './platforms/common/console-memory.js';
-import { LiveCopyPicker, SAMPLE_GAP_MS } from './platforms/common/live-copy.js';
-import { MemorySearches, searchJob } from './platforms/common/ram-search.js';
+import { openPluginSession, type MemoryReader } from '../../memory.js';
+import type { MemoryRegion } from '../common/console-memory.js';
+import { LiveCopyPicker, SAMPLE_GAP_MS } from '../common/live-copy.js';
+import { MemorySearches, searchJob } from '../common/ram-search.js';
 import { PSX_RAM_BYTES, psxBuildId, readPsxDisc } from './psx-disc.js';
 import {
     discFileFromCommandLine,

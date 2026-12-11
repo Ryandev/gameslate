@@ -4,11 +4,11 @@ import { parseElfFile, type ElfSymbol } from './elf.js';
 import { parsePeFile, type PeBinaryInfo } from './pe.js';
 import { Bytes, SignatureSchema } from '@gameslate/sdk';
 import { scanImage } from './signature-scan.js';
-import type { N64Rom } from './n64.js';
+import type { N64Rom } from './platforms/n64/n64.js';
 import type { MemoryRegion, SharedMapping } from './platforms/common/console-memory.js';
-import { n64MemoryOf } from './n64-process.js';
-import type { PsxDisc } from './psx-disc.js';
-import { psxMemoryOf } from './psx-process.js';
+import { n64MemoryOf } from './platforms/n64/n64-process.js';
+import type { PsxDisc } from './platforms/psx/psx-disc.js';
+import { psxMemoryOf } from './platforms/psx/psx-process.js';
 import type { GameMemory, GamePlugin, PluginSession } from '@gameslate/sdk/plugin';
 
 export interface MemoryMapping {

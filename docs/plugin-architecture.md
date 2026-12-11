@@ -411,7 +411,7 @@ console addresses (main RAM at `0x80000000`, big-endian) in any emulator. So:
   scans only the executable's mapped image (size-capped), requires exactly one match, and caches
   the answer for the session. The plugin still never sees a pid or path. Optional on the
   contract: absent on older cores and for emulators.
-- **N64, first shim** (`packages/sources/src/n64.ts`, 2026-11-29): RDRAM is found by the game's
+- **N64, first shim** (`packages/sources/src/platforms/n64/`, 2026-11-29): RDRAM is found by the game's
   own code (ROM 0x1000, which the boot code copies to the header's entry point) stored as
   little-endian 32-bit words, so no emulator-specific offsets; it refuses to choose if the code
   shows up twice. The game is named by its ROM header (`CZLE.2` = OoT US 1.2), read from the ROM
@@ -419,8 +419,8 @@ console addresses (main RAM at `0x80000000`, big-endian) in any emulator. So:
   documented boot globals `osTvType` and `osMemSize` read NTSC and 8 MB). Wired into both attach
   paths: the shipofharkinian plugin reads OoT US 1.2 (`CZLE.2`) and MM US (`NZSE.0`) with
   offsets from decompilations built byte-identical to those ROMs, sharing the ports' packs.
-- **PSX, second shim** (`packages/sources/src/psx-disc.ts`, `psx.ts`, `psx-process.ts`,
-  2026-12-11): the game is named by its disc, read from the `.cue`, `.m3u`, `.bin`, `.img` or
+- **PSX, second shim** (`packages/sources/src/platforms/psx/`: `psx-disc.ts`, `psx.ts`,
+  `psx-process.ts`, 2026-12-11): the game is named by its disc, read from the `.cue`, `.m3u`, `.bin`, `.img` or
   `.iso` the emulator was started with: `SYSTEM.CNF`'s boot executable gives the build id
   `<SERIAL>.<exe-crc32>` (`SLUS-01041.a1b2c3d4`), the CRC over the whole PS-X EXE so revisions
   sharing a serial differ. The 2 MB RAM is found by the boot EXE's own code (at its load address,

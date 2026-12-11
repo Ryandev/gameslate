@@ -8,8 +8,8 @@ import {
     swapWords,
     toBigEndianRom,
 } from './n64.js';
-import type { ProcessMemory } from './platforms/common/console-memory.js';
-import { crc32 } from './platforms/common/crc32.js';
+import type { ProcessMemory } from '../common/console-memory.js';
+import { crc32 } from '../common/crc32.js';
 import { fakeEmulator, fakeRom, reorder } from './testing/n64-fakes.js';
 
 describe('N64 ROM headers', () => {

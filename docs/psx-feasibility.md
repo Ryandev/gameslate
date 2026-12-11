@@ -15,7 +15,7 @@ the idtech1 plugin already knows how to draw).
 
 ## What the N64 path does, and the PSX equivalent
 
-| Step | N64 today (`packages/sources/src/n64*.ts`) | PSX |
+| Step | N64 today (`packages/sources/src/platforms/n64/`) | PSX |
 |---|---|---|
 | Which game | the ROM file on the emulator's command line; header code + version is the build id | the disc image on the command line (`.cue`/`.bin`, `.chd`, `.pbp`); the build id is the disc serial (`SLUS-00067`) from `SYSTEM.CNF`'s `BOOT` line, plus the executable's hash when a serial has revisions |
 | Find RAM | scan the emulator process for the game's boot code (`bootAnchors`), pick the live copy (`platforms/common/live-copy.ts`) | scan for the main executable's code: its first bytes sit in RAM at the load address named in its PS-X EXE header (read from the disc), so the same anchor search works; 2 MB, at guest 0x80000000 (KSEG0) |
@@ -51,7 +51,7 @@ must build the player's executable, or its facts are only leads). Licences are n
 
 1. **On the PC** (a short session): which PSX core ChimeraOS runs, how it is launched (the N64
    wrapper's equivalent), and whether its command line names the disc image.
-2. **`packages/sources/src/psx*.ts`**: disc serial from `SYSTEM.CNF` (ISO 9660 for `.cue`/`.bin`
+2. **`packages/sources/src/platforms/psx/`**: disc serial from `SYSTEM.CNF` (ISO 9660 for `.cue`/`.bin`
    first; `.chd` after), RAM found by the executable's code, the `GamePlugin` contract unchanged.
    Unit tests on a hand-made image, as the N64 tests use hand-made ROMs.
 3. **`gameslate drive`**: PSX movies in BizHawk (snapshots: `ram.bin`, `screen.png`), so the TAS

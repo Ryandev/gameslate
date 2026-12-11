@@ -1,0 +1,58 @@
+import type { N64RamAnchor } from '@gameslate/sdk/plugin';
+import type { ConsoleMemory, ProcessMemory } from './common/console-memory.js';
+import type { RamSearch } from './common/ram-locator.js';
+import { n64Platform } from './n64/n64-platform.js';
+import { psxPlatform } from './psx/psx-platform.js';
+
+/*
+ * The consoles GameSlate reads inside an emulator (docs/platforms.md). Each lives in its own
+ * folder, imports only common/, the generic sources and the sdk, and is reached by shared code
+ * only through this interface: the daemon loops over PLATFORMS and never names a console.
+ */
+
+/** A game an emulator was started with, as its platform read it from the command line. */
+export interface ConsoleImage {
+    /** the build id plugins verify (the platform's own form: "CZLE.2", "SLUS-01041.a1b2c3d4") */
+    readonly buildId: string;
+    /** the file it was read from */
+    readonly path: string;
+    /** The image with the code its plugin names as staying in RAM (BuildSupport.ramAnchor),
+     * read from its file. Throws when the file hasn't those bytes: the anchor was declared for
+     * this build, so a search without it would never find the game. */
+    withRamAnchor(anchor: N64RamAnchor): ConsoleImage;
+    /** Why no plugin reads it when one verifies another build of the same game; null when no
+     * plugin knows the game (an emulator runs many games, and those stay quiet). */
+    unverifiedRevision(verifiedBuildIds: readonly string[]): string | null;
+    /** The console's RAM inside the emulator process, as the plugin reads it (console addresses),
+     * or null while the search is pending or the game hasn't booted: callers retry. Throws (naming
+     * why) when the RAM can't be pinned: in several places, or not found after RAM_NOT_FOUND_MS. */
+    attach(
+        mem: ProcessMemory,
+        commandLine: readonly string[],
+        search: RamSearch,
+    ): ConsoleMemory | null;
+}
+
+/** A console GameSlate reads inside an emulator. */
+export interface Platform {
+    /** short and stable: "n64", "psx" */
+    readonly id: string;
+    /** for notices: "Nintendo 64" */
+    readonly label: string;
+    /** how to run this console's games through GameSlate without Steam, for the player's
+     * notice ("for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate") */
+    readonly launcherHint?: string;
+    /** The game an emulator was started with, from its arguments (paths resolved against its
+     * working directory); null when none is this platform's. Throws, naming the file, when one
+     * is there but can't be read. */
+    identify(args: readonly string[]): ConsoleImage | null;
+}
+
+/** An emulator running a console game: the platform that recognised it, and the game. */
+export interface RunningConsole {
+    platform: Platform;
+    image: ConsoleImage;
+}
+
+/** Every console, in the order a command line is tried against them. */
+export const PLATFORMS: readonly Platform[] = [n64Platform, psxPlatform];

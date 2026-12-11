@@ -863,7 +863,7 @@ game that matched isn't read), and `state:full` the state. It uses `dist/plugins
    uses. Since 2026-12-08 its code is its own package, `packages/drive` (`docs/refactor-survey.md`
    item 6); the daemon's CLI still dispatches `drive`, because `gameslate-plugin verify` runs a
    spec's steps as `<dist/gameslate.mjs> drive …`. The screen read is
-   `packages/sources/src/n64-video.ts`.
+   `packages/sources/src/platforms/n64/n64-video.ts`.
 3. **Reaching known places without anyone playing:** a per-game script of inputs and checks, as
    used for MK64 and SF64. For deeper moments:
    - **TASVideos input recordings** replay from boot to documented frames, but can drift between
