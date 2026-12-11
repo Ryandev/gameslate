@@ -202,8 +202,8 @@ manifest lists no build that no source matches, since a stray build still asks e
 
 **Memory is read only from games launched through GameSlate.** The core reads a process only
 when it descends from a `gameslate run --` launch wrapper that is connected to the daemon
-(Steam launch options `~/.local/bin/gameslate run -- %command%`, or `n64-gameslate` for
-ChimeraOS's N64 launcher). A game started any other way shows "Launch <game> through GameSlate
+(Steam launch options `~/.local/bin/gameslate run -- %command%`, or `n64-gameslate` and
+`ps1-gameslate` for ChimeraOS's N64 and PS1 launchers). A game started any other way shows "Launch <game> through GameSlate
 to read it" in the app instead. Test live runs that way too: `gameslate-plugin verify` starts
 the emulator through the spec's `gameslate` wrapper by default.
 

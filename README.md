@@ -50,7 +50,7 @@ You need a Linux PC (x86-64), and the phone on the same network.
 2. Unpack Node.js 22 or newer ([nodejs.org](https://nodejs.org/en/download), the Linux x64
    binary) into `~/.local/share/gameslate/node`, so that `~/.local/share/gameslate/node/bin/node`
    exists. GameSlate brings its own Node because gaming distributions often have none.
-3. Copy `bin/gameslate` and `bin/n64-gameslate` into `~/.local/bin`.
+3. Copy `bin/gameslate`, `bin/n64-gameslate` and `bin/ps1-gameslate` into `~/.local/bin`.
 4. Start it: `~/.local/bin/gameslate daemon`. It prints the link to open on your phone
    (`http://<pc>:4310/#token=…`; `gameslate pair` prints it again). Open that exact link: its
    token pairs the phone, and only a paired screen may add plugins, build maps, use the
@@ -61,8 +61,9 @@ You need a Linux PC (x86-64), and the phone on the same network.
 5. Launch games through GameSlate: it reads the memory only of games started through its
    launch wrapper, and adding the wrapper to a game is your consent to read that game (a plugin
    can never reach another program, such as your browser). In Steam, set the game's launch
-   options to `~/.local/bin/gameslate run -- %command%`. For N64 games on ChimeraOS,
-   `n64-gameslate` does the same for the system's N64 launcher. A game GameSlate knows but you
+   options to `~/.local/bin/gameslate run -- %command%`. For N64 and PlayStation games on
+   ChimeraOS, `n64-gameslate` and `ps1-gameslate` do the same for the system's N64 and PS1
+   launchers. A game GameSlate knows but you
    started another way isn't read: the app says "Launch <game> through GameSlate to read it",
    with that launch option.
 6. The release has the plugins in the table above built in. To add another, open the settings (the

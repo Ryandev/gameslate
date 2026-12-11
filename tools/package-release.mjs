@@ -21,6 +21,7 @@ export const RELEASE_FILES = [
     ['packages/web/dist', 'web'],
     ['deploy/gameslate', 'bin/gameslate'],
     ['deploy/n64-gameslate', 'bin/n64-gameslate'],
+    ['deploy/ps1-gameslate', 'bin/ps1-gameslate'],
     ['deploy/gameslate.service', 'gameslate.service'],
     ['LICENSE', 'LICENSE'],
     ['README.md', 'README.md'],

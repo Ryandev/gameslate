@@ -419,6 +419,19 @@ console addresses (main RAM at `0x80000000`, big-endian) in any emulator. So:
   documented boot globals `osTvType` and `osMemSize` read NTSC and 8 MB). Wired into both attach
   paths: the shipofharkinian plugin reads OoT US 1.2 (`CZLE.2`) and MM US (`NZSE.0`) with
   offsets from decompilations built byte-identical to those ROMs, sharing the ports' packs.
+- **PSX, second shim** (`packages/sources/src/psx-disc.ts`, `psx.ts`, `psx-process.ts`,
+  2026-12-11): the game is named by its disc, read from the `.cue`, `.m3u`, `.bin`, `.img` or
+  `.iso` the emulator was started with: `SYSTEM.CNF`'s boot executable gives the build id
+  `<SERIAL>.<exe-crc32>` (`SLUS-01041.a1b2c3d4`), the CRC over the whole PS-X EXE so revisions
+  sharing a serial differ. The 2 MB RAM is found by the boot EXE's own code (at its load address,
+  then 4 KB further in), little-endian as the R3000A stores it; cached copies of the EXE file are
+  rejected. Emulators that map RAM's four hardware mirrors `rw-s` from one `memfd` (Beetle PSX,
+  PCSX-ReARMed) are collapsed by the mapping's `dev:inode` and file offset into one RAM; two
+  private copies are told apart by which one changes. A plugin's `ramAnchor` keeps the sdk's
+  `N64RamAnchor` shape, but for PSX its `romOffset` is an offset into the boot PS-X EXE file, and
+  its address must lie in the 2 MB RAM. An `.m3u` is identified by its first entry only, so a
+  multi-disc game keeps disc 1's build id after a disc swap. ChimeraOS's PS1 launcher runs
+  through `deploy/ps1-gameslate`.
 
 ## Launching and memory access
 

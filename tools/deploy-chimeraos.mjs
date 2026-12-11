@@ -42,13 +42,15 @@ for (const args of pluginRsyncs(
 )) {
     execFileSync('rsync', args, { stdio: 'inherit' });
 }
-/* the N64 launch wrapper the Steam shortcuts run, and the agents' test launcher (gaming-pc.md) */
+/* the N64 and PS1 launch wrappers the Steam shortcuts run, and the agents' test launcher
+ * (gaming-pc.md) */
 execFileSync(
     'rsync',
     [
         '-az',
         path.join(repoRoot, 'deploy/gameslate'),
         path.join(repoRoot, 'deploy/n64-gameslate'),
+        path.join(repoRoot, 'deploy/ps1-gameslate'),
         path.join(repoRoot, 'deploy/gs-game'),
         `${host}:~/.local/bin/`,
     ],
