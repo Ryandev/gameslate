@@ -81,6 +81,9 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   `git update-ref refs/heads/main <new> <base>`; if that's refused, rebase, re-check, retry. Why: on 2026-12-05 the Doom 64 map was
   ready while the Mario Golf map, half done in the same tree, failed the support check. Later that
   day an agent's plain `update-ref` dropped a commit that landed during its check.
+  Give the worktree its own `yarn install`, never a `node_modules` link to the main tree: the
+  link resolves the workspace packages (`@gameslate/sources`) to the main tree's copies, so a
+  branch that changes one typechecks against the wrong code (2026-12-11, psx-core).
 - Never `git checkout -- <path>`, `git restore` or `git stash` a path in a shared tree: it throws
   away another agent's unstaged edits with no warning. To drop your own change to a shared file,
   edit it back by hand. To put a file in step with your commit, do it in your temporary worktree.
