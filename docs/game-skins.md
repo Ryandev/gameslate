@@ -162,6 +162,7 @@ pictures, decoded on the player's PC from their ROM, where a decomp says where e
 | Wave Race 64, Yoshi's Story, Pokémon Stadium, Mario Party, Quest 64 | none | their decomps carry no licence (checked upstream, 2026-12-10), so no art positions are taken from them |
 | Pokémon Puzzle League | none | no counter or slot the game draws a picture for |
 | Conker's Bad Fur Day | none | its counters are drawn as 3D models: the chocolate (`hud_drawBlocks`, one block a point of energy) and the cash (`hud_drawModel`) |
+| Perfect Dark (gameslate-perfectdark) | none; its theme is its blue menu palette, `g_MenuColours[1]` (0.4.0) | its weapons and gadgets are 3D models; the menus' only pictures are the mission-select thumbnail of each stage and the completion stars (`g_TexGeneralConfigs` 13–36, `mainmenu.c`), and a stage picture would need a new place in the app |
 
 The others keep the app's icons with their theme until someone maps their art. A tint is applied
 only where the game's drawing code sets it; never guessed.
