@@ -19,7 +19,12 @@ const plugin: GamePlugin = {
     createSession: () => null,
 };
 
-let match: { plugin?: GamePlugin; n64Rom?: object; unsupportedDetail?: string } = {};
+let match: {
+    plugin?: GamePlugin;
+    n64Rom?: object;
+    psxDisc?: object;
+    unsupportedDetail?: string;
+} = {};
 const opened: number[] = [];
 const closed: number[] = [];
 let failsToOpen = new Set<number>();
@@ -131,6 +136,15 @@ describe('a game running outside a launch wrapper', () => {
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(notices[0]).toMatch(/use ~\/\.local\/bin\/n64-gameslate\)$/);
+    });
+
+    it('names the PS1 launcher for an emulated PlayStation game', () => {
+        match = { plugin, psxDisc: {} };
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(notices[0]).toMatch(
+            /\(for ChimeraOS's PS1 launcher, use ~\/\.local\/bin\/ps1-gameslate\)$/,
+        );
     });
 
     it.each([
@@ -289,12 +303,19 @@ describe("filling a wrapper's state from its own game", () => {
 });
 
 describe('launchThroughGameSlate', () => {
-    it('shows the Steam launch option, plus console wrapper hints for N64 and PS1', () => {
-        expect(launchThroughGameSlate('Perfect Dark', false)).toBe(
-            'Launch Perfect Dark through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%',
+    const steam = 'in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%';
+    it('shows the Steam launch option', () => {
+        expect(launchThroughGameSlate('Perfect Dark', null)).toBe(
+            `Launch Perfect Dark through GameSlate to read it: ${steam}`,
         );
-        expect(launchThroughGameSlate('Chrono Cross', 'psx')).toContain(
-            '~/.local/bin/ps1-gameslate',
+    });
+
+    it("names the console's own launcher wrapper for an emulated game", () => {
+        expect(launchThroughGameSlate('Mario Tennis', 'n64')).toBe(
+            `Launch Mario Tennis through GameSlate to read it: ${steam} (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate)`,
+        );
+        expect(launchThroughGameSlate('Chrono Cross', 'psx')).toBe(
+            `Launch Chrono Cross through GameSlate to read it: ${steam} (for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-gameslate)`,
         );
     });
 });

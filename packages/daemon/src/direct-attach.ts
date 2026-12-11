@@ -47,15 +47,13 @@ const PS1_LAUNCHER = '~/.local/bin/ps1-gameslate';
  */
 export function launchThroughGameSlate(
     title: string,
-    consoleLauncher: boolean | 'n64' | 'psx' = false,
+    consoleLauncher: 'n64' | 'psx' | null,
 ): string {
     const steam = `Launch ${title} through GameSlate to read it: in Steam, set its launch options to ${STEAM_LAUNCH_OPTION}`;
-    if (consoleLauncher === true || consoleLauncher === 'n64') {
+    if (consoleLauncher === 'n64')
         return `${steam} (for ChimeraOS's N64 launcher, use ${N64_LAUNCHER})`;
-    }
-    if (consoleLauncher === 'psx') {
+    if (consoleLauncher === 'psx')
         return `${steam} (for ChimeraOS's PS1 launcher, use ${PS1_LAUNCHER})`;
-    }
     return steam;
 }
 
@@ -203,8 +201,7 @@ export class DirectAttach {
             );
             if (plugin) {
                 const title = this.host.titleOf(plugin.gameId);
-                const launcher =
-                    n64Rom !== undefined ? 'n64' : psxDisc !== undefined ? 'psx' : false;
+                const launcher = n64Rom ? 'n64' : psxDisc ? 'psx' : null;
                 return {
                     kind: 'not-launched',
                     notice: launchThroughGameSlate(title, launcher),
