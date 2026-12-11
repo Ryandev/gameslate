@@ -7,6 +7,10 @@ export default defineConfig({
             '@gameslate/sdk/host': path.resolve(__dirname, 'packages/sdk/src/host/index.ts'),
             '@gameslate/sdk/plugin': path.resolve(__dirname, 'packages/sdk/src/plugin/index.ts'),
             '@gameslate/sdk': path.resolve(__dirname, 'packages/sdk/src/index.ts'),
+            '@gameslate/sources/consoles': path.resolve(
+                __dirname,
+                'packages/sources/src/consoles.ts',
+            ),
             '@gameslate/sources': path.resolve(__dirname, 'packages/sources/src/index.ts'),
             '@gameslate/drive': path.resolve(__dirname, 'packages/drive/src/index.ts'),
             '@gameslate/daemon': path.resolve(__dirname, 'packages/daemon/src/index.ts'),

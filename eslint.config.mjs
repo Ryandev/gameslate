@@ -11,10 +11,21 @@ import reactHooks from 'eslint-plugin-react-hooks';
 const GAME_ID_LITERAL =
     'Literal[value=/^(ship-of-harkinian|2ship2harkinian|perfect-dark|timesplitters-2|doom)$/]';
 
+/* Each console's folder under platforms/ (common/ is what they share): a platform imports
+ * common/, the generic sources and the sdk, never another platform (docs/platforms.md). */
+const PLATFORMS_DIR = 'packages/sources/src/platforms';
+const PLATFORM_FOLDERS = fs
+    .readdirSync(new URL(PLATFORMS_DIR, import.meta.url), { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && entry.name !== 'common')
+    .map(entry => entry.name);
+const CONSOLE_FOLDER = `(${PLATFORM_FOLDERS.join('|')})`;
+
 /* Shared code reaches a console only through the Platform interface (docs/platforms.md): no
- * console's name outside packages/sources/src/platforms/ (drive, tooling that drives emulators,
- * is exempt). Import and export paths into platforms/ may name one. */
-const CONSOLE_NAME = '/n64|psx/i';
+ * console's name outside its folder under platforms/ (drive, tooling that drives emulators, and
+ * tests are exempt). Import and export paths may name one. A console's folder name is one of
+ * its names; a new console adds its other names here. */
+const CONSOLE_ALIASES = ['ps1', 'playstation', 'nintendo64'];
+const CONSOLE_NAME = `/${[...PLATFORM_FOLDERS, ...CONSOLE_ALIASES].join('|')}/i`;
 const CONSOLE_NAME_MESSAGE =
     'Shared code never names a console: loop over PLATFORMS and use the Platform interface (docs/platforms.md).';
 const CONSOLE_NAME_RULES = [
@@ -23,13 +34,67 @@ const CONSOLE_NAME_RULES = [
     `TemplateElement[value.raw=${CONSOLE_NAME}]`,
 ].map(selector => ({ selector, message: CONSOLE_NAME_MESSAGE }));
 
-/* Each console's folder under platforms/ (common/ is what they share): a platform imports
- * common/, the generic sources and the sdk, never another platform (docs/platforms.md). */
-const PLATFORMS_DIR = 'packages/sources/src/platforms';
-const PLATFORM_FOLDERS = fs
-    .readdirSync(new URL(PLATFORMS_DIR, import.meta.url), { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && entry.name !== 'common')
-    .map(entry => entry.name);
+const GAME_ID_RULE = {
+    selector: GAME_ID_LITERAL,
+    message:
+        'Game ids belong in their plugin. Shared code must read behaviour from the pack, not branch on a game id (docs/architecture-v3.md).',
+};
+
+/* What a console's folder may not import: another console's folder, the package's barrels (they
+ * re-export every console), or the PLATFORMS list (it holds every console); types stay allowed. */
+const BARREL_MESSAGE =
+    "A platform imports common/, the generic sources and the sdk, not the package's barrels, which carry every console (docs/platforms.md).";
+function platformImportRules(own) {
+    const others = PLATFORM_FOLDERS.filter(other => other !== own);
+    return [
+        ...others.map(other => ({
+            regex: `(^|/)${other}/`,
+            message: `A platform never imports another platform's folder: move what ${own} and ${other} share into platforms/common/ (docs/platforms.md).`,
+        })),
+        { regex: '^@gameslate/sources(/consoles)?$', message: BARREL_MESSAGE },
+        { regex: '^(\\.\\./)+(index|consoles)\\.js$', message: BARREL_MESSAGE },
+        {
+            regex: '(^|/)platform\\.js$',
+            importNames: ['PLATFORMS'],
+            allowTypeImports: true,
+            message: 'A platform never reaches the PLATFORMS list: it holds every console.',
+        },
+    ];
+}
+function dynamicImportRules(own) {
+    const others = PLATFORM_FOLDERS.filter(other => other !== own).join('|');
+    const message = `A platform never imports another platform's folder, dynamically or not (docs/platforms.md).`;
+    return [
+        { selector: `ImportExpression > Literal[value=/(^|\\/)(${others})\\//]`, message },
+        {
+            selector: `ImportExpression TemplateElement[value.raw=/(^|\\/)(${others})\\//]`,
+            message,
+        },
+        {
+            selector: 'ImportExpression > Literal[value=/^@gameslate\\/sources/]',
+            message: BARREL_MESSAGE,
+        },
+    ];
+}
+
+/* Generic sources and common/ never reach into a console's folder or the list of them. */
+const CONSOLE_FOLDER_IMPORT_RULES = [
+    {
+        regex: `(^|/)${CONSOLE_FOLDER}/`,
+        message:
+            'Generic code reaches a console only through the Platform interface; what two consoles share goes to platforms/common/ (docs/platforms.md).',
+    },
+    {
+        regex: '(^|/)platform\\.js$',
+        importNames: ['PLATFORMS'],
+        allowTypeImports: true,
+        message:
+            'The PLATFORMS list is for the daemon: generic sources take a platform or an image.',
+    },
+];
+
+const CONSOLES_ENTRY_MESSAGE =
+    'The daemon reaches a console only through PLATFORMS and the Platform interface; @gameslate/sources/consoles is for drive and tests (docs/platforms.md).';
 
 const DRIVE_ONLY_FROM_CLI =
     "The daemon reaches @gameslate/drive only from cli.ts's `drive` subcommand (architecture.md).";
@@ -120,35 +185,57 @@ export default tseslint.config(
         },
     },
     {
-        /* The daemon and the generic sources never name a console (docs/platforms.md). The
-         * game-id selector is repeated because a rule's options replace, not merge. */
-        files: ['packages/daemon/src/**', 'packages/sources/src/*.ts'],
+        /* The daemon, the generic sources and common/ never name a console (docs/platforms.md).
+         * The game-id selector is repeated because a rule's options replace, not merge. */
+        files: [
+            'packages/daemon/src/**',
+            'packages/sources/src/*.ts',
+            `${PLATFORMS_DIR}/common/**`,
+        ],
+        rules: { 'no-restricted-syntax': ['error', GAME_ID_RULE, ...CONSOLE_NAME_RULES] },
+    },
+    {
+        files: ['packages/sources/src/*.ts', `${PLATFORMS_DIR}/common/**`],
+        /* the entry points re-export the platform list and the consoles */
+        ignores: ['packages/sources/src/consoles.ts', 'packages/sources/src/index.ts'],
         rules: {
-            'no-restricted-syntax': [
+            '@typescript-eslint/no-restricted-imports': [
                 'error',
-                {
-                    selector: GAME_ID_LITERAL,
-                    message:
-                        'Game ids belong in their plugin. Shared code must read behaviour from the pack, not branch on a game id (docs/architecture-v3.md).',
-                },
-                ...CONSOLE_NAME_RULES,
+                { patterns: CONSOLE_FOLDER_IMPORT_RULES },
             ],
         },
     },
     ...PLATFORM_FOLDERS.map(own => ({
         files: [`${PLATFORMS_DIR}/${own}/**`],
         rules: {
-            'no-restricted-imports': [
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                { patterns: platformImportRules(own) },
+            ],
+            'no-restricted-syntax': ['error', GAME_ID_RULE, ...dynamicImportRules(own)],
+        },
+    })),
+    {
+        /* Consoles reach the daemon only through PLATFORMS (docs/platforms.md); tests may build one. */
+        files: ['packages/daemon/src/**'],
+        ignores: ['**/*.test.ts'],
+        rules: {
+            '@typescript-eslint/no-restricted-imports': [
                 'error',
                 {
-                    patterns: PLATFORM_FOLDERS.filter(other => other !== own).map(other => ({
-                        regex: `(^|/)${other}/`,
-                        message: `A platform never imports another platform's folder: move what ${own} and ${other} share into platforms/common/ (docs/platforms.md).`,
-                    })),
+                    paths: [
+                        { name: '@gameslate/sources/consoles', message: CONSOLES_ENTRY_MESSAGE },
+                    ],
+                    patterns: [
+                        {
+                            regex: `(^|/)sources/src/(consoles\\.js$|platforms/${CONSOLE_FOLDER}/)`,
+                            message: CONSOLES_ENTRY_MESSAGE,
+                        },
+                    ],
                 },
             ],
         },
-    })),
+    },
     {
         /* Emulator driving is a developer tool: only the CLI's `drive` subcommand reaches it, never
          * the server (architecture.md). */

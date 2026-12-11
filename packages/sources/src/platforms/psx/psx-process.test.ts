@@ -207,7 +207,7 @@ describe('openPluginSession for a PlayStation game', () => {
         const identified = platform.identify(['retroarch', '/roms/game.bin']);
         if (!identified) throw new Error('not identified');
         /* the search has only started: no session yet, and the reader is closed */
-        expect(openPluginSession(plugin, reader, { platform, image: identified })).toBeNull();
+        expect(openPluginSession(plugin, reader, identified)).toBeNull();
         expect(sharedReadableRegions).toHaveBeenCalled();
         expect(close).toHaveBeenCalled();
     });

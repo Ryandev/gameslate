@@ -7,11 +7,12 @@ import { LiveCopyPicker, SAMPLE_GAP_MS } from './common/live-copy.js';
 import { RAM_NOT_FOUND_MS } from './common/ram-locator.js';
 import { MemorySearches } from './common/ram-search.js';
 import { RDRAM_BYTES, ROM_HEAD_BYTES } from './n64/n64.js';
-import { createN64Platform } from './n64/n64-platform.js';
+import type { N64RamAnchor } from '@gameslate/sdk/plugin';
+import { createN64Platform, type N64Files } from './n64/n64-platform.js';
 import { fakeEmulator, fakeRom } from './n64/testing/n64-fakes.js';
 import { PLATFORMS, type Platform } from './platform.js';
 import { PSX_EXE_HEADER_BYTES, PSX_RAM_BYTES, psxBuildId, readPsxDisc } from './psx/psx-disc.js';
-import { createPsxPlatform } from './psx/psx-platform.js';
+import { createPsxPlatform, type PsxFiles } from './psx/psx-platform.js';
 import { fakePsxEmulator, fakePsxImage, sliceReaderOf } from './psx/testing/psx-fakes.js';
 
 /*
@@ -34,7 +35,29 @@ interface PlatformFixture {
     ram(): Uint8Array;
     /** what a plugin reads at a console address once attached */
     probe: { address: bigint; bytes: Uint8Array };
+    /** a RAM anchor whose bytes are in the image, and the bytes */
+    anchor: { romOffset: number; ramAddress: number; code: Uint8Array };
+    /** the anchor bytes the platform's image read from its file */
+    anchoredCode(files: Files, anchor: N64RamAnchor): Uint8Array | undefined;
 }
+
+const n64Files = (files: Files): N64Files => ({
+    readHead: p => files.get(p)?.subarray(0, ROM_HEAD_BYTES) ?? null,
+    readBytes: (p, offset, length) => files.get(p)?.slice(offset, offset + length) ?? null,
+});
+const psxFiles = (files: Files): PsxFiles => ({
+    discFs: {
+        readText: () => null,
+        stamp: p => {
+            const bytes = files.get(p);
+            return bytes ? { size: bytes.length, mtimeMs: 1 } : null;
+        },
+        openSliceReader: (p, run) => {
+            const bytes = files.get(p);
+            return bytes ? run(sliceReaderOf(bytes)) : null;
+        },
+    },
+});
 
 const rom = fakeRom();
 const psx = fakePsxImage();
@@ -42,35 +65,22 @@ const psx = fakePsxImage();
 const FIXTURES: PlatformFixture[] = [
     {
         id: 'n64',
-        create: files =>
-            createN64Platform({
-                readHead: p => files.get(p)?.subarray(0, ROM_HEAD_BYTES) ?? null,
-                readBytes: (p, offset, length) =>
-                    files.get(p)?.slice(offset, offset + length) ?? null,
-            }),
+        create: files => createN64Platform(n64Files(files)),
         imageFile: '/roms/game.z64',
         image: rom,
         buildId: 'NTST.2',
         ramBytes: RDRAM_BYTES,
         ram: () => fakeEmulator(rom, 0n, 0).ram,
         probe: { address: 0x80000400n, bytes: rom.slice(0x1000, 0x1004) },
+        anchor: { romOffset: 0x1040, ramAddress: 0x80000440, code: rom.slice(0x1040, 0x1080) },
+        anchoredCode: (files, anchor) =>
+            createN64Platform(n64Files(files))
+                .identify(['emulator', '/roms/game.z64'])
+                ?.withRamAnchor(anchor).rom.ramAnchor?.code,
     },
     {
         id: 'psx',
-        create: files =>
-            createPsxPlatform({
-                discFs: {
-                    readText: () => null,
-                    stamp: p => {
-                        const bytes = files.get(p);
-                        return bytes ? { size: bytes.length, mtimeMs: 1 } : null;
-                    },
-                    openSliceReader: (p, run) => {
-                        const bytes = files.get(p);
-                        return bytes ? run(sliceReaderOf(bytes)) : null;
-                    },
-                },
-            }),
+        create: files => createPsxPlatform(psxFiles(files)),
         imageFile: '/roms/game.bin',
         image: psx.image,
         buildId: psxBuildId(readPsxDisc(sliceReaderOf(psx.image))!),
@@ -80,6 +90,11 @@ const FIXTURES: PlatformFixture[] = [
             address: 0x80010000n,
             bytes: psx.exe.slice(PSX_EXE_HEADER_BYTES, PSX_EXE_HEADER_BYTES + 4),
         },
+        anchor: { romOffset: 0x900, ramAddress: 0x80010100, code: psx.exe.slice(0x900, 0x940) },
+        anchoredCode: (files, anchor) =>
+            createPsxPlatform(psxFiles(files))
+                .identify(['emulator', '/roms/game.bin'])
+                ?.withRamAnchor(anchor).disc.ramAnchor?.code,
     },
 ];
 
@@ -133,6 +148,13 @@ class WatchedSearches extends MemorySearches {
     }
 }
 
+/* files that are there but can't be read (EIO) */
+class UnreadableFiles extends Map<string, Uint8Array> {
+    override get(): Uint8Array | undefined {
+        throw new Error('EIO: i/o error');
+    }
+}
+
 function errorOf(run: () => unknown): string {
     try {
         run();
@@ -152,13 +174,32 @@ describe.each(FIXTURES)('the $id platform', fixture => {
     const platform = fixture.create(new Map([[fixture.imageFile, fixture.image]]));
     const listed = PLATFORMS.find(p => p.id === fixture.id);
 
-    it('is named for notices', () => {
-        expect(listed?.label).toBe(platform.label);
+    it('is listed, and named for notices', () => {
+        expect(listed).toBeDefined();
         expect(platform.label).not.toBe('');
+        if (platform.launcherHint !== undefined) expect(platform.launcherHint).not.toBe('');
+    });
+
+    it('reads a RAM anchor from its image, and names the file when it has no such bytes', () => {
+        const files = new Map([[fixture.imageFile, fixture.image]]);
+        const { romOffset, ramAddress, code } = fixture.anchor;
+        expect(fixture.anchoredCode(files, { romOffset, ramAddress })).toEqual(code);
+        const image = platform.identify(['emulator', fixture.imageFile]);
+        expect(() =>
+            image?.withRamAnchor({ romOffset: fixture.image.length + 0x1000, ramAddress }),
+        ).toThrow(fixture.imageFile);
+    });
+
+    it("says its file couldn't be read, rather than take it for no game", () => {
+        const unreadable = new UnreadableFiles();
+        expect(() => fixture.create(unreadable).identify(['emulator', fixture.imageFile])).toThrow(
+            /couldn't be read: EIO: i\/o error/,
+        );
     });
 
     it('identifies its own image from the command line', () => {
         const image = platform.identify(['emulator', '--fullscreen', fixture.imageFile]);
+        expect(image?.platform).toBe(platform);
         expect(image?.buildId).toBe(fixture.buildId);
         expect(image?.path).toBe(fixture.imageFile);
         expect(platform.identify(['emulator', '--fullscreen'])).toBeNull();

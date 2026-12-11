@@ -36,23 +36,23 @@ describe('LiveCopyPicker', () => {
         const { mem, run } = twoCopies();
         let now = 0;
         const picker = new LiveCopyPicker(() => now);
-        expect(picker.pick('k', mem, [A, B])).toBe('pending');
+        expect(picker.pick('k', mem, [A, B], COPY_BYTES)).toBe('pending');
         run(B, 8000, 1);
         run(A, 8, 1);
         now += SAMPLE_GAP_MS;
-        expect(picker.pick('k', mem, [A, B])).toBe(B);
+        expect(picker.pick('k', mem, [A, B], COPY_BYTES)).toBe(B);
     });
 
     it('waits for the gap before comparing', () => {
         const { mem, run } = twoCopies();
         let now = 0;
         const picker = new LiveCopyPicker(() => now);
-        picker.pick('k', mem, [A, B]);
+        picker.pick('k', mem, [A, B], COPY_BYTES);
         run(A, 8000, 1);
         now += SAMPLE_GAP_MS - 1;
-        expect(picker.pick('k', mem, [A, B])).toBe('pending');
+        expect(picker.pick('k', mem, [A, B], COPY_BYTES)).toBe('pending');
         now += 1;
-        expect(picker.pick('k', mem, [A, B])).toBe(A);
+        expect(picker.pick('k', mem, [A, B], COPY_BYTES)).toBe(A);
     });
 
     it.each([
@@ -63,20 +63,22 @@ describe('LiveCopyPicker', () => {
         const { mem, run } = twoCopies();
         let now = 0;
         const picker = new LiveCopyPicker(() => now);
-        picker.pick('k', mem, [A, B]);
+        picker.pick('k', mem, [A, B], COPY_BYTES);
         run(A, wordsA, 1);
         run(B, wordsB, 1);
         now += SAMPLE_GAP_MS;
-        expect(() => picker.pick('k', mem, [A, B])).toThrow(/RAM is in 2 places.*words changed/);
+        expect(() => picker.pick('k', mem, [A, B], COPY_BYTES)).toThrow(
+            /RAM is in 2 places.*words changed/,
+        );
     });
 
     it('starts over when the candidates change', () => {
         const { mem, run } = twoCopies();
         let now = 0;
         const picker = new LiveCopyPicker(() => now);
-        picker.pick('k', mem, [A, B]);
+        picker.pick('k', mem, [A, B], COPY_BYTES);
         now += SAMPLE_GAP_MS;
         run(A, 8000, 1);
-        expect(picker.pick('k', mem, [B, A])).toBe('pending');
+        expect(picker.pick('k', mem, [B, A], COPY_BYTES)).toBe('pending');
     });
 });

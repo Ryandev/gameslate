@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { encodePng, findViCurr, readScreen, type ConsoleMemory } from '@gameslate/sources';
+import { encodePng, type ConsoleMemory } from '@gameslate/sources';
+import { findViCurr, readScreen } from '@gameslate/sources/consoles';
 import { attachConsole, n64Screen, peekValue } from './console-attach.js';
 import { readBk2 } from './bk2.js';
 import { attractMovie } from './attract.js';

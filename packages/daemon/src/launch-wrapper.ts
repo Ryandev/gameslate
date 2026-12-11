@@ -7,7 +7,7 @@ import {
     openPluginSession,
     type GamePlugin,
     type PluginSession,
-    type RunningConsole,
+    type ConsoleImage,
 } from '@gameslate/sources';
 import type { IpcMessage } from './boundaries.js';
 import type { PackProvider } from './pack-views.js';
@@ -166,7 +166,7 @@ class WrappedGame {
     private open(
         plugin: GamePlugin,
         reader: LinuxProcMemoryReader,
-        emulated: RunningConsole | undefined,
+        emulated: ConsoleImage | undefined,
     ): PluginSession | null {
         try {
             return openPluginSession(plugin, reader, emulated);

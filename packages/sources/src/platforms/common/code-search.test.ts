@@ -25,6 +25,17 @@ describe('codeHits', () => {
         expect(codeHits(mem, region, needle).map(h => h.at)).toEqual([0x10100n]);
     });
 
+    /* Review fix: the search went on 4 bytes past a misaligned match, as if it were aligned, and
+     * stepped over an aligned copy starting 2 bytes later (the worker resumes 1 byte on). */
+    it('finds an aligned copy that overlaps a misaligned match', () => {
+        const repeating = Uint8Array.from({ length: 64 }, (_, i) => (i % 2 === 0 ? 1 : 2));
+        const bytes = new Uint8Array(0x1000);
+        for (let i = 0; i < 66; i++) bytes[0x102 + i] = i % 2 === 0 ? 1 : 2;
+        const mem = memoryOf(0x10000n, bytes);
+        const region = { start: 0x10000n, end: 0x11000n };
+        expect(codeHits(mem, region, repeating).map(h => h.at)).toEqual([0x10104n]);
+    });
+
     it('throws rather than skip memory it could not read', () => {
         const mem: ProcessMemory = { regions: () => [], read: () => null };
         expect(() => codeHits(mem, { start: 0n, end: 0x1000n }, needle)).toThrow(/could not read/);

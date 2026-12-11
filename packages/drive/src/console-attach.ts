@@ -2,15 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Bytes } from '@gameslate/sdk';
 import {
-    discFromCommandLine,
     LinuxProcMemoryReader,
-    n64MemoryOf,
-    psxMemoryOf,
     readCommandLine,
-    romFromCommandLine,
     type ConsoleMemory,
     type ProcessMemory,
 } from '@gameslate/sources';
+import {
+    discFromCommandLine,
+    n64MemoryOf,
+    psxMemoryOf,
+    romFromCommandLine,
+} from '@gameslate/sources/consoles';
 
 /* RAM is searched for in the background: a few seconds the first time */
 const ATTACH_TRIES = 120;

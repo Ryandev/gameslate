@@ -207,7 +207,14 @@ export function liveRdramBases(
                 ({ at, region, base }) =>
                     base >= region.start &&
                     isLiveRam(mem, base, { at, romOffset: anchor.romOffset }, region.end),
-            ),
+            )
+            /* each mapping is its own, as the N64's search always had it: collapsing `rw-s`
+             * aliases into one RAM (as the PlayStation's mirrors need) would change which copies
+             * it weighs, a change for its own commit with the N64 checks (docs/platforms.md) */
+            .map(({ base, region }) => ({
+                base,
+                region: { start: region.start, end: region.end },
+            })),
     );
 }
 

@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { GamePlugin, Platform } from '@gameslate/sources';
 import {
     createN64Platform,
     createPsxPlatform,
@@ -10,10 +11,7 @@ import {
     psxBuildId,
     readPsxDisc,
     type DiscFs,
-    type GamePlugin,
-    type N64Image,
-    type PsxImage,
-} from '@gameslate/sources';
+} from '@gameslate/sources/consoles';
 import { describe, expect, it } from 'vitest';
 import { knownUnsupported, matchConsole, matchPluginForPid } from './process-match.js';
 
@@ -38,10 +36,6 @@ const matchPsxDisc = (
     matchConsole(commandLine, plugins, [
         createPsxPlatform({ discFs, ...(readBytes ? { readBytes } : {}) }),
     ]);
-const romOf = (match: ReturnType<typeof matchConsole>) =>
-    (match?.console?.image as N64Image | undefined)?.rom;
-const discOf = (match: ReturnType<typeof matchConsole>) =>
-    (match?.console?.image as PsxImage | undefined)?.disc;
 
 const plugin = (
     unsupportedExecutables?: GamePlugin['unsupportedExecutables'],
@@ -79,7 +73,7 @@ describe('matchN64Rom', () => {
         const n64 = plugin(undefined, ['NTST.2']);
         const match = matchN64Rom(['gopher64', '/roms/game.z64'], [plugin(), n64], readHead);
         expect(match?.plugin).toBe(n64);
-        expect(romOf(match)?.gameCode).toBe('NTST');
+        expect(match?.console?.rom.gameCode).toBe('NTST');
         expect(match?.console?.platform.id).toBe('n64');
     });
 
@@ -111,7 +105,7 @@ describe('matchN64Rom with a RAM anchor', () => {
             readHead,
             read,
         );
-        expect(romOf(match)?.ramAnchor?.code).toBe(code);
+        expect(match?.console?.rom.ramAnchor?.code).toBe(code);
     });
 
     /* not swallowed with the /proc errors: the player is told why the game won't attach */
@@ -185,7 +179,7 @@ describe('matchPsxDisc', () => {
         const psx = plugin(undefined, [buildId]);
         const match = matchPsxDisc(['retroarch', '/roms/cc.cue'], [plugin(), psx], discFs);
         expect(match?.plugin).toBe(psx);
-        expect(discOf(match)?.serial).toBe('SLUS-01041');
+        expect(match?.console?.disc.serial).toBe('SLUS-01041');
         expect(match?.console?.platform.id).toBe('psx');
     });
 
@@ -229,7 +223,7 @@ describe('matchPsxDisc', () => {
             const read = (p: string, offset: number, length: number) =>
                 p === '/roms/cc.bin' && offset === 0x840 && length === 64 ? code : null;
             const match = matchPsxDisc(['retroarch', '/roms/cc.cue'], [anchored], discFs, read);
-            expect(discOf(match)?.ramAnchor).toEqual({
+            expect(match?.console?.disc.ramAnchor).toEqual({
                 romOffset: 0x840,
                 ramAddress: 0x80010040,
                 code,
@@ -257,7 +251,7 @@ describe('matchConsole', () => {
     const slice = (o: number, l: number) =>
         o >= 0 && o + l <= image.length ? image.subarray(o, o + l) : null;
     const buildId = psxBuildId(readPsxDisc(slice)!);
-    const platforms = [
+    const platforms: readonly Platform[] = [
         createN64Platform({ readHead: p => (p === '/roms/game.z64' ? romHead() : null) }),
         createPsxPlatform({
             discFs: {
@@ -273,13 +267,30 @@ describe('matchConsole', () => {
         const match = matchConsole(['emu', '/roms/game.z64', '/roms/cc.bin'], [psx], platforms);
         expect(match?.plugin).toBe(psx);
         expect(match?.console?.platform).toBe(platforms[1]);
-        expect(match?.console?.image.buildId).toBe(buildId);
+        expect(match?.console?.buildId).toBe(buildId);
     });
 
     it('takes the first platform whose game a plugin verified', () => {
         const both = plugin(undefined, ['NTST.2', buildId]);
         const match = matchConsole(['emu', '/roms/cc.bin', '/roms/game.z64'], [both], platforms);
         expect(match?.console?.platform).toBe(platforms[0]);
+    });
+
+    /* a platform that can't read its file mustn't hide another's verified game */
+    it("goes on past a platform that couldn't read its file, and says so only if nothing matched", () => {
+        const unreadable: Platform = {
+            id: 'broken',
+            label: 'Broken',
+            identify: () => {
+                throw new Error("a disc couldn't be read: EIO");
+            },
+        };
+        const psx = plugin(undefined, [buildId]);
+        const args = ['emu', '/roms/cc.bin'];
+        expect(matchConsole(args, [psx], [unreadable, ...platforms])?.plugin).toBe(psx);
+        expect(matchConsole(args, [plugin()], [unreadable, ...platforms])).toEqual({
+            unsupportedDetail: "a disc couldn't be read: EIO",
+        });
     });
 
     it('is null without a console game, and with no platforms', () => {

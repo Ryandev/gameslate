@@ -41,9 +41,9 @@ export function codeHits(
         for (
             let i = indexOf(chunk, needle, 0);
             i >= 0 && i < SCAN_CHUNK_BYTES;
-            i = indexOf(chunk, needle, i + 4)
+            i = indexOf(chunk, needle, i + 1)
         ) {
-            /* console RAM is word-aligned */
+            /* console RAM is word-aligned; a misaligned match may overlap an aligned one */
             if ((at + BigInt(i)) % 4n === 0n) hits.push({ at: at + BigInt(i), region });
         }
     }

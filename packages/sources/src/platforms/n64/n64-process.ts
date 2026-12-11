@@ -108,6 +108,9 @@ export function withRamAnchor(
 
 export { RAM_NOT_FOUND_MS };
 
+/** RDRAM's first 4 MB (every N64 has them): enough to see a running game change. */
+const LIVE_SAMPLE_BYTES = 4 * 1024 * 1024;
+
 const backgroundSearches = new MemorySearches();
 const backgroundPicker = new LiveCopyPicker();
 
@@ -132,6 +135,7 @@ export function n64MemoryOf(
             /* the entry code first; the later code only once that search found no live RAM */
             anchors: bootAnchors(rom),
             regions: () => searchableRegions(mem),
+            sampleBytes: LIVE_SAMPLE_BYTES,
             liveBases: (hits, anchor) => liveRdramBases(mem, hits, anchor),
             notFound: emptyMs =>
                 new Error(

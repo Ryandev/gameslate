@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { encodePng, findViCurrIfSet, readScreen } from '@gameslate/sources';
+import { encodePng } from '@gameslate/sources';
+import { findViCurrIfSet, readScreen } from '@gameslate/sources/consoles';
 import {
     type Watch,
     HEARTBEAT_PREFIX,

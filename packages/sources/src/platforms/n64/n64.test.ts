@@ -110,6 +110,19 @@ describe('finding RDRAM in an emulator', () => {
         expect(() => findRdram(both, rom)).toThrow(/in 2 places/);
     });
 
+    /* The N64's search keeps every mapping its own: two copies mapped `rw-s` from one file at
+     * one offset still count as two (only the PlayStation's mirrors collapse; docs/platforms.md). */
+    it('counts rw-s aliases of one backing as two copies, as it always has', () => {
+        const a = fakeEmulator(fakeRom(), 0x10000000n, 0);
+        const b = fakeEmulator(fakeRom(), 0x20000000n, 0);
+        const shared = { id: '00:05:9', fileOffset: 0n };
+        const aliases: ProcessMemory = {
+            regions: () => [...a.regions(), ...b.regions()].map(r => ({ ...r, shared })),
+            read: (address, length) => a.read(address, length) ?? b.read(address, length),
+        };
+        expect(() => findRdram(aliases, rom)).toThrow(/in 2 places/);
+    });
+
     /* Review fixes: a null or wild pointer is not RAM byte 0; 64-bit code sign-extends. */
     it('refuses addresses outside KSEG0/KSEG1, and accepts their sign-extended forms', () => {
         const emu = fakeEmulator(fakeRom(), 0x1000n, 0);

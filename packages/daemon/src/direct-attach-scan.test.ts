@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { GameState } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
-import type * as Sources from '@gameslate/sources';
+import type * as Consoles from '@gameslate/sources/consoles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KnownWrapper, ProcStat } from './launch-descent.js';
 
@@ -34,7 +34,7 @@ let matchOf: ((pid: number) => typeof match) | null = null;
 vi.mock('./process-match.js', () => ({
     matchPluginForPid: (pid: number) => (matchOf ? matchOf(pid) : match),
 }));
-const actual = await vi.importActual<typeof Sources>('@gameslate/sources');
+const actual = await vi.importActual<typeof Consoles>('@gameslate/sources/consoles');
 const { n64Platform, psxPlatform } = actual;
 vi.mock('@gameslate/sources', () => ({
     readCommandLine: (pid: number) =>

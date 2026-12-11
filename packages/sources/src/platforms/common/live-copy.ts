@@ -9,9 +9,6 @@ import type { ProcessMemory } from './console-memory.js';
  * be a guess, and a guess shows wrong state.
  */
 
-/** The first 4 MB of an N64's RDRAM (every one has them), unless the console says otherwise:
- * enough to see a running game change. */
-const SAMPLE_BYTES = 4 * 1024 * 1024;
 /** how long apart the two samples are, at least */
 export const SAMPLE_GAP_MS = 300;
 /** the live copy must change at least this many words… */
@@ -53,7 +50,7 @@ export class LiveCopyPicker {
         key: string,
         mem: ProcessMemory,
         bases: readonly bigint[],
-        sampleBytes: number = SAMPLE_BYTES,
+        sampleBytes: number,
     ): bigint | 'pending' {
         const words = bases.map(base => {
             const bytes = mem.read(base, sampleBytes);

@@ -12,14 +12,16 @@ import { psxPlatform } from './psx/psx-platform.js';
 
 /** A game an emulator was started with, as its platform read it from the command line. */
 export interface ConsoleImage {
+    /** the platform that read it */
+    readonly platform: Platform;
     /** the build id plugins verify (the platform's own form: "CZLE.2", "SLUS-01041.a1b2c3d4") */
     readonly buildId: string;
     /** the file it was read from */
     readonly path: string;
     /** The image with the code its plugin names as staying in RAM (BuildSupport.ramAnchor),
-     * read from its file. Throws when the file hasn't those bytes: the anchor was declared for
-     * this build, so a search without it would never find the game. */
-    withRamAnchor(anchor: N64RamAnchor): ConsoleImage;
+     * read from its file. Throws, naming the file, when it hasn't those bytes: the anchor was
+     * declared for this build, so a search without it would never find the game. */
+    withRamAnchor(anchor: N64RamAnchor): this;
     /** Why no plugin reads it when one verifies another build of the same game; null when no
      * plugin knows the game (an emulator runs many games, and those stay quiet). */
     unverifiedRevision(verifiedBuildIds: readonly string[]): string | null;
@@ -33,9 +35,9 @@ export interface ConsoleImage {
     ): ConsoleMemory | null;
 }
 
-/** A console GameSlate reads inside an emulator. */
-export interface Platform {
-    /** short and stable: "n64", "psx" */
+/** A console GameSlate reads inside an emulator, and the kind of image it reads. */
+export interface Platform<I extends ConsoleImage = ConsoleImage> {
+    /** short and stable: "n64", "psx" (also its folder under platforms/) */
     readonly id: string;
     /** for notices: "Nintendo 64" */
     readonly label: string;
@@ -43,15 +45,9 @@ export interface Platform {
      * notice ("for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate") */
     readonly launcherHint?: string;
     /** The game an emulator was started with, from its arguments (paths resolved against its
-     * working directory); null when none is this platform's. Throws, naming the file, when one
-     * is there but can't be read. */
-    identify(args: readonly string[]): ConsoleImage | null;
-}
-
-/** An emulator running a console game: the platform that recognised it, and the game. */
-export interface RunningConsole {
-    platform: Platform;
-    image: ConsoleImage;
+     * working directory); null when none is this platform's. Throws, naming what couldn't be
+     * read, when a file is there but can't be read. */
+    identify(args: readonly string[]): I | null;
 }
 
 /** Every console, in the order a command line is tried against them. */

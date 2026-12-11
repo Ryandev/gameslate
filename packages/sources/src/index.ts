@@ -1,5 +1,6 @@
 /* The generic sources layer: ELF/PE parsing, /proc memory reads, the consoles read inside
- * emulators (platforms/), PNG encoding, and the GamePlugin contract.
+ * emulators (only through the Platform interface and PLATFORMS; each console's own modules are
+ * `@gameslate/sources/consoles`, for drive and tests), PNG encoding, and the GamePlugin contract.
  * Game-specific sources live in the plugin repos, each listed in its plugin's live.ts. */
 export * from './elf.js';
 export * from './pe.js';
@@ -14,12 +15,3 @@ export * from './platforms/common/crc32.js';
 export * from './platforms/common/live-copy.js';
 export * from './platforms/common/ram-locator.js';
 export * from './platforms/common/ram-search.js';
-/* each console's own modules, for drive's emulator tooling and the core's tests */
-export * from './platforms/n64/n64.js';
-export * from './platforms/n64/n64-platform.js';
-export * from './platforms/n64/n64-process.js';
-export * from './platforms/n64/n64-video.js';
-export * from './platforms/psx/psx-disc.js';
-export * from './platforms/psx/psx.js';
-export * from './platforms/psx/psx-platform.js';
-export * from './platforms/psx/psx-process.js';

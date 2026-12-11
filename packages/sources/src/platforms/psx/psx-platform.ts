@@ -14,6 +14,7 @@ import {
 
 /** A PlayStation game an emulator runs: the disc's facts, and its data track's file. */
 export interface PsxImage extends ConsoleImage {
+    readonly platform: Platform<PsxImage>;
     readonly disc: PsxDisc;
 }
 
@@ -23,14 +24,20 @@ export interface PsxFiles {
     readBytes?: (path: string, offset: number, length: number) => Uint8Array | null;
 }
 
-function psxImage(disc: PsxDisc, path: string, files: Required<PsxFiles>): PsxImage {
+function psxImage(
+    platform: Platform<PsxImage>,
+    disc: PsxDisc,
+    path: string,
+    files: Required<PsxFiles>,
+): PsxImage {
     const buildId = psxBuildId(disc);
     return {
+        platform,
         disc,
         path,
         buildId,
         withRamAnchor: anchor =>
-            psxImage(withPsxRamAnchor(disc, path, anchor, files.readBytes), path, files),
+            psxImage(platform, withPsxRamAnchor(disc, path, anchor, files.readBytes), path, files),
         /* a serial a plugin knows with another executable CRC is a revision it hasn't verified */
         unverifiedRevision: verified =>
             verified.some(id => id.startsWith(`${disc.serial}.`))
@@ -41,13 +48,13 @@ function psxImage(disc: PsxDisc, path: string, files: Required<PsxFiles>): PsxIm
 }
 
 /** The PlayStation, reading disc files through `files` (the file system by default). */
-export function createPsxPlatform(files: PsxFiles = {}): Platform {
+export function createPsxPlatform(files: PsxFiles = {}): Platform<PsxImage> {
     const discFs = files.discFs ?? nodeDiscFs;
     const reads: Required<PsxFiles> = {
         discFs,
         readBytes: files.readBytes ?? ((p, o, l) => readPsxExeBytes(p, o, l, discFs)),
     };
-    return {
+    const platform: Platform<PsxImage> = {
         id: 'psx',
         label: 'PlayStation',
         launcherHint: "for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-gameslate",
@@ -63,9 +70,10 @@ export function createPsxPlatform(files: PsxFiles = {}): Platform {
                     { cause: e },
                 );
             }
-            return file ? psxImage(file.disc, file.path, reads) : null;
+            return file ? psxImage(platform, file.disc, file.path, reads) : null;
         },
     };
+    return platform;
 }
 
 export const psxPlatform = createPsxPlatform();

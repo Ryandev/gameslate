@@ -28,8 +28,8 @@ export interface RamLookup {
     regions(): MemoryRegion[];
     /** where live RAM may start, judged from the anchor's hits */
     liveBases(hits: readonly BootCodeHit[], anchor: RamAnchor): bigint[];
-    /** how much of each candidate the picker compares (its default when absent) */
-    sampleBytes?: number;
+    /** how much of each candidate the picker compares: enough to see a running game change */
+    sampleBytes: number;
     /** the error once every search has found nothing for RAM_NOT_FOUND_MS */
     notFound(emptyMs: number): Error;
 }

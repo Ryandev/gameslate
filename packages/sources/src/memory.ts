@@ -5,7 +5,7 @@ import { parsePeFile, type PeBinaryInfo } from './pe.js';
 import { Bytes, SignatureSchema } from '@gameslate/sdk';
 import { scanImage } from './signature-scan.js';
 import type { MemoryRegion, SharedMapping } from './platforms/common/console-memory.js';
-import type { RunningConsole } from './platforms/platform.js';
+import type { ConsoleImage } from './platforms/platform.js';
 import type { GameMemory, GamePlugin, PluginSession } from '@gameslate/sdk/plugin';
 
 export interface MemoryMapping {
@@ -343,13 +343,13 @@ export function gameMemoryOf(
 export function openPluginSession(
     plugin: GamePlugin,
     reader: MemoryReader,
-    emulated?: RunningConsole,
+    emulated?: ConsoleImage,
 ): PluginSession | null {
     const commandLine = readCommandLine(reader.pid);
     let session: PluginSession | null = null;
     try {
         const memory = emulated
-            ? emulated.image.attach(
+            ? emulated.attach(
                   {
                       regions: () => reader.sharedReadableRegions(),
                       read: (a, n) => reader.read(a, n),
