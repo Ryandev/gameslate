@@ -3,6 +3,7 @@
  * Why: the first theme turned SoH's health bar green (2026-12-09).
  * `expect(game, ok, message)` records a failure, as in ui-check-demo.mjs.
  */
+import { contrast } from './css-colour.mjs';
 import { forEachSubtab, openPanel, panelTabs } from './ui-check-nav.mjs';
 export async function checkTheme(page, game, expect) {
     const style = (el, prop) => el.ownerDocument.defaultView.getComputedStyle(el)[prop];
@@ -39,25 +40,6 @@ function goldAt(top, bottom, y) {
             )
             .join('')
     );
-}
-
-/* Contrast of two CSS colours (rgb()/rgba() or #rrggbb), WCAG. */
-function contrast(a, b) {
-    const lum = c => {
-        const m = c.startsWith('#')
-            ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
-            : c
-                  .match(/[\d.]+/g)
-                  .slice(0, 3)
-                  .map(Number);
-        const [r, g, bl] = m.map(v => {
-            const s = v / 255;
-            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-    };
-    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
 }
 
 /* The page's gold runs from --page-top to --page-bottom over its first 240 px (styles.css). */

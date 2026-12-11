@@ -1,0 +1,74 @@
+/*
+ * The top bar's criteria at the phone width the demo runs at (SHELL-03, 04, 09, 13, 16), split from
+ * ui-check-specs.mjs. `expect(game, ok, message)` records a failure.
+ */
+import { contrast } from './css-colour.mjs';
+import { openPanel, PANEL_LABEL } from './ui-check-nav.mjs';
+import { checkTitleStrips } from './ui-check-titles.mjs';
+
+/* SHELL-16: the current tab's plate against the bar, as a contrast ratio: enough to find, too
+ * little to outshine a gold icon (it was a 26% trim fill with a full trim border) */
+const PLATE_LIFT = { min: 1.08, max: 1.35 };
+
+/** The bar at the phone width the demo runs at (360 px). */
+export async function checkBar(page, game, expect) {
+    await openPanel(page, PANEL_LABEL.inventory);
+    const bar = await page.evaluate(() => {
+        const tabs = [...document.querySelectorAll('.fm-tab')];
+        const icons = tabs.map(t => t.querySelector('img, svg')).filter(Boolean);
+        const logo = document.querySelector('.fm-topbar-logo');
+        return {
+            /* the logo's place, not its picture: the demo has no game art */
+            logo: logo.getClientRects().length > 0 && logo.getBoundingClientRect().width > 0,
+            names: tabs.map(t => t.textContent.trim()).filter(Boolean),
+            iconPx: icons.map(i => Math.round(i.getBoundingClientRect().width)),
+            dimmed: icons.filter(i => {
+                const s = window.getComputedStyle(i);
+                return Number(s.opacity) < 1 || s.filter !== 'none';
+            }).length,
+            /* SHELL-16: the current tab's plate, and what the bar shows behind it */
+            plate: (() => {
+                const active = document.querySelector('.fm-tab.active');
+                if (!active) return null;
+                const opaque = el => {
+                    for (let e = el; e; e = e.parentElement) {
+                        const c = window.getComputedStyle(e).backgroundColor;
+                        if (!/rgba\(0, 0, 0, 0\)|transparent/.test(c)) return c;
+                    }
+                    return 'rgb(0, 0, 0)';
+                };
+                return { fill: opaque(active), behind: opaque(active.parentElement) };
+            })(),
+        };
+    });
+    /* SHELL-04: at 360 px the logo still has its place */
+    expect(game, bar.logo, 'the logo has no room at 360px');
+    /* SHELL-03: no tab carries a name */
+    expect(game, bar.names.length === 0, `tabs show names: ${bar.names.join(', ')}`);
+    /* SHELL-13: 28 px icons, none greyed or faded */
+    expect(
+        game,
+        bar.iconPx.every(px => px === 28),
+        `tab icons are ${bar.iconPx.join('/')} px`,
+    );
+    expect(game, bar.dimmed === 0, `${bar.dimmed} tab icons are faded`);
+    /* SHELL-16: a gentle plate, seen but quiet beside an icon in the trim's own colour */
+    expect(game, bar.plate !== null, 'no tab is marked current');
+    if (bar.plate) {
+        const lift = contrast(bar.plate.fill, bar.plate.behind);
+        expect(
+            game,
+            lift >= PLATE_LIFT.min && lift <= PLATE_LIFT.max,
+            `the current tab's plate stands ${lift.toFixed(2)}:1 off the bar (${PLATE_LIFT.min}-${PLATE_LIFT.max} wanted)`,
+        );
+    }
+    await checkTitleStrips(page, game, expect);
+    /* SHELL-09: a sideways drag across the page doesn't change it */
+    const box = page.viewportSize();
+    await page.mouse.move(box.width - 30, box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(30, box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const still = await page.locator('[data-panel-tab="inventory"][aria-current="page"]').count();
+    expect(game, still === 1, 'a swipe changed the page');
+}

@@ -35,6 +35,9 @@
   exception is a warning that must show on every page (no connection, no game, a game or pack
   that can't be read). _(the maintainer, 2026-12-10: "I dont want stuff pinned underneath the
   header bar")_
+- **SHELL-16** The tab you're on sits on a quiet plate: easy to find, never brighter than an icon
+  in the theme's trim colour beside it. _(the maintainer, 2026-12-11: "just go easy on the
+  highlight"; Donkey Kong 64's golden banana sat beside a strong gold plate)_
 - **SHELL-13** Tab icons are 28 px and in full colour whether or not their page is shown: with no
   names in the bar, the icons alone say which page is which. _(the maintainer, 2026-12-10)_
 - **SHELL-12** With no game running, the app says so and how to start one; it never presents

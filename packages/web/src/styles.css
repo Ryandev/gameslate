@@ -188,9 +188,12 @@ select {
     flex-shrink: 0;
     object-fit: contain;
 }
+/* the tab you're on: a quiet plate, found at a glance without outshining an icon in the trim's
+ * own colour beside it (SHELL-16: the 26% fill and full trim border outshone Donkey Kong 64's
+ * golden banana) */
 .fm-tab.active {
-    border-color: var(--trim);
-    background: color-mix(in srgb, var(--trim) 26%, var(--app-bg));
+    border-color: color-mix(in srgb, var(--trim) 45%, transparent);
+    background: color-mix(in srgb, var(--trim) 13%, var(--app-bg));
     color: color-mix(in srgb, var(--trim) 30%, white);
 }
 .fm-tab {

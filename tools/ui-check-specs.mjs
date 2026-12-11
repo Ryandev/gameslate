@@ -4,9 +4,10 @@
  * size on the offline demo (ui-check-demo.mjs); `expect(game, ok, message)` records a failure.
  */
 
+import { contrast, luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
 import { forEachSubtab, openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
-import { checkTitleStrips } from './ui-check-titles.mjs';
+import { checkBar } from './ui-check-bar.mjs';
 
 /* everything tappable answers a touch this big in both directions (THEME-05) */
 const TOUCH_PX = 44;
@@ -368,58 +369,6 @@ async function checkWhereLines(page, game, expect) {
         );
     }
 }
-
-/** The bar at the phone width the demo runs at (360 px). */
-async function checkBar(page, game, expect) {
-    await openPanel(page, PANEL_LABEL.inventory);
-    const bar = await page.evaluate(() => {
-        const tabs = [...document.querySelectorAll('.fm-tab')];
-        const icons = tabs.map(t => t.querySelector('img, svg')).filter(Boolean);
-        const logo = document.querySelector('.fm-topbar-logo');
-        return {
-            /* the logo's place, not its picture: the demo has no game art */
-            logo: logo.getClientRects().length > 0 && logo.getBoundingClientRect().width > 0,
-            names: tabs.map(t => t.textContent.trim()).filter(Boolean),
-            iconPx: icons.map(i => Math.round(i.getBoundingClientRect().width)),
-            dimmed: icons.filter(i => {
-                const s = window.getComputedStyle(i);
-                return Number(s.opacity) < 1 || s.filter !== 'none';
-            }).length,
-        };
-    });
-    /* SHELL-04: at 360 px the logo still has its place */
-    expect(game, bar.logo, 'the logo has no room at 360px');
-    /* SHELL-03: no tab carries a name */
-    expect(game, bar.names.length === 0, `tabs show names: ${bar.names.join(', ')}`);
-    /* SHELL-13: 28 px icons, none greyed or faded */
-    expect(
-        game,
-        bar.iconPx.every(px => px === 28),
-        `tab icons are ${bar.iconPx.join('/')} px`,
-    );
-    expect(game, bar.dimmed === 0, `${bar.dimmed} tab icons are faded`);
-    await checkTitleStrips(page, game, expect);
-    /* SHELL-09: a sideways drag across the page doesn't change it */
-    const box = page.viewportSize();
-    await page.mouse.move(box.width - 30, box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(30, box.height / 2, { steps: 8 });
-    await page.mouse.up();
-    const still = await page.locator('[data-panel-tab="inventory"][aria-current="page"]').count();
-    expect(game, still === 1, 'a swipe changed the page');
-}
-
-/* the luminance of an rgb() colour, 0 (black) to 1 (white) */
-function luminance(css) {
-    const [r, g, b] = (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
-    const lin = c => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-}
-
-const contrast = (a, b) => {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
-};
 
 /** THEME-01: dark whatever the game, and a game without a theme gets the default page. */
 async function checkDark(page, game, expect) {
