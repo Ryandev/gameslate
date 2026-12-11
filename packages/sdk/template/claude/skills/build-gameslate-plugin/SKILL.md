@@ -2030,6 +2030,12 @@ the plugin repos) in the same change as the fix. The next game should not have t
   needs a group's opacity blended into the fill colour by hand, and shows outlines a later fill
   used to cover. Check the port against the old output by geometry (each polygon's points), not
   by bytes (TS2, 2026-12-05).
+- **A drawing has no backdrop.** The core ignores `background` (MAP-08, sdk 0.4.3): the page shows
+  through wherever no layer draws. So every surface the game has, its lowest land or the out of
+  bounds around a course included, is a layer of its own. A test's colour reader starts from
+  nothing, never from `background`, so an undrawn cell fails; and a test ties the layers to the
+  codes the parser accepts. Why: Body Harvest's lowest land and Mario Golf's out of bounds were the
+  backdrop and showed as blank page once the core dropped it (2026-12-11, n64 0.151.0).
 - **A local location replaces the registry's fields one level deep** (`{ ...registry, ...local }`),
   and `name` is required. Leave `objectives` out of it to keep the registry's numbered ones; send
   them only with the real labels and every difficulty rule (TS2, 2026-12-05).
