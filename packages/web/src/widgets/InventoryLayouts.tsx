@@ -12,7 +12,6 @@ import type {
 import {
     createEvaluationContext,
     evaluate,
-    findItemCount,
     layoutCounterIds,
     layoutSlotViews,
     readCounterView,
@@ -26,6 +25,7 @@ import { DoneMark, PinAction } from './GuideBits.js';
 import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
 import { CounterIcon, CounterLabelRow } from './CounterIcon.js';
+import { Slot, slotCountText } from './SlotTile.js';
 
 const SLOT_STATUS = { met: 'collected', unmet: 'missing', unknown: 'untracked' } as const;
 
@@ -38,12 +38,6 @@ const SLOT_PILL: Record<CollectibleStatus, { text: string; className: string }> 
     collected: { text: 'Collected', className: 'is-done-pill' },
     missing: { text: 'Uncollected', className: 'is-soon-pill' },
     untracked: { text: 'Not tracked', className: 'is-muted-pill' },
-};
-
-const SLOT_CLASS: Record<CollectibleStatus, string> = {
-    collected: 'is-owned',
-    missing: 'is-missing',
-    untracked: 'is-untracked',
 };
 
 export interface InventoryLayoutsProps {
@@ -245,58 +239,6 @@ function SlotDetail({
     );
 }
 
-function Slot({
-    id,
-    status,
-    catalogue,
-    state,
-    iconUrl,
-    selected,
-    onToggle,
-}: {
-    id: string;
-    status: CollectibleStatus;
-    catalogue: Catalogue;
-    state: GameState;
-    iconUrl: IconUrl;
-    selected: boolean;
-    onToggle: () => void;
-}) {
-    const it = catalogue.items.find(i => i.id === id);
-    const has = status === 'collected';
-    const icon = iconUrl(it?.icon);
-    const label = it?.label ?? id;
-    /* an owned, counted item whose count isn't read shows ×?: unknown, not none */
-    const count = it?.count && has ? (findItemCount(it, state) ?? '?') : undefined;
-    return (
-        <button
-            type="button"
-            className={`mm-mask-slot ${SLOT_CLASS[status]} ${selected ? 'is-selected' : ''}`}
-            title={status === 'untracked' ? `${label} (not tracked)` : label}
-            onClick={onToggle}
-        >
-            {icon ? (
-                <img src={icon} alt={label} className="mm-mask-img" loading="lazy" />
-            ) : (
-                <span className="mm-mask-fallback">{it?.short ?? label}</span>
-            )}
-            {count !== undefined && <span className="slot-count">×{count}</span>}
-        </button>
-    );
-}
-
-/**
- * "owned/applies", over the slots known to apply here. A slot not known to apply isn't in the
- * total (it may belong to another level), so the count says how many it leaves out rather than
- * claim a total it can't know: "1/1 · 1 not tracked".
- */
-function slotCountText(slots: Array<SlotView & { status: CollectibleStatus }>): string {
-    const known = slots.filter(slot => slot.applies === 'yes');
-    const owned = known.filter(slot => slot.status === 'collected').length;
-    const unknown = slots.length - known.length;
-    return `${owned}/${known.length}${unknown > 0 ? ` · ${unknown} not tracked` : ''}`;
-}
-
 function SlotGrid({
     layout,
     catalogue,
@@ -328,10 +270,11 @@ function SlotGrid({
         <div>
             <div className="sec-kicker">
                 <span>{layout.title}</span>
-                {state.inventory ? (
-                    <span>{slotCountText(slots)}</span>
-                ) : (
+                {/* a pick-one grid is choices, not a collection: no count (ITEMS-19) */}
+                {!state.inventory ? (
                     <span className="is-untracked">Not tracked</span>
+                ) : layout.pick === 'one' ? null : (
+                    <span>{slotCountText(slots)}</span>
                 )}
             </div>
             <div
@@ -355,6 +298,7 @@ function SlotGrid({
                             key={id}
                             id={id}
                             status={status}
+                            pick={layout.pick === 'one'}
                             catalogue={catalogue}
                             state={state}
                             iconUrl={iconUrl}

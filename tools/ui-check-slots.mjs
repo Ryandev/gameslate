@@ -211,7 +211,10 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
  * kind of slot is skipped (the Map), one with only one kind can't compare and says so */
 async function heldProblems(page) {
     return page.$$eval('[data-frame="page"] .mm-mask-slot', slots => {
-        const owned = slots.filter(s => s.classList.contains('is-owned'));
+        /* a pick-one grid's chosen slot is ringed on purpose (ITEMS-19) */
+        const owned = slots.filter(
+            s => s.classList.contains('is-owned') && !s.classList.contains('is-picked'),
+        );
         const missing = slots.filter(s => s.classList.contains('is-missing'));
         if (owned.length === 0 && missing.length === 0) return [];
         const out = [];

@@ -3821,6 +3821,16 @@ select {
 [data-frame='page'] .mm-mask-slot.is-missing .mm-mask-fallback {
     opacity: 1;
 }
+/* ITEMS-19: in a pick-one grid the one chosen (who's playing) carries the accent ring; the others
+ * are plain choices, in full colour, not greyed as missing */
+.mm-mask-slot.is-picked {
+    box-shadow: inset 0 0 0 3px var(--accent);
+}
+[data-frame='page'] .mm-mask-slot.is-picked {
+    box-shadow:
+        inset 0 0 0 3px var(--accent),
+        0 0 0 1px var(--page-ink);
+}
 /* a slot grid inside a section is the section's page, not a second page in it */
 [data-frame='page'] .ref-acc .mm-mask-grid {
     background: none;

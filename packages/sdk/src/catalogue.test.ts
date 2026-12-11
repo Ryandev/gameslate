@@ -85,6 +85,22 @@ describe('checkCatalogue', () => {
         expect(CatalogueSchema.safeParse({ ...valid, pinNotes }).success).toBe(ok);
     });
 
+    it.each([
+        ['one', true],
+        ['two', false],
+        ['all', false],
+    ])("ITEMS-19: a slot grid may be pick: 'one' (pick %s, accepted: %s)", (pick, ok) => {
+        const grid = {
+            kind: 'slotGrid',
+            id: 'tee',
+            title: 'On the tee',
+            columns: 2,
+            slots: ['song_lullaby'],
+            pick,
+        };
+        expect(CatalogueSchema.safeParse({ ...valid, inventoryLayouts: [grid] }).success).toBe(ok);
+    });
+
     it('allows any variant name when the pack declares no variants', () => {
         const cat = {
             ...valid,

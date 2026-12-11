@@ -94,6 +94,12 @@ export const LayoutSchema = z.discriminatedUnion('kind', [
             columns: z.number().int().min(1).max(12),
             /** item ids in display order */
             slots: z.array(SlotSchema).min(1),
+            /**
+             * `one`: the slots are choices, one of them current (the golfer on the tee, the pilot
+             * racing), not a collection: no count, the others drawn plain rather than missing,
+             * the held one marked as chosen. Needs a core on sdk >= 0.4.4.
+             */
+            pick: z.literal('one').optional(),
         })
         .strict(),
     z

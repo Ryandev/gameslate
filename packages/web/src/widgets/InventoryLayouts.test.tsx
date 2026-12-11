@@ -208,6 +208,22 @@ describe('InventoryLayouts', () => {
             expect(r.button('Ask Guide')).toBeDefined();
         });
 
+        it('ITEMS-19: a pick-one grid has no count, draws the others plain, and marks the one chosen', () => {
+            const tee = {
+                ...pouch,
+                inventoryLayouts: [{ ...pouch.inventoryLayouts[0], pick: 'one' as const }],
+            };
+            const r = renderLayouts(tee, {}, ['sword']);
+            const slots = [...r.container.querySelectorAll('.mm-mask-slot')];
+            expect(slots.map(s => s.classList.contains('is-missing'))).toEqual([false, false]);
+            expect(slots.map(s => s.classList.contains('is-picked'))).toEqual([false, true]);
+            expect(slots.map(s => s.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+            expect(slots[1]?.getAttribute('title')).toBe('Sword (chosen)');
+            expect(r.text()).not.toMatch(/\d\/\d/);
+            /* unread, it still says so */
+            expect(renderLayouts(tee, {}, null).text()).toContain('Not tracked');
+        });
+
         it('ITEMS-12: hiding items not found yet draws an empty slot with no picture, name or detail', () => {
             const r = renderLayouts(pouch, {}, ['sword'], { hideNotFound: true });
             const blanks = r.container.querySelectorAll('.mm-mask-slot.is-blank');
