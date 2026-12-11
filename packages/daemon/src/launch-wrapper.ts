@@ -6,9 +6,8 @@ import {
     LinuxProcMemoryReader,
     openPluginSession,
     type GamePlugin,
-    type N64Rom,
     type PluginSession,
-    type PsxDisc,
+    type RunningConsole,
 } from '@gameslate/sources';
 import type { IpcMessage } from './boundaries.js';
 import type { PackProvider } from './pack-views.js';
@@ -167,11 +166,10 @@ class WrappedGame {
     private open(
         plugin: GamePlugin,
         reader: LinuxProcMemoryReader,
-        n64Rom: N64Rom | undefined,
-        psxDisc: PsxDisc | undefined,
+        emulated: RunningConsole | undefined,
     ): PluginSession | null {
         try {
-            return openPluginSession(plugin, reader, n64Rom, psxDisc);
+            return openPluginSession(plugin, reader, emulated);
         } catch (e) {
             const detail = `${plugin.gameId}: ${e instanceof Error ? e.message : String(e)}`;
             if (detail !== this.lastOpenError)
@@ -184,16 +182,18 @@ class WrappedGame {
     /* A verified build id is required; a game with an unknown build is reported, never read. */
     private scan(rootPid: number): void {
         for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
-            const { plugin, peExePath, n64Rom, psxDisc, unsupportedDetail } = matchPluginForPid(
-                pid,
-                this.plugins,
-            );
+            const {
+                plugin,
+                peExePath,
+                console: emulated,
+                unsupportedDetail,
+            } = matchPluginForPid(pid, this.plugins);
             if (unsupportedDetail)
                 this.link.send({ type: 'bridge:unsupported', detail: unsupportedDetail });
             if (!plugin) continue;
             const reader = LinuxProcMemoryReader.open(pid, peExePath);
             if (!reader) continue;
-            const created = this.open(plugin, reader, n64Rom, psxDisc);
+            const created = this.open(plugin, reader, emulated);
             if (!created) continue;
             this.pid = pid;
             this.plugin = plugin;

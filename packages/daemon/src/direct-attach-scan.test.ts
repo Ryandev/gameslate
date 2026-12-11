@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import type { GameState } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
+import type * as Sources from '@gameslate/sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KnownWrapper, ProcStat } from './launch-descent.js';
 
@@ -21,8 +22,7 @@ const plugin: GamePlugin = {
 
 let match: {
     plugin?: GamePlugin;
-    n64Rom?: object;
-    psxDisc?: object;
+    console?: { platform: { launcherHint?: string } };
     unsupportedDetail?: string;
 } = {};
 const opened: number[] = [];
@@ -34,6 +34,8 @@ let matchOf: ((pid: number) => typeof match) | null = null;
 vi.mock('./process-match.js', () => ({
     matchPluginForPid: (pid: number) => (matchOf ? matchOf(pid) : match),
 }));
+const actual = await vi.importActual<typeof Sources>('@gameslate/sources');
+const { n64Platform, psxPlatform } = actual;
 vi.mock('@gameslate/sources', () => ({
     readCommandLine: (pid: number) =>
         pid === 103
@@ -132,14 +134,14 @@ describe('a game running outside a launch wrapper', () => {
     });
 
     it('names the N64 launcher for an emulated game', () => {
-        match = { plugin, n64Rom: {} };
+        match = { plugin, console: { platform: n64Platform } };
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(notices[0]).toMatch(/use ~\/\.local\/bin\/n64-gameslate\)$/);
     });
 
     it('names the PS1 launcher for an emulated PlayStation game', () => {
-        match = { plugin, psxDisc: {} };
+        match = { plugin, console: { platform: psxPlatform } };
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(notices[0]).toMatch(
@@ -305,16 +307,16 @@ describe("filling a wrapper's state from its own game", () => {
 describe('launchThroughGameSlate', () => {
     const steam = 'in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%';
     it('shows the Steam launch option', () => {
-        expect(launchThroughGameSlate('Perfect Dark', null)).toBe(
+        expect(launchThroughGameSlate('Perfect Dark')).toBe(
             `Launch Perfect Dark through GameSlate to read it: ${steam}`,
         );
     });
 
     it("names the console's own launcher wrapper for an emulated game", () => {
-        expect(launchThroughGameSlate('Mario Tennis', 'n64')).toBe(
+        expect(launchThroughGameSlate('Mario Tennis', n64Platform.launcherHint)).toBe(
             `Launch Mario Tennis through GameSlate to read it: ${steam} (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate)`,
         );
-        expect(launchThroughGameSlate('Chrono Cross', 'psx')).toBe(
+        expect(launchThroughGameSlate('Chrono Cross', psxPlatform.launcherHint)).toBe(
             `Launch Chrono Cross through GameSlate to read it: ${steam} (for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-gameslate)`,
         );
     });

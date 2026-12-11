@@ -3,15 +3,45 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+    createN64Platform,
+    createPsxPlatform,
     PSX_EXE_HEADER_BYTES,
     PSX_ISO_SECTOR_BYTES,
     psxBuildId,
     readPsxDisc,
     type DiscFs,
     type GamePlugin,
+    type N64Image,
+    type PsxImage,
 } from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
-import { knownUnsupported, matchN64Rom, matchPluginForPid, matchPsxDisc } from './process-match.js';
+import { knownUnsupported, matchConsole, matchPluginForPid } from './process-match.js';
+
+type ReadBytes = (path: string, offset: number, length: number) => Uint8Array | null;
+
+/* matchConsole with one platform, reading its files from the test's fakes */
+const matchN64Rom = (
+    commandLine: readonly string[],
+    plugins: readonly GamePlugin[],
+    readHead: (path: string) => Uint8Array | null,
+    readBytes?: ReadBytes,
+) =>
+    matchConsole(commandLine, plugins, [
+        createN64Platform({ readHead, ...(readBytes ? { readBytes } : {}) }),
+    ]);
+const matchPsxDisc = (
+    commandLine: readonly string[],
+    plugins: readonly GamePlugin[],
+    discFs: DiscFs,
+    readBytes?: ReadBytes,
+) =>
+    matchConsole(commandLine, plugins, [
+        createPsxPlatform({ discFs, ...(readBytes ? { readBytes } : {}) }),
+    ]);
+const romOf = (match: ReturnType<typeof matchConsole>) =>
+    (match?.console?.image as N64Image | undefined)?.rom;
+const discOf = (match: ReturnType<typeof matchConsole>) =>
+    (match?.console?.image as PsxImage | undefined)?.disc;
 
 const plugin = (
     unsupportedExecutables?: GamePlugin['unsupportedExecutables'],
@@ -49,7 +79,8 @@ describe('matchN64Rom', () => {
         const n64 = plugin(undefined, ['NTST.2']);
         const match = matchN64Rom(['gopher64', '/roms/game.z64'], [plugin(), n64], readHead);
         expect(match?.plugin).toBe(n64);
-        expect(match?.n64Rom?.gameCode).toBe('NTST');
+        expect(romOf(match)?.gameCode).toBe('NTST');
+        expect(match?.console?.platform.id).toBe('n64');
     });
 
     it('stays quiet about ROMs no plugin knows, and processes without one', () => {
@@ -80,7 +111,7 @@ describe('matchN64Rom with a RAM anchor', () => {
             readHead,
             read,
         );
-        expect(match?.n64Rom?.ramAnchor?.code).toBe(code);
+        expect(romOf(match)?.ramAnchor?.code).toBe(code);
     });
 
     /* not swallowed with the /proc errors: the player is told why the game won't attach */
@@ -154,7 +185,8 @@ describe('matchPsxDisc', () => {
         const psx = plugin(undefined, [buildId]);
         const match = matchPsxDisc(['retroarch', '/roms/cc.cue'], [plugin(), psx], discFs);
         expect(match?.plugin).toBe(psx);
-        expect(match?.psxDisc?.serial).toBe('SLUS-01041');
+        expect(discOf(match)?.serial).toBe('SLUS-01041');
+        expect(match?.console?.platform.id).toBe('psx');
     });
 
     it('reports an unverified executable CRC for a known serial, and stays quiet for unknown games', () => {
@@ -197,7 +229,7 @@ describe('matchPsxDisc', () => {
             const read = (p: string, offset: number, length: number) =>
                 p === '/roms/cc.bin' && offset === 0x840 && length === 64 ? code : null;
             const match = matchPsxDisc(['retroarch', '/roms/cc.cue'], [anchored], discFs, read);
-            expect(match?.psxDisc?.ramAnchor).toEqual({
+            expect(discOf(match)?.ramAnchor).toEqual({
                 romOffset: 0x840,
                 ramAddress: 0x80010040,
                 code,
@@ -217,6 +249,44 @@ describe('matchPsxDisc', () => {
                 ),
             });
         });
+    });
+});
+
+describe('matchConsole', () => {
+    const image = psxIsoImage();
+    const slice = (o: number, l: number) =>
+        o >= 0 && o + l <= image.length ? image.subarray(o, o + l) : null;
+    const buildId = psxBuildId(readPsxDisc(slice)!);
+    const platforms = [
+        createN64Platform({ readHead: p => (p === '/roms/game.z64' ? romHead() : null) }),
+        createPsxPlatform({
+            discFs: {
+                readText: () => null,
+                stamp: p => (p === '/roms/cc.bin' ? { size: image.length, mtimeMs: 1 } : null),
+                openSliceReader: (p, run) => (p === '/roms/cc.bin' ? run(slice) : null),
+            },
+        }),
+    ];
+
+    it('tries each platform in turn, past a game no plugin knows', () => {
+        const psx = plugin(undefined, [buildId]);
+        const match = matchConsole(['emu', '/roms/game.z64', '/roms/cc.bin'], [psx], platforms);
+        expect(match?.plugin).toBe(psx);
+        expect(match?.console?.platform).toBe(platforms[1]);
+        expect(match?.console?.image.buildId).toBe(buildId);
+    });
+
+    it('takes the first platform whose game a plugin verified', () => {
+        const both = plugin(undefined, ['NTST.2', buildId]);
+        const match = matchConsole(['emu', '/roms/cc.bin', '/roms/game.z64'], [both], platforms);
+        expect(match?.console?.platform).toBe(platforms[0]);
+    });
+
+    it('is null without a console game, and with no platforms', () => {
+        expect(matchConsole(['firefox'], [plugin(undefined, ['NTST.2'])], platforms)).toBeNull();
+        expect(
+            matchConsole(['emu', '/roms/game.z64'], [plugin(undefined, ['NTST.2'])], []),
+        ).toBeNull();
     });
 });
 

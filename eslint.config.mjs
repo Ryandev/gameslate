@@ -2,6 +2,7 @@
 // new rules start as `warn`, each package's warning count is capped in `lint-caps.json`,
 // caps only go down (`yarn lint:caps` fails if a count rises), and a rule is promoted to
 // `error` once every package reaches zero.
+import fs from 'node:fs';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -9,6 +10,26 @@ import reactHooks from 'eslint-plugin-react-hooks';
 /* Game ids belong in the plugin repos (and tests): the core must stay game-agnostic. */
 const GAME_ID_LITERAL =
     'Literal[value=/^(ship-of-harkinian|2ship2harkinian|perfect-dark|timesplitters-2|doom)$/]';
+
+/* Shared code reaches a console only through the Platform interface (docs/platforms.md): no
+ * console's name outside packages/sources/src/platforms/ (drive, tooling that drives emulators,
+ * is exempt). Import and export paths into platforms/ may name one. */
+const CONSOLE_NAME = '/n64|psx/i';
+const CONSOLE_NAME_MESSAGE =
+    'Shared code never names a console: loop over PLATFORMS and use the Platform interface (docs/platforms.md).';
+const CONSOLE_NAME_RULES = [
+    `Identifier[name=${CONSOLE_NAME}]`,
+    `Literal[value=${CONSOLE_NAME}]:not(ImportDeclaration > Literal, ExportAllDeclaration > Literal, ExportNamedDeclaration > Literal)`,
+    `TemplateElement[value.raw=${CONSOLE_NAME}]`,
+].map(selector => ({ selector, message: CONSOLE_NAME_MESSAGE }));
+
+/* Each console's folder under platforms/ (common/ is what they share): a platform imports
+ * common/, the generic sources and the sdk, never another platform (docs/platforms.md). */
+const PLATFORMS_DIR = 'packages/sources/src/platforms';
+const PLATFORM_FOLDERS = fs
+    .readdirSync(new URL(PLATFORMS_DIR, import.meta.url), { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && entry.name !== 'common')
+    .map(entry => entry.name);
 
 const DRIVE_ONLY_FROM_CLI =
     "The daemon reaches @gameslate/drive only from cli.ts's `drive` subcommand (architecture.md).";
@@ -98,6 +119,36 @@ export default tseslint.config(
             ],
         },
     },
+    {
+        /* The daemon and the generic sources never name a console (docs/platforms.md). The
+         * game-id selector is repeated because a rule's options replace, not merge. */
+        files: ['packages/daemon/src/**', 'packages/sources/src/*.ts'],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector: GAME_ID_LITERAL,
+                    message:
+                        'Game ids belong in their plugin. Shared code must read behaviour from the pack, not branch on a game id (docs/architecture-v3.md).',
+                },
+                ...CONSOLE_NAME_RULES,
+            ],
+        },
+    },
+    ...PLATFORM_FOLDERS.map(own => ({
+        files: [`${PLATFORMS_DIR}/${own}/**`],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    patterns: PLATFORM_FOLDERS.filter(other => other !== own).map(other => ({
+                        regex: `(^|/)${other}/`,
+                        message: `A platform never imports another platform's folder: move what ${own} and ${other} share into platforms/common/ (docs/platforms.md).`,
+                    })),
+                },
+            ],
+        },
+    })),
     {
         /* Emulator driving is a developer tool: only the CLI's `drive` subcommand reaches it, never
          * the server (architecture.md). */

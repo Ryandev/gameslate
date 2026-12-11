@@ -8,6 +8,7 @@ import type { MemoryRegion } from '../common/console-memory.js';
 import { LiveCopyPicker, SAMPLE_GAP_MS } from '../common/live-copy.js';
 import { MemorySearches, searchJob } from '../common/ram-search.js';
 import { PSX_RAM_BYTES, psxBuildId, readPsxDisc } from './psx-disc.js';
+import { createPsxPlatform } from './psx-platform.js';
 import {
     discFileFromCommandLine,
     nodeDiscFs,
@@ -195,8 +196,18 @@ describe('openPluginSession for a PlayStation game', () => {
             executableHints: [],
             createSession: () => null,
         };
+        const image = sliceReaderOf(fakePsxImage().image);
+        const platform = createPsxPlatform({
+            discFs: {
+                readText: () => null,
+                stamp: () => ({ size: fakePsxImage().image.length, mtimeMs: 1 }),
+                openSliceReader: (_p, run) => run(image),
+            },
+        });
+        const identified = platform.identify(['retroarch', '/roms/game.bin']);
+        if (!identified) throw new Error('not identified');
         /* the search has only started: no session yet, and the reader is closed */
-        expect(openPluginSession(plugin, reader, undefined, disc)).toBeNull();
+        expect(openPluginSession(plugin, reader, { platform, image: identified })).toBeNull();
         expect(sharedReadableRegions).toHaveBeenCalled();
         expect(close).toHaveBeenCalled();
     });

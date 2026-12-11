@@ -4,11 +4,8 @@ import { parseElfFile, type ElfSymbol } from './elf.js';
 import { parsePeFile, type PeBinaryInfo } from './pe.js';
 import { Bytes, SignatureSchema } from '@gameslate/sdk';
 import { scanImage } from './signature-scan.js';
-import type { N64Rom } from './platforms/n64/n64.js';
 import type { MemoryRegion, SharedMapping } from './platforms/common/console-memory.js';
-import { n64MemoryOf } from './platforms/n64/n64-process.js';
-import type { PsxDisc } from './platforms/psx/psx-disc.js';
-import { psxMemoryOf } from './platforms/psx/psx-process.js';
+import type { RunningConsole } from './platforms/platform.js';
 import type { GameMemory, GamePlugin, PluginSession } from '@gameslate/sdk/plugin';
 
 export interface MemoryMapping {
@@ -338,38 +335,29 @@ export function gameMemoryOf(
 
 /**
  * Starts the plugin's session on an open reader: the process's own memory, or for an emulator
- * running `n64Rom`, the console's. The core owns the reader: it is closed when the plugin declines
- * to start (or the emulated game hasn't booted yet), and after the plugin's own clean-up when the
- * session closes.
+ * running a console game, the console's (its platform finds the RAM; regions keep their `rw-s`
+ * identity for consoles whose RAM is mirrored). The core owns the reader: it is closed when the
+ * plugin declines to start (or the emulated game hasn't booted yet), and after the plugin's own
+ * clean-up when the session closes.
  */
 export function openPluginSession(
     plugin: GamePlugin,
     reader: MemoryReader,
-    n64Rom?: N64Rom,
-    psxDisc?: PsxDisc,
+    emulated?: RunningConsole,
 ): PluginSession | null {
     const commandLine = readCommandLine(reader.pid);
     let session: PluginSession | null = null;
     try {
-        const memPath = `/proc/${reader.pid}/mem`;
-        const memory = n64Rom
-            ? n64MemoryOf(
-                  { regions: () => reader.readableRegions(), read: (a, n) => reader.read(a, n) },
-                  n64Rom,
+        const memory = emulated
+            ? emulated.image.attach(
+                  {
+                      regions: () => reader.sharedReadableRegions(),
+                      read: (a, n) => reader.read(a, n),
+                  },
                   commandLine,
-                  { memPath },
+                  { memPath: `/proc/${reader.pid}/mem` },
               )
-            : psxDisc
-              ? psxMemoryOf(
-                    {
-                        regions: () => reader.sharedReadableRegions(),
-                        read: (a, n) => reader.read(a, n),
-                    },
-                    psxDisc,
-                    commandLine,
-                    { memPath },
-                )
-              : gameMemoryOf(reader, commandLine);
+            : gameMemoryOf(reader, commandLine);
         session = memory ? plugin.createSession(memory) : null;
     } finally {
         if (!session) reader.close();

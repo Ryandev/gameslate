@@ -1,20 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-    discFileFromCommandLine,
     findMappedPeExecutables,
-    n64BuildId,
     parseElfFile,
     parseProcMaps,
-    psxBuildId,
+    PLATFORMS,
     readCommandLine,
-    romFileFromCommandLine,
-    withPsxRamAnchor,
-    withRamAnchor,
-    type DiscFs,
+    type ConsoleImage,
     type GamePlugin,
-    type N64Rom,
-    type PsxDisc,
+    type Platform,
+    type RunningConsole,
 } from '@gameslate/sources';
 
 /**
@@ -38,85 +33,66 @@ export function knownUnsupported(
 export interface PluginMatch {
     plugin?: GamePlugin;
     peExePath?: string;
-    /** the N64 game an emulator is running (the plugin reads the console's memory) */
-    n64Rom?: N64Rom;
-    /** the PlayStation game an emulator is running (the plugin reads the console's 2 MB RAM) */
-    psxDisc?: PsxDisc;
+    /** the console game an emulator is running (the plugin reads the console's memory) */
+    console?: RunningConsole;
     unsupportedDetail?: string;
 }
 
-/**
- * An emulator started with an N64 ROM: the plugin that verified that game's build (its header's
- * code and version). A ROM no plugin knows is not reported: emulators run many games.
- */
-export function matchN64Rom(
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/* The game `platform` finds on the command line, or what the player is told when its file is
+ * there but can't be read: matchPluginForPid's catch would hide that as "not a game". */
+function identify(
+    platform: Platform,
+    commandLine: readonly string[],
+): ConsoleImage | { unsupportedDetail: string } | null {
+    try {
+        return platform.identify(commandLine);
+    } catch (e) {
+        return { unsupportedDetail: messageOf(e) };
+    }
+}
+
+/* `platform`'s game on the command line and the plugin that verified its build; an unverified
+ * revision of a game a plugin knows is reported, any other game stays quiet. */
+function matchOn(
+    platform: Platform,
     commandLine: readonly string[],
     plugins: readonly GamePlugin[],
-    readHead?: (path: string) => Uint8Array | null,
-    readBytes?: (path: string, offset: number, length: number) => Uint8Array | null,
 ): PluginMatch | null {
-    const file = romFileFromCommandLine(commandLine, readHead);
-    if (!file) return null;
-    const { rom } = file;
-    const plugin = plugins.find(p => p.supportedBuildIds.has(n64BuildId(rom)));
-    if (!plugin) return null;
-    const anchor = plugin.supportedBuildIds.get(n64BuildId(rom))?.ramAnchor;
-    if (!anchor) return { plugin, n64Rom: rom };
+    const image = identify(platform, commandLine);
+    if (!image || 'unsupportedDetail' in image) return image;
+    const plugin = plugins.find(p => p.supportedBuildIds.has(image.buildId));
+    if (!plugin) {
+        const detail = image.unverifiedRevision(
+            plugins.flatMap(p => [...p.supportedBuildIds.keys()]),
+        );
+        return detail === null ? null : { unsupportedDetail: detail };
+    }
+    const anchor = plugin.supportedBuildIds.get(image.buildId)?.ramAnchor;
+    if (!anchor) return { plugin, console: { platform, image } };
     /* said to the player, not swallowed with the /proc errors below: the game would never attach */
     try {
-        return { plugin, n64Rom: withRamAnchor(rom, file.path, anchor, readBytes) };
+        return { plugin, console: { platform, image: image.withRamAnchor(anchor) } };
     } catch (e) {
-        return {
-            unsupportedDetail: `${plugin.gameId}: ${e instanceof Error ? e.message : String(e)}`,
-        };
+        return { unsupportedDetail: `${plugin.gameId}: ${messageOf(e)}` };
     }
 }
 
 /**
- * An emulator started with a PlayStation disc: the plugin that verified that disc's build
- * (`<SERIAL>.<exe-crc32>`). A disc whose serial a plugin knows with a different executable CRC is
- * reported as an unverified revision; any other PSX disc stays quiet.
+ * An emulator started with a console game: the plugin that verified that game's build, tried
+ * against each platform in turn. A game no plugin knows is not reported: emulators run many games.
  */
-export function matchPsxDisc(
+export function matchConsole(
     commandLine: readonly string[],
     plugins: readonly GamePlugin[],
-    discFs?: DiscFs,
-    readBytes?: (path: string, offset: number, length: number) => Uint8Array | null,
+    platforms: readonly Platform[] = PLATFORMS,
 ): PluginMatch | null {
-    let file: ReturnType<typeof discFileFromCommandLine>;
-    try {
-        file = discFileFromCommandLine(commandLine, discFs);
-    } catch (e) {
-        /* a disc that's there but can't be read (EACCES, EIO, a parser fault) is said to the
-         * player; matchPluginForPid's catch would hide it as "not a game" */
-        return {
-            unsupportedDetail: `a PlayStation disc on the command line couldn't be read: ${e instanceof Error ? e.message : String(e)}`,
-        };
+    for (const platform of platforms) {
+        const match = matchOn(platform, commandLine, plugins);
+        if (match) return match;
     }
-    if (!file) return null;
-    const { disc } = file;
-    const buildId = psxBuildId(disc);
-    const plugin = plugins.find(p => p.supportedBuildIds.has(buildId));
-    if (!plugin) {
-        const serialPrefix = `${disc.serial}.`;
-        const sameSerial = plugins.find(p =>
-            [...p.supportedBuildIds.keys()].some(id => id.startsWith(serialPrefix)),
-        );
-        return sameSerial
-            ? {
-                  unsupportedDetail: `${disc.serial} (buildId ${buildId} not in verified offset table)`,
-              }
-            : null;
-    }
-    const anchor = plugin.supportedBuildIds.get(buildId)?.ramAnchor;
-    if (!anchor) return { plugin, psxDisc: disc };
-    try {
-        return { plugin, psxDisc: withPsxRamAnchor(disc, file.path, anchor, readBytes) };
-    } catch (e) {
-        return {
-            unsupportedDetail: `${plugin.gameId}: ${e instanceof Error ? e.message : String(e)}`,
-        };
-    }
+    return null;
 }
 
 /* The process's own (native ELF) executable: a verified build, or a known game's unknown build. */
@@ -170,8 +146,7 @@ export function matchPluginForPid(pid: number, plugins: readonly GamePlugin[]): 
         const argPaths = argumentsAsPaths(pid);
         return (
             matchNative(pid, plugins) ??
-            matchN64Rom(argPaths, plugins) ??
-            matchPsxDisc(argPaths, plugins) ??
+            matchConsole(argPaths, plugins) ??
             matchMappedPe(pid, plugins)
         );
     } catch {
