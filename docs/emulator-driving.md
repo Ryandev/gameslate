@@ -691,7 +691,9 @@ then back to the menu. Poke an item count before the recipe to see its name. `dr
 ## Finding an address from snapshots
 
 `gameslate drive find` ranks the RAM addresses that move in step with an event across a
-snapshot series (any folder of `<frame>/rdram.bin`, such as a `drive tas` run's):
+snapshot series (any folder of `<frame>/rdram.bin`, such as a `drive tas` run's, or of
+`<frame>/ram.bin` with the `ram.json` that says its console and byte order, such as a PS1
+`drive attract` run's; `common/snapshot-series.ts`):
 
 ```sh
 D=~/.cache/gameslate/snapshots/<rom sha1>/<movie>-bizhawk-2.9.1
@@ -701,7 +703,8 @@ gameslate drive find $D --at 7200,9400,10000 --changes changed,same # moved, the
     [--decomp ~/Projects/decomps/<game>] [--objdump mips-linux-gnu-objdump] [--limit 20]
 ```
 
-- **Candidates** are aligned 1, 2 and 4-byte values, big-endian, as a MIPS load reads them. A
+- **Candidates** are aligned 1, 2 and 4-byte values in the console's byte order (big-endian on
+  the N64, little-endian on the PS1), as a MIPS load reads them. A
   `--values` match says whether it holds read unsigned, signed or either way; a narrower match
   inside a wider one (a small count's low bytes) is folded into it as `also`.
 - **Ranked** by how few of the series' steps change it (a value that moves only with the event

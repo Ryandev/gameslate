@@ -5,7 +5,8 @@
  * for a placeholder, option lines naming its values (`00 Off`, `0C (12:00 PM - Noon)`).
  */
 
-import { addCodeLine, newCheat, type Cheat } from './gameshark.js';
+import { addCodeLine } from './gameshark.js';
+import { newCheat, type Cheat } from '../common/cheats.js';
 
 /** The ROM a list was made for: its header's two CRC words, as the file writes them. */
 export interface ListRom {

@@ -1,6 +1,7 @@
 /*
  * `gameslate drive find`: which RAM addresses move in step with an event, across a series of
- * snapshots (each an `rdram.bin`, guest address 0x80000000 + offset, big-endian). Two questions:
+ * snapshots (each the console's RAM from guest address 0x80000000, in its own byte order:
+ * snapshot-series.ts). Two questions:
  * "this value read 10, 19, 30 at these snapshots" (values), and "it changed between A and B but
  * not between B and C" (changes). A candidate is an aligned 1, 2 or 4-byte value, as MIPS loads
  * them. docs/emulator-driving.md has the method.
@@ -10,10 +11,18 @@ export const RAM_BASE = 0x80000000;
 
 export type Width = 1 | 2 | 4;
 
-/** RDRAM at one movie frame. */
+/** How a snapshot's RAM reads: the console that made it and its byte order. */
+export interface RamLayout {
+    /** the platform id (docs/platforms.md): "n64", "psx" */
+    platform: string;
+    byteOrder: 'big' | 'little';
+}
+
+/** The console's RAM at one frame. */
 export interface Snapshot {
     frame: number;
     ram: Buffer;
+    layout: RamLayout;
 }
 
 export type Step = 'changed' | 'same';
@@ -44,8 +53,12 @@ interface Cell {
     width: Width;
 }
 
-function readValue(ram: Buffer, { offset, width }: Cell, signed: boolean): number {
+function readValue({ ram, layout }: Snapshot, { offset, width }: Cell, signed: boolean): number {
     if (width === 1) return signed ? ram.readInt8(offset) : ram.readUInt8(offset);
+    if (layout.byteOrder === 'little') {
+        if (width === 2) return signed ? ram.readInt16LE(offset) : ram.readUInt16LE(offset);
+        return signed ? ram.readInt32LE(offset) : ram.readUInt32LE(offset);
+    }
     if (width === 2) return signed ? ram.readInt16BE(offset) : ram.readUInt16BE(offset);
     return signed ? ram.readInt32BE(offset) : ram.readUInt32BE(offset);
 }
@@ -65,7 +78,7 @@ function matchesAll(
         const want = values[i];
         const snap = at[i];
         if (want === null || want === undefined || !snap) continue;
-        if (readValue(snap.ram, cell, signed) !== want) return false;
+        if (readValue(snap, cell, signed) !== want) return false;
     }
     return true;
 }
@@ -107,9 +120,9 @@ function changesAcross(series: readonly Snapshot[], cell: Cell): number {
     return changes;
 }
 
-/** The value at a guest `address` in one snapshot (big-endian). */
-export function valueAt(ram: Buffer, address: number, width: Width, signed: boolean): number {
-    return readValue(ram, { offset: address - RAM_BASE, width }, signed);
+/** The value at a guest `address` in one snapshot, in its console's byte order. */
+export function valueAt(snap: Snapshot, address: number, width: Width, signed: boolean): number {
+    return readValue(snap, { offset: address - RAM_BASE, width }, signed);
 }
 
 /** How many consecutive pairs of `series` the value at `address` differs between. */
@@ -122,6 +135,9 @@ function checkQuery(at: readonly Snapshot[], query: FindQuery): void {
     if (at.length === 0) throw new Error('no snapshots to search');
     const size = at[0]?.ram.length;
     if (at.some(s => s.ram.length !== size)) throw new Error('the snapshots differ in RAM size');
+    const order = at[0]?.layout.byteOrder;
+    if (at.some(s => s.layout.byteOrder !== order))
+        throw new Error('the snapshots differ in byte order (two consoles in one search)');
     if (query.kind === 'values') {
         if (query.values.length !== at.length)
             throw new Error(`${query.values.length} values for ${at.length} snapshots`);
@@ -157,12 +173,7 @@ function matchAt(
     for (let i = 0; i < at.length; i++) {
         const want = raw[i];
         const snap = at[i];
-        if (
-            want !== null &&
-            want !== undefined &&
-            snap &&
-            readValue(snap.ram, cell, false) !== want
-        )
+        if (want !== null && want !== undefined && snap && readValue(snap, cell, false) !== want)
             return null;
     }
     return signOfMatch(at, query.values, cell);
@@ -209,7 +220,7 @@ export function findAddresses(
                 address: RAM_BASE + offset,
                 width,
                 sign,
-                values: at.map(s => readValue(s.ram, cell, sign === 'signed')),
+                values: at.map(s => readValue(s, cell, sign === 'signed')),
                 changes: changesAcross(series, cell),
                 also: [],
             });

@@ -10,7 +10,7 @@ import {
     type Press,
     type Quiet,
 } from './boot-steps.js';
-import { frameDir } from './inexact-snapshot.js';
+import { frameDir } from '../common/snapshot-series.js';
 
 /*
  * `--poke`: writes a value into the console's RAM at a set frame of a BizHawk run, so the screen

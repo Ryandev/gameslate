@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { frameDir } from '../common/snapshot-series.js';
 
 /*
  * A snapshot whose play didn't replay the movie exactly (the stick clamped, opposite C buttons
@@ -11,11 +12,6 @@ import { z } from 'zod';
 /** How many frame numbers a note names */
 export const FRAMES_NAMED = 5;
 const INEXACT_FILE = 'inexact.json';
-const FRAME_DIGITS = 6;
-
-/** Where the snapshot of `frame` lives under a movie's snapshot root. */
-export const frameDir = (root: string, frame: number) =>
-    path.join(root, String(frame).padStart(FRAME_DIGITS, '0'));
 
 const inexactSchema = z
     .object({

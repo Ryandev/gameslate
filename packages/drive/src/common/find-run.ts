@@ -9,7 +9,7 @@ import {
     symbolFor,
     type CodeRef,
     type RefIndex,
-} from '../common/code-refs.js';
+} from './code-refs.js';
 import {
     describeCandidate,
     findAddresses,
@@ -18,9 +18,8 @@ import {
     parseValues,
     rankNamedFirst,
     type FindQuery,
-    type Snapshot,
-} from '../common/find.js';
-import { pokedFrames } from './poke.js';
+} from './find.js';
+import { allowsPoked, loadSeries, snapshotsAt, type PokedFrames } from './snapshot-series.js';
 
 /* `gameslate drive find`: loads a snapshot series, searches it, and names the code that touches each hit */
 
@@ -28,48 +27,6 @@ const DEFAULT_LIMIT = 20;
 const OBJDUMP = 'mips-linux-gnu-objdump';
 /* a whole game's disassembly: OoT's is ~60 MB */
 const OBJDUMP_MAX_BYTES = 1024 * 1024 * 1024;
-
-/** `--poked allow`: search snapshots taken after a poke (poke.ts), whose RAM is partly ours. */
-export function allowsPoked(flags: ReadonlyMap<string, string>): boolean {
-    const value = flags.get('poked');
-    if (value !== undefined && value !== 'allow')
-        throw new Error(`--poked takes "allow", not "${value}"`);
-    return value === 'allow';
-}
-
-/**
- * Every snapshot in `dir` (its `<frame>/rdram.bin`), in frame order. Snapshots taken after a
- * poke are refused unless `allowPoked`: a poked value read as the game's own would "confirm" an
- * address by the value we wrote.
- */
-export function loadSeries(dir: string, allowPoked = false): Snapshot[] {
-    const names = fs
-        .readdirSync(dir)
-        .filter(name => /^\d+$/.test(name) && fs.existsSync(path.join(dir, name, 'rdram.bin')));
-    const poked = pokedFrames(dir, names.map(Number));
-    if (poked.length > 0 && !allowPoked)
-        throw new Error(
-            `${dir} has snapshots taken after a poke (frames ${poked.join(', ')}; pokes.json says what): their RAM isn't only the game's. --poked allow searches them anyway`,
-        );
-    return names
-        .map(name => ({
-            frame: Number(name),
-            ram: fs.readFileSync(path.join(dir, name, 'rdram.bin')),
-        }))
-        .sort((a, b) => a.frame - b.frame);
-}
-
-/** The series' snapshots at `frames`, in that order. */
-export function snapshotsAt(series: readonly Snapshot[], frames: readonly number[]): Snapshot[] {
-    return frames.map(frame => {
-        const snap = series.find(s => s.frame === frame);
-        if (!snap)
-            throw new Error(
-                `no snapshot at frame ${frame} (have ${series.map(s => s.frame).join(', ')})`,
-            );
-        return snap;
-    });
-}
 
 /** The decomp's linked ELF: the path itself, or the one `.elf` under its `build/`. */
 export function findElf(decomp: string): string {
@@ -123,10 +80,18 @@ function queryOf(flags: ReadonlyMap<string, string>): FindQuery {
     throw new Error('give --values or --changes (one of them)');
 }
 
-/** Runs `drive find <dir> …` with its flags already split; prints the ranked candidates. */
-export function runFind(dir: string, flags: ReadonlyMap<string, string>): number {
-    const series = loadSeries(dir, allowsPoked(flags));
-    if (series.length === 0) throw new Error(`${dir} has no snapshots (<frame>/rdram.bin)`);
+/**
+ * Runs `drive find <dir> …` with its flags already split; prints the ranked candidates.
+ * `pokedFrames` reads the poke markers a run that pokes leaves (n64/poke.ts).
+ */
+export function runFind(
+    dir: string,
+    flags: ReadonlyMap<string, string>,
+    pokedFrames: PokedFrames,
+): number {
+    const series = loadSeries(dir, { allowPoked: allowsPoked(flags), pokedFrames });
+    if (series.length === 0)
+        throw new Error(`${dir} has no snapshots (<frame>/ram.bin or <frame>/rdram.bin)`);
     const atList = flags.get('at');
     const atFrames = atList ? atList.split(',').map(Number) : series.map(s => s.frame);
     const at = snapshotsAt(series, atFrames);

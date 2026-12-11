@@ -11,7 +11,7 @@
  */
 
 import { RAM_BASE, type Width } from '../common/find.js';
-import { newCheat, type Cheat, type Lead } from './gameshark.js';
+import { newCheat, type Cheat, type Lead } from '../common/cheats.js';
 
 /** One `Game.Memory` entry: an address per release. */
 export interface HawkEntry {

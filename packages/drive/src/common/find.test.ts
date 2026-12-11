@@ -6,6 +6,7 @@ import {
     parseValues,
     rankNamedFirst,
     type Snapshot,
+    valueAt,
 } from './find.js';
 
 const RAM_BYTES = 64;
@@ -21,8 +22,49 @@ function ram(
         else if (width === 2) buf.writeUInt16BE(value & 0xffff, offset);
         else buf.writeUInt32BE(value >>> 0, offset);
     }
-    return { frame, ram: buf };
+    return { frame, ram: buf, layout: { platform: 'n64', byteOrder: 'big' } };
 }
+
+/* the same, as a little-endian console (the PlayStation) holds it */
+function littleRam(
+    frame: number,
+    writes: Array<[offset: number, width: 2 | 4, value: number]>,
+): Snapshot {
+    const buf = Buffer.alloc(RAM_BYTES);
+    for (const [offset, width, value] of writes) {
+        if (width === 2) buf.writeUInt16LE(value & 0xffff, offset);
+        else buf.writeUInt32LE(value >>> 0, offset);
+    }
+    return { frame, ram: buf, layout: { platform: 'psx', byteOrder: 'little' } };
+}
+
+describe('findAddresses: byte order', () => {
+    it("reads a little-endian console's values in its own order", () => {
+        const at = [
+            littleRam(1, [[0x10, 4, 300]]),
+            littleRam(2, [[0x10, 4, 700]]),
+            littleRam(3, [[0x10, 4, 1200]]),
+        ];
+        const found = findAddresses(at, at, { kind: 'values', values: [300, 700, 1200] });
+        expect(found[0]).toMatchObject({ address: 0x80000010, width: 4, values: [300, 700, 1200] });
+        /* the low half of a little-endian word is at its own address, not 2 bytes on */
+        expect(found[0]?.also).toContainEqual({ address: 0x80000010, width: 2 });
+        expect(valueAt(at[1], 0x80000010, 2, false)).toBe(700);
+    });
+
+    it('reads a signed 16-bit value little-endian', () => {
+        const at = [littleRam(1, [[0x20, 2, -2]]), littleRam(2, [[0x20, 2, 5]])];
+        const found = findAddresses(at, at, { kind: 'values', values: [-2, 5] });
+        expect(found[0]).toMatchObject({ address: 0x80000020, width: 2, sign: 'signed' });
+    });
+
+    it('refuses snapshots of two byte orders in one search', () => {
+        const at = [ram(1, [[0x10, 4, 1]]), littleRam(2, [[0x10, 4, 2]])];
+        expect(() => findAddresses(at, at, { kind: 'values', values: [1, 2] })).toThrow(
+            /differ in byte order/,
+        );
+    });
+});
 
 describe('findAddresses: values', () => {
     it('finds a 32-bit count by its sequence, with its low bytes folded in', () => {

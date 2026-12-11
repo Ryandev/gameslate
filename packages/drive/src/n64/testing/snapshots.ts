@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { frameDir, type InexactPlay } from '../inexact-snapshot.js';
+import type { InexactPlay } from '../inexact-snapshot.js';
+import { frameDir } from '../../common/snapshot-series.js';
 
 /** A marker as a lossy play from power-on leaves it. */
 export const marked: InexactPlay = { clamped: 2, oppositeC: 1, firstFrames: [30, 31, 40] };

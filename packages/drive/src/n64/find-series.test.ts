@@ -3,15 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { findAddresses, rankNamedFirst, type Snapshot } from '../common/find.js';
-import {
-    allowsPoked,
-    findElf,
-    loadSeries,
-    readDecomp,
-    runFind,
-    snapshotsAt,
-    type Decomp,
-} from './find-run.js';
+import { findElf, readDecomp, runFind as runFindOver, type Decomp } from '../common/find-run.js';
+import { allowsPoked, loadSeries as loadSeriesOf, snapshotsAt } from '../common/snapshot-series.js';
+import { pokedFrames } from './poke.js';
+
+/* N64 series: rdram.bin snapshots, with the poke markers BizHawk runs leave (poke.ts) */
+const loadSeries = (dir: string, allowPoked = false) =>
+    loadSeriesOf(dir, { allowPoked, pokedFrames });
+const runFind = (dir: string, flags: ReadonlyMap<string, string>) =>
+    runFindOver(dir, flags, pokedFrames);
 import { refsTouching } from '../common/code-refs.js';
 
 describe('drive find on a snapshot folder', () => {

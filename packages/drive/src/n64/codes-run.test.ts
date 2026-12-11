@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { describeOptions, describeTarget, readCheatFile, runCodes } from './codes-run.js';
+import { readCheatFile, runCodes } from './codes-run.js';
+import { describeOptions, describeTarget } from '../common/codes-report.js';
 import { parseCheats } from './gameshark.js';
 import { sha1 } from './tas-run.js';
 

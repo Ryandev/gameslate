@@ -19,6 +19,7 @@ import { readBk2 } from './n64/bk2.js';
 import { pokesKey, readAlterations, readPokes } from './n64/poke.js';
 import { sha1 } from './n64/tas-run.js';
 import { tasInput } from './n64/altered-run.js';
+import { frameDir, writeRamSnapshot } from './common/snapshot-series.js';
 
 describe('gameslate drive', () => {
     it.each([
@@ -381,5 +382,65 @@ describe('gameslate drive', () => {
         expect(Object.fromEntries(flags)).toEqual({ port: '55361' });
         expect(rest).toEqual(['movie.bk2', 'rom.z64', '2500']);
         expect(() => splitFlags(['--core'])).toThrow(/needs a value/);
+    });
+});
+
+describe('drive find and codes, by the console that made the series', () => {
+    const quiet = async (run: () => Promise<number>) => {
+        const original = process.stdout.write.bind(process.stdout);
+        const out: string[] = [];
+        process.stdout.write = (chunk: string | Uint8Array) => {
+            out.push(String(chunk));
+            return true;
+        };
+        try {
+            return { code: await run(), out: out.join('') };
+        } finally {
+            process.stdout.write = original;
+        }
+    };
+    const series = (write: (dir: string, frame: number, value: number) => void) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-drive-series-'));
+        [5, 9, 12].forEach((value, i) => write(dir, (i + 1) * 600, value));
+        return dir;
+    };
+
+    it('searches a PlayStation series little-endian, with its own cheat lists', async () => {
+        const dir = series((dir, frame, value) => {
+            const ram = Buffer.alloc(32);
+            ram.writeUInt32LE(value, 8);
+            writeRamSnapshot(frameDir(dir, frame), ram, { platform: 'psx', byteOrder: 'little' });
+        });
+        try {
+            const found = await quiet(() => runDrive(['find', dir, '--values', '5,9,12']));
+            expect(found.code).toBe(0);
+            expect(found.out).toContain('#1  0x80000008  u32/s32  5 → 9 → 12');
+            const cheats = path.join(dir, 'cheats.txt');
+            fs.writeFileSync(cheats, 'Count\n30000008 0063');
+            const codes = await quiet(() => runDrive(['codes', dir, cheats]));
+            expect(codes.out).toContain('u8 0x80000008 (writes 99): 5 → 9 → 12');
+        } finally {
+            fs.rmSync(dir, { recursive: true });
+        }
+    });
+
+    it("reads an N64 series' cheat lists as the N64's", async () => {
+        const dir = series((dir, frame, value) => {
+            fs.mkdirSync(frameDir(dir, frame));
+            const ram = Buffer.alloc(32);
+            ram.writeUInt32BE(value, 8);
+            fs.writeFileSync(path.join(frameDir(dir, frame), 'rdram.bin'), ram);
+        });
+        try {
+            const cheats = path.join(dir, 'cheats.txt');
+            /* 30 is no N64 code type: read as the PlayStation's, it would be an 8-bit write */
+            fs.writeFileSync(cheats, 'Count\n30000008 0063');
+            await expect(runDrive(['codes', dir, cheats])).rejects.toThrow(/code type 30/);
+            fs.writeFileSync(cheats, 'Count\n8000000B 0063');
+            const codes = await quiet(() => runDrive(['codes', dir, cheats]));
+            expect(codes.out).toContain('u8 0x8000000B (writes 99): 5 → 9 → 12');
+        } finally {
+            fs.rmSync(dir, { recursive: true });
+        }
     });
 });

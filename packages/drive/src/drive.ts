@@ -12,7 +12,10 @@ import { type TasInput, planAlteredTas, refusePressesOff, tasInput } from './n64
 import { movieForBizhawk } from './n64/bk2-settings.js';
 import { convertM64 } from './n64/m64-run.js';
 import { runCodes } from './n64/codes-run.js';
-import { runFind } from './n64/find-run.js';
+import { pokedFrames } from './n64/poke.js';
+import { runFind } from './common/find-run.js';
+import { noPokes, platformOfSeries } from './common/snapshot-series.js';
+import { runPsxCodes } from './psx/psx-codes.js';
 import { bizhawkVersionFlag, bizhawkVersionFor, movieOrigin, parseWatch } from './n64/bizhawk.js';
 import { type BizhawkHost, runBizhawkTas, windowsBizhawkHost } from './n64/bizhawk-run.js';
 import { collectBizhawkRun } from './n64/bizhawk-collect.js';
@@ -321,12 +324,18 @@ async function m64(args: readonly string[]): Promise<number> {
     return rest.length === 2 && movie && rom ? convertM64(movie, rom, flags) : usage();
 }
 
-/** `find <dir>` or `codes <dir> <cheats.txt>`, over a snapshot series. */
+/** `find <dir>` or `codes <dir> <cheats.txt>`, over a snapshot series of whichever console
+ * made it (only N64 runs poke, and each console reads its own cheat lists). */
 function searchSnapshots(command: 'find' | 'codes', args: readonly string[]): number {
     const { flags, rest } = splitFlags(args);
     const [dir, cheats] = rest;
-    if (command === 'find') return rest.length === 1 && dir ? runFind(dir, flags) : usage();
-    return rest.length === 2 && dir && cheats ? runCodes(dir, cheats, flags) : usage();
+    if (!dir || rest.length !== (command === 'find' ? 1 : 2)) return usage();
+    const platform = platformOfSeries(dir);
+    if (platform !== 'n64' && platform !== 'psx')
+        throw new Error(`${dir} holds ${platform} snapshots, which drive can't search yet`);
+    if (command === 'find') return runFind(dir, flags, platform === 'n64' ? pokedFrames : noPokes);
+    if (!cheats) return usage();
+    return platform === 'n64' ? runCodes(dir, cheats, flags) : runPsxCodes(dir, cheats, flags);
 }
 
 /** Runs one `drive` subcommand, or prints the help it asks for; the exit code. */
