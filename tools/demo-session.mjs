@@ -22,6 +22,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 
+/* SIGUSR2 holds the demo at one moment (HOLD_T: in the Water Temple the arrow stands clear of
+ * every pin, so no label hides behind it) until the next SIGUSR2, so the approved
+ * screenshots see one frame whatever the machine's load: shot mid-walk, the player's arrow and
+ * the pin labels that step aside for it landed somewhere else each run (2026-12-11).
+ * Registered first: a signal before its handler would end the process. */
+const HOLD_T = 2.4;
+let held = false;
+process.on('SIGUSR2', () => {
+    held = !held;
+});
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.GAMESLATE_PORT ?? 4310);
 const gameArg = (
@@ -419,8 +430,8 @@ function frameFor(t) {
 }
 
 const emitFrame = () => {
-    const t = tick * 0.12;
-    tick++;
+    const t = held ? HOLD_T : tick * 0.12;
+    if (!held) tick++;
     ipc.write(JSON.stringify(frameFor(t)) + '\n');
 };
 

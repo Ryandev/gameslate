@@ -445,7 +445,7 @@ try {
         try {
             demo = await startDemo(game);
             /* before checkGame, which ends by quitting the game */
-            await checkScreens({
+            await checkScreens(demo, {
                 browser,
                 safari,
                 game,

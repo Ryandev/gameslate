@@ -15,7 +15,22 @@ const gameReady = game => page =>
         timeout: 15000,
     });
 
-export async function checkScreens({ browser, safari, game, port, token, expect, root, outDir }) {
+/* the demo's frames come every 200 ms; a few land before a held shot */
+const FRAMES_TO_LAND_MS = 800;
+
+/* The demo held at one moment (demo-session.mjs, SIGUSR2) for the approved screenshots, then let
+ * walk again for the live checks after. */
+export async function checkScreens(demo, rest) {
+    demo.kill('SIGUSR2');
+    await new Promise(r => setTimeout(r, FRAMES_TO_LAND_MS));
+    try {
+        await checkHeldScreens(rest);
+    } finally {
+        demo.kill('SIGUSR2');
+    }
+}
+
+async function checkHeldScreens({ browser, safari, game, port, token, expect, root, outDir }) {
     const url = `http://localhost:${port}/#token=${token}`;
     const ready = gameReady(game);
     await checkBaselines({
