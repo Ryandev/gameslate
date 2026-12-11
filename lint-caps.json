@@ -23,6 +23,10 @@
     "errors": 0,
     "warnings": 0
   },
+  "scripts": {
+    "errors": 0,
+    "warnings": 0
+  },
   "tests": {
     "errors": 0,
     "warnings": 0

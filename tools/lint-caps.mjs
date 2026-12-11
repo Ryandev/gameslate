@@ -22,6 +22,7 @@ const AREAS = [
     'packages/daemon',
     'packages/web',
     'tools',
+    'scripts',
     'tests',
 ];
 

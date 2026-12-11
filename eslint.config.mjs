@@ -278,7 +278,7 @@ export default tseslint.config(
     },
     {
         /* Repo CLIs report on stdout, and the UI checks pass browser callbacks to page.evaluate. */
-        files: ['tools/**'],
+        files: ['tools/**', 'scripts/**'],
         rules: { 'no-console': 'off' },
         languageOptions: {
             globals: {
