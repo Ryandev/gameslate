@@ -1,6 +1,8 @@
 # Platforms: one folder per console, one interface
 
-**Proposed (2026-12-11), for discussion with the maintainer. Not decided; nothing is moved yet.**
+**Decided (the maintainer, 2026-12-11): "sounds fine, also that platforms should not edit each
+others platform code, maybe a utils folder for common logic too".** PS1 landed first in today's
+shape ("land it first"), so the steps below move both consoles.
 
 The maintainer, 2026-12-11: "we need a discussion around splitting logic per platform instead of
 just src/n64.ts [so] we have a structure and it's clear how to add/extend without breaking
@@ -41,8 +43,11 @@ packages/sources/src/
   platforms/
     platform.ts                     the Platform interface, the list of platforms
     platform-contract.test.ts       one test every platform passes
+    common/                         what more than one console uses: the background RAM
+                                    search, the live-copy picker, shared-mapping (rw-s)
+                                    collapse, boot-code anchors
     n64/                            today's n64*.ts, moved, plus its fakes and tests
-    psx/                            the PS1 shim
+    psx/                            today's psx*.ts
 ```
 
 ### The interface
@@ -70,6 +75,12 @@ interface Platform<Image> {
 
 ### How it stays safe to extend
 
+- **A platform never imports or edits another platform's folder.** What two consoles share moves
+  to `common/` first, in its own commit, with its own tests; a console's folder imports only
+  `common/`, the generic sources (`memory.ts`) and the sdk. A lint rule enforces the imports
+  (`no-restricted-imports`: `platforms/<a>/` may not reach `platforms/<b>/`). Why: adding the PS1
+  edited the N64's search and live-copy code to fit it (2026-12-11), which could have broken
+  every N64 game.
 - **Adding a console touches only `platforms/<id>/` and one line in the list.** If it needs more,
   the interface is missing something: extend it, with a test, as the pack boundary does.
 - **The contract test** runs every platform against a fake emulator: identifies its own image and
@@ -82,16 +93,16 @@ interface Platform<Image> {
 
 ## Steps, each through check and review
 
-1. Add `platforms/platform.ts` and move the N64 files into `platforms/n64/` behind it, no
-   behaviour change (the N64 tests and a TAS replay prove it).
-2. Switch the daemon to the platforms list; delete the `n64Rom` field; add the lint rule.
-3. Land the PS1 into `platforms/psx/` from the reviewed `psx-core` branch.
+1. Add `platforms/platform.ts` and `common/`: move the shared search, live-copy picker and
+   mapping collapse out of `n64-search.ts` / `n64-live-copy.ts` into `common/`, no behaviour
+   change.
+2. Move the N64 files into `platforms/n64/` and the PS1 files into `platforms/psx/`, each behind
+   the interface, no behaviour change (the N64 tests and a TAS replay prove it).
+3. Switch the daemon to the platforms list; delete the `n64Rom` and `psxDisc` fields; add both
+   lint rules (no console names outside `platforms/`, no platform importing another).
 4. Then `drive`, if its emulator code is worth the same split.
 
-## For the discussion
+## Settled in the discussion
 
-- Is a console the right unit? A platform might be "an emulator family" instead (RetroArch cores
-  differ in how they map RAM). Proposed: the console, with emulator quirks inside its folder
-  (the PS1's mirrors are already per emulator).
-- Should PS1 land first in today's shape (so Gemini can start) and move in step 3, or wait for
-  steps 1-2? Proposed: steps 1-2 first if they take a day; they are what makes step 3 safe.
+- The unit is the console, with emulator quirks inside its folder (the PS1's mirrors).
+- PS1 landed before the restructure (`bbd7b54`); steps 1-3 move it with the N64.

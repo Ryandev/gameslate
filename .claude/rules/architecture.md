@@ -44,6 +44,9 @@ releases pinned in `plugins.lock.json` into `dist/plugins/<id>/`, plus any built
   driven by a catalogue type in the sdk.
 - Data for one game (songs, masks, schedules, item names) → its plugin repo's catalogue.
 - A new way of reading state (console, mod socket, save file) → `packages/sources/`.
+- A new console → its own `packages/sources/src/platforms/<id>/` behind the `Platform` interface;
+  it never edits another console's folder, and what two consoles share goes to `platforms/common/`
+  first (`docs/platforms.md`, decided 2026-12-11; the move of today's N64 and PS1 code is under way).
 - A new daemon HTTP route → an entry in its module's `Route[]` (`packages/daemon/src/routes.ts`),
   listed in `routesFor` (`http-routes.ts`); never a branch in the request handler.
 - A one-off script → `tools/` (TypeScript or `.mjs`; no new Python).
