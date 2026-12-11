@@ -64,6 +64,13 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 
 ## Sharing the tree with agents
 
+- **The core is owned by this project's Claude session.** An agent from outside it (another tool,
+  or an agent briefed for a plugin repo, such as Gemini on `gameslate-psx`) works in its own repo.
+  A core change it needs arrives as a branch (`<topic>-core`), never a commit on `main`; the owner
+  reviews it with the lenses, tidies it and lands it. Found on `main`: move it to a branch with
+  `git branch <topic>-core && git reset --keep <base>` (keeps the files, refuses to drop any).
+  Why: on 2026-12-11 Gemini, adding PS1 support, committed 1,300 lines to `main` under the
+  maintainer's name, changing the shared N64 reader, with no review (`docs/platforms.md`).
 - Agents and the lead working in one repo stage only the paths they changed (`git add <paths>`),
   never `-A` or `.`. Why: on 2026-12-01 an agent's commit swept in the lead's unrelated files
   under a message that didn't mention them.
