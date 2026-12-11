@@ -14,6 +14,7 @@
  * Screenshots land in `.harness/demo-*.png`.
  */
 
+import { detailsMeasured } from './ui-check-missions.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -464,6 +465,9 @@ try {
     await browser.close();
     await safari.close();
 }
+
+/* MISSIONS-18 measured a row somewhere: its probe passes on a page with none */
+if (detailsMeasured() === 0) failures.push('[all] MISSIONS-18 found no mission row to measure');
 
 if (failures.length) {
     console.error('UI demo check FAILED:\n  ' + failures.join('\n  '));

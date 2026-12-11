@@ -96,6 +96,37 @@ it("puts a mission's detail on its own row, not beside the status", () => {
 });
 
 /* MISSIONS-17 */
+it("says what a section's count leaves out, quietly", () => {
+    const shown = (flags: Record<string, boolean>) => {
+        const s = state({ flags });
+        const missions = [
+            escort,
+            { ...escort, id: 'scout', done: { flag: 'scout_done' }, failed: undefined },
+        ];
+        const catalogue = packData({ missions }).catalogue;
+        const { container } = render(
+            <MissionList
+                missions={catalogue.missions}
+                group="main"
+                state={s}
+                ctx={createEvaluationContext(catalogue, s)}
+                hideDone={false}
+                onAsk={noop}
+            />,
+        );
+        const kicker = container.querySelector('.sec-kicker span:last-child');
+        return [
+            kicker?.textContent,
+            kicker?.querySelector('.is-untracked')?.textContent ?? kicker?.className,
+        ];
+    };
+    expect(shown({ escort_done: true, escort_failed: false })).toEqual([
+        '1/1 · 1 not tracked',
+        ' · 1 not tracked',
+    ]);
+    expect(shown({})).toEqual(['Not tracked', 'is-untracked']);
+});
+
 describe("a section's count", () => {
     it.each([
         [['done', 'active', 'done'], '2/3', 0],

@@ -165,6 +165,7 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
         const page = await ctx.newPage();
         await page.goto(url);
         await ready(page);
+        const missedBefore = countersMeasured.missed;
         for (const label of ['Inventory', 'Ref']) {
             await openPanel(page, label);
             const heads = page.locator('.ref-acc-head[aria-expanded="false"]');
@@ -195,10 +196,19 @@ async function checkSlotsAt({ browser, engine, game, url, ready, expect, outDir,
                 fullPage: true,
             });
         }
+        /* ITEMS-15 measured something: a slot game has counter cards on one of its two pages */
+        expect(
+            game,
+            countersMeasured.missed - missedBefore < 2,
+            `${engine} ${size}: no counter card to measure ITEMS-15 against`,
+        );
     } finally {
         await ctx.close();
     }
 }
+
+/* pages ITEMS-15 found no counter card on, so a game that loses them all fails loud */
+const countersMeasured = { missed: 0 };
 
 /** What's wrong with the page's counter cards and slot fills (ITEMS-13, ITEMS-15, ITEMS-17). */
 async function cardProblems(page) {
@@ -227,7 +237,7 @@ async function cardProblems(page) {
        show large values, so the check builds that card from a real one. */
     const rowProblem = await page.$$eval('.counter-top-row', rows => {
         const real = rows.find(r => r.getBoundingClientRect().height > 0);
-        if (!real?.parentElement) return null;
+        if (!real?.parentElement) return 'none';
         const probe = real.cloneNode(true);
         probe.querySelector('.counter-hd-icon')?.remove();
         const val = probe.querySelector('.counter-val');
@@ -241,16 +251,19 @@ async function cardProblems(page) {
             window.getComputedStyle(probe).getPropertyValue('--counter-icon-px'),
         );
         probe.remove();
+        if (!Number.isFinite(icon)) return "--counter-icon-px doesn't resolve on a counter card";
         return height + 0.5 < icon
             ? `a counter card with no icon is ${height.toFixed(1)} px tall at the top, under the icon's ${icon} px`
             : null;
     });
-    if (rowProblem) problems.push(rowProblem);
+    if (rowProblem === 'none') countersMeasured.missed += 1;
+    else if (rowProblem) problems.push(rowProblem);
     /* ITEMS-17: a slot on a page is opaque, so its name reads against the theme's surface */
     const seeThrough = await page.$$eval('.mm-mask-slot:not(.is-blank)', slots =>
         slots
             .map(s => window.getComputedStyle(s).backgroundColor)
-            .find(c => /rgba?\([^)]*,\s*0?\.\d+\)$|color\(.* \/ 0?\.\d+\)$/.test(c)),
+            /* rgba's fourth value or color()'s "/ a", below 1 */
+            .find(c => /^rgba\((?:[^,]+,){3}\s*(?:0|0?\.\d+)\)$|\/\s*(?:0|0?\.\d+)\)$/.test(c)),
     );
     if (seeThrough) problems.push(`a slot's fill lets the page through (${seeThrough})`);
     return problems;
