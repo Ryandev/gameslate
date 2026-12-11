@@ -1751,6 +1751,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `missions.c` for "facts only", came out function by function and error by error from the C.
   Plan the split before anyone opens such code: it's the spec agent's, and someone else writes the
   reader.
+- **Run the black box over every lump of the archive, and count what it refuses.** One archive can
+  pack its lumps two ways. Doom 64's WAD packs the levels with its adaptive Huffman and the
+  sprites with a flag-byte LZ: over all 1,449 packed lumps the sprite routine unpacked 966 and
+  refused 483 (textures, flats, skies and demos, the levels' scheme). The clean decoder must
+  match on the first set *and* refuse the second; a decoder that "unpacks" a lump the game never
+  reads that way is wrong in a way no picture shows. Give the spec agent crafted streams too (an
+  end marker with stray bits, the longest copy, the full window, pad bytes) and have the black
+  box judge each. Then a table of those cases checks the bytes each decodes to, from the items
+  that spell it (`expandSpriteLz(tokens)`), never only the length: a decoder always returns its
+  expected size or throws, so a length check proves only that it didn't throw. And a test
+  oracle throws on a copy it can't make; one that makes up a byte would pass a decoder that does
+  the same. Why: on 2026-12-11 the review found four of Doom 64's sprite cases held by a length
+  check alone.
 - **Implement a game's decompressor at the game's widths, and check it on every file.** Doom 64's
   map compression is adaptive Huffman whose counts are C `short`s, rescaled only when the root
   count *equals* 2000. In MAP07 the root steps past 2000, the counts climb to 32767 and wrap, and
