@@ -84,13 +84,21 @@ function pluginRepos() {
         .filter(d => fs.existsSync(path.join(d, 'plugin/manifest.json')));
 }
 
+/* `--skip gameslate-psx`: a repo another agent owns is left alone (unattended-work.md) */
+function skippedRepos(argv) {
+    return new Set(
+        argv.flatMap((arg, i) => (arg === '--skip' && argv[i + 1] ? [argv[i + 1]] : [])),
+    );
+}
+
 function main() {
     const write = process.argv.includes('--write');
+    const skipped = skippedRepos(process.argv);
     const templateDir = path.join(ROOT, TEMPLATE);
     const cache = new Map();
     const earlierOf = f => cache.get(f) ?? cache.set(f, gitEarlierOf(f)).get(f);
     let stale = 0;
-    for (const repo of pluginRepos()) {
+    for (const repo of pluginRepos().filter(r => !skipped.has(path.basename(r)))) {
         const claude = path.join(repo, '.claude');
         const plan = planRepo(templateDir, claude, earlierOf);
         const written = write ? applyPlan(templateDir, claude, plan) : [];

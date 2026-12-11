@@ -71,6 +71,8 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   `git branch <topic>-core && git reset --keep <base>` (keeps the files, refuses to drop any).
   Why: on 2026-12-11 Gemini, adding PS1 support, committed 1,300 lines to `main` under the
   maintainer's name, changing the shared N64 reader, with no review (`docs/platforms.md`).
+  Its repo is its own too: sync skills with `yarn plugins:claude --write --skip gameslate-psx`
+  while it works there, and leave the port of a template change to it.
 - Agents and the lead working in one repo stage only the paths they changed (`git add <paths>`),
   never `-A` or `.`. Why: on 2026-12-01 an agent's commit swept in the lead's unrelated files
   under a message that didn't mention them.
