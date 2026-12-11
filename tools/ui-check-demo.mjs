@@ -14,7 +14,7 @@
  * Screenshots land in `.harness/demo-*.png`.
  */
 
-import { detailsMeasured } from './ui-check-missions.mjs';
+import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -171,6 +171,7 @@ async function checkGame(browser, game, demo) {
         await checkPinAnchors(page, game, expect);
         await checkMapNotes(page, game, expect);
         await checkMapGestures(page, game, expect);
+        await checkMapTilt(page, game, expect);
         await checkLiveMarker(page, game, expect);
     }
     await checkGameQuits(page, game, demo);
@@ -466,8 +467,7 @@ try {
     await safari.close();
 }
 
-/* MISSIONS-18 measured a row somewhere: its probe passes on a page with none */
-if (detailsMeasured() === 0) failures.push('[all] MISSIONS-18 found no mission row to measure');
+failures.push(...unmeasured());
 
 if (failures.length) {
     console.error('UI demo check FAILED:\n  ' + failures.join('\n  '));
