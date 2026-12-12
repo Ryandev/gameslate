@@ -27,7 +27,8 @@ function trackedHomePaths(): string[] {
                 '.',
                 ':!docs',
                 ':!*.md',
-                ':!tests/machine-paths.test.ts',
+                /* this test and its copies (the plugin template's) name home folders to test the pattern */
+                ':!*/machine-paths.test.ts',
             ],
             { cwd: ROOT, encoding: 'utf8' },
         )

@@ -156,13 +156,10 @@ describe("a new plugin's machine settings", () => {
         );
     });
 
-    /* the same test, its own path left out of the scan instead of the core's */
+    /* the same test: its self-exclusion is any folder's machine-paths.test.ts */
     it("carries the core's machine-paths test", () => {
-        const core = fs
-            .readFileSync(path.join(ROOT, 'tests/machine-paths.test.ts'), 'utf8')
-            .replace("':!tests/machine-paths.test.ts'", "':!plugin/machine-paths.test.ts'");
         expect(fs.readFileSync(path.join(scaffold(), 'plugin/machine-paths.test.ts'), 'utf8')).toBe(
-            core,
+            fs.readFileSync(path.join(ROOT, 'tests/machine-paths.test.ts'), 'utf8'),
         );
     });
 });
