@@ -60,3 +60,7 @@
   that no game's publisher made or endorses it, game names belong to their owners and pictures
   are built on the PC from the player's own game files; and credits: the fonts' licence and each
   installed plugin's third-party notices. _(the maintainer, 2026-12-12)_
+- **SETTINGS-21** A type whose address Settings doesn't show (Anthropic, OpenAI, Google Gemini,
+  OpenRouter) always talks to its provider's own address, whatever the device has stored, so
+  stored or carried settings can't send the key somewhere the player can't see. _(security audit,
+  2026-12-12, H1)_

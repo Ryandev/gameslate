@@ -56,6 +56,21 @@ describe('settings saved on the device', () => {
         expect(llmSettingsFromSaved(JSON.parse(JSON.stringify(s)), HOST)).toEqual(s);
     });
 
+    it('SETTINGS-21: a type whose address is hidden uses its own, whatever was stored', () => {
+        for (const kind of AI_KINDS.filter(k => !AI_KIND_INFO[k].editableAddress)) {
+            const stored = {
+                ...settingsForKind(kind, HOST),
+                apiKey: 'k',
+                baseUrl: 'https://elsewhere.example/v1',
+            };
+            expect(llmSettingsFromSaved(stored, HOST).baseUrl).toBe(
+                settingsForKind(kind, HOST).baseUrl,
+            );
+        }
+        const own = { ...settingsForKind('litellm', HOST), baseUrl: 'http://box.lan:4000/v1' };
+        expect(llmSettingsFromSaved(own, HOST).baseUrl).toBe('http://box.lan:4000/v1');
+    });
+
     it('starts as an Anthropic API key with nothing saved, or something unreadable', () => {
         for (const raw of [undefined, null, 42, { kind: 'nope' }]) {
             expect(llmSettingsFromSaved(raw, HOST)).toEqual(settingsForKind('anthropic', HOST));

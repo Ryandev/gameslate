@@ -194,11 +194,18 @@ function migrateLegacy(old: LegacyLlmSettings, pageHost: string): LlmSettings {
     }
 }
 
+/* SETTINGS-21: Settings hides a fixed type's address, so a stored one (a crafted `#carry=` link
+ * can write it) would send the key where the player can't see. Only the type's own is used. */
+function withVisibleAddress(s: LlmSettings, pageHost: string): LlmSettings {
+    const info = AI_KIND_INFO[s.kind];
+    return info.editableAddress ? s : { ...s, baseUrl: info.defaultAddress(pageHost) };
+}
+
 /** The device's AI settings from what localStorage held (untrusted): today's shape, an older one
  * carried over, or the default (an Anthropic API key). */
 export function llmSettingsFromSaved(raw: unknown, pageHost: string): LlmSettings {
     const now = LlmSettingsSchema.safeParse(raw);
-    if (now.success) return now.data;
+    if (now.success) return withVisibleAddress(now.data, pageHost);
     const old = LegacyLlmSettingsSchema.safeParse(raw);
     if (old.success) return migrateLegacy(old.data, pageHost);
     return settingsForKind('anthropic', pageHost);
