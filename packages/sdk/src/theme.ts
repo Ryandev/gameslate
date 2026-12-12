@@ -64,6 +64,16 @@ export const PackThemeSchema = z
             })
             .partial()
             .strict()
+            /* THEME-08: one without the other is a light slot under the light ink, or dark ink on
+             * the dark surface; refused at load, not only by the plugin's theme test */
+            .superRefine((colors, ctx) => {
+                if ((colors.slotBg === undefined) !== (colors.slotInk === undefined))
+                    ctx.addIssue({
+                        code: z.ZodIssueCode.custom,
+                        message: 'slotBg and slotInk are set together',
+                        path: [colors.slotBg === undefined ? 'slotBg' : 'slotInk'],
+                    });
+            })
             .optional(),
         /** an icon the plugin's asset code extracts from the player's files
          * (local-assets/<gameId>/icons/<logo>.webp): the game's logo, in the header bar */

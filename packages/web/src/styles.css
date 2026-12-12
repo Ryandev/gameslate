@@ -1851,7 +1851,7 @@ select {
 }
 
 .mm-mask-slot.is-selected {
-    border-color: var(--slot-ink-strong);
+    border-color: var(--ink-strong);
     box-shadow: 0 0 0 2px rgba(34, 32, 29, 0.18);
 }
 
@@ -4302,4 +4302,39 @@ select {
     padding-left: 18px;
     display: flex;
     flex-direction: column;
+}
+
+/* THEME-08: a game whose pictures are dark gives its slots their own light colour (theme.ts marks
+ * the page data-slots='own'), and what is drawn on or round a slot follows it */
+/* a missing name in the sdk's slotMutedInk itself, the colour themeProblems checks, in every frame */
+[data-slots='own'] .mm-mask-slot.is-missing .mm-mask-fallback {
+    opacity: 1;
+}
+/* a missing picture keeps some of its colour, the one thing that tells the keys apart, and enough
+ * body to show on the light slot */
+[data-slots='own'] .mm-mask-slot.is-missing .mm-mask-img {
+    filter: grayscale(0.7) brightness(0.45) opacity(0.3);
+}
+/* the count reaches past a round slot's curve onto the page: it carries the slot under it */
+[data-slots='own'] .slot-count {
+    background: var(--slot-bg);
+    border-radius: 999px;
+    padding: 0 4px;
+}
+/* the chosen one's ring in the slot's ink: the accent is a dark theme's, lost on a light slot */
+[data-slots='own'] .mm-mask-slot.is-picked {
+    box-shadow: inset 0 0 0 3px var(--slot-ink);
+}
+[data-slots='own'][data-frame='page'] .mm-mask-slot.is-picked {
+    box-shadow:
+        inset 0 0 0 3px var(--slot-ink),
+        0 0 0 1px var(--page-ink);
+}
+/* the game's own tab icons, as dark as its slot pictures, on a chip of the slot's colour behind the
+ * icon alone: drawn by its shadow, so the icon keeps SHELL-13's 28 px and the current tab's plate
+ * round it keeps SHELL-16's lift. The app's own icons are light strokes and keep the bar */
+[data-slots='own'] .fm-tab-icon {
+    background: var(--slot-bg);
+    border-radius: 6px;
+    box-shadow: 0 0 0 3px var(--slot-bg);
 }

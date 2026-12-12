@@ -17,6 +17,11 @@
   text is. _(UI review, 2026-12-10: white on the green was 3.1:1)_
 - **THEME-08** An item's picture stands at 3:1 or better against the slot it sits on (measured on
   the game's pictures' mean brightness): a game whose pictures are dark gets lighter slots, with
-  dark names on them that read at 4.5:1, a missing item's greyed name too; every other game's
-  slots stay as they are. _(the maintainer, 2026-12-12, on Doom 64: "the iconography is dark
-  against a dark theme. Lighter tiles to show the icons over it would work better")_
+  dark names on them that read at 4.5:1, a missing item's greyed name too, in every frame. A
+  missing picture is judged against a held one (about 3.8:1 apart for Doom 64), not against the
+  slot, and keeps some of its colour, so keys of different colours stay told apart. The game's own
+  tab icons in the bar sit on a small chip of the same light colour, behind the icon only; the
+  current tab's plate round it is unchanged (SHELL-16). Every other game's slots and bar stay as
+  they are. _(the maintainer, 2026-12-12, on Doom 64: "the iconography is dark against a dark
+  theme. Lighter tiles to show the icons over it would work better"; the tab icons too, the same
+  day)_

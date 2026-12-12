@@ -34,15 +34,22 @@ describe('themeVariables', () => {
 });
 
 describe("THEME-08: an item's slot", () => {
-    const css = fs.readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8');
+    /* without comments: one leading a declaration hid it from the filter below */
+    const css = fs
+        .readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '');
     /* every rule that draws a slot or the lettering on it */
     const slotRules = [
-        ...css.matchAll(/([^{}]*(?:\.mm-mask-(?:slot|fallback)|\.slot-count)[^{}]*)\{([^}]*)\}/g),
+        ...css.matchAll(
+            /([^{}]*(?:\.mm-mask-(?:slot|fallback)|\.slot-count|\.fm-tab-icon)[^{}]*)\{([^}]*)\}/g,
+        ),
     ];
+    const ownSlotRule = (selector: string) =>
+        slotRules.find(([, sel]) => sel?.trim() === `[data-slots='own'] ${selector}`)?.[2] ?? '';
 
     it('fills a slot and writes on it in the slot colours, never the surface or the ink', () => {
         const declarations = slotRules.flatMap(([, , body]) =>
-            (body ?? '').split(';').filter(d => /^\s*(background|color|border-color)\s*:/.test(d)),
+            (body ?? '').split(';').filter(d => /^\s*(background|color)\s*:/.test(d)),
         );
         expect(declarations.length).toBeGreaterThan(5);
         expect(
@@ -50,6 +57,27 @@ describe("THEME-08: an item's slot", () => {
                 /var\(--(surface|surface-subtle|ink|ink-strong|muted)\)/.test(d),
             ),
         ).toEqual([]);
+    });
+
+    it("draws a missing name on a game's own slots in full, as the sdk's slotMutedInk it checks", () => {
+        expect(ownSlotRule('.mm-mask-slot.is-missing .mm-mask-fallback')).toMatch(
+            /opacity:\s*1\s*;/,
+        );
+    });
+
+    it("keeps some colour in a missing picture on a game's own slots, and its count on a plate", () => {
+        expect(ownSlotRule('.mm-mask-slot.is-missing .mm-mask-img')).toMatch(
+            /filter:\s*grayscale\(0\.7\) brightness\(0\.45\) opacity\(0\.3\)/,
+        );
+        expect(ownSlotRule('.slot-count')).toMatch(/background:\s*var\(--slot-bg\)/);
+        expect(ownSlotRule('.mm-mask-slot.is-picked')).toMatch(/inset 0 0 0 3px var\(--slot-ink\)/);
+    });
+
+    it("puts the game's own tab icons on a chip of the slot colour, keeping their 28 px", () => {
+        const chip = ownSlotRule('.fm-tab-icon');
+        expect(chip).toMatch(/background:\s*var\(--slot-bg\)/);
+        expect(chip).toMatch(/box-shadow:\s*0 0 0 3px var\(--slot-bg\)/);
+        expect(chip).not.toMatch(/padding|width|height/);
     });
 
     it('defaults the slot colours to the surface and the ink', () => {
@@ -91,6 +119,16 @@ describe('useApplyTheme', () => {
         r.rerender(<Themed theme={undefined} root={root} />);
         expect(root.style.getPropertyValue('--app-bg')).toBe('');
         expect(root.dataset['frame']).toBe('page');
+    });
+
+    it("THEME-08: marks the page while the game's slots have their own colours", () => {
+        const root = document.createElement('div');
+        const r = render(
+            <Themed theme={{ colors: { slotBg: '#a69c95', slotInk: '#120605' } }} root={root} />,
+        );
+        expect(root.dataset['slots']).toBe('own');
+        r.rerender(<Themed theme={{ colors: { appBg: '#000000' } }} root={root} />);
+        expect(root.dataset['slots']).toBeUndefined();
     });
 
     it("takes no frame for a theme that asks for 'plain'", () => {

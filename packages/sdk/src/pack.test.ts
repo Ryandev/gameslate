@@ -125,6 +125,11 @@ describe("a pack's theme", () => {
         expect(PackDataSchema.parse(data).theme).toEqual(theme);
     });
 
+    it('THEME-08: takes a slot colour with its ink', () => {
+        const slots = { colors: { slotBg: '#a69c95', slotInk: '#120605' } };
+        expect(PackDataSchema.parse({ ...packToData(pack), theme: slots }).theme).toEqual(slots);
+    });
+
     it.each([
         ['a colour that is not #rrggbb', { colors: { accent: 'green' } }],
         ['a short hex colour', { colors: { accent: '#2f6' } }],
@@ -138,6 +143,9 @@ describe("a pack's theme", () => {
         ['a panel title too long for its plate', { tabTitles: { map: 'x'.repeat(25) } }],
         ['a page colour that is not #rrggbb', { colors: { pageTop: 'gold' } }],
         ['a cursor colour that is not #rrggbb', { colors: { cursor: 'yellow' } }],
+        /* THEME-08 */
+        ['a slot colour without its ink', { colors: { slotBg: '#a69c95' } }],
+        ['a slot ink without its colour', { colors: { slotInk: '#120605' } }],
     ])('refuses %s', (_, bad) => {
         expect(PackDataSchema.safeParse({ ...packToData(pack), theme: bad }).success).toBe(false);
     });

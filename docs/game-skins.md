@@ -112,7 +112,8 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
 
 1. **Two levels at most.** Section, then item. No accordion in an item, no sub-pages.
 2. **A level looks like itself.** Section titles sit on the gold; items are dark cards. Nothing at
-   one level is drawn like another.
+   one level is drawn like another. One scoped exception: slots under a game's dark pictures
+   (THEME-08) take a light `slotBg`, with dark lettering on them (Doom 64, 2026-12-12).
 3. **Text on solid plates, 4.5:1 or better**, including struck-through and muted text.
 4. **Touch areas at least 44 px**, a dot or chevron included.
 5. **One meaning per colour.** Green: on, done. Red: missing health, destructive, a warning

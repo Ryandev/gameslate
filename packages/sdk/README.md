@@ -99,9 +99,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 - **0.4.7**: a theme may give item slots their own colours, `slotBg` behind a picture and
   `slotInk` for a name or count on it (**a plugin using them needs a core on sdk >= 0.4.7**: an
-  older core refuses the keys); unset, a slot is the surface with the ink, as before. For a game
-  whose pictures are dark: `slotIconContrast(theme, iconLuminance)` measures them against the slot
-  (`MIN_ICON_CONTRAST`, 3:1), and `themeProblems` holds `slotInk` and a missing item's greyed
+  older core refuses the keys; the schema refuses one without the other); unset, a slot is the
+  surface with the ink, as before. For a game whose pictures are dark:
+  `slotIconContrast(theme, iconLuminance)` measures them against the slot, and the game's own tab
+  icons against the bar's chip of that colour (`MIN_ICON_CONTRAST`, 3:1), and `themeProblems` holds `slotInk` and a missing item's greyed
   name (`slotMutedInk`, `SLOT_MUTED_SHARE`) at 4.5:1 on `slotBg` (the core's THEME-08).
 - **0.4.6**: `themeProblems` holds the current tab's plate to the core's SHELL-16: 13%
   (`TAB_PLATE_TINT`) of a page frame's `pageTop` (an unset frame is a page) or another frame's

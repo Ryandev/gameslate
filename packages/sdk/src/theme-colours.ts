@@ -152,7 +152,8 @@ export function slotMutedInk(slotInk: string, slotBg: string): string {
 }
 
 /**
- * How far a game's pictures stand off the slot they sit on (THEME-08), as a contrast ratio: the
+ * How far a game's pictures stand off the slot they sit on (THEME-08), as a contrast ratio, and a
+ * tab icon off its chip in the bar (the same colour): the
  * slot (slotBg, else the surface) against the pictures' mean luminance, which only the plugin can
  * measure, from the pictures its asset code builds. Throws when the theme sets neither colour.
  */

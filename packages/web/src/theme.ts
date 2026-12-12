@@ -74,9 +74,12 @@ export function useApplyTheme(
         /* a game without a theme gets the default one: every game has the same pages */
         const frame = theme?.frame ?? 'page';
         if (frame !== 'plain') root.dataset['frame'] = frame;
+        /* THEME-08: the slots' own colours, which what is drawn on a slot follows (styles.css) */
+        if (theme?.colors?.slotBg) root.dataset['slots'] = 'own';
         return () => {
             for (const [name] of vars) root.style.removeProperty(name);
             delete root.dataset['frame'];
+            delete root.dataset['slots'];
         };
         /* the theme's content, not the object's identity: a re-served pack is the same theme */
         // eslint-disable-next-line react-hooks/exhaustive-deps
