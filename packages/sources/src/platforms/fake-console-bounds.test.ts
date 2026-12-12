@@ -79,9 +79,16 @@ const ADDRESSES = [
 ];
 
 describe("the sdk's fake console memory", () => {
-    it.each(['n64', 'psx'] as const)("%s: bounds and byte order are the core reader's", console => {
+    it.each<[string, FakeConsoleId, number | undefined]>([
+        ['n64', 'n64', undefined],
+        ['n64 from a 4 MB snapshot', 'n64', 4 * 1024 * 1024],
+        ['psx', 'psx', undefined],
+    ])("%s: bounds and byte order are the core reader's", (_, console, snapshotBytes) => {
         const real = core[console]();
-        const fake = fakeConsoleMemory(console, { buildId: 'x' }).memory;
+        const fake = fakeConsoleMemory(console, {
+            buildId: 'x',
+            ...(snapshotBytes === undefined ? {} : { ram: new Uint8Array(snapshotBytes) }),
+        }).memory;
         const differ = ADDRESSES.flatMap(address =>
             [1, 4].flatMap(n =>
                 fake.isValidRange(address, n) === real.isValidRange(address, n) &&

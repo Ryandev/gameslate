@@ -193,6 +193,27 @@ export interface InputFile {
     readonly handle?: number;
 }
 
+const GS3D_MAGIC = 'GS3D';
+const GS3D_HEADER_BYTES = 32;
+const GS3D_VERTEX_BYTES = 36;
+
+/** Why bytes aren't a GS3D mesh (magic, version 1, length matching its opaque and translucent
+ * vertex counts), or null. */
+export function meshProblem(data: Uint8Array): string | null {
+    if (data.length < GS3D_HEADER_BYTES) return 'shorter than a GS3D header';
+    /* by loop, not a spread: plugin code runs it in the sandbox, which bounds spread calls */
+    const magic = Array.from(data.subarray(0, 4), b => String.fromCharCode(b)).join('');
+    if (magic !== GS3D_MAGIC) return 'not GS3D';
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    if (view.getUint32(4, true) !== 1) return 'not GS3D version 1';
+    /* opaque vertices, then translucent ones (packages/web/src/mesh-gl.ts reads both) */
+    const vertices = view.getUint32(8, true) + view.getUint32(12, true);
+    if (data.length !== GS3D_HEADER_BYTES + vertices * GS3D_VERTEX_BYTES) {
+        return `length doesn't match its ${vertices} vertices`;
+    }
+    return null;
+}
+
 /* what stands where an output's bytes were once the sandbox has moved them out (the wire form) */
 const BINARY_REF_STANDIN = 0;
 
@@ -200,7 +221,8 @@ const BINARY_REF_STANDIN = 0;
  * For plugin tests: whether an extractor's output is one the core takes. AssetOutputSchema is the
  * wire form, where the sandbox has swapped an image's pixels and a mesh's data for a binary
  * reference, so an output straight from `buildAsset` never passes it; this checks the bytes by
- * their own rule (an image's pixels fill width × height × 4) and the rest by the schema. Why:
+ * the core's own rules (an image's pixels fill width × height × 4, a mesh is GS3D: `meshProblem`,
+ * which the core's writer runs) and the rest by the schema. Why:
  * gameslate-n64's first helper checked an image's bytes alone and let through images the core
  * refuses, a bad id or 0 × 0 (2026-12-11).
  */
@@ -212,7 +234,7 @@ export function isValidAssetOutput(output: AssetOutput): boolean {
         );
     if (output.kind === 'mesh')
         return (
-            output.data.length > 0 &&
+            meshProblem(output.data) === null &&
             AssetOutputSchema.safeParse({ ...output, data: BINARY_REF_STANDIN }).success
         );
     return AssetOutputSchema.safeParse(output).success;

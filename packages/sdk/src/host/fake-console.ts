@@ -22,14 +22,16 @@ export type FakeConsoleId = 'n64' | 'psx';
 export const CONSOLE_RAM: Readonly<
     Record<FakeConsoleId, { byteOrder: 'big' | 'little'; sizes: readonly number[] }>
 > = {
-    /* 4 MB, or 8 MB with the Expansion Pak; the core bounds reads by 8 MB */
+    /* a 4 MB snapshot (no Expansion Pak) or 8 MB; the emulator holds 8 MB either way, and the
+     * core bounds reads by it, so a 4 MB snapshot reads zeros above 4 MB as the core does */
     n64: { byteOrder: 'big', sizes: [4 * MB, 8 * MB] },
     psx: { byteOrder: 'little', sizes: [2 * MB] },
 };
 
 export interface FakeConsoleMemory {
     memory: GameMemory;
-    /** the console's RAM, physical address 0 first, in the console's byte order */
+    /** the console's RAM as the emulator holds it (a smaller snapshot padded with zeros),
+     * physical address 0 first, in the console's byte order */
     ram: Uint8Array;
     /** writes an integer at a guest address in the console's byte order; throws outside RAM */
     write(guest: number, size: 1 | 2 | 4, value: number): void;
@@ -49,11 +51,13 @@ export function fakeConsoleMemory(
     { buildId, ram: snapshot, commandLine = [] }: FakeConsoleOptions,
 ): FakeConsoleMemory {
     const { byteOrder, sizes } = CONSOLE_RAM[console];
-    const ram = snapshot ?? new Uint8Array(Math.max(...sizes));
-    if (!sizes.includes(ram.length))
+    const held = Math.max(...sizes);
+    if (snapshot !== undefined && !sizes.includes(snapshot.length))
         throw new Error(
-            `a ${console} RAM snapshot is ${sizes.map(s => `${s / MB} MB`).join(' or ')}, not ${ram.length} bytes`,
+            `a ${console} RAM snapshot is ${sizes.map(s => `${s / MB} MB`).join(' or ')}, not ${snapshot.length} bytes`,
         );
+    const ram = snapshot?.length === held ? snapshot : new Uint8Array(held);
+    if (snapshot !== undefined && snapshot !== ram) ram.set(snapshot);
     const view = new DataView(ram.buffer, ram.byteOffset, ram.byteLength);
     const little = byteOrder === 'little';
     const physical = (address: bigint, byteLength: number): number | null => {

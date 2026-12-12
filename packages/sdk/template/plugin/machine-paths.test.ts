@@ -27,8 +27,11 @@ function trackedHomePaths(): string[] {
                 '.',
                 ':!docs',
                 ':!*.md',
-                /* this test and its copies (the plugin template's) name home folders to test the pattern */
-                ':!*/machine-paths.test.ts',
+                /* this test and its copies name home folders to test the pattern: the core's, a
+                 * plugin repo's, and the plugin template's (one file, kept identical) */
+                ':(top,exclude)tests/machine-paths.test.ts',
+                ':(top,exclude)plugin/machine-paths.test.ts',
+                ':(top,exclude)packages/sdk/template/plugin/machine-paths.test.ts',
             ],
             { cwd: ROOT, encoding: 'utf8' },
         )

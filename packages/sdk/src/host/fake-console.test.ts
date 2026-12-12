@@ -43,10 +43,15 @@ describe('fake console memory', () => {
         expect(memory.read(address, n) !== null).toBe(valid);
     });
 
-    it('takes an N64 snapshot of 4 or 8 MB, and a 4 MB one ends at 4 MB', () => {
-        const small = fakeN64Memory({ buildId: 'x', ram: new Uint8Array(4 * MB) });
-        expect(small.memory.isValidRange(0x803ffffcn, 4)).toBe(true);
-        expect(small.memory.isValidRange(0x80400000n, 4)).toBe(false);
+    /* the emulator holds 8 MB without the Expansion Pak too, and the core reads all of it */
+    it('takes an N64 snapshot of 4 or 8 MB, a 4 MB one read as 8 MB with zeros above it', () => {
+        const snapshot = new Uint8Array(4 * MB);
+        snapshot[0x3ffffc] = 9;
+        const small = fakeN64Memory({ buildId: 'x', ram: snapshot });
+        expect(small.ram).toHaveLength(8 * MB);
+        expect(small.memory.read(0x803ffffcn, 1)?.data[0]).toBe(9);
+        expect(small.memory.read(0x80400000n, 4)?.data).toEqual(new Uint8Array(4));
+        expect(small.memory.isValidRange(0x807ffffcn, 4)).toBe(true);
         expect(() => fakeN64Memory({ buildId: 'x', ram: new Uint8Array(MB) })).toThrow(
             /4 MB or 8 MB, not 1048576 bytes/,
         );

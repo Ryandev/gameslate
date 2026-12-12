@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
     LocalManifestSchema,
     floorplanToSvg,
+    meshProblem,
     usesRetiredPinFields,
     type AssetOutputWire,
     type ImagePurpose,
@@ -21,27 +22,8 @@ import type { WebpEncoder } from './webp.js';
  * what an earlier run left.
  */
 
-const GS3D_MAGIC = 'GS3D';
-const GS3D_HEADER_BYTES = 32;
-const GS3D_VERTEX_BYTES = 36;
 const ASSETS_MANIFEST = 'assets-manifest.json';
 export const MANIFEST = 'manifest.json';
-
-/** Why bytes aren't a GS3D mesh (magic, version 1, length matching its opaque and translucent
- * vertex counts), or null. */
-export function meshProblem(data: Uint8Array): string | null {
-    if (data.length < GS3D_HEADER_BYTES) return 'shorter than a GS3D header';
-    const magic = String.fromCharCode(...data.subarray(0, 4));
-    if (magic !== GS3D_MAGIC) return 'not GS3D';
-    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    if (view.getUint32(4, true) !== 1) return 'not GS3D version 1';
-    /* opaque vertices, then translucent ones (packages/web/src/mesh-gl.ts reads both) */
-    const vertices = view.getUint32(8, true) + view.getUint32(12, true);
-    if (data.length !== GS3D_HEADER_BYTES + vertices * GS3D_VERTEX_BYTES) {
-        return `length doesn't match its ${vertices} vertices`;
-    }
-    return null;
-}
 
 type ImageOutput = Extract<AssetOutputWire, { kind: 'image' }>;
 type ImageFormat = 'png' | 'webp';

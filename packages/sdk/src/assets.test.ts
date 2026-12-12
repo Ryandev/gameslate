@@ -101,9 +101,16 @@ describe('isValidAssetOutput', () => {
         ).toBe(false);
     });
 
-    it('takes a mesh with data and refuses an empty one', () => {
+    /* the core's writer refuses a mesh that isn't GS3D, so a test must too */
+    it('takes a GS3D mesh and refuses other bytes', () => {
         const mesh = { kind: 'mesh' as const, id: 'level', atlas: 'level-atlas' };
-        expect(isValidAssetOutput({ ...mesh, data: new Uint8Array(8) })).toBe(true);
+        const gs3d = new Uint8Array(32 + 2 * 36);
+        gs3d.set([...'GS3D'].map(c => c.charCodeAt(0)));
+        new DataView(gs3d.buffer).setUint32(4, 1, true);
+        new DataView(gs3d.buffer).setUint32(8, 2, true);
+        expect(isValidAssetOutput({ ...mesh, data: gs3d })).toBe(true);
+        expect(isValidAssetOutput({ ...mesh, data: gs3d.subarray(0, 40) })).toBe(false);
+        expect(isValidAssetOutput({ ...mesh, data: new Uint8Array(8) })).toBe(false);
         expect(isValidAssetOutput({ ...mesh, data: new Uint8Array(0) })).toBe(false);
     });
 

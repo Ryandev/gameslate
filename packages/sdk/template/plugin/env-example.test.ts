@@ -21,12 +21,16 @@ const NOT_MACHINE_SETTINGS = new Set([
 ]);
 const READS = [
     /\bprocess\.env\.([A-Z][A-Z0-9_]*)/g,
-    /\bprocess\.env\[\s*'([A-Z][A-Z0-9_]*)'\s*\]/g,
-    /\b(?:find|require)LocalEnv\(\s*'([A-Z][A-Z0-9_]*)'/g,
+    /\bprocess\.env\[\s*['"`]([A-Z][A-Z0-9_]*)['"`]\s*\]/g,
+    /\b(?:find|require)LocalEnv\(\s*['"`]([A-Z][A-Z0-9_]*)['"`]/g,
 ];
+/* `const { DEMO_ROM } = process.env` reads names this scan can't list one by one */
+const DESTRUCTURED = /\}\s*=\s*process\.env\b/;
 
-/** The variables a file's code reads by name. */
-export function envReads(text: string): string[] {
+/** The variables a file's code reads by name; throws on a read it can't see the names of. */
+export function envReads(text: string, file = 'the code'): string[] {
+    if (DESTRUCTURED.test(text))
+        throw new Error(`${file} destructures process.env: read each variable as process.env.NAME`);
     return READS.flatMap(re => [...text.matchAll(re)].flatMap(m => (m[1] ? [m[1]] : [])));
 }
 
@@ -45,16 +49,30 @@ describe('.env.local.example', () => {
         const code = [
             "describe.runIf(process.env.DEMO_ROM)('x', () => {});",
             "const dir = process.env['DEMO_SNAPSHOTS'];",
+            'const out = process.env["DEMO_OUT"];',
             "requireLocalEnv('DEMO_DECOMP', 'the decomp');",
+            'findLocalEnv("DEMO_PORT");',
             'process.env[name];',
         ].join('\n');
-        expect(envReads(code)).toEqual(['DEMO_ROM', 'DEMO_SNAPSHOTS', 'DEMO_DECOMP']);
+        expect(envReads(code)).toEqual([
+            'DEMO_ROM',
+            'DEMO_SNAPSHOTS',
+            'DEMO_OUT',
+            'DEMO_DECOMP',
+            'DEMO_PORT',
+        ]);
+    });
+
+    it('refuses a destructured read, whose names it would miss', () => {
+        expect(() => envReads('const { DEMO_ROM } = process.env;', 'plugin/x.test.ts')).toThrow(
+            'plugin/x.test.ts destructures process.env',
+        );
     });
 
     it('lists every variable the tracked code reads', () => {
         const listed = parseEnv(fs.readFileSync(path.join(ROOT, '.env.local.example'), 'utf8'));
         const unlisted = trackedCode().flatMap(file =>
-            envReads(fs.readFileSync(path.join(ROOT, file), 'utf8'))
+            envReads(fs.readFileSync(path.join(ROOT, file), 'utf8'), file)
                 .filter(name => !NOT_MACHINE_SETTINGS.has(name) && !(name in listed))
                 .map(name => `${file}: ${name}`),
         );

@@ -4,12 +4,13 @@ import path from 'node:path';
 import {
     LocalManifestSchema,
     MissionLabelsFileSchema,
+    meshProblem,
     type AssetOutputWire,
     type ImagePurpose,
 } from '@gameslate/sdk';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
-import { AssetWriter, meshProblem } from './writer.js';
+import { AssetWriter } from './writer.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-writer-'));
 const read = (dir: string, ...p: string[]) => fs.readFileSync(path.join(dir, ...p), 'utf8');

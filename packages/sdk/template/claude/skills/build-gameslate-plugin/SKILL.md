@@ -18,7 +18,7 @@ Decide before writing code, and write the decision in the README.
 |---|---|---|
 | an open-source port (Ship of Harkinian, dsda-doom) | its process memory | `offsetof` / `sizeof` from its own headers, compiled for its ABI |
 | a console game in an emulator (N64) | the emulated RAM (the core finds it; big-endian, KSEG0 `0x80…` addresses) | a decompilation built **byte-identical** to the player's ROM; else a TAS replay's snapshots against the screen (`memory-offsets.md`) |
-| a console game in an emulator (PS1) | the emulated 2 MB RAM (the core's psx platform finds it by the boot EXE's code; **little-endian**, KSEG0/KSEG1 `0x80…` addresses) | a decomp building the boot EXE byte-identical (an `offsetof` probe for `mipsel`); else leads (GameShark, RA) checked against attract-demo snapshots. The PS1 verification route is proposed, not decided (`docs/platforms.md` (in the core repo), "Proposed: verifying a PS1 address"): no PS1 address ships until it is |
+| a console game in an emulator (PS1) | the emulated 2 MB RAM (the core's psx platform finds it by the boot EXE's code; **little-endian**, KSEG0 `0x80…` or KSEG1 `0xA0…` addresses) | a decomp building the boot EXE byte-identical (an `offsetof` probe for `mipsel`); else leads (GameShark, RA) checked against attract-demo snapshots. The PS1 verification route is proposed, not decided (`docs/platforms.md` (in the core repo), "Proposed: verifying a PS1 address"): no PS1 address ships until it is |
 | a closed PC game | its process memory | leads (LiveSplit autosplitters, RetroAchievements code notes), verified live, read by signature (`memory.scan()`) |
 | protected by anti-cheat (VAC, EAC) | **nothing** | don't: use its mods or console, or skip it |
 
@@ -106,7 +106,11 @@ Each manifest game has:
   | Console | Folders | `extensions` |
   |---|---|---|
   | N64 | gameslate-n64's list: `~/ROMs/n64`, `~/roms/n64`, `~/Emulation/roms/n64`, `~/retrodeck/roms/n64`, `~/.local/share/chimera/content/n64` (ChimeraOS) | `['.z64', '.v64', '.n64']` |
-  | PS1 | the same front-ends' PS1 folders; check ChimeraOS's PS1 content folder's name on the PC before shipping it (no plugin lists one yet) | the disc images the core identifies a game by: `['.cue', '.m3u', '.bin', '.img', '.iso']` (an `.m3u` by its first disc only) |
+  | PS1 | the same front-ends' PS1 folders; check ChimeraOS's PS1 content folder's name on the PC before shipping it (no plugin lists one yet) | the types your extractor reads (a `.bin` track, an `.iso`, a `.cue` it follows to its track) |
+
+  `extensions` is what your extractor reads, not what launches the game: the core identifies a
+  running PS1 game from the disc image on the emulator's command line (`.cue`, `.m3u`, `.bin`,
+  `.img`, `.iso`), a separate list.
 
 The build fills in the code files' hashes. Never edit those by hand.
 
@@ -920,7 +924,7 @@ bundles; a package without a licence file fails the build) and copies the repo's
    that first). Never red or green as the accent: danger and done.
    The sdk carries the helper and the checks (sdk 0.4.5): `themeFromSeeds({ base, accent, page:
    [top, bottom] })` derives a theme, and the template's `plugin/theme.test.ts` runs
-   `themeProblems` (every text pair at 4.5:1, a dark base, luminance at most 0.03, no done-green
+   `themeProblems` (every text pair at 4.5:1, a dark base, luminance below 0.03, no done-green
    accent, hue 115-170 with chroma over 25) and `themesTooClose` (two games' seeds at least
    ΔE 12 apart in CIELAB, so a player can tell the games apart at a glance) over every pack.
    A PS1 game seeds from its attract demos' `screen.png` too (`drive attract`, RetroArch's shot of

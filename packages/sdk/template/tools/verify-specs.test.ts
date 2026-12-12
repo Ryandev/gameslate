@@ -18,6 +18,19 @@ export function specVariables(text: string): string[] {
     return [...new Set([...text.matchAll(NAME)].flatMap(m => (m[1] ? [m[1]] : [])))];
 }
 
+/* an absolute or home path at the start of a value or after a space or `=` (`--config=/x`);
+ * a URL's `://` isn't one, and a set variable expands to `/set/…` below */
+const WRITTEN_PATH = /(?:^|[\s=])(?:~\/|\/(?!set\/)[^\s/])/;
+
+/** Every string in a value with where it sits (`emulator.command[1]`). */
+function strings(value: unknown, at = ''): Array<[string, string]> {
+    if (typeof value === 'string') return [[at, value]];
+    if (Array.isArray(value)) return value.flatMap((v, i) => strings(v, `${at}[${i}]`));
+    if (typeof value === 'object' && value !== null)
+        return Object.entries(value).flatMap(([k, v]) => strings(v, at ? `${at}.${k}` : k));
+    return [];
+}
+
 /** What's wrong with a spec's text: a schema failure, a path written in, a variable not listed. */
 export function specProblems(text: string, listed: ReadonlySet<string>): string[] {
     const names = specVariables(text);
@@ -25,16 +38,14 @@ export function specProblems(text: string, listed: ReadonlySet<string>): string[
     const problems = names
         .filter(n => !listed.has(n))
         .map(n => `\${${n}} isn't in .env.local.example`);
-    const set = Object.fromEntries(names.map(n => [n, `/set/${n}`]));
-    const parsed = VerifySpecSchema.safeParse(expandEnv(raw, set));
+    const expanded = expandEnv(raw, Object.fromEntries(names.map(n => [n, `/set/${n}`])));
+    const parsed = VerifySpecSchema.safeParse(expanded);
     if (!parsed.success) problems.push(`invalid: ${parsed.error.issues[0]?.message ?? 'schema'}`);
-    else if (parsed.data.gameslate !== undefined && !parsed.data.gameslate.startsWith('/set/'))
-        problems.push('gameslate is written in: use ${GAMESLATE}');
-    const command = parsed.success
-        ? (parsed.data.emulator?.command[0] ?? parsed.data.retroarch?.binary)
-        : undefined;
-    if (command !== undefined && !command.startsWith('/set/'))
-        problems.push(`the emulator ${command} is written in: use a \${NAME}`);
+    /* a command found on the PATH (`retroarch`, `flatpak`) and a path relative to the spec are
+     * the same on every machine; an absolute one is this machine's */
+    for (const [at, value] of strings(expanded))
+        if (WRITTEN_PATH.test(value))
+            problems.push(`${at}: ${value} is written in: use a \${NAME}`);
     return problems;
 }
 
@@ -56,15 +67,32 @@ describe('verify specs', () => {
 
     it.each([
         ['every path from the environment', spec('${GAMESLATE}', '${RETROARCH}'), []],
+        ['an emulator on the PATH', spec('${GAMESLATE}', 'retroarch'), []],
         [
             'the bundle written in',
             spec('/opt/gs/gameslate.mjs', '${RETROARCH}'),
-            ['gameslate is written in: use ${GAMESLATE}'],
+            ['gameslate: /opt/gs/gameslate.mjs is written in: use a ${NAME}'],
         ],
         [
             'the emulator written in',
             spec('${GAMESLATE}', '/usr/bin/retroarch'),
-            ['the emulator /usr/bin/retroarch is written in: use a ${NAME}'],
+            ['emulator.command[0]: /usr/bin/retroarch is written in: use a ${NAME}'],
+        ],
+        [
+            'a path in a flag, deeper in',
+            JSON.stringify({
+                game: 'g',
+                emulator: {
+                    command: ['flatpak', 'run', 'org.libretro.RetroArch', '--config=~/ra.cfg'],
+                    launchPrefix: ['/opt/gameslate/bin/gameslate', 'run', '--'],
+                },
+                ui: 'http://localhost:4310/#token=x',
+                expect: { phase: 'in_stage' },
+            }),
+            [
+                'emulator.command[3]: --config=~/ra.cfg is written in: use a ${NAME}',
+                'emulator.launchPrefix[0]: /opt/gameslate/bin/gameslate is written in: use a ${NAME}',
+            ],
         ],
         [
             'a variable not listed',
