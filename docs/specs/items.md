@@ -12,8 +12,10 @@
   grey out if you don't have it instead?")_
 - **ITEMS-04** Items, equipment and reference entries are never struck through. Strike-through
   marks only what no longer matters: a finished mission or step, or a step's need once met. A
-  checklist's found row is ticked, not struck through. _(the maintainer, 2026-12-09; the
-  checklist's struck rows found in review, 2026-12-12)_
+  checklist's found row is ticked, not struck through, and like a slot grid it is in full colour
+  while a row not found yet is greyed: the checklist sits on the Items page, so it reads like the
+  grids, not like a to-do list. _(the maintainer, 2026-12-09; the checklist's struck rows found in
+  review, 2026-12-12; "keep it like the item grid, as its on the item page itself", 2026-12-12)_
 - **ITEMS-05** Tapping an item opens its details in the page, scrolled into view: where to get
   it as a bold line in the body colour, then what it's for as bullets.
   _(the maintainer, 2026-12-09)_

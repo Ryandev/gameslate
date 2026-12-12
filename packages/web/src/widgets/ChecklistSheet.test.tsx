@@ -137,6 +137,28 @@ describe('ChecklistSheet', () => {
         ).not.toBeNull();
     });
 
+    it('ITEMS-04: like a slot grid, a found row is in full colour and a row not found yet is greyed', () => {
+        const css = fs
+            .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const rules = [...css.matchAll(/([^{}]*\.collect-[^{}]*)\{([^}]*)\}/g)];
+        const dimmed = rules
+            .filter(
+                ([, sel, body]) => sel?.includes('is-done') && /opacity|filter/.test(body ?? ''),
+            )
+            .map(([, sel]) => sel?.trim());
+        expect(dimmed).toEqual([]);
+        const greyed = rules.find(
+            ([, sel]) => sel?.trim() === '.collect-row.is-missing .collect-name',
+        );
+        expect(greyed?.[2]).toMatch(/color:\s*var\(--muted\)/);
+        const r = sheet({});
+        expect(r.container.querySelectorAll('.collect-row.is-missing')).toHaveLength(1);
+        expect(
+            r.container.querySelector('.collect-row.is-missing .collect-dot.missing'),
+        ).not.toBeNull();
+    });
+
     it("ITEMS-22: with items found hidden, the found row leaves and the set's count stays", () => {
         const r = sheet({ hideFound: true });
         expect(names(r)).toEqual(['Not yet', 'Who knows']);

@@ -3520,8 +3520,9 @@ select {
     border-radius: var(--radius-sm);
 }
 
-.collect-row.is-done {
-    opacity: 0.6;
+/* like a slot grid (ITEMS-03): what you have is in full colour, what you lack is greyed */
+.collect-row.is-missing .collect-name {
+    color: var(--muted);
 }
 
 .collect-row-head {

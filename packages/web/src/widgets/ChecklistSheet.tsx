@@ -48,7 +48,7 @@ function ChecklistRow({ row, props }: { row: Row; props: ChecklistSheetProps }) 
     const wayfind = open ? props.findWayfind(entry) : null;
     return (
         <div
-            className={`collect-row ${status === 'collected' ? 'is-done' : ''} ${open ? 'is-open' : ''}`}
+            className={`collect-row ${status === 'collected' ? 'is-done' : status === 'missing' ? 'is-missing' : ''} ${open ? 'is-open' : ''}`}
         >
             <button
                 type="button"
