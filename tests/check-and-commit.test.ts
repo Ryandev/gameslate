@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     CHECKED_TREE_ENV,
+    COMMIT_PATHS_ENV,
     checkAndCommit,
     exitStatus,
     hookMaySkip,
@@ -53,6 +54,12 @@ describe('checkAndCommit', () => {
             reason,
         });
         expect(calls).toEqual(['yarn run check']);
+    });
+
+    it('tells the check the paths it will commit, so a lint of tracked files lints new ones too', () => {
+        const { envs, run } = runner({});
+        checkAndCommit(commit, run, noTree, allOnDisk);
+        expect(envs['yarn run check']).toEqual({ [COMMIT_PATHS_ENV]: 'a.ts\nb.ts' });
     });
 
     it('commits nothing when git add fails', () => {
@@ -117,7 +124,8 @@ describe('checkAndCommit hands the checked tree to the hook', () => {
         expect(order[0]).toBe('readTree a.ts b.ts');
         expect(calls[2]).toBe('git commit -m test(x): y -- a.ts b.ts');
         expect(envs['git commit -m test(x): y -- a.ts b.ts']).toEqual({ [CHECKED_TREE_ENV]: TREE });
-        expect(envs['yarn run check']).toBeUndefined();
+        /* the check gets the paths it lints, never the tree */
+        expect(envs['yarn run check']).toEqual({ [COMMIT_PATHS_ENV]: 'a.ts\nb.ts' });
     });
 
     it('passes no tree when it could not read one, so the hook runs in full', () => {

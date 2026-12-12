@@ -69,6 +69,10 @@ check killed with 129 through a `;`, so the plugin repos got the tool too.
 Its children get no stdin (a background shell's SIGHUP killed the check through it, 129), and it
 hands the pre-commit hook the tree it checked (`GAMESLATE_CHECKED_TREE`), so a plugin hook skips
 its second full check for exactly that tree; a plain `git commit` still runs the whole hook.
+It also hands the check the paths it's committing (`GAMESLATE_COMMIT_PATHS`): a plugin repo's
+`lint:caps` lints only tracked files, so a new file went in unlinted until 2026-12-12, when
+gameslate-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
+pick this up from the template by hand, like the tool itself.
 
 ## Never weaken tests
 

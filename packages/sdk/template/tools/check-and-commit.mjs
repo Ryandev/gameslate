@@ -28,6 +28,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CHECKED_TREE_ENV = 'GAMESLATE_CHECKED_TREE';
+/*
+ * The paths about to be committed, one per line, for the check: a lint that reads only tracked
+ * files lints the new ones among them too. Why: on 2026-12-12 a new file in gameslate-shipofharkinian
+ * was committed with a lint error, because the check hadn't linted it yet.
+ */
+export const COMMIT_PATHS_ENV = 'GAMESLATE_COMMIT_PATHS';
 
 /** Parses `-m <message> <path>...`; the problem as a string. */
 export function parseArgs(argv) {
@@ -52,7 +58,7 @@ export function parseArgs(argv) {
  */
 export function checkAndCommit({ message, paths }, run, readTree, onDisk) {
     const tree = readTree(paths);
-    const check = run('yarn', ['run', 'check']);
+    const check = run('yarn', ['run', 'check'], { [COMMIT_PATHS_ENV]: paths.join('\n') });
     if (check !== 0)
         return { committed: false, reason: `yarn run check exited ${check}: nothing committed` };
     /*

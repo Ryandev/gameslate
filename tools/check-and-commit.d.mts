@@ -8,6 +8,7 @@ type Spawn = (
 ) => { status: number | null; error?: Error; stdout?: string | Buffer | null };
 
 export const CHECKED_TREE_ENV: 'GAMESLATE_CHECKED_TREE';
+export const COMMIT_PATHS_ENV: 'GAMESLATE_COMMIT_PATHS';
 export function parseArgs(argv: readonly string[]): { message: string; paths: string[] } | string;
 export function checkAndCommit(
     commit: { message: string; paths: readonly string[] },

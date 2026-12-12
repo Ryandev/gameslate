@@ -6,7 +6,7 @@
  *   yarn lint:caps --update   lower the caps to the current counts; a folder with no cap gets one
  *
  * Only tracked files are linted (`git ls-files`): work in progress that isn't added yet doesn't
- * count. A folder with no cap is capped at 0/0. Caps only go down: raising one is a hand edit
+ * count, except the paths check-and-commit is committing (`GAMESLATE_COMMIT_PATHS`). A folder with no cap is capped at 0/0. Caps only go down: raising one is a hand edit
  * with a reason in the commit message. ESLint runs through its API, not its bin, so the script
  * works under Yarn's Plug'n'Play as under node_modules.
  */
@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { COMMIT_PATHS_ENV } from './check-and-commit.mjs';
 import { ESLint } from 'eslint';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,6 +28,13 @@ function trackedFiles() {
         maxBuffer: 64 * 1024 * 1024,
     });
     return out.split('\0').filter(Boolean);
+}
+
+/* the files check-and-commit is about to commit, new ones included, that ESLint would lint */
+function committingFiles() {
+    const named = (process.env[COMMIT_PATHS_ENV] ?? '').split('\n').filter(Boolean);
+    const linted = new RegExp(`\\.(${LINTED.map(g => g.slice(2)).join('|')})$`);
+    return named.filter(f => linted.test(f) && fs.existsSync(path.join(ROOT, f)));
 }
 
 function countByFolder(results) {
@@ -43,7 +51,7 @@ function countByFolder(results) {
 
 const update = process.argv.includes('--update');
 const caps = fs.existsSync(CAPS_FILE) ? JSON.parse(fs.readFileSync(CAPS_FILE, 'utf8')) : {};
-const files = trackedFiles();
+const files = [...new Set([...trackedFiles(), ...committingFiles()])];
 const eslint = new ESLint({ cwd: ROOT, warnIgnored: false });
 const counts = countByFolder(files.length ? await eslint.lintFiles(files) : []);
 const next = {};
