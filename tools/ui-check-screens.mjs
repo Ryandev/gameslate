@@ -1,11 +1,13 @@
 /*
  * The demo's screens in fresh browsers, before ui-check-demo.mjs's own run (which ends by quitting
- * the game): slot shapes at iPad size in Chrome and WebKit, and the approved screenshots.
+ * the game): slot shapes at iPad size in Chrome and WebKit, a place's long floor list at phone and
+ * iPad sizes in both, and the approved screenshots.
  */
 
 import path from 'node:path';
 import { checkBaselines } from './ui-baselines.mjs';
 import { checkSlotGeometry } from './ui-check-slots.mjs';
+import { checkFloorList } from './ui-check-floors.mjs';
 
 /* games whose pages draw slots, checked at iPad size in both engines (ITEMS-06) */
 const SLOT_GAMES = new Set(['2ship2harkinian', 'ship-of-harkinian']);
@@ -43,10 +45,12 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
         approve: process.env.GAMESLATE_APPROVE_BASELINES === '1',
         outDir,
     });
-    if (!SLOT_GAMES.has(game)) return;
     for (const [engine, b] of [
         ['chrome', browser],
         ['webkit', safari],
-    ])
-        await checkSlotGeometry({ browser: b, engine, game, url, ready, expect, outDir });
+    ]) {
+        if (SLOT_GAMES.has(game))
+            await checkSlotGeometry({ browser: b, engine, game, url, ready, expect, outDir });
+        await checkFloorList({ browser: b, engine, game, url, ready, expect, outDir });
+    }
 }

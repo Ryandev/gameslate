@@ -61,3 +61,22 @@
   for it (offline, or an error), the map says the walk data couldn't be loaded, not to rebuild, and
   offers Retry. A build whose walk data leads nowhere fails in the cog, naming the floor.
   _(the maintainer, 2026-12-12, #13; fail loud; worded and split by the review of nav-floors)_
+- **MAP-15** A floor button doesn't repeat the place named under it: where a floor's name starts
+  with the place's name and a separator (" - ", " – ", " — " or ": ", in any case), the button
+  shows only the rest ("Wine Cellar - East Wing" under "Wine Cellar" reads "East Wing"), its full
+  name kept as its tooltip. Where that would leave a floor with no name, that floor keeps its full
+  name; where it would leave two floors named alike, every floor keeps its full name. The
+  plugin's data keeps the whole name: **Decided (the maintainer, 2026-12-12): a plugin's build
+  never drops information to shorten a name; shortening for display happens in the UI**
+  (`docs/plugin-architecture.md`). With places as ordered levels (#18) this stripping becomes the
+  fallback for floors that carry no name of their own. _(the
+  maintainer, 2026-12-12, playing Vagrant Story: "the map names all start with 'Wine Cellar -' yet
+  we show 'WINE CELLAR' label underneath, so dropping that saves space")_
+- **MAP-16** When a place's floor buttons don't fit on one line in the room beside the map's tools,
+  the floors become one dropdown listing every floor, showing the current one in the theme's
+  selection colours (MAP-03), with a touch area of 44 px; choosing a floor there shows it, and
+  choosing the player's own floor follows them again. Where they fit (a tablet with room), the
+  buttons stay. It is judged from the screen's real layout, again on a resize, a rotation or a
+  change of floors, and the place name stays under it (MAP-01). _(the maintainer, 2026-12-12:
+  "the list of floors is so much, it overflows the UI … if we have more than one line of items,
+  use a dropdown")_

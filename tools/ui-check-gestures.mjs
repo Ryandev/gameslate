@@ -317,21 +317,39 @@ export async function checkLiveMarker(page, game, expect) {
     }
 }
 
-/* A map with several floors switches floor from its tabs (the demo maps may have only one). */
+/* A map with several floors switches floor from its tabs, or its dropdown where they don't fit
+ * (MAP-16; the demo maps may have only one floor). */
 async function checkFloorTabs(page, report) {
-    const tabs = page.locator('.seg-floors .fl-btn');
+    const select = page.locator('.map-floors select.fl-select');
+    if (await select.count()) return checkFloorDropdown(select, page, report);
+    const tabs = page.locator('.seg-floors button.fl-btn');
     if ((await tabs.count()) < 2) return;
-    const other = page.locator('.seg-floors .fl-btn:not(.active)').first();
+    const other = page.locator('.seg-floors button.fl-btn:not(.active)').first();
     const name = await other.innerText();
     await other.click();
     await page.waitForTimeout(200);
-    const active = await page.locator('.seg-floors .fl-btn.active').innerText();
+    const active = await page.locator('.seg-floors button.fl-btn.active').innerText();
     report(active === name, `floor tab "${name}" did not become active (active: "${active}")`);
     /* tapping the chosen floor again hands floor choice back to the player's position */
-    await page.locator('.seg-floors .fl-btn.active').click();
+    await page.locator('.seg-floors button.fl-btn.active').click();
     await page.waitForTimeout(200);
-    const back = await page.locator('.seg-floors .fl-btn.active').innerText();
+    const back = await page.locator('.seg-floors button.fl-btn.active').innerText();
     report(back !== name, `tapping "${name}" again did not return to the player's floor`);
+}
+
+/* choosing another floor shows it; choosing the player's own again follows them (MAP-16) */
+async function checkFloorDropdown(select, page, report) {
+    const own = await select.inputValue();
+    const other = await select.evaluate(
+        (el, cur) => [...el.options].map(o => o.value).find(v => v !== cur),
+        own,
+    );
+    await select.selectOption(other);
+    await page.waitForTimeout(200);
+    report((await select.inputValue()) === other, `floor "${other}" chosen but not shown`);
+    await select.selectOption(own);
+    await page.waitForTimeout(200);
+    report((await select.inputValue()) === own, `the player's floor "${own}" chosen but not shown`);
 }
 
 export async function checkMapGestures(page, game, expect) {

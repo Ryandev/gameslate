@@ -13,7 +13,7 @@
         "layers": [
           {
             "id": "woodfall_temple-demo",
-            "name": "Woodfall Temple",
+            "name": "Woodfall Temple - Entrance Hall",
             "priority": 1,
             "rooms": [
               1
@@ -70,6 +70,318 @@
               },
               {
                 "id": "demo_exit",
+                "label": "Exit to the Boss Room",
+                "world": [
+                  440,
+                  0,
+                  0
+                ],
+                "kind": "exit"
+              }
+            ]
+          },
+          {
+            "id": "woodfall_temple-demo-2",
+            "name": "Woodfall Temple - North Gallery",
+            "priority": 1,
+            "rooms": [
+              2
+            ],
+            "svg": "maps/woodfall_temple-demo.svg",
+            "affine": [
+              1,
+              0,
+              500,
+              0,
+              1,
+              500
+            ],
+            "headingOffsetDeg": 0,
+            "headingSign": 1,
+            "landmarks": [
+              {
+                "id": "demo_entry_2",
+                "label": "Entrance",
+                "world": [
+                  0,
+                  0,
+                  -430
+                ],
+                "kind": "entry",
+                "spoilerFree": true
+              },
+              {
+                "id": "demo_fairy_2",
+                "label": "Stray Fairy",
+                "world": [
+                  300,
+                  0,
+                  -300
+                ],
+                "kind": "poi"
+              },
+              {
+                "id": "demo_exit_2",
+                "label": "Exit to the Boss Room",
+                "world": [
+                  440,
+                  0,
+                  0
+                ],
+                "kind": "exit"
+              }
+            ]
+          },
+          {
+            "id": "woodfall_temple-demo-3",
+            "name": "Woodfall Temple - Lower Cistern",
+            "priority": 1,
+            "rooms": [
+              3
+            ],
+            "svg": "maps/woodfall_temple-demo.svg",
+            "affine": [
+              1,
+              0,
+              500,
+              0,
+              1,
+              500
+            ],
+            "headingOffsetDeg": 0,
+            "headingSign": 1,
+            "landmarks": [
+              {
+                "id": "demo_entry_3",
+                "label": "Entrance",
+                "world": [
+                  0,
+                  0,
+                  -430
+                ],
+                "kind": "entry",
+                "spoilerFree": true
+              },
+              {
+                "id": "demo_fairy_3",
+                "label": "Stray Fairy",
+                "world": [
+                  300,
+                  0,
+                  -300
+                ],
+                "kind": "poi"
+              },
+              {
+                "id": "demo_exit_3",
+                "label": "Exit to the Boss Room",
+                "world": [
+                  440,
+                  0,
+                  0
+                ],
+                "kind": "exit"
+              }
+            ]
+          },
+          {
+            "id": "woodfall_temple-demo-4",
+            "name": "Woodfall Temple - Upper Bridge",
+            "priority": 1,
+            "rooms": [
+              4
+            ],
+            "svg": "maps/woodfall_temple-demo.svg",
+            "affine": [
+              1,
+              0,
+              500,
+              0,
+              1,
+              500
+            ],
+            "headingOffsetDeg": 0,
+            "headingSign": 1,
+            "landmarks": [
+              {
+                "id": "demo_entry_4",
+                "label": "Entrance",
+                "world": [
+                  0,
+                  0,
+                  -430
+                ],
+                "kind": "entry",
+                "spoilerFree": true
+              },
+              {
+                "id": "demo_fairy_4",
+                "label": "Stray Fairy",
+                "world": [
+                  300,
+                  0,
+                  -300
+                ],
+                "kind": "poi"
+              },
+              {
+                "id": "demo_exit_4",
+                "label": "Exit to the Boss Room",
+                "world": [
+                  440,
+                  0,
+                  0
+                ],
+                "kind": "exit"
+              }
+            ]
+          },
+          {
+            "id": "woodfall_temple-demo-5",
+            "name": "Woodfall Temple - Hall of Pillars",
+            "priority": 1,
+            "rooms": [
+              5
+            ],
+            "svg": "maps/woodfall_temple-demo.svg",
+            "affine": [
+              1,
+              0,
+              500,
+              0,
+              1,
+              500
+            ],
+            "headingOffsetDeg": 0,
+            "headingSign": 1,
+            "landmarks": [
+              {
+                "id": "demo_entry_5",
+                "label": "Entrance",
+                "world": [
+                  0,
+                  0,
+                  -430
+                ],
+                "kind": "entry",
+                "spoilerFree": true
+              },
+              {
+                "id": "demo_fairy_5",
+                "label": "Stray Fairy",
+                "world": [
+                  300,
+                  0,
+                  -300
+                ],
+                "kind": "poi"
+              },
+              {
+                "id": "demo_exit_5",
+                "label": "Exit to the Boss Room",
+                "world": [
+                  440,
+                  0,
+                  0
+                ],
+                "kind": "exit"
+              }
+            ]
+          },
+          {
+            "id": "woodfall_temple-demo-6",
+            "name": "Woodfall Temple - Storeroom",
+            "priority": 1,
+            "rooms": [
+              6
+            ],
+            "svg": "maps/woodfall_temple-demo.svg",
+            "affine": [
+              1,
+              0,
+              500,
+              0,
+              1,
+              500
+            ],
+            "headingOffsetDeg": 0,
+            "headingSign": 1,
+            "landmarks": [
+              {
+                "id": "demo_entry_6",
+                "label": "Entrance",
+                "world": [
+                  0,
+                  0,
+                  -430
+                ],
+                "kind": "entry",
+                "spoilerFree": true
+              },
+              {
+                "id": "demo_fairy_6",
+                "label": "Stray Fairy",
+                "world": [
+                  300,
+                  0,
+                  -300
+                ],
+                "kind": "poi"
+              },
+              {
+                "id": "demo_exit_6",
+                "label": "Exit to the Boss Room",
+                "world": [
+                  440,
+                  0,
+                  0
+                ],
+                "kind": "exit"
+              }
+            ]
+          },
+          {
+            "id": "woodfall_temple-demo-7",
+            "name": "Woodfall Temple - Boss Corridor",
+            "priority": 1,
+            "rooms": [
+              7
+            ],
+            "svg": "maps/woodfall_temple-demo.svg",
+            "affine": [
+              1,
+              0,
+              500,
+              0,
+              1,
+              500
+            ],
+            "headingOffsetDeg": 0,
+            "headingSign": 1,
+            "landmarks": [
+              {
+                "id": "demo_entry_7",
+                "label": "Entrance",
+                "world": [
+                  0,
+                  0,
+                  -430
+                ],
+                "kind": "entry",
+                "spoilerFree": true
+              },
+              {
+                "id": "demo_fairy_7",
+                "label": "Stray Fairy",
+                "world": [
+                  300,
+                  0,
+                  -300
+                ],
+                "kind": "poi"
+              },
+              {
+                "id": "demo_exit_7",
                 "label": "Exit to the Boss Room",
                 "world": [
                   440,

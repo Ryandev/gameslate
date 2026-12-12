@@ -22,7 +22,10 @@ describe('MapPanel on arrival', () => {
             vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
         );
     });
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
 
     it('MAP-01: names the place under its floor buttons (the maintainer, 2026-12-09)', () => {
         const r = render(
@@ -40,7 +43,7 @@ describe('MapPanel on arrival', () => {
         const r = render(
             <MapPanel {...props({ place: { title: 'Street', lastPlayed: false } })} />,
         );
-        expect(r.container.querySelectorAll('.fl-btn')).toHaveLength(0);
+        expect(r.container.querySelectorAll('button.fl-btn')).toHaveLength(0);
         expect(
             r.container.querySelector('.map-floors-and-place > .map-place-caption')?.textContent,
         ).toBe('Street');
@@ -49,12 +52,39 @@ describe('MapPanel on arrival', () => {
 
     it('MAP-06: shows floor buttons only when there is more than one floor', () => {
         const one = render(<MapPanel {...props()} />);
-        expect(one.container.querySelectorAll('.fl-btn')).toHaveLength(0);
+        expect(one.container.querySelectorAll('button.fl-btn')).toHaveLength(0);
         const r = render(<MapPanel {...props({ mapConfig: twoFloors() })} />);
-        expect([...r.container.querySelectorAll('.fl-btn')].map(b => b.textContent)).toEqual([
+        expect([...r.container.querySelectorAll('button.fl-btn')].map(b => b.textContent)).toEqual([
             'f1',
             'f2',
         ]);
+    });
+
+    it('MAP-16: with no room for the floor buttons, a floor chosen in the dropdown is shown', () => {
+        /* jsdom lays nothing out: the one-line buttons are wider than the room beside the tools */
+        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            return this.classList.contains('floor-measure') ? 900 : 0;
+        });
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            return this.classList.contains('map-floors') ? 200 : 0;
+        });
+        const r = render(<MapPanel {...props({ mapConfig: twoFloors() })} />);
+        expect(r.container.querySelectorAll('button.fl-btn')).toHaveLength(0);
+        const select = r.container.querySelector<HTMLSelectElement>('select.fl-select');
+        if (!select) throw new Error('no floor dropdown');
+        expect(select.value).toBe('f1');
+        act(() => {
+            select.value = 'f2';
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        expect(select.value).toBe('f2');
+        expect(r.container.querySelector('.map-img')?.getAttribute('alt')).toBe('f2');
+        /* the place name stays under it (MAP-01) */
+        expect(r.container.querySelector('.map-place-row .map-place-caption')).not.toBeNull();
     });
 
     /* Regression (MapPanel split, #11): the new-place reset ran after the spotlight focus and

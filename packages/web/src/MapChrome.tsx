@@ -14,6 +14,7 @@ import {
 } from './icons.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
 import type { MapOptions } from './map-types.js';
+import { MapFloorPicker } from './MapFloorPicker.js';
 import { PlaceCaption } from './panels/PlaceCaption.js';
 import type { Place } from './app-props.js';
 
@@ -332,18 +333,12 @@ export function MapTopBar(props: {
             <div className="map-floors-and-place">
                 {/* one floor switches nothing: its button only repeated the place (MAP-06) */}
                 {hasFloorButtons && (
-                    <div className="seg-floors" role="tablist" aria-label="Map Floors">
-                        {props.floors.map(layer => (
-                            <button
-                                key={layer.id}
-                                type="button"
-                                className={`fl-btn ${layer.id === props.activeFloorId ? 'active' : ''}`}
-                                onClick={() => props.onSelectFloor(layer.id)}
-                            >
-                                {layer.name}
-                            </button>
-                        ))}
-                    </div>
+                    <MapFloorPicker
+                        floors={props.floors}
+                        activeFloorId={props.activeFloorId}
+                        onSelectFloor={props.onSelectFloor}
+                        placeTitle={props.place.title}
+                    />
                 )}
                 {/* with no floor buttons the place takes their corner (MAP-09) */}
                 {!hasFloorButtons && placeCaption}
