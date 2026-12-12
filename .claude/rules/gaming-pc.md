@@ -46,5 +46,10 @@ the release asset's sha256, then pin it in `plugins.lock.json`.
 
 - Plugin changes reach a running game only after it's relaunched through the wrapper (ptrace).
 - Phones cache aggressively. `/local-assets` is served `no-cache` + ETag and URLs carry `?r=`.
+- An open page keeps running the app it loaded: it doesn't notice a deploy. When you report a
+  deploy, ask the maintainer to reload the page, and check "has it reloaded?" first when a
+  deployed fix looks missing. **Decided (the maintainer, 2026-12-12): no "updated · reload" bar
+  and no reload by itself.** Why: twice on 2026-12-12 a fix looked broken on a page loaded
+  before the deploy.
 - "Homefront launched by itself" means a home-automation "launch last game" action (TS2 runs inside
   Homefront's install). It isn't GameSlate. Check `journalctl | grep "Accepted publickey"`.
