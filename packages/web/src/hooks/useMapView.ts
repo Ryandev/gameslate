@@ -151,6 +151,8 @@ export function useFocusOnArrival(
         activeLayer: MapLayer;
         layers: readonly MapLayer[];
         centerCameraOnWorld: (focus: FocusPoint, minZoom: number) => void;
+        /** routes follow walk graphs up and down floors, so a route stays on the player's (MAP-13) */
+        routesAcrossFloors: boolean;
     },
 ) {
     const focusRef = useLatest(opts);
@@ -173,6 +175,9 @@ export function useFocusOnArrival(
         const dest = trailDestination(trail);
         if (!trail || !dest) return;
         const focus = { world: dest.world, layer: waypointLayer(dest, layers, activeLayer) };
+        /* the route's first stretch and its "Up to" tag are on this floor */
+        const elsewhere = focus.layer.id !== activeLayer.id;
+        if (elsewhere && !trail.nudgeOnly && focusRef.current.routesAcrossFloors) return;
         centerCameraOnWorld(focus, trail.nudgeOnly ? NUDGE_ZOOM : TRAIL_ZOOM);
     }, [activeTrail?.seq, focusRef]);
 }

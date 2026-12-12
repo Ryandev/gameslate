@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
 import type { MapLayer, NavLink } from '@gameslate/sdk';
-import type { NavMap } from './nav/navMap.js';
+import type { FloorChange, NavMap } from './nav/navMap.js';
+import { FloorChangeTags } from './MapFloorTags.js';
 import { getLandmarkDoneState } from './llm.js';
 import { BaseMap, baseMapKind, MapOverlay, RouteWaypoints } from './MapLayers.js';
 import { MapMarkers, type PinGrouping } from './MapMarkers.js';
@@ -42,6 +43,8 @@ type VisiblePins = ReturnType<typeof useVisiblePins>;
 export interface MapPartProps {
     p: MapPanelProps;
     activeLayer: MapLayer;
+    /** the floor the player is on (the shown one may be another) */
+    playerLayer: MapLayer;
     v: MapView;
     pins: VisiblePins;
     pop: MapPopovers;
@@ -106,11 +109,12 @@ export function MapChromeLayer({
 export function MapPopoverLayer({
     p,
     activeLayer,
+    playerLayer,
     pop,
     pins,
     nav,
     canPass,
-}: Pick<MapPartProps, 'p' | 'activeLayer' | 'pop' | 'pins'> & {
+}: Pick<MapPartProps, 'p' | 'activeLayer' | 'playerLayer' | 'pop' | 'pins'> & {
     nav: NavMap | null;
     canPass: (l: NavLink) => boolean;
 }) {
@@ -158,6 +162,7 @@ export function MapPopoverLayer({
                     routeAll={routeAllFor({
                         pin: spotCard.payload.landmark,
                         open: openPins(pins.landmarks, gameState, manualDoneForGame, pinRules),
+                        floors: { shown: activeLayer.id, player: playerLayer.id },
                         categories: p.pinCategories,
                         nav,
                         canPass,
@@ -171,7 +176,19 @@ export function MapPopoverLayer({
 }
 
 /** The map itself: base layer (mesh, render, vector or raw SVG), overlays, route and pins. */
-export function MapViewport({ p, v, pins, pop, el }: Omit<MapPartProps, 'activeLayer'>) {
+export function MapViewport({
+    p,
+    activeLayer,
+    v,
+    pins,
+    pop,
+    el,
+    floorChanges,
+    onShowFloor,
+}: Omit<MapPartProps, 'playerLayer'> & {
+    floorChanges: readonly FloorChange[];
+    onShowFloor: (layerId: string) => void;
+}) {
     const { gameState, manualDoneForGame, pinRules, gameId } = p;
     const tilted = v.isTiltedOrRotated;
     const kind = baseMapKind({
@@ -213,6 +230,13 @@ export function MapViewport({ p, v, pins, pop, el }: Omit<MapPartProps, 'activeL
                 routePathRef={el.routePath}
             />
             <RouteWaypoints waypoints={pins.waypoints} view={v.view3d} />
+            <FloorChangeTags
+                changes={floorChanges}
+                layer={activeLayer}
+                layers={p.mapConfig.layers}
+                view={v.view3d}
+                onShowFloor={onShowFloor}
+            />
             <MapMarkers
                 view={v.view3d}
                 npcs={pins.actors.npcs}
@@ -240,15 +264,23 @@ export function MapBottomBar({
     bannerLabel,
     wayfinding,
     onCenter,
+    navProblem,
 }: Pick<MapPartProps, 'p' | 'v' | 'el'> & {
     bannerLabel: string | null;
     wayfinding: boolean;
     onCenter: () => void;
+    /** why walking routes are off on this map (MAP-14), or null */
+    navProblem: string | null;
 }) {
     const { camera, hudState, base } = v;
     return (
         <div className="map-bar-bottom">
             <div>
+                {navProblem && (
+                    <div className="map-nav-problem" role="status">
+                        {navProblem}
+                    </div>
+                )}
                 {bannerLabel && (
                     <RouteBanner
                         label={bannerLabel}

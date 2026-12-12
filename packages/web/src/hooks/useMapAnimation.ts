@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { MapLayer, MapTrail, NavLink, Position3D } from '@gameslate/sdk';
-import type { NavMap, Route, RoutePoint } from '../nav/navMap.js';
+import type { FloorChange, NavMap, Route, Spot } from '../nav/navMap.js';
+import { nextTurn, routeThrough, startingAt } from '../nav/routeThrough.js';
 import { projectWorldToMap3D, type Camera3DAngles, type MapView3D } from '../map-projection.js';
 import type { Camera } from './useMapGestures.js';
 import { useLatest } from './useLatest.js';
@@ -46,10 +47,14 @@ export interface AnimationEnv {
     wayfindDistRef: Ref<HTMLSpanElement | null>;
     clampPan: (zoom: number, panX: number, panY: number) => { panX: number; panY: number };
     applyCameraDom: () => void;
-    /** where the player can walk on this floor; null routes in straight lines */
+    /** where the player can walk on this place's floors; null routes in straight lines */
     nav: NavMap | null;
     /** whether a link's condition (e.g. a key) holds in the live state */
     canPass: (link: NavLink) => boolean;
+    /** the floor the player is on (the shown one may be another) */
+    playerLayerId: string;
+    /** told where the route changes floor, whenever that changes */
+    onFloorChanges: (changes: FloorChange[]) => void;
 }
 
 interface LoopState {
@@ -58,52 +63,49 @@ interface LoopState {
     lastTrailKey: string;
     /** the last planned route, re-planned when the player enters another area or it gets old */
     planned: { key: string; at: number; route: Route | null } | null;
+    /** the floor changes last told, or null before the first frame */
+    floorKey: string | null;
 }
 
 /* Re-plan at least this often while walking within one area (doors open, keys are picked up). */
 const REPLAN_MS = 400;
 
-const routeDestinations = (trail: MapTrail, pos: Position3D) =>
-    trail.waypoints.filter(wp => !(wp.label === 'Start' && pos)).map(wp => wp.world);
+/* The player, then each waypoint on the floor it names, else the floor whose graph holds it. */
+function routeStops(nav: NavMap, trail: MapTrail, pos: Position3D, playerLayer: string): Spot[] {
+    const stops = trail.waypoints
+        .filter(wp => wp.label !== 'Start')
+        .map(wp => ({
+            layer: wp.layerId ?? nav.layerAt(wp.world) ?? playerLayer,
+            world: wp.world,
+        }));
+    return [{ layer: playerLayer, world: [pos.x, pos.y, pos.z] }, ...stops];
+}
 
 /** The walkable route from the player through the trail's waypoints, or null (no graph or no way). */
 function walkRoute(env: AnimationEnv, st: LoopState, pos: Position3D | null): Route | null {
     const trail = activeRoute(env.trail);
     if (!trail || !pos || !env.nav) return null;
-    const key = `${trail.label}:${trail.waypoints.map(w => w.world.join(',')).join(';')}:${env.nav.areaAt(pos.x, pos.z) ?? 'off'}`;
+    const area = env.nav.areaAt(env.playerLayerId, pos.x, pos.z, pos.y) ?? 'off';
+    const key = `${trail.label}:${trail.waypoints.map(w => w.world.join(',')).join(';')}:${env.playerLayerId}:${area}`;
     const now = performance.now();
     if (st.planned?.key !== key || now - st.planned.at > REPLAN_MS) {
-        st.planned = {
-            key,
-            at: now,
-            route: planLegs(env.nav, env.canPass, pos, routeDestinations(trail, pos)),
-        };
+        const stops = routeStops(env.nav, trail, pos, env.playerLayerId);
+        st.planned = { key, at: now, route: routeThrough(env.nav, env.canPass, stops) };
     }
     const route = st.planned.route;
-    if (!route) return null;
     /* between re-plans the line starts where the player is now */
-    return { ...route, points: [[pos.x, pos.y, pos.z], ...route.points.slice(1)] };
+    return route ? startingAt(route, [pos.x, pos.y, pos.z]) : null;
 }
 
-/* Each leg follows the graph; a leg it can't route (a stop off the walkable map) goes straight,
- * without spoiling the rest of the route. */
-function planLegs(
-    nav: NavMap,
-    canPass: (l: NavLink) => boolean,
-    pos: Position3D,
-    dests: ReadonlyArray<readonly [number, number, number]>,
-): Route | null {
-    let from: readonly [number, number, number] = [pos.x, pos.y, pos.z];
-    const out: Route = { points: [[pos.x, pos.y, pos.z]], length: 0, needs: [] };
-    for (const dest of dests) {
-        const leg = nav.plan([from[0], from[2]], [dest[0], dest[2]], canPass);
-        const points: RoutePoint[] = leg?.points ?? [[...from], [...dest]];
-        out.points.push(...points.slice(1));
-        out.length += leg?.length ?? Math.hypot(dest[0] - from[0], dest[2] - from[2]);
-        out.needs = [...new Set([...out.needs, ...(leg?.needs ?? [])])];
-        from = dest;
-    }
-    return out.points.length >= 2 ? out : null;
+/* Tell the panel where the route changes floor, only when that changed. */
+function reportFloorChanges(env: AnimationEnv, st: LoopState, walk: Route | null): void {
+    const changes = walk?.floorChanges ?? [];
+    const key = changes
+        .map(c => `${c.from}>${c.to}@${c.at.map(n => n.toFixed(0)).join(',')}:${c.needs ?? ''}`)
+        .join('|');
+    if (key === st.floorKey) return;
+    st.floorKey = key;
+    env.onFloorChanges(changes);
 }
 
 const viewOf = (env: AnimationEnv): MapView3D => ({
@@ -114,7 +116,12 @@ const viewOf = (env: AnimationEnv): MapView3D => ({
     pivotY: env.pivotYRef.current,
 });
 
-const worldPoint = (w: [number, number, number]) => ({ x: w[0], y: w[1], z: w[2], headingDeg: 0 });
+const worldPoint = (w: readonly [number, number, number]) => ({
+    x: w[0],
+    y: w[1],
+    z: w[2],
+    headingDeg: 0,
+});
 
 /** A route still to follow (not just a nudge highlight), or null. */
 const activeRoute = (trail: MapTrail | null) =>
@@ -182,7 +189,8 @@ function drawWalkedTrail(env: AnimationEnv, st: LoopState): void {
 }
 
 /* From the player (when known) through each waypoint; the trail's own "Start" is replaced by them.
- * With a navigation graph the line follows walkable ground; otherwise it goes straight. */
+ * With walk graphs the line follows walkable ground, each floor's stretch drawn on that floor
+ * only; otherwise it goes straight. */
 function drawRoute(env: AnimationEnv, pos: Position3D | null, walk: Route | null): void {
     const path = env.aiRoutePathRef.current;
     if (!path) return;
@@ -193,11 +201,14 @@ function drawRoute(env: AnimationEnv, pos: Position3D | null, walk: Route | null
     }
     const view = viewOf(env);
     if (walk) {
-        const d = walk.points
-            .map((p, i) => {
-                const uv = projectWorldToMap3D(view, worldPoint(p));
-                return `${i === 0 ? 'M' : 'L'} ${uv.u.toFixed(1)},${uv.v.toFixed(1)}`;
-            })
+        const d = walk.legs
+            .filter(leg => leg.layer === env.layer.id)
+            .flatMap(leg =>
+                leg.points.map((p, i) => {
+                    const uv = projectWorldToMap3D(view, worldPoint(p));
+                    return `${i === 0 ? 'M' : 'L'} ${uv.u.toFixed(1)},${uv.v.toFixed(1)}`;
+                }),
+            )
             .join(' ');
         path.setAttribute('d', d);
         return;
@@ -254,7 +265,7 @@ function updateWayfind(env: AnimationEnv, pos: Position3D | null, walk: Route | 
     const view = viewOf(env);
     const p = projectWorldToMap3D(view, pos);
     /* the arrow points at the route's next turn, not through the walls at the destination */
-    const next = walk?.points[1];
+    const next = walk ? nextTurn(walk) : undefined;
     const d = projectWorldToMap3D(view, worldPoint(next ?? dest.world));
     const arrow = env.wayfindArrowRef.current;
     if (arrow) {
@@ -276,7 +287,13 @@ export function useMapAnimation(env: AnimationEnv): void {
     const { layer, layers, vbW, vbH, showWalkedTrail, trail, gameId, unitsPerMeter } = env;
     const { positionRef, trailRef } = env;
     useEffect(() => {
-        const st: LoopState = { smoothU: null, smoothV: null, lastTrailKey: '', planned: null };
+        const st: LoopState = {
+            smoothU: null,
+            smoothV: null,
+            lastTrailKey: '',
+            planned: null,
+            floorKey: null,
+        };
         let rafId = 0;
         const tick = () => {
             const e = envRef.current;
@@ -286,6 +303,7 @@ export function useMapAnimation(env: AnimationEnv): void {
             const walk = walkRoute(e, st, pos);
             drawRoute(e, pos, walk);
             updateWayfind(e, pos, walk);
+            reportFloorChanges(e, st, walk);
             rafId = requestAnimationFrame(tick);
         };
         rafId = requestAnimationFrame(tick);

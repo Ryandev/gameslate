@@ -582,6 +582,13 @@ Anything with a place to move through, a track or a board still gets one.
   (`name` is the spot card's whole title; `needs`, alternatives of requirements). So a pin the
   notes describe needs an id both builders can compute from the game's own data (SoH:
   `chest_<flag>`, `gs_<byte>_<mask>`), not an index into an actor list (sdk 0.4.0).
+- **A nav graph is one map floor's** (`{ kind: 'nav', id: <layerId>, graph }`, written as
+  `navs/<layerId>.json`). Stairs or a door to another floor is a link with `toLayer: <layerId>`:
+  `to` is then an area of that floor's graph and `dest` where the player arrives there (the top
+  or foot of the stairs; without it, the opening's middle). Give each way its link, one per
+  direction, with `requires` and `requiresLabel` on a locked one ("a small key"). The core joins a
+  place's floors through them and routes over none while `navGraphProblems(graphs)` lists a link
+  to an area or floor that isn't there, so test the extractor's graphs with it (sdk 0.4.9).
 - **A pin says when it's collected with `collectedBy`** on a flag set the decoder streams (a
   chest's opened bit: `{ bit: { set: 'chests', index: scene * 4 + (flag >> 3), mask } }`). A
   flag the game keeps only for the current scene is a flag set named for that scene
@@ -2329,6 +2336,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Frame each pin on a layer that shows it.** Grottos are separate layers, each framed on its own
   room; an exit placed by height alone landed on another grotto's frame, thousands of pixels off
   screen. Pick among the layers whose frame holds the pin, then by height (Zelda, 2026-12-05).
+- **Zelda doors: a `Door_Shutter`'s type holds from `sides[1]` into `sides[0]`** (swapped in the
+  front room); a door's lock state needs the scene's switch flags streamed; a door between floors
+  is a link with `toLayer`. Until gameslate-shipofharkinian 0.6.0's graphs could say so, MM's
+  Woodfall Temple lost its only small-key door and both staircases, and the route crossed floors
+  in a straight line (#13, 2026-12-12).
 - **`describe.skipIf` still runs the describe body.** Work done there (opening the gated input)
   throws on a fresh clone before the skip applies. Build gated data lazily inside the tests.
 - **Round as the published data did.** Means of integer corners land exactly on .x5; JavaScript's

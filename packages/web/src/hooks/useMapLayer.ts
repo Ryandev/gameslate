@@ -9,7 +9,7 @@ import {
 
 /**
  * The floor the map shows: the one the player picked, else the one `selectMapLayer` puts them on
- * (re-evaluated as their room or height changes), else the first.
+ * (re-evaluated as their room or height changes), else the first; and the floor they're on.
  */
 export function useMapLayer(
     mapConfig: LocationMapConfig,
@@ -34,9 +34,11 @@ export function useMapLayer(
         }
     }, [mapConfig, roomId, yCoord, positionRef]);
 
+    /* the floor the player is on, whichever one is shown */
+    const playerLayer: MapLayer =
+        mapConfig.layers.find(l => l.id === selectionRef.current?.layerId) ?? mapConfig.layers[0];
     const activeLayer: MapLayer =
         (manualLayerId ? mapConfig.layers.find(l => l.id === manualLayerId) : undefined) ??
-        mapConfig.layers.find(l => l.id === selectionRef.current?.layerId) ??
-        mapConfig.layers[0];
-    return { activeLayer, manualLayerId, setManualLayerId };
+        playerLayer;
+    return { activeLayer, playerLayer, manualLayerId, setManualLayerId };
 }

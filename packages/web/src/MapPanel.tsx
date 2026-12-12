@@ -62,7 +62,7 @@ export function MapPanel(p: MapPanelProps) {
     const { mapConfig } = p;
     const el = useMapElements();
     const layer = useMapLayer(mapConfig, p.positionRef, p.roomId, p.yCoord);
-    const { activeLayer } = layer;
+    const { activeLayer, playerLayer } = layer;
     const localAssetsRev = p.localAssetsRev ?? '';
     const v = useMapView({
         ...p,
@@ -85,8 +85,14 @@ export function MapPanel(p: MapPanelProps) {
         pop.closeAll();
         v.resetForNewPlace();
     });
-    useFocusOnArrival({ ...p, activeLayer, layers: mapConfig.layers, ...v });
-    const { nav, canPass } = useMapRouting(p, { activeLayer, localAssetsRev, v, el });
+    const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
+    useFocusOnArrival({
+        ...p,
+        activeLayer,
+        layers: mapConfig.layers,
+        ...v,
+        routesAcrossFloors: routing.nav !== null,
+    });
     const pins = useVisiblePins(p, activeLayer, v);
     const pop = useMapPopovers({
         ...p,
@@ -111,7 +117,9 @@ export function MapPanel(p: MapPanelProps) {
             pop.showSpotHint(p.getSpotHint(destinationLandmark(trail, activeLayer)));
         }
     };
-    const parts = { p, activeLayer, v, pins, pop, el };
+    const parts = { p, activeLayer, playerLayer, v, pins, pop, el };
+    /* back to following the player's floor when it's theirs */
+    const showFloor = (id: string) => layer.setManualLayerId(id === playerLayer.id ? null : id);
 
     return (
         <div className="fm-map-panel">
@@ -122,13 +130,18 @@ export function MapPanel(p: MapPanelProps) {
                 onContextMenu={pop.onStageContextMenu}
             >
                 <MapChromeLayer {...parts} {...layer} />
-                <MapPopoverLayer {...parts} nav={nav} canPass={canPass} />
-                <MapViewport {...parts} />
+                <MapPopoverLayer {...parts} nav={routing.nav} canPass={routing.canPass} />
+                <MapViewport
+                    {...parts}
+                    floorChanges={routing.floorChanges}
+                    onShowFloor={showFloor}
+                />
                 <MapBottomBar
                     {...parts}
                     bannerLabel={bannerLabelFor(p)}
                     wayfinding={routeDest !== null}
                     onCenter={centerOnRouteDestination}
+                    navProblem={routing.navProblem}
                 />
             </div>
         </div>

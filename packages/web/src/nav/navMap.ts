@@ -1,31 +1,85 @@
-import type { NavGraph, NavLink } from '@gameslate/sdk';
+import { navGraphProblems, type NavArea, type NavGraph, type NavLink } from '@gameslate/sdk';
+import { dist, mid, portal, pullTight, type XZ } from './funnel.js';
+import { Heap } from './heap.js';
 
 /*
- * Routing over a pack's navigation graph (sdk NavGraph), in the browser: which area a point is in,
- * the cheapest way between two points through the areas' openings (A*), and a path pulled tight
- * through those openings (the funnel algorithm) so it reads like a walk, not a zigzag.
+ * Routing over a place's navigation graphs (sdk NavGraph, one per map floor), in the browser:
+ * which area a point is in, the cheapest way between two points through the areas' openings and
+ * up or down the links between floors (A*), and a path pulled tight through those openings.
  * Points are world (x, z); heights come from the areas' floors.
  */
 
-export type XZ = readonly [number, number];
+export type { XZ } from './funnel.js';
 /** A route point in world space: x, height, z. */
 export type RoutePoint = [number, number, number];
 
-export interface Route {
+/** A point to route from or to: where it is in the world, and the map floor it's on. */
+export interface Spot {
+    layer: string;
+    world: readonly [number, number, number];
+}
+
+/** A stretch of route on one floor, drawn only when that floor is shown. */
+export interface RouteLeg {
+    layer: string;
     points: RoutePoint[];
+}
+
+/** Where a route goes up or down to another floor (stairs, a door between floors). */
+export interface FloorChange {
+    /** the floor it leaves, and where (the stairs or door) */
+    from: string;
+    at: RoutePoint;
+    /** the floor it arrives on, and where */
+    to: string;
+    arrive: RoutePoint;
+    direction: 'up' | 'down' | 'level';
+    /** what the way needs that the player doesn't have (the route is planned through it anyway) */
+    needs: string | null;
+}
+
+export interface Route {
+    legs: RouteLeg[];
     /** walking distance along the route, in world units */
     length: number;
     /** what the route needs that the player doesn't have (only when no route works without it) */
     needs: string[];
+    floorChanges: FloorChange[];
 }
 
-/* Keep the line off the walls: openings are narrowed by about a player's radius at each end. */
-const CLEARANCE = 16;
+interface Area {
+    layer: string;
+    area: NavArea;
+    box: [number, number, number, number];
+}
 
-const dist = (a: XZ, b: XZ) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const mid = (l: NavLink): XZ => [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2];
-const cross = (o: XZ, a: XZ, b: XZ) =>
-    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+/** A link with its ends as indexes into all floors' areas. */
+interface Link {
+    link: NavLink;
+    from: number;
+    to: number;
+    toLayer: string;
+    /** it moves the player elsewhere than its opening: a teleporter, or stairs to another floor */
+    jumps: boolean;
+}
+
+/** A route's two points and the areas they're in. */
+interface Ends {
+    from: XZ;
+    start: number;
+    to: XZ;
+    goal: number;
+}
+
+/** A stretch of route between jumps: from a point on one floor, through openings, to a point. */
+interface Pull {
+    layer: string;
+    /** the area it starts in */
+    area: number;
+    start: XZ;
+    openings: Array<[XZ, XZ]>;
+    end: XZ;
+}
 
 function insideLoop(loop: readonly number[], x: number, z: number): boolean {
     let inside = false;
@@ -39,158 +93,100 @@ function insideLoop(loop: readonly number[], x: number, z: number): boolean {
     return inside;
 }
 
-/** A small binary min-heap of node ids by priority. */
-class Heap {
-    private readonly ids: number[] = [];
-    private readonly prio: number[] = [];
-
-    get size(): number {
-        return this.ids.length;
-    }
-
-    private less(i: number, j: number): boolean {
-        return (this.prio[i] ?? Infinity) < (this.prio[j] ?? Infinity);
-    }
-
-    private swap(i: number, j: number): void {
-        [this.ids[i], this.ids[j]] = [this.ids[j] ?? 0, this.ids[i] ?? 0];
-        [this.prio[i], this.prio[j]] = [this.prio[j] ?? 0, this.prio[i] ?? 0];
-    }
-
-    push(id: number, p: number): void {
-        this.ids.push(id);
-        this.prio.push(p);
-        for (let i = this.ids.length - 1; i > 0 && this.less(i, (i - 1) >> 1); i = (i - 1) >> 1) {
-            this.swap(i, (i - 1) >> 1);
-        }
-    }
-
-    pop(): number | undefined {
-        const top = this.ids[0];
-        const last = this.ids.length - 1;
-        this.swap(0, last);
-        this.ids.pop();
-        this.prio.pop();
-        for (let i = 0; ;) {
-            const l = 2 * i + 1;
-            const r = l + 1;
-            let m = i;
-            if (l < this.ids.length && this.less(l, m)) m = l;
-            if (r < this.ids.length && this.less(r, m)) m = r;
-            if (m === i) break;
-            this.swap(i, m);
-            i = m;
-        }
-        return top;
-    }
+function boxOf(a: NavArea): [number, number, number, number] {
+    const xs = a.loops.flatMap(l => l.filter((_, i) => i % 2 === 0));
+    const zs = a.loops.flatMap(l => l.filter((_, i) => i % 2 === 1));
+    return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
 }
 
-/** An opening narrowed by the clearance, oriented left/right for walking from `from`. */
-function portal(l: NavLink, from: XZ): [XZ, XZ] {
-    const len = dist(l.a, l.b);
-    const t = len > 2 * CLEARANCE ? CLEARANCE / len : 0.5;
-    const a: XZ = [l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t];
-    const b: XZ = [l.b[0] + (l.a[0] - l.b[0]) * t, l.b[1] + (l.a[1] - l.b[1]) * t];
-    return cross(from, a, b) < 0 ? [b, a] : [a, b];
-}
+const contains = ({ area, box }: Area, x: number, z: number) =>
+    x >= box[0] &&
+    z >= box[1] &&
+    x <= box[2] &&
+    z <= box[3] &&
+    area.loops.reduce((inside, loop) => (insideLoop(loop, x, z) ? !inside : inside), false);
 
-/** The funnel algorithm: the shortest line from `start` to `goal` through each opening in turn. */
-export function pullTight(start: XZ, openings: ReadonlyArray<[XZ, XZ]>, goal: XZ): XZ[] {
-    const portals: Array<[XZ, XZ]> = [...openings, [goal, goal]];
-    const path: XZ[] = [start];
-    let apex = start;
-    let [left, right] = portals[0] ?? [goal, goal];
-    let li = 0;
-    let ri = 0;
-    for (let i = 1; i < portals.length; i++) {
-        const [l, r] = portals[i] ?? [goal, goal];
-        if (cross(apex, right, r) <= 0) {
-            if (apex === right || cross(apex, left, r) > 0) {
-                right = r;
-                ri = i;
-            } else {
-                path.push(left);
-                apex = left;
-                i = li;
-                [left, right] = [apex, apex];
-                li = ri = i;
-                continue;
-            }
-        }
-        if (cross(apex, left, l) >= 0) {
-            if (apex === left || cross(apex, right, l) < 0) {
-                left = l;
-                li = i;
-            } else {
-                path.push(right);
-                apex = right;
-                i = ri;
-                [left, right] = [apex, apex];
-                li = ri = i;
-                continue;
-            }
-        }
-    }
-    path.push(goal);
-    return path;
-}
-
-/** A route's two points and the areas they're in. */
-interface Ends {
-    from: XZ;
-    start: number;
-    to: XZ;
-    goal: number;
-}
-
-/** A stretch of route between teleports: from a point, through openings, to a point. */
-interface Leg {
-    start: XZ;
-    openings: Array<[XZ, XZ]>;
-    end: XZ;
-}
+const lengthOf = (points: readonly RoutePoint[]) =>
+    points.reduce((sum, p, k) => {
+        const q = points[k - 1];
+        return q ? sum + Math.hypot(p[0] - q[0], p[2] - q[2]) : sum;
+    }, 0);
 
 export class NavMap {
+    private readonly areas: Area[] = [];
+    private readonly links: Link[] = [];
     private readonly outgoing: number[][];
-    private readonly boxes: Array<[number, number, number, number]>;
     private readonly hasTeleports: boolean;
 
-    constructor(private readonly graph: NavGraph) {
-        this.outgoing = graph.areas.map(() => []);
-        graph.links.forEach((l, i) => this.outgoing[l.from]?.push(i));
-        this.boxes = graph.areas.map(a => {
-            const xs = a.loops.flatMap(l => l.filter((_, i) => i % 2 === 0));
-            const zs = a.loops.flatMap(l => l.filter((_, i) => i % 2 === 1));
-            return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
-        });
-        this.hasTeleports = graph.links.some(l => l.kind === 'teleport');
+    /** Throws, naming the floor, when a link leads to an area or a floor that isn't there. */
+    constructor(graphs: Readonly<Record<string, NavGraph>>) {
+        const problems = navGraphProblems(graphs);
+        if (problems.length > 0)
+            throw new Error(`the walk graphs don't fit together (${problems.join('; ')})`);
+        const offset = new Map<string, number>();
+        for (const [layer, graph] of Object.entries(graphs)) {
+            offset.set(layer, this.areas.length);
+            for (const area of graph.areas) this.areas.push({ layer, area, box: boxOf(area) });
+        }
+        for (const [layer, graph] of Object.entries(graphs)) {
+            for (const link of graph.links) {
+                const toLayer = link.toLayer ?? layer;
+                this.links.push({
+                    link,
+                    from: (offset.get(layer) ?? 0) + link.from,
+                    to: (offset.get(toLayer) ?? 0) + link.to,
+                    toLayer,
+                    jumps: (link.kind === 'teleport' || toLayer !== layer) && Boolean(link.dest),
+                });
+            }
+        }
+        this.outgoing = this.areas.map(() => []);
+        this.links.forEach((l, i) => this.outgoing[l.from]?.push(i));
+        this.hasTeleports = this.links.some(l => l.link.kind === 'teleport');
     }
 
-    /** The area a point is in, or null (outside the map, or inside a wall). */
-    areaAt(x: number, z: number): number | null {
-        for (let i = 0; i < this.graph.areas.length; i++) {
-            const box = this.boxes[i];
-            if (!box || x < box[0] || z < box[1] || x > box[2] || z > box[3]) continue;
-            const loops = this.graph.areas[i]?.loops ?? [];
-            if (loops.reduce((inside, loop) => (insideLoop(loop, x, z) ? !inside : inside), false))
-                return i;
+    /**
+     * The area a point on a floor is in, or null (outside the walk graph, or inside a wall). Where
+     * areas overlap on one floor (a ledge over a room), the one whose floor is nearest the height.
+     */
+    areaAt(layer: string, x: number, z: number, y?: number): number | null {
+        let best: number | null = null;
+        let bestGap = Infinity;
+        this.areas.forEach((a, i) => {
+            if (a.layer !== layer || !contains(a, x, z)) return;
+            const gap = y === undefined ? 0 : Math.abs(a.area.floor - y);
+            if (gap < bestGap) [best, bestGap] = [i, gap];
+        });
+        return best;
+    }
+
+    /** The floor whose walk graph holds a point (nearest in height), or null. */
+    layerAt(world: readonly [number, number, number]): string | null {
+        let best: string | null = null;
+        let bestGap = Infinity;
+        for (const a of this.areas) {
+            const gap = Math.abs(a.area.floor - world[1]);
+            if (gap < bestGap && contains(a, world[0], world[2])) [best, bestGap] = [a.layer, gap];
         }
-        return null;
+        return best;
     }
 
     private floor(area: number): number {
-        return this.graph.areas[area]?.floor ?? 0;
+        return this.areas[area]?.area.floor ?? 0;
     }
 
     private factor(area: number): number {
-        return this.graph.areas[area]?.costFactor ?? 1;
+        return this.areas[area]?.area.costFactor ?? 1;
     }
 
-    /** Where the player stands after crossing a link (a teleporter moves them). */
-    private landing(i: number): XZ {
-        const l = this.graph.links[i];
-        if (!l) return [0, 0];
-        return l.kind === 'teleport' && l.dest ? l.dest : mid(l);
+    /** Where the player stands after crossing a link (a teleporter or stairs move them). */
+    private landing(l: Link): XZ {
+        return l.jumps && l.link.dest ? l.link.dest : mid(l.link);
+    }
+
+    /* Walking the stairs to where they arrive costs their length; a teleporter costs nothing. */
+    private hop(l: Link): number {
+        return l.link.kind === 'teleport' ? 0 : dist(mid(l.link), this.landing(l));
     }
 
     /* A* over links (standing just past each opening); the goal is node `links.length`. */
@@ -198,7 +194,7 @@ export class NavMap {
         { from, start, to, goal: goalArea }: Ends,
         canPass: (l: NavLink) => boolean,
     ): number[] | null {
-        const links = this.graph.links;
+        const links = this.links;
         const GOAL = links.length;
         const g = new Map<number, number>();
         const prev = new Map<number, number>();
@@ -214,8 +210,9 @@ export class NavMap {
             if (area === goalArea) relax(GOAL, cost + dist(at, to) * this.factor(area), via, to);
             for (const j of this.outgoing[area] ?? []) {
                 const l = links[j];
-                if (l && canPass(l))
-                    relax(j, cost + dist(at, mid(l)) * this.factor(area), via, this.landing(j));
+                if (!l || !canPass(l.link)) continue;
+                const walk = dist(at, mid(l.link)) * this.factor(area) + this.hop(l);
+                relax(j, cost + walk, via, this.landing(l));
             }
         };
         expand(start, from, 0, -1);
@@ -228,17 +225,22 @@ export class NavMap {
                 return seq;
             }
             const l = links[node];
-            if (l) expand(l.to, this.landing(node), g.get(node) ?? 0, node);
+            if (l) expand(l.to, this.landing(l), g.get(node) ?? 0, node);
         }
         return null;
     }
 
-    /** The route from one point to another; null when either point is off the map or no way exists. */
-    plan(from: XZ, to: XZ, canPass: (l: NavLink) => boolean): Route | null {
-        const start = this.areaAt(from[0], from[1]);
-        const goal = this.areaAt(to[0], to[1]);
+    /** The route from one spot to another; null when either is off the walk graphs or no way exists. */
+    plan(from: Spot, to: Spot, canPass: (l: NavLink) => boolean): Route | null {
+        const start = this.areaAt(from.layer, from.world[0], from.world[2], from.world[1]);
+        const goal = this.areaAt(to.layer, to.world[0], to.world[2], to.world[1]);
         if (start === null || goal === null) return null;
-        const ends: Ends = { from, start, to, goal };
+        const ends: Ends = {
+            from: [from.world[0], from.world[2]],
+            start,
+            to: [to.world[0], to.world[2]],
+            goal,
+        };
         let seq = this.search(ends, canPass);
         let needs: string[] = [];
         if (!seq) {
@@ -247,45 +249,78 @@ export class NavMap {
             needs = [
                 ...new Set(
                     seq.flatMap(i => {
-                        const l = this.graph.links[i];
+                        const l = this.links[i]?.link;
                         return l && !canPass(l) && l.requiresLabel ? [l.requiresLabel] : [];
                     }),
                 ),
             ];
         }
-        return this.toRoute(ends, seq, needs);
+        return this.toRoute(ends, from.layer, seq, { needs, canPass });
     }
 
-    /* The link sequence as points: pulled tight between teleports, each at its area's floor. */
-    private toRoute({ from, start, to }: Ends, seq: readonly number[], needs: string[]): Route {
-        const legs: Leg[] = [];
-        let leg: Leg = { start: from, openings: [], end: to };
+    private floorChange(l: Link, fromLayer: string, canPass: (l: NavLink) => boolean): FloorChange {
+        const at = mid(l.link);
+        const arrive = this.landing(l);
+        const [leaving, arriving] = [this.floor(l.from), this.floor(l.to)];
+        return {
+            from: fromLayer,
+            at: [at[0], leaving, at[1]],
+            to: l.toLayer,
+            arrive: [arrive[0], arriving, arrive[1]],
+            direction: arriving > leaving ? 'up' : arriving < leaving ? 'down' : 'level',
+            needs: !canPass(l.link) && l.link.requiresLabel ? l.link.requiresLabel : null,
+        };
+    }
+
+    /* The link sequence as stretches pulled tight between jumps, and where it changes floor. */
+    private pulls(
+        { from, start, to }: Ends,
+        layer: string,
+        seq: readonly number[],
+        canPass: (l: NavLink) => boolean,
+    ): { pulls: Pull[]; floorChanges: FloorChange[] } {
+        const pulls: Pull[] = [];
+        const floorChanges: FloorChange[] = [];
+        let pull: Pull = { layer, area: start, start: from, openings: [], end: to };
         let facing: XZ = from;
         for (const i of seq) {
-            const l = this.graph.links[i];
+            const l = this.links[i];
             if (!l) continue;
-            if (l.kind === 'teleport' && l.dest) {
-                legs.push({ ...leg, end: mid(l) });
-                leg = { start: l.dest, openings: [], end: to };
-                facing = l.dest;
+            const changesFloor = l.toLayer !== pull.layer;
+            if (changesFloor) floorChanges.push(this.floorChange(l, pull.layer, canPass));
+            if (l.jumps || changesFloor) {
+                pulls.push({ ...pull, end: mid(l.link) });
+                facing = this.landing(l);
+                pull = { layer: l.toLayer, area: l.to, start: facing, openings: [], end: to };
                 continue;
             }
-            leg.openings.push(portal(l, facing));
-            facing = mid(l);
+            pull.openings.push(portal(l.link, facing));
+            facing = mid(l.link);
         }
-        legs.push(leg);
-        const points: RoutePoint[] = [];
-        let area = start;
-        for (const { start: s, openings, end } of legs) {
-            for (const p of pullTight(s, openings, end)) {
-                area = this.areaAt(p[0], p[1]) ?? area;
-                points.push([p[0], this.floor(area), p[1]]);
-            }
+        pulls.push(pull);
+        return { pulls, floorChanges };
+    }
+
+    /* Each stretch's points at its areas' floors, joined into one leg per stay on a floor. */
+    private toRoute(
+        ends: Ends,
+        layer: string,
+        seq: readonly number[],
+        { needs, canPass }: { needs: string[]; canPass: (l: NavLink) => boolean },
+    ): Route {
+        const { pulls, floorChanges } = this.pulls(ends, layer, seq, canPass);
+        const legs: RouteLeg[] = [];
+        for (const { layer: on, area: first, start, openings, end } of pulls) {
+            let area = first;
+            const points = pullTight(start, openings, end).map((p): RoutePoint => {
+                area = this.areaAt(on, p[0], p[1], this.floor(area)) ?? area;
+                return [p[0], this.floor(area), p[1]];
+            });
+            const last = legs.at(-1);
+            if (last?.layer === on) last.points.push(...points);
+            else legs.push({ layer: on, points });
         }
-        const length = points.reduce((sum, p, k) => {
-            const q = points[k - 1];
-            return q ? sum + Math.hypot(p[0] - q[0], p[2] - q[2]) : sum;
-        }, 0);
-        return { points, length, needs };
+        const length = lengthOf(legs.flatMap(l => l.points));
+        return { legs, length, needs, floorChanges };
     }
 }

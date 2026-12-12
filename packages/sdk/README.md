@@ -97,6 +97,14 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.4.9**: a nav link may lead to another floor: `toLayer: <layerId>` makes `to` an area of that
+  layer's graph (`navs/<layerId>.json`), and `dest`, when given, is where it arrives there (the
+  top or foot of the stairs); otherwise the player arrives at the opening's middle. `requires` and
+  `requiresLabel` work as on any link ("a small key"). `navGraphProblems(graphs)` lists links to
+  an area or floor that isn't there, naming the floor: the core routes over none of a place's
+  graphs while it lists any, so test the extractor's output with it. **Routing across floors needs
+  a core on sdk >= 0.4.9**: an older core drops the key when it writes the graph, so the link reads
+  as one to an area on the same floor (a wrong route, not an error). No contract change.
 - **0.4.8**: `getMissionReach(mission, state, ctx)`: `'reached'` (done, failed, open by its
   `availableWhen`, or started by its `progress` or a step), `'ahead'`, or `'unknown'` when it
   declares none of those signs or one isn't read. `location` is no sign (it lasts only while

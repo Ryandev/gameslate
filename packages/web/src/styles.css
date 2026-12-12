@@ -674,6 +674,35 @@ select {
     box-shadow: var(--elev-shadow);
 }
 
+/* where a route changes floor, at the stairs or door (MAP-13) */
+.map-floor-tag {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    z-index: 4;
+    font-family: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+/* a tap target of 44 px around the tag, however small it's drawn */
+.map-floor-tag::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+}
+
+.map-nav-problem {
+    background: var(--surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    padding: 6px 11px;
+    margin-bottom: 8px;
+    max-width: 420px;
+    font-size: 12.5px;
+    color: var(--accent-text);
+    box-shadow: var(--elev-shadow);
+}
+
 .trail-tag-label {
     border: none;
     background: transparent;

@@ -37,3 +37,19 @@
   2026-12-12, design call: "OK"; until then the whole reading was dropped and the arrow froze)_
 - **MAP-07** A pin takes taps across 44 px however small it's drawn, and where two pins' tap areas
   overlap, a tap opens the pin nearest it (the maintainer, 2026-12-10).
+- **MAP-12** A route goes up and down floors: where a place's floors are joined by stairs or a
+  door between them, the route from the player to a spot on another floor takes them, as many
+  floor changes as it needs, instead of stopping at the floor's edge or crossing it in a straight
+  line. It keeps off a locked door between floors (one needing a small key) while another way is
+  open; when the locked one is the only way, it goes through it and says what it needs ("needs a
+  small key"). _(the maintainer, 2026-12-12, #13: room-to-room routing over doors for the Zelda
+  ports, MM first, respecting locked doors; until then Woodfall Temple's only small-key door and
+  both its staircases were dropped)_
+- **MAP-13** Each stretch of a route is drawn on its own floor. The map keeps showing the
+  player's floor; where the route leaves it, a tag in the route banner's style at the stairs or
+  door says where it goes ("Up to Floor 3", "Down to Floor 1", with "· needs a small key" when the
+  way is locked), and on the floor it arrives at, a tag says where it came from ("From Floor 2").
+  Tapping a tag shows the floor it names. _(the maintainer, 2026-12-12, #13)_
+- **MAP-14** A floor's walk data that leads to a floor or a room that isn't there is not
+  half-used: the map plans no walking routes for that place and says so, naming the floor, with
+  "rebuild them in the cog (⚙)". _(the maintainer, 2026-12-12, #13; fail loud)_
