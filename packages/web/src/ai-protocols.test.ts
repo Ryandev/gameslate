@@ -51,13 +51,32 @@ describe('Anthropic requests', () => {
         });
     });
 
-    it('list models and test with the same headers', () => {
-        expect(modelsRequest(anthropic).url).toBe('https://api.anthropic.com/v1/models?limit=100');
-        expect(testRequest(anthropic).body).toMatchObject({ max_tokens: 8 });
+    it('list models with the same headers', () => {
+        expect(modelsRequest(anthropic)).toEqual({
+            url: 'https://api.anthropic.com/v1/models?limit=100',
+            headers: chatRequest(anthropic, { systemPrompt: 's', turns: [], fast: false }).headers,
+        });
+    });
+
+    it("SETTINGS-16: Test sends what chat sends, streamed with chat's options", () => {
+        const chat = chatRequest(anthropic, { systemPrompt: 's', turns: [], fast: false });
+        const test = testRequest(anthropic);
+        expect(test.url).toBe(chat.url);
+        expect(test.headers).toEqual(chat.headers);
+        expect(test.body).toMatchObject({ stream: true, max_tokens: 2048, model: anthropic.model });
     });
 });
 
 describe('OpenAI-style requests', () => {
+    it("SETTINGS-16: Test streams with chat's options, usage included", () => {
+        const openai = { ...settingsForKind('openai', HOST), apiKey: 'sk-k', model: 'gpt-x' };
+        expect(testRequest(openai).body).toMatchObject({
+            model: 'gpt-x',
+            stream: true,
+            stream_options: { include_usage: true },
+        });
+    });
+
     it('put the system prompt first, ask for usage, and set no token cap', () => {
         const req = chatRequest(
             { ...settingsForKind('openrouter', HOST), apiKey: 'k', model: 'x/y' },
@@ -114,6 +133,8 @@ describe('stream events', () => {
         ],
         [{ type: 'message_delta', usage: { output_tokens: 42 } }, { usage: { outputTokens: 42 } }],
         [{ type: 'ping' }, null],
+        [{ type: 'message_start', message: { usage: { input_tokens: 'many' } } }, null],
+        [{ type: 'message_delta', usage: {} }, null],
     ])('Anthropic %j', (payload, expected) =>
         expect(parseAnthropicEvent(payload)).toEqual(expected),
     );
@@ -133,6 +154,17 @@ describe('stream events', () => {
             [{ usage: { inputTokens: 1, outputTokens: 2 } }],
         ],
         [{ error: { message: 'no credits' } }, [{ error: 'no credits' }]],
+        /* servers that copy the format send error: null on good chunks */
+        [{ choices: [{ delta: { content: 'a' } }], error: null }, [{ text: 'a' }]],
+        /* a count in an odd shape costs the count, not the text beside it */
+        [
+            { choices: [{ delta: { content: 'a' } }], usage: { prompt_tokens: 'many' } },
+            [{ text: 'a' }],
+        ],
+        [
+            { choices: [{ delta: { content: 'a' } }], usage: { prompt_tokens: 5 } },
+            [{ text: 'a' }, { usage: { inputTokens: 5 } }],
+        ],
         [{ choices: [{ delta: { role: 'assistant' } }] }, []],
         ['nonsense', []],
     ])('OpenAI-style %j', (payload, expected) =>
@@ -144,13 +176,15 @@ describe("providerErrorText: the provider's own words", () => {
     it.each([
         [
             401,
-            '{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}',
-            'invalid x-api-key',
+            '{"type":"error","error":{"type":"authentication_error","message":"The key was not accepted."}}',
+            'The key was not accepted.',
         ],
         [400, '{"error":{"message":"model not found","code":400}}', 'model not found'],
         [404, '{"error":"model \\"llama\\" not found"}', 'model "llama" not found'],
         [502, '<html>Bad gateway</html>', '<html>Bad gateway</html>'],
         [500, '', 'The AI answered 500 with no message.'],
+        /* a long message is cut like a long page */
+        [400, JSON.stringify({ error: { message: 'm'.repeat(1000) } }), 'm'.repeat(300)],
     ])('%i %s', (status, body, expected) => expect(providerErrorText(status, body)).toBe(expected));
 });
 

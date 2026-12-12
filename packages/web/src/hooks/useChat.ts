@@ -64,6 +64,36 @@ function useChatLog(gameId: string | null, activePanel: PanelId) {
     };
 }
 
+const replyTurn = (result: CompletionResult, tier: DisplayTurn['tier']): DisplayTurn => ({
+    role: 'assistant',
+    content: result.cleanText,
+    tier,
+    metaNote: result.metaNote,
+    trailLabel: result.trail?.label,
+    actions: result.actions,
+});
+
+/** The reply being streamed: a newer question or the chat going away stops it. */
+function useReplyStopper() {
+    const inFlight = useRef<AbortController | null>(null);
+    useEffect(() => () => inFlight.current?.abort(), []);
+    return {
+        /** stops the reply before, and gives this one its own stop */
+        begin: () => {
+            inFlight.current?.abort();
+            const ctl = new AbortController();
+            inFlight.current = ctl;
+            return ctl;
+        },
+        /** true when this was still the latest reply */
+        end: (ctl: AbortController) => {
+            const latest = inFlight.current === ctl;
+            if (latest) inFlight.current = null;
+            return latest;
+        },
+    };
+}
+
 /** The AI companion conversation for the current game. */
 export function useChat(deps: ChatDeps) {
     const log = useChatLog(deps.gameId, deps.activePanel);
@@ -71,6 +101,7 @@ export function useChat(deps: ChatDeps) {
     /* the game a reply belongs to; a reply that lands after a game switch isn't shown */
     const activeGameId = () => deps.gameIdRef.current ?? deps.gameId;
     const stillOn = (gid: string | null) => deps.gameIdRef.current === gid;
+    const stopper = useReplyStopper();
 
     const askCompanion: AskCompanion = async (promptText, opts = {}) => {
         const {
@@ -88,6 +119,7 @@ export function useChat(deps: ChatDeps) {
         ];
         setChatTurns(nextTurns);
         if (deps.chatEnabled && deps.activePanel !== 'chat') deps.setActivePanel('chat');
+        const ctl = stopper.begin();
         setStreaming(true);
         setChatTurns([...nextTurns, { role: 'assistant', content: '…' }]);
         try {
@@ -107,20 +139,16 @@ export function useChat(deps: ChatDeps) {
                 fast: Boolean(deps.chatOptions.fastMode),
                 skipActions: false,
                 offMapTarget,
+                signal: ctl.signal,
             });
+            if (ctl.signal.aborted) return;
             if (result.trail) deps.broadcastTrail(result.trail);
-            const reply: DisplayTurn = {
-                role: 'assistant',
-                content: result.cleanText,
-                tier,
-                metaNote: result.metaNote,
-                trailLabel: result.trail?.label,
-                actions: result.actions,
-            };
-            const doneTurns = [...nextTurns, reply];
+            const doneTurns = [...nextTurns, replyTurn(result, tier)];
             if (stillOn(gid)) setChatTurns(doneTurns);
             if (gid) localStorage.setItem(chatKeyForGame(gid), JSON.stringify(doneTurns));
         } catch (err) {
+            /* stopped for a newer question, which has the chat now */
+            if (ctl.signal.aborted) return;
             if (stillOn(gid)) {
                 setChatTurns([
                     ...nextTurns,
@@ -128,7 +156,7 @@ export function useChat(deps: ChatDeps) {
                 ]);
             }
         } finally {
-            setStreaming(false);
+            if (stopper.end(ctl)) setStreaming(false);
         }
     };
 

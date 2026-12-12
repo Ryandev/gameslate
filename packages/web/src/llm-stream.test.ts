@@ -55,11 +55,53 @@ describe('ssePayload', () => {
         ['data:', undefined],
         [': keep-alive', undefined],
         ['event: ping', undefined],
-        ['data: {not json', undefined],
     ])('%j → %j', (line, expected) => expect(ssePayload(line)).toEqual(expected));
+
+    it("throws on a data line that isn't JSON, saying what came", () => {
+        expect(() => ssePayload('data: {not json')).toThrow(
+            "The AI sent a line that isn't JSON: {not json",
+        );
+    });
 });
 
 describe('streamLlmReply', () => {
+    it('stops the download when a line goes wrong, and says so', async () => {
+        const cancel = vi.fn();
+        const body = new ReadableStream({
+            start(c) {
+                c.enqueue(new TextEncoder().encode('data: <html>\n'));
+                /* left open: only a cancel ends it */
+            },
+            cancel,
+        });
+        await expect(
+            ask(
+                openrouter,
+                fakeFetch(() => new Response(body)),
+            ),
+        ).rejects.toThrow("isn't JSON: <html>");
+        expect(cancel).toHaveBeenCalled();
+    });
+
+    it('hands on the usage as it arrives', async () => {
+        const seen: unknown[] = [];
+        await streamLlmReply({
+            settings: anthropic,
+            systemPrompt: 's',
+            history: [],
+            userMessage: 'u',
+            onChunk: () => {},
+            onUsage: u => seen.push(u),
+            fetchFn: fakeFetch(() =>
+                sseResponse([
+                    'data: {"type":"message_start","message":{"usage":{"input_tokens":9}}}\n',
+                    'data: {"type":"message_delta","usage":{"output_tokens":2}}\n',
+                ]),
+            ),
+        });
+        expect(seen).toEqual([{ inputTokens: 9 }, { inputTokens: 9, outputTokens: 2 }]);
+    });
+
     it('joins lines split across chunks and returns the usage the reply reported', async () => {
         const got: string[] = [];
         const usage = await ask(
@@ -138,13 +180,16 @@ describe('streamLlmReply', () => {
 });
 
 describe('testConnection', () => {
+    const text = 'data: {"type":"content_block_delta","delta":{"text":"OK"}}\n';
     it('SETTINGS-16: "Connected" on a reply, the provider\'s words on a refusal', async () => {
         expect(
             await testConnection(
                 anthropic,
-                fakeFetch(() => new Response('{}')),
+                fakeFetch(() => sseResponse([text])),
             ),
-        ).toEqual({ ok: true });
+        ).toEqual({
+            ok: true,
+        });
         expect(
             await testConnection(
                 anthropic,
@@ -156,6 +201,29 @@ describe('testConnection', () => {
                 ),
             ),
         ).toEqual({ ok: false, message: 'credit balance is too low' });
+    });
+
+    it('SETTINGS-16: isn\'t "Connected" where chat would fail: an error in the stream, or no text', async () => {
+        expect(
+            await testConnection(
+                anthropic,
+                fakeFetch(() =>
+                    sseResponse([
+                        text,
+                        'data: {"type":"error","error":{"message":"overloaded"}}\n',
+                    ]),
+                ),
+            ),
+        ).toEqual({ ok: false, message: 'overloaded' });
+        expect(
+            await testConnection(
+                anthropic,
+                fakeFetch(() => sseResponse([])),
+            ),
+        ).toEqual({
+            ok: false,
+            message: 'The AI answered, but its reply had no text.',
+        });
     });
 });
 
@@ -173,6 +241,30 @@ describe('listModels', () => {
                 fakeFetch(() => new Response('{"error":"nope"}', { status: 404 })),
             ),
         ).toEqual({ kind: 'unlisted', reason: 'nope' });
+    });
+
+    it("SETTINGS-15: Gemini's models by the name chat takes, without 'models/'", async () => {
+        const gemini = { ...settingsForKind('gemini', HOST), apiKey: 'AIza' };
+        const list = { data: [{ id: 'models/gemini-2.5-flash' }, { id: 'models/gemini-2.5-pro' }] };
+        expect(
+            await listModels(
+                gemini,
+                fakeFetch(() => Response.json(list)),
+            ),
+        ).toEqual({
+            kind: 'listed',
+            ids: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+        });
+        /* another type's ids are left as they are */
+        expect(
+            await listModels(
+                openrouter,
+                fakeFetch(() => Response.json(list)),
+            ),
+        ).toEqual({
+            kind: 'listed',
+            ids: ['models/gemini-2.5-flash', 'models/gemini-2.5-pro'],
+        });
     });
 });
 

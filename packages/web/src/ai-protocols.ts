@@ -30,7 +30,8 @@ export interface ProviderRequest {
     body: unknown;
 }
 
-/* Current API version per platform.claude.com/docs/en/api/overview (2026-12-12). */
+/* The current API version, and the key as a Bearer token: https://platform.claude.com/docs/en/api/overview
+ * (Bearer takes "an access token or a Developer API key"; x-api-key is the legacy fallback). */
 export const ANTHROPIC_VERSION = '2026-10-21';
 const ANTHROPIC_MAX_TOKENS = 2048;
 const ANTHROPIC_FAST_MAX_TOKENS = 1200;
@@ -96,22 +97,14 @@ export function chatRequest(
     };
 }
 
-/** The Test button's one short request (SETTINGS-16): not streamed. */
+/** The Test button's request (SETTINGS-16): a chat request like any other, streamed with the
+ * same options, so Test can't pass where chat would fail. */
 export function testRequest(s: LlmSettings): ProviderRequest {
-    const base = trimSlash(s.baseUrl);
-    const messages: Turn[] = [{ role: 'user', content: 'Reply with the word OK.' }];
-    if (AI_KIND_INFO[s.kind].protocol === 'anthropic') {
-        return {
-            url: `${base}/v1/messages`,
-            headers: anthropicHeaders(s.apiKey),
-            body: { model: s.model.trim(), max_tokens: 8, messages },
-        };
-    }
-    return {
-        url: `${base}/chat/completions`,
-        headers: openAiHeaders(s.apiKey),
-        body: { model: s.model.trim(), messages },
-    };
+    return chatRequest(s, {
+        systemPrompt: 'Reply with the word OK.',
+        turns: [{ role: 'user', content: 'OK?' }],
+        fast: false,
+    });
 }
 
 /** The provider's model list (SETTINGS-15). */
@@ -152,21 +145,22 @@ export function providerErrorText(status: number, bodyText: string): string {
     const r = ErrorWordsSchema.safeParse(json);
     if (r.success) {
         const d = r.data;
-        if ('message' in d) return d.message;
-        return typeof d.error === 'string' ? d.error : d.error.message;
+        const words =
+            'message' in d ? d.message : typeof d.error === 'string' ? d.error : d.error.message;
+        return words.slice(0, ERROR_TEXT_MAX);
     }
     const text = bodyText.trim().slice(0, ERROR_TEXT_MAX);
     return text || `The AI answered ${status} with no message.`;
 }
 
-const AnthropicUsageSchema = z
-    .object({
-        input_tokens: z.number().optional(),
-        cache_creation_input_tokens: z.number().nullable().optional(),
-        cache_read_input_tokens: z.number().nullable().optional(),
-        output_tokens: z.number().optional(),
-    })
-    .partial();
+/* usage is read apart from the event it rides on: a count in an odd shape costs the count,
+ * never the event (and the text beside it) */
+const AnthropicUsageSchema = z.object({
+    input_tokens: z.number().optional(),
+    cache_creation_input_tokens: z.number().nullable().optional(),
+    cache_read_input_tokens: z.number().nullable().optional(),
+    output_tokens: z.number().optional(),
+});
 const AnthropicEventSchema = z.union([
     z.object({ type: z.literal('error'), error: z.unknown().optional() }),
     z.object({
@@ -175,27 +169,26 @@ const AnthropicEventSchema = z.union([
     }),
     z.object({
         type: z.literal('message_start'),
-        message: z.object({ usage: AnthropicUsageSchema.optional() }),
+        message: z.object({ usage: z.unknown().optional() }),
     }),
-    z.object({ type: z.literal('message_delta'), usage: AnthropicUsageSchema.optional() }),
+    z.object({ type: z.literal('message_delta'), usage: z.unknown().optional() }),
 ]);
 const MessageSchema = z.object({ message: z.string() });
 
-type AnthropicUsage = z.infer<typeof AnthropicUsageSchema>;
-
 /* input counts every input token, cached or not; output is the running total so far */
-function anthropicUsage(u: AnthropicUsage | undefined): StreamEvent {
-    if (!u) return null;
+function anthropicUsage(raw: unknown): StreamEvent {
+    const r = AnthropicUsageSchema.safeParse(raw);
+    if (!r.success) return null;
+    const u = r.data;
     const input =
         (u.input_tokens ?? 0) +
         (u.cache_creation_input_tokens ?? 0) +
         (u.cache_read_input_tokens ?? 0);
-    return {
-        usage: {
-            ...(input > 0 ? { inputTokens: input } : {}),
-            ...(u.output_tokens !== undefined ? { outputTokens: u.output_tokens } : {}),
-        },
+    const usage = {
+        ...(input > 0 ? { inputTokens: input } : {}),
+        ...(u.output_tokens !== undefined ? { outputTokens: u.output_tokens } : {}),
     };
+    return Object.keys(usage).length > 0 ? { usage } : null;
 }
 
 export function parseAnthropicEvent(payload: unknown): StreamEvent {
@@ -219,32 +212,41 @@ const OpenAiEventSchema = z.object({
     choices: z
         .array(z.object({ delta: z.object({ content: z.unknown() }).partial().optional() }))
         .optional(),
-    usage: z
-        .object({ prompt_tokens: z.number(), completion_tokens: z.number() })
-        .nullable()
-        .optional(),
+    usage: z.unknown().optional(),
     error: z.unknown().optional(),
 });
+const OpenAiUsageSchema = z.object({
+    prompt_tokens: z.number().optional(),
+    completion_tokens: z.number().optional(),
+});
+
+/* the usage a chunk reported, as much of it as is there; null when none */
+function openAiUsage(raw: unknown): Partial<TokenUsage> | null {
+    const r = OpenAiUsageSchema.safeParse(raw);
+    if (!r.success) return null;
+    const usage = {
+        ...(r.data.prompt_tokens !== undefined ? { inputTokens: r.data.prompt_tokens } : {}),
+        ...(r.data.completion_tokens !== undefined
+            ? { outputTokens: r.data.completion_tokens }
+            : {}),
+    };
+    return Object.keys(usage).length > 0 ? usage : null;
+}
 
 /* A chunk may carry text and the usage together (OpenRouter's last chunk keeps a choice). */
 export function parseOpenAiEvent(payload: unknown): StreamEvent[] {
     const r = OpenAiEventSchema.safeParse(payload);
     if (!r.success) return [];
-    if (r.data.error !== undefined) {
+    /* servers that copy the format send `error: null` on good chunks */
+    if (r.data.error !== undefined && r.data.error !== null) {
         const detail = MessageSchema.safeParse(r.data.error);
         return [{ error: detail.success ? detail.data.message : 'AI stream error' }];
     }
     const out: StreamEvent[] = [];
     const content = r.data.choices?.[0]?.delta?.content;
     if (typeof content === 'string' && content) out.push({ text: content });
-    if (r.data.usage) {
-        out.push({
-            usage: {
-                inputTokens: r.data.usage.prompt_tokens,
-                outputTokens: r.data.usage.completion_tokens,
-            },
-        });
-    }
+    const usage = openAiUsage(r.data.usage);
+    if (usage) out.push({ usage });
     return out;
 }
 

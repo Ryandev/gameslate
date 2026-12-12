@@ -59,6 +59,57 @@ describe('useChat', () => {
         expect(localStorage.getItem(chatKeyForGame('g'))).toContain('Old game answer.');
     });
 
+    it('a newer question stops the reply still coming, which then shows nothing', async () => {
+        const signals: AbortSignal[] = [];
+        let answerSecond: (r: CompletionResult) => void = () => undefined;
+        const { hook } = setup(
+            req =>
+                new Promise<CompletionResult>((resolve, reject) => {
+                    const signal = req.signal;
+                    if (!signal) throw new Error('no stop signal');
+                    signals.push(signal);
+                    if (signals.length === 1) {
+                        signal.addEventListener('abort', () => reject(new Error('aborted')));
+                    } else answerSecond = resolve;
+                }),
+        );
+        let first: Promise<void> = Promise.resolve();
+        let second: Promise<void> = Promise.resolve();
+        act(() => {
+            first = hook.result.current.askCompanion('first?');
+        });
+        act(() => {
+            second = hook.result.current.askCompanion('second?');
+        });
+        await act(() => first);
+        expect(signals[0]?.aborted).toBe(true);
+        /* the stopped reply leaves no "Error:", and the newer one is still streaming */
+        expect(hook.result.current.chatTurns.map(t => t.content)).toEqual(['second?', '…']);
+        expect(hook.result.current.streaming).toBe(true);
+        await act(async () => {
+            answerSecond(reply('Second answer.'));
+            await second;
+        });
+        expect(hook.result.current.chatTurns.map(t => t.content)).toEqual([
+            'second?',
+            'Second answer.',
+        ]);
+        expect(hook.result.current.streaming).toBe(false);
+    });
+
+    it('closing the chat stops the reply still coming', () => {
+        let signal: AbortSignal | undefined;
+        const { hook } = setup(req => {
+            signal = req.signal;
+            return new Promise<CompletionResult>(() => undefined);
+        });
+        act(() => {
+            void hook.result.current.askCompanion('where now?');
+        });
+        hook.unmount();
+        expect(signal?.aborted).toBe(true);
+    });
+
     it('shows an error as the answer instead of losing the question', async () => {
         const { hook } = setup(() => Promise.reject(new Error('offline')));
         await act(() => hook.result.current.askCompanion('where now?'));

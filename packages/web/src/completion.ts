@@ -62,6 +62,8 @@ export interface CompletionRequest {
     skipActions?: boolean;
     multiWayfind?: boolean;
     offMapTarget?: boolean;
+    /** stops the reply (a newer question, or the chat closing) */
+    signal?: AbortSignal;
 }
 
 export interface CompletionResult {
@@ -153,18 +155,27 @@ async function streamReply(
     systemPrompt: string,
 ): Promise<string> {
     let raw = '';
-    const usage = await streamLlmReply({
-        settings: ctx.llmSettings,
-        systemPrompt,
-        history: req.priorTurns,
-        userMessage: req.prompt,
-        fast: req.fast,
-        onChunk: delta => {
-            raw += delta;
-            req.onPartial?.(stripTrailTagForDisplay(raw));
-        },
-    });
-    ctx.onReplyUsage(usage);
+    /* counted however the reply ends: a stream that fails midway was still paid for */
+    let usage: Partial<TokenUsage> | null = null;
+    try {
+        await streamLlmReply({
+            settings: ctx.llmSettings,
+            systemPrompt,
+            history: req.priorTurns,
+            userMessage: req.prompt,
+            fast: req.fast,
+            signal: req.signal,
+            onChunk: delta => {
+                raw += delta;
+                req.onPartial?.(stripTrailTagForDisplay(raw));
+            },
+            onUsage: u => {
+                usage = u;
+            },
+        });
+    } finally {
+        ctx.onReplyUsage(usage);
+    }
     return raw;
 }
 

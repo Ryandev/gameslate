@@ -196,7 +196,7 @@ describe('the Chat AI section', () => {
 
     it('SETTINGS-16: Test shows "Connected", or the provider\'s own words', async () => {
         const replies = [
-            new Response('{}'),
+            new Response('data: {"choices":[{"delta":{"content":"OK"}}]}\n'),
             new Response(
                 '{"error":{"message":"API key not valid. Please pass a valid API key."}}',
                 { status: 400 },

@@ -183,6 +183,65 @@ describe('runCompletion with an AI', () => {
     });
 });
 
+describe('runCompletion when the stream goes wrong', () => {
+    const req = { prompt: 'where now?', tier: 2 as const, priorTurns: [] };
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('SETTINGS-11: a reply that fails midway still counts the tokens reported before it failed', async () => {
+        vi.stubGlobal('fetch', () =>
+            Promise.resolve(
+                sse([
+                    chunk('Go'),
+                    JSON.stringify({ choices: [], usage: { prompt_tokens: 1200 } }),
+                    JSON.stringify({ error: { message: 'overloaded' } }),
+                ]),
+            ),
+        );
+        const onReplyUsage = vi.fn();
+        await expect(
+            runCompletion(
+                ctx({ llmSettings: READY, onReplyUsage, manifest, gameState: state() }),
+                req,
+            ),
+        ).rejects.toThrow('overloaded');
+        expect(onReplyUsage).toHaveBeenCalledWith({ inputTokens: 1200 });
+    });
+
+    it('SETTINGS-11: a reply that fails before any count is one uncounted reply', async () => {
+        vi.stubGlobal('fetch', () =>
+            Promise.resolve(new Response('{"error":"down"}', { status: 503 })),
+        );
+        const onReplyUsage = vi.fn();
+        await expect(
+            runCompletion(
+                ctx({ llmSettings: READY, onReplyUsage, manifest, gameState: state() }),
+                req,
+            ),
+        ).rejects.toThrow('down');
+        expect(onReplyUsage).toHaveBeenCalledWith(null);
+    });
+
+    it('an empty reply is an error to try again, not a blank answer', async () => {
+        vi.stubGlobal('fetch', () => Promise.resolve(sse([])));
+        await expect(
+            runCompletion(ctx({ llmSettings: READY, manifest, gameState: state() }), req),
+        ).rejects.toThrow('AI stream returned empty output');
+    });
+
+    it("hands the question's stop signal to the request", async () => {
+        const fetchSpy = vi.fn((_url: unknown, _init?: RequestInit) =>
+            Promise.resolve(sse([chunk('Hi.')])),
+        );
+        vi.stubGlobal('fetch', fetchSpy);
+        const stop = new AbortController();
+        await runCompletion(ctx({ llmSettings: READY, manifest, gameState: state() }), {
+            ...req,
+            signal: stop.signal,
+        });
+        expect(fetchSpy.mock.calls[0]?.[1]?.signal).toBe(stop.signal);
+    });
+});
+
 describe('errorText', () => {
     it('prefers an error message, else stringifies', () => {
         expect(errorText(new Error('boom'))).toBe('boom');

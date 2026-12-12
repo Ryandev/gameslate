@@ -21,7 +21,10 @@ import { sanitizeChatHistoryForLlm, type ChatTurn } from './llm.js';
 
 export type FetchFn = typeof fetch;
 
-/** The SSE `data:` payload of one line of a stream: none for comments, blanks and [DONE]. */
+const BAD_LINE_SHOWN = 80;
+
+/** The SSE `data:` payload of one line of a stream: none for comments, blanks and [DONE]; a
+ * data line that isn't JSON throws (lines arrive whole, so it isn't a partial one). */
 export function ssePayload(rawLine: string): unknown {
     const line = rawLine.trim();
     if (!line.startsWith('data:')) return undefined;
@@ -30,8 +33,7 @@ export function ssePayload(rawLine: string): unknown {
     try {
         return JSON.parse(payload);
     } catch {
-        /* A keep-alive or partial line carries no event; the stream continues. */
-        return undefined;
+        throw new Error(`The AI sent a line that isn't JSON: ${payload.slice(0, BAD_LINE_SHOWN)}`);
     }
 }
 
@@ -45,20 +47,27 @@ async function consumeSse(resp: Response, onPayload: (payload: unknown) => void)
         const payload = ssePayload(line);
         if (payload !== undefined) onPayload(payload);
     };
-    for (;;) {
-        const { value, done } = await reader.read();
-        if (done) {
-            buf += decoder.decode();
-            if (buf.trim()) processLine(buf);
-            return;
+    try {
+        for (;;) {
+            const { value, done } = await reader.read();
+            if (done) {
+                buf += decoder.decode();
+                if (buf.trim()) processLine(buf);
+                return;
+            }
+            buf += decoder.decode(value, { stream: true });
+            let nl = buf.indexOf('\n');
+            while (nl !== -1) {
+                processLine(buf.slice(0, nl));
+                buf = buf.slice(nl + 1);
+                nl = buf.indexOf('\n');
+            }
         }
-        buf += decoder.decode(value, { stream: true });
-        let nl = buf.indexOf('\n');
-        while (nl !== -1) {
-            processLine(buf.slice(0, nl));
-            buf = buf.slice(nl + 1);
-            nl = buf.indexOf('\n');
-        }
+    } catch (err) {
+        /* stop the download; the error that stopped reading is the one reported, so a failure
+         * to cancel (the stream already closed) adds nothing */
+        reader.cancel().catch(() => undefined);
+        throw err;
     }
 }
 
@@ -105,6 +114,8 @@ export async function streamLlmReply(params: {
     userMessage: string;
     fast?: boolean;
     onChunk: (delta: string) => void;
+    /** the usage so far, each time more arrives: a reply that fails midway still has a count */
+    onUsage?: (usage: Partial<TokenUsage>) => void;
     signal?: AbortSignal;
     fetchFn?: FetchFn;
 }): Promise<Partial<TokenUsage> | null> {
@@ -126,8 +137,10 @@ export async function streamLlmReply(params: {
     const handle = (event: StreamEvent) => {
         if (!event) return;
         if ('error' in event) throw new Error(event.error);
-        if ('usage' in event) usage = mergeUsage(usage, event.usage);
-        else params.onChunk(event.text);
+        if ('usage' in event) {
+            usage = mergeUsage(usage, event.usage);
+            params.onUsage?.(usage);
+        } else params.onChunk(event.text);
     };
     await consumeSse(resp, payload => parseEvent(settings, payload).forEach(handle));
     return usage;
@@ -142,12 +155,28 @@ export async function testConnection(
 ): Promise<TestResult> {
     try {
         const resp = await send(fetchFn, testRequest(s));
-        if (resp.ok) return { ok: true };
-        return { ok: false, message: providerErrorText(resp.status, await resp.text()) };
+        if (!resp.ok) {
+            return { ok: false, message: providerErrorText(resp.status, await resp.text()) };
+        }
+        let text = '';
+        await consumeSse(resp, payload => {
+            for (const event of parseEvent(s, payload)) {
+                if (event && 'error' in event) throw new Error(event.error);
+                if (event && 'text' in event) text += event.text;
+            }
+        });
+        return text.trim()
+            ? { ok: true }
+            : { ok: false, message: 'The AI answered, but its reply had no text.' };
     } catch (err) {
         return { ok: false, message: err instanceof Error ? err.message : String(err) };
     }
 }
+
+/* Gemini's list names models `models/gemini-…`; chat takes the bare name
+ * (aistudio.google.com/docs/openai: `model="gemini-…"`) */
+const chatModelId = (s: AiEndpoint, id: string) =>
+    s.kind === 'gemini' ? id.replace(/^models\//, '') : id;
 
 export type ModelList = { kind: 'listed'; ids: string[] } | { kind: 'unlisted'; reason: string };
 
@@ -160,7 +189,7 @@ export async function listModels(s: AiEndpoint, fetchFn: FetchFn = fetch): Promi
         }
         const ids = parseModelList(await resp.json());
         return ids
-            ? { kind: 'listed', ids: [...ids].sort() }
+            ? { kind: 'listed', ids: ids.map(id => chatModelId(s, id)).sort() }
             : { kind: 'unlisted', reason: "the answer wasn't a model list" };
     } catch (err) {
         return { kind: 'unlisted', reason: err instanceof Error ? err.message : String(err) };
