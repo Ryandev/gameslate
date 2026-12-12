@@ -16,12 +16,13 @@ import type { ChatOptions } from './appConfig.js';
 import type { ChatTurn, ReplyAction } from './llm.js';
 import {
     hasNeededLimit,
+    limitExempt,
     LIMIT_NEEDED_MESSAGE,
     settingsProblem,
     type LlmSettings,
 } from './ai-settings.js';
 import type { TokenUsage } from './ai-protocols.js';
-import { limitMessage, limitState, type UsageRecord } from './llm-usage.js';
+import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from './llm-usage.js';
 import { stripTrailTagForDisplay } from './llm.js';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import type { CategoryShown } from './pinVisibility.js';
@@ -49,8 +50,8 @@ export interface CompletionContext {
     llmSettings: LlmSettings;
     /** this device's token count so far (SETTINGS-11) */
     aiUsage: UsageRecord;
-    /** a reply's reported usage, or null when the provider gave none */
-    onReplyUsage: (usage: Partial<TokenUsage> | null) => void;
+    /** a reply's reported usage (null when the provider gave none) and how it ended */
+    onReplyUsage: (usage: Partial<TokenUsage> | null, end: ReplyEnd) => void;
     now: () => Date;
     /** whether pins of this category may be offered (`categoryOfferedFor`) */
     categoryShown: CategoryShown;
@@ -162,6 +163,7 @@ async function streamReply(
     let raw = '';
     /* counted however the reply ends: a stream that fails midway was still paid for */
     let usage: Partial<TokenUsage> | null = null;
+    let completed = false;
     try {
         await streamLlmReply({
             settings: ctx.llmSettings,
@@ -169,6 +171,7 @@ async function streamReply(
             history: req.priorTurns,
             userMessage: req.prompt,
             fast: req.fast,
+            spend: { usage: ctx.aiUsage, now: ctx.now() },
             signal: req.signal,
             onChunk: delta => {
                 raw += delta;
@@ -178,11 +181,26 @@ async function streamReply(
                 usage = u;
             },
         });
+        completed = true;
     } finally {
-        ctx.onReplyUsage(usage);
+        const sent = [systemPrompt, req.prompt, ...req.priorTurns.map(t => t.content)];
+        /* estimated only for a reply the AI answered (it finished, or sent text) and that may
+         * charge; a refusal before any reply (a 503) is left uncounted, as before */
+        const answered = completed || raw !== '';
+        const estimate = answered && !limitExempt(ctx.llmSettings);
+        ctx.onReplyUsage(usage, {
+            completed,
+            ...(estimate ? { estimatedTokens: textTokens([...sent, raw]) } : {}),
+        });
     }
     return raw;
 }
+
+/* About four characters a token in English text: a stated estimate for a reply whose AI
+ * reported no size, so a limit still counts it (SETTINGS-11). */
+const CHARS_PER_TOKEN = 4;
+const textTokens = (texts: string[]): number =>
+    Math.ceil(texts.reduce((n, t) => n + t.length, 0) / CHARS_PER_TOKEN);
 
 async function liveReply(
     ctx: CompletionContext,

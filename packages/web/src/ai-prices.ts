@@ -26,11 +26,13 @@ export interface ModelPrice {
 
 export type TableKind = Extract<AiKind, 'anthropic' | 'openai' | 'gemini'>;
 
-interface PriceRow extends ModelPrice {
+export interface PriceRow extends ModelPrice {
     kind: TableKind;
     /** the model id as chat sends it */
     model: string;
-    /** the last day (local, YYYY-MM-DD) the page gives this price for; after it, no estimate */
+    /** the first day (local, YYYY-MM-DD) the page gives this price for */
+    from?: string;
+    /** the last day the page gives this price for; a row `from` the next day takes over */
     until?: string;
 }
 
@@ -53,7 +55,7 @@ export const PRICE_TABLE: readonly PriceRow[] = [
     { kind: 'gemini', model: 'gemini-4-carbon', inputPerMTok: 4, outputPerMTok: 20 },
     { kind: 'gemini', model: 'gemini-4-neon', inputPerMTok: 3, outputPerMTok: 15 },
     { kind: 'gemini', model: 'gemini-4-hydrogen', inputPerMTok: 1.5, outputPerMTok: 7.5 },
-    /* the page gives this price through 2026-12-31 and a higher one after */
+    /* the page gives this price through 2026-12-31 and the next row's from 2027-01-01 */
     {
         kind: 'gemini',
         model: 'gemini-3.8-flash',
@@ -61,13 +63,38 @@ export const PRICE_TABLE: readonly PriceRow[] = [
         outputPerMTok: 3.75,
         until: '2026-12-31',
     },
+    {
+        kind: 'gemini',
+        model: 'gemini-3.8-flash',
+        inputPerMTok: 1.5,
+        outputPerMTok: 7.5,
+        from: '2027-01-01',
+    },
     { kind: 'gemini', model: 'gemini-3.5-flash-lite', inputPerMTok: 0.3, outputPerMTok: 2.5 },
     { kind: 'gemini', model: 'gemini-3.1-pro-preview', inputPerMTok: 2, outputPerMTok: 12 },
 ];
 
+/* A dated snapshot (`claude-x-20261101`) or the `-latest` alias is the row's own model; any other
+ * suffix is another model, never matched to a near one. */
+const ALIAS_SUFFIX = /-(\d{8}|latest)$/;
+
+/** The id a row names for the model chat sends (SETTINGS-37): Gemini's list writes
+ * `models/<id>`, and a snapshot or `-latest` alias is its row's model. */
+export function tableModelId(kind: AiKind, model: string): string {
+    const id = model.trim();
+    const bare = kind === 'gemini' ? id.replace(/^models\//, '') : id;
+    return bare.replace(ALIAS_SUFFIX, '');
+}
+
+/** Whether a row gives its price on `today` (YYYY-MM-DD). */
+export const rowCovers = (row: PriceRow, today: string): boolean =>
+    (row.from === undefined || today >= row.from) &&
+    (row.until === undefined || today <= row.until);
+
 /** The table's price for this model on `today` (YYYY-MM-DD); null when it has none. */
 export function findTablePrice(kind: AiKind, model: string, today: string): ModelPrice | null {
-    const row = PRICE_TABLE.find(r => r.kind === kind && r.model === model.trim());
-    if (!row || (row.until !== undefined && today > row.until)) return null;
-    return { inputPerMTok: row.inputPerMTok, outputPerMTok: row.outputPerMTok };
+    const rows = (id: string) =>
+        PRICE_TABLE.find(r => r.kind === kind && r.model === id && rowCovers(r, today));
+    const row = rows(model.trim()) ?? rows(tableModelId(kind, model));
+    return row ? { inputPerMTok: row.inputPerMTok, outputPerMTok: row.outputPerMTok } : null;
 }

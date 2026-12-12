@@ -110,6 +110,8 @@ describe('the cost the provider reported', () => {
             monthCostCredits: 0,
             dayCostedTokens: 0,
             monthCostedTokens: 0,
+            dayEstimatedTokens: 0,
+            monthEstimatedTokens: 0,
             mixInputTokens: 0,
             mixOutputTokens: 0,
             mixReplies: 0,
@@ -174,5 +176,42 @@ describe("this device's mix of input and output", () => {
             mixOutputTokens: 100,
             mixReplies: 1,
         });
+    });
+});
+
+describe('a reply the AI gave no size for', () => {
+    it('SETTINGS-11: counts toward the limit by its estimate, said to be estimated', () => {
+        let rec = addReplyUsage(emptyUsage(DAY1), null, DAY1, {
+            completed: true,
+            estimatedTokens: 600,
+        });
+        rec = addReplyUsage(rec, { inputTokens: 0, outputTokens: 0 }, DAY1, {
+            completed: false,
+            estimatedTokens: 400,
+        });
+        expect(rec).toMatchObject({
+            dayTokens: 1000,
+            monthTokens: 1000,
+            dayEstimatedTokens: 1000,
+            monthEstimatedTokens: 1000,
+            uncountedReplies: 0,
+        });
+        expect(limitState(rec, { tokensPerDay: 1000 }, DAY1)).toMatchObject({ status: 'reached' });
+        expect(usageAsOf(rec, DAY2)).toMatchObject({
+            dayEstimatedTokens: 0,
+            monthEstimatedTokens: 1000,
+        });
+    });
+
+    it('SETTINGS-11: with no estimate (a free local server) it stays one uncounted reply', () => {
+        const rec = addReplyUsage(emptyUsage(DAY1), null, DAY1, { completed: true });
+        expect(rec).toMatchObject({ dayTokens: 0, uncountedReplies: 1 });
+    });
+
+    it('SETTINGS-39: a reply that did not complete leaves the mix alone', () => {
+        const rec = addReplyUsage(emptyUsage(DAY1), { inputTokens: 5000, outputTokens: 1 }, DAY1, {
+            completed: false,
+        });
+        expect(rec).toMatchObject({ dayTokens: 5001, mixReplies: 0, mixInputTokens: 0 });
     });
 });

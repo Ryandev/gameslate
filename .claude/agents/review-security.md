@@ -26,7 +26,10 @@ Look hardest at:
   request to an address the player didn't choose, game state or notes sent to an AI without the
   player turning chat on, and any path that spends the player's money (a billed AI request)
   without checking an explicit usage limit before the request leaves (`spendingHeaders`,
-  SETTINGS-36: no limit chosen means refused, never unlimited).
+  SETTINGS-36: no limit chosen means refused, never unlimited; a reached limit is refused there
+  too). `keyedHeaders` is an allowlist (GET of `/models`, `/key`, `/key/info`): widening it, a
+  reply that counts 0 tokens when the AI reports none, or a "free" exemption for an address off
+  the player's own network is a finding.
 - **Memory reader** (`packages/sources/src/memory.ts`, `launch-descent.ts`, `direct-attach.ts`):
   any widening of which processes may be read.
 - **Secrets**: a token or key logged (`debug`, `console`), put on a command line, or committed;

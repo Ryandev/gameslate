@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findTablePrice, PRICE_SOURCES, PRICE_TABLE, PRICES_READ } from './ai-prices.js';
+import { findTablePrice, PRICE_SOURCES, PRICE_TABLE, PRICES_READ, rowCovers } from './ai-prices.js';
+import { dayKey } from './llm-usage.js';
 import { AI_KIND_INFO } from './ai-settings.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -35,8 +36,43 @@ describe('the price table', () => {
             expect(row.inputPerMTok).toBeGreaterThan(0);
             expect(row.outputPerMTok).toBeGreaterThanOrEqual(row.inputPerMTok);
         }
-        const keys = PRICE_TABLE.map(r => `${r.kind} ${r.model}`);
+        const keys = PRICE_TABLE.map(r => `${r.kind} ${r.model} ${r.from ?? ''}`);
         expect(new Set(keys).size).toBe(keys.length);
+    });
+
+    it("SETTINGS-38: a price that ends has its successor, so no model's price lapses", () => {
+        const today = dayKey(new Date());
+        const lapsed = PRICE_TABLE.filter(
+            r =>
+                r.until !== undefined &&
+                r.until < today &&
+                !PRICE_TABLE.some(
+                    n => n.kind === r.kind && n.model === r.model && rowCovers(n, today),
+                ),
+        ).map(r => `${r.kind} ${r.model} (until ${r.until})`);
+        expect(
+            lapsed,
+            'packages/web/src/ai-prices.ts: these prices have ended with no row after them. Read ' +
+                "the provider's pricing page and add the current price as a row `from` the next day.",
+        ).toEqual([]);
+        /* and no two rows for one model cover the same day: the lookup would pick by order */
+        for (const r of PRICE_TABLE) {
+            for (const day of [r.from, r.until].filter(d => d !== undefined)) {
+                const covering = PRICE_TABLE.filter(
+                    n => n.kind === r.kind && n.model === r.model && rowCovers(n, day),
+                );
+                expect(covering, `${r.model} on ${day}`).toHaveLength(1);
+            }
+        }
+        /* and each ending row is followed the next day, with no gap */
+        for (const r of PRICE_TABLE.filter(row => row.until !== undefined)) {
+            const next = new Date(`${r.until}T12:00:00`);
+            next.setDate(next.getDate() + 1);
+            const successor = PRICE_TABLE.find(
+                n => n.kind === r.kind && n.model === r.model && n.from === dayKey(next),
+            );
+            expect(successor, `${r.model} after ${r.until}`).toBeDefined();
+        }
     });
 
     it('SETTINGS-37: the default Anthropic model has a price', () => {
@@ -54,8 +90,14 @@ describe('the price table', () => {
         expect(findTablePrice('gemini', 'claude-sonnet-5-5', PRICES_READ)).toBeNull();
     });
 
-    it('SETTINGS-37: a price the page gives only until a date is gone after it', () => {
-        expect(findTablePrice('gemini', 'gemini-3.8-flash', '2026-12-31')).not.toBeNull();
-        expect(findTablePrice('gemini', 'gemini-3.8-flash', '2027-01-01')).toBeNull();
+    it('SETTINGS-37: a price that changes on a date is the one covering the day', () => {
+        expect(findTablePrice('gemini', 'gemini-3.8-flash', '2026-12-31')).toEqual({
+            inputPerMTok: 0.75,
+            outputPerMTok: 3.75,
+        });
+        expect(findTablePrice('gemini', 'gemini-3.8-flash', '2027-01-01')).toEqual({
+            inputPerMTok: 1.5,
+            outputPerMTok: 7.5,
+        });
     });
 });

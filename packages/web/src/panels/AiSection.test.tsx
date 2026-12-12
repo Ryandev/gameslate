@@ -1,10 +1,11 @@
 import { act, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { settingsForKind, type LlmSettings } from '../ai-settings.js';
+import { endpointId, settingsForKind, type LlmSettings } from '../ai-settings.js';
+import type { ChatOptions } from '../appConfig.js';
 import type { FetchFn } from '../llm-stream.js';
 import { addReplyUsage, emptyUsage, type UsageRecord } from '../llm-usage.js';
 import { render } from '../testing/render.js';
-import { AiSection } from './AiSection.js';
+import { AiSection, currentModels } from './AiSection.js';
 
 /* Settings → Chat AI: the type dropdown, the fields each type needs, Test, models and usage. */
 
@@ -20,6 +21,7 @@ function Harness(props: {
     initial: LlmSettings;
     fetchFn: FetchFn;
     usage?: UsageRecord;
+    chatOptions?: ChatOptions;
     onChange?: (s: LlmSettings) => void;
 }) {
     const [s, setS] = useState(props.initial);
@@ -30,7 +32,7 @@ function Harness(props: {
                 setS(next);
                 props.onChange?.(next);
             }}
-            chatOptions={{ hintTier: 2, drawMapTrails: true }}
+            chatOptions={props.chatOptions ?? { hintTier: 2, drawMapTrails: true }}
             onChangeChatOptions={() => undefined}
             aiUsage={props.usage ?? emptyUsage(new Date())}
             fetchFn={props.fetchFn}
@@ -638,10 +640,16 @@ describe("Chat AI's usage bars and cost estimate", () => {
 });
 
 describe('the usage limit a paid AI needs', () => {
+    /* each limit field's aria-required: said to a screen reader, not printed beside it */
     const required = (r: ReturnType<typeof setup>) =>
-        [...r.container.querySelectorAll('label.ai-limit')].map(
-            l => l.querySelector('.ai-required')?.textContent ?? null,
+        [...r.container.querySelectorAll('label.ai-limit input')].map(
+            i => i.getAttribute('aria-required') === 'true',
         );
+    const NEEDED = 'One limit is enough, daily or monthly: chat sends nothing until one is set.';
+    const neededNote = (r: ReturnType<typeof setup>) =>
+        [...r.container.querySelectorAll('.ai-usage-line')].find(p =>
+            p.textContent?.includes(NEEDED),
+        ) ?? null;
     const noteBy = (r: ReturnType<typeof setup>, label: string) =>
         r.field(label)?.parentElement?.querySelector('.ai-field-note')?.textContent ?? null;
 
@@ -650,20 +658,53 @@ describe('the usage limit a paid AI needs', () => {
         expect(r.field('Daily limit (tokens)')?.value).toBe('');
         expect(r.field('Monthly limit (tokens)')?.value).toBe('');
         expect(r.field('Daily limit (tokens)')?.getAttribute('placeholder')).toBe('Not chosen');
-        expect(required(r)).toEqual(['Required', 'Required']);
-        expect(r.text()).toContain(
-            'One limit is enough, daily or monthly: chat sends nothing until one is set.',
-        );
+        expect(required(r)).toEqual([true, true]);
+        expect(neededNote(r)).not.toBeNull();
         type(r.field('Monthly limit (tokens)'), '2000000');
-        expect(required(r)).toEqual([null, null]);
+        expect(required(r)).toEqual([false, false]);
         expect(r.text()).not.toContain('chat sends nothing until one is set');
+    });
+
+    it('SETTINGS-11: says how many tokens were estimated from the text', () => {
+        const now = new Date();
+        const usage = addReplyUsage(emptyUsage(now), null, now, {
+            completed: true,
+            estimatedTokens: 1234,
+        });
+        const r = setup({ ...settingsForKind('openai', HOST), apiKey: 'k', ...LIMIT }, noFetch(), {
+            usage,
+        });
+        expect(r.text()).toContain(
+            "1,234 tokens this month are estimated from the text's length (about 4 characters a token): the AI didn't say their size.",
+        );
+    });
+
+    it('SETTINGS-36: no "Required" labels, and the one line is muted, not the limit\'s red', () => {
+        const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'k' });
+        expect(r.text()).not.toContain('Required');
+        expect(neededNote(r)?.classList.contains('is-quiet')).toBe(true);
+        expect(neededNote(r)?.classList.contains('is-limited')).toBe(false);
     });
 
     it('SETTINGS-34: Ollama / LM Studio needs none, and says why', () => {
         const r = setup({ ...settingsForKind('local', HOST), model: 'm' });
-        expect(required(r)).toEqual([null, null]);
+        expect(required(r)).toEqual([false, false]);
         expect(r.text()).toContain('No limit needed. This AI runs on your own machine: no charge.');
         expect(r.field('Daily limit (tokens)')?.getAttribute('placeholder')).toBe('No limit');
+    });
+
+    it('SETTINGS-34: Ollama / LM Studio at an address off the home network needs a limit', () => {
+        const r = setup({
+            ...settingsForKind('local', HOST),
+            baseUrl: 'https://llm-proxy.example.net/v1',
+            model: 'm',
+        });
+        expect(r.text()).not.toContain('No limit needed');
+        expect(required(r)).toEqual([true, true]);
+        expect(neededNote(r)?.textContent).toBe(
+            `This address isn't on your own machine or network, so it may charge. ${NEEDED}`,
+        );
+        expect(r.field('Daily limit (tokens)')?.getAttribute('placeholder')).toBe('Not chosen');
     });
 
     it.each(['0', '-5', '1.5', '10k'])(
@@ -679,7 +720,7 @@ describe('the usage limit a paid AI needs', () => {
             expect(r.onChange).toHaveBeenLastCalledWith(
                 expect.objectContaining({ tokensPerDay: undefined }),
             );
-            expect(required(r)).toEqual(['Required', 'Required']);
+            expect(required(r)).toEqual([true, true]);
         },
     );
 
@@ -729,6 +770,17 @@ describe('the usage limit a paid AI needs', () => {
         );
     });
 
+    it('SETTINGS-37: with Fast AI responses on, the estimate says fast replies cost less', () => {
+        const r = setup(
+            { ...settingsForKind('anthropic', HOST), apiKey: 'k', tokensPerDay: 200_000 },
+            noFetch(),
+            { chatOptions: { hintTier: 2, drawMapTrails: true, fastMode: true } },
+        );
+        expect(noteBy(r, 'Daily limit (tokens)')).toMatch(
+            /\. Fast replies use claude-haiku-4-5, which costs less\.$/,
+        );
+    });
+
     it("SETTINGS-37: OpenRouter's estimate uses its model list's prices", async () => {
         vi.useFakeTimers();
         const fetchFn = vi.fn<FetchFn>(url =>
@@ -759,5 +811,18 @@ describe('the usage limit a paid AI needs', () => {
         expect(noteBy(r, 'Monthly limit (tokens)')).toMatch(
             /^About \$1\.30 a month at x\/y's prices/,
         );
+    });
+});
+
+describe('the model list for the settings as they are now', () => {
+    it("SETTINGS-37: a list fetched for another type is not this one's (no flash of its prices)", () => {
+        const anthropic = { ...settingsForKind('anthropic', HOST), apiKey: 'k' };
+        const openrouter = { ...settingsForKind('openrouter', HOST), apiKey: 'k' };
+        const list = { kind: 'listed' as const, ids: ['claude-sonnet-5-5'] };
+        const fetched = { endpoint: endpointId(anthropic), list };
+        expect(currentModels(fetched, anthropic)).toBe(list);
+        /* the render after switching to OpenRouter, before its own list is asked for */
+        expect(currentModels(fetched, openrouter)).toBeNull();
+        expect(currentModels(null, anthropic)).toBeNull();
     });
 });

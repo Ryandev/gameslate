@@ -32,6 +32,10 @@ export const UsageRecordSchema = z.object({
      * own mix, for the dollar estimate beside a limit (SETTINGS-39). A record stored before
      * these existed has none, so the estimate states its assumption until replies add up.
      */
+    /* tokens counted from a reply's text because the AI reported no size (SETTINGS-11): part of
+     * the day's and month's counts, said to be estimated */
+    dayEstimatedTokens: z.number().nonnegative().default(0),
+    monthEstimatedTokens: z.number().nonnegative().default(0),
     mixInputTokens: z.number().nonnegative().default(0),
     mixOutputTokens: z.number().nonnegative().default(0),
     mixReplies: z.number().int().nonnegative().default(0),
@@ -57,6 +61,8 @@ export const emptyUsage = (now: Date): UsageRecord => ({
     monthCostCredits: 0,
     dayCostedTokens: 0,
     monthCostedTokens: 0,
+    dayEstimatedTokens: 0,
+    monthEstimatedTokens: 0,
     mixInputTokens: 0,
     mixOutputTokens: 0,
     mixReplies: 0,
@@ -84,6 +90,8 @@ export function usageAsOf(rec: UsageRecord, now: Date): UsageRecord {
         monthCostCredits: sameMonth ? rec.monthCostCredits : 0,
         dayCostedTokens: sameDay ? rec.dayCostedTokens : 0,
         monthCostedTokens: sameMonth ? rec.monthCostedTokens : 0,
+        dayEstimatedTokens: sameDay ? rec.dayEstimatedTokens : 0,
+        monthEstimatedTokens: sameMonth ? rec.monthEstimatedTokens : 0,
         mixInputTokens: rec.mixInputTokens,
         mixOutputTokens: rec.mixOutputTokens,
         mixReplies: rec.mixReplies,
@@ -102,18 +110,41 @@ function withMix(rec: UsageRecord, usage: Partial<TokenUsage>): UsageRecord {
     };
 }
 
-/** One reply added: its tokens, or one more uncounted reply when the provider reported none;
- * its cost too, when the provider said it. */
+/** How a reply ended, beside what it reported. */
+export interface ReplyEnd {
+    /** the stream ran to its end: only then does the reply's split count toward the mix
+     * (SETTINGS-39; a stopped Anthropic reply reports output 1 from its start) */
+    completed: boolean;
+    /** for a type that charges, the reply's size from its text, used when the AI reported
+     * none, so the limit still counts it (SETTINGS-11) */
+    estimatedTokens?: number;
+}
+
+/* a reply with no usage: counted from its text where that was estimated, else uncounted */
+function addUnreported(cur: UsageRecord, estimated: number | undefined): UsageRecord {
+    if (!estimated) return { ...cur, uncountedReplies: cur.uncountedReplies + 1 };
+    return {
+        ...cur,
+        dayTokens: cur.dayTokens + estimated,
+        monthTokens: cur.monthTokens + estimated,
+        dayEstimatedTokens: cur.dayEstimatedTokens + estimated,
+        monthEstimatedTokens: cur.monthEstimatedTokens + estimated,
+    };
+}
+
+/** One reply added: its tokens; its estimate or one more uncounted reply when the provider
+ * reported none; its cost too, when the provider said it. */
 export function addReplyUsage(
     rec: UsageRecord,
     usage: Partial<TokenUsage> | null,
     now: Date,
+    end: ReplyEnd = { completed: true },
 ): UsageRecord {
     const cur = usageAsOf(rec, now);
     const tokens = (usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0);
-    if (!usage || tokens === 0) return { ...cur, uncountedReplies: cur.uncountedReplies + 1 };
+    if (!usage || tokens === 0) return addUnreported(cur, end.estimatedTokens);
     const counted = {
-        ...withMix(cur, usage),
+        ...(end.completed ? withMix(cur, usage) : cur),
         dayTokens: cur.dayTokens + tokens,
         monthTokens: cur.monthTokens + tokens,
     };

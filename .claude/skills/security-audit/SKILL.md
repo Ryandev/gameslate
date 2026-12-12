@@ -138,7 +138,11 @@ Where: `packages/web/src/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carr
   request leaves: it goes through `spendingHeaders`, which refuses it with no limit chosen for a
   type that charges (SETTINGS-34, 36; decided 2026-12-12, never "unlimited" by default). A billed
   request through `keyedHeaders` or around the door, a limit filled in for the player, or an
-  empty limit read as "no limit" for a paid type is a finding.
+  empty limit read as "no limit" for a paid type is a finding. So is a widened `keyedHeaders`
+  allowlist (only a GET of `/models`, `/key`, `/key/info`), a reached limit that still lets a
+  request out, a billed reply with no usage report counted as 0 rather than estimated from its
+  text (SETTINGS-11), a limit carried in a `#carry` link, and Ollama / LM Studio exempted at an
+  address off the player's machine or network (SETTINGS-34).
 - **CSP.** `connect-src` decides where a script on the page may send data. https is open only to
   the four fixed-address providers (`AI_PROVIDER_ORIGINS`), but `http:` and `ws:` stay open for
   the player's own servers on the LAN: a single XSS or a compromised bundle can still post a key

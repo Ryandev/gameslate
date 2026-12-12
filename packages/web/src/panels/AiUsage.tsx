@@ -2,7 +2,14 @@
  * bars, and the cost OpenRouter reported (SETTINGS-11, 32, 33). */
 import { useEffect, useState } from 'react';
 import type { ModelPrice } from '../ai-prices.js';
-import { AI_KIND_INFO, hasNeededLimit, type AiEndpoint, type LlmSettings } from '../ai-settings.js';
+import type { ChatOptions } from '../appConfig.js';
+import {
+    AI_KIND_INFO,
+    hasNeededLimit,
+    limitExempt,
+    type AiEndpoint,
+    type LlmSettings,
+} from '../ai-settings.js';
 import { estimateMix, limitEstimateLine, lookUpPrice } from '../llm-estimate.js';
 import { replyCostLines } from '../llm-cost.js';
 import { fetchProviderUsage, type FetchFn, type ProviderUsage } from '../llm-stream.js';
@@ -25,6 +32,10 @@ export interface UsageBlockProps {
     endpoint: AiEndpoint | null;
     /** OpenRouter's model list's prices; undefined while the list hasn't loaded (SETTINGS-37) */
     listPrices?: Readonly<Record<string, ModelPrice>>;
+    /** Fast AI responses, whose cheaper model the estimate mentions (SETTINGS-37) */
+    chatOptions: ChatOptions;
+    /** the PC's host name: a local server there needs no limit (SETTINGS-34) */
+    pageHost?: string;
 }
 
 /** The provider's own usage figures for the settled key and address (SETTINGS-11). */
@@ -183,7 +194,6 @@ function LimitField(props: {
     return (
         <label className="ai-field ai-limit">
             <span>{props.label}</span>
-            {props.required && <small className="ai-required">Required</small>}
             <input
                 className="fm-input"
                 type="text"
@@ -203,35 +213,46 @@ function LimitField(props: {
     );
 }
 
-/** SETTINGS-34–39: the daily and monthly limits, required where the type charges, each with
+/* why a limit is wanted, or why none is: one line above the fields */
+function LimitNote(props: { settings: LlmSettings; exempt: boolean; required: boolean }) {
+    const info = AI_KIND_INFO[props.settings.kind];
+    if (props.exempt) return <p className="ai-usage-line">No limit needed. {info.noCharge}</p>;
+    if (!props.required) return null;
+    /* a "local" server off the home network may be a paid proxy (SETTINGS-34) */
+    const offNetwork =
+        info.noCharge !== undefined
+            ? "This address isn't on your own machine or network, so it may charge. "
+            : '';
+    return (
+        <p className="ai-usage-line is-quiet" role="status">
+            {offNetwork}One limit is enough, daily or monthly: chat sends nothing until one is set.
+        </p>
+    );
+}
+
+/** SETTINGS-34–39: the daily and monthly limits, required where the AI may charge, each with
  * its estimate in dollars. */
 function LimitFields(props: UsageBlockProps & { now: Date }) {
-    const { llmSettings: s, onChangeLlmSettings: set } = props;
+    const { llmSettings: s, onChangeLlmSettings: set, pageHost } = props;
     const info = AI_KIND_INFO[s.kind];
-    const required = !hasNeededLimit(s);
-    const lookup = lookUpPrice(s, props.listPrices, props.now);
+    const exempt = limitExempt(s, pageHost);
+    const required = !hasNeededLimit(s, pageHost);
+    const lookup = lookUpPrice(s, props.listPrices, props.now, pageHost);
     const mix = estimateMix(props.aiUsage);
+    const fastModel = props.chatOptions.fastMode ? info.fastModel : undefined;
     const field = (label: string, key: 'tokensPerDay' | 'tokensPerMonth', period: LimitPeriod) => (
         <LimitField
             label={label}
             value={s[key]}
             required={required}
-            placeholder={info.noCharge === undefined ? 'Not chosen' : 'No limit'}
-            estimate={limitEstimateLine(s, { period, limit: s[key] }, lookup, mix)}
+            placeholder={exempt ? 'No limit' : 'Not chosen'}
+            estimate={limitEstimateLine(s, { period, limit: s[key], fastModel }, lookup, mix)}
             onChange={tokens => set({ ...s, [key]: tokens })}
         />
     );
     return (
         <>
-            {info.noCharge !== undefined ? (
-                <p className="ai-usage-line">No limit needed. {info.noCharge}</p>
-            ) : (
-                required && (
-                    <p className="ai-usage-line is-limited" role="status">
-                        One limit is enough, daily or monthly: chat sends nothing until one is set.
-                    </p>
-                )
-            )}
+            <LimitNote settings={s} exempt={exempt} required={required} />
             <div className="ai-limits">
                 {field('Daily limit (tokens)', 'tokensPerDay', 'day')}
                 {field('Monthly limit (tokens)', 'tokensPerMonth', 'month')}
@@ -245,7 +266,10 @@ export function UsageBlock(props: UsageBlockProps) {
     const { llmSettings: s, aiUsage } = props;
     const provider = useProviderUsage(props.endpoint, props.fetchFn);
     const now = new Date();
-    const uncounted = usageAsOf(aiUsage, now).uncountedReplies;
+    const { uncountedReplies: uncounted, monthEstimatedTokens: estimated } = usageAsOf(
+        aiUsage,
+        now,
+    );
     const hasLimit = s.tokensPerDay !== undefined || s.tokensPerMonth !== undefined;
     const state = limitState(aiUsage, s, now);
     const deviceLine = usageLine(aiUsage, now, {
@@ -266,6 +290,12 @@ export function UsageBlock(props: UsageBlockProps) {
                 </p>
             )}
             <LimitFields {...props} now={now} />
+            {estimated > 0 && (
+                <p className="ai-usage-line">
+                    {formatCount(estimated)} tokens this month are estimated from the text&apos;s
+                    length (about 4 characters a token): the AI didn&apos;t say their size.
+                </p>
+            )}
             {hasLimit && uncounted > 0 && (
                 <p className="ai-usage-line is-warn">
                     {uncounted === 1 ? '1 reply' : `${uncounted} replies`} this month came without a

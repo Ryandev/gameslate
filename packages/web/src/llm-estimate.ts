@@ -1,5 +1,5 @@
 import { findTablePrice, type ModelPrice } from './ai-prices.js';
-import { AI_KIND_INFO, type LlmSettings } from './ai-settings.js';
+import { AI_KIND_INFO, limitExempt, type LlmSettings } from './ai-settings.js';
 import { dayKey, type LimitPeriod, type UsageRecord } from './llm-usage.js';
 
 /*
@@ -50,12 +50,13 @@ export type PriceLookup =
 /** The chosen model's price, from the source its type has (SETTINGS-37). `listPrices` is
  * OpenRouter's model list's, undefined until it has loaded. */
 export function lookUpPrice(
-    s: Pick<LlmSettings, 'kind' | 'model'>,
+    s: Pick<LlmSettings, 'kind' | 'model' | 'baseUrl'>,
     listPrices: Readonly<Record<string, ModelPrice>> | undefined,
     now: Date,
+    pageHost?: string,
 ): PriceLookup {
     const info = AI_KIND_INFO[s.kind];
-    if (info.noCharge !== undefined) return { kind: 'no-charge' };
+    if (limitExempt(s, pageHost)) return { kind: 'no-charge' };
     switch (info.prices) {
         case 'none':
             return { kind: 'unknown' };
@@ -85,10 +86,18 @@ export function estimateDollars(tokens: number, price: ModelPrice, mix: Estimate
     return tokens * perToken;
 }
 
+/** The limit an estimate is for; `fastModel` names the cheaper model fast replies use, when
+ * Fast AI responses is on (SETTINGS-37: the estimate prices every token at the chosen model). */
+export interface EstimatedLimit {
+    period: LimitPeriod;
+    limit: number | undefined;
+    fastModel?: string;
+}
+
 /** The line beside a limit field; null with no limit typed, no charge, or the price loading. */
 export function limitEstimateLine(
     s: Pick<LlmSettings, 'kind' | 'model'>,
-    { period, limit }: { period: LimitPeriod; limit: number | undefined },
+    { period, limit, fastModel }: EstimatedLimit,
     lookup: PriceLookup,
     mix: EstimateMix,
 ): string | null {
@@ -103,8 +112,10 @@ export function limitEstimateLine(
                 ? 'No price known for this model, so no estimate in dollars.'
                 : `No price known for ${model}, so no estimate in dollars.`;
         case 'price': {
-            const cost = aboutDollars(estimateDollars(limit, lookup.price, mix));
-            return `${cost} a ${period} at ${model}'s prices: an estimate, ${mix.words}.`;
+            const dollars = estimateDollars(limit, lookup.price, mix);
+            if (dollars === 0) return `No charge at ${model}'s prices.`;
+            const fast = fastModel ? ` Fast replies use ${fastModel}, which costs less.` : '';
+            return `${aboutDollars(dollars)} a ${period} at ${model}'s prices: an estimate, ${mix.words}.${fast}`;
         }
     }
 }

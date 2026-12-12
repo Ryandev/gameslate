@@ -3354,15 +3354,13 @@ select {
     grid-template-columns: 1fr;
     gap: 10px;
 }
-/* SETTINGS-34, 35: chat is stopped until a limit is chosen, so "Required" and a refused value
- * take the limit's red, as the reached line does */
-.ai-required,
+/* SETTINGS-35: a refused value takes the error colour, as Test's refusal does */
 .ai-field-note.is-error {
     color: var(--danger-text);
 }
-.ai-required {
-    font-size: 11.5px;
-    font-weight: 600;
+/* SETTINGS-36: the limit not yet chosen is said plainly: red means a limit reached */
+.ai-usage-line.is-quiet {
+    color: var(--muted);
 }
 
 .text-link-btn {

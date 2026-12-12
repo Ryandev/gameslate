@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { loadJson, readSaved, STORAGE_KEYS } from '../appConfig.js';
 import { loadLlmSettings, saveLlmSettings, type LlmSettings } from '../ai-settings.js';
 import type { TokenUsage } from '../ai-protocols.js';
-import { addReplyUsage, AI_USAGE_KEY, emptyUsage, UsageRecordSchema } from '../llm-usage.js';
+import {
+    addReplyUsage,
+    AI_USAGE_KEY,
+    emptyUsage,
+    UsageRecordSchema,
+    type ReplyEnd,
+} from '../llm-usage.js';
 import { z } from 'zod';
 import {
     chatOptionsFromSaved,
@@ -28,8 +34,8 @@ function useAiUsage() {
     const [aiUsage, setAiUsage] = useSavedJson(AI_USAGE_KEY, () =>
         loadJson(AI_USAGE_KEY, UsageRecordSchema, emptyUsage(new Date())),
     );
-    const addAiUsage = (usage: Partial<TokenUsage> | null) =>
-        setAiUsage(addReplyUsage(readUsage(), usage, new Date()));
+    const addAiUsage = (usage: Partial<TokenUsage> | null, end: ReplyEnd) =>
+        setAiUsage(addReplyUsage(readUsage(), usage, new Date(), end));
     return { aiUsage, addAiUsage };
 }
 /* the stored count, not a render's copy: two replies can finish before a re-render */

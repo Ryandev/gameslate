@@ -5,6 +5,7 @@ import {
     keyedHeaders,
     type AiEndpoint,
     type LlmSettings,
+    type SpendCheck,
 } from './ai-settings.js';
 import {
     chatRequest,
@@ -14,6 +15,7 @@ import {
     parseModelPrices,
     providerErrorText,
     testRequest,
+    type FreeProviderRequest,
     type ProviderRequest,
     type StreamEvent,
     type TokenUsage,
@@ -90,14 +92,14 @@ const originOf = (url: string) => {
 /** A request sent; a network failure (unreachable, refused by CORS) says where it was going. */
 async function send(
     fetchFn: FetchFn,
-    req: Omit<ProviderRequest, 'body'> & { body?: unknown },
+    req: ProviderRequest | FreeProviderRequest,
     signal?: AbortSignal,
 ): Promise<Response> {
     try {
         return await fetchFn(req.url, {
-            method: req.body === undefined ? 'GET' : 'POST',
+            method: 'body' in req ? 'POST' : req.method,
             headers: req.headers,
-            ...(req.body === undefined ? {} : { body: JSON.stringify(req.body) }),
+            ...('body' in req ? { body: JSON.stringify(req.body) } : {}),
             signal,
             /* a redirect would take the key's headers to an address keyedHeaders never checked
              * (SETTINGS-25): a provider's API doesn't redirect, so one is refused */
@@ -136,6 +138,8 @@ interface StreamParams {
     history: ChatTurn[];
     userMessage: string;
     fast?: boolean;
+    /** this device's count, for the limit check at the door (SETTINGS-36) */
+    spend: SpendCheck;
     onChunk: (delta: string) => void;
     /** the usage so far, each time more arrives: a reply that fails midway still has a count */
     onUsage?: (usage: Partial<TokenUsage>) => void;
@@ -155,6 +159,7 @@ async function streamUnscrubbed(params: StreamParams): Promise<Partial<TokenUsag
             { role: 'user', content: params.userMessage },
         ],
         fast: Boolean(params.fast),
+        spend: params.spend,
     });
     const resp = await send(params.fetchFn ?? fetch, req, signal);
     if (!resp.ok) throw new Error(providerErrorText(resp.status, await resp.text()));
@@ -176,15 +181,20 @@ export type TestResult = { ok: true } | { ok: false; message: string };
 /** SETTINGS-16: one short request; "Connected", or the provider's own words. */
 export async function testConnection(
     s: LlmSettings,
+    spend: SpendCheck,
     fetchFn: FetchFn = fetch,
 ): Promise<TestResult> {
-    const result = await testUnscrubbed(s, fetchFn);
+    const result = await testUnscrubbed(s, spend, fetchFn);
     return result.ok ? result : { ok: false, message: hideKey(s, result.message) };
 }
 
-async function testUnscrubbed(s: LlmSettings, fetchFn: FetchFn): Promise<TestResult> {
+async function testUnscrubbed(
+    s: LlmSettings,
+    spend: SpendCheck,
+    fetchFn: FetchFn,
+): Promise<TestResult> {
     try {
-        const resp = await send(fetchFn, testRequest(s));
+        const resp = await send(fetchFn, testRequest(s, spend));
         if (!resp.ok) {
             return { ok: false, message: providerErrorText(resp.status, await resp.text()) };
         }
@@ -375,7 +385,11 @@ async function usageUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<Provide
             ? `${s.baseUrl.trim().replace(/\/+$/, '')}/key`
             : `${liteLlmRoot(s.baseUrl)}/key/info`;
     try {
-        const resp = await send(fetchFn, { url, headers: keyedHeaders(s, url) });
+        const resp = await send(fetchFn, {
+            method: 'GET',
+            url,
+            headers: keyedHeaders(s, { method: 'GET', url }),
+        });
         if (!resp.ok) {
             return {
                 kind: 'unavailable',

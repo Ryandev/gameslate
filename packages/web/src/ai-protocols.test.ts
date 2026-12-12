@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ANTHROPIC_VERSION, settingsForKind } from './ai-settings.js';
+import { emptyUsage } from './llm-usage.js';
 import {
     chatRequest,
     modelsRequest,
@@ -21,11 +22,13 @@ const limited = (...args: Parameters<typeof settingsForKind>) => ({
 const HOST = 'pc.local';
 const anthropic = { ...limited('anthropic', HOST), apiKey: ' sk-ant-k ' };
 const ollama = { ...limited('local', HOST), model: 'llama3' };
+/* nothing used yet: the door's limit check passes (SETTINGS-36) */
+const SPEND = { usage: emptyUsage(new Date()), now: new Date() };
 const turns = [{ role: 'user' as const, content: 'hi' }];
 
 describe('Anthropic requests', () => {
     it('carry the key as a Bearer token, the current version and the browser opt-in', () => {
-        const req = chatRequest(anthropic, { systemPrompt: 's', turns, fast: false });
+        const req = chatRequest(anthropic, { systemPrompt: 's', turns, fast: false, spend: SPEND });
         expect(req.url).toBe('https://api.anthropic.com/v1/messages');
         expect(req.headers).toEqual({
             'content-type': 'application/json',
@@ -37,7 +40,12 @@ describe('Anthropic requests', () => {
     });
 
     it('never say they are Claude Code: the system prompt is ours alone, cached', () => {
-        const req = chatRequest(anthropic, { systemPrompt: 'sys', turns, fast: false });
+        const req = chatRequest(anthropic, {
+            systemPrompt: 'sys',
+            turns,
+            fast: false,
+            spend: SPEND,
+        });
         expect(req.body).toMatchObject({
             system: [{ type: 'text', text: 'sys', cache_control: { type: 'ephemeral' } }],
             stream: true,
@@ -47,10 +55,15 @@ describe('Anthropic requests', () => {
     });
 
     it('answer short calls on Haiku with a smaller budget, without thinking', () => {
-        const fast = chatRequest(anthropic, { systemPrompt: 's', turns, fast: true });
+        const fast = chatRequest(anthropic, { systemPrompt: 's', turns, fast: true, spend: SPEND });
         expect(fast.body).toMatchObject({ model: 'claude-haiku-4-5', max_tokens: 1200 });
         expect(fast.body).not.toHaveProperty('thinking');
-        const full = chatRequest(anthropic, { systemPrompt: 's', turns, fast: false });
+        const full = chatRequest(anthropic, {
+            systemPrompt: 's',
+            turns,
+            fast: false,
+            spend: SPEND,
+        });
         expect(full.body).toMatchObject({
             model: 'claude-sonnet-5-5',
             max_tokens: 2048,
@@ -60,14 +73,25 @@ describe('Anthropic requests', () => {
 
     it('list models with the same headers', () => {
         expect(modelsRequest(anthropic)).toEqual({
+            method: 'GET',
             url: 'https://api.anthropic.com/v1/models?limit=100',
-            headers: chatRequest(anthropic, { systemPrompt: 's', turns: [], fast: false }).headers,
+            headers: chatRequest(anthropic, {
+                systemPrompt: 's',
+                turns: [],
+                fast: false,
+                spend: SPEND,
+            }).headers,
         });
     });
 
     it("SETTINGS-16: Test sends what chat sends, streamed with chat's options", () => {
-        const chat = chatRequest(anthropic, { systemPrompt: 's', turns: [], fast: false });
-        const test = testRequest(anthropic);
+        const chat = chatRequest(anthropic, {
+            systemPrompt: 's',
+            turns: [],
+            fast: false,
+            spend: SPEND,
+        });
+        const test = testRequest(anthropic, SPEND);
         expect(test.url).toBe(chat.url);
         expect(test.headers).toEqual(chat.headers);
         expect(test.body).toMatchObject({ stream: true, max_tokens: 2048, model: anthropic.model });
@@ -77,7 +101,7 @@ describe('Anthropic requests', () => {
 describe('OpenAI-style requests', () => {
     it("SETTINGS-16: Test streams with chat's options, usage included", () => {
         const openai = { ...limited('openai', HOST), apiKey: 'sk-k', model: 'gpt-x' };
-        expect(testRequest(openai).body).toMatchObject({
+        expect(testRequest(openai, SPEND).body).toMatchObject({
             model: 'gpt-x',
             stream: true,
             stream_options: { include_usage: true },
@@ -87,7 +111,7 @@ describe('OpenAI-style requests', () => {
     it('put the system prompt first, ask for usage, and set no token cap', () => {
         const req = chatRequest(
             { ...limited('openrouter', HOST), apiKey: 'k', model: 'x/y' },
-            { systemPrompt: 'sys', turns, fast: true },
+            { systemPrompt: 'sys', turns, fast: true, spend: SPEND },
         );
         expect(req.url).toBe('https://openrouter.ai/api/v1/chat/completions');
         expect(req.headers).toEqual({
@@ -105,7 +129,7 @@ describe('OpenAI-style requests', () => {
     it('send no key to a server that takes none, and trim a trailing slash', () => {
         const req = chatRequest(
             { ...ollama, baseUrl: 'http://pc:11434/v1/' },
-            { systemPrompt: 's', turns, fast: false },
+            { systemPrompt: 's', turns, fast: false, spend: SPEND },
         );
         expect(req.url).toBe('http://pc:11434/v1/chat/completions');
         expect(req.headers).toEqual({ 'content-type': 'application/json' });
@@ -115,7 +139,7 @@ describe('OpenAI-style requests', () => {
     it('reach Gemini at its OpenAI-compatible address', () => {
         const req = chatRequest(
             { ...limited('gemini', HOST), apiKey: 'AIza', model: 'gemini-x' },
-            { systemPrompt: 's', turns, fast: false },
+            { systemPrompt: 's', turns, fast: false, spend: SPEND },
         );
         expect(req.url).toBe(
             'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',

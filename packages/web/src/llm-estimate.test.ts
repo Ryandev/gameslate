@@ -23,20 +23,20 @@ describe('where a price comes from', () => {
         expect(
             lookUpPrice({ ...sonnet, model: 'claude-sonnet-5-5-preview' }, undefined, DAY),
         ).toEqual({ kind: 'unknown' });
-        expect(lookUpPrice({ kind: 'openai', model: 'gpt-6.2-sol' }, undefined, DAY)).toMatchObject(
-            {
-                kind: 'price',
-            },
-        );
         expect(
-            lookUpPrice({ kind: 'gemini', model: 'gemini-4-neon' }, undefined, DAY),
+            lookUpPrice({ kind: 'openai', model: 'gpt-6.2-sol', baseUrl: '' }, undefined, DAY),
+        ).toMatchObject({
+            kind: 'price',
+        });
+        expect(
+            lookUpPrice({ kind: 'gemini', model: 'gemini-4-neon', baseUrl: '' }, undefined, DAY),
         ).toMatchObject({
             kind: 'price',
         });
     });
 
     it("SETTINGS-37: OpenRouter from its model list's prices, once the list is there", () => {
-        const s = { kind: 'openrouter' as const, model: 'x/y' };
+        const s = { kind: 'openrouter' as const, model: 'x/y', baseUrl: '' };
         const prices = { 'x/y': { inputPerMTok: 1, outputPerMTok: 4 } };
         expect(lookUpPrice(s, undefined, DAY)).toEqual({ kind: 'pending' });
         expect(lookUpPrice(s, prices, DAY)).toEqual({ kind: 'price', price: prices['x/y'] });
@@ -44,14 +44,44 @@ describe('where a price comes from', () => {
     });
 
     it.each(['litellm', 'openai-compatible'] as const)('SETTINGS-37: %s has no price', kind => {
-        expect(lookUpPrice({ kind, model: 'claude-sonnet-5-5' }, undefined, DAY)).toEqual({
+        expect(
+            lookUpPrice({ kind, model: 'claude-sonnet-5-5', baseUrl: '' }, undefined, DAY),
+        ).toEqual({
             kind: 'unknown',
         });
     });
 
-    it('SETTINGS-34: a local server costs nothing', () => {
-        expect(lookUpPrice({ kind: 'local', model: 'llama' }, undefined, DAY)).toEqual({
-            kind: 'no-charge',
+    it('SETTINGS-34: a local server on the home network costs nothing; elsewhere, no price', () => {
+        const local = { kind: 'local' as const, model: 'llama' };
+        expect(
+            lookUpPrice({ ...local, baseUrl: 'http://192.168.1.9:11434/v1' }, undefined, DAY, ''),
+        ).toEqual({ kind: 'no-charge' });
+        expect(
+            lookUpPrice({ ...local, baseUrl: 'http://llm.example.net/v1' }, undefined, DAY, ''),
+        ).toEqual({ kind: 'unknown' });
+    });
+
+    it.each([
+        ['anthropic', 'claude-sonnet-5-5-20261101', 2],
+        ['anthropic', 'claude-sonnet-5-5-latest', 2],
+        ['gemini', 'models/gemini-4-neon', 3],
+        ['gemini', 'models/gemini-4-neon-latest', 3],
+    ] as const)("SETTINGS-37: %s %s is its row's model", (kind, model, input) => {
+        expect(lookUpPrice({ kind, model, baseUrl: '' }, undefined, DAY)).toEqual({
+            kind: 'price',
+            price: expect.objectContaining({ inputPerMTok: input }),
+        });
+    });
+
+    it.each([
+        ['anthropic', 'claude-sonnet-5-5-preview'],
+        ['anthropic', 'claude-sonnet-5'],
+        ['anthropic', 'claude-sonnet-5-5-2026'],
+        ['openai', 'models/gpt-6.2-sol'],
+        ['gemini', 'gemini-4-neon-exp'],
+    ] as const)('SETTINGS-37: %s %s is never matched to a near model', (kind, model) => {
+        expect(lookUpPrice({ kind, model, baseUrl: '' }, undefined, DAY)).toEqual({
+            kind: 'unknown',
         });
     });
 });
@@ -107,6 +137,28 @@ describe('the estimate beside a limit', () => {
                 ASSUMED,
             ),
         ).toMatch(/^Under \$0\.01 a day at claude-sonnet-5-5's prices/);
+    });
+
+    it('SETTINGS-37: a free model says so, not "Under $0.01"', () => {
+        const free = { kind: 'openrouter' as const, model: 'x/free' };
+        const price = { kind: 'price' as const, price: { inputPerMTok: 0, outputPerMTok: 0 } };
+        expect(limitEstimateLine(free, { period: 'day', limit: 100_000 }, price, ASSUMED)).toBe(
+            "No charge at x/free's prices.",
+        );
+    });
+
+    it('SETTINGS-37: with Fast AI responses on, says fast replies cost less', () => {
+        const price = lookUpPrice(sonnet, undefined, DAY);
+        expect(
+            limitEstimateLine(
+                sonnet,
+                { period: 'day', limit: 200_000, fastModel: 'claude-haiku-4-5' },
+                price,
+                ASSUMED,
+            ),
+        ).toMatch(
+            /GameSlate's chats mostly are\. Fast replies use claude-haiku-4-5, which costs less\.$/,
+        );
     });
 
     it('SETTINGS-37: no price, no estimate, and it says so', () => {

@@ -75,15 +75,22 @@ function useSettledEndpoint(s: LlmSettings): AiEndpoint | null {
     return settled;
 }
 
+/** A model list, with the endpoint (`endpointId`) it was fetched for. */
+export interface EndpointModels {
+    endpoint: string;
+    list: ModelList;
+}
+
 /** SETTINGS-15: the provider's models for the settled key and address. */
-function useModelList(endpoint: AiEndpoint | null, fetchFn: FetchFn): ModelList | null {
-    const [list, setList] = useState<ModelList | null>(null);
+function useModelList(endpoint: AiEndpoint | null, fetchFn: FetchFn): EndpointModels | null {
+    const [list, setList] = useState<EndpointModels | null>(null);
     useEffect(() => {
         setList(null);
         if (!endpoint) return undefined;
         let live = true;
+        const id = endpointId(endpoint);
         void listModels(endpoint, fetchFn).then(l => {
-            if (live) setList(l);
+            if (live) setList({ endpoint: id, list: l });
         });
         return () => {
             live = false;
@@ -91,6 +98,11 @@ function useModelList(endpoint: AiEndpoint | null, fetchFn: FetchFn): ModelList 
     }, [endpoint, fetchFn]);
     return list;
 }
+
+/** The list, only while it is for the settings as they are now: the render after a switch of
+ * type would otherwise show the old provider's list and prices (SETTINGS-37). */
+export const currentModels = (models: EndpointModels | null, s: AiEndpoint): ModelList | null =>
+    models !== null && models.endpoint === endpointId(s) ? models.list : null;
 
 /* the model list's prices: none yet while it loads, none at all when there's no list */
 const listPricesOf = (models: ModelList | null) =>
@@ -225,7 +237,12 @@ function ConnectionFields(
 /** SETTINGS-16: one short request, then "Connected" or the provider's own words. `commit`
  * hands on anything still being typed and gives the settings to test. A result is shown only
  * while the settings are still the ones it tested: it would answer for the wrong key. */
-function TestRow(props: { settings: LlmSettings; fetchFn: FetchFn; commit: () => LlmSettings }) {
+function TestRow(props: {
+    settings: LlmSettings;
+    usage: UsageRecord;
+    fetchFn: FetchFn;
+    commit: () => LlmSettings;
+}) {
     const [run, setRun] = useState<{ of: string; result: 'testing' | TestResult } | null>(null);
     const shown = run && run.of === JSON.stringify(props.settings) ? run.result : 'idle';
     return (
@@ -238,7 +255,8 @@ function TestRow(props: { settings: LlmSettings; fetchFn: FetchFn; commit: () =>
                     const tested = props.commit();
                     const of = JSON.stringify(tested);
                     setRun({ of, result: 'testing' });
-                    void testConnection(tested, props.fetchFn).then(result => {
+                    const spend = { usage: props.usage, now: new Date() };
+                    void testConnection(tested, spend, props.fetchFn).then(result => {
                         setRun(prev => (prev?.of === of ? { of, result } : prev));
                     });
                 }}
@@ -258,7 +276,7 @@ export function AiSection(props: AiSectionProps) {
     const { llmSettings: s, chatOptions } = props;
     const fetchFn = props.fetchFn ?? fetch;
     const endpoint = useSettledEndpoint(s);
-    const models = useModelList(endpoint, fetchFn);
+    const models = currentModels(useModelList(endpoint, fetchFn), s);
     const info = AI_KIND_INFO[s.kind];
     const [helpOpen, setHelpOpen] = useState(false);
     const pendingAddress = useRef<PendingAddress>(null);
@@ -296,7 +314,12 @@ export function AiSection(props: AiSectionProps) {
                     </p>
                 )}
                 <ConnectionFields {...props} models={models} onAddressDraft={onAddressDraft} />
-                <TestRow settings={s} fetchFn={fetchFn} commit={commitTyped} />
+                <TestRow
+                    settings={s}
+                    usage={props.aiUsage}
+                    fetchFn={fetchFn}
+                    commit={commitTyped}
+                />
                 {/* SETTINGS-19: a pop-up over the page, not a sub-page of Settings (SETTINGS-02) */}
                 <button
                     type="button"

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { limitMessage, limitState, type UsageRecord } from './llm-usage.js';
+import { isOwnNetworkAddress } from './own-network.js';
 
 /*
  * Which AI the chat talks to, set per device in Settings → Chat AI and kept in its localStorage
@@ -249,18 +251,31 @@ export function settingsProblem(s: LlmSettings): string | null {
 /** What chat says when a type that charges has no limit chosen (SETTINGS-36). */
 export const LIMIT_NEEDED_MESSAGE = 'Set a usage limit in Settings → Chat AI to start chatting.';
 
-/** Whether this type needs a usage limit before chat sends anything (SETTINGS-34). */
-export const needsLimit = (kind: AiKind): boolean => AI_KIND_INFO[kind].noCharge === undefined;
+/* the page's host, the gaming PC's; none outside a browser */
+const pageHostNow = (): string => (typeof location === 'undefined' ? '' : location.hostname);
 
-/** Whether the settings have the limit their type needs. */
+/**
+ * Whether these settings need no usage limit (SETTINGS-34): a type with no charge, at an address
+ * on the player's own machine or network. Ollama / LM Studio pointed anywhere else may be a paid
+ * proxy, so it needs a limit like any other type.
+ */
+export const limitExempt = (
+    s: Pick<LlmSettings, 'kind' | 'baseUrl'>,
+    pageHost: string = pageHostNow(),
+): boolean =>
+    AI_KIND_INFO[s.kind].noCharge !== undefined && isOwnNetworkAddress(s.baseUrl, pageHost);
+
+/** Whether the settings have the limit they need. */
 export const hasNeededLimit = (
-    s: Pick<LlmSettings, 'kind' | 'tokensPerDay' | 'tokensPerMonth'>,
-): boolean => !needsLimit(s.kind) || s.tokensPerDay !== undefined || s.tokensPerMonth !== undefined;
+    s: Pick<LlmSettings, 'kind' | 'baseUrl' | 'tokensPerDay' | 'tokensPerMonth'>,
+    pageHost: string = pageHostNow(),
+): boolean =>
+    limitExempt(s, pageHost) || s.tokensPerDay !== undefined || s.tokensPerMonth !== undefined;
 
 /** Whether the AI is set up but stopped only for want of a usage limit: what Chat and Settings
  * ask the player to fix (SETTINGS-36). */
-export const limitNeeded = (s: LlmSettings): boolean =>
-    settingsProblem(s) === null && !hasNeededLimit(s);
+export const limitNeeded = (s: LlmSettings, pageHost: string = pageHostNow()): boolean =>
+    settingsProblem(s) === null && !hasNeededLimit(s, pageHost);
 
 /** The model a call uses: the type's fast model for short calls, where it has one. */
 export function modelFor(s: LlmSettings, fast: boolean): string {
@@ -355,6 +370,10 @@ export function keyDestinationProblem(
     if (target === null || allowed === null || target !== allowed) {
         return `Your AI key only goes to ${allowed ?? 'the address in Settings'}, so GameSlate didn't send this request to ${target ?? url}.`;
     }
+    /* SETTINGS-34: a paid provider's own server is never "local", so it can't skip the limit */
+    if (e.kind === 'local' && FIXED_HOSTS.has(new URL(target).hostname)) {
+        return `${new URL(target).hostname} is a paid provider, not a server of your own: choose its own type in Settings → Chat AI.`;
+    }
     if (target.startsWith('https:') && !HTTPS_ORIGINS.has(target)) {
         return `GameSlate reaches a server of your own only by an http:// address on your network: the page may use https only for ${HTTPS_PROVIDERS}. Change the address in Settings → Chat AI.`;
     }
@@ -371,6 +390,9 @@ export function keyDestinationProblem(
 const FIXED_KINDS = AI_KINDS.filter(k => !AI_KIND_INFO[k].editableAddress);
 const HTTPS_ORIGINS = new Set(
     FIXED_KINDS.map(k => keyOrigin({ kind: k, apiKey: '', baseUrl: '' })),
+);
+const FIXED_HOSTS = new Set(
+    FIXED_KINDS.map(k => new URL(AI_KIND_INFO[k].defaultAddress('')).hostname),
 );
 const HTTPS_PROVIDERS = FIXED_KINDS.map(k => AI_KIND_INFO[k].label.replace(/ API key$/, '')).join(
     ', ',
@@ -389,49 +411,71 @@ const pageOriginNow = (): string => (typeof location === 'undefined' ? '' : loca
  * (Bearer takes "an access token or a Developer API key"; x-api-key is the legacy fallback). */
 export const ANTHROPIC_VERSION = '2026-10-21';
 
-/* The two paths that spend the player's money: Anthropic's Messages and OpenAI's Chat
- * Completions. A request to one goes only through spendingHeaders (SETTINGS-36). */
-const SPENDING_PATH = /\/(messages|chat\/completions)$/;
-const spends = (url: string): boolean => {
+/* The only requests that cost nothing: a GET of the model list or of the key's own usage.
+ * Anything else goes through spendingHeaders and its limit (SETTINGS-36). */
+const FREE_PATH = /\/(models|key|key\/info)$/;
+const isFreeRequest = (req: FreeRequest): boolean => {
     try {
-        return SPENDING_PATH.test(new URL(url.trim()).pathname);
+        return req.method === 'GET' && FREE_PATH.test(new URL(req.url.trim()).pathname);
     } catch {
-        /* not a URL: keyDestinationProblem refuses it */
+        /* not a URL: not one of the free requests */
         return false;
     }
 };
 
+/** A request that costs nothing: the model list, or the key's usage. */
+export interface FreeRequest {
+    method: 'GET';
+    url: string;
+}
+
+/** This device's count, as of now, for the limit check at the door. */
+export interface SpendCheck {
+    usage: UsageRecord;
+    now: Date;
+}
+
+const hostOfOrigin = (origin: string): string => (origin ? new URL(origin).hostname : '');
+
 /**
  * The headers a request that spends (a chat reply, the Test button) carries: refused, in plain
- * words, while the type charges and no limit is chosen (SETTINGS-36), then checked for where it
- * goes like any keyed request. The limit is checked here, at the door, so no screen or caller
- * can send a paid request without one.
+ * words, while it needs a limit and none is chosen, or once a limit is reached (SETTINGS-36),
+ * then checked for where it goes like any keyed request. Checked here, at the door, so no
+ * screen or caller can send a paid request past a limit.
  */
 export function spendingHeaders(
     s: LlmSettings,
     url: string,
+    spend: SpendCheck,
     pageOrigin: string = pageOriginNow(),
 ): Record<string, string> {
-    if (!hasNeededLimit(s)) throw new Error(LIMIT_NEEDED_MESSAGE);
+    if (!hasNeededLimit(s, hostOfOrigin(pageOrigin))) throw new Error(LIMIT_NEEDED_MESSAGE);
+    /* a reached limit's message always exists; 'near' only warns, in the reply */
+    const state = limitState(spend.usage, s, spend.now);
+    const stopped = state.status === 'reached' ? limitMessage(state) : null;
+    if (stopped) throw new Error(stopped);
     return headersFor(s, url, pageOrigin);
 }
 
 /**
  * The headers a request that costs nothing (the model list, the provider's usage) carries, the
  * key among them, once the destination is checked: throws, in plain words, when the key may not
- * go there (SETTINGS-25, SETTINGS-26), or when the request is one that spends (SETTINGS-36).
+ * go there (SETTINGS-25, SETTINGS-26), or when it isn't a GET of the model list or the key's
+ * usage (SETTINGS-36: everything else goes through spendingHeaders).
  * `anthropic` adds the API version and the browser opt-in header that lets a page call the API
  * at all (platform.claude.com/docs/en/manage-claude/authentication#browser-based-applications).
  */
 export function keyedHeaders(
     e: AiEndpoint,
-    url: string,
+    req: FreeRequest,
     pageOrigin: string = pageOriginNow(),
 ): Record<string, string> {
-    if (spends(url)) {
-        throw new Error('GameSlate sends a chat request only once a usage limit is checked.');
+    if (!isFreeRequest(req)) {
+        throw new Error(
+            'GameSlate sends a request that may cost money only once a usage limit is checked.',
+        );
     }
-    return headersFor(e, url, pageOrigin);
+    return headersFor(e, req.url, pageOrigin);
 }
 
 function headersFor(e: AiEndpoint, url: string, pageOrigin: string): Record<string, string> {
@@ -500,7 +544,8 @@ export const LEGACY_CARRIED_LLM_KEY = LLM_SETTINGS_KEY;
  * The settings a `#carry=` link brought (untrusted; throws on a shape it doesn't know), to store
  * with `saveLlmSettings`. A key is never taken from one. A self-hosted type's address starts again
  * from its default here (SETTINGS-27): a link can't point the key the player types next at a
- * server of its choosing. Settings asks for the key again only when the device had one.
+ * server of its choosing, and the usage limits arrive as not chosen. Settings asks for the key
+ * again only when the device had one.
  */
 export function llmSettingsFromCarried(raw: string, pageHost: string): LlmSettings {
     const { s, hadKey } = readCarried(JSON.parse(raw), pageHost);
@@ -510,5 +555,8 @@ export function llmSettingsFromCarried(raw: string, pageHost: string): LlmSettin
         apiKey: '',
         baseUrl: info.defaultAddress(pageHost),
         keyNotCarried: hadKey && info.key !== 'none' ? 'moved' : s.keyNotCarried,
+        /* the player chooses the limits on this device: a link can't (SETTINGS-27) */
+        tokensPerDay: undefined,
+        tokensPerMonth: undefined,
     };
 }

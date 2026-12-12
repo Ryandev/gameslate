@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { settingsForKind, type LlmSettings } from './ai-settings.js';
+import { emptyUsage } from './llm-usage.js';
 import {
     fetchProviderUsage,
     liteLlmMeter,
@@ -38,6 +39,9 @@ const sseResponse = (chunks: string[], init?: ResponseInit): Response =>
         init,
     );
 
+/* nothing used yet: the door's limit check passes (SETTINGS-36) */
+const SPEND = { usage: emptyUsage(new Date()), now: new Date() };
+
 const fakeFetch = (resp: () => Response | Promise<Response>) =>
     vi.fn<FetchFn>(() => Promise.resolve(resp()));
 
@@ -47,6 +51,7 @@ const ask = (settings: LlmSettings, fetchFn: FetchFn, onChunk: (d: string) => vo
         systemPrompt: 's',
         history: [],
         userMessage: 'u',
+        spend: SPEND,
         onChunk,
         fetchFn,
     });
@@ -94,6 +99,7 @@ describe('streamLlmReply', () => {
             systemPrompt: 's',
             history: [],
             userMessage: 'u',
+            spend: SPEND,
             onChunk: () => {},
             onUsage: u => seen.push(u),
             fetchFn: fakeFetch(() =>
@@ -174,7 +180,7 @@ describe('streamLlmReply', () => {
     it('CHAT-03, SETTINGS-17: goes straight to the provider; the key never goes to the PC', async () => {
         const fetchFn = fakeFetch(() => sseResponse([]));
         await ask(openrouter, fetchFn);
-        await testConnection(openrouter, fetchFn);
+        await testConnection(openrouter, SPEND, fetchFn);
         await listModels(openrouter, fetchFn);
         await fetchProviderUsage(openrouter, fetchFn);
         const urls = fetchFn.mock.calls.map(([url]) => urlOf(url));
@@ -196,7 +202,7 @@ describe('a request that spends, with no usage limit chosen', () => {
 
     it('SETTINGS-36: Test is refused before it reaches fetch, saying why', async () => {
         const fetchFn = vi.fn<FetchFn>();
-        expect(await testConnection(unlimited, fetchFn)).toEqual({
+        expect(await testConnection(unlimited, SPEND, fetchFn)).toEqual({
             ok: false,
             message: 'Set a usage limit in Settings → Chat AI to start chatting.',
         });
@@ -240,6 +246,7 @@ describe('testConnection', () => {
         expect(
             await testConnection(
                 anthropic,
+                SPEND,
                 fakeFetch(() => sseResponse([text])),
             ),
         ).toEqual({
@@ -248,6 +255,7 @@ describe('testConnection', () => {
         expect(
             await testConnection(
                 anthropic,
+                SPEND,
                 fakeFetch(
                     () =>
                         new Response('{"error":{"message":"credit balance is too low"}}', {
@@ -262,6 +270,7 @@ describe('testConnection', () => {
         expect(
             await testConnection(
                 anthropic,
+                SPEND,
                 fakeFetch(() =>
                     sseResponse([
                         text,
@@ -273,6 +282,7 @@ describe('testConnection', () => {
         expect(
             await testConnection(
                 anthropic,
+                SPEND,
                 fakeFetch(() => sseResponse([])),
             ),
         ).toEqual({
@@ -461,7 +471,7 @@ describe('the key in a failure', () => {
     const s = { ...openrouter, apiKey: 'k-echo-123456' };
 
     it('SETTINGS-28: is hidden in Test, the model list, usage and a chat reply', async () => {
-        const test = await testConnection(s, fakeFetch(echoed));
+        const test = await testConnection(s, SPEND, fakeFetch(echoed));
         expect(test).toEqual({ ok: false, message: 'Invalid key: [key hidden]' });
         const list = await listModels(s, fakeFetch(echoed));
         expect(list).toEqual({ kind: 'unlisted', reason: 'Invalid key: [key hidden]' });
@@ -473,7 +483,7 @@ describe('the key in a failure', () => {
     it('SETTINGS-25: no request carrying the key follows a redirect', async () => {
         const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response('{}')));
         await ask(anthropic, fetchFn).catch(() => {});
-        await testConnection(openrouter, fetchFn).catch(() => {});
+        await testConnection(openrouter, SPEND, fetchFn).catch(() => {});
         await listModels(openrouter, fetchFn).catch(() => {});
         await fetchProviderUsage(openrouter, fetchFn).catch(() => {});
         expect(fetchFn.mock.calls.length).toBeGreaterThanOrEqual(4);

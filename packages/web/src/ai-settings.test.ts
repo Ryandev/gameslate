@@ -6,16 +6,21 @@ import {
     hideKey,
     keyDestinationProblem,
     keyedHeaders,
+    limitExempt,
     limitNeeded,
+    llmSettingsFromCarried,
     llmSettingsFromSaved,
     modelFor,
     settingsForKind,
     settingsProblem,
     spendingHeaders,
 } from './ai-settings.js';
-import { chatRequest } from './ai-protocols.js';
+import { chatRequest, testRequest } from './ai-protocols.js';
+import { addReplyUsage, emptyUsage } from './llm-usage.js';
 
 const HOST = 'gamingpc.local';
+/* nothing used yet: the door's limit check passes (SETTINGS-36) */
+const SPEND = { usage: emptyUsage(new Date()), now: new Date() };
 
 describe('the types of AI key', () => {
     it('SETTINGS-12: seven, in the dropdown order the maintainer gave, with Gemini added', () => {
@@ -182,9 +187,9 @@ describe('where the AI key may go', () => {
 
     it('SETTINGS-25: a fixed type keeps to its own address even when the settings name another', () => {
         const tampered = keyed('openai', 'https://evil.example/v1');
-        expect(() => keyedHeaders(tampered, 'https://evil.example/v1/models', PAGE)).toThrow(
-            /only goes to https:\/\/api\.openai\.com/,
-        );
+        expect(() =>
+            keyedHeaders(tampered, { method: 'GET', url: 'https://evil.example/v1/models' }, PAGE),
+        ).toThrow(/only goes to https:\/\/api\.openai\.com/);
     });
 
     it('SETTINGS-25: an editable type sends it only to the address saved in Settings', () => {
@@ -193,14 +198,15 @@ describe('where the AI key may go', () => {
         expect(keyDestinationProblem(litellm, 'http://192.168.1.10:4000/v1/models', PAGE)).toMatch(
             /only goes to http:\/\/192\.168\.1\.9:4000/,
         );
-        expect(keyedHeaders(litellm, 'http://192.168.1.9:4000/v1/models', PAGE).authorization).toBe(
-            'Bearer sk-test-key',
-        );
+        expect(
+            keyedHeaders(litellm, { method: 'GET', url: 'http://192.168.1.9:4000/v1/models' }, PAGE)
+                .authorization,
+        ).toBe('Bearer sk-test-key');
     });
 
     it('SETTINGS-26: never sends it to the gaming PC, even when the address is the page', () => {
         const toPc = keyed('openai-compatible', `${PAGE}/v1`);
-        expect(() => spendingHeaders(toPc, `${PAGE}/v1/chat/completions`, PAGE)).toThrow(
+        expect(() => spendingHeaders(toPc, `${PAGE}/v1/chat/completions`, SPEND, PAGE)).toThrow(
             /never sent to the gaming PC/,
         );
         /* a keyless call there carries nothing to keep from the PC */
@@ -214,7 +220,7 @@ describe('where the AI key may go', () => {
         ['another name', 'http://gaming-pc:4310/v1'],
     ])("SETTINGS-26: refuses the PC's port under %s", (_, base) => {
         const toPc = keyed('openai-compatible', base);
-        expect(() => spendingHeaders(toPc, `${base}/chat/completions`, PAGE)).toThrow(
+        expect(() => spendingHeaders(toPc, `${base}/chat/completions`, SPEND, PAGE)).toThrow(
             /never sent to the gaming PC/,
         );
     });
@@ -232,11 +238,14 @@ describe('where the AI key may go', () => {
         it("SETTINGS-26: takes the page's own origin", () => {
             vi.stubGlobal('location', { origin: PAGE });
             const toPc = keyed('openai-compatible', `${PAGE}/v1`);
-            expect(() => spendingHeaders(toPc, `${PAGE}/v1/chat/completions`)).toThrow(
+            expect(() => spendingHeaders(toPc, `${PAGE}/v1/chat/completions`, SPEND)).toThrow(
                 /never sent to the gaming PC/,
             );
             expect(() =>
-                chatRequest({ ...toPc, model: 'm' }, { systemPrompt: 's', turns: [], fast: false }),
+                chatRequest(
+                    { ...toPc, model: 'm' },
+                    { systemPrompt: 's', turns: [], fast: false, spend: SPEND },
+                ),
             ).toThrow(/never sent to the gaming PC/);
         });
     });
@@ -245,9 +254,9 @@ describe('where the AI key may go', () => {
         'SETTINGS-29: %s at an https address is refused in plain words before a request',
         kind => {
             const s = keyed(kind, 'https://llm.example.net/v1');
-            expect(() => keyedHeaders(s, 'https://llm.example.net/v1/models', PAGE)).toThrow(
-                /only by an http:\/\/ address.*Anthropic, OpenAI, Google Gemini, OpenRouter/,
-            );
+            expect(() =>
+                keyedHeaders(s, { method: 'GET', url: 'https://llm.example.net/v1/models' }, PAGE),
+            ).toThrow(/only by an http:\/\/ address.*Anthropic, OpenAI, Google Gemini, OpenRouter/);
             expect(
                 keyDestinationProblem(
                     { ...s, apiKey: '' },
@@ -317,29 +326,101 @@ describe('a usage limit before chat spends anything', () => {
 
     it('SETTINGS-36: the door refuses a request that spends without one, before any header', () => {
         const url = 'https://api.anthropic.com/v1/messages';
-        expect(() => spendingHeaders(paid, url, PAGE)).toThrow(
+        expect(() => spendingHeaders(paid, url, SPEND, PAGE)).toThrow(
             'Set a usage limit in Settings → Chat AI to start chatting.',
         );
-        expect(spendingHeaders({ ...paid, tokensPerDay: 1000 }, url, PAGE).authorization).toBe(
-            'Bearer sk-ant-api03-k',
-        );
+        expect(
+            spendingHeaders({ ...paid, tokensPerDay: 1000 }, url, SPEND, PAGE).authorization,
+        ).toBe('Bearer sk-ant-api03-k');
         const local = { ...settingsForKind('local', HOST), model: 'm' };
         expect(() =>
-            spendingHeaders(local, `http://${HOST}:11434/v1/chat/completions`, PAGE),
+            spendingHeaders(local, `http://${HOST}:11434/v1/chat/completions`, SPEND, PAGE),
         ).not.toThrow();
     });
 
     it.each([
-        'https://api.anthropic.com/v1/messages',
-        'https://api.openai.com/v1/chat/completions',
-    ])('SETTINGS-36: the free door refuses a request that spends (%s)', url => {
-        const kind = url.includes('anthropic') ? 'anthropic' : 'openai';
-        const s = { ...settingsForKind(kind, HOST), apiKey: 'k', tokensPerDay: 1000 };
-        expect(() => keyedHeaders(s, url, PAGE)).toThrow(/only once a usage limit is checked/);
+        ['GET', 'https://api.anthropic.com/v1/messages'],
+        ['GET', 'https://api.openai.com/v1/chat/completions'],
+        ['GET', 'https://api.openai.com/v1/responses'],
+        ['GET', 'https://api.openai.com/v1/embeddings'],
+        ['GET', 'https://api.openai.com/v1/models/gpt-6.2-sol/anything'],
+        ['POST', 'https://api.openai.com/v1/models'],
+    ] as const)(
+        'SETTINGS-36: the free door takes only a GET of the models or the key (%s %s)',
+        (method, url) => {
+            const s = { ...settingsForKind('openai', HOST), apiKey: 'k', tokensPerDay: 1000 };
+            /* a POST can't be typed: the door checks at run time too, for a caller that isn't */
+            const req = JSON.parse(JSON.stringify({ method, url })) as {
+                method: 'GET';
+                url: string;
+            };
+            expect(() => keyedHeaders(s, req, PAGE)).toThrow(/only once a usage limit is checked/);
+        },
+    );
+
+    it.each([
+        ['openai', 'https://api.openai.com/v1/models'],
+        ['openrouter', 'https://openrouter.ai/api/v1/key'],
+        ['litellm', `http://${HOST}:4000/key/info`],
+    ] as const)('SETTINGS-36: the free door takes %s %s', (kind, url) => {
+        const s = { ...settingsForKind(kind, HOST), apiKey: 'k' };
+        expect(keyedHeaders(s, { method: 'GET', url }, PAGE).authorization).toBe('Bearer k');
+    });
+
+    it('SETTINGS-36: a reached limit refuses every request that spends, Test included', () => {
+        const url = 'https://api.anthropic.com/v1/messages';
+        const now = new Date(2026, 11, 12, 10);
+        const spent = addReplyUsage(emptyUsage(now), { inputTokens: 1000 }, now);
+        const s = { ...paid, tokensPerDay: 1000 };
+        expect(() => spendingHeaders(s, url, { usage: spent, now }, PAGE)).toThrow(
+            /^Chat has stopped: this device reached today's limit/,
+        );
+        expect(() => testRequest(s, { usage: spent, now })).toThrow(/Chat has stopped/);
+        /* tomorrow it starts again */
+        const tomorrow = new Date(2026, 11, 13, 10);
+        expect(() => spendingHeaders(s, url, { usage: spent, now: tomorrow }, PAGE)).not.toThrow();
+    });
+
+    it.each([
+        ['on this machine', 'http://127.0.0.1:11434/v1', false],
+        ['on the home network', 'http://192.168.1.9:11434/v1', false],
+        ['on the PC', `http://${HOST}:11434/v1`, false],
+        ['anywhere else', 'http://llm-proxy.example.net/v1', true],
+    ])('SETTINGS-34: a local server %s needs a limit: %s', (_where, baseUrl, needed) => {
+        const local = { ...settingsForKind('local', HOST), baseUrl, model: 'm' };
+        expect(limitExempt(local, 'pc.example')).toBe(!needed);
+        expect(limitNeeded(local, 'pc.example')).toBe(needed);
+        const go = () =>
+            spendingHeaders(local, `${baseUrl}/chat/completions`, SPEND, 'http://pc.example:4310');
+        if (needed) expect(go).toThrow(/Set a usage limit/);
+        else expect(go).not.toThrow();
+    });
+
+    it.each([
+        'http://api.openai.com/v1',
+        'http://openrouter.ai/api/v1',
+        'http://api.anthropic.com',
+    ])("SETTINGS-34: a local server at a paid provider's own address (%s) is refused", baseUrl => {
+        const local = { ...settingsForKind('local', HOST), baseUrl, model: 'm', tokensPerDay: 9 };
+        expect(() =>
+            keyedHeaders(local, { method: 'GET', url: `${baseUrl}/models` }, PAGE),
+        ).toThrow(/is a paid provider, not a server of your own/);
+    });
+
+    it('SETTINGS-27: a carry link brings no limits: the player chooses them here', () => {
+        const carried = JSON.stringify({
+            ...settingsForKind('openrouter', HOST),
+            apiKey: undefined,
+            tokensPerDay: 999_999_999,
+            tokensPerMonth: 999_999_999,
+            hadKey: true,
+        });
+        const s = llmSettingsFromCarried(carried, HOST);
+        expect([s.tokensPerDay, s.tokensPerMonth]).toEqual([undefined, undefined]);
     });
 
     it('SETTINGS-36: a chat request is built only with a limit', () => {
-        const opts = { systemPrompt: 's', turns: [], fast: false };
+        const opts = { systemPrompt: 's', turns: [], fast: false, spend: SPEND };
         expect(() => chatRequest(paid, opts)).toThrow(/Set a usage limit/);
         expect(chatRequest({ ...paid, tokensPerMonth: 1 }, opts).url).toBe(
             'https://api.anthropic.com/v1/messages',

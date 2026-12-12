@@ -207,7 +207,10 @@ describe('runCompletion with an AI', () => {
             }),
             req,
         );
-        expect(onReplyUsage).toHaveBeenCalledWith({ inputTokens: 7, outputTokens: 3 });
+        expect(onReplyUsage).toHaveBeenCalledWith(
+            { inputTokens: 7, outputTokens: 3 },
+            expect.objectContaining({ completed: true }),
+        );
         expect(res.metaNote).toBe(
             "Nearly at today's limit on this device: 950 of 1,000 tokens used.",
         );
@@ -235,7 +238,11 @@ describe('runCompletion when the stream goes wrong', () => {
                 req,
             ),
         ).rejects.toThrow('overloaded');
-        expect(onReplyUsage).toHaveBeenCalledWith({ inputTokens: 1200 });
+        /* not completed, so its split stays out of the mix (SETTINGS-39) */
+        expect(onReplyUsage).toHaveBeenCalledWith(
+            { inputTokens: 1200 },
+            expect.objectContaining({ completed: false }),
+        );
     });
 
     it('SETTINGS-11: a reply that fails before any count is one uncounted reply', async () => {
@@ -249,7 +256,54 @@ describe('runCompletion when the stream goes wrong', () => {
                 req,
             ),
         ).rejects.toThrow('down');
-        expect(onReplyUsage).toHaveBeenCalledWith(null);
+        expect(onReplyUsage).toHaveBeenCalledWith(null, { completed: false });
+    });
+
+    it('SETTINGS-11: a paid reply with no usage report is counted from its text, as an estimate', async () => {
+        /* an "Other" server that ignores include_usage: text, then the end, no usage */
+        vi.stubGlobal('fetch', () => Promise.resolve(sse([chunk('Go left at the fork.')])));
+        const onReplyUsage = vi.fn();
+        await runCompletion(
+            ctx({ llmSettings: READY, onReplyUsage, manifest, gameState: state() }),
+            req,
+        );
+        expect(onReplyUsage).toHaveBeenCalledTimes(1);
+        const [usage, end] = onReplyUsage.mock.calls[0] ?? [];
+        expect(usage).toBeNull();
+        expect(end).toMatchObject({ completed: true });
+        /* at least the question and the reply, four characters a token */
+        const atLeast = Math.ceil(('where now?'.length + 'Go left at the fork.'.length) / 4);
+        expect(end.estimatedTokens).toBeGreaterThan(atLeast);
+    });
+
+    it('SETTINGS-11: a cut stream with text but no usage is estimated too', async () => {
+        vi.stubGlobal('fetch', () =>
+            Promise.resolve(
+                sse([chunk('Go'), JSON.stringify({ error: { message: 'connection reset' } })]),
+            ),
+        );
+        const onReplyUsage = vi.fn();
+        await expect(
+            runCompletion(
+                ctx({ llmSettings: READY, onReplyUsage, manifest, gameState: state() }),
+                req,
+            ),
+        ).rejects.toThrow('connection reset');
+        expect(onReplyUsage).toHaveBeenCalledWith(null, {
+            completed: false,
+            estimatedTokens: expect.any(Number),
+        });
+    });
+
+    it('SETTINGS-11: a local server on the home network is not estimated: it costs nothing', async () => {
+        vi.stubGlobal('fetch', () => Promise.resolve(sse([chunk('Go left.')])));
+        const onReplyUsage = vi.fn();
+        const local = { ...settingsForKind('local', 'pc.local'), model: 'm' };
+        await runCompletion(
+            ctx({ llmSettings: local, onReplyUsage, manifest, gameState: state() }),
+            req,
+        );
+        expect(onReplyUsage).toHaveBeenCalledWith(null, { completed: true });
     });
 
     it('an empty reply is an error to try again, not a blank answer', async () => {

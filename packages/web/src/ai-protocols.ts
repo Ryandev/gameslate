@@ -6,6 +6,7 @@ import {
     modelFor,
     spendingHeaders,
     type AiEndpoint,
+    type SpendCheck,
     type LlmSettings,
 } from './ai-settings.js';
 
@@ -37,6 +38,13 @@ export interface ProviderRequest {
     body: unknown;
 }
 
+/** A request that costs nothing: a GET with the key, and no body (SETTINGS-36). */
+export interface FreeProviderRequest {
+    method: 'GET';
+    url: string;
+    headers: Record<string, string>;
+}
+
 const ANTHROPIC_MAX_TOKENS = 2048;
 const ANTHROPIC_FAST_MAX_TOKENS = 1200;
 
@@ -46,7 +54,12 @@ const trimSlash = (url: string) => url.trim().replace(/\/+$/, '');
  * type that charges (SETTINGS-36). */
 export function chatRequest(
     s: LlmSettings,
-    { systemPrompt, turns, fast }: { systemPrompt: string; turns: Turn[]; fast: boolean },
+    {
+        systemPrompt,
+        turns,
+        fast,
+        spend,
+    }: { systemPrompt: string; turns: Turn[]; fast: boolean; spend: SpendCheck },
 ): ProviderRequest {
     const model = modelFor(s, fast);
     const base = trimSlash(s.baseUrl);
@@ -55,7 +68,7 @@ export function chatRequest(
         const url = `${base}/v1/messages`;
         return {
             url,
-            headers: spendingHeaders(s, url),
+            headers: spendingHeaders(s, url, spend),
             body: {
                 model,
                 max_tokens: fast ? ANTHROPIC_FAST_MAX_TOKENS : ANTHROPIC_MAX_TOKENS,
@@ -72,7 +85,7 @@ export function chatRequest(
     const url = `${base}/chat/completions`;
     return {
         url,
-        headers: spendingHeaders(s, url),
+        headers: spendingHeaders(s, url, spend),
         /* no token cap: OpenAI's newer models refuse `max_tokens` and other servers don't all
          * take `max_completion_tokens`; the prompt asks for short replies */
         body: {
@@ -86,23 +99,23 @@ export function chatRequest(
 
 /** The Test button's request (SETTINGS-16): a chat request like any other, streamed with the
  * same options, so Test can't pass where chat would fail. */
-export function testRequest(s: LlmSettings): ProviderRequest {
+export function testRequest(s: LlmSettings, spend: SpendCheck): ProviderRequest {
     return chatRequest(s, {
         systemPrompt: 'Reply with the word OK.',
         turns: [{ role: 'user', content: 'OK?' }],
         fast: false,
+        spend,
     });
 }
 
 /** The provider's model list (SETTINGS-15). */
-export function modelsRequest(s: AiEndpoint): Omit<ProviderRequest, 'body'> {
+export function modelsRequest(s: AiEndpoint): FreeProviderRequest {
     const base = trimSlash(s.baseUrl);
-    if (AI_KIND_INFO[s.kind].protocol === 'anthropic') {
-        const url = `${base}/v1/models?limit=100`;
-        return { url, headers: keyedHeaders(s, url) };
-    }
-    const url = `${base}/models`;
-    return { url, headers: keyedHeaders(s, url) };
+    const url =
+        AI_KIND_INFO[s.kind].protocol === 'anthropic'
+            ? `${base}/v1/models?limit=100`
+            : `${base}/models`;
+    return { method: 'GET', url, headers: keyedHeaders(s, { method: 'GET', url }) };
 }
 
 /* Both protocols answer a model list as `{ data: [{ id }] }` (Anthropic's /v1/models, OpenAI's
