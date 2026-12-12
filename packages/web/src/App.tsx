@@ -221,6 +221,8 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
             onSetWaypoint={act => way.setWaypointFromAction(act)}
             onShowChat={() => setActivePanel('chat')}
             askCompanion={chat.askCompanion}
+            hideNotFound={prefs.inventoryOptions.hideNotFound}
+            hideFound={prefs.inventoryOptions.hideFound}
             onClose={() => setCollectSheet(null)}
         />
     );

@@ -21,6 +21,9 @@ interface CollectiblesSheetProps {
     onSetWaypoint: (action: WaypointAction) => void;
     onShowChat: () => void;
     askCompanion: AskCompanion;
+    /** Items' hiding options (ITEMS-21, ITEMS-22) */
+    hideNotFound: boolean;
+    hideFound: boolean;
     onClose: () => void;
 }
 
@@ -36,6 +39,8 @@ export function CollectiblesSheet(props: CollectiblesSheetProps) {
             state={gameState}
             locationName={locName}
             currentLocationName={manifest?.locations?.[gameState.locationId]?.name}
+            hideNotFound={props.hideNotFound}
+            hideFound={props.hideFound}
             findWayfind={entry => {
                 const pin = collectiblePin(entry);
                 if (!pin) return null;

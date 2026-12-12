@@ -37,6 +37,7 @@ function panel(
                 showEquipment: true,
                 equippedFirst: false,
                 hideNotFound: false,
+                hideFound: false,
             }}
             onChangeOptions={noop}
             contextLabel={more.contextLabel ?? ''}
@@ -98,6 +99,25 @@ describe('InventoryPanel equipment list', () => {
             l => l.textContent,
         );
         expect(options).toContain('Gear');
+    });
+
+    it('ITEMS-21, ITEMS-22: offers both hiding options on a game with a checklist and no slot grid', () => {
+        const checklistOnly = packData({
+            collectibles: [{ id: 'jars', title: 'Jars', noun: 'jar' }],
+        });
+        const optionLabels = (pack?: PackData) =>
+            [
+                ...render(panel([], pack, { optionsOpen: true })).container.querySelectorAll(
+                    '.opt-row-btn > span:first-child',
+                ),
+            ].map(l => l.textContent);
+        expect(optionLabels(checklistOnly)).toEqual(
+            expect.arrayContaining(['Hide items found', 'Hide items not found yet']),
+        );
+        expect(optionLabels(swordGrid)).toEqual(
+            expect.arrayContaining(['Hide items found', 'Hide items not found yet']),
+        );
+        expect(optionLabels(undefined)).not.toContain('Hide items found');
     });
 
     it('says it holds nothing when the inventory is read and empty', () => {
@@ -184,6 +204,7 @@ function renderCounterRow(
                 showEquipment: false,
                 equippedFirst: false,
                 hideNotFound: false,
+                hideFound: false,
             }}
             onChangeOptions={noop}
             contextLabel=""

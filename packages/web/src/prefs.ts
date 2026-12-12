@@ -40,6 +40,7 @@ const SavedInventoryOptionsSchema = z
         showFieldManual: optBool,
         equippedFirst: optBool,
         hideNotFound: optBool,
+        hideFound: optBool,
     })
     .catch({});
 const SavedMissionsOptionsSchema = z
@@ -92,6 +93,7 @@ export function inventoryOptionsFromSaved(raw: unknown): InventoryOptions {
         showFieldManual: saved.showFieldManual ?? true,
         equippedFirst: saved.equippedFirst ?? true,
         hideNotFound: saved.hideNotFound ?? false,
+        hideFound: saved.hideFound ?? false,
     };
 }
 

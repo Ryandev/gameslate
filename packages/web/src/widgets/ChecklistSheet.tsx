@@ -7,6 +7,7 @@ import type {
 import { getCollectibleStatus } from '@gameslate/sdk';
 import { useState } from 'react';
 import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
+import { checklistRowsShown } from './checklist-rows.js';
 import { formatNeeds } from './common.js';
 
 export interface ChecklistSheetProps {
@@ -18,6 +19,10 @@ export interface ChecklistSheetProps {
     currentLocationName: string | undefined;
     /** returns a wayfind action when this entry has a pin on the current map */
     findWayfind: (entry: CollectibleEntry) => (() => void) | null;
+    /** Items' "Hide items not found yet": the not found are counted, not named (ITEMS-21) */
+    hideNotFound: boolean;
+    /** Items' "Hide items found": the found leave the list (ITEMS-22) */
+    hideFound: boolean;
     onAsk: (entry: CollectibleEntry, needsText: string | null) => void;
     onClose: () => void;
 }
@@ -115,6 +120,37 @@ function ChecklistHeader(p: {
     );
 }
 
+function ChecklistFilterBar(p: {
+    showAll: boolean;
+    total: number;
+    missing: number;
+    onShowAll: (showAll: boolean) => void;
+}) {
+    return (
+        <div className="quickref-filter-bar">
+            <span className="quickref-count-label">
+                {p.showAll ? `All ${p.total}` : `${p.missing} still to find`}
+            </span>
+            <div className="depth-pills" role="tablist" aria-label="Filter">
+                <button
+                    type="button"
+                    className={`d-pill ${!p.showAll ? 'active' : ''}`}
+                    onClick={() => p.onShowAll(false)}
+                >
+                    Missing
+                </button>
+                <button
+                    type="button"
+                    className={`d-pill ${p.showAll ? 'active' : ''}`}
+                    onClick={() => p.onShowAll(true)}
+                >
+                    All
+                </button>
+            </div>
+        </div>
+    );
+}
+
 /** Checklist for any collectible set: grouped by area (current first), collected vs missing. */
 export function ChecklistSheet(props: ChecklistSheetProps) {
     const [showAll, setShowAll] = useState(false);
@@ -124,7 +160,12 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
     }));
     const got = rows.filter(r => r.status === 'collected').length;
     const untracked = rows.filter(r => r.status === 'untracked').length;
-    const visible = rows.filter(r => showAll || r.status !== 'collected');
+    const { hideNotFound, hideFound } = props;
+    const { shown, notFoundHidden } = checklistRowsShown(rows, {
+        showAll,
+        hideNotFound,
+        hideFound,
+    });
     /* an untracked row isn't known to be missing (fail-loud.md): it's counted in the header */
     const missing = rows.filter(r => r.status === 'missing').length;
     return (
@@ -142,32 +183,20 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                     untracked={untracked}
                     onClose={props.onClose}
                 />
-                <div className="quickref-filter-bar">
-                    <span className="quickref-count-label">
-                        {showAll ? `All ${rows.length}` : `${missing} still to find`}
-                    </span>
-                    <div className="depth-pills" role="tablist" aria-label="Filter">
-                        <button
-                            type="button"
-                            className={`d-pill ${!showAll ? 'active' : ''}`}
-                            onClick={() => setShowAll(false)}
-                        >
-                            Missing
-                        </button>
-                        <button
-                            type="button"
-                            className={`d-pill ${showAll ? 'active' : ''}`}
-                            onClick={() => setShowAll(true)}
-                        >
-                            All
-                        </button>
-                    </div>
-                </div>
+                {/* with an Items option on, it decides what's listed (ITEMS-21, ITEMS-22) */}
+                {!hideNotFound && !hideFound && (
+                    <ChecklistFilterBar
+                        showAll={showAll}
+                        total={rows.length}
+                        missing={missing}
+                        onShowAll={setShowAll}
+                    />
+                )}
                 <div className="collect-groups">
-                    {visible.length === 0 && (
+                    {shown.length === 0 && notFoundHidden === 0 && (
                         <p className="empty-note">Nothing left to find. Nice work!</p>
                     )}
-                    {groupRows(visible, props.locationName, props.currentLocationName).map(
+                    {groupRows(shown, props.locationName, props.currentLocationName).map(
                         ([group, list]) => (
                             <div key={group} className="collect-group">
                                 <div className="sec-kicker">
@@ -183,6 +212,11 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                                 ))}
                             </div>
                         ),
+                    )}
+                    {notFoundHidden > 0 && (
+                        <p className="empty-note collect-hidden-note">
+                            {notFoundHidden} more not found yet
+                        </p>
                     )}
                 </div>
             </section>

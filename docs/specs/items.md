@@ -60,3 +60,19 @@
 - **ITEMS-19** A grid of choices, one of them current (Mario Golf's golfer on the tee, F-Zero X's
   pilot), isn't counted like a collection: no "1/18", the others drawn plain in full colour, the
   one chosen marked. _(the maintainer, 2026-12-11, call (n): "agreed")_
+- **ITEMS-21** With "Hide items not found yet" on (ITEMS-12), a collectible checklist (Gold
+  Skulltulas, Pieces of Heart) names only what's found and what isn't read: what's known not to be
+  found leaves the list and is counted under it ("3 more not found yet"), never named, nor its
+  place's heading. The sheet's header count stays the whole set's ("1/4 collected"), and a row the
+  game doesn't report stays as it is ("Not tracked"): unknown is never counted as not found. With
+  an option on, the sheet's own Missing/All filter isn't offered; it lists what the options
+  leave. The option is offered on a game with a checklist and no slot grid too. _(the maintainer,
+  2026-12-10: "another option to hide missions not visible (aka not active/not-done) (Avoid
+  spoilers). Same for items too"; ITEMS-12 had covered slot grids only, 2026-12-12)_
+- **ITEMS-22** Items' options offer "Hide items found" (off at first), saved apart from "Hide
+  items not found yet": a found or held slot leaves its grid, and a found row leaves its
+  checklist. A section's count stays the whole set's ("4/6"), not of the slots left showing, and
+  a grid with nothing left to show is gone (as Missions', MISSIONS-19). A pick-one grid (ITEMS-19)
+  is choices, not a collection, and keeps every slot. A slot or row the game doesn't report stays.
+  _(the maintainer, 2026-12-10: "I want the option to hide completed missions … Same for items
+  too")_

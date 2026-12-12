@@ -11,8 +11,10 @@ export interface InventoryOptions {
     showEquipment: boolean;
     showFieldManual?: boolean;
     equippedFirst: boolean;
-    /** an item not found yet is an empty slot: no picture, no name (ITEMS-12) */
+    /** an item not found yet is an empty slot, and counted, not named, on a checklist (ITEMS-12, ITEMS-21) */
     hideNotFound: boolean;
+    /** a found or held slot, and a found checklist row, leave the list (ITEMS-22) */
+    hideFound: boolean;
 }
 
 export interface MissionsOptions {

@@ -53,6 +53,8 @@ export interface InventoryLayoutsProps {
     guide: GuideContext;
     /** ITEMS-12: an item not found yet is an empty slot, its picture, name and entry withheld */
     hideNotFound?: boolean;
+    /** ITEMS-22: a held slot leaves its grid (a pick-one grid's choices stay) */
+    hideFound?: boolean;
 }
 
 /* Unread is unknown, not none (a dash read as "none"); a value the pack's own format can't show
@@ -239,6 +241,29 @@ function SlotDetail({
     );
 }
 
+/* the count is over every slot, hidden ones included (ITEMS-22) */
+function SlotGridHead({
+    layout,
+    state,
+    slots,
+}: {
+    layout: Extract<CatalogueLayout, { kind: 'slotGrid' }>;
+    state: GameState;
+    slots: Parameters<typeof slotCountText>[0];
+}) {
+    return (
+        <div className="sec-kicker">
+            <span>{layout.title}</span>
+            {/* a pick-one grid is choices, not a collection: no count (ITEMS-19) */}
+            {!state.inventory ? (
+                <span className="is-untracked">Not tracked</span>
+            ) : layout.pick === 'one' ? null : (
+                <span>{slotCountText(slots)}</span>
+            )}
+        </div>
+    );
+}
+
 function SlotGrid({
     layout,
     catalogue,
@@ -247,6 +272,7 @@ function SlotGrid({
     onAsk,
     guide,
     hideNotFound,
+    hideFound,
 }: { layout: Extract<CatalogueLayout, { kind: 'slotGrid' }> } & Omit<
     InventoryLayoutsProps,
     'onOpenCounter'
@@ -259,34 +285,31 @@ function SlotGrid({
     }));
     /* unknown isn't "not found": an unread slot keeps its picture (fail-loud) */
     const blank = (status: CollectibleStatus) => Boolean(hideNotFound) && status === 'missing';
-    const chosen = slots.find(slot => slot.id === selected && !blank(slot.status));
+    /* the head's count stays over every slot; only the drawn ones are filtered (ITEMS-22) */
+    const drawn =
+        hideFound && layout.pick !== 'one'
+            ? slots.filter(slot => slot.status !== 'collected')
+            : slots;
+    const chosen = drawn.find(slot => slot.id === selected && !blank(slot.status));
     /* a selected slot that stops applying (the level changed) is deselected, so its detail
      * doesn't reopen when the player comes back */
     if (selected !== null && !chosen) setSelected(null);
-    /* every slot belongs to other levels: no empty grid */
-    if (slots.length === 0) return null;
+    /* every slot belongs to other levels, or every one is found and hidden: no empty grid */
+    if (drawn.length === 0) return null;
     const item = chosen && catalogue.items.find(i => i.id === chosen.id);
     /* one card, its title inside it, as Missions' sections (ITEMS-20) */
     return (
         <div className="slot-section">
-            <div className="sec-kicker">
-                <span>{layout.title}</span>
-                {/* a pick-one grid is choices, not a collection: no count (ITEMS-19) */}
-                {!state.inventory ? (
-                    <span className="is-untracked">Not tracked</span>
-                ) : layout.pick === 'one' ? null : (
-                    <span>{slotCountText(slots)}</span>
-                )}
-            </div>
+            <SlotGridHead layout={layout} state={state} slots={slots} />
             <div
                 className={`mm-mask-grid ${layout.columns <= 4 ? 'slot-grid-wide' : ''}`}
                 style={{
-                    gridTemplateColumns: slotGridColumns(layout.columns, slots.length),
+                    gridTemplateColumns: slotGridColumns(layout.columns, drawn.length),
                 }}
                 data-columns={layout.columns}
                 role="list"
             >
-                {slots.map(({ id, status }) =>
+                {drawn.map(({ id, status }) =>
                     blank(status) ? (
                         <span
                             key={id}

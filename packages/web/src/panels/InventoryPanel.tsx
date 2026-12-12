@@ -48,9 +48,14 @@ function optionRows(pack: PackData | undefined): Array<readonly [InventoryOption
         ['showCounters', 'Key & token counters'],
         ['showEquipment', 'Gear'],
         ...(pack && pack.catalogue.inventoryLayouts.length > 0
+            ? ([['showFieldManual', 'Status & capacity subscreen']] as const)
+            : []),
+        /* they hide in slot grids and checklists alike (ITEMS-12, ITEMS-21, ITEMS-22) */
+        ...(pack &&
+        (pack.catalogue.inventoryLayouts.length > 0 || pack.catalogue.collectibles.length > 0)
             ? ([
-                  ['showFieldManual', 'Status & capacity subscreen'],
                   ['hideNotFound', 'Hide items not found yet'],
+                  ['hideFound', 'Hide items found'],
               ] as const)
             : []),
         ['equippedFirst', 'Pin equipped items first'],
@@ -213,6 +218,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         checklistSets={props.checklistSets}
                         guide={props.guide}
                         hideNotFound={options.hideNotFound}
+                        hideFound={options.hideFound}
                         onAsk={props.onAsk}
                         onOpenCounter={counterId =>
                             props.onOpenSheet(

@@ -18,6 +18,15 @@ describe('saved preferences', () => {
         expect(inventoryOptionsFromSaved({ hideNotFound: true }).hideNotFound).toBe(true);
     });
 
+    it('ITEMS-22: "Hide items found" starts off and is saved apart from "Hide items not found yet"', () => {
+        expect(inventoryOptionsFromSaved({}).hideFound).toBe(false);
+        expect(inventoryOptionsFromSaved({ hideFound: true })).toMatchObject({
+            hideFound: true,
+            hideNotFound: false,
+        });
+        expect(inventoryOptionsFromSaved({ hideNotFound: true }).hideFound).toBe(false);
+    });
+
     it('MISSIONS-21: the walkthrough\'s old "Hide chapters still ahead" doesn\'t turn on hiding for every game', () => {
         expect(missionsOptionsFromSaved({ hideAhead: true }).hideNotReached).toBe(false);
     });

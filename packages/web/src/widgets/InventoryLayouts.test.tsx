@@ -11,7 +11,7 @@ function renderLayouts(
     counters: Record<string, number>,
     /** null: the game isn't reading its inventory */
     inventory: string[] | null = [],
-    { guide = stubGuide(), hideNotFound = false, icons = false } = {},
+    { guide = stubGuide(), hideNotFound = false, hideFound = false, icons = false } = {},
 ) {
     const { inventory: _unread, ...unread } = state({ counters });
     return render(
@@ -24,6 +24,7 @@ function renderLayouts(
             guide={guide}
             checklistSets={new Set()}
             hideNotFound={hideNotFound}
+            hideFound={hideFound}
         />,
     );
 }
@@ -238,6 +239,38 @@ describe('InventoryLayouts', () => {
             const r = renderLayouts(pouch, {}, null, { hideNotFound: true });
             expect(r.container.querySelector('.mm-mask-slot.is-blank')).toBeNull();
             expect(slotClasses(r.container)).toEqual(['is-untracked', 'is-untracked']);
+        });
+
+        it("ITEMS-22: hiding items found takes a held slot out of its grid, and the grid's count stays the set's", () => {
+            const r = renderLayouts(pouch, {}, ['sword'], { hideFound: true });
+            expect(slotClasses(r.container)).toEqual(['is-missing']);
+            expect(r.text()).not.toContain('Sword');
+            expect(r.container.querySelector('.slot-section .sec-kicker')?.textContent).toBe(
+                'Pouch1/2',
+            );
+            /* with both options, a held slot leaves and a missing one is an empty slot */
+            const both = renderLayouts(pouch, {}, ['sword'], {
+                hideFound: true,
+                hideNotFound: true,
+            });
+            expect(both.container.querySelectorAll('.mm-mask-slot')).toHaveLength(1);
+            expect(both.container.querySelector('.mm-mask-slot.is-blank')).not.toBeNull();
+        });
+
+        it('ITEMS-22: a grid with every item found is gone; one unread keeps its slots', () => {
+            const all = renderLayouts(pouch, {}, ['sword', 'potion'], { hideFound: true });
+            expect(all.container.querySelector('.slot-section')).toBeNull();
+            const unread = renderLayouts(pouch, {}, null, { hideFound: true });
+            expect(slotClasses(unread.container)).toEqual(['is-untracked', 'is-untracked']);
+        });
+
+        it('ITEMS-22: a pick-one grid is choices, not a collection: hiding items found keeps every slot', () => {
+            const tee = {
+                ...pouch,
+                inventoryLayouts: [{ ...pouch.inventoryLayouts[0], pick: 'one' as const }],
+            };
+            const r = renderLayouts(tee, {}, ['sword'], { hideFound: true });
+            expect(r.container.querySelectorAll('.mm-mask-slot')).toHaveLength(2);
         });
 
         it("ITEMS-05: brings a tapped item's details into view", () => {
