@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render } from './testing/render.js';
 import { themeVariables, useApplyTheme } from './theme.js';
-import { TAB_PLATE_TINT, type PackTheme } from '@gameslate/sdk';
+import { slotMutedInk, TAB_PLATE_TINT, type PackTheme } from '@gameslate/sdk';
 
 describe('themeVariables', () => {
     it.each<[string, PackTheme['colors'], Array<[string, string]>]>([
@@ -17,8 +17,51 @@ describe('themeVariables', () => {
                 ['--input-bg', '#fffaf0'],
             ],
         ],
+        [
+            "THEME-08: a game's own slots, and a missing name greyed by the sdk's share",
+            { slotBg: '#b5aca7', slotInk: '#120605' },
+            [
+                ['--slot-bg', '#b5aca7'],
+                ['--slot-bg-subtle', '#b5aca7'],
+                ['--slot-ink', '#120605'],
+                ['--slot-ink-strong', '#120605'],
+                ['--slot-muted', slotMutedInk('#120605', '#b5aca7')],
+            ],
+        ],
     ])('%s', (_, colors, want) => {
         expect(themeVariables(colors)).toEqual(want);
+    });
+});
+
+describe("THEME-08: an item's slot", () => {
+    const css = fs.readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8');
+    /* every rule that draws a slot or the lettering on it */
+    const slotRules = [
+        ...css.matchAll(/([^{}]*(?:\.mm-mask-(?:slot|fallback)|\.slot-count)[^{}]*)\{([^}]*)\}/g),
+    ];
+
+    it('fills a slot and writes on it in the slot colours, never the surface or the ink', () => {
+        const declarations = slotRules.flatMap(([, , body]) =>
+            (body ?? '').split(';').filter(d => /^\s*(background|color|border-color)\s*:/.test(d)),
+        );
+        expect(declarations.length).toBeGreaterThan(5);
+        expect(
+            declarations.filter(d =>
+                /var\(--(surface|surface-subtle|ink|ink-strong|muted)\)/.test(d),
+            ),
+        ).toEqual([]);
+    });
+
+    it('defaults the slot colours to the surface and the ink', () => {
+        const root = /:root \{([^}]*)\}/.exec(css)?.[1] ?? '';
+        for (const [slot, shell] of [
+            ['--slot-bg', '--surface'],
+            ['--slot-bg-subtle', '--surface-subtle'],
+            ['--slot-ink', '--ink'],
+            ['--slot-ink-strong', '--ink-strong'],
+            ['--slot-muted', '--muted'],
+        ])
+            expect(root).toContain(`${slot}: var(${shell});`);
     });
 });
 

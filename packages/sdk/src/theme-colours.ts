@@ -49,6 +49,14 @@ export const TAB_PLATE_TINT = 0.13;
  * a gold icon. The core's offline UI check (tools/ui-check-bar.mjs) holds the drawn bar to these. */
 export const TAB_PLATE_LIFT = { min: 1.08, max: 1.35 } as const;
 
+/**
+ * A missing item's name on its slot (ITEMS-03, greyed): this share of the way from the slot's ink
+ * to its fill, as the web app sets `--slot-muted` for a theme with its own slot colours.
+ */
+export const SLOT_MUTED_SHARE = 0.3;
+/** An item's picture against its slot (THEME-08): WCAG's 3:1 for what isn't text. */
+export const MIN_ICON_CONTRAST = 3;
+
 /* the app's done greens sit at a CIELAB hue of 139-143; yellows (Mario Party's pale one, 101) don't */
 const DONE_GREEN_HUE = { min: 115, max: 170 } as const;
 const DONE_GREEN_MIN_CHROMA = 25;
@@ -138,6 +146,41 @@ function colourOf(theme: PackTheme, role: ThemeColour, problems: string[]): stri
     return value;
 }
 
+/** A missing item's name on a slot of the theme's own colours (SLOT_MUTED_SHARE). */
+export function slotMutedInk(slotInk: string, slotBg: string): string {
+    return mixColours(slotInk, slotBg, SLOT_MUTED_SHARE);
+}
+
+/**
+ * How far a game's pictures stand off the slot they sit on (THEME-08), as a contrast ratio: the
+ * slot (slotBg, else the surface) against the pictures' mean luminance, which only the plugin can
+ * measure, from the pictures its asset code builds. Throws when the theme sets neither colour.
+ */
+export function slotIconContrast(theme: PackTheme, iconLuminance: number): number {
+    const slot = theme.colors?.slotBg ?? theme.colors?.surface;
+    if (slot === undefined)
+        throw new Error('a theme measured for its slots sets slotBg or surface');
+    return contrastOf(luminance(slot), iconLuminance);
+}
+
+/* THEME-08: a theme with its own slot colours sets both, and its names read on the slot, a missing
+ * one's greyed name too. Unset, a slot is the surface with the ink, which the text pairs check */
+function slotProblems(theme: PackTheme, problems: string[]): void {
+    const { slotBg, slotInk } = theme.colors ?? {};
+    if (slotBg === undefined && slotInk === undefined) return;
+    const bg = colourOf(theme, 'slotBg', problems);
+    const ink = colourOf(theme, 'slotInk', problems);
+    if (bg === undefined || ink === undefined) return;
+    const pairs: Array<[string, string]> = [
+        ['slotInk', ink],
+        ['a missing name (slotMutedInk)', slotMutedInk(ink, bg)],
+    ];
+    for (const [name, fg] of pairs) {
+        const ratio = contrast(fg, bg);
+        if (ratio < MIN_TEXT_CONTRAST) problems.push(`${name} on slotBg: ${ratio.toFixed(2)}:1`);
+    }
+}
+
 /* SHELL-16: the current tab's plate, neither lost on the bar nor brighter than its icon. Why: Doom's
  * first theme (idtech1 0.7.0, 2026-12-12) passed every rule here and failed the core's UI check at
  * 1.04:1, a dim page's top tinting the plate barely off a bar 3% lighter than the base */
@@ -156,9 +199,9 @@ function plateProblem(theme: PackTheme, problems: string[]): void {
 }
 
 /**
- * Everything wrong with one theme: text below 4.5:1 on what it sits on, a base too light for the
- * dark app, an accent in the done green, a current-tab plate lost on the bar or too bright. Empty
- * when it passes.
+ * Everything wrong with one theme: text below 4.5:1 on what it sits on (an item's slot of the
+ * theme's own colours included), a base too light for the dark app, an accent in the done green, a
+ * current-tab plate lost on the bar or too bright. Empty when it passes.
  */
 export function themeProblems(theme: PackTheme): string[] {
     const problems: string[] = [];
@@ -178,6 +221,7 @@ export function themeProblems(theme: PackTheme): string[] {
         if (ratio < MIN_TEXT_CONTRAST) problems.push(`${text} on ${under}: ${ratio.toFixed(2)}:1`);
     }
     plateProblem(theme, problems);
+    slotProblems(theme, problems);
     return [...new Set(problems)];
 }
 

@@ -15,3 +15,8 @@
   _(the maintainer, 2026-12-09)_
 - **THEME-07** The done tick, a mark on its green plate, is at 4.5:1 or better against it, as
   text is. _(UI review, 2026-12-10: white on the green was 3.1:1)_
+- **THEME-08** An item's picture stands at 3:1 or better against the slot it sits on (measured on
+  the game's pictures' mean brightness): a game whose pictures are dark gets lighter slots, with
+  dark names on them that read at 4.5:1, a missing item's greyed name too; every other game's
+  slots stay as they are. _(the maintainer, 2026-12-12, on Doom 64: "the iconography is dark
+  against a dark theme. Lighter tiles to show the icons over it would work better")_

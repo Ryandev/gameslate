@@ -53,6 +53,13 @@
     /* a page's cursor brackets, and names picked out in a text box */
     --cursor: var(--trim);
     --highlight: var(--accent-text);
+    /* an item's slot and the lettering on it: the surface and the ink, unless a game whose
+     * pictures are dark gives its slots their own (THEME-08) */
+    --slot-bg: var(--surface);
+    --slot-bg-subtle: var(--surface-subtle);
+    --slot-ink: var(--ink);
+    --slot-ink-strong: var(--ink-strong);
+    --slot-muted: var(--muted);
 
     --radius-xs: 5px;
     --radius-sm: 7px;
@@ -1795,7 +1802,7 @@ select {
     height: 0;
     padding: 0 0 100%;
     --slot-inset: 5px;
-    background: var(--surface);
+    background: var(--slot-bg);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     display: flex;
@@ -1816,7 +1823,7 @@ select {
     font-size: 0.7rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
-    color: var(--ink-strong);
+    color: var(--slot-ink-strong);
 }
 
 .mm-mask-slot:hover {
@@ -1824,8 +1831,8 @@ select {
 }
 
 .mm-mask-slot.is-transform {
-    background: color-mix(in srgb, #b8862b 10%, var(--surface));
-    border-color: color-mix(in srgb, #b8862b 40%, var(--surface));
+    background: color-mix(in srgb, #b8862b 10%, var(--slot-bg));
+    border-color: color-mix(in srgb, #b8862b 40%, var(--slot-bg));
 }
 
 .mm-mask-slot.is-blank {
@@ -1834,7 +1841,7 @@ select {
     border: 1.5px dashed var(--border-strong);
 }
 .mm-mask-slot.is-missing {
-    background: var(--surface-subtle);
+    background: var(--slot-bg-subtle);
     box-shadow: none;
 }
 
@@ -1844,7 +1851,7 @@ select {
 }
 
 .mm-mask-slot.is-selected {
-    border-color: var(--ink-strong);
+    border-color: var(--slot-ink-strong);
     box-shadow: 0 0 0 2px rgba(34, 32, 29, 0.18);
 }
 
@@ -1864,7 +1871,7 @@ select {
 
 /* an item the game isn't reporting right now: neither held nor missing */
 .mm-mask-slot.is-untracked {
-    background: var(--surface-subtle);
+    background: var(--slot-bg-subtle);
     border-style: dashed;
     box-shadow: none;
 }
@@ -1880,7 +1887,7 @@ select {
     font-size: 9.5px;
     font-weight: 600;
     letter-spacing: -0.01em;
-    color: var(--ink);
+    color: var(--slot-ink);
     text-align: center;
     line-height: 1.15;
     position: absolute;
@@ -1893,7 +1900,7 @@ select {
 }
 
 .mm-mask-slot.is-missing .mm-mask-fallback {
-    color: var(--muted);
+    color: var(--slot-muted);
     opacity: 0.55;
 }
 
@@ -3949,7 +3956,7 @@ select {
     border-radius: 999px;
     /* opaque, so a name on it reads against the surface the theme tests, not the page showing
      * through (ITEMS-17: 11 N64 themes fell under 4.5:1 with 18% of the page let in) */
-    background: var(--surface);
+    background: var(--slot-bg);
     box-shadow: none;
 }
 /* a slot not found yet is an empty place cut in the page, not a dark one */

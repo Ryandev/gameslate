@@ -54,6 +54,13 @@ export const PackThemeSchema = z
                 cursor: HexColour,
                 /** names picked out in a text box (items in a step's title) */
                 highlight: HexColour,
+                /** an item's slot, behind its picture: a lighter one for a game whose pictures are
+                 * dark (sdk 0.4.7; a core on an older sdk refuses it). Unset, the surface. Set it
+                 * with slotInk */
+                slotBg: HexColour,
+                /** an item's name or count written on its slot (dark on a light slotBg); a missing
+                 * item's name is a mix of it into the slot (slotMutedInk). Unset, the ink */
+                slotInk: HexColour,
             })
             .partial()
             .strict()

@@ -932,6 +932,13 @@ bundles; a package without a licence file fails the build) and copies the repo's
    games apart at a glance) over every pack. A dim page with light lettering can't lift the plate
    by its top alone (lighter, and the lettering drops under 4.5:1): set `panelBg` to the base, so
    the bar sits flush, as idtech1's Doom does (0.7.1).
+   **Look at the pictures on their slots.** Slots are the theme's `surface`, as dark as the base,
+   so a game whose pictures are dark (Doom 64's sprites average a luminance of 0.022, 1.1:1 on
+   it) loses them. Measure the pictures' mean luminance over their opaque pixels from the built
+   icons (a ROM-gated test, the figure pinned in a constant) and hold
+   `slotIconContrast(theme, luminance)` to `MIN_ICON_CONTRAST` (3:1); when it falls short, give
+   the slots their own lighter `slotBg` and dark `slotInk` (sdk 0.4.7, a core on it to load):
+   `themeProblems` then holds the names on them, a missing item's greyed one too, at 4.5:1.
    A PS1 game seeds from its attract demos' `screen.png` too (`drive attract`, RetroArch's shot of
    the frame: its screen can't be drawn from RAM as the N64's is).
 

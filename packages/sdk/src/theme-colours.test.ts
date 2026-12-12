@@ -6,7 +6,10 @@ import {
     deltaE,
     isDoneGreen,
     luminance,
+    MIN_ICON_CONTRAST,
     mixColours,
+    slotIconContrast,
+    slotMutedInk,
     tabPlateLift,
     themeDistance,
     themeFromSeeds,
@@ -160,6 +163,54 @@ describe('themeProblems', () => {
         expect(problems).toContain("ink isn't set");
         expect(problems.filter(p => p === "ink isn't set")).toHaveLength(1);
         expect(problems).not.toContain("appBg isn't set");
+    });
+});
+
+describe("THEME-08: an item's slot and the picture on it", () => {
+    /* Doom 64's seeds (gameslate-n64): its weapon and key sprites average a luminance of 0.022,
+     * measured from the ROM's pictures, and sat on its surface at 1.1:1 (the maintainer,
+     * 2026-12-12: "the iconography is dark against a dark theme") */
+    const seeded = themeFromSeeds({
+        base: '#120605',
+        accent: '#d98a3a',
+        page: ['#6a5a4e', '#3e3028'],
+    });
+    /* its bar flush on the base, as SHELL-16 needs of so dim a page */
+    const doom64: PackTheme = { ...seeded, colors: { ...seeded.colors, panelBg: '#120605' } };
+    const DARK_ICONS = 0.022;
+    const lightSlots: PackTheme = {
+        ...doom64,
+        colors: { ...doom64.colors, slotBg: '#b5aca7', slotInk: '#120605' },
+    };
+
+    it('measures dark pictures lost on the surface, and standing off a lighter slot', () => {
+        expect(slotIconContrast(doom64, DARK_ICONS)).toBeLessThan(MIN_ICON_CONTRAST);
+        expect(slotIconContrast(lightSlots, DARK_ICONS)).toBeGreaterThanOrEqual(MIN_ICON_CONTRAST);
+        expect(() => slotIconContrast({}, DARK_ICONS)).toThrow(/slotBg or surface/);
+    });
+
+    it('passes a light slot with dark lettering, its greyed name included', () => {
+        expect(themeProblems(lightSlots)).toEqual([]);
+        expect(contrast(slotMutedInk('#120605', '#b5aca7'), '#b5aca7')).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each<[string, Partial<Record<'slotBg' | 'slotInk', string>>, string[]]>([
+        ['a slot with no ink of its own', { slotBg: '#b5aca7' }, ["slotInk isn't set"]],
+        ['a slot ink with no slot', { slotInk: '#120605' }, ["slotBg isn't set"]],
+        [
+            'the ink on a light slot',
+            { slotBg: '#b5aca7', slotInk: '#f4f1e6' },
+            ['slotInk on slotBg: 1.97:1', 'a missing name (slotMutedInk) on slotBg: 1.63:1'],
+        ],
+        [
+            'a name readable only at full ink',
+            { slotBg: '#8a7f78', slotInk: '#000000' },
+            ['a missing name (slotMutedInk) on slotBg: 3.86:1'],
+        ],
+    ])('names %s', (_, slot, problems) => {
+        expect(themeProblems({ ...doom64, colors: { ...doom64.colors, ...slot } })).toEqual(
+            problems,
+        );
     });
 });
 

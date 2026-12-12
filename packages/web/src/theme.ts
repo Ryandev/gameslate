@@ -1,4 +1,4 @@
-import type { PackTheme, ThemeColour } from '@gameslate/sdk';
+import { slotMutedInk, type PackTheme, type ThemeColour } from '@gameslate/sdk';
 import { useEffect } from 'react';
 
 /* the shell's CSS variables each theme colour sets (styles.css :root); the tints derived from
@@ -24,6 +24,9 @@ const VARIABLES: Record<ThemeColour, readonly string[]> = {
     pageInk: ['--page-ink'],
     cursor: ['--cursor'],
     highlight: ['--highlight'],
+    /* a held slot and a missing one share the theme's slot colour: it is set for the pictures */
+    slotBg: ['--slot-bg', '--slot-bg-subtle'],
+    slotInk: ['--slot-ink', '--slot-ink-strong'],
 };
 
 /* each bundled heading font's stack (public/fonts/fonts.css), with the shared serif behind it */
@@ -35,11 +38,15 @@ const isThemeColour = (key: string): key is ThemeColour => key in VARIABLES;
 
 /** The CSS variables a theme's colours set, as [name, value] pairs. */
 export function themeVariables(colors: PackTheme['colors']): Array<[string, string]> {
-    return Object.entries(colors ?? {}).flatMap(([role, value]) =>
+    const vars = Object.entries(colors ?? {}).flatMap(([role, value]) =>
         isThemeColour(role) && value
             ? VARIABLES[role].map((name): [string, string] => [name, value])
             : [],
     );
+    /* a missing item's greyed name, measured by the sdk's themeProblems (THEME-08) */
+    if (colors?.slotBg && colors.slotInk)
+        vars.push(['--slot-muted', slotMutedInk(colors.slotInk, colors.slotBg)]);
+    return vars;
 }
 
 /** Every CSS variable a theme sets: its colours, and its heading font. */
