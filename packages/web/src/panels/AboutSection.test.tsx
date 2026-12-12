@@ -16,10 +16,11 @@ const plugin = (id: string, notices: boolean): PluginView => ({
 });
 
 describe('Settings → About', () => {
-    it('SETTINGS-20: says what GameSlate is, its version, that it is free, where its source is, and who owns the games', () => {
+    it('SETTINGS-20: says in one block of text what GameSlate is, its version, that it is free, where its source is, and who owns the games', () => {
         const r = render(<AboutSection plugins={[]} />);
-        const cards = [...r.container.querySelectorAll('.settings-plate')].map(c => c.textContent);
-        expect(cards.slice(0, 5)).toEqual([
+        expect(r.container.querySelectorAll('.settings-plate')).toHaveLength(1);
+        const lines = [...r.container.querySelectorAll('.about-text > p')].map(c => c.textContent);
+        expect(lines).toEqual([
             "GameSlate is a second screen for PC games: maps, items, missions and help, live from the game you're playing.",
             `Version ${CORE_VERSION}`,
             'Free and open source (MIT licence). If you paid for GameSlate, you were charged by someone else: ask them for a refund.',

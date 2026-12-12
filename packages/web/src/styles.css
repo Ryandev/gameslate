@@ -4237,12 +4237,15 @@ select {
     transform: translate(-50%, -50%);
 }
 
-/* Settings → About: plain cards; credits as a short list of links */
-.about-section .settings-plate {
+/* Settings → About: one block of text; credits as a short list of links */
+.about-text {
     margin: 0;
     font-size: 13px;
     line-height: 1.45;
     color: var(--ink);
+}
+.about-text p {
+    margin: 0 0 8px;
 }
 .about-section a {
     /* a whole touch-sized row (THEME-05) */
