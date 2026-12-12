@@ -128,6 +128,7 @@ describe('the BIOS a PlayStation run booted', () => {
         );
         fs.writeFileSync(path.join(outDir, 'bios.rom'), bios);
         await expect(checkBootedBios(reader, outDir, installed)).resolves.toBeUndefined();
+        expect(fs.existsSync(path.join(outDir, 'bios.rom'))).toBe(false);
         const other = Buffer.alloc(PSX_BIOS_BYTES, 4);
         fs.writeFileSync(path.join(outDir, 'bios.rom'), other);
         await expect(checkBootedBios(reader, outDir, installed)).rejects.toThrow(

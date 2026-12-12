@@ -131,6 +131,8 @@ export async function checkBootedBios(r: RunReader, outDir: string, bios: PsxBio
     if ((await sizeOf(r, dump)) === undefined)
         throw new Error("the run left no dump of the BIOS BizHawk booted, so it can't be checked");
     const booted = sha1Of(await bytesOf(r, dump));
+    /* a BIOS is copyrighted: no copy of it stays in the run folder once it's checked */
+    fs.rmSync(dump, { force: true });
     if (booted !== bios.sha1)
         throw new Error(
             `BizHawk booted a BIOS with sha1 ${booted}, not the ${bios.name} installed (${bios.sha1})`,
