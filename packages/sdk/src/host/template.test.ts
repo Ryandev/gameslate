@@ -237,7 +237,6 @@ describe('the plugin template', () => {
         );
         /* the core's packages stand in for the plugin's install; only tracked files are linted */
         fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
-        execFileSync('git', ['init', '-q'], { cwd: dir });
         execFileSync('git', ['add', '.'], { cwd: dir });
         const capsBefore = fs.readFileSync(path.join(dir, 'lint-caps.json'), 'utf8');
         const out = execFileSync('node', ['tools/lint-caps.mjs'], {

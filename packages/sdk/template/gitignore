@@ -1,4 +1,5 @@
-node_modules/
+# no trailing slash: a linked node_modules is a file to git
+node_modules
 dist/
 coverage/
 # yarn build --release release: the zip and published manifest the release workflow uploads

@@ -26,9 +26,12 @@ choosing a state source to release) and `verify-gameslate-plugin`.
 ## Start a plugin
 
 ```bash
-npx --package @gameslate/sdk gameslate-plugin init gameslate-mygame --id mygame --name "My Game"
-cd gameslate-mygame && yarn install && yarn check
+yarn dlx -p @gameslate/sdk gameslate-plugin init gameslate-mygame --id mygame --name "My Game"
+cd gameslate-mygame && yarn install && yarn run check
 ```
+
+`init` makes the folder a git repository (or uses the `.git` already there), stages the files
+and turns on the pre-commit hook: the scaffold's own tests scan what git tracks.
 
 ## A plugin folder
 

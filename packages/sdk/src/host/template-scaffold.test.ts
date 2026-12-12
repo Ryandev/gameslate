@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -28,13 +28,14 @@ function scaffold(id = 'demo'): string {
     return dir;
 }
 
-/* the core's packages stand in for the plugin's install, and git tracks the scaffold */
+/* the core's packages stand in for `yarn install`; the repo is init's own, as a player gets it */
 function installed(dir: string): string {
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
-    execFileSync('git', ['init', '-q'], { cwd: dir });
-    execFileSync('git', ['add', '.'], { cwd: dir });
     return dir;
 }
+
+const git = (dir: string, args: string[]) =>
+    execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
 
 /* a child vitest must not think it is a worker of this one */
 const childEnv = () =>
@@ -89,13 +90,61 @@ describe("a new plugin's own check", () => {
     });
 });
 
+describe("a new plugin's repository", () => {
+    /* its tests scan what git tracks: outside a repo they died with git's exit 128 (2026-12-12) */
+    it('is a git repository with its files staged and the hook on', () => {
+        const dir = scaffold();
+        expect(git(dir, ['rev-parse', '--show-toplevel']).trim()).toBe(fs.realpathSync(dir));
+        expect(git(dir, ['config', 'core.hooksPath']).trim()).toBe('.githooks');
+        expect(git(dir, ['ls-files']).split('\n')).toEqual(
+            expect.arrayContaining([
+                'plugin/live.ts',
+                '.githooks/pre-commit',
+                '.env.local.example',
+            ]),
+        );
+    });
+
+    it('takes a folder holding only a .git, keeping that repository', () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+        fs.mkdirSync(dir);
+        execFileSync('git', ['init', '-q', '-b', 'trunk'], { cwd: dir });
+        initPlugin({
+            dir,
+            id: 'p',
+            name: 'P',
+            sdkApi: SDK_API,
+            sdkVersion: '1.0.0',
+            coreVersion: '2.3.0',
+        });
+        expect(git(dir, ['symbolic-ref', '--short', 'HEAD']).trim()).toBe('trunk');
+        expect(git(dir, ['ls-files'])).toContain('plugin/live.ts');
+    });
+
+    it('refuses a folder holding anything else', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-'));
+        fs.writeFileSync(path.join(dir, 'notes.txt'), '');
+        expect(() =>
+            initPlugin({
+                dir,
+                id: 'p',
+                name: 'P',
+                sdkApi: SDK_API,
+                sdkVersion: '1.0.0',
+                coreVersion: '2.3.0',
+            }),
+        ).toThrow(/isn't empty \(it holds notes\.txt\)/);
+    });
+});
+
 describe("a new plugin's hook", () => {
     /* git skips a hook that isn't executable, and copying a file drops the bit (2026-12-12) */
     it('installs an executable pre-commit hook through postinstall', () => {
         const dir = scaffold();
         const hook = path.join(dir, '.githooks/pre-commit');
         expect(fs.statSync(hook).mode & 0o111).toBe(0o111);
-        expect(scripts(dir).postinstall).toBe('git config core.hooksPath .githooks || true');
+        /* no `|| true`: a postinstall that can't set the hook fails the install, not silently */
+        expect(scripts(dir).postinstall).toBe('git config core.hooksPath .githooks');
         const text = fs.readFileSync(hook, 'utf8');
         expect(text).toContain('node tools/check-and-commit.mjs --tree-checked && exit 0');
         expect(text).not.toMatch(/\.nvm|\/home\//);
@@ -103,7 +152,6 @@ describe("a new plugin's hook", () => {
 
     it('refuses a staged .env file and a token, and lets the example through', () => {
         const dir = scaffold();
-        execFileSync('git', ['init', '-q'], { cwd: dir });
         /* only the secret checks: stop the hook before it runs the plugin's check */
         const hook = fs
             .readFileSync(path.join(dir, '.githooks/pre-commit'), 'utf8')
@@ -113,18 +161,24 @@ describe("a new plugin's hook", () => {
         const staged = (file: string, text: string) => {
             fs.writeFileSync(path.join(dir, file), text);
             execFileSync('git', ['add', '-f', file], { cwd: dir });
+            /* the hook's own words, so a refusal for another reason (a broken script) fails here */
+            const result = spawnSync('sh', [hookFile], { cwd: dir, encoding: 'utf8' });
             try {
-                execFileSync('sh', [hookFile], { cwd: dir, stdio: 'pipe' });
-                return 'passed';
-            } catch {
-                return 'refused';
+                return result.status === 0 ? 'passed' : result.stderr.trim();
             } finally {
                 execFileSync('git', ['rm', '-q', '--cached', file], { cwd: dir });
             }
         };
         expect(staged('.env.local.example', 'A=1\n')).toBe('passed');
-        expect(staged('.env.local', 'A=1\n')).toBe('refused');
-        expect(staged('notes.ts', `const t = 'ghp_${'a'.repeat(36)}';\n`)).toBe('refused');
+        expect(staged('.env.local', 'A=1\n')).toBe(
+            'pre-commit: refusing to commit .env files (local secrets).',
+        );
+        /* git quotes a non-ASCII path ("…\303\251/….example"), which hid the example's ending */
+        fs.mkdirSync(path.join(dir, 'café'));
+        expect(staged('café/.env.local.example', 'A=1\n')).toBe('passed');
+        expect(staged('notes.ts', `const t = 'ghp_${'a'.repeat(36)}';\n`)).toBe(
+            'pre-commit: the staged changes contain something shaped like a token; remove it.',
+        );
         expect(staged('notes.ts', "const t = 'nothing secret';\n")).toBe('passed');
     });
 });
@@ -132,7 +186,6 @@ describe("a new plugin's hook", () => {
 describe("a new plugin's machine settings", () => {
     it('tracks .env.local.example and ignores .env.local and coverage/', () => {
         const dir = scaffold();
-        execFileSync('git', ['init', '-q'], { cwd: dir });
         const ignored = (file: string) => {
             try {
                 execFileSync('git', ['check-ignore', '-q', file], { cwd: dir });

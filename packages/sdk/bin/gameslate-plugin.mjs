@@ -98,7 +98,9 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         sdkVersion: pkg.version,
         coreVersion: values['core-version'] ?? pkg.gameslate.testedCore,
     });
-    console.log(`created ${dir}: yarn install && yarn check`);
+    console.log(
+        `created ${dir} (a git repository, its files staged): cd ${dir} && yarn install && yarn run check`,
+    );
 } else if (command === 'validate' && dir) {
     const { validatePlugin } = await import('../lib/host/index.js');
     const { report, problems } = await validatePlugin(path.resolve(dir), {

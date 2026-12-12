@@ -3,7 +3,8 @@
 A [GameSlate](https://www.npmjs.com/package/@gameslate/sdk) plugin for {{name}}.
 
 ```bash
-yarn install     # also points git at .githooks: a commit runs the check
+yarn install     # `init` made this a git repository with its files staged and the hook on;
+                 # in a fresh clone, install points git at .githooks: a commit runs the check
 yarn run check   # typecheck, lint caps, tests (in the core's own sandbox), build, validate, support
 yarn check-and-commit -m "feat(game): what changed" <path>...   # the check, then a commit of only those paths
 ```

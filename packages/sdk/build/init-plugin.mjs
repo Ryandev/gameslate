@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,13 +38,27 @@ function copy(from, to, fill, executable = false) {
     }
 }
 
+/*
+ * The scaffold's own check scans what git tracks (notices, env, machine paths) and its hook runs
+ * the check, so the repo, the hook and the staged files come with it: a fresh scaffold failed its
+ * own `yarn check` outside a repo (git exit 128) until 2026-12-12.
+ */
+function initRepo(dir) {
+    const git = args => execFileSync('git', args, { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
+    if (!fs.existsSync(path.join(dir, '.git'))) git(['init', '-q']);
+    git(['config', 'core.hooksPath', '.githooks']);
+    git(['add', '.']);
+}
+
 /**
- * Writes a new plugin into `dir` (which must not exist or be empty). `sdkApi` and `sdkVersion`
+ * Writes a new plugin into `dir` (which must not exist, be empty, or hold only a `.git`), makes
+ * it a git repository with the hook installed and the files staged. `sdkApi` and `sdkVersion`
  * are this sdk's; `coreVersion` the GameSlate version it's built and tested for.
  */
 export function initPlugin({ dir, id, name, sdkApi, sdkVersion, coreVersion }) {
     if (!ID.test(id)) throw new Error(`plugin ids are lower-case words and dashes, not "${id}"`);
-    if (fs.existsSync(dir) && fs.readdirSync(dir).length > 0) throw new Error(`${dir} isn't empty`);
+    const held = fs.existsSync(dir) ? fs.readdirSync(dir).filter(name => name !== '.git') : [];
+    if (held.length > 0) throw new Error(`${dir} isn't empty (it holds ${held.join(', ')})`);
     fs.mkdirSync(dir, { recursive: true });
     const values = { id, name, sdkVersion, coreVersion };
     copy(TEMPLATE, dir, text => text.replace(/\{\{(\w+)\}\}/g, (m, key) => values[key] ?? m));
@@ -51,4 +66,5 @@ export function initPlugin({ dir, id, name, sdkApi, sdkVersion, coreVersion }) {
     const manifestFile = path.join(dir, 'plugin/manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
     fs.writeFileSync(manifestFile, `${JSON.stringify({ ...manifest, sdkApi }, null, 2)}\n`);
+    initRepo(dir);
 }

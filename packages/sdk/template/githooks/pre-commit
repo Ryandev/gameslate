@@ -1,13 +1,16 @@
 #!/bin/sh
 # 1. No secrets: refuse .env files (but the example) and anything shaped like an npm, GitHub or
 #    Anthropic token.
-# 2. The full check (typecheck, lint caps, tests, build, validate, support), unless
-#    `yarn check-and-commit` has just checked exactly the tree being committed (it hands the tree
-#    over in GAMESLATE_CHECKED_TREE; any doubt and the check runs).
-# Installed by `yarn install` (postinstall sets core.hooksPath). Skip once with --no-verify.
+# 2. The full check (typecheck, lint caps, tests, build, validate, support) on the working tree,
+#    unstaged edits included: it vouches for the files on disk, not only for what is staged. It is
+#    skipped when `yarn check-and-commit` has just checked exactly the tree being committed (it
+#    hands the tree over in GAMESLATE_CHECKED_TREE; any doubt and the check runs).
+# Installed by `gameslate-plugin init` and, in a fresh clone, by `yarn install` (postinstall sets
+# core.hooksPath). Skip once with --no-verify.
 # Node and Yarn come from the PATH: a git client started outside your shell (an IDE, a GUI) may
 # need them on its PATH too.
-if git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)\.env($|\.)' | grep -v '\.example$'; then
+# quotePath=false: a name with non-ASCII letters is printed as itself, not as escaped octal
+if git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)\.env($|\.)' | grep -v '\.example$'; then
     echo "pre-commit: refusing to commit .env files (local secrets)." >&2
     exit 1
 fi
