@@ -38,7 +38,7 @@ had no network pad, so its presses went nowhere). Instead:
    the loaded file: `wait 12s`, `Start`, …) is written before the run from an idle run's
    screenshots, followed blind, checked from the snapshots afterwards, and adjusted between runs.
    Keep the save out of the repo; the recipe holds the menu path only
-   (`docs/emulator-driving.md`, "Starting from a save"; SM64's file select, 2026-12-07).
+   (`docs/emulator-driving.md` (in the core repo), "Starting from a save"; SM64's file select, 2026-12-07).
    To confirm an address rather than only read it, **poke and watch** (the maintainer, 2026-12-08):
    `--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` or `--poke-file` on `drive tas` or
    `drive attract` writes the value at that frame (`:hold` until the next poke of the field) and
@@ -46,7 +46,7 @@ had no network pad, so its presses went nowhere). Instead:
    blind, read the screenshots after. A poke the screen shows is screen evidence; one it doesn't
    show proves nothing either way (a HUD may redraw only on an event: poke just before one the
    movie has). Poked snapshots file apart and carry `poked.json`; `drive find` and `codes` refuse
-   them without `--poked allow` (docs/emulator-driving.md, "Poke and watch").
+   them without `--poked allow` (docs/emulator-driving.md (in the core repo), "Poke and watch").
    `--press <frame>:<button>[:<frames held>]` or `--steps "…" --steps-at <frame>` on `drive tas`
    presses on top of the movie (to open a menu that shows the poked value), planned and blind too;
    the recipe's span is quiet (the movie's pad at rest), so its cursor stays where the recipe puts it.
@@ -101,7 +101,7 @@ had no network pad, so its presses went nowhere). Instead:
    A replay that ends without an error can still be shifted: before trusting a RetroArch TAS
    frame, check that the movie's first input lands on the frame the movie gives it. RetroArch
    1.22.2 read a power-on replay's frames 16 bytes late, so an idle opening put every input four
-   frames early and nothing errored (`docs/emulator-driving.md`, 2026-12-07).
+   frames early and nothing errored (`docs/emulator-driving.md` (in the core repo), 2026-12-07).
    With no movie at all, count a new game's menu presses from the decomp's menu `Update*`
    functions and watch the menu-screen global per snapshot (Mario Golf: Start, Start, seven A's
    at 4 s reached a tournament first time). A game's own limit can finish a record without good
@@ -169,8 +169,8 @@ had no network pad, so its presses went nowhere). Instead:
    name, never read a frame number as exact. Never `--watch` a timer (the run refuses one that
    changes at every poll): `--every` it. Check a first run's RAM is the console's: the boot PS-X
    EXE's text at its load address (Vagrant Story: 91.8% equal at 0x80010000, 2026-12-11) and
-   `screen.png` showing the game (docs/emulator-driving.md, "PS1"). No PS1 address ships from
-   snapshots yet: the route is proposed, not decided (docs/platforms.md, "Proposed: verifying a
+   `screen.png` showing the game (docs/emulator-driving.md (in the core repo), "PS1"). No PS1 address ships from
+   snapshots yet: the route is proposed, not decided (docs/platforms.md (in the core repo), "Proposed: verifying a
    PS1 address"), and a PS1 run can't poke or press.
 2. **Attract demos on the PC:** launch the game with `gs-game`, send no input, and sample the
    daemon's state and position while the demos play. SM64's demos alone covered seven courses.
@@ -189,7 +189,7 @@ had no network pad, so its presses went nowhere). Instead:
 
 Scripted routes from boot to a menu or a first race (`verify/*-retroarch.json`) are still fine:
 they are fixed inputs, not play. For an emulated console, the driving loop they use is
-proven, and GameSlate's `gameslate drive` does each step (`docs/emulator-driving.md`):
+proven, and GameSlate's `gameslate drive` does each step (`docs/emulator-driving.md` (in the core repo)):
 
 ```sh
 gameslate drive press Return 120          # keys, with hold times
@@ -248,7 +248,7 @@ Script the route per game as inputs plus checks, such as "Start until game state
   (C Left with C Right) replay exactly on `mupen64plus_next`, which takes each C button as a
   RetroPad button; `parallel_n64` refuses such a movie unless `--opposite-c allow`, which
   sends them as neither. Neither kept Yoshi's
-  Story's 100% movie in sync (`docs/emulator-driving.md`), so use the snapshots for diffing real
+  Story's 100% movie in sync (`docs/emulator-driving.md` (in the core repo)), so use the snapshots for diffing real
   events, not "frame N is event X". Fetch the movie on demand and keep it, and the snapshots,
   out of every repo.
 - **Replay a TAS in BizHawk** when you can: `drive tas … --emulator bizhawk` runs the movie in its

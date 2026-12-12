@@ -1,0 +1,91 @@
+---
+description: What game data may be committed, what must be generated on the player's PC
+---
+
+# Data licensing
+
+> The core repo's `.claude/rules/data-licensing.md` (in the core repo), the parts a plugin needs,
+> word for word: the sdk's template test fails when they drift. Paths are the core repo's, except
+> those under `plugin/`, `tools/` and `verify/`, which are this repo's too.
+
+GameSlate is public, so data goes in three tiers:
+
+| Tier | Where | Licence | What |
+|---|---|---|---|
+| Engine | `gameslate` repo | MIT | Code only: daemon, sdk, UI. **No game data, no game code.** |
+| Plugin | each plugin repo (`gameslate-n64`, …) | MIT | The game's code, plus `plugin/registry/games/<id>/`: simplified data *we produced*: schematic SVG floorplans, pins, affines, our own hint prose, item names. |
+| Local | `~/.local/share/gameslate/local-assets/<id>/` on the player's PC | n/a (never leaves the LAN) | Anything extracted from the player's own files or from sources without a clear licence: renders, meshes, icons, textures, Ship of Harkinian randomizer notes. |
+
+## Rules
+
+- **Ship the extractor, not the output.** Textures, models, icons, audio and full-fidelity
+  geometry are always local tier.
+- **No licence means local tier.** Ship of Harkinian has no published licence, so data parsed from
+  its source (gameslate-shipofharkinian's extractor, run by `gameslate extract-assets oot`) is
+  generated locally. The download is pinned to the exact SoH version the memory offsets were verified
+  against.
+- WADs, PAKs and VPKs belong to the player: extract locally, never commit them or their contents.
+- Freedoom (BSD) is fine to use for tests and fixtures. Say so where it's used.
+- **Game text is the publisher's.** Objective labels, dialogue, title cards and other strings from
+  the game are never committed, not even in a registry manifest or quoted in hint prose: a plugin
+  numbers them ("Objective 1") and its extractor reads the real text from the player's files. Item,
+  place and character names are fine. Where the real text goes: a catalogue mission's title, a
+  `labels` asset output (`packages/sdk/src/mission-labels.ts`, which the daemon serves over the
+  committed title and hands to `describeState`); a registry location's objective labels, the
+  `objectives` of a `location` output (the local manifest merges over the registry's).
+- **Data traced from the game is local tier.** Floorplans traced from collision or level geometry,
+  their affines, spawn and exit positions, and room ids from level files are built by the plugin's
+  extractor on the player's PC, never committed (the maintainer's call, 2026-12-05). Tests that need
+  them are gated on the input's env var; the rest use hand-made fixtures. A new kind of data whose
+  tier is unclear stays git-ignored until the maintainer rules on it.
+- **Decided (the maintainer, 2026-12-06): ids commit, values don't.** A ROM table that only says
+  which bit, map or slot means what (Conker's scene → task id and level, DK64's map → world) is a
+  fact like a memory offset or flag number: commit it, with a test gated on the ROM that checks the
+  copy. Gameplay values from the same tables (start cash, payouts, prices) are local tier: read them
+  on the player's PC or leave them out.
+- **Decided (the maintainer, 2026-12-06): game rules stated as text may be committed.** A carry
+  limit, a health maximum or a cap a code doubles (Banjo-Kazooie's eggs 100/200, feathers 50/100)
+  is a rule the player reads off the screen, not a copied asset. Copied assets (graphics, models,
+  audio, text dumps) and the gameplay tables above stay local.
+- Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
+  down the engine. (The separate `gameslate-registry` repo was retired on 2026-12-05.)
+
+## Walkthroughs and guides
+
+- Walkthroughs, FAQs and briefings downloaded to fact-check hints (GameFAQs PDFs, BellaOnline or
+  LP Archive pages, HTML, TXT) stay in the agent's scratchpad or in the repo's git-ignored
+  `private/` folder, never anywhere else in a repo or a worktree, never committed.
+- **Decided (the maintainer, 2026-12-08): `private/`.** A plugin repo's `private/` holds the
+  sources for a game's guide (`private/<game>/sources/`) and our own master text built from them
+  (`private/<game>/master.md`), which the catalogue's guide entries are cut from. It survives a
+  reboot, as the scratchpad doesn't. It is git-ignored in the core and every plugin repo, and the
+  tracked-documents test fails on any tracked path under it (`git add -f` gets past an ignore).
+  It lives in the main checkout only: a worktree reaches it by the main checkout's path.
+- Hint prose is in our own words. Before committing, compare it with its sources and reword any
+  run of 6 or more words they share: `gameslate-plugin overlap <sourcesDir> <file>...` lists
+  them and exits 1 while any is left.
+- Name the sources in the commit message only.
+
+Why: on 2026-12-05 an agent saved about 40 walkthroughs into a worktree of the core. None were
+committed, but nothing would have stopped it. `tests/tracked-documents.test.ts` (and the plugin
+template's copy, `plugin/tracked-documents.test.ts`) fails on any tracked PDF, HTML, Word, RTF,
+EPUB or TXT file outside a short allowlist.
+
+## Code from decomps and ports
+
+GameSlate and its plugins are MIT. Before porting code (a decoder, a parser) from a decomp or a
+port, read its licence:
+
+- **MIT, BSD, CC0:** port it, keep the notice in the repo's `THIRD_PARTY_NOTICES.md`, and give
+  each derived file a `/*! Derived from <repo> (<licence>, <copyright>) */` header. esbuild keeps
+  `/*!` comments in the bundle, which is the copy that's distributed. A WebAssembly module keeps no
+  comments, so for code compiled into one (and every library linked into it) the notice that
+  ships is the plugin repo's `THIRD_PARTY_NOTICES.md`, which the build copies.
+- **GPL or no licence:** don't port code, however the comments are worded. Its addresses, struct
+  layouts and constants are facts and may be used. For code, use a clean room: one agent writes a
+  prose spec from the source (no code) and builds the routine as a black-box binary; a second
+  agent that never opens the source implements from the spec and matches the binary on every
+  real input. The build skill's "Read the decomp's licence" pitfall has the steps.
+
+Why: on 2026-12-05 the Doom 64 decompressor was ported step by step from GPL DOOM64-RE into the
+MIT gameslate-n64, and a review caught it only because the repo was about to go public.

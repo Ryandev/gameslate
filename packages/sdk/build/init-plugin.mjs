@@ -12,20 +12,27 @@ const ID = /^[a-z0-9][a-z0-9-]*$/;
 /* files whose leading dot npm would drop from the package, renamed on the way out */
 const DOTFILES = new Map([
     ['gitignore', '.gitignore'],
+    /* the machine settings the repo's tools and tests read, with made-up values */
+    ['env.local.example', '.env.local.example'],
     ['github', '.github'],
-    /* the agent skills for building and verifying the plugin */
+    /* the agent skills for building and verifying the plugin, and the rules they cite */
     ['claude', '.claude'],
+    /* the pre-commit hook, which postinstall points git at */
+    ['githooks', '.githooks'],
 ]);
+/* git runs a hook only when it is executable, and npm may not keep the bit: hooks are always 0755 */
+const EXECUTABLE_DIRS = new Set(['githooks']);
 
-function copy(from, to, fill) {
+function copy(from, to, fill, executable = false) {
     for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
         const src = path.join(from, entry.name);
         const dest = path.join(to, DOTFILES.get(entry.name) ?? entry.name);
         if (entry.isDirectory()) {
             fs.mkdirSync(dest, { recursive: true });
-            copy(src, dest, fill);
+            copy(src, dest, fill, executable || EXECUTABLE_DIRS.has(entry.name));
         } else {
             fs.writeFileSync(dest, fill(fs.readFileSync(src, 'utf8')));
+            if (executable) fs.chmodSync(dest, 0o755);
         }
     }
 }

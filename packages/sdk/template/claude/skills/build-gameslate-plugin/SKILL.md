@@ -358,7 +358,7 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
 --emulator bizhawk --watch …`), then `gameslate drive find <snapshot dir> --at <frames>
 --values 10,19,30 --decomp <decomp>` ranks the aligned 1/2/4-byte values holding exactly what the
 screen showed (or `--changes changed,same`: moved, then held) and lists the functions that load
-or store each (docs/emulator-driving.md, "Finding an address from snapshots"). Three distinct
+or store each (docs/emulator-driving.md (in the core repo), "Finding an address from snapshots"). Three distinct
 values pin a count; a 0/1 flag needs the whole series. A hit is a lead: read those functions and
 confirm the width and sign there, as with any lead.
 
@@ -373,7 +373,7 @@ unpoked series (HUD up, one room, no death, stage change or cutscene) and follow
 the screenshots after. Poked snapshots file apart (`…-poke-<key>/`, `poked.json`): a test of the
 game's own state never reads them; a poke test names them under its own env var. Castlevania: Legacy of Darkness's HUD drew poked gold only after the next
 pickup redrew it, and its status byte showed POISON for 0x08 and VAMP for 0x04, not the sister
-game's bits (docs/emulator-driving.md, "Poke and watch").
+game's bits (docs/emulator-driving.md (in the core repo), "Poke and watch").
 Judge each part of a HUD on its own, and poke a control with them: a value the screen has
 already been seen to show. In Legacy of Darkness's sub-weapon box the icon followed a poke at
 once while the corner digit kept its old value until a pickup redrew it; only the control (the
@@ -382,7 +382,7 @@ the player does (a weapon, a held item) can change the movie's course: the knife
 Villa hit other things than the TAS's axe, and the power-up pickup the run was built on never came.
 To see a poked value on a screen the movie never opens (a pause menu's item names), add
 `--press <frame>:<button>[:<frames held>]` (or `--steps … --steps-at <frame>`): planned before the
-run, written into a copy of the movie's input, filed as a poke is; a recipe's span plays with the movie's own pad at rest (`--quiet <from>-<to>` for other windows) (docs/emulator-driving.md, "With presses").
+run, written into a copy of the movie's input, filed as a poke is; a recipe's span plays with the movie's own pad at rest (`--quiet <from>-<to>` for other windows) (docs/emulator-driving.md (in the core repo), "With presses").
 
 **No movie, but a table the boot loads (save records, defaults):** copy any N64 `.bk2` made on the
 same BizHawk, set `GameName` and `SHA1` in its `Header.txt` to your ROM's, and replace its `Input
@@ -914,7 +914,7 @@ plugin reports, screenshots the game and GameSlate, and checks them against `ver
 passes, say so in the README ("unverified: offsets from leads") and keep it out of a release.
 
 Every game ships a `<game>/README.md` (`plugin/<game-id>/README.md` in a multi-game plugin, or
-`src/README.md` / `plugin/README.md` in a single-game plugin) whose YAML frontmatter conforms to
+`plugin/README.md` in a single-game plugin, as the template's example game has) whose YAML frontmatter conforms to
 `@gameslate/sdk`'s `GameSupportSchema` (pinned `builds` + verification tier; `map` status,
 `assetSource`, `geometry`, `layers`, `controls`, live `player`/`actors`, `pins`; and `panels` for
 vitals, inventory, missions, reference, timelines, and AI) followed by the five required headings
@@ -991,7 +991,7 @@ the zip's own manifest is the published one, and unpacks it. It re-reads that UR
 newer version that asks for **no new permissions** installs itself (once none of its games is
 running); one that asks for more (a new game's memory, a new or renamed build, a new folder)
 waits for the player to confirm. A manifest naming an `extract` module (code outside the sandbox, removed in sdk 0.3.19)
-fails the schema everywhere, presets included (docs/plugin-architecture.md, "Closing the
+fails the schema everywhere, presets included (docs/plugin-architecture.md (in the core repo), "Closing the
 sandbox"). So adding a game, a folder or a download in a release
 means every player is asked again: say why in the release notes. So does a new build in
 `builds`, or a changed build id or name. A plain zip URL works too

@@ -15,7 +15,8 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "types": ["node"],
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["plugin/**/*"]
+  "include": ["plugin/**/*", "tools/**/*.ts"]
 }

@@ -28,10 +28,12 @@ function packReadmes(): Array<{ path: string; text: string }> {
     }).trim();
     const plugin = path.join(root, 'plugin');
     if (!fs.existsSync(plugin)) return [];
-    return fs
+    /* plugin/<game>/README.md, and plugin/README.md in a plugin of one game */
+    const folders = fs
         .readdirSync(plugin, { withFileTypes: true })
         .filter(d => d.isDirectory())
-        .map(d => path.join(plugin, d.name, 'README.md'))
+        .map(d => path.join(plugin, d.name, 'README.md'));
+    return [path.join(plugin, 'README.md'), ...folders]
         .filter(p => fs.existsSync(p))
         .map(p => ({ path: path.relative(root, p), text: fs.readFileSync(p, 'utf8') }));
 }

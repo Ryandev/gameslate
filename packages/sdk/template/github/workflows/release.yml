@@ -21,8 +21,11 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable
-      - run: yarn install
-      - run: yarn typecheck && yarn test
+      # the committed yarn.lock, as checked in: a dependency that moved fails here, not later
+      - run: yarn install --immutable
+      # the whole check, so a tag can't publish what a commit would be refused for (lint caps,
+      # support docs); `yarn run`, since Yarn 1's built-in `yarn check` runs no tests
+      - run: yarn run check
       - name: Check the tag matches the plugin's version
         run: |
           v="${GITHUB_REF_NAME#v}"

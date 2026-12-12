@@ -1,9 +1,12 @@
 node_modules/
 dist/
+coverage/
 # yarn build --release release: the zip and published manifest the release workflow uploads
 release/
+# this machine's paths and secrets (.env.local); the example lists the variables, values made up
 .env
 .env.*
+!.env.local.example
 # Yarn's generated install files (Plug'n'Play)
 .pnp.*
 .yarn/install-state.gz

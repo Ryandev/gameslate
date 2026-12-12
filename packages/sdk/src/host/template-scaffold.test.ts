@@ -1,0 +1,283 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { initPlugin } from '../../build/init-plugin.mjs';
+import { SDK_API } from '../index.js';
+
+/*
+ * What the mature plugin repos learned, held in every new scaffold
+ * (.harness/reviews/template-audit-2026-12-12.md): its own check runs green, the hook and the
+ * rules it cites ship, and the copies of the core's files stay the core's.
+ */
+const ROOT = path.resolve(__dirname, '../../../..');
+const TEMPLATE = path.join(ROOT, 'packages/sdk/template');
+
+function scaffold(id = 'demo'): string {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), `gameslate-${id}`);
+    initPlugin({
+        dir,
+        id,
+        name: 'Demo',
+        sdkApi: SDK_API,
+        sdkVersion: '9.9.9',
+        coreVersion: '2.3.0',
+    });
+    return dir;
+}
+
+/* the core's packages stand in for the plugin's install, and git tracks the scaffold */
+function installed(dir: string): string {
+    fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'));
+    execFileSync('git', ['init', '-q'], { cwd: dir });
+    execFileSync('git', ['add', '.'], { cwd: dir });
+    return dir;
+}
+
+/* a child vitest must not think it is a worker of this one */
+const childEnv = () =>
+    Object.fromEntries(
+        Object.entries(process.env).filter(
+            ([k]) => !k.startsWith('VITEST') && k !== 'NODE_OPTIONS',
+        ),
+    );
+
+const run = (dir: string, args: string[]) =>
+    execFileSync('node', args, { cwd: dir, encoding: 'utf8', env: childEnv(), stdio: 'pipe' });
+
+const scripts = (dir: string) =>
+    z
+        .object({ scripts: z.record(z.string(), z.string()) })
+        .parse(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))).scripts;
+
+describe("a new plugin's own check", () => {
+    /* every test the scaffold ships (theme, manifest, notices, env, verify specs, sandbox, pins…)
+     * passes on the example as it stands, and its code and tools typecheck */
+    it('typechecks, tools included, and passes its own tests', () => {
+        const dir = installed(scaffold());
+        run(dir, ['node_modules/typescript/bin/tsc', '--noEmit', '-p', '.']);
+        const out = run(dir, ['node_modules/vitest/vitest.mjs', 'run']);
+        expect(out).toMatch(/Test Files {2}\d+ passed \(\d+\)/);
+        expect(out).toContain('theme.test.ts');
+        expect(out).toContain('verify-specs.test.ts');
+    }, 300_000);
+
+    it('runs support in its check, and support is in the release too', () => {
+        const dir = scaffold();
+        expect(scripts(dir).check).toMatch(/&& yarn support$/);
+        expect(scripts(dir).support).toBe('gameslate-plugin support plugin --built dist/demo');
+        const release = fs.readFileSync(path.join(dir, '.github/workflows/release.yml'), 'utf8');
+        expect(release).toContain('- run: yarn run check');
+        expect(release).not.toContain('yarn typecheck && yarn test');
+        for (const workflow of ['ci.yml', 'release.yml'])
+            expect(
+                fs.readFileSync(path.join(dir, '.github/workflows', workflow), 'utf8'),
+            ).toContain('- run: yarn install --immutable');
+    });
+
+    /* tools/registry-specs.ts and the like run under plain node, so they import with .ts */
+    it('typechecks tools/', () => {
+        const tsconfig = z
+            .object({
+                compilerOptions: z.object({ allowImportingTsExtensions: z.literal(true) }),
+                include: z.array(z.string()),
+            })
+            .parse(JSON.parse(fs.readFileSync(path.join(scaffold(), 'tsconfig.json'), 'utf8')));
+        expect(tsconfig.include).toEqual(expect.arrayContaining(['plugin/**/*', 'tools/**/*.ts']));
+    });
+});
+
+describe("a new plugin's hook", () => {
+    /* git skips a hook that isn't executable, and copying a file drops the bit (2026-12-12) */
+    it('installs an executable pre-commit hook through postinstall', () => {
+        const dir = scaffold();
+        const hook = path.join(dir, '.githooks/pre-commit');
+        expect(fs.statSync(hook).mode & 0o111).toBe(0o111);
+        expect(scripts(dir).postinstall).toBe('git config core.hooksPath .githooks || true');
+        const text = fs.readFileSync(hook, 'utf8');
+        expect(text).toContain('node tools/check-and-commit.mjs --tree-checked && exit 0');
+        expect(text).not.toMatch(/\.nvm|\/home\//);
+    });
+
+    it('refuses a staged .env file and a token, and lets the example through', () => {
+        const dir = scaffold();
+        execFileSync('git', ['init', '-q'], { cwd: dir });
+        /* only the secret checks: stop the hook before it runs the plugin's check */
+        const hook = fs
+            .readFileSync(path.join(dir, '.githooks/pre-commit'), 'utf8')
+            .replace(/^node tools\/check-and-commit[\s\S]*$/m, 'exit 0\n');
+        const hookFile = path.join(dir, 'secrets-hook.sh');
+        fs.writeFileSync(hookFile, hook);
+        const staged = (file: string, text: string) => {
+            fs.writeFileSync(path.join(dir, file), text);
+            execFileSync('git', ['add', '-f', file], { cwd: dir });
+            try {
+                execFileSync('sh', [hookFile], { cwd: dir, stdio: 'pipe' });
+                return 'passed';
+            } catch {
+                return 'refused';
+            } finally {
+                execFileSync('git', ['rm', '-q', '--cached', file], { cwd: dir });
+            }
+        };
+        expect(staged('.env.local.example', 'A=1\n')).toBe('passed');
+        expect(staged('.env.local', 'A=1\n')).toBe('refused');
+        expect(staged('notes.ts', `const t = 'ghp_${'a'.repeat(36)}';\n`)).toBe('refused');
+        expect(staged('notes.ts', "const t = 'nothing secret';\n")).toBe('passed');
+    });
+});
+
+describe("a new plugin's machine settings", () => {
+    it('tracks .env.local.example and ignores .env.local and coverage/', () => {
+        const dir = scaffold();
+        execFileSync('git', ['init', '-q'], { cwd: dir });
+        const ignored = (file: string) => {
+            try {
+                execFileSync('git', ['check-ignore', '-q', file], { cwd: dir });
+                return true;
+            } catch {
+                return false;
+            }
+        };
+        expect(fs.existsSync(path.join(dir, '.env.local.example'))).toBe(true);
+        expect(ignored('.env.local.example')).toBe(false);
+        expect(ignored('.env.local')).toBe(true);
+        expect(ignored('coverage/index.html')).toBe(true);
+    });
+
+    it.each([
+        ['tools/local-env.mjs', 'tools/local-env.mjs'],
+        ['tools/local-env.d.mts', 'tools/local-env.d.mts'],
+    ])("carries the core's %s, unchanged", (file, core) => {
+        expect(fs.readFileSync(path.join(scaffold(), file), 'utf8')).toBe(
+            fs.readFileSync(path.join(ROOT, core), 'utf8'),
+        );
+    });
+
+    /* the same test, its own path left out of the scan instead of the core's */
+    it("carries the core's machine-paths test", () => {
+        const core = fs
+            .readFileSync(path.join(ROOT, 'tests/machine-paths.test.ts'), 'utf8')
+            .replace("':!tests/machine-paths.test.ts'", "':!plugin/machine-paths.test.ts'");
+        expect(fs.readFileSync(path.join(scaffold(), 'plugin/machine-paths.test.ts'), 'utf8')).toBe(
+            core,
+        );
+    });
+});
+
+/* The rule files' units: a heading, a table row, a bullet with its continuation lines, or a
+ * paragraph; a fenced block stays with what it follows. */
+export function ruleItems(markdown: string): string[] {
+    const body = markdown.replace(/^---\n[\s\S]*?\n---\n/, '');
+    const items: string[] = [];
+    let current: string[] = [];
+    let fenced = false;
+    const flush = () => {
+        if (current.length > 0) items.push(current.join('\n'));
+        current = [];
+    };
+    for (const line of body.split('\n')) {
+        if (line.startsWith('```')) fenced = !fenced;
+        else if (!fenced && line.trim() === '') {
+            flush();
+            continue;
+        } else if (!fenced && /^(#|\||- |\d+\. )/.test(line)) flush();
+        current.push(line);
+    }
+    flush();
+    return items;
+}
+
+const RULES = path.join(TEMPLATE, 'claude/rules');
+const ruleFiles = fs.readdirSync(RULES).filter(f => f.endsWith('.md'));
+
+describe('the rules a plugin repo gets', () => {
+    it('splits a rule into its units', () => {
+        expect(
+            ruleItems('---\nd: x\n---\n# T\n\nPara\nmore.\n- a\n  b\n- c\n\n| x |\n| y |\n'),
+        ).toEqual(['# T', 'Para\nmore.', '- a\n  b', '- c', '| x |', '| y |']);
+    });
+
+    it('ships the rules the tests and skills cite', () => {
+        expect(ruleFiles.sort()).toEqual(
+            [
+                'data-licensing.md',
+                'fail-loud.md',
+                'memory-offsets.md',
+                'testing.md',
+                'typescript.md',
+            ].sort(),
+        );
+    });
+
+    /* word for word, so a rule changed in the core can't silently differ in a plugin repo; a
+     * plugin repo gets the change through `yarn plugins:claude --write` */
+    it.each(ruleFiles)('%s is the core rule, word for word, in the parts it carries', file => {
+        const text = fs.readFileSync(path.join(RULES, file), 'utf8');
+        expect(text).toMatch(/^---\ndescription: .+\n/);
+        const core = new Set(
+            ruleItems(fs.readFileSync(path.join(ROOT, '.claude/rules', file), 'utf8')),
+        );
+        const own = ruleItems(text).filter(item => !item.startsWith('> '));
+        expect(own.filter(item => !core.has(item))).toEqual([]);
+        expect(ruleItems(text).filter(item => item.startsWith('> '))).toHaveLength(1);
+    });
+});
+
+/* `docs/emulator-driving.md` (in the core repo): a document a plugin repo doesn't have says so */
+const MD_REF = /(?<![\w./<>*{}-])((?:\.?[\w-]+\/)*[\w.-]+\.md)\b/g;
+const IN_CORE = '(in the core repo)';
+
+/** Every `.md` the text names that `exists` doesn't find and isn't marked as the core's. */
+export function danglingDocRefs(text: string, exists: (ref: string) => boolean): string[] {
+    return [...text.matchAll(MD_REF)].flatMap(m => {
+        const ref = m[1] ?? '';
+        /* the mark follows the name at once: after its closing backtick, across a line break */
+        const after = text.slice((m.index ?? 0) + m[0].length).replace(/^`?[\s*/#]*/, '');
+        const marked = after.startsWith(IN_CORE);
+        return exists(ref) || marked ? [] : [ref];
+    });
+}
+
+/* what a reader sees of a file: all of a Markdown file, the comments of code */
+function prose(file: string, text: string): string {
+    if (file.endsWith('.md') || file.endsWith('gitignore')) return text;
+    return text
+        .split('\n')
+        .filter(line => /^\s*(\/\*|\*|\/\/|#)/.test(line))
+        .join('\n');
+}
+
+describe('documents the template names', () => {
+    it('finds a document that is neither there nor marked', () => {
+        const exists = (ref: string) => ref === 'README.md';
+        expect(
+            danglingDocRefs(
+                'See README.md, `docs/a.md` (in the core repo), and docs/b.md.\n' +
+                    ' * `docs/c.md`\n * (in the core repo); plugin/<game>/README.md',
+                exists,
+            ),
+        ).toEqual(['docs/b.md']);
+    });
+
+    it("names only documents a new plugin repo has, or marks them as the core repo's", () => {
+        const dir = scaffold();
+        const files = fs
+            .readdirSync(dir, { recursive: true, encoding: 'utf8' })
+            .filter(f => fs.statSync(path.join(dir, f)).isFile());
+        const exists = (ref: string) => {
+            const plain = ref.replace(/^\.\//, '');
+            return files.some(f => f === plain || f.endsWith(`/${plain}`));
+        };
+        /* the rules are the core's text, its paths the core's (their own note says so) */
+        const read = files.filter(f => !f.startsWith('.claude/rules/'));
+        const dangling = read.flatMap(f =>
+            danglingDocRefs(prose(f, fs.readFileSync(path.join(dir, f), 'utf8')), exists).map(
+                ref => `${f}: ${ref}`,
+            ),
+        );
+        expect(dangling).toEqual([]);
+    });
+});

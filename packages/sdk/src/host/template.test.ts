@@ -8,7 +8,13 @@ import { z } from 'zod';
 import { buildPlugin } from '../../build/build-plugin.mjs';
 import { initPlugin } from '../../build/init-plugin.mjs';
 import { Bytes, checkCatalogue, PluginManifestSchema, SDK_API } from '../index.js';
-import { inspectPlugin, loadQuickJs, readPluginManifest } from './index.js';
+import {
+    checkPluginSupport,
+    inspectPlugin,
+    loadQuickJs,
+    readPluginManifest,
+    validatePlugin,
+} from './index.js';
 
 /* `gameslate-plugin init`'s template must build and pass the core's checks as it stands. */
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -116,6 +122,17 @@ describe('the plugin template', () => {
         });
         expect(session?.poll()?.counters).toEqual({ health: 73 });
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
+        /* the author's checks too: `yarn validate` and `yarn support`, as the scaffold's check runs
+         * them (its README's table, its game's support README against the built code) */
+        expect((await validatePlugin(out, { log: () => {} })).problems).toEqual([]);
+        const support = await checkPluginSupport({
+            gamesDir: path.join(dir, 'plugin'),
+            topReadmePath: path.join(dir, 'README.md'),
+            builtDir: out,
+            log: () => {},
+        });
+        expect(support.problems).toEqual([]);
+        expect(support.entries.map(e => e.readmeRelPath)).toEqual(['plugin/README.md']);
     }, 60_000);
 
     /* "Closing the sandbox": an old plugin's unsandboxed hooks fail the build, not vanish from it */
