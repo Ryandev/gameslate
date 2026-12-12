@@ -269,6 +269,13 @@ with its options, inventory, missions, reference, AI chat, status strip); a game
 which appear. A plugin can't design screens, add widgets or ship components. New widget kinds are
 core releases.
 
+**Decided (the maintainer, 2026-12-12): a plugin's build never drops information to shorten a
+name; shortening for display happens in the UI.** A floor keeps its whole name in the plugin's
+data ("Wine Cellar - East Wing"), and the map's floor buttons drop the part the place caption
+already shows (MAP-15, `packages/web/src/floor-names.ts`). Once places can be ordered levels with
+their own names (#18), the UI names a floor from those; the prefix stripping stays as the
+fallback for data that has none.
+
 **Theming: a little, so the app feels like an extension of the game.** Each game in the manifest
 may carry a `theme`:
 
