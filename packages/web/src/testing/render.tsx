@@ -15,6 +15,8 @@ export function render(ui: ReactElement): {
     click: (el: HTMLElement | undefined) => void;
     /** renders new props into the same root, as a parent's re-render would */
     rerender: (next: ReactElement) => void;
+    /** unmounts, running the components' cleanups */
+    unmount: () => void;
 } {
     const container = document.createElement('div');
     const root = createRoot(container);
@@ -22,6 +24,7 @@ export function render(ui: ReactElement): {
     return {
         container,
         rerender: next => act(() => root.render(next)),
+        unmount: () => act(() => root.unmount()),
         button: name =>
             [...container.querySelectorAll('button')].find(b => {
                 const label = b.textContent?.trim() ?? '';

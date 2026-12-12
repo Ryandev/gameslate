@@ -3,14 +3,14 @@ import type { MutableRefObject } from 'react';
 import type { PanelId, WaypointAction } from './appConfig.js';
 import type { LocationMap } from './nudge.js';
 import { routeWaypoints } from './nudge.js';
-import type { CustomMapPin } from '@gameslate/sdk';
+import type { ClientWsMessage, CustomMapPin } from '@gameslate/sdk';
 
 export interface WayfindingDeps {
     gameState: GameState | null;
     positionRef: MutableRefObject<Position3D | null>;
     locMap: LocationMap | undefined;
     customPinsForLocation: CustomMapPin[];
-    send: (payload: object) => void;
+    send: (payload: ClientWsMessage) => void;
     showSpotlight: (target: SpotlightTarget | null) => void;
     broadcastTrail: (trail: MapTrail | null) => void;
     /** this screen shows the map (switched on, and the game has one) */

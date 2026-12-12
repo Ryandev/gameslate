@@ -6,7 +6,9 @@ import {
     fetchHostNames,
     findReachableName,
     importCarried,
+    applyCarriedSettings,
     isLanIpHost,
+    openReplacing,
     shouldOfferHostname,
 } from './hostSwitch.js';
 
@@ -118,5 +120,38 @@ describe('carrying settings to the new origin', () => {
         const to = memoryStore();
         expect(() => importCarried(hash, to)).toThrow();
         expect(to.all()).toEqual({});
+    });
+});
+
+describe('the carried settings leave no history entry', () => {
+    const settings = JSON.stringify({ kind: 'anthropic', apiKey: 'sk-ant-api03-secret' });
+
+    it('SETTINGS-17: the arriving page stores them, then replaces its address without the fragment', () => {
+        const store = memoryStore();
+        const replaceState = vi.fn<History['replaceState']>();
+        const loc = {
+            hash: carryHash(memoryStore({ [STORAGE_KEYS.llmSettings]: settings })),
+            pathname: '/',
+            search: '?x=1',
+        };
+        applyCarriedSettings(loc, { replaceState }, store);
+        expect(store.all()).toEqual({ [STORAGE_KEYS.llmSettings]: settings });
+        expect(replaceState).toHaveBeenCalledWith(null, '', '/?x=1');
+    });
+
+    it('SETTINGS-17: the page left is replaced by the new address, not kept behind it', () => {
+        const replace = vi.fn<(url: string) => void>();
+        openReplacing('http://gamingpc.local:4555/#carry=x', { replace });
+        expect(replace).toHaveBeenCalledWith('http://gamingpc.local:4555/#carry=x');
+    });
+
+    it('a page that brought nothing keeps its address', () => {
+        const replaceState = vi.fn<History['replaceState']>();
+        applyCarriedSettings(
+            { hash: '', pathname: '/', search: '' },
+            { replaceState },
+            memoryStore(),
+        );
+        expect(replaceState).not.toHaveBeenCalled();
     });
 });

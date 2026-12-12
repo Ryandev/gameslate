@@ -3177,6 +3177,12 @@ select {
     font-weight: 600;
     color: var(--muted);
 }
+/* why a field has no list: the provider's own words, read beside the field */
+.ai-field-note {
+    font-weight: 400;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
 
 .ai-test-row {
     display: flex;

@@ -91,8 +91,22 @@ export function importCarried(hash: string, storage: Store): boolean {
     return true;
 }
 
-/** At startup: stores settings a `#carry=…` brought and takes them out of the address bar. */
-export function applyCarriedSettings(): void {
-    if (!importCarried(window.location.hash, localStorage)) return;
-    history.replaceState(null, '', window.location.pathname + window.location.search);
+/**
+ * At startup: stores settings a `#carry=…` brought and takes them out of the address bar at once.
+ * They hold the AI key (SETTINGS-17), so the address is replaced, not pushed: the history keeps
+ * no entry with the fragment, on either side (`openReplacing` sends it).
+ */
+export function applyCarriedSettings(
+    loc: Pick<Location, 'hash' | 'pathname' | 'search'> = window.location,
+    hist: Pick<History, 'replaceState'> = history,
+    storage: Store = localStorage,
+): void {
+    if (!importCarried(loc.hash, storage)) return;
+    hist.replaceState(null, '', loc.pathname + loc.search);
+}
+
+/** Moves to a `#carry=…` address in place of this one, so the page left keeps no history entry
+ * pointing at the fragment's settings. */
+export function openReplacing(url: string, loc: Pick<Location, 'replace'> = window.location): void {
+    loc.replace(url);
 }

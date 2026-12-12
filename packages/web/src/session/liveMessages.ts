@@ -6,6 +6,7 @@ import type {
     PackViews,
     Position3D,
     ServerWsMessage,
+    ClientWsMessage,
     SessionEvent,
     SpotlightTarget,
 } from '@gameslate/sdk';
@@ -49,7 +50,8 @@ export interface LiveSink {
     currentGameId: () => string | null;
     /** The daemon refused this screen's change, saying why (it isn't paired). */
     showRefusal: (message: string) => void;
-    send: (payload: object) => void;
+    /** only the messages the daemon's schema takes (none carries the AI settings: SETTINGS-17) */
+    send: (payload: ClientWsMessage) => void;
 }
 
 type Hello = Extract<ServerWsMessage, { type: 'hello' }>;

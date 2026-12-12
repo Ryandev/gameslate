@@ -4,6 +4,7 @@ import {
     CustomMapPinSchema,
     GameStateSchema,
     SessionEventSchema,
+    type ClientWsMessage,
     type GameState,
     type MapTrail,
     type PackViews,
@@ -203,7 +204,7 @@ function overlayActions(
     setActiveTrail: Dispatch<SetStateAction<TrailState>>,
 ) {
     /** Sends when connected; otherwise the change stays on this screen only. */
-    const send = (payload: object) => {
+    const send = (payload: ClientWsMessage) => {
         const ws = wsRef.current;
         if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
     };

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
     ASKED_KEY,
     carryHash,
+    openReplacing,
     fetchHostNames,
     findReachableName,
     shouldOfferHostname,
@@ -31,7 +32,7 @@ const browserEnv: HostSwitchEnv = {
         return localStorage;
     },
     fetch: (input, init) => fetch(input, init),
-    navigate: url => window.location.replace(url),
+    navigate: url => openReplacing(url),
 };
 
 /** The once-per-origin offer to move from an IP address to this machine's .local name. */

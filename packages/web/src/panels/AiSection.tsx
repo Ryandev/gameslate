@@ -1,5 +1,5 @@
 /* Settings → Chat AI: which AI this device's chat talks to, straight from the browser. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChatOptions } from '../appConfig.js';
 import {
     AI_KIND_INFO,
@@ -18,7 +18,8 @@ import {
     type ProviderUsage,
     type TestResult,
 } from '../llm-stream.js';
-import { limitMessage, limitState, usageLine, type UsageRecord } from '../llm-usage.js';
+import type { AiEndpoint } from '../ai-protocols.js';
+import { limitMessage, limitState, usageAsOf, usageLine, type UsageRecord } from '../llm-usage.js';
 import { OptionToggle } from './PanelChrome.js';
 import { AiHelpSheet, NoAiNote } from './AiHelp.js';
 
@@ -35,47 +36,100 @@ export interface AiSectionProps {
 }
 
 const isKind = (v: string): v is AiKind => AI_KINDS.some(k => k === v);
-/* typing pauses this long before the model list is asked for again */
-const MODEL_LIST_DEBOUNCE_MS = 600;
+/* the address and key must sit unchanged this long before anything is asked of the provider */
+const SETTLE_MS = 600;
 
-/** SETTINGS-15: the provider's models for the current key and address, asked for once typing stops. */
-function useModelList(s: LlmSettings, fetchFn: FetchFn): ModelList | null {
-    const [list, setList] = useState<ModelList | null>(null);
+/** An address a request may go to: a whole http(s) URL with a host. */
+export function isCompleteAddress(raw: string): boolean {
+    try {
+        const url = new URL(raw.trim());
+        return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== '';
+    } catch {
+        /* not a URL (yet): nothing is asked */
+        return false;
+    }
+}
+
+/**
+ * The endpoint the model list and usage figures may ask, once the address is complete, the key
+ * there when the type needs one, and both unchanged for SETTLE_MS; null until then. The address
+ * field hands its value on only when it loses focus (AddressField), so a half-typed address,
+ * with the key, never reaches whatever host its prefix names.
+ */
+function useSettledEndpoint(s: LlmSettings): AiEndpoint | null {
     const { kind, apiKey, baseUrl } = s;
-    const needsKey = AI_KIND_INFO[kind].key === 'required';
+    const [settled, setSettled] = useState<AiEndpoint | null>(null);
+    const ready =
+        isCompleteAddress(baseUrl) && (AI_KIND_INFO[kind].key !== 'required' || apiKey.trim());
+    useEffect(() => {
+        setSettled(null);
+        if (!ready) return undefined;
+        const timer = setTimeout(() => setSettled({ kind, apiKey, baseUrl }), SETTLE_MS);
+        return () => clearTimeout(timer);
+    }, [kind, apiKey, baseUrl, ready]);
+    return settled;
+}
+
+/** SETTINGS-15: the provider's models for the settled key and address. */
+function useModelList(endpoint: AiEndpoint | null, fetchFn: FetchFn): ModelList | null {
+    const [list, setList] = useState<ModelList | null>(null);
     useEffect(() => {
         setList(null);
-        if ((needsKey && !apiKey.trim()) || !baseUrl.trim()) return undefined;
+        if (!endpoint) return undefined;
         let live = true;
-        const timer = setTimeout(() => {
-            void listModels({ kind, apiKey, baseUrl }, fetchFn).then(l => {
-                if (live) setList(l);
-            });
-        }, MODEL_LIST_DEBOUNCE_MS);
+        void listModels(endpoint, fetchFn).then(l => {
+            if (live) setList(l);
+        });
         return () => {
             live = false;
-            clearTimeout(timer);
         };
-    }, [kind, apiKey, baseUrl, needsKey, fetchFn]);
+    }, [endpoint, fetchFn]);
     return list;
 }
 
-/** The provider's own usage figures, asked for when the section opens (SETTINGS-11). */
-function useProviderUsage(s: LlmSettings, fetchFn: FetchFn): ProviderUsage | null {
+/** The provider's own usage figures for the settled key and address (SETTINGS-11). */
+function useProviderUsage(endpoint: AiEndpoint | null, fetchFn: FetchFn): ProviderUsage | null {
     const [usage, setUsage] = useState<ProviderUsage | null>(null);
-    const { kind, apiKey, baseUrl } = s;
     useEffect(() => {
         setUsage(null);
-        if (AI_KIND_INFO[kind].usage === 'device' || !apiKey.trim()) return undefined;
+        if (!endpoint || AI_KIND_INFO[endpoint.kind].usage === 'device') return undefined;
         let live = true;
-        void fetchProviderUsage({ kind, apiKey, baseUrl }, fetchFn).then(u => {
+        void fetchProviderUsage(endpoint, fetchFn).then(u => {
             if (live) setUsage(u);
         });
         return () => {
             live = false;
         };
-    }, [kind, apiKey, baseUrl, fetchFn]);
+    }, [endpoint, fetchFn]);
     return usage;
+}
+
+/** The address as typed, handed to the settings when the field loses focus or Enter is pressed. */
+function AddressField(props: { value: string; onCommit: (next: string) => void }) {
+    const [draft, setDraft] = useState(props.value);
+    useEffect(() => setDraft(props.value), [props.value]);
+    const commit = () => {
+        if (draft !== props.value) props.onCommit(draft);
+    };
+    return (
+        <label className="ai-field">
+            <span>Address</span>
+            <input
+                className="fm-input"
+                type="url"
+                inputMode="url"
+                autoCapitalize="off"
+                spellCheck={false}
+                value={draft}
+                placeholder="http://server:port/v1"
+                onChange={e => setDraft(e.currentTarget.value)}
+                onBlur={commit}
+                onKeyDown={e => {
+                    if (e.key === 'Enter') commit();
+                }}
+            />
+        </label>
+    );
 }
 
 function KindPicker(props: AiSectionProps) {
@@ -115,19 +169,7 @@ function ConnectionFields(props: AiSectionProps & { models: ModelList | null }) 
     return (
         <>
             {info.editableAddress && (
-                <label className="ai-field">
-                    <span>Address</span>
-                    <input
-                        className="fm-input"
-                        type="url"
-                        inputMode="url"
-                        autoCapitalize="off"
-                        spellCheck={false}
-                        value={s.baseUrl}
-                        placeholder="http://server:port/v1"
-                        onChange={e => set({ ...s, baseUrl: e.currentTarget.value })}
-                    />
-                </label>
+                <AddressField value={s.baseUrl} onCommit={baseUrl => set({ ...s, baseUrl })} />
             )}
             {info.key !== 'none' && (
                 <label className="ai-field">
@@ -161,16 +203,30 @@ function ConnectionFields(props: AiSectionProps & { models: ModelList | null }) 
                     {models?.kind === 'listed' &&
                         models.ids.map(id => <option key={id} value={id} />)}
                 </datalist>
+                {models?.kind === 'unlisted' && (
+                    <span className="ai-field-note">No model list: {models.reason}</span>
+                )}
             </label>
         </>
     );
 }
 
-/** SETTINGS-16: one short request, then "Connected" or the provider's own words. */
+/** SETTINGS-16: one short request, then "Connected" or the provider's own words. A result for
+ * settings that have since changed is dropped: it would answer for the wrong key. */
 function TestRow(props: { settings: LlmSettings; fetchFn: FetchFn }) {
     const [state, setState] = useState<'idle' | 'testing' | TestResult>('idle');
+    const run = useRef(0);
     const { settings } = props;
-    useEffect(() => setState('idle'), [settings]);
+    useEffect(() => {
+        run.current += 1;
+        setState('idle');
+    }, [settings]);
+    useEffect(
+        () => () => {
+            run.current += 1;
+        },
+        [],
+    );
     return (
         <div className="ai-test-row">
             <button
@@ -178,8 +234,11 @@ function TestRow(props: { settings: LlmSettings; fetchFn: FetchFn }) {
                 className="tool-btn"
                 disabled={state === 'testing'}
                 onClick={() => {
+                    const mine = run.current;
                     setState('testing');
-                    void testConnection(settings, props.fetchFn).then(setState);
+                    void testConnection(settings, props.fetchFn).then(r => {
+                        if (run.current === mine) setState(r);
+                    });
                 }}
             >
                 {state === 'testing' ? 'Testing…' : 'Test'}
@@ -199,10 +258,12 @@ const parseLimit = (raw: string): number | undefined => {
 };
 
 /** SETTINGS-11: the provider's figures where it reports them, the device's count, and the limits. */
-function UsageBlock(props: AiSectionProps & { fetchFn: FetchFn }) {
+function UsageBlock(props: AiSectionProps & { fetchFn: FetchFn; endpoint: AiEndpoint | null }) {
     const { llmSettings: s, onChangeLlmSettings: set, aiUsage } = props;
-    const provider = useProviderUsage(s, props.fetchFn);
+    const provider = useProviderUsage(props.endpoint, props.fetchFn);
     const now = new Date();
+    const uncounted = usageAsOf(aiUsage, now).uncountedReplies;
+    const hasLimit = s.tokensPerDay !== undefined || s.tokensPerMonth !== undefined;
     const state = limitState(aiUsage, s, now);
     const limitField = (label: string, field: 'tokensPerDay' | 'tokensPerMonth') => (
         <label className="ai-field ai-limit">
@@ -235,6 +296,13 @@ function UsageBlock(props: AiSectionProps & { fetchFn: FetchFn }) {
                 {limitField('Daily limit (tokens)', 'tokensPerDay')}
                 {limitField('Monthly limit (tokens)', 'tokensPerMonth')}
             </div>
+            {hasLimit && uncounted > 0 && (
+                <p className="ai-usage-line is-warn">
+                    {uncounted === 1 ? '1 reply' : `${uncounted} replies`} this month came without a
+                    token count, so the limits couldn&apos;t count {uncounted === 1 ? 'it' : 'them'}
+                    .
+                </p>
+            )}
         </div>
     );
 }
@@ -242,7 +310,8 @@ function UsageBlock(props: AiSectionProps & { fetchFn: FetchFn }) {
 export function AiSection(props: AiSectionProps) {
     const { llmSettings: s, chatOptions } = props;
     const fetchFn = props.fetchFn ?? fetch;
-    const models = useModelList(s, fetchFn);
+    const endpoint = useSettledEndpoint(s);
+    const models = useModelList(endpoint, fetchFn);
     const info = AI_KIND_INFO[s.kind];
     const [helpOpen, setHelpOpen] = useState(false);
     return (
@@ -284,7 +353,7 @@ export function AiSection(props: AiSectionProps) {
                     }
                 />
             )}
-            <UsageBlock {...props} fetchFn={fetchFn} />
+            <UsageBlock {...props} fetchFn={fetchFn} endpoint={endpoint} />
         </div>
     );
 }

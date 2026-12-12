@@ -57,6 +57,18 @@ function setup(
     return { ...r, onChange, field, labels };
 }
 
+/* the origins a fake fetch was asked for */
+const originsOf = (fetchFn: ReturnType<typeof vi.fn<FetchFn>>) =>
+    new Set(fetchFn.mock.calls.map(c => new URL(urlOf(c[0])).origin));
+
+/* the field losing focus (React's onBlur listens for focusout) */
+function blur(el: HTMLInputElement | HTMLSelectElement | null) {
+    if (!el) throw new Error('no such field');
+    act(() => {
+        el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    });
+}
+
 /* React reads a field's value through the prototype setter, then an input/change event */
 function type(el: HTMLInputElement | HTMLSelectElement | null, value: string) {
     if (!el) throw new Error('no such field');
@@ -243,6 +255,7 @@ describe('the Chat AI section', () => {
     });
 
     it("SETTINGS-11: shows OpenRouter's own usage figures", async () => {
+        vi.useFakeTimers();
         const fetchFn = vi.fn<FetchFn>(url =>
             Promise.resolve(
                 urlOf(url).endsWith('/key')
@@ -253,13 +266,13 @@ describe('the Chat AI section', () => {
             ),
         );
         const r = setup({ ...settingsForKind('openrouter', HOST), apiKey: 'k' }, fetchFn);
-        await act(async () => {});
+        await flush();
         expect(r.text()).toContain(
             'OpenRouter: 0.10 credits today, 1.00 this month · no limit on this key',
         );
     });
 
-    it("SETTINGS-17: what is typed is handed to the device's own settings, nothing is sent while typing", () => {
+    it("hands a typed key to the device's own settings, and sends nothing while it is typed", () => {
         const fetchFn = noFetch();
         const r = setup(settingsForKind('anthropic', HOST), fetchFn);
         type(r.field('API key'), 'sk-ant-api03-secret');
@@ -289,5 +302,114 @@ describe('the Chat AI section', () => {
         expect(order[0]?.classList.contains('no-ai-note')).toBe(true);
         type(r.field('API key'), 'sk-ant-api03-k');
         expect(r.container.querySelector('.no-ai-note')).toBeNull();
+    });
+
+    it('SETTINGS-17: an address typed a letter at a time is never asked, with the key or without', async () => {
+        vi.useFakeTimers();
+        const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(Response.json({ data: [] })));
+        const r = setup(
+            { ...settingsForKind('litellm', HOST), baseUrl: '', apiKey: 'sk-virtual' },
+            fetchFn,
+        );
+        const address = 'http://192.168.1.10:4000/v1';
+        for (let n = 1; n <= address.length; n++) {
+            type(r.field('Address'), address.slice(0, n));
+            /* a pause longer than the wait after every letter: http://1, http://192.168.1.1 … */
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(700);
+            });
+        }
+        expect(fetchFn).not.toHaveBeenCalled();
+        blur(r.field('Address'));
+        await flush();
+        expect(fetchFn).toHaveBeenCalled();
+        expect(originsOf(fetchFn)).toEqual(new Set(['http://192.168.1.10:4000']));
+    });
+
+    it("SETTINGS-17: everything the section asks goes to the chosen provider's own address", async () => {
+        vi.useFakeTimers();
+        const cases: Array<[LlmSettings, string]> = [
+            [
+                { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-k' },
+                'https://api.anthropic.com',
+            ],
+            [
+                { ...settingsForKind('openrouter', HOST), apiKey: 'sk-or-k', model: 'm' },
+                'https://openrouter.ai',
+            ],
+            [
+                { ...settingsForKind('litellm', HOST), apiKey: 'sk-virtual', model: 'm' },
+                `http://${HOST}:4000`,
+            ],
+        ];
+        for (const [settings, origin] of cases) {
+            const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(Response.json({ data: [] })));
+            const r = setup(settings, fetchFn);
+            await flush();
+            r.click(r.button('Test'));
+            await flush();
+            expect(fetchFn.mock.calls.length).toBeGreaterThanOrEqual(2);
+            expect(originsOf(fetchFn)).toEqual(new Set([origin]));
+            r.unmount();
+        }
+    });
+
+    it('SETTINGS-16: a Test answer for settings since changed is dropped, and Test waits for its answer', async () => {
+        let answer: (r: Response) => void = () => undefined;
+        const fetchFn = vi.fn<FetchFn>(url =>
+            urlOf(url).endsWith('/v1/messages')
+                ? new Promise<Response>(resolve => {
+                      answer = resolve;
+                  })
+                : Promise.reject(new Error('not this one')),
+        );
+        const r = setup(
+            { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-old' },
+            fetchFn,
+        );
+        r.click(r.button('Test'));
+        expect(r.button('Testing…')?.disabled).toBe(true);
+        type(r.field('API key'), 'sk-ant-api03-new');
+        await act(async () => {
+            answer(
+                new Response('data: {"type":"content_block_delta","delta":{"text":"OK"}}\n\n', {
+                    headers: { 'content-type': 'text/event-stream' },
+                }),
+            );
+            await Promise.resolve();
+        });
+        await act(async () => {});
+        expect(r.container.querySelector('.ai-test-result')).toBeNull();
+        expect(r.button('Test')?.disabled).toBe(false);
+    });
+
+    it("SETTINGS-15: says why there's no model list under the model field", async () => {
+        vi.useFakeTimers();
+        const fetchFn = vi.fn<FetchFn>(() =>
+            Promise.resolve(Response.json({ error: { message: 'Invalid key.' } }, { status: 401 })),
+        );
+        const r = setup({ ...settingsForKind('openai', HOST), apiKey: 'sk-k' }, fetchFn);
+        await flush();
+        expect(r.container.querySelector('.ai-field-note')?.textContent).toBe(
+            'No model list: Invalid key.',
+        );
+    });
+
+    it('SETTINGS-11: says beside the limits when replies went uncounted, and only with a limit set', () => {
+        const now = new Date();
+        const usage = addReplyUsage(addReplyUsage(emptyUsage(now), null, now), null, now);
+        const limited = setup(
+            { ...settingsForKind('local', HOST), model: 'm', tokensPerDay: 1000 },
+            noFetch(),
+            { usage },
+        );
+        expect(limited.container.querySelector('.ai-limits + .ai-usage-line')?.textContent).toBe(
+            "2 replies this month came without a token count, so the limits couldn't count them.",
+        );
+        limited.unmount();
+        const unlimited = setup({ ...settingsForKind('local', HOST), model: 'm' }, noFetch(), {
+            usage,
+        });
+        expect(unlimited.container.querySelector('.ai-limits + .ai-usage-line')).toBeNull();
     });
 });
