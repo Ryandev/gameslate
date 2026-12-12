@@ -14,3 +14,4 @@ export * from './game-support.js';
 export * from './wasm-host.js';
 export * from './validate.js';
 export * from './overlap.js';
+export * from './fake-console.js';
