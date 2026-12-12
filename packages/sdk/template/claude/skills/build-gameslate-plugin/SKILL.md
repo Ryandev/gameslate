@@ -1039,9 +1039,13 @@ The template's `plugin/README.md` is the worked example, its comments saying wha
 `icons` says which pictures the app shows: `rom` (decoded from the game's own files) or
 `extracted_hd` (an HD pack's) when any pack shows a picture, `glyphs` or `none` when none does.
 The support check (sdk 0.4.5) refuses `rom`/`extracted_hd` for a game whose packs show no
-picture and `glyphs`/`none` for one whose do, by `iconUse(pack)`: the logo, the tab icons, and
-the counters' and items' `icon`s. Run `iconUse` over a pack when writing the README's icon
-lines, rather than listing them from memory.
+picture and `glyphs`/`none` for one whose do, by `iconUse(pack)`: the logo, the tab icons, the
+counters', items', counter-row `held` cells' and pin rules' `icon`s (a pin category's `icon` is
+an sdk glyph, and a collectible set's isn't drawn). One picture it can't see: the Items tab's
+plain list draws `icons/<item id>.webp` for any item id your asset code built a picture of: give
+those items `icon: '<item id>'`, so the check (and the slot grids) see the picture too. Run
+`iconUse` over a pack when writing the README's icon lines, rather than listing them from
+memory.
 
 ## 8. Release
 

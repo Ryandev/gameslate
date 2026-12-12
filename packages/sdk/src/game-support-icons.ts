@@ -20,7 +20,7 @@ export function checkIconsAgainstCode(
     if (pictures === showsGamePictures(pack)) return;
     problems.push(
         pictures
-            ? `panels.inventory.icons is "${icons}" but the pack shows none of the game's pictures (no logo, tab, counter or item icon)`
-            : `panels.inventory.icons is "${icons}" but the pack shows the game's pictures (a logo, tab, counter or item icon): say rom or extracted_hd`,
+            ? `panels.inventory.icons is "${icons}" but the pack shows none of the game's pictures (no logo, tab, counter, item, counter-row or pin rule icon)`
+            : `panels.inventory.icons is "${icons}" but the pack shows the game's pictures (a logo, tab, counter, item, counter-row or pin rule icon): say rom or extracted_hd`,
     );
 }

@@ -38,6 +38,8 @@ describe('iconUse', () => {
             tabs: { map: 'map_tab' },
             counters: { hp: 'heart' },
             items: { sword: 'sword_icon' },
+            heldCells: {},
+            pins: {},
         });
         expect(showsGamePictures(pack)).toBe(true);
     });
@@ -61,6 +63,62 @@ describe('iconUse', () => {
                 catalogue: { ...bare.catalogue, items: [{ id: 's', label: 'S', icon: 's' }] },
             },
             true,
+        ],
+        [
+            "a counter row's held cell icon",
+            {
+                ...bare,
+                catalogue: {
+                    ...bare.catalogue,
+                    counterRow: [
+                        {
+                            kind: 'held',
+                            id: 'boss_key',
+                            label: 'Boss Key',
+                            icon: 'bk',
+                            held: { flag: 'bk' },
+                        },
+                    ],
+                },
+            },
+            true,
+        ],
+        [
+            "a counter row's held cell without one",
+            {
+                ...bare,
+                catalogue: {
+                    ...bare.catalogue,
+                    counterRow: [
+                        { kind: 'held', id: 'boss_key', label: 'Boss Key', held: { flag: 'bk' } },
+                    ],
+                },
+            },
+            false,
+        ],
+        [
+            "a pin rule's icon",
+            {
+                ...bare,
+                catalogue: {
+                    ...bare.catalogue,
+                    pinRules: [{ id: 'chests', match: { kind: 'poi' }, icon: 'chest' }],
+                },
+            },
+            true,
+        ],
+        [
+            "a collectible set's icon (not drawn)",
+            {
+                ...bare,
+                catalogue: {
+                    ...bare.catalogue,
+                    collectibles: [
+                        { id: 'gs', title: 'Skulltulas', noun: 'Skulltula', icon: 'gs' },
+                    ],
+                },
+            },
+            false,
         ],
         ['only theme colours', { ...bare, theme: { colors: { accent: '#ffd23f' } } }, false],
     ])("a pack with %s: shows the game's pictures (case %#)", (_, pack, shows) => {

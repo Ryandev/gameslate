@@ -19,17 +19,41 @@ const ENTRY_POINTS = ['live.ts', 'assets.ts'].filter(f => fs.existsSync(path.joi
 const NODE_ONLY = /\bnew Text(De|En)coder\b/;
 /* comments may name them (a file says what it stands in for) */
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-const RELATIVE_IMPORT = /(?:from|import)\s*\(?\s*'(\.{1,2}\/[^']+)\.js'/g;
+/* static, dynamic and re-exports, either quote, with or without an extension: with
+ * allowImportingTsExtensions on, `./x.ts` imports as well as `./x.js` */
+const RELATIVE_IMPORT = /(?:from|import)\s*\(?\s*(['"])(\.{1,2}\/[^'"]+)\1/g;
+
+/** The file a relative specifier names, as the bundler resolves it; throws on none. */
+export function resolveImport(
+    from: string,
+    spec: string,
+    exists: (file: string) => boolean,
+): string {
+    const base = path.normalize(path.join(path.dirname(from), spec));
+    const stem = base.replace(/\.(js|ts|mjs)$/, '');
+    const candidates = base.endsWith('.mjs')
+        ? [base]
+        : [`${stem}.ts`, `${stem}.tsx`, path.join(base, 'index.ts')];
+    const found = candidates.find(exists);
+    /* a file the scan can't find is a file it can't check: fail rather than skip it */
+    if (found === undefined)
+        throw new Error(`${from} imports '${spec}', which resolves to no file`);
+    return found;
+}
 
 /** Every plugin file the entry points reach through relative imports. */
-export function shippedFiles(entries: readonly string[], read: (file: string) => string): string[] {
+export function shippedFiles(
+    entries: readonly string[],
+    read: (file: string) => string,
+    exists: (file: string) => boolean,
+): string[] {
     const seen = new Set<string>();
     const queue = [...entries];
     for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
         if (seen.has(file)) continue;
         seen.add(file);
-        for (const [, spec] of read(file).matchAll(RELATIVE_IMPORT)) {
-            if (spec) queue.push(path.normalize(path.join(path.dirname(file), `${spec}.ts`)));
+        for (const [, , spec] of read(file).matchAll(RELATIVE_IMPORT)) {
+            if (spec) queue.push(resolveImport(file, spec, exists));
         }
     }
     return [...seen].sort();
@@ -38,23 +62,46 @@ export function shippedFiles(entries: readonly string[], read: (file: string) =>
 describe('plugin code the sandbox runs', () => {
     it('follows relative imports, static and dynamic, from the entry points', () => {
         const files: Record<string, string> = {
-            'live.ts': "import { a } from './x/a.js';\nconst b = await import('./b.js');",
+            'live.ts': [
+                "import { a } from './x/a.js';",
+                'const b = await import("./b.ts");',
+                "export { c } from './c';",
+                "import './side.mjs';",
+                "import { d } from './dir';",
+            ].join('\n'),
             'x/a.ts': "import type { T } from '../t.js';",
             'b.ts': '',
+            'c.ts': '',
+            'side.mjs': '',
+            'dir/index.ts': '',
             't.ts': '',
             'unused.ts': '',
         };
-        expect(shippedFiles(['live.ts'], f => files[f] ?? '')).toEqual([
-            'b.ts',
-            'live.ts',
-            't.ts',
-            'x/a.ts',
-        ]);
+        expect(
+            shippedFiles(
+                ['live.ts'],
+                f => files[f] ?? '',
+                f => f in files,
+            ),
+        ).toEqual(['b.ts', 'c.ts', 'dir/index.ts', 'live.ts', 'side.mjs', 't.ts', 'x/a.ts']);
+    });
+
+    it('refuses an import it cannot resolve, rather than skip the file', () => {
+        const files: Record<string, string> = { 'live.ts': "import { a } from './missing.js';" };
+        expect(() =>
+            shippedFiles(
+                ['live.ts'],
+                f => files[f] ?? '',
+                f => f in files,
+            ),
+        ).toThrow("live.ts imports './missing.js', which resolves to no file");
     });
 
     it('uses no TextDecoder or TextEncoder', () => {
-        const files = shippedFiles(ENTRY_POINTS, f =>
-            fs.readFileSync(path.join(PLUGIN, f), 'utf8'),
+        const files = shippedFiles(
+            ENTRY_POINTS,
+            f => fs.readFileSync(path.join(PLUGIN, f), 'utf8'),
+            f => fs.existsSync(path.join(PLUGIN, f)),
         );
         expect(files).toContain('live.ts');
         const offenders = files.filter(f =>

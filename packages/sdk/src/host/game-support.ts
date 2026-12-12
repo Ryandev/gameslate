@@ -46,11 +46,16 @@ function locateGameReadme(
 }
 
 function discoverGameIds(gamesDir: string): string[] {
-    return fs
+    const ids = fs
         .readdirSync(gamesDir, { withFileTypes: true })
         .filter(d => d.isDirectory() && fs.existsSync(path.join(gamesDir, d.name, 'README.md')))
         .map(d => d.name)
         .sort();
+    const direct = path.join(gamesDir, 'README.md');
+    if (ids.length > 0 || !fs.existsSync(direct)) return ids;
+    /* a one-game plugin's README sits in gamesDir itself, so its game is the one it names: without
+     * this, `support` with no build found no game and called the table out of date (2026-12-12) */
+    return [parseGameSupportReadme(fs.readFileSync(direct, 'utf8')).support.gameId];
 }
 
 /** Builds `SupportCodeContext` map from an `InspectedPlugin` that `inspectPlugin` loaded from

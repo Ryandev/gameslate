@@ -133,6 +133,44 @@ describe('the plugin template', () => {
         });
         expect(support.problems).toEqual([]);
         expect(support.entries.map(e => e.readmeRelPath)).toEqual(['plugin/README.md']);
+
+        /* a build support can't read is the problem it reports, never a pass */
+        const broken = (name: string, change: (built: string) => void) => {
+            const built = path.join(dir, 'dist', name);
+            fs.cpSync(out, built, { recursive: true });
+            change(built);
+            return built;
+        };
+        const cases: Array<[string, string | undefined, string[]]> = [
+            ['no build: the READMEs and the table only', undefined, []],
+            [
+                'no manifest',
+                broken('no-manifest', built => fs.rmSync(path.join(built, 'manifest.json'))),
+                [expect.stringMatching(/^unreadable manifest\.json \(ENOENT/)],
+            ],
+            [
+                'an invalid manifest',
+                broken('bad-manifest', built =>
+                    fs.writeFileSync(path.join(built, 'manifest.json'), '{}'),
+                ),
+                [expect.stringMatching(/^invalid manifest: /)],
+            ],
+            [
+                'live.js changed after the build',
+                broken('tampered', built => fs.appendFileSync(path.join(built, 'live.js'), '\n;')),
+                ["live.js doesn't match its hash"],
+            ],
+        ];
+        for (const [, builtDir, problems] of cases) {
+            const result = await checkPluginSupport({
+                gamesDir: path.join(dir, 'plugin'),
+                topReadmePath: path.join(dir, 'README.md'),
+                ...(builtDir === undefined ? {} : { builtDir }),
+                log: () => {},
+            });
+            expect(result.problems).toEqual(problems);
+            expect(result.entries).toHaveLength(builtDir === undefined ? 1 : 0);
+        }
     }, 60_000);
 
     /* "Closing the sandbox": an old plugin's unsandboxed hooks fail the build, not vanish from it */

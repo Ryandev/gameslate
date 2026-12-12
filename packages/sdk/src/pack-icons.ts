@@ -1,17 +1,33 @@
 import type { PackData } from './pack.js';
 
+/** The game's own pictures a pack names, by where the app draws each. */
+export interface IconUse {
+    logo: string | undefined;
+    /** panel id → icon */
+    tabs: Partial<Record<string, string>>;
+    /** counter id → icon (the Items tab's counters, and a counter-row `count` cell's) */
+    counters: Record<string, string>;
+    /** item id → icon (slot grids, the guide's and Reference's item pictures) */
+    items: Record<string, string>;
+    /** counter-row `held` cell id → icon (the Items tab's counter row) */
+    heldCells: Record<string, string>;
+    /** pin rule id → icon (a map pin's token) */
+    pins: Record<string, string>;
+}
+
 /**
  * Which of the game's own pictures (icon ids the plugin's asset code extracts from the player's
- * files) a pack shows where: its logo, its tabs, its counters and its items. A criterion about a
- * picture is held by a test of this, not by one that the value under it decodes (the build
- * skill, "Acceptance criteria"). Map pins draw the sdk's glyphs and aren't counted.
+ * files, served from `/local-assets/<game>/icons/<icon>.webp`) a pack shows where. A criterion
+ * about a picture is held by a test of this, not by one that the value under it decodes (the
+ * build skill, "Acceptance criteria").
+ *
+ * Not counted: a pin category's `icon` (one of the sdk's glyphs, drawn without the player's
+ * files) and a collectible set's `icon` (the app doesn't draw it). Not seen: the Items tab's
+ * plain list draws `icons/<item id>.webp` for any item id the player's files built a picture
+ * of, `icon` or not, so a pack listing no icons can still show them: a plugin whose asset code
+ * builds icons under item ids gives those items `icon: '<item id>'` (the build skill says so).
  */
-export function iconUse(pack: PackData): {
-    logo: string | undefined;
-    tabs: Partial<Record<string, string>>;
-    counters: Record<string, string>;
-    items: Record<string, string>;
-} {
+export function iconUse(pack: PackData): IconUse {
     const byId = (entries: ReadonlyArray<{ id: string; icon?: string | undefined }>) =>
         Object.fromEntries(entries.flatMap(e => (e.icon === undefined ? [] : [[e.id, e.icon]])));
     return {
@@ -19,16 +35,15 @@ export function iconUse(pack: PackData): {
         tabs: { ...pack.theme?.tabIcons },
         counters: byId(pack.catalogue.counters),
         items: byId(pack.catalogue.items),
+        heldCells: byId(
+            (pack.catalogue.counterRow ?? []).flatMap(c => (c.kind === 'held' ? [c] : [])),
+        ),
+        pins: byId(pack.catalogue.pinRules),
     };
 }
 
 /** Whether a pack shows any picture its asset code must build from the player's files. */
 export function showsGamePictures(pack: PackData): boolean {
-    const use = iconUse(pack);
-    return (
-        use.logo !== undefined ||
-        Object.keys(use.tabs).length > 0 ||
-        Object.keys(use.counters).length > 0 ||
-        Object.keys(use.items).length > 0
-    );
+    const { logo, ...named } = iconUse(pack);
+    return logo !== undefined || Object.values(named).some(icons => Object.keys(icons).length > 0);
 }

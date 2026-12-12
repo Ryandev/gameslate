@@ -302,6 +302,30 @@ describe('game-support', () => {
         ],
         ['rom', { ...SAMPLE_PACK, theme: { tabIcons: { map: 'map_icon' } } }, []],
         ['extracted_hd', { ...SAMPLE_PACK, theme: { logo: 'game_logo' } }, []],
+        [
+            'rom',
+            {
+                ...SAMPLE_PACK,
+                catalogue: {
+                    ...SAMPLE_PACK.catalogue,
+                    pinRules: [{ id: 'chests', match: { kind: 'poi' }, icon: 'chest' }],
+                },
+            },
+            [],
+        ],
+        [
+            'extracted_hd',
+            {
+                ...SAMPLE_PACK,
+                catalogue: {
+                    ...SAMPLE_PACK.catalogue,
+                    counterRow: [
+                        { kind: 'held', id: 'bk', label: 'Boss Key', held: { flag: 'bk' } },
+                    ],
+                },
+            },
+            [/is "extracted_hd" but the pack shows none of the game's pictures/],
+        ],
     ])('icons: %s agrees with what the pack shows (case %#)', (icons, pack, expected) => {
         const { support } = parseGameSupportReadme(SAMPLE_README);
         const drift = checkSupportAgainstCode(
