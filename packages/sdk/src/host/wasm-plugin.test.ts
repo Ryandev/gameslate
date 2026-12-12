@@ -15,7 +15,10 @@ import { WASM_MAX_MODULE_BYTES } from './wasm-host.js';
  * A plugin bundling WebAssembly, end to end: `gameslate-plugin build` copies and hashes its
  * module, the core's checks refuse a tampered or over-reaching one, and its asset code calls the
  * module through the real sandbox. The demonstration hot path (palette indices to RGBA, the loop
- * behind every indexed texture) runs both ways, so the speed-up is measured, not assumed.
+ * behind every indexed texture) runs both ways, so the work moved out of the interpreter is
+ * measured, not assumed. It is counted in interpreter steps, not timed: a wall-clock ratio
+ * (more than 3x) measured 2.39x in a loaded full check on 2026-12-12 (testing.md, "Time under
+ * load").
  */
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -30,6 +33,9 @@ const HEIGHT = 1024;
 const PIXELS = WIDTH * HEIGHT;
 /* palette at 0, indices after it, RGBA after them: 1 KB + 1 MB + 4 MB fits in 96 pages */
 const MODULE_PAGES = 96;
+/* the interpreter path takes 528 interrupt polls here, the module path none (its 7 clock reads
+ * are the call's own budget bookkeeping); the count is deterministic, so the bound can be tight */
+const INTERPRETER_WORK_RATIO = 50;
 
 const ASSETS_TS = `
 import { wasmModule, type InputFile, type PluginAssetsModule } from '@gameslate/sdk/plugin';
@@ -225,7 +231,7 @@ describe('a plugin with WebAssembly', () => {
         ).rejects.toThrow(problem);
     });
 
-    it('builds the same pixels through its module, several times faster than the interpreter', () => {
+    it('builds the same pixels through its module, with the hot loop out of the interpreter', () => {
         const read = readPluginManifest(built);
         if ('problem' in read) throw new Error(read.problem);
         const inspected = inspectPlugin(quickJs, built, read.manifest, {
@@ -238,32 +244,32 @@ describe('a plugin with WebAssembly', () => {
             [path.join(inputsDir, 'pixels.bin'), path.join(inputsDir, 'palette.bin')],
             inputsDir,
         );
+        /* QuickJS polls its interrupt handler, which reads the budget clock, every so many
+         * bytecode steps: clock reads count interpreter work, the same on any machine and load */
+        let clockReads = 0;
         const sandbox = new AssetSandbox(quickJs, {
             name: 'wasm-demo',
             code: inspected.assets.code,
             wasm: inspected.assets.wasm,
             inputs,
             log: () => {},
+            now: () => ++clockReads,
         });
-        const timed = (id: string) => {
-            const started = performance.now();
+        const counted = (id: string) => {
+            const before = clockReads;
             const out = sandbox.build('demo-game', id);
-            return { ms: performance.now() - started, pixels: out.binaries[0] };
+            return { steps: clockReads - before, pixels: out.binaries[0] };
         };
         try {
-            timed('wasm'); /* instantiates the module */
-            const js = timed('js');
-            /* the best of three, so one GC pause can't fail the comparison */
-            const [wasm] = [timed('wasm'), timed('wasm'), timed('wasm')].sort(
-                (a, b) => a.ms - b.ms,
-            );
-            if (!wasm) throw new Error('no WebAssembly run');
+            counted('wasm'); /* instantiates the module */
+            const js = counted('js');
+            const wasm = counted('wasm');
             /* Buffer.equals: toEqual walks 4 MB element by element for seconds */
             expect(js.pixels && wasm.pixels && Buffer.from(js.pixels).equals(wasm.pixels)).toBe(
                 true,
             );
             expect(wasm.pixels?.length).toBe(PIXELS * 4);
-            expect(js.ms / wasm.ms).toBeGreaterThan(3);
+            expect(js.steps / wasm.steps).toBeGreaterThan(INTERPRETER_WORK_RATIO);
         } finally {
             sandbox.dispose();
             inputs.close();

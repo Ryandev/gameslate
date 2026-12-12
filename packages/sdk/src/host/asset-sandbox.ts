@@ -152,6 +152,8 @@ export class AssetSandbox {
             log: (line: string) => void;
             /** the plugin's WebAssembly modules, checked against its manifest */
             wasm?: readonly WasmFile[];
+            /** the clock the budgets are kept by (milliseconds, monotonic by default); a test passes its own */
+            now?: () => number;
         },
     ) {
         const { name, code, log, wasm = [] } = opts;
@@ -171,6 +173,7 @@ export class AssetSandbox {
                 maxReadBytes: ASSET_LIMITS.maxReadBytes,
             },
             log,
+            ...(opts.now ? { now: opts.now } : {}),
         });
     }
 
