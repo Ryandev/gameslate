@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ASSET_LIMITS, InputSet } from './asset-sandbox.js';
 import { SANDBOX_LIMITS } from './live-sandbox.js';
 
@@ -84,5 +84,49 @@ describe('InputSet', () => {
         expect(() => new InputSet([path.join(dir, 'secret', 'hd.o2r')], game, [], checked)).toThrow(
             /isn't in a folder the core checked/,
         );
+    });
+
+    /* final review 2026-12-12: a parent swapped between the check and the open, and full paths
+     * in the job's error */
+    it('SETTINGS-42: refuses a file whose folder was swapped while it opened', () => {
+        const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-')));
+        const mods = path.join(dir, 'game', 'mods');
+        fs.mkdirSync(mods, { recursive: true });
+        fs.writeFileSync(path.join(mods, 'hd.o2r'), 'x');
+        fs.mkdirSync(path.join(dir, 'secret'));
+        fs.writeFileSync(path.join(dir, 'secret', 'hd.o2r'), 'key');
+        const original = fs.openSync;
+        const open = vi.spyOn(fs, 'openSync').mockImplementation((...args) => {
+            fs.renameSync(mods, path.join(dir, 'kept'));
+            fs.symlinkSync(path.join(dir, 'secret'), mods);
+            fs.renameSync(path.join(dir, 'kept'), path.join(dir, 'game', 'mods-was'));
+            open.mockRestore();
+            return original(...args);
+        });
+        const before = fs.readdirSync('/proc/self/fd').length;
+        try {
+            expect(
+                () =>
+                    new InputSet([path.join(mods, 'hd.o2r')], path.join(dir, 'game'), [], {
+                        [mods]: mods,
+                    }),
+            ).toThrow(/^hd\.o2r changed while it was opened$/);
+        } finally {
+            open.mockRestore();
+        }
+        expect(fs.readdirSync('/proc/self/fd').length).toBe(before);
+    });
+
+    it("names only a folder's last part when it's gone since the check", () => {
+        const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-')));
+        const gone = path.join(dir, 'game', 'mods');
+        let thrown = '';
+        try {
+            new InputSet([path.join(gone, 'hd.o2r')], path.join(dir, 'game'), [], { [gone]: gone });
+        } catch (e) {
+            thrown = e instanceof Error ? e.message : String(e);
+        }
+        expect(thrown).toBe("mods can't be read since it was checked (ENOENT)");
+        expect(thrown).not.toContain(dir);
     });
 });

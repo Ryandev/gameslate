@@ -92,6 +92,8 @@ describe('gameFolderProblem', () => {
         [`${home}/Games/p/drive_c/Games/Steam/config`, /that's a Windows Steam/],
         [`${home}/Games/p/drive_c/Games/Steam/userdata/1`, /that's a Windows Steam/],
         [`${home}/Games/p/drive_c/Games/Steam`, /holds a Windows Steam/],
+        /* review 2026-12-12: not only the first Steam below drive_c */
+        [`${home}/Games/p/drive_c/Steam/x/Steam/config`, /that's a Windows Steam/],
     ])('SETTINGS-41: refuses the Wine or Proton profile folder %s', (folder, problem) => {
         expect(judgeFolder(folder, roots)).toEqual({
             verdict: 'forbidden',

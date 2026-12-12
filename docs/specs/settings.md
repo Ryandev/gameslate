@@ -206,7 +206,8 @@
 - **SETTINGS-42** A folder is judged by where it really leads: links and `..` are followed
   first, so a link from a game folder (or one of its named subfolders) to a refused folder is
   refused, and a file swapped for a link, or listed from a folder that leads elsewhere by the time
-  it opens, isn't read. _(the maintainer, 2026-12-12, #17; the swaps, review 2026-12-12)_
+  it opens, isn't read: the file opened must be the very one (device and inode) found in the
+  checked folder. _(the maintainer, 2026-12-12, #17; the swaps, review 2026-12-12)_
 - **SETTINGS-43** A plugin asking for a folder that leads somewhere never readable, or that can't
   be read (no permission, a loop of links, an unreadable Steam library list it needs), is refused
   when it is installed and every time plugins load, and the cog says which folder and why in

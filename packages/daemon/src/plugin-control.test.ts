@@ -12,7 +12,7 @@ import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assetJobFor, PluginControl, registryInputsFor } from './plugin-control.js';
 import { gameFolderRoots } from './game-folders.js';
-import { folderInputs, offeredFolders, offeredInputs } from './input-folders.js';
+import { folderInputs, offeredFolders, offeredInputs, readableInputs } from './input-folders.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginSettings } from './plugin-settings.js';
 import { routeServer } from './testing/route-server.js';
@@ -645,6 +645,33 @@ describe('folderInputs', () => {
                 'data.pak',
                 'game.exe',
             ]);
+        },
+    );
+
+    /* final review 2026-12-12: a file named as a subfolder threw ENOTDIR at the route */
+    it('takes no inputs from a named subfolder that is a file', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+        for (const f of ['user.reg', 'game.z64']) fs.writeFileSync(path.join(dir, f), '');
+        expect(folderInputs(dir, ['user.reg']).map(f => path.basename(f))).toEqual([
+            'game.z64',
+            'user.reg',
+        ]);
+    });
+
+    it.skipIf(process.getuid?.() === 0)(
+        "SETTINGS-43: says a folder can't be read since it was judged, naming it as ~/…",
+        () => {
+            fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+            const location = { label: 'Files', folders: ['~/Games/g'] };
+            const pc = pcFolders();
+            fs.chmodSync(path.join(home, 'Games', 'g'), 0o000);
+            try {
+                const read = readableInputs('~/Games/g', location, pc);
+                expect(read).toBe("~/Games/g: can't be read: ~/Games/g (EACCES)");
+                expect(JSON.stringify(read)).not.toContain(os.tmpdir());
+            } finally {
+                fs.chmodSync(path.join(home, 'Games', 'g'), 0o755);
+            }
         },
     );
 

@@ -77,14 +77,39 @@ function openInput(file: string, name: string, flags: number): number {
     }
 }
 
-/* the folder `file` was listed from must still lead where the core checked it (a folder
- * swapped for a link since would lead out of it) */
-function checkStillLeads(file: string, checkedDirs: Readonly<Record<string, string>>): void {
+/* The folder `file` was listed from must still lead where the core checked it (a folder
+ * swapped for a link since would lead out of it); returns the file's device and inode there.
+ * Messages name only the last part: they reach the screens as the job's error. */
+function checkStillLeads(
+    file: string,
+    checkedDirs: Readonly<Record<string, string>>,
+): { dev: number; ino: number } {
     const dir = path.dirname(file);
     const checked = Object.hasOwn(checkedDirs, dir) ? checkedDirs[dir] : undefined;
-    if (checked === undefined) throw new Error(`${file} isn't in a folder the core checked`);
-    if (fs.realpathSync(dir) !== checked)
+    if (checked === undefined)
+        throw new Error(`${path.basename(file)} isn't in a folder the core checked`);
+    let real: string;
+    try {
+        real = fs.realpathSync(dir);
+    } catch (e) {
+        const code = e instanceof Error && 'code' in e ? String(e.code) : 'unreadable';
+        throw new Error(`${path.basename(dir)} can't be read since it was checked (${code})`, {
+            cause: e,
+        });
+    }
+    if (real !== checked)
         throw new Error(`${path.basename(dir)} leads elsewhere since it was checked`);
+    const there = fs.lstatSync(path.join(real, path.basename(file)), { throwIfNoEntry: false });
+    if (!there) throw new Error(`${path.basename(file)} is gone since it was checked`);
+    return { dev: there.dev, ino: there.ino };
+}
+
+/* The opened file must be the one found in the checked folder: a parent swapped between that
+ * check and the open gives another file, whose device and inode differ. */
+function checkOpened(fd: number, file: string, was: { dev: number; ino: number }): void {
+    const opened = fs.fstatSync(fd);
+    if (opened.dev !== was.dev || opened.ino !== was.ino)
+        throw new Error(`${path.basename(file)} changed while it was opened`);
 }
 
 export class InputSet {
@@ -101,7 +126,9 @@ export class InputSet {
         named: ReadonlyArray<{ path: string; name: string }> = [],
         checkedDirs?: Readonly<Record<string, string>>,
     ) {
-        if (checkedDirs) for (const p of paths) checkStillLeads(p, checkedDirs);
+        const checkedAt = new Map(
+            checkedDirs ? paths.map(p => [p, checkStillLeads(p, checkedDirs)]) : [],
+        );
         const picked = paths.map(p => ({ path: p, name: inputName(p, root) }));
         const clash = picked.find(f => named.some(n => n.name === f.name));
         if (clash)
@@ -119,6 +146,8 @@ export class InputSet {
             for (const { path: p, name, flags: how } of all) {
                 const fd = openInput(p, name, how);
                 this.files.push({ fd, name, size: fs.fstatSync(fd).size });
+                const was = checkedAt.get(p);
+                if (was !== undefined) checkOpened(fd, p, was);
             }
         } catch (e) {
             /* the daemon runs for days: close what was opened before the one that failed */

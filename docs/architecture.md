@@ -128,7 +128,8 @@ the reason in the cog; a folder leading elsewhere but nowhere never readable (an
 plugin's live reading carries on. A game folder that is a loop, can't be read, or lies in a
 never-readable place is dropped with its reason, never stopping the daemon; a Steam library list
 that can't be read, or names no library, is logged. A picked folder's files open with
-`O_NOFOLLOW`, and only while the folder each was listed from still leads where it was checked,
+`O_NOFOLLOW`, only while the folder each was listed from still leads where it was checked, and
+only if the opened file is the one (device and inode) found there,
 so a file or folder swapped for a link after the check isn't read. Screens see paths as `~/…` or
 a last part; full paths go to the journal. Emulator config folders
 (`~/.config/retroarch`, flatpaks under `~/.var/app`) are not game folders: they can hold logins.

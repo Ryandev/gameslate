@@ -117,11 +117,13 @@ function insidePrefixProblem(rest: readonly string[]): string | null {
         if (second === undefined) return `it holds ${WINE_STEAM}`;
         if (second === 'steam') return `that's ${WINE_STEAM}`;
     }
-    const steam = rest.indexOf('steam');
-    if (steam < 0) return null;
-    const below = rest[steam + 1];
-    if (below === undefined) return `it holds ${WINE_STEAM}`;
-    return below === 'config' || below === 'userdata' ? `that's ${WINE_STEAM}` : null;
+    /* every `steam` below: a game folder named Steam may hold the real one */
+    for (let i = rest.indexOf('steam'); i >= 0; i = rest.indexOf('steam', i + 1)) {
+        const below = rest[i + 1];
+        if (below === undefined) return `it holds ${WINE_STEAM}`;
+        if (below === 'config' || below === 'userdata') return `that's ${WINE_STEAM}`;
+    }
+    return null;
 }
 
 /** Whether `child` is `parent` or inside it. */

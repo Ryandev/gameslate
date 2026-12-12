@@ -1,7 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import createDebug from 'debug';
 import type { PluginManifest } from '@gameslate/sdk';
-import { expandHome, judgeInputFolder, realFolder, type PcGameFolders } from './game-folders.js';
+import {
+    expandHome,
+    judgeInputFolder,
+    realFolder,
+    shown,
+    UnreadablePath,
+    unreadableText,
+    type PcGameFolders,
+} from './game-folders.js';
+
+const debug = createDebug('gameslate:folders');
 
 /*
  * The folders a game's inputs offer on this PC, for the cog and `extract-assets`: those that
@@ -23,10 +34,22 @@ function isPrefixRoot(names: readonly string[]): boolean {
     );
 }
 
-/* a folder's plain files (never links), less a prefix root's registry */
+/* A folder's plain files (never links), less a prefix root's registry. A named subfolder that
+ * is no folder (`subfolders: ["user.reg"]`) holds no inputs; one that can't be listed throws an
+ * UnreadablePath, whose full path stays out of what screens see. */
 function filesIn(d: string): string[] {
-    if (!fs.existsSync(d)) return [];
-    const entries = fs.readdirSync(d, { withFileTypes: true });
+    const stat = fs.statSync(d, { throwIfNoEntry: false });
+    if (!stat) return [];
+    if (!stat.isDirectory()) {
+        debug('%s is no folder: no inputs from it', d);
+        return [];
+    }
+    let entries: fs.Dirent[];
+    try {
+        entries = fs.readdirSync(d, { withFileTypes: true });
+    } catch (e) {
+        throw new UnreadablePath(d, e instanceof Error && 'code' in e ? String(e.code) : String(e));
+    }
     const prefix = isPrefixRoot(entries.map(e => e.name));
     return entries
         .filter(e => e.isFile() && !(prefix && e.name.toLowerCase().endsWith('.reg')))
@@ -51,7 +74,14 @@ function judgedFolders(location: InputLocation, pc: PcGameFolders) {
 /** Whether the real folder `dir` holds a file the location takes: any file, when it names no
  * extensions. */
 function holdsInputs(location: InputLocation, dir: string): boolean {
-    const files = folderInputs(dir, location.subfolders ?? []);
+    let files: string[];
+    try {
+        files = folderInputs(dir, location.subfolders ?? []);
+    } catch (e) {
+        /* offered still, so a build says why it can't read it (readableInputs) */
+        debug('%s: %s', dir, e instanceof Error ? e.message : String(e));
+        return false;
+    }
     const takes = location.extensions;
     return takes
         ? files.some(f => takes.includes(path.extname(f).toLowerCase()))
@@ -99,11 +129,17 @@ export function readableInputs(
     const judged = judgeInputFolder(folder, subfolders, pc);
     if (judged.verdict !== 'game') return judged.reason;
     const listed = [judged.dir, ...subfolders.map(s => path.join(judged.dir, s))];
-    return {
-        dir: judged.dir,
-        inputs: folderInputs(judged.dir, subfolders),
-        checkedDirs: Object.fromEntries(listed.map(d => [d, realFolder(d)])),
-    };
+    try {
+        return {
+            dir: judged.dir,
+            inputs: folderInputs(judged.dir, subfolders),
+            checkedDirs: Object.fromEntries(listed.map(d => [d, realFolder(d)])),
+        };
+    } catch (e) {
+        /* changed since it was judged (a permission taken away): said, not thrown at the route */
+        debug('%s: %s', judged.dir, e instanceof Error ? e.message : String(e));
+        return `${shown(judged.dir, pc.home)}: ${unreadableText(e, pc.home)}`;
+    }
 }
 
 /** The first folder the plugin's manifest offers for a game here, with its files; why it may
