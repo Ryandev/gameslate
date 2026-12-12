@@ -1,3 +1,4 @@
+import createDebug from 'debug';
 import type { BootCodeHit, MemoryRegion, ProcessMemory, RamAnchor } from './console-memory.js';
 import type { LiveCopyPicker } from './live-copy.js';
 import { searchJob, type MemorySearches } from './ram-search.js';
@@ -7,6 +8,24 @@ import { searchJob, type MemorySearches } from './ram-search.js';
  * background (MemorySearches), the console judges its hits, and a shadow copy beside the live one
  * is told apart by which one changes (LiveCopyPicker).
  */
+
+const log = createDebug('gameslate:ram-search');
+
+/* enough hits to see mirrors and copies in a field report, without hundreds of lines */
+const LOGGED_HITS = 8;
+
+const hex = (n: bigint) => `0x${n.toString(16)}`;
+
+function describeHits(hits: readonly BootCodeHit[]): string {
+    const shown = hits.slice(0, LOGGED_HITS).map(({ at, region }) => {
+        const backing = region.shared
+            ? ` ${region.shared.id}@${hex(region.shared.fileOffset)}`
+            : '';
+        return `${hex(region.start)}+${hex(at - region.start)}${backing}`;
+    });
+    const more = hits.length > LOGGED_HITS ? ` and ${hits.length - LOGGED_HITS} more` : '';
+    return `${shown.join(', ')}${more}`;
+}
 
 /** How long the search may find nothing before it says so. */
 export const RAM_NOT_FOUND_MS = 60_000;
@@ -51,12 +70,26 @@ export function locateRam(
         const hits = searches.hits(key, () => searchJob(memPath, lookup.regions(), anchor.needle));
         if (hits === 'pending') return null;
         const bases = lookup.liveBases(hits, anchor);
+        if (hits.length > 0) {
+            log(
+                '%s: hits %s; live RAM candidates: %s',
+                key,
+                describeHits(hits),
+                bases.map(hex).join(', ') || 'none',
+            );
+        }
         if (bases.length === 0) continue;
         /* a shadow copy beside the live one: tell them apart by which one changes */
         const base =
             bases.length === 1 ? bases[0] : picker.pick(key, mem, bases, lookup.sampleBytes);
         if (base === 'pending') return null;
         if (base === undefined) continue;
+        log(
+            '%s: RAM at %s (%s)',
+            key,
+            hex(base),
+            bases.length === 1 ? 'the one live candidate' : 'the copy that changed',
+        );
         for (const j of lookup.anchors.keys()) searches.forget(lookup.keyOf(j));
         return base;
     }

@@ -166,6 +166,18 @@ describe('PluginSandbox', () => {
         expect(source?.supportedBuildIds.get('abc')).toEqual({ region: 'any' });
     });
 
+    /* PsxMemory hands out Bytes over the reader's Buffer, which Node carves from a shared 8 KB
+     * pool at an offset: the guest must get the read's bytes, not the pool's first ones (every
+     * PlayStation game read as still booting, 2026-12-12) */
+    it('passes a read over a Buffer view to the guest as just its bytes', () => {
+        /* as Buffer.allocUnsafe gives it: 4 bytes 8 into a larger allocation */
+        const view = Buffer.from(new ArrayBuffer(16), 8, 4);
+        view.writeUInt32LE(6);
+        const mem = memory({ read: () => new Bytes(view) });
+        const code = guest(stateWith('new Uint8Array(__gsHost.read(h, "4096", 4)).join(",")'));
+        expect(poll(code, mem).state?.locationId).toBe('6,0,0,0');
+    });
+
     /* live code may bundle WebAssembly too, with no capability imports: memory reads stay with
      * the QuickJS code */
     it('calls its WebAssembly, and refuses a module that imports an asset capability', () => {

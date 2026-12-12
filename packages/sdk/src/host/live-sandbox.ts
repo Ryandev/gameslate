@@ -295,7 +295,12 @@ export class PluginSandbox {
                     throw new Error(`a read of ${byteLength} bytes is over the limit`);
                 }
                 const bytes = memory.read(BigInt(vm().getString(address)), byteLength);
-                return bytes ? vm().newArrayBuffer(bytes.data.slice().buffer) : vm().undefined;
+                /* a copy of just the view: `data` may be a Node Buffer, whose `slice()` shares
+                 * memory, so its `.buffer` was the whole 8 KB allocation pool and the guest read
+                 * the pool's first bytes (every PlayStation game read as booting, 2026-12-12) */
+                return bytes
+                    ? vm().newArrayBuffer(new Uint8Array(bytes.data).buffer)
+                    : vm().undefined;
             },
             isValidRange: (handle, address, length) =>
                 this.memory(handle).isValidRange(
