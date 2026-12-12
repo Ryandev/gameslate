@@ -18,6 +18,7 @@ import {
     PluginControl,
     registryInputsFor,
 } from './plugin-control.js';
+import { gameFolderRoots } from './game-folders.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginSettings } from './plugin-settings.js';
 import { routeServer } from './testing/route-server.js';
@@ -59,7 +60,7 @@ function loaded(downloads: unknown[] = []): LoadedPlugins {
                 id: 'g',
                 title: 'Game',
                 inputs: [
-                    { label: 'Steam copy', folders: ['~/missing/one', '~/emu/g', '~/games/g'] },
+                    { label: 'Steam copy', folders: ['~/roms/missing', '~/ROMs/g', '~/Games/g'] },
                 ],
                 downloads,
             },
@@ -115,6 +116,7 @@ function control(
         onLiveSources: opts.onLiveSources ?? (() => {}),
         onAssetsUpdated: opts.onAssetsUpdated ?? (() => {}),
         log: opts.log ?? (() => {}),
+        gameFolders: () => gameFolderRoots(home),
     });
 }
 
@@ -126,16 +128,16 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 /* a job from the offered folder, with map building on, once it has finished */
 async function finishedJob(c: PluginControl) {
-    fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
+    fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
     c.setFeature('demo', 'assets', true);
-    expect(c.startJob('g', '~/games/g')).toBeNull();
+    expect(c.startJob('g', '~/Games/g')).toBeNull();
     await settle();
     return c.currentJob();
 }
 
 describe('PluginControl', () => {
     it("lists plugins with their switches, offering only the manifest's folders that exist", () => {
-        fs.mkdirSync(path.join(home, 'games/g'), { recursive: true });
+        fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
         const [view] = control().list();
         expect(view).toMatchObject({
             id: 'demo',
@@ -144,7 +146,7 @@ describe('PluginControl', () => {
                 live: { available: true, on: true },
                 assets: { available: true, on: true },
             },
-            games: [{ id: 'g', sources: [{ label: 'Steam copy', folder: '~/games/g' }] }],
+            games: [{ id: 'g', sources: [{ label: 'Steam copy', folder: '~/Games/g' }] }],
         });
     });
 
@@ -152,12 +154,12 @@ describe('PluginControl', () => {
      * files, ahead of the content folder that holds the ROMs: offering only the first folder that
      * exists left every N64 game with nothing to build from (2026-12-06) */
     it('offers every listed folder that exists, not only the first', () => {
-        fs.mkdirSync(path.join(home, 'emu/g'), { recursive: true });
-        fs.mkdirSync(path.join(home, 'games/g'), { recursive: true });
+        fs.mkdirSync(path.join(home, 'ROMs/g'), { recursive: true });
+        fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
         const [view] = control().list();
         expect(view?.games[0]?.sources).toEqual([
-            { label: 'Steam copy', folder: '~/emu/g' },
-            { label: 'Steam copy', folder: '~/games/g' },
+            { label: 'Steam copy', folder: '~/ROMs/g' },
+            { label: 'Steam copy', folder: '~/Games/g' },
         ]);
     });
 
@@ -168,7 +170,7 @@ describe('PluginControl', () => {
         };
         const roms = {
             label: 'ROM',
-            folders: ['~/emu/n64', '~/content/n64'],
+            folders: ['~/Emulation/n64', '~/ROMs/n64'],
             extensions: ['.z64', '.n64'],
         };
 
@@ -177,25 +179,27 @@ describe('PluginControl', () => {
          * (the maintainer, 2026-12-10) */
         /* SETTINGS-10 */
         it('offers only folders holding a file the input takes, and builds from the first of them', () => {
-            put('emu/n64', 'systeminfo.txt');
-            put('content/n64', 'Game.Z64');
-            expect(offeredFolders(roms)).toEqual(['~/content/n64']);
+            put('Emulation/n64', 'systeminfo.txt');
+            put('ROMs/n64', 'Game.Z64');
+            expect(offeredFolders(roms)).toEqual(['~/ROMs/n64']);
             const game = { id: 'g', title: 'G', inputs: [roms], downloads: [], builds: [] };
-            expect(offeredInputs(game)?.dir).toBe(path.join(home, 'content/n64'));
+            expect(offeredInputs(game, gameFolderRoots(home))).toMatchObject({
+                dir: fs.realpathSync(path.join(home, 'ROMs/n64')),
+            });
         });
 
         /* SETTINGS-10 */
         it('with no such file anywhere yet, offers every folder that exists', () => {
-            put('emu/n64', 'systeminfo.txt');
-            fs.mkdirSync(path.join(home, 'content/n64'), { recursive: true });
-            expect(offeredFolders(roms)).toEqual(['~/emu/n64', '~/content/n64']);
+            put('Emulation/n64', 'systeminfo.txt');
+            fs.mkdirSync(path.join(home, 'ROMs/n64'), { recursive: true });
+            expect(offeredFolders(roms)).toEqual(['~/Emulation/n64', '~/ROMs/n64']);
         });
 
         it('without extensions, a folder holding any file is preferred to an empty one', () => {
-            fs.mkdirSync(path.join(home, 'emu/n64'), { recursive: true });
-            put('content/n64', 'anything.bin');
+            fs.mkdirSync(path.join(home, 'Emulation/n64'), { recursive: true });
+            put('ROMs/n64', 'anything.bin');
             expect(offeredFolders({ label: 'Files', folders: roms.folders })).toEqual([
-                '~/content/n64',
+                '~/ROMs/n64',
             ]);
         });
     });
@@ -211,13 +215,25 @@ describe('PluginControl', () => {
     });
 
     it('refuses a job from a folder it did not offer, or with map building off', () => {
-        fs.mkdirSync(path.join(home, 'games/g'), { recursive: true });
+        fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
         const c = control();
         expect(c.startJob('g', '/etc')).toMatch(/not offered/);
-        expect(c.startJob('g', '~/missing/one')).toMatch(/not offered/);
-        expect(c.startJob('other', '~/games/g')).toMatch(/nothing extracts/);
+        expect(c.startJob('g', '~/roms/missing')).toMatch(/not offered/);
+        expect(c.startJob('other', '~/Games/g')).toMatch(/nothing extracts/);
         c.setFeature('demo', 'assets', false);
-        expect(c.startJob('g', '~/games/g')).toMatch(/switched off/);
+        expect(c.startJob('g', '~/Games/g')).toMatch(/switched off/);
+    });
+
+    it('SETTINGS-43: re-checks the folder as a job starts: one now linked to ~/.ssh is refused', () => {
+        fs.mkdirSync(path.join(home, '.ssh'));
+        fs.mkdirSync(path.join(home, 'Games'));
+        fs.symlinkSync(path.join(home, '.ssh'), path.join(home, 'Games/g'));
+        const c = control();
+        c.setFeature('demo', 'assets', true);
+        expect(c.startJob('g', '~/Games/g')).toBe(
+            "asks to read ~/Games/g, a link to ~/.ssh: that's your SSH keys",
+        );
+        expect(c.currentJob()).toBeNull();
     });
 
     it("serves the list to anyone, and takes changes from any page but another site's", async () => {
@@ -333,7 +349,7 @@ describe('PluginControl after a reload', () => {
 
 describe('PluginControl jobs', () => {
     it("hands the job its game's registry manifest, from the plugin that carries it", async () => {
-        fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
         const named: unknown[] = [];
         const c = new PluginControl({
             loaded: loaded(),
@@ -345,13 +361,14 @@ describe('PluginControl jobs', () => {
             onLiveSources: () => {},
             onAssetsUpdated: () => {},
             log: () => {},
+            gameFolders: () => gameFolderRoots(home),
             startAssetJob: (_entry, job) => {
                 named.push(job.namedInputs);
                 return { done: new Promise(() => {}), cancel: () => {} };
             },
         });
         c.setFeature('demo', 'assets', true);
-        expect(c.startJob('g', '~/games/g')).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
         await settle();
         expect(named).toEqual([
             [
@@ -365,7 +382,7 @@ describe('PluginControl jobs', () => {
     });
 
     it('tracks the assets being built right now, across builder threads', async () => {
-        fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
         const c = new PluginControl({
             loaded: loaded(),
             downloads: noDownloads,
@@ -376,6 +393,7 @@ describe('PluginControl jobs', () => {
             onLiveSources: () => {},
             onAssetsUpdated: () => {},
             log: () => {},
+            gameFolders: () => gameFolderRoots(home),
             /* a job still running: two assets taken, one of them finished */
             startAssetJob: (_entry, _job, hooks) => {
                 hooks.onEvent({ kind: 'listed', total: 3, notes: [] });
@@ -389,7 +407,7 @@ describe('PluginControl jobs', () => {
             },
         });
         c.setFeature('demo', 'assets', true);
-        expect(c.startJob('g', '~/games/g')).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
         await settle();
         expect(c.currentJob()).toMatchObject({ done: 2, building: ['B'], current: 'B' });
     });
@@ -487,7 +505,7 @@ describe('PluginControl pin categories', () => {
 /* "Closing the sandbox" item 2: files from the web come in through the core, per job */
 describe('PluginControl jobs with downloads', () => {
     function withDownloads(fileFor: (d: { id: string }) => Promise<string>) {
-        fs.mkdirSync(path.join(home, 'games', 'g'), { recursive: true });
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
         const jobs: Array<{ namedInputs: unknown; pinCategories: unknown }> = [];
         const fetched: string[] = [];
         const c = new PluginControl({
@@ -505,6 +523,7 @@ describe('PluginControl jobs with downloads', () => {
             onLiveSources: () => {},
             onAssetsUpdated: () => {},
             log: () => {},
+            gameFolders: () => gameFolderRoots(home),
             startAssetJob: (_entry, job) => {
                 jobs.push({ namedInputs: job.namedInputs, pinCategories: job.pinCategories });
                 return {
@@ -527,7 +546,7 @@ describe('PluginControl jobs with downloads', () => {
         const { c, jobs, fetched } = withDownloads(() => Promise.resolve('/cache/bbbb'));
         c.list();
         expect(fetched).toEqual([]);
-        expect(c.startJob('g', '~/games/g')).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
         await settle();
         expect(fetched).toEqual(['source']);
         expect(jobs).toEqual([
@@ -547,7 +566,7 @@ describe('PluginControl jobs with downloads', () => {
 
     it('fails the job when a download fails, without starting it', async () => {
         const { c, jobs } = withDownloads(() => Promise.reject(new Error('sha256 mismatch')));
-        expect(c.startJob('g', '~/games/g')).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
         await settle();
         expect(jobs).toEqual([]);
         expect(c.currentJob()).toMatchObject({ state: 'failed', error: 'sha256 mismatch' });
@@ -556,8 +575,8 @@ describe('PluginControl jobs with downloads', () => {
     it('stops a job cancelled while its downloads are fetched, before it starts', async () => {
         let finish: (file: string) => void = () => {};
         const { c, jobs } = withDownloads(() => new Promise(resolve => (finish = resolve)));
-        expect(c.startJob('g', '~/games/g')).toBeNull();
-        expect(c.startJob('g', '~/games/g')).toMatch(/already running/);
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toMatch(/already running/);
         c.cancelJob();
         finish('/cache/bbbb');
         await settle();
@@ -568,7 +587,7 @@ describe('PluginControl jobs with downloads', () => {
     it('reports a job cancelled while its download fails as cancelled', async () => {
         let fail: (e: Error) => void = () => {};
         const { c } = withDownloads(() => new Promise((_resolve, reject) => (fail = reject)));
-        expect(c.startJob('g', '~/games/g')).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
         c.cancelJob();
         fail(new Error('connection reset'));
         await settle();

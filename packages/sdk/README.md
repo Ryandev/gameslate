@@ -106,6 +106,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   place's graphs while it lists any, so test the extractor's output with it. **Routing across floors needs
   a core on sdk >= 0.4.9**: an older core drops the key when it writes the graph, so the link reads
   as one to an area on the same floor (a wrong route, not an error). No contract change.
+- **0.4.9**: offered folders are game folders only (`homeFolderProblem`, `gameFolderProblem`):
+  a game in a Steam library's `steamapps/common`, ChimeraOS content, or `~/Games`, `~/ROMs`,
+  `~/roms`, `~/Emulation`, `~/retrodeck`; never the home folder, Steam's settings, keys and
+  keyrings, browser profiles or GameSlate's own folders. A manifest offering another folder
+  (`~/.var/app/...`, `~/Documents`) no longer parses. No contract change.
 - **0.4.8**: `getMissionReach(mission, state, ctx)`: `'reached'` (done, failed, open by its
   `availableWhen`, or started by its `progress` or a step), `'ahead'`, or `'unknown'` when it
   declares none of those signs or one isn't read. `location` is no sign (it lasts only while

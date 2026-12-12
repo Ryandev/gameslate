@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { SDK_API, type GamePack } from '@gameslate/sdk';
 import { loadQuickJs, PluginSandbox, readPluginManifest } from '@gameslate/sdk/host';
+import { gameFolderRoots } from './game-folders.js';
 import {
     disposeReplaced,
     inspectForInstall,
@@ -60,6 +61,8 @@ function writePlugin(
         aliases?: string[];
         /** files under registry/, as JSON */
         registry?: Record<string, object>;
+        /** folders each game offers its asset code */
+        folders?: string[];
     } = {},
 ): void {
     const id = opts.id ?? 'demo';
@@ -82,6 +85,7 @@ function writePlugin(
             title: g,
             ...(opts.aliases ? { aliases: opts.aliases } : {}),
             ...(opts.builds ? { builds: opts.builds.map(b => ({ id: b, name: `${b}.exe` })) } : {}),
+            ...(opts.folders ? { inputs: [{ label: 'Files', folders: opts.folders }] } : {}),
         })),
     };
     if (opts.extract) fs.writeFileSync(path.join(dir, 'extract.mjs'), opts.extract);
@@ -92,7 +96,11 @@ function writePlugin(
 
 async function load(dirs: string[]) {
     const lines: string[] = [];
-    const loaded = await loadPlugins(dirs, { coreVersion: '9.9.9', log: l => lines.push(l) });
+    const loaded = await loadPlugins(dirs, {
+        coreVersion: '9.9.9',
+        log: l => lines.push(l),
+        gameFolders: GAME_FOLDERS,
+    });
     return { loaded, lines, ids: loaded.plugins.map(p => p.manifest.id) };
 }
 
@@ -107,6 +115,9 @@ const gameManifest = (gameId: string) => ({
 });
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-plugins-'));
+
+/* the tests' plugins ask for no folders, but for the ones that do */
+const GAME_FOLDERS = { home: '/home/user', folders: ['/home/user/Games'], steamLibraries: [] };
 
 describe('loadPlugins', () => {
     it('loads a valid plugin and its sources, without warnings', async () => {
@@ -344,6 +355,72 @@ describe('loadPlugins', () => {
         );
     });
 
+    describe('the folders a plugin asks to read', () => {
+        const home = () => fs.realpathSync(tmp());
+        /* a plugin with asset code asking for `folder`, in a home with ~/.ssh */
+        async function loadAsking(folder: string, prepare: (home: string) => void = () => {}) {
+            const h = home();
+            fs.mkdirSync(path.join(h, '.ssh'));
+            fs.mkdirSync(path.join(h, 'Games'));
+            prepare(h);
+            const root = tmp();
+            writePlugin(root, {
+                folders: [folder],
+                assets: 'globalThis.__gsAssets = { games: () => ["demo-game"] };',
+            });
+            const lines: string[] = [];
+            const gameFolders = gameFolderRoots(h);
+            const loaded = await loadPlugins([root], {
+                coreVersion: '9.9.9',
+                log: l => lines.push(l),
+                gameFolders,
+            });
+            return { loaded, lines, gameFolders, root };
+        }
+
+        it('SETTINGS-40: loads a plugin asking for a game folder', async () => {
+            const { loaded } = await loadAsking('~/Games/Demo');
+            expect(loaded.plugins.map(p => p.manifest.id)).toEqual(['demo']);
+        });
+
+        it('SETTINGS-42, SETTINGS-43: refuses one whose game folder links to ~/.ssh, saying why', async () => {
+            const { loaded } = await loadAsking('~/Games/Demo', h =>
+                fs.symlinkSync(path.join(h, '.ssh'), path.join(h, 'Games/Demo')),
+            );
+            expect(loaded.plugins).toEqual([]);
+            expect(loaded.refused).toEqual([
+                {
+                    name: 'demo',
+                    version: '1.0.0',
+                    reason: "asks to read ~/Games/Demo, a link to ~/.ssh: that's your SSH keys",
+                },
+            ]);
+        });
+
+        it('SETTINGS-43: the installer refuses it too, before any code runs', async () => {
+            const { gameFolders, root } = await loadAsking('~/Games/Demo', h =>
+                fs.symlinkSync(h, path.join(h, 'Games/Demo')),
+            );
+            const dir = fs.readdirSync(root).map(d => path.join(root, d))[0] ?? '';
+            const read = readPluginManifest(dir);
+            if ('problem' in read) throw new Error(read.problem);
+            const opts = { coreVersion: '9.9.9', log: () => {}, gameFolders };
+            expect(inspectForInstall(await loadQuickJs(), dir, read.manifest, opts)).toBe(
+                'asks to read ~/Games/Demo, a link to ~: your whole home folder',
+            );
+        });
+
+        it('SETTINGS-41: refuses one asking for ~ or ~/Documents as it reads the manifest', async () => {
+            for (const folder of ['~', '~/Documents']) {
+                const { loaded } = await loadAsking(folder);
+                expect(loaded.plugins).toEqual([]);
+                expect(loaded.refused[0]?.reason).toMatch(
+                    /starting with ~\/|whole home folder|not a game folder/,
+                );
+            }
+        });
+    });
+
     it('lists a plugin the player hid instead of loading it', async () => {
         const presets = tmp();
         writePlugin(presets, { id: 'shown', games: ['a'], sourceGames: ['a'] });
@@ -352,6 +429,7 @@ describe('loadPlugins', () => {
             coreVersion: '9.9.9',
             log: () => {},
             isHidden: c => c.manifest.id === 'hidden',
+            gameFolders: GAME_FOLDERS,
         });
         expect(loaded.plugins.map(p => p.manifest.id)).toEqual(['shown']);
         expect(loaded.hidden.map(p => p.manifest.id)).toEqual(['hidden']);
@@ -364,7 +442,7 @@ describe('loadPlugins', () => {
         const root = tmp();
         writePlugin(root, { id: 'kept', games: ['a'], sourceGames: ['a'] });
         writePlugin(root, { id: 'changed', games: ['b'], sourceGames: ['b'] });
-        const opts = { coreVersion: '9.9.9', log: () => {} };
+        const opts = { coreVersion: '9.9.9', log: () => {}, gameFolders: GAME_FOLDERS };
         const first = await loadPlugins([root], opts);
         const changedDir = first.plugins.find(p => p.manifest.id === 'changed')?.dir ?? '';
         const manifestFile = path.join(changedDir, 'manifest.json');
@@ -386,7 +464,7 @@ describe('loadPlugins', () => {
             assets: 'globalThis.__gsAssets = { games: () => ["a"] };',
             registry: { 'games/a/manifest.json': gameManifest('a') },
         });
-        const opts = { coreVersion: '9.9.9', log: () => {} };
+        const opts = { coreVersion: '9.9.9', log: () => {}, gameFolders: GAME_FOLDERS };
         const first = await loadPlugins([root], opts);
         const pack = { id: 'a' } as GamePack;
         first.packs.push(pack);
@@ -408,7 +486,7 @@ describe('loadPlugins', () => {
         writePlugin(root, { id: 'kept', games: ['a'], sourceGames: ['a'] });
         writePlugin(root, { id: 'changed', games: ['b'], sourceGames: ['b'] });
         writePlugin(root, { id: 'gone', games: ['c'], sourceGames: ['c'] });
-        const opts = { coreVersion: '9.9.9', log: () => {} };
+        const opts = { coreVersion: '9.9.9', log: () => {}, gameFolders: GAME_FOLDERS };
         const first = await loadPlugins([root], opts);
         const dirOf = (id: string) => first.plugins.find(p => p.manifest.id === id)?.dir ?? '';
         const manifestFile = path.join(dirOf('changed'), 'manifest.json');
@@ -437,7 +515,7 @@ describe('loadPlugins', () => {
             const dir = fs.readdirSync(root).map(d => path.join(root, d))[0] ?? '';
             const read = readPluginManifest(dir);
             if ('problem' in read) throw new Error(read.problem);
-            const opts = { coreVersion: '9.9.9', log: () => {} };
+            const opts = { coreVersion: '9.9.9', log: () => {}, gameFolders: GAME_FOLDERS };
             expect(inspectForInstall(await loadQuickJs(), dir, read.manifest, opts)).toBeNull();
             expect(dispose).toHaveBeenCalledOnce();
         } finally {

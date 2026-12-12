@@ -2,34 +2,43 @@ import { describe, expect, it } from 'vitest';
 import {
     downloadInputName,
     downloadUrlProblem,
-    homeFolderProblem,
     isCoreInput,
     PluginManifestSchema,
 } from './plugin-manifest.js';
+import { homeFolderProblem } from './game-folders.js';
 
 /* Review fix: a sandboxed plugin can read every file in a folder it offers and show it in what it
- * builds, so a manifest offering ~/.ssh or GameSlate's own folder would leak them. */
+ * builds, so a manifest offering ~/.ssh or GameSlate's own folder would leak them. Since
+ * 2026-12-12 (#17) only game folders may be offered at all. */
 describe('homeFolderProblem', () => {
     it.each([
         '~/Games/ShipOfHarkinan',
+        '~/ROMs/n64',
+        '~/.local/share/chimera/content/n64',
         '~/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease',
         '~/.steam/steam/steamapps/common/Ultimate Doom/rerelease',
-        '~/.var/app/com.example.Port/data',
-    ])('accepts a game folder: %s', folder => {
+        /* a library elsewhere may be one Steam lists: the daemon checks it against the vdf */
+        '~/SteamLibrary/steamapps/common/Doom',
+        '~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/Doom',
+    ])('SETTINGS-40: accepts a game folder: %s', folder => {
         expect(homeFolderProblem(folder)).toBeNull();
     });
 
     it.each([
+        ['~', /starting with ~\//],
         ['~/', /starting with ~\//],
         ['/etc', /starting with ~\//],
-        ['~/Games/../.ssh', /"\.\."/],
-        ['~/.ssh', /hidden/],
-        ['~/.config/gameslate', /hidden/],
+        ['~/Games/../.ssh', /a resolved path/],
+        ['~/.local/share/', /a resolved path/],
+        ['~/Documents', /not a game folder/],
+        ['~/.var/app/com.example.Port/data', /not a game folder/],
         ['~/Games/.secret', /hidden/],
-        ['~/.local/share/', /hidden/],
-        ['~/.var/app/com.example.Port/.ssh', /hidden/],
-        ['~/.local/share/gameslate/local-assets', /own folder/],
-    ])('refuses %s', (folder, problem) => {
+        ['~/.ssh/steamapps/common/x', /SSH keys/],
+        ['~/.ssh', /SSH keys/],
+        ['~/.config/gameslate', /GameSlate's own/],
+        ['~/.local/share/gameslate/local-assets', /GameSlate's own/],
+        ['~/.local/share/Steam/userdata/steamapps/common/x', /Steam's settings/],
+    ])('SETTINGS-40, SETTINGS-41: refuses %s', (folder, problem) => {
         expect(homeFolderProblem(folder)).toMatch(problem);
     });
 });

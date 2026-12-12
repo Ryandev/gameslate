@@ -93,13 +93,32 @@ doesn't change:
 - **The AI key stays in the browser** and is never sent to the PC (SETTINGS-17); the PC relays no
   chat.
 - **Plugins stay sandboxed** (QuickJS, offered folders only), since anyone on the network may
-  install one.
+  install one, and **the folders they may be offered are game folders only** (below).
 
 **Accepted until [#17](https://github.com/Ryandev/gameslate/issues/17)** (the maintainer,
 2026-12-12): any device on the network may install a plugin and start a map build, and a plugin
 installed that way can read the folders it is offered, files on the PC. The security review of
 2026-12-12 found it; #17 brings device trust back for these (https and a token). Until then the
 notice under the links says so (SETTINGS-22).
+
+**Decided (the maintainer, 2026-12-12, #17, before https): a plugin may read game folders
+only** (SETTINGS-40..43), so a plugin installed from the network reaches game data, not the
+player's files. Allowed: a game's folder in a Steam library (`<library>/steamapps/common/<game>`,
+for Steam's own libraries and every one its `libraryfolders.vdf` lists), ChimeraOS content
+(`~/.local/share/chimera/content`), emulator, ROM and port folders (`~/Games`, `~/ROMs`,
+`~/roms`, `~/Emulation`, `~/retrodeck`), and folders the player chose for a game (no screen
+chooses one yet). Never, even inside one of those: the home folder or anything holding it,
+Steam's settings and logins (`userdata`, `config`, and the Steam folder holding them with its
+`ssfn` files), keys and keyrings (`~/.ssh`, `~/.gnupg`, `~/.local/share/keyrings`, kwallet,
+`~/.password-store`), browser profiles (native, snap and flatpak), and GameSlate's own
+`~/.config/gameslate` and `~/.local/share/gameslate`. The rule is the sdk's
+(`packages/sdk/src/game-folders.ts`); the manifest schema runs it on the folder as written, and
+the daemon (`packages/daemon/src/game-folders.ts`) runs it on the real path, links and `..`
+followed, at install, at every load and when a map build starts, refusing the plugin with the
+folder and the reason in the cog. A game folder that itself leads to the home folder or a refused
+one is dropped. Emulator config folders (`~/.config/retroarch`, flatpaks under `~/.var/app`) are
+not game folders: they can hold logins. What remains: a game folder holds what the player put
+there, and anything the plugin builds from it is served to the network at `/local-assets/`.
 
 **Decided (the maintainer, 2026-12-12): rules in code keep the AI key in the browser.** With
 the network trusted and the page served over http, the key is the one secret GameSlate holds, so

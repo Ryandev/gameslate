@@ -201,6 +201,20 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         );
     });
 
+    it.each([['~'], ['~/'], ['~/Documents'], ['~/.local/share/Steam'], ['~/.ssh']])(
+        'SETTINGS-41, SETTINGS-43: refuses to install a plugin asking to read %s, saying why',
+        async folder => {
+            const s = setup();
+            s.latest({ folders: [folder] });
+            const installer = s.make();
+            await expect(installer.preview(LATEST)).rejects.toThrow(
+                /folders.*(starting with ~\/|not a game folder|Steam's settings|SSH keys)/,
+            );
+            await expect(installer.install(LATEST, 'a'.repeat(64))).rejects.toThrow(/folders/);
+            expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
+        },
+    );
+
     it('says what a preview would replace: a built-in plugin or an installed one', async () => {
         const preset = setup({ others: [makeRelease().manifest] });
         preset.latest({ version: '1.1.0' });

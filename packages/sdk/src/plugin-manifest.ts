@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { homeFolderProblem } from './game-folders.js';
 
 /*
  * A plugin's manifest (docs/plugin-architecture.md): who it is, which contract it speaks, the
@@ -26,26 +27,7 @@ const Id = PluginIdSchema;
 /* a file next to the manifest, never a path out of the plugin's folder */
 const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file name');
 
-/* Hidden folders where games live; any other (`~/.ssh`, `~/.config/gameslate` with the
- * player's pins and notes) is refused, since a sandboxed plugin can read every file in an offered folder and show
- * it in what it builds. */
-const GAME_DOT_FOLDERS = ['~/.var/app/', '~/.local/share/', '~/.steam/'];
-const OWN_FOLDER = '~/.local/share/gameslate';
-
-/** Why a manifest may not offer `folder`, or null. */
-export function homeFolderProblem(folder: string): string | null {
-    if (!/^~\/[^\0]+$/.test(folder)) return 'a folder under the home directory, starting with ~/';
-    const parts = folder.split('/');
-    if (parts.includes('..') || parts.includes('.')) return 'no "." or ".." in folders';
-    const prefix = GAME_DOT_FOLDERS.find(p => folder.startsWith(p));
-    const rest = prefix ? folder.slice(prefix.length) : folder.slice(2);
-    if (rest === '' || rest.split('/').some(p => p.startsWith('.')))
-        return `a game's folder: no hidden folders except under ${GAME_DOT_FOLDERS.join(', ')}`;
-    if (`${folder}/`.startsWith(`${OWN_FOLDER}/`)) return "not GameSlate's own folder";
-    return null;
-}
-
-/* A folder under the player's home (`~/...`) that a game's files may be in. */
+/* A game folder under the player's home (`~/...`): SETTINGS-40, 41. */
 const HomeFolder = z.string().superRefine((p, ctx) => {
     const problem = homeFolderProblem(p);
     if (problem) ctx.addIssue({ code: 'custom', message: problem });

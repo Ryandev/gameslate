@@ -5,6 +5,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import {
     REGISTRY_INPUT_NAME,
+    type GameFolderRoots,
     type JobStatus,
     type PluginManifest,
     type PluginsResponse,
@@ -18,6 +19,7 @@ import { MANIFEST } from './assets/writer.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { readRequestBody } from './boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from './access.js';
+import { expandHome, inputFolderProblem, realFolder } from './game-folders.js';
 import type { InstallRoutes } from './install/install-routes.js';
 import type { PluginInstaller } from './install/installer.js';
 import type { GameAssets, LoadedPlugins } from './plugin-loader.js';
@@ -27,10 +29,11 @@ import type { Route } from './routes.js';
 /*
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
  * (read the live game, build maps from game files), and extraction jobs, one at a time, in a
- * worker. Jobs read only from folders the plugin's manifest names and that exist: the phone picks
- * from those, never browses the PC, plus the files the game declares as downloads, fetched by the
- * core when the job starts. Plugins added by URL (install/) are listed here too, with
- * their source, updates and rollback; their routes are install/install-routes.ts.
+ * worker. Jobs read only from folders the plugin's manifest names and that exist, checked again as
+ * game folders when a job starts (SETTINGS-43): the phone picks from those, never browses the PC,
+ * plus the files the game declares as downloads, fetched by the core when the job starts. Plugins
+ * added by URL (install/) are listed here too, with their source, updates and rollback; their
+ * routes are install/install-routes.ts.
  */
 
 const MAX_BODY_CHARS = 2000;
@@ -59,6 +62,8 @@ export interface PluginControlOptions {
     startAssetJob?: typeof startAssetJob;
     /** fetches and keeps the games' declared downloads */
     downloads: Pick<DownloadCache, 'fileFor'>;
+    /** the game folders on this PC, as a job starts (SETTINGS-40..43) */
+    gameFolders: () => GameFolderRoots;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
     install?: { installer: PluginInstaller; routes: InstallRoutes };
 }
@@ -75,13 +80,13 @@ export function folderInputs(dir: string, subfolders: readonly string[]): string
     return [dir, ...subfolders.map(s => path.join(dir, s))].flatMap(filesIn).sort();
 }
 
-const expandHome = (folder: string): string => path.join(os.homedir(), folder.slice(2));
+const inHome = (folder: string): string => expandHome(folder, os.homedir());
 
 type InputLocation = PluginManifest['games'][number]['inputs'][number];
 
 /** Whether `folder` holds a file the location takes: any file, when it names no extensions. */
 function holdsInputs(location: InputLocation, folder: string): boolean {
-    const files = folderInputs(expandHome(folder), location.subfolders ?? []);
+    const files = folderInputs(inHome(folder), location.subfolders ?? []);
     const takes = location.extensions;
     return takes
         ? files.some(f => takes.includes(path.extname(f).toLowerCase()))
@@ -93,7 +98,7 @@ function holdsInputs(location: InputLocation, folder: string): boolean {
  * when none does (no files added yet), every one that exists, so a build can say what's missing.
  */
 export function offeredFolders(location: InputLocation): string[] {
-    const existing = location.folders.filter(f => fs.existsSync(expandHome(f)));
+    const existing = location.folders.filter(f => fs.existsSync(inHome(f)));
     const holding = existing.filter(f => holdsInputs(location, f));
     return holding.length > 0 ? holding : existing;
 }
@@ -138,16 +143,27 @@ export function assetJobFor(o: {
     };
 }
 
-/** The first folder the plugin's manifest offers for a game that exists here, with its files. */
+/** An offered folder's real path (links followed) and files, or why a job may not read it. */
+export function readableInputs(
+    folder: string,
+    location: InputLocation,
+    roots: GameFolderRoots,
+): { dir: string; inputs: string[] } | string {
+    const problem = inputFolderProblem(folder, location.subfolders ?? [], roots);
+    if (problem) return problem;
+    const dir = realFolder(expandHome(folder, roots.home));
+    return { dir, inputs: folderInputs(dir, location.subfolders ?? []) };
+}
+
+/** The first folder the plugin's manifest offers for a game that exists here, with its files;
+ * why it may not be read; or null when none exists. */
 export function offeredInputs(
     game: PluginManifest['games'][number],
-): { dir: string; inputs: string[] } | null {
+    roots: GameFolderRoots,
+): { dir: string; inputs: string[] } | string | null {
     for (const location of game.inputs) {
         const [folder] = offeredFolders(location);
-        if (folder) {
-            const dir = expandHome(folder);
-            return { dir, inputs: folderInputs(dir, location.subfolders ?? []) };
-        }
+        if (folder) return readableInputs(folder, location, roots);
     }
     return null;
 }
@@ -257,11 +273,12 @@ export class PluginControl {
         if (!this.opts.settings.isOn(owner.id, 'assets')) return 'map building is switched off';
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
-        if (!this.sourcesFor(game).some(s => s.folder === folder))
-            return 'that folder is not offered';
-        const dir = expandHome(folder);
         const location = game.inputs.find(i => i.folders.includes(folder));
-        const inputs = folderInputs(dir, location?.subfolders ?? []);
+        if (!location || !this.sourcesFor(game).some(s => s.folder === folder))
+            return 'that folder is not offered';
+        const readable = readableInputs(folder, location, this.opts.gameFolders());
+        if (typeof readable === 'string') return readable;
+        const { dir, inputs } = readable;
         const status: JobStatus = {
             id: this.nextJobId++,
             gameId,
@@ -282,7 +299,7 @@ export class PluginControl {
             gameId,
             assets,
             registry: this.loaded.registry,
-            from: { inputs, inputRoot: dir, pick: 'folder', partial: location?.partial },
+            from: { inputs, inputRoot: dir, pick: 'folder', partial: location.partial },
             /* fetched once the job starts (runJob) */
             downloaded: [],
             outDir: path.join(this.opts.localAssetsDir, gameId),

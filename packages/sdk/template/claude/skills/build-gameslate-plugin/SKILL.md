@@ -94,7 +94,15 @@ Each manifest game has:
   Mark a location `partial: true` when it builds only some of the game's assets: a complete
   build from any other location drops what it didn't build, so a cartridge source that makes
   only icons would wipe the maps a port's archive made (caught in review, 2026-12-10).
-  Hidden folders are refused except under `~/.var/app`, `~/.local/share` and `~/.steam`.
+  Only game folders may be offered (SETTINGS-40..43 in the core, #17, sdk 0.4.9): a game's
+  folder in a Steam library (`<library>/steamapps/common/<game>`), ChimeraOS content
+  (`~/.local/share/chimera/content`), or a folder under `~/Games`, `~/ROMs`, `~/roms`,
+  `~/Emulation` or `~/retrodeck`, with no hidden folder below those. The manifest schema refuses
+  anything else, and the core refuses the plugin at install and at every load when a folder
+  leads (through a link) to the home folder, Steam's `userdata` or `config`, keys and keyrings,
+  a browser profile or GameSlate's own folders. An emulator's own config folder
+  (`~/.config/retroarch`, a flatpak's `~/.var/app/...`) isn't offered either: one may hold
+  logins, so a plugin that needs a file from one asks the core for a narrower rule first.
   Every game your assets module extracts needs them: the app offers Build only for a game with
   input folders. Super Mario 64, Diddy Kong Racing, Banjo-Kazooie, Conker and Donkey Kong 64 had
   extractors but no inputs, so players couldn't build their maps (2026-12-06). The template's

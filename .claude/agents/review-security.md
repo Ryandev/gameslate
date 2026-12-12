@@ -17,6 +17,12 @@ Look hardest at:
 - **Plugin sandbox** (`packages/sdk/src/host/`, `packages/daemon/src/assets/`, `plugin-loader.ts`):
   a new global or host function in QuickJS, a capability argument not bounded, a download not
   checked by sha256 before use, an output path a plugin can influence.
+- **Folders a plugin reads** (`packages/sdk/src/game-folders.ts`,
+  `packages/daemon/src/game-folders.ts`, SETTINGS-40..43): a new root in `GAME_FOLDERS_IN_HOME`
+  or a Steam path beyond `steamapps/common/<game>`, an entry dropped from the never-readable
+  list, a folder read without `realFolder` first (links and `..` resolved), a path checked as
+  written but read through a link, a read path (a job, the CLI, a new route) that skips
+  `inputFolderProblem`, or a root used without dropping one that leads to the home folder.
 - **Daemon routes** (`http-routes.ts`, `routes.ts`, `access.ts`, `file-routes.ts`, `ws-session.ts`):
   a changing route or upgrade without `fromOwnPage`, any route without `allowsHost`, a new field
   in a response beyond the game (paths, keys, files outside the offered folders), a path built from the request without containment, CORS opened, a

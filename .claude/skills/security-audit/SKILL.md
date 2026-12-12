@@ -41,9 +41,11 @@ CSP, memory reader, deploy). For a single diff, `/review` runs the same checklis
 
 Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandbox.ts`,
 `wasm-host.ts`, `validate.ts`, `inspect.ts` (the build pin), `plugin-registry.ts`;
-`packages/sdk/src/plugin-manifest.ts` (folder permissions, `homeFolderProblem`),
+`packages/sdk/src/game-folders.ts` (which folders a plugin may read: `gameFolderProblem`,
+`homeFolderProblem` for the manifest as written), `plugin-manifest.ts`,
 `plugin-permissions.ts`, `types.ts` (the state schema's bounds);
-`packages/daemon/src/plugin-loader.ts`, `plugin-control.ts`, `install/` (zip unpacking,
+`packages/daemon/src/game-folders.ts` (links resolved, Steam's libraries from
+`libraryfolders.vdf`), `plugin-loader.ts`, `plugin-control.ts`, `install/` (zip unpacking,
 `public-host.ts`'s private-address check, consent), `assets/job.ts`, `assets/builder-worker.ts`,
 `assets/downloads.ts`, `assets/writer.ts`.
 
@@ -69,10 +71,21 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
   place? Can a URL be `file:`, `http://localhost`, or a LAN address (the daemon fetching inside
   the home network for a plugin, then handing the bytes to plugin code that shows them)? Do
   redirects keep the check?
-- **Folder permissions.** A plugin may ask for a folder of the player's (a game's install). Can
-  the check be passed by a folder holding something else: Steam's `config`, a Flatpak browser
-  profile under `~/.var/app`, `~/.local/share/keyrings`? Asset code reads every file in it, and
-  what it writes is served at `/local-assets/`.
+- **Folder permissions** (SETTINGS-40..43, #17). A plugin may ask only for game folders: a
+  game in a Steam library's `steamapps/common` (Steam's own libraries and those its
+  `libraryfolders.vdf` lists), ChimeraOS content, `~/Games`, `~/ROMs`, `~/roms`, `~/Emulation`,
+  `~/retrodeck`; never the home folder or anything holding it, Steam's `userdata`/`config` (and
+  the Steam folder with its `ssfn` files), `~/.ssh`, `~/.gnupg`, keyrings, browser profiles or
+  GameSlate's own folders, even inside an allowed one. Asset code reads every file in a folder it
+  gets, and what it writes is served at `/local-assets/`. Probe the rule where it runs: at
+  manifest parse, at install (`inspectForInstall`), at every load (`loadPlugins`) and at job
+  start (`readableInputs`). Try to pass it: a link from `~/Games/x` to `~/.ssh` or to `~`, a
+  named `subfolders` entry that is a link, `..` after a link (`realFolder` must take it from the
+  link's target, not lexically), a link loop, `~/Games` itself a link to `~` (the root must be
+  dropped, not trusted), a vdf library at `/` or under `~/.ssh`, a path that differs only in
+  case (`~/games`), and a file swapped for a link between the check and the read (the worker
+  lists files with `isFile()`, so a link to a file is skipped). Each must be refused with the
+  folder and the reason the cog shows.
 - **The build pin.** A manifest with no `builds` (`inspect.ts`): what does it match?
 - **Install by URL.** `plugin-control.ts`, `install/`: any device on the network may install
   (no token, decided 2026-12-12), so what consent is shown, whether new permissions on update ask again, whether a release's

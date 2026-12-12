@@ -124,6 +124,7 @@ function startDaemon() {
     });
     daemon.setPluginControl(
         new PluginControl({
+            gameFolders: () => ({ home: tmp, folders: [], steamLibraries: [] }),
             loaded: {
                 plugins: [],
                 packs: [],

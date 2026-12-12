@@ -4,6 +4,7 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
     declaredPinCategories,
     type DeclaredPinCategories,
+    type GameFolderRoots,
     type GameManifest,
     type GamePack,
     type PluginManifest,
@@ -19,6 +20,7 @@ import {
     type InspectOptions,
 } from '@gameslate/sdk/host';
 import type { GamePlugin } from '@gameslate/sources';
+import { pluginFolderProblem } from './game-folders.js';
 import type { PackProvider } from './pack-views.js';
 
 /*
@@ -72,6 +74,9 @@ export interface LoadOptions {
     /** the last load: a plugin whose folder and manifest are unchanged keeps its loaded code, so
      * a reload after one plugin's install doesn't interrupt another's running game */
     previous?: LoadedPlugins;
+    /** the game folders on this PC: a plugin asking to read anything else is refused
+     * (SETTINGS-40..43), checked on every load since a link may have changed */
+    gameFolders: GameFolderRoots;
 }
 
 type Candidate = { manifest: PluginManifest; dir: string };
@@ -236,13 +241,14 @@ export async function loadPlugins(
     const quickJs = await loadQuickJs();
     for (const candidate of candidates) {
         const { manifest } = candidate;
-        const claimed = claimProblem(manifest, out.plugins);
-        const kept = claimed ? null : reusable(opts.previous, candidate);
+        const refusal =
+            claimProblem(manifest, out.plugins) ?? pluginFolderProblem(manifest, opts.gameFolders);
+        const kept = refusal ? null : reusable(opts.previous, candidate);
         if (kept) {
             addLoaded(out, kept);
             continue;
         }
-        const loaded = claimed ?? loadSafely(quickJs, candidate, opts);
+        const loaded = refusal ?? loadSafely(quickJs, candidate, opts);
         if (typeof loaded === 'string') {
             opts.log(`[plugins] refused ${manifest.id} ${manifest.version}: ${loaded}`);
             out.refused.push({ name: manifest.id, version: manifest.version, reason: loaded });
@@ -268,8 +274,10 @@ export function inspectForInstall(
     quickJs: QuickJSWASMModule,
     dir: string,
     manifest: PluginManifest,
-    opts: InspectOptions,
+    opts: InspectOptions & Pick<LoadOptions, 'gameFolders'>,
 ): string | null {
+    const folders = pluginFolderProblem(manifest, opts.gameFolders);
+    if (folders) return folders;
     const inspected = inspectPlugin(quickJs, dir, manifest, opts);
     if (typeof inspected === 'string') return inspected;
     inspected.dispose();

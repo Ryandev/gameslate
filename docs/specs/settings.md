@@ -184,3 +184,22 @@
   and says so ("from this device's replies so far (60%
   input)"); before that it states its assumption ("assuming 9 in 10 tokens are input, as
   GameSlate's chats mostly are"). _(the maintainer, 2026-12-12)_
+- **SETTINGS-40** A plugin may ask to read only game folders: a game's folder in a Steam library
+  (Steam's own and every library its `libraryfolders.vdf` lists), ChimeraOS content
+  (`~/.local/share/chimera/content`), emulator, ROM and port folders (`~/Games`, `~/ROMs`,
+  `~/roms`, `~/Emulation`, `~/retrodeck`), or a folder the player chose for a game. Anything
+  else is refused. _(the maintainer, 2026-12-12, #17: "Narrow what a plugin may ask to read to
+  game folders: the Steam library, ChimeraOS content, emulator and port data. Never a bare home
+  folder, Steam's config or the keyrings. This is worth doing even before HTTPS lands.")_
+- **SETTINGS-41** Never readable, even inside a game folder or one the player chose: the home
+  folder or anything holding it; Steam's settings and logins (its `userdata` and `config`, and
+  the Steam folder holding them with its `ssfn` files); keys and keyrings (`~/.ssh`, `~/.gnupg`,
+  `~/.local/share/keyrings`); browser profiles; GameSlate's own config and data
+  (`~/.config/gameslate`, `~/.local/share/gameslate`). _(the maintainer, 2026-12-12, #17)_
+- **SETTINGS-42** A folder is judged by where it really leads: links and `..` are followed
+  first, so a link from a game folder (or one of its named subfolders) to a refused folder is
+  refused. _(the maintainer, 2026-12-12, #17)_
+- **SETTINGS-43** A plugin asking for a refused folder is refused when it is installed and every
+  time plugins load, and the cog says which folder and why in plain words ("asks to read
+  ~/Games/keys, a link to ~/.ssh: that's your SSH keys"). A map build re-checks its folder when
+  it starts. _(the maintainer, 2026-12-12, #17)_
