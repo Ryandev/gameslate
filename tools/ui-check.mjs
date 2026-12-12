@@ -40,6 +40,16 @@ const context = await browser.newContext({
     isMobile: true,
     hasTouch: true,
 });
+/* Chat runs in the browser with the device's own AI (CHAT-03): the check's browser gets the
+ * AI settings Settings → Chat AI would save, from a git-ignored file of the tester's. */
+const aiSettingsFile = requireLocalEnv(
+    'GAMESLATE_AI_SETTINGS_FILE',
+    "a JSON file of the device's AI settings, as Settings → Chat AI saves them",
+);
+const aiSettings = fs.readFileSync(aiSettingsFile, 'utf8');
+await context.addInitScript(saved => {
+    localStorage.setItem('gameslate.llmSettings', saved);
+}, aiSettings);
 const page = await context.newPage();
 
 const errors = [];

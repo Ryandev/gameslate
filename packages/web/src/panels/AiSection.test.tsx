@@ -19,7 +19,6 @@ function Harness(props: {
     fetchFn: FetchFn;
     usage?: UsageRecord;
     onChange?: (s: LlmSettings) => void;
-    onShowHelp?: (kind: string) => void;
 }) {
     const [s, setS] = useState(props.initial);
     return (
@@ -34,7 +33,6 @@ function Harness(props: {
             aiUsage={props.usage ?? emptyUsage(new Date())}
             fetchFn={props.fetchFn}
             pageHost={HOST}
-            onShowHelp={props.onShowHelp}
         />
     );
 }
@@ -269,5 +267,27 @@ describe('the Chat AI section', () => {
             expect.objectContaining({ apiKey: 'sk-ant-api03-secret' }),
         );
         expect(fetchFn).not.toHaveBeenCalled();
+    });
+    it("SETTINGS-19: How to set this up opens the type's steps over the page, and closes", () => {
+        const r = setup(settingsForKind('local', HOST));
+        r.click(r.button('How to set this up'));
+        const sheet = r.container.querySelector('.ai-help-sheet');
+        expect(sheet?.getAttribute('aria-label')).toBe('Ollama / LM Studio (local)');
+        expect(sheet?.textContent).toContain('OLLAMA_ORIGINS');
+        r.click(
+            r.container.querySelector<HTMLButtonElement>('.ai-help-sheet [aria-label="Close"]') ??
+                undefined,
+        );
+        expect(r.container.querySelector('.ai-help-sheet')).toBeNull();
+    });
+
+    it('CHAT-05: with no AI set up, the free options note sits above the dropdown; set up, it goes', () => {
+        const r = setup(settingsForKind('anthropic', HOST));
+        const note = r.container.querySelector('.no-ai-note');
+        expect(note?.textContent).toContain('No AI set up yet. Free ways to try it:');
+        const order = [...r.container.querySelectorAll('.no-ai-note, label.ai-field')];
+        expect(order[0]?.classList.contains('no-ai-note')).toBe(true);
+        type(r.field('API key'), 'sk-ant-api03-k');
+        expect(r.container.querySelector('.no-ai-note')).toBeNull();
     });
 });

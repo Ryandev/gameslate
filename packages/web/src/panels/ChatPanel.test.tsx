@@ -26,6 +26,8 @@ const props = {
     onClearTrail: vi.fn(),
     contextualPrompts: [],
     askCompanion: vi.fn(),
+    aiReady: true,
+    onOpenSettings: vi.fn(),
 };
 
 describe('ChatPanel', () => {
@@ -35,6 +37,20 @@ describe('ChatPanel', () => {
         const input = r.container.querySelector('.composer-input');
         expect(input?.getAttribute('placeholder')).toBe('Ask a question…');
         expect(r.container.innerHTML.match(/The Old Mill/g)).toHaveLength(1);
+    });
+});
+
+describe('Chat with no AI set up', () => {
+    it("CHAT-05: the note takes the question box's place; the suggested questions stay", () => {
+        const chip = { id: 'c', label: 'Where is the exit?', prompt: 'Where is the exit?' };
+        const r = render(<ChatPanel {...props} aiReady={false} contextualPrompts={[chip]} />);
+        expect(r.container.querySelector('.composer-input')).toBeNull();
+        expect(r.container.querySelector('.chat-footer .no-ai-note')?.textContent).toContain(
+            'No AI set up yet. Free ways to try it:',
+        );
+        expect(r.button('Where is the exit?')).toBeDefined();
+        r.click(r.button('Set one up in Settings → Chat AI'));
+        expect(props.onOpenSettings).toHaveBeenCalled();
     });
 });
 

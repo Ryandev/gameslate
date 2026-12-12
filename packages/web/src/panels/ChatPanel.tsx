@@ -5,6 +5,7 @@ import { IconChat, IconCheck, IconRoute, IconSend } from '../icons.js';
 import type { ContextualPromptChip } from '../chat-chips.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { InlineOptions, OptionToggle } from './PanelChrome.js';
+import { NoAiNote } from './AiHelp.js';
 
 type ContextualPrompt = ContextualPromptChip;
 
@@ -28,6 +29,9 @@ interface ChatPanelProps extends PanelChromeProps {
     onClearTrail: () => void;
     contextualPrompts: ContextualPrompt[];
     askCompanion: AskCompanion;
+    /** an AI is set up on this device; without one the question box gives way to the note */
+    aiReady: boolean;
+    onOpenSettings: () => void;
 }
 
 const HINT_TIERS = [
@@ -254,7 +258,11 @@ export function ChatPanel(props: ChatPanelProps) {
                         </button>
                     ))}
                 </div>
-                <Composer {...props} />
+                {props.aiReady ? (
+                    <Composer {...props} />
+                ) : (
+                    <NoAiNote onOpenSettings={props.onOpenSettings} />
+                )}
             </div>
         </section>
     );

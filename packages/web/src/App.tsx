@@ -28,6 +28,7 @@ import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
 import { useApplyTheme } from './theme.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
+import { settingsProblem } from './ai-settings.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
 import { NoGameBanner, useStreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
@@ -162,6 +163,8 @@ function ChatSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
             onClearTrail={() => live.broadcastTrail(null)}
             contextualPrompts={contextualPrompts}
             askCompanion={chat.askCompanion}
+            aiReady={settingsProblem(prefs.llmSettings) === null}
+            onOpenSettings={m.openSettings}
         />
     );
 }

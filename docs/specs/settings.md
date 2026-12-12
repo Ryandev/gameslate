@@ -47,3 +47,10 @@
   Settings says in one line that a new key is needed and why. _(the maintainer, 2026-12-12: the
   subscription type was dropped, Anthropic's terms don't allow subscriptions in other apps;
   SETTINGS-14 is withdrawn and its id stays unused)_
+- **SETTINGS-19** Each type has a "How to set this up" link opening its setup steps inside the app
+  (a pop-up over the page, served by the PC with the web app, so it works with no internet beyond
+  the provider): where to get the key, the LiteLLM virtual key with a budget and allowing
+  GameSlate's address (CORS), Ollama's `OLLAMA_ORIGINS`, LM Studio's server and CORS switches,
+  and the http note (GameSlate is served over http from the PC; a server of your own must be
+  reachable from the phone). Every fact is from the provider's own page, named beside it.
+  _(the maintainer, 2026-12-12; a pop-up, not a sub-page, per SETTINGS-02)_

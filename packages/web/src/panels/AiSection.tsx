@@ -5,6 +5,7 @@ import {
     AI_KIND_INFO,
     AI_KINDS,
     settingsForKind,
+    settingsProblem,
     type AiKind,
     type LlmSettings,
 } from '../ai-settings.js';
@@ -19,6 +20,7 @@ import {
 } from '../llm-stream.js';
 import { limitMessage, limitState, usageLine, type UsageRecord } from '../llm-usage.js';
 import { OptionToggle } from './PanelChrome.js';
+import { AiHelpSheet, NoAiNote } from './AiHelp.js';
 
 export interface AiSectionProps {
     llmSettings: LlmSettings;
@@ -30,8 +32,6 @@ export interface AiSectionProps {
     fetchFn?: FetchFn;
     /** the PC's host name, which a self-hosted server's address starts from */
     pageHost?: string;
-    /** opens the setup steps for a type (SETTINGS-19); absent, no link */
-    onShowHelp?: (kind: AiKind) => void;
 }
 
 const isKind = (v: string): v is AiKind => AI_KINDS.some(k => k === v);
@@ -244,8 +244,14 @@ export function AiSection(props: AiSectionProps) {
     const fetchFn = props.fetchFn ?? fetch;
     const models = useModelList(s, fetchFn);
     const info = AI_KIND_INFO[s.kind];
+    const [helpOpen, setHelpOpen] = useState(false);
     return (
         <div className="settings-section ai-section">
+            {settingsProblem(s) !== null && (
+                <div className="settings-plate">
+                    <NoAiNote />
+                </div>
+            )}
             <div className="settings-plate ai-fields">
                 <KindPicker {...props} />
                 {s.keyNotCarried === 'subscription' && (
@@ -256,15 +262,15 @@ export function AiSection(props: AiSectionProps) {
                 )}
                 <ConnectionFields {...props} models={models} />
                 <TestRow settings={s} fetchFn={fetchFn} />
-                {props.onShowHelp && (
-                    <button
-                        type="button"
-                        className="text-link-btn ai-help-link"
-                        onClick={() => props.onShowHelp?.(s.kind)}
-                    >
-                        How to set this up
-                    </button>
-                )}
+                {/* SETTINGS-19: a pop-up over the page, not a sub-page of Settings (SETTINGS-02) */}
+                <button
+                    type="button"
+                    className="text-link-btn ai-help-link"
+                    onClick={() => setHelpOpen(true)}
+                >
+                    How to set this up
+                </button>
+                {helpOpen && <AiHelpSheet topic={s.kind} onClose={() => setHelpOpen(false)} />}
             </div>
             {info.fastModel && (
                 <OptionToggle

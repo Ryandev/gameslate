@@ -11,5 +11,15 @@
   _(the maintainer, 2026-12-12)_
 - **CHAT-04** A model that can't produce the suggested replies or quick actions still chats: those
   are left out, not shown as an error. _(the maintainer, 2026-12-12)_
-- **CHAT-05** With no key set, Chat says so and points to Settings → Chat AI.
+- **CHAT-05** With no AI set up, Chat says so and points to Settings → Chat AI: a short note takes
+  the question box's place, and Settings → Chat AI shows the same note above the dropdown: "No AI
+  set up yet. Free ways to try it:" Google Gemini (free tier with a Google account), OpenRouter
+  (free models, limited per day), Ollama / LM Studio (runs on your own computer, no account),
+  then "Not sponsored: GameSlate gets nothing from these links." and a "How to choose" link.
+  _(the maintainer, 2026-12-12; the free options added the same day)_
+- **CHAT-06** Each free option opens that type's setup page (SETTINGS-19); provider links are plain
+  URLs, with no referral or tracking parameters. _(the maintainer, 2026-12-12)_
+- **CHAT-07** What's free and its limits are written in one place, dated ("as of December 2026"),
+  each with "check the provider's page" and its source; the note and the setup pages read from
+  it, and the paid-only APIs (Anthropic, OpenAI) are never listed as free.
   _(the maintainer, 2026-12-12)_

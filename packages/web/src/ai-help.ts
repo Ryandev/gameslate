@@ -1,0 +1,192 @@
+import type { AiKind } from './ai-settings.js';
+
+/*
+ * What the in-app setup pages say (SETTINGS-19), and the one place what's free is written down
+ * (CHAT-07), so the "No AI set up yet" note and the help pages can't disagree. Every fact was read
+ * on the provider's own page on 2026-12-12 and names it; links are plain, with no referral or
+ * tracking parameters (CHAT-06, ai-help.test.ts). Re-check them when a provider changes its offer.
+ */
+
+export const FREE_AS_OF = 'December 2026';
+
+export interface FreeOption {
+    kind: AiKind;
+    name: string;
+    /** the note's one line on what's free */
+    free: string;
+    /** the limits as the provider states them */
+    limits: string;
+    source: string;
+}
+
+/* alphabetical, as the maintainer asked: no ranking */
+export const FREE_OPTIONS: readonly FreeOption[] = [
+    {
+        kind: 'gemini',
+        name: 'Google Gemini',
+        free: 'free tier with a Google account',
+        limits: 'Free of charge on some models (the Flash and Flash-Lite ones), with daily limits. On the free tier Google uses what you send to improve its products, and people may read it.',
+        source: 'https://aistudio.google.com/docs/pricing',
+    },
+    {
+        kind: 'openrouter',
+        name: 'OpenRouter',
+        free: 'free models, limited per day',
+        limits: 'Models whose name ends in ":free" cost nothing: 20 requests a minute, and 50 a day, or 1,000 a day once you have bought 10 credits.',
+        source: 'https://openrouter.ai/docs/api/reference/limits',
+    },
+    {
+        kind: 'local',
+        name: 'Ollama / LM Studio',
+        free: 'runs on your own computer, no account',
+        limits: 'Free to download and run. How fast and how good the answers are depends on the computer and the model you pick.',
+        source: 'https://docs.ollama.com/faq',
+    },
+];
+
+export type HelpTopic = AiKind | 'choose';
+
+export interface HelpLink {
+    label: string;
+    url: string;
+}
+
+export interface HelpPage {
+    title: string;
+    /** short paragraphs or steps, in order */
+    steps: readonly string[];
+    links: readonly HelpLink[];
+}
+
+const HTTP_NOTE =
+    "GameSlate is opened from the gaming PC over plain http, so a server of your own must be reachable from this phone or tablet by an http:// address on your network (a page opened over https can't call an http server).";
+
+export const HELP_PAGES: Record<HelpTopic, HelpPage> = {
+    anthropic: {
+        title: 'Anthropic API key',
+        steps: [
+            'Sign in to the Claude Console and open API keys, then press "Create key". The key is shown once: copy it.',
+            'Paste it into the key field here, leave the model as it is or pick another, and press Test.',
+            'The API is paid as you go, separately from any Claude subscription.',
+            "A Claude Pro or Max subscription can't be used here: Anthropic doesn't allow subscriptions in other apps.",
+        ],
+        links: [
+            { label: 'Claude Console: API keys', url: 'https://platform.claude.com/keys/api-keys' },
+            {
+                label: "Anthropic's rule on subscriptions in other apps",
+                url: 'https://code.claude.com/docs/en/legal-and-compliance',
+            },
+        ],
+    },
+    openai: {
+        title: 'OpenAI API key',
+        steps: [
+            'Sign in to the OpenAI platform and open API keys, then create a new secret key and copy it.',
+            'Paste it here, pick a model from the list, and press Test.',
+            'The API is paid as you go, separately from a ChatGPT subscription.',
+        ],
+        links: [
+            { label: 'OpenAI platform: API keys', url: 'https://platform.openai.com/api-keys' },
+        ],
+    },
+    gemini: {
+        title: 'Google Gemini',
+        steps: [
+            'Open Google AI Studio with your Google account, go to API Keys and press "Create API key". Copy the key.',
+            'Paste it here, pick a model from the list, and press Test.',
+            'A Google AI Pro or Ultra subscription does not cover the API: its quota is for the AI Studio website only.',
+            "On a paid key Google doesn't use what you send to improve its products.",
+        ],
+        links: [
+            { label: 'Google AI Studio: API keys', url: 'https://aistudio.google.com/api-keys' },
+            {
+                label: 'Gemini API pricing and free tier',
+                url: 'https://aistudio.google.com/docs/pricing',
+            },
+            {
+                label: 'Gemini API terms (how data is used)',
+                url: 'https://aistudio.google.com/docs/terms',
+            },
+            {
+                label: 'Subscriptions and the API',
+                url: 'https://aistudio.google.com/docs/google-ai-plans',
+            },
+        ],
+    },
+    openrouter: {
+        title: 'OpenRouter',
+        steps: [
+            'Sign in to OpenRouter, open Keys and create a key. Copy it.',
+            'Paste it here and pick a model; free ones end in ":free". Press Test.',
+            'Settings shows what the key has used, as OpenRouter counts it, in credits.',
+        ],
+        links: [
+            { label: 'OpenRouter: keys', url: 'https://openrouter.ai/keys' },
+            { label: 'OpenRouter: limits', url: 'https://openrouter.ai/docs/api/reference/limits' },
+        ],
+    },
+    litellm: {
+        title: 'LiteLLM (self-hosted)',
+        steps: [
+            'Run the LiteLLM proxy with a master key and a database (virtual keys need both). It listens on port 4000.',
+            'Make a virtual key for GameSlate with a budget: /key/generate with max_budget (US dollars) and budget_duration (for example "30d"), using the master key. Paste the virtual key here, not the master key.',
+            "Allow GameSlate's address in the proxy's CORS setting: LITELLM_CORS_ORIGINS lists the origins allowed (all, unless you set it). Add this page's address if you set it.",
+            "Put the proxy's address in Address (ending in /v1), then press Test.",
+            "Settings shows the key's spend and budget when your LiteLLM version lets a key read its own info.",
+            HTTP_NOTE,
+        ],
+        links: [
+            {
+                label: 'LiteLLM: virtual keys',
+                url: 'https://docs.litellm.ai/docs/proxy/virtual_keys',
+            },
+            { label: 'LiteLLM: budgets', url: 'https://docs.litellm.ai/docs/proxy/key_budgets' },
+            {
+                label: 'LiteLLM: settings (CORS)',
+                url: 'https://docs.litellm.ai/docs/proxy/config_settings',
+            },
+        ],
+    },
+    local: {
+        title: 'Ollama / LM Studio (local)',
+        steps: [
+            "Ollama: let it listen on your network with OLLAMA_HOST=0.0.0.0:11434, and let GameSlate in with OLLAMA_ORIGINS set to this page's address (on Linux: systemctl edit ollama.service, add both as Environment lines, then restart it). The address here is http://<computer>:11434/v1.",
+            'LM Studio: in the Developer tab, start the server and turn on "Enable CORS" and "Serve on Local Network". It uses port 1234: change the address here to http://<computer>:1234/v1.',
+            'Pick a model you have downloaded, then press Test. No key is needed.',
+            HTTP_NOTE,
+        ],
+        links: [
+            { label: 'Ollama: network and origins', url: 'https://docs.ollama.com/faq' },
+            {
+                label: 'Ollama: OpenAI-compatible API',
+                url: 'https://docs.ollama.com/api/openai-compatibility',
+            },
+            {
+                label: 'LM Studio: server settings',
+                url: 'https://lmstudio.ai/docs/developer/core/server/settings',
+            },
+        ],
+    },
+    'openai-compatible': {
+        title: 'Other OpenAI-compatible',
+        steps: [
+            'Any server that speaks the OpenAI Chat Completions API works: put its base address in Address (usually ending in /v1).',
+            'Add a key if the server needs one, pick or type a model, and press Test.',
+            "The server must allow GameSlate's address (CORS), or the browser refuses its answers.",
+            HTTP_NOTE,
+        ],
+        links: [],
+    },
+    choose: {
+        title: 'How to choose',
+        steps: [
+            'Free to try:',
+            'Google Gemini: the easiest free start, with a Google account. On the free tier Google may use what you send.',
+            'Ollama / LM Studio: private and free, on your own computer. It needs a capable computer.',
+            'OpenRouter: one key for many models. The free ones are open models with daily caps.',
+            'Paid keys:',
+            'Anthropic and OpenAI: their best models, paid as you go.',
+        ],
+        links: FREE_OPTIONS.map(o => ({ label: `${o.name}: what's free`, url: o.source })),
+    },
+};
