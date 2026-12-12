@@ -56,6 +56,13 @@ export interface DaemonOptions {
     extraHosts?: readonly string[];
 }
 
+/*
+ * The largest frame a screen may send. Frames are parsed before auth, from any device on the
+ * Wi-Fi; ws's default (100 MiB) let one frame grow the daemon by its size. A screen's largest
+ * message is a trail of waypoints, tens of KB.
+ */
+export const MAX_CLIENT_FRAME_BYTES = 1024 * 1024;
+
 export class GameSlateDaemon {
     private readonly opts: DaemonOptions;
     private readonly policy: AccessPolicy;
@@ -201,7 +208,7 @@ export class GameSlateDaemon {
         // HTTP server (fixed port :4310 — never auto-increment on EADDRINUSE per C2)
         this.httpServer = http.createServer((req, res) => handleHttp(this.httpContext(), req, res));
 
-        const wss = new WebSocketServer({ noServer: true });
+        const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_CLIENT_FRAME_BYTES });
         this.httpServer.on('upgrade', (req, socket, head) => {
             handleUpgrade(this.policy, wss, { req, socket, head }, ws => {
                 handleWsConnection(this.wsHost, ws);

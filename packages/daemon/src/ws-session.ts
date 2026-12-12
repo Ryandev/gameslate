@@ -306,6 +306,10 @@ export function handleWsConnection(host: WsHost, ws: WebSocket): void {
         }
     });
 
+    /* ws closes the screen itself (1009 for a frame over maxPayload, 1002 for a bad frame) and
+     * then emits the error: with no listener it would be thrown and stop the daemon. */
+    ws.on('error', e => reportHandlerError('WebSocket', e));
+
     ws.on('close', () => {
         if (authTimeout) clearTimeout(authTimeout);
         const wasAuthed = client.authed;

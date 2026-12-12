@@ -7,7 +7,12 @@ import WebSocket from 'ws';
 import { NOT_PAIRED } from './install/install-routes.js';
 import { PluginControl } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
-import { changesSharedState, GameSlateDaemon, type TokenScope } from './server.js';
+import {
+    changesSharedState,
+    GameSlateDaemon,
+    MAX_CLIENT_FRAME_BYTES,
+    type TokenScope,
+} from './server.js';
 
 /* Who may do what: the pairing token guards every change (installing a plugin runs its code)
  * whatever GAMESLATE_REQUIRE_TOKEN says, and the daemon answers only to its own names. */
@@ -271,6 +276,42 @@ describe('changes over the WebSocket, when the token guards only changes', () =>
 
     it('lets an unpaired screen ask for a resync', () => {
         expect(changesSharedState({ type: 'resync' })).toBe(false);
+    });
+});
+
+/** After its welcome, an unpaired screen sends a pin change padded to `bytes`: the close code,
+ * or 'open' when the daemon read it (and refused it, unpaired) and kept the screen. */
+function sendFrame(port: number, bytes: number): Promise<number | 'open'> {
+    return new Promise((resolve, reject) => {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+        ws.on('message', (raw: Buffer) => {
+            const type: unknown = JSON.parse(raw.toString('utf8')).type;
+            if (type === 'hello') {
+                const change = JSON.stringify(PIN_DONE);
+                ws.send(change + ' '.repeat(Math.max(0, bytes - change.length)));
+            } else if (type === 'error') {
+                ws.close();
+                resolve('open');
+            }
+        });
+        ws.on('close', code => resolve(code));
+        ws.on('error', reject);
+    });
+}
+
+/* Frames are parsed before auth, from any LAN device: ws's default 100 MiB let one grow the
+ * daemon by its size (security audit 2026-12-12, L3). */
+describe('the largest frame a screen may send', () => {
+    const d = startDaemon(TOKEN, 'changes');
+    beforeAll(() => d.start());
+    afterAll(() => d.stop());
+
+    it('closes a screen that sends more, as too big (1009)', async () => {
+        expect(await sendFrame(d.port, MAX_CLIENT_FRAME_BYTES + 1)).toBe(1009);
+    });
+
+    it('takes a frame at the limit', async () => {
+        expect(await sendFrame(d.port, MAX_CLIENT_FRAME_BYTES)).toBe('open');
     });
 });
 

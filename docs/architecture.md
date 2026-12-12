@@ -21,7 +21,7 @@
 │  gameslate daemon (systemd --user, fixed port :4310, mDNS `gameslate-<host>.local`)     │
 │  • Verifies target by ELF/PE `build-id` allowlist (never SteamAppId alone)              │
 │  • Serves hashed static SPA (<100 KB) + strict CSP + bundled fallback `/registry/`      │
-│  • Authenticated WebSocket (`/ws` checks Origin + QR pairing token)                     │
+│  • WebSocket `/ws`: Host allowlist + Origin; QR pairing token for changes               │
 │  • No AI relay: chat goes from each phone straight to its AI (since 2026-12-12)         │
 └───────────────────────────────┬─────────────────────────────────────────────────────────┘
                                 │ LAN HTTP/WS (`http://gameslate-<host>.local:4310`)
@@ -61,7 +61,7 @@ Claude Code identity line the proxy sent went with it (docs/github-issues.md, is
 Therefore:
 - The gaming PC user account and local home Wi-Fi are inside the trust boundary (or users can enable the Tailscale HTTPS tier for TLS transport).
 - Release builds publish deterministic bundle SHA-256 hashes and Subresource Integrity (SRI) attributes.
-- WebSocket upgrades enforce `Origin` validation **and** a 128-bit pairing token embedded in the QR code URL fragment (`#token=...`, never sent in HTTP logs/referrers, verified on first WS handshake).
+- WebSocket upgrades check the `Host` header against this machine's names (against DNS rebinding) and refuse a cross-site `Origin`; a request with no `Origin` (any non-browser client) passes that check. The 128-bit pairing token travels in the QR code's URL fragment (`#token=...`, never sent in HTTP logs or referrers) and in the screen's `auth` message. **By default (the `changes` scope) the token guards only changes**: any device on the Wi-Fi that reaches the daemon is greeted without it and can read the live game state, the player's pins and pin notes, the hostname and the plugin list; installing plugins, building assets, and changing pins or the spotlight need the token. `GAMESLATE_REQUIRE_TOKEN=1` (the `everything` scope) asks for the token before greeting a screen.
 
 ---
 
