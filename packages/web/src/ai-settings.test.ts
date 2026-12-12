@@ -84,6 +84,19 @@ describe('settings saved on the device', () => {
         expect(s.keyNotCarried).toBeUndefined();
     });
 
+    it.each([
+        ['gemini', 'gemini-2.5-flash'],
+        ['anthropic', 'claude-sonnet-5-5'],
+        ['openrouter', 'google/gemini-2.5-flash'],
+    ] as const)(
+        'SETTINGS-18: an old %s key saved with no model keeps answering on that default, %s',
+        (provider, model) => {
+            expect(llmSettingsFromSaved({ provider, model: ' ', apiKey: 'k' }, HOST).model).toBe(
+                model,
+            );
+        },
+    );
+
     it('SETTINGS-18: a Claude subscription token is not carried over, and Settings is told why', () => {
         const s = llmSettingsFromSaved(
             { provider: 'anthropic', model: 'm', apiKey: 'sk-ant-oat01-xyz' },

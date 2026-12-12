@@ -106,7 +106,7 @@ Browser `localStorage` and `IndexedDB` are partitioned by `scheme://host:port`:
 2. **Stable Hostname + DHCP Warning:**
    - Onboarding runbooks make a **router DHCP reservation** step 1 (especially on `chimeraos`).
    - Daemon advertises `gameslate-<hostname>.local` via pure-JS mDNS (`multicast-dns`) and encodes both hostname and IP check in its startup status, warning if the LAN IP drifted since last boot.
-3. **One-Tap Settings & History Backup:** UI includes export/import JSON backup for API keys and session history so switching phones or origins is painless.
+3. **Settings across origins:** moving from the IP address to the `.local` name carries the device's settings (its AI key included) in the new address's fragment, which never reaches the server and is stripped from the address bar on arrival (`hostSwitch.ts`). There is no export file: a new phone gets its AI key typed in Settings → Chat AI.
 
 ### Insecure Context (`http://`) vs Optional Secure Context (`https://` via Tailscale) (`C3`)
 | Capability | Default LAN Tier (`http://<host>:4310`) | Optional Tailscale Tier (`https://<host>.<tailnet>.ts.net`) |
@@ -163,6 +163,6 @@ Instead of prose guides, `gameslate-registry` stores atomic, condition-gated hin
 1. **Pre-LLM Filtering:** The browser evaluates `requires` and `excludes` against the live `GameState` and sends **only matching nodes at or below the requested Tier** to Gemini/Claude. Unreached bosses, plot twists, and future items **never enter the LLM prompt**.
 2. **Randomizer & Master Quest Detection:** When the SoH plugin detects an active Randomizer seed, static progression hints are automatically disabled in favor of pure state/check tracking; Master Quest flags select the `mq` hint & map set.
 3. **LLM Transport Hygiene (`M10`):**
-   - Model IDs live in `gameslate-registry/providers.json` so deprecated model names never require a daemon update.
-   - Gemini API keys are always sent in the `x-goog-api-key` HTTP header (never `?key=` URL query params).
-   - Key entry UI explicitly guides users to configure monthly spend caps on their API workspace.
+   - Model ids come from the provider's own model list (SETTINGS-15), or are typed, so a retired model never needs a GameSlate update.
+   - Every key, Gemini's included (through its OpenAI-compatible address), travels in the `Authorization: Bearer` header, never in the URL.
+   - The setup pages point to the provider's own spend limits (a LiteLLM budget), and the device keeps its own daily and monthly token limits (SETTINGS-11).

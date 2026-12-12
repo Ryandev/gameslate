@@ -287,6 +287,11 @@ describe('the pairing token, when it guards everything', () => {
     it('asks a screen for the token before greeting it', async () => {
         expect(await greetedWithoutToken(d.port)).toBe(false);
     }, 10_000);
+
+    /* as access.ts's TokenScope says: the reads hold nothing private */
+    it('leaves the HTTP reads open', async () => {
+        expect((await request(d.port, { path: '/api/plugins' })).status).toBe(200);
+    });
 });
 
 describe('a daemon with no token', () => {

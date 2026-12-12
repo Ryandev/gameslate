@@ -2,8 +2,13 @@ import crypto from 'node:crypto';
 import type http from 'node:http';
 import { allowedHosts, interfaceAddresses, isAllowedHost } from './host-allowlist.js';
 
-/** What the pairing token guards: every screen and request, or only the requests that change
- * the PC (installing plugins, building assets). */
+/**
+ * What the pairing token guards. Either way, every change to the PC (installing plugins,
+ * building assets, pins, the spotlight) needs it. `everything` adds the WebSocket, so a screen
+ * without the token sees no live state; the HTTP reads (the app, packs, registry, pictures,
+ * plugin list and notices) stay open to any screen that reaches the PC, as they hold nothing
+ * private: no AI key or chat goes through the PC (CHAT-03).
+ */
 export type TokenScope = 'everything' | 'changes';
 
 /** Who may reach the daemon and what they may do: fixed for the daemon's life. */

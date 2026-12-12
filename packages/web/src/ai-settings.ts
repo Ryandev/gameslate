@@ -149,6 +149,13 @@ const LegacyLlmSettingsSchema = z.object({
 });
 type LegacyLlmSettings = z.infer<typeof LegacyLlmSettingsSchema>;
 
+/* the model each provider used before 2026-12-12 when its field was left empty */
+const LEGACY_DEFAULT_MODEL: Record<LegacyLlmSettings['provider'], string> = {
+    gemini: 'gemini-2.5-flash',
+    anthropic: 'claude-sonnet-5-5',
+    openrouter: 'google/gemini-2.5-flash',
+};
+
 export const isSubscriptionToken = (key: string) => key.trim().startsWith('sk-ant-oat');
 
 /** The settings a type starts from: its address and model, the key carried over. */
@@ -172,19 +179,18 @@ export function settingsForKind(
  * token, which third-party apps may not use (code.claude.com/docs/en/legal-and-compliance). */
 function migrateLegacy(old: LegacyLlmSettings, pageHost: string): LlmSettings {
     const key = old.apiKey.trim();
+    /* an empty model meant the provider's default then: keep answering on it */
+    const model = old.model.trim() || LEGACY_DEFAULT_MODEL[old.provider];
     switch (old.provider) {
         case 'anthropic':
             if (isSubscriptionToken(key)) {
                 return { ...settingsForKind('anthropic', pageHost), keyNotCarried: 'subscription' };
             }
-            return { ...settingsForKind('anthropic', pageHost, { apiKey: key }), model: old.model };
+            return { ...settingsForKind('anthropic', pageHost, { apiKey: key }), model };
         case 'openrouter':
-            return {
-                ...settingsForKind('openrouter', pageHost, { apiKey: key }),
-                model: old.model,
-            };
+            return { ...settingsForKind('openrouter', pageHost, { apiKey: key }), model };
         case 'gemini':
-            return { ...settingsForKind('gemini', pageHost, { apiKey: key }), model: old.model };
+            return { ...settingsForKind('gemini', pageHost, { apiKey: key }), model };
     }
 }
 
