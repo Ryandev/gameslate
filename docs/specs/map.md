@@ -62,7 +62,8 @@
   offers Retry. A build whose walk data leads nowhere fails in the cog, naming the floor.
   _(the maintainer, 2026-12-12, #13; fail loud; worded and split by the review of nav-floors)_
 - **MAP-15** A floor button doesn't repeat the place named under it: where a floor's name starts
-  with the place's name and a separator (" - ", " – ", " — " or ": ", in any case), the button
+  with the place's name and a separator (" - ", " – ", " — " or ": ", in any case), or is the
+  place's name with the rest in brackets ("Arni Village (Room 27)" reads "Room 27"), the button
   shows only the rest ("Wine Cellar - East Wing" under "Wine Cellar" reads "East Wing"), its full
   name kept as its tooltip. Where that would leave a floor with no name, that floor keeps its full
   name; where it would leave two floors named alike, every floor keeps its full name. The

@@ -60,6 +60,21 @@ describe('floorButtonLabels', () => {
         expect(floorButtonLabels(floors(...names), 'Wine Cellar')).toEqual(want);
     });
 
+    it.each([
+        [
+            'the rest in brackets (Chrono Cross)',
+            ['Arni Village (Room 27)', 'arni village (Room 28)'],
+            ['Room 27', 'Room 28'],
+        ],
+        [
+            'brackets that are not the whole rest',
+            ['Arni Village (Room 27) East', 'Arni Village ()'],
+            ['Arni Village (Room 27) East', 'Arni Village ()'],
+        ],
+    ])('MAP-15: %s', (_, names, want) => {
+        expect(floorButtonLabels(floors(...names), 'Arni Village')).toEqual(want);
+    });
+
     it('MAP-15: a place with no name strips nothing', () => {
         expect(floorButtonLabels(floors(' - East Wing', 'Stairs'), '')).toEqual([
             ' - East Wing',
