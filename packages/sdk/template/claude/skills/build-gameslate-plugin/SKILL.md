@@ -17,7 +17,8 @@ Decide before writing code, and write the decision in the README.
 | The game is… | Read state from | Addresses come from |
 |---|---|---|
 | an open-source port (Ship of Harkinian, dsda-doom) | its process memory | `offsetof` / `sizeof` from its own headers, compiled for its ABI |
-| a console game in an emulator (N64) | the emulated RAM (the core finds it) | a decompilation built **byte-identical** to the player's ROM |
+| a console game in an emulator (N64) | the emulated RAM (the core finds it; big-endian, KSEG0 `0x80…` addresses) | a decompilation built **byte-identical** to the player's ROM; else a TAS replay's snapshots against the screen (`memory-offsets.md`) |
+| a console game in an emulator (PS1) | the emulated 2 MB RAM (the core's psx platform finds it by the boot EXE's code; **little-endian**, KSEG0/KSEG1 `0x80…` addresses) | a decomp building the boot EXE byte-identical (an `offsetof` probe for `mipsel`); else leads (GameShark, RA) checked against attract-demo snapshots. The PS1 verification route is proposed, not decided (`docs/platforms.md` (in the core repo), "Proposed: verifying a PS1 address"): no PS1 address ships until it is |
 | a closed PC game | its process memory | leads (LiveSplit autosplitters, RetroAchievements code notes), verified live, read by signature (`memory.scan()`) |
 | protected by anti-cheat (VAC, EAC) | **nothing** | don't: use its mods or console, or skip it |
 
@@ -42,7 +43,9 @@ went in anyway (gameslate-n64, 2026-12-06). You get:
   bundler follows the imports.
 - optionally `plugin/assets.ts`: asset extractors (add `assets` to the manifest);
 - `plugin/live.test.ts`: builds the plugin, loads it in the core's own sandbox, reads a fake
-  memory, and runs the pack contract check (`checkCatalogue`). Keep it.
+  memory, and runs the pack contract check (`checkCatalogue`). Keep it, with its 30 s timeout:
+  a bundle and a sandbox start take seconds in a full check on a loaded machine, past vitest's
+  5 s default (`testing.md`, "Time under load").
 - Tests sit beside the code they test (`plugin/<game-id>/source.ts` → `source.test.ts`), never in
   a separate `test/` folder. The bundle takes only what `live.ts` and `assets.ts` import, so tests
   and test helpers in `plugin/` never ship.
@@ -56,7 +59,32 @@ went in anyway (gameslate-n64, 2026-12-06). You get:
   cast goes away through a zod parse or a type guard, never through a different cast. Why: until
   2026-12-11 the template had no lint, and a plugin scaffolded from it shipped `as` casts the
   core refuses;
-- CI, and `.claude/skills/`: this skill and `verify-gameslate-plugin`.
+- CI (`yarn install --immutable`, then `yarn run check`; the release workflow runs the whole
+  check before it publishes), and `.claude/skills/`: this skill and `verify-gameslate-plugin`;
+- `.claude/rules/`: the core's rules a plugin repo needs (data licensing, memory offsets, fail
+  loud, testing, TypeScript), word for word; the core's template test holds them to the core's,
+  and `yarn plugins:claude --write` in the core brings an existing repo's copies up to date;
+- `.githooks/pre-commit`, which `postinstall` points git at: a plain `git commit` runs the full
+  check (unless `check-and-commit` just checked that exact tree) and refuses `.env` files and
+  token-shaped strings;
+- `plugin/README.md`: the example game's support README, commented as the worked example (§7),
+  and the top `README.md`'s support table, which `yarn support` (the last step of `check`)
+  checks against the built code;
+- `plugin/assets.ts` and `plugin/assets.sandbox.test.ts`: an example extractor and its test in
+  the core's asset sandbox, on files the test writes;
+- the tests every plugin keeps: `theme.test.ts` (§5, item 20), `manifest.test.ts`,
+  `notices.test.ts` (every `/*! Derived from` file is named in `THIRD_PARTY_NOTICES.md`),
+  `env-example.test.ts` (every variable the code reads is in `.env.local.example`),
+  `machine-paths.test.ts`, `pin-categories.test.ts`, `sandbox-globals.test.ts` (no
+  `TextDecoder` in what `live.ts` and `assets.ts` reach), `decomp-search.test.ts`,
+  `tracked-documents.test.ts`, `spec-trace.test.ts` with `docs/specs/README.md`, and
+  `tools/verify-specs.test.ts` with `verify/README.md`;
+- `.env.local.example` and `tools/local-env.mjs` (the core's, unchanged): machine settings come
+  from the environment or the git-ignored `.env.local`, never a default in tracked code. Name a
+  player's file `<GAME>_ROM` (a ROM, an executable, an archive) and a snapshot folder
+  `<GAME>_SNAPSHOTS` (a TAS or attract series), list each in the example with a made-up path, and
+  gate the test that reads it on it. gameslate-n64's tests read about 40 such variables while its
+  README named 8 (2026-12-12).
 
 Each manifest game has:
 
@@ -69,8 +97,16 @@ Each manifest game has:
   Hidden folders are refused except under `~/.var/app`, `~/.local/share` and `~/.steam`.
   Every game your assets module extracts needs them: the app offers Build only for a game with
   input folders. Super Mario 64, Diddy Kong Racing, Banjo-Kazooie, Conker and Donkey Kong 64 had
-  extractors but no inputs, so players couldn't build their maps (2026-12-06). A manifest test
-  that walks `assets.extractors` catches it (gameslate-n64's `plugin/manifest.test.ts`).
+  extractors but no inputs, so players couldn't build their maps (2026-12-06). The template's
+  `plugin/manifest.test.ts` walks `assets.extractors` and catches it.
+  Give an input the file types it takes (`extensions`, sdk 0.4.3; a core older than that refuses
+  the key): a folder holding none of them (an emulator front-end's placeholder folder) isn't
+  offered while another folder holds some. Per console:
+
+  | Console | Folders | `extensions` |
+  |---|---|---|
+  | N64 | gameslate-n64's list: `~/ROMs/n64`, `~/roms/n64`, `~/Emulation/roms/n64`, `~/retrodeck/roms/n64`, `~/.local/share/chimera/content/n64` (ChimeraOS) | `['.z64', '.v64', '.n64']` |
+  | PS1 | the same front-ends' PS1 folders; check ChimeraOS's PS1 content folder's name on the PC before shipping it (no plugin lists one yet) | the disc images the core identifies a game by: `['.cue', '.m3u', '.bin', '.img', '.iso']` (an `.m3u` by its first disc only) |
 
 The build fills in the code files' hashes. Never edit those by hand.
 
@@ -127,7 +163,11 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 **What to put in a pack** (Mario Kart 64 and Star Fox 64 in gameslate-n64 are worked examples):
 
 - **Inventory:** what the player holds or chose (driver, held item), as `slotGrid`s; the run's
-  numbers (place, lap, time, shields) as `counters` layouts. A shield or HP gets `role: 'health'`
+  numbers (place, lap, time, shields) as `counters` layouts. A grid of choices with one current
+  (the golfer on the tee, the pilot racing) is `pick: 'one'` (sdk 0.4.4): no "1/18" count, the
+  others drawn plain in full colour rather than greyed as missing, the chosen one marked. Use it
+  wherever the slots are a roster, not a collection (the core's ITEMS-19, the maintainer,
+  2026-12-11). A shield or HP gets `role: 'health'`
   and `max` naming another counter when its maximum changes (`shieldMax`).
 - **Missions from the save:** one per thing the save records (a cup's trophy per class, a planet's
   medal), with steps for each tier, and `availableWhen` for what the game unlocks later (Extra
@@ -182,7 +222,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 `Map` from build id to `{ region }` on the `GamePlugin` in `live.ts`):
 
 - ELF or PE build id for PC games;
-- `CODE.version` from the ROM header for N64 (e.g. `CZLE.2`).
+- `CODE.version` from the ROM header for N64 (e.g. `CZLE.2`);
+- `<SERIAL>.<boot EXE crc32>` for PS1 (e.g. `SLUS-01040.130240e8`): the serial from the disc's
+  `SYSTEM.CNF`, and the CRC-32 of the whole boot PS-X EXE, so revisions sharing a serial differ.
+  An `.m3u` playlist is identified by its **first disc only**: a multi-disc game keeps disc 1's
+  build id after a swap, so a reader for a later disc can't key on the build id alone. Pin the
+  sha1 of the disc image's data track beside it (each `drive attract` run records it in
+  `run.json`, `dataTrackSha1`): the EXE's CRC doesn't cover the rest of the disc.
 
 An unknown build means refuse to attach, never "try the nearest offsets".
 
@@ -203,10 +249,10 @@ the game; declare them anyway, since that leniency is for releases built before 
 Read each name from the build itself, never from memory. An N64 ROM's name is its header's own
 title (bytes `0x20`-`0x33`, trimmed), which often differs from the box: `STARFOX64`,
 `CASTLEVANIA2`, `Silicon Valley`. For a revision you have no ROM of (one the decomp builds but
-nobody has dumped here), use the decomp's own name for that ROM and say so in the commit. And
-`validate` checks only one way (every build the code matches is listed): add a test that the
-manifest lists no build that no source matches, since a stray build still asks every player
-(gameslate-n64's `plugin/manifest.test.ts`).
+nobody has dumped here), use the decomp's own name for that ROM and say so in the commit.
+`validate` checks both ways: the core refuses code matching a build the manifest doesn't list,
+and (sdk 0.4.5) `validate` reports a listed build no source reads (`build: …`), since a stray
+build still asks every player for a permission it never uses.
 
 **Memory is read only from games launched through GameSlate.** The core reads a process only
 when it descends from a `gameslate run --` launch wrapper that is connected to the daemon
@@ -329,6 +375,9 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
 - Record where it came from, and **never copy their code**: addresses are facts, scripts aren't.
 - **RetroAchievements N64 addresses are in the emulator's little-endian 32-bit words.** To get the
   console's big-endian address: byte = address ^ 3, 16-bit = address ^ 2, 32-bit as is.
+  **The PS1 is little-endian itself:** its RetroAchievements addresses and GameShark codes
+  (`30AAAAAA 00VV` 8-bit, `80AAAAAA VVVV` 16-bit) name the byte as the console holds it, with no
+  XOR. `drive codes` reads PS1 lists over a PS1 attract series.
 - RA notes are per game, not per revision. Struct offsets carry across revisions; absolute
   addresses don't.
 - **N64 GameShark / Action Replay codes** (`80AAAAAA 00VV`, `81AAAAAA VVVV`) are big-endian guest
@@ -854,7 +903,9 @@ bundles; a package without a licence file fails the build) and copies the repo's
    In the ROM-gated test, build the icon asset with the maps and pin what only the ROM can say:
    that each id table copied from the decomp occurs once in the ROM, and which items share a
    picture. An image leaves `buildAsset` as raw RGBA (the sandbox swaps in its binary reference
-   later), so hold it to `pixels.length === width * height * 4`, not to `AssetOutputSchema`.
+   later), so `AssetOutputSchema` refuses it as it stands: hold every output to the sdk's
+   `isValidAssetOutput` (sdk 0.4.5), which checks the pixels' length and the rest of the schema
+   (the id, the purpose, a non-empty size). A bytes-only check passed bad ids and 0×0 images.
    Before writing that the game has no picture of something, find every loader of that kind of
    picture (grep the decomp for each table and function that opens one), not just the first one
    you read: Mario Golf's menu strip has Bowser's face in Metal Mario's place, but the round's HUD
@@ -867,6 +918,13 @@ bundles; a package without a licence file fails the build) and copies the repo's
    a test holding every text pair to 4.5:1: a page that runs from light to mid-tone has no
    lettering that reads at both ends, so keep each page in one tone range (nine games failed
    that first). Never red or green as the accent: danger and done.
+   The sdk carries the helper and the checks (sdk 0.4.5): `themeFromSeeds({ base, accent, page:
+   [top, bottom] })` derives a theme, and the template's `plugin/theme.test.ts` runs
+   `themeProblems` (every text pair at 4.5:1, a dark base, luminance at most 0.03, no done-green
+   accent, hue 115-170 with chroma over 25) and `themesTooClose` (two games' seeds at least
+   ΔE 12 apart in CIELAB, so a player can tell the games apart at a glance) over every pack.
+   A PS1 game seeds from its attract demos' `screen.png` too (`drive attract`, RetroArch's shot of
+   the frame: its screen can't be drawn from RAM as the N64's is).
 
 ## 6. Tests
 
@@ -874,7 +932,17 @@ bundles; a package without a licence file fails the build) and copies the repo's
   values.
 - **Conditions:** table tests, one row per branch.
 - **The sandbox bundle:** the template's test runs the built `live.js` in the core's sandbox. Keep
-  it, and add an extraction test on a synthetic archive.
+  it, and keep an extraction test in the core's asset sandbox on files the test writes
+  (`plugin/assets.sandbox.test.ts`, the example's): vitest's Node has `TextDecoder` and fast
+  spreads the sandbox doesn't. `sandbox-globals.test.ts` follows the imports out of `live.ts`
+  and `assets.ts`, so a helper file can't hide a `TextDecoder`.
+- **A source's reads, without a console:** `fakeN64Memory` / `fakePsxMemory` from
+  `@gameslate/sdk/host` give a `GameMemory` over an 8 MB (or 4 MB) big-endian RDRAM or a 2 MB
+  little-endian PS1 RAM, addressed as the core's readers address it (KSEG0, KSEG1,
+  sign-extended), throwing on a write outside it. Write the fields your decoder reads with
+  `write(address, size, value)` / `writeFloat`, then run the source. The core holds the fakes to
+  its real readers' bounds, so a read that works here works live; don't hand-roll a
+  `GameMemory` that masks a null pointer into RAM.
 - **Ports of existing tools:** compare against the original's real output with **the same library
   versions** that made it. A newer Pillow or numpy changes pixels on its own: Pillow 12 changed its
   resample order, and numpy's matmul differs per CPU.
@@ -965,6 +1033,15 @@ gameslate-plugin support plugin --built dist/<id> --write
 
 It cross-checks every per-game `README.md` against the built `GamePack`, `supportedBuildIds`,
 `capabilities`, and `assets.ts` extractors, and splices the updated summary table into `README.md`.
+`check` runs it without `--write` (`yarn support`), so a README out of step fails the check.
+The template's `plugin/README.md` is the worked example, its comments saying what each part is.
+
+`icons` says which pictures the app shows: `rom` (decoded from the game's own files) or
+`extracted_hd` (an HD pack's) when any pack shows a picture, `glyphs` or `none` when none does.
+The support check (sdk 0.4.5) refuses `rom`/`extracted_hd` for a game whose packs show no
+picture and `glyphs`/`none` for one whose do, by `iconUse(pack)`: the logo, the tab icons, and
+the counters' and items' `icon`s. Run `iconUse` over a pack when writing the README's icon
+lines, rather than listing them from memory.
 
 ## 8. Release
 
@@ -1503,7 +1580,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   draws and is still offered by chips, the nudge and the AI, but the player gets no toggle for it,
   so a spoiler can't be hidden. Write it as `PIN_CATEGORIES.<key>` from the game's
   `pin-categories.ts`, which the pack's declarations read too, never as an expression; shared
-  builders (`topdown.ts`) set none. `plugin/pin-categories.test.ts` refuses anything else, and a
+  builders (`topdown.ts`) set none. `plugin/pin-categories.test.ts` (in every scaffold; it scans
+  each game's folder, or `plugin/` in a one-game plugin) refuses anything else, and a
   map test checks the built pins' categories. The core checks too: `gameslate-plugin validate`
   (sdk 0.3.28) fails on registry pins in an undeclared category, and `extract-assets` writes
   extracted ones but prints each category and exits 1 for pins your current asset code built
@@ -1936,6 +2014,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   they're gone, find 64 bytes of ROM code that sit at one RAM address in every snapshot, once,
   and declare them on the build: `supportedBuildIds: new Map([['NM8E.0', { region, ramAnchor:
   { romOffset: 0x1300, ramAddress: 0x80042f50 } }]])` (sdk 0.3.14).
+  A PS1 game's RAM is found by its boot PS-X EXE's code at its load address (and 4 KB further
+  in). A game that overwrites that code takes the same `ramAnchor`, but its `romOffset` is an
+  offset into the boot EXE file, and its address must lie in the 2 MB RAM (the core throws
+  otherwise). A game the core can't find says so after a while: its code wasn't found, so it
+  needs a `ramAnchor`, or, launched from an `.m3u`, it is on a later disc.
 - **A table in an overlay is in the ROM unpacked: read it there.** Mario Golf's hole-to-asset
   table is a file static in overlay ovl_02, so the link map names neither it nor the overlay's
   bounds as symbols the address tool reads. Take `.ovl_NN <vram> <size> load address <rom>` from
