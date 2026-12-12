@@ -1,17 +1,20 @@
+import type { PluginManifest } from '../plugin-manifest.js';
+import type { GamePlugin } from '../plugin/contract.js';
 import { inspectPlugin, readPluginManifest } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { registryPinCategoryProblems } from './plugin-registry.js';
 
 /*
  * `gameslate-plugin validate`: the core's own checks (inspect.ts), then the author's, which the
- * core doesn't refuse a plugin over (registry pins in a category their pack doesn't declare).
+ * core doesn't refuse a plugin over (registry pins in a category their pack doesn't declare, a
+ * manifest build no source reads).
  * The bin prints `report` and `problems` and exits 1 when there are problems.
  */
 
 export interface Validation {
     /** what the core makes of the plugin, and its warnings (empty when the core refuses it) */
     report: string[];
-    /** each labelled: `refused: …` (the core won't load it), `pin category: …` */
+    /** each labelled: `refused: …` (the core won't load it), `pin category: …`, `build: …` */
     problems: string[];
 }
 
@@ -30,9 +33,12 @@ export async function validatePlugin(
     if (typeof result === 'string') return { report: [], problems: [`refused: ${result}`] };
     try {
         const { live, assets, registryGames, warnings } = result;
-        const problems = registryPinCategoryProblems(builtDir, registryGames, live.packs).map(
-            p => `pin category: ${p}`,
-        );
+        const problems = [
+            ...registryPinCategoryProblems(builtDir, registryGames, live.packs).map(
+                p => `pin category: ${p}`,
+            ),
+            ...unreadBuildProblems(manifest, live.sources).map(p => `build: ${p}`),
+        ];
         const sources = live.sources.map(s => `${s.gameId} (${s.supportedBuildIds.size} builds)`);
         const verdict = problems.length ? 'loads, with the problems below' : 'OK';
         return {
@@ -49,4 +55,23 @@ export async function validatePlugin(
     } finally {
         result.dispose();
     }
+}
+
+/**
+ * Builds a game's manifest entry lists that none of its sources reads. The core refuses the other
+ * way (code reading a build the manifest lacks); a listed build nothing reads still asks every
+ * player for a permission it never uses (gameslate-n64's manifest test, now here).
+ */
+export function unreadBuildProblems(
+    manifest: Pick<PluginManifest, 'games'>,
+    sources: ReadonlyArray<Pick<GamePlugin, 'gameId' | 'supportedBuildIds'>>,
+): string[] {
+    return manifest.games.flatMap(game => {
+        const read = new Set(
+            sources.filter(s => s.gameId === game.id).flatMap(s => [...s.supportedBuildIds.keys()]),
+        );
+        return (game.builds ?? [])
+            .filter(b => !read.has(b.id))
+            .map(b => `${game.id} lists build ${b.id} (${b.name}), which no source reads`);
+    });
 }

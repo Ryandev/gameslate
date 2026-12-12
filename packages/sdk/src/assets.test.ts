@@ -3,6 +3,7 @@ import {
     AssetOutputSchema,
     FloorplanDrawingSchema,
     floorplanToSvg,
+    isValidAssetOutput,
     NOTES_MAX_CHARS,
 } from './assets.js';
 import { MISSION_LABEL_MAX_CHARS, MISSION_LABELS_MAX } from './mission-labels.js';
@@ -72,5 +73,42 @@ describe('floorplanToSvg', () => {
         );
         expect(svg).not.toContain('#0f1720');
         expect(svg).not.toContain('<rect');
+    });
+});
+
+describe('isValidAssetOutput', () => {
+    const image = (id: string, width: number, height: number) => ({
+        kind: 'image' as const,
+        id,
+        purpose: 'icon' as const,
+        width,
+        height,
+        pixels: new Uint8Array(width * height * 4),
+    });
+
+    it('takes an image the core takes once its bytes are a reference', () => {
+        expect(isValidAssetOutput(image('golfer_mario', 4, 3))).toBe(true);
+    });
+
+    it('refuses an image the core would refuse, though its bytes add up', () => {
+        expect(isValidAssetOutput(image('Golfer_Mario', 4, 3))).toBe(false);
+        expect(isValidAssetOutput(image('golfer_mario', 0, 0))).toBe(false);
+    });
+
+    it("refuses an image whose bytes don't fill its size", () => {
+        expect(
+            isValidAssetOutput({ ...image('golfer_mario', 4, 3), pixels: new Uint8Array(4) }),
+        ).toBe(false);
+    });
+
+    it('takes a mesh with data and refuses an empty one', () => {
+        const mesh = { kind: 'mesh' as const, id: 'level', atlas: 'level-atlas' };
+        expect(isValidAssetOutput({ ...mesh, data: new Uint8Array(8) })).toBe(true);
+        expect(isValidAssetOutput({ ...mesh, data: new Uint8Array(0) })).toBe(false);
+    });
+
+    it('checks every other output by the schema', () => {
+        expect(isValidAssetOutput({ kind: 'notes', id: 'n', json: '{}' })).toBe(true);
+        expect(isValidAssetOutput({ kind: 'notes', id: 'n', json: '[]' })).toBe(false);
     });
 });

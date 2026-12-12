@@ -7,7 +7,8 @@ import {
     type GameSupport,
     type SupportCodeContext,
 } from '../game-support.js';
-import type { InspectedPlugin } from './inspect.js';
+import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
+import { loadQuickJs } from './quickjs-guest.js';
 import { readRegistryManifest } from './plugin-registry.js';
 
 export interface LoadedSupportEntry {
@@ -157,4 +158,37 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): {
         syncSupportTable(opts.topReadmePath, entries, Boolean(opts.write), problems);
     }
     return { entries, problems };
+}
+
+/**
+ * `gameslate-plugin support <gamesDir> [--built <dir>]`: every per-game README checked, and against
+ * the built plugin's code when `builtDir` is given (the games its manifest lists, their packs,
+ * builds, capabilities and extractors), then the top README's table checked or rewritten.
+ */
+export async function checkPluginSupport(opts: {
+    gamesDir: string;
+    topReadmePath: string;
+    builtDir?: string;
+    coreVersion?: string;
+    write?: boolean;
+    log: (line: string) => void;
+}): Promise<{ entries: LoadedSupportEntry[]; problems: string[] }> {
+    const docs = { gamesDir: opts.gamesDir, topReadmePath: opts.topReadmePath, write: opts.write };
+    if (opts.builtDir === undefined) return verifyOrWriteSupportDocs(docs);
+    const read = readPluginManifest(opts.builtDir);
+    if ('problem' in read) return { entries: [], problems: [read.problem] };
+    const inspected = inspectPlugin(await loadQuickJs(), opts.builtDir, read.manifest, {
+        coreVersion: opts.coreVersion ?? read.manifest.testedWith[0] ?? '0.0.0',
+        log: opts.log,
+    });
+    if (typeof inspected === 'string') return { entries: [], problems: [inspected] };
+    try {
+        return verifyOrWriteSupportDocs({
+            ...docs,
+            expectedGameIds: read.manifest.games.map(g => g.id),
+            codeByGame: supportContextsFromPlugin(inspected, opts.builtDir),
+        });
+    } finally {
+        inspected.dispose();
+    }
 }

@@ -4,11 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SDK_API } from '../plugin-manifest.js';
-import { validatePlugin } from './validate.js';
+import { unreadBuildProblems, validatePlugin } from './validate.js';
 
 /* A built plugin with one game whose pack declares `declared` and whose registry map has a pin in
- * "keys", one in "secrets" and one with none. */
-function builtPlugin(declared: string[]): string {
+ * "keys", one in "secrets" and one with none; its manifest lists `builds`, its one source reads
+ * `read` (no source when both are absent). */
+function builtPlugin(declared: string[], builds?: { listed: string[]; read: string[] }): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-validate-'));
     const catalogue = Object.fromEntries(
         ['items', 'counters', 'flagSets', 'inventoryLayouts', 'missions', 'collectibles']
@@ -17,10 +18,17 @@ function builtPlugin(declared: string[]): string {
     );
     const pinCategories = declared.map(id => ({ id, label: id, shownByDefault: true }));
     const pack = { id: 'g', title: 'G', world: { unitsPerMeter: 1 }, catalogue };
+    const source = (read: string[]) => ({
+        gameId: 'g',
+        stateSchemaVersion: 2,
+        capabilities: [],
+        supportedBuildIds: read.map(id => [id, { region: 'x' }]),
+        executableHints: ['g'],
+    });
     const description = {
         id: 'demo',
         packs: [{ ...pack, catalogue: { ...catalogue, pinCategories } }],
-        sources: [],
+        sources: builds ? [source(builds.read)] : [],
     };
     const code = `globalThis.__gs = { describe: () => ${JSON.stringify(JSON.stringify(description))} };\n`;
     fs.writeFileSync(path.join(dir, 'live.js'), code);
@@ -31,7 +39,13 @@ function builtPlugin(declared: string[]): string {
         sdkApi: SDK_API,
         testedWith: ['9.9.9'],
         code: { file: 'live.js', sha256: createHash('sha256').update(code).digest('hex') },
-        games: [{ id: 'g', title: 'G' }],
+        games: [
+            {
+                id: 'g',
+                title: 'G',
+                ...(builds && { builds: builds.listed.map(id => ({ id, name: 'g.exe' })) }),
+            },
+        ],
     };
     fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
     const game = path.join(dir, 'registry', 'games', 'g');
@@ -85,6 +99,17 @@ describe('validatePlugin', () => {
         );
     });
 
+    /* the core refuses code reading a build the manifest lacks; this is the other way */
+    it('reports a listed build no source reads', async () => {
+        const v = await validatePlugin(
+            builtPlugin(['keys', 'secrets'], { listed: ['b1', 'b2'], read: ['b1'] }),
+            { log: () => {} },
+        );
+        expect(v.problems).toEqual(['build: g lists build b2 (g.exe), which no source reads']);
+        const exact = builtPlugin(['keys', 'secrets'], { listed: ['b1'], read: ['b1'] });
+        expect((await validatePlugin(exact, { log: () => {} })).problems).toEqual([]);
+    });
+
     it('labels a plugin the core refuses as refused', async () => {
         const dir = builtPlugin([]);
         fs.appendFileSync(path.join(dir, 'live.js'), '// changed\n');
@@ -92,5 +117,43 @@ describe('validatePlugin', () => {
             report: [],
             problems: ["refused: live.js doesn't match its hash"],
         });
+    });
+});
+
+describe('unreadBuildProblems', () => {
+    const source = (gameId: string, ids: string[]) => ({
+        gameId,
+        supportedBuildIds: new Map(ids.map(id => [id, { region: 'x' }])),
+    });
+
+    it.each([
+        ['every listed build read', ['a'], [source('g', ['a'])], []],
+        [
+            'a build read by a second source',
+            ['a', 'b'],
+            [source('g', ['a']), source('g', ['b'])],
+            [],
+        ],
+        [
+            "a build only another game's source reads",
+            ['a'],
+            [source('h', ['a'])],
+            ['g lists build a (g.exe), which no source reads'],
+        ],
+        ['no builds listed (an older manifest)', undefined, [], []],
+    ] as const)('%s', (_, listed, sources, problems) => {
+        const games = [
+            {
+                id: 'g',
+                title: 'G',
+                ...(listed && { builds: listed.map(id => ({ id, name: 'g.exe' })) }),
+            },
+        ];
+        expect(
+            unreadBuildProblems(
+                { games: games.map(g => ({ ...g, inputs: [], downloads: [] })) },
+                sources,
+            ),
+        ).toEqual(problems);
     });
 });

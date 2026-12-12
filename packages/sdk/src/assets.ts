@@ -192,3 +192,28 @@ export interface InputFile {
      * into its memory. Set by the core; a test's hand-made input has none. */
     readonly handle?: number;
 }
+
+/* what stands where an output's bytes were once the sandbox has moved them out (the wire form) */
+const BINARY_REF_STANDIN = 0;
+
+/**
+ * For plugin tests: whether an extractor's output is one the core takes. AssetOutputSchema is the
+ * wire form, where the sandbox has swapped an image's pixels and a mesh's data for a binary
+ * reference, so an output straight from `buildAsset` never passes it; this checks the bytes by
+ * their own rule (an image's pixels fill width × height × 4) and the rest by the schema. Why:
+ * gameslate-n64's first helper checked an image's bytes alone and let through images the core
+ * refuses, a bad id or 0 × 0 (2026-12-11).
+ */
+export function isValidAssetOutput(output: AssetOutput): boolean {
+    if (output.kind === 'image')
+        return (
+            output.pixels.length === output.width * output.height * 4 &&
+            AssetOutputSchema.safeParse({ ...output, pixels: BINARY_REF_STANDIN }).success
+        );
+    if (output.kind === 'mesh')
+        return (
+            output.data.length > 0 &&
+            AssetOutputSchema.safeParse({ ...output, data: BINARY_REF_STANDIN }).success
+        );
+    return AssetOutputSchema.safeParse(output).success;
+}

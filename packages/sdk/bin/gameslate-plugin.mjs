@@ -182,42 +182,15 @@ if (command === 'overlap' && dir && positionals.length > 2) {
     if (values.out) fs.writeFileSync(path.resolve(values.out), text);
     else process.stdout.write(text);
 } else if (command === 'support' && dir) {
-    const {
-        inspectPlugin,
-        loadQuickJs,
-        readPluginManifest,
-        supportContextsFromPlugin,
-        verifyOrWriteSupportDocs,
-    } = await import('../lib/host/index.js');
-    const gamesDir = path.resolve(dir);
+    const { checkPluginSupport } = await import('../lib/host/index.js');
     const topReadmePath = path.resolve(values.readme ?? 'README.md');
-    let expectedGameIds;
-    let codeByGame;
-    if (values.built) {
-        const builtDir = path.resolve(values.built);
-        const read = readPluginManifest(builtDir);
-        if ('problem' in read) {
-            console.error(`refused: ${read.problem}`);
-            process.exit(1);
-        }
-        expectedGameIds = read.manifest.games.map(g => g.id);
-        const coreVersion = values['core-version'] ?? read.manifest.testedWith[0] ?? '0.0.0';
-        const inspected = inspectPlugin(await loadQuickJs(), builtDir, read.manifest, {
-            coreVersion,
-            log: line => console.error(line),
-        });
-        if (typeof inspected === 'string') {
-            console.error(`refused: ${inspected}`);
-            process.exit(1);
-        }
-        codeByGame = supportContextsFromPlugin(inspected, builtDir);
-    }
-    const { entries, problems } = verifyOrWriteSupportDocs({
-        gamesDir,
+    const { entries, problems } = await checkPluginSupport({
+        gamesDir: path.resolve(dir),
         topReadmePath,
-        expectedGameIds,
-        codeByGame,
+        builtDir: values.built ? path.resolve(values.built) : undefined,
+        coreVersion: values['core-version'],
         write: Boolean(values.write),
+        log: line => console.error(line),
     });
     for (const p of problems) console.error(`refused: ${p}`);
     if (problems.length === 0) {

@@ -273,6 +273,64 @@ describe('game-support', () => {
         ).toEqual([]);
     });
 
+    /* gameslate-n64 shipped ten games' icons saying `icons: none` (SKIN-03 there, 2026-12-10) */
+    it.each<[GameSupport['panels']['inventory']['icons'], GamePack, RegExp[]]>([
+        ['none', SAMPLE_PACK, []],
+        ['glyphs', SAMPLE_PACK, []],
+        ['rom', SAMPLE_PACK, [/is "rom" but the pack shows none of the game's pictures/]],
+        [
+            'none',
+            {
+                ...SAMPLE_PACK,
+                catalogue: {
+                    ...SAMPLE_PACK.catalogue,
+                    counters: [{ id: 'hp', label: 'HP', icon: 'heart' }],
+                },
+            },
+            [/is "none" but the pack shows the game's pictures .*: say rom or extracted_hd/],
+        ],
+        [
+            'glyphs',
+            {
+                ...SAMPLE_PACK,
+                catalogue: {
+                    ...SAMPLE_PACK.catalogue,
+                    items: [{ id: 'sword', label: 'Sword', icon: 'sword' }],
+                },
+            },
+            [/is "glyphs" but the pack shows the game's pictures/],
+        ],
+        ['rom', { ...SAMPLE_PACK, theme: { tabIcons: { map: 'map_icon' } } }, []],
+        ['extracted_hd', { ...SAMPLE_PACK, theme: { logo: 'game_logo' } }, []],
+    ])('icons: %s agrees with what the pack shows (case %#)', (icons, pack, expected) => {
+        const { support } = parseGameSupportReadme(SAMPLE_README);
+        const drift = checkSupportAgainstCode(
+            {
+                ...support,
+                panels: { ...support.panels, inventory: { ...support.panels.inventory, icons } },
+            },
+            {
+                pack,
+                sources: [
+                    {
+                        capabilities: [
+                            'location',
+                            'map_2d',
+                            'inventory',
+                            'objectives',
+                            'stats',
+                            'chat_chips',
+                        ],
+                        supportedBuildIds: new Map([['N64E.0', { region: 'us' }]]),
+                    },
+                ],
+                hasAssetExtractor: true,
+            },
+        );
+        expect(drift).toHaveLength(expected.length);
+        expected.forEach((pattern, i) => expect(drift[i]).toMatch(pattern));
+    });
+
     it('flags missing headings and drift between README frontmatter and code', () => {
         const { support, problems } = parseGameSupportReadme(
             SAMPLE_README.replace('## Limitations', '## Oops'),

@@ -3,6 +3,7 @@ import { checkLimitationsSection } from './game-support-limitations.js';
 import { parseSupportYaml } from './game-support-yaml.js';
 import type { GameCapability } from './types.js';
 import type { GamePack } from './pack.js';
+import { checkIconsAgainstCode } from './game-support-icons.js';
 import { pinRuleMatchesAt } from './pins.js';
 import { effectiveLandmarkKind, type GameManifest, type MapLandmark } from './registry.js';
 
@@ -263,6 +264,7 @@ function checkPanelsAgainstCode(
             `panels.timelines (${support.panels.timelines}) != Boolean(pack.ui?.timelines) (${ctx.hasTimelines})`,
         );
     }
+    checkIconsAgainstCode(support, ctx.pack, problems);
     if (support.panels.ai.chips !== catalogue.chips.length > 0) {
         problems.push(
             `panels.ai.chips (${support.panels.ai.chips}) != catalogue.chips (${catalogue.chips.length > 0})`,
