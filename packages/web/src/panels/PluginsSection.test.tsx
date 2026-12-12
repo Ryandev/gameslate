@@ -18,6 +18,7 @@ const plugin: PluginView = {
     version: '0.1.0',
     untested: false,
     installed: null,
+    notices: false,
     features: { live: { available: true, on: true }, assets: { available: true, on: true } },
     games: [
         {

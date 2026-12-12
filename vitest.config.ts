@@ -1,7 +1,10 @@
 import { defineConfig } from 'vitest/config';
 import path from 'node:path';
+import { coreVersion } from './tools/core-version.mjs';
 
 export default defineConfig({
+    /* the core's version, as the builds put it in (packages/web/vite.config.ts) */
+    define: { __GAMESLATE_VERSION__: JSON.stringify(coreVersion()) },
     resolve: {
         alias: {
             '@gameslate/sdk/host': path.resolve(__dirname, 'packages/sdk/src/host/index.ts'),

@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { coreVersion } from '../../tools/core-version.mjs';
 import { renderLicences } from '../../tools/third-party-licences.mjs';
 
 /* MIT and friends ask that their notice travel with the code: list what the bundle includes */
@@ -22,6 +23,8 @@ function thirdPartyLicences(): Plugin {
 
 export default defineConfig({
     plugins: [react(), thirdPartyLicences()],
+    /* the core's version, shown in Settings → About (src/version.ts) */
+    define: { __GAMESLATE_VERSION__: JSON.stringify(coreVersion()) },
     build: {
         outDir: 'dist',
         emptyOutDir: true,

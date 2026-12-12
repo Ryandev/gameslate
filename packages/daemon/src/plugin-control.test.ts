@@ -266,6 +266,41 @@ describe('PluginControl maps status', () => {
     });
 });
 
+describe("a plugin's third-party notices", () => {
+    it('SETTINGS-20: are flagged in the list and served for Settings → About; another file never is', async () => {
+        const dir = path.join(home, 'plugins', 'demo');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(
+            path.join(dir, 'THIRD_PARTY_NOTICES.md'),
+            '# Notices\nFacts from a decomp.',
+        );
+        fs.writeFileSync(path.join(home, 'plugins', 'secret.txt'), 'not for the page');
+        const c = control();
+        const next = loaded();
+        const plugin = next.plugins[0];
+        if (!plugin) throw new Error('fixture has no plugin');
+        c.setLoaded({ ...next, plugins: [{ ...plugin, dir }] });
+        expect(c.list()[0]?.notices).toBe(true);
+        const server = routeServer(c.routes(() => false));
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const port = (server.address() as { port: number }).port;
+        const get = (p: string) => fetch(`http://127.0.0.1:${port}${p}`);
+        try {
+            const ok = await get('/api/plugin-notices/demo');
+            expect(ok.status).toBe(200);
+            expect(await ok.text()).toBe('# Notices\nFacts from a decomp.');
+            for (const bad of ['/api/plugin-notices/other', '/api/plugin-notices/..%2Fsecret.txt'])
+                expect((await get(bad)).status).toBe(404);
+        } finally {
+            server.close();
+        }
+    });
+
+    it('SETTINGS-20: are not flagged for a plugin without the file', () => {
+        expect(control().list()[0]?.notices).toBe(false);
+    });
+});
+
 describe('PluginControl after a reload', () => {
     it('lists the reloaded plugins, the hidden presets, and hands on the live sources', async () => {
         const seen: string[][] = [];

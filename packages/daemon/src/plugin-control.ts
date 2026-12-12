@@ -165,6 +165,9 @@ function localManifestText(outDir: string): string | null {
     return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
 }
 
+/* the notices a plugin build copies beside its code (packages/sdk/build/build-plugin.mjs) */
+const NOTICES_FILE = 'THIRD_PARTY_NOTICES.md';
+
 function replyNoStore(res: http.ServerResponse, status: number, body: unknown): void {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -213,6 +216,7 @@ export class PluginControl {
                 version: manifest.version,
                 untested: !manifest.testedWith.includes(this.opts.coreVersion),
                 installed: this.opts.install?.installer.info(manifest.id, dir) ?? null,
+                notices: fs.existsSync(path.join(dir, NOTICES_FILE)),
                 features: {
                     live: {
                         available: loaded.sources.some(s => ids.has(s.gameId)),
@@ -349,6 +353,13 @@ export class PluginControl {
                 path: '/api/plugins',
                 handle: (req, res) => replyNoStore(res, 200, this.listing(authorized(req))),
             },
+            {
+                /* a plugin's third-party notices, for Settings → About (SETTINGS-20) */
+                method: 'GET',
+                path: '/api/plugin-notices/',
+                prefix: true,
+                handle: (_req, res, rest) => this.serveNotices(res, rest),
+            },
             ...(this.opts.install?.routes.routes(authorized) ?? []),
             ...Object.entries(posts).map(([pathname, post]): Route => ({
                 method: 'POST',
@@ -356,6 +367,22 @@ export class PluginControl {
                 handle: (req, res) => this.answerPost(req, res, post, authorized(req)),
             })),
         ];
+    }
+
+    /* only a loaded plugin's own file: the id is matched, never joined into a path */
+    private serveNotices(res: http.ServerResponse, rawId: string): void {
+        const entry = this.loaded.plugins.find(p => encodeURIComponent(p.manifest.id) === rawId);
+        const file = entry ? path.join(entry.dir, NOTICES_FILE) : null;
+        if (!file || !fs.existsSync(file)) {
+            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+            res.end('Not Found');
+            return;
+        }
+        res.writeHead(200, {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'no-cache',
+        });
+        res.end(fs.readFileSync(file, 'utf8'));
     }
 
     private listing(paired: boolean): PluginsResponse {

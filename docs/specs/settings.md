@@ -1,7 +1,7 @@
 # Settings and plugins
 
 - **SETTINGS-01** Settings' sections are, in order: Connection, Plugins, Share with another
-  device, This screen, Chat AI. _(the maintainer, 2026-12-09)_
+  device, This screen, Chat AI, About. _(the maintainer, 2026-12-09; About added 2026-12-12)_
 - **SETTINGS-02** Two levels at most: a section is a gold card titled on the gold, its items are
   dark cards; nothing opens a sub-page. _(the maintainer, 2026-12-09)_
 - **SETTINGS-03** Sections start closed, except Connection when the PC or game isn't connected;
@@ -54,3 +54,9 @@
   and the http note (GameSlate is served over http from the PC; a server of your own must be
   reachable from the phone). Every fact is from the provider's own page, named beside it.
   _(the maintainer, 2026-12-12; a pop-up, not a sub-page, per SETTINGS-02)_
+- **SETTINGS-20** About, the last section, says in one card each: what GameSlate is; its version
+  (the core's, from the build, never typed in the UI); that it is free and open source (MIT) and
+  anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
+  that no game's publisher made or endorses it, game names belong to their owners and pictures
+  are built on the PC from the player's own game files; and credits: the fonts' licence and each
+  installed plugin's third-party notices. _(the maintainer, 2026-12-12)_

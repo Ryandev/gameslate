@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { readSaved, STORAGE_KEYS } from '../appConfig.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { NotPaired, PluginsSection } from './PluginsSection.js';
+import { AboutSection } from './AboutSection.js';
 import { ShareSheet } from './ShareSheet.js';
 import {
     AiSection,
@@ -14,8 +15,15 @@ import {
 
 export { type SettingsPageProps } from './SettingsSections.js';
 
-type SectionId = 'connection' | 'plugins' | 'share' | 'screen' | 'ai';
-const SECTION_IDS: readonly SectionId[] = ['connection', 'plugins', 'share', 'screen', 'ai'];
+type SectionId = 'connection' | 'plugins' | 'share' | 'screen' | 'ai' | 'about';
+const SECTION_IDS: readonly SectionId[] = [
+    'connection',
+    'plugins',
+    'share',
+    'screen',
+    'ai',
+    'about',
+];
 const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id === v);
 
 /* which sections were open, per device; Connection opens by itself while the PC or the game
@@ -87,7 +95,7 @@ const CONN_BADGE: Record<ConnStatus, string> = {
     unauthorized: 'Token needed',
 };
 
-/** Settings, behind the bar's cog: connection, plugins, sharing, this screen and the AI, each a
+/** Settings, behind the bar's cog: connection, plugins, sharing, this screen, the AI and About, each a
  * section that opens in place (docs/game-skins.md); the QR code opens in a pop-up. */
 export function SettingsPage(props: SettingsPageProps) {
     const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning);
@@ -138,6 +146,12 @@ export function SettingsPage(props: SettingsPageProps) {
                 <ScreenSection {...props} />,
             )}
             {card('ai', 'Chat AI', undefined, <AiSection {...props} />)}
+            {card(
+                'about',
+                'About',
+                undefined,
+                <AboutSection plugins={props.plugins.data?.plugins} />,
+            )}
         </div>
     );
 }

@@ -57,6 +57,8 @@ export const PluginViewSchema = z.object({
     untested: z.boolean(),
     /** null: a preset, which can be hidden but not removed */
     installed: InstalledInfoSchema.nullable(),
+    /** it ships a THIRD_PARTY_NOTICES.md, served at /api/plugin-notices/<id> (Settings → About) */
+    notices: z.boolean(),
     features: z.object({ live: Feature, assets: Feature }),
     games: z.array(
         z.object({

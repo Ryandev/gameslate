@@ -4230,3 +4230,27 @@ select {
     height: max(100%, 44px);
     transform: translate(-50%, -50%);
 }
+
+/* Settings → About: plain cards; credits as a short list of links */
+.about-section .settings-plate {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink);
+}
+.about-section a {
+    color: var(--accent-text);
+}
+.about-version {
+    font-variant-numeric: tabular-nums;
+}
+.about-credits span {
+    font-weight: 600;
+}
+.about-credits ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}

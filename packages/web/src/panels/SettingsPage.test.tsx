@@ -60,6 +60,7 @@ describe('SettingsPage', () => {
             ['Share with another device', 'false'],
             ['This screen', 'false'],
             ['Chat AI', 'false'],
+            ['About', 'false'],
         ]);
     });
 
