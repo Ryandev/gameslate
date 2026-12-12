@@ -42,7 +42,11 @@ export const MAX_ACCEPT_DAYS: number;
 export function parseAudit(ndjson: string): Advisory[];
 export function parsePackages(ndjson: string): PackageLicence[];
 export function isPermissive(licence: string | undefined): boolean;
-export function parseAllowlist(json: string): Allowlist;
+export function parseAllowlist(json: string, today: string): Allowlist;
+export function yarnOutput(
+    args: readonly string[],
+    result: { status: number | null; stdout: string; stderr: string; error?: Error },
+): string;
 export function decide(input: {
     production: readonly Advisory[];
     all: readonly Advisory[];

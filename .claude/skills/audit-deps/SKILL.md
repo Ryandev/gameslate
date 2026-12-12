@@ -13,7 +13,10 @@ fails (exit 1) on:
   daemon and web bundles; in a plugin repo, its bundle and the sdk);
 - an advisory at or above **critical** in a **development-only** one (vitest, eslint, vite);
 - a licence that isn't permissive (`PERMISSIVE` in the script);
-- an allowlist entry that has expired or is malformed.
+- an allowlist entry that has expired (exit 1), or a malformed allowlist (exit 2).
+
+Exit 2 also means it couldn't tell: the registry unreachable, yarn failing, output it can't read.
+It never reads an outage as a pass.
 
 Everything below a threshold is printed under "Below the threshold": not failing, still worth a
 look. Why two thresholds: most dev-tool advisories are about dev servers or Windows, which this
@@ -58,7 +61,11 @@ Answer these, in order, and write the answers down (the commit message or the al
      commit message.
    - A major upgrade of our own direct dependency (vitest 2 to 3, zod 3 to 4) is its own change,
      planned and tested, never folded into an audit fix.
-5. **Fixed?** Re-run the audit. Remove any allowlist entry it reports as unused.
+5. **Fixed?** Re-run the audit. Remove any allowlist entry it reports as unused. An entry for an
+   advisory that fell below its threshold is unused too: it accepts nothing. Read the fixed
+   version from the advisory's own range (`>=7.0.0 <7.1.0` is fixed in 7.1.0), not from memory.
+   On 2026-12-12 cross-spawn's three advisories went with one `yarn up -R cross-spawn` (7.0.6 to
+   7.1.2) instead of an entry each.
 
 ## Accept an advisory honestly
 
@@ -66,12 +73,12 @@ When it can't be fixed now, add an entry to `audit-allowlist.json`:
 
 ```json
 {
-    "id": 1250823,
-    "package": "cross-spawn",
-    "reason": "Windows-only (batch files); eslint runs it on Linux here and in CI. Fixed in 7.1.1, inside eslint's ^7.0.6: `yarn up -R cross-spawn`.",
+    "id": 1139528,
+    "package": "vitest",
+    "reason": "Installed 2.1.9; only while the Vitest UI or API server listens, and this project never runs `vitest --ui` or `--api`. Fixed in vitest 3.2.6, a major upgrade.",
     "by": "who decided",
     "added": "2026-12-12",
-    "expires": "2027-01-12"
+    "expires": "2027-03-12"
 }
 ```
 

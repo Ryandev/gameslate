@@ -50,17 +50,27 @@ function initRepo(dir) {
     git(['add', '.']);
 }
 
+/* The sdk's accepted advisories, dated from the scaffold: fixed dates in the template would be
+ * expired in every plugin made after them, failing its first CI run. */
+const AUDIT_ACCEPT_DAYS = 90;
+function auditDates(today) {
+    const day = d => d.toISOString().slice(0, 10);
+    const until = new Date(today.getTime() + AUDIT_ACCEPT_DAYS * 86_400_000);
+    return { auditAdded: day(today), auditExpires: day(until) };
+}
+
 /**
  * Writes a new plugin into `dir` (which must not exist, be empty, or hold only a `.git`), makes
  * it a git repository with the hook installed and the files staged. `sdkApi` and `sdkVersion`
- * are this sdk's; `coreVersion` the GameSlate version it's built and tested for.
+ * are this sdk's; `coreVersion` the GameSlate version it's built and tested for. `today` dates
+ * the audit allowlist's entries the template carries (default: now).
  */
-export function initPlugin({ dir, id, name, sdkApi, sdkVersion, coreVersion }) {
+export function initPlugin({ dir, id, name, sdkApi, sdkVersion, coreVersion, today = new Date() }) {
     if (!ID.test(id)) throw new Error(`plugin ids are lower-case words and dashes, not "${id}"`);
     const held = fs.existsSync(dir) ? fs.readdirSync(dir).filter(name => name !== '.git') : [];
     if (held.length > 0) throw new Error(`${dir} isn't empty (it holds ${held.join(', ')})`);
     fs.mkdirSync(dir, { recursive: true });
-    const values = { id, name, sdkVersion, coreVersion };
+    const values = { id, name, sdkVersion, coreVersion, ...auditDates(today) };
     copy(TEMPLATE, dir, text => text.replace(/\{\{(\w+)\}\}/g, (m, key) => values[key] ?? m));
     /* the manifest stays valid JSON in the template; the contract version is a number */
     const manifestFile = path.join(dir, 'plugin/manifest.json');

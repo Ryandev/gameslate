@@ -9,6 +9,8 @@ export interface InitPluginOptions {
     sdkVersion: string;
     /** the GameSlate version it's built and tested for */
     coreVersion: string;
+    /** dates the audit allowlist's entries the template carries; default now */
+    today?: Date;
 }
 
 export function initPlugin(options: InitPluginOptions): void;

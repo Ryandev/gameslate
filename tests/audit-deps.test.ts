@@ -10,6 +10,7 @@ import {
     parseAudit,
     parsePackages,
     render,
+    yarnOutput,
 } from '../tools/audit-deps.mjs';
 
 /*
@@ -34,12 +35,13 @@ const INFO = [
 const production = parseAudit(ZOD);
 const all = parseAudit([ZOD, CROSS_SPAWN, TAR].join('\n'));
 const none: Allowlist = { advisories: [], licences: [] };
+const TODAY = '2026-12-12';
 const base = {
     production,
     all,
     packages: parsePackages(INFO),
     allowlist: none,
-    today: '2026-12-12',
+    today: TODAY,
     severity: 'high',
     devSeverity: 'critical',
 } as const;
@@ -127,6 +129,20 @@ describe('deciding', () => {
         expect(decide({ ...base, allowlist }).ok).toBe(true);
     });
 
+    it('names an entry for an advisory below its threshold as unused: it accepts nothing', () => {
+        const allowlist = {
+            advisories: [
+                entry('1243066', 'zod'),
+                entry('1250823', 'cross-spawn'),
+                entry('1251100', 'tar'),
+            ],
+            licences: [],
+        };
+        const d = decide({ ...base, allowlist });
+        expect(d.ok).toBe(true);
+        expect(d.unused.map(e => e.package)).toEqual(['tar']);
+    });
+
     it('matches an entry by package and id together', () => {
         const allowlist = { advisories: [entry('1243066', 'cross-spawn')], licences: [] };
         const d = decide({ ...base, allowlist });
@@ -134,7 +150,7 @@ describe('deciding', () => {
         expect(d.unused.map(e => e.package)).toEqual(['cross-spawn']);
     });
 
-    it('lowers both thresholds on request', () => {
+    it('uses the thresholds given', () => {
         const d = decide({ ...base, severity: 'critical', devSeverity: 'high' });
         expect(d.failing.map(a => a.package)).toEqual(['cross-spawn', 'tar']);
     });
@@ -162,6 +178,28 @@ describe('deciding', () => {
         const none = [...licences, { ...gpl, package: 'unlabelled', licence: 'none' }];
         const all = decide({ ...quiet, allowlist: { advisories: [], licences: none } });
         expect(all.licences).toEqual([]);
+        /* expired, it fails again and is named; one for a package not in the tree is unused */
+        const stale = [
+            { ...gpl, expires: '2026-12-11' },
+            { ...gpl, package: 'gone', licence: 'GPL-2.0-only' },
+        ];
+        const late = decide({ ...quiet, allowlist: { advisories: [], licences: stale } });
+        expect(late.ok).toBe(false);
+        expect(late.licences.map(p => p.name)).toEqual(['copyleft', 'unlabelled']);
+        expect(late.expired.map(e => e.package)).toEqual(['copyleft']);
+        expect(late.unused.map(e => e.package)).toEqual(['gone']);
+    });
+
+    it.each([
+        ['an object', '{"type":"MIT","url":"https://x"}'],
+        ['an array', '[{"type":"MIT"}]'],
+        ['null', 'null'],
+    ])('reads a licence field that is %s as no licence, and fails it', (_, field) => {
+        const line = `{"value":"old@npm:1.0.0","children":{"Version":"1.0.0","Manifest":{"License":${field}}}}`;
+        const packages = parsePackages(line);
+        expect(packages).toEqual([{ name: 'old', version: '1.0.0', licence: undefined }]);
+        const d = decide({ ...base, production: [], all: [], packages });
+        expect(render(d, base)).toContain('old@1.0.0: no SPDX licence string in package.json');
     });
 
     it('prints what failed and the verdict', () => {
@@ -179,6 +217,16 @@ describe('licences', () => {
         ['MIT AND GPL-2.0-only', false],
         ['GPL-3.0-only', false],
         ['SEE LICENSE IN LICENSE', false],
+        /* AND binds tighter than OR, and parentheses group */
+        ['(MIT OR GPL-3.0-only) AND GPL-3.0-only', false],
+        ['MIT OR GPL-3.0-only AND GPL-2.0-only', true],
+        ['GPL-3.0-only AND (MIT OR ISC)', false],
+        ['(GPL-3.0-only OR MIT) AND (ISC OR BSD-2-Clause)', true],
+        /* what it can't read fails closed */
+        ['GPL-2.0-only WITH Classpath-exception-2.0', false],
+        ['(MIT', false],
+        ['MIT)', false],
+        ['MIT OR', false],
         [undefined, false],
     ])('%s is permissive: %s', (licence, permissive) => {
         expect(isPermissive(licence)).toBe(permissive);
@@ -190,7 +238,7 @@ describe('the allowlist', () => {
         JSON.stringify({ advisories, licences });
 
     it('reads a numeric id as text, as the audit gives it', () => {
-        const { advisories } = parseAllowlist(file([{ ...entry('x', 'zod'), id: 1243066 }]));
+        const { advisories } = parseAllowlist(file([{ ...entry('x', 'zod'), id: 1243066 }]), TODAY);
         expect(advisories[0]?.id).toBe('1243066');
     });
 
@@ -199,6 +247,13 @@ describe('the allowlist', () => {
         ['a missing owner', { ...entry('1', 'zod'), by: undefined }, /"by" is missing/],
         ['a missing id', { ...entry('1', 'zod'), id: undefined }, /"id" is missing/],
         ['a bad date', { ...entry('1', 'zod'), expires: 'soon' }, /YYYY-MM-DD/],
+        ['a day that is not in the calendar', entry('1', 'zod', '2099-99-99'), /real YYYY-MM-DD/],
+        ['the 30th of February', entry('1', 'zod', '2027-02-30'), /real YYYY-MM-DD/],
+        [
+            'an entry added after today',
+            { ...entry('1', 'zod'), added: '2026-12-13', expires: '2027-01-13' },
+            /after today/,
+        ],
         [
             'an expiry before it was added',
             entry('1', 'zod', '2026-12-01'),
@@ -206,11 +261,35 @@ describe('the allowlist', () => {
         ],
         ['an expiry more than 180 days out', entry('1', 'zod', '2027-12-12'), /more than 180 days/],
     ])('refuses %s', (_, bad, error) => {
-        expect(() => parseAllowlist(file([bad]))).toThrow(error);
+        expect(() => parseAllowlist(file([bad]), TODAY)).toThrow(error);
     });
 
     it('refuses a file without both lists', () => {
-        expect(() => parseAllowlist('{"advisories":[]}')).toThrow(/"licences"/);
+        expect(() => parseAllowlist('{"advisories":[]}', TODAY)).toThrow(/"licences"/);
+    });
+});
+
+describe("yarn's output", () => {
+    const AUDIT = ['npm', 'audit', '--json'];
+    const run = (status: number, stdout: string) => ({ status, stdout, stderr: '' });
+
+    it('takes an audit that exits 1 with advisories', () => {
+        expect(yarnOutput(AUDIT, run(1, `${ZOD}\n`))).toBe(`${ZOD}\n`);
+    });
+
+    it('fails an audit that exits non-zero with only an error, which Yarn 4 prints to stdout', () => {
+        const offline =
+            '{"type":"error","name":35,"displayName":"YN0035","data":"getaddrinfo ENOTFOUND"}';
+        expect(() => yarnOutput(AUDIT, run(1, offline))).toThrow(/exited 1:[\s\S]*ENOTFOUND/);
+    });
+
+    it('fails any other command that exits non-zero, whatever it printed', () => {
+        expect(() => yarnOutput(['info', '--json'], run(1, `${ZOD}\n`))).toThrow(/exited 1/);
+    });
+
+    it('passes a spawn error on', () => {
+        const error = new Error('spawn yarn ENOENT');
+        expect(() => yarnOutput(AUDIT, { ...run(0, ''), error })).toThrow(/ENOENT/);
     });
 });
 
@@ -234,10 +313,15 @@ describe('this repo', () => {
         readFileSync(fileURLToPath(new URL(`../${name}`, import.meta.url)), 'utf8');
 
     it('runs the audit in CI, a halting step', () => {
-        expect(file('.github/workflows/ci.yml')).toMatch(/run: yarn audit:deps$/m);
+        const steps = file('.github/workflows/ci.yml').split(/^\s*- /m);
+        const audit = steps.filter(step => /run: yarn audit:deps$/m.test(step));
+        expect(audit).toHaveLength(1);
+        /* a step that may fail, or may be skipped, halts nothing */
+        expect(audit[0]).not.toMatch(/continue-on-error|^\s*if:/m);
     });
 
     it('keeps a well-formed allowlist', () => {
-        expect(() => parseAllowlist(file('audit-allowlist.json'))).not.toThrow();
+        const today = new Date().toISOString().slice(0, 10);
+        expect(() => parseAllowlist(file('audit-allowlist.json'), today)).not.toThrow();
     });
 });

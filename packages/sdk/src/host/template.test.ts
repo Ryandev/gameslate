@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { buildPlugin } from '../../build/build-plugin.mjs';
 import { initPlugin } from '../../build/init-plugin.mjs';
-import { parseAllowlist } from '../../template/tools/audit-deps.mjs';
+import { decide, parseAllowlist } from '../../template/tools/audit-deps.mjs';
 import { Bytes, checkCatalogue, PluginManifestSchema, SDK_API } from '../index.js';
 import {
     checkPluginSupport,
@@ -251,9 +251,23 @@ describe('the plugin template', () => {
         expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).toContain(
             '"audit:deps": "node tools/audit-deps.mjs"',
         );
-        expect(() =>
-            parseAllowlist(fs.readFileSync(path.join(dir, 'audit-allowlist.json'), 'utf8')),
-        ).not.toThrow();
+        const today = new Date().toISOString().slice(0, 10);
+        const allowlist = parseAllowlist(
+            fs.readFileSync(path.join(dir, 'audit-allowlist.json'), 'utf8'),
+            today,
+        );
+        /* a new plugin's first CI run finds none of the sdk's entries expired */
+        const audit = { production: [], all: [], packages: [], allowlist, today };
+        expect(decide({ ...audit, severity: 'high', devSeverity: 'critical' }).expired).toEqual([]);
+    });
+
+    it("dates the sdk's accepted advisories from the day the plugin is made", () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+        initPlugin({ ...opts, dir, id: 'p', today: new Date('2030-01-15T12:00:00Z') });
+        const text = fs.readFileSync(path.join(dir, 'audit-allowlist.json'), 'utf8');
+        const { advisories } = parseAllowlist(text, '2030-01-15');
+        expect(advisories.map(e => [e.added, e.expires])).toEqual([['2030-01-15', '2030-04-15']]);
     });
 
     /* the sandbox has no TextDecoder; Node does, so only this scan catches it before a real job */

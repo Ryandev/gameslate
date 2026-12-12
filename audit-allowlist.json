@@ -3,23 +3,15 @@
     {
       "id": 1243066,
       "package": "zod",
-      "reason": "Memory use while validating a huge array. Reachable: the daemon parses WebSocket frames from any LAN device before auth, but ws's default 100 MiB maxPayload and JSON.parse are the bigger exposure; set maxPayload and .max() the boundary arrays. The fix (zod 4) is a migration across every package and plugin.",
+      "reason": "Memory use while validating a huge array with no length limit. Reachable: the daemon parses WebSocket frames from any LAN device before auth, but a frame is capped at 1 MiB (MAX_CLIENT_FRAME_BYTES, server.ts), which bounds the array too. Fixed in zod 4.6.6: a migration across every package and plugin.",
       "by": "Claude (audit-tools), for the maintainer to confirm",
       "added": "2026-12-12",
       "expires": "2027-03-12"
     },
     {
-      "id": 1250823,
-      "package": "cross-spawn",
-      "reason": "Windows-only (batch files); eslint runs it on Linux here and in CI. Fixed in 7.1.1, inside eslint's ^7.0.6: `yarn up -R cross-spawn`.",
-      "by": "Claude (audit-tools), for the maintainer to confirm",
-      "added": "2026-12-12",
-      "expires": "2027-01-12"
-    },
-    {
       "id": 1241260,
       "package": "tinypool",
-      "reason": "Needs attacker-controlled worker options; only vitest's own config sets them, on the dev machine and CI. Fixed by a vitest upgrade (tinypool 2.1.2), which is a major bump.",
+      "reason": "A prototype-pollution gadget in worker options: it needs a pollution bug elsewhere in the test process to turn into code execution, and only vitest's own config sets the options, on the dev machine and CI. Fixed in tinypool 2.1.2, which only a vitest major upgrade brings.",
       "by": "Claude (audit-tools), for the maintainer to confirm",
       "added": "2026-12-12",
       "expires": "2027-03-12"
@@ -27,7 +19,7 @@
     {
       "id": 1241261,
       "package": "tinypool",
-      "reason": "As 1241260: run() options come only from vitest. Fixed by the same vitest upgrade.",
+      "reason": "As 1241260, in run() options: a gadget that needs a pollution elsewhere. Fixed by the same vitest major upgrade.",
       "by": "Claude (audit-tools), for the maintainer to confirm",
       "added": "2026-12-12",
       "expires": "2027-03-12"
@@ -35,7 +27,7 @@
     {
       "id": 1139528,
       "package": "vitest",
-      "reason": "Only while the Vitest UI or API server listens; this project never runs `vitest --ui` or `--api`. Fixed in vitest 3.2.6.",
+      "reason": "Installed 2.1.9; only while the Vitest UI or API server listens, and this project never runs `vitest --ui` or `--api`. Fixed in vitest 3.2.6, a major upgrade.",
       "by": "Claude (audit-tools), for the maintainer to confirm",
       "added": "2026-12-12",
       "expires": "2027-03-12"

@@ -11,22 +11,26 @@ import { treeKey, writeStamp } from './verify-stamp.mjs';
  */
 
 /* audit:deps here and in CI, not in check: it needs the npm registry, and a commit shouldn't */
-const STEPS = ['check', 'audit:deps', 'build', 'ui:demo'];
+export const STEPS = ['check', 'audit:deps', 'build', 'ui:demo'];
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const key = () => treeKey(repoRoot);
 
-const before = key();
-for (const step of STEPS) {
-    console.log(`\n== yarn ${step}`);
-    const { status } = spawnSync('yarn', [step], { cwd: repoRoot, stdio: 'inherit' });
-    if (status !== 0) {
-        console.error(`\nverify FAILED at yarn ${step} (exit ${status})`);
+function main() {
+    const before = key();
+    for (const step of STEPS) {
+        console.log(`\n== yarn ${step}`);
+        const { status } = spawnSync('yarn', [step], { cwd: repoRoot, stdio: 'inherit' });
+        if (status !== 0) {
+            console.error(`\nverify FAILED at yarn ${step} (exit ${status})`);
+            process.exit(1);
+        }
+    }
+    if (key() !== before) {
+        console.error('\nverify passed, but files changed while it ran: not stamped, run it again');
         process.exit(1);
     }
+    writeStamp(repoRoot, before);
+    console.log('\nverify passed: this tree may be deployed');
 }
-if (key() !== before) {
-    console.error('\nverify passed, but files changed while it ran: not stamped, run it again');
-    process.exit(1);
-}
-writeStamp(repoRoot, before);
-console.log('\nverify passed: this tree may be deployed');
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

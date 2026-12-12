@@ -6,7 +6,9 @@
  *     that ships to the player (the daemon and web bundles, a plugin's bundle);
  *   - an advisory at or above `--dev-severity` (default critical) in a development-only one;
  *   - a package whose licence isn't permissive (PERMISSIVE), unless the allowlist accepts it;
- *   - an allowlist entry that has expired, or that is malformed.
+ *   - an allowlist entry that has expired.
+ * Exits 2 when it can't tell (the registry unreachable, yarn failing, output it can't read) or
+ * the allowlist is malformed.
  * Dev-only advisories below `--dev-severity` are listed, not failed: most are about dev servers
  * or Windows, which this project doesn't run, and a hundred allowlist lines would bury the one
  * that matters. The `audit-deps` skill says how to triage each.
@@ -44,6 +46,12 @@ export const PERMISSIVE = new Set([
 export const MAX_ACCEPT_DAYS = 180;
 const DAY_MS = 86_400_000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/* A real calendar day: 2026-02-30 and 2099-99-99 match DATE but aren't. */
+const isDay = s => {
+    const day = new Date(`${s}T00:00:00Z`);
+    return DATE.test(s) && !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === s;
+};
 
 /** One advisory per line of `yarn npm audit --json`; throws on a line that isn't one. */
 export function parseAudit(ndjson) {
@@ -89,29 +97,70 @@ export function parsePackages(ndjson) {
             return {
                 name: row.value.slice(0, at),
                 version: String(row.children?.Version ?? ''),
+                /* an object or array is the old non-SPDX form: read as no licence, and failed */
                 licence: typeof licence === 'string' ? licence : undefined,
             };
         });
 }
 
-/** Whether an SPDX expression is permissive: `A OR B` needs one side, `A AND B` both. */
-export function isPermissive(licence) {
-    if (!licence) return false;
-    const expr = licence.replace(/[()]/g, ' ').trim();
-    if (/\bOR\b/.test(expr)) return expr.split(/\bOR\b/).some(part => isPermissive(part));
-    if (/\bAND\b/.test(expr)) return expr.split(/\bAND\b/).every(part => isPermissive(part));
-    return PERMISSIVE.has(expr.trim());
+/* An SPDX expression as tokens: ids, AND, OR and parentheses. */
+const tokens = licence => licence.replace(/[()]/g, ' $& ').trim().split(/\s+/);
+
+/*
+ * Reads `or := and (OR and)*`, `and := atom (AND atom)*`, `atom := ( or ) | id` from `toks[at]`;
+ * returns [permissive, next index], or undefined when the expression is malformed.
+ */
+function readOr(toks, at) {
+    let left = readAnd(toks, at);
+    while (left && toks[left[1]] === 'OR') {
+        const right = readAnd(toks, left[1] + 1);
+        if (!right) return undefined;
+        left = [left[0] || right[0], right[1]];
+    }
+    return left;
 }
 
-function checkEntry(entry, where, keys) {
+function readAnd(toks, at) {
+    let left = readAtom(toks, at);
+    while (left && toks[left[1]] === 'AND') {
+        const right = readAtom(toks, left[1] + 1);
+        if (!right) return undefined;
+        left = [left[0] && right[0], right[1]];
+    }
+    return left;
+}
+
+function readAtom(toks, at) {
+    const tok = toks[at];
+    if (tok === '(') {
+        const inner = readOr(toks, at + 1);
+        return inner && toks[inner[1]] === ')' ? [inner[0], inner[1] + 1] : undefined;
+    }
+    if (tok === undefined || ['AND', 'OR', ')', 'WITH'].includes(tok)) return undefined;
+    return [PERMISSIVE.has(tok), at + 1];
+}
+
+/**
+ * Whether an SPDX expression is permissive: `A OR B` needs one side, `A AND B` both, AND binding
+ * tighter. Anything it can't read (`WITH` exceptions, a stray parenthesis) is not permissive.
+ */
+export function isPermissive(licence) {
+    if (!licence) return false;
+    const toks = tokens(licence);
+    const read = readOr(toks, 0);
+    return read !== undefined && read[1] === toks.length && read[0];
+}
+
+function checkEntry(entry, where, keys, today) {
     const problems = [];
     for (const key of keys)
         if (typeof entry?.[key] !== 'string' || !entry[key].trim())
             problems.push(`${where}: "${key}" is missing`);
     if (problems.length) return problems;
     for (const key of ['added', 'expires'])
-        if (!DATE.test(entry[key])) problems.push(`${where}: "${key}" must be YYYY-MM-DD`);
+        if (!isDay(entry[key])) problems.push(`${where}: "${key}" must be a real YYYY-MM-DD day`);
     if (problems.length) return problems;
+    if (entry.added > today) problems.push(`${where}: added ${entry.added}, after today`);
     const days = (Date.parse(entry.expires) - Date.parse(entry.added)) / DAY_MS;
     if (days <= 0) problems.push(`${where}: expires before it was added`);
     if (days > MAX_ACCEPT_DAYS)
@@ -119,8 +168,8 @@ function checkEntry(entry, where, keys) {
     return problems;
 }
 
-/** audit-allowlist.json, checked; throws listing every malformed entry. */
-export function parseAllowlist(json) {
+/** audit-allowlist.json, checked on `today` (YYYY-MM-DD); throws listing every malformed entry. */
+export function parseAllowlist(json, today) {
     const data = JSON.parse(json);
     if (!Array.isArray(data?.advisories) || !Array.isArray(data?.licences))
         throw new Error('the allowlist needs "advisories" and "licences" arrays');
@@ -130,10 +179,12 @@ export function parseAllowlist(json) {
             const idOk = typeof e?.id === 'string' || typeof e?.id === 'number';
             return [
                 ...(idOk ? [] : [`advisories[${i}]: "id" is missing`]),
-                ...checkEntry(e, `advisories[${i}]`, common),
+                ...checkEntry(e, `advisories[${i}]`, common, today),
             ];
         }),
-        ...data.licences.flatMap((e, i) => checkEntry(e, `licences[${i}]`, ['licence', ...common])),
+        ...data.licences.flatMap((e, i) =>
+            checkEntry(e, `licences[${i}]`, ['licence', ...common], today),
+        ),
     ];
     if (problems.length) throw new Error(`audit-allowlist.json:\n  ${problems.join('\n  ')}`);
     return {
@@ -145,7 +196,10 @@ export function parseAllowlist(json) {
 const atLeast = (severity, threshold) =>
     SEVERITIES.indexOf(severity) >= SEVERITIES.indexOf(threshold);
 
-/* Each advisory once, scoped, and sorted against its threshold and the live allowlist entries. */
+/*
+ * Each advisory once, scoped, and sorted against its threshold and the live allowlist entries.
+ * An entry counts as used only for an advisory at its threshold: one below it accepts nothing.
+ */
 function sortAdvisories({ production, all, allowlist, severity, devSeverity }, live, used) {
     const key = a => `${a.package} ${a.id}`;
     const inProduction = new Set(production.map(key));
@@ -156,11 +210,13 @@ function sortAdvisories({ production, all, allowlist, severity, devSeverity }, l
         seen.add(key(a));
         const scope = inProduction.has(key(a)) ? 'production' : 'development';
         const entry = allowlist.advisories.find(e => e.id === a.id && e.package === a.package);
-        if (entry) used.add(entry);
         const row = { ...a, scope };
-        if (!atLeast(a.severity, scope === 'production' ? severity : devSeverity))
+        if (!atLeast(a.severity, scope === 'production' ? severity : devSeverity)) {
             out.listed.push(row);
-        else if (entry && live(entry)) out.accepted.push({ ...row, entry });
+            continue;
+        }
+        if (entry) used.add(entry);
+        if (entry && live(entry)) out.accepted.push({ ...row, entry });
         else out.failing.push(row);
     }
     return out;
@@ -222,7 +278,9 @@ export function render(d, { severity, devSeverity }) {
     );
     section(
         'Licences that are not permissive',
-        d.licences.map(p => `${p.name}@${p.version}: ${p.licence ?? 'no licence field'}`),
+        d.licences.map(
+            p => `${p.name}@${p.version}: ${p.licence ?? 'no SPDX licence string in package.json'}`,
+        ),
     );
     section(
         'Expired allowlist entries (triage again, then renew or remove)',
@@ -267,18 +325,26 @@ export function parseArgs(argv) {
     return opts;
 }
 
-/* `yarn npm audit` exits 1 when it finds advisories, so the exit code alone can't tell a finding
- * from a failure: no output and a non-zero exit is the failure (the registry unreachable). */
+/**
+ * What a yarn run printed, or a throw when it failed. `yarn npm audit` exits 1 when it finds
+ * advisories, so for it a non-zero exit is a finding only when an advisory line came out; Yarn 4
+ * prints its own errors (the registry unreachable) to stdout too, as non-advisory lines.
+ */
+export function yarnOutput(args, { status, stdout, stderr, error }) {
+    if (error) throw error;
+    const findings = args[1] === 'audit' && stdout.split('\n').some(l => l.startsWith('{"value"'));
+    if (status !== 0 && !findings)
+        throw new Error(`yarn ${args.join(' ')} exited ${status}:\n${stdout}${stderr}`);
+    return stdout;
+}
+
 function runYarn(args) {
     const r = spawnSync('yarn', args, {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
         maxBuffer: 64 * 1024 * 1024,
     });
-    if (r.error) throw r.error;
-    if (r.status !== 0 && !r.stdout.trim())
-        throw new Error(`yarn ${args.join(' ')} exited ${r.status}:\n${r.stderr}`);
-    return r.stdout;
+    return yarnOutput(args, r);
 }
 
 const AUDIT = ['npm', 'audit', '--all', '--recursive', '--json', '--no-deprecations'];
@@ -289,13 +355,14 @@ function main() {
         console.error(opts);
         process.exit(2);
     }
-    const allowlist = parseAllowlist(readFileSync(opts.allowlistPath, 'utf8'));
+    const today = new Date().toISOString().slice(0, 10);
+    const allowlist = parseAllowlist(readFileSync(opts.allowlistPath, 'utf8'), today);
     const decision = decide({
         production: parseAudit(runYarn([...AUDIT, '--environment', 'production'])),
         all: parseAudit(runYarn(AUDIT)),
         packages: parsePackages(runYarn(['info', '--all', '--recursive', '--json', '--manifest'])),
         allowlist,
-        today: new Date().toISOString().slice(0, 10),
+        today,
         severity: opts.severity,
         devSeverity: opts.devSeverity,
     });
@@ -303,4 +370,11 @@ function main() {
     process.exit(decision.ok ? 0 : 1);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    try {
+        main();
+    } catch (e) {
+        console.error(`audit-deps: couldn't audit: ${e instanceof Error ? e.message : e}`);
+        process.exit(2);
+    }
+}
