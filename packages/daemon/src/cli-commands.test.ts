@@ -39,6 +39,9 @@ describe('the links printed by status and at start', () => {
         expect(lines.join('\n')).toContain('http://192.168.1.20:4310/');
         expect(lines.join('\n')).toContain('http://pc.local:4310/');
         expect(lines).toContain(`  ${UNSECURED_NOTICE}`);
+        expect(UNSECURED_NOTICE).toContain(
+            'change it (pins, plugins, map builds), and a plugin installed from here can read files on the PC.',
+        );
     });
 
     it('SETTINGS-23: an old GAMESLATE_REQUIRE_TOKEN gets a line saying it does nothing', () => {

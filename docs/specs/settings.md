@@ -66,8 +66,11 @@
   2026-12-12, H1)_
 - **SETTINGS-22** Under the link and under the QR code (Share with another device, and its
   pop-up) the app says plainly that the connection is unsecured: anyone on your local network or
-  Wi-Fi can see what GameSlate shows and change it, and the AI key is never sent to the PC.
-  _(the maintainer, 2026-12-12: GameSlate stays http only, docs/architecture.md "Security")_
+  Wi-Fi can see what GameSlate shows and change it (pins, plugins, map builds), and a plugin
+  installed from here can read files on the PC; the AI key is never sent to the PC. The daemon's
+  start-up lines and `gameslate status` say the same under the links.
+  _(the maintainer, 2026-12-12: GameSlate stays http only, docs/architecture.md "Security"; the
+  plugin sentence until #17)_
 - **SETTINGS-23** No pairing token anywhere: no screen is asked for one or told it isn't paired,
   every screen on the network may view and change (build maps, plugins, pins), and an old link's
   `#token=` is stripped from the address and any token a device saved is dropped.

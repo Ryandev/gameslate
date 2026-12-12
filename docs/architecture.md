@@ -90,6 +90,12 @@ doesn't change:
 - **Plugins stay sandboxed** (QuickJS, offered folders only), since anyone on the network may
   install one.
 
+**Accepted until [#17](https://github.com/Ryandev/gameslate/issues/17)** (the maintainer,
+2026-12-12): any device on the network may install a plugin and start a map build, and a plugin
+installed that way can read the folders it is offered, files on the PC. The security review of
+2026-12-12 found it; #17 brings device trust back for these (https and a token). Until then the
+notice under the links says so (SETTINGS-22).
+
 **Decided (the maintainer, 2026-12-12): rules in code keep the AI key in the browser.** With
 the network trusted and the page served over http, the key is the one secret GameSlate holds, so
 it can't easily be sent anywhere but its provider:

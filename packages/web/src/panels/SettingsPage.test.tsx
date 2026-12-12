@@ -128,8 +128,8 @@ describe('SettingsPage', () => {
     it('SETTINGS-22: says under the link, and under the QR code, that anyone on the network can see and change it', () => {
         const words =
             'This connection is unsecured: anyone on your local network or Wi-Fi can see what ' +
-            'GameSlate shows and change it (pins, plugins, map builds). Your AI key is never sent ' +
-            'to the PC.';
+            'GameSlate shows and change it (pins, plugins, map builds), and a plugin installed from ' +
+            'here can read files on the PC. Your AI key is never sent to the PC.';
         const r = settings();
         r.click(r.button(/^Share/));
         const share = r.container.querySelector('#settings-share');

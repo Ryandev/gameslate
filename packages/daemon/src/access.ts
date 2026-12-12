@@ -16,7 +16,8 @@ export interface AccessPolicy {
 /** Printed under the links (`gameslate status`, the daemon's start): what plain http means. */
 export const UNSECURED_NOTICE =
     'The connection is unsecured: anyone on your local network or Wi-Fi can open these links, ' +
-    'see what GameSlate shows and change it (pins, plugins, map builds).';
+    'see what GameSlate shows and change it (pins, plugins, map builds), and a plugin installed ' +
+    'from here can read files on the PC.';
 
 /** The refusal for a change sent from another site's page (`fromOwnPage`). */
 export const CROSS_ORIGIN = "refused: changes are taken only from GameSlate's own page";
