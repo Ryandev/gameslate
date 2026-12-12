@@ -15,18 +15,17 @@ import {
     type LlmSettings,
 } from '../ai-settings.js';
 import {
-    fetchProviderUsage,
     listModels,
     testConnection,
     type FetchFn,
     type ModelList,
-    type ProviderUsage,
     type TestResult,
 } from '../llm-stream.js';
-import { limitMessage, limitState, usageAsOf, usageLine, type UsageRecord } from '../llm-usage.js';
+import type { UsageRecord } from '../llm-usage.js';
 import { useLatest } from '../hooks/useLatest.js';
 import { OptionToggle } from './PanelChrome.js';
 import { AiHelpSheet, NoAiNote } from './AiHelp.js';
+import { UsageBlock } from './AiUsage.js';
 
 export interface AiSectionProps {
     llmSettings: LlmSettings;
@@ -91,23 +90,6 @@ function useModelList(endpoint: AiEndpoint | null, fetchFn: FetchFn): ModelList 
         };
     }, [endpoint, fetchFn]);
     return list;
-}
-
-/** The provider's own usage figures for the settled key and address (SETTINGS-11). */
-function useProviderUsage(endpoint: AiEndpoint | null, fetchFn: FetchFn): ProviderUsage | null {
-    const [usage, setUsage] = useState<ProviderUsage | null>(null);
-    useEffect(() => {
-        setUsage(null);
-        if (!endpoint || AI_KIND_INFO[endpoint.kind].usage === 'device') return undefined;
-        let live = true;
-        void fetchProviderUsage(endpoint, fetchFn).then(u => {
-            if (live) setUsage(u);
-        });
-        return () => {
-            live = false;
-        };
-    }, [endpoint, fetchFn]);
-    return usage;
 }
 
 /** An address typed but not yet handed on, with the saved address it was typed over. */
@@ -268,61 +250,6 @@ function TestRow(props: { settings: LlmSettings; fetchFn: FetchFn; commit: () =>
     );
 }
 
-const parseLimit = (raw: string): number | undefined => {
-    const n = Number(raw.replace(/[\s,]/g, ''));
-    return raw.trim() && Number.isInteger(n) && n > 0 ? n : undefined;
-};
-
-/** SETTINGS-11: the provider's figures where it reports them, the device's count, and the limits. */
-function UsageBlock(props: AiSectionProps & { fetchFn: FetchFn; endpoint: AiEndpoint | null }) {
-    const { llmSettings: s, onChangeLlmSettings: set, aiUsage } = props;
-    const provider = useProviderUsage(props.endpoint, props.fetchFn);
-    const now = new Date();
-    const uncounted = usageAsOf(aiUsage, now).uncountedReplies;
-    const hasLimit = s.tokensPerDay !== undefined || s.tokensPerMonth !== undefined;
-    const state = limitState(aiUsage, s, now);
-    const limitField = (label: string, field: 'tokensPerDay' | 'tokensPerMonth') => (
-        <label className="ai-field ai-limit">
-            <span>{label}</span>
-            <input
-                className="fm-input"
-                type="text"
-                inputMode="numeric"
-                placeholder="No limit"
-                value={s[field]?.toString() ?? ''}
-                onChange={e => set({ ...s, [field]: parseLimit(e.currentTarget.value) })}
-            />
-        </label>
-    );
-    return (
-        <div className="ai-usage settings-plate">
-            {provider?.kind === 'reported' && <p className="ai-usage-line">{provider.text}</p>}
-            {provider?.kind === 'unavailable' && (
-                <p className="ai-usage-line">Usage from the AI unavailable: {provider.reason}</p>
-            )}
-            <p className="ai-usage-line">{usageLine(aiUsage, now)}</p>
-            {state.status !== 'ok' && (
-                <p
-                    className={`ai-usage-line ${state.status === 'reached' ? 'is-limited' : 'is-warn'}`}
-                >
-                    {limitMessage(state)}
-                </p>
-            )}
-            <div className="ai-limits">
-                {limitField('Daily limit (tokens)', 'tokensPerDay')}
-                {limitField('Monthly limit (tokens)', 'tokensPerMonth')}
-            </div>
-            {hasLimit && uncounted > 0 && (
-                <p className="ai-usage-line is-warn">
-                    {uncounted === 1 ? '1 reply' : `${uncounted} replies`} this month came without a
-                    token count, so the limits couldn&apos;t count {uncounted === 1 ? 'it' : 'them'}
-                    .
-                </p>
-            )}
-        </div>
-    );
-}
-
 export function AiSection(props: AiSectionProps) {
     const { llmSettings: s, chatOptions } = props;
     const fetchFn = props.fetchFn ?? fetch;
@@ -388,7 +315,7 @@ export function AiSection(props: AiSectionProps) {
                     }
                 />
             )}
-            <UsageBlock {...props} fetchFn={fetchFn} endpoint={endpoint} />
+            <UsageBlock {...props} fetchFn={fetchFn} endpoint={endpoint} models={models} />
         </div>
     );
 }

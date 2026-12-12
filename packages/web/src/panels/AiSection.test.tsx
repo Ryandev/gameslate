@@ -447,3 +447,173 @@ describe('the Chat AI section', () => {
         expect(r.container.querySelector('.ai-test-result')?.textContent).toBe('Connected');
     });
 });
+
+/* the bars in Chat AI's usage (SETTINGS-32) */
+const meters = (c: HTMLElement) =>
+    [...c.querySelectorAll<HTMLElement>('[role="meter"]')].map(m => ({
+        label: m.getAttribute('aria-label'),
+        now: m.getAttribute('aria-valuenow'),
+        max: m.getAttribute('aria-valuemax'),
+        min: m.getAttribute('aria-valuemin'),
+        text: m.getAttribute('aria-valuetext'),
+        state: m.classList.contains('is-limited')
+            ? 'reached'
+            : m.classList.contains('is-warn')
+              ? 'near'
+              : 'ok',
+        /* the words beside the bar */
+        words: m.closest('.ai-usage-bar')?.querySelector('.ai-usage-line')?.textContent,
+    }));
+
+/* an OpenRouter account answering the key and model-list calls */
+const openRouterFetch = (key: unknown, models: unknown) =>
+    vi.fn<FetchFn>(url =>
+        Promise.resolve(Response.json(urlOf(url).endsWith('/key') ? key : models)),
+    );
+
+describe("Chat AI's usage bars and cost estimate", () => {
+    const at = (input: number, output?: number) => {
+        const now = new Date();
+        return addReplyUsage(emptyUsage(now), { inputTokens: input, outputTokens: output }, now);
+    };
+    const anthropicWith = (limits: Partial<LlmSettings>) => ({
+        ...settingsForKind('anthropic', HOST),
+        apiKey: 'k',
+        ...limits,
+    });
+
+    it('SETTINGS-32: a bar for each limit set, with its amounts as a meter, the words beside it', () => {
+        const r = setup(anthropicWith({ tokensPerDay: 1000, tokensPerMonth: 100_000 }), noFetch(), {
+            usage: at(400),
+        });
+        expect(meters(r.container)).toEqual([
+            {
+                label: "Today's tokens against the daily limit",
+                now: '400',
+                min: '0',
+                max: '1000',
+                text: '400 of 1,000 tokens',
+                state: 'ok',
+                words: 'Today: 400 of 1,000 tokens',
+            },
+            {
+                label: "This month's tokens against the monthly limit",
+                now: '400',
+                min: '0',
+                max: '100000',
+                text: '400 of 100,000 tokens',
+                state: 'ok',
+                words: 'This month: 400 of 100,000 tokens',
+            },
+        ]);
+    });
+
+    it('SETTINGS-32: no bar where there is no limit, only the line', () => {
+        const r = setup(anthropicWith({}), noFetch(), { usage: at(400) });
+        expect(meters(r.container)).toEqual([]);
+        expect(r.text()).toContain('This device: 400 tokens today, 400 this month');
+        const dayOnly = setup(anthropicWith({ tokensPerDay: 1000 }), noFetch(), { usage: at(1) });
+        expect(meters(dayOnly.container).map(m => m.label)).toEqual([
+            "Today's tokens against the daily limit",
+        ]);
+    });
+
+    it.each([
+        [899, 'ok'],
+        [900, 'near'],
+        [1000, 'reached'],
+        [1400, 'reached'],
+    ] as const)('SETTINGS-32: %d of a 1,000 limit shows %s', (used, state) => {
+        const r = setup(anthropicWith({ tokensPerDay: 1000 }), noFetch(), { usage: at(used) });
+        const [day] = meters(r.container);
+        expect(day?.state).toBe(state);
+        /* the bar stops at full; the words keep the real count */
+        expect(day?.now).toBe(String(Math.min(used, 1000)));
+        expect(day?.words).toBe(`Today: ${used.toLocaleString('en-GB')} of 1,000 tokens`);
+    });
+
+    it("SETTINGS-32: OpenRouter's key usage against its credit limit, beside its line", async () => {
+        vi.useFakeTimers();
+        const fetchFn = openRouterFetch(
+            {
+                data: {
+                    usage: 46,
+                    usage_daily: 1,
+                    usage_monthly: 46,
+                    limit: 50,
+                    limit_remaining: 4,
+                },
+            },
+            { data: [] },
+        );
+        const r = setup({ ...settingsForKind('openrouter', HOST), apiKey: 'k' }, fetchFn);
+        await flush();
+        expect(meters(r.container)).toEqual([
+            {
+                label: "OpenRouter key's credit limit",
+                now: '46',
+                min: '0',
+                max: '50',
+                text: 'Credit limit: 46.00 of 50.00 used',
+                state: 'near',
+                words: 'Credit limit: 46.00 of 50.00 used',
+            },
+        ]);
+    });
+
+    it("SETTINGS-33: OpenRouter shows an estimate from the model's prices", async () => {
+        vi.useFakeTimers();
+        const fetchFn = openRouterFetch(
+            { data: { usage: 1, limit: null } },
+            {
+                data: [{ id: 'm/priced', pricing: { prompt: '0.000001', completion: '0.000002' } }],
+            },
+        );
+        const r = setup(
+            { ...settingsForKind('openrouter', HOST), apiKey: 'k', model: 'm/priced' },
+            fetchFn,
+            { usage: at(40_000, 40_000) },
+        );
+        await flush();
+        expect(r.container.querySelector('.ai-cost')?.textContent).toBe(
+            "About $0.12 today, about $0.12 this month, estimated from OpenRouter's prices for m/priced.",
+        );
+    });
+
+    it('SETTINGS-33: a model without a price gets no estimate, and says why', async () => {
+        vi.useFakeTimers();
+        const fetchFn = openRouterFetch(
+            { data: { usage: 1, limit: null } },
+            { data: [{ id: 'openrouter/auto', pricing: { prompt: '-1', completion: '-1' } }] },
+        );
+        const r = setup(
+            { ...settingsForKind('openrouter', HOST), apiKey: 'k', model: 'openrouter/auto' },
+            fetchFn,
+            { usage: at(10, 10) },
+        );
+        await flush();
+        expect(r.container.querySelector('.ai-cost')?.textContent).toBe(
+            "No cost estimate: OpenRouter's model list gives no price for openrouter/auto.",
+        );
+        expect(r.text()).not.toContain('estimated from');
+    });
+
+    it('SETTINGS-33: no estimate for another type, even when its list carries prices', async () => {
+        vi.useFakeTimers();
+        const fetchFn = vi.fn<FetchFn>(() =>
+            Promise.resolve(
+                Response.json({
+                    data: [{ id: 'm', pricing: { prompt: '0.000001', completion: '0.000002' } }],
+                }),
+            ),
+        );
+        const r = setup(
+            { ...settingsForKind('litellm', HOST), apiKey: 'sk-v', model: 'm' },
+            fetchFn,
+            { usage: at(40_000, 40_000) },
+        );
+        await flush();
+        expect(r.container.querySelector('.ai-cost')).toBeNull();
+        expect(r.text()).not.toMatch(/estimate/i);
+    });
+});

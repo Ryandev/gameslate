@@ -3239,6 +3239,36 @@ select {
     font-weight: 600;
 }
 
+/* SETTINGS-32: a figure against its limit. The fill is quiet until chat would warn (the warning's
+ * accent), then red at the limit, as the warning and limit lines are. */
+.ai-usage-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.ai-meter {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-strong);
+    overflow: hidden;
+}
+.ai-meter-fill {
+    height: 100%;
+    background: var(--muted);
+}
+.ai-meter.is-warn .ai-meter-fill {
+    background: var(--accent);
+}
+.ai-meter.is-limited .ai-meter-fill {
+    background: var(--danger);
+}
+.ai-cost {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
 .no-ai-note {
     display: flex;
     flex-direction: column;

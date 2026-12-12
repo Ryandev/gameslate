@@ -5,6 +5,7 @@ import {
     modelsRequest,
     parseAnthropicEvent,
     parseModelList,
+    parseModelPrices,
     parseOpenAiEvent,
     providerErrorText,
     testRequest,
@@ -194,5 +195,27 @@ describe('parseModelList', () => {
             'b',
         ]);
         expect(parseModelList({ models: [] })).toBeNull();
+    });
+});
+
+describe('parseModelPrices', () => {
+    it("SETTINGS-33: reads OpenRouter's per-token prices, strings in US dollars", () => {
+        const prices = parseModelPrices({
+            data: [
+                { id: 'a', pricing: { prompt: '0.0000003', completion: '0.0000025', image: '0' } },
+                { id: 'free', pricing: { prompt: '0', completion: '0' } },
+                /* a router's price depends on the model it picks */
+                { id: 'auto', pricing: { prompt: '-1', completion: '-1' } },
+                { id: 'odd', pricing: { prompt: 'n/a', completion: '0.1' } },
+                { id: 'bare' },
+            ],
+        });
+        expect(prices).toEqual(
+            new Map([
+                ['a', { usdPerInputToken: 0.0000003, usdPerOutputToken: 0.0000025 }],
+                ['free', { usdPerInputToken: 0, usdPerOutputToken: 0 }],
+            ]),
+        );
+        expect(parseModelPrices({ models: [] })).toEqual(new Map());
     });
 });

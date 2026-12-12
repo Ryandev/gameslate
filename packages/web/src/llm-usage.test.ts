@@ -4,6 +4,8 @@ import {
     emptyUsage,
     limitMessage,
     limitState,
+    shareStatus,
+    UsageRecordSchema,
     usageAsOf,
     usageLine,
 } from './llm-usage.js';
@@ -70,5 +72,60 @@ describe('limits', () => {
             "Chat has stopped: this device reached this month's limit (1,000 of 1,000 tokens). It starts again next month, or raise the limit in Settings → Chat AI.",
         );
         expect(limitMessage({ status: 'ok' })).toBeNull();
+    });
+});
+
+describe('input and output kept apart', () => {
+    it("SETTINGS-33: a reply giving both sides adds them to today's and this month's split", () => {
+        let rec = addReplyUsage(emptyUsage(DAY1), { inputTokens: 100, outputTokens: 20 }, DAY1);
+        rec = addReplyUsage(rec, { inputTokens: 10, outputTokens: 5 }, DAY1);
+        expect(rec).toMatchObject({
+            dayInputTokens: 110,
+            dayOutputTokens: 25,
+            monthInputTokens: 110,
+            monthOutputTokens: 25,
+        });
+        expect(usageAsOf(rec, DAY2)).toMatchObject({
+            dayInputTokens: 0,
+            dayOutputTokens: 0,
+            monthInputTokens: 110,
+            monthOutputTokens: 25,
+        });
+        expect(usageAsOf(rec, NEXT_MONTH)).toMatchObject({ monthInputTokens: 0 });
+    });
+
+    it('SETTINGS-33: a reply giving only one side is counted, but not split', () => {
+        const rec = addReplyUsage(emptyUsage(DAY1), { inputTokens: 50 }, DAY1);
+        expect(rec).toMatchObject({ dayTokens: 50, dayInputTokens: 0, dayOutputTokens: 0 });
+    });
+
+    it('SETTINGS-33: a record stored before the split reads with none of its tokens split', () => {
+        const old = {
+            day: '2026-12-12',
+            dayTokens: 5000,
+            month: '2026-12',
+            monthTokens: 9000,
+            uncountedReplies: 0,
+        };
+        expect(UsageRecordSchema.parse(old)).toEqual({
+            ...old,
+            dayInputTokens: 0,
+            dayOutputTokens: 0,
+            monthInputTokens: 0,
+            monthOutputTokens: 0,
+        });
+    });
+});
+
+describe('where a figure stands against its limit', () => {
+    it.each([
+        [0, 1000, 'ok'],
+        [899, 1000, 'ok'],
+        [900, 1000, 'near'],
+        [999, 1000, 'near'],
+        [1000, 1000, 'reached'],
+        [1500, 1000, 'reached'],
+    ] as const)('SETTINGS-32: %d of %d is %s', (used, limit, expected) => {
+        expect(shareStatus(used, limit)).toBe(expected);
     });
 });

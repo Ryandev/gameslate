@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { settingsForKind } from './ai-settings.js';
 import {
     fetchProviderUsage,
+    liteLlmMeter,
     liteLlmUsageText,
     listModels,
+    openRouterMeter,
     openRouterUsageText,
     ssePayload,
     streamLlmReply,
@@ -234,7 +236,7 @@ describe('listModels', () => {
                 openrouter,
                 fakeFetch(() => Response.json({ data: [{ id: 'b' }, { id: 'a' }] })),
             ),
-        ).toEqual({ kind: 'listed', ids: ['a', 'b'] });
+        ).toEqual({ kind: 'listed', ids: ['a', 'b'], prices: new Map() });
         expect(
             await listModels(
                 openrouter,
@@ -254,6 +256,7 @@ describe('listModels', () => {
         ).toEqual({
             kind: 'listed',
             ids: ['gemini-2.5-flash', 'gemini-2.5-pro'],
+            prices: new Map(),
         });
         /* another type's ids are left as they are */
         expect(
@@ -264,6 +267,64 @@ describe('listModels', () => {
         ).toEqual({
             kind: 'listed',
             ids: ['models/gemini-2.5-flash', 'models/gemini-2.5-pro'],
+            prices: new Map(),
+        });
+    });
+});
+
+describe('the model list with prices', () => {
+    it("SETTINGS-33: carries each model's prices where the list gives them", async () => {
+        const list = await listModels(
+            openrouter,
+            fakeFetch(() =>
+                Response.json({
+                    data: [{ id: 'a', pricing: { prompt: '0.000001', completion: '0.000002' } }],
+                }),
+            ),
+        );
+        expect(list).toEqual({
+            kind: 'listed',
+            ids: ['a'],
+            prices: new Map([['a', { usdPerInputToken: 0.000001, usdPerOutputToken: 0.000002 }]]),
+        });
+    });
+});
+
+describe("the provider's figure against its limit", () => {
+    it('SETTINGS-32: OpenRouter: the credits used of the limit, from what remains of it', () => {
+        expect(
+            openRouterMeter({
+                data: { usage: 420, usage_monthly: 420, limit: 500, limit_remaining: 406.5 },
+            }),
+        ).toEqual({
+            label: "OpenRouter key's credit limit",
+            used: 93.5,
+            limit: 500,
+            text: 'Credit limit: 93.50 of 500.00 used',
+        });
+    });
+
+    it.each([
+        ['no limit', { data: { usage: 2, limit: null, limit_remaining: null } }],
+        ['a limit without what remains', { data: { usage: 2, limit: 10 } }],
+        ['another shape', { usage: 2 }],
+    ])('SETTINGS-32: OpenRouter with %s has no bar', (_n, json) => {
+        expect(openRouterMeter(json)).toBeNull();
+    });
+
+    it("SETTINGS-32: LiteLLM: the key's spend of its budget; none without a budget", async () => {
+        expect(liteLlmMeter({ info: { spend: 9.5, max_budget: 10 } })).toEqual({
+            label: "LiteLLM key's budget",
+            used: 9.5,
+            limit: 10,
+            text: 'Budget: $9.50 of $10.00 spent',
+        });
+        expect(liteLlmMeter({ info: { spend: 9.5, max_budget: null } })).toBeNull();
+        const fetchFn = fakeFetch(() => Response.json({ info: { spend: 1, max_budget: 4 } }));
+        const lite = { ...settingsForKind('litellm', HOST), apiKey: 'sk-v' };
+        expect(await fetchProviderUsage(lite, fetchFn)).toMatchObject({
+            kind: 'reported',
+            meter: { used: 1, limit: 4 },
         });
     });
 });
@@ -295,6 +356,7 @@ describe("the provider's usage figures", () => {
         expect(await fetchProviderUsage(lite, fetchFn)).toEqual({
             kind: 'reported',
             text: 'LiteLLM: $0.00 spent (no budget on this key)',
+            meter: null,
         });
         expect(urlOf(fetchFn.mock.calls[0]?.[0])).toBe('http://pc.local:4000/key/info');
     });

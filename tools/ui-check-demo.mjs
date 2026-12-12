@@ -32,6 +32,7 @@ import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
+import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
 import { openPanel, openSettings, panelTabs } from './ui-check-nav.mjs';
@@ -125,6 +126,7 @@ async function checkGame(browser, game, demo) {
 
     await (GAME_CHECKS[game] ?? checkZelda).run(page, game);
     await checkSpecs(page, game, expect);
+    await checkAiUsageBars(page, game, expect, OUT_DIR);
     await checkVitals(page, game, expect);
     /* THEME-02 holds on every game's pages, not only the Zelda ports' (it ran only in their
      * checks until 2026-12-10, and an empty objectives line on the gold went unseen) */

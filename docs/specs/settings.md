@@ -108,3 +108,17 @@
   workspace's spend limit, an OpenAI project's, a Gemini project's spend cap, an OpenRouter key's
   credit limit, a LiteLLM key's budget), each fact from the provider's own page, linked beside it.
   _(the maintainer, 2026-12-12)_
+- **SETTINGS-32** Chat AI's usage shows a bar for each figure that has a limit: this device's
+  tokens today against the daily limit, this month against the monthly limit, and the
+  provider's own figure against its limit where it reports both (OpenRouter: the key's use of
+  its credit limit; LiteLLM: the key's spend of its budget). The words stay beside each bar; a
+  figure with no limit has its words and no bar. A bar turns to the warning colour where chat
+  starts warning and to the limit colour once the limit is reached, and a screen reader hears it
+  as a meter with its label and amounts. _(the maintainer, 2026-12-12)_
+- **SETTINGS-33** With OpenRouter, Chat AI shows an estimated cost of this device's counted
+  tokens today and this month, from the chosen model's prices in OpenRouter's model list,
+  labelled as an estimate ("about $0.12 today, estimated from OpenRouter's prices"). Replies
+  counted before the device kept input and output apart, or whose size came without that
+  split, are said to be left out, never guessed. A model with no price in the list gets no
+  estimate and a line saying why; other types get no estimate (no price tables in the app: they
+  go stale). Limits stay in tokens. _(the maintainer, 2026-12-12)_

@@ -11,8 +11,10 @@ import {
     modelsRequest,
     parseEvent,
     parseModelList,
+    parseModelPrices,
     providerErrorText,
     testRequest,
+    type ModelPrice,
     type ProviderRequest,
     type StreamEvent,
     type TokenUsage,
@@ -206,7 +208,9 @@ async function testUnscrubbed(s: LlmSettings, fetchFn: FetchFn): Promise<TestRes
 const chatModelId = (s: AiEndpoint, id: string) =>
     s.kind === 'gemini' ? id.replace(/^models\//, '') : id;
 
-export type ModelList = { kind: 'listed'; ids: string[] } | { kind: 'unlisted'; reason: string };
+export type ModelList =
+    | { kind: 'listed'; ids: string[]; prices: ReadonlyMap<string, ModelPrice> }
+    | { kind: 'unlisted'; reason: string };
 
 /** SETTINGS-15: the provider's models, or why there's no list (typing a name still works). */
 export async function listModels(s: AiEndpoint, fetchFn: FetchFn = fetch): Promise<ModelList> {
@@ -220,10 +224,13 @@ async function listUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<ModelLis
         if (!resp.ok) {
             return { kind: 'unlisted', reason: providerErrorText(resp.status, await resp.text()) };
         }
-        const ids = parseModelList(await resp.json());
-        return ids
-            ? { kind: 'listed', ids: ids.map(id => chatModelId(s, id)).sort() }
-            : { kind: 'unlisted', reason: "the answer wasn't a model list" };
+        const json: unknown = await resp.json();
+        const ids = parseModelList(json);
+        if (!ids) return { kind: 'unlisted', reason: "the answer wasn't a model list" };
+        const prices = new Map(
+            [...parseModelPrices(json)].map(([id, price]) => [chatModelId(s, id), price]),
+        );
+        return { kind: 'listed', ids: ids.map(id => chatModelId(s, id)).sort(), prices };
     } catch (err) {
         return { kind: 'unlisted', reason: messageOf(err) };
     }
@@ -248,8 +255,18 @@ const LiteLlmKeySchema = z.object({
     info: z.object({ spend: z.number(), max_budget: z.number().nullable().optional() }),
 });
 
+/** The provider's figure against its own limit, for a bar (SETTINGS-32). */
+export interface ProviderMeter {
+    /** what the bar measures, for a screen reader */
+    label: string;
+    used: number;
+    limit: number;
+    /** the amounts in words, beside the bar */
+    text: string;
+}
+
 export type ProviderUsage =
-    | { kind: 'reported'; text: string }
+    | { kind: 'reported'; text: string; meter: ProviderMeter | null }
     | { kind: 'unavailable'; reason: string }
     | { kind: 'device' };
 
@@ -281,6 +298,39 @@ export function liteLlmUsageText(json: unknown): string | null {
     return `LiteLLM: $${spend.toFixed(2)} spent${budget}`;
 }
 
+/*
+ * OpenRouter's limit resets on the key's `limit_reset` schedule while `usage` counts all time
+ * (openrouter.ai/docs/api/reference/limits), so the use of the limit is the limit less what it
+ * says remains; with no remainder given there is no bar rather than a wrong one.
+ */
+export function openRouterMeter(json: unknown): ProviderMeter | null {
+    const r = OpenRouterKeySchema.safeParse(json);
+    if (!r.success) return null;
+    const { limit, limit_remaining: remaining } = r.data.data;
+    if (limit === null || limit === undefined || remaining === null || remaining === undefined)
+        return null;
+    const used = Math.max(0, limit - remaining);
+    return {
+        label: "OpenRouter key's credit limit",
+        used,
+        limit,
+        text: `Credit limit: ${credits(used)} of ${credits(limit)} used`,
+    };
+}
+
+export function liteLlmMeter(json: unknown): ProviderMeter | null {
+    const r = LiteLlmKeySchema.safeParse(json);
+    if (!r.success) return null;
+    const { spend, max_budget: budget } = r.data.info;
+    if (budget === null || budget === undefined) return null;
+    return {
+        label: "LiteLLM key's budget",
+        used: spend,
+        limit: budget,
+        text: `Budget: $${spend.toFixed(2)} of $${budget.toFixed(2)} spent`,
+    };
+}
+
 /* LiteLLM's management routes sit at the server's root, beside its OpenAI `/v1` routes */
 const liteLlmRoot = (baseUrl: string) => baseUrl.trim().replace(/\/+$/, '').replace(/\/v1$/, '');
 
@@ -309,10 +359,12 @@ async function usageUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<Provide
             };
         }
         const json: unknown = await resp.json();
-        const text =
-            source === 'openrouter-key' ? openRouterUsageText(json) : liteLlmUsageText(json);
+        const [text, meter] =
+            source === 'openrouter-key'
+                ? [openRouterUsageText(json), openRouterMeter(json)]
+                : [liteLlmUsageText(json), liteLlmMeter(json)];
         return text
-            ? { kind: 'reported', text }
+            ? { kind: 'reported', text, meter }
             : { kind: 'unavailable', reason: "the answer wasn't in the shape its docs give" };
     } catch (err) {
         return { kind: 'unavailable', reason: messageOf(err) };
