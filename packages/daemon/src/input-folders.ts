@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { PluginManifest } from '@gameslate/sdk';
-import { expandHome, judgeInputFolder, type PcGameFolders } from './game-folders.js';
+import { expandHome, judgeInputFolder, realFolder, type PcGameFolders } from './game-folders.js';
 
 /*
  * The folders a game's inputs offer on this PC, for the cog and `extract-assets`: those that
@@ -11,15 +11,30 @@ import { expandHome, judgeInputFolder, type PcGameFolders } from './game-folders
 
 type InputLocation = PluginManifest['games'][number]['inputs'][number];
 
+/* A Wine prefix's root (it holds `drive_c`, or `dosdevices` beside its registry) keeps Wine's
+ * Credential Manager in its registry files (user.reg, system.reg, userdef.reg). Lutris's
+ * default prefix is the game's own folder, so the folder stays buildable and those are left
+ * out (SETTINGS-41). */
+function isPrefixRoot(names: readonly string[]): boolean {
+    const lower = names.map(n => n.toLowerCase());
+    return (
+        lower.includes('drive_c') ||
+        (lower.includes('dosdevices') && lower.some(n => n.endsWith('.reg')))
+    );
+}
+
+/* a folder's plain files (never links), less a prefix root's registry */
+function filesIn(d: string): string[] {
+    if (!fs.existsSync(d)) return [];
+    const entries = fs.readdirSync(d, { withFileTypes: true });
+    const prefix = isPrefixRoot(entries.map(e => e.name));
+    return entries
+        .filter(e => e.isFile() && !(prefix && e.name.toLowerCase().endsWith('.reg')))
+        .map(e => path.join(d, e.name));
+}
+
 /** A picked folder's files, and those of the subfolders its plugin names (missing ones skipped). */
 export function folderInputs(dir: string, subfolders: readonly string[]): string[] {
-    const filesIn = (d: string) =>
-        fs.existsSync(d)
-            ? fs
-                  .readdirSync(d, { withFileTypes: true })
-                  .filter(e => e.isFile())
-                  .map(e => path.join(d, e.name))
-            : [];
     return [dir, ...subfolders.map(s => path.join(dir, s))].flatMap(filesIn).sort();
 }
 
@@ -66,15 +81,29 @@ export function unofferedFolders(
     );
 }
 
+/** What a job reads from an offered folder: its real path, its files, and where each folder
+ * they're listed from led when checked; or why a job may not read it. */
+export interface ReadableInputs {
+    dir: string;
+    inputs: string[];
+    checkedDirs: Record<string, string>;
+}
+
 /** An offered folder's real path (links followed) and files, or why a job may not read it. */
 export function readableInputs(
     folder: string,
     location: InputLocation,
     pc: PcGameFolders,
-): { dir: string; inputs: string[] } | string {
-    const judged = judgeInputFolder(folder, location.subfolders ?? [], pc);
+): ReadableInputs | string {
+    const subfolders = location.subfolders ?? [];
+    const judged = judgeInputFolder(folder, subfolders, pc);
     if (judged.verdict !== 'game') return judged.reason;
-    return { dir: judged.dir, inputs: folderInputs(judged.dir, location.subfolders ?? []) };
+    const listed = [judged.dir, ...subfolders.map(s => path.join(judged.dir, s))];
+    return {
+        dir: judged.dir,
+        inputs: folderInputs(judged.dir, subfolders),
+        checkedDirs: Object.fromEntries(listed.map(d => [d, realFolder(d)])),
+    };
 }
 
 /** The first folder the plugin's manifest offers for a game here, with its files; why it may
@@ -82,7 +111,7 @@ export function readableInputs(
 export function offeredInputs(
     game: PluginManifest['games'][number],
     pc: PcGameFolders,
-): { dir: string; inputs: string[] } | string | null {
+): ReadableInputs | string | null {
     for (const location of game.inputs) {
         const [folder] = offeredFolders(location, pc);
         if (folder) return readableInputs(folder, location, pc);

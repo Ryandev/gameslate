@@ -24,8 +24,10 @@ Look hardest at:
   (not also resolved), a folder read without `realFolder` first (links and `..` resolved), a
   path checked as written but read through a link, a read path (a job, the CLI, a new route)
   that skips `judgeInputFolder`, a picked file opened without `O_NOFOLLOW`, a root used without
-  dropping one that leads to the home folder, or a bad root or vdf that can throw out of the
-  daemon instead of being dropped and logged.
+  dropping one that leads to the home folder or a link puts in a hidden part of it, a prefix
+  root's `*.reg` reaching a job, a case-sensitive comparison in the Wine rule, a full path in a
+  reason a screen gets, or a bad root or vdf that can throw out of the daemon instead of being
+  dropped and logged.
 - **Daemon routes** (`http-routes.ts`, `routes.ts`, `access.ts`, `file-routes.ts`, `ws-session.ts`):
   a changing route or upgrade without `fromOwnPage`, any route without `allowsHost`, a new field
   in a response beyond the game (paths, keys, files outside the offered folders), a path built from the request without containment, CORS opened, a

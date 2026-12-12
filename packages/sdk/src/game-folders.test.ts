@@ -29,6 +29,7 @@ describe('gameFolderProblem', () => {
         `${home}/retrodeck/roms/n64`,
         /* a game inside a prefix is fine: only its users and Steam folders are refused */
         `${home}/Games/lutris/prefix/drive_c/GOG Games/Quake`,
+        `${home}/Games/p/drive_c/Games/Steam/steamapps/common/Doom`,
     ])('SETTINGS-40: allows the game folder %s', folder => {
         expect(gameFolderProblem(folder, roots)).toBeNull();
     });
@@ -85,6 +86,12 @@ describe('gameFolderProblem', () => {
             /that's a Windows Steam/,
         ],
         [`${home}/ROMs/pfx/drive_c/Program Files/Steam/config`, /that's a Windows Steam/],
+        /* review 2026-12-12: case-folding disks, and a Steam outside Program Files */
+        [`${home}/Games/exfat/Drive_C/USERS`, /that's a Windows prefix's user folders/],
+        [`${home}/Games/exfat/DRIVE_C/PROGRAM FILES (X86)/STEAM`, /that's a Windows Steam/],
+        [`${home}/Games/p/drive_c/Games/Steam/config`, /that's a Windows Steam/],
+        [`${home}/Games/p/drive_c/Games/Steam/userdata/1`, /that's a Windows Steam/],
+        [`${home}/Games/p/drive_c/Games/Steam`, /holds a Windows Steam/],
     ])('SETTINGS-41: refuses the Wine or Proton profile folder %s', (folder, problem) => {
         expect(judgeFolder(folder, roots)).toEqual({
             verdict: 'forbidden',

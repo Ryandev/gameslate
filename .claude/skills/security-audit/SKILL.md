@@ -88,6 +88,11 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
   (the root must be dropped); a vdf library at `/` or under `~/.ssh`; `~/games` (case); a file
   swapped for a link between listing and opening (`InputSet` opens a folder's files with
   `O_NOFOLLOW`). Each must be refused with the folder and the reason the cog shows. And the
+  more: `~/Games` linked into `~/.local/share`, `~/.config` or `~/.var/app` (the root must be
+  dropped, or a messenger's `tdata` becomes a game folder); a Lutris prefix that is the game's own
+  folder (its `user.reg`, `system.reg`, `userdef.reg` must not be inputs); `Drive_C/Users` on a
+  case-folding disk; a Windows Steam outside Program Files; a full path in a reason sent to a
+  screen (only `~/…` or a last part may go). And the
   other way: a link loop at a root, an unreadable vdf, EACCES or ENOTDIR on the way must never
   throw out of the daemon or `gameslate run` (each is dropped and logged), and a folder linked
   to an SD card must only be left out of the build folders, not refuse the plugin.

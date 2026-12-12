@@ -41,6 +41,9 @@ export interface AssetJob {
     inputs: readonly string[];
     /** the folder the player picked: inputs are named relative to it (`mods/x.o2r`) */
     inputRoot?: string;
+    /** each folder the inputs were listed from, and where it really led when checked: the
+     * worker refuses a file whose folder leads elsewhere by then (SETTINGS-42) */
+    checkedDirs?: Readonly<Record<string, string>>;
     /** files the core adds from elsewhere, under the name the plugin sees */
     namedInputs?: ReadonlyArray<{ path: string; name: string }>;
     pick: InputPick;
@@ -123,7 +126,7 @@ interface Held {
 }
 
 function openSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string) => void) {
-    const inputs = new InputSet(job.inputs, job.inputRoot, job.namedInputs);
+    const inputs = new InputSet(job.inputs, job.inputRoot, job.namedInputs, job.checkedDirs);
     try {
         return {
             inputs,

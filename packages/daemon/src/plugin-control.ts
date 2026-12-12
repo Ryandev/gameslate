@@ -90,7 +90,7 @@ export function assetJobFor(o: {
     gameId: string;
     assets: GameAssets;
     registry: ReadonlyMap<string, string>;
-    from: Pick<AssetJob, 'inputs' | 'inputRoot' | 'pick' | 'partial'>;
+    from: Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick' | 'partial'>;
     downloaded: ReadonlyArray<{ path: string; name: string }>;
     outDir: string;
 }): AssetJob {
@@ -223,7 +223,7 @@ export class PluginControl {
             return 'that folder is not offered';
         const readable = readableInputs(folder, location, this.opts.gameFolders());
         if (typeof readable === 'string') return readable;
-        const { dir, inputs } = readable;
+        const { dir, inputs, checkedDirs } = readable;
         const status: JobStatus = {
             id: this.nextJobId++,
             gameId,
@@ -244,7 +244,13 @@ export class PluginControl {
             gameId,
             assets,
             registry: this.loaded.registry,
-            from: { inputs, inputRoot: dir, pick: 'folder', partial: location.partial },
+            from: {
+                inputs,
+                inputRoot: dir,
+                checkedDirs,
+                pick: 'folder',
+                partial: location.partial,
+            },
             /* fetched once the job starts (runJob) */
             downloaded: [],
             outDir: path.join(this.opts.localAssetsDir, gameId),

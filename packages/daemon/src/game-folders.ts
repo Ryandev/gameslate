@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import createDebug from 'debug';
 import {
     forbiddenFolderProblem,
     GAME_FOLDERS_IN_HOME,
@@ -29,12 +30,25 @@ export interface PcGameFolders extends GameFolderRoots {
     dropped: ReadonlyArray<{ folder: string; reason: string }>;
 }
 
+const debug = createDebug('gameslate:folders');
+
 /* Linux follows at most 40 links in one path (ELOOP) */
 const MAX_LINKS = 40;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const codeOf = (e: unknown) =>
     e instanceof Error && 'code' in e && typeof e.code === 'string' ? e.code : message(e);
+
+/** A path `realFolder` couldn't follow: where, and why (an error code, or too many links). The
+ * message, with the full path, is for the journal; screens get `unreadableText`. */
+export class UnreadablePath extends Error {
+    constructor(
+        readonly at: string,
+        readonly why: string,
+    ) {
+        super(`can't be read: ${at} (${why})`);
+    }
+}
 
 /* lstat, or undefined where nothing is (ENOENT); anything else in the way (no permission, a
  * file where a folder should be, a loop) means the path can't be read */
@@ -43,7 +57,7 @@ function lstatOrNone(p: string): fs.Stats | undefined {
         return fs.lstatSync(p);
     } catch (e) {
         if (codeOf(e) === 'ENOENT') return undefined;
-        throw new Error(`can't be read: ${p} (${codeOf(e)})`, { cause: e });
+        throw new UnreadablePath(p, codeOf(e));
     }
 }
 
@@ -64,8 +78,7 @@ export function realFolder(folder: string): string {
             real = next;
             continue;
         }
-        if (++links > MAX_LINKS)
-            throw new Error(`can't be read: ${folder} (more than ${MAX_LINKS} links)`);
+        if (++links > MAX_LINKS) throw new UnreadablePath(folder, `more than ${MAX_LINKS} links`);
         const target = fs.readlinkSync(next);
         if (path.isAbsolute(target)) real = '/';
         pending.unshift(...target.split('/').filter(p => p !== '' && p !== '.'));
@@ -85,7 +98,11 @@ type Dropped = Array<{ folder: string; reason: string }>;
 
 /* Steam keeps the list in steamapps/ (config/ in older clients). No file: no Steam there, which
  * is expected. A file that can't be read, or lists no library, is left out and said. */
-function vdfLibraries(install: string, dropped: Dropped, log: (line: string) => void): string[] {
+function vdfLibraries(
+    install: string,
+    drop: (folder: string, reason: string) => void,
+    log: (line: string) => void,
+): string[] {
     return ['steamapps', 'config'].flatMap(d => {
         const file = path.join(install, d, 'libraryfolders.vdf');
         let text: string;
@@ -93,7 +110,7 @@ function vdfLibraries(install: string, dropped: Dropped, log: (line: string) => 
             text = fs.readFileSync(file, 'utf8');
         } catch (e) {
             if (codeOf(e) === 'ENOENT') return [];
-            dropped.push({ folder: file, reason: `can't be read (${codeOf(e)})` });
+            drop(file, `can't be read (${codeOf(e)})`);
             return [];
         }
         const paths = steamLibraryPaths(text);
@@ -108,17 +125,23 @@ function vdfLibraries(install: string, dropped: Dropped, log: (line: string) => 
  * or a never-readable place: one bad folder never stops the daemon. */
 export function gameFolderRoots(homeDir: string, log: (line: string) => void): PcGameFolders {
     const dropped: Dropped = [];
+    let home = homeDir;
+    /* the journal gets full paths; the reason kept for screens names them as `shown` does */
+    const drop = (folder: string, reason: string, detail = reason) => {
+        dropped.push({ folder, reason });
+        log(`[plugins] left out of the game folders: ${folder}: ${detail}`);
+    };
     const resolve = (folder: string): string | null => {
         try {
             return realFolder(folder);
         } catch (e) {
-            dropped.push({ folder, reason: message(e) });
+            drop(folder, unreadableText(e, home), message(e));
             return null;
         }
     };
-    const home = resolve(homeDir) ?? homeDir;
+    home = resolve(homeDir) ?? homeDir;
     const installs = STEAM_INSTALLS_IN_HOME.map(s => path.join(home, s));
-    const listed = installs.flatMap(i => vdfLibraries(i, dropped, log));
+    const listed = installs.flatMap(i => vdfLibraries(i, drop, log));
     const libraries = [...installs, ...listed].flatMap(l => resolve(l) ?? []);
     const written = neverReadableIn(home);
     /* a link can move a never-readable place into a game folder: judge both forms */
@@ -127,32 +150,65 @@ export function gameFolderRoots(homeDir: string, log: (line: string) => void): P
         return real && real !== n.folder ? [{ folder: real, what: n.what }] : [];
     });
     const never = [...written, ...moved];
-    const folders = [
-        ...new Set(GAME_FOLDERS_IN_HOME.flatMap(f => resolve(path.join(home, f)) ?? [])),
-    ];
-    /* a game folder that is, or holds, the home folder, or lies inside a never-readable place, is
-     * no game folder; one merely holding such a place stays, and that place is refused in it */
-    const kept = folders.filter(f => {
-        const inside = isWithin(home, f)
-            ? forbiddenFolderProblem(f, { home, never })
-            : never.find(n => isWithin(f, n.folder));
-        if (!inside) return true;
-        const why = typeof inside === 'string' ? inside : `that's ${inside.what}`;
-        dropped.push({ folder: f, reason: `leads where no plugin may read: ${why}` });
-        return false;
+    const folders = GAME_FOLDERS_IN_HOME.flatMap(f => {
+        const asWritten = path.join(home, f);
+        const real = resolve(asWritten);
+        if (real === null) return [];
+        const why = rootProblem(asWritten, real, home, never);
+        if (why) drop(real, `leads where no plugin may read: ${why}`);
+        return why ? [] : [real];
     });
-    for (const d of dropped)
-        log(`[plugins] left out of the game folders: ${d.folder}: ${d.reason}`);
-    return { home, folders: kept, steamLibraries: [...new Set(libraries)], never, dropped };
+    return {
+        home,
+        folders: [...new Set(folders)],
+        steamLibraries: [...new Set(libraries)],
+        never,
+        dropped,
+    };
+}
+
+/* Why a game folder (as written, and where it leads) is no game folder: it is or holds the home
+ * folder; it lies in a never-readable place; or a link put it in a hidden part of the home
+ * folder (~/.local, ~/.config, ~/.var), where everything the never-readable list doesn't name
+ * (a messenger's or a password manager's data) would become readable. One that only holds a
+ * never-readable place outside those (Steam linked into ~/Games) stays, the place refused in it. */
+function rootProblem(
+    asWritten: string,
+    real: string,
+    home: string,
+    never: readonly NeverReadable[],
+): string | null {
+    if (isWithin(home, real)) return forbiddenFolderProblem(real, { home, never });
+    const inNever = never.find(n => isWithin(real, n.folder));
+    if (inNever) return `that's ${inNever.what}`;
+    const hidden =
+        isWithin(real, home) &&
+        real
+            .slice(home.length + 1)
+            .split('/')
+            .some(p => p.startsWith('.'));
+    return hidden && real !== asWritten
+        ? 'a link puts it in a hidden part of your home folder'
+        : null;
+}
+
+/** How a path is named on a screen: `~/…` in the home folder, else only its last part, so the
+ * PC's other paths (a mount point, a user name) stay in the journal. */
+export function shown(folder: string, home: string): string {
+    if (isWithin(folder, home)) return `~${folder.slice(home.length)}`;
+    return folder === '/' ? '/' : `…/${path.basename(folder)}`;
+}
+
+/** Why a path can't be read, for a screen. */
+export function unreadableText(e: unknown, home: string): string {
+    return e instanceof UnreadablePath
+        ? `can't be read: ${shown(e.at, home)} (${e.why})`
+        : message(e);
 }
 
 /** A manifest's `~/...` folder as an absolute path in `home`. */
 export const expandHome = (folder: string, home: string): string =>
     path.join(home, folder.slice(2));
-
-/* `~/...` again, as the player reads it */
-const tilde = (folder: string, home: string): string =>
-    isWithin(folder, home) ? `~${folder.slice(home.length)}` : folder;
 
 /** What may be done with a manifest folder (SETTINGS-43): read it (its real path); not offer it,
  * since it leads elsewhere (an SD card); or refuse the plugin, since it leads somewhere no plugin
@@ -175,21 +231,25 @@ function droppedFor(asked: string, real: string, pc: PcGameFolders) {
 
 /* the verdict on one folder the plugin asks for */
 function judgeAsked(asked: string, pc: PcGameFolders): InputFolderVerdict {
-    const named = tilde(asked, pc.home);
+    const named = shown(asked, pc.home);
     let real: string;
     try {
         real = realFolder(asked);
     } catch (e) {
-        return { verdict: 'forbidden', reason: `asks to read ${named}, which ${message(e)}` };
+        debug('%s: %s', asked, message(e));
+        return {
+            verdict: 'forbidden',
+            reason: `asks to read ${named}, which ${unreadableText(e, pc.home)}`,
+        };
     }
     const judged = judgeFolder(real, pc);
     if (judged.verdict === 'game') return { verdict: 'game', dir: real };
-    const via = real === asked ? '' : `, a link to ${tilde(real, pc.home)}`;
+    const via = real === asked ? '' : `, a link to ${shown(real, pc.home)}`;
     const dropped = judged.verdict === 'elsewhere' ? droppedFor(asked, real, pc) : undefined;
     if (dropped)
         return {
             verdict: 'forbidden',
-            reason: `asks to read ${named}${via}, which needs ${tilde(dropped.folder, pc.home)}: ${dropped.reason}`,
+            reason: `asks to read ${named}${via}, which needs ${shown(dropped.folder, pc.home)}: ${dropped.reason}`,
         };
     return { verdict: judged.verdict, reason: `asks to read ${named}${via}: ${judged.reason}` };
 }

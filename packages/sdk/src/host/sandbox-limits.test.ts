@@ -66,4 +66,23 @@ describe('InputSet', () => {
         );
         expect(fs.readdirSync('/proc/self/fd').length).toBe(before);
     });
+
+    /* review 2026-12-12: a folder swapped for a link between the check and the open */
+    it('SETTINGS-42: refuses a file whose folder leads elsewhere than when it was checked', () => {
+        const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-')));
+        const game = path.join(dir, 'game');
+        fs.mkdirSync(path.join(game, 'mods'), { recursive: true });
+        fs.writeFileSync(path.join(game, 'mods', 'hd.o2r'), 'x');
+        const file = path.join(game, 'mods', 'hd.o2r');
+        const checked = { [game]: game, [path.join(game, 'mods')]: path.join(game, 'mods') };
+        new InputSet([file], game, [], checked).close();
+        fs.renameSync(path.join(game, 'mods'), path.join(dir, 'secret'));
+        fs.symlinkSync(path.join(dir, 'secret'), path.join(game, 'mods'));
+        expect(() => new InputSet([file], game, [], checked)).toThrow(
+            /mods leads elsewhere since it was checked/,
+        );
+        expect(() => new InputSet([path.join(dir, 'secret', 'hd.o2r')], game, [], checked)).toThrow(
+            /isn't in a folder the core checked/,
+        );
+    });
 });

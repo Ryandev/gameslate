@@ -145,7 +145,9 @@ function gameTitle(plugins: LoadedPlugins['plugins'], gameId: string): string {
 function extractInputs(
     game: ExtractGame,
     args: readonly string[],
-): (Pick<AssetJob, 'inputs' | 'inputRoot' | 'pick'> & { outDir?: string }) | string {
+):
+    | (Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick'> & { outDir?: string })
+    | string {
     const subfolders = game.inputs.flatMap(i => i.subfolders ?? []);
     const given = args.length ? parseExtractArgs(args, subfolders) : null;
     if (typeof given === 'string') return given;
@@ -160,6 +162,7 @@ function extractInputs(
     return {
         inputs: offered.inputs,
         inputRoot: offered.dir,
+        checkedDirs: offered.checkedDirs,
         pick: 'folder',
         outDir: given?.outDir,
     };

@@ -196,21 +196,26 @@
   and the Steam folder holding them with its `ssfn` files); keys and keyrings (`~/.ssh`,
   `~/.gnupg`, `~/.local/share/keyrings`); browser profiles; GameSlate's own config and data
   (`~/.config/gameslate`, `~/.local/share/gameslate`); a Wine or Proton prefix's `drive_c/users`
-  and `drive_c/Program Files…/Steam`, or a folder holding them (Lutris and Heroic keep launcher
-  logins there, under `~/Games`). _(the maintainer, 2026-12-12, #17; the links and the prefixes,
-  review 2026-12-12)_
+  and a Windows Steam's `config` and `userdata` anywhere in `drive_c` (`Program Files…/Steam`
+  whole), in any letter case, or a folder holding them, and the registry files beside a prefix's
+  `drive_c` (Wine's Credential Manager), which a build from that folder leaves out (Lutris and
+  Heroic keep launcher logins there, under `~/Games`); and anything a link moves into a hidden
+  part of the home folder (`~/.local`, `~/.config`, `~/.var`): a game folder led there isn't one.
+  _(the maintainer, 2026-12-12, #17; the links, the prefixes and the hidden folders, review
+  2026-12-12)_
 - **SETTINGS-42** A folder is judged by where it really leads: links and `..` are followed
   first, so a link from a game folder (or one of its named subfolders) to a refused folder is
-  refused, and a folder's file swapped for a link before it opens isn't read. _(the maintainer,
-  2026-12-12, #17; the swapped file, review 2026-12-12)_
+  refused, and a file swapped for a link, or listed from a folder that leads elsewhere by the time
+  it opens, isn't read. _(the maintainer, 2026-12-12, #17; the swaps, review 2026-12-12)_
 - **SETTINGS-43** A plugin asking for a folder that leads somewhere never readable, or that can't
   be read (no permission, a loop of links, an unreadable Steam library list it needs), is refused
   when it is installed and every time plugins load, and the cog says which folder and why in
   plain words ("asks to read ~/Games/keys, a link to ~/.ssh: that's your SSH keys"). A folder
   that leads outside the game folders but nowhere never readable (`~/ROMs/n64` linked to an SD
   card) doesn't refuse the plugin or stop its live reading: that folder alone isn't offered for
-  map builds, and the cog says why under the game. A map build checks its folder again when it
-  starts. One folder that can't be read never stops GameSlate. _(the maintainer, 2026-12-12,
+  map builds, and the cog says why under the game. Screens name a path as `~/…`, or only its last
+  part outside the home folder; the full path goes to the journal. A map build checks its folder
+  again when it starts. One folder that can't be read never stops GameSlate. _(the maintainer, 2026-12-12,
   #17; the SD card, the maintainer's call on review, 2026-12-12)_
 - _SETTINGS-44 (not built: no screen lets the player choose a folder yet) A folder the player
   chooses for a game in the cog may be read for it, as a game folder, though never a place

@@ -77,17 +77,31 @@ function openInput(file: string, name: string, flags: number): number {
     }
 }
 
+/* the folder `file` was listed from must still lead where the core checked it (a folder
+ * swapped for a link since would lead out of it) */
+function checkStillLeads(file: string, checkedDirs: Readonly<Record<string, string>>): void {
+    const dir = path.dirname(file);
+    const checked = Object.hasOwn(checkedDirs, dir) ? checkedDirs[dir] : undefined;
+    if (checked === undefined) throw new Error(`${file} isn't in a folder the core checked`);
+    if (fs.realpathSync(dir) !== checked)
+        throw new Error(`${path.basename(dir)} leads elsewhere since it was checked`);
+}
+
 export class InputSet {
     private readonly files: Array<{ fd: number; name: string; size: number }> = [];
 
     /** `named`: files from outside the picked folder, under the name the plugin sees (the core's
      * registry data for the game, `registry/manifest.json`, and its `downloads/<id>`); a picked
-     * file may not share one's name */
+     * file may not share one's name. `checkedDirs`: each folder the files were listed from, and
+     * where it really led when the core checked it; a file whose folder leads elsewhere now is
+     * refused */
     constructor(
         paths: readonly string[],
         root?: string,
         named: ReadonlyArray<{ path: string; name: string }> = [],
+        checkedDirs?: Readonly<Record<string, string>>,
     ) {
+        if (checkedDirs) for (const p of paths) checkStillLeads(p, checkedDirs);
         const picked = paths.map(p => ({ path: p, name: inputName(p, root) }));
         const clash = picked.find(f => named.some(n => n.name === f.name));
         if (clash)

@@ -628,6 +628,31 @@ describe('folderInputs', () => {
             'oot.o2r',
         ]);
     });
+
+    /* review 2026-12-12: Lutris's default prefix is the game's own folder, and its registry
+     * files hold Wine's Credential Manager */
+    it.each([
+        ['drive_c', ['user.reg', 'system.reg', 'userdef.reg', 'USER.REG']],
+        ['dosdevices', ['user.reg', 'system.reg']],
+    ])(
+        'SETTINGS-41: at a prefix root (with %s) leaves out the registry, keeps the game',
+        (marker, regs) => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pfx-'));
+            fs.mkdirSync(path.join(dir, marker));
+            for (const f of [...regs, 'game.exe', 'data.pak'])
+                fs.writeFileSync(path.join(dir, f), '');
+            expect(folderInputs(dir, []).map(f => path.basename(f))).toEqual([
+                'data.pak',
+                'game.exe',
+            ]);
+        },
+    );
+
+    it('keeps a .reg file in a folder that is no prefix', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+        fs.writeFileSync(path.join(dir, 'settings.reg'), '');
+        expect(folderInputs(dir, []).map(f => path.basename(f))).toEqual(['settings.reg']);
+    });
 });
 
 describe('assetJobFor', () => {

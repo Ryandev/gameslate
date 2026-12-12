@@ -209,6 +209,53 @@ describe('gameFolderRoots', () => {
         expect(judge('~/Games/Doom')).toMatchObject({ verdict: 'game' });
     });
 
+    /* review 2026-12-12: a game folder linked into ~/.local/share made every messenger's and
+     * password manager's data the never-readable list doesn't name a game folder */
+    it.each([
+        ['.local/share', 'TelegramDesktop/tdata'],
+        ['.var/app', 'org.keepassxc.KeePassXC'],
+        ['.config', 'discord'],
+    ])('SETTINGS-41: leaves out ~/Games when a link puts it in ~/%s', (hidden, inside) => {
+        fs.mkdirSync(at(`${hidden}/${inside}`), { recursive: true });
+        fs.rmdirSync(at('Games'));
+        link('Games', at(hidden));
+        const { pc } = rootsOf();
+        expect(pc.folders).not.toContain(at(hidden));
+        expect(pc.dropped).toContainEqual({
+            folder: at(hidden),
+            reason: 'leads where no plugin may read: a link puts it in a hidden part of your home folder',
+        });
+        expect(judge(`~/Games/${inside}`)).toMatchObject({ verdict: 'forbidden' });
+    });
+
+    it("SETTINGS-40: keeps ChimeraOS's content folder, hidden where it is meant to be", () => {
+        fs.mkdirSync(at('.local/share/chimera/content/n64'), { recursive: true });
+        expect(rootsOf().pc.folders).toContain(at('.local/share/chimera/content'));
+        expect(judge('~/.local/share/chimera/content/n64')).toMatchObject({ verdict: 'game' });
+    });
+
+    it('a dropped folder is named on screens as ~/… or its last part; the journal has the path', () => {
+        const media = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-locked-')));
+        try {
+            fs.mkdirSync(path.join(media, 'n64'));
+            fs.chmodSync(media, 0o000);
+            fs.rmSync(at('ROMs'), { recursive: true });
+            link('ROMs', path.join(media, 'n64'));
+            const { pc, lines } = rootsOf();
+            const reasons = pc.dropped.map(d => d.reason).join('\n');
+            if (process.getuid?.() !== 0) {
+                expect(reasons).toMatch(new RegExp(`can't be read: …/n64 \\(EACCES\\)`));
+                expect(reasons).not.toContain(media);
+                expect(lines.join('\n')).toContain(media);
+                expect(judge('~/ROMs/n64').verdict).toBe('forbidden');
+                expect(JSON.stringify(judge('~/ROMs/n64'))).not.toContain(media);
+            }
+        } finally {
+            fs.chmodSync(media, 0o755);
+            fs.rmSync(media, { recursive: true, force: true });
+        }
+    });
+
     it('SETTINGS-41: refuses ~/.ssh where a link put it, in a game folder', () => {
         fs.renameSync(at('.ssh'), at('Games/keys'));
         link('.ssh', at('Games/keys'));
@@ -273,10 +320,14 @@ describe('judgeInputFolder', () => {
         try {
             fs.rmSync(at('ROMs/n64'), { recursive: true });
             link('ROMs/n64', sd);
+            /* review 2026-12-12: a screen is told only the target's last part, not the PC's
+             * mount points */
             expect(judge('~/ROMs/n64')).toEqual({
                 verdict: 'elsewhere',
                 reason: expect.stringMatching(
-                    new RegExp(`^asks to read ~/ROMs/n64, a link to ${sd}: not a game folder`),
+                    new RegExp(
+                        `^asks to read ~/ROMs/n64, a link to …/${path.basename(sd)}: not a game folder`,
+                    ),
                 ),
             });
         } finally {

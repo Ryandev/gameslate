@@ -94,20 +94,34 @@ const WINE_USERS = "a Windows prefix's user folders (launcher logins)";
 const WINE_STEAM = "a Windows Steam's settings and logins";
 
 /* A Wine or Proton prefix keeps launcher logins (Ubisoft, Battle.net, Steam's loginusers.vdf)
- * in `drive_c/users` and `drive_c/Program Files (x86)/Steam`, wherever the prefix is: Lutris and
- * Heroic put theirs under ~/Games. A segment rule, so it holds in any game folder. */
+ * in `drive_c/users` and in a Windows Steam (`drive_c/Program Files (x86)/Steam`, or a Steam
+ * installed anywhere in `drive_c`, whose `config` and `userdata` hold its logins), wherever the
+ * prefix is: Lutris and Heroic put theirs under ~/Games. A segment rule, so it holds in any game
+ * folder, matched in any case since a prefix on exFAT, vfat or a casefolded disk may be spelt
+ * `Drive_C/Users`. */
 function windowsPrefixProblem(folder: string): string | null {
-    const parts = folder.split('/');
+    const parts = folder.toLowerCase().split('/');
     for (let i = parts.indexOf('drive_c'); i >= 0; i = parts.indexOf('drive_c', i + 1)) {
-        const next = parts[i + 1];
-        if (next === undefined) return `it holds ${WINE_USERS}`;
-        if (next === 'users') return `that's ${WINE_USERS}`;
-        if (!next.startsWith('Program Files')) continue;
-        const after = parts[i + 2];
-        if (after === undefined) return `it holds ${WINE_STEAM}`;
-        if (after === 'Steam') return `that's ${WINE_STEAM}`;
+        const problem = insidePrefixProblem(parts.slice(i + 1));
+        if (problem) return problem;
     }
     return null;
+}
+
+/* the rule for the parts below one `drive_c` (lower-case) */
+function insidePrefixProblem(rest: readonly string[]): string | null {
+    const [first, second] = rest;
+    if (first === undefined) return `it holds ${WINE_USERS}`;
+    if (first === 'users') return `that's ${WINE_USERS}`;
+    if (first.startsWith('program files')) {
+        if (second === undefined) return `it holds ${WINE_STEAM}`;
+        if (second === 'steam') return `that's ${WINE_STEAM}`;
+    }
+    const steam = rest.indexOf('steam');
+    if (steam < 0) return null;
+    const below = rest[steam + 1];
+    if (below === undefined) return `it holds ${WINE_STEAM}`;
+    return below === 'config' || below === 'userdata' ? `that's ${WINE_STEAM}` : null;
 }
 
 /** Whether `child` is `parent` or inside it. */

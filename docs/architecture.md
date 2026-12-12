@@ -112,8 +112,12 @@ holding it, Steam's settings and logins (`userdata`, `config`, and the Steam fol
 with its `ssfn` files), keys and keyrings (`~/.ssh`, `~/.gnupg`, `~/.local/share/keyrings`,
 kwallet, `~/.password-store`), browser profiles (native, snap and flatpak), GameSlate's own
 `~/.config/gameslate` and `~/.local/share/gameslate`, and a Wine or Proton prefix's
-`drive_c/users` and `drive_c/Program Files…/Steam` (launcher logins; Lutris and Heroic keep
-prefixes under `~/Games`). The rule is the sdk's (`packages/sdk/src/game-folders.ts`); the
+`drive_c/users` and a Windows Steam's `config`/`userdata` anywhere in `drive_c`, in any case
+(launcher logins; Lutris and Heroic keep prefixes under `~/Games`, and Lutris's default prefix is
+the game's own folder, so a build there leaves out the prefix's `*.reg` files, Wine's Credential
+Manager). A game folder a link puts in a hidden part of home (`~/Games` → `~/.local/share`) is
+dropped, since everything the list doesn't name there (messengers, password managers) would be
+readable; one that only holds a never-readable place (Steam linked into `~/Games`) stays. The rule is the sdk's (`packages/sdk/src/game-folders.ts`); the
 manifest schema runs it on the folder as written, and the daemon
 (`packages/daemon/src/game-folders.ts`) on the real path, links and `..` followed, with every
 never-readable place judged both as written and where its links lead, at install, at every load
@@ -124,7 +128,9 @@ the reason in the cog; a folder leading elsewhere but nowhere never readable (an
 plugin's live reading carries on. A game folder that is a loop, can't be read, or lies in a
 never-readable place is dropped with its reason, never stopping the daemon; a Steam library list
 that can't be read, or names no library, is logged. A picked folder's files open with
-`O_NOFOLLOW`, so one swapped for a link after the check isn't read. Emulator config folders
+`O_NOFOLLOW`, and only while the folder each was listed from still leads where it was checked,
+so a file or folder swapped for a link after the check isn't read. Screens see paths as `~/…` or
+a last part; full paths go to the journal. Emulator config folders
 (`~/.config/retroarch`, flatpaks under `~/.var/app`) are not game folders: they can hold logins.
 What remains: a game folder holds what the player put there, and anything the plugin builds from
 it is served to the network at `/local-assets/`.
