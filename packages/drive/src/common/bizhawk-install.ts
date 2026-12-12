@@ -47,8 +47,15 @@ export function clearSaveRam(bizhawkDir: string): void {
     }
 }
 
-/** BizHawk for `version`, installed if it isn't, with no save RAM and an unattended config; its folder. */
-export function ensureBizhawk(host: BizhawkHost, version: string): string {
+/**
+ * BizHawk for `version`, installed if it isn't, with no save RAM and an unattended config (with
+ * a console's own entries on top, such as the PS1's BIOS); its folder.
+ */
+export function ensureBizhawk(
+    host: BizhawkHost,
+    version: string,
+    consoleConfig?: (bizhawkDir: string) => Record<string, unknown>,
+): string {
     const dir = path.join(host.gameslateDir(), 'emulators', `BizHawk-${version}`);
     if (!fs.existsSync(path.join(dir, 'EmuHawk.exe'))) {
         host.install(windowsAsset(host.release(version)).url, dir);
@@ -56,7 +63,11 @@ export function ensureBizhawk(host: BizhawkHost, version: string): string {
             throw new Error(`BizHawk ${version}'s zip has no EmuHawk.exe`);
     }
     clearSaveRam(dir);
-    const config = JSON.stringify(unattendedConfig(version), null, 2);
+    const config = JSON.stringify(
+        { ...unattendedConfig(version), ...consoleConfig?.(dir) },
+        null,
+        2,
+    );
     fs.writeFileSync(path.join(dir, 'config.ini'), `${config}\n`);
     return dir;
 }

@@ -1,4 +1,4 @@
-import zlib from 'node:zlib';
+import { storedZip } from '../common/zip.js';
 import type { N64Button, N64Pad } from './bk2.js';
 import { M64_BUTTON_BITS, type M64Movie, type M64Sample } from './m64.js';
 
@@ -178,52 +178,7 @@ export function bk2Header(m: {
     ].join(CRLF);
 }
 
-const ZIP_VERSION = 20;
-const LOCAL_SIG = 0x04034b50;
-const CENTRAL_SIG = 0x02014b50;
-const EOCD_SIG = 0x06054b50;
-/* 1980-01-01 00:00, the earliest DOS date: the converted movie's bytes don't depend on the clock */
-const DOS_DATE = 0x21; /* (year - 1980) << 9 | month << 5 | day */
-
-/** A zip of `files`, stored (not compressed), as BizHawk reads a `.bk2`. */
-export function storedZip(files: ReadonlyArray<readonly [string, Buffer]>): Buffer {
-    const parts: Buffer[] = [];
-    const central: Buffer[] = [];
-    let offset = 0;
-    for (const [name, data] of files) {
-        const nameBytes = Buffer.from(name);
-        const crc = zlib.crc32(data);
-        const local = Buffer.alloc(30);
-        local.writeUInt32LE(LOCAL_SIG, 0);
-        local.writeUInt16LE(ZIP_VERSION, 4);
-        local.writeUInt16LE(DOS_DATE, 12);
-        local.writeUInt32LE(crc, 14);
-        local.writeUInt32LE(data.length, 18);
-        local.writeUInt32LE(data.length, 22);
-        local.writeUInt16LE(nameBytes.length, 26);
-        const entry = Buffer.alloc(46);
-        entry.writeUInt32LE(CENTRAL_SIG, 0);
-        entry.writeUInt16LE(ZIP_VERSION, 4);
-        entry.writeUInt16LE(ZIP_VERSION, 6);
-        entry.writeUInt16LE(DOS_DATE, 14);
-        entry.writeUInt32LE(crc, 16);
-        entry.writeUInt32LE(data.length, 20);
-        entry.writeUInt32LE(data.length, 24);
-        entry.writeUInt16LE(nameBytes.length, 28);
-        entry.writeUInt32LE(offset, 42);
-        parts.push(local, nameBytes, data);
-        central.push(entry, nameBytes);
-        offset += local.length + nameBytes.length + data.length;
-    }
-    const directory = Buffer.concat(central);
-    const end = Buffer.alloc(22);
-    end.writeUInt32LE(EOCD_SIG, 0);
-    end.writeUInt16LE(files.length, 8);
-    end.writeUInt16LE(files.length, 10);
-    end.writeUInt32LE(directory.length, 12);
-    end.writeUInt32LE(offset, 16);
-    return Buffer.concat([...parts, directory, end]);
-}
+export { storedZip };
 
 /** The `.bk2`: header, input log, and a comment naming where it came from. */
 export function m64ToBk2(m: {
