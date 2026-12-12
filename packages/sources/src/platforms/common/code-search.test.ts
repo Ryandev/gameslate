@@ -36,6 +36,17 @@ describe('codeHits', () => {
         expect(codeHits(mem, region, repeating).map(h => h.at)).toEqual([0x10104n]);
     });
 
+    /* chunks overlapped by 64 bytes, so a longer needle across a chunk's end was missed */
+    it('finds a needle longer than an anchor across the 16 MB chunk boundary', () => {
+        const chunk = 16 * 1024 * 1024;
+        const long = Uint8Array.from({ length: 256 }, (_, i) => (i * 13 + 7) & 0xff);
+        const bytes = new Uint8Array(chunk + 0x1000);
+        bytes.set(long, chunk - 128);
+        const mem = memoryOf(0n, bytes);
+        const region = { start: 0n, end: BigInt(bytes.length) };
+        expect(codeHits(mem, region, long).map(h => h.at)).toEqual([BigInt(chunk - 128)]);
+    });
+
     it('throws rather than skip memory it could not read', () => {
         const mem: ProcessMemory = { regions: () => [], read: () => null };
         expect(() => codeHits(mem, { start: 0n, end: 0x1000n }, needle)).toThrow(/could not read/);

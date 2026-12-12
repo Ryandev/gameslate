@@ -12,6 +12,8 @@ import {
 import {
     KSEG_MASK,
     LATER_EXE_OFFSET,
+    MODE1_DATA_OFFSET,
+    MODE2_FORM1_DATA_OFFSET,
     PSX_EXE_HEADER_BYTES,
     PSX_EXE_MAGIC_BYTES,
     PSX_ISO_SECTOR_BYTES,
@@ -85,9 +87,50 @@ function hasPsxExeMagicAt(mem: ProcessMemory, address: bigint): boolean {
     return head !== null && PSX_EXE_MAGIC_BYTES.every((b, i) => head[i] === b);
 }
 
-/* Rejects a cached copy of the PS-X EXE file (or raw 2352-byte CD sector buffer) in emulator
- * memory, where "PS-X EXE" sits `romOffset` bytes (or `sectors * 2352 + rem` bytes) before the
- * matched code. */
+/* The 12 bytes that open every raw CD sector; the CD controller strips them, so RAM never holds
+ * them. */
+const CD_SECTOR_SYNC = [0x00, ...new Array<number>(10).fill(0xff), 0x00];
+
+function hasCdSyncAt(mem: ProcessMemory, address: bigint): boolean {
+    const bytes = mem.read(address, CD_SECTOR_SYNC.length);
+    return bytes !== null && CD_SECTOR_SYNC.every((b, i) => bytes[i] === b);
+}
+
+/* Whether the code at `hit` sits in raw CD sectors: its own sector, or the next one, opens with
+ * the sync. mednafen_psx_hw holds Vagrant Story's boot code that way in a heap sector buffer
+ * 1.5 s after launch, before the BIOS has loaded it, with the header sector already gone, so the
+ * header checks below pass it (2026-12-12). */
+function inRawCdSectors(mem: ProcessMemory, hit: { at: bigint; romOffset: number }): boolean {
+    const dataStart = hit.at - BigInt(hit.romOffset % PSX_ISO_SECTOR_BYTES);
+    return [MODE2_FORM1_DATA_OFFSET, MODE1_DATA_OFFSET].some(header => {
+        const sectorStart = dataStart - BigInt(header);
+        return (
+            hasCdSyncAt(mem, sectorStart) ||
+            hasCdSyncAt(mem, sectorStart + BigInt(PSX_RAW_SECTOR_BYTES))
+        );
+    });
+}
+
+/* The BIOS kernel's exception vector at 0x80, which it installs before it runs a game:
+ * `lui k0, 0; addiu k0, k0, 0x0c80; jr k0; nop` (Nocash PSX-SPX, "BIOS Memory Map"). Found in RAM
+ * under the real SCPH-5501 BIOS in Beetle PSX (from boot) and BizHawk's Nymashock (Vagrant Story at
+ * frame 90060), and pcsx_rearmed's HLE BIOS writes the same. A game that installs its own handler
+ * keeps the form, a jump through k0, so only that form is checked: `lui k0, hi` and `jr k0`. No copy
+ * of the disc, raw or cooked, has a kernel 64 KB before the game's code. */
+const EXCEPTION_VECTOR = 0x80;
+const LUI_K0 = 0x3c1a;
+const JR_K0 = 0x03400008;
+
+function hasKernelVector(mem: ProcessMemory, base: bigint): boolean {
+    const bytes = mem.read(base + BigInt(EXCEPTION_VECTOR), 12);
+    if (!bytes) return false;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return view.getUint16(2, true) === LUI_K0 && view.getUint32(8, true) === JR_K0;
+}
+
+/* Whether `base` is live PSX RAM: the console's 2 MB fit the region, a kernel is installed below
+ * the game's code, and the code isn't a cached copy of the PS-X EXE file (its "PS-X EXE" header
+ * `romOffset` bytes, or `sectors * 2352 + rem` bytes, before the match) or raw CD sectors. */
 function isLivePsxRam(
     mem: ProcessMemory,
     base: bigint,
@@ -95,6 +138,8 @@ function isLivePsxRam(
     region: MemoryRegion,
 ): boolean {
     if (base < region.start || base + BigInt(PSX_RAM_BYTES) > region.end) return false;
+    if (!hasKernelVector(mem, base)) return false;
+    if (inRawCdSectors(mem, hit)) return false;
     if (hasPsxExeMagicAt(mem, hit.at - BigInt(hit.romOffset))) return false;
     const rawOffset =
         Math.floor(hit.romOffset / PSX_ISO_SECTOR_BYTES) * PSX_RAW_SECTOR_BYTES +

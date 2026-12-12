@@ -7,7 +7,14 @@ import { openPluginSession, type MemoryReader } from '../../memory.js';
 import type { MemoryRegion } from '../common/console-memory.js';
 import { LiveCopyPicker, SAMPLE_GAP_MS } from '../common/live-copy.js';
 import { MemorySearches, searchJob } from '../common/ram-search.js';
-import { PSX_RAM_BYTES, psxBuildId, readPsxDisc } from './psx-disc.js';
+import {
+    PSX_EXE_HEADER_BYTES,
+    PSX_RAM_BYTES,
+    PSX_RAW_SECTOR_BYTES,
+    psxBuildId,
+    readPsxDisc,
+} from './psx-disc.js';
+import { psxBootAnchors } from './psx.js';
 import { createPsxPlatform } from './psx-platform.js';
 import {
     discFileFromCommandLine,
@@ -19,7 +26,12 @@ import {
     withPsxRamAnchor,
     type DiscFs,
 } from './psx-process.js';
-import { fakePsxEmulator, fakePsxImage, sliceReaderOf } from './testing/psx-fakes.js';
+import {
+    fakePsxEmulator,
+    fakePsxImage,
+    PSX_KERNEL_VECTOR,
+    sliceReaderOf,
+} from './testing/psx-fakes.js';
 
 /* A search runs in a worker; under the full suite's load it can take longer than waitFor's 1 s
  * default (as in n64-process.test.ts). */
@@ -121,6 +133,92 @@ describe('PSX command-line disc resolution and background RAM attach', () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     });
+
+    /* Vagrant Story under mednafen_psx_hw, 2026-12-12: 1.5 s after launch, before the BIOS had
+     * loaded the game, its boot code sat in a raw CD sector buffer in the heap without the header
+     * sector before it. It was taken for RAM, and the game read as loading for good while its RAM
+     * appeared seconds later. Each layout is caught by one check alone: raw sectors by their sync
+     * (a kernel vector is planted where the buffer's console RAM would start), a cooked cache from
+     * EXE+0x800 by the missing kernel. The buffer holds the EXE's sectors 1 to 4, so both the boot
+     * anchor (+0x800) and the later one (+0x1800) match in it. */
+    it.each(['raw', 'cooked'] as const)(
+        'passes over the boot code in a %s CD sector buffer and attaches once RAM holds it',
+        async layout => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-psx-sectors-'));
+            try {
+                const { image, exe } = fakePsxImage();
+                const binPath = path.join(dir, 'game.bin');
+                fs.writeFileSync(binPath, image);
+                const { disc } = discFileFromCommandLine(['emu', binPath])!;
+                const anchors = psxBootAnchors(disc);
+                expect(anchors).toHaveLength(2);
+
+                /* the heap: the sector buffer, then RAM's region, empty until the BIOS loads the game */
+                const exeLba = 22;
+                const bufferAt = 0x40000;
+                const ramAt = PSX_RAM_BYTES * 2;
+                const process = new Uint8Array(ramAt + PSX_RAM_BYTES);
+                const buffer =
+                    layout === 'raw'
+                        ? image.subarray(
+                              (exeLba + 1) * PSX_RAW_SECTOR_BYTES,
+                              (exeLba + 5) * PSX_RAW_SECTOR_BYTES,
+                          )
+                        : exe.subarray(PSX_EXE_HEADER_BYTES);
+                process.set(buffer, bufferAt);
+                const dataAt = layout === 'raw' ? bufferAt + 24 : bufferAt;
+                if (layout === 'raw') {
+                    /* where each anchor's hit puts the console's RAM start */
+                    for (const anchor of anchors) {
+                        const sectors = Math.floor(anchor.romOffset / 2048) - 1;
+                        const hit =
+                            dataAt + sectors * PSX_RAW_SECTOR_BYTES + (anchor.romOffset % 2048);
+                        process.set(PSX_KERNEL_VECTOR, hit - anchor.ramOffset + 0x80);
+                    }
+                }
+                const memFile = path.join(dir, 'proc.mem');
+                fs.writeFileSync(memFile, process);
+                const procMem = {
+                    regions: () => [
+                        { start: 0n, end: BigInt(ramAt) },
+                        { start: BigInt(ramAt), end: BigInt(process.length) },
+                    ],
+                    read: (a: bigint, n: number) => {
+                        const at = Number(a);
+                        return at >= 0 && at + n <= process.length
+                            ? process.subarray(at, at + n)
+                            : null;
+                    },
+                };
+                let clock = 1000;
+                const searches = new MemorySearches(() => clock);
+                const search = { memPath: memFile, searches, picker: new LiveCopyPicker() };
+                const keys = anchors.map((_, i) => `${memFile}:psx:${psxBuildId(disc)}:${i}`);
+                const settled = (key: string) =>
+                    searches.hits(key, () => searchJob(memFile, [], new Uint8Array(1)));
+                /* both anchors searched and judged: each matched in the buffer, neither taken */
+                await vi.waitFor(() => {
+                    expect(psxMemoryOf(procMem, disc, [], search)).toBeNull();
+                    for (const key of keys) expect(settled(key)).toHaveLength(1);
+                }, SEARCH_WAIT);
+                expect(psxMemoryOf(procMem, disc, [], search)).toBeNull();
+
+                /* the BIOS loads the game into RAM; the next search finds it there */
+                process.set(fakePsxEmulator(exe, 0n, 0).ram, ramAt);
+                fs.writeFileSync(memFile, process);
+                clock += 10_000;
+                const memory = await vi.waitFor(() => {
+                    const m = psxMemoryOf(procMem, disc, [], search);
+                    if (!m) throw new Error('still searching');
+                    return m;
+                }, SEARCH_WAIT);
+                new DataView(process.buffer).setUint32(ramAt + 0x71234, 0xdeadbeef, true);
+                expect(memory.read(0x80071234n, 4)?.readUInt32LE(0)).toBe(0xdeadbeef);
+            } finally {
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
+        },
+    );
 
     /* Beetle PSX and PCSX-ReARMed map RAM's four hardware mirrors from one memfd at offset 0: the
      * background search must carry that identity to the hits, or the mirrors look like four copies */

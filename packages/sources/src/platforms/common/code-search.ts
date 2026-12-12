@@ -1,9 +1,4 @@
-import {
-    SIGNATURE_BYTES,
-    type BootCodeHit,
-    type MemoryRegion,
-    type ProcessMemory,
-} from './console-memory.js';
+import type { BootCodeHit, MemoryRegion, ProcessMemory } from './console-memory.js';
 
 /*
  * Searching an emulator's memory for a game's code synchronously, and turning where it was found
@@ -34,7 +29,8 @@ export function codeHits(
     const hits: BootCodeHit[] = [];
     const { start, end } = region;
     for (let at = start; at < end; at += BigInt(SCAN_CHUNK_BYTES)) {
-        const span = BigInt(SCAN_CHUNK_BYTES + SIGNATURE_BYTES);
+        /* chunks overlap by the needle, so a match across a chunk boundary is still found */
+        const span = BigInt(SCAN_CHUNK_BYTES + needle.length);
         const chunk = mem.read(at, Number(end - at < span ? end - at : span));
         /* skipping an unreadable stretch could make a second copy look unique */
         if (!chunk) throw new Error(`could not read the emulator's memory at 0x${at.toString(16)}`);

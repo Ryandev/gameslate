@@ -13,8 +13,8 @@ import { crc32 } from '../common/crc32.js';
 export const PSX_RAM_BYTES = 2 * 1024 * 1024;
 export const PSX_ISO_SECTOR_BYTES = 2048;
 export const PSX_RAW_SECTOR_BYTES = 2352;
-const MODE2_FORM1_DATA_OFFSET = 24;
-const MODE1_DATA_OFFSET = 16;
+export const MODE2_FORM1_DATA_OFFSET = 24;
+export const MODE1_DATA_OFFSET = 16;
 const PVD_LBA = 16;
 const PVD_MAGIC = '\x01CD001';
 export const PSX_EXE_MAGIC_BYTES = [

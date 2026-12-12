@@ -5,7 +5,8 @@ import type { GameMemory } from '@gameslate/sdk/plugin';
  * code it searches that memory for, and the console's RAM as a plugin reads it.
  */
 
-/** Enough of a game's code to be unique in an emulator's memory: the length of every anchor. */
+/** Enough of a game's code to be unique in an emulator's memory: how long the anchors each console
+ * takes from a game's image are (a search takes a needle of any length). */
 export const SIGNATURE_BYTES = 64;
 
 /**

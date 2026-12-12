@@ -97,11 +97,18 @@ export function sliceReaderOf(image: Uint8Array) {
             : null;
 }
 
+/** The exception vector the BIOS kernel installs at 0x80 before a game runs (little-endian
+ * `lui k0, 0; addiu k0, k0, 0x0c80; jr k0; nop`). */
+export const PSX_KERNEL_VECTOR = Uint8Array.from([
+    0x00, 0x00, 0x1a, 0x3c, 0x80, 0x0c, 0x5a, 0x27, 0x08, 0x00, 0x40, 0x03, 0x00, 0x00, 0x00, 0x00,
+]);
+
 export function fakePsxEmulator(exe: Uint8Array, regionStart = 0x7f1ca0000000n, ramOffset = 0) {
     const buf = new Uint8Array(ramOffset + PSX_RAM_BYTES);
     const loadOff =
         new DataView(exe.buffer, exe.byteOffset, exe.byteLength).getUint32(0x18, true) & 0x1fffff;
     buf.set(exe.subarray(PSX_EXE_HEADER_BYTES), ramOffset + loadOff);
+    buf.set(PSX_KERNEL_VECTOR, ramOffset + 0x80);
     const mem: ProcessMemory & { ram: Uint8Array } = {
         ram: buf,
         regions: () => [{ start: regionStart, end: regionStart + BigInt(buf.length) }],
