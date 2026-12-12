@@ -426,21 +426,26 @@ describe('drive find and codes, by the console that made the series', () => {
         }
     });
 
-    it("refuses the N64's flags on a PlayStation series: no PlayStation run pokes", async () => {
+    it("refuses the N64's own flags on a PlayStation series, and takes --poked (a PS1 replay pokes)", async () => {
         const dir = series((dir, frame, value) => {
             const ram = Buffer.alloc(32);
             ram.writeUInt32LE(value, 8);
             writeRamSnapshot(frameDir(dir, frame), ram, { platform: 'psx', byteOrder: 'little' });
         });
         try {
-            await expect(
+            const found = await quiet(() =>
                 runDrive(['find', dir, '--values', '5,9,12', '--poked', 'allow']),
-            ).rejects.toThrow(/--poked doesn't apply to find on psx snapshots/);
+            );
+            expect(found.code).toBe(0);
+            expect(found.out).toContain('0x80000008');
             const cheats = path.join(dir, 'cheats.txt');
             fs.writeFileSync(cheats, 'Count\n30000008 0063');
             await expect(runDrive(['codes', dir, cheats, '--rom', 'x.z64'])).rejects.toThrow(
                 /--rom doesn't apply to codes on psx snapshots/,
             );
+            await expect(
+                runDrive(['codes', dir, cheats, '--flag-base', '0x80001000']),
+            ).rejects.toThrow(/--flag-base doesn't apply to codes on psx snapshots/);
             await expect(
                 runDrive(['find', dir, '--values', '5,9', '--at', '600,1200x']),
             ).rejects.toThrow(/"1200x" isn't a frame/);

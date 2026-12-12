@@ -1,0 +1,31 @@
+# Third-party notices
+
+Parts of this repository are derived from other projects' source code. Their licences require
+the notices below to go with that code, including in the built bundle (`dist/gameslate.mjs`, where
+esbuild keeps each derived file's `/*! Derived from … */` header).
+
+Code ported from an MIT, BSD or CC0 project gets a section here (the project, its URL, each
+derived file by its path and what it follows, then the licence text in a fenced block), and each
+derived file starts with `/*! Derived from <repo> (<licence>, <copyright>) */`. GPL code, or code
+with no licence, is never ported (`.claude/rules/data-licensing.md`).
+
+## BizHawk
+
+<https://github.com/TASEmulators/BizHawk>, the BizHawk team's own C# (MIT; the repository's
+emulation cores carry other licences, and nothing is taken from them).
+
+- `packages/drive/src/psx/psx-disc-hash.ts`: `DiscHasher.Calculate_PSX_BizIDHash` (2.9.1) and the
+  table of contents its CUE loader builds, so a PlayStation movie's disc hash can be checked
+  before BizHawk starts.
+
+```
+MIT License
+
+Copyright (c) BizHawk team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```

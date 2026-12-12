@@ -14,6 +14,7 @@ import { convertM64 } from './n64/m64-run.js';
 import { N64_SEARCH_FLAGS, N64_SERIES, runCodes } from './n64/codes-run.js';
 import { PSX_SEARCH_FLAGS, PSX_SERIES, runPsxCodes } from './psx/psx-codes.js';
 import { runPsxAttract } from './psx/psx-retroarch.js';
+import { runPsxTas } from './psx/psx-tas.js';
 import { driveConsole, platformOfGame, searchSeries, type DriveConsole } from './drive-consoles.js';
 import { bizhawkVersionFlag, bizhawkVersionFor, movieOrigin, parseWatch } from './n64/bizhawk.js';
 import { type BizhawkHost, runBizhawkTas, windowsBizhawkHost } from './n64/bizhawk-run.js';
@@ -277,10 +278,27 @@ function tasEmulator(flags: ReadonlyMap<string, string>): string {
     return emulator;
 }
 
+/** `tas <movie> <game> <frames>`: the movie replayed by the console that reads the game (the N64's unless another console's reads it). */
 async function tas(args: readonly string[]): Promise<number> {
     const { flags, rest } = splitFlags(args);
-    const [moviePath, rom, frameList] = rest;
-    if (!moviePath || !rom || !frameList) return usage();
+    const [moviePath, game, frameList] = rest;
+    if (!moviePath || !game || !frameList) return usage();
+    /* a game that isn't there yet is the N64's, whose flag checks come before any file is read */
+    const id = (fs.existsSync(game) && platformOfGame(game, PLATFORMS)) || 'n64';
+    const replay = driveConsole(CONSOLES, id, 'replay a TAS on').tas;
+    if (!replay) throw new Error(`drive can't replay a TAS on ${id} yet`);
+    const log = (line: string) => process.stderr.write(`${line}\n`);
+    return replay({ moviePath, game, frameList, flags, log });
+}
+
+/** `tas` on an N64 ROM: in RetroArch, or with `--emulator bizhawk` in the movie's own emulator. */
+async function tasN64({
+    moviePath,
+    game: rom,
+    frameList,
+    flags,
+    log,
+}: Parameters<NonNullable<DriveConsole['tas']>>[0]): Promise<number> {
     const emulator = tasEmulator(flags);
     const movieFile = fs.readFileSync(moviePath);
     const movie = readBk2(movieFile);
@@ -291,7 +309,6 @@ async function tas(args: readonly string[]): Promise<number> {
     const targets = frameList === '-' ? [] : frameList.split(',').map(Number);
     if (targets.some(f => !Number.isInteger(f) || f <= 0))
         throw new Error(`"${frameList}" isn't a list of frames`);
-    const log = (line: string) => process.stderr.write(`${line}\n`);
     if (emulator === 'bizhawk') {
         const input = tasInput(flags, movie.frames.length, file => fs.readFileSync(file));
         for (const p of input.presses) log(`press ${p.button} at ${p.frame}, held ${pressHold(p)}`);
@@ -348,6 +365,7 @@ const CONSOLES: readonly DriveConsole[] = [
     {
         id: 'n64',
         attract: attractN64,
+        tas: tasN64,
         codes: runCodes,
         series: N64_SERIES,
         searchFlags: N64_SEARCH_FLAGS,
@@ -355,6 +373,7 @@ const CONSOLES: readonly DriveConsole[] = [
     {
         id: 'psx',
         attract: ({ game, ...run }) => runPsxAttract({ disc: game, ...run }),
+        tas: ({ game, ...run }) => runPsxTas({ disc: game, ...run }),
         codes: runPsxCodes,
         series: PSX_SERIES,
         searchFlags: PSX_SEARCH_FLAGS,

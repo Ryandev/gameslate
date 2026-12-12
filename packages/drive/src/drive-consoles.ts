@@ -20,6 +20,14 @@ export interface DriveConsole {
         flags: ReadonlyMap<string, string>;
         log: (line: string) => void;
     }) => Promise<number>;
+    /** `drive tas <movie> <game> <frames> …` for this console's movie and game (the N64's is drive.ts's own) */
+    tas?: (run: {
+        moviePath: string;
+        game: string;
+        frameList: string;
+        flags: ReadonlyMap<string, string>;
+        log: (line: string) => void;
+    }) => Promise<number>;
     /** `drive codes` over this console's series, with its own cheat lists */
     codes: (dir: string, cheats: string, flags: ReadonlyMap<string, string>) => number;
     /** how its series are read: its poke markers, its older RAM files */

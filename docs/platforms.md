@@ -202,7 +202,14 @@ little-endian, 32-bit pointers).
   - the build id and data-track sha1 above stand in for the ROM header and the ROM's sha1;
   - a PS1 run's frames are named by the clock, so the evidence names the snapshot folders (the
     run folder and frame folder), not frame numbers.
-- **A PS1 run can neither poke nor press yet.** `drive attract` on a disc sends no input and
-  writes nothing, so there is no poke-and-watch and no boot recipe: the only evidence is what the
-  attract demos show by themselves. A value the demos never change on screen (most of a save
-  file, a menu-only setting) stays unshipped until drive can poke or press on the PS1.
+- **What drive can do on the PS1 now (2026-12-12), for the decision.** Besides attract runs,
+  `drive tas` replays a PS1 TASVideos movie in BizHawk on a BIOS dumped from the maintainer's
+  own console (`PSX_BIOS`; never downloaded), refusing a disc or BIOS that isn't the movie's
+  unless told (`docs/emulator-driving.md`, "PS1 TAS replays"). Its snapshots are exact movie
+  frames in the attract layout, and it pokes main RAM and presses the pad as the N64 route does.
+  So the substitutions above could become: a **TAS replay** stands in for the N64's TAS replay
+  where TASVideos has a movie for the build (with frame numbers in the evidence, as on the N64),
+  and `drive attract` where it hasn't; **poke-and-watch and boot recipes** apply on a replay as on
+  the N64. A replay on another BIOS than the movie's counts only once its own screens show it in
+  sync at the frames the evidence names. Until this is decided, attract runs remain the only
+  route written here.

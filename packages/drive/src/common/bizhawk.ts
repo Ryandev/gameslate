@@ -181,7 +181,7 @@ export interface SnapshotScript {
     ram: LuaRam;
     /** the Lua `poke(n)` function (common/poke.ts's pokeLua) */
     pokeLua: string;
-    /** Lua run once the movie plays, before the first frame (the PS1's BIOS check) */
+    /** Lua run once the movie plays, before any state is loaded or frame played (the PS1's BIOS check); `note`, `finish` and `dir` are in scope */
     prelude?: string;
     resume?: Resume;
 }
@@ -213,14 +213,14 @@ local function note(s) log:write(s, "\\n"); log:flush() end
 local t0 = os.time()
 while emu.getsystemid() == "NULL" and os.time() - t0 < 120 do emu.frameadvance() end
 note("system " .. tostring(emu.getsystemid()) .. " movie " .. tostring(movie.mode()))
-${script.prelude ?? ''}memory.usememorydomain(${luaString(ram.domain)})
+memory.usememorydomain(${luaString(ram.domain)})
 pcall(function() client.speedmode(800) end)
 local function finish()
   log:close()
   local done = io.open(dir .. "done.txt", "w"); done:write("done"); done:close()
   client.exit()
 end
-${resume ? resumeLua(resume) : ''}${dumpLua(ram)}${script.pokeLua}local function dump(frame)
+${script.prelude ?? ''}${resume ? resumeLua(resume) : ''}${dumpLua(ram)}${script.pokeLua}local function dump(frame)
   local f = io.open(dir .. frame .. ".${ram.dumpExt}", "wb")
   if memory.read_bytes_as_array then dumpBlocks(f) else dumpWords(f) end
   f:close()

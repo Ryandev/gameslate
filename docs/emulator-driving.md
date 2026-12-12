@@ -858,11 +858,16 @@ gameslate drive find <snapshot dir> --values 1160,2321,3488
 gameslate drive codes <snapshot dir> <cheats.txt>   # PS1 GameShark lists
 ```
 
-**No BIOS.** BizHawk's PS1 core (and SwanStation, Beetle PSX) need a console BIOS file; there is
-none on this machine, and a BIOS is copyrighted: never download one. `pcsx_rearmed` has a
-built-in HLE BIOS, so it is the only core `drive attract` takes for a disc (the core option
-`pcsx_rearmed_bios = "HLE"`, chosen rather than fallen back to). The HLE BIOS boots most games,
-not all: a game that hangs at boot under it can't be driven here.
+**The BIOS.** `drive attract` on a disc runs RetroArch's `pcsx_rearmed` on its built-in HLE BIOS
+(the core option `pcsx_rearmed_bios = "HLE"`, chosen rather than fallen back to), so it needs no
+BIOS file; the HLE BIOS boots most games, not all. A TAS replay (`drive tas`, below) needs a real
+one, because BizHawk's PS1 cores emulate it: the maintainer dumped it from their own console
+(SCPH-1001, 2026-12-12), and `PSX_BIOS` in `.env.local` (or the environment) names the file. A
+BIOS is copyrighted: it is **never downloaded** and never committed, and drive names it only by
+its hash and model, never by its path or file name. drive refuses a file whose sha1 isn't a known
+dump (`psx/psx-bios.ts`, the good dumps BizHawk's firmware database lists), copies it into
+BizHawk's `Firmware\` folder under its hash, and chooses it in `config.ini`
+(`FirmwareUserSpecifications`, `PSX+U` for a US disc) on every run.
 
 **How a run works** (`packages/drive/src/psx/`). The disc is identified as the daemon identifies
 it (the psx platform: `SYSTEM.CNF`'s boot PS-X EXE), and keyed by its build id. RetroArch runs it
@@ -902,8 +907,9 @@ dropped.
 **`find` and `codes`** read a series by its `ram.json`: candidates in the console's byte order,
 PS1 GameShark lists for a PS1 series (`psx/psx-gameshark.ts`: `30`/`80` 8/16-bit writes,
 `10`/`11`/`20`/`21` adds and subtracts, `D0`-`D3` and `E0`-`E3` 16/8-bit compares, `C0` master
-code, `50` repeaters; `C1`, `C2` with its destination line, `D4`-`D6` skipped). `--rom`,
-`--version`, `--flag-base` and `--poked` are the N64's: each console names the flags it takes
+code, `50` repeaters; `C1`, `C2` with its destination line, `D4`-`D6` skipped). `--poked`
+reads a poked TAS series on either console; `--rom`, `--version` and `--flag-base` are the N64's:
+each console names the flags it takes
 (`DriveConsole`, `packages/drive/src/drive-consoles.ts`), and the others are refused. `drive frame`
 stays N64-only.
 
@@ -912,6 +918,58 @@ stays N64-only.
 unbroken 128308-byte run; the rest is data the game has written), `jr ra` appears 1105 times
 little-endian and never big-endian, the screens show the intro and then the title, and
 `drive find --values 1160,2321,3488` names the vsync counter at 0x80030FE8 alone.
+
+## PS1 TAS replays (`drive tas` on a disc, BizHawk)
+
+```sh
+# PSX_BIOS set in .env.local; the movie and the disc's .cue as for an N64 movie and ROM
+gameslate drive tas <movie.bk2> <disc.cue> 24000,30000 --emulator bizhawk [--other-bios allow] \
+    [--watch 0x8xxxxxxx:<1|2|4>,…] [--poke <frame>:u16@0x8005ff28=7] [--press 9000:Cross] [--steps … --steps-at …]
+```
+
+A PlayStation movie replays in the BizHawk it was made on, as an N64 movie does (the same
+`common/` plumbing: the run folder under `%LOCALAPPDATA%\GameSlate\runs\`, `--resume`,
+`--collect`, heartbeats, kept snapshots). What is the PS1's (`packages/drive/src/psx/`):
+
+- **The disc must be the movie's.** A PS1 `.bk2`'s header keeps `SHA1`, which is BizHawk's own
+  8-digit disc hash, not a sha1: a CRC-32 of the disc's TOC and its first 26 sectors
+  (`psx-disc-hash.ts`, from BizHawk's `DiscHasher`). drive computes it from the `.cue` and
+  refuses a disc whose hash differs, naming both, before BizHawk starts. The disc is given as its
+  `.cue` and copied into the run folder with the cue rewritten to name the copies.
+- **The BIOS must be the movie's, or allowed.** The header's `PSX_Firmware_U` (or `_J`, `_E`) is
+  the sha1 of the BIOS the movie was made on. A BIOS boots in its own time, so another one may
+  desync the movie: drive refuses it unless `--other-bios allow`, then logs the deviation and
+  records it in `run.json` (`bios`, `movieBios`, `biosIsTheMovies`). Such a run proves its sync
+  from its own screens. The script dumps BizHawk's `BiosROM` domain once the movie plays, and the
+  run fails unless it is the BIOS installed (a firmware setting BizHawk ignored would otherwise
+  pass unseen).
+- **The core** is the movie's `Core` (Nymashock from BizHawk 2.8, Octoshock in every 2.x); a
+  Nymashock movie on an older `--bizhawk` is refused.
+- **Snapshots are filed as a PS1 attract sample is**: `ram.bin` (MainRAM's 2 MB, little-endian),
+  `ram.json`, `screen.png` (BizHawk's screenshot: the PS1's VRAM isn't in main RAM),
+  `sample.json` (`{frame, reason, watched}`) and `bizhawk.state`, under
+  `~/.cache/gameslate/snapshots/<build id>/<movie sha1 12>-bizhawk-<v>-bios-<sha1 8>/<frame>/`, with
+  `run.json` beside them (build id, `dataTrackSha1`, disc hash, core, BizHawk, the movie's sha1
+  and both BIOSes). `drive find`, `drive codes` (with `--poked allow` over a poked run) read them
+  as they read an attract run; frames here are exact movie frames, not the clock's.
+- **Pokes and presses** work as the N64's: `--poke <frame>:u8|u16|u32@0x80xxxxxx=<value>[:hold]`
+  writes MainRAM little-endian (addresses past 0x801fffff are refused); `--press`, `--steps` /
+  `--steps-file` with `--steps-at`, and `--quiet` press the pad's buttons (Up Down Left Right
+  Select Start Triangle Cross Square Circle L1 L2 R1 R2) in a copy of the movie, in whichever
+  column the core's input log gives the button. The analog sticks are left as the movie has them.
+
+**Proven on 2026-12-12: Vagrant Story (US), `SLUS-01040.130240e8`**, TASVideos 6315M (Darko,
+BizHawk 2.9.1, Nymashock, disc hash 074DD6D9), on the maintainer's SCPH-1001 (v2.2) instead of
+the movie's SCPH-5501 (v3.0), so with `--other-bios allow`. It held sync
+through the whole movie (295114 frames, about 30 minutes on this machine): read after the run,
+the screens show the Sony logo at 600, play from 24000, fights at 60000, 210000 and 285000, and
+the movie's end, Guildenstern's last form at 290000 and 293000 and the white-out at 294500; the
+booted BIOS's `BiosROM` dump matched SCPH-1001. The HUD and the plugin's read agree at four
+frames: following `vs_battle_characterState` (0x800F19FC) to Ashley's stats gives HP 115/250,
+MP 53/53, Risk 41 at 60000, 104/250, 61/61, 83 at 90000, 50/250, 2/75, 62 at 180000 and 10/281,
+75/75, 100 at 285000, as the screen shows them, and `drive find --values 115,104,50,10 --at
+60000,90000,180000,285000` names that HP (0x8011FA58) alone. Open: the opening's cutscenes
+(frames 1800 to 18000) were shot black, though the game time ran and the movie held sync after them.
 
 ## What didn't
 
