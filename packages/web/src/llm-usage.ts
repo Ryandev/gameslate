@@ -5,7 +5,8 @@ import type { TokenUsage } from './ai-protocols.js';
 /*
  * The device's own count of the tokens chat used, per day and month (SETTINGS-11): each reply's
  * usage as the provider reported it in the stream. Kept in localStorage beside the settings; the
- * player's optional limits are checked against it before every request.
+ * player's limits (required for a type that charges, SETTINGS-34) are checked against it
+ * before every request.
  */
 
 export const AI_USAGE_KEY = 'gameslate.aiUsage';
@@ -26,6 +27,14 @@ export const UsageRecordSchema = z.object({
     monthCostCredits: z.number().nonnegative().default(0),
     dayCostedTokens: z.number().nonnegative().default(0),
     monthCostedTokens: z.number().nonnegative().default(0),
+    /*
+     * The input and output tokens of every reply that reported both, never reset: this device's
+     * own mix, for the dollar estimate beside a limit (SETTINGS-39). A record stored before
+     * these existed has none, so the estimate states its assumption until replies add up.
+     */
+    mixInputTokens: z.number().nonnegative().default(0),
+    mixOutputTokens: z.number().nonnegative().default(0),
+    mixReplies: z.number().int().nonnegative().default(0),
 });
 export type UsageRecord = z.infer<typeof UsageRecordSchema>;
 
@@ -48,6 +57,9 @@ export const emptyUsage = (now: Date): UsageRecord => ({
     monthCostCredits: 0,
     dayCostedTokens: 0,
     monthCostedTokens: 0,
+    mixInputTokens: 0,
+    mixOutputTokens: 0,
+    mixReplies: 0,
 });
 
 export type ShareStatus = 'ok' | 'near' | 'reached';
@@ -72,6 +84,21 @@ export function usageAsOf(rec: UsageRecord, now: Date): UsageRecord {
         monthCostCredits: sameMonth ? rec.monthCostCredits : 0,
         dayCostedTokens: sameDay ? rec.dayCostedTokens : 0,
         monthCostedTokens: sameMonth ? rec.monthCostedTokens : 0,
+        mixInputTokens: rec.mixInputTokens,
+        mixOutputTokens: rec.mixOutputTokens,
+        mixReplies: rec.mixReplies,
+    };
+}
+
+/* a reply's share of input and output, where it said both */
+function withMix(rec: UsageRecord, usage: Partial<TokenUsage>): UsageRecord {
+    const { inputTokens, outputTokens } = usage;
+    if (inputTokens === undefined || outputTokens === undefined) return rec;
+    return {
+        ...rec,
+        mixInputTokens: rec.mixInputTokens + inputTokens,
+        mixOutputTokens: rec.mixOutputTokens + outputTokens,
+        mixReplies: rec.mixReplies + 1,
     };
 }
 
@@ -86,7 +113,7 @@ export function addReplyUsage(
     const tokens = (usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0);
     if (!usage || tokens === 0) return { ...cur, uncountedReplies: cur.uncountedReplies + 1 };
     const counted = {
-        ...cur,
+        ...withMix(cur, usage),
         dayTokens: cur.dayTokens + tokens,
         monthTokens: cur.monthTokens + tokens,
     };

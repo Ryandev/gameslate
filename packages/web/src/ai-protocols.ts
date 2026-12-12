@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import type { ModelPrice } from './ai-prices.js';
 import {
     AI_KIND_INFO,
     keyedHeaders,
     modelFor,
+    spendingHeaders,
     type AiEndpoint,
     type LlmSettings,
 } from './ai-settings.js';
@@ -40,7 +42,8 @@ const ANTHROPIC_FAST_MAX_TOKENS = 1200;
 
 const trimSlash = (url: string) => url.trim().replace(/\/+$/, '');
 
-/** A streamed chat request in the settings' protocol. */
+/** A streamed chat request in the settings' protocol; throws with no usage limit chosen for a
+ * type that charges (SETTINGS-36). */
 export function chatRequest(
     s: LlmSettings,
     { systemPrompt, turns, fast }: { systemPrompt: string; turns: Turn[]; fast: boolean },
@@ -52,7 +55,7 @@ export function chatRequest(
         const url = `${base}/v1/messages`;
         return {
             url,
-            headers: keyedHeaders(s, url),
+            headers: spendingHeaders(s, url),
             body: {
                 model,
                 max_tokens: fast ? ANTHROPIC_FAST_MAX_TOKENS : ANTHROPIC_MAX_TOKENS,
@@ -69,7 +72,7 @@ export function chatRequest(
     const url = `${base}/chat/completions`;
     return {
         url,
-        headers: keyedHeaders(s, url),
+        headers: spendingHeaders(s, url),
         /* no token cap: OpenAI's newer models refuse `max_tokens` and other servers don't all
          * take `max_completion_tokens`; the prompt asks for short replies */
         body: {
@@ -110,6 +113,40 @@ const ModelListSchema = z.object({ data: z.array(z.object({ id: z.string().min(1
 export function parseModelList(json: unknown): string[] | null {
     const r = ModelListSchema.safeParse(json);
     return r.success ? r.data.data.map(m => m.id) : null;
+}
+
+/*
+ * OpenRouter's list gives each model's price as a string of US dollars per token, `prompt` for
+ * input and `completion` for output (the PublicPricing schema of GET /api/v1/models,
+ * openrouter.ai/docs/api/api-reference/models/get-models, read 2026-12-12). Read model by model,
+ * so one odd entry costs only its own price. A price that isn't a number of zero or more (a
+ * router whose price depends on the model it picks) gives none.
+ */
+const PricedModelSchema = z.object({
+    id: z.string().min(1),
+    pricing: z.object({ prompt: z.string(), completion: z.string() }),
+});
+const PER_MILLION = 1_000_000;
+
+const perMillion = (perToken: string): number | null => {
+    const n = Number(perToken);
+    return perToken.trim() !== '' && Number.isFinite(n) && n >= 0 ? n * PER_MILLION : null;
+};
+
+/** The prices in OpenRouter's model list, per million tokens, by model id (SETTINGS-37). */
+export function parseModelPrices(json: unknown): Record<string, ModelPrice> {
+    const list = z.object({ data: z.array(z.unknown()) }).safeParse(json);
+    const prices: Record<string, ModelPrice> = {};
+    for (const entry of list.success ? list.data.data : []) {
+        const m = PricedModelSchema.safeParse(entry);
+        if (!m.success) continue;
+        const input = perMillion(m.data.pricing.prompt);
+        const output = perMillion(m.data.pricing.completion);
+        if (input !== null && output !== null) {
+            prices[m.data.id] = { inputPerMTok: input, outputPerMTok: output };
+        }
+    }
+    return prices;
 }
 
 const ErrorWordsSchema = z.union([

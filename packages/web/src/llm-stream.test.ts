@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { settingsForKind } from './ai-settings.js';
+import { settingsForKind, type LlmSettings } from './ai-settings.js';
 import {
     fetchProviderUsage,
     liteLlmMeter,
@@ -13,13 +13,19 @@ import {
     type FetchFn,
 } from './llm-stream.js';
 
+/* a paid type chats only with a usage limit chosen (SETTINGS-34): these tests have one */
+const limited = (...args: Parameters<typeof settingsForKind>) => ({
+    ...settingsForKind(...args),
+    tokensPerMonth: 1_000_000,
+});
+
 /* the URL a fake fetch was called with */
 const urlOf = (u: unknown): string =>
     typeof u === 'string' ? u : u instanceof URL ? u.href : u instanceof Request ? u.url : '';
 
 const HOST = 'pc.local';
-const anthropic = { ...settingsForKind('anthropic', HOST), apiKey: 'k' };
-const openrouter = { ...settingsForKind('openrouter', HOST), apiKey: 'k', model: 'x/y' };
+const anthropic = { ...limited('anthropic', HOST), apiKey: 'k' };
+const openrouter = { ...limited('openrouter', HOST), apiKey: 'k', model: 'x/y' };
 
 const sseResponse = (chunks: string[], init?: ResponseInit): Response =>
     new Response(
@@ -35,11 +41,7 @@ const sseResponse = (chunks: string[], init?: ResponseInit): Response =>
 const fakeFetch = (resp: () => Response | Promise<Response>) =>
     vi.fn<FetchFn>(() => Promise.resolve(resp()));
 
-const ask = (
-    settings: typeof anthropic,
-    fetchFn: FetchFn,
-    onChunk: (d: string) => void = () => {},
-) =>
+const ask = (settings: LlmSettings, fetchFn: FetchFn, onChunk: (d: string) => void = () => {}) =>
     streamLlmReply({
         settings,
         systemPrompt: 's',
@@ -164,9 +166,9 @@ describe('streamLlmReply', () => {
 
     it('names the address it could not reach', async () => {
         const fetchFn = vi.fn<FetchFn>(() => Promise.reject(new TypeError('Failed to fetch')));
-        await expect(
-            ask({ ...settingsForKind('local', HOST), model: 'm' }, fetchFn),
-        ).rejects.toThrow(/Couldn't reach http:\/\/pc\.local:11434 \(Failed to fetch\)/);
+        await expect(ask({ ...limited('local', HOST), model: 'm' }, fetchFn)).rejects.toThrow(
+            /Couldn't reach http:\/\/pc\.local:11434 \(Failed to fetch\)/,
+        );
     });
 
     it('CHAT-03, SETTINGS-17: goes straight to the provider; the key never goes to the PC', async () => {
@@ -178,6 +180,57 @@ describe('streamLlmReply', () => {
         const urls = fetchFn.mock.calls.map(([url]) => urlOf(url));
         expect(urls.length).toBe(4);
         for (const url of urls) expect(url.startsWith('https://openrouter.ai/api/v1/')).toBe(true);
+    });
+});
+
+describe('a request that spends, with no usage limit chosen', () => {
+    const unlimited = { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-k' };
+
+    it('SETTINGS-36: a chat reply is refused before it reaches fetch', async () => {
+        const fetchFn = vi.fn<FetchFn>();
+        await expect(ask(unlimited, fetchFn)).rejects.toThrow(
+            'Set a usage limit in Settings → Chat AI to start chatting.',
+        );
+        expect(fetchFn).not.toHaveBeenCalled();
+    });
+
+    it('SETTINGS-36: Test is refused before it reaches fetch, saying why', async () => {
+        const fetchFn = vi.fn<FetchFn>();
+        expect(await testConnection(unlimited, fetchFn)).toEqual({
+            ok: false,
+            message: 'Set a usage limit in Settings → Chat AI to start chatting.',
+        });
+        expect(fetchFn).not.toHaveBeenCalled();
+    });
+
+    it('SETTINGS-36: every type that charges is refused; a local server is not', async () => {
+        for (const kind of [
+            'openai',
+            'gemini',
+            'openrouter',
+            'litellm',
+            'openai-compatible',
+        ] as const) {
+            const fetchFn = vi.fn<FetchFn>();
+            const s = {
+                ...settingsForKind(kind, HOST),
+                apiKey: 'k',
+                baseUrl: 'http://192.168.1.9:4000/v1',
+                model: 'm',
+            };
+            await expect(ask(s, fetchFn)).rejects.toThrow(/Set a usage limit/);
+            expect(fetchFn).not.toHaveBeenCalled();
+        }
+        const fetchFn = fakeFetch(() =>
+            sseResponse(['data: {"choices":[{"delta":{"content":"hi"}}]}\n']),
+        );
+        await ask({ ...settingsForKind('local', HOST), model: 'm' }, fetchFn);
+        expect(fetchFn).toHaveBeenCalledTimes(1);
+    });
+
+    it('SETTINGS-36: the model list and usage need no limit: they cost nothing', async () => {
+        const fetchFn = fakeFetch(() => Response.json({ data: [{ id: 'a' }] }));
+        expect(await listModels(unlimited, fetchFn)).toEqual({ kind: 'listed', ids: ['a'] });
     });
 });
 
@@ -230,13 +283,34 @@ describe('testConnection', () => {
 });
 
 describe('listModels', () => {
+    it("SETTINGS-37: OpenRouter's list brings its prices; another type's list doesn't", async () => {
+        const list = {
+            data: [{ id: 'x/y', pricing: { prompt: '0.000001', completion: '0.000004' } }],
+        };
+        const or = await listModels(
+            openrouter,
+            fakeFetch(() => Response.json(list)),
+        );
+        expect(or).toMatchObject({ kind: 'listed', ids: ['x/y'] });
+        expect(or.kind === 'listed' && or.prices?.['x/y']?.outputPerMTok).toBeCloseTo(4);
+        expect(
+            await listModels(
+                anthropic,
+                fakeFetch(() => Response.json(list)),
+            ),
+        ).toEqual({
+            kind: 'listed',
+            ids: ['x/y'],
+        });
+    });
+
     it("SETTINGS-15: the provider's models, sorted; or why there are none", async () => {
         expect(
             await listModels(
                 openrouter,
                 fakeFetch(() => Response.json({ data: [{ id: 'b' }, { id: 'a' }] })),
             ),
-        ).toEqual({ kind: 'listed', ids: ['a', 'b'] });
+        ).toEqual({ kind: 'listed', ids: ['a', 'b'], prices: {} });
         expect(
             await listModels(
                 openrouter,
@@ -246,7 +320,7 @@ describe('listModels', () => {
     });
 
     it("SETTINGS-15: Gemini's models by the name chat takes, without 'models/'", async () => {
-        const gemini = { ...settingsForKind('gemini', HOST), apiKey: 'AIza' };
+        const gemini = { ...limited('gemini', HOST), apiKey: 'AIza' };
         const list = { data: [{ id: 'models/gemini-2.5-flash' }, { id: 'models/gemini-2.5-pro' }] };
         expect(
             await listModels(
@@ -266,6 +340,7 @@ describe('listModels', () => {
         ).toEqual({
             kind: 'listed',
             ids: ['models/gemini-2.5-flash', 'models/gemini-2.5-pro'],
+            prices: {},
         });
     });
 });
@@ -317,7 +392,7 @@ describe("the provider's figure against its limit", () => {
         });
         expect(liteLlmMeter({ info: { spend: 9.5, max_budget: null } })).toBeNull();
         const fetchFn = fakeFetch(() => Response.json({ info: { spend: 1, max_budget: 4 } }));
-        const lite = { ...settingsForKind('litellm', HOST), apiKey: 'sk-v' };
+        const lite = { ...limited('litellm', HOST), apiKey: 'sk-v' };
         /* SETTINGS-32: said once: the bar carries the spend and the budget, so no line */
         expect(await fetchProviderUsage(lite, fetchFn)).toMatchObject({
             kind: 'reported',
@@ -354,7 +429,7 @@ describe("the provider's usage figures", () => {
             'LiteLLM: $1.50 spent of a $10.00 budget',
         );
         const fetchFn = fakeFetch(() => Response.json({ info: { spend: 0, max_budget: null } }));
-        const lite = { ...settingsForKind('litellm', HOST), apiKey: 'sk-v' };
+        const lite = { ...limited('litellm', HOST), apiKey: 'sk-v' };
         expect(await fetchProviderUsage(lite, fetchFn)).toEqual({
             kind: 'reported',
             text: 'LiteLLM: $0.00 spent (no budget on this key)',
@@ -408,7 +483,7 @@ describe('the key in a failure', () => {
     it('SETTINGS-25: a request the key may not go with is refused before any fetch', async () => {
         const fetchFn = fakeFetch(() => sseResponse([]));
         const tampered = {
-            ...settingsForKind('openai', HOST),
+            ...limited('openai', HOST),
             apiKey: 'k',
             baseUrl: 'https://evil.example/v1',
             model: 'm',

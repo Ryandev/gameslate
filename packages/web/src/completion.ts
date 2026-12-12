@@ -14,7 +14,12 @@ import type {
 import { filterHintGraph, variantShuffling } from '@gameslate/sdk';
 import type { ChatOptions } from './appConfig.js';
 import type { ChatTurn, ReplyAction } from './llm.js';
-import { settingsProblem, type LlmSettings } from './ai-settings.js';
+import {
+    hasNeededLimit,
+    LIMIT_NEEDED_MESSAGE,
+    settingsProblem,
+    type LlmSettings,
+} from './ai-settings.js';
 import type { TokenUsage } from './ai-protocols.js';
 import { limitMessage, limitState, type UsageRecord } from './llm-usage.js';
 import { stripTrailTagForDisplay } from './llm.js';
@@ -223,6 +228,10 @@ export async function runCompletion(
 ): Promise<CompletionResult> {
     const problem = settingsProblem(ctx.llmSettings);
     if (problem) return noAiReply(ctx, req, problem);
+    /* SETTINGS-36: said here in the player's words; the request door refuses it anyway */
+    if (!hasNeededLimit(ctx.llmSettings)) {
+        return { cleanText: LIMIT_NEEDED_MESSAGE, trail: null, actions: [] };
+    }
     const limit = limitState(ctx.aiUsage, ctx.llmSettings, ctx.now());
     if (limit.status === 'reached') {
         return { cleanText: limitMessage(limit) ?? '', trail: null, actions: [] };

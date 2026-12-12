@@ -26,9 +26,10 @@
   overnight item 5)_
 - **SETTINGS-11** Usage is shown wherever the provider reports it (OpenRouter: its key's usage
   and limit; LiteLLM: the key's spend and budget); otherwise the device counts the tokens each
-  reply reports, per day and month, and the player can set optional limits per day and/or per
-  month, in tokens. Chat warns near a limit and stops at it, saying why. _(the maintainer,
-  2026-12-12: replaces the quota line of 2026-12-11)_
+  reply reports, per day and month, and the player sets limits per day and/or per month, in
+  tokens (required for a type that charges, SETTINGS-34). Chat warns near a limit and stops at
+  it, saying why. _(the maintainer, 2026-12-12: replaces the quota line of 2026-12-11; "optional
+  limits" replaced the same day by SETTINGS-34)_
 - **SETTINGS-12** Chat AI starts with a dropdown, "Type of AI key": Anthropic API key; OpenAI API
   key; Google Gemini; OpenRouter; LiteLLM (self-hosted); Ollama / LM Studio (local); Other
   OpenAI-compatible. _(the maintainer, 2026-12-12; Google Gemini added the same day)_
@@ -127,6 +128,38 @@
   credits this month for this device's replies, as OpenRouter reported"): reported, not
   estimated, so another model's or another type's tokens are never priced at this one's rate.
   Tokens counted without a reported cost (another type of AI, or before the device kept costs)
-  are said to be left out, never guessed. Other types show no cost (no price tables in the app:
-  they go stale). Limits stay in tokens. _(the maintainer, 2026-12-12; reported rather than
+  are said to be left out, never guessed. Other types show no cost: a reply's cost is never priced
+  from a table (the estimate beside a limit, SETTINGS-37, is the one use of prices, and says it
+  is an estimate). Limits stay in tokens. _(the maintainer, 2026-12-12; reported rather than
   estimated, review 2026-12-12)_
+- **SETTINGS-34** Every type of AI that costs money needs a usage limit before chat sends
+  anything: at least one of the daily or monthly limit. Ollama / LM Studio (local) needs none, and
+  the section says why ("This AI runs on your own machine: no charge."). An empty field means "not
+  chosen", never "unlimited", and no limit is filled in for the player: they type it.
+  _(the maintainer, 2026-12-12, decided: "not infinite & force the user to choose, maybe if you
+  specify as tokens, provide an estimate for what that number is in dollars"; replaces
+  SETTINGS-11's optional limits)_
+- **SETTINGS-35** A limit is a whole number of tokens above 0 (spaces and commas allowed): 0, a
+  negative, a fraction or anything else is refused with a message by the field ("A limit is a
+  whole number of tokens, more than 0.") and is not a limit. _(the maintainer, 2026-12-12)_
+- **SETTINGS-36** The limit is enforced at the one door (SETTINGS-24): a request that spends (a
+  chat reply, the Test button) with no limit for a type that charges is refused there before it
+  is sent, whoever asks; requests that cost nothing (the model list, the provider's usage) go
+  through a door that refuses the spending ones. Chat says "Set a usage limit in Settings → Chat
+  AI to start chatting." in place of the question box, with a button to Settings, where Chat AI
+  opens by itself, tagged "Limit needed", and marks both limit fields "Required" (one is
+  enough) until one is set. A device that saved a key before limits were required stops the same way until one is
+  set. _(the maintainer, 2026-12-12)_
+- **SETTINGS-37** Beside each limit with a value, an estimate in dollars: "About $X a day / a
+  month at <model>'s prices: an estimate, …". Prices come from OpenRouter's model list
+  (its per-token prompt and completion prices) or, for Anthropic, OpenAI and Google Gemini, from
+  one table in the web app of their current main chat models, each price from the provider's own
+  pricing page. LiteLLM and Other say "No price known for this model"; a model the table or list
+  doesn't have says so by name. A price is never guessed. _(the maintainer, 2026-12-12)_
+- **SETTINGS-38** The price table names each provider's pricing page and the day it was read,
+  and a test fails 180 days after that day, saying how to refresh it. _(the maintainer,
+  2026-12-12: the drift guard)_
+- **SETTINGS-39** The estimate splits the limit into input and output by this device's own
+  replies once ten have reported both, and says so ("from this device's replies so far (60%
+  input)"); before that it states its assumption ("assuming 9 in 10 tokens are input, as
+  GameSlate's chats mostly are"). _(the maintainer, 2026-12-12)_

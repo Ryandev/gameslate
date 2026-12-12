@@ -56,7 +56,12 @@ Claude Code identity line the proxy sent went with it (docs/github-issues.md, is
   the PC serves the JavaScript application that reads `localStorage`, so the PC account and the
   home network are inside the trust boundary.
 - **Usage** is the provider's own figure where it reports one (OpenRouter, LiteLLM), and the
-  device's count of each reply's tokens otherwise, with optional per-day and per-month limits.
+  device's count of each reply's tokens otherwise, with per-day and per-month limits in tokens.
+- **Limits are per device.** A type that charges sends nothing until this device has a daily or
+  monthly limit (SETTINGS-34, decided by the maintainer 2026-12-12: "not infinite & force the
+  user to choose"), and the door refuses a paid request without one (SETTINGS-36). Each device
+  counts only its own replies, so two phones on one key each spend up to their own limit; the
+  provider-side cap each setup page recommends (SETTINGS-31) is what covers all devices.
 
 Therefore:
 - The gaming PC user account and local home Wi-Fi are inside the trust boundary (or users can enable the Tailscale HTTPS tier for TLS transport).
@@ -101,7 +106,10 @@ the network trusted and the page served over http, the key is the one secret Gam
 it can't easily be sent anywhere but its provider:
 
 1. **One door** (SETTINGS-24): `packages/web/src/ai-settings.ts` alone reads `apiKey` and the
-   stored settings (`gameslate.llmSettings`) and attaches the key to a request (`keyedHeaders`).
+   stored settings (`gameslate.llmSettings`) and attaches the key to a request: `spendingHeaders`
+   for one that spends (a chat reply, Test), which first refuses it with no usage limit chosen
+   for a type that charges (SETTINGS-36), and `keyedHeaders` for one that costs nothing (the
+   model list, usage), which refuses the spending paths.
    Settings edits it through `keyFieldValue` / `withApiKey`. ESLint (`no-restricted-syntax`,
    `eslint.config.mjs`) refuses the key or the storage entry in any other web file
    (`tests/platform-lint.test.ts`).

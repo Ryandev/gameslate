@@ -110,6 +110,9 @@ describe('the cost the provider reported', () => {
             monthCostCredits: 0,
             dayCostedTokens: 0,
             monthCostedTokens: 0,
+            mixInputTokens: 0,
+            mixOutputTokens: 0,
+            mixReplies: 0,
         });
     });
 });
@@ -156,5 +159,20 @@ describe('where a figure stands against its limit', () => {
         [1500, 1000, 'reached'],
     ] as const)('SETTINGS-32: %d of %d is %s', (used, limit, expected) => {
         expect(shareStatus(used, limit)).toBe(expected);
+    });
+});
+
+describe("this device's mix of input and output", () => {
+    it('SETTINGS-39: kept across days and months from replies that said both', () => {
+        let rec = addReplyUsage(emptyUsage(DAY1), { inputTokens: 900, outputTokens: 100 }, DAY1);
+        rec = addReplyUsage(rec, { inputTokens: 50 }, DAY1);
+        rec = addReplyUsage(rec, null, DAY1);
+        expect(rec).toMatchObject({ mixInputTokens: 900, mixOutputTokens: 100, mixReplies: 1 });
+        expect(usageAsOf(rec, NEXT_MONTH)).toMatchObject({
+            monthTokens: 0,
+            mixInputTokens: 900,
+            mixOutputTokens: 100,
+            mixReplies: 1,
+        });
     });
 });

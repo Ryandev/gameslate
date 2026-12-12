@@ -1,7 +1,9 @@
 /* Settings → Chat AI's usage: the provider's figures, the device's count, the limits and their
  * bars, and the cost OpenRouter reported (SETTINGS-11, 32, 33). */
 import { useEffect, useState } from 'react';
-import { AI_KIND_INFO, type AiEndpoint, type LlmSettings } from '../ai-settings.js';
+import type { ModelPrice } from '../ai-prices.js';
+import { AI_KIND_INFO, hasNeededLimit, type AiEndpoint, type LlmSettings } from '../ai-settings.js';
+import { estimateMix, limitEstimateLine, lookUpPrice } from '../llm-estimate.js';
 import { replyCostLines } from '../llm-cost.js';
 import { fetchProviderUsage, type FetchFn, type ProviderUsage } from '../llm-stream.js';
 import {
@@ -11,6 +13,7 @@ import {
     shareStatus,
     usageAsOf,
     usageLine,
+    type LimitPeriod,
     type UsageRecord,
 } from '../llm-usage.js';
 
@@ -20,6 +23,8 @@ export interface UsageBlockProps {
     aiUsage: UsageRecord;
     fetchFn: FetchFn;
     endpoint: AiEndpoint | null;
+    /** OpenRouter's model list's prices; undefined while the list hasn't loaded (SETTINGS-37) */
+    listPrices?: Readonly<Record<string, ModelPrice>>;
 }
 
 /** The provider's own usage figures for the settled key and address (SETTINGS-11). */
@@ -139,14 +144,105 @@ function CostLines(props: UsageBlockProps & { now: Date }) {
     );
 }
 
-const parseLimit = (raw: string): number | undefined => {
-    const n = Number(raw.replace(/[\s,]/g, ''));
-    return raw.trim() && Number.isInteger(n) && n > 0 ? n : undefined;
-};
+/** What a limit field holds: nothing chosen, a limit, or something that isn't one. */
+export type LimitInput =
+    { kind: 'empty' } | { kind: 'limit'; tokens: number } | { kind: 'refused' };
+
+/** SETTINGS-35: a whole number of tokens above 0 (spaces and commas allowed); empty is "not
+ * chosen", never "unlimited"; anything else is refused. */
+export function parseLimitInput(raw: string): LimitInput {
+    const text = raw.replace(/[\s,]/g, '');
+    if (!text) return { kind: 'empty' };
+    if (!/^\d+$/.test(text)) return { kind: 'refused' };
+    const n = Number(text);
+    return Number.isSafeInteger(n) && n > 0 ? { kind: 'limit', tokens: n } : { kind: 'refused' };
+}
+
+const tokensOf = (input: LimitInput) => (input.kind === 'limit' ? input.tokens : undefined);
+const REFUSED_WORDS = 'A limit is a whole number of tokens, more than 0.';
+
+/** One limit field: what's typed stays as typed, and only a valid limit reaches the settings. */
+function LimitField(props: {
+    label: string;
+    value: number | undefined;
+    required: boolean;
+    placeholder: string;
+    estimate: string | null;
+    onChange: (tokens: number | undefined) => void;
+}) {
+    const [draft, setDraft] = useState(props.value?.toString() ?? '');
+    const input = parseLimitInput(draft);
+    const { value } = props;
+    /* a change from elsewhere (another type keeps the limits) shows in the field */
+    useEffect(() => {
+        setDraft(prev =>
+            tokensOf(parseLimitInput(prev)) === value ? prev : (value?.toString() ?? ''),
+        );
+    }, [value]);
+    const refused = input.kind === 'refused';
+    return (
+        <label className="ai-field ai-limit">
+            <span>{props.label}</span>
+            {props.required && <small className="ai-required">Required</small>}
+            <input
+                className="fm-input"
+                type="text"
+                inputMode="numeric"
+                placeholder={props.placeholder}
+                aria-required={props.required}
+                aria-invalid={refused}
+                value={draft}
+                onChange={e => {
+                    setDraft(e.currentTarget.value);
+                    props.onChange(tokensOf(parseLimitInput(e.currentTarget.value)));
+                }}
+            />
+            {refused && <span className="ai-field-note is-error">{REFUSED_WORDS}</span>}
+            {!refused && props.estimate && <span className="ai-field-note">{props.estimate}</span>}
+        </label>
+    );
+}
+
+/** SETTINGS-34–39: the daily and monthly limits, required where the type charges, each with
+ * its estimate in dollars. */
+function LimitFields(props: UsageBlockProps & { now: Date }) {
+    const { llmSettings: s, onChangeLlmSettings: set } = props;
+    const info = AI_KIND_INFO[s.kind];
+    const required = !hasNeededLimit(s);
+    const lookup = lookUpPrice(s, props.listPrices, props.now);
+    const mix = estimateMix(props.aiUsage);
+    const field = (label: string, key: 'tokensPerDay' | 'tokensPerMonth', period: LimitPeriod) => (
+        <LimitField
+            label={label}
+            value={s[key]}
+            required={required}
+            placeholder={info.noCharge === undefined ? 'Not chosen' : 'No limit'}
+            estimate={limitEstimateLine(s, { period, limit: s[key] }, lookup, mix)}
+            onChange={tokens => set({ ...s, [key]: tokens })}
+        />
+    );
+    return (
+        <>
+            {info.noCharge !== undefined ? (
+                <p className="ai-usage-line">No limit needed. {info.noCharge}</p>
+            ) : (
+                required && (
+                    <p className="ai-usage-line is-limited" role="status">
+                        One limit is enough, daily or monthly: chat sends nothing until one is set.
+                    </p>
+                )
+            )}
+            <div className="ai-limits">
+                {field('Daily limit (tokens)', 'tokensPerDay', 'day')}
+                {field('Monthly limit (tokens)', 'tokensPerMonth', 'month')}
+            </div>
+        </>
+    );
+}
 
 /** SETTINGS-11: the provider's figures where it reports them, the device's count, and the limits. */
 export function UsageBlock(props: UsageBlockProps) {
-    const { llmSettings: s, onChangeLlmSettings: set, aiUsage } = props;
+    const { llmSettings: s, aiUsage } = props;
     const provider = useProviderUsage(props.endpoint, props.fetchFn);
     const now = new Date();
     const uncounted = usageAsOf(aiUsage, now).uncountedReplies;
@@ -156,19 +252,6 @@ export function UsageBlock(props: UsageBlockProps) {
         day: s.tokensPerDay !== undefined,
         month: s.tokensPerMonth !== undefined,
     });
-    const limitField = (label: string, field: 'tokensPerDay' | 'tokensPerMonth') => (
-        <label className="ai-field ai-limit">
-            <span>{label}</span>
-            <input
-                className="fm-input"
-                type="text"
-                inputMode="numeric"
-                placeholder="No limit"
-                value={s[field]?.toString() ?? ''}
-                onChange={e => set({ ...s, [field]: parseLimit(e.currentTarget.value) })}
-            />
-        </label>
-    );
     return (
         <div className="ai-usage settings-plate">
             <ProviderFigures provider={provider} />
@@ -182,10 +265,7 @@ export function UsageBlock(props: UsageBlockProps) {
                     {limitStateLine(state)}
                 </p>
             )}
-            <div className="ai-limits">
-                {limitField('Daily limit (tokens)', 'tokensPerDay')}
-                {limitField('Monthly limit (tokens)', 'tokensPerMonth')}
-            </div>
+            <LimitFields {...props} now={now} />
             {hasLimit && uncounted > 0 && (
                 <p className="ai-usage-line is-warn">
                     {uncounted === 1 ? '1 reply' : `${uncounted} replies`} this month came without a

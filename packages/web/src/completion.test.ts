@@ -1,13 +1,19 @@
 import type { GameManifest } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { settingsForKind } from './ai-settings.js';
+import { loadLlmSettings, settingsForKind } from './ai-settings.js';
 import { addReplyUsage, emptyUsage } from './llm-usage.js';
 import type { CompletionContext } from './completion.js';
 import { errorText, offlineHintText, runCompletion } from './completion.js';
 import { hint, hintGraph, state } from './testing/fixtures.js';
 
+/* a paid type chats only with a usage limit chosen (SETTINGS-34): these tests have one */
+const limited = (...args: Parameters<typeof settingsForKind>) => ({
+    ...settingsForKind(...args),
+    tokensPerMonth: 1_000_000,
+});
+
 const NOW = new Date(2026, 11, 12, 10);
-const NO_KEY = settingsForKind('openrouter', 'pc.local');
+const NO_KEY = limited('openrouter', 'pc.local');
 const READY = { ...NO_KEY, apiKey: 'k', model: 'x/y' };
 
 function ctx(over: Partial<CompletionContext> = {}): CompletionContext {
@@ -116,6 +122,31 @@ describe('runCompletion without an AI to ask', () => {
             req,
         );
         expect(res.cleanText).toMatch(/^Chat has stopped: this device reached today's limit/);
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('SETTINGS-36: a device that saved a key before limits were required stops until one is set', async () => {
+        const fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+        /* what such a device has in its storage: a key and a model, no limit */
+        const saved = JSON.stringify({
+            ...settingsForKind('openrouter', 'pc.local'),
+            apiKey: 'k',
+            model: 'x/y',
+        });
+        const llmSettings = loadLlmSettings('pc.local', { getItem: () => saved });
+        expect(llmSettings.apiKey).toBe('k');
+        const res = await runCompletion(ctx({ llmSettings, manifest, gameState: state() }), req);
+        expect(res.cleanText).toBe('Set a usage limit in Settings → Chat AI to start chatting.');
+        expect(fetchSpy).not.toHaveBeenCalled();
+        /* an old device on the Gemini key it saved before 2026-12-12 too */
+        const legacy = JSON.stringify({ provider: 'gemini', model: '', apiKey: 'AIza' });
+        const old = loadLlmSettings('pc.local', { getItem: () => legacy });
+        const oldRes = await runCompletion(
+            ctx({ llmSettings: old, manifest, gameState: state() }),
+            req,
+        );
+        expect(oldRes.cleanText).toBe('Set a usage limit in Settings → Chat AI to start chatting.');
         expect(fetchSpy).not.toHaveBeenCalled();
     });
 

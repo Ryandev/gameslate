@@ -42,10 +42,17 @@ export interface AiKindInfo {
     /** the model for short calls (Fast responses); undefined: the chosen model */
     fastModel?: string;
     usage: UsageSource;
-    /** each reply's usage says what it was charged (SETTINGS-33); the app keeps no price
-     * tables, so a cost is shown only where the provider reports it */
+    /** each reply's usage says what it was charged (SETTINGS-33) */
     replyCost?: true;
+    /** why this type needs no usage limit (SETTINGS-34): it costs nothing per token. Every
+     * other type spends the player's money, so chat needs a limit before it sends anything. */
+    noCharge?: string;
+    /** where a dollar estimate's prices come from (SETTINGS-37): the provider's model list,
+     * GameSlate's own price table (ai-prices.ts), or nowhere */
+    prices: PriceSource;
 }
+
+export type PriceSource = 'model-list' | 'table' | 'none';
 
 const ANTHROPIC_ADDRESS = 'https://api.anthropic.com';
 const GEMINI_OPENAI_ADDRESS = 'https://generativelanguage.googleapis.com/v1beta/openai';
@@ -67,6 +74,7 @@ export const AI_KIND_INFO: Record<AiKind, AiKindInfo> = {
         defaultModel: ANTHROPIC_DEFAULT_MODEL,
         fastModel: ANTHROPIC_FAST_MODEL,
         usage: 'device',
+        prices: 'table',
     },
     openai: {
         label: 'OpenAI API key',
@@ -77,6 +85,7 @@ export const AI_KIND_INFO: Record<AiKind, AiKindInfo> = {
         defaultAddress: () => 'https://api.openai.com/v1',
         defaultModel: '',
         usage: 'device',
+        prices: 'table',
     },
     gemini: {
         label: 'Google Gemini',
@@ -88,6 +97,7 @@ export const AI_KIND_INFO: Record<AiKind, AiKindInfo> = {
         defaultAddress: () => GEMINI_OPENAI_ADDRESS,
         defaultModel: '',
         usage: 'device',
+        prices: 'table',
     },
     openrouter: {
         label: 'OpenRouter',
@@ -99,6 +109,7 @@ export const AI_KIND_INFO: Record<AiKind, AiKindInfo> = {
         defaultModel: '',
         usage: 'openrouter-key',
         replyCost: true,
+        prices: 'model-list',
     },
     litellm: {
         label: 'LiteLLM (self-hosted)',
@@ -109,6 +120,7 @@ export const AI_KIND_INFO: Record<AiKind, AiKindInfo> = {
         defaultAddress: host => `http://${host}:${LITELLM_PORT}/v1`,
         defaultModel: '',
         usage: 'litellm-key',
+        prices: 'none',
     },
     local: {
         label: 'Ollama / LM Studio (local)',
@@ -119,6 +131,8 @@ export const AI_KIND_INFO: Record<AiKind, AiKindInfo> = {
         defaultAddress: host => `http://${host}:${OLLAMA_PORT}/v1`,
         defaultModel: '',
         usage: 'device',
+        noCharge: 'This AI runs on your own machine: no charge.',
+        prices: 'none',
     },
     'openai-compatible': {
         label: 'Other OpenAI-compatible',
@@ -129,6 +143,7 @@ export const AI_KIND_INFO: Record<AiKind, AiKindInfo> = {
         defaultAddress: () => '',
         defaultModel: '',
         usage: 'device',
+        prices: 'none',
     },
 };
 
@@ -144,7 +159,9 @@ export const LlmSettingsSchema = z.object({
      * settings came from another address without it (SETTINGS-27): Settings says so until a new
      * key is typed */
     keyNotCarried: z.enum(['subscription', 'moved']).optional(),
-    /** optional caps on this device's own count, in tokens (SETTINGS-11) */
+    /** caps on this device's own count, in tokens (SETTINGS-11); a type that charges needs at
+     * least one before chat sends anything (SETTINGS-34). Absent means not chosen, never
+     * unlimited. */
     tokensPerDay: TokenLimitSchema,
     tokensPerMonth: TokenLimitSchema,
 });
@@ -228,6 +245,22 @@ export function settingsProblem(s: LlmSettings): string | null {
     if (!s.model.trim()) return 'No model is chosen for this AI.';
     return null;
 }
+
+/** What chat says when a type that charges has no limit chosen (SETTINGS-36). */
+export const LIMIT_NEEDED_MESSAGE = 'Set a usage limit in Settings → Chat AI to start chatting.';
+
+/** Whether this type needs a usage limit before chat sends anything (SETTINGS-34). */
+export const needsLimit = (kind: AiKind): boolean => AI_KIND_INFO[kind].noCharge === undefined;
+
+/** Whether the settings have the limit their type needs. */
+export const hasNeededLimit = (
+    s: Pick<LlmSettings, 'kind' | 'tokensPerDay' | 'tokensPerMonth'>,
+): boolean => !needsLimit(s.kind) || s.tokensPerDay !== undefined || s.tokensPerMonth !== undefined;
+
+/** Whether the AI is set up but stopped only for want of a usage limit: what Chat and Settings
+ * ask the player to fix (SETTINGS-36). */
+export const limitNeeded = (s: LlmSettings): boolean =>
+    settingsProblem(s) === null && !hasNeededLimit(s);
 
 /** The model a call uses: the type's fast model for short calls, where it has one. */
 export function modelFor(s: LlmSettings, fast: boolean): string {
@@ -356,9 +389,37 @@ const pageOriginNow = (): string => (typeof location === 'undefined' ? '' : loca
  * (Bearer takes "an access token or a Developer API key"; x-api-key is the legacy fallback). */
 export const ANTHROPIC_VERSION = '2026-10-21';
 
+/* The two paths that spend the player's money: Anthropic's Messages and OpenAI's Chat
+ * Completions. A request to one goes only through spendingHeaders (SETTINGS-36). */
+const SPENDING_PATH = /\/(messages|chat\/completions)$/;
+const spends = (url: string): boolean => {
+    try {
+        return SPENDING_PATH.test(new URL(url.trim()).pathname);
+    } catch {
+        /* not a URL: keyDestinationProblem refuses it */
+        return false;
+    }
+};
+
 /**
- * The headers a request to `url` carries, the key among them, once the destination is checked:
- * throws, in plain words, when the key may not go there (SETTINGS-25, SETTINGS-26).
+ * The headers a request that spends (a chat reply, the Test button) carries: refused, in plain
+ * words, while the type charges and no limit is chosen (SETTINGS-36), then checked for where it
+ * goes like any keyed request. The limit is checked here, at the door, so no screen or caller
+ * can send a paid request without one.
+ */
+export function spendingHeaders(
+    s: LlmSettings,
+    url: string,
+    pageOrigin: string = pageOriginNow(),
+): Record<string, string> {
+    if (!hasNeededLimit(s)) throw new Error(LIMIT_NEEDED_MESSAGE);
+    return headersFor(s, url, pageOrigin);
+}
+
+/**
+ * The headers a request that costs nothing (the model list, the provider's usage) carries, the
+ * key among them, once the destination is checked: throws, in plain words, when the key may not
+ * go there (SETTINGS-25, SETTINGS-26), or when the request is one that spends (SETTINGS-36).
  * `anthropic` adds the API version and the browser opt-in header that lets a page call the API
  * at all (platform.claude.com/docs/en/manage-claude/authentication#browser-based-applications).
  */
@@ -367,6 +428,13 @@ export function keyedHeaders(
     url: string,
     pageOrigin: string = pageOriginNow(),
 ): Record<string, string> {
+    if (spends(url)) {
+        throw new Error('GameSlate sends a chat request only once a usage limit is checked.');
+    }
+    return headersFor(e, url, pageOrigin);
+}
+
+function headersFor(e: AiEndpoint, url: string, pageOrigin: string): Record<string, string> {
     const problem = keyDestinationProblem(e, url, pageOrigin);
     if (problem) throw new Error(problem);
     const key = e.apiKey.trim();

@@ -6,14 +6,21 @@ import {
     parseAnthropicEvent,
     parseEvent,
     parseModelList,
+    parseModelPrices,
     parseOpenAiEvent,
     providerErrorText,
     testRequest,
 } from './ai-protocols.js';
 
+/* a paid type chats only with a usage limit chosen (SETTINGS-34): these tests have one */
+const limited = (...args: Parameters<typeof settingsForKind>) => ({
+    ...settingsForKind(...args),
+    tokensPerMonth: 1_000_000,
+});
+
 const HOST = 'pc.local';
-const anthropic = { ...settingsForKind('anthropic', HOST), apiKey: ' sk-ant-k ' };
-const ollama = { ...settingsForKind('local', HOST), model: 'llama3' };
+const anthropic = { ...limited('anthropic', HOST), apiKey: ' sk-ant-k ' };
+const ollama = { ...limited('local', HOST), model: 'llama3' };
 const turns = [{ role: 'user' as const, content: 'hi' }];
 
 describe('Anthropic requests', () => {
@@ -69,7 +76,7 @@ describe('Anthropic requests', () => {
 
 describe('OpenAI-style requests', () => {
     it("SETTINGS-16: Test streams with chat's options, usage included", () => {
-        const openai = { ...settingsForKind('openai', HOST), apiKey: 'sk-k', model: 'gpt-x' };
+        const openai = { ...limited('openai', HOST), apiKey: 'sk-k', model: 'gpt-x' };
         expect(testRequest(openai).body).toMatchObject({
             model: 'gpt-x',
             stream: true,
@@ -79,7 +86,7 @@ describe('OpenAI-style requests', () => {
 
     it('put the system prompt first, ask for usage, and set no token cap', () => {
         const req = chatRequest(
-            { ...settingsForKind('openrouter', HOST), apiKey: 'k', model: 'x/y' },
+            { ...limited('openrouter', HOST), apiKey: 'k', model: 'x/y' },
             { systemPrompt: 'sys', turns, fast: true },
         );
         expect(req.url).toBe('https://openrouter.ai/api/v1/chat/completions');
@@ -107,7 +114,7 @@ describe('OpenAI-style requests', () => {
 
     it('reach Gemini at its OpenAI-compatible address', () => {
         const req = chatRequest(
-            { ...settingsForKind('gemini', HOST), apiKey: 'AIza', model: 'gemini-x' },
+            { ...limited('gemini', HOST), apiKey: 'AIza', model: 'gemini-x' },
             { systemPrompt: 's', turns, fast: false },
         );
         expect(req.url).toBe(
@@ -192,8 +199,8 @@ describe("OpenRouter's charge for a reply", () => {
     });
 
     it('SETTINGS-33: only OpenRouter reports one', () => {
-        const or = { ...settingsForKind('openrouter', 'pc.local'), apiKey: 'k' };
-        const other = { ...settingsForKind('openai-compatible', 'pc.local'), apiKey: 'k' };
+        const or = { ...limited('openrouter', 'pc.local'), apiKey: 'k' };
+        const other = { ...limited('openai-compatible', 'pc.local'), apiKey: 'k' };
         expect(parseEvent(or, last)).toEqual([
             { usage: { inputTokens: 5, outputTokens: 2, costCredits: 0.0012 } },
         ]);
@@ -215,6 +222,27 @@ describe("providerErrorText: the provider's own words", () => {
         /* a long message is cut like a long page */
         [400, JSON.stringify({ error: { message: 'm'.repeat(1000) } }), 'm'.repeat(300)],
     ])('%i %s', (status, body, expected) => expect(providerErrorText(status, body)).toBe(expected));
+});
+
+describe('parseModelPrices', () => {
+    it("SETTINGS-37: OpenRouter's dollars per token, per million tokens, by model", () => {
+        const list = {
+            data: [
+                { id: 'a/one', pricing: { prompt: '0.000002', completion: '0.00001' } },
+                { id: 'a/free', pricing: { prompt: '0', completion: '0' } },
+                { id: 'a/router', pricing: { prompt: '-1', completion: '-1' } },
+                { id: 'a/odd', pricing: { prompt: 'n/a', completion: '' } },
+                { id: 'a/none' },
+                'not a model',
+            ],
+        };
+        const prices = parseModelPrices(list);
+        expect(Object.keys(prices)).toEqual(['a/one', 'a/free']);
+        expect(prices['a/one']?.inputPerMTok).toBeCloseTo(2);
+        expect(prices['a/one']?.outputPerMTok).toBeCloseTo(10);
+        expect(prices['a/free']).toEqual({ inputPerMTok: 0, outputPerMTok: 0 });
+        expect(parseModelPrices({ nope: true })).toEqual({});
+    });
 });
 
 describe('parseModelList', () => {

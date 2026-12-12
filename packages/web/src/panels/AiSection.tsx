@@ -92,6 +92,10 @@ function useModelList(endpoint: AiEndpoint | null, fetchFn: FetchFn): ModelList 
     return list;
 }
 
+/* the model list's prices: none yet while it loads, none at all when there's no list */
+const listPricesOf = (models: ModelList | null) =>
+    models === null ? undefined : models.kind === 'listed' ? (models.prices ?? {}) : {};
+
 /** An address typed but not yet handed on, with the saved address it was typed over. */
 type PendingAddress = { over: string; text: string } | null;
 
@@ -315,7 +319,12 @@ export function AiSection(props: AiSectionProps) {
                     }
                 />
             )}
-            <UsageBlock {...props} fetchFn={fetchFn} endpoint={endpoint} />
+            <UsageBlock
+                {...props}
+                fetchFn={fetchFn}
+                endpoint={endpoint}
+                listPrices={listPricesOf(models)}
+            />
         </div>
     );
 }

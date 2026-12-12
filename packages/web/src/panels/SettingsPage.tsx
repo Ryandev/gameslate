@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { readSaved, STORAGE_KEYS } from '../appConfig.js';
+import { limitNeeded } from '../ai-settings.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { PluginsSection } from './PluginsSection.js';
 import { AboutSection } from './AboutSection.js';
@@ -27,12 +28,13 @@ const SECTION_IDS: readonly SectionId[] = [
 const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id === v);
 
 /* which sections were open, per device; Connection opens by itself while the PC or the game
- * isn't connected (SETTINGS-03) */
-function useOpenSections(connStatus: ConnStatus, isGameRunning: boolean) {
+ * isn't connected (SETTINGS-03), and Chat AI while its usage limit isn't chosen (SETTINGS-36) */
+function useOpenSections(connStatus: ConnStatus, isGameRunning: boolean, aiNeedsLimit: boolean) {
     const [open, setOpen] = useState<ReadonlySet<SectionId>>(() => {
         const saved = readSaved(STORAGE_KEYS.settingsOpen);
         const ids = Array.isArray(saved) ? saved.filter(isSectionId) : [];
         if (connStatus !== 'live' || !isGameRunning) ids.push('connection');
+        if (aiNeedsLimit) ids.push('ai');
         return new Set(ids);
     });
     const toggle = (id: SectionId) => {
@@ -84,7 +86,8 @@ const CONN_BADGE: Record<ConnStatus, string> = {
 /** Settings, behind the bar's cog: connection, plugins, sharing, this screen, the AI and About, each a
  * section that opens in place (docs/game-skins.md); the QR code opens in a pop-up. */
 export function SettingsPage(props: SettingsPageProps) {
-    const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning);
+    const aiNeedsLimit = limitNeeded(props.llmSettings);
+    const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning, aiNeedsLimit);
     const [showQr, setShowQr] = useState(false);
     const plugins = props.plugins.data?.plugins.length;
     const card = (id: SectionId, title: string, badge: string | undefined, body: ReactNode) => (
@@ -126,7 +129,12 @@ export function SettingsPage(props: SettingsPageProps) {
                 props.stayAwakeOn ? 'Awake' : undefined,
                 <ScreenSection {...props} />,
             )}
-            {card('ai', 'Chat AI', undefined, <AiSection {...props} />)}
+            {card(
+                'ai',
+                'Chat AI',
+                aiNeedsLimit ? 'Limit needed' : undefined,
+                <AiSection {...props} />,
+            )}
             {card(
                 'about',
                 'About',

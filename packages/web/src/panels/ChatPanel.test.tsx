@@ -27,6 +27,7 @@ const props = {
     contextualPrompts: [],
     askCompanion: vi.fn(),
     aiReady: true,
+    aiNeedsLimit: false,
     onOpenSettings: vi.fn(),
 };
 
@@ -51,6 +52,19 @@ describe('Chat with no AI set up', () => {
         expect(r.button('Where is the exit?')).toBeDefined();
         r.click(r.button('Set one up in Settings → Chat AI'));
         expect(props.onOpenSettings).toHaveBeenCalled();
+    });
+});
+
+describe('Chat with no usage limit chosen', () => {
+    it('SETTINGS-36: says to set a limit, with a way to Settings, instead of the question box', () => {
+        const onOpenSettings = vi.fn();
+        const r = render(<ChatPanel {...props} aiNeedsLimit onOpenSettings={onOpenSettings} />);
+        expect(r.container.querySelector('.composer-input')).toBeNull();
+        expect(r.container.querySelector('.chat-footer .no-ai-note')?.textContent).toContain(
+            'Set a usage limit in Settings → Chat AI to start chatting.',
+        );
+        r.click(r.button('Open Settings → Chat AI'));
+        expect(onOpenSettings).toHaveBeenCalled();
     });
 });
 

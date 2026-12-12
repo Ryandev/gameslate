@@ -78,6 +78,20 @@ describe('SettingsPage', () => {
         }
     });
 
+    it('SETTINGS-36: opens Chat AI by itself, marked, while a set-up AI has no usage limit', () => {
+        const keyed = { ...settingsForKind('anthropic', 'pc.local'), apiKey: 'sk-ant-api03-k' };
+        const r = settings({ llmSettings: keyed });
+        expect(heads(r)[4]).toEqual(['Chat AI', 'true']);
+        const badge = r.container
+            .querySelectorAll('.settings-card')[4]
+            ?.querySelector('.ref-acc-badge');
+        expect(badge?.textContent).toBe('Limit needed');
+        localStorage.clear();
+        const limited = settings({ llmSettings: { ...keyed, tokensPerDay: 1000 } });
+        expect(heads(limited)[4]).toEqual(['Chat AI', 'false']);
+        expect(limited.container.textContent).not.toContain('Limit needed');
+    });
+
     it('SETTINGS-03: opens Connection by itself while no game runs', () => {
         expect(heads(settings({ isGameRunning: false }))[0]).toEqual(['Connection', 'true']);
     });

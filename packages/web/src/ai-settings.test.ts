@@ -2,13 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     AI_KIND_INFO,
     AI_KINDS,
+    hasNeededLimit,
     hideKey,
     keyDestinationProblem,
     keyedHeaders,
+    limitNeeded,
     llmSettingsFromSaved,
     modelFor,
     settingsForKind,
     settingsProblem,
+    spendingHeaders,
 } from './ai-settings.js';
 import { chatRequest } from './ai-protocols.js';
 
@@ -156,6 +159,7 @@ describe('where the AI key may go', () => {
     const keyed = (kind: (typeof AI_KINDS)[number], baseUrl?: string) => ({
         ...settingsForKind(kind, HOST),
         apiKey: 'sk-test-key',
+        tokensPerDay: 100_000,
         ...(baseUrl === undefined ? {} : { baseUrl }),
     });
 
@@ -196,7 +200,7 @@ describe('where the AI key may go', () => {
 
     it('SETTINGS-26: never sends it to the gaming PC, even when the address is the page', () => {
         const toPc = keyed('openai-compatible', `${PAGE}/v1`);
-        expect(() => keyedHeaders(toPc, `${PAGE}/v1/chat/completions`, PAGE)).toThrow(
+        expect(() => spendingHeaders(toPc, `${PAGE}/v1/chat/completions`, PAGE)).toThrow(
             /never sent to the gaming PC/,
         );
         /* a keyless call there carries nothing to keep from the PC */
@@ -210,7 +214,7 @@ describe('where the AI key may go', () => {
         ['another name', 'http://gaming-pc:4310/v1'],
     ])("SETTINGS-26: refuses the PC's port under %s", (_, base) => {
         const toPc = keyed('openai-compatible', base);
-        expect(() => keyedHeaders(toPc, `${base}/chat/completions`, PAGE)).toThrow(
+        expect(() => spendingHeaders(toPc, `${base}/chat/completions`, PAGE)).toThrow(
             /never sent to the gaming PC/,
         );
     });
@@ -228,7 +232,7 @@ describe('where the AI key may go', () => {
         it("SETTINGS-26: takes the page's own origin", () => {
             vi.stubGlobal('location', { origin: PAGE });
             const toPc = keyed('openai-compatible', `${PAGE}/v1`);
-            expect(() => keyedHeaders(toPc, `${PAGE}/v1/chat/completions`)).toThrow(
+            expect(() => spendingHeaders(toPc, `${PAGE}/v1/chat/completions`)).toThrow(
                 /never sent to the gaming PC/,
             );
             expect(() =>
@@ -271,5 +275,74 @@ describe('the key in text the player sees', () => {
 
     it('SETTINGS-28: leaves other words alone', () => {
         expect(hideKey(s, 'model not found: llama3')).toBe('model not found: llama3');
+    });
+});
+
+describe('a usage limit before chat spends anything', () => {
+    const PAGE = 'http://gamingpc.local:4310';
+    const paid = { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-k' };
+
+    it('SETTINGS-34: every type needs one except Ollama / LM Studio, which says why', () => {
+        expect(AI_KINDS.filter(k => AI_KIND_INFO[k].noCharge === undefined)).toEqual([
+            'anthropic',
+            'openai',
+            'gemini',
+            'openrouter',
+            'litellm',
+            'openai-compatible',
+        ]);
+        expect(AI_KIND_INFO.local.noCharge).toBe('This AI runs on your own machine: no charge.');
+    });
+
+    it.each([
+        [{}, false],
+        [{ tokensPerDay: 1000 }, true],
+        [{ tokensPerMonth: 1000 }, true],
+        [{ tokensPerDay: 1000, tokensPerMonth: 9000 }, true],
+    ])('SETTINGS-34: with %o the limit is there: %s', (limits, ok) => {
+        expect(hasNeededLimit({ ...paid, ...limits })).toBe(ok);
+        expect(limitNeeded({ ...paid, ...limits })).toBe(!ok);
+    });
+
+    it('SETTINGS-34: a new device and a new type start with no limit filled in', () => {
+        for (const kind of AI_KINDS) {
+            const s = settingsForKind(kind, HOST);
+            expect([s.tokensPerDay, s.tokensPerMonth]).toEqual([undefined, undefined]);
+        }
+        expect(llmSettingsFromSaved(null, HOST)).toMatchObject({
+            tokensPerDay: undefined,
+            tokensPerMonth: undefined,
+        });
+    });
+
+    it('SETTINGS-36: the door refuses a request that spends without one, before any header', () => {
+        const url = 'https://api.anthropic.com/v1/messages';
+        expect(() => spendingHeaders(paid, url, PAGE)).toThrow(
+            'Set a usage limit in Settings → Chat AI to start chatting.',
+        );
+        expect(spendingHeaders({ ...paid, tokensPerDay: 1000 }, url, PAGE).authorization).toBe(
+            'Bearer sk-ant-api03-k',
+        );
+        const local = { ...settingsForKind('local', HOST), model: 'm' };
+        expect(() =>
+            spendingHeaders(local, `http://${HOST}:11434/v1/chat/completions`, PAGE),
+        ).not.toThrow();
+    });
+
+    it.each([
+        'https://api.anthropic.com/v1/messages',
+        'https://api.openai.com/v1/chat/completions',
+    ])('SETTINGS-36: the free door refuses a request that spends (%s)', url => {
+        const kind = url.includes('anthropic') ? 'anthropic' : 'openai';
+        const s = { ...settingsForKind(kind, HOST), apiKey: 'k', tokensPerDay: 1000 };
+        expect(() => keyedHeaders(s, url, PAGE)).toThrow(/only once a usage limit is checked/);
+    });
+
+    it('SETTINGS-36: a chat request is built only with a limit', () => {
+        const opts = { systemPrompt: 's', turns: [], fast: false };
+        expect(() => chatRequest(paid, opts)).toThrow(/Set a usage limit/);
+        expect(chatRequest({ ...paid, tokensPerMonth: 1 }, opts).url).toBe(
+            'https://api.anthropic.com/v1/messages',
+        );
     });
 });

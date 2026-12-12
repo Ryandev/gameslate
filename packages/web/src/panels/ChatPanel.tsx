@@ -5,6 +5,7 @@ import { IconChat, IconCheck, IconRoute, IconSend } from '../icons.js';
 import type { ContextualPromptChip } from '../chat-chips.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { InlineOptions, OptionToggle } from './PanelChrome.js';
+import { LIMIT_NEEDED_MESSAGE } from '../ai-settings.js';
 import { NoAiNote } from './AiHelp.js';
 
 type ContextualPrompt = ContextualPromptChip;
@@ -31,7 +32,23 @@ interface ChatPanelProps extends PanelChromeProps {
     askCompanion: AskCompanion;
     /** an AI is set up on this device; without one the question box gives way to the note */
     aiReady: boolean;
+    /** the AI is set up but its type charges and no usage limit is chosen (SETTINGS-36) */
+    aiNeedsLimit: boolean;
     onOpenSettings: () => void;
+}
+
+/** SETTINGS-36: chat waits for a usage limit, and says where to set one. */
+function LimitNeededNote(props: { onOpenSettings: () => void }) {
+    return (
+        <div className="no-ai-note" role="status">
+            <p className="no-ai-title">{LIMIT_NEEDED_MESSAGE}</p>
+            <div className="no-ai-actions">
+                <button type="button" className="text-link-btn" onClick={props.onOpenSettings}>
+                    Open Settings → Chat AI
+                </button>
+            </div>
+        </div>
+    );
 }
 
 const HINT_TIERS = [
@@ -258,10 +275,12 @@ export function ChatPanel(props: ChatPanelProps) {
                         </button>
                     ))}
                 </div>
-                {props.aiReady ? (
-                    <Composer {...props} />
-                ) : (
+                {!props.aiReady ? (
                     <NoAiNote onOpenSettings={props.onOpenSettings} />
+                ) : props.aiNeedsLimit ? (
+                    <LimitNeededNote onOpenSettings={props.onOpenSettings} />
+                ) : (
+                    <Composer {...props} />
                 )}
             </div>
         </section>

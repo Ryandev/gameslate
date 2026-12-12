@@ -133,6 +133,12 @@ Where: `packages/web/src/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carr
   settings (SETTINGS-24, an ESLint rule): check every keyed request goes through `keyedHeaders`
   (its destination check: the provider's own origin, never the page's) and every error shown
   through `hideKey`. A new `eslint-disable` for `no-restricted-syntax` in the web app is a finding.
+- **Spending needs an explicit limit.** Any path that spends the player's money (a chat reply,
+  Test, any new call that the provider bills) must check an explicit usage limit before the
+  request leaves: it goes through `spendingHeaders`, which refuses it with no limit chosen for a
+  type that charges (SETTINGS-34, 36; decided 2026-12-12, never "unlimited" by default). A billed
+  request through `keyedHeaders` or around the door, a limit filled in for the player, or an
+  empty limit read as "no limit" for a paid type is a finding.
 - **CSP.** `connect-src` decides where a script on the page may send data. https is open only to
   the four fixed-address providers (`AI_PROVIDER_ORIGINS`), but `http:` and `ws:` stay open for
   the player's own servers on the LAN: a single XSS or a compromised bundle can still post a key

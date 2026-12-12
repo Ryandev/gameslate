@@ -11,12 +11,14 @@ import {
     modelsRequest,
     parseEvent,
     parseModelList,
+    parseModelPrices,
     providerErrorText,
     testRequest,
     type ProviderRequest,
     type StreamEvent,
     type TokenUsage,
 } from './ai-protocols.js';
+import type { ModelPrice } from './ai-prices.js';
 import { sanitizeChatHistoryForLlm, type ChatTurn } from './llm.js';
 
 /*
@@ -206,7 +208,10 @@ async function testUnscrubbed(s: LlmSettings, fetchFn: FetchFn): Promise<TestRes
 const chatModelId = (s: AiEndpoint, id: string) =>
     s.kind === 'gemini' ? id.replace(/^models\//, '') : id;
 
-export type ModelList = { kind: 'listed'; ids: string[] } | { kind: 'unlisted'; reason: string };
+/** The models, and their prices where the list gives them (OpenRouter, SETTINGS-37). */
+export type ModelList =
+    | { kind: 'listed'; ids: string[]; prices?: Record<string, ModelPrice> }
+    | { kind: 'unlisted'; reason: string };
 
 /** SETTINGS-15: the provider's models, or why there's no list (typing a name still works). */
 export async function listModels(s: AiEndpoint, fetchFn: FetchFn = fetch): Promise<ModelList> {
@@ -220,10 +225,13 @@ async function listUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<ModelLis
         if (!resp.ok) {
             return { kind: 'unlisted', reason: providerErrorText(resp.status, await resp.text()) };
         }
-        const ids = parseModelList(await resp.json());
-        return ids
-            ? { kind: 'listed', ids: ids.map(id => chatModelId(s, id)).sort() }
-            : { kind: 'unlisted', reason: "the answer wasn't a model list" };
+        const json: unknown = await resp.json();
+        const ids = parseModelList(json);
+        if (!ids) return { kind: 'unlisted', reason: "the answer wasn't a model list" };
+        const sorted = ids.map(id => chatModelId(s, id)).sort();
+        return AI_KIND_INFO[s.kind].prices === 'model-list'
+            ? { kind: 'listed', ids: sorted, prices: parseModelPrices(json) }
+            : { kind: 'listed', ids: sorted };
     } catch (err) {
         return { kind: 'unlisted', reason: messageOf(err) };
     }

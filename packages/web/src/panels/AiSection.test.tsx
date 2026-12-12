@@ -13,6 +13,8 @@ const urlOf = (u: unknown): string =>
     typeof u === 'string' ? u : u instanceof URL ? u.href : u instanceof Request ? u.url : '';
 
 const HOST = 'gamingpc.local';
+/* a paid type's Test needs a usage limit chosen (SETTINGS-36) */
+const LIMIT = { tokensPerMonth: 1_000_000 };
 
 function Harness(props: {
     initial: LlmSettings;
@@ -210,7 +212,7 @@ describe('the Chat AI section', () => {
             ),
         );
         const r = setup(
-            { ...settingsForKind('gemini', HOST), apiKey: 'AIza', model: 'gemini-a' },
+            { ...settingsForKind('gemini', HOST), apiKey: 'AIza', model: 'gemini-a', ...LIMIT },
             fetchFn,
         );
         r.click(r.button('Test'));
@@ -346,15 +348,15 @@ describe('the Chat AI section', () => {
         vi.useFakeTimers();
         const cases: Array<[LlmSettings, string]> = [
             [
-                { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-k' },
+                { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-k', ...LIMIT },
                 'https://api.anthropic.com',
             ],
             [
-                { ...settingsForKind('openrouter', HOST), apiKey: 'sk-or-k', model: 'm' },
+                { ...settingsForKind('openrouter', HOST), apiKey: 'sk-or-k', model: 'm', ...LIMIT },
                 'https://openrouter.ai',
             ],
             [
-                { ...settingsForKind('litellm', HOST), apiKey: 'sk-virtual', model: 'm' },
+                { ...settingsForKind('litellm', HOST), apiKey: 'sk-virtual', model: 'm', ...LIMIT },
                 `http://${HOST}:4000`,
             ],
         ];
@@ -380,7 +382,7 @@ describe('the Chat AI section', () => {
                 : Promise.reject(new Error('not this one')),
         );
         const r = setup(
-            { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-old' },
+            { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-old', ...LIMIT },
             fetchFn,
         );
         r.click(r.button('Test'));
@@ -434,7 +436,7 @@ describe('the Chat AI section', () => {
             Promise.resolve(new Response('data: {"choices":[{"delta":{"content":"OK"}}]}\n')),
         );
         const r = setup(
-            { ...settingsForKind('litellm', HOST), apiKey: 'sk-virtual', model: 'm' },
+            { ...settingsForKind('litellm', HOST), apiKey: 'sk-virtual', model: 'm', ...LIMIT },
             fetchFn,
         );
         type(r.field('Address'), 'http://192.168.1.10:4000/v1');
@@ -632,5 +634,130 @@ describe("Chat AI's usage bars and cost estimate", () => {
         expect(
             r.container.querySelector<HTMLElement>('[role="meter"] .ai-meter-fill')?.style.width,
         ).toBe('100%');
+    });
+});
+
+describe('the usage limit a paid AI needs', () => {
+    const required = (r: ReturnType<typeof setup>) =>
+        [...r.container.querySelectorAll('label.ai-limit')].map(
+            l => l.querySelector('.ai-required')?.textContent ?? null,
+        );
+    const noteBy = (r: ReturnType<typeof setup>, label: string) =>
+        r.field(label)?.parentElement?.querySelector('.ai-field-note')?.textContent ?? null;
+
+    it('SETTINGS-34: both fields start empty and are marked required until one is set', () => {
+        const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'k' });
+        expect(r.field('Daily limit (tokens)')?.value).toBe('');
+        expect(r.field('Monthly limit (tokens)')?.value).toBe('');
+        expect(r.field('Daily limit (tokens)')?.getAttribute('placeholder')).toBe('Not chosen');
+        expect(required(r)).toEqual(['Required', 'Required']);
+        expect(r.text()).toContain(
+            'One limit is enough, daily or monthly: chat sends nothing until one is set.',
+        );
+        type(r.field('Monthly limit (tokens)'), '2000000');
+        expect(required(r)).toEqual([null, null]);
+        expect(r.text()).not.toContain('chat sends nothing until one is set');
+    });
+
+    it('SETTINGS-34: Ollama / LM Studio needs none, and says why', () => {
+        const r = setup({ ...settingsForKind('local', HOST), model: 'm' });
+        expect(required(r)).toEqual([null, null]);
+        expect(r.text()).toContain('No limit needed. This AI runs on your own machine: no charge.');
+        expect(r.field('Daily limit (tokens)')?.getAttribute('placeholder')).toBe('No limit');
+    });
+
+    it.each(['0', '-5', '1.5', '10k'])(
+        'SETTINGS-35: %s is refused with a message by the field, and is no limit',
+        bad => {
+            const r = setup({ ...settingsForKind('openai', HOST), apiKey: 'k' });
+            type(r.field('Daily limit (tokens)'), bad);
+            expect(r.field('Daily limit (tokens)')?.value).toBe(bad);
+            expect(r.field('Daily limit (tokens)')?.getAttribute('aria-invalid')).toBe('true');
+            expect(noteBy(r, 'Daily limit (tokens)')).toBe(
+                'A limit is a whole number of tokens, more than 0.',
+            );
+            expect(r.onChange).toHaveBeenLastCalledWith(
+                expect.objectContaining({ tokensPerDay: undefined }),
+            );
+            expect(required(r)).toEqual(['Required', 'Required']);
+        },
+    );
+
+    it('SETTINGS-36: Test with no limit says to set one and sends nothing that costs', async () => {
+        const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(Response.json({ data: [] })));
+        const r = setup(
+            { ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-k' },
+            fetchFn,
+        );
+        r.click(r.button('Test'));
+        await act(async () => {});
+        expect(r.container.querySelector('.ai-test-result')?.textContent).toBe(
+            'Set a usage limit in Settings → Chat AI to start chatting.',
+        );
+        expect(
+            fetchFn.mock.calls.map(c => urlOf(c[0])).filter(u => u.endsWith('/messages')),
+        ).toEqual([]);
+    });
+
+    it("SETTINGS-37: beside each limit, an estimate in dollars at the model's prices", () => {
+        const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'k' });
+        type(r.field('Daily limit (tokens)'), '200,000');
+        expect(noteBy(r, 'Daily limit (tokens)')).toBe(
+            "About $0.56 a day at claude-sonnet-5-5's prices: an estimate, assuming 9 in 10 tokens are input, as GameSlate's chats mostly are.",
+        );
+        expect(noteBy(r, 'Monthly limit (tokens)')).toBeNull();
+    });
+
+    it('SETTINGS-37: a model with no known price, or a type with none, says so', () => {
+        const r = setup({
+            ...settingsForKind('anthropic', HOST),
+            apiKey: 'k',
+            model: 'claude-next',
+            tokensPerDay: 1000,
+        });
+        expect(noteBy(r, 'Daily limit (tokens)')).toBe(
+            'No price known for claude-next, so no estimate in dollars.',
+        );
+        const lite = setup({
+            ...settingsForKind('litellm', HOST),
+            apiKey: 'k',
+            model: 'm',
+            tokensPerMonth: 1000,
+        });
+        expect(noteBy(lite, 'Monthly limit (tokens)')).toBe(
+            'No price known for this model, so no estimate in dollars.',
+        );
+    });
+
+    it("SETTINGS-37: OpenRouter's estimate uses its model list's prices", async () => {
+        vi.useFakeTimers();
+        const fetchFn = vi.fn<FetchFn>(url =>
+            Promise.resolve(
+                urlOf(url).endsWith('/models')
+                    ? Response.json({
+                          data: [
+                              {
+                                  id: 'x/y',
+                                  pricing: { prompt: '0.000001', completion: '0.000004' },
+                              },
+                          ],
+                      })
+                    : Response.json({ data: { usage: 0, limit: null } }),
+            ),
+        );
+        const r = setup(
+            {
+                ...settingsForKind('openrouter', HOST),
+                apiKey: 'k',
+                model: 'x/y',
+                tokensPerMonth: 1_000_000,
+            },
+            fetchFn,
+        );
+        await flush();
+        /* 900,000 in at $1/M plus 100,000 out at $4/M */
+        expect(noteBy(r, 'Monthly limit (tokens)')).toMatch(
+            /^About \$1\.30 a month at x\/y's prices/,
+        );
     });
 });
