@@ -114,11 +114,19 @@
   its credit limit; LiteLLM: the key's spend of its budget). The words stay beside each bar; a
   figure with no limit has its words and no bar. A bar turns to the warning colour where chat
   starts warning and to the limit colour once the limit is reached, and a screen reader hears it
-  as a meter with its label and amounts. _(the maintainer, 2026-12-12)_
-- **SETTINGS-33** With OpenRouter, Chat AI shows an estimated cost of this device's counted
-  tokens today and this month, from the chosen model's prices in OpenRouter's model list,
-  labelled as an estimate ("about $0.12 today, estimated from OpenRouter's prices"). Replies
-  counted before the device kept input and output apart, or whose size came without that
-  split, are said to be left out, never guessed. A model with no price in the list gets no
-  estimate and a line saying why; other types get no estimate (no price tables in the app: they
-  go stale). Limits stay in tokens. _(the maintainer, 2026-12-12)_
+  as a meter with its label and amounts; a limit of 0 is a full bar, reached. Each figure is said once: a period with a bar is
+  counted only in the bar's words, so the device's line names only the periods without a limit
+  and goes when both have one; the near or reached line says only the state and what happens
+  ("Nearly at today's limit on this device.", "Today's limit reached: chat is stopped until
+  tomorrow."), no figures; the provider's line leaves its limit to the bar (OpenRouter keeps
+  today and this month; LiteLLM's spend and budget are all in its bar). Chat's own warning and
+  stop message keep their figures (SETTINGS-11). _(the maintainer, 2026-12-12; said once, the
+  same day after the first picture)_
+- **SETTINGS-33** With OpenRouter, Chat AI shows what this device's replies cost today and this
+  month, in credits, as OpenRouter reported each reply's charge ("0.12 credits today, 0.40
+  credits this month for this device's replies, as OpenRouter reported"): reported, not
+  estimated, so another model's or another type's tokens are never priced at this one's rate.
+  Tokens counted without a reported cost (another type of AI, or before the device kept costs)
+  are said to be left out, never guessed. Other types show no cost (no price tables in the app:
+  they go stale). Limits stay in tokens. _(the maintainer, 2026-12-12; reported rather than
+  estimated, review 2026-12-12)_

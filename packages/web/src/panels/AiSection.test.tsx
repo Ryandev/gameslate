@@ -255,9 +255,10 @@ describe('the Chat AI section', () => {
             noFetch(),
             { usage },
         );
-        expect(r.text()).toContain('This device: 950 tokens today, 950 this month');
+        /* SETTINGS-32: today is counted in its bar's words, so the line names only the month */
+        expect(r.text()).toContain('This device: 950 tokens this month');
         expect(r.container.querySelector('.ai-usage-line.is-warn')?.textContent).toBe(
-            "Nearly at today's limit on this device: 950 of 1,000 tokens used.",
+            "Nearly at today's limit on this device.",
         );
         type(r.field('Monthly limit (tokens)'), '50,000');
         expect(r.onChange).toHaveBeenLastCalledWith(
@@ -508,6 +509,21 @@ describe("Chat AI's usage bars and cost estimate", () => {
         ]);
     });
 
+    it("SETTINGS-32: each figure is said once: the bars' words, not the line too", () => {
+        const both = setup(
+            anthropicWith({ tokensPerDay: 1000, tokensPerMonth: 100_000 }),
+            noFetch(),
+            {
+                usage: at(1000),
+            },
+        );
+        const lines = [...both.container.querySelectorAll('.ai-usage > .ai-usage-line')].map(
+            p => p.textContent,
+        );
+        expect(lines).toEqual(["Today's limit reached: chat is stopped until tomorrow."]);
+        expect(both.text().match(/1,000 of 1,000/g)).toHaveLength(1);
+    });
+
     it('SETTINGS-32: no bar where there is no limit, only the line', () => {
         const r = setup(anthropicWith({}), noFetch(), { usage: at(400) });
         expect(meters(r.container)).toEqual([]);
@@ -548,6 +564,10 @@ describe("Chat AI's usage bars and cost estimate", () => {
         );
         const r = setup({ ...settingsForKind('openrouter', HOST), apiKey: 'k' }, fetchFn);
         await flush();
+        /* the limit is the bar's to say */
+        expect(r.container.querySelector('.ai-usage > .ai-usage-line')?.textContent).toBe(
+            'OpenRouter: 1.00 credits today, 46.00 this month',
+        );
         expect(meters(r.container)).toEqual([
             {
                 label: "OpenRouter key's credit limit",
@@ -561,59 +581,56 @@ describe("Chat AI's usage bars and cost estimate", () => {
         ]);
     });
 
-    it("SETTINGS-33: OpenRouter shows an estimate from the model's prices", async () => {
-        vi.useFakeTimers();
-        const fetchFn = openRouterFetch(
-            { data: { usage: 1, limit: null } },
-            {
-                data: [{ id: 'm/priced', pricing: { prompt: '0.000001', completion: '0.000002' } }],
-            },
+    it("SETTINGS-33: OpenRouter shows the cost it reported for this device's replies", () => {
+        const now = new Date();
+        const usage = addReplyUsage(
+            emptyUsage(now),
+            { inputTokens: 40_000, outputTokens: 40_000, costCredits: 0.12 },
+            now,
         );
-        const r = setup(
-            { ...settingsForKind('openrouter', HOST), apiKey: 'k', model: 'm/priced' },
-            fetchFn,
-            { usage: at(40_000, 40_000) },
-        );
-        await flush();
+        const r = setup({ ...settingsForKind('openrouter', HOST), apiKey: 'k' }, noFetch(), {
+            usage,
+        });
         expect(r.container.querySelector('.ai-cost')?.textContent).toBe(
-            "About $0.12 today, about $0.12 this month, estimated from OpenRouter's prices for m/priced.",
+            "0.12 credits today, 0.12 credits this month for this device's replies, as OpenRouter reported.",
         );
     });
 
-    it('SETTINGS-33: a model without a price gets no estimate, and says why', async () => {
-        vi.useFakeTimers();
-        const fetchFn = openRouterFetch(
-            { data: { usage: 1, limit: null } },
-            { data: [{ id: 'openrouter/auto', pricing: { prompt: '-1', completion: '-1' } }] },
+    it('SETTINGS-33: no cost for another type, and nothing called an estimate', () => {
+        const now = new Date();
+        const usage = addReplyUsage(
+            emptyUsage(now),
+            { inputTokens: 40_000, outputTokens: 40_000, costCredits: 0.12 },
+            now,
         );
-        const r = setup(
-            { ...settingsForKind('openrouter', HOST), apiKey: 'k', model: 'openrouter/auto' },
-            fetchFn,
-            { usage: at(10, 10) },
-        );
-        await flush();
-        expect(r.container.querySelector('.ai-cost')?.textContent).toBe(
-            "No cost estimate: OpenRouter's model list gives no price for openrouter/auto.",
-        );
-        expect(r.text()).not.toContain('estimated from');
+        for (const kind of ['anthropic', 'litellm', 'openai-compatible'] as const) {
+            const r = setup(
+                { ...settingsForKind(kind, HOST), apiKey: 'k', model: 'm' },
+                noFetch(),
+                {
+                    usage,
+                },
+            );
+            expect(r.container.querySelector('.ai-cost')).toBeNull();
+            expect(r.text()).not.toMatch(/estimate|credits today/i);
+            r.unmount();
+        }
     });
 
-    it('SETTINGS-33: no estimate for another type, even when its list carries prices', async () => {
+    it('SETTINGS-32: a provider limit of 0 draws a full bar, reached', async () => {
         vi.useFakeTimers();
         const fetchFn = vi.fn<FetchFn>(() =>
-            Promise.resolve(
-                Response.json({
-                    data: [{ id: 'm', pricing: { prompt: '0.000001', completion: '0.000002' } }],
-                }),
-            ),
+            Promise.resolve(Response.json({ info: { spend: 0, max_budget: 0 } })),
         );
         const r = setup(
             { ...settingsForKind('litellm', HOST), apiKey: 'sk-v', model: 'm' },
             fetchFn,
-            { usage: at(40_000, 40_000) },
         );
         await flush();
-        expect(r.container.querySelector('.ai-cost')).toBeNull();
-        expect(r.text()).not.toMatch(/estimate/i);
+        const [bar] = meters(r.container);
+        expect(bar).toMatchObject({ max: '0', now: '0', state: 'reached' });
+        expect(
+            r.container.querySelector<HTMLElement>('[role="meter"] .ai-meter-fill')?.style.width,
+        ).toBe('100%');
     });
 });

@@ -42,9 +42,9 @@ export interface AiKindInfo {
     /** the model for short calls (Fast responses); undefined: the chosen model */
     fastModel?: string;
     usage: UsageSource;
-    /** the model list carries each model's prices, for the cost estimate (SETTINGS-33); only
-     * where the provider's own list says what it charges: the app keeps no price tables */
-    modelPrices?: true;
+    /** each reply's usage says what it was charged (SETTINGS-33); the app keeps no price
+     * tables, so a cost is shown only where the provider reports it */
+    replyCost?: true;
 }
 
 const ANTHROPIC_ADDRESS = 'https://api.anthropic.com';
@@ -98,7 +98,7 @@ export const AI_KIND_INFO: Record<AiKind, AiKindInfo> = {
         defaultAddress: () => 'https://openrouter.ai/api/v1',
         defaultModel: '',
         usage: 'openrouter-key',
-        modelPrices: true,
+        replyCost: true,
     },
     litellm: {
         label: 'LiteLLM (self-hosted)',

@@ -21,6 +21,8 @@ export type Turn = { role: 'user' | 'assistant'; content: string };
 export interface TokenUsage {
     inputTokens: number;
     outputTokens: number;
+    /** what the reply was charged, in credits, where the provider says (OpenRouter, SETTINGS-33) */
+    costCredits?: number;
 }
 
 /** One streamed event: a text delta, the reply's usage, an error, or nothing to act on. */
@@ -108,47 +110,6 @@ const ModelListSchema = z.object({ data: z.array(z.object({ id: z.string().min(1
 export function parseModelList(json: unknown): string[] | null {
     const r = ModelListSchema.safeParse(json);
     return r.success ? r.data.data.map(m => m.id) : null;
-}
-
-/** A model's price in US dollars a token (SETTINGS-33). */
-export interface ModelPrice {
-    usdPerInputToken: number;
-    usdPerOutputToken: number;
-}
-
-/*
- * OpenRouter's model list gives each model `pricing.prompt` and `pricing.completion`, strings
- * in US dollars a token, "0" for free (openrouter.ai/docs/guides/overview/models: "All pricing
- * values are in USD per token/request/unit"). A router such as openrouter/auto answers "-1": its
- * price depends on the model it picks, so it has none here. Each entry is read on its own, so
- * one odd entry costs only its own price, never the list.
- */
-const PricedEntrySchema = z.object({
-    id: z.string().min(1),
-    pricing: z.object({ prompt: z.string(), completion: z.string() }),
-});
-const ListEntriesSchema = z.object({ data: z.array(z.unknown()) });
-
-/** A price as the list writes it: a non-negative number of dollars, else none. */
-const usdOf = (raw: string): number | null => {
-    const n = raw.trim() === '' ? NaN : Number(raw);
-    return Number.isFinite(n) && n >= 0 ? n : null;
-};
-
-/** The prices a model list gives, by model id; none for a model whose price can't be read. */
-export function parseModelPrices(json: unknown): Map<string, ModelPrice> {
-    const prices = new Map<string, ModelPrice>();
-    const list = ListEntriesSchema.safeParse(json);
-    if (!list.success) return prices;
-    for (const raw of list.data.data) {
-        const entry = PricedEntrySchema.safeParse(raw);
-        if (!entry.success) continue;
-        const input = usdOf(entry.data.pricing.prompt);
-        const output = usdOf(entry.data.pricing.completion);
-        if (input === null || output === null) continue;
-        prices.set(entry.data.id, { usdPerInputToken: input, usdPerOutputToken: output });
-    }
-    return prices;
 }
 
 const ErrorWordsSchema = z.union([
@@ -244,22 +205,31 @@ const OpenAiUsageSchema = z.object({
     prompt_tokens: z.number().optional(),
     completion_tokens: z.number().optional(),
 });
+/*
+ * OpenRouter adds the reply's charge to its usage, in credits, on every reply (no request flag:
+ * `usage: { include: true }` is deprecated and has no effect), openrouter.ai/docs/use-cases/
+ * usage-accounting. Read on its own, so an odd cost costs only the cost.
+ */
+const CostSchema = z.object({ cost: z.number().nonnegative() });
 
-/* the usage a chunk reported, as much of it as is there; null when none */
-function openAiUsage(raw: unknown): Partial<TokenUsage> | null {
+/* the usage a chunk reported, as much of it as is there; null when none. The cost is read only
+ * from a provider that documents one (`reportsCost`), so it is never another server's field. */
+function openAiUsage(raw: unknown, reportsCost: boolean): Partial<TokenUsage> | null {
     const r = OpenAiUsageSchema.safeParse(raw);
     if (!r.success) return null;
+    const cost = reportsCost ? CostSchema.safeParse(raw) : null;
     const usage = {
         ...(r.data.prompt_tokens !== undefined ? { inputTokens: r.data.prompt_tokens } : {}),
         ...(r.data.completion_tokens !== undefined
             ? { outputTokens: r.data.completion_tokens }
             : {}),
+        ...(cost?.success ? { costCredits: cost.data.cost } : {}),
     };
     return Object.keys(usage).length > 0 ? usage : null;
 }
 
 /* A chunk may carry text and the usage together (OpenRouter's last chunk keeps a choice). */
-export function parseOpenAiEvent(payload: unknown): StreamEvent[] {
+export function parseOpenAiEvent(payload: unknown, reportsCost = false): StreamEvent[] {
     const r = OpenAiEventSchema.safeParse(payload);
     if (!r.success) return [];
     /* servers that copy the format send `error: null` on good chunks */
@@ -270,7 +240,7 @@ export function parseOpenAiEvent(payload: unknown): StreamEvent[] {
     const out: StreamEvent[] = [];
     const content = r.data.choices?.[0]?.delta?.content;
     if (typeof content === 'string' && content) out.push({ text: content });
-    const usage = openAiUsage(r.data.usage);
+    const usage = openAiUsage(r.data.usage, reportsCost);
     if (usage) out.push({ usage });
     return out;
 }
@@ -281,5 +251,5 @@ export function parseEvent(s: LlmSettings, payload: unknown): StreamEvent[] {
         const e = parseAnthropicEvent(payload);
         return e ? [e] : [];
     }
-    return parseOpenAiEvent(payload);
+    return parseOpenAiEvent(payload, AI_KIND_INFO[s.kind].replyCost === true);
 }

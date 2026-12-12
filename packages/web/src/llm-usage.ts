@@ -18,14 +18,14 @@ export const UsageRecordSchema = z.object({
     /** replies this month whose provider reported no usage: the count is short by them */
     uncountedReplies: z.number().int().nonnegative(),
     /*
-     * The part of each count from replies that gave input and output apart (SETTINGS-33), for
-     * the cost estimate. A record stored before these existed has none of its tokens split, so
-     * zero is its true value: its tokens are left out of the estimate, not guessed.
+     * What the provider said replies cost, in credits, and the tokens of those replies
+     * (SETTINGS-33). A record stored before these existed has no reported cost, so zero is its
+     * true value: its tokens show as left out of the cost, never priced by a guess.
      */
-    dayInputTokens: z.number().nonnegative().default(0),
-    dayOutputTokens: z.number().nonnegative().default(0),
-    monthInputTokens: z.number().nonnegative().default(0),
-    monthOutputTokens: z.number().nonnegative().default(0),
+    dayCostCredits: z.number().nonnegative().default(0),
+    monthCostCredits: z.number().nonnegative().default(0),
+    dayCostedTokens: z.number().nonnegative().default(0),
+    monthCostedTokens: z.number().nonnegative().default(0),
 });
 export type UsageRecord = z.infer<typeof UsageRecordSchema>;
 
@@ -44,10 +44,10 @@ export const emptyUsage = (now: Date): UsageRecord => ({
     month: monthKey(now),
     monthTokens: 0,
     uncountedReplies: 0,
-    dayInputTokens: 0,
-    dayOutputTokens: 0,
-    monthInputTokens: 0,
-    monthOutputTokens: 0,
+    dayCostCredits: 0,
+    monthCostCredits: 0,
+    dayCostedTokens: 0,
+    monthCostedTokens: 0,
 });
 
 export type ShareStatus = 'ok' | 'near' | 'reached';
@@ -68,15 +68,15 @@ export function usageAsOf(rec: UsageRecord, now: Date): UsageRecord {
         month: monthKey(now),
         monthTokens: sameMonth ? rec.monthTokens : 0,
         uncountedReplies: sameMonth ? rec.uncountedReplies : 0,
-        dayInputTokens: sameDay ? rec.dayInputTokens : 0,
-        dayOutputTokens: sameDay ? rec.dayOutputTokens : 0,
-        monthInputTokens: sameMonth ? rec.monthInputTokens : 0,
-        monthOutputTokens: sameMonth ? rec.monthOutputTokens : 0,
+        dayCostCredits: sameDay ? rec.dayCostCredits : 0,
+        monthCostCredits: sameMonth ? rec.monthCostCredits : 0,
+        dayCostedTokens: sameDay ? rec.dayCostedTokens : 0,
+        monthCostedTokens: sameMonth ? rec.monthCostedTokens : 0,
     };
 }
 
-/** One reply added: its tokens, or one more uncounted reply when the provider reported none; split
- * into input and output only when the reply gave both. */
+/** One reply added: its tokens, or one more uncounted reply when the provider reported none;
+ * its cost too, when the provider said it. */
 export function addReplyUsage(
     rec: UsageRecord,
     usage: Partial<TokenUsage> | null,
@@ -90,14 +90,14 @@ export function addReplyUsage(
         dayTokens: cur.dayTokens + tokens,
         monthTokens: cur.monthTokens + tokens,
     };
-    const { inputTokens: input, outputTokens: output } = usage;
-    if (input === undefined || output === undefined) return counted;
+    const cost = usage.costCredits;
+    if (cost === undefined) return counted;
     return {
         ...counted,
-        dayInputTokens: cur.dayInputTokens + input,
-        dayOutputTokens: cur.dayOutputTokens + output,
-        monthInputTokens: cur.monthInputTokens + input,
-        monthOutputTokens: cur.monthOutputTokens + output,
+        dayCostCredits: cur.dayCostCredits + cost,
+        monthCostCredits: cur.monthCostCredits + cost,
+        dayCostedTokens: cur.dayCostedTokens + tokens,
+        monthCostedTokens: cur.monthCostedTokens + tokens,
     };
 }
 
@@ -139,12 +139,37 @@ export function limitMessage(state: LimitState): string | null {
     return `Nearly at ${periodWord(state.period)} limit on this device: ${amounts} used.`;
 }
 
-/** The count as Settings shows it. */
-export function usageLine(rec: UsageRecord, now: Date): string {
+/** Settings' line for a limit near or reached: the state and what happens, no figures (the bar
+ * shows them, SETTINGS-32); null below one. */
+export function limitStateLine(state: LimitState): string | null {
+    if (state.status === 'ok') return null;
+    if (state.status === 'near')
+        return `Nearly at ${periodWord(state.period)} limit on this device.`;
+    const which = state.period === 'day' ? "Today's" : "This month's";
+    return `${which} limit reached: chat is stopped until ${resetWord(state.period)}.`;
+}
+
+/**
+ * The count as Settings shows it, for the periods without a limit: a period with one is counted
+ * in its bar's words instead (SETTINGS-32). Null when both have one.
+ */
+export function usageLine(
+    rec: UsageRecord,
+    now: Date,
+    limited: { day: boolean; month: boolean } = { day: false, month: false },
+): string | null {
     const cur = usageAsOf(rec, now);
+    /* with a limit set, Settings warns of uncounted replies on a line of its own */
     const short =
-        cur.uncountedReplies > 0
+        cur.uncountedReplies > 0 && !limited.day && !limited.month
             ? ` (${cur.uncountedReplies} ${cur.uncountedReplies === 1 ? 'reply' : 'replies'} not counted: the AI didn't say its size)`
             : '';
-    return `This device: ${formatCount(cur.dayTokens)} tokens today, ${formatCount(cur.monthTokens)} this month${short}`;
+    const periods = [
+        ...(limited.day ? [] : [`${formatCount(cur.dayTokens)} tokens today`]),
+        ...(limited.month
+            ? []
+            : [`${formatCount(cur.monthTokens)}${limited.day ? ' tokens' : ''} this month`]),
+    ];
+    if (periods.length === 0) return null;
+    return `This device: ${periods.join(', ')}${short}`;
 }

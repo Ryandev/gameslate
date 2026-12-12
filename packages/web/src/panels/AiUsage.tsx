@@ -1,17 +1,12 @@
 /* Settings → Chat AI's usage: the provider's figures, the device's count, the limits and their
- * bars, and OpenRouter's cost estimate (SETTINGS-11, 32, 33). */
+ * bars, and the cost OpenRouter reported (SETTINGS-11, 32, 33). */
 import { useEffect, useState } from 'react';
 import { AI_KIND_INFO, type AiEndpoint, type LlmSettings } from '../ai-settings.js';
-import { costEstimate } from '../llm-cost.js';
-import {
-    fetchProviderUsage,
-    type FetchFn,
-    type ModelList,
-    type ProviderUsage,
-} from '../llm-stream.js';
+import { replyCostLines } from '../llm-cost.js';
+import { fetchProviderUsage, type FetchFn, type ProviderUsage } from '../llm-stream.js';
 import {
     formatCount,
-    limitMessage,
+    limitStateLine,
     limitState,
     shareStatus,
     usageAsOf,
@@ -25,7 +20,6 @@ export interface UsageBlockProps {
     aiUsage: UsageRecord;
     fetchFn: FetchFn;
     endpoint: AiEndpoint | null;
-    models: ModelList | null;
 }
 
 /** The provider's own usage figures for the settled key and address (SETTINGS-11). */
@@ -57,6 +51,8 @@ function UsageBar(props: {
 }) {
     const { used, limit } = props;
     const shown = Math.min(used, limit);
+    /* a limit of 0 allows nothing: the bar is full, and reached */
+    const fullShare = limit > 0 ? shown / limit : 1;
     return (
         <div className="ai-usage-bar">
             <p className="ai-usage-line">{props.words}</p>
@@ -69,7 +65,7 @@ function UsageBar(props: {
                 aria-valuenow={shown}
                 aria-valuetext={props.valueText}
             >
-                <div className="ai-meter-fill" style={{ width: `${(shown / limit) * 100}%` }} />
+                <div className="ai-meter-fill" style={{ width: `${fullShare * 100}%` }} />
             </div>
         </div>
     );
@@ -114,7 +110,7 @@ function ProviderFigures(props: { provider: ProviderUsage | null }) {
     const { meter } = provider;
     return (
         <>
-            <p className="ai-usage-line">{provider.text}</p>
+            {provider.text !== null && <p className="ai-usage-line">{provider.text}</p>}
             {meter && (
                 <UsageBar
                     label={meter.label}
@@ -128,13 +124,10 @@ function ProviderFigures(props: { provider: ProviderUsage | null }) {
     );
 }
 
-/** SETTINGS-33: OpenRouter's estimate of the counted tokens' cost, or why there's none. */
+/** SETTINGS-33: what OpenRouter said this device's replies cost. */
 function CostLines(props: UsageBlockProps & { now: Date }) {
-    const s = props.llmSettings;
-    if (!AI_KIND_INFO[s.kind].modelPrices) return null;
-    const view = costEstimate(props.aiUsage, s.model, props.models, props.now);
-    if (!view) return null;
-    const lines = view.kind === 'estimate' ? view.lines : [view.reason];
+    if (!AI_KIND_INFO[props.llmSettings.kind].replyCost) return null;
+    const lines = replyCostLines(props.aiUsage, props.now);
     return (
         <div className="ai-cost">
             {lines.map(line => (
@@ -159,6 +152,10 @@ export function UsageBlock(props: UsageBlockProps) {
     const uncounted = usageAsOf(aiUsage, now).uncountedReplies;
     const hasLimit = s.tokensPerDay !== undefined || s.tokensPerMonth !== undefined;
     const state = limitState(aiUsage, s, now);
+    const deviceLine = usageLine(aiUsage, now, {
+        day: s.tokensPerDay !== undefined,
+        month: s.tokensPerMonth !== undefined,
+    });
     const limitField = (label: string, field: 'tokensPerDay' | 'tokensPerMonth') => (
         <label className="ai-field ai-limit">
             <span>{label}</span>
@@ -175,14 +172,14 @@ export function UsageBlock(props: UsageBlockProps) {
     return (
         <div className="ai-usage settings-plate">
             <ProviderFigures provider={provider} />
-            <p className="ai-usage-line">{usageLine(aiUsage, now)}</p>
+            {deviceLine !== null && <p className="ai-usage-line">{deviceLine}</p>}
             <DeviceBars aiUsage={aiUsage} settings={s} now={now} />
             <CostLines {...props} now={now} />
             {state.status !== 'ok' && (
                 <p
                     className={`ai-usage-line ${state.status === 'reached' ? 'is-limited' : 'is-warn'}`}
                 >
-                    {limitMessage(state)}
+                    {limitStateLine(state)}
                 </p>
             )}
             <div className="ai-limits">

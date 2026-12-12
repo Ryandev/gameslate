@@ -11,10 +11,8 @@ import {
     modelsRequest,
     parseEvent,
     parseModelList,
-    parseModelPrices,
     providerErrorText,
     testRequest,
-    type ModelPrice,
     type ProviderRequest,
     type StreamEvent,
     type TokenUsage,
@@ -208,9 +206,7 @@ async function testUnscrubbed(s: LlmSettings, fetchFn: FetchFn): Promise<TestRes
 const chatModelId = (s: AiEndpoint, id: string) =>
     s.kind === 'gemini' ? id.replace(/^models\//, '') : id;
 
-export type ModelList =
-    | { kind: 'listed'; ids: string[]; prices: ReadonlyMap<string, ModelPrice> }
-    | { kind: 'unlisted'; reason: string };
+export type ModelList = { kind: 'listed'; ids: string[] } | { kind: 'unlisted'; reason: string };
 
 /** SETTINGS-15: the provider's models, or why there's no list (typing a name still works). */
 export async function listModels(s: AiEndpoint, fetchFn: FetchFn = fetch): Promise<ModelList> {
@@ -224,13 +220,10 @@ async function listUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<ModelLis
         if (!resp.ok) {
             return { kind: 'unlisted', reason: providerErrorText(resp.status, await resp.text()) };
         }
-        const json: unknown = await resp.json();
-        const ids = parseModelList(json);
-        if (!ids) return { kind: 'unlisted', reason: "the answer wasn't a model list" };
-        const prices = new Map(
-            [...parseModelPrices(json)].map(([id, price]) => [chatModelId(s, id), price]),
-        );
-        return { kind: 'listed', ids: ids.map(id => chatModelId(s, id)).sort(), prices };
+        const ids = parseModelList(await resp.json());
+        return ids
+            ? { kind: 'listed', ids: ids.map(id => chatModelId(s, id)).sort() }
+            : { kind: 'unlisted', reason: "the answer wasn't a model list" };
     } catch (err) {
         return { kind: 'unlisted', reason: messageOf(err) };
     }
@@ -265,8 +258,11 @@ export interface ProviderMeter {
     text: string;
 }
 
+/* Each figure is said once (SETTINGS-32): a line, a bar, or both where the line says what the
+ * bar doesn't; never neither. */
 export type ProviderUsage =
-    | { kind: 'reported'; text: string; meter: ProviderMeter | null }
+    | { kind: 'reported'; text: string; meter: null }
+    | { kind: 'reported'; text: string | null; meter: ProviderMeter }
     | { kind: 'unavailable'; reason: string }
     | { kind: 'device' };
 
@@ -280,10 +276,13 @@ export function openRouterUsageText(json: unknown): string | null {
         d.usage_daily !== undefined && d.usage_monthly !== undefined
             ? `${credits(d.usage_daily)} credits today, ${credits(d.usage_monthly)} this month`
             : `${credits(d.usage)} credits used`;
+    /* with what remains given, the limit is the bar's to say (openRouterMeter) */
     const limit =
-        d.limit !== null && d.limit !== undefined
-            ? ` · limit ${credits(d.limit)}${d.limit_remaining !== null && d.limit_remaining !== undefined ? `, ${credits(d.limit_remaining)} left` : ''}`
-            : ' · no limit on this key';
+        d.limit === null || d.limit === undefined
+            ? ' · no limit on this key'
+            : d.limit_remaining === null || d.limit_remaining === undefined
+              ? ` · limit ${credits(d.limit)}`
+              : '';
     return `OpenRouter: ${periods}${limit}`;
 }
 
@@ -327,8 +326,25 @@ export function liteLlmMeter(json: unknown): ProviderMeter | null {
         label: "LiteLLM key's budget",
         used: spend,
         limit: budget,
-        text: `Budget: $${spend.toFixed(2)} of $${budget.toFixed(2)} spent`,
+        text: `LiteLLM: $${spend.toFixed(2)} of a $${budget.toFixed(2)} budget spent`,
     };
+}
+
+function openRouterUsage(json: unknown): ProviderUsage | null {
+    const text = openRouterUsageText(json);
+    if (text === null) return null;
+    const meter = openRouterMeter(json);
+    return meter ? { kind: 'reported', text, meter } : { kind: 'reported', text, meter: null };
+}
+
+/* LiteLLM's line says only the spend and budget, so with a budget the bar says it all */
+function liteLlmUsage(json: unknown): ProviderUsage | null {
+    const text = liteLlmUsageText(json);
+    if (text === null) return null;
+    const meter = liteLlmMeter(json);
+    return meter
+        ? { kind: 'reported', text: null, meter }
+        : { kind: 'reported', text, meter: null };
 }
 
 /* LiteLLM's management routes sit at the server's root, beside its OpenAI `/v1` routes */
@@ -359,13 +375,13 @@ async function usageUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<Provide
             };
         }
         const json: unknown = await resp.json();
-        const [text, meter] =
-            source === 'openrouter-key'
-                ? [openRouterUsageText(json), openRouterMeter(json)]
-                : [liteLlmUsageText(json), liteLlmMeter(json)];
-        return text
-            ? { kind: 'reported', text, meter }
-            : { kind: 'unavailable', reason: "the answer wasn't in the shape its docs give" };
+        const reported = source === 'openrouter-key' ? openRouterUsage(json) : liteLlmUsage(json);
+        return (
+            reported ?? {
+                kind: 'unavailable',
+                reason: "the answer wasn't in the shape its docs give",
+            }
+        );
     } catch (err) {
         return { kind: 'unavailable', reason: messageOf(err) };
     }

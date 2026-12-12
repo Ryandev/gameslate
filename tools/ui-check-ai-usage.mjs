@@ -1,9 +1,9 @@
 /*
  * SETTINGS-32 in the browser: Chat AI's usage bars, on a device that has used 950 of a
  * 1,000-token daily limit and has a 100,000-token monthly one. Runs in a second tab of the same
- * context (which shares its storage), so the page under test keeps its state; the limits and
- * the count are taken out again afterwards. Each game's theme is measured: the bars take its
- * colours.
+ * context (which shares its storage), so the page under test keeps its state; afterwards the
+ * limits are cleared (the demo sets none) and the count and the open sections are put back as
+ * they were. Each game's theme is measured: the bars take its colours.
  */
 
 import path from 'node:path';
@@ -70,11 +70,16 @@ async function setLimits(page, day, month) {
 }
 
 export async function checkAiUsageBars(page, game, expect, outDir) {
+    /* the device's own count, put back as it was afterwards */
+    const before = await page.evaluate(key => localStorage.getItem(key), USAGE_KEY);
     await page.evaluate(seedUsage, { key: USAGE_KEY, used: USED });
     const tab = await page.context().newPage();
     try {
         await tab.goto(page.url());
         await tab.waitForSelector('[data-panel-tab]');
+        await tab.locator('[data-panel-tab="settings"]').first().click();
+        const head = tab.locator('.settings-card > .ref-acc-head', { hasText: 'Chat AI' });
+        const wasOpen = (await head.getAttribute('aria-expanded')) === 'true';
         await openSettings(tab, 'Chat AI');
         await setLimits(tab, String(DAY_LIMIT), String(MONTH_LIMIT));
         await tab.waitForTimeout(150);
@@ -125,9 +130,13 @@ export async function checkAiUsageBars(page, game, expect, outDir) {
             .screenshot({ path: path.join(outDir, `demo-${game}-ai-usage.png`) });
         await setLimits(tab, '', '');
         /* the open sections are remembered on the device (SETTINGS-03): leave it as found */
-        await tab.locator('.settings-card > .ref-acc-head', { hasText: 'Chat AI' }).click();
+        if (!wasOpen) await head.click();
     } finally {
         await tab.close();
-        await page.evaluate(key => localStorage.removeItem(key), USAGE_KEY);
+        await page.evaluate(
+            ([key, value]) =>
+                value === null ? localStorage.removeItem(key) : localStorage.setItem(key, value),
+            [USAGE_KEY, before],
+        );
     }
 }

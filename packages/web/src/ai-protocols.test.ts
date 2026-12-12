@@ -4,8 +4,8 @@ import {
     chatRequest,
     modelsRequest,
     parseAnthropicEvent,
+    parseEvent,
     parseModelList,
-    parseModelPrices,
     parseOpenAiEvent,
     providerErrorText,
     testRequest,
@@ -172,6 +172,35 @@ describe('stream events', () => {
     );
 });
 
+describe("OpenRouter's charge for a reply", () => {
+    const last = { choices: [], usage: { prompt_tokens: 5, completion_tokens: 2, cost: 0.0012 } };
+    it('SETTINGS-33: is read, in credits, from a provider that reports it', () => {
+        expect(parseOpenAiEvent(last, true)).toEqual([
+            { usage: { inputTokens: 5, outputTokens: 2, costCredits: 0.0012 } },
+        ]);
+    });
+
+    it("SETTINGS-33: is never taken from another server's usage", () => {
+        expect(parseOpenAiEvent(last, false)).toEqual([
+            { usage: { inputTokens: 5, outputTokens: 2 } },
+        ]);
+    });
+
+    it('SETTINGS-33: an odd cost costs only the cost, not the count', () => {
+        const odd = { choices: [], usage: { prompt_tokens: 5, cost: 'free' } };
+        expect(parseOpenAiEvent(odd, true)).toEqual([{ usage: { inputTokens: 5 } }]);
+    });
+
+    it('SETTINGS-33: only OpenRouter reports one', () => {
+        const or = { ...settingsForKind('openrouter', 'pc.local'), apiKey: 'k' };
+        const other = { ...settingsForKind('openai-compatible', 'pc.local'), apiKey: 'k' };
+        expect(parseEvent(or, last)).toEqual([
+            { usage: { inputTokens: 5, outputTokens: 2, costCredits: 0.0012 } },
+        ]);
+        expect(parseEvent(other, last)).toEqual([{ usage: { inputTokens: 5, outputTokens: 2 } }]);
+    });
+});
+
 describe("providerErrorText: the provider's own words", () => {
     it.each([
         [
@@ -195,27 +224,5 @@ describe('parseModelList', () => {
             'b',
         ]);
         expect(parseModelList({ models: [] })).toBeNull();
-    });
-});
-
-describe('parseModelPrices', () => {
-    it("SETTINGS-33: reads OpenRouter's per-token prices, strings in US dollars", () => {
-        const prices = parseModelPrices({
-            data: [
-                { id: 'a', pricing: { prompt: '0.0000003', completion: '0.0000025', image: '0' } },
-                { id: 'free', pricing: { prompt: '0', completion: '0' } },
-                /* a router's price depends on the model it picks */
-                { id: 'auto', pricing: { prompt: '-1', completion: '-1' } },
-                { id: 'odd', pricing: { prompt: 'n/a', completion: '0.1' } },
-                { id: 'bare' },
-            ],
-        });
-        expect(prices).toEqual(
-            new Map([
-                ['a', { usdPerInputToken: 0.0000003, usdPerOutputToken: 0.0000025 }],
-                ['free', { usdPerInputToken: 0, usdPerOutputToken: 0 }],
-            ]),
-        );
-        expect(parseModelPrices({ models: [] })).toEqual(new Map());
     });
 });

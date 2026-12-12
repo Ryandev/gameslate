@@ -4,6 +4,7 @@ import {
     emptyUsage,
     limitMessage,
     limitState,
+    limitStateLine,
     shareStatus,
     UsageRecordSchema,
     usageAsOf,
@@ -75,31 +76,27 @@ describe('limits', () => {
     });
 });
 
-describe('input and output kept apart', () => {
-    it("SETTINGS-33: a reply giving both sides adds them to today's and this month's split", () => {
-        let rec = addReplyUsage(emptyUsage(DAY1), { inputTokens: 100, outputTokens: 20 }, DAY1);
-        rec = addReplyUsage(rec, { inputTokens: 10, outputTokens: 5 }, DAY1);
-        expect(rec).toMatchObject({
-            dayInputTokens: 110,
-            dayOutputTokens: 25,
-            monthInputTokens: 110,
-            monthOutputTokens: 25,
-        });
-        expect(usageAsOf(rec, DAY2)).toMatchObject({
-            dayInputTokens: 0,
-            dayOutputTokens: 0,
-            monthInputTokens: 110,
-            monthOutputTokens: 25,
-        });
-        expect(usageAsOf(rec, NEXT_MONTH)).toMatchObject({ monthInputTokens: 0 });
+describe('the cost the provider reported', () => {
+    it("SETTINGS-33: a reply's reported cost adds to today and this month, with its tokens", () => {
+        let rec = addReplyUsage(
+            emptyUsage(DAY1),
+            { inputTokens: 100, outputTokens: 20, costCredits: 0.01 },
+            DAY1,
+        );
+        rec = addReplyUsage(rec, { inputTokens: 10, outputTokens: 5, costCredits: 0.002 }, DAY1);
+        expect(rec).toMatchObject({ dayCostedTokens: 135, monthCostedTokens: 135 });
+        expect(rec.dayCostCredits).toBeCloseTo(0.012, 12);
+        expect(usageAsOf(rec, DAY2)).toMatchObject({ dayCostCredits: 0, dayCostedTokens: 0 });
+        expect(usageAsOf(rec, DAY2).monthCostCredits).toBeCloseTo(0.012, 12);
+        expect(usageAsOf(rec, NEXT_MONTH)).toMatchObject({ monthCostCredits: 0 });
     });
 
-    it('SETTINGS-33: a reply giving only one side is counted, but not split', () => {
-        const rec = addReplyUsage(emptyUsage(DAY1), { inputTokens: 50 }, DAY1);
-        expect(rec).toMatchObject({ dayTokens: 50, dayInputTokens: 0, dayOutputTokens: 0 });
+    it('SETTINGS-33: a reply with no cost is counted, but not costed', () => {
+        const rec = addReplyUsage(emptyUsage(DAY1), { inputTokens: 50, outputTokens: 5 }, DAY1);
+        expect(rec).toMatchObject({ dayTokens: 55, dayCostCredits: 0, dayCostedTokens: 0 });
     });
 
-    it('SETTINGS-33: a record stored before the split reads with none of its tokens split', () => {
+    it('SETTINGS-33: a record stored before costs reads with none of its tokens costed', () => {
         const old = {
             day: '2026-12-12',
             dayTokens: 5000,
@@ -109,11 +106,43 @@ describe('input and output kept apart', () => {
         };
         expect(UsageRecordSchema.parse(old)).toEqual({
             ...old,
-            dayInputTokens: 0,
-            dayOutputTokens: 0,
-            monthInputTokens: 0,
-            monthOutputTokens: 0,
+            dayCostCredits: 0,
+            monthCostCredits: 0,
+            dayCostedTokens: 0,
+            monthCostedTokens: 0,
         });
+    });
+});
+
+describe('each figure said once in Settings', () => {
+    const rec = addReplyUsage(emptyUsage(DAY1), { inputTokens: 950, outputTokens: 0 }, DAY1);
+    it.each([
+        [{ day: false, month: false }, 'This device: 950 tokens today, 950 this month'],
+        [{ day: true, month: false }, 'This device: 950 tokens this month'],
+        [{ day: false, month: true }, 'This device: 950 tokens today'],
+        [{ day: true, month: true }, null],
+    ] as const)('SETTINGS-32: with limits %o the line is %s', (limited, line) => {
+        expect(usageLine(rec, DAY1, limited)).toBe(line);
+    });
+
+    it("SETTINGS-32: with a limit set, uncounted replies aren't repeated in the line", () => {
+        const short = addReplyUsage(rec, null, DAY1);
+        expect(usageLine(short, DAY1, { day: true, month: false })).toBe(
+            'This device: 950 tokens this month',
+        );
+    });
+
+    it('SETTINGS-32: the near or reached line says the state and what happens, no figures', () => {
+        expect(limitStateLine({ status: 'near', period: 'day', used: 900, limit: 1000 })).toBe(
+            "Nearly at today's limit on this device.",
+        );
+        expect(limitStateLine({ status: 'reached', period: 'day', used: 1, limit: 1 })).toBe(
+            "Today's limit reached: chat is stopped until tomorrow.",
+        );
+        expect(limitStateLine({ status: 'reached', period: 'month', used: 1, limit: 1 })).toBe(
+            "This month's limit reached: chat is stopped until next month.",
+        );
+        expect(limitStateLine({ status: 'ok' })).toBeNull();
     });
 });
 

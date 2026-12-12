@@ -315,7 +315,7 @@ export function AiSection(props: AiSectionProps) {
                     }
                 />
             )}
-            <UsageBlock {...props} fetchFn={fetchFn} endpoint={endpoint} models={models} />
+            <UsageBlock {...props} fetchFn={fetchFn} endpoint={endpoint} />
         </div>
     );
 }

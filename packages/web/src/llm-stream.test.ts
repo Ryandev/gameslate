@@ -236,7 +236,7 @@ describe('listModels', () => {
                 openrouter,
                 fakeFetch(() => Response.json({ data: [{ id: 'b' }, { id: 'a' }] })),
             ),
-        ).toEqual({ kind: 'listed', ids: ['a', 'b'], prices: new Map() });
+        ).toEqual({ kind: 'listed', ids: ['a', 'b'] });
         expect(
             await listModels(
                 openrouter,
@@ -256,7 +256,6 @@ describe('listModels', () => {
         ).toEqual({
             kind: 'listed',
             ids: ['gemini-2.5-flash', 'gemini-2.5-pro'],
-            prices: new Map(),
         });
         /* another type's ids are left as they are */
         expect(
@@ -267,25 +266,6 @@ describe('listModels', () => {
         ).toEqual({
             kind: 'listed',
             ids: ['models/gemini-2.5-flash', 'models/gemini-2.5-pro'],
-            prices: new Map(),
-        });
-    });
-});
-
-describe('the model list with prices', () => {
-    it("SETTINGS-33: carries each model's prices where the list gives them", async () => {
-        const list = await listModels(
-            openrouter,
-            fakeFetch(() =>
-                Response.json({
-                    data: [{ id: 'a', pricing: { prompt: '0.000001', completion: '0.000002' } }],
-                }),
-            ),
-        );
-        expect(list).toEqual({
-            kind: 'listed',
-            ids: ['a'],
-            prices: new Map([['a', { usdPerInputToken: 0.000001, usdPerOutputToken: 0.000002 }]]),
         });
     });
 });
@@ -312,18 +292,36 @@ describe("the provider's figure against its limit", () => {
         expect(openRouterMeter(json)).toBeNull();
     });
 
+    /* a limit of 0 is a key that may spend nothing: a full bar, reached */
+    it('SETTINGS-32: a limit or budget of 0 still gives a bar', () => {
+        expect(openRouterMeter({ data: { usage: 3, limit: 0, limit_remaining: 0 } })).toEqual({
+            label: "OpenRouter key's credit limit",
+            used: 0,
+            limit: 0,
+            text: 'Credit limit: 0.00 of 0.00 used',
+        });
+        expect(liteLlmMeter({ info: { spend: 0, max_budget: 0 } })).toEqual({
+            label: "LiteLLM key's budget",
+            used: 0,
+            limit: 0,
+            text: 'LiteLLM: $0.00 of a $0.00 budget spent',
+        });
+    });
+
     it("SETTINGS-32: LiteLLM: the key's spend of its budget; none without a budget", async () => {
         expect(liteLlmMeter({ info: { spend: 9.5, max_budget: 10 } })).toEqual({
             label: "LiteLLM key's budget",
             used: 9.5,
             limit: 10,
-            text: 'Budget: $9.50 of $10.00 spent',
+            text: 'LiteLLM: $9.50 of a $10.00 budget spent',
         });
         expect(liteLlmMeter({ info: { spend: 9.5, max_budget: null } })).toBeNull();
         const fetchFn = fakeFetch(() => Response.json({ info: { spend: 1, max_budget: 4 } }));
         const lite = { ...settingsForKind('litellm', HOST), apiKey: 'sk-v' };
+        /* SETTINGS-32: said once: the bar carries the spend and the budget, so no line */
         expect(await fetchProviderUsage(lite, fetchFn)).toMatchObject({
             kind: 'reported',
+            text: null,
             meter: { used: 1, limit: 4 },
         });
     });
@@ -341,9 +339,13 @@ describe("the provider's usage figures", () => {
                     limit_remaining: 1,
                 },
             }),
-        ).toBe('OpenRouter: 0.50 credits today, 3.25 this month · limit 10.00, 1.00 left');
+        ).toBe('OpenRouter: 0.50 credits today, 3.25 this month');
         expect(openRouterUsageText({ data: { usage: 2, limit: null } })).toBe(
             'OpenRouter: 2.00 credits used · no limit on this key',
+        );
+        /* with no remainder given there's no bar, so the line keeps the limit */
+        expect(openRouterUsageText({ data: { usage: 2, limit: 10 } })).toBe(
+            'OpenRouter: 2.00 credits used · limit 10.00',
         );
     });
 
