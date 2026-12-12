@@ -110,6 +110,9 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
 - Test files run in parallel. A daemon a test starts takes port 0 and connects to the port it
   was given (`daemon.port`); `tests/test-ports.test.ts` fails on a random port draw. Why: on
   2026-12-10 two files' overlapping ranges killed a commit's check with EADDRINUSE.
+  `yarn ui:demo` asks the system for a free port too (`GAMESLATE_DEMO_PORT` overrides): with a
+  fixed one, two runs at once (a worktree beside the main tree) shared a demo daemon and failed
+  on each other's notes and pins (2026-12-12).
 
 Why: on 2026-12-05 and 06 the endless-loop test (1963 ms against a 1000 ms bound), the builder
 deadline (2 s) and the WebAssembly reach test (300 ms, first call compiling) failed in loaded

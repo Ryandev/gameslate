@@ -15,7 +15,6 @@
  */
 
 import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +29,7 @@ import {
 import { checkLabelCollisions, checkPinAnchors } from './ui-check-pins.mjs';
 import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
+import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
@@ -40,7 +40,7 @@ import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
 fs.mkdirSync(OUT_DIR, { recursive: true });
-const PORT = Number(process.env.GAMESLATE_DEMO_PORT ?? 14995);
+const PORT = await demoPort();
 /* the demo daemon's token (tools/demo-session.mjs): hex, or the web app ignores it */
 const TOKEN = '0123456789abcdef0123456789abcdef';
 
@@ -48,41 +48,6 @@ const failures = [];
 const expect = (game, cond, msg) => {
     if (!cond) failures.push(`[${game}] ${msg}`);
 };
-
-async function startDemo(game) {
-    const child = spawn(process.execPath, [path.join(ROOT, 'tools/demo-session.mjs'), game], {
-        env: { ...process.env, GAMESLATE_PORT: String(PORT) },
-        stdio: 'ignore',
-    });
-    /* 30 s: room for a loaded machine (the demo waits as long for its daemon) */
-    for (let i = 0; i < 300; i++) {
-        try {
-            if ((await fetch(`http://127.0.0.1:${PORT}/healthz`)).ok) return child;
-        } catch {
-            /* Not listening yet: keep polling. */
-        }
-        await new Promise(r => setTimeout(r, 100));
-    }
-    child.kill('SIGTERM');
-    throw new Error(`demo for ${game} did not start`);
-}
-
-async function stopDemo(child) {
-    /* a demo that already exited (it crashed during the check) sends no further 'exit' */
-    if (child.exitCode === null && child.signalCode === null) {
-        child.kill('SIGTERM');
-        await new Promise(r => child.once('exit', r));
-    }
-    // The demo's daemon child shuts down asynchronously; wait until the port is free.
-    for (let i = 0; i < 50; i++) {
-        try {
-            await fetch(`http://127.0.0.1:${PORT}/healthz`);
-        } catch {
-            return;
-        }
-        await new Promise(r => setTimeout(r, 100));
-    }
-}
 
 /* No banner while the game streams; once it quits, "No game streaming" and the game as last played. */
 async function checkGameQuits(page, game, demo) {
@@ -443,7 +408,7 @@ try {
         /* a demo that won't start is this game's failure; the other games still run */
         let demo = null;
         try {
-            demo = await startDemo(game);
+            demo = await startDemo(game, PORT);
             /* before checkGame, which ends by quitting the game */
             await checkScreens(demo, {
                 browser,
@@ -459,7 +424,7 @@ try {
         } catch (err) {
             failures.push(`[${game}] ${err.message}`);
         } finally {
-            if (demo) await stopDemo(demo);
+            if (demo) await stopDemo(demo, PORT);
         }
     }
 } finally {
