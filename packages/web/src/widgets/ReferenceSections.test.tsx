@@ -89,11 +89,13 @@ describe('ReferenceSections: guide rows', () => {
 
     it.each<[string, GameState, string]>([
         ['a secret the save says is found', state({ flags: { fairy: true } }), 'Found'],
-        ['one it says is not', state({ flags: { fairy: false } }), 'Not found'],
+        ['one it says is not', state({ flags: { fairy: false } }), 'Missing'],
     ])('ITEMS-03: marks %s, and says it only to a screen reader', (_, s, said) => {
         const r = renderSections([secrets], s);
         expect(marks(r)).toContain(said);
-        expect(r.text()).not.toMatch(/\b(Found|Not found|Collected|Uncollected|Not yet|Done)\b/);
+        expect(r.text()).not.toMatch(
+            /\b(Found|Not found|Missing|Collected|Uncollected|Not yet|Done)\b/,
+        );
     });
 
     it("says in words when a secret's flag isn't read", () => {

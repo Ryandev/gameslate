@@ -6,8 +6,9 @@
 - **ITEMS-03** Held or not is shown without words: a slot you don't have is greyed (its picture,
   or its name when there's no picture), one you have is in full colour with no ring round it; a
   detail or a list row marks held with a tick and not held with a dashed empty ring. No visible
-  words for it: no "Found", "Not found", "Collected", "Uncollected", "Not yet" or "Done" (a screen
-  reader's label may say it). _(the maintainer, 2026-12-09; the ring dropped 2026-12-11: "why not
+  words for it: no "Found", "Not found", "Missing", "Collected", "Uncollected", "Not yet" or "Done"
+  (a screen reader's label may say it, and says "Missing" for one you don't have: the maintainer,
+  2026-12-12). _(the maintainer, 2026-12-09; the ring dropped 2026-12-11: "why not
   grey out if you don't have it instead?")_
 - **ITEMS-04** Items, equipment and reference entries are never struck through. Strike-through
   marks only what no longer matters: a finished mission or step, or a step's need once met.

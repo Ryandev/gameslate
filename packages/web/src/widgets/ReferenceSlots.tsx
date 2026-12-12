@@ -48,7 +48,7 @@ function EntrySlot(props: {
     if (hidden)
         return (
             <div className="slot-cell" role="listitem">
-                <span className="mm-mask-slot is-blank" aria-label="Not found yet" />
+                <span className="mm-mask-slot is-blank" aria-label="Missing" />
             </div>
         );
     const icon = entry.item ? props.guide.iconFor(entry.item) : null;

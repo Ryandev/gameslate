@@ -32,7 +32,7 @@ export function ItemIcon({
 
 const STATUS_TEXT: Record<'item' | 'secret' | 'step', Record<GuideStatus, string>> = {
     item: { done: 'Have', not_done: 'Not yet', untracked: 'Not tracked' },
-    secret: { done: 'Found', not_done: 'Not found', untracked: 'Not tracked' },
+    secret: { done: 'Found', not_done: 'Missing', untracked: 'Not tracked' },
     step: { done: 'Done', not_done: 'To do', untracked: 'Not tracked' },
 };
 

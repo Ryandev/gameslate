@@ -202,7 +202,7 @@ describe('InventoryLayouts', () => {
             expect(ring?.getAttribute('aria-label')).toBe('Uncollected');
             expect(ring?.classList.contains('is-not_done')).toBe(true);
             expect(r.container.querySelector('.mm-mask-detail')?.textContent).not.toMatch(
-                /\b(Found|Not found|Collected|Uncollected|Not yet|Done)\b/,
+                /\b(Found|Not found|Missing|Collected|Uncollected|Not yet|Done)\b/,
             );
             expect(r.container.querySelector('.mm-mask-detail .bomber-badge')).toBeNull();
             expect(r.button('Ask Guide')).toBeDefined();
@@ -229,7 +229,7 @@ describe('InventoryLayouts', () => {
             const blanks = r.container.querySelectorAll('.mm-mask-slot.is-blank');
             expect(blanks).toHaveLength(1);
             expect(blanks[0]?.tagName).toBe('SPAN');
-            expect(blanks[0]?.getAttribute('aria-label')).toBe('Not found yet');
+            expect(blanks[0]?.getAttribute('aria-label')).toBe('Missing');
             expect(r.text()).not.toContain('Potion');
             expect(slotClasses(r.container)).toEqual([undefined, 'is-owned']);
         });

@@ -292,7 +292,7 @@ function SlotGrid({
                             key={id}
                             className="mm-mask-slot is-blank"
                             role="listitem"
-                            aria-label="Not found yet"
+                            aria-label="Missing"
                         />
                     ) : (
                         <Slot
