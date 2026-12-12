@@ -186,20 +186,32 @@
   GameSlate's chats mostly are"). _(the maintainer, 2026-12-12)_
 - **SETTINGS-40** A plugin may ask to read only game folders: a game's folder in a Steam library
   (Steam's own and every library its `libraryfolders.vdf` lists), ChimeraOS content
-  (`~/.local/share/chimera/content`), emulator, ROM and port folders (`~/Games`, `~/ROMs`,
-  `~/roms`, `~/Emulation`, `~/retrodeck`), or a folder the player chose for a game. Anything
-  else is refused. _(the maintainer, 2026-12-12, #17: "Narrow what a plugin may ask to read to
-  game folders: the Steam library, ChimeraOS content, emulator and port data. Never a bare home
-  folder, Steam's config or the keyrings. This is worth doing even before HTTPS lands.")_
-- **SETTINGS-41** Never readable, even inside a game folder or one the player chose: the home
-  folder or anything holding it; Steam's settings and logins (its `userdata` and `config`, and
-  the Steam folder holding them with its `ssfn` files); keys and keyrings (`~/.ssh`, `~/.gnupg`,
-  `~/.local/share/keyrings`); browser profiles; GameSlate's own config and data
-  (`~/.config/gameslate`, `~/.local/share/gameslate`). _(the maintainer, 2026-12-12, #17)_
+  (`~/.local/share/chimera/content`), and emulator, ROM and port folders (`~/Games`, `~/ROMs`,
+  `~/roms`, `~/Emulation`, `~/retrodeck`). _(the maintainer, 2026-12-12, #17: "Narrow what a
+  plugin may ask to read to game folders: the Steam library, ChimeraOS content, emulator and
+  port data. Never a bare home folder, Steam's config or the keyrings. This is worth doing even
+  before HTTPS lands.")_
+- **SETTINGS-41** Never readable, even inside a game folder, and wherever a link has put it: the
+  home folder or anything holding it; Steam's settings and logins (its `userdata` and `config`,
+  and the Steam folder holding them with its `ssfn` files); keys and keyrings (`~/.ssh`,
+  `~/.gnupg`, `~/.local/share/keyrings`); browser profiles; GameSlate's own config and data
+  (`~/.config/gameslate`, `~/.local/share/gameslate`); a Wine or Proton prefix's `drive_c/users`
+  and `drive_c/Program Files…/Steam`, or a folder holding them (Lutris and Heroic keep launcher
+  logins there, under `~/Games`). _(the maintainer, 2026-12-12, #17; the links and the prefixes,
+  review 2026-12-12)_
 - **SETTINGS-42** A folder is judged by where it really leads: links and `..` are followed
   first, so a link from a game folder (or one of its named subfolders) to a refused folder is
-  refused. _(the maintainer, 2026-12-12, #17)_
-- **SETTINGS-43** A plugin asking for a refused folder is refused when it is installed and every
-  time plugins load, and the cog says which folder and why in plain words ("asks to read
-  ~/Games/keys, a link to ~/.ssh: that's your SSH keys"). A map build re-checks its folder when
-  it starts. _(the maintainer, 2026-12-12, #17)_
+  refused, and a folder's file swapped for a link before it opens isn't read. _(the maintainer,
+  2026-12-12, #17; the swapped file, review 2026-12-12)_
+- **SETTINGS-43** A plugin asking for a folder that leads somewhere never readable, or that can't
+  be read (no permission, a loop of links, an unreadable Steam library list it needs), is refused
+  when it is installed and every time plugins load, and the cog says which folder and why in
+  plain words ("asks to read ~/Games/keys, a link to ~/.ssh: that's your SSH keys"). A folder
+  that leads outside the game folders but nowhere never readable (`~/ROMs/n64` linked to an SD
+  card) doesn't refuse the plugin or stop its live reading: that folder alone isn't offered for
+  map builds, and the cog says why under the game. A map build checks its folder again when it
+  starts. One folder that can't be read never stops GameSlate. _(the maintainer, 2026-12-12,
+  #17; the SD card, the maintainer's call on review, 2026-12-12)_
+- _SETTINGS-44 (not built: no screen lets the player choose a folder yet) A folder the player
+  chooses for a game in the cog may be read for it, as a game folder, though never a place
+  SETTINGS-41 names. (the maintainer, 2026-12-12, #17)_

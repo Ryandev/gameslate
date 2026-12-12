@@ -177,6 +177,12 @@ function GameMaps(props: {
             <p className={`plugin-job-note${game.maps.state === 'unknown' ? ' is-error' : ''}`}>
                 {mapsStatus(game.maps)}
             </p>
+            {game.unoffered.map(u => (
+                /* SETTINGS-43: found, but it leads outside the game folders */
+                <p key={u.folder} className="plugin-job-note is-error">
+                    Not offered: {u.reason}
+                </p>
+            ))}
             {game.sources.length === 0 && (
                 <p className="plugin-job-note">
                     No game files found in the usual places. Build them on the PC with{' '}
@@ -227,7 +233,7 @@ function PluginBlock(props: {
     const ref = useScrolledIntoView<HTMLDetailsElement>(props.open);
     const games = assets.on
         ? plugin.games
-              .filter(g => g.sources.length > 0 || job?.gameId === g.id)
+              .filter(g => g.sources.length > 0 || g.unoffered.length > 0 || job?.gameId === g.id)
               .sort((a, b) => a.title.localeCompare(b.title))
         : [];
     return (

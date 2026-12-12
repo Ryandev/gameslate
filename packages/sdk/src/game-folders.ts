@@ -7,16 +7,24 @@
  * manifest schema runs the same rule on the folder as written (`homeFolderProblem`).
  */
 
+/** A place no plugin may read, and what the player is told it is. */
+export interface NeverReadable {
+    folder: string;
+    what: string;
+}
+
 /** Where the rule looks; every path absolute (or `~`-rooted for a manifest), links resolved. */
 export interface GameFolderRoots {
     /** the player's home folder */
     home: string;
-    /** folders whose whole tree is game data: ChimeraOS content, emulator, ROM and port
-     * folders, and any the player chose for a game */
+    /** folders whose whole tree is game data: ChimeraOS content, emulator, ROM and port folders */
     folders: readonly string[];
     /** Steam libraries (each holding `steamapps/`): Steam's own and those `libraryfolders.vdf`
      * lists. Only a game's folder in `steamapps/common/` is game data. */
     steamLibraries: readonly string[];
+    /** never readable, nor any folder holding one (SETTINGS-41): `neverReadableIn(home)`, and
+     * on a PC each of those resolved too, since a link can move one into a game folder */
+    never: readonly NeverReadable[];
 }
 
 /** Game, emulator, ROM and port folders under the home folder (SETTINGS-40). */
@@ -77,6 +85,31 @@ const NEVER_IN_HOME: ReadonlyArray<readonly [string, string]> = [
     ['.local/share/gameslate', "GameSlate's own data"],
 ];
 
+/** The never-readable places in `home`, as written. */
+export function neverReadableIn(home: string): NeverReadable[] {
+    return NEVER_IN_HOME.map(([rel, what]) => ({ folder: `${home}/${rel}`, what }));
+}
+
+const WINE_USERS = "a Windows prefix's user folders (launcher logins)";
+const WINE_STEAM = "a Windows Steam's settings and logins";
+
+/* A Wine or Proton prefix keeps launcher logins (Ubisoft, Battle.net, Steam's loginusers.vdf)
+ * in `drive_c/users` and `drive_c/Program Files (x86)/Steam`, wherever the prefix is: Lutris and
+ * Heroic put theirs under ~/Games. A segment rule, so it holds in any game folder. */
+function windowsPrefixProblem(folder: string): string | null {
+    const parts = folder.split('/');
+    for (let i = parts.indexOf('drive_c'); i >= 0; i = parts.indexOf('drive_c', i + 1)) {
+        const next = parts[i + 1];
+        if (next === undefined) return `it holds ${WINE_USERS}`;
+        if (next === 'users') return `that's ${WINE_USERS}`;
+        if (!next.startsWith('Program Files')) continue;
+        const after = parts[i + 2];
+        if (after === undefined) return `it holds ${WINE_STEAM}`;
+        if (after === 'Steam') return `that's ${WINE_STEAM}`;
+    }
+    return null;
+}
+
 /** Whether `child` is `parent` or inside it. */
 export function isWithin(child: string, parent: string): boolean {
     return child === parent || child.startsWith(parent.endsWith('/') ? parent : `${parent}/`);
@@ -90,31 +123,49 @@ function isResolved(folder: string): boolean {
     return (first === '' || first === '~') && rest.every(p => p !== '' && p !== '.' && p !== '..');
 }
 
-/** Why no plugin may read `folder` whatever the roots (SETTINGS-41), or null. */
-export function forbiddenFolderProblem(folder: string, home: string): string | null {
-    if (folder === home) return 'your whole home folder';
-    if (isWithin(home, folder)) return 'it holds your home folder';
-    for (const [never, what] of NEVER_IN_HOME) {
-        const denied = `${home}/${never}`;
-        if (isWithin(folder, denied)) return `that's ${what}`;
-        if (isWithin(denied, folder)) return `it holds ${what}`;
+/** Why no plugin may read `folder` whatever the game folders are (SETTINGS-41), or null. */
+export function forbiddenFolderProblem(
+    folder: string,
+    roots: Pick<GameFolderRoots, 'home' | 'never'>,
+): string | null {
+    if (folder === roots.home) return 'your whole home folder';
+    if (isWithin(roots.home, folder)) return 'it holds your home folder';
+    for (const never of roots.never) {
+        if (isWithin(folder, never.folder)) return `that's ${never.what}`;
+        if (isWithin(never.folder, folder)) return `it holds ${never.what}`;
     }
-    return null;
+    return windowsPrefixProblem(folder);
 }
 
 const NOT_A_GAME_FOLDER =
-    'not a game folder (plugins may read a game in a Steam library, ChimeraOS content, emulator, ROM and port folders, or a folder you chose)';
+    'not a game folder (plugins may read a game in a Steam library, ChimeraOS content, and emulator, ROM and port folders)';
 
-/** Why a plugin may not read the resolved `folder`, or null (SETTINGS-40..42). */
-export function gameFolderProblem(folder: string, roots: GameFolderRoots): string | null {
-    if (!isResolved(folder)) return 'not a resolved path (no "." or ".." parts)';
-    const forbidden = forbiddenFolderProblem(folder, roots.home);
-    if (forbidden) return forbidden;
+/** What the rule makes of a resolved folder: a game folder; a place no plugin may read; or
+ * neither (a folder elsewhere, such as an SD card a ROM folder links to). */
+export type FolderVerdict =
+    | { verdict: 'game' }
+    | { verdict: 'forbidden'; reason: string }
+    | { verdict: 'elsewhere'; reason: string };
+
+/** The verdict on a resolved `folder` (SETTINGS-40..42). */
+export function judgeFolder(folder: string, roots: GameFolderRoots): FolderVerdict {
+    if (!isResolved(folder))
+        return { verdict: 'forbidden', reason: 'not a resolved path (no "." or ".." parts)' };
+    const forbidden = forbiddenFolderProblem(folder, roots);
+    if (forbidden) return { verdict: 'forbidden', reason: forbidden };
     const inSteam = roots.steamLibraries.some(lib => {
         const games = `${lib}/${STEAM_GAMES_IN_LIBRARY}`;
         return folder !== games && isWithin(folder, games);
     });
-    return inSteam || roots.folders.some(f => isWithin(folder, f)) ? null : NOT_A_GAME_FOLDER;
+    return inSteam || roots.folders.some(f => isWithin(folder, f))
+        ? { verdict: 'game' }
+        : { verdict: 'elsewhere', reason: NOT_A_GAME_FOLDER };
+}
+
+/** Why a plugin may not read the resolved `folder`, or null. */
+export function gameFolderProblem(folder: string, roots: GameFolderRoots): string | null {
+    const judged = judgeFolder(folder, roots);
+    return judged.verdict === 'game' ? null : judged.reason;
 }
 
 const MANIFEST_HOME = '~';
@@ -132,6 +183,7 @@ export function homeFolderProblem(folder: string): string | null {
         home: MANIFEST_HOME,
         folders,
         steamLibraries: library === null ? [] : [library],
+        never: neverReadableIn(MANIFEST_HOME),
     });
     if (problem) return problem;
     const root = library ?? folders.find(f => isWithin(folder, f)) ?? folder;

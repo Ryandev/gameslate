@@ -105,20 +105,29 @@ notice under the links says so (SETTINGS-22).
 only** (SETTINGS-40..43), so a plugin installed from the network reaches game data, not the
 player's files. Allowed: a game's folder in a Steam library (`<library>/steamapps/common/<game>`,
 for Steam's own libraries and every one its `libraryfolders.vdf` lists), ChimeraOS content
-(`~/.local/share/chimera/content`), emulator, ROM and port folders (`~/Games`, `~/ROMs`,
-`~/roms`, `~/Emulation`, `~/retrodeck`), and folders the player chose for a game (no screen
-chooses one yet). Never, even inside one of those: the home folder or anything holding it,
-Steam's settings and logins (`userdata`, `config`, and the Steam folder holding them with its
-`ssfn` files), keys and keyrings (`~/.ssh`, `~/.gnupg`, `~/.local/share/keyrings`, kwallet,
-`~/.password-store`), browser profiles (native, snap and flatpak), and GameSlate's own
-`~/.config/gameslate` and `~/.local/share/gameslate`. The rule is the sdk's
-(`packages/sdk/src/game-folders.ts`); the manifest schema runs it on the folder as written, and
-the daemon (`packages/daemon/src/game-folders.ts`) runs it on the real path, links and `..`
-followed, at install, at every load and when a map build starts, refusing the plugin with the
-folder and the reason in the cog. A game folder that itself leads to the home folder or a refused
-one is dropped. Emulator config folders (`~/.config/retroarch`, flatpaks under `~/.var/app`) are
-not game folders: they can hold logins. What remains: a game folder holds what the player put
-there, and anything the plugin builds from it is served to the network at `/local-assets/`.
+(`~/.local/share/chimera/content`), and emulator, ROM and port folders (`~/Games`, `~/ROMs`,
+`~/roms`, `~/Emulation`, `~/retrodeck`). A folder the player chooses in the cog is promised
+(SETTINGS-44) but not built. Never, even inside one of those: the home folder or anything
+holding it, Steam's settings and logins (`userdata`, `config`, and the Steam folder holding them
+with its `ssfn` files), keys and keyrings (`~/.ssh`, `~/.gnupg`, `~/.local/share/keyrings`,
+kwallet, `~/.password-store`), browser profiles (native, snap and flatpak), GameSlate's own
+`~/.config/gameslate` and `~/.local/share/gameslate`, and a Wine or Proton prefix's
+`drive_c/users` and `drive_c/Program Files…/Steam` (launcher logins; Lutris and Heroic keep
+prefixes under `~/Games`). The rule is the sdk's (`packages/sdk/src/game-folders.ts`); the
+manifest schema runs it on the folder as written, and the daemon
+(`packages/daemon/src/game-folders.ts`) on the real path, links and `..` followed, with every
+never-readable place judged both as written and where its links lead, at install, at every load
+and when a map build starts. Two outcomes (the maintainer's call on review, 2026-12-12): a folder
+leading somewhere never readable, or that can't be read, refuses the plugin, with the folder and
+the reason in the cog; a folder leading elsewhere but nowhere never readable (an SD card under
+`/run/media`) is only left out of the map-build folders, with the reason under the game, and the
+plugin's live reading carries on. A game folder that is a loop, can't be read, or lies in a
+never-readable place is dropped with its reason, never stopping the daemon; a Steam library list
+that can't be read, or names no library, is logged. A picked folder's files open with
+`O_NOFOLLOW`, so one swapped for a link after the check isn't read. Emulator config folders
+(`~/.config/retroarch`, flatpaks under `~/.var/app`) are not game folders: they can hold logins.
+What remains: a game folder holds what the player put there, and anything the plugin builds from
+it is served to the network at `/local-assets/`.
 
 **Decided (the maintainer, 2026-12-12): rules in code keep the AI key in the browser.** With
 the network trusted and the page served over http, the key is the one secret GameSlate holds, so

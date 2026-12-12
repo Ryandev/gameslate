@@ -10,20 +10,15 @@ import type { GamePlugin } from '@gameslate/sources';
 import { recordRun } from './assets/build-record.js';
 import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-    assetJobFor,
-    folderInputs,
-    offeredFolders,
-    offeredInputs,
-    PluginControl,
-    registryInputsFor,
-} from './plugin-control.js';
+import { assetJobFor, PluginControl, registryInputsFor } from './plugin-control.js';
 import { gameFolderRoots } from './game-folders.js';
+import { folderInputs, offeredFolders, offeredInputs } from './input-folders.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginSettings } from './plugin-settings.js';
 import { routeServer } from './testing/route-server.js';
 
 let home = '';
+const pcFolders = () => gameFolderRoots(home, () => {});
 beforeEach(() => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-home-'));
     vi.stubEnv('HOME', home);
@@ -116,7 +111,7 @@ function control(
         onLiveSources: opts.onLiveSources ?? (() => {}),
         onAssetsUpdated: opts.onAssetsUpdated ?? (() => {}),
         log: opts.log ?? (() => {}),
-        gameFolders: () => gameFolderRoots(home),
+        gameFolders: () => pcFolders(),
     });
 }
 
@@ -181,9 +176,9 @@ describe('PluginControl', () => {
         it('offers only folders holding a file the input takes, and builds from the first of them', () => {
             put('Emulation/n64', 'systeminfo.txt');
             put('ROMs/n64', 'Game.Z64');
-            expect(offeredFolders(roms)).toEqual(['~/ROMs/n64']);
+            expect(offeredFolders(roms, pcFolders())).toEqual(['~/ROMs/n64']);
             const game = { id: 'g', title: 'G', inputs: [roms], downloads: [], builds: [] };
-            expect(offeredInputs(game, gameFolderRoots(home))).toMatchObject({
+            expect(offeredInputs(game, pcFolders())).toMatchObject({
                 dir: fs.realpathSync(path.join(home, 'ROMs/n64')),
             });
         });
@@ -192,13 +187,13 @@ describe('PluginControl', () => {
         it('with no such file anywhere yet, offers every folder that exists', () => {
             put('Emulation/n64', 'systeminfo.txt');
             fs.mkdirSync(path.join(home, 'ROMs/n64'), { recursive: true });
-            expect(offeredFolders(roms)).toEqual(['~/Emulation/n64', '~/ROMs/n64']);
+            expect(offeredFolders(roms, pcFolders())).toEqual(['~/Emulation/n64', '~/ROMs/n64']);
         });
 
         it('without extensions, a folder holding any file is preferred to an empty one', () => {
             fs.mkdirSync(path.join(home, 'Emulation/n64'), { recursive: true });
             put('ROMs/n64', 'anything.bin');
-            expect(offeredFolders({ label: 'Files', folders: roms.folders })).toEqual([
+            expect(offeredFolders({ label: 'Files', folders: roms.folders }, pcFolders())).toEqual([
                 '~/ROMs/n64',
             ]);
         });
@@ -234,6 +229,32 @@ describe('PluginControl', () => {
             "asks to read ~/Games/g, a link to ~/.ssh: that's your SSH keys",
         );
         expect(c.currentJob()).toBeNull();
+    });
+
+    it('SETTINGS-43: lists a folder linked to an SD card as not offered, with why, and builds none from it', () => {
+        const sd = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-media-'));
+        try {
+            fs.writeFileSync(path.join(sd, 'game.z64'), 'x');
+            fs.mkdirSync(path.join(home, 'Games'));
+            fs.symlinkSync(sd, path.join(home, 'Games/g'));
+            const c = control();
+            c.setFeature('demo', 'assets', true);
+            const game = c.list()[0]?.games[0];
+            expect(game?.sources).toEqual([]);
+            expect(game?.unoffered).toEqual([
+                {
+                    folder: '~/Games/g',
+                    reason: expect.stringMatching(
+                        /^asks to read ~\/Games\/g, a link to .*gs-media-.*: not a game folder/,
+                    ),
+                },
+            ]);
+            expect(c.startJob('g', '~/Games/g')).toMatch(/not a game folder/);
+            /* the plugin itself stays: its live reading is untouched */
+            expect(c.liveSources().map(s => s.gameId)).toEqual(['g']);
+        } finally {
+            fs.rmSync(sd, { recursive: true, force: true });
+        }
     });
 
     it("serves the list to anyone, and takes changes from any page but another site's", async () => {
@@ -361,7 +382,7 @@ describe('PluginControl jobs', () => {
             onLiveSources: () => {},
             onAssetsUpdated: () => {},
             log: () => {},
-            gameFolders: () => gameFolderRoots(home),
+            gameFolders: () => pcFolders(),
             startAssetJob: (_entry, job) => {
                 named.push(job.namedInputs);
                 return { done: new Promise(() => {}), cancel: () => {} };
@@ -393,7 +414,7 @@ describe('PluginControl jobs', () => {
             onLiveSources: () => {},
             onAssetsUpdated: () => {},
             log: () => {},
-            gameFolders: () => gameFolderRoots(home),
+            gameFolders: () => pcFolders(),
             /* a job still running: two assets taken, one of them finished */
             startAssetJob: (_entry, _job, hooks) => {
                 hooks.onEvent({ kind: 'listed', total: 3, notes: [] });
@@ -523,7 +544,7 @@ describe('PluginControl jobs with downloads', () => {
             onLiveSources: () => {},
             onAssetsUpdated: () => {},
             log: () => {},
-            gameFolders: () => gameFolderRoots(home),
+            gameFolders: () => pcFolders(),
             startAssetJob: (_entry, job) => {
                 jobs.push({ namedInputs: job.namedInputs, pinCategories: job.pinCategories });
                 return {

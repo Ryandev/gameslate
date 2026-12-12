@@ -75,17 +75,22 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
   game in a Steam library's `steamapps/common` (Steam's own libraries and those its
   `libraryfolders.vdf` lists), ChimeraOS content, `~/Games`, `~/ROMs`, `~/roms`, `~/Emulation`,
   `~/retrodeck`; never the home folder or anything holding it, Steam's `userdata`/`config` (and
-  the Steam folder with its `ssfn` files), `~/.ssh`, `~/.gnupg`, keyrings, browser profiles or
-  GameSlate's own folders, even inside an allowed one. Asset code reads every file in a folder it
-  gets, and what it writes is served at `/local-assets/`. Probe the rule where it runs: at
-  manifest parse, at install (`inspectForInstall`), at every load (`loadPlugins`) and at job
-  start (`readableInputs`). Try to pass it: a link from `~/Games/x` to `~/.ssh` or to `~`, a
-  named `subfolders` entry that is a link, `..` after a link (`realFolder` must take it from the
-  link's target, not lexically), a link loop, `~/Games` itself a link to `~` (the root must be
-  dropped, not trusted), a vdf library at `/` or under `~/.ssh`, a path that differs only in
-  case (`~/games`), and a file swapped for a link between the check and the read (the worker
-  lists files with `isFile()`, so a link to a file is skipped). Each must be refused with the
-  folder and the reason the cog shows.
+  the Steam folder with its `ssfn` files), `~/.ssh`, `~/.gnupg`, keyrings, browser profiles,
+  GameSlate's own folders, or a Wine/Proton prefix's `drive_c/users` and
+  `drive_c/Program Files…/Steam`, even inside an allowed one. Asset code reads every file in a
+  folder it gets, and what it writes is served at `/local-assets/`. Probe the rule where it runs:
+  at manifest parse, at install (`inspectForInstall`), at every load (`loadPlugins`), in the
+  cog's list and at job start (`input-folders.ts`). Try to pass it: a link from `~/Games/x` to
+  `~/.ssh` or to `~`; a never-readable place moved into a game folder by a link
+  (`~/.local/share/Steam` → `~/Games/Steam`, `~/.ssh` → `~/Games/keys`: both forms must be
+  judged); a named `subfolders` entry that is a link; `..` after a link (`realFolder` must take
+  it from the link's target); a Lutris prefix under `~/Games`; `~/Games` itself a link to `~`
+  (the root must be dropped); a vdf library at `/` or under `~/.ssh`; `~/games` (case); a file
+  swapped for a link between listing and opening (`InputSet` opens a folder's files with
+  `O_NOFOLLOW`). Each must be refused with the folder and the reason the cog shows. And the
+  other way: a link loop at a root, an unreadable vdf, EACCES or ENOTDIR on the way must never
+  throw out of the daemon or `gameslate run` (each is dropped and logged), and a folder linked
+  to an SD card must only be left out of the build folders, not refuse the plugin.
 - **The build pin.** A manifest with no `builds` (`inspect.ts`): what does it match?
 - **Install by URL.** `plugin-control.ts`, `install/`: any device on the network may install
   (no token, decided 2026-12-12), so what consent is shown, whether new permissions on update ask again, whether a release's

@@ -1,11 +1,9 @@
 import fs from 'node:fs';
 import type http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import {
     REGISTRY_INPUT_NAME,
-    type GameFolderRoots,
     type JobStatus,
     type PluginManifest,
     type PluginsResponse,
@@ -19,7 +17,8 @@ import { MANIFEST } from './assets/writer.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { readRequestBody } from './boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from './access.js';
-import { expandHome, inputFolderProblem, realFolder } from './game-folders.js';
+import type { PcGameFolders } from './game-folders.js';
+import { offeredFolders, readableInputs, unofferedFolders } from './input-folders.js';
 import type { InstallRoutes } from './install/install-routes.js';
 import type { PluginInstaller } from './install/installer.js';
 import type { GameAssets, LoadedPlugins } from './plugin-loader.js';
@@ -63,44 +62,9 @@ export interface PluginControlOptions {
     /** fetches and keeps the games' declared downloads */
     downloads: Pick<DownloadCache, 'fileFor'>;
     /** the game folders on this PC, as a job starts (SETTINGS-40..43) */
-    gameFolders: () => GameFolderRoots;
+    gameFolders: () => PcGameFolders;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
     install?: { installer: PluginInstaller; routes: InstallRoutes };
-}
-
-/** A picked folder's files, and those of the subfolders its plugin names (missing ones skipped). */
-export function folderInputs(dir: string, subfolders: readonly string[]): string[] {
-    const filesIn = (d: string) =>
-        fs.existsSync(d)
-            ? fs
-                  .readdirSync(d, { withFileTypes: true })
-                  .filter(e => e.isFile())
-                  .map(e => path.join(d, e.name))
-            : [];
-    return [dir, ...subfolders.map(s => path.join(dir, s))].flatMap(filesIn).sort();
-}
-
-const inHome = (folder: string): string => expandHome(folder, os.homedir());
-
-type InputLocation = PluginManifest['games'][number]['inputs'][number];
-
-/** Whether `folder` holds a file the location takes: any file, when it names no extensions. */
-function holdsInputs(location: InputLocation, folder: string): boolean {
-    const files = folderInputs(inHome(folder), location.subfolders ?? []);
-    const takes = location.extensions;
-    return takes
-        ? files.some(f => takes.includes(path.extname(f).toLowerCase()))
-        : files.length > 0;
-}
-
-/**
- * The folders to offer for one input location: those that exist and hold a file it takes, or,
- * when none does (no files added yet), every one that exists, so a build can say what's missing.
- */
-export function offeredFolders(location: InputLocation): string[] {
-    const existing = location.folders.filter(f => fs.existsSync(inHome(f)));
-    const holding = existing.filter(f => holdsInputs(location, f));
-    return holding.length > 0 ? holding : existing;
 }
 
 /** The game's registry manifest as an extraction input, when its plugin carries one: renders
@@ -141,31 +105,6 @@ export function assetJobFor(o: {
         namedInputs: [...registryInputsFor(o.registry, o.gameId), ...o.downloaded],
         outDir: o.outDir,
     };
-}
-
-/** An offered folder's real path (links followed) and files, or why a job may not read it. */
-export function readableInputs(
-    folder: string,
-    location: InputLocation,
-    roots: GameFolderRoots,
-): { dir: string; inputs: string[] } | string {
-    const problem = inputFolderProblem(folder, location.subfolders ?? [], roots);
-    if (problem) return problem;
-    const dir = realFolder(expandHome(folder, roots.home));
-    return { dir, inputs: folderInputs(dir, location.subfolders ?? []) };
-}
-
-/** The first folder the plugin's manifest offers for a game that exists here, with its files;
- * why it may not be read; or null when none exists. */
-export function offeredInputs(
-    game: PluginManifest['games'][number],
-    roots: GameFolderRoots,
-): { dir: string; inputs: string[] } | string | null {
-    for (const location of game.inputs) {
-        const [folder] = offeredFolders(location);
-        if (folder) return readableInputs(folder, location, roots);
-    }
-    return null;
 }
 
 /** The job being run: its status, and its worker once its downloads are in. */
@@ -224,6 +163,7 @@ export class PluginControl {
     list(): PluginView[] {
         const { loaded } = this;
         const { settings } = this.opts;
+        const pc = this.opts.gameFolders();
         return loaded.plugins.map(({ manifest, dir }) => {
             const ids = new Set(manifest.games.map(g => g.id));
             const hasAssets = manifest.games.some(g => loaded.assets.has(g.id));
@@ -244,7 +184,9 @@ export class PluginControl {
                 games: manifest.games.map(g => ({
                     id: g.id,
                     title: g.title,
-                    sources: loaded.assets.has(g.id) ? this.sourcesFor(g) : [],
+                    ...(loaded.assets.has(g.id)
+                        ? this.foldersFor(g, pc)
+                        : { sources: [], unoffered: [] }),
                     maps: readMapsBuilt(path.join(this.opts.localAssetsDir, g.id)),
                 })),
             };
@@ -274,7 +216,10 @@ export class PluginControl {
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
         const location = game.inputs.find(i => i.folders.includes(folder));
-        if (!location || !this.sourcesFor(game).some(s => s.folder === folder))
+        const folders = this.foldersFor(game, this.opts.gameFolders());
+        const unoffered = folders.unoffered.find(u => u.folder === folder);
+        if (unoffered) return unoffered.reason;
+        if (!location || !folders.sources.some(s => s.folder === folder))
             return 'that folder is not offered';
         const readable = readableInputs(folder, location, this.opts.gameFolders());
         if (typeof readable === 'string') return readable;
@@ -474,13 +419,17 @@ export class PluginControl {
         return this.loaded.plugins.find(p => p.manifest.games.some(g => g.id === gameId))?.manifest;
     }
 
-    private sourcesFor(
+    private foldersFor(
         game: PluginManifest['games'][number],
-    ): PluginView['games'][number]['sources'] {
+        pc: PcGameFolders,
+    ): Pick<PluginView['games'][number], 'sources' | 'unoffered'> {
         /* a folder can exist and hold none of the game's files (EmuDeck's placeholder folders):
          * it's offered only while no other folder holds any (offeredFolders) */
-        return game.inputs.flatMap(input =>
-            offeredFolders(input).map(folder => ({ label: input.label, folder })),
-        );
+        return {
+            sources: game.inputs.flatMap(input =>
+                offeredFolders(input, pc).map(folder => ({ label: input.label, folder })),
+            ),
+            unoffered: game.inputs.flatMap(input => unofferedFolders(input, pc)),
+        };
     }
 }

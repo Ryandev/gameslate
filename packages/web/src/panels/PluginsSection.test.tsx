@@ -25,6 +25,7 @@ const plugin: PluginView = {
             id: 'doom',
             title: 'Doom',
             sources: [{ label: 'Steam DOOM + DOOM II', folder: '~/Steam/rerelease' }],
+            unoffered: [],
             maps: { state: 'none' },
         },
     ],
@@ -263,6 +264,20 @@ describe('PluginsSection: building maps', () => {
         ...r.container.querySelectorAll('.plugin-source-row'),
     ];
     const rowButton = (row: Element | undefined) => row?.querySelector('button') ?? undefined;
+
+    it('SETTINGS-43: says why a folder found on the PC is not offered, beside the others', () => {
+        const reason =
+            'asks to read ~/ROMs/n64, a link to /run/media/sd/n64: not a game folder (plugins may read …)';
+        const sd = game({
+            id: 'sd',
+            title: 'SD Game',
+            sources: [],
+            unoffered: [{ folder: '~/ROMs/n64', reason }],
+        });
+        const r = render(<PluginsSection api={withGames([sd, alpha])} />);
+        expect(r.text()).toContain(`Not offered: ${reason}`);
+        expect(rows(r)).toHaveLength(1);
+    });
 
     it.each([
         [{ state: 'built', at: builtAt } as const, 'Rebuild maps', /^Maps built .+/],

@@ -20,7 +20,8 @@ import { runLaunchWrapper } from './launch-wrapper.js';
 import { localMissionLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { gameFolderRoots } from './game-folders.js';
-import { assetJobFor, offeredInputs, PluginControl } from './plugin-control.js';
+import { offeredInputs } from './input-folders.js';
+import { assetJobFor, PluginControl } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
 import {
     disposeReplaced,
@@ -149,7 +150,10 @@ function extractInputs(
     const given = args.length ? parseExtractArgs(args, subfolders) : null;
     if (typeof given === 'string') return given;
     if (given?.inputs.length) return given;
-    const offered = offeredInputs(game, gameFolderRoots(os.homedir()));
+    const offered = offeredInputs(
+        game,
+        gameFolderRoots(os.homedir(), line => console.error(line)),
+    );
     if (!offered)
         return `None of the folders the plugin offers for ${game.id} exist; give --input-dir.`;
     if (typeof offered === 'string') return `The plugin for ${game.id} ${offered}.`;
@@ -226,7 +230,7 @@ function pluginControl(
         localAssetsDir: paths.localAssetsDir,
         downloads: downloadCache(paths),
         log: line => console.error(line),
-        gameFolders: () => gameFolderRoots(os.homedir()),
+        gameFolders: () => gameFolderRoots(os.homedir(), line => console.error(line)),
         ...hooks,
     });
 }
@@ -248,7 +252,7 @@ async function pluginInstaller(
             inspectForInstall(quickJs, dir, manifest, {
                 coreVersion: CORE_VERSION,
                 log,
-                gameFolders: gameFolderRoots(os.homedir()),
+                gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
             }),
         loaded: () => control().manifests(),
         isRunning: games => {
@@ -262,7 +266,7 @@ async function pluginInstaller(
                 log,
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
                 previous,
-                gameFolders: gameFolderRoots(os.homedir()),
+                gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
             });
             daemon.setPacks(packCatalogOf(loaded, paths));
             daemon.setRegistry(loaded.registry, loaded.registryManifests);
@@ -314,7 +318,7 @@ async function main() {
         coreVersion: CORE_VERSION,
         log: line => console.error(line),
         isHidden: hiddenPresets(paths.installedRoot, savedHidden(paths)),
-        gameFolders: gameFolderRoots(os.homedir()),
+        gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
     });
 
     if (sub === 'run') process.exit(await runWrapped(args, paths, plugins));

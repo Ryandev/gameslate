@@ -4,7 +4,6 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
     declaredPinCategories,
     type DeclaredPinCategories,
-    type GameFolderRoots,
     type GameManifest,
     type GamePack,
     type PluginManifest,
@@ -20,7 +19,7 @@ import {
     type InspectOptions,
 } from '@gameslate/sdk/host';
 import type { GamePlugin } from '@gameslate/sources';
-import { pluginFolderProblem } from './game-folders.js';
+import { pluginFolderProblem, type PcGameFolders } from './game-folders.js';
 import type { PackProvider } from './pack-views.js';
 
 /*
@@ -74,9 +73,9 @@ export interface LoadOptions {
     /** the last load: a plugin whose folder and manifest are unchanged keeps its loaded code, so
      * a reload after one plugin's install doesn't interrupt another's running game */
     previous?: LoadedPlugins;
-    /** the game folders on this PC: a plugin asking to read anything else is refused
-     * (SETTINGS-40..43), checked on every load since a link may have changed */
-    gameFolders: GameFolderRoots;
+    /** the game folders on this PC: a plugin asking for a folder that leads somewhere no plugin
+     * may read is refused (SETTINGS-41..43), checked on every load since a link may have changed */
+    gameFolders: PcGameFolders;
 }
 
 type Candidate = { manifest: PluginManifest; dir: string };

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readPluginManifest } from '@gameslate/sdk/host';
+import { loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
 import type { PluginManifest } from '@gameslate/sdk';
 import {
     fakeFetch,
@@ -11,6 +11,8 @@ import {
     type FakeRoute,
     type ReleaseOptions,
 } from '../testing/plugin-release.js';
+import { gameFolderRoots } from '../game-folders.js';
+import { inspectForInstall } from '../plugin-loader.js';
 import { STATE_FILE } from './install-state.js';
 import { PluginInstaller } from './installer.js';
 
@@ -27,7 +29,7 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
  * Reloading reads the installed folders back, as the daemon's loader would. */
 function setup(
     opts: {
-        inspect?: (dir: string) => string | null;
+        inspect?: (dir: string, manifest: PluginManifest) => string | null;
         others?: PluginManifest[];
         /** a version the loader refuses (as for a broken after-assets module) */
         refuse?: string;
@@ -59,7 +61,7 @@ function setup(
             root,
             fetch: net.fetch,
             now: () => 1000,
-            inspect: dir => opts.inspect?.(dir) ?? null,
+            inspect: (dir, manifest) => opts.inspect?.(dir, manifest) ?? null,
             loaded: () => loaded,
             isRunning: games => games.some(g => world.running.includes(g)),
             reload: () => Promise.resolve(reloadNow()),
@@ -214,6 +216,32 @@ describe('PluginInstaller: adding a plugin by URL', () => {
             expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
         },
     );
+
+    /* review 2026-12-12: the schema passes ~/Games/Demo; only the core's own check, run on
+     * the PC's folders, sees where it leads */
+    it('SETTINGS-42, SETTINGS-43: refuses a plugin whose game folder links to ~ on this PC, through the real checks', async () => {
+        const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-home-')));
+        try {
+            fs.mkdirSync(path.join(home, 'Games'));
+            fs.symlinkSync(home, path.join(home, 'Games/Demo'));
+            const quickJs = await loadQuickJs();
+            const gameFolders = gameFolderRoots(home, () => {});
+            const s = setup({
+                inspect: (dir, manifest) =>
+                    inspectForInstall(quickJs, dir, manifest, {
+                        coreVersion: '9.9.9',
+                        log: () => {},
+                        gameFolders,
+                    }),
+            });
+            await expect(installLatest(s, { folders: ['~/Games/Demo'] })).rejects.toThrow(
+                "demo 1.0.0 can't load: asks to read ~/Games/Demo, a link to ~: your whole home folder",
+            );
+            expect(fs.existsSync(path.join(root, 'plugins/demo'))).toBe(false);
+        } finally {
+            fs.rmSync(home, { recursive: true, force: true });
+        }
+    });
 
     it('says what a preview would replace: a built-in plugin or an installed one', async () => {
         const preset = setup({ others: [makeRelease().manifest] });

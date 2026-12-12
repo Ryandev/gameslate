@@ -20,9 +20,12 @@ Look hardest at:
 - **Folders a plugin reads** (`packages/sdk/src/game-folders.ts`,
   `packages/daemon/src/game-folders.ts`, SETTINGS-40..43): a new root in `GAME_FOLDERS_IN_HOME`
   or a Steam path beyond `steamapps/common/<game>`, an entry dropped from the never-readable
-  list, a folder read without `realFolder` first (links and `..` resolved), a path checked as
-  written but read through a link, a read path (a job, the CLI, a new route) that skips
-  `inputFolderProblem`, or a root used without dropping one that leads to the home folder.
+  list or from the Wine-prefix segment rule, a never-readable place compared only as written
+  (not also resolved), a folder read without `realFolder` first (links and `..` resolved), a
+  path checked as written but read through a link, a read path (a job, the CLI, a new route)
+  that skips `judgeInputFolder`, a picked file opened without `O_NOFOLLOW`, a root used without
+  dropping one that leads to the home folder, or a bad root or vdf that can throw out of the
+  daemon instead of being dropped and logged.
 - **Daemon routes** (`http-routes.ts`, `routes.ts`, `access.ts`, `file-routes.ts`, `ws-session.ts`):
   a changing route or upgrade without `fromOwnPage`, any route without `allowsHost`, a new field
   in a response beyond the game (paths, keys, files outside the offered folders), a path built from the request without containment, CORS opened, a

@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import type { InputPick } from '@gameslate/sdk';
 import { runOutcome, type AssetJob, type JobEvent, type JobResult } from './job.js';
-import { folderInputs } from '../plugin-control.js';
+import { folderInputs } from '../input-folders.js';
 import { startAssetJob } from './job-worker.js';
 
 /*

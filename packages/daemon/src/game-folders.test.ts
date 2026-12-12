@@ -4,9 +4,10 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
     gameFolderRoots,
-    inputFolderProblem,
+    judgeInputFolder,
     realFolder,
     steamLibraryPaths,
+    type PcGameFolders,
 } from './game-folders.js';
 
 /* A home folder of its own per test, laid out as a ChimeraOS PC's: Steam, ROMs, keys. */
@@ -45,14 +46,22 @@ describe('realFolder', () => {
         expect(realFolder(at('Games/later'))).toBe(at('.ssh/not-yet'));
     });
 
-    it('throws on a loop of links rather than guessing', () => {
+    it("throws on a loop of links, or a file in the way, as a path that can't be read", () => {
         link('Games/x', at('Games/y'));
         link('Games/y', at('Games/x'));
-        expect(() => realFolder(at('Games/x'))).toThrow(/links/);
+        expect(() => realFolder(at('Games/x'))).toThrow(/can't be read: .*more than 40 links/);
+        fs.writeFileSync(at('Games/file'), 'x');
+        expect(() => realFolder(at('Games/file/inside/deeper'))).toThrow(
+            /can't be read: .*ENOTDIR/,
+        );
     });
 });
 
 describe('steamLibraryPaths', () => {
+    it('matches the key in any case', () => {
+        expect(steamLibraryPaths('"0" { "Path" "/a" } "1" { "PATH" "/b" }')).toEqual(['/a', '/b']);
+    });
+
     it("reads each library's path from libraryfolders.vdf, escapes undone", () => {
         const vdf = [
             '"libraryfolders"',
@@ -76,22 +85,33 @@ describe('steamLibraryPaths', () => {
     });
 });
 
+/* the roots, with the log lines gathering them wrote */
+function rootsOf(h: string = home): { pc: PcGameFolders; lines: string[] } {
+    const lines: string[] = [];
+    return { pc: gameFolderRoots(h, l => lines.push(l)), lines };
+}
+const judge = (folder: string, subfolders: string[] = []) =>
+    judgeInputFolder(folder, subfolders, rootsOf().pc);
+const VDF = '.local/share/Steam/steamapps/libraryfolders.vdf';
+
 describe('gameFolderRoots', () => {
     it("SETTINGS-40: adds the libraries Steam's vdf lists, links resolved", () => {
         const sd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-sd-')));
         try {
             fs.writeFileSync(
-                at('.local/share/Steam/steamapps/libraryfolders.vdf'),
+                at(VDF),
                 `"libraryfolders" { "0" { "path" "${home}/.local/share/Steam" } "1" { "path" "${sd}" } }`,
             );
             link('SteamLibrary', sd);
-            const roots = gameFolderRoots(home);
-            expect(roots.home).toBe(home);
-            expect(roots.steamLibraries).toContain(sd);
-            expect(roots.steamLibraries).toContain(at('.local/share/Steam'));
-            expect(
-                inputFolderProblem('~/SteamLibrary/steamapps/common/Doom', [], roots),
-            ).toBeNull();
+            const { pc, lines } = rootsOf();
+            expect(pc.home).toBe(home);
+            expect(pc.steamLibraries).toContain(sd);
+            expect(pc.steamLibraries).toContain(at('.local/share/Steam'));
+            expect(lines).toEqual([]);
+            expect(judge('~/SteamLibrary/steamapps/common/Doom')).toEqual({
+                verdict: 'game',
+                dir: path.join(sd, 'steamapps/common/Doom'),
+            });
         } finally {
             fs.rmSync(sd, { recursive: true, force: true });
         }
@@ -102,22 +122,105 @@ describe('gameFolderRoots', () => {
         link('Games', home);
         fs.rmSync(at('ROMs'), { recursive: true });
         link('ROMs', at('.ssh'));
-        const roots = gameFolderRoots(home);
-        expect(roots.folders).not.toContain(home);
-        expect(roots.folders).not.toContain(at('.ssh'));
-        expect(inputFolderProblem('~/Games/Documents', [], roots)).toMatch(/not a game folder/);
+        const { pc, lines } = rootsOf();
+        expect(pc.folders).not.toContain(home);
+        expect(pc.folders).not.toContain(at('.ssh'));
+        expect(lines.join('\n')).toMatch(/left out of the game folders: .*your whole home folder/);
+        expect(judge('~/Games/Documents')).toEqual({
+            verdict: 'forbidden',
+            reason: expect.stringMatching(/needs ~: leads where no plugin may read/),
+        });
     });
 
     it('SETTINGS-40: a library is only one Steam lists', () => {
         fs.mkdirSync(at('Other/steamapps/common/Doom'), { recursive: true });
-        const roots = gameFolderRoots(home);
-        expect(inputFolderProblem('~/Other/steamapps/common/Doom', [], roots)).toMatch(
-            /not a game folder/,
-        );
+        expect(judge('~/Other/steamapps/common/Doom')).toMatchObject({ verdict: 'elsewhere' });
+    });
+
+    /* review 2026-12-12: a loop or an unreadable folder at a root threw out of the daemon */
+    it('SETTINGS-43: leaves out a game folder that is a loop of links, refusing a plugin needing it', () => {
+        fs.rmSync(at('ROMs'), { recursive: true });
+        link('ROMs', at('ROMs'));
+        const { pc, lines } = rootsOf();
+        expect(pc.folders).not.toContain(at('ROMs'));
+        expect(lines.join('\n')).toMatch(/left out .*ROMs.*more than 40 links/);
+        expect(judge('~/ROMs/n64')).toEqual({
+            verdict: 'forbidden',
+            reason: expect.stringMatching(/^asks to read ~\/ROMs\/n64, which can't be read/),
+        });
+    });
+
+    it.skipIf(process.getuid?.() === 0)(
+        "SETTINGS-43: leaves out a vdf that can't be read, refusing a plugin whose library it lists",
+        () => {
+            fs.writeFileSync(at(VDF), '"libraryfolders" {}');
+            fs.chmodSync(at(VDF), 0o000);
+            fs.mkdirSync(at('Other/steamapps/common/Doom'), { recursive: true });
+            const { pc, lines } = rootsOf();
+            expect(pc.dropped).toEqual([{ folder: at(VDF), reason: "can't be read (EACCES)" }]);
+            expect(lines.join('\n')).toMatch(/libraryfolders\.vdf: can't be read/);
+            expect(judge('~/Other/steamapps/common/Doom')).toEqual({
+                verdict: 'forbidden',
+                reason: expect.stringMatching(/needs ~\/.*libraryfolders\.vdf: can't be read/),
+            });
+            /* a folder that needs no Steam library is unaffected */
+            expect(judge('~/ROMs/n64')).toMatchObject({ verdict: 'game' });
+        },
+    );
+
+    it.skipIf(process.getuid?.() === 0)("leaves out a game folder it can't look into", () => {
+        fs.mkdirSync(at('retrodeck/roms'), { recursive: true });
+        link('retrodeck/roms/n64', at('locked/n64'));
+        fs.mkdirSync(at('locked'));
+        fs.chmodSync(at('locked'), 0o000);
+        try {
+            expect(() => rootsOf()).not.toThrow();
+            expect(judge('~/retrodeck/roms/n64')).toEqual({
+                verdict: 'forbidden',
+                reason: expect.stringMatching(/can't be read: .*EACCES/),
+            });
+        } finally {
+            fs.chmodSync(at('locked'), 0o755);
+        }
+    });
+
+    it('logs a vdf that names no library, naming the file; a missing one is quiet', () => {
+        expect(rootsOf().lines).toEqual([]);
+        fs.writeFileSync(at(VDF), 'not keyvalues at all');
+        expect(rootsOf().lines).toEqual([
+            `[plugins] Steam's library list ${at(VDF)} names no library ("path"): left out`,
+        ]);
+    });
+
+    /* review 2026-12-12: the never-readable places were compared as written */
+    it('SETTINGS-41: refuses Steam moved into ~/Games by a link, its logins and its holder', () => {
+        fs.mkdirSync(at('Games/Steam/userdata'), { recursive: true });
+        fs.mkdirSync(at('Games/Steam/config'));
+        fs.rmSync(at('.local/share/Steam'), { recursive: true });
+        link('.local/share/Steam', at('Games/Steam'));
+        expect(judge('~/Games/Steam/userdata')).toEqual({
+            verdict: 'forbidden',
+            reason: "asks to read ~/Games/Steam/userdata: that's Steam's settings and logins",
+        });
+        expect(judge('~/Games/Steam')).toMatchObject({
+            verdict: 'forbidden',
+            reason: expect.stringMatching(/holds Steam's settings and logins/),
+        });
+        expect(judge('~/Games/Doom')).toMatchObject({ verdict: 'game' });
+    });
+
+    it('SETTINGS-41: refuses ~/.ssh where a link put it, in a game folder', () => {
+        fs.renameSync(at('.ssh'), at('Games/keys'));
+        link('.ssh', at('Games/keys'));
+        expect(judge('~/Games/keys')).toMatchObject({
+            verdict: 'forbidden',
+            reason: expect.stringMatching(/your SSH keys/),
+        });
+        expect(judge('~/Games')).toMatchObject({ verdict: 'forbidden' });
     });
 });
 
-describe('inputFolderProblem', () => {
+describe('judgeInputFolder', () => {
     it.each([
         '~/ROMs/n64',
         '~/.local/share/Steam/steamapps/common/Doom',
@@ -126,35 +229,58 @@ describe('inputFolderProblem', () => {
     ])('SETTINGS-40: allows %s', folder => {
         fs.mkdirSync(at('.steam'), { recursive: true });
         link('.steam/steam', at('.local/share/Steam'));
-        expect(inputFolderProblem(folder, [], gameFolderRoots(home))).toBeNull();
+        expect(judge(folder)).toMatchObject({ verdict: 'game' });
     });
 
     it('SETTINGS-42, SETTINGS-43: refuses a game folder that is a link to ~/.ssh, saying so', () => {
         link('Games/keys', at('.ssh'));
-        expect(inputFolderProblem('~/Games/keys', [], gameFolderRoots(home))).toBe(
-            "asks to read ~/Games/keys, a link to ~/.ssh: that's your SSH keys",
-        );
+        expect(judge('~/Games/keys')).toEqual({
+            verdict: 'forbidden',
+            reason: "asks to read ~/Games/keys, a link to ~/.ssh: that's your SSH keys",
+        });
     });
 
     it('SETTINGS-42: refuses a named subfolder that leads out of the game folder', () => {
         link('ROMs/n64/mods', at('.ssh'));
-        expect(inputFolderProblem('~/ROMs/n64', ['mods'], gameFolderRoots(home))).toBe(
-            "asks to read ~/ROMs/n64/mods, a link to ~/.ssh: that's your SSH keys",
-        );
+        expect(judge('~/ROMs/n64', ['mods'])).toEqual({
+            verdict: 'forbidden',
+            reason: "asks to read ~/ROMs/n64/mods, a link to ~/.ssh: that's your SSH keys",
+        });
     });
 
     it('SETTINGS-42: refuses a game folder linked to the home folder itself', () => {
         link('Games/all', home);
-        expect(inputFolderProblem('~/Games/all', [], gameFolderRoots(home))).toBe(
-            'asks to read ~/Games/all, a link to ~: your whole home folder',
-        );
+        expect(judge('~/Games/all')).toEqual({
+            verdict: 'forbidden',
+            reason: 'asks to read ~/Games/all, a link to ~: your whole home folder',
+        });
     });
 
     it('SETTINGS-41: refuses Steam settings and a bare home folder as written', () => {
-        const roots = gameFolderRoots(home);
-        expect(inputFolderProblem('~/.local/share/Steam/userdata', [], roots)).toBe(
-            "asks to read ~/.local/share/Steam/userdata: that's Steam's settings and logins",
-        );
-        expect(inputFolderProblem('~', [], roots)).toMatch(/your whole home folder/);
+        expect(judge('~/.local/share/Steam/userdata')).toEqual({
+            verdict: 'forbidden',
+            reason: "asks to read ~/.local/share/Steam/userdata: that's Steam's settings and logins",
+        });
+        expect(judge('~')).toMatchObject({
+            verdict: 'forbidden',
+            reason: expect.stringMatching(/your whole home folder/),
+        });
+    });
+
+    /* the maintainer's call on review, 2026-12-12: an SD card is no reason to refuse the plugin */
+    it('SETTINGS-43: a ROM folder linked to an SD card is elsewhere: not offered, not refused', () => {
+        const sd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-media-')));
+        try {
+            fs.rmSync(at('ROMs/n64'), { recursive: true });
+            link('ROMs/n64', sd);
+            expect(judge('~/ROMs/n64')).toEqual({
+                verdict: 'elsewhere',
+                reason: expect.stringMatching(
+                    new RegExp(`^asks to read ~/ROMs/n64, a link to ${sd}: not a game folder`),
+                ),
+            });
+        } finally {
+            fs.rmSync(sd, { recursive: true, force: true });
+        }
     });
 });

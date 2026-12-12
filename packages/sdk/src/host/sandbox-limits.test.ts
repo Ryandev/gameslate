@@ -51,4 +51,19 @@ describe('InputSet', () => {
             'downloads/source',
         ]);
     });
+
+    /* review 2026-12-12: a file listed as plain could be swapped for a link before it opened */
+    it("SETTINGS-42: refuses a picked folder's file that is a link when it opens", () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+        const secret = path.join(dir, 'secret');
+        fs.writeFileSync(secret, 'key');
+        fs.mkdirSync(path.join(dir, 'game'));
+        const swapped = path.join(dir, 'game', 'rom.z64');
+        fs.symlinkSync(secret, swapped);
+        const before = fs.readdirSync('/proc/self/fd').length;
+        expect(() => new InputSet([swapped], path.join(dir, 'game'))).toThrow(
+            /rom\.z64 is a link now/,
+        );
+        expect(fs.readdirSync('/proc/self/fd').length).toBe(before);
+    });
 });

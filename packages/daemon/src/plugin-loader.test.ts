@@ -117,7 +117,13 @@ const gameManifest = (gameId: string) => ({
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-plugins-'));
 
 /* the tests' plugins ask for no folders, but for the ones that do */
-const GAME_FOLDERS = { home: '/home/user', folders: ['/home/user/Games'], steamLibraries: [] };
+const GAME_FOLDERS = {
+    home: '/home/user',
+    folders: ['/home/user/Games'],
+    steamLibraries: [],
+    never: [],
+    dropped: [],
+};
 
 describe('loadPlugins', () => {
     it('loads a valid plugin and its sources, without warnings', async () => {
@@ -369,7 +375,7 @@ describe('loadPlugins', () => {
                 assets: 'globalThis.__gsAssets = { games: () => ["demo-game"] };',
             });
             const lines: string[] = [];
-            const gameFolders = gameFolderRoots(h);
+            const gameFolders = gameFolderRoots(h, () => {});
             const loaded = await loadPlugins([root], {
                 coreVersion: '9.9.9',
                 log: l => lines.push(l),
@@ -395,6 +401,15 @@ describe('loadPlugins', () => {
                     reason: "asks to read ~/Games/Demo, a link to ~/.ssh: that's your SSH keys",
                 },
             ]);
+        });
+
+        it('SETTINGS-43: loads one whose folder links to an SD card: that folder just is not offered', async () => {
+            const sd = fs.realpathSync(tmp());
+            const { loaded } = await loadAsking('~/Games/Demo', h =>
+                fs.symlinkSync(sd, path.join(h, 'Games/Demo')),
+            );
+            expect(loaded.plugins.map(p => p.manifest.id)).toEqual(['demo']);
+            expect(loaded.refused).toEqual([]);
         });
 
         it('SETTINGS-43: the installer refuses it too, before any code runs', async () => {

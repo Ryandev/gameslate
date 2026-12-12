@@ -64,6 +64,19 @@ export function assetWasmFunctions(inputs: InputSet): WasmHostFunctions {
 export const inputName = (file: string, root: string | undefined): string =>
     root ? path.relative(root, file).split(path.sep).join('/') : path.basename(file);
 
+function openInput(file: string, name: string, flags: number): number {
+    try {
+        return fs.openSync(file, flags);
+    } catch (e) {
+        if (e instanceof Error && 'code' in e && e.code === 'ELOOP')
+            throw new Error(
+                `${name} is a link now: a picked folder's files are read only as themselves`,
+                { cause: e },
+            );
+        throw e;
+    }
+}
+
 export class InputSet {
     private readonly files: Array<{ fd: number; name: string; size: number }> = [];
 
@@ -79,10 +92,18 @@ export class InputSet {
         const clash = picked.find(f => named.some(n => n.name === f.name));
         if (clash)
             throw new Error(`a picked file is named ${clash.name}, one of the core's own inputs`);
-        const all = [...picked, ...named];
+        /* a folder's files were listed as plain files (not links); one swapped for a link since
+         * would lead out of the checked folder, so it's opened only as itself (O_NOFOLLOW) */
+        const flags = root
+            ? fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW
+            : fs.constants.O_RDONLY;
+        const all = [
+            ...picked.map(f => ({ ...f, flags })),
+            ...named.map(f => ({ ...f, flags: fs.constants.O_RDONLY })),
+        ];
         try {
-            for (const { path: p, name } of all) {
-                const fd = fs.openSync(p, 'r');
+            for (const { path: p, name, flags: how } of all) {
+                const fd = openInput(p, name, how);
                 this.files.push({ fd, name, size: fs.fstatSync(fd).size });
             }
         } catch (e) {

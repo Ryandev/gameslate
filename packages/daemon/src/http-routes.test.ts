@@ -67,7 +67,7 @@ function write(rel: string, text: string): void {
 function pluginControl(install?: PluginControlOptions['install']): PluginControl {
     return new PluginControl({
         install,
-        gameFolders: () => ({ home: tmp, folders: [], steamLibraries: [] }),
+        gameFolders: () => ({ home: tmp, folders: [], steamLibraries: [], never: [], dropped: [] }),
         loaded: {
             plugins: [],
             packs: [],

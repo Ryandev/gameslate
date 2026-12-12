@@ -66,6 +66,9 @@ export const PluginViewSchema = z.object({
             title: z.string(),
             /** folders the player can build this game's maps from (only those that exist) */
             sources: z.array(z.object({ label: z.string(), folder: z.string() })),
+            /** folders found that aren't offered, since they lead outside the game folders (a
+             * link to an SD card), and why (SETTINGS-43) */
+            unoffered: z.array(z.object({ folder: z.string(), reason: z.string() })).default([]),
             maps: MapsBuiltSchema,
         }),
     ),

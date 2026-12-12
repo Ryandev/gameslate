@@ -100,7 +100,9 @@ Each manifest game has:
   `~/Emulation` or `~/retrodeck`, with no hidden folder below those. The manifest schema refuses
   anything else, and the core refuses the plugin at install and at every load when a folder
   leads (through a link) to the home folder, Steam's `userdata` or `config`, keys and keyrings,
-  a browser profile or GameSlate's own folders. An emulator's own config folder
+  a browser profile, GameSlate's own folders, or a Wine/Proton prefix's `drive_c/users` or
+  `drive_c/Program Files…/Steam` (so name a game's folder inside a Lutris prefix, never the
+  prefix). A folder that leads elsewhere (an SD card) is only left out of the build folders. An emulator's own config folder
   (`~/.config/retroarch`, a flatpak's `~/.var/app/...`) isn't offered either: one may hold
   logins, so a plugin that needs a file from one asks the core for a narrower rule first.
   Every game your assets module extracts needs them: the app offers Build only for a game with

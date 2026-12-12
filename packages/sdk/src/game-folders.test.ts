@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_FOLDERS_IN_HOME, gameFolderProblem, type GameFolderRoots } from './game-folders.js';
+import {
+    GAME_FOLDERS_IN_HOME,
+    gameFolderProblem,
+    judgeFolder,
+    neverReadableIn,
+    type GameFolderRoots,
+} from './game-folders.js';
 
 const home = '/home/user';
-/* as the daemon gives them: real paths, a library outside the home folder from the vdf, and a
- * folder the player chose */
+/* as the daemon gives them: real paths, and a library outside the home folder from the vdf */
 const roots: GameFolderRoots = {
     home,
-    folders: [...GAME_FOLDERS_IN_HOME.map(f => `${home}/${f}`), '/mnt/games/Quake'],
+    folders: GAME_FOLDERS_IN_HOME.map(f => `${home}/${f}`),
     steamLibraries: [`${home}/.local/share/Steam`, '/mnt/ssd/SteamLibrary'],
+    never: neverReadableIn(home),
 };
 
 describe('gameFolderProblem', () => {
@@ -21,22 +27,27 @@ describe('gameFolderProblem', () => {
         `${home}/roms/n64`,
         `${home}/Emulation/roms/psx`,
         `${home}/retrodeck/roms/n64`,
-        '/mnt/games/Quake/id1',
+        /* a game inside a prefix is fine: only its users and Steam folders are refused */
+        `${home}/Games/lutris/prefix/drive_c/GOG Games/Quake`,
     ])('SETTINGS-40: allows the game folder %s', folder => {
         expect(gameFolderProblem(folder, roots)).toBeNull();
     });
 
     it.each([
-        [`${home}/Documents`, /not a game folder/],
-        [`${home}/.local/share/Steam/steamapps/common`, /not a game folder/],
-        [`${home}/.local/share/Steam/steamapps/compatdata/123`, /not a game folder/],
-        ['/mnt/ssd/SteamLibrary', /not a game folder/],
-        [`${home}/.var/app/com.example.Port/data`, /not a game folder/],
-        [`${home}/.config/retroarch`, /not a game folder/],
-        ['/etc', /not a game folder/],
-        [`${home}/Gamesx`, /not a game folder/],
-    ])('SETTINGS-40: refuses %s, which is no game folder', (folder, problem) => {
-        expect(gameFolderProblem(folder, roots)).toMatch(problem);
+        `${home}/Documents`,
+        `${home}/.local/share/Steam/steamapps/common`,
+        `${home}/.local/share/Steam/steamapps/compatdata/123`,
+        '/mnt/ssd/SteamLibrary',
+        `${home}/.var/app/com.example.Port/data`,
+        `${home}/.config/retroarch`,
+        '/etc',
+        `${home}/Gamesx`,
+        '/run/media/deck/SD/roms/n64',
+    ])('SETTINGS-40: %s is elsewhere, no game folder', folder => {
+        expect(judgeFolder(folder, roots)).toEqual({
+            verdict: 'elsewhere',
+            reason: expect.stringMatching(/not a game folder/),
+        });
     });
 
     it.each([
@@ -58,16 +69,51 @@ describe('gameFolderProblem', () => {
         [`${home}/.config/gameslate`, /GameSlate's own/],
         [`${home}/.local/share/gameslate/local-assets`, /GameSlate's own/],
     ])('SETTINGS-41: refuses %s', (folder, problem) => {
-        expect(gameFolderProblem(folder, roots)).toMatch(problem);
+        expect(judgeFolder(folder, roots)).toEqual({
+            verdict: 'forbidden',
+            reason: expect.stringMatching(problem),
+        });
+    });
+
+    it.each([
+        [`${home}/Games/lutris/prefix/drive_c/users`, /that's a Windows prefix's user folders/],
+        [`${home}/Games/lutris/prefix/drive_c/users/steamuser/AppData`, /that's a Windows/],
+        [`${home}/Games/lutris/prefix/drive_c`, /holds a Windows prefix's user folders/],
+        [`${home}/Games/Heroic/Prefixes/x/drive_c/Program Files (x86)`, /holds a Windows Steam/],
+        [
+            `${home}/Games/Heroic/Prefixes/x/drive_c/Program Files (x86)/Steam`,
+            /that's a Windows Steam/,
+        ],
+        [`${home}/ROMs/pfx/drive_c/Program Files/Steam/config`, /that's a Windows Steam/],
+    ])('SETTINGS-41: refuses the Wine or Proton profile folder %s', (folder, problem) => {
+        expect(judgeFolder(folder, roots)).toEqual({
+            verdict: 'forbidden',
+            reason: expect.stringMatching(problem),
+        });
     });
 
     it.each([
         [`${home}/.local/share/Steam/config`, /Steam's settings and logins/],
         [`${home}/.ssh`, /your SSH keys/],
         [home, /your whole home folder/],
-    ])('SETTINGS-41: refuses %s even when the player chose a folder holding it', (folder, p) => {
-        const chose = { ...roots, folders: [...roots.folders, '/', `${home}/.local/share/Steam`] };
-        expect(gameFolderProblem(folder, chose)).toMatch(p);
+    ])('SETTINGS-41: refuses %s whatever the game folders hold', (folder, p) => {
+        const wide = { ...roots, folders: [...roots.folders, '/', `${home}/.local/share/Steam`] };
+        expect(gameFolderProblem(folder, wide)).toMatch(p);
+    });
+
+    /* review 2026-12-12: the never-readable places were compared as written, so Steam moved
+     * into ~/Games by a link left its logins readable there */
+    it('SETTINGS-41: refuses a never-readable place where a link put it, in a game folder', () => {
+        const moved = {
+            ...roots,
+            never: [
+                ...roots.never,
+                { folder: `${home}/Games/Steam/userdata`, what: "Steam's settings and logins" },
+            ],
+        };
+        expect(gameFolderProblem(`${home}/Games/Steam/userdata/1`, moved)).toMatch(/that's Steam/);
+        expect(gameFolderProblem(`${home}/Games/Steam`, moved)).toMatch(/holds Steam/);
+        expect(gameFolderProblem(`${home}/Games/Other`, moved)).toBeNull();
     });
 
     it.each([`${home}/Games/../.ssh`, `${home}/Games/./x`, `${home}//Games`, 'Games/x', ''])(
