@@ -98,9 +98,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
 - **0.4.8**: `getMissionReach(mission, state, ctx)`: `'reached'` (done, failed, open by its
-  `availableWhen`, at its `location`, started by its `progress` or a step), `'ahead'`, or
-  `'unknown'` when a sign isn't read. The core's "Hide quests not reached yet" (MISSIONS-21) hides
-  only `'ahead'`; give the next mission a sign so it shows. No contract change.
+  `availableWhen`, or started by its `progress` or a step), `'ahead'`, or `'unknown'` when it
+  declares none of those signs or one isn't read. `location` is no sign (it lasts only while
+  there). The core's "Hide quests not reached yet" (MISSIONS-21) hides only `'ahead'`; give the
+  next mission a sign so it shows. No contract change.
 - **0.4.7**: a theme may give item slots their own colours, `slotBg` behind a picture and
   `slotInk` for a name or count on it (**a plugin using them needs a core on sdk >= 0.4.7**: an
   older core refuses the keys; the schema refuses one without the other); unset, a slot is the

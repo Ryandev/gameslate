@@ -22,8 +22,9 @@ export interface MissionListProps {
     state: GameState;
     ctx: EvaluationContext;
     hideDone: boolean;
-    /** quests not reached yet leave the list, counted, not named (MISSIONS-21) */
-    hideAhead?: boolean;
+    /** quests not reached yet, locked ones included, leave the list, counted, not named
+     * (MISSIONS-21) */
+    hideNotReached?: boolean;
     onAsk: AskGuide;
     /** what a section's missions share, said once under its title (MISSIONS-20) */
     sections?: readonly MissionSection[];
@@ -111,30 +112,37 @@ function MissionRow({
     );
 }
 
+/**
+ * What a section shows: its listed quests' statuses (its count, MISSIONS-19), the rows left
+ * showing, and how many it hides as not reached (MISSIONS-21): a listed quest the save says is
+ * ahead, and one locked by its open rule. Locked quests are counted only with the option on.
+ */
+function sectionView(list: CatalogueMission[], props: MissionListProps) {
+    const { state, ctx, hideDone } = props;
+    const listed = list.filter(m => isMissionAvailable(m, state, ctx));
+    const statuses = listed.map(m => getMissionStatus(m, state, ctx));
+    const hideNotReached = props.hideNotReached === true;
+    const ahead = listed.map(m => hideNotReached && getMissionReach(m, state, ctx) === 'ahead');
+    const shown = listed.filter((_, i) => !(hideDone && statuses[i] === 'done') && !ahead[i]);
+    const locked = hideNotReached ? list.length - listed.length : 0;
+    return { statuses, shown, hiddenCount: ahead.filter(Boolean).length + locked };
+}
+
 /** Any pack's main or side missions, grouped by section, with status from conditions. */
 export function MissionList(props: MissionListProps) {
-    const { missions, group, state, ctx, hideDone, onAsk } = props;
+    const { missions, group, state, ctx, onAsk } = props;
     const notes = new Map((props.sections ?? []).map(s => [s.section, s.note]));
-    const available = missions.filter(m => m.group === group && isMissionAvailable(m, state, ctx));
     return (
         <>
-            {groupBySection(available).map(([section, list]) => {
-                /* the count is the section's, the hidden finished ones included (MISSIONS-19) */
-                const statuses = list.map(m => getMissionStatus(m, state, ctx));
-                const ahead = list.map(
-                    m => props.hideAhead === true && getMissionReach(m, state, ctx) === 'ahead',
-                );
-                const shown = list.filter(
-                    (_, i) => !(hideDone && statuses[i] === 'done') && !ahead[i],
-                );
-                const aheadCount = ahead.filter(Boolean).length;
-                if (shown.length === 0 && aheadCount === 0) return null;
+            {groupBySection(missions.filter(m => m.group === group)).map(([section, list]) => {
+                const { statuses, shown, hiddenCount } = sectionView(list, props);
+                if (shown.length === 0 && hiddenCount === 0) return null;
                 return (
                     <div key={section || group} className="goal-section">
                         {section && (
                             <div className="sec-kicker">
                                 <span>{section}</span>
-                                <SectionCount statuses={statuses} />
+                                {statuses.length > 0 && <SectionCount statuses={statuses} />}
                             </div>
                         )}
                         {section && notes.has(section) && (
@@ -153,9 +161,9 @@ export function MissionList(props: MissionListProps) {
                                 ))}
                             </div>
                         )}
-                        {aheadCount > 0 && (
+                        {hiddenCount > 0 && (
                             <p className="empty-note goal-ahead-note">
-                                {aheadCount} more not reached yet
+                                {hiddenCount} more not reached yet
                             </p>
                         )}
                     </div>

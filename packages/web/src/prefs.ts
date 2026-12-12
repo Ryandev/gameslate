@@ -47,7 +47,8 @@ const SavedMissionsOptionsSchema = z
         hideCompletedSideQuests: optBool,
         showPersonalNotes: optBool,
         hideFinishedChapters: optBool,
-        hideAhead: optBool,
+        /* not the walkthrough's old hideAhead: that was one game's choice (MISSIONS-21) */
+        hideNotReached: optBool,
     })
     .catch({});
 const SavedChatOptionsSchema = z
@@ -100,7 +101,7 @@ export function missionsOptionsFromSaved(raw: unknown): MissionsOptions {
         hideCompletedSideQuests: saved.hideCompletedSideQuests ?? false,
         showPersonalNotes: saved.showPersonalNotes ?? true,
         hideFinishedChapters: saved.hideFinishedChapters ?? false,
-        hideAhead: saved.hideAhead ?? false,
+        hideNotReached: saved.hideNotReached ?? false,
     };
 }
 

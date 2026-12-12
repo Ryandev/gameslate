@@ -14,7 +14,7 @@ export function missionsOptionRows(
         hasWalkthrough
             ? ['hideFinishedChapters', 'Hide finished chapters']
             : ['hideFinishedChapters', 'Hide completed main quests'],
-        ['hideAhead', 'Hide quests not reached yet'],
+        ['hideNotReached', 'Hide quests not reached yet'],
         ['hideCompletedSideQuests', 'Hide completed side quests'],
         ['showPersonalNotes', 'Show personal field notes'],
     ];

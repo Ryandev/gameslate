@@ -11,11 +11,15 @@ describe('saved preferences', () => {
     it('MISSIONS-15, MISSIONS-16, MISSIONS-21, ITEMS-12: the hiding options start off, and a saved choice is kept', () => {
         expect(missionsOptionsFromSaved({})).toMatchObject({
             hideFinishedChapters: false,
-            hideAhead: false,
+            hideNotReached: false,
         });
         expect(inventoryOptionsFromSaved({}).hideNotFound).toBe(false);
-        expect(missionsOptionsFromSaved({ hideAhead: true }).hideAhead).toBe(true);
+        expect(missionsOptionsFromSaved({ hideNotReached: true }).hideNotReached).toBe(true);
         expect(inventoryOptionsFromSaved({ hideNotFound: true }).hideNotFound).toBe(true);
+    });
+
+    it('MISSIONS-21: the walkthrough\'s old "Hide chapters still ahead" doesn\'t turn on hiding for every game', () => {
+        expect(missionsOptionsFromSaved({ hideAhead: true }).hideNotReached).toBe(false);
     });
 
     it('falls back to the Map for an unknown saved panel', () => {

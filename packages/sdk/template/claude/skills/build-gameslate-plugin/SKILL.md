@@ -179,14 +179,16 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 - **Missions from live play:** a level's target while flying it (`availableWhen: { at }`,
   `progress: { counter, target }`, steps per requirement).
 - **Say which missions are reached.** "Hide quests not reached yet" (the core's MISSIONS-21)
-  keeps a mission the save marks done or failed, or reached: its `availableWhen` holds (open
-  now, not merely always on), the player is at its `location`, its `progress` is above nought, or
-  one of its steps is done (`getMissionReach`, sdk 0.4.8). A mission with none of these hides
-  until it's done, so give the next stage, cup or chapter one: `availableWhen` on the one before
-  it (`{ mission: '<previous id>' }`), or its `location`; the first, a condition a started save
-  meets. Collectibles (a level's jiggies) need none: hidden until found is the point. Check it in
-  a test with `getMissionReach`: a fresh save reaches the first mission, a mid-game save the one
-  the player is on.
+  keeps a mission the save marks done or failed, or reached on a sign the save keeps: its
+  `availableWhen` holds, its `progress` is above nought, or one of its steps is done
+  (`getMissionReach`, sdk 0.4.8). Its `location` is no sign: being there lasts only while there,
+  so the mission would hide again on leaving; put a visited or entered flag in `availableWhen`
+  instead. A mission with none of these declared stays listed whatever the option says, so give
+  the next stage, cup or chapter one: `availableWhen` on the one before it
+  (`{ mission: '<previous id>' }`); the first, a condition a started save meets. A mission locked
+  by an unmet `availableWhen` is counted among the hidden. Check it in a test with
+  `getMissionReach`: a fresh save reaches the first mission, a mid-game save the one the player is
+  on, and a mission ahead is `'ahead'`, not `'unknown'`.
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
 - **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,

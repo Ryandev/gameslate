@@ -67,16 +67,20 @@
   ("1/2"), not of the rows left showing ("0/1"); a section with nothing left to show is gone.
   Found 2026-12-11 by a correctness review.
 - **MISSIONS-21** Missions' options offer "Hide quests not reached yet" (off at first) on every
-  game, one option with one label, against spoilers. Main and side quests alike keep the ones done
+  game, one option with one label, against spoilers, saved apart from the walkthrough's old "Hide
+  chapters still ahead" (that was one game's choice). Main and side quests alike keep the ones done
   or failed and the ones reached; a quest neither done nor reached leaves its section, and the
-  section counts what it hides under its rows ("3 more not reached yet"), never naming them. A
-  quest is reached when the save says so through the pack: it's open (the pack's rule for when it
-  shows holds), the player is at its place, or it's started (its progress above nought, one of its
-  steps done). A quest whose state, or whose reach, isn't read stays on the list as it is ("Not
-  tracked", MISSIONS-06): unknown is never counted as not reached. When nothing in a section is
-  known to be reached, the section shows its title and count, its done quests, and the line. The
-  section's count stays the section's (MISSIONS-19). On a game with a walkthrough the same option
-  also hides the chapters still ahead (MISSIONS-16). _(the maintainer, 2026-12-10: "another option
-  to hide missions not visible (aka not active/not-done) (Avoid spoilers)"; 2026-12-12: "a way to
-  hide spoilers no? to hide missions that ive not done & not the current active mission under the
-  options?")_
+  section counts what it hides under its rows ("3 more not reached yet"), never naming them, a
+  quest still locked (the pack's rule for when it shows doesn't hold) counted with them. A quest is
+  reached on a sign the save keeps: it's open (that rule holds) or it's started (its progress
+  above nought, one of its steps done). Standing at a quest's place is no sign: it would hide the
+  quest again on leaving, so a pack marks a visited place in the quest's rule. A quest with no sign
+  declared, or whose state or signs aren't read, stays on the list as it is ("Not tracked",
+  MISSIONS-06): unknown is never counted as not reached. When nothing in a section is known to be
+  reached, the section shows its title and count, its done quests, and the line; a section whose
+  quests are all locked shows its title and the line. The section's count stays its listed
+  quests' (MISSIONS-19). On a game with a walkthrough the same option also hides the chapters
+  still ahead (MISSIONS-16). _(the maintainer, 2026-12-10: "another option to hide missions not
+  visible (aka not active/not-done) (Avoid spoilers)"; 2026-12-12: "a way to hide spoilers no? to
+  hide missions that ive not done & not the current active mission under the options?"; signs,
+  place and locked quests from the review, 2026-12-12)_

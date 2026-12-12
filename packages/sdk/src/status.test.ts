@@ -133,7 +133,8 @@ describe('missions', () => {
 
 /* MISSIONS-21: whether the player has reached a mission, for hiding the rest against spoilers.
  * Flags: d = done, f = failed, o = open, s = a step done; a flag left out is unknown. The player
- * is in kokiri_forest; the counter c is read only when given. */
+ * is in kokiri_forest; the counter c is read only when given. A sign is one the save keeps:
+ * the open rule, progress, a step (not the player's place). */
 describe('mission reach', () => {
     type Extra = Partial<
         Pick<CatalogueMission, 'failed' | 'availableWhen' | 'location' | 'progress' | 'steps'>
@@ -151,12 +152,8 @@ describe('mission reach', () => {
             'reached',
         ],
         ['unknown when its state is unread', { flags: {} }, {}, 'unknown'],
-        [
-            'ahead when open-ended with nothing to say it is reached',
-            { flags: { d: false } },
-            {},
-            'ahead',
-        ],
+        /* review, 2026-12-12: a pack that declares no sign can't say it isn't reached */
+        ['unknown when open with no sign declared', { flags: { d: false } }, {}, 'unknown'],
         [
             'reached when its open rule holds',
             { flags: { d: false, o: true } },
@@ -169,16 +166,18 @@ describe('mission reach', () => {
             { availableWhen: { flag: 'o' } },
             'unknown',
         ],
+        /* being at its place is no sign: it lasts only while there, so the quest would hide
+         * again on leaving (review, 2026-12-12) */
         [
-            'reached when the player is at its place',
+            'unknown when its place is its only sign, there or not',
             { flags: { d: false } },
             { location: 'kokiri_forest' },
-            'reached',
+            'unknown',
         ],
         [
-            'ahead when its place is elsewhere',
-            { flags: { d: false } },
-            { location: 'lost_woods' },
+            'ahead at its place when its lasting sign is unmet',
+            { flags: { d: false, s: false } },
+            { location: 'kokiri_forest', steps: [step] },
             'ahead',
         ],
         [
@@ -214,8 +213,8 @@ describe('mission reach', () => {
         ['unknown when a step is unread', { flags: { d: false } }, { steps: [step] }, 'unknown'],
         [
             'reached when one sign holds and another is unread',
-            { flags: { d: false } },
-            { location: 'kokiri_forest', steps: [step] },
+            { flags: { d: false, o: true } },
+            { availableWhen: { flag: 'o' }, steps: [step] },
             'reached',
         ],
     ])('%s', (_name, save, extra, expected) => {

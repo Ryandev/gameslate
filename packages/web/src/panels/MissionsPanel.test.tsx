@@ -40,7 +40,7 @@ function panel(over: Partial<PanelProps>) {
             hideCompletedSideQuests: false,
             showPersonalNotes: false,
             hideFinishedChapters: false,
-            hideAhead: false,
+            hideNotReached: false,
         },
         onChangeOptions: () => undefined,
         subTab: 'main',
@@ -117,16 +117,20 @@ describe('"Hide quests not reached yet" on the Missions panel', () => {
         group,
         section: group === 'main' ? 'Stages' : 'Bonus',
         done: { flag: id },
+        /* a lasting sign of reach: the quest's one step */
+        steps: [{ id: 's', label: 'Step', done: { flag: `${id}_s` } }],
     });
     const pack = packData({
         missions: [quest('won', 'main'), quest('next', 'main'), quest('bonus', 'side')],
     });
-    const gameState = state({ flags: { won: true, next: false, bonus: false } });
-    const options = (hideAhead: boolean) => ({
+    const gameState = state({
+        flags: { won: true, next: false, next_s: false, bonus: false, bonus_s: false },
+    });
+    const options = (hideNotReached: boolean) => ({
         hideCompletedSideQuests: false,
         showPersonalNotes: false,
         hideFinishedChapters: false,
-        hideAhead,
+        hideNotReached,
     });
 
     it('offers the option, off at first, and turns it on', () => {
@@ -144,5 +148,28 @@ describe('"Hide quests not reached yet" on the Missions panel', () => {
             '1 more not reached yet',
         );
         expect(on.text()).not.toContain(subTab === 'main' ? 'Quest next' : 'Quest bonus');
+    });
+
+    it('hides side quests on a game with a walkthrough too', () => {
+        const guided = packData({
+            ...pack.catalogue,
+            walkthrough: {
+                chapters: [
+                    {
+                        id: 'one',
+                        title: 'Chapter one',
+                        steps: [{ id: 'go', title: 'Go', text: 'Go.', done: { flag: 'go' } }],
+                    },
+                ],
+            },
+        });
+        const side = (hide: boolean) =>
+            panel({ pack: guided, gameState, subTab: 'side', options: options(hide) });
+        expect(side(false).text()).toContain('Quest bonus');
+        const on = side(true);
+        expect(on.text()).not.toContain('Quest bonus');
+        expect(on.container.querySelector('.goal-ahead-note')?.textContent).toBe(
+            '1 more not reached yet',
+        );
     });
 });
