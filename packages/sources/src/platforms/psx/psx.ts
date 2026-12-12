@@ -1,6 +1,7 @@
 import { Bytes } from '@gameslate/sdk';
 import { codeHits, distinctBases, oneBase, regionsAtLeast } from '../common/code-search.js';
 import {
+    isDistinctive,
     SIGNATURE_BYTES,
     type BootCodeHit,
     type ConsoleMemory,
@@ -47,16 +48,28 @@ function pluginAnchor(anchor: NonNullable<PsxDisc['ramAnchor']>): RamAnchor {
             `the RAM anchor at 0x${(anchor.ramAddress >>> 0).toString(16)} is outside the PlayStation's 2 MB RAM`,
         );
     }
+    if (!isDistinctive(anchor.code)) {
+        throw new Error(
+            `the RAM anchor at 0x${anchor.romOffset.toString(16)} in the boot EXE is one word repeated, which can't say where RAM is`,
+        );
+    }
     return { needle: anchor.code, ramOffset, romOffset: anchor.romOffset };
 }
 
-/** Code the PSX BIOS copies into RAM: entry code first, 4 KB later second, plugin anchor third. */
+/**
+ * Code the PSX BIOS copies into RAM: entry code first, 4 KB later second, plugin anchor third.
+ * Disc code that is one word repeated (zeroed padding) is left out: it is everywhere.
+ */
 export function psxBootAnchors(disc: PsxDisc): RamAnchor[] {
     const loadOff = (disc.loadAddress & KSEG_MASK) >>> 0;
-    const anchors: RamAnchor[] = [
-        { needle: disc.bootCode, ramOffset: loadOff, romOffset: PSX_EXE_HEADER_BYTES },
-    ];
-    if (disc.laterCode && loadOff + 0x1000 + SIGNATURE_BYTES <= PSX_RAM_BYTES) {
+    const anchors: RamAnchor[] = isDistinctive(disc.bootCode)
+        ? [{ needle: disc.bootCode, ramOffset: loadOff, romOffset: PSX_EXE_HEADER_BYTES }]
+        : [];
+    if (
+        disc.laterCode &&
+        isDistinctive(disc.laterCode) &&
+        loadOff + 0x1000 + SIGNATURE_BYTES <= PSX_RAM_BYTES
+    ) {
         anchors.push({
             needle: disc.laterCode,
             ramOffset: loadOff + 0x1000,

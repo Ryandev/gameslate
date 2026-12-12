@@ -8,6 +8,16 @@ import type { GameMemory } from '@gameslate/sdk/plugin';
 /** Enough of a game's code to be unique in an emulator's memory: the length of every anchor. */
 export const SIGNATURE_BYTES = 64;
 
+/**
+ * Whether a needle can say where a game's code is: one word repeated (zeroed padding, a filled
+ * table) is all over an emulator's memory. Vagrant Story's boot EXE is zeros 4 KB in, and the
+ * search for them through mednafen_psx_hw's mappings ran the launch wrapper out of heap
+ * (2026-12-12).
+ */
+export function isDistinctive(needle: Uint8Array): boolean {
+    return needle.some((b, i) => b !== needle[i % 4]);
+}
+
 /** Where a `rw-s` mapping's bytes live: its backing file (`dev:inode`) and the byte offset into it. */
 export interface SharedMapping {
     id: string;

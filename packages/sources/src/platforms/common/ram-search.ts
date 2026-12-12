@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import createDebug from 'debug';
 import { z } from 'zod';
 import type { BootCodeHit, MemoryRegion } from './console-memory.js';
 
@@ -7,7 +8,7 @@ import type { BootCodeHit, MemoryRegion } from './console-memory.js';
  * maps gigabytes (Gopher64: ~1.6 GB of private memory), which takes seconds to read. A worker
  * thread reads `/proc/<pid>/mem` into one reused buffer and reports where the bytes are; the
  * caller judges the hits (each console's live-RAM check, through locateRam) and retries until the
- * search is done.
+ * search is done. What it holds is bounded: one chunk buffer and at most MAX_SEARCH_HITS hits.
  */
 
 /* bigints cross the thread boundary as decimal strings */
@@ -21,7 +22,14 @@ interface SearchJob {
     memPath: string;
     regions: SearchRegion[];
     needle: Uint8Array;
+    maxHits: number;
 }
+
+/* A game's code is in RAM, its mirrors and a few copies (a cached image, a CD buffer). A needle
+ * found more often than this doesn't identify the game, and its hits would fill the heap: a
+ * 64-byte run of zeros matched through mednafen_psx_hw's gigabytes killed the launch wrapper with
+ * a 4 GB heap (Vagrant Story, 2026-12-12). */
+export const MAX_SEARCH_HITS = 256;
 
 /* Runs in the worker (plain JS: an eval'd worker can't load the bundle's modules). Reports every
  * word-aligned address where the needle starts; an unreadable stretch fails the search, as
@@ -30,7 +38,7 @@ const WORKER_SOURCE = `
 const { parentPort, workerData } = require('node:worker_threads');
 const fs = require('node:fs');
 const CHUNK = 16 * 1024 * 1024;
-const { memPath, regions, needle } = workerData;
+const { memPath, regions, needle, maxHits } = workerData;
 const pattern = Buffer.from(needle);
 const buf = Buffer.allocUnsafe(CHUNK + pattern.length);
 const fd = fs.openSync(memPath, 'r');
@@ -46,6 +54,9 @@ try {
             const view = buf.subarray(0, got);
             for (let i = view.indexOf(pattern); i >= 0 && i < CHUNK; i = view.indexOf(pattern, i + 1)) {
                 if ((at + i) % 4 === 0) {
+                    if (hits.length === maxHits) {
+                        throw new Error("the game's code was found in more than " + maxHits + " places in the emulator's memory, so it can't say where RAM is");
+                    }
                     hits.push({
                         at: String(at + i),
                         start: r.start,
@@ -61,6 +72,8 @@ try {
     fs.closeSync(fd);
 }
 `;
+
+const log = createDebug('gameslate:ram-search');
 
 const Decimal = z.string().regex(/^\d+$/).transform(BigInt);
 
@@ -140,9 +153,17 @@ export class MemorySearches {
 
     private start(key: string, job: SearchJob): void {
         this.searches.set(key, { state: 'running' });
+        const startedAt = this.now();
+        const bytes = job.regions.reduce((n, r) => n + BigInt(r.end) - BigInt(r.start), 0n);
+        log('%s: searching %d regions (%d MiB)', key, job.regions.length, Number(bytes >> 20n));
         const worker = new Worker(WORKER_SOURCE, { eval: true, workerData: job });
         worker.unref();
-        const finish = (search: Search) => this.searches.set(key, search);
+        const finish = (search: Search) => {
+            const took = this.now() - startedAt;
+            if (search.state === 'done') log('%s: %d hits in %d ms', key, search.hits.length, took);
+            if (search.state === 'failed') log('%s: failed in %d ms: %s', key, took, search.error);
+            this.searches.set(key, search);
+        };
         const fail = (error: string) => finish({ state: 'failed', error, finishedAt: this.now() });
         worker.once('message', (raw: unknown) => {
             const reply = ReplySchema.safeParse(raw);
@@ -174,6 +195,7 @@ export function searchJob(
     needle: Uint8Array,
 ): SearchJob {
     return {
+        maxHits: MAX_SEARCH_HITS,
         memPath,
         regions: regions.map(r => ({
             start: r.start.toString(),

@@ -44,7 +44,7 @@ describe('PSX disc headers and RAM search', () => {
         ['a KSEG1 address', 0xa0010000, 0x10000],
     ])("takes a plugin's RAM anchor at %s", (_, ramAddress, ramOffset) => {
         const disc = readPsxDisc(sliceReaderOf(fakePsxImage().image))!;
-        const code = new Uint8Array(64);
+        const code = Uint8Array.from({ length: 64 }, (_, i) => i);
         const anchors = psxBootAnchors({
             ...disc,
             ramAnchor: { romOffset: 0x900, ramAddress, code },
@@ -57,9 +57,33 @@ describe('PSX disc headers and RAM search', () => {
         ['past the 2 MB RAM', 0x80200000],
     ])("refuses a plugin's RAM anchor %s", (_, ramAddress) => {
         const disc = readPsxDisc(sliceReaderOf(fakePsxImage().image))!;
-        const ramAnchor = { romOffset: 0x900, ramAddress, code: new Uint8Array(64) };
+        const code = Uint8Array.from({ length: 64 }, (_, i) => i);
+        const ramAnchor = { romOffset: 0x900, ramAddress, code };
         expect(() => psxBootAnchors({ ...disc, ramAnchor })).toThrow(
             `the RAM anchor at 0x${ramAddress.toString(16)} is outside the PlayStation's 2 MB RAM`,
+        );
+    });
+
+    /* Regression: Vagrant Story's boot EXE is zeros 4 KB in; searching an emulator for them
+     * ran the launch wrapper out of heap (2026-12-12). */
+    it.each([
+        ['zeros', new Uint8Array(64)],
+        [
+            'one word repeated',
+            Uint8Array.from({ length: 64 }, (_, i) => [0x08, 0x00, 0xe0, 0x03][i % 4]!),
+        ],
+    ])('leaves out disc code that is %s', (_, filler) => {
+        const disc = readPsxDisc(sliceReaderOf(fakePsxImage().image))!;
+        const anchors = psxBootAnchors({ ...disc, laterCode: filler });
+        expect(anchors.map(a => a.romOffset)).toEqual([0x800]);
+        expect(psxBootAnchors({ ...disc, bootCode: filler, laterCode: filler })).toEqual([]);
+    });
+
+    it("refuses a plugin's RAM anchor that is one word repeated", () => {
+        const disc = readPsxDisc(sliceReaderOf(fakePsxImage().image))!;
+        const ramAnchor = { romOffset: 0x900, ramAddress: 0x80010100, code: new Uint8Array(64) };
+        expect(() => psxBootAnchors({ ...disc, ramAnchor })).toThrow(
+            "the RAM anchor at 0x900 in the boot EXE is one word repeated, which can't say where RAM is",
         );
     });
 
