@@ -342,9 +342,10 @@ game doesn't fit them.
    doesn't declare, and each pack's tests check its decoder only emits declared ones. The AI
    prompt and chips read health, magic and keys only through roles (`counterByRole`). Left over
    then and since done: the Inventory panel's key and collectible row (`counterRow`, sdk 0.3.36),
-   gameslate-idtech1's `role: 'health'`, and the Zelda pin fields (step 2). Still open, in the
-   shipofharkinian plugin, not the core: `zelda/chests.ts`'s `{ not: { variant: 'randomizer' } }`
-   should follow the declared `shuffled` variants (it names a declared variant, so it's valid).
+   gameslate-idtech1's `role: 'health'`, and the Zelda pin fields (step 2). **Decided (the
+   maintainer, 2026-12-12): no randomizer support in the shipofharkinian plugin**, so its
+   `randomizer` variant and the checks on it (`zelda/chests.ts`) go rather than move to
+   `shuffled`.
 2. **Contract 4** (sdk 0.4.0, `sdkApi` 4; the maintainer, 2026-12-08: "get these improvements
    in"). `stats` goes; the Zelda pin fields become ordinary pin rules and the SoH check-notes are
    keyed by pin id. What changes:
