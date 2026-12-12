@@ -100,6 +100,8 @@ const FIXTURES: PlatformFixture[] = [
 
 /* A search runs in a worker, and a full check loads the machine: room to finish, not a budget. */
 const SEARCH_WAIT = { timeout: 20_000, interval: 5 };
+/* vitest's own 5 s per-test default would cut that wait short (5081 ms on 2026-12-12, loaded). */
+const SEARCH_TEST_TIMEOUT_MS = SEARCH_WAIT.timeout + 10_000;
 const REGION_START = 0x100000n;
 
 const dirs: string[] = [];
@@ -236,36 +238,44 @@ describe.each(FIXTURES)('the $id platform', fixture => {
         },
     );
 
-    it('refuses to choose between two copies of its RAM that look the same', async () => {
-        const image = platform.identify(['emulator', fixture.imageFile]);
-        if (!image) throw new Error('not identified');
-        const { mem, memPath } = emulatorWith(
-            regionWithRamAt(fixture, [0, fixture.ramBytes + 0x1000]),
-        );
-        const searches = new MemorySearches();
-        let now = 0;
-        const picker = new LiveCopyPicker(() => now);
-        await vi.waitFor(() => {
-            const error = errorOf(() => image.attach(mem, [], { memPath, searches, picker }));
-            now += SAMPLE_GAP_MS;
-            expect(error).toMatch(/the game's RAM is in 2 places/);
-        }, SEARCH_WAIT);
-    });
-
-    it('says its RAM was not found, rather than wait forever', async () => {
-        const image = platform.identify(['emulator', fixture.imageFile]);
-        if (!image) throw new Error('not identified');
-        const { mem, memPath } = emulatorWith(new Uint8Array(fixture.ramBytes * 2));
-        let now = 0;
-        const searches = new WatchedSearches(() => now);
-        await vi.waitFor(() => {
-            const error = errorOf(() => image.attach(mem, [], { memPath, searches }));
-            /* time passes between finished searches, short of their reuse window (5 s) */
-            if (!searches.lastPending) now += 4_000;
-            expect(error).toMatch(
-                new RegExp(`^${fixture.buildId} is running, but its code wasn't found`),
+    it(
+        'refuses to choose between two copies of its RAM that look the same',
+        async () => {
+            const image = platform.identify(['emulator', fixture.imageFile]);
+            if (!image) throw new Error('not identified');
+            const { mem, memPath } = emulatorWith(
+                regionWithRamAt(fixture, [0, fixture.ramBytes + 0x1000]),
             );
-        }, SEARCH_WAIT);
-        expect(now).toBeGreaterThanOrEqual(RAM_NOT_FOUND_MS);
-    });
+            const searches = new MemorySearches();
+            let now = 0;
+            const picker = new LiveCopyPicker(() => now);
+            await vi.waitFor(() => {
+                const error = errorOf(() => image.attach(mem, [], { memPath, searches, picker }));
+                now += SAMPLE_GAP_MS;
+                expect(error).toMatch(/the game's RAM is in 2 places/);
+            }, SEARCH_WAIT);
+        },
+        SEARCH_TEST_TIMEOUT_MS,
+    );
+
+    it(
+        'says its RAM was not found, rather than wait forever',
+        async () => {
+            const image = platform.identify(['emulator', fixture.imageFile]);
+            if (!image) throw new Error('not identified');
+            const { mem, memPath } = emulatorWith(new Uint8Array(fixture.ramBytes * 2));
+            let now = 0;
+            const searches = new WatchedSearches(() => now);
+            await vi.waitFor(() => {
+                const error = errorOf(() => image.attach(mem, [], { memPath, searches }));
+                /* time passes between finished searches, short of their reuse window (5 s) */
+                if (!searches.lastPending) now += 4_000;
+                expect(error).toMatch(
+                    new RegExp(`^${fixture.buildId} is running, but its code wasn't found`),
+                );
+            }, SEARCH_WAIT);
+            expect(now).toBeGreaterThanOrEqual(RAM_NOT_FOUND_MS);
+        },
+        SEARCH_TEST_TIMEOUT_MS,
+    );
 });
