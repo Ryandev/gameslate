@@ -1,5 +1,7 @@
 import type { CollectibleEntry, CollectibleSet } from '@gameslate/sdk';
 
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
@@ -14,8 +16,8 @@ const ENTRIES: CollectibleEntry[] = [
 ];
 
 function sheet(
-    opts: { hideNotFound?: boolean; hideFound?: boolean } = {},
-    flags = { got: true, gone: false },
+    opts: { hideNotFound?: boolean; hideFound?: boolean; here?: string } = {},
+    flags: Record<string, boolean> = { got: true, gone: false },
 ) {
     return render(
         <ChecklistSheet
@@ -23,7 +25,7 @@ function sheet(
             entries={ENTRIES}
             state={state({ flags })}
             locationName={e => `${e.name} place`}
-            currentLocationName={undefined}
+            currentLocationName={opts.here}
             findWayfind={() => null}
             hideNotFound={opts.hideNotFound ?? false}
             hideFound={opts.hideFound ?? false}
@@ -72,6 +74,67 @@ describe('ChecklistSheet', () => {
         expect(
             sheet({ hideFound: true }).container.querySelector('.collect-hidden-note'),
         ).toBeNull();
+    });
+
+    it("ITEMS-21, ITEMS-22: a place's heading counts what's found of all its rows, hidden ones included", () => {
+        const place = (name: string) => ({ locationName: name });
+        const entries: CollectibleEntry[] = [
+            { id: 'a', name: 'A', collectedBy: { flag: 'a' }, ...place('Lake') },
+            { id: 'b', name: 'B', collectedBy: { flag: 'b' }, ...place('Lake') },
+            { id: 'c', name: 'C', collectedBy: { flag: 'c' }, ...place('Lake') },
+            { id: 'd', name: 'D', collectedBy: { flag: 'd' }, ...place('Hill') },
+        ];
+        const kickers = (opts: { hideNotFound: boolean; hideFound: boolean }, here?: string) =>
+            [
+                ...render(
+                    <ChecklistSheet
+                        set={SET}
+                        entries={entries}
+                        state={state({ flags: { a: true, b: false, c: false, d: true } })}
+                        locationName={e => e.locationName ?? e.name}
+                        currentLocationName={here}
+                        findWayfind={() => null}
+                        {...opts}
+                        onAsk={() => undefined}
+                        onClose={() => undefined}
+                    />,
+                ).container.querySelectorAll('.collect-group .sec-kicker'),
+            ].map(k => [...k.children].map(c => c.textContent));
+        /* the Lake shows one row either way, and says 1/3 */
+        expect(kickers({ hideNotFound: true, hideFound: false })).toEqual([
+            ['Lake', '1/3'],
+            ['Hill', '1/1'],
+        ]);
+        expect(kickers({ hideNotFound: false, hideFound: true })).toEqual([['Lake', '1/3']]);
+        expect(kickers({ hideNotFound: false, hideFound: false }, 'Lake')).toEqual([
+            ['Lake', 'You are here · 1/3'],
+        ]);
+    });
+
+    it('ITEMS-21: "You are here" goes with its place when every row there is hidden, and keeps a shown place first', () => {
+        /* "Not yet place" is current, and its one row is hidden as not found */
+        const hidden = sheet({ hideNotFound: true, here: 'Not yet place' });
+        expect(headings(hidden)).toEqual(['Got it place', 'Who knows place']);
+        expect(hidden.text()).not.toContain('You are here');
+        /* a found row's place, current, comes first */
+        const shown = sheet({ hideNotFound: true, here: 'Who knows place' });
+        expect(headings(shown)).toEqual(['Who knows place', 'Got it place']);
+        expect(shown.text()).toContain('You are here');
+    });
+
+    it('ITEMS-04: a found row is ticked, never struck through', () => {
+        /* without comments, every rule that draws a checklist row or its name */
+        const css = fs
+            .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const struck = [...css.matchAll(/([^{}]*\.collect-[^{}]*)\{([^}]*)\}/g)]
+            .filter(([, , body]) => body?.includes('line-through'))
+            .map(([, sel]) => sel?.trim());
+        expect(struck).toEqual([]);
+        const r = sheet({ hideNotFound: true });
+        expect(
+            r.container.querySelector('.collect-row.is-done .collect-dot.got svg'),
+        ).not.toBeNull();
     });
 
     it("ITEMS-22: with items found hidden, the found row leaves and the set's count stays", () => {

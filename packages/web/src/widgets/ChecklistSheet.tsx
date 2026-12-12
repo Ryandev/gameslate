@@ -166,6 +166,11 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
         hideNotFound,
         hideFound,
     });
+    /* over all the place's rows, hidden ones too: a count names nothing (ITEMS-21, ITEMS-22) */
+    const placeCount = (place: string) => {
+        const here = rows.filter(r => props.locationName(r.entry) === place);
+        return `${here.filter(r => r.status === 'collected').length}/${here.length}`;
+    };
     /* an untracked row isn't known to be missing (fail-loud.md): it's counted in the header */
     const missing = rows.filter(r => r.status === 'missing').length;
     return (
@@ -203,8 +208,8 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                                     <span>{group}</span>
                                     <span>
                                         {group === props.currentLocationName
-                                            ? 'You are here'
-                                            : list.length}
+                                            ? `You are here · ${placeCount(group)}`
+                                            : placeCount(group)}
                                     </span>
                                 </div>
                                 {list.map(r => (

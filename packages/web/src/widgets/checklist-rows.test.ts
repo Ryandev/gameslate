@@ -38,6 +38,18 @@ describe('checklistRowsShown', () => {
             ['got', 'unknown'],
             2,
         ],
+        [
+            'ITEMS-21, ITEMS-22: both, filter on Missing',
+            { showAll: false, hideNotFound: true, hideFound: true },
+            ['unknown'],
+            2,
+        ],
+        [
+            'ITEMS-22: hide found, filter on Missing',
+            { showAll: false, hideNotFound: false, hideFound: true },
+            ['gone', 'gone2', 'unknown'],
+            0,
+        ],
         /* ITEMS-22: the found leave, even with the filter on All */
         [
             'ITEMS-22: hide found, filter on All',

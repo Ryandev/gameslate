@@ -3572,11 +3572,6 @@ select {
     font-weight: 500;
 }
 
-.collect-row.is-done .collect-name {
-    text-decoration: line-through;
-    text-decoration-color: var(--muted);
-}
-
 .collect-body {
     border-top: 1px solid var(--border-subtle);
     padding: 10px 12px 12px;

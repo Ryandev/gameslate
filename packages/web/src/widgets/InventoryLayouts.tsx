@@ -52,9 +52,9 @@ export interface InventoryLayoutsProps {
     /** a tapped slot shows its item's guide entry: needs, and the pin to route to */
     guide: GuideContext;
     /** ITEMS-12: an item not found yet is an empty slot, its picture, name and entry withheld */
-    hideNotFound?: boolean;
+    hideNotFound: boolean;
     /** ITEMS-22: a held slot leaves its grid (a pick-one grid's choices stay) */
-    hideFound?: boolean;
+    hideFound: boolean;
 }
 
 /* Unread is unknown, not none (a dash read as "none"); a value the pack's own format can't show
@@ -284,7 +284,7 @@ function SlotGrid({
         status: slotStatus(slot, state),
     }));
     /* unknown isn't "not found": an unread slot keeps its picture (fail-loud) */
-    const blank = (status: CollectibleStatus) => Boolean(hideNotFound) && status === 'missing';
+    const blank = (status: CollectibleStatus) => hideNotFound && status === 'missing';
     /* the head's count stays over every slot; only the drawn ones are filtered (ITEMS-22) */
     const drawn =
         hideFound && layout.pick !== 'one'

@@ -11,8 +11,9 @@
   2026-12-12). _(the maintainer, 2026-12-09; the ring dropped 2026-12-11: "why not
   grey out if you don't have it instead?")_
 - **ITEMS-04** Items, equipment and reference entries are never struck through. Strike-through
-  marks only what no longer matters: a finished mission or step, or a step's need once met.
-  _(the maintainer, 2026-12-09)_
+  marks only what no longer matters: a finished mission or step, or a step's need once met. A
+  checklist's found row is ticked, not struck through. _(the maintainer, 2026-12-09; the
+  checklist's struck rows found in review, 2026-12-12)_
 - **ITEMS-05** Tapping an item opens its details in the page, scrolled into view: where to get
   it as a bold line in the body colour, then what it's for as bullets.
   _(the maintainer, 2026-12-09)_
@@ -63,16 +64,21 @@
 - **ITEMS-21** With "Hide items not found yet" on (ITEMS-12), a collectible checklist (Gold
   Skulltulas, Pieces of Heart) names only what's found and what isn't read: what's known not to be
   found leaves the list and is counted under it ("3 more not found yet"), never named, nor its
-  place's heading. The sheet's header count stays the whole set's ("1/4 collected"), and a row the
+  place's heading when nothing there is left to show. The sheet's header count stays the whole
+  set's ("1/4 collected"), and a place's heading counts what's found of all its rows, hidden ones
+  included ("1/3"; "You are here · 1/3" where the player stands): a count names nothing. A row the
   game doesn't report stays as it is ("Not tracked"): unknown is never counted as not found. With
   an option on, the sheet's own Missing/All filter isn't offered; it lists what the options
   leave. The option is offered on a game with a checklist and no slot grid too. _(the maintainer,
   2026-12-10: "another option to hide missions not visible (aka not active/not-done) (Avoid
-  spoilers). Same for items too"; ITEMS-12 had covered slot grids only, 2026-12-12)_
+  spoilers). Same for items too"; ITEMS-12 had covered slot grids only; place counts from the
+  review, 2026-12-12)_
 - **ITEMS-22** Items' options offer "Hide items found" (off at first), saved apart from "Hide
   items not found yet": a found or held slot leaves its grid, and a found row leaves its
   checklist. A section's count stays the whole set's ("4/6"), not of the slots left showing, and
-  a grid with nothing left to show is gone (as Missions', MISSIONS-19). A pick-one grid (ITEMS-19)
-  is choices, not a collection, and keeps every slot. A slot or row the game doesn't report stays.
-  _(the maintainer, 2026-12-10: "I want the option to hide completed missions … Same for items
-  too")_
+  a place's heading on a checklist counts all its rows (ITEMS-21). A grid with nothing left to
+  show is gone, as a Missions section is (MISSIONS-19). A pick-one grid (ITEMS-19) is choices,
+  not a collection, and keeps every slot. A slot or row the game doesn't report stays. The "Gear"
+  list (what you carry, ITEMS-18) and the counter cards are not affected. _(the maintainer,
+  2026-12-10: "I want the option to hide completed missions … Same for items too"; Gear and
+  counters, and the found grid gone, from the review, 2026-12-12)_

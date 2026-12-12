@@ -423,6 +423,8 @@ describe('InventoryLayouts', () => {
                 iconUrl={() => null}
                 onAsk={noop}
                 onOpenCounter={noop}
+                hideNotFound={false}
+                hideFound={false}
                 guide={stubGuide()}
                 checklistSets={new Set()}
             />
@@ -495,6 +497,8 @@ describe('InventoryLayouts', () => {
                         onOpenCounter={noop}
                         guide={stubGuide()}
                         checklistSets={new Set()}
+                        hideNotFound={false}
+                        hideFound={false}
                     />,
                 );
             expect(alien('comet').text()).not.toContain('Alien weapon');
