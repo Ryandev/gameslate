@@ -8,7 +8,7 @@ import {
 } from './prefs.js';
 
 describe('saved preferences', () => {
-    it('MISSIONS-15, MISSIONS-16, ITEMS-12: the hiding options start off, and a saved choice is kept', () => {
+    it('MISSIONS-15, MISSIONS-16, MISSIONS-21, ITEMS-12: the hiding options start off, and a saved choice is kept', () => {
         expect(missionsOptionsFromSaved({})).toMatchObject({
             hideFinishedChapters: false,
             hideAhead: false,

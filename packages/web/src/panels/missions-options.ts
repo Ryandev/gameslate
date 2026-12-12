@@ -3,8 +3,9 @@ import type { MissionsOptions } from '../appConfig.js';
 type MissionsOptionKey = keyof MissionsOptions;
 
 /**
- * Missions' option rows. A game with a walkthrough has chapters, and chapters still ahead to keep
- * quiet about (MISSIONS-15, MISSIONS-16); one without hides its completed main quests instead.
+ * Missions' option rows. A game with a walkthrough hides finished chapters (MISSIONS-15); one
+ * without, its completed main quests. Every game hides what isn't reached yet with one option
+ * (MISSIONS-21): chapters still ahead on a walkthrough (MISSIONS-16), quests on any list.
  */
 export function missionsOptionRows(
     hasWalkthrough: boolean,
@@ -13,7 +14,7 @@ export function missionsOptionRows(
         hasWalkthrough
             ? ['hideFinishedChapters', 'Hide finished chapters']
             : ['hideFinishedChapters', 'Hide completed main quests'],
-        ...(hasWalkthrough ? ([['hideAhead', 'Hide chapters still ahead']] as const) : []),
+        ['hideAhead', 'Hide quests not reached yet'],
         ['hideCompletedSideQuests', 'Hide completed side quests'],
         ['showPersonalNotes', 'Show personal field notes'],
     ];

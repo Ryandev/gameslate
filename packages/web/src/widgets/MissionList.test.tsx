@@ -198,3 +198,103 @@ describe("a section's count", () => {
         expect(sectionCount([...statuses])).toEqual({ count, untracked });
     });
 });
+
+/* MISSIONS-21: "Hide quests not reached yet" */
+describe('hiding quests not reached yet', () => {
+    const quest = (id: string, extra: Partial<CatalogueMission> = {}): CatalogueMission => ({
+        id,
+        title: `Quest ${id}`,
+        group: 'main',
+        section: 'Greece',
+        done: { flag: id },
+        ...extra,
+    });
+    const show = (
+        missions: CatalogueMission[],
+        flags: Record<string, boolean>,
+        opts: { hideAhead?: boolean; hideDone?: boolean } = {},
+    ) => {
+        const s = state({ flags, locationId: 'athens' });
+        const catalogue = packData({ missions }).catalogue;
+        const { container } = render(
+            <MissionList
+                missions={catalogue.missions}
+                group="main"
+                state={s}
+                ctx={createEvaluationContext(catalogue, s)}
+                hideDone={opts.hideDone ?? false}
+                hideAhead={opts.hideAhead ?? true}
+                onAsk={noop}
+            />,
+        );
+        return {
+            rows: [
+                ...container.querySelectorAll('.goal-item > .goal-item-main > span:first-child'),
+            ].map(r => r.textContent),
+            hidden: [...container.querySelectorAll('.goal-ahead-note')].map(n => n.textContent),
+            counts: [...container.querySelectorAll('.sec-kicker > span:last-child')].map(
+                k => k.textContent,
+            ),
+            sections: container.querySelectorAll('.goal-section').length,
+            text: container.textContent ?? '',
+        };
+    };
+    const greece = [
+        quest('a'),
+        quest('b', { location: 'athens' }),
+        quest('c'),
+        quest('d', { availableWhen: { flag: 'open_d' } }),
+        quest('e', { failed: { flag: 'e_failed' } }),
+    ];
+    const flags = {
+        a: true,
+        b: false,
+        c: false,
+        d: false,
+        open_d: false,
+        e: false,
+        e_failed: true,
+    };
+
+    it('keeps the done, failed and reached quests, and counts the rest without naming them', () => {
+        const r = show([...greece, quest('f')], { ...flags, f: false });
+        expect(r.rows).toEqual(['Quest a', 'Quest b', 'Quest e']);
+        expect(r.hidden).toEqual(['2 more not reached yet']);
+        expect(r.text).not.toContain('Quest c');
+        expect(r.text).not.toContain('Quest f');
+    });
+
+    it('lists every quest with the option off', () => {
+        const r = show(greece, { ...flags, open_d: true }, { hideAhead: false });
+        expect(r.rows).toEqual(['Quest a', 'Quest b', 'Quest c', 'Quest d', 'Quest e']);
+        expect(r.hidden).toEqual([]);
+    });
+
+    it('says one quest in the singular', () => {
+        expect(show(greece, flags).hidden).toEqual(['1 more not reached yet']);
+    });
+
+    it("never hides a quest whose state or reach isn't read", () => {
+        /* c's state is unread; d is open-ended, but whether it is open isn't read */
+        const r = show(greece, { a: true, b: false, d: false, e: false, e_failed: true });
+        expect(r.rows).toEqual(['Quest a', 'Quest b', 'Quest c', 'Quest d', 'Quest e']);
+        expect(r.hidden).toEqual([]);
+    });
+
+    it('keeps the section, its count and the line when nothing in it is known to be reached', () => {
+        const r = show([quest('c'), quest('g')], { c: false, g: false });
+        expect(r.sections).toBe(1);
+        expect(r.rows).toEqual([]);
+        expect(r.counts).toEqual(['0/2']);
+        expect(r.hidden).toEqual(['2 more not reached yet']);
+    });
+
+    it('counts the whole section, and hides finished quests as well when asked (MISSIONS-19)', () => {
+        const r = show(greece, flags, { hideDone: true });
+        expect(r.counts).toEqual(['1/4']);
+        expect(r.rows).toEqual(['Quest b', 'Quest e']);
+        expect(r.hidden).toEqual(['1 more not reached yet']);
+        /* a section left with nothing reached nor hidden is gone */
+        expect(show([quest('a')], { a: true }, { hideDone: true }).sections).toBe(0);
+    });
+});

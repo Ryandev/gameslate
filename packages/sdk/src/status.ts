@@ -71,6 +71,41 @@ export function isMissionAvailable(
     return !mission.availableWhen || evaluate(mission.availableWhen, state, ctx) !== 'unmet';
 }
 
+export type MissionReach = 'reached' | 'ahead' | 'unknown';
+
+/**
+ * Whether the player has reached a mission, for hiding what's ahead against spoilers (the core's
+ * MISSIONS-21). Done or failed is reached. An open mission is reached only on a sign the save
+ * gives: its availability holds, the player is at its place, or it's started (progress above
+ * nought, a step done). With no sign and one unread it is unknown, never a guessed "ahead".
+ */
+export function getMissionReach(
+    mission: CatalogueMission,
+    state: GameState,
+    ctx: EvaluationContext,
+): MissionReach {
+    const status = getMissionStatus(mission, state, ctx);
+    if (status === 'unknown') return 'unknown';
+    if (status !== 'active') return 'reached';
+    const signs = missionReachSigns(mission, state, ctx);
+    if (signs.includes('met')) return 'reached';
+    return signs.includes('unknown') ? 'unknown' : 'ahead';
+}
+
+function missionReachSigns(
+    mission: CatalogueMission,
+    state: GameState,
+    ctx: EvaluationContext,
+): ConditionResult[] {
+    const conditions = [
+        ...(mission.availableWhen ? [mission.availableWhen] : []),
+        ...(mission.location === undefined ? [] : [{ at: mission.location }]),
+        ...(mission.progress ? [{ counter: mission.progress.counter, gte: 1 }] : []),
+        ...(mission.steps ?? []).map(step => step.done),
+    ];
+    return conditions.map(c => evaluate(c, state, ctx));
+}
+
 export function getMissionProgress(
     mission: CatalogueMission,
     state: GameState,

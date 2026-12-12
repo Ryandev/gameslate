@@ -1,5 +1,5 @@
 import { render } from '../testing/render.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CatalogueMission, TimelineView } from '@gameslate/sdk';
 import { packData, state } from '../testing/fixtures.js';
 import { hasSideContent, MissionsPanel, type MissionsSubTab } from './MissionsPanel.js';
@@ -21,6 +21,52 @@ const side = (over: Partial<Parameters<typeof hasSideContent>[0]>) =>
         customPinCount: 0,
         ...over,
     });
+
+type PanelProps = Parameters<typeof MissionsPanel>[0];
+
+/* the panel with nothing open and every option off, unless a test says otherwise */
+function panel(over: Partial<PanelProps>) {
+    const props: PanelProps = {
+        titleStrip: null,
+        openPanelOptions: null,
+        setOpenPanelOptions: () => undefined,
+        pack: undefined,
+        timelines: [],
+        gameState: state(),
+        manifest: null,
+        locationTitle: 'Here',
+        contextLabel: '',
+        options: {
+            hideCompletedSideQuests: false,
+            showPersonalNotes: false,
+            hideFinishedChapters: false,
+            hideAhead: false,
+        },
+        onChangeOptions: () => undefined,
+        subTab: 'main',
+        onChangeSubTab: () => undefined,
+        activeObjectives: [],
+        pinnableObjectiveIds: new Set(),
+        spotlight: null,
+        activeTrail: null,
+        sendSpotlight: () => undefined,
+        askCompanion: () => Promise.resolve(),
+        customPins: [],
+        onPlotRouteToLandmark: () => undefined,
+        guide: {
+            iconFor: () => null,
+            itemLabel: id => id,
+            pinHere: () => null,
+            routeTo: () => undefined,
+            locationName: () => undefined,
+            isHere: () => false,
+            ask: () => undefined,
+            keyNames: [],
+        },
+        ...over,
+    };
+    return render(<MissionsPanel {...props} />);
+}
 
 describe('hasSideContent', () => {
     it('is empty with no side missions, timelines or notes, so the tab is disabled', () => {
@@ -53,51 +99,50 @@ describe("the Missions panel's section notes", () => {
         ],
     });
     const notes = (subTab: MissionsSubTab) =>
-        [
-            ...render(
-                <MissionsPanel
-                    titleStrip={null}
-                    openPanelOptions={null}
-                    setOpenPanelOptions={() => undefined}
-                    pack={pack}
-                    timelines={[]}
-                    gameState={state()}
-                    manifest={null}
-                    locationTitle="Here"
-                    contextLabel=""
-                    options={{
-                        hideCompletedSideQuests: false,
-                        showPersonalNotes: false,
-                        hideFinishedChapters: false,
-                        hideAhead: false,
-                    }}
-                    onChangeOptions={() => undefined}
-                    subTab={subTab}
-                    onChangeSubTab={() => undefined}
-                    activeObjectives={[]}
-                    pinnableObjectiveIds={new Set()}
-                    spotlight={null}
-                    activeTrail={null}
-                    sendSpotlight={() => undefined}
-                    askCompanion={() => Promise.resolve()}
-                    customPins={[]}
-                    onPlotRouteToLandmark={() => undefined}
-                    guide={{
-                        iconFor: () => null,
-                        itemLabel: id => id,
-                        pinHere: () => null,
-                        routeTo: () => undefined,
-                        locationName: () => undefined,
-                        isHere: () => false,
-                        ask: () => undefined,
-                        keyNames: [],
-                    }}
-                />,
-            ).container.querySelectorAll('.goal-section-note'),
-        ].map(n => n.textContent);
+        [...panel({ pack, subTab }).container.querySelectorAll('.goal-section-note')].map(
+            n => n.textContent,
+        );
 
     it('says each section note once, under its section, on Main and Side', () => {
         expect(notes('main')).toEqual(['The hardest class won ticks the easier ones.']);
         expect(notes('side')).toEqual(['Beat the staff ghost.']);
+    });
+});
+
+/* MISSIONS-21: the option is offered on a game without a walkthrough, and hides on both tabs */
+describe('"Hide quests not reached yet" on the Missions panel', () => {
+    const quest = (id: string, group: 'main' | 'side'): CatalogueMission => ({
+        id,
+        title: `Quest ${id}`,
+        group,
+        section: group === 'main' ? 'Stages' : 'Bonus',
+        done: { flag: id },
+    });
+    const pack = packData({
+        missions: [quest('won', 'main'), quest('next', 'main'), quest('bonus', 'side')],
+    });
+    const gameState = state({ flags: { won: true, next: false, bonus: false } });
+    const options = (hideAhead: boolean) => ({
+        hideCompletedSideQuests: false,
+        showPersonalNotes: false,
+        hideFinishedChapters: false,
+        hideAhead,
+    });
+
+    it('offers the option, off at first, and turns it on', () => {
+        const onChangeOptions = vi.fn<(next: PanelProps['options']) => void>();
+        const r = panel({ pack, gameState, openPanelOptions: 'missions', onChangeOptions });
+        r.click(r.button('Hide quests not reached yet'));
+        expect(onChangeOptions).toHaveBeenCalledWith(options(true));
+    });
+
+    it.each(['main', 'side'] as const)('counts what it hides on %s quests', subTab => {
+        const off = panel({ pack, gameState, subTab, options: options(false) });
+        expect(off.container.querySelector('.goal-ahead-note')).toBeNull();
+        const on = panel({ pack, gameState, subTab, options: options(true) });
+        expect(on.container.querySelector('.goal-ahead-note')?.textContent).toBe(
+            '1 more not reached yet',
+        );
+        expect(on.text()).not.toContain(subTab === 'main' ? 'Quest next' : 'Quest bonus');
     });
 });

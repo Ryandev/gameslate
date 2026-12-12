@@ -20,7 +20,7 @@ export interface MissionsOptions {
     showPersonalNotes: boolean;
     /** finished chapters (or main quests) leave the list; the current one keeps its steps (MISSIONS-15) */
     hideFinishedChapters: boolean;
-    /** chapters still ahead are counted, not named (MISSIONS-16) */
+    /** quests not reached yet, and chapters still ahead, are counted, not named (MISSIONS-16, MISSIONS-21) */
     hideAhead: boolean;
 }
 

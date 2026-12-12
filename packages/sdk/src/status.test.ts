@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue.js';
+import type { Catalogue, CatalogueMission } from './catalogue.js';
 import type { Condition } from './condition.js';
 import {
     counterByRole,
@@ -11,6 +11,7 @@ import {
     getCounterView,
     readCounterView,
     getMissionProgress,
+    getMissionReach,
     getMissionStatus,
     getReferenceVisibility,
     isMissionAvailable,
@@ -19,7 +20,7 @@ import {
     layoutSlotViews,
     variantShuffling,
 } from './status.js';
-import type { VariantShuffling } from './status.js';
+import type { MissionReach, VariantShuffling } from './status.js';
 import type { ObjectiveMeta } from './registry.js';
 import type { GameState } from './types.js';
 
@@ -127,6 +128,106 @@ describe('missions', () => {
             getMissionProgress(mission('gs10'), { ...base, counters: { skulltulas: 53 } }),
         ).toEqual({ current: 10, target: 10 });
         expect(getMissionProgress(mission('emerald'), base)).toBeNull();
+    });
+});
+
+/* MISSIONS-21: whether the player has reached a mission, for hiding the rest against spoilers.
+ * Flags: d = done, f = failed, o = open, s = a step done; a flag left out is unknown. The player
+ * is in kokiri_forest; the counter c is read only when given. */
+describe('mission reach', () => {
+    type Extra = Partial<
+        Pick<CatalogueMission, 'failed' | 'availableWhen' | 'location' | 'progress' | 'steps'>
+    >;
+    /* the save: its flags, and its counters where the row reads one */
+    type Save = { flags: Record<string, boolean>; counters?: Record<string, number> };
+    type Row = [string, Save, Extra, MissionReach];
+    const step = { id: 's', label: 'S', done: { flag: 's' } };
+    it.each<Row>([
+        ['reached when done', { flags: { d: true } }, {}, 'reached'],
+        [
+            'reached when failed',
+            { flags: { d: false, f: true } },
+            { failed: { flag: 'f' } },
+            'reached',
+        ],
+        ['unknown when its state is unread', { flags: {} }, {}, 'unknown'],
+        [
+            'ahead when open-ended with nothing to say it is reached',
+            { flags: { d: false } },
+            {},
+            'ahead',
+        ],
+        [
+            'reached when its open rule holds',
+            { flags: { d: false, o: true } },
+            { availableWhen: { flag: 'o' } },
+            'reached',
+        ],
+        [
+            'unknown when its open rule is unread',
+            { flags: { d: false } },
+            { availableWhen: { flag: 'o' } },
+            'unknown',
+        ],
+        [
+            'reached when the player is at its place',
+            { flags: { d: false } },
+            { location: 'kokiri_forest' },
+            'reached',
+        ],
+        [
+            'ahead when its place is elsewhere',
+            { flags: { d: false } },
+            { location: 'lost_woods' },
+            'ahead',
+        ],
+        [
+            'reached when its progress is above nought',
+            { flags: { d: false }, counters: { c: 2 } },
+            { progress: { counter: 'c', target: 5 } },
+            'reached',
+        ],
+        [
+            'ahead when its progress is nought',
+            { flags: { d: false }, counters: { c: 0 } },
+            { progress: { counter: 'c', target: 5 } },
+            'ahead',
+        ],
+        [
+            'unknown when its progress is unread',
+            { flags: { d: false } },
+            { progress: { counter: 'c', target: 5 } },
+            'unknown',
+        ],
+        [
+            'reached when a step is done',
+            { flags: { d: false, s: true } },
+            { steps: [step] },
+            'reached',
+        ],
+        [
+            'ahead when no step is done',
+            { flags: { d: false, s: false } },
+            { steps: [step] },
+            'ahead',
+        ],
+        ['unknown when a step is unread', { flags: { d: false } }, { steps: [step] }, 'unknown'],
+        [
+            'reached when one sign holds and another is unread',
+            { flags: { d: false } },
+            { location: 'kokiri_forest', steps: [step] },
+            'reached',
+        ],
+    ])('%s', (_name, save, extra, expected) => {
+        const m: CatalogueMission = {
+            id: 'm',
+            title: 'M',
+            group: 'main',
+            done: { flag: 'd' },
+            ...extra,
+        };
+        const s: GameState = { ...base, flags: save.flags, counters: save.counters ?? {} };
+        expect(getMissionReach(m, s, createEvaluationContext(catalogue, s))).toBe(expected);
     });
 });
 

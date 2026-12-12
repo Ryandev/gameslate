@@ -7,7 +7,13 @@ import type {
     MissionStatus,
     TimelineView,
 } from '@gameslate/sdk';
-import { evaluate, getMissionProgress, getMissionStatus, isMissionAvailable } from '@gameslate/sdk';
+import {
+    evaluate,
+    getMissionProgress,
+    getMissionReach,
+    getMissionStatus,
+    isMissionAvailable,
+} from '@gameslate/sdk';
 import type { AskGuide } from './common.js';
 
 export interface MissionListProps {
@@ -16,6 +22,8 @@ export interface MissionListProps {
     state: GameState;
     ctx: EvaluationContext;
     hideDone: boolean;
+    /** quests not reached yet leave the list, counted, not named (MISSIONS-21) */
+    hideAhead?: boolean;
     onAsk: AskGuide;
     /** what a section's missions share, said once under its title (MISSIONS-20) */
     sections?: readonly MissionSection[];
@@ -113,8 +121,14 @@ export function MissionList(props: MissionListProps) {
             {groupBySection(available).map(([section, list]) => {
                 /* the count is the section's, the hidden finished ones included (MISSIONS-19) */
                 const statuses = list.map(m => getMissionStatus(m, state, ctx));
-                const shown = list.filter((_, i) => !(hideDone && statuses[i] === 'done'));
-                if (shown.length === 0) return null;
+                const ahead = list.map(
+                    m => props.hideAhead === true && getMissionReach(m, state, ctx) === 'ahead',
+                );
+                const shown = list.filter(
+                    (_, i) => !(hideDone && statuses[i] === 'done') && !ahead[i],
+                );
+                const aheadCount = ahead.filter(Boolean).length;
+                if (shown.length === 0 && aheadCount === 0) return null;
                 return (
                     <div key={section || group} className="goal-section">
                         {section && (
@@ -126,17 +140,24 @@ export function MissionList(props: MissionListProps) {
                         {section && notes.has(section) && (
                             <p className="guide-intro goal-section-note">{notes.get(section)}</p>
                         )}
-                        <div className="goal-list">
-                            {shown.map(m => (
-                                <MissionRow
-                                    key={m.id}
-                                    mission={m}
-                                    state={state}
-                                    ctx={ctx}
-                                    onAsk={onAsk}
-                                />
-                            ))}
-                        </div>
+                        {shown.length > 0 && (
+                            <div className="goal-list">
+                                {shown.map(m => (
+                                    <MissionRow
+                                        key={m.id}
+                                        mission={m}
+                                        state={state}
+                                        ctx={ctx}
+                                        onAsk={onAsk}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                        {aheadCount > 0 && (
+                            <p className="empty-note goal-ahead-note">
+                                {aheadCount} more not reached yet
+                            </p>
+                        )}
                     </div>
                 );
             })}

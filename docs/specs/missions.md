@@ -49,9 +49,9 @@
   chapters leave the list, a chapter ahead finished out of order too, the current chapter stays
   with its finished steps. A game without a
   walkthrough hides its completed main quests instead. _(the maintainer, 2026-12-10)_
-- **MISSIONS-16** Missions' options offer "Hide chapters still ahead" (off at first), against
-  spoilers: the chapters still to come are counted ("Still ahead: 3 more chapters"), not named.
-  _(the maintainer, 2026-12-10)_
+- **MISSIONS-16** On a game with a walkthrough, "Hide quests not reached yet" (MISSIONS-21; until
+  2026-12-12 its own option, "Hide chapters still ahead") counts the chapters still to come
+  ("Still ahead: 3 more chapters"), not naming them. _(the maintainer, 2026-12-10)_
 - **MISSIONS-17** A section's count is over the missions whose state is read: "1/2" with "1 not
   tracked" written under it, as a chapter's (MISSIONS-14), or "Not tracked" when none is, never
   "0/7" for missions that aren't read. Found 2026-12-11 by a UI review of the N64 Missions pages;
@@ -66,3 +66,17 @@
 - **MISSIONS-19** With finished missions hidden, a section's count is still the section's
   ("1/2"), not of the rows left showing ("0/1"); a section with nothing left to show is gone.
   Found 2026-12-11 by a correctness review.
+- **MISSIONS-21** Missions' options offer "Hide quests not reached yet" (off at first) on every
+  game, one option with one label, against spoilers. Main and side quests alike keep the ones done
+  or failed and the ones reached; a quest neither done nor reached leaves its section, and the
+  section counts what it hides under its rows ("3 more not reached yet"), never naming them. A
+  quest is reached when the save says so through the pack: it's open (the pack's rule for when it
+  shows holds), the player is at its place, or it's started (its progress above nought, one of its
+  steps done). A quest whose state, or whose reach, isn't read stays on the list as it is ("Not
+  tracked", MISSIONS-06): unknown is never counted as not reached. When nothing in a section is
+  known to be reached, the section shows its title and count, its done quests, and the line. The
+  section's count stays the section's (MISSIONS-19). On a game with a walkthrough the same option
+  also hides the chapters still ahead (MISSIONS-16). _(the maintainer, 2026-12-10: "another option
+  to hide missions not visible (aka not active/not-done) (Avoid spoilers)"; 2026-12-12: "a way to
+  hide spoilers no? to hide missions that ive not done & not the current active mission under the
+  options?")_

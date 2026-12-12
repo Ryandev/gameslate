@@ -360,6 +360,7 @@ export function MainQuests(props: TabProps) {
                     state={gameState}
                     ctx={ctx}
                     hideDone={props.options.hideFinishedChapters}
+                    hideAhead={props.options.hideAhead}
                     onAsk={ask}
                 />
             )}
@@ -382,6 +383,7 @@ function SideQuests(props: TabProps) {
                     state={gameState}
                     ctx={ctx}
                     hideDone={options.hideCompletedSideQuests}
+                    hideAhead={options.hideAhead}
                     onAsk={ask}
                 />
             )}

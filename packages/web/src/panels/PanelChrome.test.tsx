@@ -59,7 +59,7 @@ describe("a page's options", () => {
                 title="Missions options"
                 rows={[
                     ['a', 'Hide finished chapters'],
-                    ['b', 'Hide chapters still ahead'],
+                    ['b', 'Hide quests not reached yet'],
                 ]}
                 options={{ a: false, b: true }}
                 onChange={onChange}
@@ -68,7 +68,7 @@ describe("a page's options", () => {
         );
         r.click(r.button('Hide finished chapters'));
         expect(onChange).toHaveBeenLastCalledWith({ a: true, b: true });
-        r.click(r.button('Hide chapters still ahead'));
+        r.click(r.button('Hide quests not reached yet'));
         expect(onChange).toHaveBeenLastCalledWith({ a: false, b: false });
         expect(r.container.querySelectorAll('.chk.on')).toHaveLength(1);
         r.click(r.container.querySelector<HTMLButtonElement>('[aria-label="Close"]') ?? undefined);

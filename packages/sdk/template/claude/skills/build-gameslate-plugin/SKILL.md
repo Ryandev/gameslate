@@ -178,6 +178,15 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   after a 150cc gold in every cup, read from the unlock function, not a wiki).
 - **Missions from live play:** a level's target while flying it (`availableWhen: { at }`,
   `progress: { counter, target }`, steps per requirement).
+- **Say which missions are reached.** "Hide quests not reached yet" (the core's MISSIONS-21)
+  keeps a mission the save marks done or failed, or reached: its `availableWhen` holds (open
+  now, not merely always on), the player is at its `location`, its `progress` is above nought, or
+  one of its steps is done (`getMissionReach`, sdk 0.4.8). A mission with none of these hides
+  until it's done, so give the next stage, cup or chapter one: `availableWhen` on the one before
+  it (`{ mission: '<previous id>' }`), or its `location`; the first, a condition a started save
+  meets. Collectibles (a level's jiggies) need none: hidden until found is the point. Check it in
+  a test with `getMissionReach`: a fresh save reaches the first mission, a mid-game save the one
+  the player is on.
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
 - **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
