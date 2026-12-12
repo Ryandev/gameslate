@@ -11,6 +11,10 @@ A design call is a question the maintainer answers about how something looks or 
 - **Says what would change**, in one plain sentence: "the other golfers stop being greyed out".
 - **Shows it**: a before and an after picture side by side, the change marked or obvious. If two
   pictures need a spot-the-difference, the change is too small to ask about, or the crop is wrong.
+- **Is numbered** (1, 2, 3 … in the heading), so an answer can name it. Why: on 2026-12-12 the
+  maintainer answered nine unnumbered calls as "A–I" and asked for numbers in future.
+- **Comes as one picture**: a PNG of the whole sheet, not an HTML page beside it (the maintainer,
+  2026-12-12). Build it from a temporary page if that's easiest, and keep only the PNG.
 - **Leaves out the internals**: no class names, criterion ids, ratios or hex values in the
   question. They go in the commit.
 
