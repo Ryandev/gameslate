@@ -53,7 +53,7 @@ Python Zelda renderer.
 Per-feature on/off and permissions (map, generated assets, live position, inventory, …) in the
 settings panel.
 
-### `gameslate plugin validate` and a plugin template repo [plugins, tooling]
+### `gameslate plugin validate` and the plugin template (in the sdk, decided 2026-12-12) [plugins, tooling]
 
 ## Core
 

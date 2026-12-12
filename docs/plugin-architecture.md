@@ -454,8 +454,14 @@ games the player never launched through GameSlate.
 
 ## Tooling for plugin authors
 
-- **A template repo** with the sdk, a GitHub Actions workflow that tests and builds the hashed
-  release and manifest, and a fixture test layout.
+- **Decided (the maintainer, 2026-12-12): the plugin template stays in the core**, in
+  `packages/sdk/template`, scaffolded by `gameslate-plugin init`; no separate template repo. Why:
+  the template is part of the sdk: `template.test.ts` scaffolds it and builds it against the
+  sdk's own source in the same commit, and several template files must stay byte-identical to
+  core files (`check-and-commit`, `spec-trace`, the tracked-documents test), held by tests. A
+  repo of its own would pin a published sdk, so an sdk change the template needs would ship in
+  two steps, and those copies would need a cross-repo drift check. Existing plugin repos receive
+  template changes by the sync (`yarn plugins:claude`), not by a template repo.
 - **Local development:** the core loads a plugin from a folder and reloads it on change.
 - **Done (sdk 0.3.4–0.3.7):** `gameslate-plugin init` scaffolds a repository (example plugin,
   sandbox test with the pack contract check, CI) and puts two agent skills in `.claude/skills/`:
