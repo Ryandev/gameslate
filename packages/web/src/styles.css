@@ -199,6 +199,14 @@ select {
 .fm-tab {
     flex-shrink: 0;
 }
+/* SHELL-17: where sections are pages, the plate takes the cards' colour, so the bar agrees with
+ * the cards under it (Mario Golf's gold plate sat over light blue cards); the heading keeps its
+ * own colour, a mismatch the maintainer accepted (2026-12-12) */
+[data-frame='page'] .fm-tab.active {
+    border-color: color-mix(in srgb, var(--page-top) 45%, transparent);
+    background: color-mix(in srgb, var(--page-top) 13%, var(--app-bg));
+    color: color-mix(in srgb, var(--page-top) 30%, white);
+}
 /* the narrowest phones: a little less room round each tab, so the logo still fits (SHELL-04) */
 @media (max-width: 370px) {
     .fm-topbar {
@@ -245,13 +253,14 @@ select {
     line-height: 1.3;
     max-height: calc(2 * 1.3em + 6px);
 }
-/* on a phone the place shares the row with the tools: Note and Nudge show their icons alone
- * (their names stay for screen readers), so the place fits on one line (MAP-09) */
+/* Note and Nudge show their icon and their word; on a phone held upright the row is short of room,
+ * so they show their icons alone (their names stay for screen readers), wherever the place sits
+ * (MAP-10). 520 px: under every phone's landscape width (667+), over every phone's upright one. */
 @media (max-width: 520px) {
-    .map-bar-top.has-place-in-corner .panel-tools .tool-btn > span {
+    .map-bar-top .panel-tools .tool-btn > span {
         display: none;
     }
-    .map-bar-top.has-place-in-corner .panel-tools .tool-btn {
+    .map-bar-top .panel-tools .tool-btn {
         min-width: 44px;
         justify-content: center;
         padding: 0;
@@ -2076,10 +2085,17 @@ select {
     font-weight: 600;
 }
 
-/* a count's unread part, said quietly (MISSIONS-14, MISSIONS-06) */
+/* a count's unread part, said quietly (MISSIONS-14, MISSIONS-06), on its own line under the
+ * count: beside it, "4/4 · 2 not tracked" read as a full count (the maintainer, 2026-12-12) */
 .ref-acc-badge .is-untracked {
     font-style: italic;
     font-weight: 500;
+}
+.ref-acc-badge.has-untracked {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.25;
 }
 .ref-acc-badge {
     font-family: var(--font-body);
@@ -3741,7 +3757,7 @@ select {
 /* A theme's 'page' frame: sections are a game menu's pages, a gradient in a rim with a trim line
  * inside, and every piece of text on them sits on a dark plate (docs/game-skins.md: the art
  * frames, it never sits behind text). The map keeps its layout. */
-[data-frame='page'] :is(.ref-acc, .mm-mask-grid, .goal-section) {
+[data-frame='page'] :is(.ref-acc, .mm-mask-grid, .slot-section, .goal-section) {
     /* a fixed run, so a short closed card and a tall open one share their tones */
     background: var(--page-bottom)
         linear-gradient(180deg, var(--page-top) 0, var(--page-bottom) 240px) no-repeat;
@@ -3753,14 +3769,19 @@ select {
         inset 0 0 0 5px color-mix(in srgb, var(--trim) 55%, var(--page-top)),
         var(--pop-shadow);
 }
-/* a section's title is written on its page, not on a plate: plates are its items */
-[data-frame='page'] .goal-section .sec-kicker {
+/* a section's title is written on its page, not on a plate: plates are its items (MISSIONS-11,
+ * ITEMS-20: Items' picture sections are cards with their titles inside, as Missions' are) */
+[data-frame='page'] :is(.goal-section, .slot-section) > .sec-kicker {
     color: var(--page-ink);
     padding: 4px 8px 0;
 }
 /* on the gold, the quiet "not tracked" keeps the page's ink: muted grey is 1:1 there (MISSIONS-17) */
-[data-frame='page'] .goal-section .sec-kicker .is-untracked {
+[data-frame='page'] :is(.goal-section, .slot-section) > .sec-kicker .is-untracked {
     color: var(--page-ink);
+}
+/* what a section's missions share, under its title on the page (MISSIONS-20) */
+[data-frame='page'] .goal-section > .goal-section-note {
+    padding: 0 8px;
 }
 [data-frame='page'] .goal-section + .goal-section {
     margin-top: 12px;
@@ -3832,7 +3853,7 @@ select {
         0 0 0 1px var(--page-ink);
 }
 /* a slot grid inside a section is the section's page, not a second page in it */
-[data-frame='page'] .ref-acc .mm-mask-grid {
+[data-frame='page'] :is(.ref-acc, .slot-section) .mm-mask-grid {
     background: none;
     border: none;
     box-shadow: none;

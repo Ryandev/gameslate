@@ -22,5 +22,16 @@
   so the page shows through around them, as on the Zelda and Doom maps. A plugin's `background`
   colour is ignored. _(the maintainer, 2026-12-10: black backgrounds on Super Mario 64's and
   F-Zero X's maps "where it should be clear")_
+- **MAP-10** The map's Note and Nudge buttons show their icon and their word. Only on a phone
+  held upright (under 520 px wide), where the row is short of room, do they drop to their icons
+  alone, wherever the place name sits; their names stay for screen readers. _(the maintainer,
+  2026-12-12, design call (l): "use both words and icons, drop to icons only where space is
+  limited, e.g. phone portrait"; until then a phone showed icons only when the place name sat in
+  the map's corner)_
+- **MAP-11** A position the game reads as not a number (NaN, while it loads) is no position: the
+  map shows no arrow for that moment, and the arrow comes back with the next real position. The
+  rest of that reading (counters, items, the place) still reaches the app. Any other bad number
+  (an enemy's NaN, an infinite position) still refuses the reading, loudly. _(the maintainer,
+  2026-12-12, design call: "OK"; until then the whole reading was dropped and the arrow froze)_
 - **MAP-07** A pin takes taps across 44 px however small it's drawn, and where two pins' tap areas
   overlap, a tap opens the pin nearest it (the maintainer, 2026-12-10).

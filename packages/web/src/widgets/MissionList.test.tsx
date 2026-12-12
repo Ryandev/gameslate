@@ -95,6 +95,37 @@ it("puts a mission's detail on its own row, not beside the status", () => {
     expect(detail?.parentElement?.classList.contains('goal-item')).toBe(true);
 });
 
+it('MISSIONS-20: says what a section shares once, under its title, and each mission its own', () => {
+    const s = state({ flags: {} });
+    const missions = [
+        { ...escort, detail: 'Athens.' },
+        { ...escort, id: 'scout', title: 'Scout', detail: 'Sparta.', failed: undefined },
+        { ...escort, id: 'sail', title: 'Sail', section: 'Crete', failed: undefined },
+    ];
+    const sections = [{ section: 'Greece', note: 'Each leg ends at a port.' }];
+    const catalogue = packData({ missions, missionSections: sections }).catalogue;
+    const { container } = render(
+        <MissionList
+            missions={catalogue.missions}
+            sections={catalogue.missionSections}
+            group="main"
+            state={s}
+            ctx={createEvaluationContext(catalogue, s)}
+            hideDone={false}
+            onAsk={noop}
+        />,
+    );
+    const [greece, crete] = [...container.querySelectorAll('.goal-section')];
+    const note = greece?.querySelector('.goal-section-note');
+    expect(note?.textContent).toBe('Each leg ends at a port.');
+    expect(note?.previousElementSibling?.classList.contains('sec-kicker')).toBe(true);
+    expect(
+        [...(greece?.querySelectorAll('.goal-item-detail') ?? [])].map(d => d.textContent),
+    ).toEqual(['Athens.', 'Sparta.']);
+    expect(greece?.textContent?.match(/Each leg ends at a port\./g)).toHaveLength(1);
+    expect(crete?.querySelector('.goal-section-note')).toBeNull();
+});
+
 /* MISSIONS-19 */
 it('counts the whole section when finished missions are hidden', () => {
     const s = state({ flags: { escort_done: true, escort_failed: false, scout_done: false } });

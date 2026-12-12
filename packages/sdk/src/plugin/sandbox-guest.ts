@@ -40,6 +40,18 @@ declare global {
     var __gsAssetsHost: SandboxAssetsHostApi | undefined;
 }
 
+/*
+ * MAP-11: while a game loads, its position can read as NaN. That is no position (null), an
+ * expected absent state, not a bad reading: as JSON the NaN became null, and the core refused the
+ * whole state over it, counters and all. Only the player's position is let off; an actor's NaN or
+ * an infinite coordinate still reaches the core's check and is refused there.
+ */
+export function nanPositionToNone(state: GameState): GameState {
+    const p = state.position;
+    if (!p || ![p.x, p.y, p.z, p.headingDeg].some(Number.isNaN)) return state;
+    return { ...state, position: null };
+}
+
 const wrapperMayOmitData = (w: WrapperMayOmit) => ({
     ...(w.counters ? { counters: [...w.counters] } : {}),
     ...(w.flagSets ? { flagSets: [...w.flagSets] } : {}),
@@ -154,7 +166,7 @@ export function exposeToHost(plugin: PluginModule): void {
         },
         poll: handle => {
             const state = sessions.get(handle)?.poll() ?? null;
-            return state === null ? null : JSON.stringify(state);
+            return state === null ? null : JSON.stringify(nanPositionToNone(state));
         },
         closeSession: handle => {
             sessions.get(handle)?.close();

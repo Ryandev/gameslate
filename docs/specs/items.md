@@ -53,6 +53,9 @@
 - **ITEMS-18** Items' own list of what the game reports is headed "Gear", and its option says
   the same: the gear you carry, under a short word. _(the maintainer, 2026-12-11: "Equipment &
   Items" repeated the page's "Items" title)_
+- **ITEMS-20** A picture section's title (Pilot, Weapons, Quest Status) is written inside its
+  card, at its top, as a Missions section's is (MISSIONS-11), not above it. _(the maintainer,
+  2026-12-12, design call (t): "move inside, like Missions"; every game)_
 - **ITEMS-19** A grid of choices, one of them current (Mario Golf's golfer on the tee, F-Zero X's
   pilot), isn't counted like a collection: no "1/18", the others drawn plain in full colour, the
   one chosen marked. _(the maintainer, 2026-12-11, call (n): "agreed")_

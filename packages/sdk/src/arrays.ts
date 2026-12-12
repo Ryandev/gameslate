@@ -26,3 +26,9 @@ export function extent(values: Iterable<number>, what: string): { min: number; m
 export function append<T>(into: T[], items: Iterable<T>): void {
     for (const item of items) into.push(item);
 }
+
+/** Each id seen before in `ids`, in order (an id three times is listed twice). */
+export function duplicates(ids: readonly string[]): string[] {
+    const seen = new Set<string>();
+    return ids.filter(id => (seen.has(id) ? true : (seen.add(id), false)));
+}

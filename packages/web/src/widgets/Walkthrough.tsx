@@ -1,6 +1,7 @@
 import type {
     EvaluationContext,
     GameState,
+    GuideStatus,
     VariantShuffling,
     Walkthrough as WalkthroughData,
     WalkthroughChapter,
@@ -85,16 +86,39 @@ export function isChapterFinished(
     );
 }
 
+/* MISSIONS-14: the sdk counts a chapter done once its tracked steps are; with a step unread it
+ * isn't known to be, so the page never marks it done */
+function chapterShownStatus(
+    chapter: WalkthroughChapter,
+    state: GameState,
+    ctx: EvaluationContext,
+): GuideStatus {
+    if (isChapterFinished(chapter, state, ctx)) return 'done';
+    const status = getChapterStatus(chapter, state, ctx);
+    return status === 'done' ? 'untracked' : status;
+}
+
+/* MISSIONS-14: an unread step is said under the count ("2/2", then "1 not tracked"), so a bare
+ * full count only ever appears as the tick */
+function ChapterCount({ count, untracked }: { count: string; untracked: number }) {
+    if (untracked === 0) return <span className="ref-acc-badge">{count}</span>;
+    return (
+        <span className="ref-acc-badge has-untracked">
+            <span className="ref-acc-count">{count}</span>
+            <span className="is-untracked">{untracked} not tracked</span>
+        </span>
+    );
+}
+
 function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boolean }) {
     const { chapter, state, ctx, current } = props;
     const [open, setOpen] = useState(current);
-    const status = getChapterStatus(chapter, state, ctx);
+    const status = chapterShownStatus(chapter, state, ctx);
     const steps = chapter.steps.map(s => getStepStatus(s, state, ctx));
     /* counted as Missions counts a section: an unread step aside, neither done nor to do */
     const { count, untracked } = sectionCount(
         steps.map(s => (s === 'untracked' ? 'unknown' : s === 'done' ? 'done' : 'active')),
     );
-    const finished = isChapterFinished(chapter, state, ctx);
     return (
         <section className={`ref-acc guide-chapter is-${status} ${open ? 'is-open' : ''}`}>
             <button
@@ -106,19 +130,10 @@ function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boo
                 <span className="ref-acc-title">{chapter.title}</span>
                 {/* MISSIONS-14: a finished chapter gets the tick in place of its count, and its
                     name stays as written: struck through read as dropped, not achieved */}
-                {finished ? (
+                {status === 'done' ? (
                     <DoneMark label="Chapter done" />
                 ) : (
-                    /* MISSIONS-14: an unread step is said aside ("1/1 · 1 not tracked"), so a bare
-                       full count only ever appears as the tick */
-                    count !== null && (
-                        <span className="ref-acc-badge">
-                            {count}
-                            {untracked > 0 && (
-                                <span className="is-untracked"> · {untracked} not tracked</span>
-                            )}
-                        </span>
-                    )
+                    count !== null && <ChapterCount count={count} untracked={untracked} />
                 )}
                 <span className="ref-acc-chev" aria-hidden="true" />
             </button>

@@ -101,6 +101,34 @@ describe('checkCatalogue', () => {
         expect(CatalogueSchema.safeParse({ ...valid, inventoryLayouts: [grid] }).success).toBe(ok);
     });
 
+    /* MISSIONS-20: a section's shared sentence is declared once, for a section a mission names */
+    it.each<[string, unknown, string[]]>([
+        ['a note for a named section', [{ section: 'Spiritual Stones', note: 'Three.' }], []],
+        [
+            'a note for a section no mission names',
+            [{ section: 'Medallions', note: 'Six.' }],
+            ['missionSections: no mission is in section "Medallions"'],
+        ],
+        [
+            'two notes for one section',
+            [
+                { section: 'Spiritual Stones', note: 'Three.' },
+                { section: 'Spiritual Stones', note: 'Again.' },
+            ],
+            ['missionSections: section "Spiritual Stones" has two notes'],
+        ],
+        [
+            'an empty note',
+            [{ section: 'Spiritual Stones', note: '' }],
+            ['schema: missionSections.0.note: String must contain at least 1 character(s)'],
+        ],
+    ])('MISSIONS-20: missionSections, %s', (_name, missionSections, problems) => {
+        const missions = valid.missions.map(m =>
+            m.id === 'deku_tree' ? { ...m, section: 'Spiritual Stones' } : m,
+        );
+        expect(checkCatalogue({ ...valid, missions, missionSections })).toEqual(problems);
+    });
+
     it('allows any variant name when the pack declares no variants', () => {
         const cat = {
             ...valid,

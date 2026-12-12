@@ -217,12 +217,12 @@ export function readRequestBody(req: IncomingMessage, maxChars: number): Promise
  * Launch wrapper → daemon IPC (one JSON object per line). The wrapper is the daemon's own CLI, so
  * cli.ts sends `IpcMessage` and the compiler keeps both sides in step.
  *
- * The state is deliberately NOT checked against GameStateSchema yet: floats read from memory can be
- * NaN mid-load, which the strict schema rejects, so every such sample would be dropped. Until that
- * is decided (strict, or NaN positions → null first) it is checked only for the shape the daemon
- * reads: GameState's required fields, a position (or null) and actors with their coordinates, any
- * number allowed, NaN included. Before 2026-12-10 it was only required to be an object, and a state
- * without `position` crashed the state diff (`positionMoved`) instead of being refused here.
+ * The state is checked only for the shape the daemon reads: GameState's required fields, a position
+ * (or null) and actors with their coordinates. The full schema already ran in the wrapper, where the
+ * plugin sandbox's host parses every poll (live-sandbox.ts); a position read as NaN mid-load is
+ * made null before that, in the sandbox's guest (MAP-11, the maintainer, 2026-12-12). Before
+ * 2026-12-10 it was only required to be an object, and a state without `position` crashed the
+ * state diff (`positionMoved`) instead of being refused here.
  */
 const AnyNumberSchema = z.custom<number>(v => typeof v === 'number', 'expected a number');
 const BridgeActorsSchema = z

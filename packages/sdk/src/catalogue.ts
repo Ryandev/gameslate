@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import type { Condition } from './condition.js';
 import { collectReferences, ConditionSchema } from './condition.js';
-import { append } from './arrays.js';
+import { append, duplicates } from './arrays.js';
 import { CatalogueIdSchema } from './catalogue-id.js';
+import { checkMissionSections, MissionSchema, MissionSectionSchema } from './catalogue-missions.js';
 import {
     guideConditionSites,
     guideIdGroups,
@@ -20,6 +21,7 @@ import {
  */
 
 export { CatalogueIdSchema };
+export * from './catalogue-missions.js';
 const Id = CatalogueIdSchema;
 
 export const ItemSchema = z
@@ -144,36 +146,6 @@ export const CounterRowCellSchema = z.discriminatedUnion('kind', [
         .strict(),
 ]);
 export type CounterRowCell = z.infer<typeof CounterRowCellSchema>;
-
-export const MissionStepSchema = z
-    .object({ id: Id, label: z.string().min(1), done: ConditionSchema })
-    .strict();
-
-export const MissionSchema = z
-    .object({
-        id: Id,
-        title: z.string().min(1),
-        group: z.enum(['main', 'side']),
-        /** heading this mission is shown under (e.g. "Spiritual Stones", "House of Skulltula") */
-        section: z.string().optional(),
-        location: z.string().optional(),
-        detail: z.string().optional(),
-        done: ConditionSchema,
-        /** the mission reads Failed while this holds and `done` doesn't (a done mission stays
-         * done, `getMissionStatus`); absent = the game has no failed state for it */
-        failed: ConditionSchema.optional(),
-        /** shown only while this holds (e.g. adult-only quests) */
-        availableWhen: ConditionSchema.optional(),
-        progress: z
-            .object({ counter: Id, target: z.number().int().positive() })
-            .strict()
-            .optional(),
-        steps: z.array(MissionStepSchema).optional(),
-        /** prompt for the "Ask Guide" button */
-        ask: z.string().optional(),
-    })
-    .strict();
-export type CatalogueMission = z.infer<typeof MissionSchema>;
 
 export const CollectibleEntrySchema = z
     .object({
@@ -303,6 +275,8 @@ export const CatalogueSchema = z
         /** the Inventory panel's top row of key and token counts, in order (sdk 0.3.36) */
         counterRow: z.array(CounterRowCellSchema).optional(),
         missions: z.array(MissionSchema),
+        /** a note per mission section, shown once under the section's title (sdk 0.4.5) */
+        missionSections: z.array(MissionSectionSchema).optional(),
         collectibles: z.array(CollectibleSetSchema),
         reference: z.array(ReferenceSectionSchema),
         /** each item's guide entry (what it does, where it is, needs, pin), shown when its inventory
@@ -328,11 +302,6 @@ export const CatalogueSchema = z
     })
     .strict();
 export type Catalogue = z.infer<typeof CatalogueSchema>;
-
-function duplicates(ids: string[]): string[] {
-    const seen = new Set<string>();
-    return ids.filter(id => (seen.has(id) ? true : (seen.add(id), false)));
-}
 
 interface KnownIds {
     items: Set<string>;
@@ -516,5 +485,6 @@ export function checkCatalogue(input: unknown): string[] {
             checkConditionReferences(where, cond, known),
         ),
         ...checkStructure(cat, known),
+        ...checkMissionSections(cat),
     ];
 }

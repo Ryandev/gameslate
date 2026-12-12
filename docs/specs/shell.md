@@ -38,6 +38,11 @@
 - **SHELL-16** The tab you're on sits on a quiet plate: easy to find, never brighter than an icon
   in the theme's trim colour beside it. _(the maintainer, 2026-12-11: "just go easy on the
   highlight"; Donkey Kong 64's golden banana sat beside a strong gold plate)_
+- **SHELL-17** In a theme whose sections are pages (a game's menu colours), the plate behind the
+  tab you're on is tinted from the page's card colour, so the bar and the cards below agree; the
+  page's heading keeps its own colour, so the plate no longer matches it. _(the maintainer,
+  2026-12-12, design call (v): "plate from the card colour", the mismatch with the heading
+  accepted; Mario Golf's gold plate sat over light blue cards)_
 - **SHELL-13** Tab icons are 28 px and in full colour whether or not their page is shown: with no
   names in the bar, the icons alone say which page is which. _(the maintainer, 2026-12-10)_
 - **SHELL-12** With no game running, the app says so and how to start one; it never presents

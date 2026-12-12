@@ -355,6 +355,7 @@ export function MainQuests(props: TabProps) {
             {!walkthrough && pack && gameState && ctx && (
                 <MissionList
                     missions={pack.catalogue.missions}
+                    sections={pack.catalogue.missionSections}
                     group="main"
                     state={gameState}
                     ctx={ctx}
@@ -376,6 +377,7 @@ function SideQuests(props: TabProps) {
             {pack && gameState && ctx && (
                 <MissionList
                     missions={pack.catalogue.missions}
+                    sections={pack.catalogue.missionSections}
                     group="side"
                     state={gameState}
                     ctx={ctx}

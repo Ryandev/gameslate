@@ -3,6 +3,7 @@ import type {
     CatalogueMission,
     EvaluationContext,
     GameState,
+    MissionSection,
     MissionStatus,
     TimelineView,
 } from '@gameslate/sdk';
@@ -16,6 +17,8 @@ export interface MissionListProps {
     ctx: EvaluationContext;
     hideDone: boolean;
     onAsk: AskGuide;
+    /** what a section's missions share, said once under its title (MISSIONS-20) */
+    sections?: readonly MissionSection[];
 }
 
 function groupBySection(missions: CatalogueMission[]): Array<[string, CatalogueMission[]]> {
@@ -101,7 +104,9 @@ function MissionRow({
 }
 
 /** Any pack's main or side missions, grouped by section, with status from conditions. */
-export function MissionList({ missions, group, state, ctx, hideDone, onAsk }: MissionListProps) {
+export function MissionList(props: MissionListProps) {
+    const { missions, group, state, ctx, hideDone, onAsk } = props;
+    const notes = new Map((props.sections ?? []).map(s => [s.section, s.note]));
     const available = missions.filter(m => m.group === group && isMissionAvailable(m, state, ctx));
     return (
         <>
@@ -117,6 +122,9 @@ export function MissionList({ missions, group, state, ctx, hideDone, onAsk }: Mi
                                 <span>{section}</span>
                                 <SectionCount statuses={statuses} />
                             </div>
+                        )}
+                        {section && notes.has(section) && (
+                            <p className="guide-intro goal-section-note">{notes.get(section)}</p>
                         )}
                         <div className="goal-list">
                             {shown.map(m => (

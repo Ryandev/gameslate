@@ -266,8 +266,9 @@ function SlotGrid({
     /* every slot belongs to other levels: no empty grid */
     if (slots.length === 0) return null;
     const item = chosen && catalogue.items.find(i => i.id === chosen.id);
+    /* one card, its title inside it, as Missions' sections (ITEMS-20) */
     return (
-        <div>
+        <div className="slot-section">
             <div className="sec-kicker">
                 <span>{layout.title}</span>
                 {/* a pick-one grid is choices, not a collection: no count (ITEMS-19) */}

@@ -8,6 +8,7 @@ import { contrast, luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
 import { forEachSubtab, openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
+import { checkLayout } from './ui-check-layout.mjs';
 
 /* everything tappable answers a touch this big in both directions (THEME-05) */
 const TOUCH_PX = 44;
@@ -325,6 +326,7 @@ export async function checkSpecs(page, game, expect) {
     await checkSettingsLevels(page, game, expect);
     await checkDark(page, game, expect);
     await checkBar(page, game, expect);
+    await checkLayout(page, game, expect, await panelTabs(page));
     await checkWhereLines(page, game, expect);
 }
 

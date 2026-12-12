@@ -321,9 +321,16 @@ describe('Walkthrough chapters', () => {
         /* gohma unread: the tracked step is done, the other is unknown */
         const r = show(state({ inventory: ['sword', 'slingshot'], flags: { kd: false } }));
         const deku = head(r, 'Inside the Deku Tree');
-        expect(deku?.querySelector('.ref-acc-badge')?.textContent).toBe('1/1 · 1 not tracked');
-        expect(deku?.querySelector('.ref-acc-badge .is-untracked')).not.toBeNull();
+        /* the count, then what it leaves out on a line of its own (the maintainer, 2026-12-12) */
+        const badge = deku?.querySelector('.ref-acc-badge');
+        expect([...(badge?.children ?? [])].map(c => [c.className, c.textContent])).toEqual([
+            ['ref-acc-count', '1/1'],
+            ['is-untracked', '1 not tracked'],
+        ]);
+        expect(badge?.classList.contains('has-untracked')).toBe(true);
         expect(deku?.querySelector('.ref-acc-head .guide-mark')).toBeNull();
+        /* nor is it marked done in the page (the sdk's chapter status leaves the step out) */
+        expect(deku?.classList.contains('is-done')).toBe(false);
     });
 
     it('MISSIONS-15: a chapter ahead that was finished out of order is hidden and not counted', () => {

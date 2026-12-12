@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { GamePack, InputFile } from '../index.js';
 import type { AssetExtractor, GamePlugin } from './contract.js';
 import { SandboxDescriptionSchema } from '../sandbox-protocol.js';
+import { GameStateSchema, type GameState } from '../types.js';
 import { exposeAssetsToHost, exposeToHost } from './sandbox-guest.js';
 
 /* The guest side of the sandbox, run directly: which source starts a session. */
@@ -105,6 +106,59 @@ describe('exposeToHost', () => {
         globalThis.__gs?.createSession('ys', 9, info('NYSE.0'));
         globalThis.__gs?.poll(9);
         expect(logged).toEqual([[9, 'unknown mode 0x7f']]);
+    });
+});
+
+describe('MAP-11: a position that reads as NaN while the game loads', () => {
+    const reading = (over: Partial<GameState>): GameState => ({
+        phase: 'in_stage',
+        provenance: { source: 'ram', asOf: 0 },
+        locationId: 'hyrule_field',
+        position: { x: 1, y: 2, z: 3, headingDeg: 90 },
+        objectives: {},
+        flags: {},
+        counters: { hearts: 3 },
+        ...over,
+    });
+    const polled = (state: GameState): unknown => {
+        exposeToHost({
+            id: 'zelda',
+            packs: [],
+            sources: [
+                {
+                    ...source(['CZLE.2'], [], 'n64'),
+                    createSession: () => ({ poll: () => state, close: () => undefined }),
+                },
+            ],
+        });
+        globalThis.__gsHost = {
+            read: () => undefined,
+            isValidRange: () => false,
+            resolveSymbol: () => null,
+            refreshMappings: () => undefined,
+            scan: () => null,
+        };
+        globalThis.__gs?.createSession('oot', 1, info('CZLE.2'));
+        return JSON.parse(globalThis.__gs?.poll(1) ?? 'null');
+    };
+    const at = (x: number, headingDeg = 0) => ({ x, y: 0, z: 0, headingDeg });
+
+    it.each<[string, GameState['position'], GameState['position']]>([
+        ['a NaN coordinate is no position', at(NaN), null],
+        ['a NaN heading is no position', at(1, NaN), null],
+        ['a real position is kept', at(1, 45), at(1, 45)],
+        ['no position stays none', null, null],
+    ])('%s, and the rest of the reading is kept', (_name, position, want) => {
+        const out = GameStateSchema.parse(polled(reading({ position })));
+        expect(out.position).toEqual(want);
+        expect(out.counters).toEqual({ hearts: 3 });
+    });
+
+    it.each<[string, Partial<GameState>]>([
+        ['an infinite coordinate', { position: at(Infinity) }],
+        ['an enemy at NaN', { enemies: [{ id: 'e', label: 'Keese', x: NaN, y: 0, z: 0 }] }],
+    ])('still refuses %s', (_name, over) => {
+        expect(GameStateSchema.safeParse(polled(reading(over))).success).toBe(false);
     });
 });
 

@@ -38,9 +38,13 @@
 - **MISSIONS-14** A walkthrough chapter whose every step is done shows a green tick in place of its
   count, and its name as written, never struck through: struck through read as dropped, not
   achieved. A step the game doesn't record is counted aside, as a section's missions are
-  (MISSIONS-17): "1/1 · 1 not tracked", never "1/2" (one to do that isn't known to be) nor a bare
-  full count, which only ever appears as the tick. _(the maintainer, 2026-12-10; the full count beside
-  the ticks found in review, 2026-12-10)_
+  (MISSIONS-17): the count is "2/2" with "1 not tracked" written under it, never "2/3" (one to do
+  that isn't known to be) nor a bare full count, which only ever appears as the tick. A chapter
+  with a step not tracked is never shown as done: no tick, not hidden by "Hide finished
+  chapters", and not marked done in the page. _(the maintainer, 2026-12-10; the full count beside
+  the ticks found in review, 2026-12-10; the maintainer, 2026-12-12, design call: keep "2/2", the
+  "not tracked" under the count, not beside it, and "4/4 · 2 not tracked" must not read as
+  finished)_
 - **MISSIONS-15** Missions' options offer "Hide finished chapters" (off at first): finished
   chapters leave the list, a chapter ahead finished out of order too, the current chapter stays
   with its finished steps. A game without a
@@ -54,6 +58,10 @@
 - **MISSIONS-18** A mission's detail line runs the whole width of its row, under the title and
   the status, not squeezed beside them. Found 2026-12-11 by a UI review: F-Zero X's cups wrapped
   their track lists to six lines in a third of the row.
+- **MISSIONS-20** A sentence every mission of a section would repeat (F-Zero X's "The save keeps
+  the hardest class won…" on each cup) is said once, under the section's title; each mission
+  keeps only its own text. A pack declares it as the section's note. _(the maintainer,
+  2026-12-12, design call (u): "say it once at the top")_
 - **MISSIONS-19** With finished missions hidden, a section's count is still the section's
   ("1/2"), not of the rows left showing ("0/1"); a section with nothing left to show is gone.
   Found 2026-12-11 by a correctness review.
