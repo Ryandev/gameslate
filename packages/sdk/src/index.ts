@@ -24,3 +24,4 @@ export * from './plugins-api.js';
 export * from './signature.js';
 export * from './n64-address.js';
 export * from './game-support.js';
+export * from './theme-colours.js';
