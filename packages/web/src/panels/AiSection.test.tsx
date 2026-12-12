@@ -412,4 +412,23 @@ describe('the Chat AI section', () => {
         });
         expect(unlimited.container.querySelector('.ai-limits + .ai-usage-line')).toBeNull();
     });
+
+    it('SETTINGS-16: Test uses the address as typed, even when the field never lost focus', async () => {
+        const fetchFn = vi.fn<FetchFn>(() =>
+            Promise.resolve(new Response('data: {"choices":[{"delta":{"content":"OK"}}]}\n')),
+        );
+        const r = setup(
+            { ...settingsForKind('litellm', HOST), apiKey: 'sk-virtual', model: 'm' },
+            fetchFn,
+        );
+        type(r.field('Address'), 'http://192.168.1.10:4000/v1');
+        /* iOS Safari: the tap doesn't blur the field */
+        r.click(r.button('Test'));
+        await act(async () => {});
+        expect(originsOf(fetchFn)).toEqual(new Set(['http://192.168.1.10:4000']));
+        expect(r.onChange).toHaveBeenLastCalledWith(
+            expect.objectContaining({ baseUrl: 'http://192.168.1.10:4000/v1' }),
+        );
+        expect(r.container.querySelector('.ai-test-result')?.textContent).toBe('Connected');
+    });
 });

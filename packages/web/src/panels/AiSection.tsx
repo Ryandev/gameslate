@@ -1,5 +1,5 @@
 /* Settings → Chat AI: which AI this device's chat talks to, straight from the browser. */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatOptions } from '../appConfig.js';
 import {
     AI_KIND_INFO,
@@ -104,10 +104,23 @@ function useProviderUsage(endpoint: AiEndpoint | null, fetchFn: FetchFn): Provid
     return usage;
 }
 
-/** The address as typed, handed to the settings when the field loses focus or Enter is pressed. */
-function AddressField(props: { value: string; onCommit: (next: string) => void }) {
+/** An address typed but not yet handed on, with the saved address it was typed over. */
+type PendingAddress = { over: string; text: string } | null;
+
+/** The address as typed, handed to the settings when the field loses focus or Enter is pressed;
+ * what's typed meanwhile is reported, so Test can hand it on first (iOS Safari doesn't always
+ * blur a field when a button is tapped). */
+function AddressField(props: {
+    value: string;
+    onCommit: (next: string) => void;
+    onDraft: (pending: PendingAddress) => void;
+}) {
     const [draft, setDraft] = useState(props.value);
-    useEffect(() => setDraft(props.value), [props.value]);
+    const { value, onDraft } = props;
+    useEffect(() => {
+        setDraft(value);
+        onDraft(null);
+    }, [value, onDraft]);
     const commit = () => {
         if (draft !== props.value) props.onCommit(draft);
     };
@@ -122,7 +135,10 @@ function AddressField(props: { value: string; onCommit: (next: string) => void }
                 spellCheck={false}
                 value={draft}
                 placeholder="http://server:port/v1"
-                onChange={e => setDraft(e.currentTarget.value)}
+                onChange={e => {
+                    setDraft(e.currentTarget.value);
+                    props.onDraft({ over: props.value, text: e.currentTarget.value });
+                }}
                 onBlur={commit}
                 onKeyDown={e => {
                     if (e.key === 'Enter') commit();
@@ -163,13 +179,22 @@ function KindPicker(props: AiSectionProps) {
 }
 
 /** SETTINGS-13: the fields this type needs, and no others. */
-function ConnectionFields(props: AiSectionProps & { models: ModelList | null }) {
+function ConnectionFields(
+    props: AiSectionProps & {
+        models: ModelList | null;
+        onAddressDraft: (pending: PendingAddress) => void;
+    },
+) {
     const { llmSettings: s, onChangeLlmSettings: set, models } = props;
     const info = AI_KIND_INFO[s.kind];
     return (
         <>
             {info.editableAddress && (
-                <AddressField value={s.baseUrl} onCommit={baseUrl => set({ ...s, baseUrl })} />
+                <AddressField
+                    value={s.baseUrl}
+                    onCommit={baseUrl => set({ ...s, baseUrl })}
+                    onDraft={props.onAddressDraft}
+                />
             )}
             {info.key !== 'none' && (
                 <label className="ai-field">
@@ -211,41 +236,32 @@ function ConnectionFields(props: AiSectionProps & { models: ModelList | null }) 
     );
 }
 
-/** SETTINGS-16: one short request, then "Connected" or the provider's own words. A result for
- * settings that have since changed is dropped: it would answer for the wrong key. */
-function TestRow(props: { settings: LlmSettings; fetchFn: FetchFn }) {
-    const [state, setState] = useState<'idle' | 'testing' | TestResult>('idle');
-    const run = useRef(0);
-    const { settings } = props;
-    useEffect(() => {
-        run.current += 1;
-        setState('idle');
-    }, [settings]);
-    useEffect(
-        () => () => {
-            run.current += 1;
-        },
-        [],
-    );
+/** SETTINGS-16: one short request, then "Connected" or the provider's own words. `commit`
+ * hands on anything still being typed and gives the settings to test. A result is shown only
+ * while the settings are still the ones it tested: it would answer for the wrong key. */
+function TestRow(props: { settings: LlmSettings; fetchFn: FetchFn; commit: () => LlmSettings }) {
+    const [run, setRun] = useState<{ of: string; result: 'testing' | TestResult } | null>(null);
+    const shown = run && run.of === JSON.stringify(props.settings) ? run.result : 'idle';
     return (
         <div className="ai-test-row">
             <button
                 type="button"
                 className="tool-btn"
-                disabled={state === 'testing'}
+                disabled={shown === 'testing'}
                 onClick={() => {
-                    const mine = run.current;
-                    setState('testing');
-                    void testConnection(settings, props.fetchFn).then(r => {
-                        if (run.current === mine) setState(r);
+                    const tested = props.commit();
+                    const of = JSON.stringify(tested);
+                    setRun({ of, result: 'testing' });
+                    void testConnection(tested, props.fetchFn).then(result => {
+                        setRun(prev => (prev?.of === of ? { of, result } : prev));
                     });
                 }}
             >
-                {state === 'testing' ? 'Testing…' : 'Test'}
+                {shown === 'testing' ? 'Testing…' : 'Test'}
             </button>
-            {typeof state === 'object' && (
-                <span className={`ai-test-result ${state.ok ? 'is-ok' : 'is-error'}`} role="status">
-                    {state.ok ? 'Connected' : state.message}
+            {typeof shown === 'object' && (
+                <span className={`ai-test-result ${shown.ok ? 'is-ok' : 'is-error'}`} role="status">
+                    {shown.ok ? 'Connected' : shown.message}
                 </span>
             )}
         </div>
@@ -314,6 +330,19 @@ export function AiSection(props: AiSectionProps) {
     const models = useModelList(endpoint, fetchFn);
     const info = AI_KIND_INFO[s.kind];
     const [helpOpen, setHelpOpen] = useState(false);
+    const pendingAddress = useRef<PendingAddress>(null);
+    const onAddressDraft = useCallback((p: PendingAddress) => {
+        pendingAddress.current = p;
+    }, []);
+    /* the address as typed, saved before anything is sent with it */
+    const commitTyped = (): LlmSettings => {
+        const p = pendingAddress.current;
+        pendingAddress.current = null;
+        if (!p || p.over !== s.baseUrl || p.text === s.baseUrl) return s;
+        const next = { ...s, baseUrl: p.text };
+        props.onChangeLlmSettings(next);
+        return next;
+    };
     return (
         <div className="settings-section ai-section">
             {settingsProblem(s) !== null && (
@@ -329,8 +358,8 @@ export function AiSection(props: AiSectionProps) {
                         doesn&apos;t allow subscriptions in other apps. Add an Anthropic API key.
                     </p>
                 )}
-                <ConnectionFields {...props} models={models} />
-                <TestRow settings={s} fetchFn={fetchFn} />
+                <ConnectionFields {...props} models={models} onAddressDraft={onAddressDraft} />
+                <TestRow settings={s} fetchFn={fetchFn} commit={commitTyped} />
                 {/* SETTINGS-19: a pop-up over the page, not a sub-page of Settings (SETTINGS-02) */}
                 <button
                     type="button"
