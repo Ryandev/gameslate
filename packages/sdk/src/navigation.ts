@@ -49,31 +49,50 @@ export const NavGraphSchema = z.object({
 });
 export type NavGraph = z.infer<typeof NavGraphSchema>;
 
+/** A link that leads nowhere: from an area not there, to a floor with no graph, or to an area
+ * not there. `layer` is the floor whose graph holds the link. */
+export type NavGraphFault =
+    | { kind: 'no-from'; layer: string; link: number; area: number }
+    | { kind: 'no-floor'; layer: string; link: number; target: string }
+    | { kind: 'no-area'; layer: string; link: number; target: string; area: number };
+
+/** What's wrong with a place's floor graphs taken together (keyed by map layer id). */
+export function navGraphFaults(graphs: Readonly<Record<string, NavGraph>>): NavGraphFault[] {
+    const faults: NavGraphFault[] = [];
+    for (const [layer, graph] of Object.entries(graphs)) {
+        graph.links.forEach((l, link) => {
+            const target = l.toLayer ?? layer;
+            const there = graphs[target];
+            if (l.from >= graph.areas.length)
+                faults.push({ kind: 'no-from', layer, link, area: l.from });
+            if (!there) faults.push({ kind: 'no-floor', layer, link, target });
+            else if (l.to >= there.areas.length)
+                faults.push({ kind: 'no-area', layer, link, target, area: l.to });
+        });
+    }
+    return faults;
+}
+
+/** A fault as a line for a log or a test, naming the floor by id. */
+export function navGraphFaultText(f: NavGraphFault): string {
+    const at = `floor "${f.layer}" link ${f.link}`;
+    switch (f.kind) {
+        case 'no-from':
+            return `${at} leaves from area ${f.area}, which isn't there`;
+        case 'no-floor':
+            return `${at} leads to floor "${f.target}", which has no walk graph`;
+        case 'no-area':
+            return `${at} leads to area ${f.area} of floor "${f.target}", which isn't there`;
+    }
+}
+
 /**
  * What's wrong with a place's floor graphs taken together (keyed by map layer id), one line per
  * problem, each naming the floor: a link from or to an area that isn't there, or to a floor with
- * no graph. Empty when every link leads somewhere. The UI refuses to route over graphs with
- * problems; a plugin's tests can check its extractor's output with it.
+ * no graph. Empty when every link leads somewhere. The core refuses to route over graphs with
+ * problems, and fails the asset build that wrote them; a plugin's tests can check its
+ * extractor's output with it.
  */
 export function navGraphProblems(graphs: Readonly<Record<string, NavGraph>>): string[] {
-    const problems: string[] = [];
-    for (const [layerId, graph] of Object.entries(graphs)) {
-        graph.links.forEach((l, i) => {
-            const target = l.toLayer ?? layerId;
-            const there = graphs[target];
-            if (l.from >= graph.areas.length)
-                problems.push(
-                    `floor "${layerId}" link ${i} leaves from area ${l.from}, which isn't there`,
-                );
-            if (!there)
-                problems.push(
-                    `floor "${layerId}" link ${i} leads to floor "${target}", which has no walk graph`,
-                );
-            else if (l.to >= there.areas.length)
-                problems.push(
-                    `floor "${layerId}" link ${i} leads to area ${l.to} of floor "${target}", which isn't there`,
-                );
-        });
-    }
-    return problems;
+    return navGraphFaults(graphs).map(navGraphFaultText);
 }

@@ -40,5 +40,9 @@ export function useMapLayer(
     const activeLayer: MapLayer =
         (manualLayerId ? mapConfig.layers.find(l => l.id === manualLayerId) : undefined) ??
         playerLayer;
+    /* once the player reaches the floor they picked (a route's "Up to" tag), follow them again */
+    useEffect(() => {
+        if (manualLayerId !== null && manualLayerId === playerLayer.id) setManualLayerId(null);
+    }, [manualLayerId, playerLayer.id]);
     return { activeLayer, playerLayer, manualLayerId, setManualLayerId };
 }

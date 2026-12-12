@@ -1007,3 +1007,57 @@ globalThis.__gsAssets = {
         ]);
     });
 });
+
+describe('walk graphs across floors', () => {
+    /* one place, two floors, each with a walk graph whose stairs lead to the other floor;
+     * `TARGET` is where floor 2's stairs lead */
+    const NAV_GUEST = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({ assets: [{ id: 'temple', label: 'Temple' }], notes: [] }),
+    buildAsset: () => {
+        const pin = id => ({ id, label: id, world: [0, 0, 0] });
+        const floor = id => ({
+            id, name: id, priority: 0, rooms: [], svg: 'maps/' + id + '.svg',
+            affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+            landmarks: [pin('a'), pin('b'), pin('c')],
+        });
+        const plan = id => ({ kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } });
+        const area = { floor: 0, loops: [[0, 0, 10, 0, 10, 10, 0, 10]] };
+        const stairs = toLayer => ({ from: 0, to: 0, toLayer, a: [5, 0], b: [5, 10], kind: 'walk', dest: [2, 5] });
+        const nav = (id, toLayer) => ({ kind: 'nav', id, graph: { schemaVersion: 1, areas: [area], links: [stairs(toLayer)] } });
+        return JSON.stringify([
+            plan('f1'), plan('f2'),
+            { kind: 'location', id: 'temple', location: { name: 'Temple', map: { viewBox: [1, 1], layers: [floor('f1'), floor('f2')] } } },
+            nav('f1', 'f2'), nav('f2', 'TARGET'),
+        ]);
+    },
+};`;
+
+    it('MAP-12: writes a link to another floor as the plugin gave it', async () => {
+        const { result, out } = await run({ code: NAV_GUEST.replace('TARGET', 'f1') });
+        expect(result).toMatchObject({ built: 1, failed: 0 });
+        const graph: unknown = JSON.parse(
+            fs.readFileSync(path.join(out, 'navs', 'f1.json'), 'utf8'),
+        );
+        expect(graph).toMatchObject({ links: [{ to: 0, toLayer: 'f2', dest: [2, 5] }] });
+    });
+
+    it('MAP-14: fails the asset whose floor links to a floor the place lacks, naming the floor', async () => {
+        const first = await run({ code: NAV_GUEST.replace('TARGET', 'cellar') });
+        expect(first.result).toMatchObject({ built: 0, upToDate: 0, failed: 1 });
+        expect(first.events.at(-1)).toMatchObject({
+            kind: 'failed',
+            id: 'temple',
+            label: 'Temple',
+            done: 1,
+            total: 1,
+            error: expect.stringContaining(
+                'the walk data for floor "f2" of temple leads nowhere: floor "f2" link 0 leads to floor "cellar"',
+            ) as unknown,
+        });
+        /* failed, so the next run builds it again instead of keeping it as up to date */
+        const again = await run({ dir: first.dir, code: NAV_GUEST.replace('TARGET', 'cellar') });
+        expect(again.result).toMatchObject({ built: 0, upToDate: 0, failed: 1 });
+    });
+});

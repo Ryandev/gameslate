@@ -86,13 +86,7 @@ export function MapPanel(p: MapPanelProps) {
         v.resetForNewPlace();
     });
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
-    useFocusOnArrival({
-        ...p,
-        activeLayer,
-        layers: mapConfig.layers,
-        ...v,
-        routesAcrossFloors: routing.nav !== null,
-    });
+    useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: mapConfig.layers });
     const pins = useVisiblePins(p, activeLayer, v);
     const pop = useMapPopovers({
         ...p,
@@ -111,7 +105,7 @@ export function MapPanel(p: MapPanelProps) {
     /* Tapping the banner centres the map on the destination; for a nudge, reopens its hint card. */
     const centerOnRouteDestination = () => {
         if (routeDest) {
-            const at = waypointLayer(routeDest, mapConfig.layers, activeLayer);
+            const at = waypointLayer(routeDest, mapConfig.layers, activeLayer, routing.nav);
             v.centerCameraOnWorld({ world: routeDest.world, layer: at }, BANNER_FOCUS_ZOOM);
         } else if (trail?.nudgeOnly) {
             pop.showSpotHint(p.getSpotHint(destinationLandmark(trail, activeLayer)));

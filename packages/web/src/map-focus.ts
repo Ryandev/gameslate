@@ -6,6 +6,7 @@ import type {
     SpotlightTarget,
 } from '@gameslate/sdk';
 import { effectiveLandmarkKind } from '@gameslate/sdk';
+import type { NavMap } from './nav/navMap.js';
 
 /*
  * What the map centres on or highlights for a spotlight (a pin shown from another screen) or an
@@ -52,12 +53,21 @@ export const trailDestination = (trail: MapTrail | null): Waypoint | null =>
 export const routeDestination = (trail: MapTrail | null): Waypoint | null =>
     trail && !trail.nudgeOnly ? trailDestination(trail) : null;
 
-/** The floor a waypoint is on; the shown floor when it doesn't say (or names an unknown one). */
-export const waypointLayer = (
+/**
+ * The floor a waypoint is on: the one it names, else the one whose walk graph holds it (nearest in
+ * height), else `fallback`. The route, the camera and the readout all place a stop by this.
+ */
+export function waypointLayer(
     wp: Waypoint,
     layers: readonly MapLayer[],
-    activeLayer: MapLayer,
-): MapLayer => (wp.layerId ? layers.find(l => l.id === wp.layerId) : undefined) ?? activeLayer;
+    fallback: MapLayer,
+    nav: Pick<NavMap, 'layerAt'> | null = null,
+): MapLayer {
+    const named = wp.layerId ? layers.find(l => l.id === wp.layerId) : undefined;
+    if (named) return named;
+    const walkable = nav?.layerAt(wp.world);
+    return (walkable ? layers.find(l => l.id === walkable) : undefined) ?? fallback;
+}
 
 /** The pin on the shown floor that the trail ends at, or null. */
 export function destinationLandmark(trail: MapTrail | null, layer: MapLayer): MapLandmark | null {

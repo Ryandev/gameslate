@@ -1,25 +1,27 @@
 import { useEffect, useState } from 'react';
-import { NavGraphSchema, type NavGraph } from '@gameslate/sdk';
+import { NavGraphSchema, type MapLayer, type NavGraph } from '@gameslate/sdk';
 import { NavMap } from '../nav/navMap.js';
+import { NavFetchFailed, navProblemOf, type NavProblem } from '../nav/navProblem.js';
 
 /** A place's walk graphs, and what the player should hear when they can't be used. */
 export interface NavLoad {
     /** routing over every floor's graph, joined by their stairs and doors; null routes straight */
     nav: NavMap | null;
-    problem: string | null;
+    problem: NavProblem | null;
+    /** loads them again (offered when the PC didn't answer) */
+    retry: () => void;
 }
 
-const NONE: NavLoad = { nav: null, problem: null };
+const HTTP_NOT_FOUND = 404;
 
-/** What the player hears of walk graphs that don't fit together or can't be read (MAP-14). */
-export const navProblem = (detail: string) =>
-    `Walking routes are off on this map: ${detail}. Rebuild the maps in the cog (⚙).`;
-
-async function fetchGraph(url: string, layerId: string): Promise<NavGraph> {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`floor "${layerId}"'s walk graph couldn't be loaded (${r.status})`);
+async function fetchGraph(url: string, layer: string): Promise<NavGraph> {
+    const r = await fetch(url).catch((e: unknown) => {
+        throw new NavFetchFailed(layer, 'unreachable', String(e));
+    });
+    if (r.status === HTTP_NOT_FOUND) throw new NavFetchFailed(layer, 'missing', 'not found');
+    if (!r.ok) throw new NavFetchFailed(layer, 'unreachable', `HTTP ${r.status}`);
     const parsed = NavGraphSchema.safeParse(await r.json().catch(() => undefined));
-    if (!parsed.success) throw new Error(`floor "${layerId}"'s walk graph can't be read`);
+    if (!parsed.success) throw new NavFetchFailed(layer, 'unreadable', parsed.error.message);
     return parsed.data;
 }
 
@@ -39,27 +41,38 @@ async function loadNavMap(gameId: string, layerIds: readonly string[], q: string
 export function useNavMap(
     gameId: string | null | undefined,
     /** the place's floors that have a walk graph (memoised: a new array reloads them) */
-    layerIds: readonly string[],
+    floors: readonly MapLayer[],
     assetRev: string,
 ): NavLoad {
-    const [loaded, setLoaded] = useState<{ key: string; load: NavLoad } | null>(null);
-    const key = `${gameId ?? ''}:${layerIds.join(',')}:${assetRev}`;
+    const [loaded, setLoaded] = useState<{
+        key: string;
+        nav: NavMap | null;
+        problem: NavProblem | null;
+    } | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const key = `${gameId ?? ''}:${floors.map(f => f.id).join(',')}:${assetRev}:${attempt}`;
     useEffect(() => {
-        if (!gameId || layerIds.length === 0) return;
+        if (!gameId || floors.length === 0) return;
         let cancelled = false;
         const q = assetRev ? `?r=${assetRev}` : '';
-        void loadNavMap(gameId, layerIds, q).then(
-            nav => !cancelled && setLoaded({ key, load: { nav, problem: null } }),
+        const name = (id: string) => floors.find(f => f.id === id)?.name ?? id;
+        void loadNavMap(
+            gameId,
+            floors.map(f => f.id),
+            q,
+        ).then(
+            nav => !cancelled && setLoaded({ key, nav, problem: null }),
             (e: unknown) => {
                 if (cancelled) return;
                 console.error('walk graphs unusable', e);
-                const detail = e instanceof Error ? e.message : String(e);
-                setLoaded({ key, load: { nav: null, problem: navProblem(detail) } });
+                setLoaded({ key, nav: null, problem: navProblemOf(e, name) });
             },
         );
         return () => {
             cancelled = true;
         };
-    }, [gameId, layerIds, assetRev, key]);
-    return layerIds.length > 0 && loaded?.key === key ? loaded.load : NONE;
+    }, [gameId, floors, assetRev, key]);
+    const retry = () => setAttempt(n => n + 1);
+    const current = floors.length > 0 && loaded?.key === key ? loaded : null;
+    return { nav: current?.nav ?? null, problem: current?.problem ?? null, retry };
 }

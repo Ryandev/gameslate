@@ -269,8 +269,8 @@ export function MapBottomBar({
     bannerLabel: string | null;
     wayfinding: boolean;
     onCenter: () => void;
-    /** why walking routes are off on this map (MAP-14), or null */
-    navProblem: string | null;
+    /** why walking routes are off on this map (MAP-14), and a retry when trying again may work */
+    navProblem: { text: string; retry: (() => void) | null } | null;
 }) {
     const { camera, hudState, base } = v;
     return (
@@ -278,7 +278,16 @@ export function MapBottomBar({
             <div>
                 {navProblem && (
                     <div className="map-nav-problem" role="status">
-                        {navProblem}
+                        {navProblem.text}
+                        {navProblem.retry && (
+                            <button
+                                type="button"
+                                className="map-nav-retry"
+                                onClick={navProblem.retry}
+                            >
+                                Retry
+                            </button>
+                        )}
                     </div>
                 )}
                 {bannerLabel && (

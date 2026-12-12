@@ -61,8 +61,9 @@ export function pullTight(start: XZ, openings: ReadonlyArray<[XZ, XZ]>, goal: XZ
             }
         }
     }
-    /* the funnel can already have taken the goal as its last corner */
+    /* the funnel can already have taken the goal as its last corner (but a stretch keeps two
+     * points, even one that starts on its goal) */
     const last = path.at(-1);
-    if (!last || last[0] !== goal[0] || last[1] !== goal[1]) path.push(goal);
+    if (path.length < 2 || !last || last[0] !== goal[0] || last[1] !== goal[1]) path.push(goal);
     return path;
 }

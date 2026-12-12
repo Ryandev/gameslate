@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import type { MapLayer, MapTrail, NavLink, Position3D } from '@gameslate/sdk';
-import type { FloorChange, NavMap, Route, Spot } from '../nav/navMap.js';
-import { nextTurn, routeThrough, startingAt } from '../nav/routeThrough.js';
+import type { FloorChange, NavMap, Route } from '../nav/navMap.js';
+import { nextTurn, routeStops, routeThrough, startingAt } from '../nav/routeThrough.js';
+import { waypointLayer } from '../map-focus.js';
 import { projectWorldToMap3D, type Camera3DAngles, type MapView3D } from '../map-projection.js';
 import type { Camera } from './useMapGestures.js';
 import { useLatest } from './useLatest.js';
@@ -52,7 +53,7 @@ export interface AnimationEnv {
     /** whether a link's condition (e.g. a key) holds in the live state */
     canPass: (link: NavLink) => boolean;
     /** the floor the player is on (the shown one may be another) */
-    playerLayerId: string;
+    playerLayer: MapLayer;
     /** told where the route changes floor, whenever that changes */
     onFloorChanges: (changes: FloorChange[]) => void;
 }
@@ -70,26 +71,17 @@ interface LoopState {
 /* Re-plan at least this often while walking within one area (doors open, keys are picked up). */
 const REPLAN_MS = 400;
 
-/* The player, then each waypoint on the floor it names, else the floor whose graph holds it. */
-function routeStops(nav: NavMap, trail: MapTrail, pos: Position3D, playerLayer: string): Spot[] {
-    const stops = trail.waypoints
-        .filter(wp => wp.label !== 'Start')
-        .map(wp => ({
-            layer: wp.layerId ?? nav.layerAt(wp.world) ?? playerLayer,
-            world: wp.world,
-        }));
-    return [{ layer: playerLayer, world: [pos.x, pos.y, pos.z] }, ...stops];
-}
-
 /** The walkable route from the player through the trail's waypoints, or null (no graph or no way). */
 function walkRoute(env: AnimationEnv, st: LoopState, pos: Position3D | null): Route | null {
     const trail = activeRoute(env.trail);
     if (!trail || !pos || !env.nav) return null;
-    const area = env.nav.areaAt(env.playerLayerId, pos.x, pos.z, pos.y) ?? 'off';
-    const key = `${trail.label}:${trail.waypoints.map(w => w.world.join(',')).join(';')}:${env.playerLayerId}:${area}`;
+    const player = env.playerLayer;
+    const area = env.nav.areaAt(player.id, pos.x, pos.z, pos.y) ?? 'off';
+    const key = `${trail.label}:${trail.waypoints.map(w => w.world.join(',')).join(';')}:${player.id}:${area}`;
     const now = performance.now();
     if (st.planned?.key !== key || now - st.planned.at > REPLAN_MS) {
-        const stops = routeStops(env.nav, trail, pos, env.playerLayerId);
+        const at = [pos.x, pos.y, pos.z] as const;
+        const stops = routeStops(trail, at, { nav: env.nav, layers: env.layers, player });
         st.planned = { key, at: now, route: routeThrough(env.nav, env.canPass, stops) };
     }
     const route = st.planned.route;
@@ -275,10 +267,16 @@ function updateWayfind(env: AnimationEnv, pos: Position3D | null, walk: Route | 
     }
     const label = env.wayfindDistRef.current;
     if (!label || env.unitsPerMeter === undefined) return;
-    const text = wayfindReadout(pos, dest, env.unitsPerMeter, {
-        floors: { active: env.layer, all: env.layers },
-        ...(walk ? { walk: { walkLength: walk.length, needs: walk.needs } } : {}),
-    });
+    const destFloor = waypointLayer(dest, env.layers, env.layer, env.nav);
+    const text = wayfindReadout(
+        pos,
+        { world: dest.world, layerId: destFloor.id },
+        env.unitsPerMeter,
+        {
+            floors: { active: env.layer, all: env.layers },
+            ...(walk ? { walk: { walkLength: walk.length, needs: walk.needs } } : {}),
+        },
+    );
     if (label.textContent !== text) label.textContent = text;
 }
 

@@ -2338,9 +2338,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   screen. Pick among the layers whose frame holds the pin, then by height (Zelda, 2026-12-05).
 - **Zelda doors: a `Door_Shutter`'s type holds from `sides[1]` into `sides[0]`** (swapped in the
   front room); a door's lock state needs the scene's switch flags streamed; a door between floors
-  is a link with `toLayer`. Until gameslate-shipofharkinian 0.6.0's graphs could say so, MM's
-  Woodfall Temple lost its only small-key door and both staircases, and the route crossed floors
-  in a straight line (#13, 2026-12-12).
+  is a link with `toLayer` (sdk 0.4.9). gameslate-shipofharkinian up to 0.6.0 had no way to say
+  so: MM's Woodfall Temple lost its only small-key door and both staircases, and the route crossed
+  floors in a straight line (#13, 2026-12-12).
 - **`describe.skipIf` still runs the describe body.** Work done there (opening the gated input)
   throws on a fresh clone before the skip applies. Build gated data lazily inside the tests.
 - **Round as the published data did.** Means of integer corners land exactly on .x5; JavaScript's

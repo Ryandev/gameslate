@@ -101,8 +101,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   layer's graph (`navs/<layerId>.json`), and `dest`, when given, is where it arrives there (the
   top or foot of the stairs); otherwise the player arrives at the opening's middle. `requires` and
   `requiresLabel` work as on any link ("a small key"). `navGraphProblems(graphs)` lists links to
-  an area or floor that isn't there, naming the floor: the core routes over none of a place's
-  graphs while it lists any, so test the extractor's output with it. **Routing across floors needs
+  an area or floor that isn't there, naming the floor (`navGraphFaults` gives them as data): a
+  core on 0.4.9 fails the asset build that wrote them, naming the floor, and routes over none of a
+  place's graphs while it lists any, so test the extractor's output with it. **Routing across floors needs
   a core on sdk >= 0.4.9**: an older core drops the key when it writes the graph, so the link reads
   as one to an area on the same floor (a wrong route, not an error). No contract change.
 - **0.4.8**: `getMissionReach(mission, state, ctx)`: `'reached'` (done, failed, open by its

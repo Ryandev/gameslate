@@ -1,0 +1,227 @@
+import { act } from 'react';
+import type { LocationMapConfig, MapTrail, NavGraph, NavLink, Position3D } from '@gameslate/sdk';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MapPanel } from './MapPanel.js';
+import type { MapPanelProps } from './map-types.js';
+import { oneLayerMap } from './testing/fixtures.js';
+import { mapPanelProps } from './testing/mapPanelProps.js';
+import { render } from './testing/render.js';
+
+/*
+ * The map panel routing across floors in jsdom. Two floors over one 100-square place, named as
+ * the floor buttons show them, each a west and an east room joined at x=50. Stairs in the east
+ * room climb from x=90 on Floor 1 to x=70 on Floor 2, and come back down.
+ */
+
+function namedFloors(): LocationMapConfig {
+    const map = oneLayerMap([]);
+    const [layer] = map.layers;
+    if (!layer) throw new Error('no layer');
+    return {
+        ...map,
+        hysteresisMs: 0,
+        layers: [
+            { ...layer, id: 'f1', name: 'Floor 1', yRange: [-5, 5] },
+            { ...layer, id: 'f2', name: 'Floor 2', yRange: [5, 15] },
+        ],
+    };
+}
+
+const room = (x0: number, floor: number) => ({
+    floor,
+    loops: [[x0, 0, x0 + 50, 0, x0 + 50, 100, x0, 100]],
+});
+const walk = (from: number, to: number): NavLink => ({
+    from,
+    to,
+    a: [50, 0],
+    b: [50, 100],
+    kind: 'walk',
+});
+const floorGraph = (y: number, ...extra: NavLink[]): NavGraph => ({
+    schemaVersion: 1,
+    areas: [room(0, y), room(50, y)],
+    links: [walk(0, 1), walk(1, 0), ...extra],
+});
+const GRAPHS: Record<string, NavGraph> = {
+    f1: floorGraph(0, { ...walk(1, 1), a: [90, 40], b: [90, 60], toLayer: 'f2', dest: [70, 50] }),
+    f2: floorGraph(10, { ...walk(1, 1), a: [70, 40], b: [70, 60], toLayer: 'f1', dest: [90, 50] }),
+};
+/* graphs from before floors could be joined: each floor alone */
+const UNJOINED: Record<string, NavGraph> = { f1: floorGraph(0), f2: floorGraph(10) };
+
+/* by floor id: a graph (or any JSON), a response, 'offline', or nothing (404) */
+type Serve = Record<string, unknown>;
+
+function serve(graphs: Serve) {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) => {
+            const id = /navs\/([^./]+)\.json/.exec(url)?.[1];
+            const what = id ? graphs[id] : undefined;
+            if (what === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
+            if (what instanceof Response) return Promise.resolve(what);
+            return Promise.resolve(
+                what === undefined ? new Response('', { status: 404 }) : Response.json(what),
+            );
+        }),
+    );
+}
+
+/* Long enough for the graphs' fetches to settle and the animation loop to plan a few frames. */
+const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 80)));
+
+const ON_FLOOR_1: Position3D = { x: 20, y: 0, z: 50, headingDeg: 0 };
+
+/* The player on Floor 1's west side, then (once the graphs are in) routed to a spot on Floor 2's
+ * west side; `named: false` leaves the floor out of the waypoint. */
+async function routeUpstairs({ named = true } = {}) {
+    const positionRef = { current: ON_FLOOR_1 };
+    const base: MapPanelProps = mapPanelProps({
+        mapConfig: namedFloors(),
+        localNavs: new Set(['f1', 'f2']),
+        positionRef,
+        yCoord: 0,
+    });
+    const r = render(<MapPanel {...base} />);
+    await settle();
+    const waypoint = { world: [20, 10, 50] as [number, number, number] };
+    const trail: MapTrail = {
+        label: 'Boss',
+        waypoints: [named ? { ...waypoint, layerId: 'f2' } : waypoint],
+    };
+    const withTrail = { ...base, activeTrail: { trail, seq: 1 } };
+    r.rerender(<MapPanel {...withTrail} />);
+    await settle();
+    /* the player walks to `at`, the game reporting their height as it does */
+    const moveTo = async (at: Position3D) => {
+        positionRef.current = at;
+        r.rerender(<MapPanel {...withTrail} yCoord={at.y} />);
+        await settle();
+    };
+    return { ...r, moveTo };
+}
+
+type Rendered = ReturnType<typeof render>;
+const floorTags = (r: Rendered) =>
+    [...r.container.querySelectorAll('.map-floor-tag')].map(t => t.textContent);
+const shownFloor = (r: Rendered) => r.container.querySelector('.fl-btn.active')?.textContent;
+const routeXs = (r: Rendered) => {
+    const d = r.container.querySelector('path.map-route-line')?.getAttribute('d') ?? '';
+    return [...d.matchAll(/[ML] ([\d.]+),/g)].map(m => Number(m[1]));
+};
+const problem = (r: Rendered) => r.container.querySelector('.map-nav-problem');
+const readout = (r: Rendered) => r.container.querySelector('.wayfind-dist-mono')?.textContent;
+
+describe('MapPanel routing across floors', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("MAP-13: keeps the player's floor, draws only its stretch, and tags the stairs up", async () => {
+        serve(GRAPHS);
+        const r = await routeUpstairs();
+        expect(shownFloor(r)).toBe('Floor 1');
+        expect(floorTags(r)).toEqual(['Up to Floor 2']);
+        /* the route on Floor 1 runs from the player east to the stairs, never west to the goal */
+        const xs = routeXs(r);
+        expect(xs.length).toBeGreaterThan(1);
+        expect(Math.max(...xs)).toBeCloseTo(90, 0);
+        expect(xs.at(-1)).toBeCloseTo(90, 0);
+    });
+
+    it('MAP-13: tapping the tag shows the floor it names, tagged where the route arrives', async () => {
+        serve(GRAPHS);
+        const r = await routeUpstairs();
+        r.click(r.button('Up to Floor 2'));
+        await settle();
+        expect(shownFloor(r)).toBe('Floor 2');
+        expect(floorTags(r)).toEqual(['From Floor 1']);
+    });
+
+    /* Regression (review): after a tag tap the map stayed on the tapped floor for good, so it
+     * stopped following the player once they had climbed and come back down. */
+    it("MAP-13: follows the player's floor again once they reach the floor a tag showed", async () => {
+        serve(GRAPHS);
+        const r = await routeUpstairs();
+        r.click(r.button('Up to Floor 2'));
+        await settle();
+        await r.moveTo({ x: 30, y: 10, z: 50, headingDeg: 0 });
+        expect(shownFloor(r)).toBe('Floor 2');
+        await r.moveTo(ON_FLOOR_1);
+        expect(shownFloor(r)).toBe('Floor 1');
+    });
+
+    it('MAP-13: places a stop that names no floor on the floor whose walk data holds it, readout too', async () => {
+        serve(GRAPHS);
+        const r = await routeUpstairs({ named: false });
+        expect(shownFloor(r)).toBe('Floor 1');
+        expect(floorTags(r)).toEqual(['Up to Floor 2']);
+        expect(readout(r)).toContain(' · Floor 2');
+    });
+
+    /* Regression (review): any walk data kept the map on the player's floor, so with graphs that
+     * don't join the floors a route to another floor drew straight on the wrong one. */
+    it("shows the destination's floor, with the line, when the walk data doesn't join the floors", async () => {
+        serve(UNJOINED);
+        const r = await routeUpstairs();
+        expect(shownFloor(r)).toBe('Floor 2');
+        expect(routeXs(r).length).toBeGreaterThan(1);
+        expect(floorTags(r)).toEqual([]);
+    });
+});
+
+describe("MapPanel when walk data can't be used", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    const REBUILD = 'Rebuild the maps in the cog (⚙).';
+
+    it.each([
+        [
+            "a link to a floor that isn't there",
+            { f2: floorGraph(10, { ...walk(1, 1), toLayer: 'cellar' }) },
+            "the walk data for Floor 2 leads to a floor that isn't there",
+        ],
+        [
+            "a link to a room that isn't there",
+            { f2: floorGraph(10, { ...walk(1, 7), toLayer: 'f1' }) },
+            "the walk data for Floor 2 leads to a room that isn't there",
+        ],
+        ['a missing file (404)', { f2: undefined }, 'the walk data for Floor 2 is missing'],
+        [
+            'a file that fails the schema',
+            { f2: { schemaVersion: 9 } },
+            "the walk data for Floor 2 can't be read",
+        ],
+    ])(
+        'MAP-14: %s turns routes off, naming the floor, and says to rebuild',
+        async (_, over, detail) => {
+            serve({ ...GRAPHS, ...over });
+            const r = await routeUpstairs();
+            expect(problem(r)?.textContent).toBe(
+                `Walking routes are off on this map: ${detail}. ${REBUILD}`,
+            );
+            expect(r.button('Retry')).toBeUndefined();
+            expect(floorTags(r)).toEqual([]);
+        },
+    );
+
+    it.each([
+        ['offline', 'offline'],
+        ['answering 503', new Response('', { status: 503 })],
+    ])(
+        "MAP-14: a PC %s says the walk data couldn't be loaded, not to rebuild, and retries",
+        async (_, f2) => {
+            serve({ ...GRAPHS, f2 });
+            const r = await routeUpstairs();
+            expect(problem(r)?.textContent).toBe(
+                "Walking routes are off on this map until the PC answers: the walk data for Floor 2 couldn't be loaded.Retry",
+            );
+            serve(GRAPHS);
+            r.click(r.button('Retry'));
+            await settle();
+            await settle();
+            expect(problem(r)).toBeNull();
+            /* with no walk data when the route came, the map went to its floor, as it does then */
+            expect(floorTags(r)).toEqual(['From Floor 1']);
+        },
+    );
+});

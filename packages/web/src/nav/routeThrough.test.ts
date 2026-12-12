@@ -35,6 +35,20 @@ describe('routeThrough', () => {
         expect(route?.length).toBe(30 + 30 + 30 + 40);
     });
 
+    it('goes straight, drawn on both floors, between floors the graphs do not join', () => {
+        const apart = new NavMap({
+            f1: { schemaVersion: 1, areas: [square([0, 0, 100, 100], 0)], links: [] },
+            f2: { schemaVersion: 1, areas: [square([0, 0, 100, 100], 100)], links: [] },
+        });
+        const route = routeThrough(apart, always, [at(50, 'f1'), at(20, 'f2', 100)]);
+        expect(route?.legs.map(l => [l.layer, l.points.map(p => p[0])])).toEqual([
+            ['f1', [50, 20]],
+            ['f2', [50, 20]],
+        ]);
+        expect(route?.length).toBe(30);
+        expect(route?.floorChanges).toEqual([]);
+    });
+
     it('goes straight, on the floor it starts from, to a stop off the walk graphs', () => {
         const route = routeThrough(nav, always, [at(50, 'f1'), at(500, 'f1')]);
         expect(route?.legs).toEqual([
@@ -54,8 +68,7 @@ describe('routeThrough', () => {
         const moved = startingAt(route, [70, 0, 50]);
         expect(moved.legs[0]?.points[0]).toEqual([70, 0, 50]);
         expect(nextTurn(moved)).toEqual([80, 0, 50]);
-        expect(nextTurn({ ...route, legs: [{ layer: 'f1', points: [[80, 0, 50]] }] })).toEqual([
-            80, 0, 50,
-        ]);
+        const atStairs = routeThrough(nav, always, [at(80, 'f1'), at(80, 'f2', 100)]);
+        expect(atStairs?.legs.map(l => l.points.length)).toEqual([2, 2]);
     });
 });

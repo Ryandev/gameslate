@@ -14,6 +14,7 @@ import {
     type WasmFile,
 } from '@gameslate/sdk/host';
 import { recordRun } from './build-record.js';
+import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
 import { AssetWriter } from './writer.js';
@@ -108,6 +109,8 @@ interface Run {
     /** built, waiting for an atlas another asset builds (store) */
     held: Held[];
     failedIds: string[];
+    /** assets written this run (the others counted were up to date) */
+    builtIds: Set<string>;
     /** locations this plugin's asset code built: written this run, or kept as up to date */
     current: Set<string>;
 }
@@ -173,6 +176,7 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
         return false;
     }
     run.result.built++;
+    run.builtIds.add(asset.id);
     run.hooks.onEvent({ kind: 'built', ...asset, done: doneCount(run), total: run.total });
     return true;
 }
@@ -215,6 +219,34 @@ function failRemaining(run: Run, queue: AssetDescriptor[]) {
 }
 
 const doneCount = (run: Run) => run.result.built + run.result.upToDate + run.result.failed;
+
+/* A place whose floors' walk graphs don't meet fails the asset that wrote each bad floor (it then
+ * rebuilds next run), so the cog says which floor; one no listed asset owns fails on its own. */
+function failUnjoinedNavs(run: Run, assets: readonly AssetDescriptor[], written: LocalManifest) {
+    const owns = (a: AssetDescriptor, layer: string) =>
+        run.stamps.indexOf(a.id).entries.some(e => e.list === 'navs' && e.id === layer);
+    for (const bad of unjoinedNavs(run.job.outDir, written, listedNavs(run.job.outDir))) {
+        const error = `the walk data for floor "${bad.layer}" of ${bad.location} leads nowhere: ${bad.problems.join('; ')}`;
+        const owner = assets.find(a => owns(a, bad.layer));
+        if (owner && !run.failedIds.includes(owner.id)) {
+            if (run.builtIds.has(owner.id)) run.result.built--;
+            else run.result.upToDate--;
+            fail(run, owner, error);
+            continue;
+        }
+        run.result.failed++;
+        const id = owner?.id ?? `navs/${bad.layer}`;
+        const label = owner?.label ?? `Walk data of ${bad.layer}`;
+        run.hooks.onEvent({
+            kind: 'failed',
+            id,
+            label,
+            error,
+            done: doneCount(run),
+            total: run.total,
+        });
+    }
+}
 
 /* Undeclared categories in the written map, told apart by who built the pins: this plugin's
  * asset code points at its pack's catalogue; an earlier build's maps only need rebuilding. */
@@ -284,6 +316,7 @@ export async function runAssetJob(
             total: assets.length,
             held: [],
             failedIds: [],
+            builtIds: new Set(),
             current: new Set(),
         };
         const queue: AssetDescriptor[] = [];
@@ -308,6 +341,7 @@ export async function runAssetJob(
             failHeld(run);
         }
         const written = run.writer.finish({ complete: replacesIndex(run) });
+        failUnjoinedNavs(run, assets, written);
         run.result.undeclaredPinCategories = pinCategoryReport(run, written);
         run.stamps.save();
         recordRun(

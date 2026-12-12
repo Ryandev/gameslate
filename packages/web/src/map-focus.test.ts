@@ -71,6 +71,16 @@ describe('trail lookups', () => {
         expect(waypointLayer(wp, [ground, upper], upper)).toBe(upper);
     });
 
+    it('places a waypoint that names no floor on the one whose walk graph holds it (MAP-13)', () => {
+        const wp = { label: 'x', world: [0, 0, 0] as [number, number, number] };
+        const nav = (layer: string | null) => ({ layerAt: () => layer });
+        expect(waypointLayer(wp, [ground, upper], ground, nav('upper'))).toBe(upper);
+        expect(waypointLayer(wp, [ground, upper], ground, nav(null))).toBe(ground);
+        expect(
+            waypointLayer({ ...wp, layerId: 'ground' }, [ground, upper], upper, nav('upper')),
+        ).toBe(ground);
+    });
+
     it('finds the pin a trail ends at on the shown floor', () => {
         expect(destinationLandmark(trail(true, 'owl'), ground)?.id).toBe('owl');
         expect(destinationLandmark(trail(true, 'owl'), upper)).toBeNull();

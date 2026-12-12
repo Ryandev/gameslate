@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { NavGraphSchema, navGraphProblems, type NavGraph, type NavLink } from './navigation.js';
+import {
+    NavGraphSchema,
+    navGraphFaults,
+    navGraphProblems,
+    type NavGraph,
+    type NavLink,
+} from './navigation.js';
 
 const area = { floor: 0, loops: [[0, 0, 10, 0, 10, 10, 0, 10]] };
 const link = (extra: Partial<NavLink>): NavLink => ({
@@ -37,6 +43,19 @@ describe('navGraphProblems', () => {
             'floor "f1" link 1 leads to area 3 of floor "f2", which isn\'t there',
             'floor "f2" link 0 leaves from area 2, which isn\'t there',
             'floor "f2" link 1 leads to area 1 of floor "f2", which isn\'t there',
+        ]);
+    });
+
+    it('MAP-14: gives each fault its floor and kind, for the UI to word', () => {
+        expect(
+            navGraphFaults({
+                f1: graph(1, [link({ toLayer: 'basement' }), link({ to: 3, toLayer: 'f2' })]),
+                f2: graph(1, [link({ from: 2 })]),
+            }),
+        ).toEqual([
+            { kind: 'no-floor', layer: 'f1', link: 0, target: 'basement' },
+            { kind: 'no-area', layer: 'f1', link: 1, target: 'f2', area: 3 },
+            { kind: 'no-from', layer: 'f2', link: 0, area: 2 },
         ]);
     });
 

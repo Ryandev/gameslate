@@ -12,4 +12,13 @@ describe('pullTight', () => {
             [60, 50],
         ]);
     });
+
+    /* A stretch that starts on its goal (stairs landing right at the stop) still has two points,
+     * so its leg draws and the route's next turn is the goal. */
+    it('keeps both ends when the start is the goal', () => {
+        expect(pullTight([60, 50], [], [60, 50])).toEqual([
+            [60, 50],
+            [60, 50],
+        ]);
+    });
 });

@@ -1,4 +1,11 @@
-import { navGraphProblems, type NavArea, type NavGraph, type NavLink } from '@gameslate/sdk';
+import {
+    navGraphFaults,
+    navGraphFaultText,
+    type NavArea,
+    type NavGraph,
+    type NavGraphFault,
+    type NavLink,
+} from '@gameslate/sdk';
 import { dist, mid, portal, pullTight, type XZ } from './funnel.js';
 import { Heap } from './heap.js';
 
@@ -112,6 +119,14 @@ const lengthOf = (points: readonly RoutePoint[]) =>
         return q ? sum + Math.hypot(p[0] - q[0], p[2] - q[2]) : sum;
     }, 0);
 
+/** A place's walk graphs with links that lead nowhere (MAP-14): routing can't use them. */
+export class NavGraphsUnfit extends Error {
+    constructor(readonly faults: readonly NavGraphFault[]) {
+        super(`the walk graphs don't fit together (${faults.map(navGraphFaultText).join('; ')})`);
+        this.name = 'NavGraphsUnfit';
+    }
+}
+
 export class NavMap {
     private readonly areas: Area[] = [];
     private readonly links: Link[] = [];
@@ -120,9 +135,8 @@ export class NavMap {
 
     /** Throws, naming the floor, when a link leads to an area or a floor that isn't there. */
     constructor(graphs: Readonly<Record<string, NavGraph>>) {
-        const problems = navGraphProblems(graphs);
-        if (problems.length > 0)
-            throw new Error(`the walk graphs don't fit together (${problems.join('; ')})`);
+        const faults = navGraphFaults(graphs);
+        if (faults.length > 0) throw new NavGraphsUnfit(faults);
         const offset = new Map<string, number>();
         for (const [layer, graph] of Object.entries(graphs)) {
             offset.set(layer, this.areas.length);

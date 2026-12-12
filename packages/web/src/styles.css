@@ -703,6 +703,19 @@ select {
     box-shadow: var(--elev-shadow);
 }
 
+.map-nav-retry {
+    margin-left: 8px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 .trail-tag-label {
     border: none;
     background: transparent;

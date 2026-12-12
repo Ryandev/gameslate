@@ -1,7 +1,8 @@
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { resolveLayerSvgUrl, type MapLayer } from '@gameslate/sdk';
+import { resolveLayerSvgUrl, type MapLayer, type MapTrail } from '@gameslate/sdk';
 import { spotlightFocus, trailDestination, waypointLayer, type FocusPoint } from '../map-focus.js';
+import type { NavMap } from '../nav/navMap.js';
 import { projectWorldToMap3D, type Camera3DAngles } from '../map-projection.js';
 import type { MapPanelProps } from '../map-types.js';
 import { useLatest } from './useLatest.js';
@@ -151,8 +152,10 @@ export function useFocusOnArrival(
         activeLayer: MapLayer;
         layers: readonly MapLayer[];
         centerCameraOnWorld: (focus: FocusPoint, minZoom: number) => void;
-        /** routes follow walk graphs up and down floors, so a route stays on the player's (MAP-13) */
-        routesAcrossFloors: boolean;
+        /** a route that goes up or down floors stays on the player's floor (MAP-13) */
+        routeChangesFloor: (trail: MapTrail) => boolean;
+        /** the place's walk graphs, to find a stop's floor */
+        nav: NavMap | null;
     },
 ) {
     const focusRef = useLatest(opts);
@@ -170,14 +173,14 @@ export function useFocusOnArrival(
 
     /* Centre on the destination of an AI trail or nudge when it arrives */
     useEffect(() => {
-        const { activeLayer, layers, centerCameraOnWorld, activeTrail } = focusRef.current;
+        const { activeLayer, layers, centerCameraOnWorld, activeTrail, nav } = focusRef.current;
         const trail = activeTrail?.trail ?? null;
         const dest = trailDestination(trail);
         if (!trail || !dest) return;
-        const focus = { world: dest.world, layer: waypointLayer(dest, layers, activeLayer) };
+        const focus = { world: dest.world, layer: waypointLayer(dest, layers, activeLayer, nav) };
         /* the route's first stretch and its "Up to" tag are on this floor */
         const elsewhere = focus.layer.id !== activeLayer.id;
-        if (elsewhere && !trail.nudgeOnly && focusRef.current.routesAcrossFloors) return;
+        if (elsewhere && !trail.nudgeOnly && focusRef.current.routeChangesFloor(trail)) return;
         centerCameraOnWorld(focus, trail.nudgeOnly ? NUDGE_ZOOM : TRAIL_ZOOM);
     }, [activeTrail?.seq, focusRef]);
 }

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { evaluate, type MapLayer, type NavLink } from '@gameslate/sdk';
+import { evaluate, type MapLayer, type MapTrail, type NavLink } from '@gameslate/sdk';
 import type { MapPanelProps } from '../map-types.js';
 import type { FloorChange } from '../nav/navMap.js';
+import { routeStops, routeThrough } from '../nav/routeThrough.js';
 import { useMapAnimation } from './useMapAnimation.js';
 import { useNavMap } from './useNavMap.js';
 import type { useMapView } from './useMapView.js';
@@ -49,11 +50,11 @@ export function useMapRouting(
     },
 ) {
     const { gameState, mapConfig } = p;
-    const navLayers = useMemo(
-        () => mapConfig.layers.filter(l => p.localNavs?.has(l.id)).map(l => l.id),
+    const navFloors = useMemo(
+        () => mapConfig.layers.filter(l => p.localNavs?.has(l.id)),
         [mapConfig.layers, p.localNavs],
     );
-    const { nav, problem } = useNavMap(p.gameId, navLayers, localAssetsRev);
+    const { nav, problem, retry } = useNavMap(p.gameId, navFloors, localAssetsRev);
     const [floorChanges, setFloorChanges] = useState<FloorChange[]>([]);
     /* a link's condition (a key) must definitely hold; unknown counts as not yet */
     const canPass = (l: NavLink) =>
@@ -61,7 +62,7 @@ export function useMapRouting(
     useMapAnimation({
         nav,
         canPass,
-        playerLayerId: playerLayer.id,
+        playerLayer,
         onFloorChanges: setFloorChanges,
         layer: activeLayer,
         layers: mapConfig.layers,
@@ -86,5 +87,14 @@ export function useMapRouting(
         clampPan: v.camera.clampPan,
         applyCameraDom: v.camera.applyCameraDom,
     });
-    return { nav, canPass, navProblem: problem, floorChanges };
+    /* whether the route from where the player is now really goes up or down a floor */
+    const routeChangesFloor = (trail: MapTrail): boolean => {
+        const pos = p.positionRef.current;
+        if (!nav || !pos) return false;
+        const at = [pos.x, pos.y, pos.z] as const;
+        const stops = routeStops(trail, at, { nav, layers: mapConfig.layers, player: playerLayer });
+        return (routeThrough(nav, canPass, stops)?.floorChanges.length ?? 0) > 0;
+    };
+    const navProblem = problem && { ...problem, retry: problem.retryable ? retry : null };
+    return { nav, canPass, navProblem, floorChanges, routeChangesFloor };
 }

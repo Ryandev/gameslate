@@ -49,7 +49,15 @@
   player's floor; where the route leaves it, a tag in the route banner's style at the stairs or
   door says where it goes ("Up to Floor 3", "Down to Floor 1", with "· needs a small key" when the
   way is locked), and on the floor it arrives at, a tag says where it came from ("From Floor 2").
-  Tapping a tag shows the floor it names. _(the maintainer, 2026-12-12, #13)_
-- **MAP-14** A floor's walk data that leads to a floor or a room that isn't there is not
-  half-used: the map plans no walking routes for that place and says so, naming the floor, with
-  "rebuild them in the cog (⚙)". _(the maintainer, 2026-12-12, #13; fail loud)_
+  Tapping a tag shows the floor it names, until the player reaches that floor; then the map follows
+  their floor again. A stop that names no floor is on the floor whose walk data holds it, for the
+  route, the map and the distance readout alike. A route the walk data can't take between floors
+  (data that doesn't join them) goes straight and shows the destination's floor, as before.
+  _(the maintainer, 2026-12-12, #13; the last three sentences from the review of nav-floors)_
+- **MAP-14** A place's walk data that leads to a floor or a room that isn't there, is missing, or
+  can't be read is not half-used: the map plans no walking routes there and says so, naming the
+  floor as its floor button does: "Walking routes are off on this map: the walk data for Floor 2
+  leads to a floor that isn't there. Rebuild the maps in the cog (⚙)." When the PC doesn't answer
+  for it (offline, or an error), the map says the walk data couldn't be loaded, not to rebuild, and
+  offers Retry. A build whose walk data leads nowhere fails in the cog, naming the floor.
+  _(the maintainer, 2026-12-12, #13; fail loud; worded and split by the review of nav-floors)_
