@@ -19,10 +19,11 @@ async function toolWords(page, placeInCorner) {
         ([bar], corner) => {
             const had = bar.classList.contains('has-place-in-corner');
             bar.classList.toggle('has-place-in-corner', corner);
-            const words = [...bar.querySelectorAll('.panel-tools .tool-btn > span')].map(s => [
-                s.textContent,
-                s.getClientRects().length > 0,
-            ]);
+            /* by name: another tool joining the bar isn't MAP-10's business */
+            const words = ['Note', 'Nudge'].map(name => {
+                const s = bar.querySelector(`.tool-btn[aria-label="${name}"] > span`);
+                return [name, Boolean(s) && s.getClientRects().length > 0];
+            });
             bar.classList.toggle('has-place-in-corner', had);
             return words;
         },
@@ -46,11 +47,6 @@ async function checkMapToolWords(page, game, expect) {
             const shown = await toolWords(page, corner);
             const at = `at ${size.width}x${size.height}, the place ${corner ? 'in the corner' : 'under floors'}`;
             /* MAP-10 */
-            expect(
-                game,
-                shown.length === 2,
-                `MAP-10: ${at}, the map has ${shown.length} named tools`,
-            );
             for (const [name, visible] of shown)
                 expect(
                     game,

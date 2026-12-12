@@ -312,6 +312,7 @@ describe('Walkthrough chapters', () => {
             'Chapter done',
         );
         expect(forest?.querySelector('.ref-acc-badge')).toBeNull();
+        expect(forest?.classList.contains('is-done')).toBe(true);
         const deku = head(r, 'Inside the Deku Tree');
         expect(deku?.querySelector('.ref-acc-badge')?.textContent).toBe('0/2');
         expect(deku?.querySelector('.ref-acc-head .guide-mark')).toBeNull();

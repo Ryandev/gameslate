@@ -154,6 +154,38 @@ describe('MAP-11: a position that reads as NaN while the game loads', () => {
         expect(out.counters).toEqual({ hearts: 3 });
     });
 
+    it('says so in the log once per run of NaN readings, not on every poll', () => {
+        const positions = [at(NaN), at(NaN), at(1), at(NaN)];
+        const logged: string[] = [];
+        exposeToHost({
+            id: 'zelda',
+            packs: [],
+            sources: [
+                {
+                    ...source(['CZLE.2'], [], 'n64'),
+                    createSession: () => ({
+                        poll: () => reading({ position: positions.shift() ?? null }),
+                        close: () => undefined,
+                    }),
+                },
+            ],
+        });
+        globalThis.__gsHost = {
+            read: () => undefined,
+            isValidRange: () => false,
+            resolveSymbol: () => null,
+            refreshMappings: () => undefined,
+            scan: () => null,
+            log: (_h, msg) => logged.push(msg),
+        };
+        globalThis.__gs?.createSession('oot', 2, info('CZLE.2'));
+        for (let i = 0; i < 4; i++) globalThis.__gs?.poll(2);
+        expect(logged).toEqual([
+            'position reads as NaN: shown as no position',
+            'position reads as NaN: shown as no position',
+        ]);
+    });
+
     it.each<[string, Partial<GameState>]>([
         ['an infinite coordinate', { position: at(Infinity) }],
         ['an enemy at NaN', { enemies: [{ id: 'e', label: 'Keese', x: NaN, y: 0, z: 0 }] }],

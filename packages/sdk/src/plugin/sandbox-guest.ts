@@ -152,6 +152,8 @@ export function exposeToHost(plugin: PluginModule): void {
         );
     const pack = (gameId: string): GamePack =>
         find(plugin.packs, p => p.id === gameId, `pack for ${gameId}`);
+    /* sessions whose last poll read the position as NaN (MAP-11) */
+    const nanPositions = new Set<number>();
     globalThis.__gs = {
         describe: () => JSON.stringify(describe(plugin)),
         createSession: (gameId, handle, memoryInfo) => {
@@ -166,11 +168,21 @@ export function exposeToHost(plugin: PluginModule): void {
         },
         poll: handle => {
             const state = sessions.get(handle)?.poll() ?? null;
-            return state === null ? null : JSON.stringify(nanPositionToNone(state));
+            if (state === null) return null;
+            const shown = nanPositionToNone(state);
+            /* said once per run of NaN readings, so a position that never reads (a wrong offset)
+             * is in the log rather than only an arrow that never shows */
+            const nan = shown !== state;
+            if (nan && !nanPositions.has(handle))
+                globalThis.__gsHost?.log?.(handle, 'position reads as NaN: shown as no position');
+            if (nan) nanPositions.add(handle);
+            else nanPositions.delete(handle);
+            return JSON.stringify(shown);
         },
         closeSession: handle => {
             sessions.get(handle)?.close();
             sessions.delete(handle);
+            nanPositions.delete(handle);
         },
         views: (gameId, state, labels) =>
             JSON.stringify(packViewsFor(pack(gameId), trustedState(state), trustedLabels(labels))),
