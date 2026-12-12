@@ -23,6 +23,9 @@ jobs:
       - run: corepack enable
       # the committed yarn.lock, as checked in: a dependency that moved fails here, not later
       - run: yarn install --immutable
+      # known advisories and licences of every locked package, against audit-allowlist.json
+      # (the audit-deps skill): a production high or a development critical stops the run
+      - run: yarn audit:deps
       # the whole check, so a tag can't publish what a commit would be refused for (lint caps,
       # support docs); `yarn run`, since Yarn 1's built-in `yarn check` runs no tests
       - run: yarn run check

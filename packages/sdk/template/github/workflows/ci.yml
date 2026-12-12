@@ -14,5 +14,8 @@ jobs:
       - run: corepack enable
       # the committed yarn.lock, as checked in: a dependency that moved fails here, not later
       - run: yarn install --immutable
+      # known advisories and licences of every locked package, against audit-allowlist.json
+      # (the audit-deps skill): a production high or a development critical stops the run
+      - run: yarn audit:deps
       # `yarn run`: under Yarn 1 (no packageManager pin) `yarn check` is a lockfile check that runs no tests
       - run: yarn run check

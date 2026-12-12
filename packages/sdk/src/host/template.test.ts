@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { buildPlugin } from '../../build/build-plugin.mjs';
 import { initPlugin } from '../../build/init-plugin.mjs';
+import { parseAllowlist } from '../../template/tools/audit-deps.mjs';
 import { Bytes, checkCatalogue, PluginManifestSchema, SDK_API } from '../index.js';
 import {
     checkPluginSupport,
@@ -218,6 +219,10 @@ describe('the plugin template', () => {
         ['plugin/check-and-commit.test.ts', 'tests/check-and-commit.test.ts'],
         /* acceptance criteria tied to their tests, in plugin repos as in the core */
         ['tools/spec-trace.mjs', 'tools/spec-trace.mjs'],
+        /* the dependency audit, in plugin repos as in the core */
+        ['tools/audit-deps.mjs', 'tools/audit-deps.mjs'],
+        ['tools/audit-deps.d.mts', 'tools/audit-deps.d.mts'],
+        ['plugin/audit-deps.test.ts', 'tests/audit-deps.test.ts'],
         ['tools/spec-trace.d.mts', 'tools/spec-trace.d.mts'],
         ['plugin/spec-trace.test.ts', 'tests/spec-trace.test.ts'],
     ])("gives every new plugin repo the core's %s, unchanged", (file, core) => {
@@ -231,6 +236,24 @@ describe('the plugin template', () => {
         expect(pkg).toContain('"check-and-commit": "node tools/check-and-commit.mjs"');
         /* under Yarn 1 `yarn check` runs no tests; the pin keeps CI and agents on Yarn 4 */
         expect(pkg).toMatch(/"packageManager": "yarn@4\./);
+    });
+
+    it("audits a new plugin's dependencies before its CI checks or releases", () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+        initPlugin({ ...opts, dir, id: 'p' });
+        for (const workflow of ['ci.yml', 'release.yml']) {
+            const text = fs.readFileSync(path.join(dir, '.github/workflows', workflow), 'utf8');
+            const audit = text.indexOf('- run: yarn audit:deps');
+            expect(audit).toBeGreaterThan(text.indexOf('yarn install --immutable'));
+            expect(audit).toBeLessThan(text.indexOf('- run: yarn run check'));
+        }
+        expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).toContain(
+            '"audit:deps": "node tools/audit-deps.mjs"',
+        );
+        expect(() =>
+            parseAllowlist(fs.readFileSync(path.join(dir, 'audit-allowlist.json'), 'utf8')),
+        ).not.toThrow();
     });
 
     /* the sandbox has no TextDecoder; Node does, so only this scan catches it before a real job */

@@ -14,6 +14,7 @@
     "support": "gameslate-plugin support plugin --built dist/{{id}}",
     "check": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate && yarn support",
     "check-and-commit": "node tools/check-and-commit.mjs",
+    "audit:deps": "node tools/audit-deps.mjs",
     "postinstall": "git config core.hooksPath .githooks"
   },
   "dependencies": {

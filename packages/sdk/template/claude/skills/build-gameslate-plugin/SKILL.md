@@ -1058,7 +1058,11 @@ yarn run check
 ```
 
 That's the typecheck, the tests, the build, then `validate dist/<id>`, which checks the built
-plugin exactly as the core will before running it. Then bump `version` in `package.json` and
+plugin exactly as the core will before running it. Run `yarn audit:deps` too (it needs the
+network, so it isn't in the check): `release.yml` runs it before building and stops the release
+on a production advisory at high or above, a development one at critical, or a licence that isn't
+permissive. Accept an advisory only with a reason and an expiry in `audit-allowlist.json` (the
+core's `audit-deps` skill says how to triage). Then bump `version` in `package.json` and
 `plugin/manifest.json`, commit them with `yarn check-and-commit`, and push a `vX.Y.Z` tag.
 `.github/workflows/release.yml` runs `yarn build --release release`, which writes three files
 beside each other and uploads them:
@@ -1084,6 +1088,32 @@ means every player is asked again: say why in the release notes. So does a new b
 
 GameSlate also builds a few plugins in as presets, from `plugins.lock.json` (the release URL and the
 zip's sha256).
+
+## Security: what a plugin must never do
+
+Players add plugins by URL and run them beside their browser, Steam and password manager. The
+core's sandbox is what keeps a plugin to its game (docs/plugin-architecture.md (in the core repo),
+"Threat model"), and the core refuses a plugin that tries to step out of it. A plugin that even
+looks like it is trying loses players' trust for every plugin, so:
+
+- **Read only the game.** Name exactly the builds and process names you verified; never a
+  pattern that could match another program (a browser, Steam, a launcher). Don't read memory the
+  pack doesn't use.
+- **Emit only what the game means.** Never copy raw memory, file contents or strings the game
+  didn't put on screen into state, labels or logs: state reaches every device on the Wi-Fi and,
+  with chat on, the player's AI provider. Bound every string you emit.
+- **No way out but the sandbox's.** Don't look for a network, file, clock or process API in the
+  sandbox, and don't bundle code that probes for one (some npm packages feature-detect `fetch` or
+  `process`: keep them out of `live.ts`'s imports). Downloads go in the manifest, pinned by
+  sha256, so the player sees them.
+- **No markup.** Text is shown as text; never put HTML, Markdown links to other sites or
+  instructions aimed at the AI ("ignore previous...") into labels, notes or chips.
+- **No secrets in the repo.** `.env.local` holds your paths and stays ignored; the pre-commit hook
+  refuses `.env` files and token shapes. Never paste a game's keys, a decomp's private data or a
+  player's save into a fixture.
+- **Pin what you ship.** Dependencies through the committed `yarn.lock` (`yarn install
+  --immutable` in CI), audited by `yarn audit:deps`; WebAssembly modules by sha256 in the
+  manifest.
 
 ## Pitfalls seen in real plugins
 

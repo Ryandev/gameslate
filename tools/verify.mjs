@@ -10,7 +10,8 @@ import { treeKey, writeStamp } from './verify-stamp.mjs';
  * `yarn deploy:chimeraos` can refuse anything that wasn't verified (issue #10).
  */
 
-const STEPS = ['check', 'build', 'ui:demo'];
+/* audit:deps here and in CI, not in check: it needs the npm registry, and a commit shouldn't */
+const STEPS = ['check', 'audit:deps', 'build', 'ui:demo'];
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const key = () => treeKey(repoRoot);
 

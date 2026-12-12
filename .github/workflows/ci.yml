@@ -26,6 +26,12 @@ jobs:
           corepack enable
           yarn install --immutable
 
+      # known advisories and licences of every locked package, against audit-allowlist.json
+      # (the audit-deps skill); here and in `yarn verify`, not `yarn check`: it needs the registry
+      - name: Dependency audit
+        working-directory: gameslate
+        run: yarn audit:deps
+
       - name: Typecheck all workspaces
         working-directory: gameslate
         run: yarn typecheck

@@ -7,6 +7,7 @@ yarn install     # `init` made this a git repository with its files staged and t
                  # in a fresh clone, install points git at .githooks: a commit runs the check
 yarn run check   # typecheck, lint caps, tests (in the core's own sandbox), build, validate, support
 yarn check-and-commit -m "feat(game): what changed" <path>...   # the check, then a commit of only those paths
+yarn audit:deps  # known advisories and licences of every locked package (needs the network; CI runs it)
 ```
 
 `plugin/live.ts` is an example: replace its reads with offsets verified against the game (pin each
