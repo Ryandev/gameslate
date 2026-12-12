@@ -1,11 +1,11 @@
 import { useEffect, useMemo } from 'react';
 import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
 
-import { applyInitialUrl, REGISTRY_URL } from '../appConfig.js';
-import { applyCarriedSettings, CARRY_UNREADABLE } from '../hostSwitch.js';
+import { REGISTRY_URL } from '../appConfig.js';
 import { useCheckNotes } from '../checkNotes.js';
 import type { CompletionContext, CompletionRequest } from '../completion.js';
 import { runCompletion } from '../completion.js';
+import { useCarriedSettings } from './useCarriedSettings.js';
 import { useChat } from './useChat.js';
 import { useDevicePrefs } from './useDevicePrefs.js';
 import { useLiveSession } from './useLiveSession.js';
@@ -42,18 +42,11 @@ function usePack(gameId: string | null, registrySyncTick: number) {
 
 /** Session, prefs, navigation, the current pack, its registry data and the player's pins. */
 function useCore() {
-    const carried = useMemo(() => {
-        const result = applyCarriedSettings();
-        applyInitialUrl();
-        return result;
-    }, []);
+    const { toastMsg, flashToast } = useToast();
+    /* before the prefs: they read what a carry link stored */
+    useCarriedSettings(flashToast);
     const prefs = useDevicePrefs();
     const shell = useShellState();
-    const { toastMsg, flashToast } = useToast();
-    useEffect(() => {
-        if (carried === 'unreadable') flashToast(CARRY_UNREADABLE);
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
-    }, [carried]);
     const live = useLiveSession();
     const { gameId, gameState, registrySyncTick } = live;
 
