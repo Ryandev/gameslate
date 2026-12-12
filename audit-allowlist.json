@@ -4,7 +4,7 @@
       "id": 1243066,
       "package": "zod",
       "reason": "Memory use while validating a huge array with no length limit. Reachable: the daemon parses WebSocket frames from any LAN device before auth, but a frame is capped at 1 MiB (MAX_CLIENT_FRAME_BYTES, server.ts), which bounds the array too. Fixed in zod 4.6.6: a migration across every package and plugin.",
-      "by": "Claude (audit-tools), for the maintainer to confirm",
+      "by": "the maintainer (2026-12-12), from Claude's audit",
       "added": "2026-12-12",
       "expires": "2027-03-12"
     },
@@ -12,7 +12,7 @@
       "id": 1241260,
       "package": "tinypool",
       "reason": "A prototype-pollution gadget in worker options: it needs a pollution bug elsewhere in the test process to turn into code execution, and only vitest's own config sets the options, on the dev machine and CI. Fixed in tinypool 2.1.2, which only a vitest major upgrade brings.",
-      "by": "Claude (audit-tools), for the maintainer to confirm",
+      "by": "the maintainer (2026-12-12), from Claude's audit",
       "added": "2026-12-12",
       "expires": "2027-03-12"
     },
@@ -20,7 +20,7 @@
       "id": 1241261,
       "package": "tinypool",
       "reason": "As 1241260, in run() options: a gadget that needs a pollution elsewhere. Fixed by the same vitest major upgrade.",
-      "by": "Claude (audit-tools), for the maintainer to confirm",
+      "by": "the maintainer (2026-12-12), from Claude's audit",
       "added": "2026-12-12",
       "expires": "2027-03-12"
     },
@@ -28,7 +28,7 @@
       "id": 1139528,
       "package": "vitest",
       "reason": "Installed 2.1.9; only while the Vitest UI or API server listens, and this project never runs `vitest --ui` or `--api`. Fixed in vitest 3.2.6, a major upgrade.",
-      "by": "Claude (audit-tools), for the maintainer to confirm",
+      "by": "the maintainer (2026-12-12), from Claude's audit",
       "added": "2026-12-12",
       "expires": "2027-03-12"
     }
