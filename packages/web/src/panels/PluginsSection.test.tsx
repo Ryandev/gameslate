@@ -54,7 +54,6 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
             hidden: [],
             refused: [],
             installError: null,
-            paired: true,
         },
         error: null,
         setFeature: vi.fn(async () => {}),
@@ -89,7 +88,6 @@ describe('PluginsSection', () => {
                 hidden: [],
                 refused: [],
                 installError: null,
-                paired: true,
             },
         });
         const r = render(<PluginsSection api={a} />);
@@ -120,7 +118,6 @@ describe('PluginsSection', () => {
                         hidden: [],
                         refused: [],
                         installError: null,
-                        paired: true,
                     },
                 })}
             />,
@@ -146,7 +143,6 @@ describe('PluginsSection', () => {
                         hidden: [],
                         refused: [],
                         installError: null,
-                        paired: true,
                     },
                 })}
             />,
@@ -170,7 +166,6 @@ describe('PluginsSection', () => {
                                 hidden: [],
                                 refused: [],
                                 installError: null,
-                                paired: true,
                             },
                         })}
                     />,
@@ -199,7 +194,6 @@ describe('PluginsSection: which plugin is open', () => {
                 hidden: [],
                 refused: [],
                 installError: null,
-                paired: true,
             },
         });
     const blocks = (r: ReturnType<typeof render>) => [
@@ -240,7 +234,6 @@ const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): Plugi
     hidden: [],
     refused: [],
     installError: null,
-    paired: true,
     ...over,
 });
 
@@ -345,10 +338,10 @@ describe('PluginsSection: building maps', () => {
         expect(r.button('Building…')).toBeUndefined();
     });
 
-    it('drops a refusal once the screen is paired or the job changes', async () => {
+    it('drops a refusal once the job changes', async () => {
         const container = document.createElement('div');
         const root = createRoot(container);
-        const startJob = vi.fn(() => Promise.reject(new Error("this screen isn't paired")));
+        const startJob = vi.fn(() => Promise.reject(new Error('a job is already running')));
         const show = (over: Partial<PluginsResponse>) =>
             act(() =>
                 root.render(
@@ -363,23 +356,16 @@ describe('PluginsSection: building maps', () => {
         };
         show({});
         await refuse();
-        show({ paired: false });
-        expect(container.querySelector('[role="alert"]')).toBeNull();
-        show({});
-        await refuse();
         show({ job: job({ gameId: 'other', state: 'done' }) });
         expect(container.querySelector('[role="alert"]')).toBeNull();
     });
 
-    it('tells an unpaired screen up front, with the steps, and offers no build', () => {
-        const a = api({ data: data([plugin], { paired: false }) });
-        const r = render(<PluginsSection api={a} />);
-        expect(r.text()).toContain("This screen isn't paired");
-        expect(r.text()).toContain('gameslate pair');
-        expect(r.text()).toContain(`this page is ${window.location.host}`);
-        expect(r.button('Build maps')).toBeUndefined();
-        expect(r.button('Pair this screen to build')?.disabled).toBe(true);
-        expect(render(<PluginsSection api={api()} />).text()).not.toContain("isn't paired");
+    /* SETTINGS-23: every screen may build, with no word of pairing (2026-12-12) */
+    it('SETTINGS-23: offers every screen the build, and says nothing of pairing', () => {
+        const r = render(<PluginsSection api={withGames([alpha])} />);
+        const build = r.container.querySelector<HTMLButtonElement>('.plugin-source-row button');
+        expect(build?.disabled).toBe(false);
+        expect(r.text()).not.toMatch(/pair/i);
     });
 
     it('SETTINGS-06: names each game by title, sorted, with what to build from once and each folder', () => {

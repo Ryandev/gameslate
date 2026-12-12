@@ -144,20 +144,16 @@ export function startMdnsResponder(fqdn: string, getIp: () => string | null): ()
     };
 }
 
-export interface PairingUrls {
+export interface ScreenUrls {
     mdnsUrl: string;
     lanUrl: string | null;
 }
 
-/** The links a phone pairs with: by the mDNS name, and by the LAN IP when there is one. */
-export function pairingUrls(
-    policy: { pairingToken: string | null; mdnsFqdn: string },
-    port: number,
-    ip: string | null,
-): PairingUrls {
-    const suffix = policy.pairingToken ? `#token=${policy.pairingToken}` : '';
+/** The links a phone opens: by the mDNS name, and by the LAN IP when there is one. Plain links:
+ * there is no pairing token to carry (access.ts). */
+export function screenUrls(mdnsFqdn: string, port: number, ip: string | null): ScreenUrls {
     return {
-        mdnsUrl: `http://${policy.mdnsFqdn}:${port}/${suffix}`,
-        lanUrl: ip ? `http://${ip}:${port}/${suffix}` : null,
+        mdnsUrl: `http://${mdnsFqdn}:${port}/`,
+        lanUrl: ip ? `http://${ip}:${port}/` : null,
     };
 }

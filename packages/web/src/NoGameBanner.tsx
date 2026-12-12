@@ -17,7 +17,6 @@ export function streamStatus(connStatus: ConnStatus, gameRunning: boolean): Stre
         case 'live':
             return gameRunning ? 'streaming' : 'not-streaming';
         case 'offline':
-        case 'unauthorized':
             return 'not-streaming';
     }
 }

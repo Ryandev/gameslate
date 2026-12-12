@@ -114,8 +114,6 @@ export const PluginsResponseSchema = z.object({
     /** why plugins can't be added, updated or removed right now (the daemon's install record is
      * damaged), or null */
     installError: z.string().nullable(),
-    /** the request carried the pairing token: this screen may build maps and change plugins */
-    paired: z.boolean(),
 });
 export type PluginsResponse = z.infer<typeof PluginsResponseSchema>;
 

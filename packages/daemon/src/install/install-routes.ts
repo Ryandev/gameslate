@@ -1,12 +1,13 @@
 import type http from 'node:http';
 import { z } from 'zod';
 import { PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
+import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
 import { readRequestBody } from '../boundaries.js';
 import type { Route } from '../routes.js';
 import type { PluginInstaller } from './installer.js';
 
 /*
- * The cog's routes for plugins added by URL, all POST with the pairing token:
+ * The cog's routes for plugins added by URL, all POST from GameSlate's own page (access.ts):
  *   /api/plugins/preview      { url }           → { preview }: what the URL holds, nothing installed
  *   /api/plugins/install      { url, sha256 }   install it, if its zip is still the one previewed
  *   /api/plugins/update       { pluginId, sha256 }  install the pending update the player saw
@@ -18,9 +19,6 @@ import type { PluginInstaller } from './installer.js';
  */
 
 const MAX_BODY_CHARS = 4000;
-/** The refusal for a screen without the pairing token (server.ts `allowsChange`, `refuseChange`). */
-export const NOT_PAIRED =
-    "this screen isn't paired: open the pairing link `gameslate pair` prints on the PC";
 /* the cog opening again within this doesn't fetch again */
 const CHECK_THROTTLE_MS = 60_000;
 
@@ -80,8 +78,8 @@ export class InstallRoutes {
         return { ok: true };
     }
 
-    /** The routes above. `authorized`: may this request change the PC (the pairing token)? */
-    routes(authorized: (req: http.IncomingMessage) => boolean): Route[] {
+    /** The routes above. */
+    routes(): Route[] {
         const actions: Array<[string, Action]> = [
             ...Object.entries(ACTIONS),
             ['/api/plugins/check', () => this.checkSoon()],
@@ -89,16 +87,11 @@ export class InstallRoutes {
         return actions.map(([pathname, action]) => ({
             method: 'POST',
             path: pathname,
-            handle: (req, res) => this.answer(req, res, action, authorized(req)),
+            handle: (req, res) => this.answer(req, res, action),
         }));
     }
 
-    private answer(
-        req: http.IncomingMessage,
-        res: http.ServerResponse,
-        action: Action,
-        authorized: boolean,
-    ): void {
+    private answer(req: http.IncomingMessage, res: http.ServerResponse, action: Action): void {
         const reply = (status: number, body: unknown) => {
             res.writeHead(status, {
                 'Content-Type': 'application/json',
@@ -106,8 +99,8 @@ export class InstallRoutes {
             });
             res.end(JSON.stringify(body));
         };
-        if (!authorized) {
-            reply(403, { error: NOT_PAIRED });
+        if (!fromOwnPage(req)) {
+            reply(403, { error: CROSS_ORIGIN });
             return;
         }
         void readRequestBody(req, MAX_BODY_CHARS)

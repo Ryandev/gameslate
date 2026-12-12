@@ -41,8 +41,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const PORT = await demoPort();
-/* the demo daemon's token (tools/demo-session.mjs): hex, or the web app ignores it */
-const TOKEN = '0123456789abcdef0123456789abcdef';
 
 const failures = [];
 const expect = (game, cond, msg) => {
@@ -88,7 +86,7 @@ async function checkGame(browser, game, demo) {
             errors.push(`${r.status()} ${r.url()}`);
     });
 
-    await page.goto(`http://localhost:${PORT}/#token=${TOKEN}`);
+    await page.goto(`http://localhost:${PORT}/`);
     await page.waitForSelector('[data-panel-tab]');
     // Wait for the live game state to arrive (not a fixed sleep): the app records the game id
     // once the daemon's state for it has been received.
@@ -415,7 +413,6 @@ try {
                 safari,
                 game,
                 port: PORT,
-                token: TOKEN,
                 expect,
                 root: ROOT,
                 outDir: OUT_DIR,

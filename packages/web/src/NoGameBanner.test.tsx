@@ -48,7 +48,6 @@ describe('streamStatus', () => {
         ['connecting', true, 'unknown'],
         ['connecting', false, 'unknown'],
         ['offline', true, 'not-streaming'],
-        ['unauthorized', true, 'not-streaming'],
     ])('connection %s, game running %s: %s', (conn, running, want) => {
         expect(streamStatus(conn, running)).toBe(want);
     });

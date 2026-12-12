@@ -66,12 +66,7 @@ function ensureRemoteAgentSynced() {
     sshRun('chmod +x ~/.local/share/gameslate/harness-agent.py');
 }
 
-function getRemotePairingToken() {
-    const raw = sshRun('cat ~/.config/gameslate/config.json');
-    return JSON.parse(raw).pairingToken;
-}
-
-async function fetchLiveWsSnapshot(token) {
+async function fetchLiveWsSnapshot() {
     return await new Promise(resolve => {
         const ws = new WebSocket(`ws://${HOST_IP}:${DAEMON_PORT}/ws`);
         let hello = null;
@@ -85,9 +80,6 @@ async function fetchLiveWsSnapshot(token) {
             resolve({ hello, full });
         }, 1500);
 
-        ws.on('open', () => {
-            ws.send(JSON.stringify({ type: 'auth', token }));
-        });
         ws.on('message', d => {
             try {
                 const msg = JSON.parse(d.toString());
@@ -243,7 +235,7 @@ function daemonSummary({ hello, full }) {
 
 async function doObserve(withOverlay) {
     const localFrame = fetchFrame();
-    const wsSnap = await fetchLiveWsSnapshot(getRemotePairingToken());
+    const wsSnap = await fetchLiveWsSnapshot();
     const full = wsSnap.full;
     const trail = extendTrail(full?.state?.position ?? null);
     const composite =
@@ -314,7 +306,7 @@ async function cmdAct(args, opts) {
 
 async function cmdCaptureFixture(args) {
     const label = args[1] ?? `capture-${Date.now()}`;
-    const wsSnap = await fetchLiveWsSnapshot(getRemotePairingToken());
+    const wsSnap = await fetchLiveWsSnapshot();
     if (!wsSnap.full) {
         console.error('No active game state available to capture.');
         process.exit(1);

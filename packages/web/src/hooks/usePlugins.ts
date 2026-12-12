@@ -10,9 +10,8 @@ import {
 
 /*
  * The cog's view of the daemon's plugins: what's installed, the feature switches, and the
- * extraction job. Polled while the cog is open (quickly while a job runs); changes go to the
- * daemon with the pairing token. Opening the cog also asks the daemon to check plugins added by
- * URL for updates.
+ * extraction job. Polled while the cog is open (quickly while a job runs); changes are posted to
+ * the daemon. Opening the cog also asks the daemon to check plugins added by URL for updates.
  */
 
 const PreviewResponseSchema = z.object({ preview: PluginPreviewSchema });
@@ -49,25 +48,17 @@ async function readError(resp: Response): Promise<string> {
     return message || `HTTP ${resp.status}`;
 }
 
-/* with the token on every request, reads too: the list says whether this screen is paired */
-const tokenHeaders = (token: string): Record<string, string> =>
-    token ? { 'x-gameslate-token': token } : {};
-const listRequest = (token: string): RequestInit => ({
-    cache: 'no-store',
-    headers: tokenHeaders(token),
-});
-
-export function usePlugins(open: boolean, pairingToken: string): PluginsApi {
+export function usePlugins(open: boolean): PluginsApi {
     const [data, setData] = useState<PluginsResponse | null>(null);
     /* a failed poll clears with the next good one; a failed action stays until the next action */
     const [pollError, setPollError] = useState<string | null>(null);
     const [actionError, setError] = useState<string | null>(null);
 
     const refresh = useCallback(async () => {
-        const resp = await fetch('/api/plugins', listRequest(pairingToken));
+        const resp = await fetch('/api/plugins', { cache: 'no-store' });
         if (!resp.ok) throw new Error(await readError(resp));
         setData(PluginsResponseSchema.parse(await resp.json()));
-    }, [pairingToken]);
+    }, []);
 
     const running = data?.job?.state === 'running';
     useEffect(() => {
@@ -89,7 +80,7 @@ export function usePlugins(open: boolean, pairingToken: string): PluginsApi {
     /* the response body; throws the daemon's reason, or the network's */
     const request = useCallback(
         async (url: string, body: object): Promise<unknown> => {
-            const headers = { 'Content-Type': 'application/json', ...tokenHeaders(pairingToken) };
+            const headers = { 'Content-Type': 'application/json' };
             try {
                 const resp = await fetch(url, {
                     method: 'POST',
@@ -103,7 +94,7 @@ export function usePlugins(open: boolean, pairingToken: string): PluginsApi {
                 await refresh().catch((e: unknown) => setPollError(errorText(e)));
             }
         },
-        [pairingToken, refresh],
+        [refresh],
     );
     /* a switch or button: its problem is shown as the section's error */
     const post = useCallback(

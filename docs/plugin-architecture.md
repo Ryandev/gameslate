@@ -714,10 +714,10 @@ The boundary is made real inside this repo first, then repos are split:
    code of every plugin whose folder and manifest didn't change. Every fetch is https to a public
    address: each redirect is followed by the daemon and checked again, and names resolving to
    loopback, link-local or private addresses are refused (`install/public-host.ts`). The cog's
-   plugin routes, the asset jobs, the server-side chat and the WebSocket's changes (pins, custom
-   pins, spotlight, trail) need the pairing token whatever
-   `GAMESLATE_REQUIRE_TOKEN` says (that variable now only decides whether viewing needs it too),
-   and the daemon answers only to its own names and addresses (`host-allowlist.ts`, plus
+   plugin routes, the asset jobs and the WebSocket's changes (pins, custom pins, spotlight,
+   trail) are refused to another site's page (the `Origin` check), not to other devices: there
+   is no pairing token since 2026-12-12 (`docs/architecture.md`, "Honest Trust Model"). The
+   daemon answers only to its own names and addresses (`host-allowlist.ts`, plus
    `GAMESLATE_ALLOWED_HOSTS`), against DNS rebinding.
 7. **The rest,** grouped by engine family. *Done (2026-12-05).* gameslate-n64 holds the N64
    games; Perfect Dark, TimeSplitters 2 and the two Zelda ports moved to gameslate-perfectdark,

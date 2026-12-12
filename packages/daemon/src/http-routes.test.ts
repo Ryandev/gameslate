@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccessPolicy } from './access.js';
 import { handleHttp, handleUpgrade, type HttpContext } from './http-routes.js';
-import { NOT_PAIRED } from './install/install-routes.js';
+import { CROSS_ORIGIN } from './access.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { PluginControl } from './plugin-control.js';
@@ -14,8 +14,6 @@ import { PluginSettings } from './plugin-settings.js';
 
 /* What each route answers, method and headers included, through the whole request handler: the
  * host check, the route table and the web app behind it. */
-
-const TOKEN = 'abc123abc123';
 
 interface Reply {
     status: number;
@@ -87,9 +85,7 @@ function pluginControl(): PluginControl {
     });
 }
 
-const policy = (tokenScope: AccessPolicy['tokenScope']): AccessPolicy => ({
-    pairingToken: TOKEN,
-    tokenScope,
+const policy = (): AccessPolicy => ({
     hostname: 'testhost',
     mdnsFqdn: 'gameslate-testhost.local',
     extraHosts: [],
@@ -104,7 +100,7 @@ beforeAll(async () => {
     write('local/g/icons/a.svg', '<svg/>');
     write('plugin/registry/games/g/manifest.json', '{"id":"g"}');
     ctx = {
-        policy: policy('changes'),
+        policy: policy(),
         webDistDir: path.join(tmp, 'web'),
         localAssetsDir: path.join(tmp, 'local'),
         packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
@@ -278,7 +274,7 @@ describe('no AI relay on the PC', () => {
         ['POST', '/api/llm/stream'],
         ['GET', '/api/llm/quota'],
     ])('CHAT-03: %s %s is the web app, not a relay', async (method, target) => {
-        const res = await request(target, { method, headers: { 'x-gameslate-token': TOKEN } });
+        const res = await request(target, { method });
         expect(res.status).toBe(404);
         expect(res.body).toBe('Not Found');
     });
@@ -351,36 +347,27 @@ describe('a malformed percent-escape in the path', () => {
 });
 
 describe("the cog's plugin and job routes", () => {
-    const paired = { 'x-gameslate-token': TOKEN };
-
-    it('lists plugins to anyone, never cached, saying whether the screen is paired', async () => {
+    it('lists plugins to anyone, never cached, with no word of pairing', async () => {
         const res = await request('/api/plugins');
         expect(res.status).toBe(200);
         expect(res.headers['cache-control']).toBe('no-store');
-        expect(JSON.parse(res.body)).toMatchObject({ plugins: [], paired: false });
-        const asPaired = await request('/api/plugins', { headers: paired });
-        expect(JSON.parse(asPaired.body)).toMatchObject({ paired: true });
-        const crossOrigin = await request('/api/plugins', {
-            headers: { ...paired, origin: 'http://evil.example' },
-        });
-        expect(JSON.parse(crossOrigin.body)).toMatchObject({ paired: false });
+        expect(JSON.parse(res.body)).toMatchObject({ plugins: [] });
+        expect(JSON.parse(res.body)).not.toHaveProperty('paired');
     });
 
     it.each([['/api/jobs/cancel'], ['/api/jobs/start'], ['/api/plugins/feature']])(
-        'refuses %s without the token, or with it from another origin',
+        "refuses %s from another site's page",
         async target => {
-            for (const headers of [{}, { ...paired, origin: 'http://evil.example' }]) {
-                const res = await request(target, { method: 'POST', headers, body: '{}' });
-                expect(res.status).toBe(403);
-                expect(res.headers['cache-control']).toBe('no-store');
-                expect(JSON.parse(res.body)).toEqual({ error: NOT_PAIRED });
-            }
+            const headers = { origin: 'http://evil.example' };
+            const res = await request(target, { method: 'POST', headers, body: '{}' });
+            expect(res.status).toBe(403);
+            expect(res.headers['cache-control']).toBe('no-store');
+            expect(JSON.parse(res.body)).toEqual({ error: CROSS_ORIGIN });
         },
     );
 
-    it('answers a paired change, a bad body and a refused one', async () => {
-        const post = (target: string, body: string) =>
-            request(target, { method: 'POST', headers: paired, body });
+    it('answers a change, a bad body and a refused one', async () => {
+        const post = (target: string, body: string) => request(target, { method: 'POST', body });
         expect((await post('/api/jobs/cancel', '')).status).toBe(200);
         expect((await post('/api/jobs/start', '{')).status).toBe(400);
         const refused = await post('/api/jobs/start', '{"gameId":"g","folder":"~/x"}');
@@ -395,7 +382,7 @@ describe("the cog's plugin and job routes", () => {
         /* no installer configured: the routes for plugins added by URL aren't there */
         ['POST', '/api/plugins/install'],
     ])('leaves %s %s to the web app (404)', async (method, target) => {
-        const res = await request(target, { method, headers: paired, body: '{}' });
+        const res = await request(target, { method, body: '{}' });
         expect(res.status).toBe(404);
         expect(res.body).toBe('Not Found');
     });
@@ -405,7 +392,7 @@ describe("the cog's plugin and job routes", () => {
         ctx = { ...ctx, pluginControl: null };
         try {
             expect((await request('/api/plugins')).status).toBe(404);
-            const res = await request('/api/jobs/cancel', { method: 'POST', headers: paired });
+            const res = await request('/api/jobs/cancel', { method: 'POST' });
             expect(res.status).toBe(404);
         } finally {
             ctx = { ...ctx, pluginControl: control };

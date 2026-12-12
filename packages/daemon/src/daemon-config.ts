@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DaemonConfigFileSchema, type DaemonConfigFile } from './boundaries.js';
@@ -10,12 +9,9 @@ export function loadOrCreateDaemonConfig(configDir: string): {
 } {
     fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
     const cfgPath = path.join(configDir, 'config.json');
-    let cfg: DaemonConfigFile;
-    if (fs.existsSync(cfgPath)) {
-        cfg = DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8')));
-    } else {
-        cfg = { pairingToken: crypto.randomBytes(16).toString('hex') };
-    }
+    const cfg: DaemonConfigFile = fs.existsSync(cfgPath)
+        ? DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8')))
+        : {};
     const currentIp = getPrimaryLanIp();
     let ipChangedFrom: string | null = null;
     if (currentIp && cfg.lastKnownIp && cfg.lastKnownIp !== currentIp) {

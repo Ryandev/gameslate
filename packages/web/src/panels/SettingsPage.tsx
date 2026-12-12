@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { readSaved, STORAGE_KEYS } from '../appConfig.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
-import { NotPaired, PluginsSection } from './PluginsSection.js';
+import { PluginsSection } from './PluginsSection.js';
 import { AboutSection } from './AboutSection.js';
 import { ShareSheet } from './ShareSheet.js';
 import {
@@ -75,24 +75,10 @@ function SettingsCard(props: {
     );
 }
 
-function TokenField(props: SettingsPageProps) {
-    return (
-        <input
-            className="fm-input"
-            type="password"
-            aria-label="Server access token"
-            value={props.pairingToken}
-            onChange={e => props.onChangePairingToken(e.currentTarget.value.trim())}
-            placeholder="Enter server token"
-        />
-    );
-}
-
 const CONN_BADGE: Record<ConnStatus, string> = {
     live: 'Connected',
     connecting: 'Connecting',
     offline: 'Offline',
-    unauthorized: 'Token needed',
 };
 
 /** Settings, behind the bar's cog: connection, plugins, sharing, this screen, the AI and About, each a
@@ -120,12 +106,7 @@ export function SettingsPage(props: SettingsPageProps) {
                 'connection',
                 'Connection',
                 CONN_BADGE[props.connStatus],
-                <>
-                    <StatusSummary {...props} />
-                    {props.connStatus === 'unauthorized' && <TokenField {...props} />}
-                    {/* SETTINGS-04: only when the daemon says so: not loaded yet isn't unpaired */}
-                    {props.plugins.data?.paired === false && <NotPaired />}
-                </>,
+                <StatusSummary {...props} />,
             )}
             {card(
                 'plugins',

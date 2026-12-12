@@ -465,8 +465,8 @@ puts their terminal in front and stalls the run.
 1. Build the plugin: `yarn run check`.
 2. Start a local GameSlate daemon with your build:
    `GAMESLATE_PLUGINS_DIR=$PWD/dist node <gameslate>/dist/gameslate.mjs`.
-   Beside a daemon that's already running, give yours its own `GAMESLATE_PORT`, a `HOME` holding
-   `.config/gameslate/config.json` (a `pairingToken`), and a short `GAMESLATE_SOCK`: a UNIX
+   Beside a daemon that's already running, give yours its own `GAMESLATE_PORT`, its own `HOME`
+   (it keeps its config and pins in `.config/gameslate/`), and a short `GAMESLATE_SOCK`: a UNIX
    socket path over 107 bytes fails with `EINVAL`, and a scratch folder's often is. Then set the
    spec's `"daemon": { "url": "ws://localhost:<port>/ws" }`; `verify` reads 4310 otherwise.
 3. `yarn dlx -p @gameslate/sdk gameslate-plugin verify verify/<moment>.json`
@@ -484,13 +484,11 @@ The JSON checks what you predicted. The screenshots catch what you didn't: a pin
 room, a counter shown under the wrong label, a menu reported as gameplay. Open both and compare
 them with the game's screen. Write down anything odd as a finding, even if the JSON passed.
 
-At the moment, `verify` also screenshots the web app's tabs when the spec has `ui`: a URL with
-its pairing token (`"ui": "http://localhost:4310/#token=${GAMESLATE_TOKEN}"` opens Map,
-Inventory, Missions and Ref in turn) or `{ "url": …, "tabs": ["Inventory"] }`. Look at each: the
-counters, the item lit in a grid, the mission list, the map's arrow against the game's minimap.
-A local daemon's token is in its config:
-`export GAMESLATE_TOKEN=$(node -p "require('$HOME/.config/gameslate/config.json').pairingToken")`
-(don't paste it anywhere else). To see extracted maps, run the daemon with `GAMESLATE_LOCAL_ASSETS_DIR`; a registry entry
+At the moment, `verify` also screenshots the web app's tabs when the spec has `ui`: the page's
+URL (`"ui": "http://localhost:4310/"` opens Map, Inventory, Missions and Ref in turn; there is no
+pairing token since GameSlate 2026-12-12) or `{ "url": …, "tabs": ["Inventory"] }`. Look at
+each: the counters, the item lit in a grid, the mission list, the map's arrow against the game's
+minimap. To see extracted maps, run the daemon with `GAMESLATE_LOCAL_ASSETS_DIR`; a registry entry
 not deployed yet comes with the plugin build (`GAMESLATE_PLUGINS_DIR` pointing at your `dist/`).
 "Couldn't load this game's map data from the registry" means the plugin carries no
 `registry/games/<id>/manifest.json` for the game.

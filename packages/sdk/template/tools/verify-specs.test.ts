@@ -86,7 +86,7 @@ describe('verify specs', () => {
                     command: ['flatpak', 'run', 'org.libretro.RetroArch', '--config=~/ra.cfg'],
                     launchPrefix: ['/opt/gameslate/bin/gameslate', 'run', '--'],
                 },
-                ui: 'http://localhost:4310/#token=x',
+                ui: 'http://localhost:4310/',
                 expect: { phase: 'in_stage' },
             }),
             [

@@ -4,40 +4,42 @@ import { z } from 'zod';
 import {
     DisplayTurnSchema,
     loadJson,
-    parseInitialUrlConfig,
-    parseUrlHash,
+    applyInitialUrl,
+    isStaleHash,
     readSaved,
 } from './appConfig.js';
 
-describe('parseUrlHash', () => {
-    it('is empty without a hash', () => {
-        expect(parseUrlHash('')).toEqual({});
-        expect(parseUrlHash('#')).toEqual({});
+describe('isStaleHash', () => {
+    it('is false without a hash, or with one an older link never made', () => {
+        expect(isStaleHash('')).toBe(false);
+        expect(isStaleHash('#')).toBe(false);
+        expect(isStaleHash('#carry=x')).toBe(false);
     });
 
-    it('reads a hex token', () => {
-        expect(parseUrlHash('#token=abc123')).toEqual({ token: 'abc123' });
-    });
-
-    it('ignores a non-hex token', () => {
-        expect(parseUrlHash('#token=not-hex')).toEqual({});
-    });
-
-    /* every screen shows every page: an older link's setup is only stripped from the address */
-    it.each(['#panels=map', '#role=map-kiosk', '#token=abc123&panels=chat'])(
-        'marks the older screen setup in %s as stale',
+    /* every screen shows every page, and nothing checks a token: an older link's hash is only
+     * stripped from the address */
+    it.each(['#panels=map', '#role=map-kiosk', '#token=abc123', '#token=abc123&panels=chat'])(
+        'marks %s as stale',
         hash => {
-            expect(parseUrlHash(hash).staleSetup).toBe(true);
+            expect(isStaleHash(hash)).toBe(true);
         },
     );
 
     it("SHELL-01: strips an older link's #panels= from the address, and keeps no choice of pages", () => {
         localStorage.setItem('gameslate.panels', '{"map":false}');
         history.replaceState(null, '', '/?x=1#panels=map');
-        expect(parseInitialUrlConfig()).toEqual({});
+        applyInitialUrl();
         expect(window.location.hash).toBe('');
         expect(window.location.search).toBe('?x=1');
         expect(localStorage.getItem('gameslate.panels')).toBeNull();
+    });
+
+    it("SETTINGS-23: strips an old pairing link's #token= and drops a saved token", () => {
+        localStorage.setItem('gameslate.pairingToken', 'abc123');
+        history.replaceState(null, '', '/#token=abc123');
+        applyInitialUrl();
+        expect(window.location.hash).toBe('');
+        expect(localStorage.getItem('gameslate.pairingToken')).toBeNull();
     });
 });
 

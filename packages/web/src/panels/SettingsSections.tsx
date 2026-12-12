@@ -4,11 +4,11 @@ import type { ChatOptions } from '../appConfig.js';
 import { IconQr } from '../icons.js';
 import type { LlmSettings } from '../ai-settings.js';
 import type { UsageRecord } from '../llm-usage.js';
-import { CopyLinkButton } from './ShareSheet.js';
+import { CopyLinkButton, UnsecuredNote } from './ShareSheet.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
 
-export type ConnStatus = 'connecting' | 'live' | 'offline' | 'unauthorized';
+export type ConnStatus = 'connecting' | 'live' | 'offline';
 
 export interface SettingsPageProps {
     /** the page's title strip, first in its scrolling column (SHELL-08); null in a test */
@@ -20,8 +20,6 @@ export interface SettingsPageProps {
     connectedClients: number;
     stayAwakeOn: boolean;
     onToggleStayAwake: () => void;
-    pairingToken: string;
-    onChangePairingToken: (next: string) => void;
     llmSettings: LlmSettings;
     onChangeLlmSettings: (next: LlmSettings) => void;
     aiUsage: UsageRecord;
@@ -31,7 +29,6 @@ export interface SettingsPageProps {
 }
 
 function statusLabel(p: SettingsPageProps): string {
-    if (p.connStatus === 'unauthorized') return 'Access token required';
     if (p.connStatus !== 'live') return 'Offline · Reconnecting';
     if (p.isGameRunning) return `Live · ${p.gameTitle ?? p.gameId}`;
     if (p.gameId) return `Idle · Last played ${p.gameTitle ?? p.gameId}`;
@@ -66,6 +63,7 @@ export function ShareSection(props: { onShowQr: () => void }) {
                 </button>
                 <CopyLinkButton />
             </div>
+            <UnsecuredNote />
         </div>
     );
 }

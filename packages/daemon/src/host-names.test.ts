@@ -17,15 +17,12 @@ describe('hostNamesFor', () => {
 describe('host routes on a running daemon', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-hostnames-'));
     let base = '';
-    const daemon = new GameSlateDaemon(
-        {
-            port: 0,
-            webDistDir: tmp,
-            configDir: tmp,
-            ipcSocketPath: path.join(tmp, 's.sock'),
-        },
-        'abc123',
-    );
+    const daemon = new GameSlateDaemon({
+        port: 0,
+        webDistDir: tmp,
+        configDir: tmp,
+        ipcSocketPath: path.join(tmp, 's.sock'),
+    });
     beforeAll(async () => {
         await daemon.start();
         base = `http://127.0.0.1:${daemon.port}`;
@@ -46,7 +43,7 @@ describe('host routes on a running daemon', () => {
         expect(() => idle.port).toThrow(/not listening/);
     });
 
-    it("/api/hostnames gives this machine's names, without the pairing token", async () => {
+    it("/api/hostnames gives this machine's names", async () => {
         const res = await fetch(`${base}/api/hostnames`);
         expect(res.status).toBe(200);
         const host = os

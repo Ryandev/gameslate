@@ -36,7 +36,7 @@ import { useHostSwitch } from './hooks/useHostSwitch.js';
 
 function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode }) {
     const { prefs, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } = m;
-    const plugins = usePlugins(true, prefs.pairingToken);
+    const plugins = usePlugins(true);
     return (
         <SettingsPage
             titleStrip={titleStrip}
@@ -47,8 +47,6 @@ function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode })
             connectedClients={live.connectedClients}
             stayAwakeOn={stayAwakeOn}
             onToggleStayAwake={() => void toggleStayAwake()}
-            pairingToken={prefs.pairingToken}
-            onChangePairingToken={prefs.setPairingToken}
             llmSettings={prefs.llmSettings}
             onChangeLlmSettings={prefs.setLlmSettings}
             aiUsage={prefs.aiUsage}

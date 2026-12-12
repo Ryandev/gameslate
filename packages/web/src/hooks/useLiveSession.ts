@@ -22,7 +22,6 @@ import {
     pushTrailPoint,
 } from '../session/liveMessages.js';
 import { openLiveSocket } from '../session/liveSocket.js';
-import { useLatest } from './useLatest.js';
 
 /* A counter that changes on every send, so sending the same overlay again still re-shows it. */
 export type SpotlightState = { target: SpotlightTarget | null; seq: number } | null;
@@ -80,7 +79,6 @@ interface SessionSetters {
     setActiveTrail: Dispatch<SetStateAction<TrailState>>;
     setCompletedPins: (pins: CompletedPins) => void;
     setCustomPins: (pins: CustomPins) => void;
-    showRefusal: (message: string) => void;
 }
 
 function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send'> {
@@ -130,7 +128,6 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
             });
         },
         currentGameId: () => refs.gameIdRef.current,
-        showRefusal: s.showRefusal,
     };
 }
 
@@ -264,11 +261,9 @@ function useLinkStatus() {
  * The live link to the daemon: game state and events, who else is connected, and the shared map
  * overlays (spotlight, trail, done/custom pins).
  */
-export function useLiveSession(pairingToken: string, showRefusal: (message: string) => void) {
+export function useLiveSession() {
     const link = useLinkStatus();
     const wsRef = useRef<WebSocket | null>(null);
-    /* the toast function changes every render; the socket opens once per token */
-    const showRefusalRef = useLatest(showRefusal);
     const session = useGameSession();
     const shared = useSharedMapState();
     const { setGameId, setGameState, setPackViews, setEvents, gameIdRef, positionRef, trailRef } =
@@ -289,20 +284,16 @@ export function useLiveSession(pairingToken: string, showRefusal: (message: stri
                 setActiveTrail,
                 setCompletedPins,
                 setCustomPins,
-                showRefusal: message => showRefusalRef.current(message),
             },
             { gameIdRef, positionRef, trailRef },
         );
         return openLiveSocket({
-            pairingToken,
             sink,
             onSocket: ws => (wsRef.current = ws),
-            onDisconnected: () =>
-                link.setters.setConnStatus(prev => (prev === 'unauthorized' ? prev : 'offline')),
+            onDisconnected: () => link.setters.setConnStatus('offline'),
         });
-        /* every dependency but the token is a stable setter or ref: the socket opens once per token */
+        /* every dependency is a stable setter or ref: the socket opens once */
     }, [
-        pairingToken,
         link.setters,
         setGameId,
         setGameState,
@@ -315,7 +306,6 @@ export function useLiveSession(pairingToken: string, showRefusal: (message: stri
         gameIdRef,
         positionRef,
         trailRef,
-        showRefusalRef,
     ]);
 
     const actions = overlayActions(wsRef, setSpotlight, setActiveTrail);

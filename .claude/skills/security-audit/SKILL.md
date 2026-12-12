@@ -74,8 +74,8 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
   profile under `~/.var/app`, `~/.local/share/keyrings`? Asset code reads every file in it, and
   what it writes is served at `/local-assets/`.
 - **The build pin.** A manifest with no `builds` (`inspect.ts`): what does it match?
-- **Install by URL.** `plugin-control.ts`, `install/`: who may install (the `changes` scope's
-  token), what consent is shown, whether new permissions on update ask again, whether a release's
+- **Install by URL.** `plugin-control.ts`, `install/`: any device on the network may install
+  (no token, decided 2026-12-12), so what consent is shown, whether new permissions on update ask again, whether a release's
   bundle is checked against the manifest's sha256, whether zip entries can be symlinks or escape
   the folder, and whether the URL check refuses every private range (IPv6 too: `::/96`,
   `64:ff9b::/96`, `2002::/16`).
@@ -86,24 +86,31 @@ throwaway test in the scratchpad that loads a guest which tries `fetch`, `requir
 
 ### 2. Daemon HTTP and WebSocket routes (what any device on the Wi-Fi can ask for)
 
-Where: `packages/daemon/src/access.ts` (token scopes), `host-allowlist.ts`, `http-routes.ts`
+The threat model **trusts the home network** (decided 2026-12-12, `docs/architecture.md` "Honest
+Trust Model"): over plain http a pairing token could be read off the Wi-Fi, so there is none, and
+any LAN device may view and change. Don't report "a LAN device can change X" as a finding; report
+what reaches *past* the home network, or what a web page in the player's browser can do.
+
+Where: `packages/daemon/src/access.ts` (`fromOwnPage`, `allowsHost`), `host-allowlist.ts`, `http-routes.ts`
 (`routesFor`), `routes.ts`, `file-routes.ts` (static files, CSP), `static-files.ts`,
 `pack-routes.ts`, `server.ts`, `ws-session.ts`, `ipc-server.ts`, `daemon-config.ts`.
 
-- **Every route's guard.** List each route with the check it runs (`allowsView`, `allowsChange`,
-  none). In the `changes` scope views need no token: write down exactly what an unpaired device
+- **Every route's guard.** List each route with the check it runs (`allowsHost` on all,
+  `fromOwnPage` on every change and the WebSocket upgrade). Write down exactly what any LAN device
   can read (game state, pins, notes, plugin list, paths, hostnames, versions) and whether any of it
-  is more than the game.
-- **Origin checks.** `sameOrigin` passes a request with no `Origin` header, so a LAN device with
-  `curl` is never stopped by it; only the token stops it. Browsers always send `Origin` on a
-  cross-site POST, so the check guards against other web pages, not other devices. Confirm each
-  changing route needs the token, not only the origin.
+  is more than the game: anything beyond it (a home path, a file outside the offered folders) is a
+  finding even on a trusted network.
+- **Origin checks.** `fromOwnPage` passes a request with no `Origin` header (a LAN device with
+  `curl`, by design). Browsers always send `Origin` on a cross-site POST and WebSocket, so the
+  check is what stops other web pages in the player's browser. Confirm every changing route and
+  the upgrade run it.
 - **DNS rebinding.** The Host allowlist (`host-allowlist.ts`) is what stops a web page on the
   internet from reading the daemon through a rebound name. Check every route (and the WebSocket
   upgrade) goes through it.
 - **Paths.** Static files, `/local-assets`, `/registry/` and plugin files: try `..%2f`, encoded
   NUL, a symlink in the served folder, an absolute path, a backslash.
-- **CORS.** No `Access-Control-Allow-Origin: *` on anything token-guarded or private.
+- **CORS.** No `Access-Control-Allow-Origin: *` on anything: it would let any web page read the
+  daemon's answers.
 - **Errors.** A 500 that echoes a stack, a home path or a config value is a leak.
 - **Message size.** The WebSocket's `maxPayload` and every zod schema at the boundary: an array
   with no `.max()` lets one message use the daemon's memory.
@@ -111,7 +118,7 @@ Where: `packages/daemon/src/access.ts` (token scopes), `host-allowlist.ts`, `htt
   can't speak for a game.
 
 Probe: build (`yarn build`), start a daemon on port 0 with a temporary `HOME`, and with `curl`:
-each route without a token, with a wrong `Origin`, with `Host: evil.example`, and with traversal
+each route, with a wrong `Origin`, with `Host: evil.example`, and with traversal
 paths. Record status codes and bodies.
 
 ### 3. The web app (runs on the phone, holds AI keys, served over plain HTTP on the LAN)
@@ -129,7 +136,7 @@ Where: `packages/web/src/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carr
 - **XSS sinks.** `grep -rn "dangerouslySetInnerHTML\|innerHTML\|insertAdjacentHTML\|new Function\|eval(" packages/web/src`;
   Markdown rendering of AI replies and plugin text (links: `javascript:` URLs); SVGs rendered
   inline rather than in `<img>`.
-- **What `localStorage` holds.** List every key: AI keys, the pairing token, chat history, game
+- **What `localStorage` holds.** List every key: AI keys, chat history, game
   state. Anything another origin on the same host (another web app served on the PC) could read?
 - **`#carry=`.** It moves settings, keys included, between hosts in the URL fragment. Who can
   produce such a link, and does the receiving side check what it stores? A link someone sends
@@ -173,13 +180,13 @@ line, `packages/daemon/src/cli.ts`.
   line carrying a token (visible in `ps`).
 - Deploy over SSH: no `StrictHostKeyChecking=no`, no password on a command line, files copied
   with modes that don't make the daemon's config world-readable.
-- `debug` logging (`gameslate:*`) never logs a pairing token, an AI key or a full prompt.
+- `debug` logging (`gameslate:*`) never logs an AI key or a full prompt.
 
 Probe: the history, not just the tree, by each key's shape (`-G` takes a regex; `-S` finds only
 a literal): `git log --all --oneline -G 'sk-ant-[A-Za-z0-9_-]{20,}'`, and the same for
 `npm_[A-Za-z0-9]{36}`, `gh[pousr]_[A-Za-z0-9]{36}`, `AIza[0-9A-Za-z_-]{35}`, `sk-or-v1-[0-9a-f]{64}`,
-`sk-(proj-)?[A-Za-z0-9_-]{40,}`; `git check-ignore -v .env.local .env.agent`. Check the daemon
-doesn't print the pairing token to the journal on every start.
+`sk-(proj-)?[A-Za-z0-9_-]{40,}`; `git check-ignore -v .env.local .env.agent`. Check nothing
+the daemon prints to the journal on start is a secret (the links and the unsecured notice only).
 
 ### 6. Supply chain
 

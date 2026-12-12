@@ -11,9 +11,10 @@ import { MAX_COMPLETED_PINS_PER_GAME, MAX_CUSTOM_PINS_PER_GAME } from './pin-sto
  * hand edit can corrupt), launch-wrapper IPC and request bodies.
  */
 
-/** ~/.config/gameslate/config.json: required, so a corrupt file is an error, not a reset. */
+/** ~/.config/gameslate/config.json: a corrupt file is an error, not a reset. Every install from
+ * before 2026-12-12 also holds a `pairingToken`, which no longer guards anything (access.ts): the
+ * schema drops it without error, and the next write leaves it out. */
 export const DaemonConfigFileSchema = z.object({
-    pairingToken: z.string().min(1),
     lastKnownIp: z.string().optional(),
 });
 export type DaemonConfigFile = z.infer<typeof DaemonConfigFileSchema>;

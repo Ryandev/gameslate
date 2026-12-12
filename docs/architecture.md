@@ -21,7 +21,7 @@
 │  gameslate daemon (systemd --user, fixed port :4310, mDNS `gameslate-<host>.local`)     │
 │  • Verifies target by ELF/PE `build-id` allowlist (never SteamAppId alone)              │
 │  • Serves hashed static SPA (<100 KB) + strict CSP + bundled fallback `/registry/`      │
-│  • WebSocket `/ws`: Host allowlist + Origin; QR pairing token for changes               │
+│  • HTTP and WebSocket `/ws`: Host allowlist + Origin; no token (trusts the home network) │
 │  • No AI relay: chat goes from each phone straight to its AI (since 2026-12-12)         │
 └───────────────────────────────┬─────────────────────────────────────────────────────────┘
                                 │ LAN HTTP/WS (`http://gameslate-<host>.local:4310`)
@@ -61,7 +61,34 @@ Claude Code identity line the proxy sent went with it (docs/github-issues.md, is
 Therefore:
 - The gaming PC user account and local home Wi-Fi are inside the trust boundary (or users can enable the Tailscale HTTPS tier for TLS transport).
 - Release builds publish deterministic bundle SHA-256 hashes and Subresource Integrity (SRI) attributes.
-- WebSocket upgrades check the `Host` header against this machine's names (against DNS rebinding) and refuse a cross-site `Origin`; a request with no `Origin` (any non-browser client) passes that check. The 128-bit pairing token travels in the QR code's URL fragment (`#token=...`, never sent in HTTP logs or referrers) and in the screen's `auth` message. **By default (the `changes` scope) the token guards only changes**: any device on the Wi-Fi that reaches the daemon is greeted without it and can read the live game state, the player's pins and pin notes, the hostname and the plugin list; installing plugins, building assets, and changing pins or the spotlight need the token. `GAMESLATE_REQUIRE_TOKEN=1` (the `everything` scope) asks for the token before greeting a screen.
+- Every request and WebSocket upgrade checks the `Host` header against this machine's names (against DNS rebinding), and every change (a POST, a WebSocket upgrade) refuses a cross-site `Origin`; a request with no `Origin` (any non-browser client) passes that check (`packages/daemon/src/access.ts`).
+
+**Decided (the maintainer, 2026-12-12): GameSlate stays http only, with no pairing token.** Over
+plain http a token crosses the Wi-Fi in the clear: anyone on the network who can reach the daemon
+can also read the token off the wire, so it never made a device trustworthy, it only made setup
+harder (a link to keep, an address per token, a "this screen isn't paired" state). The token is
+gone everywhere: the daemon's config (an old `config.json`'s `pairingToken` is read without error
+and dropped on the next write), the `changes`/`everything` scopes and `GAMESLATE_REQUIRE_TOKEN`,
+the `#token=` in the links the daemon prints, the web app's stored token (an old one is deleted
+and an old link's `#token=` stripped) and its pairing UI. An app from before the change still
+sends `{type:'auth', token}` first; the daemon accepts and ignores it (no protocol bump).
+
+**The threat model is now "trusts the home network".** Any device on the LAN or Wi-Fi can see
+the live game state, the player's pins and notes, the hostname and the plugin list, and can change
+them: pins and what other screens show, plugin switches, installing a plugin from a URL and
+building maps. Settings says so under the link and the QR code (SETTINGS-22), and so do the
+daemon's start-up lines and `gameslate status`. What still matters is the browser side, which http
+doesn't change:
+
+- **The `Origin` check** keeps a website open in the player's own browser from posting to the PC
+  or opening `/ws` (a cross-site form, fetch or WebSocket always sends its `Origin`); the `Host`
+  allowlist stops a site that rebinds its own name to the PC's address.
+- **The CSP** (`script-src 'self'`, no inline or third-party script) and registry and plugin text
+  rendered as text, never HTML.
+- **The AI key stays in the browser** and is never sent to the PC (SETTINGS-17); the PC relays no
+  chat.
+- **Plugins stay sandboxed** (QuickJS, offered folders only), since anyone on the network may
+  install one.
 
 ---
 
@@ -116,9 +143,9 @@ Browser `localStorage` and `IndexedDB` are partitioned by `scheme://host:port`:
 | PC powered off | Tab retains state while open; cold reload waits for PC | Full Service Worker offline shell + cached history |
 | UUID generation | `crypto.getRandomValues` polyfill (no `randomUUID` assumption) | Native `crypto.randomUUID` |
 
-### Appliance Pairing & Lifecycle on ChimeraOS (`H13`, `M12`)
+### Appliance Setup & Lifecycle on ChimeraOS (`H13`, `M12`)
 - **Autostart:** Installed as `~/.config/systemd/user/gameslate.service` (`Restart=on-failure`, survives `frzr` updates in `$HOME`).
-- **TV Pairing Surface:** Ships a `"GameSlate Pairing"` Steam shortcut (via Chimera YAML) that displays a crisp full-screen QR code + connection status on the TV, plus optional Home Assistant sensor integration.
+- **TV link surface:** Ships a `"GameSlate"` Steam shortcut (via Chimera YAML) that displays the link as a crisp full-screen QR code + connection status on the TV, plus optional Home Assistant sensor integration.
 - **Clean Shutdown:** `SIGTERM` broadcasts `daemon:shutdown` over WebSocket before exit.
 - **Windows:** Installer registers a Private-network inbound firewall rule on TCP `:4310` + `gameslate doctor` diagnostic (`M12`).
 
@@ -128,7 +155,7 @@ Browser `localStorage` and `IndexedDB` are partitioned by `scheme://host:port`:
 
 Living-room Wi-Fi stalls and mobile screen locks will silently drop TCP streams without firing immediate `close` events. Every WS message includes session sequencing:
 
-1. **Client → Server (`auth`):** `{ "type": "auth", "token": "<128-bit-qr-token>", "lastSessionId": "...", "lastSeq": 42 }`
+1. **Client → Server:** nothing first: the daemon greets every screen at once. (An app from before 2026-12-12 still sends `{ "type": "auth", "token": "…" }`; the daemon ignores it.)
 2. **Server → Client (`hello`):** `{ "type": "hello", "protocolVersion": 1, "sessionId": "9b1deb4d...", "seq": 1, "activeGameId": "perfect-dark", "stateSchemaVersion": 1 }`
 3. **Server → Client (`state:full`):** Full state snapshot + `phase` (`"menu" | "loading" | "cutscene" | "in_stage" | "paused"`) + data provenance (`source: "ram" | "save"`, `asOf`).
 4. **Server → Client (`state:patch`):** Carries `seq` and `baseSeq`. If `baseSeq !== client.lastSeq`, client requests `{ "type": "resync" }` to receive a fresh `state:full`.

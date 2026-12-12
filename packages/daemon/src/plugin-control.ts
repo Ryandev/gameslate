@@ -17,7 +17,8 @@ import { runOutcome, type AssetJob, type JobEvent } from './assets/job.js';
 import { MANIFEST } from './assets/writer.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { readRequestBody } from './boundaries.js';
-import { NOT_PAIRED, type InstallRoutes } from './install/install-routes.js';
+import { CROSS_ORIGIN, fromOwnPage } from './access.js';
+import type { InstallRoutes } from './install/install-routes.js';
 import type { PluginInstaller } from './install/installer.js';
 import type { GameAssets, LoadedPlugins } from './plugin-loader.js';
 import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './plugin-settings.js';
@@ -331,8 +332,8 @@ export class PluginControl {
     }
 
     /** The cog's plugin and job routes, and those for plugins added by URL when the cog can add
-     * them. `authorized`: may this request change the PC (the pairing token)? */
-    routes(authorized: (req: http.IncomingMessage) => boolean): Route[] {
+     * them. */
+    routes(): Route[] {
         const posts: Record<string, (body: unknown) => string | null> = {
             '/api/plugins/feature': body => {
                 const r = FeatureRequestSchema.parse(body);
@@ -351,7 +352,7 @@ export class PluginControl {
             {
                 method: 'GET',
                 path: '/api/plugins',
-                handle: (req, res) => replyNoStore(res, 200, this.listing(authorized(req))),
+                handle: (_req, res) => replyNoStore(res, 200, this.listing()),
             },
             {
                 /* a plugin's third-party notices, for Settings → About (SETTINGS-20) */
@@ -360,11 +361,11 @@ export class PluginControl {
                 prefix: true,
                 handle: (_req, res, rest) => this.serveNotices(res, rest),
             },
-            ...(this.opts.install?.routes.routes(authorized) ?? []),
+            ...(this.opts.install?.routes.routes() ?? []),
             ...Object.entries(posts).map(([pathname, post]): Route => ({
                 method: 'POST',
                 path: pathname,
-                handle: (req, res) => this.answerPost(req, res, post, authorized(req)),
+                handle: (req, res) => this.answerPost(req, res, post),
             })),
         ];
     }
@@ -385,7 +386,7 @@ export class PluginControl {
         res.end(fs.readFileSync(file, 'utf8'));
     }
 
-    private listing(paired: boolean): PluginsResponse {
+    private listing(): PluginsResponse {
         return {
             plugins: this.list(),
             job: this.currentJob(),
@@ -396,8 +397,6 @@ export class PluginControl {
             })),
             refused: this.loaded.refused,
             installError: this.opts.install?.installer.damaged ?? null,
-            /* told up front, so an unpaired screen doesn't learn it from a failed tap */
-            paired,
         };
     }
 
@@ -405,10 +404,9 @@ export class PluginControl {
         req: http.IncomingMessage,
         res: http.ServerResponse,
         post: (body: unknown) => string | null,
-        authorized: boolean,
     ): void {
-        if (!authorized) {
-            replyNoStore(res, 403, { error: NOT_PAIRED });
+        if (!fromOwnPage(req)) {
+            replyNoStore(res, 403, { error: CROSS_ORIGIN });
             return;
         }
         void readRequestBody(req, MAX_BODY_CHARS).then(body => {

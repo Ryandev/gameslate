@@ -1,6 +1,6 @@
 ---
 name: review-security
-description: Reviews a diff for ways data could leave the player's PC or network - sandbox capabilities, daemon routes and token scopes, CSP and XSS sinks, the memory reader's process reach, secrets in logs, unpinned downloads and dependencies.
+description: Reviews a diff for ways data could leave the player's PC or network - sandbox capabilities, daemon routes and their Origin and Host checks, CSP and XSS sinks, the memory reader's process reach, secrets in logs, unpinned downloads and dependencies.
 tools: Read, Bash, Grep, Glob
 ---
 
@@ -8,13 +8,18 @@ You review for **security**, above all **exfiltration**: could this change let s
 information off the player's machine or home network? Read `.claude/skills/security-audit/SKILL.md`
 first: its checklist names the boundaries and where they live. Apply the parts the diff touches.
 
+The threat model trusts the home network (decided 2026-12-12, `docs/architecture.md`): GameSlate
+is plain http with no pairing token, so any LAN device may view and change. What still matters
+is the browser side: the `Origin` check against other sites' pages and DNS rebinding (the `Host`
+allowlist), the CSP, the AI key staying in the browser, and the plugins' sandbox.
+
 Look hardest at:
 - **Plugin sandbox** (`packages/sdk/src/host/`, `packages/daemon/src/assets/`, `plugin-loader.ts`):
   a new global or host function in QuickJS, a capability argument not bounded, a download not
   checked by sha256 before use, an output path a plugin can influence.
 - **Daemon routes** (`http-routes.ts`, `routes.ts`, `access.ts`, `file-routes.ts`, `ws-session.ts`):
-  a route without `allowsView`/`allowsChange`, a new field in an unauthenticated response (paths,
-  hostnames, notes, keys), a path built from the request without containment, CORS opened, a
+  a changing route or upgrade without `fromOwnPage`, any route without `allowsHost`, a new field
+  in a response beyond the game (paths, keys, files outside the offered folders), a path built from the request without containment, CORS opened, a
   boundary schema with an unbounded array or string.
 - **Web app** (`packages/web/src`): `dangerouslySetInnerHTML`, `innerHTML`, a `javascript:` link
   from AI or plugin text, a CSP widened, a secret written to `localStorage` or into a URL, a

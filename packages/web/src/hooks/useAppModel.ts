@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
 
-import { parseInitialUrlConfig, REGISTRY_URL } from '../appConfig.js';
+import { applyInitialUrl, REGISTRY_URL } from '../appConfig.js';
 import { applyCarriedSettings } from '../hostSwitch.js';
 import { useCheckNotes } from '../checkNotes.js';
 import type { CompletionContext, CompletionRequest } from '../completion.js';
@@ -42,14 +42,14 @@ function usePack(gameId: string | null, registrySyncTick: number) {
 
 /** Session, prefs, navigation, the current pack, its registry data and the player's pins. */
 function useCore() {
-    const initialUrl = useMemo(() => {
+    useMemo(() => {
         applyCarriedSettings();
-        return parseInitialUrlConfig();
+        applyInitialUrl();
     }, []);
-    const prefs = useDevicePrefs(initialUrl.token);
+    const prefs = useDevicePrefs();
     const shell = useShellState();
     const { toastMsg, flashToast } = useToast();
-    const live = useLiveSession(prefs.pairingToken, flashToast);
+    const live = useLiveSession();
     const { gameId, gameState, registrySyncTick } = live;
 
     const { packLoad, pack, pinRules, pinCategories } = usePack(gameId, registrySyncTick);
@@ -80,7 +80,6 @@ function useCore() {
         [gameId, sheetSources, registrySyncTick, setCollectSheet],
     );
     return {
-        initialUrl,
         prefs,
         shell,
         toastMsg,

@@ -52,9 +52,10 @@ You need a Linux PC (x86-64), and the phone on the same network.
    exists. GameSlate brings its own Node because gaming distributions often have none.
 3. Copy `bin/gameslate`, `bin/n64-gameslate` and `bin/ps1-gameslate` into `~/.local/bin`.
 4. Start it: `~/.local/bin/gameslate daemon`. It prints the link to open on your phone
-   (`http://<pc>:4310/#token=…`; `gameslate pair` prints it again). Open that exact link: its
-   token pairs the phone, and only a paired screen may add plugins, build maps, use the
-   server-side chat, or change pins and what the other screens show (spotlight, route). The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
+   (`http://<pc>:4310/`; `gameslate status` prints it again). The connection is unsecured
+   plain http: anyone on your local network or Wi-Fi can open it, see what GameSlate shows and
+   change it (pins, plugins, map builds). Your AI key stays in your phone's browser and is never
+   sent to the PC. Pages from other websites can't change anything. The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
    addresses; list any other name you reach it by in `GAMESLATE_ALLOWED_HOSTS` (comma separated).
    To start it at login, copy `gameslate.service` into `~/.config/systemd/user/` and run
    `systemctl --user enable --now gameslate`.

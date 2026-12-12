@@ -41,15 +41,7 @@ const gameArg = (
 const onceCheck = process.argv.includes('--smoke');
 
 const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-demo-'));
-const cfgDir = path.join(tmpHome, '.config', 'gameslate');
-fs.mkdirSync(cfgDir, { recursive: true });
-/* hex, as the daemon makes them: the web app takes no other #token (appConfig.ts parseUrlHash) */
-const token = '0123456789abcdef0123456789abcdef';
 const sockPath = path.join(tmpHome, 'gameslate.sock');
-fs.writeFileSync(
-    path.join(cfgDir, 'config.json'),
-    JSON.stringify({ pairingToken: token }, null, 2),
-);
 /* Maps come from the player's own files (local assets), which the demo has none of: it installs
  * stand-ins for the games that have them (demo-games.mjs). */
 if (DEMO_LOCAL_ASSETS[gameArg]) {

@@ -78,7 +78,6 @@ function screen(): { sink: LiveSink; current: () => GameState | null } {
             if (current) current = patchState(current, patch, removed).stored;
         },
         currentGameId: () => 'g',
-        showRefusal: ignore,
         send: ignore,
     };
     return { sink, current: () => current };

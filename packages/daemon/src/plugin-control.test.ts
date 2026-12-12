@@ -220,28 +220,27 @@ describe('PluginControl', () => {
         expect(c.startJob('g', '~/games/g')).toMatch(/switched off/);
     });
 
-    it('serves the list to anyone on the page, but changes only with authorisation', async () => {
+    it("serves the list to anyone, and takes changes from any page but another site's", async () => {
         const c = control();
-        let authorised = false;
-        const server = routeServer(c.routes(() => authorised));
+        const server = routeServer(c.routes());
         await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
         const port = (server.address() as { port: number }).port;
         const url = (p: string) => `http://127.0.0.1:${port}${p}`;
-        const post = (body: object) =>
-            fetch(url('/api/plugins/feature'), { method: 'POST', body: JSON.stringify(body) });
+        const post = (body: object, headers: Record<string, string> = {}) =>
+            fetch(url('/api/plugins/feature'), {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(body),
+            });
         try {
             const list = await fetch(url('/api/plugins'));
             expect(list.status).toBe(200);
-            const unpaired = PluginsResponseSchema.parse(await list.json());
-            expect(unpaired.refused).toEqual([
+            const listed = PluginsResponseSchema.parse(await list.json());
+            expect(listed.refused).toEqual([
                 { name: 'other', version: '1.0.0', reason: 'demo already provides g' },
             ]);
-            /* an unpaired screen is told up front, before a tap fails */
-            expect(unpaired.paired).toBe(false);
-            expect((await post({ pluginId: 'demo', feature: 'live', on: false })).status).toBe(403);
-            authorised = true;
-            const paired = await fetch(url('/api/plugins'));
-            expect(PluginsResponseSchema.parse(await paired.json()).paired).toBe(true);
+            const off = { pluginId: 'demo', feature: 'live', on: false };
+            expect((await post(off, { origin: 'http://evil.example' })).status).toBe(403);
             expect((await post({ pluginId: 'demo', feature: 'nonsense', on: false })).status).toBe(
                 400,
             );
@@ -281,7 +280,7 @@ describe("a plugin's third-party notices", () => {
         if (!plugin) throw new Error('fixture has no plugin');
         c.setLoaded({ ...next, plugins: [{ ...plugin, dir }] });
         expect(c.list()[0]?.notices).toBe(true);
-        const server = routeServer(c.routes(() => false));
+        const server = routeServer(c.routes());
         await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
         const port = (server.address() as { port: number }).port;
         const get = (p: string) => fetch(`http://127.0.0.1:${port}${p}`);
@@ -313,7 +312,7 @@ describe('PluginControl after a reload', () => {
         });
         c.setLoaded({ ...next, sources: [], hidden: [{ manifest: hiddenManifest, dir: '/p' }] });
         expect(seen).toEqual([[]]);
-        const server = routeServer(c.routes(() => true));
+        const server = routeServer(c.routes());
         await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
         const port = (server.address() as { port: number }).port;
         try {

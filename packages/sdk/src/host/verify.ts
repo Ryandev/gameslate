@@ -112,7 +112,7 @@ export const VerifySpecSchema = z.object({
     /** how to get to the moment: keys, waits on values, screenshots (docs/emulator-driving.md) */
     steps: z.array(StepSchema).default([]),
     daemon: z.object({ url: z.string().default('ws://localhost:4310/ws') }).default({}),
-    /** the GameSlate page to screenshot beside the game: a URL (with its `#token=`), or the URL and
+    /** the GameSlate page to screenshot beside the game: a URL, or the URL and
      * the tabs to open and screenshot one by one at the moment */
     ui: z
         .union([

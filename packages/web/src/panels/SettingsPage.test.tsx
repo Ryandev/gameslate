@@ -32,8 +32,6 @@ function settings(over: Partial<SettingsPageProps> = {}) {
         connectedClients: 1,
         stayAwakeOn: false,
         onToggleStayAwake: () => undefined,
-        pairingToken: '',
-        onChangePairingToken: () => undefined,
         llmSettings: settingsForKind('anthropic', 'pc.local'),
         onChangeLlmSettings: () => undefined,
         aiUsage: emptyUsage(new Date()),
@@ -64,40 +62,24 @@ describe('SettingsPage', () => {
         ]);
     });
 
-    it('SETTINGS-03: opens Connection by itself while not connected, with the token field when one is needed', () => {
-        const r = settings({ connStatus: 'unauthorized' });
-        expect(heads(r)[0]).toEqual(['Connection', 'true']);
-        expect(r.container.querySelector('[aria-label="Server access token"]')).not.toBeNull();
+    it('SETTINGS-03: opens Connection by itself while not connected', () => {
+        expect(heads(settings({ connStatus: 'offline' }))[0]).toEqual(['Connection', 'true']);
+    });
+
+    it('SETTINGS-23: asks for no token and speaks of no pairing, offline or connected', () => {
+        for (const connStatus of ['offline', 'live'] as const) {
+            localStorage.clear();
+            const r = settings({ connStatus });
+            for (const head of ['Connection', 'Plugins', 'Share']) {
+                r.click(r.button(new RegExp(`^${head}`)));
+            }
+            expect(r.container.querySelector('input[type="password"]')).toBeNull();
+            expect(r.container.textContent).not.toMatch(/token|paired|pair this/i);
+        }
     });
 
     it('SETTINGS-03: opens Connection by itself while no game runs', () => {
         expect(heads(settings({ isGameRunning: false }))[0]).toEqual(['Connection', 'true']);
-    });
-
-    it('SETTINGS-04: warns an unpaired screen in Connection, and only when the daemon says so', () => {
-        const unpaired = {
-            ...plugins,
-            data: {
-                plugins: [],
-                job: null,
-                hidden: [],
-                refused: [],
-                installError: null,
-                paired: false,
-            },
-        };
-        const r = settings({ plugins: unpaired });
-        r.click(r.button(/^Connection/));
-        expect(r.container.querySelector('#settings-connection')?.textContent).toContain(
-            "isn't paired",
-        );
-        /* unknown (not loaded yet) isn't unpaired */
-        localStorage.clear();
-        const unknown = settings();
-        unknown.click(unknown.button(/^Connection/));
-        expect(unknown.container.querySelector('#settings-connection')?.textContent).not.toContain(
-            'paired',
-        );
     });
 
     it('SETTINGS-03: remembers which sections were open, on this device', () => {
@@ -141,6 +123,25 @@ describe('SettingsPage', () => {
         expect(r.container.querySelector('[role="dialog"]')).not.toBeNull();
         r.click(r.container.querySelector<HTMLElement>('.settings-backdrop') ?? undefined);
         expect(r.container.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    it('SETTINGS-22: says under the link, and under the QR code, that anyone on the network can see and change it', () => {
+        const words =
+            'This connection is unsecured: anyone on your local network or Wi-Fi can see what ' +
+            'GameSlate shows and change it (pins, plugins, map builds). Your AI key is never sent ' +
+            'to the PC.';
+        const r = settings();
+        r.click(r.button(/^Share/));
+        const share = r.container.querySelector('#settings-share');
+        expect(share?.textContent?.replace(/\s+/g, ' ')).toContain(words);
+        r.click(r.button('Show QR code'));
+        const sheet = r.container.querySelector('[role="dialog"]');
+        const shown = [...(sheet?.children ?? [])].map(c => c.className);
+        /* under the QR code and the link it shows */
+        expect(shown.indexOf('qr-help share-unsecured')).toBeGreaterThan(
+            shown.indexOf('share-url'),
+        );
+        expect(sheet?.textContent?.replace(/\s+/g, ' ')).toContain(words);
     });
 
     it('SETTINGS-07: keeps the screen awake from its own section, and says so on its card', () => {

@@ -66,11 +66,7 @@ describe('verify', () => {
     });
 
     it.each([
-        [
-            'a URL: every tab',
-            'http://localhost:4310/#token=t',
-            ['Map', 'Inventory', 'Missions', 'Ref'],
-        ],
+        ['a URL: every tab', 'http://localhost:4310/', ['Map', 'Inventory', 'Missions', 'Ref']],
         ['chosen tabs', { url: 'http://x/', tabs: ['Inventory'] }, ['Inventory']],
         ['no tabs: the page as it opens', { url: 'http://x/', tabs: [] }, []],
     ])('screenshots the GameSlate page given %s', (_, ui, tabs) => {

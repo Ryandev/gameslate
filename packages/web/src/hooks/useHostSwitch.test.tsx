@@ -14,7 +14,7 @@ const urlOf = (input: RequestInfo | URL) =>
     typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
 
 function setup(opts: { hostname?: string; reachable: boolean; asked?: boolean }) {
-    const store = new Map<string, string>([[STORAGE_KEYS.pairingToken, 'abc123']]);
+    const store = new Map<string, string>([[STORAGE_KEYS.activePanel, 'map']]);
     if (opts.asked) store.set(ASKED_KEY, '1');
     const navigate = vi.fn<(url: string) => void>();
     const fetchFn = vi.fn<typeof fetch>(input => {
@@ -76,7 +76,7 @@ describe('useHostSwitch', () => {
             getItem: k => arrived.get(k) ?? null,
             setItem: (k, v) => void arrived.set(k, v),
         });
-        expect(arrived.get(STORAGE_KEYS.pairingToken)).toBe('abc123');
+        expect(arrived.get(STORAGE_KEYS.activePanel)).toBe('map');
     });
 
     it('SHELL-11: Check on an unreachable name stays, says so, and does not ask again', async () => {

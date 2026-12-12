@@ -31,6 +31,17 @@ export function CopyLinkButton() {
     );
 }
 
+/** What plain http means, said under every link to this app (SETTINGS-22). */
+export function UnsecuredNote() {
+    return (
+        <p className="qr-help share-unsecured">
+            This connection is unsecured: anyone on your local network or Wi-Fi can see what
+            GameSlate shows and change it (pins, plugins, map builds). Your AI key is never sent to
+            the PC.
+        </p>
+    );
+}
+
 function QrCode(props: { url: string; modules: boolean[][] }) {
     const { modules } = props;
     const size = modules.length + 6;
@@ -94,6 +105,7 @@ export function ShareSheet(props: { onClose: () => void }) {
                 </div>
                 {modules && <QrCode url={url} modules={modules} />}
                 <p className="share-url">{url}</p>
+                <UnsecuredNote />
                 <CopyLinkButton />
             </section>
         </div>

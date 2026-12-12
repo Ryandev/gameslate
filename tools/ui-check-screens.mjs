@@ -30,8 +30,8 @@ export async function checkScreens(demo, rest) {
     }
 }
 
-async function checkHeldScreens({ browser, safari, game, port, token, expect, root, outDir }) {
-    const url = `http://localhost:${port}/#token=${token}`;
+async function checkHeldScreens({ browser, safari, game, port, expect, root, outDir }) {
+    const url = `http://localhost:${port}/`;
     const ready = gameReady(game);
     await checkBaselines({
         browser,

@@ -8,7 +8,6 @@
  * 4. Chat Companion reply with contextual action buttons (`.reply-act-btn`), plus Fast Mode toggle & the Chat AI usage line.
  */
 
-import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,10 +26,6 @@ const HOST = requireLocalEnv(
 const HOST_IP = sshTargetHost(HOST);
 const PORT = Number(process.env.GAMESLATE_PORT ?? 4310);
 
-const cfgRaw = execSync(`ssh -o BatchMode=yes ${HOST} 'cat ~/.config/gameslate/config.json'`, {
-    encoding: 'utf8',
-});
-const token = JSON.parse(cfgRaw).pairingToken;
 const baseUrl = `http://${HOST_IP}:${PORT}`;
 
 const browser = await chromium.launch({ headless: true });
@@ -77,8 +72,8 @@ async function dismissHostSwitch() {
     if (await close.count()) await close.first().click();
 }
 
-// 1. Open all-panels view with pairing token
-await page.goto(`${baseUrl}/#token=${token}`, { waitUntil: 'networkidle' });
+// 1. Open all-panels view (no token: any screen on the network may, since 2026-12-12)
+await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
 
 // Ensure all 4 panels are enabled cleanly in localStorage

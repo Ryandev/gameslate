@@ -38,7 +38,6 @@ function fakeSink(currentGameId: string | null = 'g') {
         setPackViews: vi.fn(),
         applyPatch: vi.fn(),
         currentGameId: () => gid,
-        showRefusal: vi.fn(),
         send: vi.fn(),
     } satisfies LiveSink;
     return sink;
@@ -295,21 +294,9 @@ describe('handleServerMessage', () => {
         expect(sink.setCompletedPins).toHaveBeenCalledWith({ g: ['k'] });
     });
 
-    it('marks the session offline when the daemon shuts down, and unauthorized on a bad token', () => {
+    it('marks the session offline when the daemon shuts down', () => {
         const sink = fakeSink();
         handleServerMessage({ type: 'daemon:shutdown', timestamp: 0 }, cursor(), sink);
         expect(sink.setConnStatus).toHaveBeenLastCalledWith('offline');
-        handleServerMessage({ type: 'error', code: 'unauthorized', message: 'no' }, cursor(), sink);
-        expect(sink.setConnStatus).toHaveBeenLastCalledWith('unauthorized');
-    });
-
-    /* Review fix: an unpaired screen's pin changes were applied; now the daemon refuses them and
-     * the screen says how to pair, while it stays connected for viewing */
-    it('shows why a change was refused, and stays live', () => {
-        const sink = fakeSink();
-        const message = "this screen isn't paired";
-        handleServerMessage({ type: 'error', code: 'not_paired', message }, cursor(), sink);
-        expect(sink.showRefusal).toHaveBeenCalledWith(message);
-        expect(sink.setConnStatus).not.toHaveBeenCalled();
     });
 });

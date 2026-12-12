@@ -96,7 +96,8 @@ describe('findReachableName', () => {
 describe('carrying settings to the new origin', () => {
     it("moves this device's settings, and not its caches", () => {
         const from = memoryStore({
-            [STORAGE_KEYS.pairingToken]: 'abc123',
+            /* an old device's pairing token (dropped 2026-12-12) stays behind */
+            'gameslate.pairingToken': 'abc123',
             [STORAGE_KEYS.activePanel]: 'map',
             [STORAGE_KEYS.llmSettings]: '{"provider":"anthropic"}',
             [STORAGE_KEYS.lastState]: '{"big":"cache"}',
@@ -105,7 +106,6 @@ describe('carrying settings to the new origin', () => {
         const to = memoryStore();
         expect(importCarried(carryHash(from), to)).toBe(true);
         expect(to.all()).toEqual({
-            [STORAGE_KEYS.pairingToken]: 'abc123',
             [STORAGE_KEYS.activePanel]: 'map',
             [STORAGE_KEYS.llmSettings]: '{"provider":"anthropic"}',
         });

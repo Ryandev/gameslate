@@ -7,7 +7,8 @@ import { PluginPreviewSchema } from '@gameslate/sdk';
 import { readPluginManifest } from '@gameslate/sdk/host';
 import { fakeFetch, makeRelease, serve, type FakeRoute } from '../testing/plugin-release.js';
 import { routeServer } from '../testing/route-server.js';
-import { InstallRoutes, NOT_PAIRED } from './install-routes.js';
+import { CROSS_ORIGIN } from '../access.js';
+import { InstallRoutes } from './install-routes.js';
 import { PluginInstaller } from './installer.js';
 
 const BASE = 'https://example.com/releases/v1.0.0';
@@ -46,20 +47,22 @@ async function start() {
     });
     const clock = { now: 0 };
     const handler = new InstallRoutes(installer, () => clock.now);
-    const auth = { ok: true };
-    server = routeServer(handler.routes(() => auth.ok));
+    /* the page a request comes from: GameSlate's own (no Origin, as a tool sends) or another site */
+    const from = { origin: '' };
+    server = routeServer(handler.routes());
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));
     const address = server.address();
     const port = typeof address === 'object' && address ? address.port : 0;
     const post = async (p: string, body: unknown) => {
         const resp = await fetch(`http://127.0.0.1:${port}${p}`, {
             method: 'POST',
+            headers: from.origin ? { origin: from.origin } : {},
             body: typeof body === 'string' ? body : JSON.stringify(body),
         });
         return { status: resp.status, body: (await resp.json()) as Record<string, unknown> };
     };
     const get = async (p: string) => (await fetch(`http://127.0.0.1:${port}${p}`)).status;
-    return { post, get, auth, net, clock };
+    return { post, get, from, net, clock };
 }
 
 describe('InstallRoutes', () => {
@@ -88,7 +91,7 @@ describe('InstallRoutes', () => {
     );
 
     it('needs authorisation, a JSON body of the right shape, and reports refusals', async () => {
-        const { post, auth } = await start();
+        const { post, from } = await start();
         expect((await post('/api/plugins/preview', 'not json')).status).toBe(400);
         expect((await post('/api/plugins/preview', { address: 'x' })).status).toBe(400);
         const refused = await post('/api/plugins/preview', { url: 'http://example.com/m.json' });
@@ -97,10 +100,10 @@ describe('InstallRoutes', () => {
             body: { error: expect.stringMatching(/only https/) },
         });
         expect((await post('/api/plugins/rollback', { pluginId: 'demo' })).status).toBe(409);
-        auth.ok = false;
+        from.origin = 'http://evil.example';
         expect(await post('/api/plugins/preview', { url: `${BASE}/manifest.json` })).toEqual({
             status: 403,
-            body: { error: NOT_PAIRED },
+            body: { error: CROSS_ORIGIN },
         });
     });
 

@@ -30,6 +30,7 @@ import {
 } from './plugin-loader.js';
 import { loadQuickJs } from '@gameslate/sdk/host';
 import { GameSlateDaemon, loadOrCreateDaemonConfig } from './server.js';
+import { UNSECURED_NOTICE } from './access.js';
 import { extraAllowedHosts } from './host-allowlist.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
@@ -308,24 +309,21 @@ async function main() {
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
     const { config, ipChangedFrom } = loadOrCreateDaemonConfig(paths.configDir);
-    /* The token always guards changes (installing plugins runs their code); with
-     * GAMESLATE_REQUIRE_TOKEN=1 it guards viewing too. */
-    const tokenScope = process.env.GAMESLATE_REQUIRE_TOKEN === '1' ? 'everything' : 'changes';
     const daemonOptions = {
         ...paths,
         extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
     };
 
-    if (sub === 'pair' || sub === 'status') {
-        const daemon = new GameSlateDaemon(daemonOptions, config.pairingToken, tokenScope);
-        const urls = daemon.getPairingUrls();
+    if (sub === 'status') {
+        const urls = new GameSlateDaemon(daemonOptions).getScreenUrls();
         console.log('GameSlate LAN URLs:');
         console.log(`  LAN IP (recommended): ${urls.lanUrl ?? urls.mdnsUrl}`);
         console.log(`  mDNS alias:           ${urls.mdnsUrl}`);
+        console.log(`  ${UNSECURED_NOTICE}`);
         return;
     }
 
-    const daemon = new GameSlateDaemon(daemonOptions, config.pairingToken, tokenScope);
+    const daemon = new GameSlateDaemon(daemonOptions);
     if (ipChangedFrom) {
         console.warn(
             `[WARN] Host LAN IP changed from ${ipChangedFrom} to ${config.lastKnownIp}! ` +
@@ -336,10 +334,11 @@ async function main() {
     daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry, plugins.registryManifests);
     await daemon.start();
-    const urls = daemon.getPairingUrls();
+    const urls = daemon.getScreenUrls();
     console.log(`GameSlate daemon listening on port ${paths.port}`);
-    console.log(`  Pair phone: ${urls.lanUrl ?? urls.mdnsUrl}`);
+    console.log(`  Open on a phone: ${urls.lanUrl ?? urls.mdnsUrl}`);
     console.log(`  mDNS alias: ${urls.mdnsUrl}`);
+    console.log(`  ${UNSECURED_NOTICE}`);
     console.log(
         `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
     );

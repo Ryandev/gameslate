@@ -98,7 +98,6 @@ const isRow = (r: Row | null, gameId: string, folder: string) =>
 
 /** Build taps across the whole section: one start at a time, its refusal shown at its row. */
 interface BuildStarts {
-    paired: boolean;
     /** the row whose start request is waiting for the daemon: feedback at once */
     starting: Row | null;
     failed: (Row & { error: string }) | null;
@@ -108,11 +107,10 @@ interface BuildStarts {
 function useBuildStarts(api: PluginsApi): BuildStarts {
     const [starting, setStarting] = useState<Row | null>(null);
     const [failed, setFailed] = useState<BuildStarts['failed']>(null);
-    const paired = api.data?.paired ?? false;
     const job = api.data?.job;
     const jobKey = job ? `${job.id}:${job.state}` : null;
-    /* a refusal is stale once the screen is paired or the job it ran into changes */
-    useEffect(() => setFailed(null), [paired, jobKey]);
+    /* a refusal is stale once the job it ran into changes */
+    useEffect(() => setFailed(null), [jobKey]);
     const build = (gameId: string, folder: string) => {
         setStarting({ gameId, folder });
         setFailed(null);
@@ -124,12 +122,11 @@ function useBuildStarts(api: PluginsApi): BuildStarts {
             },
         );
     };
-    return { paired, starting, failed, build };
+    return { starting, failed, build };
 }
 
 function BuildButton(props: {
     game: Game;
-    paired: boolean;
     /** this row's build is starting or running */
     working: boolean;
     /** a build is starting or running elsewhere */
@@ -148,10 +145,10 @@ function BuildButton(props: {
         <button
             type="button"
             className="spot-action-btn primary"
-            disabled={props.blocked || !props.paired}
+            disabled={props.blocked}
             onClick={props.onBuild}
         >
-            {props.paired ? BUILD_LABEL[props.game.maps.state] : 'Pair this screen to build'}
+            {BUILD_LABEL[props.game.maps.state]}
         </button>
     );
 }
@@ -195,7 +192,6 @@ function GameMaps(props: {
                         )}
                         <BuildButton
                             game={game}
-                            paired={builds.paired}
                             working={
                                 isRow(builds.starting, game.id, folder) ||
                                 (running && ours?.folder === folder)
@@ -213,17 +209,6 @@ function GameMaps(props: {
             ))}
             {ours && <JobProgress job={ours} onCancel={() => void api.cancelJob()} />}
         </div>
-    );
-}
-
-/** The pairing steps, shown up front: each address (IP or .local name) is paired on its own. */
-export function NotPaired() {
-    return (
-        <p className="plugin-job-note is-error" role="status">
-            This screen isn&apos;t paired, so it can&apos;t build maps or change plugins. On the PC,
-            run <code>gameslate pair</code> and open the link it prints on this screen. Each address
-            is paired separately: this page is {window.location.host}.
-        </p>
     );
 }
 
@@ -326,7 +311,7 @@ function useOpenPlugin(data: PluginsApi['data'], gameId: string | null | undefin
     return { openId, setOpenId };
 }
 
-/** What the section says before its list: loading, a problem, nothing installed, not paired. */
+/** What the section says before its list: loading, a problem, nothing installed. */
 function SectionNotes({ data, error }: Pick<PluginsApi, 'data' | 'error'>) {
     return (
         <>
@@ -334,7 +319,6 @@ function SectionNotes({ data, error }: Pick<PluginsApi, 'data' | 'error'>) {
             {!data && !error && <p className="plugin-job-note">Loading…</p>}
             {data?.plugins.length === 0 && <p className="plugin-job-note">No plugins installed.</p>}
             {data?.installError && <p className="plugin-job-note is-error">{data.installError}</p>}
-            {data && !data.paired && <NotPaired />}
         </>
     );
 }

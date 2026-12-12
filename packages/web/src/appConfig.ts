@@ -63,7 +63,6 @@ export const SETUP_URL = 'https://github.com/Ryandev/gameslate#install';
 export const PANEL_ORDER: PanelId[] = ['map', 'inventory', 'missions', 'reference', 'chat'];
 
 export const STORAGE_KEYS = {
-    pairingToken: 'gameslate.pairingToken',
     activePanel: 'gameslate.activePanel',
     settingsOpen: 'gameslate.settingsOpen',
     mapOptions: 'gameslate.mapOptions',
@@ -114,42 +113,32 @@ export function loadJson<T>(
     return r.success ? r.data : fallback;
 }
 
-export interface UrlConfig {
-    token?: string;
-    /** the hash carried an older screen setup (`#panels=…`, `#role=…`), which no longer applies */
-    staleSetup?: boolean;
-}
-
-/** Reads `#token=…` from a location hash. */
-export function parseUrlHash(rawHash: string): UrlConfig {
-    const hash = rawHash.replace(/^#/, '');
-    if (!hash) return {};
-    const params = new URLSearchParams(hash);
-    const rawToken = params.get('token')?.trim();
-    const out: UrlConfig = {};
-    if (rawToken && /^[a-fA-F0-9]+$/.test(rawToken)) out.token = rawToken;
-    if (params.has('panels') || params.has('role')) out.staleSetup = true;
-    return out;
+/**
+ * Whether a location hash carries what an older link put there, which no longer applies: a screen
+ * setup (`#panels=…`, `#role=…`) or a pairing token (`#token=…`, dropped 2026-12-12: nothing
+ * checks one any more).
+ */
+export function isStaleHash(rawHash: string): boolean {
+    const params = new URLSearchParams(rawHash.replace(/^#/, ''));
+    return params.has('panels') || params.has('role') || params.has('token');
 }
 
 /**
- * Applies the page's URL hash once at startup: persists a token, and strips it from the address
- * bar so it isn't shared by accident.
+ * Tidies what older versions left, once at startup: their saved keys, and an older link's hash,
+ * stripped from the address bar so it isn't shared on.
  */
-export function parseInitialUrlConfig(): { token?: string } {
+export function applyInitialUrl(): void {
     try {
         localStorage.removeItem('gameslate.chat');
         localStorage.removeItem('gameslate.events');
         /* every screen shows every page now: a saved choice of pages is dropped */
         localStorage.removeItem('gameslate.panels');
+        /* the pairing token is gone (2026-12-12): a device that saved one keeps no copy */
+        localStorage.removeItem('gameslate.pairingToken');
     } catch {
         /* Storage blocked (private mode): there are no legacy keys to clear. */
     }
-
-    const { token, staleSetup } = parseUrlHash(window.location.hash);
-    if (token) localStorage.setItem(STORAGE_KEYS.pairingToken, token);
-    if (token || staleSetup) {
+    if (isStaleHash(window.location.hash)) {
         history.replaceState(null, '', window.location.pathname + window.location.search);
     }
-    return token ? { token } : {};
 }

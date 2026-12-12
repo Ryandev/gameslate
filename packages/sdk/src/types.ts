@@ -158,6 +158,8 @@ export const CustomMapPinSchema = z.object({
 export type CustomMapPin = z.infer<typeof CustomMapPinSchema>;
 
 export const ClientWsMessageSchema = z.discriminatedUnion('type', [
+    /* sent first by an app from before the pairing token was dropped (2026-12-12): a tab left
+     * open across the update still sends it, and the daemon ignores it */
     z.object({
         type: z.literal('auth'),
         token: z.string().optional(),
@@ -299,12 +301,6 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
     z.object({
         type: z.literal('daemon:shutdown'),
         timestamp: z.number(),
-    }),
-    z.object({
-        type: z.literal('error'),
-        /** not_paired: a screen that may view, without the pairing token, tried a change */
-        code: z.enum(['unauthorized', 'bad_request', 'not_paired']),
-        message: z.string(),
     }),
 ]);
 export type ServerWsMessage = z.infer<typeof ServerWsMessageSchema>;

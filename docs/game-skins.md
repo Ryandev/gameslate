@@ -81,7 +81,7 @@ only from the extractor.
   are dark cards on it and open in place, one at a time. Why: a plugin page with its own back
   button was the only sub-page in the app, and plugin rows drawn like their section's header
   read as siblings of it.
-- **Pop-ups only for a long list** (a checklist) **or a short task** (pairing, confirming a removal).
+- **Pop-ups only for a long list** (a checklist) **or a short task** (a QR code to scan, confirming a removal).
 - Walkthrough: the open chapter is the current one, first, so it carries no "you are here"; the
   next-step box is headed "Next", as its chapter is just below.
 - Mockups: `.harness/mockups/settings.html` and `fixes.html` (current against proposed).

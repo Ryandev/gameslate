@@ -147,8 +147,8 @@ const testPacks = () =>
         new Map([[GAME, { id: 'test-plugin', version: '1.0.0' }]]),
     );
 
-describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event Debounce (C4, H4, H7)', () => {
-    it('enforces pairing token, serves CSP, and streams sequenced state:full / state:patch', async () => {
+describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H7)', () => {
+    it('serves CSP, and streams sequenced state:full / state:patch', async () => {
         const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-test-'));
         fs.writeFileSync(
             path.join(tmpDir, 'index.html'),
@@ -168,17 +168,13 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
         );
         fs.writeFileSync(path.join(localAssetsDir, `${OTHER}/icons/mask.webp`), 'RIFFwebp');
 
-        const token = 'deadbeefcafebabe0123456789abcdef';
-        const daemon = new GameSlateDaemon(
-            {
-                port: 0,
-                webDistDir: tmpDir,
-                localAssetsDir,
-                configDir: tmpDir,
-                ipcSocketPath: path.join(tmpDir, 'gs.sock'),
-            },
-            token,
-        );
+        const daemon = new GameSlateDaemon({
+            port: 0,
+            webDistDir: tmpDir,
+            localAssetsDir,
+            configDir: tmpDir,
+            ipcSocketPath: path.join(tmpDir, 'gs.sock'),
+        });
         daemon.setRegistry(
             new Map([[GAME, writeTestRegistry(tmpDir)]]),
             new Map([[GAME, TEST_MANIFEST]]),
@@ -219,21 +215,10 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             );
             expect(travResp2.status).toBe(404);
 
-            // 3. Reject invalid WS token
-            const badWs = new WebSocket(`ws://127.0.0.1:${port}/ws`);
-            const badMsg = await new Promise<WsMsg>(resolve => {
-                badWs.on('open', () =>
-                    badWs.send(JSON.stringify({ type: 'auth', token: 'wrong' })),
-                );
-                badWs.on('message', d => resolve(wsJson(d)));
-            });
-            expect(badMsg).toMatchObject({ type: 'error', code: 'unauthorized' });
-
-            // 4. Authenticate valid client and verify sequenced state:full -> state:patch
+            // 3. A screen is welcomed at once (no token since 2026-12-12): sequenced state:full -> patch
             const goodWs = new WebSocket(`ws://127.0.0.1:${port}/ws`);
             const received: WsMsg[] = [];
             await new Promise<void>(resolve => {
-                goodWs.on('open', () => goodWs.send(JSON.stringify({ type: 'auth', token })));
                 goodWs.on('message', d => {
                     const m = wsJson(d);
                     received.push(m);
@@ -258,7 +243,6 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             const phoneWs = new WebSocket(`ws://127.0.0.1:${port}/ws`);
             const phoneReceived: WsMsg[] = [];
             await new Promise<void>(resolve => {
-                phoneWs.on('open', () => phoneWs.send(JSON.stringify({ type: 'auth', token })));
                 phoneWs.on('message', d => {
                     const m = wsJson(d);
                     phoneReceived.push(m);
@@ -380,7 +364,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
 
             // 6. Verify zero-dependency QR encoder generates valid ISO/IEC 18004 finder patterns
             const qr = encodeQrMatrix(
-                'http://192.168.1.20:4310/#token=deadbeefcafebabe0123456789abcdef&role=map-kiosk',
+                'http://192.168.1.20:4310/#carry=deadbeefcafebabe0123456789abcdef&role=map-kiosk',
             );
             expect(qr.length).toBe(37); // Version 5 (37x37)
             expect(qr[0].slice(0, 7)).toEqual([true, true, true, true, true, true, true]);
@@ -400,7 +384,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
         }
     });
 
-    it('supports zero-token LAN mode with Origin protection and hydrates idle screens from persisted lastSession', async () => {
+    it('welcomes any LAN screen with Origin protection and hydrates idle screens from persisted lastSession', async () => {
         const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-lan-test-'));
         fs.writeFileSync(
             path.join(tmpDir, 'index.html'),
@@ -412,7 +396,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             locationId: 'tree',
         };
 
-        // Start zero-token daemon, ingest OoT state, then stop game (persisting last-session.json)
+        // Start the daemon, ingest OoT state, then stop game (persisting last-session.json)
         const daemon1 = new GameSlateDaemon({
             port: 0,
             webDistDir: tmpDir,
@@ -439,7 +423,7 @@ describe('Daemon Integration: CSP, Pairing Token Auth, Sequenced Patches & Event
             await daemon1.stop();
         }
 
-        // Restart zero-token daemon cold and connect with ZERO token (simulating fresh iPad Home Screen WebClip)
+        // Restart the daemon cold and connect (simulating fresh iPad Home Screen WebClip)
         const daemon2 = new GameSlateDaemon({
             port,
             webDistDir: tmpDir,

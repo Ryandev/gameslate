@@ -26,8 +26,8 @@ const Id = PluginIdSchema;
 /* a file next to the manifest, never a path out of the plugin's folder */
 const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file name');
 
-/* Hidden folders where games live; any other (`~/.ssh`, `~/.config/gameslate` with the pairing
- * token) is refused, since a sandboxed plugin can read every file in an offered folder and show
+/* Hidden folders where games live; any other (`~/.ssh`, `~/.config/gameslate` with the
+ * player's pins and notes) is refused, since a sandboxed plugin can read every file in an offered folder and show
  * it in what it builds. */
 const GAME_DOT_FOLDERS = ['~/.var/app/', '~/.local/share/', '~/.steam/'];
 const OWN_FOLDER = '~/.local/share/gameslate';

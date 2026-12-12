@@ -1,7 +1,7 @@
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { WebSocket, WebSocketServer } from 'ws';
-import { allowsChange, allowsHost, type AccessPolicy } from './access.js';
+import { allowsHost, fromOwnPage, type AccessPolicy } from './access.js';
 import { fileRoutes, serveWebApp } from './file-routes.js';
 import { hostNamesFor, hostRoutes } from './host-names.js';
 import { packRoutes } from './pack-routes.js';
@@ -49,21 +49,11 @@ export function handleUpgrade(
         socket.destroy();
         return;
     }
-    // Enforce Origin check when browser provides Origin header (C4)
-    const origin = req.headers.origin;
-    const hostHeader = req.headers.host;
-    if (origin && hostHeader) {
-        try {
-            const originHost = new URL(origin).host;
-            if (originHost !== hostHeader) {
-                socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
-                socket.destroy();
-                return;
-            }
-        } catch {
-            socket.destroy();
-            return;
-        }
+    /* another site's page may not open the live socket: it could change pins (access.ts) */
+    if (!fromOwnPage(req)) {
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.destroy();
+        return;
     }
     wss.handleUpgrade(req, socket, head, onConnection);
 }
@@ -71,11 +61,10 @@ export function handleUpgrade(
 /** Every route, first match first (routes.ts); a path none takes is the web app's. Built per
  * request from what the daemon holds now. */
 export function routesFor(ctx: HttpContext): Route[] {
-    const authorized = (req: http.IncomingMessage) => allowsChange(ctx.policy, req);
     const { hostname, mdnsFqdn } = ctx.policy;
     return [
         ...packRoutes(ctx.packs),
-        ...(ctx.pluginControl?.routes(authorized) ?? []),
+        ...(ctx.pluginControl?.routes() ?? []),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', handle: (_req, res) => serveHealth(ctx, res) },
         ...fileRoutes(ctx.localAssetsDir, ctx.registry),

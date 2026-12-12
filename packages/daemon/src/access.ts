@@ -1,26 +1,25 @@
-import crypto from 'node:crypto';
 import type http from 'node:http';
 import { allowedHosts, interfaceAddresses, isAllowedHost } from './host-allowlist.js';
 
 /**
- * What the pairing token guards. Either way, every change to the PC (installing plugins,
- * building assets, pins, the spotlight) needs it. `everything` adds the WebSocket, so a screen
- * without the token sees no live state; the HTTP reads (the app, packs, registry, pictures,
- * plugin list and notices) stay open to any screen that reaches the PC, as they hold nothing
- * private: no AI key or chat goes through the PC (CHAT-03).
+ * Who the daemon answers to: fixed for the daemon's life. There is no pairing token: GameSlate is
+ * served over plain http, where a token crosses the Wi-Fi in the clear, so any screen on the home
+ * network may view and change (decided 2026-12-12, docs/architecture.md "Security").
  */
-export type TokenScope = 'everything' | 'changes';
-
-/** Who may reach the daemon and what they may do: fixed for the daemon's life. */
 export interface AccessPolicy {
-    /** null when none is configured: then nothing may change the PC. */
-    pairingToken: string | null;
-    tokenScope: TokenScope;
     hostname: string;
     mdnsFqdn: string;
     /** Host names to answer to besides this machine's own (`GAMESLATE_ALLOWED_HOSTS`). */
     extraHosts: readonly string[];
 }
+
+/** Printed under the links (`gameslate status`, the daemon's start): what plain http means. */
+export const UNSECURED_NOTICE =
+    'The connection is unsecured: anyone on your local network or Wi-Fi can open these links, ' +
+    'see what GameSlate shows and change it (pins, plugins, map builds).';
+
+/** The refusal for a change sent from another site's page (`fromOwnPage`). */
+export const CROSS_ORIGIN = "refused: changes are taken only from GameSlate's own page";
 
 /** Whether the request names this machine (see host-allowlist.ts). */
 export function allowsHost(policy: AccessPolicy, req: http.IncomingMessage): boolean {
@@ -32,34 +31,20 @@ export function allowsHost(policy: AccessPolicy, req: http.IncomingMessage): boo
     return isAllowedHost(req.headers.host, hosts);
 }
 
-/** May this request change the PC? Always needs the token: none configured, none allowed. */
-export function allowsChange(policy: AccessPolicy, req: http.IncomingMessage): boolean {
-    return policy.pairingToken !== null && sameOrigin(req) && hasToken(policy.pairingToken, req);
-}
-
-function sameOrigin(req: http.IncomingMessage): boolean {
+/**
+ * Whether a request comes from GameSlate's own page, or from no page at all (a tool, curl). This
+ * stays without the token: it guards against websites open in the player's own browser, which can
+ * reach the PC whatever the transport. A browser always sends the page's Origin on a cross-site
+ * POST or WebSocket, so a site posting to the PC (or upgrading to /ws) is refused here; a site
+ * that rebinds its own name to the PC's address is refused by `allowsHost`.
+ */
+export function fromOwnPage(req: http.IncomingMessage): boolean {
     const origin = req.headers.origin;
     const hostHeader = req.headers.host;
-    if (origin && hostHeader) {
-        try {
-            if (new URL(origin).host !== hostHeader) return false;
-        } catch {
-            return false;
-        }
+    if (!origin || !hostHeader) return true;
+    try {
+        return new URL(origin).host === hostHeader;
+    } catch {
+        return false;
     }
-    return true;
-}
-
-/** True when no token is configured, else whether the request carries it. */
-function hasToken(pairingToken: string | null, req: http.IncomingMessage): boolean {
-    if (!pairingToken) return true;
-    return tokenMatches(pairingToken, String(req.headers['x-gameslate-token'] ?? ''));
-}
-
-/** Constant-time comparison with the pairing token; false when none is configured. */
-export function tokenMatches(pairingToken: string | null, provided: string | undefined): boolean {
-    if (!pairingToken) return false;
-    const expected = Buffer.from(pairingToken, 'utf8');
-    const actual = Buffer.from(provided ?? '', 'utf8');
-    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }

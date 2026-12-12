@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import os from 'node:os';
-import { WebSocketServer } from 'ws';
+import { WebSocketServer, type WebSocket } from 'ws';
 import type {
     GameCapability,
     GameManifest,
@@ -9,13 +9,13 @@ import type {
     ServerWsMessage,
     SessionEvent,
 } from '@gameslate/sdk';
-import type { AccessPolicy, TokenScope } from './access.js';
+import type { AccessPolicy } from './access.js';
 import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
 import { handleHttp, handleUpgrade, listeningPort, type HttpContext } from './http-routes.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './launch-descent.js';
 import { newLiveSession } from './live-session.js';
-import { getPrimaryLanIp, pairingUrls, startMdnsResponder, type PairingUrls } from './mdns.js';
+import { getPrimaryLanIp, screenUrls, startMdnsResponder, type ScreenUrls } from './mdns.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
@@ -32,19 +32,11 @@ import {
     type ViewsSchedule,
     type ViewsTarget,
 } from './views.js';
-import {
-    broadcastTo,
-    countAuthedClients,
-    handleWsConnection,
-    type AuthedClient,
-    type WsHost,
-} from './ws-session.js';
+import { broadcastTo, countOpenClients, handleWsConnection, type WsHost } from './ws-session.js';
 
 export type { DaemonConfigFile } from './boundaries.js';
-export type { TokenScope } from './access.js';
 export { loadOrCreateDaemonConfig } from './daemon-config.js';
 export { registryFile } from './file-routes.js';
-export { changesSharedState } from './ws-session.js';
 
 export interface DaemonOptions {
     port: number;
@@ -95,7 +87,7 @@ export class GameSlateDaemon {
     private readonly viewsSchedule: ViewsSchedule = { at: 0, timer: null };
     private stopMdns: (() => void) | null = null;
     private heartbeatTimer: NodeJS.Timeout | null = null;
-    private clients = new Set<AuthedClient>();
+    private clients = new Set<WebSocket>();
 
     /* Both route through `this.broadcast` at call time, so a test's spy on it sees every frame. */
     private readonly wsHost: WsHost;
@@ -158,20 +150,13 @@ export class GameSlateDaemon {
         this.bridgeStateEnricher = fn;
     }
 
-    constructor(
-        opts: DaemonOptions,
-        pairingToken: string | null = null,
-        tokenScope: TokenScope = 'everything',
-    ) {
+    constructor(opts: DaemonOptions) {
         this.opts = opts;
         const hostname = os
             .hostname()
             .replace(/[^a-zA-Z0-9-]/g, '-')
             .toLowerCase();
         this.policy = {
-            pairingToken:
-                pairingToken && pairingToken.trim().length > 0 ? pairingToken.trim() : null,
-            tokenScope,
             hostname,
             mdnsFqdn: `gameslate-${hostname}.local`,
             extraHosts: opts.extraHosts ?? [],
@@ -200,8 +185,8 @@ export class GameSlateDaemon {
         return listeningPort(this.httpServer);
     }
 
-    getPairingUrls(): PairingUrls {
-        return pairingUrls(this.policy, this.opts.port, getPrimaryLanIp());
+    getScreenUrls(): ScreenUrls {
+        return screenUrls(this.policy.mdnsFqdn, this.opts.port, getPrimaryLanIp());
     }
 
     async start(): Promise<void> {
@@ -235,7 +220,7 @@ export class GameSlateDaemon {
                 sessionId: this.live.sessionId,
                 seq: this.live.seq,
                 timestamp: Date.now(),
-                connectedClients: countAuthedClients(this.clients),
+                connectedClients: countOpenClients(this.clients),
             });
         }, 2000);
     }
@@ -244,9 +229,9 @@ export class GameSlateDaemon {
         if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
         if (this.viewsSchedule.timer) clearTimeout(this.viewsSchedule.timer);
         this.broadcast({ type: 'daemon:shutdown', timestamp: Date.now() });
-        for (const c of this.clients) {
+        for (const ws of this.clients) {
             try {
-                c.ws.close();
+                ws.close();
             } catch {
                 /* Shutting down: a socket that is already closed needs nothing more. */
             }

@@ -23,16 +23,6 @@ function useSavedJson<T>(key: string, init: () => T): [T, (next: T) => void] {
     return [value, set];
 }
 
-/** State saved as a plain string under `key` whenever it's set. */
-function useSavedString(key: string, init: () => string): [string, (next: string) => void] {
-    const [value, setValue] = useState(init);
-    const set = (next: string) => {
-        setValue(next);
-        localStorage.setItem(key, next);
-    };
-    return [value, set];
-}
-
 /** This device's token count (SETTINGS-11), with a reply's usage added as it arrives. */
 function useAiUsage() {
     const [aiUsage, setAiUsage] = useSavedJson(AI_USAGE_KEY, () =>
@@ -64,7 +54,7 @@ function useRefOpen() {
 }
 
 /** Everything this device remembers about how it's set up (per device, not per game). */
-export function useDevicePrefs(urlToken: string | undefined) {
+export function useDevicePrefs() {
     const [mapOptions, setMapOptions] = useSavedJson(STORAGE_KEYS.mapOptions, () =>
         mapOptionsFromSaved(readSaved(STORAGE_KEYS.mapOptions)),
     );
@@ -81,10 +71,6 @@ export function useDevicePrefs(urlToken: string | undefined) {
     const [llmSettings, setLlmSettings] = useSavedJson(STORAGE_KEYS.llmSettings, () =>
         llmSettingsFromSaved(readSaved(STORAGE_KEYS.llmSettings), window.location.hostname),
     );
-    const [pairingToken, setPairingToken] = useSavedString(
-        STORAGE_KEYS.pairingToken,
-        () => urlToken ?? localStorage.getItem(STORAGE_KEYS.pairingToken) ?? '',
-    );
     const { refOpen, toggleRefSection } = useRefOpen();
     const { aiUsage, addAiUsage } = useAiUsage();
     return {
@@ -100,8 +86,6 @@ export function useDevicePrefs(urlToken: string | undefined) {
         setChatOptions,
         llmSettings,
         setLlmSettings,
-        pairingToken,
-        setPairingToken,
         refOpen,
         toggleRefSection,
     };

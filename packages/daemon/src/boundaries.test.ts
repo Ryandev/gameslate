@@ -119,13 +119,13 @@ describe('launch-wrapper IPC', () => {
 });
 
 describe('config.json', () => {
-    it('requires a non-empty pairing token', () => {
+    /* every install from before 2026-12-12 holds a pairing token: expected, and dropped */
+    it("reads an old file's pairing token without error, and keeps no copy", () => {
         expect(
-            DaemonConfigFileSchema.safeParse({ pairingToken: 'abc', lastKnownIp: '1.2.3.4' })
-                .success,
-        ).toBe(true);
-        expect(DaemonConfigFileSchema.safeParse({ pairingToken: '' }).success).toBe(false);
-        expect(DaemonConfigFileSchema.safeParse({}).success).toBe(false);
+            DaemonConfigFileSchema.parse({ pairingToken: 'abc', lastKnownIp: '1.2.3.4' }),
+        ).toEqual({ lastKnownIp: '1.2.3.4' });
+        expect(DaemonConfigFileSchema.safeParse({}).success).toBe(true);
+        expect(DaemonConfigFileSchema.safeParse({ lastKnownIp: 4 }).success).toBe(false);
     });
 });
 

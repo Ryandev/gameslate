@@ -10,11 +10,10 @@ const WATCHDOG_INTERVAL_MS = 2000;
 const SILENCE_LIMIT_MS = 5500;
 
 export interface LiveSocketOptions {
-    pairingToken: string;
     sink: Omit<LiveSink, 'send'>;
     /** Called with each new socket (and null on dispose) so callers can send on it. */
     onSocket: (ws: WebSocket | null) => void;
-    /** The connection dropped: offline, unless the daemon refused the token. */
+    /** The connection dropped. */
     onDisconnected: () => void;
 }
 
@@ -34,9 +33,9 @@ function parseMessage(data: unknown): ReturnType<typeof ServerWsMessageSchema.sa
 }
 
 /**
- * Keeps a WebSocket to the daemon open: authenticates and resumes from the last sequence number,
- * reconnects with backoff, drops a silent socket, and retries at once when the page wakes or the
- * network comes back. Returns a function that closes it for good.
+ * Keeps a WebSocket to the daemon open (the daemon welcomes it with the whole state): reconnects
+ * with backoff, drops a silent socket, and retries at once when the page wakes or the network
+ * comes back. Returns a function that closes it for good.
  */
 export function openLiveSocket(opts: LiveSocketOptions): () => void {
     const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: INITIAL_BACKOFF_MS };
@@ -54,12 +53,6 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
         opts.onSocket(socket);
         socket.onopen = () => {
             lastMessageAt = Date.now();
-            if (!opts.pairingToken) return;
-            const resume = {
-                lastSessionId: cursor.sessionId || undefined,
-                lastSeq: cursor.lastSeq || undefined,
-            };
-            socket.send(JSON.stringify({ type: 'auth', token: opts.pairingToken, ...resume }));
         };
         socket.onmessage = ev => {
             lastMessageAt = Date.now();

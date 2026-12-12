@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 
-const empty = { plugins: [], job: null, hidden: [], refused: [], installError: null, paired: true };
+const empty = { plugins: [], job: null, hidden: [], refused: [], installError: null };
 const preview = {
     url: 'https://example.com/manifest.json',
     kind: 'manifest',
@@ -43,7 +43,7 @@ function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
 async function mount(open: boolean): Promise<{ api: () => PluginsApi }> {
     let latest: PluginsApi | null = null;
     function Probe() {
-        latest = usePlugins(open, 'tok');
+        latest = usePlugins(open);
         return null;
     }
     render(<Probe />);
@@ -57,33 +57,32 @@ async function mount(open: boolean): Promise<{ api: () => PluginsApi }> {
 }
 
 describe('usePlugins', () => {
-    it('asks the daemon to check for plugin updates when the cog opens, with the token', async () => {
+    it('asks the daemon to check for plugin updates when the cog opens', async () => {
         const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
         await mount(true);
         expect(calls.filter(c => c.url === '/api/plugins/check')).toEqual([
-            { url: '/api/plugins/check', body: {}, token: 'tok' },
+            { url: '/api/plugins/check', body: {}, token: null },
         ]);
     });
 
-    /* the daemon answers whether this screen is paired, so it needs the token on the list too */
-    it('lists the plugins with the token', async () => {
+    /* SETTINGS-23: no pairing token since 2026-12-12, on reads or changes */
+    it('SETTINGS-23: sends no token, on the list or a change', async () => {
         const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
         await mount(true);
-        const lists = calls.filter(c => c.url === '/api/plugins');
-        expect(lists.length).toBeGreaterThan(0);
-        expect(lists.every(c => c.token === 'tok')).toBe(true);
+        expect(calls.length).toBeGreaterThan(1);
+        expect(calls.every(c => c.token === null)).toBe(true);
     });
 
     /* 2026-12-06: a refused build showed at the top of the section, out of view of the tap */
     it("throws a refused build's reason to the row, not the section", async () => {
         stubFetch({
             '/api/plugins': { status: 200, body: empty },
-            '/api/jobs/start': { status: 403, body: { error: "this screen isn't paired" } },
+            '/api/jobs/start': { status: 409, body: { error: 'a build is already running' } },
         });
         const { api } = await mount(true);
         await act(async () => {
             await expect(api().startJob('g', '~/games')).rejects.toThrow(
-                "this screen isn't paired",
+                'a build is already running',
             );
         });
         expect(api().error).toBeNull();

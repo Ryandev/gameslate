@@ -4,20 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { NOT_PAIRED } from './install/install-routes.js';
+import { CROSS_ORIGIN } from './access.js';
 import { PluginControl } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
-import {
-    changesSharedState,
-    GameSlateDaemon,
-    MAX_CLIENT_FRAME_BYTES,
-    type TokenScope,
-} from './server.js';
+import { GameSlateDaemon, MAX_CLIENT_FRAME_BYTES } from './server.js';
 
-/* Who may do what: the pairing token guards every change (installing a plugin runs its code)
- * whatever GAMESLATE_REQUIRE_TOKEN says, and the daemon answers only to its own names. */
-
-const TOKEN = 'abc123abc123';
+/* Who may do what (decided 2026-12-12, docs/architecture.md "Security"): any screen on the home
+ * network views and changes, with no pairing token; a page from another site may change nothing,
+ * and the daemon answers only to its own names. */
 
 /** A request with a Host header of our choosing (fetch won't let a test set one). */
 function request(
@@ -44,9 +38,10 @@ function request(
     });
 }
 
-function wsOpens(port: number, host: string): Promise<boolean> {
+function wsOpens(port: number, host: string, origin?: string): Promise<boolean> {
     return new Promise(resolve => {
-        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { host } });
+        const headers = origin ? { host, origin } : { host };
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers });
         ws.on('open', () => {
             ws.close();
             resolve(true);
@@ -55,25 +50,23 @@ function wsOpens(port: number, host: string): Promise<boolean> {
     });
 }
 
-/** Whether a screen that sends no token is greeted (`hello`) rather than asked for one. */
-function greetedWithoutToken(port: number): Promise<boolean> {
+/** Whether a screen that sends nothing is greeted (`hello`) before it closes. */
+function greeted(port: number): Promise<boolean> {
     return new Promise(resolve => {
         const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
         ws.on('message', (raw: Buffer) => {
-            const type: unknown = JSON.parse(raw.toString('utf8')).type;
-            if (type === 'hello' || type === 'error') {
+            if (JSON.parse(raw.toString('utf8')).type === 'hello') {
                 ws.close();
-                resolve(type === 'hello');
+                resolve(true);
             }
         });
+        ws.on('close', () => resolve(false));
         ws.on('error', () => resolve(false));
     });
 }
 
 type Reply = {
     type: string;
-    code?: string;
-    message?: string;
     completedPins?: unknown;
     customPins?: unknown;
     target?: unknown;
@@ -92,11 +85,11 @@ const CUSTOM_PIN = {
     createdAt: 0,
 };
 
-/** Opens a screen, sends `auth` with each of `tokens` in turn, then `change`, and returns the
+/** Opens a screen, sends each of `first` (an old app's `auth`), then `change`, and returns the
  * daemon's errors and ui:* answers up to the one of type `until`. */
 function sendChange(
     port: number,
-    tokens: readonly string[],
+    first: readonly object[],
     change: object,
     until: string,
 ): Promise<Reply[]> {
@@ -104,7 +97,7 @@ function sendChange(
         const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
         const replies: Reply[] = [];
         ws.on('open', () => {
-            for (const token of tokens) ws.send(JSON.stringify({ type: 'auth', token }));
+            for (const msg of first) ws.send(JSON.stringify(msg));
             ws.send(JSON.stringify(change));
         });
         ws.on('message', (raw: Buffer) => {
@@ -120,23 +113,15 @@ function sendChange(
     });
 }
 
-/** Marks a pin done (after `auth` with `token`, unless undefined): the daemon's answers. */
-const markPinDone = (port: number, token: string | undefined): Promise<Reply[]> =>
-    sendChange(port, token === undefined ? [] : [token], PIN_DONE, 'ui:completedPins');
-
-function startDaemon(token: string | null, scope: TokenScope) {
+function startDaemon() {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-access-'));
-    const daemon = new GameSlateDaemon(
-        {
-            port: 0,
-            webDistDir: tmp,
-            configDir: tmp,
-            ipcSocketPath: path.join(tmp, 's.sock'),
-            extraHosts: ['pc.lan'],
-        },
-        token,
-        scope,
-    );
+    const daemon = new GameSlateDaemon({
+        port: 0,
+        webDistDir: tmp,
+        configDir: tmp,
+        ipcSocketPath: path.join(tmp, 's.sock'),
+        extraHosts: ['pc.lan'],
+    });
     daemon.setPluginControl(
         new PluginControl({
             loaded: {
@@ -174,113 +159,86 @@ function startDaemon(token: string | null, scope: TokenScope) {
     };
 }
 
-describe('the pairing token, when it guards only changes', () => {
-    const d = startDaemon(TOKEN, 'changes');
+describe('any screen on the home network', () => {
+    const d = startDaemon();
     beforeAll(() => d.start());
     afterAll(() => d.stop());
 
-    /* Review fix: the token was on only with GAMESLATE_REQUIRE_TOKEN=1, which nothing set, so any
-     * device on the LAN could install a plugin (and run its extract module) */
-    it('refuses a change without the token', async () => {
-        const res = await request(d.port, { method: 'POST', path: '/api/jobs/cancel' });
-        expect(res.status).toBe(403);
-        expect(JSON.parse(res.body)).toEqual({ error: NOT_PAIRED });
-        const wrong = await request(d.port, {
-            method: 'POST',
-            path: '/api/jobs/cancel',
-            headers: { 'x-gameslate-token': 'abc123abc124' },
-        });
-        expect(wrong.status).toBe(403);
+    it('reads the plugin list and gets the live state with no token', async () => {
+        expect((await request(d.port, { path: '/api/plugins' })).status).toBe(200);
+        expect(await greeted(d.port)).toBe(true);
     });
 
-    it('allows a change with it', async () => {
-        const res = await request(d.port, {
-            method: 'POST',
-            path: '/api/jobs/cancel',
-            headers: { 'x-gameslate-token': TOKEN },
-        });
+    it('makes a change over HTTP with no token', async () => {
+        const res = await request(d.port, { method: 'POST', path: '/api/jobs/cancel' });
         expect(res.status).toBe(200);
     });
 
-    it('does not guard reading', async () => {
-        expect((await request(d.port, { path: '/api/plugins' })).status).toBe(200);
-        expect(await greetedWithoutToken(d.port)).toBe(true);
-    });
-});
-
-/* Review fix: pins and custom pins changed over the WebSocket without the token, unlike HTTP */
-describe('changes over the WebSocket, when the token guards only changes', () => {
-    const d = startDaemon(TOKEN, 'changes');
-    beforeAll(() => d.start());
-    afterAll(() => d.stop());
-
-    it('refuses a screen without the token, saying how to pair, and puts its pins back', async () => {
-        expect(await markPinDone(d.port, undefined)).toEqual([
-            { type: 'error', code: 'not_paired', message: NOT_PAIRED },
-            expect.objectContaining({ type: 'ui:completedPins', completedPins: {} }),
-        ]);
-    });
-
-    it('refuses a wrong token the same way, without closing the screen', async () => {
-        const replies = await markPinDone(d.port, 'abc123abc124');
-        expect(replies[0]).toMatchObject({ code: 'not_paired' });
-        expect(replies[1]).toMatchObject({ completedPins: {} });
-    });
-
-    it('accepts the change from a paired screen', async () => {
-        expect(await markPinDone(d.port, TOKEN)).toEqual([
+    it('marks a pin done over the WebSocket, and every screen is told', async () => {
+        expect(await sendChange(d.port, [], PIN_DONE, 'ui:completedPins')).toEqual([
             expect.objectContaining({ type: 'ui:completedPins', completedPins: { g: ['k'] } }),
         ]);
     });
 
-    it('refuses an unpaired spotlight, putting back the shared one', async () => {
+    it('sets the spotlight and adds a custom pin', async () => {
         const spotlight = { type: 'spotlight', landmarkId: 'l1' };
         expect(await sendChange(d.port, [], spotlight, 'ui:spotlight')).toEqual([
-            { type: 'error', code: 'not_paired', message: NOT_PAIRED },
-            expect.objectContaining({ type: 'ui:spotlight', target: null }),
+            expect.objectContaining({ type: 'ui:spotlight', target: { landmarkId: 'l1' } }),
         ]);
-        const trail = { type: 'trail', trail: null };
-        expect(await sendChange(d.port, [], trail, 'ui:trail')).toEqual([
-            expect.objectContaining({ code: 'not_paired' }),
-            expect.objectContaining({ type: 'ui:trail', trail: null }),
-        ]);
-    });
-
-    it('refuses an unpaired custom pin, putting back the saved ones', async () => {
         const upsert = { type: 'pin:custom:upsert', gameId: 'g', pin: CUSTOM_PIN };
         const replies = await sendChange(d.port, [], upsert, 'ui:customPins');
-        expect(replies[0]).toMatchObject({ code: 'not_paired' });
-        expect(replies.at(-1)).toMatchObject({ type: 'ui:customPins', customPins: {} });
+        expect(replies).toEqual([
+            expect.objectContaining({ customPins: { g: [expect.objectContaining({ id: 'p1' })] } }),
+        ]);
     });
 
-    it('unpairs a screen that sends a wrong token after the right one', async () => {
-        const replies = await sendChange(
-            d.port,
-            [TOKEN, 'abc123abc124'],
-            PIN_DONE,
-            'ui:completedPins',
-        );
-        expect(replies[0]).toMatchObject({ code: 'not_paired' });
-    });
-
-    it.each([
-        [PIN_DONE],
-        [{ type: 'pin:custom:upsert', gameId: 'g', pin: CUSTOM_PIN }],
-        [{ type: 'pin:resetGame', gameId: 'g' }],
-        [{ type: 'pin:custom:delete', gameId: 'g', pinId: 'p' }],
-        [{ type: 'spotlight', clear: true }],
-        [{ type: 'trail', trail: null }],
-    ] as const)('counts %o as a change', msg => {
-        expect(changesSharedState(msg)).toBe(true);
-    });
-
-    it('lets an unpaired screen ask for a resync', () => {
-        expect(changesSharedState({ type: 'resync' })).toBe(false);
+    /* a tab left open across the update still sends its token first (phones keep the old app) */
+    it("takes an old app's auth message without a word, and its change after it", async () => {
+        const oldAuth = { type: 'auth', token: 'abc123abc123', lastSessionId: 's', lastSeq: 3 };
+        const done = { ...PIN_DONE, pinKey: 'old-app' };
+        expect(await sendChange(d.port, [oldAuth], done, 'ui:completedPins')).toEqual([
+            expect.objectContaining({ completedPins: { g: expect.arrayContaining(['old-app']) } }),
+        ]);
     });
 });
 
-/** After its welcome, an unpaired screen sends a pin change padded to `bytes`: the close code,
- * or 'open' when the daemon read it (and refused it, unpaired) and kept the screen. */
+/* The Origin check stays without the token: it is what stops a website in the player's own
+ * browser posting to the PC (access.ts `fromOwnPage`). */
+describe('a page from another site', () => {
+    const d = startDaemon();
+    beforeAll(() => d.start());
+    afterAll(() => d.stop());
+
+    it('may not make a change over HTTP', async () => {
+        const res = await request(d.port, {
+            method: 'POST',
+            path: '/api/jobs/cancel',
+            headers: { origin: 'http://evil.example' },
+        });
+        expect(res.status).toBe(403);
+        expect(JSON.parse(res.body)).toEqual({ error: CROSS_ORIGIN });
+    });
+
+    it('may not open the live socket', async () => {
+        const host = `127.0.0.1:${d.port}`;
+        expect(await wsOpens(d.port, host, 'http://evil.example')).toBe(false);
+        expect(await wsOpens(d.port, host, 'not a url')).toBe(false);
+    });
+
+    it("while GameSlate's own page may", async () => {
+        const own = `http://127.0.0.1:${d.port}`;
+        const res = await request(d.port, {
+            method: 'POST',
+            path: '/api/jobs/cancel',
+            headers: { origin: own },
+        });
+        expect(res.status).toBe(200);
+        expect(await wsOpens(d.port, `127.0.0.1:${d.port}`, own)).toBe(true);
+    });
+});
+
+/** After its welcome, a screen sends a pin change padded to `bytes`: the close code, or 'open'
+ * when the daemon read it (and answered with the new pins) and kept the screen. */
 function sendFrame(port: number, bytes: number): Promise<number | 'open'> {
     return new Promise((resolve, reject) => {
         const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
@@ -289,7 +247,7 @@ function sendFrame(port: number, bytes: number): Promise<number | 'open'> {
             if (type === 'hello') {
                 const change = JSON.stringify(PIN_DONE);
                 ws.send(change + ' '.repeat(Math.max(0, bytes - change.length)));
-            } else if (type === 'error') {
+            } else if (type === 'ui:completedPins') {
                 ws.close();
                 resolve('open');
             }
@@ -299,10 +257,10 @@ function sendFrame(port: number, bytes: number): Promise<number | 'open'> {
     });
 }
 
-/* Frames are parsed before auth, from any LAN device: ws's default 100 MiB let one grow the
+/* Frames are parsed from any LAN device: ws's default 100 MiB let one grow the
  * daemon by its size (security audit 2026-12-12, L3). */
 describe('the largest frame a screen may send', () => {
-    const d = startDaemon(TOKEN, 'changes');
+    const d = startDaemon();
     beforeAll(() => d.start());
     afterAll(() => d.stop());
 
@@ -315,48 +273,8 @@ describe('the largest frame a screen may send', () => {
     });
 });
 
-describe('the pairing token, when it guards everything', () => {
-    const d = startDaemon(TOKEN, 'everything');
-    beforeAll(() => d.start());
-    afterAll(() => d.stop());
-
-    it('guards changes', async () => {
-        const change = await request(d.port, { method: 'POST', path: '/api/jobs/cancel' });
-        expect(change.status).toBe(403);
-    });
-
-    it('asks a screen for the token before greeting it', async () => {
-        expect(await greetedWithoutToken(d.port)).toBe(false);
-    }, 10_000);
-
-    /* as access.ts's TokenScope says: the reads hold nothing private */
-    it('leaves the HTTP reads open', async () => {
-        expect((await request(d.port, { path: '/api/plugins' })).status).toBe(200);
-    });
-});
-
-describe('a daemon with no token', () => {
-    const d = startDaemon(null, 'changes');
-    beforeAll(() => d.start());
-    afterAll(() => d.stop());
-
-    it('refuses every change outright', async () => {
-        const res = await request(d.port, {
-            method: 'POST',
-            path: '/api/jobs/cancel',
-            headers: { 'x-gameslate-token': '' },
-        });
-        expect(res.status).toBe(403);
-    });
-
-    it('refuses every change over the WebSocket', async () => {
-        const replies = await markPinDone(d.port, '');
-        expect(replies[0]).toMatchObject({ code: 'not_paired' });
-    });
-});
-
 describe('the Host allowlist', () => {
-    const d = startDaemon(TOKEN, 'changes');
+    const d = startDaemon();
     beforeAll(() => d.start());
     afterAll(() => d.stop());
     const machine = os
