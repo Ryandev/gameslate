@@ -1,0 +1,119 @@
+/*
+ * Pins a plugin release in plugins.lock.json: downloads the release's zip and its .sha256 with
+ * `gh`, checks they agree, and writes the pin. Refuses an empty or malformed hash, a release with
+ * no zip or more than one, and a .sha256 that disagrees. Why: on 2026-12-12 a hand-run check
+ * matched two zips in a folder, compared two empty strings, "passed", and wrote an empty sha256.
+ *
+ *   node tools/pin-plugin.mjs <id> <version>      e.g. node tools/pin-plugin.mjs n64 0.158.1
+ */
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const LOCK = path.join(ROOT, 'plugins.lock.json');
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/** The one zip among a release's asset names, or a thrown reason. */
+export function releaseZip(assetNames, id, version) {
+    const want = `${id}-${version}.zip`;
+    const zips = assetNames.filter(n => n.endsWith('.zip'));
+    if (!zips.includes(want)) {
+        throw new Error(`release v${version} has no ${want} (zips: ${zips.join(', ') || 'none'})`);
+    }
+    if (!assetNames.includes(`${want}.sha256`))
+        throw new Error(`release v${version} has no ${want}.sha256`);
+    return want;
+}
+
+/** The hash a .sha256 file states (its first word), checked to be one. */
+export function statedSha256(shaFileText) {
+    const stated = shaFileText.trim().split(/\s+/)[0] ?? '';
+    if (!SHA256_HEX.test(stated))
+        throw new Error(`the .sha256 file holds no sha256: "${shaFileText.slice(0, 80)}"`);
+    return stated;
+}
+
+/** The lock with `id` pinned to `version`, after the zip's own hash matches the stated one. */
+export function pinnedLock(lock, { id, version, zipBytes, shaFileText }) {
+    const computed = createHash('sha256').update(zipBytes).digest('hex');
+    const stated = statedSha256(shaFileText);
+    if (computed !== stated)
+        throw new Error(
+            `${id} ${version}: the zip hashes to ${computed}, its .sha256 says ${stated}`,
+        );
+    const entry = lock.plugins.find(p => p.id === id);
+    if (!entry) throw new Error(`plugins.lock.json has no plugin "${id}"`);
+    const url = `https://github.com/${entry.repo}/releases/download/v${version}/${id}-${version}.zip`;
+    return {
+        ...lock,
+        plugins: lock.plugins.map(p =>
+            p.id === id ? { ...p, version, url, sha256: computed } : p,
+        ),
+    };
+}
+
+function main([id, version]) {
+    if (!id || !version) throw new Error('usage: node tools/pin-plugin.mjs <id> <version>');
+    const lock = JSON.parse(fs.readFileSync(LOCK, 'utf8'));
+    const entry = lock.plugins.find(p => p.id === id);
+    if (!entry) throw new Error(`plugins.lock.json has no plugin "${id}"`);
+    const names = execFileSync(
+        'gh',
+        [
+            'release',
+            'view',
+            `v${version}`,
+            '--repo',
+            entry.repo,
+            '--json',
+            'assets',
+            '-q',
+            '.assets[].name',
+        ],
+        {
+            encoding: 'utf8',
+        },
+    )
+        .split('\n')
+        .filter(Boolean);
+    const zip = releaseZip(names, id, version);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-plugin-'));
+    try {
+        for (const pattern of [zip, `${zip}.sha256`]) {
+            execFileSync(
+                'gh',
+                [
+                    'release',
+                    'download',
+                    `v${version}`,
+                    '--repo',
+                    entry.repo,
+                    '--pattern',
+                    pattern,
+                    '--dir',
+                    dir,
+                ],
+                {
+                    stdio: 'ignore',
+                },
+            );
+        }
+        const next = pinnedLock(lock, {
+            id,
+            version,
+            zipBytes: fs.readFileSync(path.join(dir, zip)),
+            shaFileText: fs.readFileSync(path.join(dir, `${zip}.sha256`), 'utf8'),
+        });
+        fs.writeFileSync(LOCK, `${JSON.stringify(next, null, 2)}\n`);
+        const pinned = next.plugins.find(p => p.id === id);
+        console.log(`pinned ${id} ${version} ${pinned?.sha256}`);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

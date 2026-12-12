@@ -1,0 +1,16 @@
+export interface PluginPin {
+    id: string;
+    repo: string;
+    version: string;
+    url: string;
+    sha256: string;
+}
+export interface PluginLock {
+    plugins: PluginPin[];
+}
+export function releaseZip(assetNames: readonly string[], id: string, version: string): string;
+export function statedSha256(shaFileText: string): string;
+export function pinnedLock(
+    lock: PluginLock,
+    release: { id: string; version: string; zipBytes: Uint8Array; shaFileText: string },
+): PluginLock;
