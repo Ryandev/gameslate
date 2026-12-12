@@ -5,6 +5,10 @@ import { z } from 'zod';
  * (never sent to the gaming PC: SETTINGS-17). Seven types of key over two wire formats: the
  * Anthropic Messages API and the OpenAI Chat Completions API. A type only fills in the address;
  * the request is the protocol's.
+ *
+ * This module is the one door for the key (SETTINGS-24): it alone reads `apiKey` and the stored
+ * settings, and it attaches the key to a request only after checking where the request goes.
+ * ESLint refuses `apiKey` and the storage entry in any other web file.
  */
 
 export const AI_KINDS = [
@@ -132,9 +136,10 @@ export const LlmSettingsSchema = z.object({
     /** the OpenAI-style base URL (`…/v1`), or Anthropic's API origin */
     baseUrl: z.string(),
     model: z.string(),
-    /** a key saved before couldn't carry over (a Claude subscription token): Settings says so
-     * until a new key is typed (SETTINGS-18) */
-    keyNotCarried: z.literal('subscription').optional(),
+    /** a key saved before couldn't carry over (a Claude subscription token, SETTINGS-18), or the
+     * settings came from another address without it (SETTINGS-27): Settings says so until a new
+     * key is typed */
+    keyNotCarried: z.enum(['subscription', 'moved']).optional(),
     /** optional caps on this device's own count, in tokens (SETTINGS-11) */
     tokensPerDay: TokenLimitSchema,
     tokensPerMonth: TokenLimitSchema,
@@ -224,4 +229,170 @@ export function settingsProblem(s: LlmSettings): string | null {
 export function modelFor(s: LlmSettings, fast: boolean): string {
     const fastModel = AI_KIND_INFO[s.kind].fastModel;
     return fast && fastModel ? fastModel : s.model.trim();
+}
+
+/* ---- The one door (SETTINGS-24) ---- */
+
+/** Where this device keeps its AI settings: read and written only here. */
+const LLM_SETTINGS_KEY = 'gameslate.llmSettings';
+
+type Store = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** The device's AI settings, from its storage. */
+export function loadLlmSettings(
+    pageHost: string,
+    storage: Pick<Storage, 'getItem'> = localStorage,
+): LlmSettings {
+    let raw: unknown;
+    try {
+        raw = JSON.parse(storage.getItem(LLM_SETTINGS_KEY) ?? 'null');
+    } catch {
+        /* not JSON (hand-edited): the default, as on a new device */
+        raw = undefined;
+    }
+    return llmSettingsFromSaved(raw, pageHost);
+}
+
+export function saveLlmSettings(s: LlmSettings, storage: Store = localStorage): void {
+    storage.setItem(LLM_SETTINGS_KEY, JSON.stringify(s));
+}
+
+/** The key, for the key field in Settings (a password field: shown masked, SETTINGS-28). */
+export const keyFieldValue = (s: LlmSettings): string => s.apiKey;
+
+/** The settings with a newly typed key; a note that a key is missing goes with it. */
+export const withApiKey = (s: LlmSettings, key: string): LlmSettings => ({
+    ...s,
+    apiKey: key,
+    keyNotCarried: undefined,
+});
+
+/** The settings for another type, keeping the device's limits and never the old type's key. */
+export function switchKind(s: LlmSettings, kind: AiKind, pageHost: string): LlmSettings {
+    return settingsForKind(kind, pageHost, {
+        apiKey: '',
+        tokensPerDay: s.tokensPerDay,
+        tokensPerMonth: s.tokensPerMonth,
+    });
+}
+
+/** What a call needs of the settings to reach the provider. */
+export type AiEndpoint = Pick<LlmSettings, 'kind' | 'apiKey' | 'baseUrl'>;
+
+/** Whether the endpoint has the key its type can't work without. */
+export const hasNeededKey = (e: AiEndpoint): boolean =>
+    AI_KIND_INFO[e.kind].key !== 'required' || e.apiKey.trim() !== '';
+
+/** A short string that changes when the endpoint does, for React to compare (holds a hash of
+ * the key, never the key). */
+export function endpointId(e: AiEndpoint): string {
+    let h = 0;
+    for (const ch of e.apiKey) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
+    return `${e.kind} ${e.baseUrl} ${h}`;
+}
+
+const originOf = (url: string): string | null => {
+    try {
+        return new URL(url.trim()).origin;
+    } catch {
+        return null;
+    }
+};
+
+/** The only origin the key may go to (SETTINGS-25): a fixed type's own, hard-coded; an editable
+ * type's, the address the player saved and Settings shows. */
+function keyOrigin(e: AiEndpoint): string | null {
+    const info = AI_KIND_INFO[e.kind];
+    return originOf(info.editableAddress ? e.baseUrl : info.defaultAddress(''));
+}
+
+/** Why a request to `url` may not carry this endpoint's key, in the player's words; null when
+ * it may. `pageOrigin` is the gaming PC's page (SETTINGS-26). */
+export function keyDestinationProblem(
+    e: AiEndpoint,
+    url: string,
+    pageOrigin: string,
+): string | null {
+    const target = originOf(url);
+    const allowed = keyOrigin(e);
+    if (target === null || allowed === null || target !== allowed) {
+        return `Your AI key only goes to ${allowed ?? 'the address in Settings'}, so GameSlate didn't send this request to ${target ?? url}.`;
+    }
+    if (e.apiKey.trim() && target === pageOrigin) {
+        return "Your AI key is never sent to the gaming PC: this AI's address is GameSlate's own. Change the address in Settings → Chat AI.";
+    }
+    return null;
+}
+
+/* the page's origin, the gaming PC's; a test outside a browser has no page, so no origin to match */
+const pageOriginNow = (): string => (typeof location === 'undefined' ? '' : location.origin);
+
+/* The current API version, and the key as a Bearer token: https://platform.claude.com/docs/en/api/overview
+ * (Bearer takes "an access token or a Developer API key"; x-api-key is the legacy fallback). */
+export const ANTHROPIC_VERSION = '2026-10-21';
+
+/**
+ * The headers a request to `url` carries, the key among them, once the destination is checked:
+ * throws, in plain words, when the key may not go there (SETTINGS-25, SETTINGS-26).
+ * `anthropic` adds the API version and the browser opt-in header that lets a page call the API
+ * at all (platform.claude.com/docs/en/manage-claude/authentication#browser-based-applications).
+ */
+export function keyedHeaders(
+    e: AiEndpoint,
+    url: string,
+    pageOrigin: string = pageOriginNow(),
+): Record<string, string> {
+    const problem = keyDestinationProblem(e, url, pageOrigin);
+    if (problem) throw new Error(problem);
+    const key = e.apiKey.trim();
+    const auth: Record<string, string> = key ? { authorization: `Bearer ${key}` } : {};
+    if (AI_KIND_INFO[e.kind].protocol === 'anthropic') {
+        return {
+            'content-type': 'application/json',
+            ...auth,
+            'anthropic-version': ANTHROPIC_VERSION,
+            'anthropic-dangerous-direct-browser-access': 'true',
+        };
+    }
+    return { 'content-type': 'application/json', ...auth };
+}
+
+/* key shapes the providers issue (Anthropic and OpenAI `sk-…`, OpenRouter `sk-or-…`, Google
+ * `AIza…`) and any bearer token a server echoes back */
+const KEY_SHAPES = /\b(sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{30,})|(Bearer\s+)\S+/g;
+const HIDDEN = '[key hidden]';
+
+/** Text to show the player (a provider's error, a network failure), with the key and anything
+ * shaped like one taken out (SETTINGS-28). */
+export function hideKey(e: AiEndpoint, text: string): string {
+    const key = e.apiKey.trim();
+    const withoutKey = key.length >= 4 ? text.split(key).join(HIDDEN) : text;
+    return withoutKey.replace(KEY_SHAPES, (_m, shaped: string | undefined, bearer?: string) =>
+        shaped ? HIDDEN : `${bearer ?? ''}${HIDDEN}`,
+    );
+}
+
+/** The settings for a `#carry=` link (hostSwitch.ts), without the key (SETTINGS-27); null when
+ * none are saved. */
+export function carriedLlmSettings(storage: Pick<Storage, 'getItem'>): string | null {
+    if (storage.getItem(LLM_SETTINGS_KEY) === null) return null;
+    const { apiKey: _left, ...rest } = loadLlmSettings('', storage);
+    return JSON.stringify(rest);
+}
+
+const CarriedLlmSettingsSchema = LlmSettingsSchema.omit({ apiKey: true });
+
+/** Stores settings a `#carry=` link brought (untrusted): a key is never taken from one, and when
+ * the type needs a key, Settings says it must be typed again here. */
+export function storeCarriedLlmSettings(raw: string, storage: Store): void {
+    const carried = CarriedLlmSettingsSchema.parse(JSON.parse(raw));
+    const needsKey = AI_KIND_INFO[carried.kind].key !== 'none';
+    saveLlmSettings(
+        {
+            ...carried,
+            apiKey: '',
+            keyNotCarried: needsKey ? 'moved' : carried.keyNotCarried,
+        },
+        storage,
+    );
 }

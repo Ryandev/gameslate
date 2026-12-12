@@ -4,8 +4,13 @@ import type { ChatOptions } from '../appConfig.js';
 import {
     AI_KIND_INFO,
     AI_KINDS,
-    settingsForKind,
+    endpointId,
+    hasNeededKey,
+    keyFieldValue,
     settingsProblem,
+    switchKind,
+    withApiKey,
+    type AiEndpoint,
     type AiKind,
     type LlmSettings,
 } from '../ai-settings.js';
@@ -18,8 +23,8 @@ import {
     type ProviderUsage,
     type TestResult,
 } from '../llm-stream.js';
-import type { AiEndpoint } from '../ai-protocols.js';
 import { limitMessage, limitState, usageAsOf, usageLine, type UsageRecord } from '../llm-usage.js';
+import { useLatest } from '../hooks/useLatest.js';
 import { OptionToggle } from './PanelChrome.js';
 import { AiHelpSheet, NoAiNote } from './AiHelp.js';
 
@@ -57,16 +62,17 @@ export function isCompleteAddress(raw: string): boolean {
  * with the key, never reaches whatever host its prefix names.
  */
 function useSettledEndpoint(s: LlmSettings): AiEndpoint | null {
-    const { kind, apiKey, baseUrl } = s;
     const [settled, setSettled] = useState<AiEndpoint | null>(null);
-    const ready =
-        isCompleteAddress(baseUrl) && (AI_KIND_INFO[kind].key !== 'required' || apiKey.trim());
+    const ready = isCompleteAddress(s.baseUrl) && hasNeededKey(s);
+    const id = endpointId(s);
+    /* the settings as they are when the timer fires; `id` says when they changed */
+    const latest = useLatest(s);
     useEffect(() => {
         setSettled(null);
         if (!ready) return undefined;
-        const timer = setTimeout(() => setSettled({ kind, apiKey, baseUrl }), SETTLE_MS);
+        const timer = setTimeout(() => setSettled(latest.current), SETTLE_MS);
         return () => clearTimeout(timer);
-    }, [kind, apiKey, baseUrl, ready]);
+    }, [id, ready, latest]);
     return settled;
 }
 
@@ -160,11 +166,7 @@ function KindPicker(props: AiSectionProps) {
                     const kind = e.currentTarget.value;
                     if (!isKind(kind) || kind === s.kind) return;
                     props.onChangeLlmSettings(
-                        settingsForKind(kind, props.pageHost ?? window.location.hostname, {
-                            apiKey: '',
-                            tokensPerDay: s.tokensPerDay,
-                            tokensPerMonth: s.tokensPerMonth,
-                        }),
+                        switchKind(s, kind, props.pageHost ?? window.location.hostname),
                     );
                 }}
             >
@@ -203,10 +205,8 @@ function ConnectionFields(
                         className="fm-input"
                         type="password"
                         autoComplete="off"
-                        value={s.apiKey}
-                        onChange={e =>
-                            set({ ...s, apiKey: e.currentTarget.value, keyNotCarried: undefined })
-                        }
+                        value={keyFieldValue(s)}
+                        onChange={e => set(withApiKey(s, e.currentTarget.value))}
                     />
                 </label>
             )}
@@ -352,6 +352,12 @@ export function AiSection(props: AiSectionProps) {
             )}
             <div className="settings-plate ai-fields">
                 <KindPicker {...props} />
+                {s.keyNotCarried === 'moved' && (
+                    <p className="ai-note" role="status">
+                        Your AI key doesn&apos;t move with your settings to a new address: type it
+                        again here.
+                    </p>
+                )}
                 {s.keyNotCarried === 'subscription' && (
                     <p className="ai-note" role="status">
                         The Claude subscription key saved here before can&apos;t be used: Anthropic

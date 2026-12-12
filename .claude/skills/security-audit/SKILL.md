@@ -129,16 +129,21 @@ Where: `packages/web/src/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carr
 `panels/AiSection.tsx`, `floorplan.ts`, any `dangerouslySetInnerHTML`; the CSP in
 `packages/daemon/src/file-routes.ts`.
 
-- **CSP.** `connect-src` decides where a script on the page may send data. `http: https:` allows
-  anywhere: a single XSS, a hostile registry string that reaches HTML, or a compromised bundle
-  can post every key in `localStorage` to any host. Weigh it against why it was widened (the
-  chat talks to the player's own AI server at any address) and record the trade.
+- **The key's door.** `ai-settings.ts` is the only web file that reads `apiKey` or the stored
+  settings (SETTINGS-24, an ESLint rule): check every keyed request goes through `keyedHeaders`
+  (its destination check: the provider's own origin, never the page's) and every error shown
+  through `hideKey`. A new `eslint-disable` for `no-restricted-syntax` in the web app is a finding.
+- **CSP.** `connect-src` decides where a script on the page may send data. https is open only to
+  the four fixed-address providers (`AI_PROVIDER_ORIGINS`), but `http:` and `ws:` stay open for
+  the player's own servers on the LAN: a single XSS or a compromised bundle can still post a key
+  over plain http to any host. Check nothing widened it, and that no HTML sink exists (SETTINGS-30).
 - **XSS sinks.** `grep -rn "dangerouslySetInnerHTML\|innerHTML\|insertAdjacentHTML\|new Function\|eval(" packages/web/src`;
   Markdown rendering of AI replies and plugin text (links: `javascript:` URLs); SVGs rendered
   inline rather than in `<img>`.
 - **What `localStorage` holds.** List every key: AI keys, chat history, game
   state. Anything another origin on the same host (another web app served on the PC) could read?
-- **`#carry=`.** It moves settings, keys included, between hosts in the URL fragment. Who can
+- **`#carry=`.** It moves settings between hosts in the URL fragment, the AI key excluded
+  (SETTINGS-27). Who can
   produce such a link, and does the receiving side check what it stores? A link someone sends
   the player that overwrites their AI address with an attacker's server would route every chat
   (and its game context) there.

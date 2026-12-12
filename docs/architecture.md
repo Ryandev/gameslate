@@ -90,6 +90,37 @@ doesn't change:
 - **Plugins stay sandboxed** (QuickJS, offered folders only), since anyone on the network may
   install one.
 
+**Decided (the maintainer, 2026-12-12): rules in code keep the AI key in the browser.** With
+the network trusted and the page served over http, the key is the one secret GameSlate holds, so
+it can't easily be sent anywhere but its provider:
+
+1. **One door** (SETTINGS-24): `packages/web/src/ai-settings.ts` alone reads `apiKey` and the
+   stored settings (`gameslate.llmSettings`) and attaches the key to a request (`keyedHeaders`).
+   Settings edits it through `keyFieldValue` / `withApiKey`. ESLint (`no-restricted-syntax`,
+   `eslint.config.mjs`) refuses the key or the storage entry in any other web file
+   (`tests/platform-lint.test.ts`).
+2. **Only to its own provider** (SETTINGS-25): Anthropic, OpenAI, Gemini and OpenRouter only to
+   their hard-coded origins (whatever the stored settings say); LiteLLM, Ollama / LM Studio and
+   Other only to the origin of the address saved in Settings. Anything else throws, in plain
+   words, before `fetch`.
+3. **Never to the PC** (SETTINGS-26): a keyed request to the page's own origin is refused.
+4. **Not in `#carry=`** (SETTINGS-27): the rest of the AI settings travel; the key doesn't, and a
+   crafted link can't plant one.
+5. **Never shown or logged** (SETTINGS-28): a password field in Settings; nothing passes it to
+   `debug` or `console` (only the door reads it); every error shown has the key, and anything
+   shaped like a key or a Bearer token, replaced by "[key hidden]".
+6. **CSP** (SETTINGS-29): `connect-src` allows https only to the four providers' origins
+   (`AI_PROVIDER_ORIGINS` in `file-routes.ts`, a copy of the web app's addresses held equal by
+   `tests/csp-providers.test.ts`); `http:` (and `ws:`/`wss:`) stay open for a server of the
+   player's own on the LAN. An https server of the player's own (Other OpenAI-compatible at an
+   internet address) is therefore refused by the browser. `script-src 'self'`, no
+   `'unsafe-inline'` or `'unsafe-eval'`. Text is never rendered as HTML: ESLint refuses
+   `dangerouslySetInnerHTML`, `innerHTML`/`outerHTML` and `insertAdjacentHTML` in the web app
+   (SETTINGS-30), with no file allowed one today.
+7. **A key with a spending limit** (SETTINGS-31): each setup page recommends one (an Anthropic
+   workspace's spend limit, an OpenAI project's, a Gemini project's spend cap, an OpenRouter key's
+   credit limit, a LiteLLM key's budget), every fact from the provider's own page, linked.
+
 ---
 
 ## 2. Sandboxing Untrusted Community Registry Data (`C1`, `H11`)
@@ -104,8 +135,10 @@ Because `gameslate-registry` accepts community PRs for maps, item labels, and hi
 3. **Locked-Down `Content-Security-Policy`:**
    Served on every HTML response from the daemon:
    ```http
-   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com; connect-src 'self' ws: wss: http: https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none';
+   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com; connect-src 'self' ws: wss: http: https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai; object-src 'none'; base-uri 'none'; frame-ancestors 'none';
    ```
+   (Narrowed again the same day: https only to the four fixed-address providers, see "Honest
+   Trust Model", rule 6.)
    **Trade-off (decided 2026-12-12, with browser-only chat):** `connect-src` allowed only a fixed
    list (`http://*.local:*`, api.anthropic.com, generativelanguage.googleapis.com, openrouter.ai,
    cdn.jsdelivr.net, raw.githubusercontent.com). Chat now calls whatever AI the player sets up,
@@ -133,7 +166,7 @@ Browser `localStorage` and `IndexedDB` are partitioned by `scheme://host:port`:
 2. **Stable Hostname + DHCP Warning:**
    - Onboarding runbooks make a **router DHCP reservation** step 1 (especially on `chimeraos`).
    - Daemon advertises `gameslate-<hostname>.local` via pure-JS mDNS (`multicast-dns`) and encodes both hostname and IP check in its startup status, warning if the LAN IP drifted since last boot.
-3. **Settings across origins:** moving from the IP address to the `.local` name carries the device's settings (its AI key included) in the new address's fragment, which never reaches the server and is stripped from the address bar on arrival (`hostSwitch.ts`). There is no export file: a new phone gets its AI key typed in Settings → Chat AI.
+3. **Settings across origins:** moving from the IP address to the `.local` name carries the device's settings in the new address's fragment, which never reaches the server and is stripped from the address bar on arrival (`hostSwitch.ts`). The AI key is not among them (SETTINGS-27): it is typed again on the new address, and Settings says so. There is no export file: a new phone gets its AI key typed in Settings → Chat AI.
 
 ### Insecure Context (`http://`) vs Optional Secure Context (`https://` via Tailscale) (`C3`)
 | Capability | Default LAN Tier (`http://<host>:4310`) | Optional Tailscale Tier (`https://<host>.<tailnet>.ts.net`) |

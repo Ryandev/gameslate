@@ -73,3 +73,27 @@
   `#token=` is stripped from the address and any token a device saved is dropped.
   _(the maintainer, 2026-12-12: over plain http a token can be read off the Wi-Fi, so it made no
   device trustworthy)_
+- **SETTINGS-24** One door for the AI key: a single web module reads the key and the stored AI
+  settings and attaches the key to requests; Settings edits it only through that module, and the
+  lint refuses the key or the storage entry in any other file. _(the maintainer, 2026-12-12)_
+- **SETTINGS-25** The key goes only to its own provider: Anthropic, OpenAI, Google Gemini and
+  OpenRouter to their own fixed addresses; LiteLLM, Ollama / LM Studio and Other only to the
+  address saved in Settings. Any other request is refused before it is sent, saying why in plain
+  words. _(the maintainer, 2026-12-12)_
+- **SETTINGS-26** The key is never sent to the gaming PC: a request carrying it to GameSlate's own
+  address is refused. _(the maintainer, 2026-12-12)_
+- **SETTINGS-27** The key doesn't travel in the link that moves settings to a new address; the
+  rest of the AI settings do, and Settings on the new address says the key needs typing again.
+  _(the maintainer, 2026-12-12)_
+- **SETTINGS-28** The key is never shown or logged: Settings masks it, and a provider's error or
+  a network failure is shown with the key (and anything shaped like a key) taken out.
+  _(the maintainer, 2026-12-12)_
+- **SETTINGS-29** The page may reach https only at the four fixed-address providers; http stays
+  open for a server of the player's own on the local network; it runs only its own scripts (no
+  inline script, no eval). _(the maintainer, 2026-12-12)_
+- **SETTINGS-30** Text from plugins, the registry or the AI is shown as text, never rendered as
+  HTML. _(the maintainer, 2026-12-12)_
+- **SETTINGS-31** Each provider's setup page recommends a key with a spending limit (an Anthropic
+  workspace's spend limit, an OpenAI project's, a Gemini project's spend cap, an OpenRouter key's
+  credit limit, a LiteLLM key's budget), each fact from the provider's own page, linked beside it.
+  _(the maintainer, 2026-12-12)_

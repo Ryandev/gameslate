@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { STORAGE_KEYS } from './appConfig.js';
+import { carriedLlmSettings, storeCarriedLlmSettings } from './ai-settings.js';
 
 /*
  * A page opened by IP address (a QR code, a typed address) stops working when the router hands
  * the machine a new one. The app offers, once per origin, to move to the machine's .local name.
  * Origins don't share localStorage, so the device's settings travel in the new URL's fragment
- * (never sent to the server) and are stored, then stripped, on arrival.
+ * (never sent to the server) and are stored, then stripped, on arrival. The AI settings travel
+ * without the key, which is typed again on the new address (SETTINGS-27).
  */
 
 /** Set once the player has answered the offer, either way: it is never shown again here. */
@@ -19,14 +21,15 @@ const CARRIED_KEYS = [
     STORAGE_KEYS.inventoryOptions,
     STORAGE_KEYS.missionsOptions,
     STORAGE_KEYS.chatOptions,
-    STORAGE_KEYS.llmSettings,
 ] as const;
+/* the AI settings, without the key: the AI settings' module writes and reads them */
+const AI_PARAM = 'ai';
 
 /* A name that doesn't resolve can hang until the browser gives up; this is the player's wait. */
 export const PING_TIMEOUT_MS = 4000;
 
 const CARRY_PARAM = 'carry';
-const CarriedSchema = z.record(z.enum(CARRIED_KEYS), z.string());
+const CarriedSchema = z.record(z.enum([...CARRIED_KEYS, AI_PARAM]), z.string());
 const HostNamesSchema = z.object({ names: z.array(z.string().min(1)).min(1) });
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -78,6 +81,8 @@ export function carryHash(storage: Pick<Storage, 'getItem'>): string {
         const value = storage.getItem(key);
         if (value !== null) saved[key] = value;
     }
+    const ai = carriedLlmSettings(storage);
+    if (ai !== null) saved[AI_PARAM] = ai;
     return `#${new URLSearchParams({ [CARRY_PARAM]: JSON.stringify(saved) }).toString()}`;
 }
 
@@ -86,14 +91,17 @@ export function importCarried(hash: string, storage: Store): boolean {
     const raw = new URLSearchParams(hash.replace(/^#/, '')).get(CARRY_PARAM);
     if (raw === null) return false;
     const carried = CarriedSchema.parse(JSON.parse(raw));
-    for (const [key, value] of Object.entries(carried)) storage.setItem(key, value);
+    for (const [key, value] of Object.entries(carried)) {
+        if (key === AI_PARAM) storeCarriedLlmSettings(value, storage);
+        else storage.setItem(key, value);
+    }
     return true;
 }
 
 /**
  * At startup: stores settings a `#carry=…` brought and takes them out of the address bar at once.
- * They hold the AI key (SETTINGS-17), so the address is replaced, not pushed: the history keeps
- * no entry with the fragment, on either side (`openReplacing` sends it).
+ * They hold the AI settings (SETTINGS-17), so the address is replaced, not pushed: the history
+ * keeps no entry with the fragment, on either side (`openReplacing` sends it).
  */
 export function applyCarriedSettings(
     loc: Pick<Location, 'hash' | 'pathname' | 'search'> = window.location,

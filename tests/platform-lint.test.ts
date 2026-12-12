@@ -3,8 +3,10 @@ import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
 /*
- * The lint rules that keep consoles apart (docs/platforms.md) fire where they should: code is
- * linted as if it were the named file, and the rule's errors are read back.
+ * The lint rules that keep consoles apart (docs/platforms.md), and the web app's rules for the AI
+ * key and HTML (docs/architecture.md "Honest Trust Model"), fire where they should: code is
+ * linted as if it were the named file, and the rule's errors are read back. One file, so one
+ * TypeScript service: two linting at once in a loaded check timed a worker out (2026-12-12).
  */
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -262,6 +264,80 @@ describe('the platform lint rules', () => {
             const code =
                 "import type { Platform } from '../platform.js';\nexport type P = Platform;";
             expect(await errorRules(PSX, code)).toEqual([]);
+        },
+        LINT_TIMEOUT_MS,
+    );
+});
+
+/** The messages of the rule that reported errors for `code` linted as `file`. */
+async function syntaxErrors(file: string, code: string): Promise<string[]> {
+    const [result] = await eslint.lintText(code, { filePath: path.join(root, file) });
+    return (result?.messages ?? [])
+        .filter(m => m.severity === 2 && m.ruleId === SYNTAX)
+        .map(m => m.message);
+}
+
+const DOOR = 'packages/web/src/ai-settings.ts';
+const SETTINGS = 'packages/web/src/panels/AiSection.tsx';
+const STREAM = 'packages/web/src/llm-stream.ts';
+
+describe('the one door for the AI key', () => {
+    it.each([
+        ['reading the key', STREAM, 'export const f = (s: { apiKey: string }) => s.apiKey;'],
+        [
+            'destructuring it',
+            SETTINGS,
+            'export const f = ({ apiKey }: { apiKey: string }) => apiKey;',
+        ],
+        ['picking it in a type', STREAM, "export type K = Pick<{ apiKey: string }, 'apiKey'>;"],
+        [
+            'reading the stored settings',
+            SETTINGS,
+            "export const raw = localStorage.getItem('gameslate.llmSettings');",
+        ],
+    ])(
+        'SETTINGS-24: refuses %s outside ai-settings.ts',
+        async (_what, file, code) => {
+            expect(await syntaxErrors(file, code)).toEqual(
+                expect.arrayContaining([expect.stringMatching(/one door/)]),
+            );
+        },
+        LINT_TIMEOUT_MS,
+    );
+
+    it(
+        'SETTINGS-24: lets ai-settings.ts itself read it',
+        async () => {
+            const code = 'export const f = (s: { apiKey: string }) => s.apiKey;';
+            expect(await syntaxErrors(DOOR, code)).toEqual([]);
+        },
+        LINT_TIMEOUT_MS,
+    );
+});
+
+describe('text is never rendered as HTML', () => {
+    it.each([
+        [
+            'dangerouslySetInnerHTML',
+            'packages/web/src/panels/AiHelp.tsx',
+            'export const N = (p: { t: string }) => <p dangerouslySetInnerHTML={{ __html: p.t }} />;',
+        ],
+        [
+            'innerHTML',
+            'packages/web/src/floorplan.ts',
+            'export const f = (e: Element, t: string) => { e.innerHTML = t; };',
+        ],
+        [
+            'insertAdjacentHTML',
+            DOOR,
+            "export const f = (e: Element, t: string) => e.insertAdjacentHTML('beforeend', t);",
+        ],
+    ])(
+        'SETTINGS-30: refuses %s in the web app',
+        async (_what, file, code) => {
+            expect(await syntaxErrors(file, code)).toEqual(
+                expect.arrayContaining([expect.stringMatching(/never as HTML/)]),
+            );
         },
         LINT_TIMEOUT_MS,
     );

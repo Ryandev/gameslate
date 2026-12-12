@@ -66,12 +66,17 @@ export const HELP_PAGES: Record<HelpTopic, HelpPage> = {
         title: 'Anthropic API key',
         steps: [
             'Sign in to the Claude Console and open API keys, then press "Create key". The key is shown once: copy it.',
+            "Give it a spending limit first: make a workspace for GameSlate, set the workspace's spend limit, and create the key in that workspace. Anthropic's workspaces page: you can assign API keys and resource limits to each workspace, and set its spend limits in the Console.",
             'Paste it into the key field here, leave the model as it is or pick another, and press Test.',
             'The API is paid as you go, separately from any Claude subscription.',
             "A Claude Pro or Max subscription can't be used here: Anthropic doesn't allow subscriptions in other apps.",
         ],
         links: [
             { label: 'Claude Console: API keys', url: 'https://platform.claude.com/keys/api-keys' },
+            {
+                label: 'Anthropic: workspaces and their spend limits',
+                url: 'https://platform.claude.com/docs/en/manage-claude/workspaces',
+            },
             {
                 label: "Anthropic's rule on subscriptions in other apps",
                 url: 'https://code.claude.com/docs/en/legal-and-compliance',
@@ -82,23 +87,33 @@ export const HELP_PAGES: Record<HelpTopic, HelpPage> = {
         title: 'OpenAI API key',
         steps: [
             'Sign in to the OpenAI platform and open API keys, then create a new secret key and copy it.',
+            'Give it a spending limit first: make a project for GameSlate with a spend limit and create the key in it. OpenAI\'s production best practices: you can "set custom rate and spend limits per project", and "to enforce a monthly cap, set a hard spend limit".',
             'Paste it here, pick a model from the list, and press Test.',
             'The API is paid as you go, separately from a ChatGPT subscription.',
         ],
         links: [
             { label: 'OpenAI platform: API keys', url: 'https://platform.openai.com/api-keys' },
+            {
+                label: 'OpenAI: projects and spend limits',
+                url: 'https://developers.openai.com/api/docs/guides/production-best-practices',
+            },
         ],
     },
     gemini: {
         title: 'Google Gemini',
         steps: [
             'Open Google AI Studio with your Google account, go to API Keys and press "Create API key". Copy the key.',
+            "On a paid key, set a spend cap: Google's billing page says you can set project-level spend caps on AI Studio's Spend page, and every key in the project counts toward it. Google calls it experimental, and usage can run past the cap.",
             'Paste it here, pick a model from the list, and press Test.',
             'A Google AI Pro or Ultra subscription does not cover the API: its quota is for the AI Studio website only.',
             "On a paid key Google doesn't use what you send to improve its products.",
         ],
         links: [
             { label: 'Google AI Studio: API keys', url: 'https://aistudio.google.com/api-keys' },
+            {
+                label: 'Gemini API billing and spend caps',
+                url: 'https://aistudio.google.com/docs/billing',
+            },
             {
                 label: 'Gemini API pricing and free tier',
                 url: 'https://aistudio.google.com/docs/pricing',
@@ -117,6 +132,7 @@ export const HELP_PAGES: Record<HelpTopic, HelpPage> = {
         title: 'OpenRouter',
         steps: [
             'Sign in to OpenRouter, open Keys and create a key. Copy it.',
+            'Give the key a credit limit: OpenRouter\'s limits page describes "an optional spending cap configured on an individual API key", and a key that reaches it stops until it resets or you raise it.',
             'Paste it here and pick a model; free ones end in ":free". Press Test.',
             'Settings shows what the key has used, as OpenRouter counts it, in credits.',
         ],

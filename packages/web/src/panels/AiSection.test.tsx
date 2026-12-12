@@ -232,6 +232,21 @@ describe('the Chat AI section', () => {
         expect(r.container.querySelector('.ai-note')).toBeNull();
     });
 
+    it('SETTINGS-27: settings that came from another address say the key must be typed again', () => {
+        const r = setup({ ...settingsForKind('openrouter', HOST), keyNotCarried: 'moved' });
+        expect(r.container.querySelector('.ai-note')?.textContent).toMatch(
+            /key doesn.t move with your settings to a new address: type it\s+again here/,
+        );
+        type(r.field('API key'), 'sk-or-v1-new');
+        expect(r.container.querySelector('.ai-note')).toBeNull();
+    });
+
+    it('SETTINGS-28: shows the key masked, in a password field', () => {
+        const r = setup({ ...settingsForKind('anthropic', HOST), apiKey: 'sk-ant-api03-masked' });
+        expect(r.field('API key')?.getAttribute('type')).toBe('password');
+        expect(r.container.textContent).not.toContain('sk-ant-api03-masked');
+    });
+
     it("SETTINGS-11: shows the device's count, takes limits in tokens, and warns near one", () => {
         const now = new Date();
         const usage = addReplyUsage(emptyUsage(now), { inputTokens: 950 }, now);

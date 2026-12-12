@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { AI_KIND_INFO, modelFor, type LlmSettings } from './ai-settings.js';
+import {
+    AI_KIND_INFO,
+    keyedHeaders,
+    modelFor,
+    type AiEndpoint,
+    type LlmSettings,
+} from './ai-settings.js';
 
 /*
  * The two wire formats chat speaks, straight from the browser to the provider: Anthropic's
@@ -8,9 +14,6 @@ import { AI_KIND_INFO, modelFor, type LlmSettings } from './ai-settings.js';
  * need one streaming call, one model list and one error shape each, and the SDKs would add two
  * dependencies to the phone's bundle for that. Every response is untrusted JSON, checked here.
  */
-
-/** What a call needs to know of the settings to reach the provider. */
-export type AiEndpoint = Pick<LlmSettings, 'kind' | 'apiKey' | 'baseUrl'>;
 
 export type Turn = { role: 'user' | 'assistant'; content: string };
 
@@ -30,33 +33,10 @@ export interface ProviderRequest {
     body: unknown;
 }
 
-/* The current API version, and the key as a Bearer token: https://platform.claude.com/docs/en/api/overview
- * (Bearer takes "an access token or a Developer API key"; x-api-key is the legacy fallback). */
-export const ANTHROPIC_VERSION = '2026-10-21';
 const ANTHROPIC_MAX_TOKENS = 2048;
 const ANTHROPIC_FAST_MAX_TOKENS = 1200;
 
 const trimSlash = (url: string) => url.trim().replace(/\/+$/, '');
-
-/** The headers every Anthropic call carries. The browser opt-in header is what lets a page call
- * the API at all (platform.claude.com/docs/en/manage-claude/authentication#browser-based-applications). */
-export function anthropicHeaders(key: string): Record<string, string> {
-    return {
-        'content-type': 'application/json',
-        authorization: `Bearer ${key.trim()}`,
-        'anthropic-version': ANTHROPIC_VERSION,
-        'anthropic-dangerous-direct-browser-access': 'true',
-    };
-}
-
-/** The headers of an OpenAI-style call: a key only when there is one (Ollama takes none). */
-export function openAiHeaders(key: string): Record<string, string> {
-    const k = key.trim();
-    return {
-        'content-type': 'application/json',
-        ...(k ? { authorization: `Bearer ${k}` } : {}),
-    };
-}
 
 /** A streamed chat request in the settings' protocol. */
 export function chatRequest(
@@ -67,9 +47,10 @@ export function chatRequest(
     const base = trimSlash(s.baseUrl);
     if (AI_KIND_INFO[s.kind].protocol === 'anthropic') {
         const supportsBetweenTools = /^claude-(sonnet|opus)-5-5\b/.test(model);
+        const url = `${base}/v1/messages`;
         return {
-            url: `${base}/v1/messages`,
-            headers: anthropicHeaders(s.apiKey),
+            url,
+            headers: keyedHeaders(s, url),
             body: {
                 model,
                 max_tokens: fast ? ANTHROPIC_FAST_MAX_TOKENS : ANTHROPIC_MAX_TOKENS,
@@ -83,9 +64,10 @@ export function chatRequest(
             },
         };
     }
+    const url = `${base}/chat/completions`;
     return {
-        url: `${base}/chat/completions`,
-        headers: openAiHeaders(s.apiKey),
+        url,
+        headers: keyedHeaders(s, url),
         /* no token cap: OpenAI's newer models refuse `max_tokens` and other servers don't all
          * take `max_completion_tokens`; the prompt asks for short replies */
         body: {
@@ -111,9 +93,11 @@ export function testRequest(s: LlmSettings): ProviderRequest {
 export function modelsRequest(s: AiEndpoint): Omit<ProviderRequest, 'body'> {
     const base = trimSlash(s.baseUrl);
     if (AI_KIND_INFO[s.kind].protocol === 'anthropic') {
-        return { url: `${base}/v1/models?limit=100`, headers: anthropicHeaders(s.apiKey) };
+        const url = `${base}/v1/models?limit=100`;
+        return { url, headers: keyedHeaders(s, url) };
     }
-    return { url: `${base}/models`, headers: openAiHeaders(s.apiKey) };
+    const url = `${base}/models`;
+    return { url, headers: keyedHeaders(s, url) };
 }
 
 /* Both protocols answer a model list as `{ data: [{ id }] }` (Anthropic's /v1/models, OpenAI's

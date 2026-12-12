@@ -22,6 +22,22 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('setup pages', () => {
+    /* SETTINGS-31: a key with a spending limit, from the provider's own page, linked */
+    it.each([
+        ['anthropic', 'https://platform.claude.com/docs/en/manage-claude/workspaces'],
+        ['openai', 'https://developers.openai.com/api/docs/guides/production-best-practices'],
+        ['gemini', 'https://aistudio.google.com/docs/billing'],
+        ['openrouter', 'https://openrouter.ai/docs/api/reference/limits'],
+        ['litellm', 'https://docs.litellm.ai/docs/proxy/key_budgets'],
+    ] as const)(
+        "SETTINGS-31: %s's page recommends a spending limit, citing the provider's page",
+        (kind, source) => {
+            const page = HELP_PAGES[kind];
+            expect(page.steps.some(step => /spend|credit limit|budget/i.test(step))).toBe(true);
+            expect(page.links.map(l => l.url)).toContain(source);
+        },
+    );
+
     it('SETTINGS-19: every type of AI key has its setup page, in the app', () => {
         for (const kind of AI_KINDS) {
             expect(HELP_PAGES[kind].steps.length, kind).toBeGreaterThan(0);

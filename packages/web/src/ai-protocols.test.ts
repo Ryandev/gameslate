@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { settingsForKind } from './ai-settings.js';
+import { ANTHROPIC_VERSION, settingsForKind } from './ai-settings.js';
 import {
-    ANTHROPIC_VERSION,
     chatRequest,
     modelsRequest,
     parseAnthropicEvent,

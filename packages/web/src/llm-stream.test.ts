@@ -312,3 +312,36 @@ describe("the provider's usage figures", () => {
         expect(none).not.toHaveBeenCalled();
     });
 });
+
+/* SETTINGS-28: a provider that echoes the key back never gets it shown */
+describe('the key in a failure', () => {
+    const echoed = () =>
+        new Response(JSON.stringify({ error: { message: 'Invalid key: k-echo-123456' } }), {
+            status: 401,
+        });
+    const s = { ...openrouter, apiKey: 'k-echo-123456' };
+
+    it('SETTINGS-28: is hidden in Test, the model list, usage and a chat reply', async () => {
+        const test = await testConnection(s, fakeFetch(echoed));
+        expect(test).toEqual({ ok: false, message: 'Invalid key: [key hidden]' });
+        const list = await listModels(s, fakeFetch(echoed));
+        expect(list).toEqual({ kind: 'unlisted', reason: 'Invalid key: [key hidden]' });
+        const usage = await fetchProviderUsage(s, fakeFetch(echoed));
+        expect(usage).toEqual({ kind: 'unavailable', reason: 'Invalid key: [key hidden]' });
+        await expect(ask(s, fakeFetch(echoed))).rejects.toThrow('Invalid key: [key hidden]');
+    });
+
+    it('SETTINGS-25: a request the key may not go with is refused before any fetch', async () => {
+        const fetchFn = fakeFetch(() => sseResponse([]));
+        const tampered = {
+            ...settingsForKind('openai', HOST),
+            apiKey: 'k',
+            baseUrl: 'https://evil.example/v1',
+            model: 'm',
+        };
+        await expect(ask(tampered, fetchFn)).rejects.toThrow(
+            /only goes to https:\/\/api\.openai\.com/,
+        );
+        expect(fetchFn).not.toHaveBeenCalled();
+    });
+});

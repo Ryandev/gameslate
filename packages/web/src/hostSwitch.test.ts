@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from './appConfig.js';
+import { settingsForKind } from './ai-settings.js';
 import {
     ASKED_KEY,
     carryHash,
@@ -11,6 +12,9 @@ import {
     openReplacing,
     shouldOfferHostname,
 } from './hostSwitch.js';
+
+/* where the AI settings are kept (ai-settings.ts, the one door for the key) */
+const LLM = 'gameslate.llmSettings';
 
 function memoryStore(init: Record<string, string> = {}) {
     const m = new Map(Object.entries(init));
@@ -99,16 +103,23 @@ describe('carrying settings to the new origin', () => {
             /* an old device's pairing token (dropped 2026-12-12) stays behind */
             'gameslate.pairingToken': 'abc123',
             [STORAGE_KEYS.activePanel]: 'map',
-            [STORAGE_KEYS.llmSettings]: '{"provider":"anthropic"}',
+            [LLM]: JSON.stringify({ ...settingsForKind('openrouter', 'pc'), apiKey: 'sk-or-x' }),
             [STORAGE_KEYS.lastState]: '{"big":"cache"}',
             [ASKED_KEY]: '1',
         });
         const to = memoryStore();
         expect(importCarried(carryHash(from), to)).toBe(true);
-        expect(to.all()).toEqual({
-            [STORAGE_KEYS.activePanel]: 'map',
-            [STORAGE_KEYS.llmSettings]: '{"provider":"anthropic"}',
-        });
+        const { [LLM]: ai, ...others } = to.all();
+        expect(others).toEqual({ [STORAGE_KEYS.activePanel]: 'map' });
+        expect(JSON.parse(ai ?? '{}')).toEqual(
+            JSON.parse(
+                JSON.stringify({
+                    ...settingsForKind('openrouter', 'pc'),
+                    apiKey: '',
+                    keyNotCarried: 'moved',
+                }),
+            ),
+        );
     });
     it('does nothing for a hash without a carry', () => {
         const to = memoryStore();
@@ -123,19 +134,51 @@ describe('carrying settings to the new origin', () => {
     });
 });
 
+/* SETTINGS-27: the AI key never travels in a #carry= link */
+describe('the AI key and the #carry= link', () => {
+    const keyed = { ...settingsForKind('anthropic', 'pc'), apiKey: 'sk-ant-api03-secretsecret' };
+
+    it('SETTINGS-27: carries the AI settings without the key', () => {
+        const hash = carryHash(memoryStore({ [LLM]: JSON.stringify(keyed) }));
+        expect(decodeURIComponent(hash)).not.toContain('sk-ant-api03-secretsecret');
+        expect(decodeURIComponent(hash)).not.toContain('apiKey');
+        expect(decodeURIComponent(hash)).toContain('anthropic');
+    });
+
+    it('SETTINGS-27: takes no key from a crafted link, and marks it to be typed again', () => {
+        const crafted = { ai: JSON.stringify(keyed) };
+        const to = memoryStore();
+        importCarried(`#carry=${encodeURIComponent(JSON.stringify(crafted))}`, to);
+        expect(JSON.parse(to.all()[LLM] ?? '{}')).toMatchObject({
+            apiKey: '',
+            keyNotCarried: 'moved',
+        });
+    });
+
+    it('SETTINGS-27: a type with no key is not marked', () => {
+        const local = { ...settingsForKind('local', 'pc'), model: 'llama3' };
+        const to = memoryStore();
+        importCarried(carryHash(memoryStore({ [LLM]: JSON.stringify(local) })), to);
+        expect(JSON.parse(to.all()[LLM] ?? '{}').keyNotCarried).toBeUndefined();
+    });
+});
+
 describe('the carried settings leave no history entry', () => {
-    const settings = JSON.stringify({ kind: 'anthropic', apiKey: 'sk-ant-api03-secret' });
+    const settings = JSON.stringify({
+        ...settingsForKind('anthropic', 'pc'),
+        apiKey: 'sk-ant-api03-secret',
+    });
 
     it('SETTINGS-17: the arriving page stores them, then replaces its address without the fragment', () => {
         const store = memoryStore();
         const replaceState = vi.fn<History['replaceState']>();
         const loc = {
-            hash: carryHash(memoryStore({ [STORAGE_KEYS.llmSettings]: settings })),
+            hash: carryHash(memoryStore({ [LLM]: settings })),
             pathname: '/',
             search: '?x=1',
         };
         applyCarriedSettings(loc, { replaceState }, store);
-        expect(store.all()).toEqual({ [STORAGE_KEYS.llmSettings]: settings });
+        expect(Object.keys(store.all())).toEqual([LLM]);
         expect(replaceState).toHaveBeenCalledWith(null, '', '/?x=1');
     });
 

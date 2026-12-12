@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { loadJson, readSaved, STORAGE_KEYS } from '../appConfig.js';
-import { llmSettingsFromSaved } from '../ai-settings.js';
+import { loadLlmSettings, saveLlmSettings, type LlmSettings } from '../ai-settings.js';
 import type { TokenUsage } from '../ai-protocols.js';
 import { addReplyUsage, AI_USAGE_KEY, emptyUsage, UsageRecordSchema } from '../llm-usage.js';
 import { z } from 'zod';
@@ -68,9 +68,14 @@ export function useDevicePrefs() {
     const [chatOptions, setChatOptions] = useSavedJson(STORAGE_KEYS.chatOptions, () =>
         chatOptionsFromSaved(readSaved(STORAGE_KEYS.chatOptions)),
     );
-    const [llmSettings, setLlmSettings] = useSavedJson(STORAGE_KEYS.llmSettings, () =>
-        llmSettingsFromSaved(readSaved(STORAGE_KEYS.llmSettings), window.location.hostname),
+    const [llmSettings, setLlmSettingsState] = useState(() =>
+        loadLlmSettings(window.location.hostname),
     );
+    /* through the AI settings' own module, the one door for the key (SETTINGS-24) */
+    const setLlmSettings = (next: LlmSettings) => {
+        setLlmSettingsState(next);
+        saveLlmSettings(next);
+    };
     const { refOpen, toggleRefSection } = useRefOpen();
     const { aiUsage, addAiUsage } = useAiUsage();
     return {

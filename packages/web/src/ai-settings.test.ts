@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
     AI_KIND_INFO,
     AI_KINDS,
+    hideKey,
+    keyDestinationProblem,
+    keyedHeaders,
     llmSettingsFromSaved,
     modelFor,
     settingsForKind,
@@ -143,5 +146,79 @@ describe('modelFor', () => {
         expect(modelFor(a, false)).toBe('claude-big');
         const o = { ...settingsForKind('openrouter', HOST), model: 'x/y' };
         expect(modelFor(o, true)).toBe('x/y');
+    });
+});
+
+/* SETTINGS-25, SETTINGS-26: where the key may go, checked before any request carries it */
+describe('where the AI key may go', () => {
+    const PAGE = 'http://gamingpc.local:4310';
+    const keyed = (kind: (typeof AI_KINDS)[number], baseUrl?: string) => ({
+        ...settingsForKind(kind, HOST),
+        apiKey: 'sk-test-key',
+        ...(baseUrl === undefined ? {} : { baseUrl }),
+    });
+
+    it.each([
+        ['anthropic', 'https://api.anthropic.com/v1/messages'],
+        ['openai', 'https://api.openai.com/v1/chat/completions'],
+        ['gemini', 'https://generativelanguage.googleapis.com/v1beta/openai/models'],
+        ['openrouter', 'https://openrouter.ai/api/v1/key'],
+    ] as const)('SETTINGS-25: %s sends it to its own address', (kind, url) => {
+        expect(keyDestinationProblem(keyed(kind), url, PAGE)).toBeNull();
+    });
+
+    it.each([
+        ['anthropic', 'https://evil.example/v1/messages'],
+        ['openai', 'http://api.openai.com/v1/models'],
+        ['openrouter', 'https://openrouter.ai.evil.example/api/v1/key'],
+    ] as const)('SETTINGS-25: %s refuses any other address (%s)', (kind, url) => {
+        expect(keyDestinationProblem(keyed(kind), url, PAGE)).toMatch(/only goes to https:\/\//);
+    });
+
+    it('SETTINGS-25: a fixed type keeps to its own address even when the settings name another', () => {
+        const tampered = keyed('openai', 'https://evil.example/v1');
+        expect(() => keyedHeaders(tampered, 'https://evil.example/v1/models', PAGE)).toThrow(
+            /only goes to https:\/\/api\.openai\.com/,
+        );
+    });
+
+    it('SETTINGS-25: an editable type sends it only to the address saved in Settings', () => {
+        const litellm = keyed('litellm', 'http://192.168.1.9:4000/v1');
+        expect(keyDestinationProblem(litellm, 'http://192.168.1.9:4000/key/info', PAGE)).toBeNull();
+        expect(keyDestinationProblem(litellm, 'http://192.168.1.10:4000/v1/models', PAGE)).toMatch(
+            /only goes to http:\/\/192\.168\.1\.9:4000/,
+        );
+        expect(keyedHeaders(litellm, 'http://192.168.1.9:4000/v1/models', PAGE).authorization).toBe(
+            'Bearer sk-test-key',
+        );
+    });
+
+    it('SETTINGS-26: never sends it to the gaming PC, even when the address is the page', () => {
+        const toPc = keyed('openai-compatible', `${PAGE}/v1`);
+        expect(() => keyedHeaders(toPc, `${PAGE}/v1/chat/completions`, PAGE)).toThrow(
+            /never sent to the gaming PC/,
+        );
+        /* a keyless call there carries nothing to keep from the PC */
+        const keyless = { ...toPc, apiKey: '' };
+        expect(keyDestinationProblem(keyless, `${PAGE}/v1/models`, PAGE)).toBeNull();
+    });
+});
+
+describe('the key in text the player sees', () => {
+    const s = { ...settingsForKind('litellm', HOST), apiKey: 'my-own-litellm-key-123' };
+
+    it.each([
+        ['the key itself', 'bad key my-own-litellm-key-123 given'],
+        ['an OpenAI-shaped key', 'Incorrect API key provided: sk-proj-abcdefghijklmnop1234'],
+        ['a Google key', 'API key AIzaSyA1234567890abcdefghijklmnopqrstu invalid'],
+        ['an echoed Bearer header', 'header was Bearer whatever-token-here'],
+    ])('SETTINGS-28: hides %s', (_what, text) => {
+        const shown = hideKey(s, text);
+        expect(shown).toContain('[key hidden]');
+        expect(shown).not.toMatch(/my-own-litellm|sk-proj-abc|AIzaSy|whatever-token/);
+    });
+
+    it('SETTINGS-28: leaves other words alone', () => {
+        expect(hideKey(s, 'model not found: llama3')).toBe('model not found: llama3');
     });
 });

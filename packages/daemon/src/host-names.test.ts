@@ -71,8 +71,9 @@ describe('host routes on a running daemon', () => {
         expect(res.headers.get('access-control-allow-private-network')).toBe('true');
     });
 
-    /* a .local name, and any AI server the player sets up on the device (CHAT-03) */
-    it("CHAT-03: the page's CSP lets it fetch a .local name and any http(s) AI address", async () => {
+    /* a .local name and any http AI server the player sets up on the device (CHAT-03); https
+     * only to the four fixed-address providers (SETTINGS-29, decided 2026-12-12) */
+    it("CHAT-03: the page's CSP lets it fetch a .local name, any http AI address and the providers", async () => {
         fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>ok</p>');
         const csp = (await fetch(`${base}/`)).headers.get('content-security-policy') ?? '';
         const connect = csp.split(';').find(d => d.trim().startsWith('connect-src')) ?? '';
@@ -82,7 +83,10 @@ describe('host routes on a running daemon', () => {
             'ws:',
             'wss:',
             'http:',
-            'https:',
+            'https://api.anthropic.com',
+            'https://api.openai.com',
+            'https://generativelanguage.googleapis.com',
+            'https://openrouter.ai',
         ]);
     });
 });

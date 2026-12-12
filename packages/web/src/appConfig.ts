@@ -69,7 +69,6 @@ export const STORAGE_KEYS = {
     inventoryOptions: 'gameslate.inventoryOptions',
     missionsOptions: 'gameslate.missionsOptions',
     chatOptions: 'gameslate.chatOptions',
-    llmSettings: 'gameslate.llmSettings',
     lastGameId: 'gameslate.lastGameId',
     lastState: 'gameslate.lastState',
     completedPins: 'gameslate.completedPins',

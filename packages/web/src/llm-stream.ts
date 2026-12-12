@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { AI_KIND_INFO, type LlmSettings } from './ai-settings.js';
+import {
+    AI_KIND_INFO,
+    hideKey,
+    keyedHeaders,
+    type AiEndpoint,
+    type LlmSettings,
+} from './ai-settings.js';
 import {
     chatRequest,
     modelsRequest,
@@ -7,7 +13,6 @@ import {
     parseModelList,
     providerErrorText,
     testRequest,
-    type AiEndpoint,
     type ProviderRequest,
     type StreamEvent,
     type TokenUsage,
@@ -17,6 +22,7 @@ import { sanitizeChatHistoryForLlm, type ChatTurn } from './llm.js';
 /*
  * Calls from this device straight to its chosen AI (CHAT-03): the streamed chat reply, the Test
  * button, the model list and the provider's own usage figures. Nothing goes through the PC.
+ * Every message a failure shows has the key taken out first (SETTINGS-28).
  */
 
 export type FetchFn = typeof fetch;
@@ -106,8 +112,20 @@ function mergeUsage(prev: Partial<TokenUsage> | null, next: Partial<TokenUsage>)
     return { ...prev, ...next };
 }
 
-/** Streams one reply; resolves to the usage the provider reported, or null when it gave none. */
-export async function streamLlmReply(params: {
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Streams one reply; resolves to the usage the provider reported, or null when it gave none.
+ * A failure rejects with the key taken out of its message. */
+export async function streamLlmReply(params: StreamParams): Promise<Partial<TokenUsage> | null> {
+    try {
+        return await streamUnscrubbed(params);
+    } catch (err) {
+        if (params.signal?.aborted) throw err;
+        throw new Error(hideKey(params.settings, messageOf(err)));
+    }
+}
+
+interface StreamParams {
     settings: LlmSettings;
     systemPrompt: string;
     history: ChatTurn[];
@@ -118,7 +136,9 @@ export async function streamLlmReply(params: {
     onUsage?: (usage: Partial<TokenUsage>) => void;
     signal?: AbortSignal;
     fetchFn?: FetchFn;
-}): Promise<Partial<TokenUsage> | null> {
+}
+
+async function streamUnscrubbed(params: StreamParams): Promise<Partial<TokenUsage> | null> {
     const { settings, signal } = params;
     const req = chatRequest(settings, {
         systemPrompt: params.systemPrompt,
@@ -153,6 +173,11 @@ export async function testConnection(
     s: LlmSettings,
     fetchFn: FetchFn = fetch,
 ): Promise<TestResult> {
+    const result = await testUnscrubbed(s, fetchFn);
+    return result.ok ? result : { ok: false, message: hideKey(s, result.message) };
+}
+
+async function testUnscrubbed(s: LlmSettings, fetchFn: FetchFn): Promise<TestResult> {
     try {
         const resp = await send(fetchFn, testRequest(s));
         if (!resp.ok) {
@@ -169,7 +194,7 @@ export async function testConnection(
             ? { ok: true }
             : { ok: false, message: 'The AI answered, but its reply had no text.' };
     } catch (err) {
-        return { ok: false, message: err instanceof Error ? err.message : String(err) };
+        return { ok: false, message: messageOf(err) };
     }
 }
 
@@ -182,6 +207,11 @@ export type ModelList = { kind: 'listed'; ids: string[] } | { kind: 'unlisted'; 
 
 /** SETTINGS-15: the provider's models, or why there's no list (typing a name still works). */
 export async function listModels(s: AiEndpoint, fetchFn: FetchFn = fetch): Promise<ModelList> {
+    const list = await listUnscrubbed(s, fetchFn);
+    return list.kind === 'listed' ? list : { kind: 'unlisted', reason: hideKey(s, list.reason) };
+}
+
+async function listUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<ModelList> {
     try {
         const resp = await send(fetchFn, modelsRequest(s));
         if (!resp.ok) {
@@ -192,7 +222,7 @@ export async function listModels(s: AiEndpoint, fetchFn: FetchFn = fetch): Promi
             ? { kind: 'listed', ids: ids.map(id => chatModelId(s, id)).sort() }
             : { kind: 'unlisted', reason: "the answer wasn't a model list" };
     } catch (err) {
-        return { kind: 'unlisted', reason: err instanceof Error ? err.message : String(err) };
+        return { kind: 'unlisted', reason: messageOf(err) };
     }
 }
 
@@ -256,15 +286,19 @@ export async function fetchProviderUsage(
     s: AiEndpoint,
     fetchFn: FetchFn = fetch,
 ): Promise<ProviderUsage> {
+    const usage = await usageUnscrubbed(s, fetchFn);
+    return usage.kind === 'unavailable' ? { ...usage, reason: hideKey(s, usage.reason) } : usage;
+}
+
+async function usageUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<ProviderUsage> {
     const source = AI_KIND_INFO[s.kind].usage;
     if (source === 'device') return { kind: 'device' };
-    const headers = { authorization: `Bearer ${s.apiKey.trim()}` };
     const url =
         source === 'openrouter-key'
             ? `${s.baseUrl.trim().replace(/\/+$/, '')}/key`
             : `${liteLlmRoot(s.baseUrl)}/key/info`;
     try {
-        const resp = await send(fetchFn, { url, headers });
+        const resp = await send(fetchFn, { url, headers: keyedHeaders(s, url) });
         if (!resp.ok) {
             return {
                 kind: 'unavailable',
@@ -278,6 +312,6 @@ export async function fetchProviderUsage(
             ? { kind: 'reported', text }
             : { kind: 'unavailable', reason: "the answer wasn't in the shape its docs give" };
     } catch (err) {
-        return { kind: 'unavailable', reason: err instanceof Error ? err.message : String(err) };
+        return { kind: 'unavailable', reason: messageOf(err) };
     }
 }

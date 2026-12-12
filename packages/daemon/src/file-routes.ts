@@ -13,16 +13,28 @@ import {
 /* Files the daemon serves: the web app, each game's registry data, and the player's local assets.
  * Every path is resolved under its root by `safeStaticFile`, which refuses one that leaves it. */
 
-const STRICT_CSP = [
+/** The https origins of the AI types with a fixed address: a copy of their addresses in the web
+ * app's ai-settings.ts (the daemon can't import the web app), held equal by
+ * tests/csp-providers.test.ts (SETTINGS-29). */
+export const AI_PROVIDER_ORIGINS = [
+    'https://api.anthropic.com',
+    'https://api.openai.com',
+    'https://generativelanguage.googleapis.com',
+    'https://openrouter.ai',
+] as const;
+
+export const STRICT_CSP = [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com",
     "media-src 'self' data: blob:",
-    /* any http(s) address: chat calls whichever AI the player set up on the device, a server
-     * of their own included (docs/architecture.md, decided 2026-12-12) */
-    "connect-src 'self' ws: wss: http: https:",
+    /* https only to the four providers with a fixed address (SETTINGS-29). http: stays open, and
+     * ws:/wss: with it, for a server of the player's own on the LAN (LiteLLM, Ollama, LM Studio,
+     * any address: the PC never learns the device's settings), which is plain http there
+     * (docs/architecture.md, decided 2026-12-12) */
+    `connect-src 'self' ws: wss: http: ${AI_PROVIDER_ORIGINS.join(' ')}`,
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
