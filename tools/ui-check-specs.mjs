@@ -4,6 +4,7 @@
  * size on the offline demo (ui-check-demo.mjs); `expect(game, ok, message)` records a failure.
  */
 
+import { checkNoAiNote } from './ui-check-chat.mjs';
 import { contrast, luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
 import { forEachSubtab, openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
@@ -320,6 +321,7 @@ export async function checkSpecs(page, game, expect) {
         await openPanel(page, label);
         await page.waitForTimeout(250);
         await checkEachSubtab(page, game, label, expect);
+        if (label === 'Chat') await checkNoAiNote(page, game, expect);
     }
     await page.locator('[data-panel-tab="settings"]').first().click();
     await checkPage(page, { game, label: 'Settings', expect });

@@ -3251,7 +3251,6 @@ select {
     padding-left: 18px;
 }
 .no-ai-options .text-link-btn {
-    min-height: 32px;
     padding: 0;
     font-size: 12.5px;
 }
@@ -4239,6 +4238,10 @@ select {
     color: var(--ink);
 }
 .about-section a {
+    /* a whole touch-sized row (THEME-05) */
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     color: var(--accent-text);
 }
 .about-version {
@@ -4248,9 +4251,8 @@ select {
     font-weight: 600;
 }
 .about-credits ul {
-    margin: 6px 0 0;
+    margin: 2px 0 0;
     padding-left: 18px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
 }
