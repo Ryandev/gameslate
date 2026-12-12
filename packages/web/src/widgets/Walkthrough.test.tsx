@@ -325,13 +325,22 @@ describe('Walkthrough chapters', () => {
         /* the count, then what it leaves out on a line of its own (the maintainer, 2026-12-12) */
         const badge = deku?.querySelector('.ref-acc-badge');
         expect([...(badge?.children ?? [])].map(c => [c.className, c.textContent])).toEqual([
-            ['ref-acc-count', '1/1'],
+            ['count-figure', '1/1'],
             ['is-untracked', '1 not tracked'],
         ]);
         expect(badge?.classList.contains('has-untracked')).toBe(true);
         expect(deku?.querySelector('.ref-acc-head .guide-mark')).toBeNull();
         /* nor is it marked done in the page (the sdk's chapter status leaves the step out) */
         expect(deku?.classList.contains('is-done')).toBe(false);
+    });
+
+    it('MISSIONS-14: "Hide finished chapters" keeps a chapter with a step not tracked', () => {
+        /* Dodongo's Cavern is current; the Deku Tree, behind it, has its tracked step done */
+        const unread = state({ inventory: ['sword', 'slingshot'], flags: { kd: false } });
+        expect(titles(show(unread, { hideFinished: true }))).toEqual([
+            "Dodongo's Cavern",
+            'Inside the Deku Tree',
+        ]);
     });
 
     it('MISSIONS-15: a chapter ahead that was finished out of order is hidden and not counted', () => {

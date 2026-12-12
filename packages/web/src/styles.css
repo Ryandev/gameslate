@@ -2085,13 +2085,14 @@ select {
     font-weight: 600;
 }
 
-/* a count's unread part, said quietly (MISSIONS-14, MISSIONS-06), on its own line under the
- * count: beside it, "4/4 · 2 not tracked" read as a full count (the maintainer, 2026-12-12) */
+/* a count's unread part, said quietly (MISSIONS-14, MISSIONS-17, MISSIONS-06), on its own line
+ * under the count: beside it, "4/4 · 2 not tracked" read as a full count (the maintainer,
+ * 2026-12-12) */
 .ref-acc-badge .is-untracked {
     font-style: italic;
     font-weight: 500;
 }
-.ref-acc-badge.has-untracked {
+.has-untracked {
     display: inline-flex;
     flex-direction: column;
     align-items: flex-end;

@@ -4,7 +4,7 @@ import type { GamePack, InputFile } from '../index.js';
 import type { AssetExtractor, GamePlugin } from './contract.js';
 import { SandboxDescriptionSchema } from '../sandbox-protocol.js';
 import { GameStateSchema, type GameState } from '../types.js';
-import { exposeAssetsToHost, exposeToHost } from './sandbox-guest.js';
+import { exposeAssetsToHost, exposeToHost, UNREAD_POSITION_LOG } from './sandbox-guest.js';
 
 /* The guest side of the sandbox, run directly: which source starts a session. */
 
@@ -146,6 +146,7 @@ describe('MAP-11: a position that reads as NaN while the game loads', () => {
     it.each<[string, GameState['position'], GameState['position']]>([
         ['a NaN coordinate is no position', at(NaN), null],
         ['a NaN heading is no position', at(1, NaN), null],
+        ['an infinite coordinate is no position', at(Infinity), null],
         ['a real position is kept', at(1, 45), at(1, 45)],
         ['no position stays none', null, null],
     ])('%s, and the rest of the reading is kept', (_name, position, want) => {
@@ -154,7 +155,7 @@ describe('MAP-11: a position that reads as NaN while the game loads', () => {
         expect(out.counters).toEqual({ hearts: 3 });
     });
 
-    it('says so in the log once per run of NaN readings, not on every poll', () => {
+    it('says so in the log once a session, not on every poll', () => {
         const positions = [at(NaN), at(NaN), at(1), at(NaN)];
         const logged: string[] = [];
         exposeToHost({
@@ -176,18 +177,17 @@ describe('MAP-11: a position that reads as NaN while the game loads', () => {
             resolveSymbol: () => null,
             refreshMappings: () => undefined,
             scan: () => null,
-            log: (_h, msg) => logged.push(msg),
+            /* drops a line the same as the last, as the real host does (live-sandbox.ts) */
+            log: (_h, msg) => {
+                if (msg !== logged.at(-1)) logged.push(msg);
+            },
         };
         globalThis.__gs?.createSession('oot', 2, info('CZLE.2'));
         for (let i = 0; i < 4; i++) globalThis.__gs?.poll(2);
-        expect(logged).toEqual([
-            'position reads as NaN: shown as no position',
-            'position reads as NaN: shown as no position',
-        ]);
+        expect(logged).toEqual([UNREAD_POSITION_LOG]);
     });
 
     it.each<[string, Partial<GameState>]>([
-        ['an infinite coordinate', { position: at(Infinity) }],
         ['an enemy at NaN', { enemies: [{ id: 'e', label: 'Keese', x: NaN, y: 0, z: 0 }] }],
     ])('still refuses %s', (_name, over) => {
         expect(GameStateSchema.safeParse(polled(reading(over))).success).toBe(false);

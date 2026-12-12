@@ -97,7 +97,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
-- **0.4.5**: tools for plugin authors, the contract unchanged. Theme checks (`themeProblems`,
+- **0.4.5**: a catalogue may declare `missionSections: [{ section, note }]`, a sentence every
+  mission of a section shares, said once under the section's title (**a plugin using it needs a
+  core on sdk >= 0.4.5**: an older core refuses the key). A player position read as NaN while a
+  game loads is no position (null) rather than a refused reading: the sandbox's guest makes it so
+  in a plugin built with 0.4.5, and the core's host does for a plugin built with an older sdk,
+  where NaN and Infinity have both become null. Tools for plugin authors besides. Theme checks (`themeProblems`,
   `themesTooClose`, `themeFromSeeds`, contrast, luminance, CIELAB ΔE); fake console memory for
   tests (`fakeN64Memory`, `fakePsxMemory` in `/host`), held to the core's N64 and PS1 readers;
   `isValidAssetOutput` (a mesh checked as GS3D by `meshProblem`), `iconUse` and

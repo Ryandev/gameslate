@@ -12,7 +12,7 @@ import { useState } from 'react';
 import type { GuideContext } from '../guide-context.js';
 import { AskAction, DoneMark, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
 import { splitOnNames } from './key-names.js';
-import { sectionCount } from './MissionList.js';
+import { sectionCount, UntrackedCount } from './MissionList.js';
 
 interface Shared {
     state: GameState;
@@ -100,16 +100,6 @@ function chapterShownStatus(
 
 /* MISSIONS-14: an unread step is said under the count ("2/2", then "1 not tracked"), so a bare
  * full count only ever appears as the tick */
-function ChapterCount({ count, untracked }: { count: string; untracked: number }) {
-    if (untracked === 0) return <span className="ref-acc-badge">{count}</span>;
-    return (
-        <span className="ref-acc-badge has-untracked">
-            <span className="ref-acc-count">{count}</span>
-            <span className="is-untracked">{untracked} not tracked</span>
-        </span>
-    );
-}
-
 function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boolean }) {
     const { chapter, state, ctx, current } = props;
     const [open, setOpen] = useState(current);
@@ -133,7 +123,13 @@ function ChapterCard(props: Shared & { chapter: WalkthroughChapter; current: boo
                 {status === 'done' ? (
                     <DoneMark label="Chapter done" />
                 ) : (
-                    count !== null && <ChapterCount count={count} untracked={untracked} />
+                    count !== null && (
+                        <UntrackedCount
+                            className="ref-acc-badge"
+                            count={count}
+                            untracked={untracked}
+                        />
+                    )
                 )}
                 <span className="ref-acc-chev" aria-hidden="true" />
             </button>

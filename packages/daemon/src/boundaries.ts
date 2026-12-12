@@ -219,8 +219,9 @@ export function readRequestBody(req: IncomingMessage, maxChars: number): Promise
  *
  * The state is checked only for the shape the daemon reads: GameState's required fields, a position
  * (or null) and actors with their coordinates. The full schema already ran in the wrapper, where the
- * plugin sandbox's host parses every poll (live-sandbox.ts); a position read as NaN mid-load is
- * made null before that, in the sandbox's guest (MAP-11, the maintainer, 2026-12-12). Before
+ * plugin sandbox's host parses every poll (live-sandbox.ts); a player position read as no number
+ * mid-load is made null before that, by the sandbox's guest in a plugin built with sdk 0.4.5 and
+ * by the host for an older one (MAP-11, the maintainer, 2026-12-12). Before
  * 2026-12-10 it was only required to be an object, and a state without `position` crashed the
  * state diff (`positionMoved`) instead of being refused here.
  */

@@ -1,4 +1,5 @@
 import type { QuickJSHandle, QuickJSWASMModule } from 'quickjs-emscripten-core';
+import { z } from 'zod';
 import {
     SignatureSchema,
     GameStateSchema,
@@ -13,7 +14,13 @@ import {
     type SandboxMemoryInfo,
     type SandboxSource,
 } from '../index.js';
-import type { GameMemory, GamePlugin, PluginModule, PluginSession } from '../plugin/index.js';
+import {
+    UNREAD_POSITION_LOG,
+    type GameMemory,
+    type GamePlugin,
+    type PluginModule,
+    type PluginSession,
+} from '../plugin/index.js';
 import { errorText, monotonicMs, QuickJsGuest, type HostFunction } from './quickjs-guest.js';
 import type { WasmFile } from './wasm-host.js';
 
@@ -48,6 +55,25 @@ export const SANDBOX_LIMITS = {
     /** each WebAssembly module's memory (live code's modules import nothing else) */
     wasmMemoryBytes: 16 * 1024 * 1024,
 } as const;
+
+/* a poll's player position, before the schema: its coordinates as the JSON gave them */
+const RawPositionSchema = z.object({ position: z.record(z.string(), z.unknown()) }).passthrough();
+const COORDINATES = ['x', 'y', 'z', 'headingDeg'] as const;
+
+/**
+ * MAP-11: a player position whose coordinate came through JSON as null (a NaN read while the game
+ * loads, or an Infinity: JSON makes both null) is no position, and the rest of the reading is
+ * kept. A plugin built with sdk 0.4.5 already sends it as no position (its guest,
+ * `unreadPositionToNone`); this catches one built with an older sdk. Anything else still meets
+ * the schema: an actor's null coordinate refuses the reading.
+ */
+function nullPositionToNone(raw: unknown): { state: unknown; unread: boolean } {
+    const parsed = RawPositionSchema.safeParse(raw);
+    if (!parsed.success) return { state: raw, unread: false };
+    const { position } = parsed.data;
+    if (!COORDINATES.some(k => position[k] === null)) return { state: raw, unread: false };
+    return { state: { ...parsed.data, position: null }, unread: true };
+}
 
 /* the daemon always passes a context; a caller without one (a test) means no labels */
 const labelsOf = (context: PackViewContext | undefined): MissionLabels =>
@@ -220,12 +246,24 @@ export class PluginSandbox {
         const raw = this.call('poll', [handle]);
         if (raw === null) return null;
         if (typeof raw !== 'string') throw new Error('poll returned no state text');
-        const parsed = GameStateSchema.safeParse(JSON.parse(raw));
+        const { state, unread } = nullPositionToNone(JSON.parse(raw));
+        /* through the plugin's log and its dedupe, as the guest says it */
+        if (unread) this.sessionLog(handle, UNREAD_POSITION_LOG);
+        const parsed = GameStateSchema.safeParse(state);
         if (!parsed.success) {
             const issue = parsed.error.issues[0];
             throw new Error(`invalid state (${issue?.path.join('.')}: ${issue?.message})`);
         }
         return parsed.data;
+    }
+
+    /* a session's log line, dropped when it's the same as the session's last */
+    private sessionLog(handle: number, line: string): void {
+        const meta = this.sessionGames.get(handle);
+        if (!meta || !line || line === meta.lastLog) return;
+        meta.lastLog = line;
+        this.log(`[plugins] ${this.name}: ${meta.gameId}: ${line}`);
+        this.memories.get(handle)?.log?.(line);
     }
 
     private views(gameId: string, state: GameState, missionLabels: MissionLabels): PackViews {
@@ -283,16 +321,11 @@ export class PluginSandbox {
                 return at === null ? vm().null : vm().newString(at.toString());
             },
             log: (handle, message) => {
-                const meta = this.sessionGames.get(vm().getNumber(handle));
-                if (!meta) return;
                 const clean = vm()
                     .getString(message)
                     .replace(/[\r\n]+/g, ' ')
                     .slice(0, 500);
-                if (!clean || clean === meta.lastLog) return;
-                meta.lastLog = clean;
-                this.log(`[plugins] ${this.name}: ${meta.gameId}: ${clean}`);
-                this.memories.get(vm().getNumber(handle))?.log?.(clean);
+                this.sessionLog(vm().getNumber(handle), clean);
             },
         };
     }

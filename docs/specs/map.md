@@ -28,11 +28,12 @@
   2026-12-12, design call (l): "use both words and icons, drop to icons only where space is
   limited, e.g. phone portrait"; until then a phone showed icons only when the place name sat in
   the map's corner)_
-- **MAP-11** A position the game reads as not a number (NaN, while it loads) is no position: the
-  map shows no arrow for that moment, and the arrow comes back with the next real position. The
-  rest of that reading (counters, items, the place) still reaches the app, and the plugin's log
-  says so once each time it starts, so a position that never reads isn't silent. Any other bad number
-  (an enemy's NaN, an infinite position) still refuses the reading, loudly. _(the maintainer,
+- **MAP-11** A position the game reads as no number (NaN while it loads, or infinite) is no
+  position: the map shows no arrow for that moment, and the arrow comes back with the next real
+  position. The rest of that reading (counters, items, the place) still reaches the app, whether
+  the plugin was built before this or after, and the plugin's log says so once a game session
+  (again only if the plugin logged something else in between), so a position that never reads
+  isn't silent. An enemy's or a character's bad number still refuses the reading, loudly. _(the maintainer,
   2026-12-12, design call: "OK"; until then the whole reading was dropped and the arrow froze)_
 - **MAP-07** A pin takes taps across 44 px however small it's drawn, and where two pins' tap areas
   overlap, a tap opens the pin nearest it (the maintainer, 2026-12-10).

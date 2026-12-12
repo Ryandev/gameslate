@@ -86,32 +86,44 @@ async function checkSlotTitlesInside(page, game, expect) {
 /* the demo games whose walkthrough has a chapter with a step not tracked: the check must find one */
 const UNTRACKED_STEP_GAMES = new Set(['ship-of-harkinian']);
 
-/** MISSIONS-14: a chapter's "N not tracked" is under its count, not beside it. */
+/* a count with "N not tracked" on the open tab: is that line beside the count? */
+const measureUntrackedCounts = page =>
+    page.$$eval(
+        '.guide-chapter .ref-acc-badge, .goal-section > .sec-kicker > span:last-child',
+        badges =>
+            badges
+                .map(b => [b, b.querySelector('.is-untracked')])
+                .filter(([, u]) => u && u.getClientRects().length > 0)
+                .map(([b, u]) => ({
+                    text: b.textContent.trim(),
+                    section: b.parentElement.classList.contains('sec-kicker'),
+                    beside:
+                        u.getBoundingClientRect().top <
+                        b.firstElementChild.getBoundingClientRect().bottom - 1,
+                })),
+    );
+
+/** MISSIONS-14, MISSIONS-17: a chapter's or a section's "N not tracked" is under its count. */
 async function checkChapterCounts(page, game, expect) {
     await openPanel(page, 'Missions');
-    const main = page.locator('.inv-subtab', { hasText: 'Main' });
-    if (await main.count()) await main.first().click();
-    await page.waitForTimeout(200);
-    const counts = await page.$$eval('.guide-chapter .ref-acc-badge', badges =>
-        badges
-            .map(b => [b, b.querySelector('.is-untracked')])
-            .filter(([, u]) => u && u.getClientRects().length > 0)
-            .map(([b, u]) => {
-                const count = b.firstElementChild.getBoundingClientRect();
-                return {
-                    text: b.textContent.trim(),
-                    beside: u.getBoundingClientRect().top < count.bottom - 1,
-                };
-            }),
-    );
+    const tabs = page.locator('.inv-subtab');
+    const counts = [];
+    for (let i = 0; i < Math.max(1, await tabs.count()); i++) {
+        if (await tabs.count()) await tabs.nth(i).click();
+        await page.waitForTimeout(200);
+        counts.push(...(await measureUntrackedCounts(page)));
+    }
     /* MISSIONS-14 */
     expect(
         game,
-        counts.length > 0 || !UNTRACKED_STEP_GAMES.has(game),
+        counts.some(c => !c.section) || !UNTRACKED_STEP_GAMES.has(game),
         'MISSIONS-14: no chapter with a step not tracked was found to measure',
     );
-    for (const { text, beside } of counts)
-        expect(game, !beside, `MISSIONS-14: "${text}" says what isn't tracked beside the count`);
+    /* MISSIONS-14, MISSIONS-17 */
+    for (const { text, beside, section } of counts) {
+        const id = section ? 'MISSIONS-17' : 'MISSIONS-14';
+        expect(game, !beside, `${id}: "${text}" says what isn't tracked beside the count`);
+    }
 }
 
 const distance = (a, b) => {

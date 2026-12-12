@@ -169,17 +169,23 @@ it("says what a section's count leaves out, quietly", () => {
                 onAsk={noop}
             />,
         );
-        const kicker = container.querySelector('.sec-kicker span:last-child');
+        const kicker = container.querySelector('.sec-kicker > span:last-child');
         return [
+            kicker?.className,
+            [...(kicker?.children ?? [])].map(c => [c.className, c.textContent]),
             kicker?.textContent,
-            kicker?.querySelector('.is-untracked')?.textContent ?? kicker?.className,
         ];
     };
+    /* "N not tracked" on its own line under the count, as a chapter's (MISSIONS-14) */
     expect(shown({ escort_done: true, escort_failed: false })).toEqual([
-        '1/1 · 1 not tracked',
-        ' · 1 not tracked',
+        'has-untracked',
+        [
+            ['count-figure', '1/1'],
+            ['is-untracked', '1 not tracked'],
+        ],
+        '1/11 not tracked',
     ]);
-    expect(shown({})).toEqual(['Not tracked', 'is-untracked']);
+    expect(shown({})).toEqual(['is-untracked', [], 'Not tracked']);
 });
 
 describe("a section's count", () => {

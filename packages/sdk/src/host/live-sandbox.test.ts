@@ -2,6 +2,7 @@ import { Bytes, type GameState } from '../index.js';
 import type { GameMemory } from '../plugin/index.js';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { UNREAD_POSITION_LOG } from '../plugin/index.js';
 import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
 import { addModule, paletteModule } from './testing/wasm-modules.js';
 
@@ -310,6 +311,38 @@ describe('PluginSandbox', () => {
         expect(reads.count()).toBe(1);
         expect(session?.poll()).toBeNull();
         expect(reads.count()).toBe(1);
+    });
+
+    /* MAP-11: a plugin built before sdk 0.4.5 sends a NaN position as null coordinates */
+    it('MAP-11: takes a position with a null coordinate as no position, keeping the rest of the reading', () => {
+        const at = (x: string) =>
+            JSON.stringify({
+                ...state,
+                counters: { hearts: 3 },
+                position: { x: 1, y: 2, z: 3, headingDeg: 0 },
+            }).replace('"x":1', `"x":${x}`);
+        /* polls: unread, unread, read, unread: said once, the others being the same line as the
+         * session's last */
+        const replies = [at('null'), at('null'), at('5'), at('null')];
+        const code = guest(
+            `globalThis.n = (globalThis.n ?? -1) + 1; return ${JSON.stringify(replies)}[globalThis.n];`,
+        );
+        const lines: string[] = [];
+        const sandbox = new PluginSandbox(quickJs, code, 'demo', { log: l => lines.push(l) });
+        const session = sandbox.module(sandbox.describe()).sources[0]?.createSession(memory());
+        const got = replies.map(() => session?.poll());
+        expect(got.map(s => s?.position?.x ?? null)).toEqual([null, null, 5, null]);
+        expect(got.map(s => s?.counters)).toEqual(Array(4).fill({ hearts: 3 }));
+        expect(lines).toEqual([`[plugins] demo: g: ${UNREAD_POSITION_LOG}`]);
+    });
+
+    it("MAP-11: still drops a state whose actor's coordinate is null", () => {
+        const withActor = (x: number | null) =>
+            JSON.stringify({ ...state, enemies: [{ id: 'e', label: 'Keese', x, y: 0, z: 0 }] });
+        expect(poll(guest(`return ${JSON.stringify(withActor(0))};`)).state?.enemies).toHaveLength(
+            1,
+        );
+        expect(poll(guest(`return ${JSON.stringify(withActor(null))};`)).state).toBeNull();
     });
 
     it("drops a state that doesn't match the schema", () => {

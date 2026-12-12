@@ -40,15 +40,21 @@ declare global {
     var __gsAssetsHost: SandboxAssetsHostApi | undefined;
 }
 
+/** What the plugin's log says when MAP-11 lets a position off (the guest and the host alike). */
+export const UNREAD_POSITION_LOG = 'position reads as no number: shown as no position';
+
 /*
  * MAP-11: while a game loads, its position can read as NaN. That is no position (null), an
  * expected absent state, not a bad reading: as JSON the NaN became null, and the core refused the
- * whole state over it, counters and all. Only the player's position is let off; an actor's NaN or
- * an infinite coordinate still reaches the core's check and is refused there.
+ * whole state over it, counters and all. Only the player's position is let off; an actor's bad
+ * coordinate still reaches the core's check and is refused there. An infinite coordinate is let
+ * off too: JSON makes it null like NaN, so the core's host (live-sandbox.ts), which catches a
+ * plugin built before this, can't tell them apart, and one rule is simpler than two.
  */
-export function nanPositionToNone(state: GameState): GameState {
+export function unreadPositionToNone(state: GameState): GameState {
     const p = state.position;
-    if (!p || ![p.x, p.y, p.z, p.headingDeg].some(Number.isNaN)) return state;
+    const coordinates = p ? [p.x, p.y, p.z, p.headingDeg] : [];
+    if (!coordinates.some(v => v !== undefined && !Number.isFinite(v))) return state;
     return { ...state, position: null };
 }
 
@@ -152,8 +158,6 @@ export function exposeToHost(plugin: PluginModule): void {
         );
     const pack = (gameId: string): GamePack =>
         find(plugin.packs, p => p.id === gameId, `pack for ${gameId}`);
-    /* sessions whose last poll read the position as NaN (MAP-11) */
-    const nanPositions = new Set<number>();
     globalThis.__gs = {
         describe: () => JSON.stringify(describe(plugin)),
         createSession: (gameId, handle, memoryInfo) => {
@@ -169,20 +173,16 @@ export function exposeToHost(plugin: PluginModule): void {
         poll: handle => {
             const state = sessions.get(handle)?.poll() ?? null;
             if (state === null) return null;
-            const shown = nanPositionToNone(state);
-            /* said once per run of NaN readings, so a position that never reads (a wrong offset)
-             * is in the log rather than only an arrow that never shows */
-            const nan = shown !== state;
-            if (nan && !nanPositions.has(handle))
-                globalThis.__gsHost?.log?.(handle, 'position reads as NaN: shown as no position');
-            if (nan) nanPositions.add(handle);
-            else nanPositions.delete(handle);
+            const shown = unreadPositionToNone(state);
+            /* so a position that never reads (a wrong offset) is in the log, not only an arrow
+             * that never shows; the host drops a line the same as the session's last, so a
+             * session says it once unless the plugin logged something else in between */
+            if (shown !== state) globalThis.__gsHost?.log?.(handle, UNREAD_POSITION_LOG);
             return JSON.stringify(shown);
         },
         closeSession: handle => {
             sessions.get(handle)?.close();
             sessions.delete(handle);
-            nanPositions.delete(handle);
         },
         views: (gameId, state, labels) =>
             JSON.stringify(packViewsFor(pack(gameId), trustedState(state), trustedLabels(labels))),

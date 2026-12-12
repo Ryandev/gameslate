@@ -208,10 +208,20 @@ export function sectionCount(statuses: MissionStatus[]): {
 function SectionCount({ statuses }: { statuses: MissionStatus[] }) {
     const { count, untracked } = sectionCount(statuses);
     if (count === null) return <span className="is-untracked">Not tracked</span>;
+    return <UntrackedCount count={count} untracked={untracked} />;
+}
+
+/**
+ * A count with "N not tracked" on its own line under it, a section's and a chapter's alike: beside
+ * it, "4/4 · 2 not tracked" read as finished (MISSIONS-14, MISSIONS-17).
+ */
+export function UntrackedCount(props: { count: string; untracked: number; className?: string }) {
+    const { count, untracked, className } = props;
+    if (untracked === 0) return <span className={className}>{count}</span>;
     return (
-        <span>
-            {count}
-            {untracked > 0 && <span className="is-untracked"> · {untracked} not tracked</span>}
+        <span className={className ? `${className} has-untracked` : 'has-untracked'}>
+            <span className="count-figure">{count}</span>
+            <span className="is-untracked">{untracked} not tracked</span>
         </span>
     );
 }
