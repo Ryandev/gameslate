@@ -1,36 +1,27 @@
-import { ServerLlmQuotaSchema, type ServerLlmQuota } from '@gameslate/sdk';
 import { z } from 'zod';
-import { sanitizeChatHistoryForLlm, type ChatTurn, type LlmSettings } from './llm.js';
+import { AI_KIND_INFO, type LlmSettings } from './ai-settings.js';
+import {
+    chatRequest,
+    modelsRequest,
+    parseEvent,
+    parseModelList,
+    providerErrorText,
+    testRequest,
+    type AiEndpoint,
+    type ProviderRequest,
+    type StreamEvent,
+    type TokenUsage,
+} from './ai-protocols.js';
+import { sanitizeChatHistoryForLlm, type ChatTurn } from './llm.js';
 
 /*
- * Streaming chat replies: through the daemon's /api/llm/stream proxy, or straight from the
- * player's own Gemini / Claude / OpenRouter key. Every streamed event is untrusted JSON, so each
- * provider's event shape is checked here and turned into a text delta, an error, or nothing.
+ * Calls from this device straight to its chosen AI (CHAT-03): the streamed chat reply, the Test
+ * button, the model list and the provider's own usage figures. Nothing goes through the PC.
  */
 
-export type StreamEvent = { text: string } | { error: string } | null;
+export type FetchFn = typeof fetch;
 
-export class LlmRateLimitError extends Error {
-    readonly quota?: ServerLlmQuota;
-    constructor(message: string, quota?: ServerLlmQuota) {
-        super(message);
-        this.name = 'LlmRateLimitError';
-        this.quota = quota;
-    }
-}
-
-export function formatQuotaWait(blockedUntil?: number): string {
-    if (!blockedUntil || blockedUntil <= Date.now()) return 'soon';
-    const totalMins = Math.max(1, Math.ceil((blockedUntil - Date.now()) / 60_000));
-    const days = Math.floor(totalMins / 1440);
-    const hours = Math.floor((totalMins % 1440) / 60);
-    const mins = totalMins % 60;
-    if (days > 0) return `${days}d ${hours}h`;
-    if (hours > 0) return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-    return `${mins}m`;
-}
-
-/** The SSE `data:` payloads in one line of a stream: none for comments, blanks and [DONE]. */
+/** The SSE `data:` payload of one line of a stream: none for comments, blanks and [DONE]. */
 export function ssePayload(rawLine: string): unknown {
     const line = rawLine.trim();
     if (!line.startsWith('data:')) return undefined;
@@ -44,19 +35,15 @@ export function ssePayload(rawLine: string): unknown {
     }
 }
 
-/** Splits a byte stream into lines (the last one may lack a newline) and yields each payload. */
-async function consumeSse(
-    resp: Response,
-    onEvent: (event: StreamEvent) => void,
-    parse: (payload: unknown) => StreamEvent,
-): Promise<void> {
+/** Splits a byte stream into lines (the last one may lack a newline) and hands each payload on. */
+async function consumeSse(resp: Response, onPayload: (payload: unknown) => void): Promise<void> {
     if (!resp.body) return;
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
     let buf = '';
     const processLine = (line: string): void => {
         const payload = ssePayload(line);
-        if (payload !== undefined) onEvent(parse(payload));
+        if (payload !== undefined) onPayload(payload);
     };
     for (;;) {
         const { value, done } = await reader.read();
@@ -75,262 +62,42 @@ async function consumeSse(
     }
 }
 
-const ServerEventSchema = z.object({ text: z.unknown(), error: z.unknown() }).partial();
-
-/** The daemon proxy's own events: `{text}` deltas or `{error}`. */
-export function parseServerEvent(payload: unknown): StreamEvent {
-    const r = ServerEventSchema.safeParse(payload);
-    if (!r.success) return null;
-    if (typeof r.data.error === 'string' && r.data.error) return { error: r.data.error };
-    return typeof r.data.text === 'string' ? { text: r.data.text } : null;
-}
-
-const GeminiEventSchema = z.object({
-    candidates: z
-        .array(
-            z.object({
-                content: z.object({ parts: z.array(z.unknown()).optional() }).optional(),
-            }),
-        )
-        .optional(),
-});
-const GeminiPartSchema = z.object({ text: z.string(), thought: z.unknown().optional() });
-
-/** One Gemini chunk; the model's "thought" parts are left out of the reply. */
-export function parseGeminiEvent(payload: unknown): StreamEvent {
-    const r = GeminiEventSchema.safeParse(payload);
-    if (!r.success) return null;
-    const text = (r.data.candidates?.[0]?.content?.parts ?? [])
-        .flatMap(p => {
-            const part = GeminiPartSchema.safeParse(p);
-            return part.success && !part.data.thought ? [part.data.text] : [];
-        })
-        .join('');
-    return text ? { text } : null;
-}
-
-const AnthropicEventSchema = z.union([
-    z.object({ type: z.literal('error'), error: z.unknown().optional() }),
-    z.object({
-        type: z.literal('content_block_delta'),
-        delta: z.object({ text: z.string().optional() }),
-    }),
-]);
-const AnthropicErrorSchema = z.object({ message: z.string() });
-
-export function parseAnthropicEvent(payload: unknown): StreamEvent {
-    const r = AnthropicEventSchema.safeParse(payload);
-    if (!r.success) return null;
-    if (r.data.type === 'error') {
-        const detail = AnthropicErrorSchema.safeParse(r.data.error);
-        return { error: detail.success ? detail.data.message : 'Claude stream error' };
-    }
-    const text = r.data.delta.text;
-    return text ? { text } : null;
-}
-
-const OpenRouterEventSchema = z.object({
-    choices: z.array(z.object({ delta: z.object({ content: z.unknown() }).optional() })),
-});
-
-export function parseOpenRouterEvent(payload: unknown): StreamEvent {
-    const r = OpenRouterEventSchema.safeParse(payload);
-    const content = r.success ? r.data.choices[0]?.delta?.content : undefined;
-    return typeof content === 'string' ? { text: content } : null;
-}
-
-const ServerErrorBodySchema = z.object({
-    error: z.string().optional(),
-    quota: z.unknown().optional(),
-    rateLimited: z.unknown().optional(),
-});
-
-export interface ServerErrorBody {
-    message: string;
-    quota?: ServerLlmQuota;
-    rateLimited: boolean;
-}
-
-/** A non-2xx reply from /api/llm/stream: JSON `{error, quota, rateLimited}`, or any text. */
-export function parseServerErrorBody(status: number, bodyText: string): ServerErrorBody {
-    const out: ServerErrorBody = { message: bodyText.slice(0, 240), rateLimited: status === 429 };
-    let json: unknown;
+const originOf = (url: string) => {
     try {
-        json = JSON.parse(bodyText);
+        return new URL(url).origin;
     } catch {
-        /* A proxy or crash page, not the daemon's JSON: show its text as is. */
-        return out;
+        return url;
     }
-    const r = ServerErrorBodySchema.safeParse(json);
-    if (!r.success) return out;
-    if (r.data.error) out.message = r.data.error;
-    const quota = ServerLlmQuotaSchema.safeParse(r.data.quota);
-    if (quota.success) out.quota = quota.data;
-    if (r.data.rateLimited) out.rateLimited = true;
-    return out;
-}
+};
 
-const deliver =
-    (onChunk: (delta: string) => void) =>
-    (event: StreamEvent): void => {
-        if (!event) return;
-        if ('error' in event) throw new Error(event.error);
-        onChunk(event.text);
-    };
-
-export async function streamServerLlmReply(params: {
-    pairingToken?: string;
-    systemPrompt: string;
-    history: ChatTurn[];
-    userMessage: string;
-    fast?: boolean;
-    onChunk: (delta: string) => void;
-    onQuotaUpdate?: (quota: ServerLlmQuota) => void;
-    signal?: AbortSignal;
-}): Promise<void> {
-    const {
-        pairingToken,
-        systemPrompt,
-        history,
-        userMessage,
-        fast,
-        onChunk,
-        onQuotaUpdate,
-        signal,
-    } = params;
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
-    if (pairingToken) headers['x-gameslate-token'] = pairingToken;
-
-    const resp = await fetch('/api/llm/stream', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-            systemPrompt,
-            history: sanitizeChatHistoryForLlm(history),
-            userMessage,
-            fast: Boolean(fast),
-        }),
-        signal,
-    });
-
-    if (!resp.ok) {
-        const body = parseServerErrorBody(resp.status, await resp.text().catch(() => ''));
-        if (body.quota) onQuotaUpdate?.(body.quota);
-        if (body.rateLimited) {
-            throw new LlmRateLimitError(
-                body.message || 'Claude usage limit reached — please try again after reset.',
-                body.quota,
-            );
-        }
-        throw new Error(body.message || `Server LLM error (${resp.status})`);
-    }
-    await consumeSse(resp, deliver(onChunk), parseServerEvent);
-}
-
-interface DirectRequest {
-    url: string;
-    headers: Record<string, string>;
-    body: unknown;
-    errorLabel: string;
-    parse: (payload: unknown) => StreamEvent;
-}
-
-type Turn = { role: 'user' | 'assistant'; content: string };
-
-function geminiRequest(
-    key: string,
-    model: string,
-    systemPrompt: string,
-    turns: Turn[],
-): DirectRequest {
-    return {
-        url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-            model || 'gemini-2.5-flash',
-        )}:streamGenerateContent?alt=sse`,
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: {
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: turns.map(t => ({
-                role: t.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: t.content }],
-            })),
-        },
-        errorLabel: 'Gemini',
-        parse: parseGeminiEvent,
-    };
-}
-
-function anthropicRequest(
-    key: string,
-    { settingsModel, fast }: { settingsModel: string; fast: boolean },
-    systemPrompt: string,
-    turns: Turn[],
-): DirectRequest {
-    const model = fast ? 'claude-haiku-4-5' : settingsModel || 'claude-sonnet-5-5';
-    const supportsBetweenTools = /^claude-(sonnet|opus)-5-5\b/.test(model);
-    return {
-        url: 'https://api.anthropic.com/v1/messages',
-        headers: {
-            'content-type': 'application/json',
-            'x-api-key': key,
-            'anthropic-version': '2023-06-01',
-            'anthropic-dangerous-direct-browser-access': 'true',
-        },
-        body: {
-            model,
-            max_tokens: fast ? 1200 : 2048,
-            ...(supportsBetweenTools ? { thinking: { type: 'between_tools' } } : {}),
-            stream: true,
-            system: systemPrompt,
-            messages: turns,
-        },
-        errorLabel: 'Claude',
-        parse: parseAnthropicEvent,
-    };
-}
-
-function openRouterRequest(
-    key: string,
-    model: string,
-    systemPrompt: string,
-    turns: Turn[],
-): DirectRequest {
-    return {
-        url: 'https://openrouter.ai/api/v1/chat/completions',
-        headers: { 'content-type': 'application/json', Authorization: `Bearer ${key}` },
-        body: {
-            model: model || 'google/gemini-2.5-flash',
-            stream: true,
-            messages: [{ role: 'system', content: systemPrompt }, ...turns],
-        },
-        errorLabel: 'OpenRouter',
-        parse: parseOpenRouterEvent,
-    };
-}
-
-/** The request for the player's own key; exported so each provider's body can be tested. */
-export function directRequest(
-    settings: LlmSettings,
-    fast: boolean,
-    systemPrompt: string,
-    turns: Turn[],
-): DirectRequest {
-    const key = settings.apiKey.trim();
-    switch (settings.provider) {
-        case 'gemini':
-            return geminiRequest(key, settings.model, systemPrompt, turns);
-        case 'anthropic':
-            return anthropicRequest(
-                key,
-                { settingsModel: settings.model, fast },
-                systemPrompt,
-                turns,
-            );
-        case 'openrouter':
-            return openRouterRequest(key, settings.model, systemPrompt, turns);
+/** A request sent; a network failure (unreachable, refused by CORS) says where it was going. */
+async function send(
+    fetchFn: FetchFn,
+    req: Omit<ProviderRequest, 'body'> & { body?: unknown },
+    signal?: AbortSignal,
+): Promise<Response> {
+    try {
+        return await fetchFn(req.url, {
+            method: req.body === undefined ? 'GET' : 'POST',
+            headers: req.headers,
+            ...(req.body === undefined ? {} : { body: JSON.stringify(req.body) }),
+            signal,
+        });
+    } catch (err) {
+        if (signal?.aborted) throw err;
+        const why = err instanceof Error ? err.message : String(err);
+        throw new Error(
+            `Couldn't reach ${originOf(req.url)} (${why}). Check the address, and that the server lets GameSlate in: see "How to set this up" in Settings → Chat AI.`,
+        );
     }
 }
 
+/** The usage a reply reported, merged across its events (Anthropic reports it in two). */
+function mergeUsage(prev: Partial<TokenUsage> | null, next: Partial<TokenUsage>) {
+    return { ...prev, ...next };
+}
+
+/** Streams one reply; resolves to the usage the provider reported, or null when it gave none. */
 export async function streamLlmReply(params: {
     settings: LlmSettings;
     systemPrompt: string;
@@ -339,24 +106,149 @@ export async function streamLlmReply(params: {
     fast?: boolean;
     onChunk: (delta: string) => void;
     signal?: AbortSignal;
-}): Promise<void> {
-    const { settings, systemPrompt, history, userMessage, fast, onChunk, signal } = params;
-    if (!settings.apiKey.trim()) throw new Error('No API key configured.');
-    const turns: Turn[] = [
-        ...sanitizeChatHistoryForLlm(history),
-        { role: 'user', content: userMessage },
-    ];
-    const req = directRequest(settings, Boolean(fast), systemPrompt, turns);
-    const resp = await fetch(req.url, {
-        method: 'POST',
-        headers: req.headers,
-        body: JSON.stringify(req.body),
-        signal,
+    fetchFn?: FetchFn;
+}): Promise<Partial<TokenUsage> | null> {
+    const { settings, signal } = params;
+    const req = chatRequest(settings, {
+        systemPrompt: params.systemPrompt,
+        turns: [
+            ...sanitizeChatHistoryForLlm(params.history).map(t => ({
+                role: t.role,
+                content: t.content,
+            })),
+            { role: 'user', content: params.userMessage },
+        ],
+        fast: Boolean(params.fast),
     });
-    if (!resp.ok) {
-        throw new Error(
-            `${req.errorLabel} error (${resp.status}): ${(await resp.text()).slice(0, 200)}`,
-        );
+    const resp = await send(params.fetchFn ?? fetch, req, signal);
+    if (!resp.ok) throw new Error(providerErrorText(resp.status, await resp.text()));
+    let usage: Partial<TokenUsage> | null = null;
+    const handle = (event: StreamEvent) => {
+        if (!event) return;
+        if ('error' in event) throw new Error(event.error);
+        if ('usage' in event) usage = mergeUsage(usage, event.usage);
+        else params.onChunk(event.text);
+    };
+    await consumeSse(resp, payload => parseEvent(settings, payload).forEach(handle));
+    return usage;
+}
+
+export type TestResult = { ok: true } | { ok: false; message: string };
+
+/** SETTINGS-16: one short request; "Connected", or the provider's own words. */
+export async function testConnection(
+    s: LlmSettings,
+    fetchFn: FetchFn = fetch,
+): Promise<TestResult> {
+    try {
+        const resp = await send(fetchFn, testRequest(s));
+        if (resp.ok) return { ok: true };
+        return { ok: false, message: providerErrorText(resp.status, await resp.text()) };
+    } catch (err) {
+        return { ok: false, message: err instanceof Error ? err.message : String(err) };
     }
-    await consumeSse(resp, deliver(onChunk), req.parse);
+}
+
+export type ModelList = { kind: 'listed'; ids: string[] } | { kind: 'unlisted'; reason: string };
+
+/** SETTINGS-15: the provider's models, or why there's no list (typing a name still works). */
+export async function listModels(s: AiEndpoint, fetchFn: FetchFn = fetch): Promise<ModelList> {
+    try {
+        const resp = await send(fetchFn, modelsRequest(s));
+        if (!resp.ok) {
+            return { kind: 'unlisted', reason: providerErrorText(resp.status, await resp.text()) };
+        }
+        const ids = parseModelList(await resp.json());
+        return ids
+            ? { kind: 'listed', ids: [...ids].sort() }
+            : { kind: 'unlisted', reason: "the answer wasn't a model list" };
+    } catch (err) {
+        return { kind: 'unlisted', reason: err instanceof Error ? err.message : String(err) };
+    }
+}
+
+/*
+ * Usage as the provider counts it. OpenRouter: GET /api/v1/key, in credits
+ * (openrouter.ai/docs/api/reference/limits). LiteLLM: GET /key/info, spend in US dollars
+ * (docs.litellm.ai/docs/proxy/virtual_keys); a key asking about itself isn't documented and
+ * some versions refuse it, which shows as "unavailable" with the server's words.
+ */
+const OpenRouterKeySchema = z.object({
+    data: z.object({
+        usage: z.number(),
+        usage_daily: z.number().optional(),
+        usage_monthly: z.number().optional(),
+        limit: z.number().nullable().optional(),
+        limit_remaining: z.number().nullable().optional(),
+    }),
+});
+const LiteLlmKeySchema = z.object({
+    info: z.object({ spend: z.number(), max_budget: z.number().nullable().optional() }),
+});
+
+export type ProviderUsage =
+    | { kind: 'reported'; text: string }
+    | { kind: 'unavailable'; reason: string }
+    | { kind: 'device' };
+
+const credits = (n: number) => n.toFixed(2);
+
+export function openRouterUsageText(json: unknown): string | null {
+    const r = OpenRouterKeySchema.safeParse(json);
+    if (!r.success) return null;
+    const d = r.data.data;
+    const periods =
+        d.usage_daily !== undefined && d.usage_monthly !== undefined
+            ? `${credits(d.usage_daily)} credits today, ${credits(d.usage_monthly)} this month`
+            : `${credits(d.usage)} credits used`;
+    const limit =
+        d.limit !== null && d.limit !== undefined
+            ? ` · limit ${credits(d.limit)}${d.limit_remaining !== null && d.limit_remaining !== undefined ? `, ${credits(d.limit_remaining)} left` : ''}`
+            : ' · no limit on this key';
+    return `OpenRouter: ${periods}${limit}`;
+}
+
+export function liteLlmUsageText(json: unknown): string | null {
+    const r = LiteLlmKeySchema.safeParse(json);
+    if (!r.success) return null;
+    const { spend, max_budget } = r.data.info;
+    const budget =
+        max_budget !== null && max_budget !== undefined
+            ? ` of a $${max_budget.toFixed(2)} budget`
+            : ' (no budget on this key)';
+    return `LiteLLM: $${spend.toFixed(2)} spent${budget}`;
+}
+
+/* LiteLLM's management routes sit at the server's root, beside its OpenAI `/v1` routes */
+const liteLlmRoot = (baseUrl: string) => baseUrl.trim().replace(/\/+$/, '').replace(/\/v1$/, '');
+
+/** The provider's own usage figures, where it reports them (SETTINGS-11). */
+export async function fetchProviderUsage(
+    s: AiEndpoint,
+    fetchFn: FetchFn = fetch,
+): Promise<ProviderUsage> {
+    const source = AI_KIND_INFO[s.kind].usage;
+    if (source === 'device') return { kind: 'device' };
+    const headers = { authorization: `Bearer ${s.apiKey.trim()}` };
+    const url =
+        source === 'openrouter-key'
+            ? `${s.baseUrl.trim().replace(/\/+$/, '')}/key`
+            : `${liteLlmRoot(s.baseUrl)}/key/info`;
+    try {
+        const resp = await send(fetchFn, { url, headers });
+        if (!resp.ok) {
+            return {
+                kind: 'unavailable',
+                reason: providerErrorText(resp.status, await resp.text()),
+            };
+        }
+        const json: unknown = await resp.json();
+        const text =
+            source === 'openrouter-key' ? openRouterUsageText(json) : liteLlmUsageText(json);
+        return text
+            ? { kind: 'reported', text }
+            : { kind: 'unavailable', reason: "the answer wasn't in the shape its docs give" };
+    } catch (err) {
+        return { kind: 'unavailable', reason: err instanceof Error ? err.message : String(err) };
+    }
 }

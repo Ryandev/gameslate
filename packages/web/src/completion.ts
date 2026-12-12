@@ -9,23 +9,19 @@ import type {
     MapLandmark,
     MapTrail,
     ObjectiveMeta,
-    ServerLlmQuota,
-    ServerLlmStatus,
     SessionEvent,
 } from '@gameslate/sdk';
 import { filterHintGraph, variantShuffling } from '@gameslate/sdk';
 import type { ChatOptions } from './appConfig.js';
-import type { ChatTurn, LlmSettings, ReplyAction } from './llm.js';
+import type { ChatTurn, ReplyAction } from './llm.js';
+import { settingsProblem, type LlmSettings } from './ai-settings.js';
+import type { TokenUsage } from './ai-protocols.js';
+import { limitMessage, limitState, type UsageRecord } from './llm-usage.js';
 import { stripTrailTagForDisplay } from './llm.js';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import type { CategoryShown } from './pinVisibility.js';
 import { resolveTrailFromReplyOrQuery } from './reply-actions.js';
-import {
-    formatQuotaWait,
-    LlmRateLimitError,
-    streamLlmReply,
-    streamServerLlmReply,
-} from './llm-stream.js';
+import { streamLlmReply } from './llm-stream.js';
 
 export type HintTier = 1 | 2 | 3;
 
@@ -46,9 +42,11 @@ export interface CompletionContext {
     customPinsForGame: CustomMapPin[];
     chatOptions: ChatOptions;
     llmSettings: LlmSettings;
-    serverLlm: ServerLlmStatus;
-    pairingToken: string;
-    onQuotaUpdate: (quota: ServerLlmQuota) => void;
+    /** this device's token count so far (SETTINGS-11) */
+    aiUsage: UsageRecord;
+    /** a reply's reported usage, or null when the provider gave none */
+    onReplyUsage: (usage: Partial<TokenUsage> | null) => void;
+    now: () => Date;
     /** whether pins of this category may be offered (`categoryOfferedFor`) */
     categoryShown: CategoryShown;
 }
@@ -99,21 +97,6 @@ export function offlineHintText(
         .join('\n\n');
 }
 
-/** Why server Claude can't answer right now (its quota is blocked), or null when it can. */
-export function quotaBlockedMessage(serverLlm: ServerLlmStatus, now: number): string | null {
-    const quota = serverLlm.quota;
-    if (quota?.status !== 'rate_limited' || !quota.blockedUntil || now >= quota.blockedUntil) {
-        return null;
-    }
-    const acct = serverLlm.account ? `Claude (${serverLlm.account})` : 'Server Claude';
-    const win = quota.limitingWindow ?? '5-hour';
-    const pct = (u: number | undefined) => (u !== undefined ? `${Math.round(u * 100)}%` : null);
-    const u5 = pct(quota.utilization5h);
-    const u7 = pct(quota.utilization7d);
-    const usageNote = u5 && u7 ? ` (5h: ${u5}, 7d: ${u7})` : u5 ? ` (${u5})` : '';
-    return `${acct} has reached its ${win} usage limit${usageNote} and resets in ${formatQuotaWait(quota.blockedUntil)}. Add a custom API key in Settings → Custom key to keep chatting right away.`;
-}
-
 function resolveReply(ctx: CompletionContext, req: CompletionRequest, replyText: string) {
     return resolveTrailFromReplyOrQuery({
         pack: ctx.pack,
@@ -145,61 +128,43 @@ function shapeResult(
     };
 }
 
-/** Server Claude is rate limited: answer from the offline hints, saying why. */
-function rateLimitedReply(ctx: CompletionContext, req: CompletionRequest, reason: string) {
+/** CHAT-05: no AI to ask (no key, address or model): say so and where to set one, with the
+ * registry's matching hints when there are any. */
+function noAiReply(ctx: CompletionContext, req: CompletionRequest, problem: string) {
     const hint = offlineHintText(ctx.hintGraph, ctx.gameState, req.tier, {
         diffRanks: ctx.diffRanks,
         catalogue: ctx.pack?.catalogue,
         objectives: ctx.objectives,
     });
     const resolved = resolveReply(ctx, req, hint ?? '');
-    const cleanText = hint ? `${hint}\n\n—\n${reason}` : reason;
-    const metaNote = hint
-        ? 'Rate limit active · Offline Field Manual hint'
-        : 'Claude usage limit active';
-    return shapeResult(ctx, req, { ...resolved, cleanText, metaNote });
+    const why = `${problem} Set one in Settings → Chat AI.`;
+    const cleanText = hint ? `${hint}\n\n—\n${why}` : why;
+    return shapeResult(ctx, req, {
+        ...resolved,
+        cleanText,
+        ...(hint ? { metaNote: 'Offline Field Manual hint' } : {}),
+    });
 }
 
-/** No AI configured at all: the registry's hints are the answer. */
-function offlineReply(ctx: CompletionContext, req: CompletionRequest) {
-    const hint =
-        offlineHintText(ctx.hintGraph, ctx.gameState, req.tier, {
-            diffRanks: ctx.diffRanks,
-            catalogue: ctx.pack?.catalogue,
-            objectives: ctx.objectives,
-        }) ?? 'No gated hint matched your current flags yet.';
-    const resolved = resolveReply(ctx, req, hint);
-    return shapeResult(ctx, req, { ...resolved, metaNote: 'Offline Field Manual hint' });
-}
-
-/** Streams the raw reply (trail tags included) from server Claude or the browser's own key. */
+/** Streams the raw reply (trail tags included) from the device's AI, counting its tokens. */
 async function streamReply(
     ctx: CompletionContext,
     req: CompletionRequest,
     systemPrompt: string,
-    useServer: boolean,
 ): Promise<string> {
     let raw = '';
-    const onChunk = (delta: string) => {
-        raw += delta;
-        req.onPartial?.(stripTrailTagForDisplay(raw));
-    };
-    const common = {
+    const usage = await streamLlmReply({
+        settings: ctx.llmSettings,
         systemPrompt,
         history: req.priorTurns,
         userMessage: req.prompt,
         fast: req.fast,
-        onChunk,
-    };
-    if (useServer) {
-        await streamServerLlmReply({
-            ...common,
-            pairingToken: ctx.pairingToken || undefined,
-            onQuotaUpdate: ctx.onQuotaUpdate,
-        });
-    } else {
-        await streamLlmReply({ ...common, settings: ctx.llmSettings });
-    }
+        onChunk: delta => {
+            raw += delta;
+            req.onPartial?.(stripTrailTagForDisplay(raw));
+        },
+    });
+    ctx.onReplyUsage(usage);
     return raw;
 }
 
@@ -209,8 +174,8 @@ async function liveReply(
     {
         manifest,
         state,
-        useServer,
-    }: { manifest: GameManifest; state: GameState; useServer: boolean },
+        nearNote,
+    }: { manifest: GameManifest; state: GameState; nearNote: string | null },
 ): Promise<CompletionResult> {
     const systemPrompt = buildSpoilerSafeSystemPrompt({
         pack: ctx.pack,
@@ -227,40 +192,38 @@ async function liveReply(
         customPinsForGame: ctx.customPinsForGame,
         categoryShown: ctx.categoryShown,
     });
-    let raw: string;
-    try {
-        raw = await streamReply(ctx, req, systemPrompt, useServer);
-    } catch (err) {
-        if (useServer && err instanceof LlmRateLimitError)
-            return rateLimitedReply(ctx, req, err.message);
-        throw err;
-    }
+    const raw = await streamReply(ctx, req, systemPrompt);
     if (!raw.trim()) throw new Error('AI stream returned empty output — please try again.');
     const resolved = resolveReply(ctx, req, raw);
     if (!resolved.cleanText.trim()) {
         throw new Error('AI reply contained no visible text — please try again.');
     }
-    return shapeResult(ctx, req, resolved);
+    /* CHAT-04: a model that writes no reply tags (or broken ones) still answers: no actions */
+    return shapeResult(ctx, req, { ...resolved, ...(nearNote ? { metaNote: nearNote } : {}) });
 }
 
 /**
- * One AI answer about the live game. A browser API key wins over server Claude; with neither, or
- * while server Claude's quota is blocked, the answer comes from the registry's offline hints.
+ * One AI answer about the live game, from the device's own AI. With none set up, the answer says
+ * so (with the registry's offline hints); at the player's limit it stops, saying why.
  */
 export async function runCompletion(
     ctx: CompletionContext,
     req: CompletionRequest,
 ): Promise<CompletionResult> {
-    const useBrowserKey = ctx.llmSettings.apiKey.trim().length > 0;
-    const useServer = ctx.serverLlm.available && !useBrowserKey;
-    /* pre-flight: don't send a request server Claude will refuse */
-    const blocked = useServer ? quotaBlockedMessage(ctx.serverLlm, Date.now()) : null;
-    if (blocked) return rateLimitedReply(ctx, req, blocked);
-    if (!useServer && !useBrowserKey) return offlineReply(ctx, req);
+    const problem = settingsProblem(ctx.llmSettings);
+    if (problem) return noAiReply(ctx, req, problem);
+    const limit = limitState(ctx.aiUsage, ctx.llmSettings, ctx.now());
+    if (limit.status === 'reached') {
+        return { cleanText: limitMessage(limit) ?? '', trail: null, actions: [] };
+    }
     if (!ctx.manifest || !ctx.gameState) {
         return { cleanText: 'Waiting for active game state…', trail: null, actions: [] };
     }
-    return liveReply(ctx, req, { manifest: ctx.manifest, state: ctx.gameState, useServer });
+    return liveReply(ctx, req, {
+        manifest: ctx.manifest,
+        state: ctx.gameState,
+        nearNote: limitMessage(limit),
+    });
 }
 
 /** An error's message for showing in a chat bubble or card. */

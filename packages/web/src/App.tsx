@@ -34,8 +34,7 @@ import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 
 function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode }) {
-    const { prefs, shell, serverLlm, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } =
-        m;
+    const { prefs, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } = m;
     const plugins = usePlugins(true, prefs.pairingToken);
     return (
         <SettingsPage
@@ -51,11 +50,9 @@ function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode })
             onChangePairingToken={prefs.setPairingToken}
             llmSettings={prefs.llmSettings}
             onChangeLlmSettings={prefs.setLlmSettings}
-            serverLlm={serverLlm}
+            aiUsage={prefs.aiUsage}
             chatOptions={prefs.chatOptions}
             onChangeChatOptions={prefs.setChatOptions}
-            showAdvancedAi={shell.showAdvancedAi}
-            onToggleAdvancedAi={() => shell.setShowAdvancedAi(v => !v)}
             plugins={plugins}
         />
     );

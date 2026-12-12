@@ -3,15 +3,6 @@ import type { PinRule } from '@gameslate/sdk';
 import { effectiveLandmarkKind, isPinCollected, isPinHidden } from '@gameslate/sdk';
 import { z } from 'zod';
 
-/* Saved on this device and read back through these schemas (appConfig.loadJson). */
-export const LlmSettingsSchema = z.object({
-    provider: z.enum(['gemini', 'anthropic', 'openrouter']),
-    model: z.string(),
-    apiKey: z.string(),
-});
-export type LlmSettings = z.infer<typeof LlmSettingsSchema>;
-export type LlmProviderId = LlmSettings['provider'];
-
 const HintTierSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 
 export const ChatTurnSchema = z.object({

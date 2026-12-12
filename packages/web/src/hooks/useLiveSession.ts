@@ -8,7 +8,6 @@ import {
     type MapTrail,
     type PackViews,
     type Position3D,
-    type ServerLlmStatus,
     type SessionEvent,
     type SpotlightTarget,
 } from '@gameslate/sdk';
@@ -72,7 +71,6 @@ interface SessionSetters {
     setIsGameRunning: (running: boolean) => void;
     setUnsupportedGame: (detail: string | null) => void;
     setConnectedClients: (count: number) => void;
-    setServerLlm: (status: ServerLlmStatus) => void;
     setGameId: (gameId: string) => void;
     setGameState: Dispatch<SetStateAction<GameState | null>>;
     setPackViews: (views: GameViews) => void;
@@ -91,7 +89,6 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         setGameRunning: s.setIsGameRunning,
         setUnsupportedGame: s.setUnsupportedGame,
         setConnectedClients: s.setConnectedClients,
-        setServerLlm: s.setServerLlm,
         adoptSession: (gameId, state) => {
             refs.positionRef.current = state.position;
             refs.trailRef.current = state.position ? [state.position] : [];
@@ -266,11 +263,7 @@ function useLinkStatus() {
  * The live link to the daemon: game state and events, who else is connected, and the shared map
  * overlays (spotlight, trail, done/custom pins).
  */
-export function useLiveSession(
-    pairingToken: string,
-    setServerLlm: (s: ServerLlmStatus) => void,
-    showRefusal: (message: string) => void,
-) {
+export function useLiveSession(pairingToken: string, showRefusal: (message: string) => void) {
     const link = useLinkStatus();
     const wsRef = useRef<WebSocket | null>(null);
     /* the toast function changes every render; the socket opens once per token */
@@ -287,7 +280,6 @@ export function useLiveSession(
         const sink = sessionSink(
             {
                 ...link.setters,
-                setServerLlm,
                 setGameId,
                 setGameState,
                 setPackViews,
@@ -311,7 +303,6 @@ export function useLiveSession(
     }, [
         pairingToken,
         link.setters,
-        setServerLlm,
         setGameId,
         setGameState,
         setPackViews,

@@ -5,7 +5,6 @@ import type {
     OptionalStateField,
     PackViews,
     Position3D,
-    ServerLlmStatus,
     ServerWsMessage,
     SessionEvent,
     SpotlightTarget,
@@ -37,7 +36,6 @@ export interface LiveSink {
     /** A running game the daemon can't read, with the reason; null when there's none. */
     setUnsupportedGame: (detail: string | null) => void;
     setConnectedClients: (count: number) => void;
-    setServerLlm: (status: ServerLlmStatus) => void;
     adoptSession: (gameId: string, state: GameState) => void;
     /** the pack's views of the state, computed by the daemon */
     setPackViews: (gameId: string, views: PackViews) => void;
@@ -135,7 +133,6 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
     sink.setUnsupportedGame(msg.unsupportedBuild ?? null);
     if (msg.connectedClients !== undefined)
         sink.setConnectedClients(Math.max(1, msg.connectedClients));
-    if (msg.serverLlm) sink.setServerLlm(msg.serverLlm);
     /* No game running: show where the player left off */
     if (!msg.activeGameId && msg.lastSession) {
         sink.adoptSession(msg.lastSession.gameId, msg.lastSession.state);

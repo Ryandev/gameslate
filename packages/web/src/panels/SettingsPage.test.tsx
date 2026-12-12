@@ -1,6 +1,8 @@
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from '../appConfig.js';
+import { settingsForKind } from '../ai-settings.js';
+import { emptyUsage } from '../llm-usage.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
 import { SettingsPage, type SettingsPageProps } from './SettingsPage.js';
@@ -32,13 +34,11 @@ function settings(over: Partial<SettingsPageProps> = {}) {
         onToggleStayAwake: () => undefined,
         pairingToken: '',
         onChangePairingToken: () => undefined,
-        llmSettings: { provider: 'anthropic', model: '', apiKey: '' },
+        llmSettings: settingsForKind('anthropic', 'pc.local'),
         onChangeLlmSettings: () => undefined,
-        serverLlm: { available: false },
+        aiUsage: emptyUsage(new Date()),
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
-        showAdvancedAi: false,
-        onToggleAdvancedAi: () => undefined,
         plugins,
         ...over,
     };

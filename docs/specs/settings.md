@@ -24,7 +24,26 @@
   isn't picked over the folder with the ROMs; with no such file anywhere yet, every folder that
   exists is offered. _(the maintainer, 2026-12-10: approved fixing the duplicate N64 folder,
   overnight item 5)_
-- **SETTINGS-11** The Chat AI section's quota line says what its colour says: "Quota healthy"
-  only when it is, "Nearing the limit" in the warning colour, "Limit reached" with when it resets.
-  _(review, 2026-12-11: a near-limit quota read "Quota healthy" in the warning colour; wording
-  for the maintainer to confirm)_
+- **SETTINGS-11** Usage is shown wherever the provider reports it (OpenRouter: its key's usage
+  and limit; LiteLLM: the key's spend and budget); otherwise the device counts the tokens each
+  reply reports, per day and month, and the player can set optional limits per day and/or per
+  month, in tokens. Chat warns near a limit and stops at it, saying why. _(the maintainer,
+  2026-12-12: replaces the quota line of 2026-12-11)_
+- **SETTINGS-12** Chat AI starts with a dropdown, "Type of AI key": Anthropic API key; OpenAI API
+  key; Google Gemini; OpenRouter; LiteLLM (self-hosted); Ollama / LM Studio (local); Other
+  OpenAI-compatible. _(the maintainer, 2026-12-12; Google Gemini added the same day)_
+- **SETTINGS-13** Each type shows only the fields it needs: a key (none for Ollama / LM Studio;
+  optional for Other), an address (LiteLLM, Ollama / LM Studio, Other; filled in where there's a
+  usual one), a model. _(the maintainer, 2026-12-12)_
+- **SETTINGS-15** The model field lists the provider's models where the provider offers a list;
+  typing a name is always possible. _(the maintainer, 2026-12-12)_
+- **SETTINGS-16** A Test button sends one short request and shows "Connected" or the provider's
+  own error words. _(the maintainer, 2026-12-12)_
+- **SETTINGS-17** The key and these settings stay on that device; they are never sent to the
+  gaming PC. _(the maintainer, 2026-12-12)_
+- **SETTINGS-18** A key saved on a device before carries over as the matching type (an
+  Anthropic key as the Anthropic API key, a Gemini key as Google Gemini, an OpenRouter key as
+  OpenRouter), except a Claude subscription token (`sk-ant-oat…`), which isn't carried over:
+  Settings says in one line that a new key is needed and why. _(the maintainer, 2026-12-12: the
+  subscription type was dropped, Anthropic's terms don't allow subscriptions in other apps;
+  SETTINGS-14 is withdrawn and its id stays unused)_

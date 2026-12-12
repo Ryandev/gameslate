@@ -1,178 +1,23 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { settingsForKind } from './ai-settings.js';
 import {
-    directRequest,
-    LlmRateLimitError,
-    parseAnthropicEvent,
-    parseGeminiEvent,
-    parseOpenRouterEvent,
-    parseServerErrorBody,
-    parseServerEvent,
+    fetchProviderUsage,
+    liteLlmUsageText,
+    listModels,
+    openRouterUsageText,
     ssePayload,
     streamLlmReply,
-    streamServerLlmReply,
+    testConnection,
+    type FetchFn,
 } from './llm-stream.js';
 
-describe('ssePayload', () => {
-    it.each([
-        ['data: {"a":1}', { a: 1 }],
-        ['  data:{"a":1}  ', { a: 1 }],
-        ['data: [DONE]', undefined],
-        ['data:', undefined],
-        [': keep-alive', undefined],
-        ['event: ping', undefined],
-        ['data: {not json', undefined],
-    ])('%j → %j', (line, expected) => {
-        expect(ssePayload(line)).toEqual(expected);
-    });
-});
+/* the URL a fake fetch was called with */
+const urlOf = (u: unknown): string =>
+    typeof u === 'string' ? u : u instanceof URL ? u.href : u instanceof Request ? u.url : '';
 
-describe('parseServerEvent', () => {
-    it.each([
-        [{ text: 'hi' }, { text: 'hi' }],
-        [{ text: '' }, { text: '' }],
-        [{ error: 'boom' }, { error: 'boom' }],
-        [{ error: '', text: 'x' }, { text: 'x' }],
-        [{ text: 3 }, null],
-        ['text', null],
-        [null, null],
-    ])('%j → %j', (payload, expected) => {
-        expect(parseServerEvent(payload)).toEqual(expected);
-    });
-});
-
-describe('parseGeminiEvent', () => {
-    it('joins text parts and drops thought parts', () => {
-        const payload = {
-            candidates: [
-                {
-                    content: {
-                        parts: [
-                            { text: 'a' },
-                            { text: 'secret', thought: true },
-                            { text: 'b' },
-                            { image: 1 },
-                        ],
-                    },
-                },
-            ],
-        };
-        expect(parseGeminiEvent(payload)).toEqual({ text: 'ab' });
-    });
-    it.each([[{}], [{ candidates: [] }], [{ candidates: [{}] }], [{ candidates: 'x' }], [7]])(
-        '%j → null',
-        payload => {
-            expect(parseGeminiEvent(payload)).toBeNull();
-        },
-    );
-});
-
-describe('parseAnthropicEvent', () => {
-    it.each([
-        [{ type: 'content_block_delta', delta: { text: 'hi' } }, { text: 'hi' }],
-        [{ type: 'content_block_delta', delta: { text: '' } }, null],
-        [{ type: 'content_block_delta', delta: { partial_json: '{' } }, null],
-        [{ type: 'error', error: { message: 'overloaded' } }, { error: 'overloaded' }],
-        [{ type: 'error', error: 'odd' }, { error: 'Claude stream error' }],
-        [{ type: 'error' }, { error: 'Claude stream error' }],
-        [{ type: 'message_start', message: {} }, null],
-        [{ type: 'ping' }, null],
-    ])('%j → %j', (payload, expected) => {
-        expect(parseAnthropicEvent(payload)).toEqual(expected);
-    });
-});
-
-describe('parseOpenRouterEvent', () => {
-    it.each([
-        [{ choices: [{ delta: { content: 'hi' } }] }, { text: 'hi' }],
-        [{ choices: [{ delta: { role: 'assistant' } }] }, null],
-        [{ choices: [] }, null],
-        [{}, null],
-    ])('%j → %j', (payload, expected) => {
-        expect(parseOpenRouterEvent(payload)).toEqual(expected);
-    });
-});
-
-describe('parseServerErrorBody', () => {
-    const quota = { status: 'rate_limited', blockedUntil: 123 };
-
-    it('reads the daemon JSON error', () => {
-        expect(parseServerErrorBody(500, JSON.stringify({ error: 'no token' }))).toEqual({
-            message: 'no token',
-            rateLimited: false,
-        });
-    });
-    it('a 429 status is rate limited even without JSON', () => {
-        expect(parseServerErrorBody(429, 'slow down')).toEqual({
-            message: 'slow down',
-            rateLimited: true,
-        });
-    });
-    it('rateLimited in the body counts, and a valid quota is passed on', () => {
-        const body = parseServerErrorBody(
-            503,
-            JSON.stringify({ error: 'limit', rateLimited: true, quota }),
-        );
-        expect(body.rateLimited).toBe(true);
-        expect(body.quota).toMatchObject(quota);
-    });
-    it('a malformed quota is dropped rather than trusted', () => {
-        expect(
-            parseServerErrorBody(500, JSON.stringify({ quota: { status: 'blocked' } })).quota,
-        ).toBeUndefined();
-    });
-    it('non-JSON text is shown truncated', () => {
-        expect(parseServerErrorBody(502, 'x'.repeat(500)).message).toHaveLength(240);
-    });
-});
-
-describe('directRequest', () => {
-    const turns = [{ role: 'user' as const, content: 'hello' }];
-
-    it('Gemini maps assistant turns to model and trims the key', () => {
-        const req = directRequest({ provider: 'gemini', model: '', apiKey: ' k ' }, false, 'sys', [
-            { role: 'assistant', content: 'a' },
-            ...turns,
-        ]);
-        expect(req.url).toContain('/models/gemini-2.5-flash:streamGenerateContent');
-        expect(req.headers['x-goog-api-key']).toBe('k');
-        expect(req.body).toMatchObject({
-            contents: [{ role: 'model' }, { role: 'user', parts: [{ text: 'hello' }] }],
-        });
-    });
-    it('Claude uses Haiku when fast and only asks between_tools thinking of 5.5 Sonnet/Opus', () => {
-        const fast = directRequest(
-            { provider: 'anthropic', model: 'claude-sonnet-5-5', apiKey: 'k' },
-            true,
-            's',
-            turns,
-        );
-        expect(fast.body).toMatchObject({ model: 'claude-haiku-4-5', max_tokens: 1200 });
-        expect(fast.body).not.toHaveProperty('thinking');
-        const full = directRequest(
-            { provider: 'anthropic', model: '', apiKey: 'k' },
-            false,
-            's',
-            turns,
-        );
-        expect(full.body).toMatchObject({
-            model: 'claude-sonnet-5-5',
-            max_tokens: 2048,
-            thinking: { type: 'between_tools' },
-        });
-    });
-    it('OpenRouter puts the system prompt first', () => {
-        const req = directRequest(
-            { provider: 'openrouter', model: '', apiKey: 'k' },
-            false,
-            'sys',
-            turns,
-        );
-        expect(req.headers.Authorization).toBe('Bearer k');
-        expect(req.body).toMatchObject({
-            messages: [{ role: 'system', content: 'sys' }, turns[0]],
-        });
-    });
-});
+const HOST = 'pc.local';
+const anthropic = { ...settingsForKind('anthropic', HOST), apiKey: 'k' };
+const openrouter = { ...settingsForKind('openrouter', HOST), apiKey: 'k', model: 'x/y' };
 
 const sseResponse = (chunks: string[], init?: ResponseInit): Response =>
     new Response(
@@ -185,70 +30,193 @@ const sseResponse = (chunks: string[], init?: ResponseInit): Response =>
         init,
     );
 
-describe('streaming', () => {
-    afterEach(() => vi.unstubAllGlobals());
+const fakeFetch = (resp: () => Response | Promise<Response>) =>
+    vi.fn<FetchFn>(() => Promise.resolve(resp()));
 
-    it('joins lines split across chunks, including a last line without a newline', async () => {
-        vi.stubGlobal('fetch', () =>
-            Promise.resolve(
-                sseResponse(['data: {"te', 'xt":"a"}\n\ndata: {"text":"b"}\ndata: {"text":"c"}']),
-            ),
-        );
+const ask = (
+    settings: typeof anthropic,
+    fetchFn: FetchFn,
+    onChunk: (d: string) => void = () => {},
+) =>
+    streamLlmReply({
+        settings,
+        systemPrompt: 's',
+        history: [],
+        userMessage: 'u',
+        onChunk,
+        fetchFn,
+    });
+
+describe('ssePayload', () => {
+    it.each([
+        ['data: {"a":1}', { a: 1 }],
+        ['  data:{"a":1}  ', { a: 1 }],
+        ['data: [DONE]', undefined],
+        ['data:', undefined],
+        [': keep-alive', undefined],
+        ['event: ping', undefined],
+        ['data: {not json', undefined],
+    ])('%j → %j', (line, expected) => expect(ssePayload(line)).toEqual(expected));
+});
+
+describe('streamLlmReply', () => {
+    it('joins lines split across chunks and returns the usage the reply reported', async () => {
         const got: string[] = [];
-        await streamServerLlmReply({
-            systemPrompt: 's',
-            history: [],
-            userMessage: 'u',
-            onChunk: d => got.push(d),
-        });
-        expect(got).toEqual(['a', 'b', 'c']);
+        const usage = await ask(
+            openrouter,
+            fakeFetch(() =>
+                sseResponse([
+                    'data: {"choices":[{"delta":{"con',
+                    'tent":"a"}}]}\n\ndata: {"choices":[{"delta":{"content":"b"}}]}\n',
+                    'data: {"choices":[],"usage":{"prompt_tokens":3,"completion_tokens":4}}\ndata: [DONE]',
+                ]),
+            ),
+            d => got.push(d),
+        );
+        expect(got).toEqual(['a', 'b']);
+        expect(usage).toEqual({ inputTokens: 3, outputTokens: 4 });
     });
-    it('a streamed error rejects', async () => {
-        vi.stubGlobal('fetch', () =>
-            Promise.resolve(
-                sseResponse(['data: {"type":"error","error":{"message":"overloaded"}}\n']),
+
+    it('merges Anthropic usage from the start and the last delta', async () => {
+        const usage = await ask(
+            anthropic,
+            fakeFetch(() =>
+                sseResponse([
+                    'data: {"type":"message_start","message":{"usage":{"input_tokens":20,"output_tokens":1}}}\n',
+                    'data: {"type":"content_block_delta","delta":{"text":"hi"}}\n',
+                    'data: {"type":"message_delta","usage":{"output_tokens":9}}\n',
+                ]),
             ),
         );
+        expect(usage).toEqual({ inputTokens: 20, outputTokens: 9 });
+    });
+
+    it('is null when the provider reports no usage', async () => {
+        const usage = await ask(
+            openrouter,
+            fakeFetch(() => sseResponse(['data: {"choices":[{"delta":{"content":"a"}}]}\n'])),
+        );
+        expect(usage).toBeNull();
+    });
+
+    it("rejects with a streamed error, and with an HTTP error's own words", async () => {
         await expect(
-            streamLlmReply({
-                settings: { provider: 'anthropic', model: '', apiKey: 'k' },
-                systemPrompt: 's',
-                history: [],
-                userMessage: 'u',
-                onChunk: () => {},
-            }),
+            ask(
+                anthropic,
+                fakeFetch(() =>
+                    sseResponse(['data: {"type":"error","error":{"message":"overloaded"}}\n']),
+                ),
+            ),
         ).rejects.toThrow('overloaded');
-    });
-    it('a 429 from the daemon throws LlmRateLimitError and reports the quota', async () => {
-        const quota = { status: 'rate_limited' };
-        vi.stubGlobal('fetch', () =>
-            Promise.resolve(
-                new Response(JSON.stringify({ error: 'limit hit', quota }), { status: 429 }),
-            ),
-        );
-        const onQuotaUpdate = vi.fn();
-        const p = streamServerLlmReply({
-            systemPrompt: 's',
-            history: [],
-            userMessage: 'u',
-            onChunk: () => {},
-            onQuotaUpdate,
-        });
-        await expect(p).rejects.toBeInstanceOf(LlmRateLimitError);
-        expect(onQuotaUpdate).toHaveBeenCalledWith(expect.objectContaining(quota));
-    });
-    it('no key fails before any request', async () => {
-        const fetchSpy = vi.fn();
-        vi.stubGlobal('fetch', fetchSpy);
         await expect(
-            streamLlmReply({
-                settings: { provider: 'gemini', model: '', apiKey: '  ' },
-                systemPrompt: 's',
-                history: [],
-                userMessage: 'u',
-                onChunk: () => {},
+            ask(
+                anthropic,
+                fakeFetch(
+                    () => new Response('{"error":{"message":"invalid key"}}', { status: 401 }),
+                ),
+            ),
+        ).rejects.toThrow('invalid key');
+    });
+
+    it('names the address it could not reach', async () => {
+        const fetchFn = vi.fn<FetchFn>(() => Promise.reject(new TypeError('Failed to fetch')));
+        await expect(
+            ask({ ...settingsForKind('local', HOST), model: 'm' }, fetchFn),
+        ).rejects.toThrow(/Couldn't reach http:\/\/pc\.local:11434 \(Failed to fetch\)/);
+    });
+
+    it('CHAT-03, SETTINGS-17: goes straight to the provider; the key never goes to the PC', async () => {
+        const fetchFn = fakeFetch(() => sseResponse([]));
+        await ask(openrouter, fetchFn);
+        await testConnection(openrouter, fetchFn);
+        await listModels(openrouter, fetchFn);
+        await fetchProviderUsage(openrouter, fetchFn);
+        const urls = fetchFn.mock.calls.map(([url]) => urlOf(url));
+        expect(urls.length).toBe(4);
+        for (const url of urls) expect(url.startsWith('https://openrouter.ai/api/v1/')).toBe(true);
+    });
+});
+
+describe('testConnection', () => {
+    it('SETTINGS-16: "Connected" on a reply, the provider\'s words on a refusal', async () => {
+        expect(
+            await testConnection(
+                anthropic,
+                fakeFetch(() => new Response('{}')),
+            ),
+        ).toEqual({ ok: true });
+        expect(
+            await testConnection(
+                anthropic,
+                fakeFetch(
+                    () =>
+                        new Response('{"error":{"message":"credit balance is too low"}}', {
+                            status: 400,
+                        }),
+                ),
+            ),
+        ).toEqual({ ok: false, message: 'credit balance is too low' });
+    });
+});
+
+describe('listModels', () => {
+    it("SETTINGS-15: the provider's models, sorted; or why there are none", async () => {
+        expect(
+            await listModels(
+                openrouter,
+                fakeFetch(() => Response.json({ data: [{ id: 'b' }, { id: 'a' }] })),
+            ),
+        ).toEqual({ kind: 'listed', ids: ['a', 'b'] });
+        expect(
+            await listModels(
+                openrouter,
+                fakeFetch(() => new Response('{"error":"nope"}', { status: 404 })),
+            ),
+        ).toEqual({ kind: 'unlisted', reason: 'nope' });
+    });
+});
+
+describe("the provider's usage figures", () => {
+    it('SETTINGS-11: OpenRouter, from its key endpoint, in credits', () => {
+        expect(
+            openRouterUsageText({
+                data: {
+                    usage: 9,
+                    usage_daily: 0.5,
+                    usage_monthly: 3.25,
+                    limit: 10,
+                    limit_remaining: 1,
+                },
             }),
-        ).rejects.toThrow('No API key configured.');
-        expect(fetchSpy).not.toHaveBeenCalled();
+        ).toBe('OpenRouter: 0.50 credits today, 3.25 this month · limit 10.00, 1.00 left');
+        expect(openRouterUsageText({ data: { usage: 2, limit: null } })).toBe(
+            'OpenRouter: 2.00 credits used · no limit on this key',
+        );
+    });
+
+    it('SETTINGS-11: LiteLLM, from its key info, in dollars', async () => {
+        expect(liteLlmUsageText({ info: { spend: 1.5, max_budget: 10 } })).toBe(
+            'LiteLLM: $1.50 spent of a $10.00 budget',
+        );
+        const fetchFn = fakeFetch(() => Response.json({ info: { spend: 0, max_budget: null } }));
+        const lite = { ...settingsForKind('litellm', HOST), apiKey: 'sk-v' };
+        expect(await fetchProviderUsage(lite, fetchFn)).toEqual({
+            kind: 'reported',
+            text: 'LiteLLM: $0.00 spent (no budget on this key)',
+        });
+        expect(urlOf(fetchFn.mock.calls[0]?.[0])).toBe('http://pc.local:4000/key/info');
+    });
+
+    it("says why the figures are missing, and doesn't ask a type that has none", async () => {
+        const refused = fakeFetch(
+            () => new Response('{"error":{"message":"Unauthorized"}}', { status: 401 }),
+        );
+        expect(await fetchProviderUsage(openrouter, refused)).toEqual({
+            kind: 'unavailable',
+            reason: 'Unauthorized',
+        });
+        const none = fakeFetch(() => new Response('{}'));
+        expect(await fetchProviderUsage(anthropic, none)).toEqual({ kind: 'device' });
+        expect(none).not.toHaveBeenCalled();
     });
 });

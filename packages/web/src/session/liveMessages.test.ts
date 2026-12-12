@@ -26,7 +26,6 @@ function fakeSink(currentGameId: string | null = 'g') {
         setGameRunning: vi.fn(),
         setUnsupportedGame: vi.fn(),
         setConnectedClients: vi.fn(),
-        setServerLlm: vi.fn(),
         adoptSession: vi.fn((id: string) => {
             gid = id;
         }),

@@ -15,7 +15,6 @@ import { spotCard, useNudge } from './useMapAssist.js';
 import { useMapPins } from './useMapPins.js';
 import { usePanelNav } from './usePanelNav.js';
 import { useRegistryData } from './useRegistryData.js';
-import { useServerLlm, useServerQuotaRefresh } from './useServerLlm.js';
 import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
@@ -50,16 +49,8 @@ function useCore() {
     const prefs = useDevicePrefs(initialUrl.token);
     const shell = useShellState();
     const { toastMsg, flashToast } = useToast();
-    const { serverLlm, setServerLlm } = useServerLlm();
-    const live = useLiveSession(prefs.pairingToken, setServerLlm, flashToast);
+    const live = useLiveSession(prefs.pairingToken, flashToast);
     const { gameId, gameState, registrySyncTick } = live;
-    useServerQuotaRefresh({
-        serverLlm,
-        setServerLlm,
-        pairingToken: prefs.pairingToken,
-        connStatus: live.connStatus,
-        settingsOpen: shell.showGlobalSettings,
-    });
 
     const { packLoad, pack, pinRules, pinCategories } = usePack(gameId, registrySyncTick);
     const { mapOptions } = prefs;
@@ -94,8 +85,6 @@ function useCore() {
         shell,
         toastMsg,
         flashToast,
-        serverLlm,
-        setServerLlm,
         live,
         gameId,
         gameState,
@@ -128,8 +117,6 @@ function useCore() {
 /** The completion context, and the chat and nudge that complete through it. */
 function useChatAndNudge({
     prefs,
-    serverLlm,
-    setServerLlm,
     live,
     gameId,
     gameState,
@@ -157,9 +144,9 @@ function useChatAndNudge({
         customPinsForGame: pins.customPinsForGame,
         chatOptions: prefs.chatOptions,
         llmSettings: prefs.llmSettings,
-        serverLlm,
-        pairingToken: prefs.pairingToken,
-        onQuotaUpdate: quota => setServerLlm(prev => ({ ...prev, quota })),
+        aiUsage: prefs.aiUsage,
+        onReplyUsage: prefs.addAiUsage,
+        now: () => new Date(),
         categoryShown,
     };
     const complete = (req: CompletionRequest) => runCompletion(completionCtx, req);
@@ -323,7 +310,6 @@ export function useAppModel() {
         prefs: m.prefs,
         shell: m.shell,
         toastMsg: m.toastMsg,
-        serverLlm: m.serverLlm,
         live: m.live,
         gameId: m.gameId,
         gameState: m.gameState,

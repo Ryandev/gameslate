@@ -5,7 +5,7 @@
  * 1. Clean load (zero console/page/CSP errors) across Map, Inventory, and Chat panels.
  * 2. Map "Nudge" fast-mode (`claude-haiku-4-5`) response.
  * 3. Map-only Spot "Ask AI" inline response (`.spot-ai-reply`).
- * 4. Chat Companion reply with contextual action buttons (`.reply-act-btn`), plus Fast Mode toggle & Settings telemetry.
+ * 4. Chat Companion reply with contextual action buttons (`.reply-act-btn`), plus Fast Mode toggle & the Chat AI usage line.
  */
 
 import { execSync } from 'node:child_process';
@@ -339,24 +339,18 @@ else {
     }
 }
 
-// 5. Open Global Settings Cog -> verify Fast AI toggle, Quota box & Telemetry line
+// 5. Open Global Settings Cog -> the Chat AI section: its type, and this device's usage
 await openSettings(page, 'Chat AI');
 await page.waitForTimeout(700);
-const quotaText = (
+const aiUsageText = (
     await page
-        .locator('.ai-quota-box')
+        .locator('.ai-usage')
         .innerText()
         .catch(() => '')
 )
     .replace(/\s+/g, ' ')
     .trim();
-const telemetryText = (
-    await page
-        .locator('.ai-telemetry-line')
-        .innerText()
-        .catch(() => '')
-).trim();
-await page.screenshot({ path: path.join(OUT_DIR, 'verify_quota_settings.png') });
+await page.screenshot({ path: path.join(OUT_DIR, 'verify_ai_settings.png') });
 
 // Restore default all-panels view in browser storage
 await page.evaluate(() => {
@@ -395,7 +389,7 @@ const summary = {
     mainQuestChapterCount,
     owlStatueCount,
     bomberScheduleCount,
-    fastToggleVisiblyPresent: fastToggleFound || telemetryText.length > 0,
+    fastToggleVisiblyPresent: fastToggleFound || aiUsageText.length > 0,
     nudgeSuggestionCount,
     nudgeWayfindCount,
     wayfindHudVerified,
@@ -404,8 +398,7 @@ const summary = {
     chatReplyPreview: lastReply.slice(0, 140),
     chatActionButtons: actionBtnCount,
     spotAiPreview: spotAiReply.slice(0, 140),
-    quotaText,
-    telemetryText,
+    aiUsageText,
 };
 console.log(JSON.stringify(summary, null, 2));
 

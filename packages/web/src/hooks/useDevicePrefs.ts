@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { loadJson, readSaved, STORAGE_KEYS } from '../appConfig.js';
-import { LlmSettingsSchema, type LlmSettings } from '../llm.js';
+import { llmSettingsFromSaved } from '../ai-settings.js';
+import type { TokenUsage } from '../ai-protocols.js';
+import { addReplyUsage, AI_USAGE_KEY, emptyUsage, UsageRecordSchema } from '../llm-usage.js';
 import { z } from 'zod';
 import {
     chatOptionsFromSaved,
@@ -10,7 +12,6 @@ import {
 } from '../prefs.js';
 
 const REF_OPEN_KEY = 'gameslate.refOpen';
-const DEFAULT_LLM: LlmSettings = { provider: 'anthropic', model: 'claude-sonnet-5-5', apiKey: '' };
 
 /** State saved as JSON under `key` whenever it's set. */
 function useSavedJson<T>(key: string, init: () => T): [T, (next: T) => void] {
@@ -31,6 +32,18 @@ function useSavedString(key: string, init: () => string): [string, (next: string
     };
     return [value, set];
 }
+
+/** This device's token count (SETTINGS-11), with a reply's usage added as it arrives. */
+function useAiUsage() {
+    const [aiUsage, setAiUsage] = useSavedJson(AI_USAGE_KEY, () =>
+        loadJson(AI_USAGE_KEY, UsageRecordSchema, emptyUsage(new Date())),
+    );
+    const addAiUsage = (usage: Partial<TokenUsage> | null) =>
+        setAiUsage(addReplyUsage(readUsage(), usage, new Date()));
+    return { aiUsage, addAiUsage };
+}
+/* the stored count, not a render's copy: two replies can finish before a re-render */
+const readUsage = () => loadJson(AI_USAGE_KEY, UsageRecordSchema, emptyUsage(new Date()));
 
 /** Quick Reference accordion: open/closed per section, keyed `${gameId}:${sectionId}`. */
 function useRefOpen() {
@@ -66,14 +79,17 @@ export function useDevicePrefs(urlToken: string | undefined) {
         chatOptionsFromSaved(readSaved(STORAGE_KEYS.chatOptions)),
     );
     const [llmSettings, setLlmSettings] = useSavedJson(STORAGE_KEYS.llmSettings, () =>
-        loadJson(STORAGE_KEYS.llmSettings, LlmSettingsSchema, DEFAULT_LLM),
+        llmSettingsFromSaved(readSaved(STORAGE_KEYS.llmSettings), window.location.hostname),
     );
     const [pairingToken, setPairingToken] = useSavedString(
         STORAGE_KEYS.pairingToken,
         () => urlToken ?? localStorage.getItem(STORAGE_KEYS.pairingToken) ?? '',
     );
     const { refOpen, toggleRefSection } = useRefOpen();
+    const { aiUsage, addAiUsage } = useAiUsage();
     return {
+        aiUsage,
+        addAiUsage,
         mapOptions,
         setMapOptions,
         inventoryOptions,

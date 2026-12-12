@@ -1,0 +1,284 @@
+/* Settings → Chat AI: which AI this device's chat talks to, straight from the browser. */
+import { useEffect, useState } from 'react';
+import type { ChatOptions } from '../appConfig.js';
+import {
+    AI_KIND_INFO,
+    AI_KINDS,
+    settingsForKind,
+    type AiKind,
+    type LlmSettings,
+} from '../ai-settings.js';
+import {
+    fetchProviderUsage,
+    listModels,
+    testConnection,
+    type FetchFn,
+    type ModelList,
+    type ProviderUsage,
+    type TestResult,
+} from '../llm-stream.js';
+import { limitMessage, limitState, usageLine, type UsageRecord } from '../llm-usage.js';
+import { OptionToggle } from './PanelChrome.js';
+
+export interface AiSectionProps {
+    llmSettings: LlmSettings;
+    onChangeLlmSettings: (next: LlmSettings) => void;
+    chatOptions: ChatOptions;
+    onChangeChatOptions: (next: ChatOptions) => void;
+    aiUsage: UsageRecord;
+    /** the provider calls go through this (a test's fake); the browser's fetch otherwise */
+    fetchFn?: FetchFn;
+    /** the PC's host name, which a self-hosted server's address starts from */
+    pageHost?: string;
+    /** opens the setup steps for a type (SETTINGS-19); absent, no link */
+    onShowHelp?: (kind: AiKind) => void;
+}
+
+const isKind = (v: string): v is AiKind => AI_KINDS.some(k => k === v);
+/* typing pauses this long before the model list is asked for again */
+const MODEL_LIST_DEBOUNCE_MS = 600;
+
+/** SETTINGS-15: the provider's models for the current key and address, asked for once typing stops. */
+function useModelList(s: LlmSettings, fetchFn: FetchFn): ModelList | null {
+    const [list, setList] = useState<ModelList | null>(null);
+    const { kind, apiKey, baseUrl } = s;
+    const needsKey = AI_KIND_INFO[kind].key === 'required';
+    useEffect(() => {
+        setList(null);
+        if ((needsKey && !apiKey.trim()) || !baseUrl.trim()) return undefined;
+        let live = true;
+        const timer = setTimeout(() => {
+            void listModels({ kind, apiKey, baseUrl }, fetchFn).then(l => {
+                if (live) setList(l);
+            });
+        }, MODEL_LIST_DEBOUNCE_MS);
+        return () => {
+            live = false;
+            clearTimeout(timer);
+        };
+    }, [kind, apiKey, baseUrl, needsKey, fetchFn]);
+    return list;
+}
+
+/** The provider's own usage figures, asked for when the section opens (SETTINGS-11). */
+function useProviderUsage(s: LlmSettings, fetchFn: FetchFn): ProviderUsage | null {
+    const [usage, setUsage] = useState<ProviderUsage | null>(null);
+    const { kind, apiKey, baseUrl } = s;
+    useEffect(() => {
+        setUsage(null);
+        if (AI_KIND_INFO[kind].usage === 'device' || !apiKey.trim()) return undefined;
+        let live = true;
+        void fetchProviderUsage({ kind, apiKey, baseUrl }, fetchFn).then(u => {
+            if (live) setUsage(u);
+        });
+        return () => {
+            live = false;
+        };
+    }, [kind, apiKey, baseUrl, fetchFn]);
+    return usage;
+}
+
+function KindPicker(props: AiSectionProps) {
+    const { llmSettings: s } = props;
+    return (
+        <label className="ai-field">
+            <span>Type of AI key</span>
+            <select
+                className="fm-input"
+                value={s.kind}
+                onChange={e => {
+                    const kind = e.currentTarget.value;
+                    if (!isKind(kind) || kind === s.kind) return;
+                    props.onChangeLlmSettings(
+                        settingsForKind(kind, props.pageHost ?? window.location.hostname, {
+                            apiKey: '',
+                            tokensPerDay: s.tokensPerDay,
+                            tokensPerMonth: s.tokensPerMonth,
+                        }),
+                    );
+                }}
+            >
+                {AI_KINDS.map(k => (
+                    <option key={k} value={k}>
+                        {AI_KIND_INFO[k].label}
+                    </option>
+                ))}
+            </select>
+        </label>
+    );
+}
+
+/** SETTINGS-13: the fields this type needs, and no others. */
+function ConnectionFields(props: AiSectionProps & { models: ModelList | null }) {
+    const { llmSettings: s, onChangeLlmSettings: set, models } = props;
+    const info = AI_KIND_INFO[s.kind];
+    return (
+        <>
+            {info.editableAddress && (
+                <label className="ai-field">
+                    <span>Address</span>
+                    <input
+                        className="fm-input"
+                        type="url"
+                        inputMode="url"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                        value={s.baseUrl}
+                        placeholder="http://server:port/v1"
+                        onChange={e => set({ ...s, baseUrl: e.currentTarget.value })}
+                    />
+                </label>
+            )}
+            {info.key !== 'none' && (
+                <label className="ai-field">
+                    <span>{info.keyLabel}</span>
+                    <input
+                        className="fm-input"
+                        type="password"
+                        autoComplete="off"
+                        value={s.apiKey}
+                        onChange={e =>
+                            set({ ...s, apiKey: e.currentTarget.value, keyNotCarried: undefined })
+                        }
+                    />
+                </label>
+            )}
+            <label className="ai-field">
+                <span>Model</span>
+                <input
+                    className="fm-input"
+                    type="text"
+                    list="ai-model-list"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    value={s.model}
+                    placeholder={
+                        models?.kind === 'listed' ? 'Pick or type a model' : 'Type a model name'
+                    }
+                    onChange={e => set({ ...s, model: e.currentTarget.value })}
+                />
+                <datalist id="ai-model-list">
+                    {models?.kind === 'listed' &&
+                        models.ids.map(id => <option key={id} value={id} />)}
+                </datalist>
+            </label>
+        </>
+    );
+}
+
+/** SETTINGS-16: one short request, then "Connected" or the provider's own words. */
+function TestRow(props: { settings: LlmSettings; fetchFn: FetchFn }) {
+    const [state, setState] = useState<'idle' | 'testing' | TestResult>('idle');
+    const { settings } = props;
+    useEffect(() => setState('idle'), [settings]);
+    return (
+        <div className="ai-test-row">
+            <button
+                type="button"
+                className="tool-btn"
+                disabled={state === 'testing'}
+                onClick={() => {
+                    setState('testing');
+                    void testConnection(settings, props.fetchFn).then(setState);
+                }}
+            >
+                {state === 'testing' ? 'Testing…' : 'Test'}
+            </button>
+            {typeof state === 'object' && (
+                <span className={`ai-test-result ${state.ok ? 'is-ok' : 'is-error'}`} role="status">
+                    {state.ok ? 'Connected' : state.message}
+                </span>
+            )}
+        </div>
+    );
+}
+
+const parseLimit = (raw: string): number | undefined => {
+    const n = Number(raw.replace(/[\s,]/g, ''));
+    return raw.trim() && Number.isInteger(n) && n > 0 ? n : undefined;
+};
+
+/** SETTINGS-11: the provider's figures where it reports them, the device's count, and the limits. */
+function UsageBlock(props: AiSectionProps & { fetchFn: FetchFn }) {
+    const { llmSettings: s, onChangeLlmSettings: set, aiUsage } = props;
+    const provider = useProviderUsage(s, props.fetchFn);
+    const now = new Date();
+    const state = limitState(aiUsage, s, now);
+    const limitField = (label: string, field: 'tokensPerDay' | 'tokensPerMonth') => (
+        <label className="ai-field ai-limit">
+            <span>{label}</span>
+            <input
+                className="fm-input"
+                type="text"
+                inputMode="numeric"
+                placeholder="No limit"
+                value={s[field]?.toString() ?? ''}
+                onChange={e => set({ ...s, [field]: parseLimit(e.currentTarget.value) })}
+            />
+        </label>
+    );
+    return (
+        <div className="ai-usage settings-plate">
+            {provider?.kind === 'reported' && <p className="ai-usage-line">{provider.text}</p>}
+            {provider?.kind === 'unavailable' && (
+                <p className="ai-usage-line">Usage from the AI unavailable: {provider.reason}</p>
+            )}
+            <p className="ai-usage-line">{usageLine(aiUsage, now)}</p>
+            {state.status !== 'ok' && (
+                <p
+                    className={`ai-usage-line ${state.status === 'reached' ? 'is-limited' : 'is-warn'}`}
+                >
+                    {limitMessage(state)}
+                </p>
+            )}
+            <div className="ai-limits">
+                {limitField('Daily limit (tokens)', 'tokensPerDay')}
+                {limitField('Monthly limit (tokens)', 'tokensPerMonth')}
+            </div>
+        </div>
+    );
+}
+
+export function AiSection(props: AiSectionProps) {
+    const { llmSettings: s, chatOptions } = props;
+    const fetchFn = props.fetchFn ?? fetch;
+    const models = useModelList(s, fetchFn);
+    const info = AI_KIND_INFO[s.kind];
+    return (
+        <div className="settings-section ai-section">
+            <div className="settings-plate ai-fields">
+                <KindPicker {...props} />
+                {s.keyNotCarried === 'subscription' && (
+                    <p className="ai-note" role="status">
+                        The Claude subscription key saved here before can&apos;t be used: Anthropic
+                        doesn&apos;t allow subscriptions in other apps. Add an Anthropic API key.
+                    </p>
+                )}
+                <ConnectionFields {...props} models={models} />
+                <TestRow settings={s} fetchFn={fetchFn} />
+                {props.onShowHelp && (
+                    <button
+                        type="button"
+                        className="text-link-btn ai-help-link"
+                        onClick={() => props.onShowHelp?.(s.kind)}
+                    >
+                        How to set this up
+                    </button>
+                )}
+            </div>
+            {info.fastModel && (
+                <OptionToggle
+                    label="Fast AI responses (Haiku 4.5)"
+                    checked={Boolean(chatOptions.fastMode)}
+                    onToggle={() =>
+                        props.onChangeChatOptions({
+                            ...chatOptions,
+                            fastMode: !chatOptions.fastMode,
+                        })
+                    }
+                />
+            )}
+            <UsageBlock {...props} fetchFn={fetchFn} />
+        </div>
+    );
+}

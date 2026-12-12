@@ -1,10 +1,9 @@
 /* The sections of Settings (SettingsPage.tsx lays them out as cards). */
 import type { ReactNode } from 'react';
-import type { ServerLlmStatus } from '@gameslate/sdk';
 import type { ChatOptions } from '../appConfig.js';
 import { IconQr } from '../icons.js';
-import type { LlmProviderId, LlmSettings } from '../llm.js';
-import { formatQuotaWait } from '../llm-stream.js';
+import type { LlmSettings } from '../ai-settings.js';
+import type { UsageRecord } from '../llm-usage.js';
 import { CopyLinkButton } from './ShareSheet.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
@@ -25,22 +24,10 @@ export interface SettingsPageProps {
     onChangePairingToken: (next: string) => void;
     llmSettings: LlmSettings;
     onChangeLlmSettings: (next: LlmSettings) => void;
-    serverLlm: ServerLlmStatus;
+    aiUsage: UsageRecord;
     chatOptions: ChatOptions;
     onChangeChatOptions: (next: ChatOptions) => void;
-    showAdvancedAi: boolean;
-    onToggleAdvancedAi: () => void;
     plugins: PluginsApi;
-}
-
-const PROVIDER_DEFAULT_MODELS: Record<LlmProviderId, string> = {
-    anthropic: 'claude-sonnet-5-5',
-    gemini: 'gemini-2.5-flash',
-    openrouter: 'google/gemini-2.5-flash',
-};
-
-function isProvider(v: string): v is LlmProviderId {
-    return v in PROVIDER_DEFAULT_MODELS;
 }
 
 function statusLabel(p: SettingsPageProps): string {
@@ -96,127 +83,4 @@ export function ScreenSection(props: Pick<SettingsPageProps, 'stayAwakeOn' | 'on
     );
 }
 
-function aiLabel(p: SettingsPageProps): string {
-    const { llmSettings, chatOptions, serverLlm } = p;
-    if (llmSettings.apiKey.trim()) {
-        const fast = chatOptions.fastMode && llmSettings.provider === 'anthropic';
-        return `Browser key (${fast ? 'Haiku 4.5' : llmSettings.provider})`;
-    }
-    if (serverLlm.available) {
-        const model = chatOptions.fastMode ? 'Claude Haiku 4.5' : 'Claude Sonnet 5.5';
-        return `${model} (${serverLlm.account ?? 'server'})`;
-    }
-    return 'Offline hints only';
-}
-
-function QuotaBox(props: { quota: NonNullable<ServerLlmStatus['quota']> }) {
-    const { quota } = props;
-    const tone =
-        quota.status === 'rate_limited'
-            ? 'is-limited'
-            : quota.status === 'warning'
-              ? 'is-warn'
-              : '';
-    return (
-        <div className={`ai-quota-box ${tone}`}>
-            <span>
-                {quota.status === 'rate_limited'
-                    ? `Limit reached (${quota.limitingWindow ?? '5-hour'}) · Resets in ${formatQuotaWait(quota.blockedUntil)}`
-                    : quota.status === 'warning'
-                      ? 'Nearing the limit'
-                      : 'Quota healthy'}
-            </span>
-            {quota.utilization5h !== undefined && (
-                <span>
-                    5h: {Math.round(quota.utilization5h * 100)}%
-                    {quota.utilization7d !== undefined
-                        ? ` · 7d: ${Math.round(quota.utilization7d * 100)}%`
-                        : ''}
-                </span>
-            )}
-        </div>
-    );
-}
-
-function AdvancedAiFields(props: SettingsPageProps) {
-    const { llmSettings, onChangeLlmSettings } = props;
-    return (
-        <div className="advanced-ai-fields">
-            <select
-                className="fm-input"
-                value={llmSettings.provider}
-                onChange={e => {
-                    const provider = e.currentTarget.value;
-                    if (!isProvider(provider)) return;
-                    onChangeLlmSettings({
-                        ...llmSettings,
-                        provider,
-                        model: PROVIDER_DEFAULT_MODELS[provider],
-                    });
-                }}
-            >
-                <option value="anthropic">Anthropic Claude</option>
-                <option value="gemini">Google Gemini</option>
-                <option value="openrouter">OpenRouter</option>
-            </select>
-            <input
-                className="fm-input"
-                type="text"
-                value={llmSettings.model}
-                onChange={e =>
-                    onChangeLlmSettings({ ...llmSettings, model: e.currentTarget.value })
-                }
-                placeholder="Model ID"
-            />
-            <input
-                className="fm-input"
-                type="password"
-                value={llmSettings.apiKey}
-                onChange={e =>
-                    onChangeLlmSettings({ ...llmSettings, apiKey: e.currentTarget.value })
-                }
-                placeholder={
-                    props.serverLlm.available
-                        ? 'Leave blank to use server Claude account'
-                        : 'Optional browser API key'
-                }
-            />
-        </div>
-    );
-}
-
-export function AiSection(props: SettingsPageProps) {
-    const { serverLlm, llmSettings, chatOptions } = props;
-    const quota = serverLlm.quota;
-    return (
-        <div className="settings-section settings-plate">
-            <div className="ai-status-line">
-                <span>
-                    AI: <strong>{aiLabel(props)}</strong>
-                </span>
-                <button type="button" className="text-link-btn" onClick={props.onToggleAdvancedAi}>
-                    {props.showAdvancedAi ? 'Hide override' : 'Custom key'}
-                </button>
-            </div>
-            <OptionToggle
-                label="Fast AI responses (Haiku 4.5)"
-                checked={Boolean(chatOptions.fastMode)}
-                onToggle={() =>
-                    props.onChangeChatOptions({ ...chatOptions, fastMode: !chatOptions.fastMode })
-                }
-            />
-            {serverLlm.available &&
-                quota &&
-                quota.status !== 'unknown' &&
-                !llmSettings.apiKey.trim() && <QuotaBox quota={quota} />}
-            {serverLlm.telemetry && (
-                <div className="ai-telemetry-line">
-                    Telemetry: {serverLlm.telemetry.requests} reqs ·{' '}
-                    {serverLlm.telemetry.fastRequests} fast · {serverLlm.telemetry.fallbacks}{' '}
-                    fallbacks · {serverLlm.telemetry.errors} errs
-                </div>
-            )}
-            {props.showAdvancedAi && <AdvancedAiFields {...props} />}
-        </div>
-    );
-}
+export { AiSection } from './AiSection.js';

@@ -1,9 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import type { GameManifest } from '@gameslate/sdk';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { settingsForKind } from './ai-settings.js';
+import { addReplyUsage, emptyUsage } from './llm-usage.js';
 import type { CompletionContext } from './completion.js';
-import { errorText, offlineHintText, quotaBlockedMessage, runCompletion } from './completion.js';
+import { errorText, offlineHintText, runCompletion } from './completion.js';
 import { hint, hintGraph, state } from './testing/fixtures.js';
 
-const NOW = 1_000_000;
+const NOW = new Date(2026, 11, 12, 10);
+const NO_KEY = settingsForKind('openrouter', 'pc.local');
+const READY = { ...NO_KEY, apiKey: 'k', model: 'x/y' };
 
 function ctx(over: Partial<CompletionContext> = {}): CompletionContext {
     return {
@@ -18,10 +23,10 @@ function ctx(over: Partial<CompletionContext> = {}): CompletionContext {
         manualDoneForGame: new Set(),
         customPinsForGame: [],
         chatOptions: { hintTier: 2, drawMapTrails: true },
-        llmSettings: { provider: 'anthropic', model: 'm', apiKey: '' },
-        serverLlm: { available: false },
-        pairingToken: '',
-        onQuotaUpdate: vi.fn(),
+        llmSettings: NO_KEY,
+        aiUsage: emptyUsage(NOW),
+        onReplyUsage: vi.fn(),
+        now: () => NOW,
         categoryShown: () => true,
         ...over,
     };
@@ -53,77 +58,128 @@ describe('offlineHintText', () => {
     });
 });
 
-describe('quotaBlockedMessage', () => {
-    it('explains a blocked quota with usage and the account', () => {
-        const msg = quotaBlockedMessage(
-            {
-                available: true,
-                account: 'me',
-                quota: {
-                    status: 'rate_limited',
-                    blockedUntil: NOW + 60_000,
-                    utilization5h: 1,
-                    utilization7d: 0.42,
-                },
+const manifest: GameManifest = {
+    schemaVersion: 1,
+    gameId: 'game',
+    requiresStateSchema: 2,
+    title: 'Game',
+    capabilities: ['location'],
+    locations: {},
+    items: {},
+};
+
+const sse = (lines: string[]) =>
+    new Response(
+        new ReadableStream({
+            start(c) {
+                for (const l of lines) c.enqueue(new TextEncoder().encode(`data: ${l}\n\n`));
+                c.close();
             },
-            NOW,
-        );
-        expect(msg).toMatch(
-            /^Claude \(me\) has reached its 5-hour usage limit \(5h: 100%, 7d: 42%\)/,
-        );
-    });
+        }),
+    );
+const chunk = (content: string) => JSON.stringify({ choices: [{ delta: { content } }] });
 
-    it('is null once the block has passed or when not rate limited', () => {
-        const quota = { status: 'rate_limited' as const, blockedUntil: NOW };
-        expect(quotaBlockedMessage({ available: true, quota }, NOW)).toBeNull();
-        expect(
-            quotaBlockedMessage({ available: true, quota: { status: 'allowed' } }, NOW),
-        ).toBeNull();
-        expect(quotaBlockedMessage({ available: true }, NOW)).toBeNull();
-    });
-});
-
-describe('runCompletion without a live AI', () => {
+describe('runCompletion without an AI to ask', () => {
     const req = { prompt: 'where now?', tier: 2 as const, priorTurns: [] };
+    afterEach(() => vi.unstubAllGlobals());
 
-    it('answers from the offline hints when no AI is configured', async () => {
+    it('CHAT-05: with no key, says so and points to Settings → Chat AI, beside the offline hints', async () => {
+        const fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
         const res = await runCompletion(ctx(), req);
-        expect(res.cleanText).toContain('Look behind the waterfall. (clearer)');
-        expect(res.metaNote).toBe('Offline Field Manual hint');
-    });
-
-    it('says so when no hint matches either', async () => {
-        const res = await runCompletion(ctx({ hintGraph: hintGraph() }), req);
-        expect(res.cleanText).toBe('No gated hint matched your current flags yet.');
-    });
-
-    it("doesn't call server Claude while its quota is blocked", async () => {
-        const fetchSpy = vi.spyOn(globalThis, 'fetch');
-        const blocked = ctx({
-            serverLlm: {
-                available: true,
-                quota: { status: 'rate_limited', blockedUntil: Date.now() + 60_000 },
-            },
-        });
-        const res = await runCompletion(blocked, req);
-        expect(fetchSpy).not.toHaveBeenCalled();
-        expect(res.metaNote).toBe('Rate limit active · Offline Field Manual hint');
-        expect(res.cleanText).toMatch(
-            /Look behind the waterfall\. \(clearer\)\n\n—\nServer Claude has reached/,
+        expect(res.cleanText).toBe(
+            'Look behind the waterfall. (clearer)\n\n—\nNo AI key is set on this device. Set one in Settings → Chat AI.',
         );
-        fetchSpy.mockRestore();
+        expect(res.metaNote).toBe('Offline Field Manual hint');
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('CHAT-05: says so alone when no hint matches either', async () => {
+        const res = await runCompletion(ctx({ hintGraph: hintGraph() }), req);
+        expect(res.cleanText).toBe(
+            'No AI key is set on this device. Set one in Settings → Chat AI.',
+        );
+        expect(res.metaNote).toBeUndefined();
+    });
+
+    it('SETTINGS-11: stops at a limit without asking the AI, saying why', async () => {
+        const fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+        const spent = addReplyUsage(emptyUsage(NOW), { inputTokens: 500 }, NOW);
+        const res = await runCompletion(
+            ctx({
+                llmSettings: { ...READY, tokensPerDay: 500 },
+                aiUsage: spent,
+                manifest,
+                gameState: state(),
+            }),
+            req,
+        );
+        expect(res.cleanText).toMatch(/^Chat has stopped: this device reached today's limit/);
+        expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('waits for game state before asking a configured AI', async () => {
-        const res = await runCompletion(
-            ctx({ llmSettings: { provider: 'anthropic', model: 'm', apiKey: 'k' } }),
-            req,
-        );
+        const res = await runCompletion(ctx({ llmSettings: READY, gameState: null }), req);
         expect(res).toEqual({
             cleanText: 'Waiting for active game state…',
             trail: null,
             actions: [],
         });
+    });
+});
+
+describe('runCompletion with an AI', () => {
+    const req = { prompt: 'where now?', tier: 2 as const, priorTurns: [] };
+    afterEach(() => vi.unstubAllGlobals());
+
+    /* the app's own follow-ups (a clearer hint, what's next) still come: they need no tags */
+    it('CHAT-04: a reply with no tags, or broken ones, still answers: those are left out, no error', async () => {
+        vi.stubGlobal('fetch', () =>
+            Promise.resolve(
+                sse([
+                    chunk('Try the north door.'),
+                    chunk(' [[ASK:no pipe here]] [[WAYPOINT:nowhere|x]]'),
+                ]),
+            ),
+        );
+        const res = await runCompletion(
+            ctx({ llmSettings: READY, manifest, gameState: state() }),
+            req,
+        );
+        expect(res.cleanText).toBe('Try the north door.');
+        expect(res.actions.filter(a => a.kind === 'waypoint')).toEqual([]);
+        expect(JSON.stringify(res.actions)).not.toMatch(/no pipe|nowhere/);
+    });
+
+    it('SETTINGS-11: counts the reply and warns near a limit', async () => {
+        vi.stubGlobal('fetch', () =>
+            Promise.resolve(
+                sse([
+                    chunk('Go left.'),
+                    JSON.stringify({
+                        choices: [],
+                        usage: { prompt_tokens: 7, completion_tokens: 3 },
+                    }),
+                ]),
+            ),
+        );
+        const onReplyUsage = vi.fn();
+        const near = addReplyUsage(emptyUsage(NOW), { inputTokens: 950 }, NOW);
+        const res = await runCompletion(
+            ctx({
+                llmSettings: { ...READY, tokensPerDay: 1000 },
+                aiUsage: near,
+                onReplyUsage,
+                manifest,
+                gameState: state(),
+            }),
+            req,
+        );
+        expect(onReplyUsage).toHaveBeenCalledWith({ inputTokens: 7, outputTokens: 3 });
+        expect(res.metaNote).toBe(
+            "Nearly at today's limit on this device: 950 of 1,000 tokens used.",
+        );
     });
 });
 

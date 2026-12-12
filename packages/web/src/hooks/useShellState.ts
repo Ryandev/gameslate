@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 export function useShellState() {
     const [showGlobalSettings, setShowGlobalSettings] = useState(false);
     const [collectSheet, setCollectSheet] = useState<string | null>(null);
-    const [showAdvancedAi, setShowAdvancedAi] = useState(false);
     const [missionsSubTab, setMissionsSubTab] = useState<'main' | 'side'>('main');
     useEffect(() => {
         if (!showGlobalSettings && !collectSheet) return;
@@ -21,8 +20,6 @@ export function useShellState() {
         setShowGlobalSettings,
         collectSheet,
         setCollectSheet,
-        showAdvancedAi,
-        setShowAdvancedAi,
         missionsSubTab,
         setMissionsSubTab,
     };
