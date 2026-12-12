@@ -12,7 +12,9 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 | Task | Command |
 |---|---|
 | Everything a commit must pass | `yarn check` (typecheck + lint caps + prettier + tests) |
-| Everything a deploy must pass | `yarn verify` (check, build, `ui:demo`; stamps the tree) |
+| Everything a deploy must pass | `yarn verify` (check, `audit:deps`, build, `ui:demo`; stamps the tree) |
+| Dependency audit (advisories, licences; needs the network) | `yarn audit:deps` (triage: the `audit-deps` skill) |
+| Security audit (ways data could leave the PC) | the `security-audit` skill; `/review` runs it on a diff as `review-security` |
 | Typecheck | `yarn typecheck` |
 | Lint ratchet | `yarn lint:caps` (`--update` lowers caps after you fix warnings) |
 | Unit tests | `yarn test` · coverage: `yarn test:coverage` |
