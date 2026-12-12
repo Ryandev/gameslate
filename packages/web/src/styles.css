@@ -648,6 +648,11 @@ select {
 .fl-btn {
     white-space: nowrap;
 }
+/* shown only when they fit on one line (MAP-16): a sub-pixel misjudgement overflows a little
+ * rather than dropping a button to a second line */
+.map-floors .seg-floors {
+    flex-wrap: nowrap;
+}
 /* the buttons on one line, unseen: measured against the room to choose buttons or a dropdown */
 .seg-floors.floor-measure {
     position: absolute;
@@ -677,9 +682,13 @@ select {
     background: var(--active-bg) padding-box;
     border-radius: calc(var(--radius-xs) + 9px);
     color: var(--active-ink);
-    font: 600 11.5px var(--font-body);
+    /* 16 px: iOS Safari zooms the page into a form control set smaller when it takes focus; the
+     * fixed height keeps the plate a floor button's size */
+    font: 600 16px var(--font-body);
     font-variant-numeric: tabular-nums;
     padding: 0 26px 0 10px;
+    /* WebKit ignores text-overflow on a select and clips a long name instead; accepted, as the
+     * open list shows every name whole */
     text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;

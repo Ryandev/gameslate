@@ -4,6 +4,7 @@ import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render } from './testing/render.js';
 import { oneLayerMap } from './testing/fixtures.js';
+import { stubFloorWidths } from './testing/floorWidths.js';
 
 /* The map panel mounted in jsdom: what it does on arrival, before any interaction. */
 
@@ -61,17 +62,7 @@ describe('MapPanel on arrival', () => {
     });
 
     it('MAP-16: with no room for the floor buttons, a floor chosen in the dropdown is shown', () => {
-        /* jsdom lays nothing out: the one-line buttons are wider than the room beside the tools */
-        vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
-            this: HTMLElement,
-        ) {
-            return this.classList.contains('floor-measure') ? 900 : 0;
-        });
-        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
-            this: HTMLElement,
-        ) {
-            return this.classList.contains('map-floors') ? 200 : 0;
-        });
+        stubFloorWidths({ rowPx: 900, roomPx: 200 });
         const r = render(<MapPanel {...props({ mapConfig: twoFloors() })} />);
         expect(r.container.querySelectorAll('button.fl-btn')).toHaveLength(0);
         const select = r.container.querySelector<HTMLSelectElement>('select.fl-select');
@@ -85,6 +76,21 @@ describe('MapPanel on arrival', () => {
         expect(r.container.querySelector('.map-img')?.getAttribute('alt')).toBe('f2');
         /* the place name stays under it (MAP-01) */
         expect(r.container.querySelector('.map-place-row .map-place-caption')).not.toBeNull();
+    });
+
+    /* Regression (review): the stage took a tap on the floor dropdown for a tap on the map, so
+     * opening the dropdown closed whatever card was open (the stage skipped only buttons) */
+    it('MAP-16: tapping the floor dropdown leaves an open card open', () => {
+        stubFloorWidths({ rowPx: 900, roomPx: 200 });
+        const r = render(<MapPanel {...props({ mapConfig: twoFloors() })} />);
+        r.click(r.container.querySelector<HTMLElement>('button[aria-label="Note"]') ?? undefined);
+        expect(r.container.querySelector('.spot-popover')).not.toBeNull();
+        const select = r.container.querySelector('select.fl-select');
+        if (!select) throw new Error('no floor dropdown');
+        act(() => {
+            select.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+        expect(r.container.querySelector('.spot-popover')).not.toBeNull();
     });
 
     /* Regression (MapPanel split, #11): the new-place reset ran after the spotlight focus and

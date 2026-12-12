@@ -22,6 +22,7 @@ import {
     type NoteDraft,
 } from '../note-draft.js';
 import type { SpotCardState } from '../SpotPopover.js';
+import { CONTROL_SELECTOR, closestFromEvent } from './stageTargets.js';
 
 /* A tap within this many viewBox units of a nudge zone's centre counts as on it. */
 const NUDGE_ZONE_HIT_RADIUS = 52;
@@ -41,14 +42,6 @@ export function hitsNudgeHighlight(
     if (highlight?.kind === 'zone')
         return Math.hypot(u - highlight.u, v - highlight.v) <= NUDGE_ZONE_HIT_RADIUS;
     return false;
-}
-
-/** The nearest ancestor of the event's target matching selector (null for non-element targets). */
-export function closestFromEvent(
-    e: { target: EventTarget | null },
-    selector: string,
-): Element | null {
-    return e.target instanceof Element ? e.target.closest(selector) : null;
 }
 
 const cardFor = (payload: SpotHintPayload): SpotCardState => ({
@@ -176,14 +169,19 @@ function stageHandlers(refs: {
     return {
         onStageClick: (e: React.MouseEvent<HTMLDivElement>) => {
             if (Date.now() < refs.suppressTapUntilRef.current) return;
-            if (closestFromEvent(e, 'button, .panel-config-pop, .spot-popover, .map-landmark'))
+            if (
+                closestFromEvent(
+                    e,
+                    `${CONTROL_SELECTOR}, .panel-config-pop, .spot-popover, .map-landmark`,
+                )
+            )
                 return;
             refs.bareTapRef.current?.(e.clientX, e.clientY);
         },
         onStageContextMenu: (e: React.MouseEvent<HTMLDivElement>) => {
             e.preventDefault();
             if (closestFromEvent(e, '.panel-config-pop, .spot-popover')) return;
-            if (!closestFromEvent(e, 'button, .map-landmark')) {
+            if (!closestFromEvent(e, `${CONTROL_SELECTOR}, .map-landmark`)) {
                 refs.openNoteAtClientPosRef.current?.(e.clientX, e.clientY);
             }
         },

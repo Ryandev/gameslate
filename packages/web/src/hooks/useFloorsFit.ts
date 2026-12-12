@@ -16,7 +16,9 @@ export type FloorsFitWatcher = (
 
 /** From the real layout: on a resize of either element, the window's, or a rotation. */
 export const watchFloorsFitByLayout: FloorsFitWatcher = ({ space, row }, onChange) => {
-    const measure = () => onChange(row.offsetWidth <= space.clientWidth);
+    /* unrounded widths: offsetWidth and clientWidth round, so a row 0.4 px too wide passed */
+    const measure = () =>
+        onChange(row.getBoundingClientRect().width <= space.getBoundingClientRect().width);
     measure();
     window.addEventListener('resize', measure);
     window.addEventListener('orientationchange', measure);

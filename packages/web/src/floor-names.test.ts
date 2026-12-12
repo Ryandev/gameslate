@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { floorButtonLabels } from './floor-names.js';
+import { floorButtonLabels, floorsNamedAsButtons } from './floor-names.js';
 
 /* MAP-15: a floor button drops the place's name when the floor's name starts with it. */
 
@@ -75,10 +75,34 @@ describe('floorButtonLabels', () => {
         expect(floorButtonLabels(floors(...names), 'Arni Village')).toEqual(want);
     });
 
+    /* Regression (review): the prefix was matched lowercased and sliced by the lowercased length,
+     * but "İ" lowercases to two code units, so the rest lost a letter and nothing was stripped */
+    it('MAP-15: a place whose name changes length when lowercased ("İ")', () => {
+        expect(
+            floorButtonLabels(floors('İzmir Keep - Gate', 'İZMIR KEEP - Tower'), 'İzmir Keep'),
+        ).toEqual(['Gate', 'Tower']);
+    });
+
     it('MAP-15: a place with no name strips nothing', () => {
         expect(floorButtonLabels(floors(' - East Wing', 'Stairs'), '')).toEqual([
             ' - East Wing',
             'Stairs',
+        ]);
+    });
+});
+
+describe('floorsNamedAsButtons', () => {
+    it('MAP-13, MAP-14: names each floor as its button does, keeping the rest of it', () => {
+        const named = floorsNamedAsButtons(
+            [
+                { id: 'a', name: 'Wine Cellar - Gallows' },
+                { id: 'b', name: 'Wine Cellar - Stairs' },
+            ],
+            'Wine Cellar',
+        );
+        expect(named).toEqual([
+            { id: 'a', name: 'Gallows' },
+            { id: 'b', name: 'Stairs' },
         ]);
     });
 });

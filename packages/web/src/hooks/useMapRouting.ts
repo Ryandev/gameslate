@@ -5,6 +5,7 @@ import type { FloorChange } from '../nav/navMap.js';
 import { routeStops, routeThrough } from '../nav/routeThrough.js';
 import { useMapAnimation } from './useMapAnimation.js';
 import { useNavMap } from './useNavMap.js';
+import { floorsNamedAsButtons } from '../floor-names.js';
 import type { useMapView } from './useMapView.js';
 
 /** The DOM nodes the camera and the per-frame animation write to directly. */
@@ -34,6 +35,7 @@ export function useMapRouting(
         | 'unitsPerMeter'
         | 'positionRef'
         | 'trailRef'
+        | 'place'
     >,
     {
         activeLayer,
@@ -50,9 +52,14 @@ export function useMapRouting(
     },
 ) {
     const { gameState, mapConfig } = p;
+    /* the route's tags, its readout and the walk-data banner name floors as the buttons do */
+    const floors = useMemo(
+        () => floorsNamedAsButtons(mapConfig.layers, p.place.title),
+        [mapConfig.layers, p.place.title],
+    );
     const navFloors = useMemo(
-        () => mapConfig.layers.filter(l => p.localNavs?.has(l.id)),
-        [mapConfig.layers, p.localNavs],
+        () => floors.filter(l => p.localNavs?.has(l.id)),
+        [floors, p.localNavs],
     );
     const { nav, problem, retry } = useNavMap(p.gameId, navFloors, localAssetsRev);
     const [floorChanges, setFloorChanges] = useState<FloorChange[]>([]);
@@ -65,7 +72,7 @@ export function useMapRouting(
         playerLayer,
         onFloorChanges: setFloorChanges,
         layer: activeLayer,
-        layers: mapConfig.layers,
+        layers: floors,
         vbW: mapConfig.viewBox[0],
         vbH: mapConfig.viewBox[1],
         showWalkedTrail: p.mapOptions.showWalkedTrail,
@@ -92,7 +99,7 @@ export function useMapRouting(
         const pos = p.positionRef.current;
         if (!nav || !pos) return false;
         const at = [pos.x, pos.y, pos.z] as const;
-        const stops = routeStops(trail, at, { nav, layers: mapConfig.layers, player: playerLayer });
+        const stops = routeStops(trail, at, { nav, layers: floors, player: playerLayer });
         return (routeThrough(nav, canPass, stops)?.floorChanges.length ?? 0) > 0;
     };
     const navProblem = problem && { ...problem, retry: problem.retryable ? retry : null };

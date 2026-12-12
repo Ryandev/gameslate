@@ -58,6 +58,16 @@ describe('MapFloorPicker', () => {
         expect(r.container.querySelector('button.fl-btn.active')?.textContent).toBe('Stairs');
     });
 
+    it('MAP-16: each button is a tab, the shown floor the selected one, as the dropdown says', () => {
+        const r = picker(true);
+        expect(r.buttons().map(b => b.getAttribute('role'))).toEqual(['tab', 'tab', 'tab']);
+        expect(r.buttons().map(b => b.getAttribute('aria-selected'))).toEqual([
+            'false',
+            'true',
+            'false',
+        ]);
+    });
+
     it('MAP-16: where they do not, one dropdown listing every floor, showing the current one', () => {
         const r = picker(false);
         expect(r.buttons()).toHaveLength(0);
@@ -116,7 +126,7 @@ describe('MapFloorPicker', () => {
 describe('watchFloorsFitByLayout', () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    it('MAP-16: compares the one-line row with the room, again on a resize of either', () => {
+    it('MAP-16: compares the one-line row with the room, unrounded, again on a resize of either', () => {
         const observed: Element[] = [];
         let resized = () => undefined as void;
         vi.stubGlobal(
@@ -136,19 +146,22 @@ describe('watchFloorsFitByLayout', () => {
         const space = document.createElement('div');
         const row = document.createElement('div');
         let roomPx = 400;
-        Object.defineProperty(space, 'clientWidth', { get: () => roomPx });
-        Object.defineProperty(row, 'offsetWidth', { get: () => 300 });
+        space.getBoundingClientRect = () => new DOMRect(0, 0, roomPx, 30);
+        row.getBoundingClientRect = () => new DOMRect(0, 0, 300.4, 30);
         const seen: boolean[] = [];
         const stop = watchFloorsFitByLayout({ space, row }, fits => seen.push(fits));
         expect(observed).toEqual([space, row]);
         roomPx = 299;
         resized();
+        /* unrounded: 300.4 px of buttons don't fit 300 px (rounded widths said they did) */
         roomPx = 300;
         window.dispatchEvent(new Event('orientationchange'));
-        expect(seen).toEqual([true, false, true]);
+        roomPx = 300.4;
+        window.dispatchEvent(new Event('resize'));
+        expect(seen).toEqual([true, false, false, true]);
         stop();
         expect(observed).toEqual([]);
         window.dispatchEvent(new Event('resize'));
-        expect(seen).toHaveLength(3);
+        expect(seen).toHaveLength(4);
     });
 });

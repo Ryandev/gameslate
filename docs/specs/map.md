@@ -52,11 +52,15 @@
   Tapping a tag shows the floor it names, until the player reaches that floor; then the map follows
   their floor again. A stop that names no floor is on the floor whose walk data holds it, for the
   route, the map and the distance readout alike. A route the walk data can't take between floors
-  (data that doesn't join them) goes straight and shows the destination's floor, as before.
-  _(the maintainer, 2026-12-12, #13; the last three sentences from the review of nav-floors)_
+  (data that doesn't join them) goes straight and shows the destination's floor, as before. The
+  tags and the distance readout name each floor as its button does (MAP-15: "Up to Gallows" under
+  "Wine Cellar", not "Up to Wine Cellar - Gallows"). _(the maintainer, 2026-12-12, #13; the three
+  sentences before the last from the review of nav-floors, the last from the review of the floor
+  list)_
 - **MAP-14** A place's walk data that leads to a floor or a room that isn't there, is missing, or
   can't be read is not half-used: the map plans no walking routes there and says so, naming the
-  floor as its floor button does: "Walking routes are off on this map: the walk data for Floor 2
+  floor as its floor button does, without the place's name where the button drops it (MAP-15):
+  "Walking routes are off on this map: the walk data for Floor 2
   leads to a floor that isn't there. Rebuild the maps in the cog (⚙)." When the PC doesn't answer
   for it (offline, or an error), the map says the walk data couldn't be loaded, not to rebuild, and
   offers Retry. A build whose walk data leads nowhere fails in the cog, naming the floor.

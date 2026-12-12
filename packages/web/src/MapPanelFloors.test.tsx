@@ -6,6 +6,7 @@ import type { MapPanelProps } from './map-types.js';
 import { oneLayerMap } from './testing/fixtures.js';
 import { mapPanelProps } from './testing/mapPanelProps.js';
 import { render } from './testing/render.js';
+import { stubFloorWidths } from './testing/floorWidths.js';
 
 /*
  * The map panel routing across floors in jsdom. Two floors over one 100-square place, named as
@@ -13,7 +14,9 @@ import { render } from './testing/render.js';
  * room climb from x=90 on Floor 1 to x=70 on Floor 2, and come back down.
  */
 
-function namedFloors(): LocationMapConfig {
+/* `place`: the floors' names start with it, as "<place> - Floor 1" */
+function namedFloors(place?: string): LocationMapConfig {
+    const named = (n: number) => (place ? `${place} - Floor ${n}` : `Floor ${n}`);
     const map = oneLayerMap([]);
     const [layer] = map.layers;
     if (!layer) throw new Error('no layer');
@@ -21,8 +24,8 @@ function namedFloors(): LocationMapConfig {
         ...map,
         hysteresisMs: 0,
         layers: [
-            { ...layer, id: 'f1', name: 'Floor 1', yRange: [-5, 5] },
-            { ...layer, id: 'f2', name: 'Floor 2', yRange: [5, 15] },
+            { ...layer, id: 'f1', name: named(1), yRange: [-5, 5] },
+            { ...layer, id: 'f2', name: named(2), yRange: [5, 15] },
         ],
     };
 }
@@ -75,10 +78,11 @@ const ON_FLOOR_1: Position3D = { x: 20, y: 0, z: 50, headingDeg: 0 };
 
 /* The player on Floor 1's west side, then (once the graphs are in) routed to a spot on Floor 2's
  * west side; `named: false` leaves the floor out of the waypoint. */
-async function routeUpstairs({ named = true } = {}) {
+async function routeUpstairs({ named = true, place }: { named?: boolean; place?: string } = {}) {
     const positionRef = { current: ON_FLOOR_1 };
     const base: MapPanelProps = mapPanelProps({
-        mapConfig: namedFloors(),
+        mapConfig: namedFloors(place),
+        ...(place ? { place: { title: place, lastPlayed: false } } : {}),
         localNavs: new Set(['f1', 'f2']),
         positionRef,
         yCoord: 0,
@@ -137,6 +141,17 @@ describe('MapPanel routing across floors', () => {
         expect(floorTags(r)).toEqual(['From Floor 1']);
     });
 
+    /* Regression (review): the tags named the whole floor ("Up to Wine Cellar - Floor 2") while
+     * its button, beside them, dropped the place (MAP-15) */
+    it('MAP-13: the tags name floors as their buttons do', async () => {
+        serve(GRAPHS);
+        const r = await routeUpstairs({ place: 'Wine Cellar' });
+        expect(floorTags(r)).toEqual(['Up to Floor 2']);
+        r.click(r.button('Up to Floor 2'));
+        await settle();
+        expect(floorTags(r)).toEqual(['From Floor 1']);
+    });
+
     /* Regression (review): after a tag tap the map stayed on the tapped floor for good, so it
      * stopped following the player once they had climbed and come back down. */
     it("MAP-13: follows the player's floor again once they reach the floor a tag showed", async () => {
@@ -158,6 +173,13 @@ describe('MapPanel routing across floors', () => {
         expect(readout(r)).toContain(' · Floor 2');
     });
 
+    it('MAP-13: the readout names the floor as its button does', async () => {
+        serve(GRAPHS);
+        const r = await routeUpstairs({ named: false, place: 'Wine Cellar' });
+        expect(readout(r)).toContain(' · Floor 2');
+        expect(readout(r)).not.toContain('Wine Cellar');
+    });
+
     /* Regression (review): any walk data kept the map on the player's floor, so with graphs that
      * don't join the floors a route to another floor drew straight on the wrong one. */
     it("shows the destination's floor, with the line, when the walk data doesn't join the floors", async () => {
@@ -166,6 +188,37 @@ describe('MapPanel routing across floors', () => {
         expect(shownFloor(r)).toBe('Floor 2');
         expect(routeXs(r).length).toBeGreaterThan(1);
         expect(floorTags(r)).toEqual([]);
+    });
+});
+
+describe('MapPanel floor dropdown', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it("MAP-16: choosing the player's own floor follows them again", async () => {
+        serve({});
+        stubFloorWidths({ rowPx: 900, roomPx: 200 });
+        const positionRef = { current: ON_FLOOR_1 };
+        const base = mapPanelProps({ mapConfig: namedFloors(), positionRef, yCoord: 0 });
+        const r = render(<MapPanel {...base} />);
+        await settle();
+        const select = r.container.querySelector<HTMLSelectElement>('select.fl-select');
+        if (!select) throw new Error('no floor dropdown');
+        const choose = (id: string) =>
+            act(() => {
+                select.value = id;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+        choose('f2');
+        expect(select.value).toBe('f2');
+        choose('f1');
+        /* the player climbs: the map goes with them, as it does before any choice */
+        positionRef.current = { x: 20, y: 10, z: 50, headingDeg: 0 };
+        r.rerender(<MapPanel {...base} yCoord={10} />);
+        await settle();
+        expect(select.value).toBe('f2');
     });
 });
 
@@ -203,6 +256,14 @@ describe("MapPanel when walk data can't be used", () => {
             expect(floorTags(r)).toEqual([]);
         },
     );
+
+    it('MAP-14: names the floor as its button does', async () => {
+        serve({ ...GRAPHS, f2: undefined });
+        const r = await routeUpstairs({ place: 'Wine Cellar' });
+        expect(problem(r)?.textContent).toBe(
+            `Walking routes are off on this map: the walk data for Floor 2 is missing. ${REBUILD}`,
+        );
+    });
 
     it.each([
         ['offline', 'offline'],

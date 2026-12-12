@@ -50,6 +50,8 @@ export function MapFloorPicker(props: MapFloorPickerProps) {
                         <button
                             key={layer.id}
                             type="button"
+                            role="tab"
+                            aria-selected={layer.id === activeFloorId}
                             className={`fl-btn ${layer.id === activeFloorId ? 'active' : ''}`}
                             title={fullName(i)}
                             onClick={() => props.onSelectFloor(layer.id)}

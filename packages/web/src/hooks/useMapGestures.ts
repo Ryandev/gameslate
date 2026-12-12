@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { MutableRefObject } from 'react';
 import type { Camera3DAngles } from '../map-projection.js';
 import { useLatest } from './useLatest.js';
+import { CONTROL_SELECTOR, closestFromEvent } from './stageTargets.js';
 
 /*
  * The map's touch and mouse gestures: one-finger pan when zoomed, two-finger pinch zoom (twist to
@@ -74,11 +75,6 @@ interface GestureCtx {
 const touchDist = (t0: Touch, t1: Touch) =>
     Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
 
-/** The nearest ancestor of the event's target matching selector (null for non-element targets). */
-function closestFromEvent(e: { target: EventTarget | null }, selector: string): Element | null {
-    return e.target instanceof Element ? e.target.closest(selector) : null;
-}
-
 function clearLongPress(ctx: GestureCtx): void {
     const { g } = ctx;
     if (g.longPressTimer !== null) {
@@ -91,7 +87,7 @@ function onTouchStart(ctx: GestureCtx, e: TouchEvent): void {
     const { g } = ctx;
     const env = ctx.env();
     g.touchOnOverlay = Boolean(closestFromEvent(e, OVERLAY_SELECTOR));
-    if (g.touchOnOverlay || closestFromEvent(e, 'button, input, textarea, select, a')) {
+    if (g.touchOnOverlay || closestFromEvent(e, CONTROL_SELECTOR)) {
         return;
     }
     // Prevent iPadOS / iOS Safari from opening the native tap-and-hold callout / context menu / magnifier
@@ -264,7 +260,10 @@ const DOUBLE_TAP_ZOOM = 2.35;
 function bareTapPoint(g: GestureState, e: TouchEvent): Touch | null {
     const t = e.changedTouches[0];
     if (g.movedDuringTouch || e.changedTouches.length !== 1 || !t) return null;
-    return closestFromEvent(e, 'button, .panel-config-pop, .spot-popover, .map-landmark')
+    return closestFromEvent(
+        e,
+        `${CONTROL_SELECTOR}, .panel-config-pop, .spot-popover, .map-landmark`,
+    )
         ? null
         : t;
 }
@@ -318,7 +317,7 @@ function onTouchEnd(ctx: GestureCtx, e: TouchEvent): void {
 function onMouseDown(ctx: GestureCtx, e: MouseEvent): void {
     const { g } = ctx;
     const env = ctx.env();
-    if (closestFromEvent(e, 'button, .panel-config-pop, .spot-popover')) return;
+    if (closestFromEvent(e, `${CONTROL_SELECTOR}, .panel-config-pop, .spot-popover`)) return;
     if ((e.button === 0 && e.shiftKey) || e.button === 1) {
         if (!env.gesturesEnabledRef.current) return;
         g.orbitMouseDown = true;

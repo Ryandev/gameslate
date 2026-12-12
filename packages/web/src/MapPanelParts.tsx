@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react';
 import type { MapLayer, NavLink } from '@gameslate/sdk';
 import type { FloorChange, NavMap } from './nav/navMap.js';
 import { FloorChangeTags } from './MapFloorTags.js';
+import { floorsNamedAsButtons } from './floor-names.js';
 import { getLandmarkDoneState } from './llm.js';
 import { BaseMap, baseMapKind, MapOverlay, RouteWaypoints } from './MapLayers.js';
 import { MapMarkers, type PinGrouping } from './MapMarkers.js';
@@ -233,7 +234,7 @@ export function MapViewport({
             <FloorChangeTags
                 changes={floorChanges}
                 layer={activeLayer}
-                layers={p.mapConfig.layers}
+                layers={floorsNamedAsButtons(p.mapConfig.layers, p.place.title)}
                 view={v.view3d}
                 onShowFloor={onShowFloor}
             />
