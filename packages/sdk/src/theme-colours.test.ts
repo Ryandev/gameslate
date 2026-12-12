@@ -104,6 +104,36 @@ describe('themeProblems', () => {
         );
     });
 
+    /* Doom 0.7.0's seeds: its page top stands 1.04:1 off the bar, its gold trim 1.16:1 */
+    const doomFramed = (frame: PackTheme['frame']): PackTheme => {
+        const { frame: _seeded, ...rest } = themeFromSeeds({
+            base: '#140f0d',
+            accent: '#d9a441',
+            page: ['#6e6252', '#433a31'],
+        });
+        return frame === undefined ? rest : { ...rest, frame };
+    };
+    it.each<[string, PackTheme['frame'], string[]]>([
+        [
+            'unset, drawn as pages',
+            undefined,
+            [
+                "the current tab's plate (pageTop on appBg) stands 1.04:1 off panelBg (1.08-1.35 wanted)",
+            ],
+        ],
+        [
+            'page',
+            'page',
+            [
+                "the current tab's plate (pageTop on appBg) stands 1.04:1 off panelBg (1.08-1.35 wanted)",
+            ],
+        ],
+        ['plain', 'plain', []],
+        ['trimmed', 'trimmed', []],
+    ])('tints the plate by the frame as the app draws it: %s', (_, frame, want) => {
+        expect(themeProblems(doomFramed(frame))).toEqual(want);
+    });
+
     it("tints the plate with the trim when the frame isn't a page, and names one too bright", () => {
         const trimmed: PackTheme = {
             ...NAVY,

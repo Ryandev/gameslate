@@ -142,7 +142,8 @@ function colourOf(theme: PackTheme, role: ThemeColour, problems: string[]): stri
  * first theme (idtech1 0.7.0, 2026-12-12) passed every rule here and failed the core's UI check at
  * 1.04:1, a dim page's top tinting the plate barely off a bar 3% lighter than the base */
 function plateProblem(theme: PackTheme, problems: string[]): void {
-    const tintRole = theme.frame === 'page' ? 'pageTop' : 'trim';
+    /* unset is a page, as the web app draws it (theme.ts: a game without a frame gets the pages) */
+    const tintRole = (theme.frame ?? 'page') === 'page' ? 'pageTop' : 'trim';
     const base = colourOf(theme, 'appBg', problems);
     const tint = colourOf(theme, tintRole, problems);
     const bar = colourOf(theme, 'panelBg', problems);

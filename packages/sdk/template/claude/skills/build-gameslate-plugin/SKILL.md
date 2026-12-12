@@ -925,8 +925,9 @@ bundles; a package without a licence file fails the build) and copies the repo's
    The sdk carries the helper and the checks (sdk 0.4.5): `themeFromSeeds({ base, accent, page:
    [top, bottom] })` derives a theme, and the template's `plugin/theme.test.ts` runs
    `themeProblems` (every text pair at 4.5:1, a dark base, luminance below 0.03, no done-green
-   accent, hue 115-170 with chroma over 25, and the current tab's plate, 13% of `pageTop` (a
-   page frame) or `trim` over `appBg`, standing 1.08-1.35:1 off the bar's `panelBg`) and
+   accent, hue 115-170 with chroma over 25, and from sdk 0.4.6 the current tab's plate, 13% of
+   `pageTop` (a page frame, or none set) or `trim` over `appBg`, standing 1.08-1.35:1 off the
+   bar's `panelBg`) and
    `themesTooClose` (two games' seeds at least ΔE 12 apart in CIELAB, so a player can tell the
    games apart at a glance) over every pack. A dim page with light lettering can't lift the plate
    by its top alone (lighter, and the lettering drops under 4.5:1): set `panelBg` to the base, so

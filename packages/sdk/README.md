@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.4.6**: `themeProblems` holds the current tab's plate to the core's SHELL-16: 13%
+  (`TAB_PLATE_TINT`) of a page frame's `pageTop` (an unset frame is a page) or another frame's
+  `trim` over `appBg`, standing 1.08-1.35:1 (`TAB_PLATE_LIFT`) off the bar's `panelBg`
+  (`tabPlateLift`). A theme the core's ui:demo refused now fails the plugin's own theme test;
+  Doom 64, Donkey Kong 64 and Perfect Dark's themes do (1.03-1.04).
 - **0.4.5**: a catalogue may declare `missionSections: [{ section, note }]`, a sentence every
   mission of a section shares, said once under the section's title (**a plugin using it needs a
   core on sdk >= 0.4.5**: an older core refuses the key). A player position read as NaN while a
