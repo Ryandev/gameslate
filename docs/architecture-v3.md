@@ -115,7 +115,7 @@ single values a pack either reads or doesn't track, with no known one-poll gap.
 packages/
   sdk/        pure TS + zod: State v2, Condition + evaluator, Catalogue/Pack types, map types
   sources/    memory reader (/proc mem, seqlock), ELF/PE build-id, the launch wrapper protocol
-  daemon/     generic server: WS, static, registry, local-assets, LLM proxy. No game ids.
+  daemon/     generic server: WS, static, registry, local-assets. No game ids.
   web/        React 18 shell + panels + widgets. No game ids.
 games/
   ship-of-harkinian/   pack.ts · decode.ts · catalogue/*.ts · ai.ts · tools/* · *.test.ts

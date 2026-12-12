@@ -91,8 +91,8 @@ about you or your games:
   Harkinian's own source at the version GameSlate supports
   (`codeload.github.com/HarbourMasters/Shipwright/tar.gz/0dc6989…`, about 11 MB), which gives
   Ocarina of Time's chest and Gold Skulltula pins their names and requirements.
-- **The optional server-side Claude proxy:** when `~/.config/gameslate/llm.json` holds a token, the
-  daemon calls the Anthropic API for the chat.
+- **Never for chat.** The chat goes from each phone or tablet straight to the AI set up on it in
+  Settings → Chat AI, with a key kept on that device; the PC relays nothing.
 
 ## Develop
 
@@ -102,7 +102,7 @@ Yarn 4 workspaces, TypeScript throughout.
 |---|---|
 | `packages/sdk` | `@gameslate/sdk` on npm: the game-state schema, conditions, the plugin contract and the `gameslate-plugin` CLI |
 | `packages/sources` | Ways to read games: ELF/PE build ids, `/proc` memory, N64 RAM inside an emulator |
-| `packages/daemon` | The PC service: plugin sandbox, WebSocket and HTTP, asset extraction, LLM proxy |
+| `packages/daemon` | The PC service: plugin sandbox, WebSocket and HTTP, asset extraction |
 | `packages/web` | The phone app (Vite and React) |
 | `plugins.lock.json` | The plugins a build bundles, pinned to their releases by sha256 |
 

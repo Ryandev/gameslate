@@ -7,25 +7,9 @@ import { z } from 'zod';
 import { MAX_COMPLETED_PINS_PER_GAME, MAX_CUSTOM_PINS_PER_GAME } from './pin-store.js';
 
 /*
- * Untrusted input the daemon reads, validated once here: the web app's LLM request body, the
- * upstream Claude stream, and its own persisted JSON (which a crash or hand edit can corrupt).
+ * Untrusted input the daemon reads, validated once here: its own persisted JSON (which a crash or
+ * hand edit can corrupt), launch-wrapper IPC and request bodies.
  */
-
-/* Request fields stay loose (String() coercion, per-turn filtering) as the endpoint always was;
- * the schema only guarantees an object rather than any JSON value. */
-export const LlmRequestSchema = z.object({
-    systemPrompt: z.unknown().optional(),
-    userMessage: z.unknown().optional(),
-    history: z.array(z.unknown()).optional(),
-    fast: z.unknown().optional(),
-});
-export type LlmRequest = z.infer<typeof LlmRequestSchema>;
-
-/** A request field the endpoint coerces to text: strings and scalars as text, anything else ''. */
-export function fieldText(v: unknown): string {
-    if (typeof v === 'string') return v;
-    return typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
-}
 
 /** ~/.config/gameslate/config.json: required, so a corrupt file is an error, not a reset. */
 export const DaemonConfigFileSchema = z.object({
@@ -33,66 +17,6 @@ export const DaemonConfigFileSchema = z.object({
     lastKnownIp: z.string().optional(),
 });
 export type DaemonConfigFile = z.infer<typeof DaemonConfigFileSchema>;
-
-/** ~/.config/gameslate/llm.json: the Anthropic token the daemon proxies chat with. */
-export const LlmConfigFileSchema = z.object({
-    token: z.string().refine(t => t.trim().length > 0, 'token is empty'),
-    model: z.string().optional(),
-    account: z.string().optional(),
-});
-
-const HistoryTurnSchema = z.object({
-    role: z.enum(['user', 'assistant']),
-    content: z.unknown(),
-});
-export type HistoryTurn = { role: 'user' | 'assistant'; content: string };
-
-/** History turns with a known role; non-string content becomes '' (treated as an empty turn). */
-export function historyTurns(history: readonly unknown[] | undefined): HistoryTurn[] {
-    return (history ?? []).flatMap(t => {
-        const r = HistoryTurnSchema.safeParse(t);
-        if (!r.success) return [];
-        return [
-            {
-                role: r.data.role,
-                content: typeof r.data.content === 'string' ? r.data.content : '',
-            },
-        ];
-    });
-}
-
-const UpstreamEventSchema = z.union([
-    z.object({ type: z.literal('content_block_delta'), delta: z.object({ text: z.string() }) }),
-    z.object({ type: z.literal('error'), error: z.unknown() }),
-]);
-const ErrorMessageSchema = z.object({ message: z.string() });
-
-export type UpstreamEvent = { text: string } | { error: string };
-
-/**
- * One `data:` line of the Anthropic SSE stream → text delta, error, or null for everything else
- * (pings, block starts, [DONE], keep-alive noise, and lines that aren't JSON).
- */
-export function parseUpstreamLine(rawLine: string): UpstreamEvent | null {
-    const line = rawLine.trim();
-    if (!line.startsWith('data:')) return null;
-    const json = line.slice(5).trim();
-    if (!json || json === '[DONE]') return null;
-    let value: unknown;
-    try {
-        value = JSON.parse(json);
-    } catch {
-        /* A partial or non-JSON line carries no event; the stream continues. */
-        return null;
-    }
-    const evt = UpstreamEventSchema.safeParse(value);
-    if (!evt.success) return null;
-    if (evt.data.type === 'error') {
-        const detail = ErrorMessageSchema.safeParse(evt.data.error);
-        return { error: detail.success ? detail.data.message : 'Upstream Claude stream error' };
-    }
-    return evt.data.delta.text ? { text: evt.data.delta.text } : null;
-}
 
 /* `plugin` is the plugin build whose code read the state: a file without it predates the
  * record, so it fails here like any invalid file (ignored, with a warning). */
@@ -185,8 +109,6 @@ export function reportHandlerError(where: string, e: unknown): void {
     if (e instanceof SyntaxError) return;
     console.error(`[gameslate] ${where} handler failed:`, e);
 }
-
-export const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** A WebSocket frame as text, whichever buffer shape `ws` delivered it in. */
 export function wsFrameText(raw: WebSocket.RawData): string {

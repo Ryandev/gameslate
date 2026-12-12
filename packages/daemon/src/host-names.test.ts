@@ -74,9 +74,18 @@ describe('host routes on a running daemon', () => {
         expect(res.headers.get('access-control-allow-private-network')).toBe('true');
     });
 
-    it("the page's CSP lets it fetch a .local name", async () => {
+    /* a .local name, and any AI server the player sets up on the device (CHAT-03) */
+    it("CHAT-03: the page's CSP lets it fetch a .local name and any http(s) AI address", async () => {
         fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>ok</p>');
         const csp = (await fetch(`${base}/`)).headers.get('content-security-policy') ?? '';
-        expect(csp).toMatch(/connect-src [^;]*http:\/\/\*\.local:\*/);
+        const connect = csp.split(';').find(d => d.trim().startsWith('connect-src')) ?? '';
+        expect(connect.trim().split(/\s+/)).toEqual([
+            'connect-src',
+            "'self'",
+            'ws:',
+            'wss:',
+            'http:',
+            'https:',
+        ]);
     });
 });

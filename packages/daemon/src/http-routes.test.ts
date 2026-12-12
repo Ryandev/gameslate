@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccessPolicy } from './access.js';
 import { handleHttp, handleUpgrade, type HttpContext } from './http-routes.js';
 import { NOT_PAIRED } from './install/install-routes.js';
-import { LlmProxy } from './llm-proxy.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { PluginControl } from './plugin-control.js';
@@ -108,7 +107,6 @@ beforeAll(async () => {
         policy: policy('changes'),
         webDistDir: path.join(tmp, 'web'),
         localAssetsDir: path.join(tmp, 'local'),
-        llm: new LlmProxy(path.join(tmp, 'llm.json')),
         packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
         registry: new Map([['g', path.join(tmp, 'plugin/registry')]]),
         pluginControl: pluginControl(),
@@ -260,7 +258,7 @@ describe('/healthz', () => {
         expect((await request('/healthz?probe=1')).status).toBe(200);
     });
 
-    it('reports the game, the sequence and the server LLM, to any method', async () => {
+    it('reports the game and the sequence, to any method', async () => {
         for (const method of ['GET', 'POST']) {
             const res = await request('/healthz', { method });
             expect(res.status).toBe(200);
@@ -269,51 +267,17 @@ describe('/healthz', () => {
                 ok: true,
                 activeGameId: 'g',
                 seq: 7,
-                serverLlm: expect.objectContaining({ available: false }),
             });
         }
     });
 });
 
-describe('/api/llm', () => {
-    it('streams only for a paired same-origin screen (here: no token configured upstream, 503)', async () => {
-        const paired = { 'x-gameslate-token': TOKEN };
-        expect((await request('/api/llm/stream', { method: 'POST' })).status).toBe(403);
-        const crossOrigin = await request('/api/llm/stream', {
-            method: 'POST',
-            headers: { ...paired, origin: 'http://evil.example' },
-        });
-        expect(crossOrigin.status).toBe(403);
-        expect(JSON.parse(crossOrigin.body)).toEqual({ error: 'Forbidden' });
-        const res = await request('/api/llm/stream', { method: 'POST', headers: paired });
-        expect(res.status).toBe(503);
-    });
-
-    it('serves the quota to any same-origin screen when the token guards only changes', async () => {
-        const res = await request('/api/llm/quota');
-        expect(res.status).toBe(200);
-        expect(JSON.parse(res.body)).toMatchObject({ ok: true, serverLlm: { available: false } });
-        const crossOrigin = await request('/api/llm/quota', {
-            headers: { origin: 'http://evil.example' },
-        });
-        expect(crossOrigin.status).toBe(403);
-    });
-
-    it('guards the quota by the token when it guards everything', async () => {
-        ctx = { ...ctx, policy: policy('everything') };
-        try {
-            expect((await request('/api/llm/quota')).status).toBe(403);
-            const paired = { 'x-gameslate-token': TOKEN };
-            expect((await request('/api/llm/quota', { headers: paired })).status).toBe(200);
-        } finally {
-            ctx = { ...ctx, policy: policy('changes') };
-        }
-    });
-
+/* CHAT-03: chat goes from the device to its AI; the PC relays nothing (2026-12-12) */
+describe('no AI relay on the PC', () => {
     it.each([
-        ['GET', '/api/llm/stream'],
-        ['POST', '/api/llm/quota'],
-    ])('leaves %s %s to the web app (404)', async (method, target) => {
+        ['POST', '/api/llm/stream'],
+        ['GET', '/api/llm/quota'],
+    ])('CHAT-03: %s %s is the web app, not a relay', async (method, target) => {
         const res = await request(target, { method, headers: { 'x-gameslate-token': TOKEN } });
         expect(res.status).toBe(404);
         expect(res.body).toBe('Not Found');

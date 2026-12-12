@@ -197,11 +197,8 @@ describe('the pairing token, when it guards only changes', () => {
         expect(res.status).toBe(200);
     });
 
-    it("guards the server's LLM, but not reading", async () => {
-        const llm = await request(d.port, { method: 'POST', path: '/api/llm/stream' });
-        expect(llm.status).toBe(403);
+    it('does not guard reading', async () => {
         expect((await request(d.port, { path: '/api/plugins' })).status).toBe(200);
-        expect((await request(d.port, { path: '/api/llm/quota' })).status).toBe(200);
         expect(await greetedWithoutToken(d.port)).toBe(true);
     });
 });
@@ -282,13 +279,7 @@ describe('the pairing token, when it guards everything', () => {
     beforeAll(() => d.start());
     afterAll(() => d.stop());
 
-    it('guards reading as well as changes', async () => {
-        expect((await request(d.port, { path: '/api/llm/quota' })).status).toBe(403);
-        const quota = await request(d.port, {
-            path: '/api/llm/quota',
-            headers: { 'x-gameslate-token': TOKEN },
-        });
-        expect(quota.status).toBe(200);
+    it('guards changes', async () => {
         const change = await request(d.port, { method: 'POST', path: '/api/jobs/cancel' });
         expect(change.status).toBe(403);
     });

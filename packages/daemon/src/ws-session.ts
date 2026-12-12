@@ -9,7 +9,6 @@ import { tokenMatches, type AccessPolicy } from './access.js';
 import { wsFrameText, reportHandlerError } from './boundaries.js';
 import { NOT_PAIRED } from './install/install-routes.js';
 import type { LiveSession } from './live-session.js';
-import type { LlmProxy } from './llm-proxy.js';
 import type { PackCatalog } from './pack-views.js';
 import {
     deleteCustomPin,
@@ -37,7 +36,6 @@ export interface WsHost {
     clients: Set<AuthedClient>;
     policy: AccessPolicy;
     store: PlayerStore;
-    llm: LlmProxy;
     /** Read at use, since the plugins' packs are swapped in while the daemon runs. */
     packs(): PackCatalog;
     broadcast(msg: ServerWsMessage): void;
@@ -126,7 +124,6 @@ function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
         activeTrail: live.activeTrail,
         completedPins: store.completedPins,
         customPins: store.customPins,
-        serverLlm: host.llm.getServerLlmStatus(),
         lastSession: lastSession ? { gameId: lastSession.gameId, state: lastSession.state } : null,
     });
     if (live.activeGameId && live.currentState && live.activeSchemaVersion !== null) {

@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import os from 'node:os';
-import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import type {
     GameCapability,
@@ -16,11 +15,11 @@ import { handleHttp, handleUpgrade, listeningPort, type HttpContext } from './ht
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './launch-descent.js';
 import { newLiveSession } from './live-session.js';
-import { LlmProxy } from './llm-proxy.js';
 import { getPrimaryLanIp, pairingUrls, startMdnsResponder, type PairingUrls } from './mdns.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
+import { retiredLlmConfigNotice } from './retired-llm-config.js';
 import { PlayerStore, sessionReader, type KeptUnder } from './player-store.js';
 import { holdActorGap, type ActorField } from './actor-gap.js';
 import { diffGameState } from './state-diff.js';
@@ -42,7 +41,6 @@ import {
 } from './ws-session.js';
 
 export type { DaemonConfigFile } from './boundaries.js';
-export type { DaemonLlmConfigFile } from './llm-proxy.js';
 export type { TokenScope } from './access.js';
 export { loadOrCreateDaemonConfig } from './daemon-config.js';
 export { registryFile } from './file-routes.js';
@@ -62,7 +60,6 @@ export class GameSlateDaemon {
     private readonly opts: DaemonOptions;
     private readonly policy: AccessPolicy;
     private readonly store: PlayerStore;
-    private readonly llm: LlmProxy;
     private readonly live = newLiveSession();
 
     private readonly gate = new SampleGate();
@@ -173,7 +170,6 @@ export class GameSlateDaemon {
             extraHosts: opts.extraHosts ?? [],
         };
         this.store = new PlayerStore(opts.configDir);
-        this.llm = new LlmProxy(path.join(opts.configDir, 'llm.json'));
         this.ipc = new LaunchWrapperIpc(opts.ipcSocketPath, {
             onMessage: msg => this.handleIpcMessage(msg),
             onGameGone: gameId => this.ingestGameStopped(gameId),
@@ -183,7 +179,6 @@ export class GameSlateDaemon {
             clients: this.clients,
             policy: this.policy,
             store: this.store,
-            llm: this.llm,
             packs: () => this.packs,
             broadcast: msg => this.broadcast(msg),
         };
@@ -220,6 +215,9 @@ export class GameSlateDaemon {
 
         /* The Unix socket `gameslate run` launch wrappers stream over (C5). */
         if (process.platform !== 'win32') await this.ipc.start();
+
+        const llmNotice = retiredLlmConfigNotice(this.opts.configDir);
+        if (llmNotice) console.warn(llmNotice);
 
         this.stopMdns = startMdnsResponder(this.policy.mdnsFqdn, getPrimaryLanIp);
 
@@ -261,7 +259,6 @@ export class GameSlateDaemon {
             policy: this.policy,
             webDistDir: this.opts.webDistDir,
             localAssetsDir: this.opts.localAssetsDir,
-            llm: this.llm,
             packs: this.packs,
             registry: this.registry,
             pluginControl: this.pluginControl,

@@ -20,7 +20,9 @@ const STRICT_CSP = [
     "font-src 'self'",
     "img-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com",
     "media-src 'self' data: blob:",
-    "connect-src 'self' ws: wss: http://*.local:* https://api.anthropic.com https://generativelanguage.googleapis.com https://openrouter.ai https://cdn.jsdelivr.net https://raw.githubusercontent.com",
+    /* any http(s) address: chat calls whichever AI the player set up on the device, a server
+     * of their own included (docs/architecture.md, decided 2026-12-12) */
+    "connect-src 'self' ws: wss: http: https:",
     "object-src 'none'",
     "base-uri 'none'",
     "frame-ancestors 'none'",

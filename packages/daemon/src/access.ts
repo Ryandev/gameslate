@@ -3,7 +3,7 @@ import type http from 'node:http';
 import { allowedHosts, interfaceAddresses, isAllowedHost } from './host-allowlist.js';
 
 /** What the pairing token guards: every screen and request, or only the requests that change
- * the PC (installing plugins, building assets, spending the server's LLM quota). */
+ * the PC (installing plugins, building assets). */
 export type TokenScope = 'everything' | 'changes';
 
 /** Who may reach the daemon and what they may do: fixed for the daemon's life. */
@@ -25,13 +25,6 @@ export function allowsHost(policy: AccessPolicy, req: http.IncomingMessage): boo
         policy.extraHosts,
     );
     return isAllowedHost(req.headers.host, hosts);
-}
-
-/** May this request read what the token guards? (Only changes, in the `changes` scope.) */
-export function allowsView(policy: AccessPolicy, req: http.IncomingMessage): boolean {
-    return policy.tokenScope === 'changes'
-        ? sameOrigin(req)
-        : sameOrigin(req) && hasToken(policy.pairingToken, req);
 }
 
 /** May this request change the PC? Always needs the token: none configured, none allowed. */

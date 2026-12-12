@@ -7,64 +7,13 @@ import type { IncomingMessage } from 'node:http';
 import {
     CompletedPinsFileSchema,
     DaemonConfigFileSchema,
-    fieldText,
     IpcMessageSchema,
     readRequestBody,
     wsFrameText,
     CustomPinsFileSchema,
-    historyTurns,
-    LlmConfigFileSchema,
-    LlmRequestSchema,
-    parseUpstreamLine,
     PersistedLastSessionSchema,
     readPersistedJson,
 } from './boundaries.js';
-
-describe('LLM request', () => {
-    it('accepts any object and rejects non-object JSON', () => {
-        expect(LlmRequestSchema.safeParse({ userMessage: 'hi', fast: true }).success).toBe(true);
-        expect(LlmRequestSchema.safeParse(null).success).toBe(false);
-        expect(LlmRequestSchema.safeParse([1]).success).toBe(false);
-    });
-
-    it('keeps history turns with a known role; non-string content counts as empty', () => {
-        expect(
-            historyTurns([
-                { role: 'user', content: 'a' },
-                { role: 'system', content: 'x' },
-                null,
-                { role: 'assistant', content: 7 },
-            ]),
-        ).toEqual([
-            { role: 'user', content: 'a' },
-            { role: 'assistant', content: '' },
-        ]);
-        expect(historyTurns(undefined)).toEqual([]);
-    });
-});
-
-describe('llm.json', () => {
-    it('needs a non-empty token; model and account are optional strings', () => {
-        expect(LlmConfigFileSchema.safeParse({ token: 'sk-x' }).success).toBe(true);
-        expect(LlmConfigFileSchema.safeParse({ token: '  ' }).success).toBe(false);
-        expect(LlmConfigFileSchema.safeParse({ token: 'sk', model: 5 }).success).toBe(false);
-        expect(LlmConfigFileSchema.safeParse(null).success).toBe(false);
-    });
-});
-
-describe('parseUpstreamLine', () => {
-    it.each([
-        ['data: {"type":"content_block_delta","delta":{"text":"Hi"}}', { text: 'Hi' }],
-        ['data: {"type":"content_block_delta","delta":{"text":""}}', null],
-        ['data: {"type":"error","error":{"message":"overloaded"}}', { error: 'overloaded' }],
-        ['data: {"type":"error","error":"weird"}', { error: 'Upstream Claude stream error' }],
-        ['data: {"type":"error"}', { error: 'Upstream Claude stream error' }],
-        ['data: {"type":"ping"}', null],
-        ['data: [DONE]', null],
-        ['data: {not json', null],
-        ['event: content_block_delta', null],
-    ])('%s', (line, expected) => expect(parseUpstreamLine(line)).toEqual(expected));
-});
 
 describe('persisted files', () => {
     it('cleans completed pins: strings only, non-array games skipped, newest 2500 kept', () => {
@@ -177,20 +126,6 @@ describe('config.json', () => {
         ).toBe(true);
         expect(DaemonConfigFileSchema.safeParse({ pairingToken: '' }).success).toBe(false);
         expect(DaemonConfigFileSchema.safeParse({}).success).toBe(false);
-    });
-});
-
-describe('fieldText', () => {
-    it.each([
-        ['hi', 'hi'],
-        [3, '3'],
-        [true, 'true'],
-        [{ a: 1 }, ''],
-        [['x'], ''],
-        [null, ''],
-        [undefined, ''],
-    ])('%j → %j', (v, expected) => {
-        expect(fieldText(v)).toBe(expected);
     });
 });
 

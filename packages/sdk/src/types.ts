@@ -144,38 +144,6 @@ export const MapTrailSchema = z.object({
 });
 export type MapTrail = z.infer<typeof MapTrailSchema>;
 
-export const ServerLlmTelemetrySchema = z.object({
-    requests: z.number().int().nonnegative(),
-    fastRequests: z.number().int().nonnegative(),
-    fallbacks: z.number().int().nonnegative(),
-    errors: z.number().int().nonnegative(),
-    lastModelUsed: z.string().optional(),
-    lastFallbackAt: z.number().optional(),
-});
-export type ServerLlmTelemetry = z.infer<typeof ServerLlmTelemetrySchema>;
-
-export const ServerLlmQuotaSchema = z.object({
-    status: z.enum(['unknown', 'allowed', 'warning', 'rate_limited']),
-    utilization5h: z.number().nonnegative().optional(),
-    reset5hAt: z.number().optional(),
-    utilization7d: z.number().nonnegative().optional(),
-    reset7dAt: z.number().optional(),
-    blockedUntil: z.number().optional(),
-    limitingWindow: z.string().optional(),
-    checkedAt: z.number().optional(),
-});
-export type ServerLlmQuota = z.infer<typeof ServerLlmQuotaSchema>;
-
-export const ServerLlmStatusSchema = z.object({
-    available: z.boolean(),
-    provider: z.string().optional(),
-    model: z.string().optional(),
-    account: z.string().optional(),
-    telemetry: ServerLlmTelemetrySchema.optional(),
-    quota: ServerLlmQuotaSchema.optional(),
-});
-export type ServerLlmStatus = z.infer<typeof ServerLlmStatusSchema>;
-
 export const CustomMapPinSchema = z.object({
     id: z.string().min(1).max(80),
     locationId: z.string().min(1).max(80),
@@ -251,7 +219,6 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         activeTrail: MapTrailSchema.nullable().optional(),
         completedPins: z.record(z.string(), z.array(z.string())).optional(),
         customPins: z.record(z.string(), z.array(CustomMapPinSchema)).optional(),
-        serverLlm: ServerLlmStatusSchema.optional(),
         lastSession: z
             .object({
                 gameId: z.string(),

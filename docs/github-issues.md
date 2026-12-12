@@ -16,11 +16,16 @@ notice) to travel with the files. Add `packages/web/public/fonts/OFL.txt` with t
 and a short list of fonts and copyright holders.
 
 ### Decide on the Claude Code identity line in the LLM proxy [decision, ai]
-For subscription (OAuth) tokens, `packages/daemon/src/llm-proxy.ts` adds Claude Code's identity
-line to the system prompt (`systemBlocksFor`), because Anthropic answers main-model requests on
-those tokens 429 without it. That likely conflicts with Anthropic's terms for subscription tokens,
-and a public repo makes it visible. Options: ship API-key-only, keep it behind an explicit opt-in,
-or keep as is.
+For subscription (OAuth) tokens, `packages/daemon/src/llm-proxy.ts` added Claude Code's identity
+line to the system prompt (`systemBlocksFor`), because Anthropic answered main-model requests on
+those tokens 429 without it. That likely conflicted with Anthropic's terms for subscription
+tokens, and a public repo makes it visible.
+
+**Decided (the maintainer, 2026-12-12):** the proxy is gone (chat runs in the browser only,
+`docs/architecture.md`) and there is no subscription option at all: Anthropic's terms don't allow
+third-party apps to use Pro/Max credentials (code.claude.com/docs/en/legal-and-compliance). The
+identity line went with the proxy. A subscription token saved on a device isn't carried over;
+Settings asks for an API key (SETTINGS-18). Close the issue.
 
 ## Plugin migration (core repo)
 

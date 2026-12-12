@@ -22,14 +22,13 @@
 │  • Verifies target by ELF/PE `build-id` allowlist (never SteamAppId alone)              │
 │  • Serves hashed static SPA (<100 KB) + strict CSP + bundled fallback `/registry/`      │
 │  • Authenticated WebSocket (`/ws` checks Origin + QR pairing token)                     │
-│  • Optional Claude proxy: with ~/.config/gameslate/llm.json it holds that token and     │
-│    calls api.anthropic.com (/api/llm/stream, /api/llm/quota); otherwise no outbound     │
+│  • No AI relay: chat goes from each phone straight to its AI (since 2026-12-12)         │
 └───────────────────────────────┬─────────────────────────────────────────────────────────┘
                                 │ LAN HTTP/WS (`http://gameslate-<host>.local:4310`)
                                 │ or Optional Secure Tier (`https://<host>.<tailnet>.ts.net`)
                                 ▼
 ┌─────────────────────────────────────── Phone Browser ───────────────────────────────────┐
-│  • Optional BYOK key in localStorage (+ JSON Export/Import backup) for direct calls     │
+│  • Its own AI key and settings in localStorage; chat calls that AI directly            │
 │  • Renders maps ONLY as `<img>` + separate `rAF` CSS-transform pin overlay (no SVG XSS) │
 │  • Filters gated `hints.json` client-side BEFORE calling LLM (spoiler-safe by design)   │
 │  • Uses NoSleep muted-video fallback on HTTP (or native Wake Lock on Tailscale HTTPS)   │
@@ -37,16 +36,27 @@
                         │ HTTPS GET (tag-pinned + SHA-256 verified)   │ HTTPS POST (SSE)
                         ▼                                             ▼
          ┌─────────────────────────────┐               ┌─────────────────────────────┐
-         │  gameslate-registry Repo    │               │  Gemini / Claude / Router   │
+         │  gameslate-registry Repo    │               │  The device's chosen AI     │
          │  (Separate GitHub Repo/CDN) │               │  (Direct Browser CORS)      │
          └─────────────────────────────┘               └─────────────────────────────┘
 ```
 
 ### Honest Trust Model (`C4`)
-There are two ways the chat reaches an LLM, and they have different trust properties:
+**Decided (the maintainer, 2026-12-12): chat runs in the browser only.** Each phone or tablet keeps
+its own AI key and settings in its `localStorage` (Settings → Chat AI: Anthropic API key, OpenAI
+API key, Google Gemini, OpenRouter, LiteLLM, Ollama / LM Studio, or another OpenAI-compatible
+server) and calls that AI directly; the gaming PC relays nothing and never sees the key. The
+daemon's Claude proxy (`~/.config/gameslate/llm.json`, `/api/llm/stream`, `/api/llm/quota`) is
+removed; a leftover `llm.json` gets a one-line notice at startup. A Claude subscription
+(Pro/Max) token is not offered: Anthropic's terms don't allow third-party apps to use
+subscription credentials (code.claude.com/docs/en/legal-and-compliance, read 2026-12-12), so the
+Claude Code identity line the proxy sent went with it (docs/github-issues.md, issue #2).
 
-- **Server proxy (default when configured).** `~/.config/gameslate/llm.json` holds an Anthropic token on the gaming PC. The daemon streams `/api/llm/stream` to `api.anthropic.com` and pre-flights rolling usage windows via `/api/llm/quota`. The token never reaches the phone, but anyone who can read the PC user's home directory can read it, and anyone holding the pairing token can spend it.
-- **Browser BYOK.** A key typed into the phone stays in its `localStorage` and the browser calls the provider directly. The daemon never sees it, **but** on the default LAN HTTP tier the PC serves the JavaScript application that reads `localStorage`.
+- **The key stays on the device.** The daemon never sees it, **but** on the default LAN HTTP tier
+  the PC serves the JavaScript application that reads `localStorage`, so the PC account and the
+  home network are inside the trust boundary.
+- **Usage** is the provider's own figure where it reports one (OpenRouter, LiteLLM), and the
+  device's count of each reply's tokens otherwise, with optional per-day and per-month limits.
 
 Therefore:
 - The gaming PC user account and local home Wi-Fi are inside the trust boundary (or users can enable the Tailscale HTTPS tier for TLS transport).
@@ -67,9 +77,16 @@ Because `gameslate-registry` accepts community PRs for maps, item labels, and hi
 3. **Locked-Down `Content-Security-Policy`:**
    Served on every HTML response from the daemon:
    ```http
-   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.jsdelivr.net https://raw.githubusercontent.com; connect-src 'self' ws: wss: https://api.anthropic.com https://generativelanguage.googleapis.com https://openrouter.ai https://cdn.jsdelivr.net https://raw.githubusercontent.com; object-src 'none'; base-uri 'none';
+   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com; connect-src 'self' ws: wss: http: https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none';
    ```
-   Even if a bug existed in the UI, `connect-src` blocks exfiltration to arbitrary third-party domains.
+   **Trade-off (decided 2026-12-12, with browser-only chat):** `connect-src` allowed only a fixed
+   list (`http://*.local:*`, api.anthropic.com, generativelanguage.googleapis.com, openrouter.ai,
+   cdn.jsdelivr.net, raw.githubusercontent.com). Chat now calls whatever AI the player sets up,
+   a LiteLLM or Ollama server at any address included, and the policy is static (the PC never
+   learns the device's settings), so it allows any `http:` or `https:` address. It no longer
+   stops a script that got into the page from sending data to an outside server; what stops
+   that is `script-src 'self'` (no inline or third-party script) and registry text rendered as
+   text, never HTML.
 4. **Schema Versioning & Bundled Fallback (`H11`):**
    - Each daemon plugin declares `stateSchemaVersion` (e.g. `1`). Each `manifest.json` in `gameslate-registry` declares `requiresStateSchema: 1`.
    - Registry fetches pin immutable release tags via `channels.json` + per-file SHA-256 hashes.

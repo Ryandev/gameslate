@@ -4,8 +4,6 @@ import type { WebSocket, WebSocketServer } from 'ws';
 import { allowsChange, allowsHost, type AccessPolicy } from './access.js';
 import { fileRoutes, serveWebApp } from './file-routes.js';
 import { hostNamesFor, hostRoutes } from './host-names.js';
-import { llmRoutes } from './llm-routes.js';
-import type { LlmProxy } from './llm-proxy.js';
 import { packRoutes } from './pack-routes.js';
 import type { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
@@ -17,7 +15,6 @@ export interface HttpContext {
     policy: AccessPolicy;
     webDistDir: string;
     localAssetsDir: string | undefined;
-    llm: LlmProxy;
     packs: PackCatalog;
     registry: ReadonlyMap<string, string>;
     pluginControl: PluginControl | null;
@@ -81,7 +78,6 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...(ctx.pluginControl?.routes(authorized) ?? []),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', handle: (_req, res) => serveHealth(ctx, res) },
-        ...llmRoutes(ctx.policy, ctx.llm),
         ...fileRoutes(ctx.localAssetsDir, ctx.registry),
     ];
 }
@@ -114,7 +110,6 @@ function serveHealth(ctx: HttpContext, res: http.ServerResponse): void {
             ok: true,
             activeGameId: ctx.activeGameId,
             seq: ctx.seq,
-            serverLlm: ctx.llm.getServerLlmStatus(),
         }),
     );
 }

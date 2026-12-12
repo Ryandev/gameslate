@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync, spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pluginRsyncs } from './deploy-plugins.mjs';
@@ -66,38 +64,6 @@ execFileSync(
     ],
     { stdio: 'inherit' },
 );
-
-// Provision server-side Claude 'team' token (mode 0600) if ~/.config/claude-tokens.json exists locally
-const tokensPath = path.join(os.homedir(), '.config', 'claude-tokens.json');
-if (fs.existsSync(tokensPath)) {
-    const raw = JSON.parse(fs.readFileSync(tokensPath, 'utf8'));
-    const team = (raw.accounts ?? []).find(a => a.name === 'team');
-    if (team?.token) {
-        const llmJson =
-            JSON.stringify(
-                {
-                    provider: 'anthropic',
-                    account: 'team',
-                    model: 'claude-sonnet-5-5',
-                    token: team.token,
-                },
-                null,
-                2,
-            ) + '\n';
-        const r = spawnSync(
-            'ssh',
-            [
-                host,
-                'mkdir -p -m 700 ~/.config/gameslate && umask 077 && cat > ~/.config/gameslate/llm.json',
-            ],
-            { input: llmJson, stdio: ['pipe', 'inherit', 'inherit'] },
-        );
-        if (r.status !== 0) {
-            throw new Error('Failed writing ~/.config/gameslate/llm.json on remote host');
-        }
-        console.log('Provisioned ~/.config/gameslate/llm.json (account: team, mode 0600).');
-    }
-}
 
 execFileSync('ssh', [host, 'systemctl --user restart gameslate.service'], { stdio: 'inherit' });
 console.log('Restarted gameslate.service on remote host.');
