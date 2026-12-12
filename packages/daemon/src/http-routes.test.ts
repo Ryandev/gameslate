@@ -5,11 +5,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccessPolicy } from './access.js';
-import { handleHttp, handleUpgrade, type HttpContext } from './http-routes.js';
+import { handleHttp, handleUpgrade, routesFor, type HttpContext } from './http-routes.js';
 import { CROSS_ORIGIN } from './access.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { PluginControl } from './plugin-control.js';
+import { InstallRoutes } from './install/install-routes.js';
+import { PluginInstaller } from './install/installer.js';
+
+type PluginControlOptions = ConstructorParameters<typeof PluginControl>[0];
 import { PluginSettings } from './plugin-settings.js';
 
 /* What each route answers, method and headers included, through the whole request handler: the
@@ -60,8 +64,9 @@ function write(rel: string, text: string): void {
     fs.writeFileSync(file, text);
 }
 
-function pluginControl(): PluginControl {
+function pluginControl(install?: PluginControlOptions['install']): PluginControl {
     return new PluginControl({
+        install,
         loaded: {
             plugins: [],
             packs: [],
@@ -347,12 +352,11 @@ describe('a malformed percent-escape in the path', () => {
 });
 
 describe("the cog's plugin and job routes", () => {
-    it('lists plugins to anyone, never cached, with no word of pairing', async () => {
+    it('lists plugins to anyone, never cached, always "paired" for an app from before 2026-12-12', async () => {
         const res = await request('/api/plugins');
         expect(res.status).toBe(200);
         expect(res.headers['cache-control']).toBe('no-store');
-        expect(JSON.parse(res.body)).toMatchObject({ plugins: [] });
-        expect(JSON.parse(res.body)).not.toHaveProperty('paired');
+        expect(JSON.parse(res.body)).toMatchObject({ plugins: [], paired: true });
     });
 
     it.each([['/api/jobs/cancel'], ['/api/jobs/start'], ['/api/plugins/feature']])(
@@ -409,5 +413,55 @@ describe('the host routes', () => {
         expect(names.headers['cache-control']).toBe('no-store');
         expect((await request('/api/ping', { method: 'OPTIONS' })).status).toBe(204);
         expect((await request('/api/ping', { method: 'POST' })).status).toBe(404);
+    });
+});
+
+/* SETTINGS-23: with no token, the Origin check is what keeps another site's page from changing
+ * anything, so a POST route added without it fails here */
+describe('every change route', () => {
+    it('refuses a page from another site, the routes for plugins added by URL among them', async () => {
+        const installer = new PluginInstaller({
+            root: path.join(tmp, 'installed'),
+            fetch: () => Promise.reject(new Error('no network in this test')),
+            now: () => 0,
+            inspect: () => null,
+            loaded: () => [],
+            isRunning: () => false,
+            reload: async () => {},
+        });
+        const withInstall: HttpContext = {
+            ...ctx,
+            pluginControl: pluginControl({
+                installer,
+                routes: new InstallRoutes(installer, () => 0),
+            }),
+        };
+        const posts = routesFor(withInstall).filter(r => r.method === 'POST');
+        expect(posts.map(r => r.path)).toEqual(
+            expect.arrayContaining(['/api/plugins/feature', '/api/plugins/install']),
+        );
+        const s = http.createServer((req, res) => handleHttp(withInstall, req, res));
+        await new Promise<void>(r => s.listen(0, '127.0.0.1', r));
+        const address = s.address();
+        const p = typeof address === 'object' && address ? address.port : 0;
+        try {
+            for (const route of posts) {
+                const resp = await fetch(
+                    `http://127.0.0.1:${p}${route.path}${route.prefix ? 'x' : ''}`,
+                    {
+                        method: 'POST',
+                        headers: { origin: 'http://evil.example' },
+                        body: '{}',
+                    },
+                );
+                expect({ path: route.path, status: resp.status, body: await resp.json() }).toEqual({
+                    path: route.path,
+                    status: 403,
+                    body: { error: CROSS_ORIGIN },
+                });
+            }
+        } finally {
+            s.close();
+        }
     });
 });

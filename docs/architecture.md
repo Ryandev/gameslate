@@ -102,10 +102,14 @@ it can't easily be sent anywhere but its provider:
 2. **Only to its own provider** (SETTINGS-25): Anthropic, OpenAI, Gemini and OpenRouter only to
    their hard-coded origins (whatever the stored settings say); LiteLLM, Ollama / LM Studio and
    Other only to the origin of the address saved in Settings. Anything else throws, in plain
-   words, before `fetch`.
-3. **Never to the PC** (SETTINGS-26): a keyed request to the page's own origin is refused.
+   words, before `fetch`, and a keyed request never follows a redirect (`redirect: 'error'`).
+3. **Never to the PC** (SETTINGS-26): a keyed request to the page's own port is refused, under
+   any name (the daemon answers on its IP and its `.local` name alike).
 4. **Not in `#carry=`** (SETTINGS-27): the rest of the AI settings travel; the key doesn't, and a
-   crafted link can't plant one.
+   crafted link can't plant one. A self-hosted type's address resets to its default on arrival,
+   so a link can't choose where the key typed next goes. A link from a tab opened before
+   2026-12-12 (token and keyed settings) is read without either; an unreadable one is stripped
+   from the address with a toast, so a reload can't loop on it.
 5. **Never shown or logged** (SETTINGS-28): a password field in Settings; nothing passes it to
    `debug` or `console` (only the door reads it); every error shown has the key, and anything
    shaped like a key or a Bearer token, replaced by "[key hidden]".
@@ -113,7 +117,8 @@ it can't easily be sent anywhere but its provider:
    (`AI_PROVIDER_ORIGINS` in `file-routes.ts`, a copy of the web app's addresses held equal by
    `tests/csp-providers.test.ts`); `http:` (and `ws:`/`wss:`) stay open for a server of the
    player's own on the LAN. An https server of the player's own (Other OpenAI-compatible at an
-   internet address) is therefore refused by the browser. `script-src 'self'`, no
+   internet address) is therefore refused, by the web app first in plain words, then by the
+   browser. `script-src 'self'`, no
    `'unsafe-inline'` or `'unsafe-eval'`. Text is never rendered as HTML: ESLint refuses
    `dangerouslySetInnerHTML`, `innerHTML`/`outerHTML` and `insertAdjacentHTML` in the web app
    (SETTINGS-30), with no file allowed one today.

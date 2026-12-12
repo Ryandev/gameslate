@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
 
 import { applyInitialUrl, REGISTRY_URL } from '../appConfig.js';
-import { applyCarriedSettings } from '../hostSwitch.js';
+import { applyCarriedSettings, CARRY_UNREADABLE } from '../hostSwitch.js';
 import { useCheckNotes } from '../checkNotes.js';
 import type { CompletionContext, CompletionRequest } from '../completion.js';
 import { runCompletion } from '../completion.js';
@@ -42,13 +42,18 @@ function usePack(gameId: string | null, registrySyncTick: number) {
 
 /** Session, prefs, navigation, the current pack, its registry data and the player's pins. */
 function useCore() {
-    useMemo(() => {
-        applyCarriedSettings();
+    const carried = useMemo(() => {
+        const result = applyCarriedSettings();
         applyInitialUrl();
+        return result;
     }, []);
     const prefs = useDevicePrefs();
     const shell = useShellState();
     const { toastMsg, flashToast } = useToast();
+    useEffect(() => {
+        if (carried === 'unreadable') flashToast(CARRY_UNREADABLE);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+    }, [carried]);
     const live = useLiveSession();
     const { gameId, gameState, registrySyncTick } = live;
 

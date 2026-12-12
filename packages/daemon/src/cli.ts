@@ -30,7 +30,7 @@ import {
 } from './plugin-loader.js';
 import { loadQuickJs } from '@gameslate/sdk/host';
 import { GameSlateDaemon, loadOrCreateDaemonConfig } from './server.js';
-import { UNSECURED_NOTICE } from './access.js';
+import { commandOf, linkLines, startupNotices } from './cli-commands.js';
 import { extraAllowedHosts } from './host-allowlist.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
@@ -296,7 +296,11 @@ async function runWrapped(args: string[], paths: Paths, plugins: LoadedPlugins):
 async function main() {
     const paths = defaultPaths();
     const args = process.argv.slice(2);
-    const sub = args[0] ?? 'daemon';
+    const sub = commandOf(args);
+    if (typeof sub !== 'string') {
+        console.error(sub.message);
+        process.exit(sub.exit);
+    }
     if (sub === 'drive') process.exit(await runDrive(args.slice(1)));
     const plugins = await loadPlugins(paths.pluginDirs, {
         coreVersion: CORE_VERSION,
@@ -317,9 +321,7 @@ async function main() {
     if (sub === 'status') {
         const urls = new GameSlateDaemon(daemonOptions).getScreenUrls();
         console.log('GameSlate LAN URLs:');
-        console.log(`  LAN IP (recommended): ${urls.lanUrl ?? urls.mdnsUrl}`);
-        console.log(`  mDNS alias:           ${urls.mdnsUrl}`);
-        console.log(`  ${UNSECURED_NOTICE}`);
+        for (const line of linkLines(urls)) console.log(line);
         return;
     }
 
@@ -336,9 +338,7 @@ async function main() {
     await daemon.start();
     const urls = daemon.getScreenUrls();
     console.log(`GameSlate daemon listening on port ${paths.port}`);
-    console.log(`  Open on a phone: ${urls.lanUrl ?? urls.mdnsUrl}`);
-    console.log(`  mDNS alias: ${urls.mdnsUrl}`);
-    console.log(`  ${UNSECURED_NOTICE}`);
+    for (const line of [...linkLines(urls), ...startupNotices(process.env)]) console.log(line);
     console.log(
         `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
     );

@@ -318,10 +318,31 @@ export function keyDestinationProblem(
     if (target === null || allowed === null || target !== allowed) {
         return `Your AI key only goes to ${allowed ?? 'the address in Settings'}, so GameSlate didn't send this request to ${target ?? url}.`;
     }
-    if (e.apiKey.trim() && target === pageOrigin) {
+    if (target.startsWith('https:') && !HTTPS_ORIGINS.has(target)) {
+        return `GameSlate reaches a server of your own only by an http:// address on your network: the page may use https only for ${HTTPS_PROVIDERS}. Change the address in Settings → Chat AI.`;
+    }
+    /* the daemon answers on its port under every name it has (IP, .local), so the port is what
+     * marks it, not the exact origin (SETTINGS-26) */
+    if (e.apiKey.trim() && pageOrigin && portOf(target) === portOf(pageOrigin)) {
         return "Your AI key is never sent to the gaming PC: this AI's address is GameSlate's own. Change the address in Settings → Chat AI.";
     }
     return null;
+}
+
+/* The https origins the page may reach (the CSP's connect-src, AI_PROVIDER_ORIGINS in the
+ * daemon's file-routes.ts, held equal by tests/csp-providers.test.ts): the fixed types' own. */
+const FIXED_KINDS = AI_KINDS.filter(k => !AI_KIND_INFO[k].editableAddress);
+const HTTPS_ORIGINS = new Set(
+    FIXED_KINDS.map(k => keyOrigin({ kind: k, apiKey: '', baseUrl: '' })),
+);
+const HTTPS_PROVIDERS = FIXED_KINDS.map(k => AI_KIND_INFO[k].label.replace(/ API key$/, '')).join(
+    ', ',
+);
+
+/** An origin's port, the scheme's default when it names none. */
+function portOf(origin: string): string {
+    const url = new URL(origin);
+    return url.port || (url.protocol === 'https:' ? '443' : '80');
 }
 
 /* the page's origin, the gaming PC's; a test outside a browser has no page, so no origin to match */
@@ -372,27 +393,50 @@ export function hideKey(e: AiEndpoint, text: string): string {
     );
 }
 
-/** The settings for a `#carry=` link (hostSwitch.ts), without the key (SETTINGS-27); null when
- * none are saved. */
+/** The settings for a `#carry=` link (hostSwitch.ts), without the key (SETTINGS-27): whether
+ * there was one goes instead, so the new address asks for it only then. Null when none are saved. */
 export function carriedLlmSettings(storage: Pick<Storage, 'getItem'>): string | null {
     if (storage.getItem(LLM_SETTINGS_KEY) === null) return null;
-    const { apiKey: _left, ...rest } = loadLlmSettings('', storage);
-    return JSON.stringify(rest);
+    const { apiKey, ...rest } = loadLlmSettings('', storage);
+    return JSON.stringify({ ...rest, hadKey: apiKey.trim() !== '' });
 }
 
-const CarriedLlmSettingsSchema = LlmSettingsSchema.omit({ apiKey: true });
+const CarriedLlmSettingsSchema = LlmSettingsSchema.omit({ apiKey: true }).extend({
+    hadKey: z.boolean().optional(),
+});
 
-/** Stores settings a `#carry=` link brought (untrusted): a key is never taken from one, and when
- * the type needs a key, Settings says it must be typed again here. */
-export function storeCarriedLlmSettings(raw: string, storage: Store): void {
-    const carried = CarriedLlmSettingsSchema.parse(JSON.parse(raw));
-    const needsKey = AI_KIND_INFO[carried.kind].key !== 'none';
-    saveLlmSettings(
-        {
-            ...carried,
-            apiKey: '',
-            keyNotCarried: needsKey ? 'moved' : carried.keyNotCarried,
-        },
-        storage,
-    );
+/* What a carry link held: today's shape, or one from a tab opened before 2026-12-12, which
+ * carried the whole stored settings, key included (today's or the older provider shape). */
+function readCarried(raw: unknown, pageHost: string): { s: LlmSettings; hadKey: boolean } {
+    const now = CarriedLlmSettingsSchema.safeParse(raw);
+    if (now.success) {
+        const { hadKey, ...rest } = now.data;
+        const old = LlmSettingsSchema.safeParse(raw);
+        const keyThere = hadKey ?? (old.success && old.data.apiKey.trim() !== '');
+        return { s: { ...rest, apiKey: '' }, hadKey: keyThere };
+    }
+    /* a subscription token migrates to no key and its own note, which 'moved' mustn't replace */
+    const migrated = migrateLegacy(LegacyLlmSettingsSchema.parse(raw), pageHost);
+    return { s: { ...migrated, apiKey: '' }, hadKey: migrated.apiKey !== '' };
+}
+
+/** Where a `#carry=` link from a tab opened before 2026-12-12 held the AI settings: the storage
+ * key itself, the whole settings with the key (hostSwitch.ts reads them through the door). */
+export const LEGACY_CARRIED_LLM_KEY = LLM_SETTINGS_KEY;
+
+/**
+ * The settings a `#carry=` link brought (untrusted; throws on a shape it doesn't know), to store
+ * with `saveLlmSettings`. A key is never taken from one. A self-hosted type's address starts again
+ * from its default here (SETTINGS-27): a link can't point the key the player types next at a
+ * server of its choosing. Settings asks for the key again only when the device had one.
+ */
+export function llmSettingsFromCarried(raw: string, pageHost: string): LlmSettings {
+    const { s, hadKey } = readCarried(JSON.parse(raw), pageHost);
+    const info = AI_KIND_INFO[s.kind];
+    return {
+        ...s,
+        apiKey: '',
+        baseUrl: info.defaultAddress(pageHost),
+        keyNotCarried: hadKey && info.key !== 'none' ? 'moved' : s.keyNotCarried,
+    };
 }

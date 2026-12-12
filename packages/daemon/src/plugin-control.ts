@@ -386,8 +386,12 @@ export class PluginControl {
         res.end(fs.readFileSync(file, 'utf8'));
     }
 
-    private listing(): PluginsResponse {
+    /* `paired` is for a tab opened before 2026-12-12, whose app requires it to read the list:
+     * remove it in the release after the one that dropped pairing (by then such tabs have
+     * reloaded). The current app ignores it. */
+    private listing(): PluginsResponse & { paired: true } {
         return {
+            paired: true,
             plugins: this.list(),
             job: this.currentJob(),
             hidden: this.loaded.hidden.map(({ manifest: m }) => ({

@@ -164,23 +164,23 @@ describe('any screen on the home network', () => {
     beforeAll(() => d.start());
     afterAll(() => d.stop());
 
-    it('reads the plugin list and gets the live state with no token', async () => {
+    it('SETTINGS-23: reads the plugin list and gets the live state with no token', async () => {
         expect((await request(d.port, { path: '/api/plugins' })).status).toBe(200);
         expect(await greeted(d.port)).toBe(true);
     });
 
-    it('makes a change over HTTP with no token', async () => {
+    it('SETTINGS-23: makes a change over HTTP with no token', async () => {
         const res = await request(d.port, { method: 'POST', path: '/api/jobs/cancel' });
         expect(res.status).toBe(200);
     });
 
-    it('marks a pin done over the WebSocket, and every screen is told', async () => {
+    it('SETTINGS-23: marks a pin done over the WebSocket, and every screen is told', async () => {
         expect(await sendChange(d.port, [], PIN_DONE, 'ui:completedPins')).toEqual([
             expect.objectContaining({ type: 'ui:completedPins', completedPins: { g: ['k'] } }),
         ]);
     });
 
-    it('sets the spotlight and adds a custom pin', async () => {
+    it('SETTINGS-23: sets the spotlight and adds a custom pin', async () => {
         const spotlight = { type: 'spotlight', landmarkId: 'l1' };
         expect(await sendChange(d.port, [], spotlight, 'ui:spotlight')).toEqual([
             expect.objectContaining({ type: 'ui:spotlight', target: { landmarkId: 'l1' } }),
@@ -193,7 +193,7 @@ describe('any screen on the home network', () => {
     });
 
     /* a tab left open across the update still sends its token first (phones keep the old app) */
-    it("takes an old app's auth message without a word, and its change after it", async () => {
+    it("SETTINGS-23: takes an old app's auth message without a word, and its change after it", async () => {
         const oldAuth = { type: 'auth', token: 'abc123abc123', lastSessionId: 's', lastSeq: 3 };
         const done = { ...PIN_DONE, pinKey: 'old-app' };
         expect(await sendChange(d.port, [oldAuth], done, 'ui:completedPins')).toEqual([

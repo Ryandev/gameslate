@@ -72,10 +72,14 @@ describe('useHostSwitch', () => {
         const url = navigate.mock.calls[0]?.[0] ?? '';
         expect(url.startsWith('http://n64mini.local:4310/#carry=')).toBe(true);
         const arrived = new Map<string, string>();
-        importCarried(new URL(url).hash, {
-            getItem: k => arrived.get(k) ?? null,
-            setItem: (k, v) => void arrived.set(k, v),
-        });
+        importCarried(
+            new URL(url).hash,
+            {
+                getItem: k => arrived.get(k) ?? null,
+                setItem: (k, v) => void arrived.set(k, v),
+            },
+            'n64mini.local',
+        );
         expect(arrived.get(STORAGE_KEYS.activePanel)).toBe('map');
     });
 

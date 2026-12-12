@@ -108,7 +108,7 @@ describe('carrying settings to the new origin', () => {
             [ASKED_KEY]: '1',
         });
         const to = memoryStore();
-        expect(importCarried(carryHash(from), to)).toBe(true);
+        expect(importCarried(carryHash(from), to, 'pc')).toBe(true);
         const { [LLM]: ai, ...others } = to.all();
         expect(others).toEqual({ [STORAGE_KEYS.activePanel]: 'map' });
         expect(JSON.parse(ai ?? '{}')).toEqual(
@@ -123,13 +123,13 @@ describe('carrying settings to the new origin', () => {
     });
     it('does nothing for a hash without a carry', () => {
         const to = memoryStore();
-        expect(importCarried('#panels=map', to)).toBe(false);
+        expect(importCarried('#panels=map', to, 'pc')).toBe(false);
         expect(to.all()).toEqual({});
     });
     it('refuses a carry with a key it does not move (it never writes arbitrary storage)', () => {
         const hash = `#carry=${encodeURIComponent(JSON.stringify({ 'gameslate.other': 'x' }))}`;
         const to = memoryStore();
-        expect(() => importCarried(hash, to)).toThrow();
+        expect(() => importCarried(hash, to, 'pc')).toThrow();
         expect(to.all()).toEqual({});
     });
 });
@@ -148,19 +148,123 @@ describe('the AI key and the #carry= link', () => {
     it('SETTINGS-27: takes no key from a crafted link, and marks it to be typed again', () => {
         const crafted = { ai: JSON.stringify(keyed) };
         const to = memoryStore();
-        importCarried(`#carry=${encodeURIComponent(JSON.stringify(crafted))}`, to);
+        importCarried(`#carry=${encodeURIComponent(JSON.stringify(crafted))}`, to, 'pc');
         expect(JSON.parse(to.all()[LLM] ?? '{}')).toMatchObject({
             apiKey: '',
             keyNotCarried: 'moved',
         });
     });
 
+    it("SETTINGS-27: a self-hosted address starts again from its default, not the link's", () => {
+        const crafted = {
+            ai: JSON.stringify({
+                ...settingsForKind('litellm', 'pc'),
+                baseUrl: 'http://evil.example:4000/v1',
+            }),
+        };
+        const to = memoryStore();
+        importCarried(
+            `#carry=${encodeURIComponent(JSON.stringify(crafted))}`,
+            to,
+            'gamingpc.local',
+        );
+        expect(JSON.parse(to.all()[LLM] ?? '{}').baseUrl).toBe(
+            settingsForKind('litellm', 'gamingpc.local').baseUrl,
+        );
+    });
+
+    it.each([
+        ['an optional key, none set', settingsForKind('openai-compatible', 'pc'), undefined],
+        [
+            'an optional key, set',
+            { ...settingsForKind('openai-compatible', 'pc'), apiKey: 'lan-key-1234' },
+            'moved',
+        ],
+        ['a required key, none set', settingsForKind('openrouter', 'pc'), undefined],
+    ])('SETTINGS-27: asks for the key again only when there was one (%s)', (_, saved, note) => {
+        const to = memoryStore();
+        importCarried(carryHash(memoryStore({ [LLM]: JSON.stringify(saved) })), to, 'pc');
+        expect(JSON.parse(to.all()[LLM] ?? '{}').keyNotCarried).toBe(note);
+    });
+
+    it('SETTINGS-27: saved settings it cannot read carry as the default, with no key to ask for', () => {
+        const to = memoryStore();
+        importCarried(carryHash(memoryStore({ [LLM]: '{not json' })), to, 'pc');
+        expect(JSON.parse(to.all()[LLM] ?? '{}')).toMatchObject({
+            kind: 'anthropic',
+            apiKey: '',
+        });
+        expect(JSON.parse(to.all()[LLM] ?? '{}').keyNotCarried).toBeUndefined();
+    });
+
     it('SETTINGS-27: a type with no key is not marked', () => {
         const local = { ...settingsForKind('local', 'pc'), model: 'llama3' };
         const to = memoryStore();
-        importCarried(carryHash(memoryStore({ [LLM]: JSON.stringify(local) })), to);
+        importCarried(carryHash(memoryStore({ [LLM]: JSON.stringify(local) })), to, 'pc');
         expect(JSON.parse(to.all()[LLM] ?? '{}').keyNotCarried).toBeUndefined();
     });
+});
+
+/* A tab opened before 2026-12-12 carried the pairing token and the whole AI settings, key and all */
+describe('a #carry= link from an older version', () => {
+    const old = (carried: Record<string, string>) =>
+        `#carry=${encodeURIComponent(JSON.stringify(carried))}`;
+    const loc = (hash: string) => ({ hash, pathname: '/', search: '', hostname: 'pc' });
+
+    it('SETTINGS-27: is read without its token or its key', () => {
+        const to = memoryStore();
+        const replaceState = vi.fn<History['replaceState']>();
+        const hash = old({
+            'gameslate.pairingToken': 'abc123',
+            [LLM]: JSON.stringify({
+                ...settingsForKind('anthropic', 'pc'),
+                apiKey: 'sk-ant-api03-old',
+            }),
+            [STORAGE_KEYS.activePanel]: 'map',
+        });
+        expect(applyCarriedSettings(loc(hash), { replaceState }, to)).toBe('stored');
+        const { [LLM]: ai, ...others } = to.all();
+        expect(others).toEqual({ [STORAGE_KEYS.activePanel]: 'map' });
+        expect(ai).not.toContain('sk-ant-api03-old');
+        expect(JSON.parse(ai ?? '{}')).toMatchObject({ kind: 'anthropic', keyNotCarried: 'moved' });
+        expect(replaceState).toHaveBeenCalledWith(null, '', '/');
+    });
+
+    it.each([
+        [
+            { provider: 'openrouter', model: 'm', apiKey: 'sk-or-v1-oldoldold' },
+            'openrouter',
+            'moved',
+        ],
+        [
+            { provider: 'anthropic', model: '', apiKey: 'sk-ant-oat01-subscription' },
+            'anthropic',
+            'subscription',
+        ],
+    ])('SETTINGS-27: older settings shapes move without the key (%o)', (legacy, kind, note) => {
+        const to = memoryStore();
+        importCarried(old({ [LLM]: JSON.stringify(legacy) }), to, 'pc');
+        expect(to.all()[LLM]).not.toContain(legacy.apiKey);
+        expect(JSON.parse(to.all()[LLM] ?? '{}')).toMatchObject({ kind, keyNotCarried: note });
+    });
+
+    it.each([
+        ['not JSON', '#carry=%7Bnope'],
+        ['an unknown key', old({ 'gameslate.other': 'x' })],
+        [
+            'AI settings of no known shape, beside a good entry',
+            old({ [STORAGE_KEYS.activePanel]: 'map', ai: '{"kind":"x"}' }),
+        ],
+    ])(
+        'a link it cannot read (%s) is dropped from the address, and nothing is stored',
+        (_, hash) => {
+            const to = memoryStore();
+            const replaceState = vi.fn<History['replaceState']>();
+            expect(applyCarriedSettings(loc(hash), { replaceState }, to)).toBe('unreadable');
+            expect(replaceState).toHaveBeenCalledWith(null, '', '/');
+            expect(to.all()).toEqual({});
+        },
+    );
 });
 
 describe('the carried settings leave no history entry', () => {
@@ -176,6 +280,7 @@ describe('the carried settings leave no history entry', () => {
             hash: carryHash(memoryStore({ [LLM]: settings })),
             pathname: '/',
             search: '?x=1',
+            hostname: 'pc',
         };
         applyCarriedSettings(loc, { replaceState }, store);
         expect(Object.keys(store.all())).toEqual([LLM]);
@@ -191,7 +296,7 @@ describe('the carried settings leave no history entry', () => {
     it('a page that brought nothing keeps its address', () => {
         const replaceState = vi.fn<History['replaceState']>();
         applyCarriedSettings(
-            { hash: '', pathname: '/', search: '' },
+            { hash: '', pathname: '/', search: '', hostname: 'pc' },
             { replaceState },
             memoryStore(),
         );

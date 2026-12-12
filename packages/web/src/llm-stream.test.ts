@@ -331,6 +331,16 @@ describe('the key in a failure', () => {
         await expect(ask(s, fakeFetch(echoed))).rejects.toThrow('Invalid key: [key hidden]');
     });
 
+    it('SETTINGS-25: no request carrying the key follows a redirect', async () => {
+        const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response('{}')));
+        await ask(anthropic, fetchFn).catch(() => {});
+        await testConnection(openrouter, fetchFn).catch(() => {});
+        await listModels(openrouter, fetchFn).catch(() => {});
+        await fetchProviderUsage(openrouter, fetchFn).catch(() => {});
+        expect(fetchFn.mock.calls.length).toBeGreaterThanOrEqual(4);
+        for (const [, init] of fetchFn.mock.calls) expect(init?.redirect).toBe('error');
+    });
+
     it('SETTINGS-25: a request the key may not go with is refused before any fetch', async () => {
         const fetchFn = fakeFetch(() => sseResponse([]));
         const tampered = {

@@ -97,6 +97,9 @@ async function send(
             headers: req.headers,
             ...(req.body === undefined ? {} : { body: JSON.stringify(req.body) }),
             signal,
+            /* a redirect would take the key's headers to an address keyedHeaders never checked
+             * (SETTINGS-25): a provider's API doesn't redirect, so one is refused */
+            redirect: 'error',
         });
     } catch (err) {
         if (signal?.aborted) throw err;

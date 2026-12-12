@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { STORAGE_KEYS } from './appConfig.js';
-import { carriedLlmSettings, storeCarriedLlmSettings } from './ai-settings.js';
+import {
+    carriedLlmSettings,
+    LEGACY_CARRIED_LLM_KEY,
+    llmSettingsFromCarried,
+    saveLlmSettings,
+} from './ai-settings.js';
 
 /*
  * A page opened by IP address (a QR code, a typed address) stops working when the router hands
@@ -29,7 +34,14 @@ const AI_PARAM = 'ai';
 export const PING_TIMEOUT_MS = 4000;
 
 const CARRY_PARAM = 'carry';
-const CarriedSchema = z.record(z.enum([...CARRIED_KEYS, AI_PARAM]), z.string());
+/* A tab opened before 2026-12-12 carried the pairing token (dropped: there is none now) and the
+ * AI settings under their storage key, with the key; links from such a tab arrive for as long as
+ * one stays open. */
+const LEGACY_TOKEN_KEY = 'gameslate.pairingToken';
+const CarriedSchema = z.record(
+    z.enum([...CARRIED_KEYS, AI_PARAM, LEGACY_CARRIED_LLM_KEY, LEGACY_TOKEN_KEY]),
+    z.string(),
+);
 const HostNamesSchema = z.object({ names: z.array(z.string().min(1)).min(1) });
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -86,31 +98,53 @@ export function carryHash(storage: Pick<Storage, 'getItem'>): string {
     return `#${new URLSearchParams({ [CARRY_PARAM]: JSON.stringify(saved) }).toString()}`;
 }
 
-/** Stores the settings a `#carry=…` brought; false when the hash carries none. */
-export function importCarried(hash: string, storage: Store): boolean {
+/** What a `#carry=…` did on arrival: brought nothing, was stored, or couldn't be read. */
+export type CarryResult = 'none' | 'stored' | 'unreadable';
+
+/** Stores the settings a `#carry=…` brought; false when the hash carries none. Throws, having
+ * stored nothing, on a carry it can't read. */
+export function importCarried(hash: string, storage: Store, pageHost: string): boolean {
     const raw = new URLSearchParams(hash.replace(/^#/, '')).get(CARRY_PARAM);
     if (raw === null) return false;
-    const carried = CarriedSchema.parse(JSON.parse(raw));
-    for (const [key, value] of Object.entries(carried)) {
-        if (key === AI_PARAM) storeCarriedLlmSettings(value, storage);
-        else storage.setItem(key, value);
-    }
+    const {
+        [AI_PARAM]: ai,
+        [LEGACY_CARRIED_LLM_KEY]: legacyAi,
+        [LEGACY_TOKEN_KEY]: _token,
+        ...rest
+    } = CarriedSchema.parse(JSON.parse(raw));
+    const aiRaw = ai ?? legacyAi;
+    const llm = aiRaw === undefined ? null : llmSettingsFromCarried(aiRaw, pageHost);
+    for (const [key, value] of Object.entries(rest)) storage.setItem(key, value);
+    if (llm) saveLlmSettings(llm, storage);
     return true;
 }
 
 /**
- * At startup: stores settings a `#carry=…` brought and takes them out of the address bar at once.
- * They hold the AI settings (SETTINGS-17), so the address is replaced, not pushed: the history
- * keeps no entry with the fragment, on either side (`openReplacing` sends it).
+ * At startup: stores settings a `#carry=…` brought and takes them out of the address bar at once,
+ * read or not, so a reload can't trip on it again. They hold the AI settings (SETTINGS-17), so
+ * the address is replaced, not pushed: the history keeps no entry with the fragment, on either
+ * side (`openReplacing` sends it).
  */
 export function applyCarriedSettings(
-    loc: Pick<Location, 'hash' | 'pathname' | 'search'> = window.location,
+    loc: Pick<Location, 'hash' | 'pathname' | 'search' | 'hostname'> = window.location,
     hist: Pick<History, 'replaceState'> = history,
     storage: Store = localStorage,
-): void {
-    if (!importCarried(loc.hash, storage)) return;
-    hist.replaceState(null, '', loc.pathname + loc.search);
+): CarryResult {
+    let result: CarryResult;
+    try {
+        result = importCarried(loc.hash, storage, loc.hostname) ? 'stored' : 'none';
+    } catch {
+        /* a link from another version or hand-edited: the page starts with its own settings,
+         * and the caller says so */
+        result = 'unreadable';
+    }
+    if (result !== 'none') hist.replaceState(null, '', loc.pathname + loc.search);
+    return result;
 }
+
+/** What the page says when a `#carry=…` couldn't be read. */
+export const CARRY_UNREADABLE =
+    "The settings from the old address couldn't be read, so this page starts with its own.";
 
 /** Moves to a `#carry=…` address in place of this one, so the page left keeps no history entry
  * pointing at the fragment's settings. */

@@ -235,7 +235,10 @@ describe('PluginControl', () => {
         try {
             const list = await fetch(url('/api/plugins'));
             expect(list.status).toBe(200);
-            const listed = PluginsResponseSchema.parse(await list.json());
+            const body: unknown = await list.json();
+            /* an app opened before 2026-12-12 requires `paired` to read the list (for one release) */
+            expect(body).toMatchObject({ paired: true });
+            const listed = PluginsResponseSchema.parse(body);
             expect(listed.refused).toEqual([
                 { name: 'other', version: '1.0.0', reason: 'demo already provides g' },
             ]);

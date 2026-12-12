@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     AI_KIND_INFO,
     AI_KINDS,
@@ -10,6 +10,7 @@ import {
     settingsForKind,
     settingsProblem,
 } from './ai-settings.js';
+import { chatRequest } from './ai-protocols.js';
 
 const HOST = 'gamingpc.local';
 
@@ -202,6 +203,56 @@ describe('where the AI key may go', () => {
         const keyless = { ...toPc, apiKey: '' };
         expect(keyDestinationProblem(keyless, `${PAGE}/v1/models`, PAGE)).toBeNull();
     });
+
+    it.each([
+        ['its IP address', 'http://192.168.1.20:4310/v1'],
+        ['its .local name', 'http://gamingpc.local:4310/v1'],
+        ['another name', 'http://gaming-pc:4310/v1'],
+    ])("SETTINGS-26: refuses the PC's port under %s", (_, base) => {
+        const toPc = keyed('openai-compatible', base);
+        expect(() => keyedHeaders(toPc, `${base}/chat/completions`, PAGE)).toThrow(
+            /never sent to the gaming PC/,
+        );
+    });
+
+    it('SETTINGS-26: a server of its own on the PC, on another port, still gets the key', () => {
+        const litellm = keyed('litellm', 'http://gamingpc.local:4000/v1');
+        expect(
+            keyDestinationProblem(litellm, 'http://gamingpc.local:4000/v1/models', PAGE),
+        ).toBeNull();
+    });
+
+    describe('in the app, with no page origin passed', () => {
+        afterEach(() => vi.unstubAllGlobals());
+
+        it("SETTINGS-26: takes the page's own origin", () => {
+            vi.stubGlobal('location', { origin: PAGE });
+            const toPc = keyed('openai-compatible', `${PAGE}/v1`);
+            expect(() => keyedHeaders(toPc, `${PAGE}/v1/chat/completions`)).toThrow(
+                /never sent to the gaming PC/,
+            );
+            expect(() =>
+                chatRequest({ ...toPc, model: 'm' }, { systemPrompt: 's', turns: [], fast: false }),
+            ).toThrow(/never sent to the gaming PC/);
+        });
+    });
+
+    it.each(['litellm', 'local', 'openai-compatible'] as const)(
+        'SETTINGS-29: %s at an https address is refused in plain words before a request',
+        kind => {
+            const s = keyed(kind, 'https://llm.example.net/v1');
+            expect(() => keyedHeaders(s, 'https://llm.example.net/v1/models', PAGE)).toThrow(
+                /only by an http:\/\/ address.*Anthropic, OpenAI, Google Gemini, OpenRouter/,
+            );
+            expect(
+                keyDestinationProblem(
+                    { ...s, apiKey: '' },
+                    'https://llm.example.net/v1/models',
+                    PAGE,
+                ),
+            ).toMatch(/only by an http:\/\//);
+        },
+    );
 });
 
 describe('the key in text the player sees', () => {
