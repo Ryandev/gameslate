@@ -85,6 +85,7 @@ function trackCommand(track: CueTrack, command: string, args: string[], where: s
 export function parseCue(text: string, cueName = 'the cue sheet'): CueSheet {
     const files: string[] = [];
     const tracks: CueTrack[] = [];
+    /* a UTF-8 BOM (a cue saved by a Windows editor) goes with the line's trim(): it is whitespace */
     text.split(/\r?\n/).forEach((raw, i) => {
         const line = raw.trim();
         const where = `${cueName}:${i + 1}`;
@@ -129,9 +130,11 @@ export function cueToc(sheet: CueSheet, fileSectors: readonly number[]) {
             lba: (fileStart[t.file] ?? 0) + pregaps + t.index1,
         };
     });
-    const firstMode2 = sheet.tracks.some(t => t.mode === 'MODE2/2352');
+    /* CD-XA once any track of the session is MODE2, whichever it is (CUE_Compile.cs
+     * UpdateDiscInfo, 2.9.1: the first MODE2 or CDI track sets it); a cue here has one session */
+    const anyMode2 = sheet.tracks.some(t => t.mode === 'MODE2/2352');
     return {
-        sessionFormat: firstMode2 ? SESSION_CDXA : SESSION_CDDA,
+        sessionFormat: anyMode2 ? SESSION_CDXA : SESSION_CDDA,
         first: sheet.tracks[0]?.number ?? 1,
         last: sheet.tracks.at(-1)?.number ?? 1,
         tracks,

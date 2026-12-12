@@ -77,6 +77,15 @@ export interface BizhawkConsole {
         frame: number,
         snapshotDir: string,
     ) => Promise<FiledSnapshot>;
+    /**
+     * Files the script writes besides frames that mustn't outlast the run (the PS1's BIOS dump):
+     * what they show is recorded in the run folder, then they are deleted. `over` says BizHawk
+     * has stopped, so a file it may still be writing can go too. Called before any frame is
+     * filed and wherever the run's inputs are deleted.
+     */
+    settleRunFiles?: (r: RunReader, outDir: string, over: boolean) => Promise<void>;
+    /** before any frame is filed: refuses a run whose frames mustn't be filed (the wrong BIOS booted) */
+    beforeFiling?: (r: RunReader, outDir: string) => Promise<void>;
     /** once every frame the script took is filed (marks poked ones; checks what a frame alone can't) */
     afterFiling: (
         r: RunReader,
@@ -225,6 +234,8 @@ async function fileSnapshots(
     frames: readonly number[],
 ): Promise<Map<number, string>> {
     const { outDir, snapshotDir } = run;
+    await console.settleRunFiles?.(host, outDir, false);
+    await console.beforeFiling?.(host, outDir);
     const filed = new Map<number, FiledSnapshot>();
     for (const frame of frames)
         filed.set(frame, await console.fileSnapshot(host, outDir, frame, snapshotDir));
@@ -454,6 +465,21 @@ export async function fileFinishedRun(
     return fileSnapshots(host, console, run, snapshotFrames(log));
 }
 
+/* a failed run's own files settled: a failure to is a note on the run's error, which it can't hide */
+export async function settleAfterFailure(
+    host: BizhawkHost,
+    console: BizhawkConsole,
+    outDir: string,
+    over: boolean,
+): Promise<string> {
+    try {
+        await console.settleRunFiles?.(host, outDir, over);
+        return '';
+    } catch (e) {
+        return `; couldn't settle the run's own files in ${host.windowsPath(outDir)}: ${errorText(e)}`;
+    }
+}
+
 /** Plays the movie in BizHawk to each frame; the snapshot folders, by frame. */
 export async function runBizhawkMovie(opts: BizhawkRunOptions): Promise<Map<number, string>> {
     const { host } = opts;
@@ -482,14 +508,21 @@ export async function runBizhawkMovie(opts: BizhawkRunOptions): Promise<Map<numb
             if (e instanceof LostSightError) throw e;
             const stopNote = await cleanupRun(host, run.pid, inputs, false);
             status = stopNote === '' ? 'stopped' : 'unknown';
+            const settleNote = await settleAfterFailure(
+                host,
+                opts.console,
+                run.outDir,
+                status === 'stopped',
+            );
             const filed = await keepTaken(host, opts.console, filing).catch(
                 (k: unknown) =>
                     ` (couldn't file the snapshots it took: ${errorText(k)}; --collect ${run.id} files them)`,
             );
-            throw new Error(`${errorText(e)}${stopNote}${filed}`, { cause: e });
+            throw new Error(`${errorText(e)}${stopNote}${settleNote}${filed}`, { cause: e });
         }
         await cleanupRun(host, run.pid, inputs, true);
         status = 'stopped';
+        await opts.console.settleRunFiles?.(host, run.outDir, true);
         return await fileFinishedRun(host, opts.console, filing);
     } catch (e) {
         throw new Error(`${errorText(e)}\n${runNote(host, run, status)}`, { cause: e });

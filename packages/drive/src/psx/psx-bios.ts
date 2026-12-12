@@ -214,3 +214,60 @@ export function biosConfig(
 ): { FirmwareUserSpecifications: Record<string, string> } {
     return { FirmwareUserSpecifications: { [`PSX+${region}`]: windowsFile } };
 }
+
+/*
+ * The region of a serial's prefix, from the discs catalogued under it (2026-12-12): retail from
+ * psxdatacenter.com's US, PAL and Japanese lists, promos and demos (PUPX, PAPX, PCPX, PEPX,
+ * SLED, SCED, SCZS) from redump.org's PSX entries.
+ */
+const SERIAL_REGIONS: Readonly<Record<string, PsxBiosRegion>> = {
+    SLUS: 'U',
+    SCUS: 'U',
+    PUPX: 'U',
+    SLES: 'E',
+    SCES: 'E',
+    SLED: 'E',
+    SCED: 'E',
+    PEPX: 'E',
+    SLPS: 'J',
+    SLPM: 'J',
+    SCPS: 'J',
+    SIPS: 'J',
+    ESPM: 'J',
+    PAPX: 'J',
+    PCPX: 'J',
+    SCZS: 'J',
+};
+
+/** The region a serial's disc boots: what BizHawk asks its firmware for (`PSX+U`). */
+export function serialRegion(buildId: string): PsxBiosRegion {
+    const prefix = buildId.slice(0, 4).toUpperCase();
+    const region = SERIAL_REGIONS[prefix];
+    if (region === undefined) throw new Error(`${buildId}: no region known for a ${prefix} serial`);
+    return region;
+}
+
+/** What the BIOS check concludes: the BIOS to boot is the movie's, or another one allowed. */
+export function checkPsxBios(
+    movie: { bios?: { region: PsxBiosRegion; sha1: string } },
+    bios: PsxBios,
+    region: PsxBiosRegion,
+    otherBios: string | undefined,
+): 'movie' | 'other' {
+    if (otherBios !== undefined && otherBios !== 'allow')
+        throw new Error(`--other-bios takes "allow", not "${otherBios}"`);
+    if (bios.region !== region)
+        throw new Error(
+            `the disc boots a ${region} BIOS; PSX_BIOS is ${bios.name} (${bios.region})`,
+        );
+    if (movie.bios && movie.bios.region !== region)
+        throw new Error(`the movie booted a ${movie.bios.region} BIOS, the disc is ${region}`);
+    if (movie.bios?.sha1 === bios.sha1) return 'movie';
+    if (otherBios === 'allow') return 'other';
+    throw new Error(
+        movie.bios
+            ? `the movie was made on the BIOS with sha1 ${movie.bios.sha1}; PSX_BIOS is ${bios.name} (${bios.sha1}). ` +
+                  'A BIOS boots in its own time, so the movie may desync: --other-bios allow plays it anyway (then prove it holds sync)'
+            : `the movie's header names no BIOS; --other-bios allow plays it on ${bios.name} (then prove it holds sync)`,
+    );
+}

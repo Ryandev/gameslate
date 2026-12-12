@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { storedZip } from '../common/zip.js';
 import fs from 'node:fs';
-import { checkPsxBios, parsePsxPresses, planPsxTas, psxTasInput, serialRegion } from './psx-tas.js';
-import { withoutPath } from './psx-bizhawk.js';
+import os from 'node:os';
+import path from 'node:path';
+import { psxPlatform } from '@gameslate/sources/consoles/psx';
+import { parsePsxPresses, planPsxTas, psxTasInput } from './psx-tas.js';
+import { checkPsxBios, serialRegion } from './psx-bios.js';
+import { withoutPath } from '../common/without-path.js';
 
 const SCPH_1001 = {
     sha1: '10155d8d6e6e832d6ea66db9bc098321fb5e8ebf',
@@ -36,11 +40,11 @@ function movie(header: string[] = [], frames = 2000): Buffer {
 
 const plan = (
     flags: Record<string, string>,
-    over: { discHash?: string; movieFile?: Buffer } = {},
+    over: { discHash?: string; movieFile?: Buffer; disc?: string } = {},
 ) =>
     planPsxTas({
         movieFile: over.movieFile ?? movie(),
-        disc: '/home/user/discs/game.cue',
+        disc: over.disc ?? '/home/user/discs/game.cue',
         frameList: '600,1200',
         flags: new Map(Object.entries({ emulator: 'bizhawk', ...flags })),
         bios: SCPH_1001,
@@ -52,9 +56,18 @@ const plan = (
 describe('the BIOS a PlayStation replay boots', () => {
     it.each([
         ['SLUS-01040.130240e8', 'U'],
+        ['PUPX-93008.1234abcd', 'U'],
         ['SCES-02105.1234abcd', 'E'],
+        ['SLED-02435.1234abcd', 'E'],
         ['SLPS-01234.1234abcd', 'J'],
+        ['PAPX-90105.1234abcd', 'J'],
     ] as const)('%s boots a %s BIOS', (id, region) => expect(serialRegion(id)).toBe(region));
+
+    it('refuses a serial whose region it does not know', () => {
+        expect(() => serialRegion('XXXX-00001.1234abcd')).toThrow(
+            /no region known for a XXXX serial/,
+        );
+    });
 
     it("plays on the movie's own BIOS without asking", () => {
         expect(
@@ -84,6 +97,11 @@ describe('the BIOS a PlayStation replay boots', () => {
     it("refuses a BIOS of another region than the disc's, allowed or not", () => {
         expect(() => checkPsxBios({ bios: undefined }, SCPH_1001, 'J', 'allow')).toThrow(
             /boots a J BIOS/,
+        );
+        /* a movie made on a Japanese BIOS for a US disc is no movie of this disc */
+        const japanese = { bios: { region: 'J' as const, sha1: SCPH_5501 } };
+        expect(() => checkPsxBios(japanese, SCPH_1001, 'U', 'allow')).toThrow(
+            /movie booted a J BIOS, the disc is U/,
         );
     });
 });
@@ -115,6 +133,9 @@ describe('a PlayStation replay, checked before BizHawk starts', () => {
             /Nymashock movie needs BizHawk 2.8/,
         );
         expect(() => plan({ 'other-bios': 'allow', video: 'x' })).toThrow(/--video doesn't apply/);
+        expect(() =>
+            plan({ 'other-bios': 'allow' }, { disc: '/home/user/discs/game.bin' }),
+        ).toThrow(/given as its \.cue/);
     });
 
     it('takes PS1 pokes in main RAM and presses on the pad, and plays a copy with the presses', () => {
@@ -141,37 +162,54 @@ describe('presses on a PlayStation replay', () => {
     });
 
     it('plays a boot recipe from --steps-at, the movie quiet over it', () => {
-        const input = psxTasInput(
-            new Map([
-                ['steps', 'wait 1s, Cross, wait 1s'],
-                ['steps-at', '500'],
-            ]),
-            2000,
-            () => '',
-        );
+        const recipe = new Map([
+            ['steps', 'wait 1s, Cross, wait 1s'],
+            ['steps-at', '500'],
+        ]);
+        const input = psxTasInput(recipe, 2000, () => '', 'U');
         expect(input.presses.map(p => [p.frame, p.button])).toEqual([[560, 'Cross']]);
-        expect(input.quiets).toEqual([{ frame: 500, through: expect.any(Number) }]);
-        expect(input.quiets[0]?.through).toBeGreaterThan(560);
-        expect(() => psxTasInput(new Map([['steps', 'Cross']]), 2000, () => '')).toThrow(
+        /* 60 frames, Cross held 4, 60 more: the whole span quiet, both ends included */
+        expect(input.quiets).toEqual([{ frame: 500, through: 623 }]);
+        expect(() => psxTasInput(new Map([['steps', 'Cross']]), 2000, () => '', 'U')).toThrow(
             /needs --steps-at/,
         );
+    });
+
+    it("refuses a recipe's waits in seconds on a PAL disc, which runs at 50 fps, and takes them in frames", () => {
+        const at = (steps: string) =>
+            psxTasInput(
+                new Map([
+                    ['steps', steps],
+                    ['steps-at', '500'],
+                ]),
+                2000,
+                () => '',
+                'E',
+            );
+        expect(() => at('wait 1s, Cross')).toThrow(/waits in seconds.*PAL disc runs at 50/);
+        expect(at('wait 50f, Cross').presses.map(p => p.frame)).toEqual([550]);
     });
 });
 
 describe('a disc in what drive prints', () => {
-    it('is never named by its path: a file error keeps only its code', () => {
-        const file = '/home/user/discs/My Game (USA).cue';
-        let message = '';
+    it("is never named by its path, even through the platform's own error for a .bin it can't read", () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'psx-unreadable-'));
         try {
-            withoutPath('the disc', () => fs.readFileSync(file));
-        } catch (e) {
-            message = e instanceof Error ? e.message : '';
+            const bin = path.join(dir, 'My Game (USA).bin');
+            fs.writeFileSync(bin, Buffer.alloc(2352 * 30));
+            fs.chmodSync(bin, 0);
+            const cue = path.join(dir, 'My Game (USA).cue');
+            fs.writeFileSync(
+                cue,
+                'FILE "My Game (USA).bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n',
+            );
+            /* the platform's own message carries the fs error's, path and all */
+            expect(() => psxPlatform.identify([cue])).toThrow(/My Game/);
+            expect(() => withoutPath('the disc', () => psxPlatform.identify([cue]))).toThrow(
+                /^the disc couldn't be read \(EACCES\)$/,
+            );
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
         }
-        expect(message).toBe("the disc couldn't be read (ENOENT)");
-        expect(() =>
-            withoutPath('the disc', () => {
-                throw new Error('a parse fault');
-            }),
-        ).toThrow('a parse fault');
     });
 });

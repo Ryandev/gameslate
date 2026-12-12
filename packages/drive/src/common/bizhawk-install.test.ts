@@ -54,4 +54,18 @@ describe("BizHawk's install for drive", () => {
         ensureBizhawk(host, '2.11.1');
         expect(fs.readdirSync(saveRam)).toEqual([]);
     });
+
+    it("adds a console's entries to the unattended config, given the BizHawk folder, and lets them win", () => {
+        const { host } = fakeHost();
+        const seen: string[] = [];
+        const dir = ensureBizhawk(host, '2.9.1', bizhawkDir => {
+            seen.push(bizhawkDir);
+            return { X: 1, DispMethod: 7 };
+        });
+        expect(seen).toEqual([dir]);
+        expect(JSON.parse(fs.readFileSync(path.join(dir, 'config.ini'), 'utf8'))).toMatchObject({
+            X: 1,
+            DispMethod: 7,
+        });
+    });
 });

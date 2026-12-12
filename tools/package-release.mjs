@@ -24,6 +24,7 @@ export const RELEASE_FILES = [
     ['deploy/ps1-gameslate', 'bin/ps1-gameslate'],
     ['deploy/gameslate.service', 'gameslate.service'],
     ['LICENSE', 'LICENSE'],
+    ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
     ['README.md', 'README.md'],
 ];
 

@@ -1,8 +1,10 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import type { Platform } from '@gameslate/sources';
 import { CODES_FLAGS } from './common/codes-report.js';
 import { FIND_FLAGS, runFind } from './common/find-run.js';
 import { platformOfSeries, type SeriesReading } from './common/snapshot-series.js';
+import { withoutPath } from './common/without-path.js';
 
 /*
  * What drive does for each console, in one table the commands look up by platform id (drive.ts
@@ -51,6 +53,24 @@ export function driveConsole(
 export function platformOfGame(file: string, platforms: readonly Platform[]): string | undefined {
     const args = [path.resolve(file)];
     return platforms.find(p => p.identify(args) !== null)?.id;
+}
+
+/**
+ * The `tas` of the console whose game the file is; a file that isn't there yet is taken for the
+ * N64's, whose flag checks come before any file is read. A game that can't be read is named by
+ * neither path nor file name.
+ */
+export function tasOfGame(
+    consoles: readonly DriveConsole[],
+    platforms: readonly Platform[],
+    game: string,
+): NonNullable<DriveConsole['tas']> {
+    const id =
+        (fs.existsSync(game) && withoutPath('the game', () => platformOfGame(game, platforms))) ||
+        'n64';
+    const replay = driveConsole(consoles, id, 'replay a TAS on').tas;
+    if (!replay) throw new Error(`drive can't replay a TAS on ${id} yet`);
+    return replay;
 }
 
 function refuseFlags(

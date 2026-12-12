@@ -10,6 +10,7 @@ import { parsePsxWatch } from './psx-attract.js';
 import {
     PSX_LUA_RAM,
     checkBootedBios,
+    settlePsxRunFiles,
     copyDisc,
     filePsxSnapshot,
     psxSnapshotLua,
@@ -51,6 +52,12 @@ describe("a PlayStation movie's BizHawk script", () => {
         expect(lua).toContain('memory.read_u32_le(0xf196c)');
         expect(lua).toContain('memory.read_u8(0x5e240)');
         expect(lua).toContain('memory.write_u16_le(0x5ff28, 7)');
+        const float = psxSnapshotLua('C:\\runs\\1', [600], {
+            watches: [],
+            pokes: [parsePokeIn(PSX_LUA_RAM, '1000:f32@0x80100000=1')],
+        });
+        /* an f32 is written as its IEEE bits, in the console's byte order */
+        expect(float).toContain('memory.write_u32_le(0x100000, 1065353216)');
     });
 });
 
@@ -121,18 +128,36 @@ describe('the BIOS a PlayStation run booted', () => {
     const bios = Buffer.alloc(PSX_BIOS_BYTES, 3);
     const installed = { sha1: sha1Of(bios), name: 'SCPH-TEST', region: 'U' as const, bytes: bios };
 
-    it("passes when BizHawk's BiosROM is the installed BIOS, and names both hashes when not", async () => {
+    const settled = async (dump: Buffer | undefined, log: string, over: boolean) => {
         const outDir = tempDir();
-        await expect(checkBootedBios(reader, outDir, installed)).rejects.toThrow(
-            /no dump of the BIOS/,
-        );
-        fs.writeFileSync(path.join(outDir, 'bios.rom'), bios);
-        await expect(checkBootedBios(reader, outDir, installed)).resolves.toBeUndefined();
+        if (dump) fs.writeFileSync(path.join(outDir, 'bios.rom'), dump);
+        fs.writeFileSync(path.join(outDir, 'log.txt'), log);
+        await settlePsxRunFiles(reader, outDir, over);
+        return outDir;
+    };
+
+    it("passes when BizHawk's BiosROM is the installed BIOS, and names both hashes when not", async () => {
+        const outDir = await settled(bios, 'system PSX movie PLAY\nbios dumped\n', false);
+        /* recorded, and no copy of the BIOS left behind */
         expect(fs.existsSync(path.join(outDir, 'bios.rom'))).toBe(false);
+        await expect(checkBootedBios(reader, outDir, installed)).resolves.toBeUndefined();
+        /* settled twice (a partial collect, then the full one): the record still answers */
+        await settlePsxRunFiles(reader, outDir, true);
+        await expect(checkBootedBios(reader, outDir, installed)).resolves.toBeUndefined();
         const other = Buffer.alloc(PSX_BIOS_BYTES, 4);
-        fs.writeFileSync(path.join(outDir, 'bios.rom'), other);
-        await expect(checkBootedBios(reader, outDir, installed)).rejects.toThrow(
+        const wrong = await settled(other, 'bios dumped\n', false);
+        await expect(checkBootedBios(reader, wrong, installed)).rejects.toThrow(
             `booted a BIOS with sha1 ${sha1Of(other)}, not the SCPH-TEST installed (${installed.sha1})`,
+        );
+    });
+
+    it('leaves a dump BizHawk may still be writing, and deletes it unrecorded once BizHawk has stopped', async () => {
+        const writing = await settled(bios.subarray(0, 4096), 'system PSX movie PLAY\n', false);
+        expect(fs.existsSync(path.join(writing, 'bios.rom'))).toBe(true);
+        const stopped = await settled(bios.subarray(0, 4096), 'system PSX movie PLAY\n', true);
+        expect(fs.readdirSync(stopped)).toEqual(['log.txt']);
+        await expect(checkBootedBios(reader, stopped, installed)).rejects.toThrow(
+            /no dump of the BIOS/,
         );
     });
 });

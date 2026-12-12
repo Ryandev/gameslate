@@ -12,6 +12,7 @@ import {
 } from '../common/poke.js';
 import { type RunReader, bytesOf, copyOf, sizeOf, textOf } from '../common/run-files.js';
 import { writeRamSnapshot } from '../common/snapshot-series.js';
+import { withoutPath } from '../common/without-path.js';
 import { type PsxBios, PSX_BIOS_BYTES, sha1Of } from './psx-bios.js';
 import { type PsxButton, isPsxButton } from './psx-bk2.js';
 import type { PsxWatch } from './psx-attract.js';
@@ -125,32 +126,41 @@ export async function filePsxSnapshot(
     return { dir, reset: ram.every(b => b === 0) };
 }
 
-/** Checks the BIOS BizHawk booted (the script's dump) is `bios`; throws naming both hashes. */
-export async function checkBootedBios(r: RunReader, outDir: string, bios: PsxBios): Promise<void> {
-    const dump = path.join(outDir, BIOS_DUMP);
-    if ((await sizeOf(r, dump)) === undefined)
-        throw new Error("the run left no dump of the BIOS BizHawk booted, so it can't be checked");
-    const booted = sha1Of(await bytesOf(r, dump));
-    /* a BIOS is copyrighted: no copy of it stays in the run folder once it's checked */
-    fs.rmSync(dump, { force: true });
-    if (booted !== bios.sha1)
-        throw new Error(
-            `BizHawk booted a BIOS with sha1 ${booted}, not the ${bios.name} installed (${bios.sha1})`,
-        );
-}
+/* what the BIOS check found, kept in the run folder once the dump is gone: the booted BIOS's sha1 */
+const BIOS_CHECKED = 'bios-checked.txt';
+const BIOS_DUMPED_LINE = /^bios dumped$/m;
 
 /**
- * `fn`, with a file system error's message (which names the file) cut to its code: a disc, like
- * a BIOS, is named by its hash or build id, never its path or file name, in drive's output.
+ * Records the sha1 of the BIOS BizHawk booted (the script's dump) in the run folder, then
+ * deletes the dump: a BIOS is copyrighted, and no copy of it outlives the check. A dump the
+ * script hasn't finished (no "bios dumped" in its log) is left while BizHawk may still write
+ * it, and deleted unrecorded once it has stopped (`over`).
  */
-export function withoutPath<T>(what: string, fn: () => T): T {
-    try {
-        return fn();
-    } catch (e) {
-        if (e instanceof Error && 'syscall' in e && 'code' in e)
-            throw new Error(`${what} couldn't be read (${String(e.code)})`);
-        throw e;
-    }
+export async function settlePsxRunFiles(
+    r: RunReader,
+    outDir: string,
+    over: boolean,
+): Promise<void> {
+    const dump = path.join(outDir, BIOS_DUMP);
+    if ((await sizeOf(r, dump)) === undefined) return;
+    const logFile = path.join(outDir, 'log.txt');
+    const log = (await sizeOf(r, logFile)) === undefined ? '' : await textOf(r, logFile);
+    if (BIOS_DUMPED_LINE.test(log)) {
+        fs.writeFileSync(path.join(outDir, BIOS_CHECKED), `${sha1Of(await bytesOf(r, dump))}\n`);
+        fs.rmSync(dump, { force: true });
+    } else if (over) fs.rmSync(dump, { force: true });
+}
+
+/** Checks the BIOS BizHawk booted (the record settlePsxRunFiles kept) is `bios`; throws naming both hashes. */
+export async function checkBootedBios(r: RunReader, outDir: string, bios: PsxBios): Promise<void> {
+    const record = path.join(outDir, BIOS_CHECKED);
+    if ((await sizeOf(r, record)) === undefined)
+        throw new Error("the run left no dump of the BIOS BizHawk booted, so it can't be checked");
+    const booted = (await textOf(r, record)).trim();
+    if (booted !== bios.sha1)
+        throw new Error(
+            `BizHawk booted a BIOS with sha1 ${booted}, not the ${bios.name} installed (${bios.sha1}); no frame was filed`,
+        );
 }
 
 /** A PS1 disc copied into the run folder: the cue rewritten to name the copies (`rom.cue`, `rom.track01.bin`…). */
@@ -203,8 +213,9 @@ export function psxBizhawkConsole(run: {
                 { outDir, snapshotDir, log: await logOf(r, outDir), watches: run.watches },
                 frame,
             ),
-        afterFiling: async (r, outDir, snapshotDir, filed) => {
-            await checkBootedBios(r, outDir, run.bios);
+        settleRunFiles: settlePsxRunFiles,
+        beforeFiling: (r, outDir) => checkBootedBios(r, outDir, run.bios),
+        afterFiling: (_r, _outDir, snapshotDir, filed) => {
             const empty = [...filed.values()].filter(f => f.reset).length;
             if (filed.size > 0 && empty === filed.size)
                 throw new Error(
@@ -215,6 +226,7 @@ export function psxBizhawkConsole(run: {
                 snapshotDir,
                 new Map([...filed].map(([f, s]) => [f, s.dir])),
             );
+            return Promise.resolve();
         },
     };
 }

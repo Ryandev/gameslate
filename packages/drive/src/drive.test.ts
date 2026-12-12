@@ -21,7 +21,7 @@ import { pokesKey, readAlterations, readPokes } from './n64/poke.js';
 import { sha1 } from './n64/tas-run.js';
 import { tasInput } from './n64/altered-run.js';
 import { frameDir, writeRamSnapshot } from './common/snapshot-series.js';
-import { platformOfGame } from './drive-consoles.js';
+import { type DriveConsole, platformOfGame, tasOfGame } from './drive-consoles.js';
 
 describe('gameslate drive', () => {
     it.each([
@@ -513,5 +513,66 @@ describe('platformOfGame', () => {
             { id: 'x', label: 'x', identify: args => (seen.push(...args), null) },
         ]);
         expect(seen).toEqual([path.resolve('game.cue')]);
+    });
+});
+
+describe('tasOfGame', () => {
+    const platform = (id: string, ext: string): Platform => {
+        const self: Platform = {
+            id,
+            label: id,
+            identify: args =>
+                args[0]?.endsWith(ext)
+                    ? ({ platform: self, buildId: id, path: args[0] } as ConsoleImage)
+                    : null,
+        };
+        return self;
+    };
+    const tasOf = (id: string): DriveConsole =>
+        ({ id, tas: () => Promise.resolve(id === 'psx' ? 2 : 1) }) as unknown as DriveConsole;
+
+    it("replays a disc on the PS1's console, and a ROM, or a file not there, on the N64's", async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tas-of-game-'));
+        try {
+            const cue = path.join(dir, 'game.cue');
+            fs.writeFileSync(cue, '');
+            const consoles = [tasOf('n64'), tasOf('psx')];
+            const platforms = [platform('n64', '.z64'), platform('psx', '.cue')];
+            const run = {
+                moviePath: 'm.bk2',
+                game: cue,
+                frameList: '1',
+                flags: new Map(),
+                log: () => undefined,
+            };
+            expect(await tasOfGame(consoles, platforms, cue)(run)).toBe(2);
+            expect(await tasOfGame(consoles, platforms, path.join(dir, 'rom.z64'))(run)).toBe(1);
+        } finally {
+            fs.rmSync(dir, { recursive: true });
+        }
+    });
+
+    it("names a game it can't read by neither path nor file name", () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tas-of-game-'));
+        try {
+            const cue = path.join(dir, 'My Game.cue');
+            fs.writeFileSync(cue, '');
+            const unreadable: Platform = {
+                id: 'psx',
+                label: 'psx',
+                identify: () => {
+                    const cause = Object.assign(new Error(`EACCES: open '${cue}'`), {
+                        code: 'EACCES',
+                        syscall: 'open',
+                    });
+                    throw new Error(`a disc couldn't be read: ${cause.message}`, { cause });
+                },
+            };
+            expect(() => tasOfGame([tasOf('psx')], [unreadable], cue)).toThrow(
+                /^the game couldn't be read \(EACCES\)$/,
+            );
+        } finally {
+            fs.rmSync(dir, { recursive: true });
+        }
     });
 });

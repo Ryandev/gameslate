@@ -15,7 +15,13 @@ import { N64_SEARCH_FLAGS, N64_SERIES, runCodes } from './n64/codes-run.js';
 import { PSX_SEARCH_FLAGS, PSX_SERIES, runPsxCodes } from './psx/psx-codes.js';
 import { runPsxAttract } from './psx/psx-retroarch.js';
 import { runPsxTas } from './psx/psx-tas.js';
-import { driveConsole, platformOfGame, searchSeries, type DriveConsole } from './drive-consoles.js';
+import {
+    driveConsole,
+    platformOfGame,
+    searchSeries,
+    tasOfGame,
+    type DriveConsole,
+} from './drive-consoles.js';
 import { bizhawkVersionFlag, bizhawkVersionFor, movieOrigin, parseWatch } from './n64/bizhawk.js';
 import { type BizhawkHost, runBizhawkTas, windowsBizhawkHost } from './n64/bizhawk-run.js';
 import { collectBizhawkRun } from './n64/bizhawk-collect.js';
@@ -283,10 +289,7 @@ async function tas(args: readonly string[]): Promise<number> {
     const { flags, rest } = splitFlags(args);
     const [moviePath, game, frameList] = rest;
     if (!moviePath || !game || !frameList) return usage();
-    /* a game that isn't there yet is the N64's, whose flag checks come before any file is read */
-    const id = (fs.existsSync(game) && platformOfGame(game, PLATFORMS)) || 'n64';
-    const replay = driveConsole(CONSOLES, id, 'replay a TAS on').tas;
-    if (!replay) throw new Error(`drive can't replay a TAS on ${id} yet`);
+    const replay = tasOfGame(CONSOLES, PLATFORMS, game);
     const log = (line: string) => process.stderr.write(`${line}\n`);
     return replay({ moviePath, game, frameList, flags, log });
 }

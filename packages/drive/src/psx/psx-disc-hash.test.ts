@@ -64,6 +64,20 @@ describe("BizHawk's PlayStation disc hash (the .bk2 header's SHA1)", () => {
         expect(psxDiscHash(cue)).toBe('880E3F3C');
     });
 
+    it('reads a cue saved with a UTF-8 BOM, as BizHawk does', () => {
+        const sheet = parseCue(`\uFEFF${TWO_FILES}`);
+        expect(sheet.files).toEqual(['game (Track 1).bin', 'game (Track 2).bin']);
+    });
+
+    it('makes the session CD-XA once any track is MODE2, as BizHawk 2.9.1 does (CUE_Compile.cs)', () => {
+        const audioFirst = parseCue(
+            'FILE "a.bin" BINARY\nTRACK 01 AUDIO\nINDEX 01 00:00:00\nTRACK 02 MODE2/2352\nINDEX 01 00:10:00\n',
+        );
+        expect(cueToc(audioFirst, [3000]).sessionFormat).toBe(0x20);
+        const noMode2 = parseCue('FILE "a.bin" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n');
+        expect(cueToc(noMode2, [3000]).sessionFormat).toBe(0);
+    });
+
     it.each([
         ['no tracks', 'FILE "a.bin" BINARY\n', /has no tracks/],
         [

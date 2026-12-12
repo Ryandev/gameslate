@@ -31,16 +31,20 @@ import {
     parseStepsFile,
     parseStepsFlag,
     pressHold,
+    type StepText,
 } from '../common/steps.js';
 import { parsePsxWatches, type PsxWatch } from './psx-attract.js';
 import {
     type PsxBios,
     type PsxBiosRegion,
     biosConfig,
+    checkPsxBios,
     installPsxBios,
     psxBiosFromEnv,
+    serialRegion,
 } from './psx-bios.js';
-import { PSX_LUA_RAM, psxBizhawkConsole, withoutPath } from './psx-bizhawk.js';
+import { PSX_LUA_RAM, psxBizhawkConsole } from './psx-bizhawk.js';
+import { withoutPath } from '../common/without-path.js';
 import {
     PSX_BUTTONS,
     type PsxButton,
@@ -81,40 +85,6 @@ const NYMASHOCK_SINCE = '2.8';
 /* a whole PS1 RPG movie is ~300k frames; BizHawk replays it unthrottled in well under this */
 const BIZHAWK_TIMEOUT_MS = 3 * 60 * 60 * 1000;
 
-/** The region a serial's disc boots: what BizHawk asks its firmware for (`PSX+U`). */
-export function serialRegion(buildId: string): PsxBiosRegion {
-    const prefix = buildId.slice(0, 4).toUpperCase();
-    if (['SLUS', 'SCUS', 'PAPX'].includes(prefix)) return 'U';
-    if (['SLES', 'SCES', 'SCED'].includes(prefix)) return 'E';
-    if (['SLPS', 'SCPS', 'SLPM', 'SIPS', 'SCPM'].includes(prefix)) return 'J';
-    throw new Error(`${buildId}: no region known for a ${prefix} serial`);
-}
-
-/** What the BIOS check concludes: the BIOS to boot is the movie's, or another one allowed. */
-export function checkPsxBios(
-    movie: Pick<PsxMovie, 'bios'>,
-    bios: PsxBios,
-    region: PsxBiosRegion,
-    otherBios: string | undefined,
-): 'movie' | 'other' {
-    if (otherBios !== undefined && otherBios !== 'allow')
-        throw new Error(`--other-bios takes "allow", not "${otherBios}"`);
-    if (bios.region !== region)
-        throw new Error(
-            `the disc boots a ${region} BIOS; PSX_BIOS is ${bios.name} (${bios.region})`,
-        );
-    if (movie.bios && movie.bios.region !== region)
-        throw new Error(`the movie booted a ${movie.bios.region} BIOS, the disc is ${region}`);
-    if (movie.bios?.sha1 === bios.sha1) return 'movie';
-    if (otherBios === 'allow') return 'other';
-    throw new Error(
-        movie.bios
-            ? `the movie was made on the BIOS with sha1 ${movie.bios.sha1}; PSX_BIOS is ${bios.name} (${bios.sha1}). ` +
-                  'A BIOS boots in its own time, so the movie may desync: --other-bios allow plays it anyway (then prove it holds sync)'
-            : `the movie's header names no BIOS; --other-bios allow plays it on ${bios.name} (then prove it holds sync)`,
-    );
-}
-
 /** `--press <frame>:<button>[:<frames held>],…` on the PS1 pad, inside a movie of `length` frames. */
 export function parsePsxPresses(flag: string | undefined, length: number): Press<PsxButton>[] {
     if (flag === undefined) return [];
@@ -153,11 +123,34 @@ function parseQuiets(flag: string | undefined, length: number): Quiet[] {
     });
 }
 
+/* a boot recipe played from `--steps-at`: its presses, and its whole span to quiet */
+function recipeInput(
+    steps: readonly StepText[],
+    at: string,
+    region: PsxBiosRegion,
+): { presses: Press<PsxButton>[]; quiet: Quiet } {
+    if (!/^[1-9]\d*$/.test(at)) throw new Error(`--steps-at ${at} isn't a frame number (from 1)`);
+    /* a recipe's seconds are 60 fps frames; a PAL disc runs at 50 */
+    const timed = region === 'E' ? steps.find(s => /\bwait\s+[\d.]+s\b/i.test(s.text)) : undefined;
+    if (timed)
+        throw new Error(
+            `${timed.where}: "${timed.text}" waits in seconds, which a recipe counts at 60 fps; a PAL disc runs at 50, so give its waits in frames (wait 50f)`,
+        );
+    const made = padStepsToPresses(steps, PRESS_FRAMES, { names: PSX_BUTTONS, is: isPsxButton });
+    const from = Number(at);
+    return {
+        presses: made.presses.map(p => ({ ...p, frame: p.frame + from })),
+        /* the recipe's whole span, its trailing waits included: quiet, so the movie can't steer it */
+        quiet: { frame: from, through: from + made.endFrame - 1 },
+    };
+}
+
 /** The presses and quiet windows a PS1 run makes on top of its movie: `--press`, or a recipe at `--steps-at`, and `--quiet`. */
 export function psxTasInput(
     flags: ReadonlyMap<string, string>,
     length: number,
     read: (file: string) => string,
+    region: PsxBiosRegion,
 ): { presses: Press<PsxButton>[]; quiets: Quiet[] } {
     const text = flags.get('steps');
     const file = flags.get('steps-file');
@@ -174,18 +167,13 @@ export function psxTasInput(
     const quiets = parseQuiets(flags.get('quiet'), length);
     let presses = parsePsxPresses(flags.get('press'), length);
     if (recipe && at !== undefined) {
-        if (!/^[1-9]\d*$/.test(at))
-            throw new Error(`--steps-at ${at} isn't a frame number (from 1)`);
-        const steps =
-            file === undefined ? parseStepsFlag(text ?? '') : parseStepsFile(read(file), file);
-        const made = padStepsToPresses(steps, PRESS_FRAMES, {
-            names: PSX_BUTTONS,
-            is: isPsxButton,
-        });
-        const from = Number(at);
-        presses = made.presses.map(p => ({ ...p, frame: p.frame + from }));
-        /* the recipe's whole span, its trailing waits included: quiet, so the movie can't steer it */
-        quiets.push({ frame: from, through: from + made.endFrame - 1 });
+        const made = recipeInput(
+            file === undefined ? parseStepsFlag(text ?? '') : parseStepsFile(read(file), file),
+            at,
+            region,
+        );
+        presses = made.presses;
+        quiets.push(made.quiet);
     }
     const last = Math.max(...POKE_AFTER_FRAMES);
     for (const p of [...presses, ...quiets])
@@ -281,7 +269,7 @@ export function planPsxTas(run: {
         throw new Error(`"${run.frameList}" isn't a list of frames`);
     const watches = parsePsxWatches(flags.get('watch'));
     const pokes = pokesFromIn(PSX_LUA_RAM, flags, movie.frames, run.read);
-    const { presses, quiets } = psxTasInput(flags, movie.frames, run.read);
+    const { presses, quiets } = psxTasInput(flags, movie.frames, run.read, region);
     const resumeFrom = frameFlag(flags.get('resume'), 'resume');
     const plan = planPokedRun({
         root: psxTasSnapshotRoot(buildId, sha1(run.movieFile), bizhawkVersion, run.bios.sha1),

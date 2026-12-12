@@ -940,9 +940,10 @@ A PlayStation movie replays in the BizHawk it was made on, as an N64 movie does 
   the sha1 of the BIOS the movie was made on. A BIOS boots in its own time, so another one may
   desync the movie: drive refuses it unless `--other-bios allow`, then logs the deviation and
   records it in `run.json` (`bios`, `movieBios`, `biosIsTheMovies`). Such a run proves its sync
-  from its own screens. The script dumps BizHawk's `BiosROM` domain once the movie plays, and the
-  run fails unless it is the BIOS installed (a firmware setting BizHawk ignored would otherwise
-  pass unseen).
+  from its own screens. The script dumps BizHawk's `BiosROM` domain once the movie plays; drive
+  keeps only its sha1 (`bios-checked.txt` in the run folder) and deletes the dump, on every
+  path a run can end by (a `--collect` too), and files no frame unless it is the BIOS installed
+  (a firmware setting BizHawk ignored would otherwise pass unseen).
 - **The core** is the movie's `Core` (Nymashock from BizHawk 2.8, Octoshock in every 2.x); a
   Nymashock movie on an older `--bizhawk` is refused.
 - **Snapshots are filed as a PS1 attract sample is**: `ram.bin` (MainRAM's 2 MB, little-endian),
@@ -952,8 +953,8 @@ A PlayStation movie replays in the BizHawk it was made on, as an N64 movie does 
   `run.json` beside them (build id, `dataTrackSha1`, disc hash, core, BizHawk, the movie's sha1
   and both BIOSes). `drive find`, `drive codes` (with `--poked allow` over a poked run) read them
   as they read an attract run; frames here are exact movie frames, not the clock's.
-- **Pokes and presses** work as the N64's: `--poke <frame>:u8|u16|u32@0x80xxxxxx=<value>[:hold]`
-  writes MainRAM little-endian (addresses past 0x801fffff are refused); `--press`, `--steps` /
+- **Pokes and presses** work as the N64's: `--poke <frame>:u8|u16|u32|f32@0x80xxxxxx=<value>[:hold]`
+  writes MainRAM little-endian (an f32 as its IEEE bits) (addresses past 0x801fffff are refused); `--press`, `--steps` /
   `--steps-file` with `--steps-at`, and `--quiet` press the pad's buttons (Up Down Left Right
   Select Start Triangle Cross Square Circle L1 L2 R1 R2) in a copy of the movie, in whichever
   column the core's input log gives the button. The analog sticks are left as the movie has them.

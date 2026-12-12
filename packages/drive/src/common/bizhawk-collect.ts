@@ -4,9 +4,11 @@ import {
     type BizhawkConsole,
     type BizhawkHost,
     cleanupRun,
+    errorText,
     fileFinishedRun,
     keepTaken,
     logNameFor,
+    settleAfterFailure,
 } from './bizhawk-run.js';
 import { findRunRecord, sizeOf } from './run-files.js';
 
@@ -43,21 +45,31 @@ export async function collectBizhawkMovie(opts: {
             `BizHawk run ${runId} ${record.resumeFrom === undefined ? 'played from the start' : `resumed at ${record.resumeFrom}`}, not --resume ${opts.resumeFrom}`,
         );
     const filing = { outDir, snapshotDir, logName: logNameFor(record.resumeFrom) };
-    if ((await sizeOf(host, path.join(outDir, 'done.txt'))) === undefined) {
-        const kept = await keepTaken(host, opts.console, filing);
-        throw new Error(
-            `BizHawk run ${runId} hasn't finished (no done.txt in ${host.windowsPath(outDir)}): if it still plays, collect again once it is done${kept}`,
+    const done = (await sizeOf(host, path.join(outDir, 'done.txt'))) !== undefined;
+    try {
+        if (!done) {
+            const kept = await keepTaken(host, opts.console, filing);
+            throw new Error(
+                `BizHawk run ${runId} hasn't finished (no done.txt in ${host.windowsPath(outDir)}): if it still plays, collect again once it is done${kept}`,
+            );
+        }
+        const snapshots = await fileFinishedRun(host, opts.console, filing);
+        /* filed first: Windows locks the ROM copy until BizHawk has exited (EACCES, 2026-12-03), and
+         * cleanupRun waits for that */
+        const inputs = fs.readdirSync(outDir).filter(f => RUN_INPUT.test(f));
+        await cleanupRun(
+            host,
+            record.pid,
+            inputs.map(f => path.join(outDir, f)),
+            true,
         );
+        await opts.console.settleRunFiles?.(host, outDir, true);
+        return snapshots;
+    } catch (e) {
+        /* the run's own files (a dump the script wrote) go even when filing fails: a script
+         * error, a frame that wouldn't file */
+        const note = await settleAfterFailure(host, opts.console, outDir, done);
+        if (note === '') throw e;
+        throw new Error(`${errorText(e)}${note}`, { cause: e });
     }
-    const snapshots = await fileFinishedRun(host, opts.console, filing);
-    /* filed first: Windows locks the ROM copy until BizHawk has exited (EACCES, 2026-12-03), and
-     * cleanupRun waits for that */
-    const inputs = fs.readdirSync(outDir).filter(f => RUN_INPUT.test(f));
-    await cleanupRun(
-        host,
-        record.pid,
-        inputs.map(f => path.join(outDir, f)),
-        true,
-    );
-    return snapshots;
 }

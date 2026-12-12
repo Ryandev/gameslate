@@ -45,6 +45,12 @@ describe('package-release', () => {
 
     it('ships the licences of what it bundles', () => {
         const shipped = RELEASE_FILES.map(([, to]) => to);
-        expect(shipped).toEqual(expect.arrayContaining(['LICENSE', 'THIRD_PARTY_LICENSES.txt']));
+        expect(shipped).toEqual(
+            expect.arrayContaining([
+                'LICENSE',
+                'THIRD_PARTY_LICENSES.txt',
+                'THIRD_PARTY_NOTICES.md',
+            ]),
+        );
     });
 });
