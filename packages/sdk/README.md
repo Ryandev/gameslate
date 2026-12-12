@@ -97,6 +97,17 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
 
+- **0.4.5**: tools for plugin authors, the contract unchanged. Theme checks (`themeProblems`,
+  `themesTooClose`, `themeFromSeeds`, contrast, luminance, CIELAB ΔE); fake console memory for
+  tests (`fakeN64Memory`, `fakePsxMemory` in `/host`), held to the core's N64 and PS1 readers;
+  `isValidAssetOutput` (a mesh checked as GS3D by `meshProblem`), `iconUse` and
+  `showsGamePictures`; `checkPluginSupport`. Two author checks are stricter: `validate` reports
+  a listed build no source reads, and `support` refuses an `icons` value the packs' pictures
+  contradict (and now finds a one-game plugin's README without `--built`). `init` makes the
+  folder a git repository with the files staged and the hook on, and the scaffold carries the
+  core's rules, a pre-commit hook, a support README, `.env.local.example` and the tests the
+  plugin repos learned (themes, manifest, notices, env, machine paths, verify specs, the
+  sandbox scans).
 - **0.4.4**: a slot grid may be `pick: 'one'`: its slots are choices, one of them current (who's
   playing), so it shows no count, draws the others plain and marks the one held as chosen. **A
   plugin using `pick` needs a core on sdk >= 0.4.4**: an older core refuses the key. The support
