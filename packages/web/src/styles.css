@@ -190,7 +190,8 @@ select {
 }
 /* the tab you're on: a quiet plate, found at a glance without outshining an icon in the trim's
  * own colour beside it (SHELL-16: the 26% fill and full trim border outshone Donkey Kong 64's
- * golden banana) */
+ * golden banana). The sdk's TAB_PLATE_TINT is this 13%, so plugins' theme tests measure the
+ * plate drawn here (theme.test.tsx holds the two together) */
 .fm-tab.active {
     border-color: color-mix(in srgb, var(--trim) 45%, transparent);
     background: color-mix(in srgb, var(--trim) 13%, var(--app-bg));

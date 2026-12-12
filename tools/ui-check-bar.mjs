@@ -2,13 +2,12 @@
  * The top bar's criteria at the phone width the demo runs at (SHELL-03, 04, 09, 13, 16), split from
  * ui-check-specs.mjs. `expect(game, ok, message)` records a failure.
  */
+/* SHELL-16's bounds come from the sdk, which holds plugin themes to the same ones (themeProblems);
+ * Node strips the file's types, and its only import is a type */
+import { TAB_PLATE_LIFT as PLATE_LIFT } from '../packages/sdk/src/theme-colours.ts';
 import { contrast } from './css-colour.mjs';
 import { openPanel, PANEL_LABEL } from './ui-check-nav.mjs';
 import { checkTitleStrips } from './ui-check-titles.mjs';
-
-/* SHELL-16: the current tab's plate against the bar, as a contrast ratio: enough to find, too
- * little to outshine a gold icon (it was a 26% trim fill with a full trim border) */
-const PLATE_LIFT = { min: 1.08, max: 1.35 };
 
 /** The bar at the phone width the demo runs at (360 px). */
 export async function checkBar(page, game, expect) {

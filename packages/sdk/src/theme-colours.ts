@@ -39,6 +39,16 @@ export const THEME_SEED_COLOURS: readonly ThemeColour[] = [
     'pageBottom',
 ];
 
+/**
+ * The current tab's plate (SHELL-16 in the core's docs/specs/shell.md): this share of the frame's
+ * colour (a 'page' frame's top, any other frame's trim) mixed into the base, as styles.css's
+ * `.fm-tab.active` draws it.
+ */
+export const TAB_PLATE_TINT = 0.13;
+/** The plate against the bar (panelBg), as a contrast ratio: enough to find, too little to outshine
+ * a gold icon. The core's offline UI check (tools/ui-check-bar.mjs) holds the drawn bar to these. */
+export const TAB_PLATE_LIFT = { min: 1.08, max: 1.35 } as const;
+
 /* the app's done greens sit at a CIELAB hue of 139-143; yellows (Mario Party's pale one, 101) don't */
 const DONE_GREEN_HUE = { min: 115, max: 170 } as const;
 const DONE_GREEN_MIN_CHROMA = 25;
@@ -62,7 +72,12 @@ export function mixColours(a: string, b: string, t: number): string {
 
 /** WCAG 2 relative luminance. */
 export function luminance(hex: string): number {
-    const [r, g, b] = channels(hex).map(v => {
+    return luminanceOf(channels(hex));
+}
+
+/* of unrounded 0-255 channels, as the browser measures a color-mix() */
+function luminanceOf(rgb: readonly number[]): number {
+    const [r, g, b] = rgb.map(v => {
         const s = v / 255;
         return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
     });
@@ -71,8 +86,19 @@ export function luminance(hex: string): number {
 
 /** WCAG 2 contrast ratio, 1 to 21, either way round. */
 export function contrast(a: string, b: string): number {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return contrastOf(luminance(a), luminance(b));
+}
+
+function contrastOf(a: number, b: number): number {
+    const [hi, lo] = [a, b].sort((x, y) => y - x);
     return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+}
+
+/** How far the current tab's plate stands off the bar, as a contrast ratio (TAB_PLATE_LIFT). */
+export function tabPlateLift(base: string, tint: string, bar: string): number {
+    const cb = channels(tint);
+    const plate = channels(base).map((v, i) => v + ((cb[i] ?? v) - v) * TAB_PLATE_TINT);
+    return contrastOf(luminanceOf(plate), luminance(bar));
 }
 
 /** sRGB → CIELAB (D65), where distance matches how different two colours look. */
@@ -112,9 +138,26 @@ function colourOf(theme: PackTheme, role: ThemeColour, problems: string[]): stri
     return value;
 }
 
+/* SHELL-16: the current tab's plate, neither lost on the bar nor brighter than its icon. Why: Doom's
+ * first theme (idtech1 0.7.0, 2026-12-12) passed every rule here and failed the core's UI check at
+ * 1.04:1, a dim page's top tinting the plate barely off a bar 3% lighter than the base */
+function plateProblem(theme: PackTheme, problems: string[]): void {
+    const tintRole = theme.frame === 'page' ? 'pageTop' : 'trim';
+    const base = colourOf(theme, 'appBg', problems);
+    const tint = colourOf(theme, tintRole, problems);
+    const bar = colourOf(theme, 'panelBg', problems);
+    if (base === undefined || tint === undefined || bar === undefined) return;
+    const lift = tabPlateLift(base, tint, bar);
+    if (lift < TAB_PLATE_LIFT.min || lift > TAB_PLATE_LIFT.max)
+        problems.push(
+            `the current tab's plate (${tintRole} on appBg) stands ${lift.toFixed(2)}:1 off panelBg (${TAB_PLATE_LIFT.min}-${TAB_PLATE_LIFT.max} wanted)`,
+        );
+}
+
 /**
  * Everything wrong with one theme: text below 4.5:1 on what it sits on, a base too light for the
- * dark app, an accent in the done green. Empty when it passes.
+ * dark app, an accent in the done green, a current-tab plate lost on the bar or too bright. Empty
+ * when it passes.
  */
 export function themeProblems(theme: PackTheme): string[] {
     const problems: string[] = [];
@@ -133,6 +176,7 @@ export function themeProblems(theme: PackTheme): string[] {
         const ratio = contrast(fg, bg);
         if (ratio < MIN_TEXT_CONTRAST) problems.push(`${text} on ${under}: ${ratio.toFixed(2)}:1`);
     }
+    plateProblem(theme, problems);
     return [...new Set(problems)];
 }
 

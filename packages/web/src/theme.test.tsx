@@ -1,7 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render } from './testing/render.js';
 import { themeVariables, useApplyTheme } from './theme.js';
-import type { PackTheme } from '@gameslate/sdk';
+import { TAB_PLATE_TINT, type PackTheme } from '@gameslate/sdk';
 
 describe('themeVariables', () => {
     it.each<[string, PackTheme['colors'], Array<[string, string]>]>([
@@ -52,5 +54,22 @@ describe('useApplyTheme', () => {
         const root = document.createElement('div');
         render(<Themed theme={{ frame: 'plain' }} root={root} />);
         expect(root.dataset['frame']).toBeUndefined();
+    });
+});
+
+describe("the current tab's plate", () => {
+    /* the sdk's themeProblems measures the plate plugins' themes will get (SHELL-16): it has to be
+     * the mix the stylesheet draws */
+    it("mixes the sdk's share of the trim, or of a page frame's top, into the base", () => {
+        const css = fs.readFileSync(path.resolve(__dirname, 'styles.css'), 'utf8');
+        const plates = [
+            ...css.matchAll(
+                /\.fm-tab\.active \{[^}]*?background: color-mix\(in srgb, var\((--[\w-]+)\) (\d+)%, var\(--app-bg\)\)/g,
+            ),
+        ].map(m => [m[1], Number(m[2]) / 100]);
+        expect(plates).toEqual([
+            ['--trim', TAB_PLATE_TINT],
+            ['--page-top', TAB_PLATE_TINT],
+        ]);
     });
 });

@@ -7,6 +7,7 @@ import {
     isDoneGreen,
     luminance,
     mixColours,
+    tabPlateLift,
     themeDistance,
     themeFromSeeds,
     themeProblems,
@@ -85,6 +86,42 @@ describe('themeProblems', () => {
         expect(themeProblems(green)).toContain(
             'accent #3cb043 reads as the done green: pick another hue',
         );
+    });
+
+    it("names a current tab's plate lost on the bar, as the core's UI check measured Doom's", () => {
+        /* idtech1 0.7.0's Doom: a dim page top, tinting the plate 1.04:1 off the lifted bar */
+        const doom = themeFromSeeds({
+            base: '#140f0d',
+            accent: '#d9a441',
+            page: ['#6e6252', '#433a31'],
+        });
+        expect(themeProblems(doom)).toEqual([
+            "the current tab's plate (pageTop on appBg) stands 1.04:1 off panelBg (1.08-1.35 wanted)",
+        ]);
+        /* the same page with the bar flush on the base stands clear */
+        expect(themeProblems({ ...doom, colors: { ...doom.colors, panelBg: '#140f0d' } })).toEqual(
+            [],
+        );
+    });
+
+    it("tints the plate with the trim when the frame isn't a page, and names one too bright", () => {
+        const trimmed: PackTheme = {
+            ...NAVY,
+            frame: 'trimmed',
+            /* a bar darker than the base, so the white tint stands out too far */
+            colors: { ...NAVY.colors, trim: '#ffffff', panelBg: '#000000' },
+        };
+        expect(themeProblems(trimmed)).toEqual([
+            expect.stringMatching(
+                /^the current tab's plate \(trim on appBg\) stands 1\.(3[6-9]|[4-9]\d):1 off panelBg/,
+            ),
+        ]);
+    });
+
+    it('measures the plate unrounded, as the browser draws a color-mix()', () => {
+        /* 13% of white over black is 33.15 a channel, not the #212121 a hex mix rounds it to */
+        expect(tabPlateLift('#000000', '#ffffff', '#000000')).toBeCloseTo(1.3065, 4);
+        expect(contrast(mixColours('#000000', '#ffffff', 0.13), '#000000')).toBeCloseTo(1.3042, 4);
     });
 
     it('names each colour a pair needs that the theme leaves unset, once', () => {

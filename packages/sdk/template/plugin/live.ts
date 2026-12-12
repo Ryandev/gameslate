@@ -14,8 +14,9 @@ const pack: GamePack = {
     world: { unitsPerMeter: 1 },
     /* four seeds sampled from the game's own screens (its attract demo): a dark base, the accent
      * for what is picked (never red or green), and its pages' top and bottom; plugin/theme.test.ts
-     * holds the result to 4.5:1 and keeps every two games apart */
-    theme: themeFromSeeds({ base: '#101826', accent: '#f2b84b', page: ['#3a4a66', '#1c2638'] }),
+     * holds the result to 4.5:1, keeps the current tab's plate in sight on the bar, and keeps
+     * every two games apart */
+    theme: themeFromSeeds({ base: '#101826', accent: '#f2b84b', page: ['#b4c4e0', '#7a8eb4'] }),
     catalogue: {
         items: [],
         /* `heart` is an icon plugin/assets.ts builds from the player's files */
