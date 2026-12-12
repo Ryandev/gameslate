@@ -460,6 +460,12 @@ games launch, so the core can set up the wrapper from the UI. A signed kernel-sp
 considered and dropped (2026-11-28); so was `CAP_SYS_PTRACE` on the daemon, which would read
 games the player never launched through GameSlate.
 
+**Decided (the maintainer, 2026-12-12): GameSlate never modifies, patches or re-signs a game to
+read it.** Why: on macOS a launcher can't read a signed game it starts, and re-signing a copy with
+`get-task-allow` was proposed (#22); "I wouldn't install an app that did this". On a system that
+won't let GameSlate read a game as it stands, the game is read through a channel it or its
+emulator offers (RetroArch's command interface, #20, or a port's own state output), or not at all.
+
 ## Tooling for plugin authors
 
 - **Decided (the maintainer, 2026-12-12): the plugin template stays in the core**, in
