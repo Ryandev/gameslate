@@ -8,9 +8,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # the pre-commit hook's token shapes over every tracked file: a commit made with
-      # --no-verify, or on a machine without the hook, still can't keep a key in the tree
-      - run: sh tools/secret-check.sh tree
+        with:
+          # the whole history: the token check reads every commit the push or pull request adds
+          fetch-depth: 0
+      # the pre-commit hook's token shapes over every tracked file and every line the pushed
+      # commits add: a commit made with --no-verify, or on a machine without the hook, can't keep
+      # a key in the tree, nor add one and take it out again in the same push
+      - name: No token-shaped text in the tree or the new commits
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          sh tools/secret-check.sh tree
+          # a pull request: what it adds over its base; a push: what it adds over the branch's last
+          # push; a new branch, or a last push no longer in the history (a force-push): all of it
+          if [ -n "$PR_BASE" ]; then range="$PR_BASE..HEAD"
+          elif git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then range="$PUSH_BEFORE..HEAD"
+          else range=HEAD; fi
+          sh tools/secret-check.sh range "$range"
       - uses: actions/setup-node@v7
         with:
           node-version: 22

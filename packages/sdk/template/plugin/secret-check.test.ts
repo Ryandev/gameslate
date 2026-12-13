@@ -51,9 +51,44 @@ function scratchRepo(): { dir: string; hook: string } {
     return { dir, hook };
 }
 
-function run(dir: string, args: string[]) {
-    const r = spawnSync('sh', args, { cwd: dir, encoding: 'utf8' });
+function run(dir: string, args: string[], env: Record<string, string> = {}) {
+    const r = spawnSync('sh', args, {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { ...process.env, ...env },
+    });
     return { status: r.status, stdout: r.stdout, stderr: r.stderr.trim() };
+}
+
+const git = (dir: string, args: string[]) =>
+    execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+
+/* a commit of one file's text, made without hooks or signing; returns its id */
+function commitFile(dir: string, file: string, text: string): string {
+    fs.writeFileSync(path.join(dir, file), text);
+    git(dir, ['add', file]);
+    const who = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
+    const quiet = ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false'];
+    git(dir, [...who, ...quiet, 'commit', '-q', '-m', file]);
+    return git(dir, ['rev-parse', 'HEAD']);
+}
+
+/* the CI step's script, as the workflow runs it */
+function ciTokenStep(): string {
+    const lines = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8').split('\n');
+    const name = lines.findIndex(l =>
+        l.includes('No token-shaped text in the tree or the new commits'),
+    );
+    const start = lines.findIndex((l, i) => i > name && l.trim() === 'run: |') + 1;
+    expect(name).toBeGreaterThan(-1);
+    expect(start).toBeGreaterThan(name + 1);
+    const indent = (lines[start] ?? '').search(/\S/);
+    const body: string[] = [];
+    for (const line of lines.slice(start)) {
+        if (line.trim() !== '' && line.search(/\S/) < indent) break;
+        body.push(line.slice(indent));
+    }
+    return body.join('\n');
 }
 
 describe('the token check', () => {
@@ -97,9 +132,89 @@ describe('the token check', () => {
         });
     });
 
-    it('finds nothing in this repo, and CI runs it over the tree', () => {
+    it("can't check when git can't read what's staged, and says so", () => {
+        const corrupt = path.join(dir, 'corrupt-index');
+        fs.writeFileSync(corrupt, 'not an index');
+        expect(run(dir, ['tools/secret-check.sh', 'staged'], { GIT_INDEX_FILE: corrupt })).toEqual(
+            expect.objectContaining({ status: 2 }),
+        );
+    });
+
+    it('finds nothing in this repo', () => {
         expect(run(ROOT, ['tools/secret-check.sh', 'tree']).status).toBe(0);
-        const ci = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
-        expect(ci).toContain('sh tools/secret-check.sh tree');
+    });
+});
+
+describe("the token check whatever the user's git config or the file's type", () => {
+    const key = KEYS[0]?.[1] ?? '';
+
+    it.each([
+        ['color.ui', 'always'],
+        ['color.diff', 'always'],
+        ['diff.external', 'true'],
+    ])('refuses a staged key with %s=%s set', (setting, value) => {
+        const { dir, hook } = scratchRepo();
+        git(dir, ['config', setting, value]);
+        fs.writeFileSync(path.join(dir, 'notes.ts'), `const key = '${key}';\n`);
+        git(dir, ['add', 'notes.ts']);
+        expect(run(dir, [hook]).status).toBe(1);
+    });
+
+    it.each([
+        ['marked binary', 'notes.dat', `const key = '${key}';\n`, '*.dat binary\n'],
+        ['with diff turned off', 'notes.dat', `const key = '${key}';\n`, '*.dat -diff\n'],
+        ['a real binary', 'blob.bin', `\u0000\u0001\u0002\n${key}\n\u0000`, ''],
+    ])('refuses a key in a file %s, staged and in the tree', (_name, file, text, attributes) => {
+        const { dir, hook } = scratchRepo();
+        if (attributes) {
+            fs.writeFileSync(path.join(dir, '.gitattributes'), attributes);
+            git(dir, ['add', '.gitattributes']);
+        }
+        fs.writeFileSync(path.join(dir, file), text);
+        git(dir, ['add', file]);
+        expect(run(dir, [hook]).status).toBe(1);
+        expect(run(dir, ['tools/secret-check.sh', 'tree'])).toMatchObject({
+            status: 1,
+            stdout: `${file}\n`,
+        });
+    });
+});
+
+describe('the token check over a push', () => {
+    /* base, then a key added and taken out again: the tree ends clean */
+    function pushed() {
+        const { dir } = scratchRepo();
+        const base = commitFile(dir, 'a.ts', 'clean\n');
+        commitFile(dir, 'b.ts', `const key = '${KEYS[1]?.[1] ?? ''}';\n`);
+        const removed = commitFile(dir, 'b.ts', 'clean again\n');
+        commitFile(dir, 'c.ts', 'more\n');
+        return { dir, base, removed };
+    }
+
+    it('refuses a range whose commits add a key, even if a later one removes it', () => {
+        const { dir, base, removed } = pushed();
+        expect(run(dir, ['tools/secret-check.sh', 'tree']).status).toBe(0);
+        const found = run(dir, ['tools/secret-check.sh', 'range', `${base}..HEAD`]);
+        expect(found.status).toBe(1);
+        expect(found.stderr).not.toContain(KEYS[1]?.[1] ?? '');
+        expect(run(dir, ['tools/secret-check.sh', 'range', `${removed}..HEAD`]).status).toBe(0);
+        expect(run(dir, ['tools/secret-check.sh', 'range', 'nosuchrev..HEAD']).status).toBe(2);
+        expect(run(dir, ['tools/secret-check.sh', 'range']).status).toBe(2);
+    });
+
+    const ZERO = '0'.repeat(40);
+    it.each([
+        ['a push over the last one', 1, { PUSH_BEFORE: 'base' }],
+        ['a push with nothing new since the key left', 0, { PUSH_BEFORE: 'removed' }],
+        ['a new branch', 1, { PUSH_BEFORE: ZERO }],
+        ['a force-push whose last push is gone', 1, { PUSH_BEFORE: 'f'.repeat(40) }],
+        ['a pull request over its base', 1, { PR_BASE: 'base', PUSH_BEFORE: '' }],
+        ['a pull request after the key left', 0, { PR_BASE: 'removed', PUSH_BEFORE: '' }],
+    ])("CI's step for %s exits %i", (_name, status, env: Record<string, string>) => {
+        const { dir, base, removed } = pushed();
+        const sha = (v: string) => ({ base, removed })[v] ?? v;
+        const vars = Object.fromEntries(Object.entries(env).map(([k, v]) => [k, sha(v)]));
+        const result = run(dir, ['-e', '-c', ciTokenStep()], { PR_BASE: '', ...vars });
+        expect(result.status).toBe(status);
     });
 });
