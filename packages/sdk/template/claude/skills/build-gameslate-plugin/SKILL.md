@@ -1908,6 +1908,10 @@ the plugin repos) in the same change as the fix. The next game should not have t
   delta (Star Fox 64: US 1.1 = US 1.0 + 0xA190), and add a test pinning each lead plus the delta
   to the decomp's own symbol. Give the extractor each build's ROM table offset, not one
   hard-coded.
+- **A revision can move level data, not just code.** When a second build's map is built at the
+  other revision's offsets, compare its object lists, list by list, against the first build's,
+  and name every difference in the test: Star Fox 64 US 1.1 moved three of Venom 1's objects,
+  which a "same shift everywhere" check would have drawn in 1.0's places (2026-12-13).
 - **"Racing" is more than one state.** Wave Race 64 runs the race in its race state, then in five
   more after the finish line, a retire or a quit, until the results (0x29-0x2D): reading only the
   named race state dropped the final place as it was decided. Find the function that dispatches
