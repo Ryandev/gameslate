@@ -1,16 +1,17 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findLocalEnv } from '../tools/local-env.mjs';
 import { installLocalPlugins, localPluginDirs } from '../tools/local-plugins.mjs';
+import { unpackPreset } from '../tools/unpack-preset.mjs';
 
 /*
  * Preset plugins that live in their own repositories (plugins.lock.json): downloads each pinned
  * release once into .cache/presets/, refuses it unless its sha256 matches the lock, and unpacks it
- * into dist/plugins/<id>/. Then the plugins built from local checkouts that
- * GAMESLATE_LOCAL_PLUGINS names go over them (tools/local-plugins.mjs).
+ * into dist/plugins/<id>/ with the daemon's zip reader (tools/unpack-preset.mjs). Then the plugins
+ * built from local checkouts that GAMESLATE_LOCAL_PLUGINS names go over them
+ * (tools/local-plugins.mjs).
  */
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,10 +37,8 @@ for (const preset of lock.plugins) {
             `${preset.id} ${preset.version}: sha256 ${actual}, the lock says ${preset.sha256}`,
         );
     }
-    const out = path.join(outRoot, preset.id);
-    fs.rmSync(out, { recursive: true, force: true });
     fs.mkdirSync(outRoot, { recursive: true });
-    execFileSync('unzip', ['-q', '-o', zip, '-d', outRoot]);
+    const out = unpackPreset(fs.readFileSync(zip), preset, outRoot);
     const manifest = JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8'));
     if (manifest.id !== preset.id || manifest.version !== preset.version) {
         throw new Error(`${preset.id}: the release holds ${manifest.id} ${manifest.version}`);

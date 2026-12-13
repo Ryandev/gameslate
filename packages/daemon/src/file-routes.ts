@@ -1,17 +1,18 @@
-import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
 import type { Route } from './routes.js';
 import {
     ifNoneMatchHas,
     mimeTypeFor,
+    realFileInside,
     sendFile,
     statOrNull,
     variesByEncoding,
 } from './static-files.js';
 
 /* Files the daemon serves: the web app, each game's registry data, and the player's local assets.
- * Every path is resolved under its root by `safeStaticFile`, which refuses one that leaves it. */
+ * Every path is resolved under its root by `safeStaticFile`, which refuses one that leaves it,
+ * through `..` or through a symlink. */
 
 /** The https origins of the AI types with a fixed address: a copy of their addresses in the web
  * app's ai-settings.ts (the daemon can't import the web app), held equal by
@@ -62,10 +63,7 @@ function safeStaticFile(rootDir: string, urlPath: string): string | null {
     if (candidate !== resolvedRoot && !candidate.startsWith(resolvedRoot + path.sep)) {
         return null;
     }
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-        return candidate;
-    }
-    return null;
+    return realFileInside(resolvedRoot, candidate);
 }
 
 /** /local-assets/ (when the daemon has a folder for them) and /registry/, any method. */

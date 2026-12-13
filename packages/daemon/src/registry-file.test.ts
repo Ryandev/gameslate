@@ -43,4 +43,21 @@ describe('registryFile', () => {
     ])('serves nothing for %s', (_, rel) => {
         expect(registryFile(plugins().registry, rel)).toBeNull();
     });
+
+    it('follows no symlink out of the plugin, to a file or a folder; one inside it still serves (L6)', () => {
+        const { root, registry } = plugins();
+        const game = path.join(root, 'a/registry/games/g');
+        const outside = path.join(root, 'outside');
+        fs.mkdirSync(outside);
+        fs.writeFileSync(path.join(outside, 'config.json'), '{"token":"secret"}');
+        fs.symlinkSync(path.join(outside, 'config.json'), path.join(game, 'leak.json'));
+        fs.symlinkSync(outside, path.join(game, 'leaks'));
+        fs.symlinkSync(path.join(game, 'manifest.json'), path.join(game, 'alias.json'));
+        expect(registryFile(registry, 'games/g/leak.json')).toBeNull();
+        expect(registryFile(registry, 'games/g/leaks/config.json')).toBeNull();
+        expect(registryFile(registry, 'games/g/alias.json')).toBe(path.join(game, 'manifest.json'));
+        expect(registryFile(registry, 'games/g/manifest.json')).toBe(
+            path.join(game, 'manifest.json'),
+        );
+    });
 });

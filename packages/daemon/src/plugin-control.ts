@@ -26,6 +26,7 @@ import type { PluginInstaller } from './install/installer.js';
 import type { GameAssets, LoadedPlugins } from './plugin-loader.js';
 import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './plugin-settings.js';
 import type { Route } from './routes.js';
+import { realFileInside } from './static-files.js';
 
 /*
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
@@ -180,7 +181,7 @@ export class PluginControl {
                 untested: !manifest.testedWith.includes(this.opts.coreVersion),
                 updateNotices: updateNotices(manifest),
                 installed: this.opts.install?.installer.info(manifest.id, dir) ?? null,
-                notices: fs.existsSync(path.join(dir, NOTICES_FILE)),
+                notices: realFileInside(dir, path.join(dir, NOTICES_FILE)) !== null,
                 features: {
                     live: {
                         available: loaded.sources.some(s => ids.has(s.gameId)),
@@ -380,8 +381,9 @@ export class PluginControl {
     /* only a loaded plugin's own file: the id is matched, never joined into a path */
     private serveNotices(res: http.ServerResponse, rawId: string): void {
         const entry = this.loaded.plugins.find(p => encodeURIComponent(p.manifest.id) === rawId);
-        const file = entry ? path.join(entry.dir, NOTICES_FILE) : null;
-        if (!file || !fs.existsSync(file)) {
+        /* the plugin's own file only, never one a symlink in its folder leads to (L6) */
+        const file = entry ? realFileInside(entry.dir, path.join(entry.dir, NOTICES_FILE)) : null;
+        if (!file) {
             res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
             res.end('Not Found');
             return;

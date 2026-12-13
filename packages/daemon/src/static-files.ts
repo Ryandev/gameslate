@@ -1,3 +1,4 @@
+import createDebug from 'debug';
 import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
@@ -38,6 +39,35 @@ export function statOrNull(file: string): fs.Stats | null {
     } catch {
         return null;
     }
+}
+
+const debug = createDebug('gameslate:files');
+
+const codeOf = (e: unknown) => (e instanceof Error && 'code' in e ? e.code : undefined);
+/* a file that isn't there (or a path through a file, or a link loop) is a 404, not an error */
+const NOT_THERE = new Set(['ENOENT', 'ENOTDIR', 'ELOOP']);
+
+/**
+ * `file`'s real path when, with every symlink resolved, it is a plain file inside `root`; null
+ * when it isn't there or a link leads out of the root. Plugin folders and their registry data can
+ * hold links (a release zip unpacked by an older build, a local plugin's copy), and a link to the
+ * daemon's config would serve its token to the LAN (security audit L6).
+ */
+export function realFileInside(root: string, file: string): string | null {
+    let realRoot: string;
+    let real: string;
+    try {
+        realRoot = fs.realpathSync(root);
+        real = fs.realpathSync(file);
+    } catch (e) {
+        if (NOT_THERE.has(String(codeOf(e)))) return null;
+        throw e;
+    }
+    if (!real.startsWith(realRoot + path.sep)) {
+        debug('refused %s: it leads out of %s, to %s', file, realRoot, real);
+        return null;
+    }
+    return fs.statSync(real).isFile() ? real : null;
 }
 
 /** Whether If-None-Match (one tag, a list, or `*`) names this ETag. */

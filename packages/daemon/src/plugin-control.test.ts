@@ -423,6 +423,29 @@ describe("a plugin's third-party notices", () => {
         }
     });
 
+    it('are not served through a symlink that leads out of the plugin (L6)', async () => {
+        const dir = path.join(home, 'plugins', 'demo');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(home, 'config.json'), '{"token":"secret"}');
+        fs.symlinkSync(path.join(home, 'config.json'), path.join(dir, 'THIRD_PARTY_NOTICES.md'));
+        const c = control();
+        const next = loaded();
+        const plugin = next.plugins[0];
+        if (!plugin) throw new Error('fixture has no plugin');
+        c.setLoaded({ ...next, plugins: [{ ...plugin, dir }] });
+        expect(c.list()[0]?.notices).toBe(false);
+        const server = routeServer(c.routes());
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const port = (server.address() as { port: number }).port;
+        try {
+            const res = await fetch(`http://127.0.0.1:${port}/api/plugin-notices/demo`);
+            expect(res.status).toBe(404);
+            expect(await res.text()).not.toMatch(/secret/);
+        } finally {
+            server.close();
+        }
+    });
+
     it('SETTINGS-20: are not flagged for a plugin without the file', () => {
         expect(control().list()[0]?.notices).toBe(false);
     });
