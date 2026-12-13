@@ -1,10 +1,18 @@
 ---
 description: Run the GameSlate review lenses over a change and report ranked findings
-argument-hint: '[git range, default: uncommitted changes, or e.g. main~3..HEAD]'
+argument-hint: '[git range, default: uncommitted changes, or e.g. main~3..HEAD; or #<issue> for a design]'
 ---
 
 Review the change `$ARGUMENTS`. If no range is given, review uncommitted work (`git diff HEAD`);
 if there is none, review the last commit (`HEAD~1..HEAD`).
+
+A design (`#<issue>`, or a change only to `docs/specs/`): read it (`gh issue view <n> --comments`),
+then launch `review-security` and `review-correctness` on it, plus `review-fail-loud` and
+`review-ui` when it describes what the UI shows. Give each the issue number or the spec range.
+Verify and report as in steps 3 and 4, citing the design's words. Specs are written before code
+(`testing.md`), so this is the review a feature gets before it's built.
+
+For code:
 
 1. Run `git diff --stat <range>` and decide which lenses apply. All six apply to most code
    changes; skip `review-data-licensing` when no data/tools/registry files changed. Add

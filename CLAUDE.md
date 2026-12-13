@@ -29,7 +29,9 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 
 1. Read the relevant `.claude/rules/` files, starting with `architecture.md`, `game-packs.md`,
    `testing.md` and `code-quality.md`. Anything touching memory reads also needs
-   `memory-offsets.md`. Anything touching game data needs `data-licensing.md`.
+   `memory-offsets.md`. Anything touching game data needs `data-licensing.md`. Anything that
+   sends data off the PC or to another party (reports, links, exports, AI prompts) needs
+   `security-design.md`, and its ticket or spec gets `/review #<issue>` before it's built.
 2. Find the most recent change of the same kind (`git log`) and follow its pattern.
 3. Game-specific behaviour goes in a plugin repo (`../gameslate-n64`, `-idtech1`, `-perfectdark`,
    `-timesplitters2`, `-shipofharkinian`) and nowhere else, registry data included

@@ -45,12 +45,23 @@ Look hardest at:
   any widening of which processes may be read.
 - **Secrets**: a token or key logged (`debug`, `console`), put on a command line, or committed;
   the pre-commit hook's patterns weakened.
+- **Outbound channels** (`.claude/rules/security-design.md`): plugin-controlled text or URLs
+  (error messages, labels, notes, stack strings as the runtime gave them, manifest links)
+  reaching anything that leaves the PC or goes to another party: a report, an issue link, a
+  clipboard export, a shared link, an AI prompt, a log shipped off the machine. A report or link
+  meant for a plugin's author that carries runtime text is a finding even if the player sees it
+  first. So is a channel a plugin can choose the destination of.
 - **Supply chain**: a new dependency (licence, publisher, install scripts), a plugin release or
   download not pinned by sha256, a workflow action unpinned or given broader `permissions`.
 
 ## Input
 
-Your prompt gives a git range (e.g. `main~5..HEAD` or `HEAD` for uncommitted work). Get the diff
+Your prompt gives a git range, or a design: a GitHub issue (`gh issue view <n> --comments`) or a
+spec change in `docs/specs/`. For a design, review what it says will be built: list its outbound
+channels and who controls each field (`security-design.md`), and report what the design lets an
+attacker do, citing the issue's or spec's own words instead of file:line.
+
+For a git range (e.g. `main~5..HEAD`, or `HEAD` for uncommitted work), get the diff
 with `git diff <range>` (or `git diff HEAD` plus `git status` for uncommitted work). Only changed
 lines are valid finding targets, but read the surrounding code with Read/Grep for context.
 
