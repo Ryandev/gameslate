@@ -1,7 +1,7 @@
 {
     "id": "idtech1",
     "name": "idTech 1 (Doom, via dsda-doom)",
-    "version": "0.8.0",
+    "version": "0.8.1",
     "sdkApi": 5,
     "games": [
         {
@@ -30,10 +30,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "825d70b12b1fe184840d33c72f31696cbde693bc036206a4b59fa648225b0ff4"
+        "sha256": "84c259fecf2612b41b12c957802368667a5b2425a86a21dac144f323a6488374"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "9e49cb59ef85a1dc1acd1404a4a749693a0f4f73a787e99ada90bef643db1c3d"
+        "sha256": "8b1aaa60b7f3f6645cdd639b1679cd60502a4a0e8a0754141ca53f655badfb95"
     }
 }
