@@ -23,3 +23,11 @@
   each with "check the provider's page" and its source; the note and the setup pages read from
   it, and the paid-only APIs (Anthropic, OpenAI) are never listed as free.
   _(the maintainer, 2026-12-12)_
+- **CHAT-08** What a question sends about the game holds only what the installed game pack names,
+  shown by its names: items the pack lists, flags its conditions or hints read, objectives the
+  game's map data lists. The pack's own free text about the moment (its facts, the names of
+  enemies and characters nearby) is kept short, and the whole game-state part of the question has
+  a fixed size limit. Whatever is left out is counted in GameSlate's own words ("4000 flags not
+  shown: not in the pack's catalogue"), never in the pack's. _(security audit 2026-12-12, M4: a
+  plugin could fill its flags with text it read from the game's memory and have every question
+  carry it to the AI provider)_

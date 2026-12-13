@@ -2,7 +2,6 @@ import {
     effectiveLandmarkKind,
     filterHintGraph,
     getActiveObjectivesForDifficulty,
-    getCounterView,
     objectivesById,
     objectiveStatusUnder,
     objectiveStatuses,
@@ -14,13 +13,18 @@ import {
     type GameState,
     type HintGraph,
     type MapLandmark,
-    type ObjectiveView,
     type PinRule,
     type VariantShuffling,
     type SessionEvent,
 } from '@gameslate/sdk';
 import { getLandmarkDoneState, isLandmarkHidden, makePinKey } from './llm.js';
 import { inShownCategory, type CategoryShown } from './pinVisibility.js';
+import {
+    PROMPT_ACTOR_TEXT_MAX_CHARS,
+    PROMPT_ACTORS_MAX,
+    promptLiveState,
+    type StageObjective,
+} from './prompt-state.js';
 
 /*
  * The system prompt for the AI companion: spoiler and hint-style rules, then the player's live
@@ -63,7 +67,11 @@ interface PromptLandmark {
 }
 
 /** This stage's objectives for the current difficulty, with status and progress counts. */
-function stageObjectives(manifest: GameManifest, state: GameState, shuffling: VariantShuffling) {
+function stageObjectives(
+    manifest: GameManifest,
+    state: GameState,
+    shuffling: VariantShuffling,
+): StageObjective[] {
     return getActiveObjectivesForDifficulty(manifest, state.locationId, state.difficulty).map(o => {
         const prog = state.objectiveProgress?.[o.id];
         return {
@@ -101,10 +109,11 @@ function mapLandmarksFor(
     p: SystemPromptParams,
     activeObjSet: Set<string>,
     pinRules: readonly PinRule[],
-): PromptLandmark[] {
+): { mapLandmarks: PromptLandmark[]; npcsLeftOut: number } {
     const { state, manualDoneForGame } = p;
     const loc = p.manifest.locations[state.locationId];
     const mapLandmarks: PromptLandmark[] = [];
+    let npcsLeftOut = 0;
     if (loc?.map) {
         for (const layer of loc.map.layers) {
             for (const lm of layer.landmarks) {
@@ -117,20 +126,28 @@ function mapLandmarksFor(
                 mapLandmarks.push(promptLandmark(lm, kind, layer.name));
             }
         }
-        addNpcLandmarks(loc.map, state, mapLandmarks);
+        npcsLeftOut = addNpcLandmarks(loc.map, state, mapLandmarks);
     }
-    return mapLandmarks;
+    return { mapLandmarks, npcsLeftOut };
 }
 
-/* Live NPCs join the pins once per label (a pin may already name them). */
-function addNpcLandmarks(map: LocationMap, state: GameState, into: PromptLandmark[]): void {
-    const npcs = state.npcs ?? [];
-    if (npcs.length === 0) return;
+/* Live NPCs join the pins once per label (a pin may already name them). Their labels and ids are
+ * the plugin's own text, so only a few short ones go (CHAT-08); returns how many were left out. */
+function addNpcLandmarks(map: LocationMap, state: GameState, into: PromptLandmark[]): number {
     const existingNpcLabels = new Set(
         into.filter(m => m.kind === 'npc').map(m => m.label.toLowerCase()),
     );
-    for (const np of npcs) {
+    const fits = (text: string) => text.length <= PROMPT_ACTOR_TEXT_MAX_CHARS;
+    let added = 0;
+    let leftOut = 0;
+    for (const np of state.npcs ?? []) {
         if (existingNpcLabels.has(np.label.toLowerCase())) continue;
+        existingNpcLabels.add(np.label.toLowerCase());
+        if (added >= PROMPT_ACTORS_MAX || !fits(np.label) || !fits(np.id)) {
+            leftOut += 1;
+            continue;
+        }
+        added += 1;
         const sel = selectMapLayer(
             map,
             { x: np.x, y: np.y, z: np.z, headingDeg: 0, roomId: np.roomId },
@@ -145,8 +162,8 @@ function addNpcLandmarks(map: LocationMap, state: GameState, into: PromptLandmar
             floor: layerMeta?.name ?? '',
             coords: [np.x, np.y, np.z],
         });
-        existingNpcLabels.add(np.label.toLowerCase());
     }
+    return leftOut;
 }
 
 /** The player's own notes: here they join the map pins; elsewhere they're listed by area. */
@@ -182,20 +199,6 @@ function addPlayerNotes(
         }
     }
     return otherLocationNotes;
-}
-
-/*
- * Counters as the player reads them, labelled by the pack's catalogue ("Wallet": "200",
- * "Health": "75%"), so the model never sees a raw number without its meaning and shared code
- * names no game's stats.
- */
-function readableCountersFor(state: GameState, pack: PackData | undefined): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const counter of pack?.catalogue.counters ?? []) {
-        const view = getCounterView(counter, state);
-        if (view) out[counter.label] = view.text;
-    }
-    return out;
 }
 
 /** Who the companion is and the spoiler / hint-style rules (numbered 1-5). */
@@ -242,45 +245,6 @@ function directiveLines(p: SystemPromptParams, landmarkCount: number): string[] 
         );
     }
     return out;
-}
-
-/** What the player has and where they are, as the model reads it. */
-function liveState(
-    p: SystemPromptParams,
-    objectives: {
-        stage: ReturnType<typeof stageObjectives>;
-        all: Record<string, ObjectiveView>;
-    },
-    diffLabel: string | undefined,
-) {
-    const { manifest, state, recentEvents, pack } = p;
-    const loc = manifest.locations[state.locationId];
-    const inventoryNames =
-        state.inventory?.map(id => manifest.items[id]?.name ?? id) ??
-        'not read right now (unknown, not empty)';
-    const equippedName = state.equipped
-        ? (manifest.items[state.equipped]?.name ?? state.equipped)
-        : 'None';
-    const readableCounters = readableCountersFor(state, pack);
-    return {
-        location: loc ? `${loc.name}${loc.act ? ` (${loc.act})` : ''}` : state.locationId,
-        timeOrDifficulty: diffLabel,
-        ...(p.progressFacts?.length ? { progressFacts: p.progressFacts } : {}),
-        playerCoords: state.position
-            ? [state.position.x, state.position.y, state.position.z]
-            : null,
-        roomId: state.position?.roomId,
-        equipped: equippedName,
-        inventory: inventoryNames,
-        counters: readableCounters,
-        flags: state.flags,
-        allObjectivesStatus: objectives.all,
-        stageObjectives: objectives.stage,
-        ...(state.enemies && state.enemies.length > 0
-            ? { activeEnemiesInArea: state.enemies.slice(0, 12).map(e => e.label) }
-            : {}),
-        recentEvents: recentEvents.slice(-6).map(e => `${e.kind}:${e.key}`),
-    };
 }
 
 /** Pins it may route to, notes elsewhere, and curated hints (or the randomizer caveat). */
@@ -338,7 +302,7 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
               objectives,
           })
         : [];
-    const mapLandmarks = mapLandmarksFor(
+    const { mapLandmarks, npcsLeftOut } = mapLandmarksFor(
         params,
         new Set(activeObjectives.map(o => o.id)),
         pack?.catalogue.pinRules ?? [],
@@ -353,18 +317,13 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
         ...directiveLines(params, mapLandmarks.length),
         ``,
         `LIVE_STATE:`,
-        JSON.stringify(
-            liveState(
-                params,
-                {
-                    stage: activeObjectives,
-                    all: objectiveStatuses(objectives, state, shuffling),
-                },
-                diffLabel,
-            ),
-            null,
-            2,
-        ),
+        promptLiveState({
+            ...params,
+            diffLabel,
+            stage: activeObjectives,
+            allObjectives: objectiveStatuses(objectives, state, shuffling),
+            npcsLeftOut,
+        }),
         ...referenceLines(params, { mapLandmarks, otherLocationNotes, allowedHints }),
     ].join('\n');
 }

@@ -131,7 +131,7 @@ describe('system prompt live state', () => {
         const elsewhere: GameManifest = {
             ...manifest,
             locations: {
-                town: { name: 'Town' },
+                town: { name: 'Town', objectives: [{ id: 'boss', label: 'Beat the boss' }] },
                 cave: {
                     name: 'Cave',
                     objectives: [{ id: 'light', label: 'Light it', completedByItems: ['lamp'] }],
@@ -144,6 +144,7 @@ describe('system prompt live state', () => {
         const { inventory: _read, ...unread } = state;
         const reported = { ...state, objectives: { boss: 'failed' as const } };
         expect(allOf({ ...state, inventory: ['lamp'] })).toEqual({ light: 'complete' });
+        /* CHAT-08: the state's own status for an objective the registry names */
         expect(allOf(reported)).toEqual({ boss: 'failed', light: 'incomplete' });
         expect(allOf(unread)).toEqual({ light: 'unknown' });
     });
