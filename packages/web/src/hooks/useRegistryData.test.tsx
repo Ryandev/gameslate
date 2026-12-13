@@ -119,3 +119,32 @@ describe('useRegistryData status', () => {
         hook.unmount();
     });
 });
+
+describe('useRegistryData: the maps build notice', () => {
+    it("MAP-17: never shows one game's maps notice on another game's Map", async () => {
+        const plugin = { pluginId: 'plugin-a', name: 'Plugin A', version: '2.0.0' };
+        const older = {
+            plugin,
+            maps: {
+                state: 'built',
+                at: '2026-12-06T14:02:00.000Z',
+                code: { state: 'older', builtWith: null },
+            },
+        };
+        vi.stubGlobal('fetch', (url: string) => {
+            if (url === '/api/maps-built/a') return Promise.resolve(Response.json(older));
+            /* game b's answer never comes */
+            if (url === '/api/maps-built/b') return new Promise<Response>(() => {});
+            return Promise.resolve(new Response(null, { status: 404 }));
+        });
+        let gameId = 'a';
+        const hook = renderHook(() => useRegistryData(gameId, '/registry', 0));
+        await settle();
+        expect(hook.result.current.mapsBuild).toMatch(/^This game's maps were built with an older/);
+        gameId = 'b';
+        hook.rerender();
+        await settle();
+        expect(hook.result.current.mapsBuild).toBeNull();
+        hook.unmount();
+    });
+});

@@ -1,20 +1,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { MapsBuilt } from '@gameslate/sdk';
+import { MapsBuilderSchema, Sha256Schema, type MapsBuilt, type MapsCode } from '@gameslate/sdk';
 import { z } from 'zod';
 
 /*
  * When a game's maps were last built whole: written after every run, but the time moves only for
  * a run that finished with nothing failed (manifest.json is rewritten by every run, cancelled and
  * failed ones too, so its own time says nothing). Kept next to the outputs, so deleting the folder
- * forgets it too.
+ * forgets it too. It also names the asset code that built all of the maps, so the cog and the Map
+ * can say when the installed plugin's code is another (SETTINGS-45, MAP-17).
  */
 
 const RECORD_FILE = '.last-build.json';
+
+/** A plugin's asset code: its plugin, and the sha256 its manifest pins it to. */
+const AssetCodeSchema = MapsBuilderSchema.extend({ sha256: Sha256Schema });
+export type AssetCode = z.infer<typeof AssetCodeSchema>;
+
 const BuildRecordSchema = z.object({
     schemaVersion: z.literal(1),
     /** the last run that built or kept every asset; null when none has */
     builtAt: z.string().datetime().nullable(),
+    /** the asset code every map came from; absent before any run did that one way, or in a record
+     * from before this was kept (2026-12-13): both read as older */
+    builtWith: AssetCodeSchema.optional(),
 });
 
 const isMissing = (e: unknown) => e instanceof Error && 'code' in e && e.code === 'ENOENT';
@@ -30,38 +39,84 @@ function readIfThere(file: string): string | null {
     }
 }
 
+type BuildRecord = z.infer<typeof BuildRecordSchema>;
+
+/** The record as written, or null when there's none: a change means screens should look again. */
+export const recordText = (outDir: string): string | null =>
+    readIfThere(path.join(outDir, RECORD_FILE));
+
 /** null when absent (before a first run, or a build from before this was recorded) */
-function readRecord(outDir: string): z.infer<typeof BuildRecordSchema> | null {
+function readRecord(outDir: string): BuildRecord | null {
     const text = readIfThere(path.join(outDir, RECORD_FILE));
     return text === null ? null : BuildRecordSchema.parse(JSON.parse(text));
 }
 
+/* The record a run builds on. One that can't be read is replaced, not kept: it holds no time and
+ * no code, so only this run's own (a whole run's) are written and any other run leaves the maps
+ * older, which the cog and the Map say. Throwing here would fail the rebuild that fixes it. */
+function readEarlierRecord(outDir: string): BuildRecord | null {
+    try {
+        return readRecord(outDir);
+    } catch {
+        return null;
+    }
+}
+
 /** Records a run's outcome. A run that built nothing new keeps the earlier time, if any: the maps
- * are those built then. */
+ * are those built then. `code` is recorded as what built the maps only when every map is this
+ * run's (`replacedAll`, nothing failed or cancelled); any other run leaves a mix, and keeps the
+ * earlier record's (SETTINGS-46). */
 export function recordRun(
     outDir: string,
-    run: { outcome: 'done' | 'failed' | 'cancelled'; built: number },
+    run: { outcome: 'done' | 'failed' | 'cancelled'; built: number; replacedAll: boolean },
+    code: AssetCode,
     now: Date,
 ): void {
-    const earlier = readRecord(outDir)?.builtAt ?? null;
-    const whole = run.outcome === 'done' && (run.built > 0 || earlier === null);
-    const record = { schemaVersion: 1, builtAt: whole ? now.toISOString() : earlier };
+    const earlier = readEarlierRecord(outDir);
+    const earlierAt = earlier?.builtAt ?? null;
+    const done = run.outcome === 'done';
+    const whole = done && (run.built > 0 || earlierAt === null);
+    const builtWith = done && run.replacedAll ? code : earlier?.builtWith;
+    const record: BuildRecord = {
+        schemaVersion: 1,
+        builtAt: whole ? now.toISOString() : earlierAt,
+        ...(builtWith ? { builtWith } : {}),
+    };
     fs.writeFileSync(path.join(outDir, RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
 }
 
-/** Whether a game's maps are built in `outDir`, and when. Counted by runs, not locations: a game
+/* compared by the code's hash: a release that left its asset code alone built the same maps */
+function codeOf(builtWith: AssetCode | undefined, installed: AssetCode | null): MapsCode {
+    if (!builtWith) return { state: 'older', builtWith: null };
+    if (installed && builtWith.sha256 === installed.sha256) return { state: 'current' };
+    const { pluginId, name, version } = builtWith;
+    return { state: 'older', builtWith: { pluginId, name, version } };
+}
+
+/** Whether a game's maps are built in `outDir`, when, and whether by the `installed` asset code
+ * (null: the game has none now, so no maps are current). Counted by runs, not locations: a game
  * may build only meshes or routes. A build from before runs were recorded is unknown, never "not
- * built". */
-export function readMapsBuilt(outDir: string): MapsBuilt {
+ * built", and older. */
+export function readMapsBuilt(outDir: string, installed: AssetCode | null): MapsBuilt {
     try {
         const record = readRecord(outDir);
         if (record)
-            return record.builtAt ? { state: 'built', at: record.builtAt } : { state: 'none' };
+            return record.builtAt
+                ? {
+                      state: 'built',
+                      at: record.builtAt,
+                      code: codeOf(record.builtWith, installed),
+                  }
+                : { state: 'none' };
         /* a run from before this was recorded (whole, cancelled or failed: it can't say) */
         return readIfThere(path.join(outDir, 'manifest.json')) !== null
-            ? { state: 'unknown', reason: 'built before build times were recorded' }
+            ? {
+                  state: 'unknown',
+                  reason: 'built before build times were recorded',
+                  code: { state: 'older', builtWith: null },
+              }
             : { state: 'none' };
     } catch (e) {
-        return { state: 'unknown', reason: e instanceof Error ? e.message : String(e) };
+        return { state: 'unknown', reason: e instanceof Error ? e.message : String(e), code: null };
     }
 }

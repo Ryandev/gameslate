@@ -61,6 +61,9 @@ export interface MapPanelProps {
     localImageExt?: 'webp' | 'png';
     localActors?: Set<string>;
     localIcons?: Set<string>;
+    /** that other asset code than the installed plugin's built this game's maps, or that the PC
+     * can't say which did (MAP-17); null when they're current or none are built */
+    mapsBuild: string | null;
     locationId: string;
     mapConfig: LocationMapConfig;
     positionRef: { current: Position3D | null };

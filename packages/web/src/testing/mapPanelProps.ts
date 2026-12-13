@@ -9,6 +9,7 @@ export function mapPanelProps(over: Partial<MapPanelProps> = {}): MapPanelProps 
         registryBaseUrl: '/registry',
         gameId: 'game',
         locationId: 'temple',
+        mapsBuild: null,
         mapConfig: oneLayerMap([pin('target', { world: [80, 0, 80] })]),
         positionRef: { current: null },
         trailRef: { current: [] },

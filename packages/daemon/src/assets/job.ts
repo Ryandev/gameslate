@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
     undeclaredPinCategories,
@@ -13,11 +15,11 @@ import {
     type BuiltAsset,
     type WasmFile,
 } from '@gameslate/sdk/host';
-import { recordRun } from './build-record.js';
+import { recordRun, type AssetCode } from './build-record.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
-import { AssetWriter } from './writer.js';
+import { ASSETS_MANIFEST, AssetWriter, MANIFEST } from './writer.js';
 
 /*
  * One extraction run (docs/plugin-architecture.md § Asset extraction): open the player's files,
@@ -36,6 +38,8 @@ export interface AssetJob {
     gameId: string;
     /** the plugin's asset code (assets.js), already checked against its manifest */
     code: string;
+    /** that code's plugin and pinned hash, recorded as what built the maps (SETTINGS-46) */
+    assetCode: AssetCode;
     /** the plugin's WebAssembly modules, already checked against its manifest */
     wasm?: readonly WasmFile[];
     inputs: readonly string[];
@@ -277,6 +281,33 @@ function replacesIndex(run: Run): boolean {
     return !run.result.cancelled && run.stamps.knowIndex && !run.job.partial;
 }
 
+/* whether a file is there; only its absence is no, anything else (no permission) throws */
+function isThere(file: string): boolean {
+    try {
+        fs.statSync(file);
+        return true;
+    } catch (e) {
+        if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return false;
+        throw e;
+    }
+}
+
+const hasMaps = (outDir: string) =>
+    [MANIFEST, ASSETS_MANIFEST].some(f => isThere(path.join(outDir, f)));
+
+/* Every map is this run's when it replaced the index, or when there were none before it. */
+function recordJobRun(run: Run, hadMaps: boolean): void {
+    const { outDir, assetCode } = run.job;
+    const { result } = run;
+    const replacedAll = replacesIndex(run) || !hadMaps;
+    recordRun(
+        outDir,
+        { outcome: runOutcome(result), built: result.built, replacedAll },
+        assetCode,
+        new Date(),
+    );
+}
+
 /**
  * Runs a job: lists in the job's own sandbox, skips assets already up to date, and builds the
  * rest in that sandbox or, with `parallel`, across builder threads (each with its own sandbox).
@@ -304,6 +335,8 @@ export async function runAssetJob(
                 undeclaredPinCategories: [],
             };
         }
+        /* checked before the writer writes them: a build into an empty folder holds only its own */
+        const hadMaps = hasMaps(job.outDir);
         const run: Run = {
             job,
             hooks,
@@ -347,11 +380,7 @@ export async function runAssetJob(
         failUnjoinedNavs(run, assets, written);
         run.result.undeclaredPinCategories = pinCategoryReport(run, written);
         run.stamps.save();
-        recordRun(
-            job.outDir,
-            { outcome: runOutcome(run.result), built: run.result.built },
-            new Date(),
-        );
+        recordJobRun(run, hadMaps);
         return run.result;
     } finally {
         for (const b of builders) b.close();

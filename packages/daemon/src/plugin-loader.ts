@@ -19,6 +19,7 @@ import {
     type InspectOptions,
 } from '@gameslate/sdk/host';
 import type { GamePlugin } from '@gameslate/sources';
+import type { AssetCode } from './assets/build-record.js';
 import { pluginFolderProblem, type PcGameFolders } from './game-folders.js';
 import type { PackProvider } from './pack-views.js';
 
@@ -40,6 +41,8 @@ import type { PackProvider } from './pack-views.js';
 export interface GameAssets {
     pluginId: string;
     code: string;
+    /** the code's plugin and pinned hash: what a build records it was built with (SETTINGS-46) */
+    assetCode: AssetCode;
     wasm: WasmFile[];
     /** the pin categories its pack declares, which extracted pins are checked against */
     pinCategories: DeclaredPinCategories;
@@ -196,6 +199,12 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
             part.assets.set(game, {
                 pluginId: candidate.manifest.id,
                 code: inspected.assets.code,
+                assetCode: {
+                    pluginId: candidate.manifest.id,
+                    name: candidate.manifest.name,
+                    version: candidate.manifest.version,
+                    sha256: inspected.assets.sha256,
+                },
                 wasm: inspected.assets.wasm,
                 pinCategories: declaredPinCategories(inspected.live.packs, game),
             });

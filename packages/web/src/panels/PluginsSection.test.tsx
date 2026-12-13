@@ -280,10 +280,14 @@ describe('PluginsSection: building maps', () => {
     });
 
     it.each([
-        [{ state: 'built', at: builtAt } as const, 'Rebuild maps', /^Maps built .+/],
+        [
+            { state: 'built', at: builtAt, code: { state: 'current' } } as const,
+            'Rebuild maps',
+            /^Maps built .+/,
+        ],
         [{ state: 'none' } as const, 'Build maps', /^No maps built yet$/],
         [
-            { state: 'unknown', reason: 'EACCES: permission denied' } as const,
+            { state: 'unknown', reason: 'EACCES: permission denied', code: null } as const,
             'Build maps now',
             /^Can't tell whether maps are built: EACCES: permission denied$/,
         ],
@@ -299,10 +303,92 @@ describe('PluginsSection: building maps', () => {
     });
 
     it('formats when the maps were built', () => {
-        const maps = { state: 'built', at: builtAt } as const;
+        const maps = { state: 'built', at: builtAt, code: { state: 'current' } } as const;
         expect(mapsStatus(maps, { locale: 'en-GB', timeZone: 'UTC' })).toBe(
             'Maps built 6 Dec 2026, 14:02',
         );
+    });
+
+    describe('SETTINGS-45: maps built by other asset code', () => {
+        const earlier = { pluginId: 'idtech1', name: 'idTech 1', version: '0.0.9' };
+        /* the notes in the game's block, and the one in the attention colour */
+        const warnings = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('.plugin-game .plugin-job-note.is-error')].map(
+                n => n.textContent,
+            );
+        const older = (builtWith: typeof earlier | null) =>
+            ({ state: 'built', at: builtAt, code: { state: 'older', builtWith } }) as const;
+
+        it.each([
+            [
+                'names the version that built them, in the attention colour, with the rebuild button',
+                older(earlier),
+                'Maps built with idTech 1 0.0.9, not the installed 0.1.0: rebuild to update them.',
+            ],
+            [
+                'names the other plugin and the installed one when another plugin built them',
+                older({ pluginId: 'old', name: 'Old Doom', version: '2.0.0' }),
+                'Maps built with Old Doom 2.0.0, not the installed idTech 1 0.1.0: rebuild to update them.',
+            ],
+            [
+                'says a build from before this was recorded is older',
+                older(null),
+                'Built with an older version: rebuild to get the latest maps.',
+            ],
+            [
+                'says the same of a build from before build times were recorded',
+                {
+                    state: 'unknown',
+                    reason: 'built before build times were recorded',
+                    code: { state: 'older', builtWith: null },
+                } as const,
+                'Built with an older version: rebuild to get the latest maps.',
+            ],
+        ])('%s', (_, maps, line) => {
+            const r = render(<PluginsSection api={withGames([game({ maps })])} />);
+            expect(warnings(r)).toContain(line);
+            expect(r.text().split(line)).toHaveLength(2);
+            const button = r.button(/Rebuild maps|Build maps now/);
+            expect(button?.disabled).toBe(false);
+            /* above the build button */
+            const note = [...r.container.querySelectorAll('.plugin-job-note')].find(
+                n => n.textContent === line,
+            );
+            expect(
+                button &&
+                    note?.compareDocumentPosition(button) === Node.DOCUMENT_POSITION_FOLLOWING,
+            ).toBe(true);
+        });
+
+        it('shows a game with older or unreadable maps when no folder is found, saying how to build', () => {
+            const none = { sources: [], unoffered: [] };
+            const hidden = render(<PluginsSection api={withGames([game({ ...none })])} />);
+            expect(hidden.text()).not.toContain('Doom');
+            const r = render(
+                <PluginsSection api={withGames([game({ ...none, maps: older(earlier) })])} />,
+            );
+            expect(warnings(r)).toContain(
+                'Maps built with idTech 1 0.0.9, not the installed 0.1.0: rebuild to update them.',
+            );
+            expect(r.text()).toContain('No game files found in the usual places.');
+            /* a record that can't be read is a problem shown there too, not hidden */
+            const unreadable = { state: 'unknown', reason: 'EACCES', code: null } as const;
+            const u = render(
+                <PluginsSection api={withGames([game({ ...none, maps: unreadable })])} />,
+            );
+            expect(warnings(u)).toContain("Can't tell whether maps are built: EACCES");
+        });
+
+        it('says nothing more when the maps are current, or none are built', () => {
+            for (const maps of [
+                { state: 'built', at: builtAt, code: { state: 'current' } } as const,
+                { state: 'none' } as const,
+            ]) {
+                const r = render(<PluginsSection api={withGames([game({ maps })])} />);
+                expect(warnings(r)).toEqual([]);
+                expect(r.text()).not.toMatch(/rebuild to|older version/);
+            }
+        });
     });
 
     it('turns the tapped button into a disabled spinner at once', () => {

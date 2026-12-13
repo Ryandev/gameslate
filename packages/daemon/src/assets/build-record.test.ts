@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readMapsBuilt, recordRun } from './build-record.js';
+import { readMapsBuilt, recordRun, type AssetCode } from './build-record.js';
 
 let dir = '';
 beforeEach(() => {
@@ -13,65 +13,187 @@ const at = (iso: string) => new Date(iso);
 const GOOD = '2026-12-06T14:02:00.000Z';
 const LATER = '2026-12-06T15:00:00.000Z';
 
+const code = (version: string, hashChar: string): AssetCode => ({
+    pluginId: 'plugin-a',
+    name: 'Plugin A',
+    version,
+    sha256: hashChar.repeat(64),
+});
+const OLD = code('0.5.11', 'a');
+const NEW = code('0.7.0', 'b');
+/* a release that left its asset code alone */
+const SAME_CODE = code('0.7.1', 'b');
+const CURRENT = { state: 'current' } as const;
+const WHOLE = { outcome: 'done', replacedAll: true } as const;
+
 /* manifest.json is rewritten by every run, cancelled and failed ones too: its time read "Maps
  * built" for a cancelled first build, and moved to a failed run's time over a good build's */
 describe('recordRun and readMapsBuilt', () => {
     it('reads none with no folder, or before a first run', () => {
-        expect(readMapsBuilt(dir)).toEqual({ state: 'none' });
+        expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'none' });
         fs.mkdirSync(dir);
-        expect(readMapsBuilt(dir)).toEqual({ state: 'none' });
+        expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'none' });
     });
 
     it.each(['failed', 'cancelled'] as const)('reads none after a %s first run', outcome => {
         fs.mkdirSync(dir);
         fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
-        recordRun(dir, { outcome, built: 3 }, at(GOOD));
-        expect(readMapsBuilt(dir)).toEqual({ state: 'none' });
+        recordRun(dir, { outcome, built: 3, replacedAll: true }, NEW, at(GOOD));
+        expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'none' });
     });
 
     it.each(['failed', 'cancelled'] as const)(
         "keeps a good build's time after a %s run",
         outcome => {
             fs.mkdirSync(dir);
-            recordRun(dir, { outcome: 'done', built: 3 }, at(GOOD));
-            recordRun(dir, { outcome, built: 2 }, at(LATER));
-            expect(readMapsBuilt(dir)).toEqual({ state: 'built', at: GOOD });
+            recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
+            recordRun(dir, { outcome, built: 2, replacedAll: true }, NEW, at(LATER));
+            expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'built', at: GOOD, code: CURRENT });
         },
     );
 
     it('moves the time for a run that built something, not for one that found all up to date', () => {
         fs.mkdirSync(dir);
-        recordRun(dir, { outcome: 'done', built: 3 }, at(GOOD));
-        recordRun(dir, { outcome: 'done', built: 0 }, at(LATER));
-        expect(readMapsBuilt(dir)).toEqual({ state: 'built', at: GOOD });
-        recordRun(dir, { outcome: 'done', built: 1 }, at(LATER));
-        expect(readMapsBuilt(dir)).toEqual({ state: 'built', at: LATER });
+        recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
+        recordRun(dir, { ...WHOLE, built: 0 }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'built', at: GOOD, code: CURRENT });
+        recordRun(dir, { ...WHOLE, built: 1 }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'built', at: LATER, code: CURRENT });
     });
 
     it('records an all-up-to-date run when no earlier whole run was recorded', () => {
         fs.mkdirSync(dir);
-        recordRun(dir, { outcome: 'done', built: 0 }, at(GOOD));
-        expect(readMapsBuilt(dir)).toEqual({ state: 'built', at: GOOD });
+        recordRun(dir, { ...WHOLE, built: 0 }, NEW, at(GOOD));
+        expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'built', at: GOOD, code: CURRENT });
     });
 
     it('leaves a build from before runs were recorded unknown, not "not built"', () => {
         fs.mkdirSync(dir);
         fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
-        expect(readMapsBuilt(dir)).toEqual({
+        expect(readMapsBuilt(dir, NEW)).toEqual({
             state: 'unknown',
             reason: 'built before build times were recorded',
+            code: { state: 'older', builtWith: null },
         });
     });
 
     it('leaves it unknown, with the reason, when the folder or the record cannot be read', () => {
         fs.writeFileSync(dir, 'not a folder');
-        expect(readMapsBuilt(dir)).toMatchObject({
+        expect(readMapsBuilt(dir, NEW)).toMatchObject({
             state: 'unknown',
             reason: expect.stringContaining('ENOTDIR'),
         });
         fs.rmSync(dir);
         fs.mkdirSync(dir);
         fs.writeFileSync(path.join(dir, '.last-build.json'), '{"schemaVersion": 9}');
-        expect(readMapsBuilt(dir)).toMatchObject({ state: 'unknown' });
+        expect(readMapsBuilt(dir, NEW)).toMatchObject({ state: 'unknown' });
+    });
+});
+
+describe('which asset code built the maps', () => {
+    it('SETTINGS-45: names the version that built them when the installed asset code is another', () => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, OLD, at(GOOD));
+        expect(readMapsBuilt(dir, NEW)).toEqual({
+            state: 'built',
+            at: GOOD,
+            code: {
+                state: 'older',
+                builtWith: { pluginId: 'plugin-a', name: 'Plugin A', version: '0.5.11' },
+            },
+        });
+    });
+
+    it('SETTINGS-45: compares by the code, so a release that left its asset code alone is current', () => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
+        expect(readMapsBuilt(dir, SAME_CODE)).toMatchObject({ code: CURRENT });
+    });
+
+    it('SETTINGS-45: reads a record from before this was kept as older, never current', () => {
+        fs.mkdirSync(dir);
+        fs.writeFileSync(
+            path.join(dir, '.last-build.json'),
+            JSON.stringify({ schemaVersion: 1, builtAt: GOOD }),
+        );
+        expect(readMapsBuilt(dir, NEW)).toEqual({
+            state: 'built',
+            at: GOOD,
+            code: { state: 'older', builtWith: null },
+        });
+    });
+
+    it('SETTINGS-45: reads a build from before runs were recorded as older', () => {
+        fs.mkdirSync(dir);
+        fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
+        expect(readMapsBuilt(dir, NEW)).toMatchObject({
+            code: { state: 'older', builtWith: null },
+        });
+    });
+
+    it("SETTINGS-45: says nothing of the code when the record can't be read, and never current", () => {
+        fs.mkdirSync(dir);
+        fs.writeFileSync(path.join(dir, '.last-build.json'), '{"schemaVersion": 1, "builtAt": 3}');
+        expect(readMapsBuilt(dir, NEW)).toMatchObject({ state: 'unknown', code: null });
+        fs.writeFileSync(path.join(dir, '.last-build.json'), 'not json');
+        expect(readMapsBuilt(dir, NEW)).toMatchObject({ state: 'unknown', code: null });
+    });
+
+    it('SETTINGS-45: reads maps as older when the game has no asset code installed now', () => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
+        expect(readMapsBuilt(dir, null)).toMatchObject({
+            code: { state: 'older', builtWith: { version: '0.7.0' } },
+        });
+    });
+
+    it.each([
+        ['failed', { outcome: 'failed', replacedAll: true }],
+        ['cancelled', { outcome: 'cancelled', replacedAll: true }],
+        ['added over earlier maps (a partial source)', { outcome: 'done', replacedAll: false }],
+    ] as const)('SETTINGS-46: keeps the earlier code after a run that %s', (_, run) => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, OLD, at(GOOD));
+        recordRun(dir, { ...run, built: 2 }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toMatchObject({
+            code: { state: 'older', builtWith: { version: '0.5.11' } },
+        });
+    });
+
+    it('SETTINGS-46: a partial run over a record from before this was kept leaves it older', () => {
+        fs.mkdirSync(dir);
+        fs.writeFileSync(
+            path.join(dir, '.last-build.json'),
+            JSON.stringify({ schemaVersion: 1, builtAt: GOOD }),
+        );
+        recordRun(dir, { outcome: 'done', replacedAll: false, built: 2 }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toMatchObject({
+            code: { state: 'older', builtWith: null },
+        });
+    });
+
+    /* review fix: a record that can't be read threw in every later run, so the rebuild the
+     * notice asks for failed and the notice stayed */
+    it.each(['not json', '{"schemaVersion": 1, "builtAt": 3}'])(
+        "SETTINGS-45: a rebuild replaces a record that can't be read (%s)",
+        text => {
+            fs.mkdirSync(dir);
+            fs.writeFileSync(path.join(dir, '.last-build.json'), text);
+            recordRun(dir, { outcome: 'done', replacedAll: false, built: 2 }, NEW, at(GOOD));
+            expect(readMapsBuilt(dir, NEW)).toEqual({
+                state: 'built',
+                at: GOOD,
+                code: { state: 'older', builtWith: null },
+            });
+            recordRun(dir, { ...WHOLE, built: 2 }, NEW, at(LATER));
+            expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'built', at: LATER, code: CURRENT });
+        },
+    );
+
+    it('SETTINGS-46: a whole run with the installed code makes the maps current again', () => {
+        fs.mkdirSync(dir);
+        recordRun(dir, { ...WHOLE, built: 3 }, OLD, at(GOOD));
+        recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(LATER));
+        expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'built', at: LATER, code: CURRENT });
     });
 });

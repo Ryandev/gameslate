@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
     PluginManifestSchema,
+    MapsBuiltResponseSchema,
     PluginsResponseSchema,
     type DeclaredPinCategories,
 } from '@gameslate/sdk';
@@ -39,6 +40,13 @@ const source = (gameId: string): GamePlugin => ({
 
 const SOURCE = { id: 'source', url: 'https://example.com/source.tgz', sha256: 'b'.repeat(64) };
 
+const ASSET_CODE = {
+    pluginId: 'demo',
+    name: 'Demo plugin',
+    version: '1.0.0',
+    sha256: 'a'.repeat(64),
+};
+
 const PIN_CATEGORIES = [{ id: 'keys', label: 'Keys', shownByDefault: true }];
 
 function loaded(downloads: unknown[] = []): LoadedPlugins {
@@ -66,7 +74,16 @@ function loaded(downloads: unknown[] = []): LoadedPlugins {
         packs: [],
         sources: [source('g')],
         assets: new Map([
-            ['g', { pluginId: 'demo', code: '', wasm: [], pinCategories: PIN_CATEGORIES }],
+            [
+                'g',
+                {
+                    pluginId: 'demo',
+                    code: '',
+                    assetCode: ASSET_CODE,
+                    wasm: [],
+                    pinCategories: PIN_CATEGORIES,
+                },
+            ],
         ]),
         registry: new Map([['g', '/plugins/demo/registry']]),
         registryManifests: new Map(),
@@ -293,15 +310,59 @@ describe('PluginControl', () => {
 });
 
 describe('PluginControl maps status', () => {
+    const outDir = () => path.join(home, 'local-assets', 'g');
+    const WHOLE = { outcome: 'done', built: 1, replacedAll: true } as const;
+    const OLDER_CODE = { ...ASSET_CODE, version: '0.9.0', sha256: 'e'.repeat(64) };
+
     it('is listed with each game', () => {
         const c = control();
         expect(c.list()[0]?.games[0]?.maps).toEqual({ state: 'none' });
-        fs.mkdirSync(path.join(home, 'local-assets', 'g'), { recursive: true });
-        recordRun(path.join(home, 'local-assets', 'g'), { outcome: 'done', built: 1 }, new Date(0));
+        fs.mkdirSync(outDir(), { recursive: true });
+        recordRun(outDir(), WHOLE, ASSET_CODE, new Date(0));
         expect(c.list()[0]?.games[0]?.maps).toEqual({
             state: 'built',
             at: new Date(0).toISOString(),
+            code: { state: 'current' },
         });
+    });
+
+    it("SETTINGS-45: is compared with the installed plugin's asset code", () => {
+        fs.mkdirSync(outDir(), { recursive: true });
+        recordRun(outDir(), WHOLE, OLDER_CODE, new Date(0));
+        expect(control().list()[0]?.games[0]?.maps).toMatchObject({
+            code: {
+                state: 'older',
+                builtWith: { pluginId: 'demo', name: 'Demo plugin', version: '0.9.0' },
+            },
+        });
+    });
+
+    it("MAP-17: is served for the Map with the game's plugin; another id is not found", async () => {
+        fs.mkdirSync(outDir(), { recursive: true });
+        recordRun(outDir(), WHOLE, OLDER_CODE, new Date(0));
+        const server = routeServer(control().routes());
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const port = (server.address() as { port: number }).port;
+        const get = (p: string) => fetch(`http://127.0.0.1:${port}${p}`);
+        try {
+            const ok = await get('/api/maps-built/g');
+            expect(ok.status).toBe(200);
+            expect(MapsBuiltResponseSchema.parse(await ok.json())).toEqual({
+                plugin: { pluginId: 'demo', name: 'Demo plugin', version: '1.0.0' },
+                maps: {
+                    state: 'built',
+                    at: new Date(0).toISOString(),
+                    code: {
+                        state: 'older',
+                        builtWith: { pluginId: 'demo', name: 'Demo plugin', version: '0.9.0' },
+                    },
+                },
+            });
+            for (const bad of ['/api/maps-built/other', '/api/maps-built/..%2Fg'])
+                expect((await get(bad)).status).toBe(404);
+        } finally {
+            server.close();
+        }
     });
 });
 
@@ -475,6 +536,28 @@ describe('PluginControl jobs', () => {
             undeclaredPinCategories: [],
         };
         const writes = { 'manifest.json': '{"schemaVersion":1,"locations":{}}' };
+        const run = () =>
+            finishedJob(
+                control({ result: nothing, writes, onAssetsUpdated: id => updated.push(id) }),
+            );
+        await run();
+        expect(updated).toEqual(['g']);
+        await run();
+        expect(updated).toEqual(['g']);
+    });
+
+    /* review fix: a rebuild with every asset up to date that only recorded the code left the
+     * Map saying an older version built the maps until the page reconnected */
+    it('MAP-17: announces a run that built nothing but recorded which code built the maps', async () => {
+        const updated: string[] = [];
+        const nothing = {
+            built: 0,
+            upToDate: 3,
+            failed: 0,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        };
+        const writes = { '.last-build.json': '{"schemaVersion":1,"builtAt":null}' };
         const run = () =>
             finishedJob(
                 control({ result: nothing, writes, onAssetsUpdated: id => updated.push(id) }),
@@ -686,6 +769,7 @@ describe('assetJobFor', () => {
     const assets = (pinCategories: DeclaredPinCategories) => ({
         pluginId: 'demo',
         code: 'code',
+        assetCode: ASSET_CODE,
         wasm: [],
         pinCategories,
     });
@@ -714,6 +798,7 @@ describe('assetJobFor', () => {
             pluginId: 'demo',
             gameId: 'g',
             code: 'code',
+            assetCode: ASSET_CODE,
             wasm: [],
             pinCategories: [],
             inputs: ['/in/a.wad'],

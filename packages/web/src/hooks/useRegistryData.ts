@@ -16,6 +16,9 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
     const [mapsProblem, setMapsProblem] = useState<{ gameId: string; value: string | null } | null>(
         null,
     );
+    const [mapsBuild, setMapsBuild] = useState<{ gameId: string; value: string | null } | null>(
+        null,
+    );
     /* which game's manifest has loaded (a re-sync of the same game keeps it shown, no flicker) */
     const [loaded, setLoaded] = useState<{ gameId: string; ok: boolean } | null>(null);
     useEffect(() => {
@@ -24,6 +27,7 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
             setHints(null);
             setLocal(null);
             setMapsProblem(null);
+            setMapsBuild(null);
             /* a relaunch of the same game loads afresh, rather than reading as ready at once */
             setLoaded(null);
             return;
@@ -47,6 +51,9 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
             },
             setMapsProblem: (p: string | null) => {
                 if (!cancelled) setMapsProblem({ gameId, value: p });
+            },
+            setMapsBuild: (notice: string | null) => {
+                if (!cancelled) setMapsBuild({ gameId, value: notice });
             },
         };
         const settle = () => {
@@ -76,6 +83,8 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
         hintGraph: hints?.gameId === gameId ? hints.value : null,
         localAssets: local?.gameId === gameId ? local.value : NO_LOCAL_ASSETS,
         mapsProblem: mapsProblem?.gameId === gameId ? mapsProblem.value : null,
+        /* MAP-17: which asset code built this game's maps, said on the Map */
+        mapsBuild: mapsBuild?.gameId === gameId ? mapsBuild.value : null,
         status,
     };
 }

@@ -286,3 +286,27 @@ describe("MapPanel when walk data can't be used", () => {
         },
     );
 });
+
+describe('MapPanel when other asset code built the maps', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    const OLDER =
+        "This game's maps were built with Plugin A 0.5.11, not the installed 0.7.0: rebuild them in the cog (⚙) to update them.";
+    const notices = (r: Rendered) =>
+        [...r.container.querySelectorAll('.map-nav-problem')].filter(n => n.textContent === OLDER);
+
+    it('MAP-17: says so once beside the tools, on every floor, and nothing when current', async () => {
+        serve({});
+        const base = mapPanelProps({ mapConfig: namedFloors(), mapsBuild: OLDER });
+        const r = render(<MapPanel {...base} />);
+        await settle();
+        expect(notices(r)).toHaveLength(1);
+        expect(notices(r)[0]?.closest('.map-bar-bottom')).not.toBeNull();
+        r.click(r.button('Floor 2'));
+        expect(shownFloor(r)).toBe('Floor 2');
+        expect(notices(r)).toHaveLength(1);
+        r.rerender(<MapPanel {...base} mapsBuild={null} />);
+        expect(notices(r)).toHaveLength(0);
+        expect(problem(r)).toBeNull();
+    });
+});

@@ -1,5 +1,6 @@
 import type { GameManifest } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAPS_BUILDER_UNLOADED } from '../mapsCode.js';
 import {
     loadRegistryData,
     MAPS_UNLOADED,
@@ -51,6 +52,7 @@ describe('loadRegistryData: whether an extraction has run', () => {
             setHintGraph: () => {},
             setLocalAssets: a => (local = a),
             setMapsProblem: () => {},
+            setMapsBuild: () => {},
         });
         return (local as LocalAssets | null)?.extraction;
     };
@@ -109,6 +111,7 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
             setHintGraph: () => {},
             setLocalAssets: () => {},
             setMapsProblem: p => (problem = p),
+            setMapsBuild: () => {},
         });
         return { manifest: manifest as GameManifest | null, problem };
     };
@@ -205,5 +208,74 @@ describe('loadRegistryData: the registry with the local maps over it', () => {
         expect(error).toHaveBeenCalledWith('local-assets manifest.json disagrees with itself', [
             'objective "torch" at peak is completed differently elsewhere',
         ]);
+    });
+});
+
+describe('loadRegistryData: which asset code built the maps', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    const plugin = { pluginId: 'plugin-a', name: 'Plugin A', version: '0.7.0' };
+    const answer = (code: unknown) =>
+        new Response(
+            JSON.stringify({
+                plugin,
+                maps: { state: 'built', at: '2026-12-06T14:02:00.000Z', code },
+            }),
+        );
+    const notice = async (built: () => Promise<Response>, cancelled = false) => {
+        const asked: string[] = [];
+        vi.stubGlobal('fetch', (url: string) => {
+            asked.push(url);
+            return url === '/api/maps-built/g'
+                ? built()
+                : Promise.resolve(new Response(null, { status: 404 }));
+        });
+        let said: string | null | undefined;
+        await loadRegistryData('/registry', 'g', {
+            isCancelled: () => cancelled,
+            setManifest: () => {},
+            setHintGraph: () => {},
+            setLocalAssets: () => {},
+            setMapsProblem: () => {},
+            setMapsBuild: n => (said = n),
+        });
+        expect(asked).toContain('/api/maps-built/g');
+        return said;
+    };
+
+    it.each<[string, () => Promise<Response>, string | null]>([
+        [
+            'other code built them',
+            () =>
+                Promise.resolve(
+                    answer({ state: 'older', builtWith: { ...plugin, version: '0.5.11' } }),
+                ),
+            "This game's maps were built with Plugin A 0.5.11, not the installed 0.7.0: rebuild them in the cog (⚙) to update them.",
+        ],
+        ['current', () => Promise.resolve(answer({ state: 'current' })), null],
+        /* the PC's answer that no loaded plugin provides the game */
+        ['no plugin (404)', () => Promise.resolve(new Response(null, { status: 404 })), null],
+        [
+            'a server error',
+            () => Promise.resolve(new Response(null, { status: 500 })),
+            MAPS_BUILDER_UNLOADED,
+        ],
+        ['no answer', () => Promise.reject(new TypeError('offline')), MAPS_BUILDER_UNLOADED],
+        [
+            'an answer failing its schema',
+            () => Promise.resolve(answer({ state: 'new' })),
+            MAPS_BUILDER_UNLOADED,
+        ],
+    ])('MAP-17: %s', async (_, built, said) => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        expect(await notice(built)).toBe(said);
+    });
+
+    it('MAP-17: a load the player has left says nothing', async () => {
+        const older = answer({ state: 'older', builtWith: null });
+        expect(await notice(() => Promise.resolve(older), true)).toBeUndefined();
     });
 });

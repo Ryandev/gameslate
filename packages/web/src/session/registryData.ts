@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import type { GameManifest, HintGraph, LocalManifest, LocalMerge } from '@gameslate/sdk';
+import { MAPS_BUILDER_UNLOADED, olderMapsProblem } from '../mapsCode.js';
 import {
     GameManifestSchema,
     HintGraphSchema,
     LocalManifestSchema,
+    MapsBuiltResponseSchema,
     mergeLocalAssets,
     usesRetiredPinFields,
 } from '@gameslate/sdk';
@@ -78,9 +80,13 @@ export interface RegistrySink {
     setLocalAssets: (a: LocalAssets) => void;
     /** what's wrong with the extracted maps, for the player (null: nothing) */
     setMapsProblem: (problem: string | null) => void;
+    /** that other asset code than the installed plugin's built them, or that the PC can't say
+     * which did, for the Map (MAP-17; null: they're current, or none are built) */
+    setMapsBuild: (notice: string | null) => void;
 }
 
 const NO_CACHE: RequestInit = { cache: 'no-cache' };
+const NO_STORE: RequestInit = { cache: 'no-store' };
 
 /** What the player hears of built maps that can't be read, or couldn't be fetched. */
 export const MAPS_OLDER =
@@ -138,6 +144,18 @@ export function mapsProblemOf(
     return null;
 }
 
+/* Which asset code built the maps, as the Map says it: any failure to tell is said too, never
+ * read as current. A 404 is the PC's answer that no loaded plugin provides the game: no plugin,
+ * so no maps it could rebuild. */
+async function readMapsBuild(resp: Response | null): Promise<string | null> {
+    if (resp?.status === HTTP_NOT_FOUND) return null;
+    if (!resp?.ok) return MAPS_BUILDER_UNLOADED;
+    const parsed = MapsBuiltResponseSchema.safeParse(await resp.json().catch(() => undefined));
+    if (parsed.success) return olderMapsProblem(parsed.data);
+    console.error('/api/maps-built answer is invalid', parsed.error);
+    return MAPS_BUILDER_UNLOADED;
+}
+
 /** 404: nothing extracted yet, which is normal. No answer or another failure: unknown. */
 const HTTP_NOT_FOUND = 404;
 
@@ -160,12 +178,15 @@ async function applyLocalAssets(aResp: Response | null, sink: RegistrySink) {
 export async function loadRegistryData(registryUrl: string, gameId: string, sink: RegistrySink) {
     const base = registryUrl.replace(/\/+$/, '');
     const localBase = `/local-assets/${gameId}`;
-    const [mResp, hResp, aResp, lResp] = await Promise.all([
+    const [mResp, hResp, aResp, lResp, bResp] = await Promise.all([
         fetch(`${base}/games/${gameId}/manifest.json`, NO_CACHE),
         fetch(`${base}/games/${gameId}/hints.json`, NO_CACHE),
         fetch(`${localBase}/assets-manifest.json`, NO_CACHE).catch(() => null),
         fetch(`${localBase}/manifest.json`, NO_CACHE).catch(() => null),
+        fetch(`/api/maps-built/${encodeURIComponent(gameId)}`, NO_STORE).catch(() => null),
     ]);
+    const build = await readMapsBuild(bResp);
+    if (!sink.isCancelled()) sink.setMapsBuild(build);
     if (mResp.ok) await applyManifest(mResp, lResp, localBase, sink);
     if (hResp.ok) {
         const parsedH = HintGraphSchema.safeParse(await hResp.json());

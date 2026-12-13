@@ -39,13 +39,36 @@ export const InstalledInfoSchema = z.object({
 });
 export type InstalledInfo = z.infer<typeof InstalledInfoSchema>;
 
+/** The plugin whose asset code built a game's maps, as the build recorded it. */
+export const MapsBuilderSchema = z.object({
+    pluginId: z.string(),
+    name: z.string(),
+    version: z.string(),
+});
+export type MapsBuilder = z.infer<typeof MapsBuilderSchema>;
+
+/** Whether a game's maps are what its installed plugin's asset code builds, told apart by that
+ * code's sha256 (a release that left its asset code alone is current). `older`: other code built
+ * them; `builtWith` is null for a build from before builds recorded it (SETTINGS-45). */
+export const MapsCodeSchema = z.discriminatedUnion('state', [
+    z.object({ state: z.literal('current') }),
+    z.object({ state: z.literal('older'), builtWith: MapsBuilderSchema.nullable() }),
+]);
+export type MapsCode = z.infer<typeof MapsCodeSchema>;
+
 /** Whether a game's maps are built on the PC (`local-assets/<id>/manifest.json`), by the cog or
- * by `extract-assets`. Unknown when the daemon couldn't tell: never shown as "not built". */
+ * by `extract-assets`, and by which asset code. Unknown when the daemon couldn't tell: never shown
+ * as "not built". */
 export const MapsBuiltSchema = z.discriminatedUnion('state', [
-    /** `at`: when the manifest was last written (ISO 8601) */
-    z.object({ state: z.literal('built'), at: z.string().datetime() }),
+    /** `at`: when the last whole build finished (ISO 8601) */
+    z.object({ state: z.literal('built'), at: z.string().datetime(), code: MapsCodeSchema }),
     z.object({ state: z.literal('none') }),
-    z.object({ state: z.literal('unknown'), reason: z.string() }),
+    /** `code`: null when the build record can't be read */
+    z.object({
+        state: z.literal('unknown'),
+        reason: z.string(),
+        code: MapsCodeSchema.nullable(),
+    }),
 ]);
 export type MapsBuilt = z.infer<typeof MapsBuiltSchema>;
 
@@ -139,3 +162,11 @@ export const PluginPreviewSchema = z.object({
     replaces: z.object({ version: z.string(), preset: z.boolean() }).nullable(),
 });
 export type PluginPreview = z.infer<typeof PluginPreviewSchema>;
+
+/** GET /api/maps-built/<gameId>, for the Map (MAP-17): the game's plugin as installed, and its
+ * maps. */
+export const MapsBuiltResponseSchema = z.object({
+    plugin: MapsBuilderSchema,
+    maps: MapsBuiltSchema,
+});
+export type MapsBuiltResponse = z.infer<typeof MapsBuiltResponseSchema>;

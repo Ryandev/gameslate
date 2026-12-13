@@ -85,3 +85,11 @@
   change of floors, and the place name stays under it (MAP-01). _(the maintainer, 2026-12-12:
   "the list of floors is so much, it overflows the UI … if we have more than one line of items,
   use a dropdown")_
+- **MAP-17** When the game shown has maps built by other asset code than its installed plugin's
+  (SETTINGS-45), the Map says so once, above its tools and not for each floor: "This game's maps
+  were built with Ship of Harkinian 0.5.11, not the installed 0.7.0: rebuild them in the cog (⚙) to
+  update them.", or for maps built before builds recorded it, "This game's maps were built with an
+  older version: rebuild them in the cog (⚙) to get the latest maps." When the PC can't say which
+  version built them (its record can't be read, or the PC didn't answer), the Map says that
+  instead of nothing. _(the maintainer, 2026-12-13: "Maps built with Ship of Harkinian 0.5.11;
+  rebuild to get routes through doors")_

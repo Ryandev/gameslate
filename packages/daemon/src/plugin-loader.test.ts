@@ -275,6 +275,13 @@ describe('loadPlugins', () => {
         writePlugin(good, { assets: assets(['demo-game']) });
         const { loaded } = await load([good]);
         expect(loaded.assets.get('demo-game')?.pluginId).toBe('demo');
+        /* SETTINGS-45: what a build records it was built with, compared by the asset code's hash */
+        expect(loaded.assets.get('demo-game')?.assetCode).toEqual({
+            pluginId: 'demo',
+            name: 'Demo',
+            version: '1.0.0',
+            sha256: sha(assets(['demo-game'])),
+        });
         const stray = tmp();
         writePlugin(stray, { assets: assets(['demo-game', 'sneaky']) });
         expect((await load([stray])).lines.join('\n')).toMatch(/asset code covers games.*sneaky/);

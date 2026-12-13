@@ -136,6 +136,7 @@ export function MapPanel(p: MapPanelProps) {
                     wayfinding={routeDest !== null}
                     onCenter={centerOnRouteDestination}
                     navProblem={routing.navProblem}
+                    mapsBuild={p.mapsBuild}
                 />
             </div>
         </div>

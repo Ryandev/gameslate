@@ -122,7 +122,7 @@ export interface InspectedPlugin {
     live: PluginModule;
     /** the asset code, its WebAssembly, and the games it extracts for (jobs load it again per
      * run) */
-    assets: { code: string; wasm: WasmFile[]; games: string[] } | null;
+    assets: { code: string; sha256: string; wasm: WasmFile[]; games: string[] } | null;
     /** the games it carries registry data for (`registry/games/<gameId>/`) */
     registryGames: string[];
     /** those games' registry manifests, as checked */
@@ -176,7 +176,7 @@ function loadAssets(
         const stray = games.filter(g => !listed.has(g));
         return stray.length
             ? `its asset code covers games its manifest doesn't list (${stray.join(', ')})`
-            : { code, wasm, games };
+            : { code, sha256: manifest.assets.sha256, wasm, games };
     } finally {
         sandbox.dispose();
         inputs.close();

@@ -22,7 +22,7 @@ import type { WebpEncoder } from './webp.js';
  * what an earlier run left.
  */
 
-const ASSETS_MANIFEST = 'assets-manifest.json';
+export const ASSETS_MANIFEST = 'assets-manifest.json';
 export const MANIFEST = 'manifest.json';
 
 type ImageOutput = Extract<AssetOutputWire, { kind: 'image' }>;

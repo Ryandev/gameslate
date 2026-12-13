@@ -5,13 +5,15 @@ import { z } from 'zod';
 import {
     REGISTRY_INPUT_NAME,
     type JobStatus,
+    type MapsBuilt,
+    type MapsBuiltResponse,
     type PluginManifest,
     type PluginsResponse,
     type PluginView,
 } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import { downloadInputs, type DownloadCache } from './assets/downloads.js';
-import { readMapsBuilt } from './assets/build-record.js';
+import { readMapsBuilt, recordText } from './assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from './assets/job.js';
 import { MANIFEST } from './assets/writer.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
@@ -99,6 +101,7 @@ export function assetJobFor(o: {
         pluginId: o.assets.pluginId,
         gameId: o.gameId,
         code: o.assets.code,
+        assetCode: o.assets.assetCode,
         wasm: o.assets.wasm,
         pinCategories: o.assets.pinCategories,
         ...o.from,
@@ -120,6 +123,9 @@ function localManifestText(outDir: string): string | null {
     const file = path.join(outDir, MANIFEST);
     return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
 }
+
+/* what screens show of the maps: the locations, and which code built them (MAP-17) */
+const mapsShown = (outDir: string) => [localManifestText(outDir), recordText(outDir)].join('\n');
 
 /* the notices a plugin build copies beside its code (packages/sdk/build/build-plugin.mjs) */
 const NOTICES_FILE = 'THIRD_PARTY_NOTICES.md';
@@ -187,10 +193,25 @@ export class PluginControl {
                     ...(loaded.assets.has(g.id)
                         ? this.foldersFor(g, pc)
                         : { sources: [], unoffered: [] }),
-                    maps: readMapsBuilt(path.join(this.opts.localAssetsDir, g.id)),
+                    maps: this.mapsBuilt(g.id),
                 })),
             };
         });
+    }
+
+    /* whether the game's maps are built, and by its plugin's asset code as installed now */
+    private mapsBuilt(gameId: string): MapsBuilt {
+        const installed = this.loaded.assets.get(gameId)?.assetCode ?? null;
+        return readMapsBuilt(path.join(this.opts.localAssetsDir, gameId), installed);
+    }
+
+    /** A loaded game's plugin and maps, for the Map (MAP-17); null for a game no plugin loaded
+     * provides. */
+    mapsBuiltFor(gameId: string): MapsBuiltResponse | null {
+        const owner = this.ownerOf(gameId);
+        if (!owner) return null;
+        const plugin = { pluginId: owner.id, name: owner.name, version: owner.version };
+        return { plugin, maps: this.mapsBuilt(gameId) };
     }
 
     currentJob(): JobStatus | null {
@@ -271,7 +292,7 @@ export class PluginControl {
     ): Promise<void> {
         const { status } = job;
         const fetched = await downloadInputs(this.opts.downloads, downloads, () => job.cancelled);
-        const manifestBefore = localManifestText(spec.outDir);
+        const shownBefore = mapsShown(spec.outDir);
         if (job.cancelled) {
             status.state = 'cancelled';
             return;
@@ -285,8 +306,9 @@ export class PluginControl {
         const result = await job.running.done;
         delete status.current;
         delete status.building;
-        /* a run that built nothing may still rewrite the locations (a dropped asset's leave) */
-        if (result.built > 0 || localManifestText(spec.outDir) !== manifestBefore)
+        /* a run that built nothing may still rewrite the locations (a dropped asset's leave), or
+         * record the code that built the maps (all up to date, after an older record) */
+        if (result.built > 0 || mapsShown(spec.outDir) !== shownBefore)
             this.opts.onAssetsUpdated(spec.gameId);
         /* the plugin author's to fix, not the player's: the map is written and the pins draw */
         for (const u of result.undeclaredPinCategories) this.opts.log(`pin category: ${u.line}`);
@@ -323,6 +345,13 @@ export class PluginControl {
                 handle: (_req, res) => replyNoStore(res, 200, this.listing()),
             },
             {
+                /* a game's maps and its plugin, for the Map (MAP-17) */
+                method: 'GET',
+                path: '/api/maps-built/',
+                prefix: true,
+                handle: (_req, res, rest) => this.serveMapsBuilt(res, rest),
+            },
+            {
                 /* a plugin's third-party notices, for Settings → About (SETTINGS-20) */
                 method: 'GET',
                 path: '/api/plugin-notices/',
@@ -336,6 +365,15 @@ export class PluginControl {
                 handle: (req, res) => this.answerPost(req, res, post),
             })),
         ];
+    }
+
+    /* the id is matched against loaded games, never joined into a path */
+    private serveMapsBuilt(res: http.ServerResponse, rawId: string): void {
+        const games = this.manifests().flatMap(p => p.manifest.games);
+        const id = games.find(g => encodeURIComponent(g.id) === rawId)?.id;
+        const answer = id ? this.mapsBuiltFor(id) : null;
+        if (answer) replyNoStore(res, 200, answer);
+        else replyNoStore(res, 404, { error: 'no loaded plugin provides that game' });
     }
 
     /* only a loaded plugin's own file: the id is matched, never joined into a path */

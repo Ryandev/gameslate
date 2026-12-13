@@ -31,6 +31,7 @@ import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
+import { checkMapsBuild } from './ui-check-maps-build.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
@@ -138,6 +139,7 @@ async function checkGame(browser, game, demo) {
         await checkMapGestures(page, game, expect);
         await checkMapTilt(page, game, expect);
         await checkLiveMarker(page, game, expect);
+        await checkMapsBuild(page, game, expect, OUT_DIR);
     }
     await checkGameQuits(page, game, demo);
 

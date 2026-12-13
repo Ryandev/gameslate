@@ -42,6 +42,7 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             unitsPerMeter={pack?.world.unitsPerMeter}
             gameId={gameId}
             {...localAssetProps(localAssets)}
+            mapsBuild={m.mapsBuild}
             locationId={gameState?.locationId ?? ''}
             mapConfig={locMap}
             positionRef={live.positionRef}

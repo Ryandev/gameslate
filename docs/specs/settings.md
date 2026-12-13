@@ -218,6 +218,21 @@
   part outside the home folder; the full path goes to the journal. A map build checks its folder
   again when it starts. One folder that can't be read never stops GameSlate. _(the maintainer, 2026-12-12,
   #17; the SD card, the maintainer's call on review, 2026-12-12)_
+- **SETTINGS-45** When a game's maps were built by other asset code than its installed plugin's,
+  the game's row in the cog says so in one line in the attention colour, above its build button,
+  naming the version that built them: "Maps built with Ship of Harkinian 0.5.11, not the installed
+  0.7.0: rebuild to update them." The row is shown even when no folder for the game is found, and
+  then says how to build its maps on the PC. The code is told apart by its hash, so a release that left its
+  asset code alone asks for no rebuild. Maps built before builds recorded this say "Built with an
+  older version: rebuild to get the latest maps."; a build record that can't be read is shown as a
+  problem ("Can't tell whether maps are built: …"), never as up to date. _(the maintainer,
+  2026-12-13: maps built before Ship of Harkinian 0.6.0 carry no walk data, so routes drew straight
+  lines and nothing said to rebuild)_
+- **SETTINGS-46** A build records the asset code that built the maps only when all of the maps
+  came from it: a build with nothing failed or cancelled that replaced every earlier map (not a
+  partial source, such as icons from a cartridge, added over maps built before). Otherwise the
+  earlier record stands, so a partial or failed build never hides that the rest is older.
+  _(the maintainer, 2026-12-13, with SETTINGS-45)_
 - _SETTINGS-44 (not built: no screen lets the player choose a folder yet) A folder the player
   chooses for a game in the cog may be read for it, as a game folder, though never a place
   SETTINGS-41 names. (the maintainer, 2026-12-12, #17)_

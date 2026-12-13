@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { JobStatus, MapsBuilt, PluginView } from '@gameslate/sdk';
+import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
+import { mapsAreOlder, olderMapsNote } from '../mapsCode.js';
 import { OptionToggle } from './PanelChrome.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
 
@@ -153,13 +154,36 @@ function BuildButton(props: {
     );
 }
 
+/* the games with a row: a folder to build from, a running build, or maps to say something about
+ * with no folder found (older, or unreadable: SETTINGS-45), whose row then says how to build */
+const shownGames = (plugin: PluginView, job: JobStatus | null) =>
+    plugin.games
+        .filter(
+            g =>
+                g.sources.length > 0 ||
+                g.unoffered.length > 0 ||
+                job?.gameId === g.id ||
+                g.maps.state === 'unknown' ||
+                mapsAreOlder(g.maps),
+        )
+        .sort((a, b) => a.title.localeCompare(b.title));
+
+const installedOf = (p: PluginView): MapsBuilder => ({
+    pluginId: p.id,
+    name: p.name,
+    version: p.version,
+});
+
 function GameMaps(props: {
     game: Game;
+    /** the game's plugin as installed, to name beside the version that built its maps */
+    installed: MapsBuilder;
     job: JobStatus | null;
     builds: BuildStarts;
     api: PluginsApi;
 }) {
     const { game, job, builds, api } = props;
+    const older = olderMapsNote(game.maps, props.installed);
     const ours = job?.gameId === game.id ? job : null;
     const running = job?.state === 'running';
     /* what each folder should hold, once per input rather than on every folder row */
@@ -177,6 +201,8 @@ function GameMaps(props: {
             <p className={`plugin-job-note${game.maps.state === 'unknown' ? ' is-error' : ''}`}>
                 {mapsStatus(game.maps)}
             </p>
+            {/* SETTINGS-45: other asset code built them */}
+            {older && <p className="plugin-job-note is-error">{older}</p>}
             {game.unoffered.map(u => (
                 /* SETTINGS-43: found, but it leads outside the game folders */
                 <p key={u.folder} className="plugin-job-note is-error">
@@ -185,8 +211,9 @@ function GameMaps(props: {
             ))}
             {game.sources.length === 0 && (
                 <p className="plugin-job-note">
-                    No game files found in the usual places. Build them on the PC with{' '}
-                    <code>gameslate extract-assets {game.id} --input-dir &lt;folder&gt;</code>.
+                    {/* a command, in the body font (THEME-06: monospace is for versions and paths), unquoted so it copies whole */}
+                    No game files found in the usual places. Build them on the PC with: gameslate
+                    extract-assets {game.id} --input-dir &lt;folder&gt;
                 </p>
             )}
             {game.sources.map(({ folder }) => (
@@ -231,11 +258,7 @@ function PluginBlock(props: {
     const { plugin, job, api, installError } = props;
     const { live, assets } = plugin.features;
     const ref = useScrolledIntoView<HTMLDetailsElement>(props.open);
-    const games = assets.on
-        ? plugin.games
-              .filter(g => g.sources.length > 0 || g.unoffered.length > 0 || job?.gameId === g.id)
-              .sort((a, b) => a.title.localeCompare(b.title))
-        : [];
+    const games = assets.on ? shownGames(plugin, job) : [];
     return (
         <details
             ref={ref}
@@ -273,7 +296,14 @@ function PluginBlock(props: {
                     <p className="plugin-job-note">Takes effect the next time the game starts.</p>
                 )}
                 {games.map(game => (
-                    <GameMaps key={game.id} game={game} job={job} builds={props.builds} api={api} />
+                    <GameMaps
+                        key={game.id}
+                        game={game}
+                        installed={installedOf(plugin)}
+                        job={job}
+                        builds={props.builds}
+                        api={api}
+                    />
                 ))}
                 {/* with the install record damaged, whether this is a preset is unknown */}
                 {installError ? null : plugin.installed ? (

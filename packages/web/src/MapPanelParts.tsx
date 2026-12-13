@@ -266,17 +266,25 @@ export function MapBottomBar({
     wayfinding,
     onCenter,
     navProblem,
+    mapsBuild,
 }: Pick<MapPartProps, 'p' | 'v' | 'el'> & {
     bannerLabel: string | null;
     wayfinding: boolean;
     onCenter: () => void;
     /** why walking routes are off on this map (MAP-14), and a retry when trying again may work */
     navProblem: { text: string; retry: (() => void) | null } | null;
+    /** that older asset code built this game's maps (MAP-17): once, not per floor */
+    mapsBuild: string | null;
 }) {
     const { camera, hudState, base } = v;
     return (
         <div className="map-bar-bottom">
             <div>
+                {mapsBuild && (
+                    <div className="map-nav-problem" role="status">
+                        {mapsBuild}
+                    </div>
+                )}
                 {navProblem && (
                     <div className="map-nav-problem" role="status">
                         {navProblem.text}

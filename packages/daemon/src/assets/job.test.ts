@@ -9,7 +9,7 @@ import {
     type AssetOutputWire,
     type DeclaredPinCategories,
 } from '@gameslate/sdk';
-import { readMapsBuilt } from './build-record.js';
+import { readMapsBuilt, type AssetCode } from './build-record.js';
 import { runAssetJob, type JobEvent } from './job.js';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 
@@ -19,6 +19,9 @@ let quickJs: QuickJSWASMModule;
 beforeAll(async () => {
     quickJs = await loadQuickJs();
 });
+
+/* what a build records it was built with (SETTINGS-46) */
+const ASSET_CODE = { pluginId: 'p', name: 'P', version: '1.0.0', sha256: 'c'.repeat(64) };
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-job-'));
 
@@ -50,6 +53,7 @@ async function run(
         wasm?: WasmFile[];
         pinCategories?: DeclaredPinCategories;
         partial?: boolean;
+        assetCode?: AssetCode;
     } = {},
 ) {
     const dir = opts.dir ?? tmp();
@@ -62,6 +66,7 @@ async function run(
         {
             coreVersion: opts.coreVersion ?? 'test',
             pluginId: 'p',
+            assetCode: opts.assetCode ?? ASSET_CODE,
             gameId: 'g',
             code: opts.code ?? GUEST,
             pinCategories: opts.pinCategories ?? [],
@@ -83,6 +88,9 @@ async function run(
 /* (module (func (export "add") (param i32 i32) (result i32) (i32.add (local.get 0) (local.get 1))))
  * The sdk's tests assemble their modules (src/host/testing/wasm-modules.ts); that helper isn't
  * published, so the daemon keeps its one module's bytes here. */
+/* every asset builds: a run with it fails nothing */
+const WHOLE_GUEST = GUEST.replace("if (id === 'bad') throw new Error('malformed');", '');
+
 const ADD_WASM = Uint8Array.from([
     0, 97, 115, 109, 1, 0, 0, 0, 1, 7, 1, 96, 2, 127, 127, 1, 127, 3, 2, 1, 0, 7, 7, 1, 3, 97, 100,
     100, 0, 0, 10, 9, 1, 7, 0, 32, 0, 32, 1, 106, 11,
@@ -148,6 +156,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
+                assetCode: ASSET_CODE,
                 pinCategories: [],
                 gameId: 'g',
                 code: NAMES,
@@ -186,6 +195,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
+                assetCode: ASSET_CODE,
                 pinCategories: [],
                 gameId: 'g',
                 code: NAMES,
@@ -232,6 +242,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
+                assetCode: ASSET_CODE,
                 pinCategories: [],
                 gameId: 'g',
                 code: GUEST,
@@ -298,6 +309,7 @@ globalThis.__gsAssets = {
                 {
                     coreVersion: 'test',
                     pluginId: 'p',
+                    assetCode: ASSET_CODE,
                     pinCategories: [],
                     gameId: 'g',
                     code: GUEST,
@@ -401,6 +413,7 @@ globalThis.__gsAssets = {
                 {
                     coreVersion: opts.coreVersion ?? 'test',
                     pluginId: 'p',
+                    assetCode: ASSET_CODE,
                     pinCategories: [],
                     gameId: 'g',
                     code: GUEST.replace("['a', 'bad', 'c']", JSON.stringify(ids)),
@@ -640,6 +653,7 @@ globalThis.__gsAssets = {
             {
                 coreVersion: 'test',
                 pluginId: 'p',
+                assetCode: ASSET_CODE,
                 pinCategories: [],
                 gameId: 'g',
                 code: GUEST.replace("'bad', ", ''),
@@ -679,13 +693,59 @@ globalThis.__gsAssets = {
     it('records a build time only for a run with nothing failed or cancelled', async () => {
         const dir = tmp();
         const { out } = await run({ dir });
-        expect(readMapsBuilt(out)).toEqual({ state: 'none' });
-        const whole = GUEST.replace("if (id === 'bad') throw new Error('malformed');", '');
-        await run({ dir, code: whole });
-        const built = readMapsBuilt(out);
+        expect(readMapsBuilt(out, ASSET_CODE)).toEqual({ state: 'none' });
+        await run({ dir, code: WHOLE_GUEST });
+        const built = readMapsBuilt(out, ASSET_CODE);
         expect(built).toMatchObject({ state: 'built' });
         await run({ dir, code: GUEST.replace("id === 'bad'", "id === 'a'"), input: [7] });
-        expect(readMapsBuilt(out)).toEqual(built);
+        expect(readMapsBuilt(out, ASSET_CODE)).toEqual(built);
+    });
+
+    describe('SETTINGS-46: records the asset code only when all of the maps came from it', () => {
+        const OTHER: AssetCode = { ...ASSET_CODE, version: '2.0.0', sha256: 'd'.repeat(64) };
+        const codeAfter = (out: string) => {
+            const maps = readMapsBuilt(out, OTHER);
+            return maps.state === 'none' ? null : maps.code;
+        };
+
+        it('a whole run, and a partial run into an empty folder', async () => {
+            expect(codeAfter((await run({ code: WHOLE_GUEST, assetCode: OTHER })).out)).toEqual({
+                state: 'current',
+            });
+            const partial = await run({ code: WHOLE_GUEST, assetCode: OTHER, partial: true });
+            expect(codeAfter(partial.out)).toEqual({ state: 'current' });
+        });
+
+        it('not a partial run over maps listed only in the assets index', async () => {
+            const dir = tmp();
+            fs.mkdirSync(path.join(dir, 'out'));
+            fs.writeFileSync(path.join(dir, 'out', 'assets-manifest.json'), '{}');
+            await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, partial: true });
+            expect(codeAfter(path.join(dir, 'out'))).toEqual({ state: 'older', builtWith: null });
+        });
+
+        it('not a partial run over maps other code built, nor a failed one', async () => {
+            const dir = tmp();
+            await run({ dir, code: WHOLE_GUEST });
+            const partial = await run({
+                dir,
+                code: WHOLE_GUEST,
+                assetCode: OTHER,
+                partial: true,
+                input: [7],
+            });
+            /* kept older for being partial, not for failing */
+            expect(partial.result).toMatchObject({ built: 3, failed: 0, cancelled: false });
+            const older = {
+                state: 'older',
+                builtWith: { pluginId: 'p', name: 'P', version: '1.0.0' },
+            };
+            expect(codeAfter(path.join(dir, 'out'))).toEqual(older);
+            await run({ dir, assetCode: OTHER, input: [8] });
+            expect(codeAfter(path.join(dir, 'out'))).toEqual(older);
+            await run({ dir, code: WHOLE_GUEST, assetCode: OTHER, input: [9] });
+            expect(codeAfter(path.join(dir, 'out'))).toEqual({ state: 'current' });
+        });
     });
 
     it('stops between assets when cancelled, still writing the indexes', async () => {
