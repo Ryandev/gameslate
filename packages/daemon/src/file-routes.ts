@@ -29,7 +29,7 @@ export const STRICT_CSP = [
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    "img-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com",
+    "img-src 'self' data: blob:",
     "media-src 'self' data: blob:",
     /* https only to the four providers with a fixed address (SETTINGS-29). http: stays open, and
      * ws:/wss: with it, for a server of the player's own on the LAN (LiteLLM, Ollama, LM Studio,

@@ -192,7 +192,7 @@ Because `gameslate-registry` accepts community PRs for maps, item labels, and hi
 3. **Locked-Down `Content-Security-Policy`:**
    Served on every HTML response from the daemon:
    ```http
-   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.jsdelivr.net https://raw.githubusercontent.com; connect-src 'self' ws: wss: http: https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai; object-src 'none'; base-uri 'none'; frame-ancestors 'none';
+   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: http: https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai; object-src 'none'; base-uri 'none'; frame-ancestors 'none';
    ```
    (Narrowed again the same day: https only to the four fixed-address providers, see "Honest
    Trust Model", rule 6.)

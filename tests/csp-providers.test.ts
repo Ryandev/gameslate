@@ -26,6 +26,17 @@ describe("the web page's Content-Security-Policy", () => {
         expect(connect).toEqual(expect.arrayContaining(["'self'", 'ws:', 'http:']));
     });
 
+    it('SETTINGS-29: loads images, fonts and media from nowhere outside the PC', () => {
+        /* an outside host here is a beacon channel: an <img> can carry data in its URL */
+        const outside = STRICT_CSP.split(';')
+            .map(d => d.trim().split(/\s+/))
+            .filter(([n]) => n !== 'connect-src')
+            .flatMap(([n, ...sources]) =>
+                sources.filter(s => /^(https?|wss?):/.test(s)).map(s => `${n} ${s}`),
+            );
+        expect(outside).toEqual([]);
+    });
+
     it('SETTINGS-29: runs only its own scripts: no inline script or eval', () => {
         expect(directive('script-src')).toEqual(["'self'"]);
         expect(STRICT_CSP).not.toMatch(/'unsafe-eval'|'wasm-unsafe-eval'/);

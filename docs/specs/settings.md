@@ -105,8 +105,8 @@
   _(the maintainer, 2026-12-12)_
 - **SETTINGS-29** The page may reach https only at the four fixed-address providers; http stays
   open for a server of the player's own on the local network; it runs only its own scripts (no
-  inline script, no eval). An https address saved for LiteLLM, Ollama / LM Studio or Other is
-  refused before a request, in plain words, rather than left to fail at the browser.
+  inline script, no eval), and loads images, fonts and media only from the PC itself. An https
+  address saved for LiteLLM, Ollama / LM Studio or Other is refused before a request, in plain words, rather than left to fail at the browser.
   _(the maintainer, 2026-12-12; the refusal, review 2026-12-12)_
 - **SETTINGS-30** Text from plugins, the registry or the AI is shown as text, never rendered as
   HTML. _(the maintainer, 2026-12-12)_
