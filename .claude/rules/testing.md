@@ -94,6 +94,11 @@ It also hands the check the paths it's committing (`GAMESLATE_COMMIT_PATHS`): a 
 gameslate-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
 pick this up from the template by hand, like the tool itself.
 
+After a push, read the CI run's result (`gh run list --limit 1`, or `gh run watch`), in the core
+and in a plugin repo: CI runs with `CI` and `FORCE_COLOR` set, which the local check doesn't, so a
+test can pass here and fail there. Why: from 2026-12-12 08:20 to 12-13 15:35 the core's CI failed
+on 53 pushes in a row (a child vitest's colour codes broke an assertion) and nobody looked.
+
 ## Never weaken tests
 
 - Never delete, skip or loosen a test to get green. Fix the code.

@@ -37,13 +37,17 @@ function installed(dir: string): string {
 const git = (dir: string, args: string[]) =>
     execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: 'pipe' });
 
-/* a child vitest must not think it is a worker of this one */
-const childEnv = () =>
-    Object.fromEntries(
+/* a child vitest must not think it is a worker of this one, and writes plain text for the
+ * assertions to read: CI sets FORCE_COLOR, whose colour codes split "Test Files  N passed"
+ * (red on GitHub from 2026-12-12 to 12-13 while the local check passed) */
+const childEnv = () => ({
+    ...Object.fromEntries(
         Object.entries(process.env).filter(
-            ([k]) => !k.startsWith('VITEST') && k !== 'NODE_OPTIONS',
+            ([k]) => !k.startsWith('VITEST') && k !== 'NODE_OPTIONS' && k !== 'FORCE_COLOR',
         ),
-    );
+    ),
+    NO_COLOR: '1',
+});
 
 const run = (dir: string, args: string[]) =>
     execFileSync('node', args, { cwd: dir, encoding: 'utf8', env: childEnv(), stdio: 'pipe' });
