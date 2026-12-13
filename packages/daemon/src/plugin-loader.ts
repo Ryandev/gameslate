@@ -19,7 +19,7 @@ import {
     type InspectOptions,
 } from '@gameslate/sdk/host';
 import type { GamePlugin } from '@gameslate/sources';
-import type { AssetCode } from './assets/build-record.js';
+import { assetCodeHash, type AssetCode } from './assets/build-record.js';
 import { pluginFolderProblem, type PcGameFolders } from './game-folders.js';
 import type { PackProvider } from './pack-views.js';
 
@@ -203,7 +203,7 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
                     pluginId: candidate.manifest.id,
                     name: candidate.manifest.name,
                     version: candidate.manifest.version,
-                    sha256: inspected.assets.sha256,
+                    sha256: assetCodeHash(inspected.assets.sha256, candidate.manifest.wasm ?? []),
                 },
                 wasm: inspected.assets.wasm,
                 pinCategories: declaredPinCategories(inspected.live.packs, game),

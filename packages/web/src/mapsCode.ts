@@ -29,7 +29,8 @@ const codeOf = (maps: MapsBuilt) => (maps.state === 'none' ? null : maps.code);
 /** Whether other asset code than the installed plugin's built the maps. */
 export const mapsAreOlder = (maps: MapsBuilt): boolean => codeOf(maps)?.state === 'older';
 
-/** The line under a game in the cog when other asset code built its maps, or null. */
+/** The line under a game in the cog when other asset code built its maps, or null. Maps the
+ * installed plugin can't rebuild get none: its games without asset code have no row there. */
 export function olderMapsNote(maps: MapsBuilt, installed: MapsBuilder): string | null {
     const code = codeOf(maps);
     if (code?.state !== 'older') return null;
@@ -44,8 +45,18 @@ export function olderMapsProblem({ plugin, maps }: MapsBuiltResponse): string | 
     if (maps.state === 'none') return null;
     const { code } = maps;
     if (code === null) return MAPS_BUILDER_UNREADABLE;
-    if (code.state === 'current') return null;
-    return code.builtWith
-        ? `This game's maps were built with ${versionsInWords(code.builtWith, plugin)}: rebuild them in the cog (⚙) to update them.`
+    switch (code.state) {
+        case 'current':
+            return null;
+        case 'unbuildable':
+            return `This game's maps were built with ${code.builtWith ? `${code.builtWith.name} ${code.builtWith.version}` : 'an older version'}; the installed ${plugin.name} ${plugin.version} can't rebuild them.`;
+        case 'older':
+            return olderOnMap(code.builtWith, plugin);
+    }
+}
+
+function olderOnMap(builtWith: MapsBuilder | null, plugin: MapsBuilder): string {
+    return builtWith
+        ? `This game's maps were built with ${versionsInWords(builtWith, plugin)}: rebuild them in the cog (⚙) to update them.`
         : "This game's maps were built with an older version: rebuild them in the cog (⚙) to get the latest maps.";
 }

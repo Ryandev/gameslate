@@ -379,8 +379,13 @@ describe('PluginsSection: building maps', () => {
             expect(warnings(u)).toContain("Can't tell whether maps are built: EACCES");
         });
 
-        it('says nothing more when the maps are current, or none are built', () => {
+        it('says nothing more when the maps are current, none are built, or nothing can rebuild them', () => {
             for (const maps of [
+                {
+                    state: 'built',
+                    at: builtAt,
+                    code: { state: 'unbuildable', builtWith: earlier },
+                } as const,
                 { state: 'built', at: builtAt, code: { state: 'current' } } as const,
                 { state: 'none' } as const,
             ]) {

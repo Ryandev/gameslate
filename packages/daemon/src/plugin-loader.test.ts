@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { SDK_API, type GamePack } from '@gameslate/sdk';
 import { loadQuickJs, PluginSandbox, readPluginManifest } from '@gameslate/sdk/host';
+import { assetCodeHash } from './assets/build-record.js';
 import { gameFolderRoots } from './game-folders.js';
 import {
     disposeReplaced,
@@ -16,7 +17,12 @@ import {
 /* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
  * one thing about it. */
 let seq = 0;
-const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+/* a module with no imports: (a, b) => a + b */
+const ADD_WASM = Uint8Array.from([
+    0, 97, 115, 109, 1, 0, 0, 0, 1, 7, 1, 96, 2, 127, 127, 1, 127, 3, 2, 1, 0, 7, 7, 1, 3, 97, 100,
+    100, 0, 0, 10, 9, 1, 7, 0, 32, 0, 32, 1, 106, 11,
+]);
+const sha = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 function writeRegistry(dir: string, files: Record<string, object>): void {
     for (const [rel, body] of Object.entries(files)) {
         const file = path.join(dir, 'registry', rel);
@@ -36,6 +42,17 @@ function tinyLiveCode(id: string, sourceGames = ['demo-game'], buildIds: string[
     }));
     const description = { id, packs: [], sources };
     return `globalThis.__gs = { describe: () => ${JSON.stringify(JSON.stringify(description))} };\n`;
+}
+
+/* the manifest's `wasm` list for these modules, if any */
+const wasmEntries = (wasm?: Record<string, Uint8Array>) =>
+    wasm
+        ? { wasm: Object.entries(wasm).map(([file, bytes]) => ({ file, sha256: sha(bytes) })) }
+        : {};
+
+function writeFiles(dir: string, files: Record<string, Uint8Array> = {}): void {
+    for (const [file, bytes] of Object.entries(files))
+        fs.writeFileSync(path.join(dir, file), bytes);
 }
 
 function writePlugin(
@@ -58,6 +75,8 @@ function writePlugin(
         /** an older contract's unsandboxed module, named in the manifest */
         extract?: string;
         assets?: string;
+        /** WebAssembly modules beside the code, by file name */
+        wasm?: Record<string, Uint8Array>;
         aliases?: string[];
         /** files under registry/, as JSON */
         registry?: Record<string, object>;
@@ -80,6 +99,7 @@ function writePlugin(
         code: { file: 'live.js', sha256: sha(code) },
         ...(opts.extract ? { extract: { file: 'extract.mjs', sha256: sha(opts.extract) } } : {}),
         ...(opts.assets ? { assets: { file: 'assets.js', sha256: sha(opts.assets) } } : {}),
+        ...wasmEntries(opts.wasm),
         games: (opts.games ?? ['demo-game']).map(g => ({
             id: g,
             title: g,
@@ -90,6 +110,7 @@ function writePlugin(
     };
     if (opts.extract) fs.writeFileSync(path.join(dir, 'extract.mjs'), opts.extract);
     if (opts.assets) fs.writeFileSync(path.join(dir, 'assets.js'), opts.assets);
+    writeFiles(dir, opts.wasm);
     writeRegistry(dir, opts.registry ?? {});
     fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
 }
@@ -280,8 +301,17 @@ describe('loadPlugins', () => {
             pluginId: 'demo',
             name: 'Demo',
             version: '1.0.0',
-            sha256: sha(assets(['demo-game'])),
+            sha256: assetCodeHash(sha(assets(['demo-game'])), []),
         });
+        /* its WebAssembly changes the maps too: a module counts in the identity */
+        const withWasm = tmp();
+        writePlugin(withWasm, { assets: assets(['demo-game']), wasm: { 'add.wasm': ADD_WASM } });
+        const wasmCode = (await load([withWasm])).loaded.assets.get('demo-game')?.assetCode;
+        expect(wasmCode?.sha256).toBe(
+            assetCodeHash(sha(assets(['demo-game'])), [
+                { file: 'add.wasm', sha256: sha(ADD_WASM) },
+            ]),
+        );
         const stray = tmp();
         writePlugin(stray, { assets: assets(['demo-game', 'sneaky']) });
         expect((await load([stray])).lines.join('\n')).toMatch(/asset code covers games.*sneaky/);

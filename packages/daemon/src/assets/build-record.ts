@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MapsBuilderSchema, Sha256Schema, type MapsBuilt, type MapsCode } from '@gameslate/sdk';
@@ -13,8 +14,21 @@ import { z } from 'zod';
 
 const RECORD_FILE = '.last-build.json';
 
-/** A plugin's asset code: its plugin, and the sha256 its manifest pins it to. */
+/** A plugin's asset code: its plugin, and `sha256`, its identity (`assetCodeHash`). */
 const AssetCodeSchema = MapsBuilderSchema.extend({ sha256: Sha256Schema });
+
+/** What a build is compared by: the asset code's pinned sha256 with those of the WebAssembly
+ * modules it may load (every one the manifest lists), which change the maps too. A release that
+ * changed neither builds the same maps. tools/demo-session.mjs computes the same. */
+export function assetCodeHash(
+    assetsSha256: string,
+    wasm: ReadonlyArray<{ file: string; sha256: string }>,
+): string {
+    const modules = wasm.map(w => `${w.file}:${w.sha256}`).sort();
+    return createHash('sha256')
+        .update(JSON.stringify([assetsSha256, modules]))
+        .digest('hex');
+}
 export type AssetCode = z.infer<typeof AssetCodeSchema>;
 
 const BuildRecordSchema = z.object({
@@ -87,10 +101,13 @@ export function recordRun(
 
 /* compared by the code's hash: a release that left its asset code alone built the same maps */
 function codeOf(builtWith: AssetCode | undefined, installed: AssetCode | null): MapsCode {
-    if (!builtWith) return { state: 'older', builtWith: null };
-    if (installed && builtWith.sha256 === installed.sha256) return { state: 'current' };
-    const { pluginId, name, version } = builtWith;
-    return { state: 'older', builtWith: { pluginId, name, version } };
+    const builder = builtWith
+        ? { pluginId: builtWith.pluginId, name: builtWith.name, version: builtWith.version }
+        : null;
+    /* nothing installed can rebuild them: never "rebuild", never current */
+    if (!installed) return { state: 'unbuildable', builtWith: builder };
+    if (builtWith?.sha256 === installed.sha256) return { state: 'current' };
+    return { state: 'older', builtWith: builder };
 }
 
 /** Whether a game's maps are built in `outDir`, when, and whether by the `installed` asset code
@@ -113,7 +130,7 @@ export function readMapsBuilt(outDir: string, installed: AssetCode | null): Maps
             ? {
                   state: 'unknown',
                   reason: 'built before build times were recorded',
-                  code: { state: 'older', builtWith: null },
+                  code: codeOf(undefined, installed),
               }
             : { state: 'none' };
     } catch (e) {

@@ -91,5 +91,7 @@
   update them.", or for maps built before builds recorded it, "This game's maps were built with an
   older version: rebuild them in the cog (⚙) to get the latest maps." When the PC can't say which
   version built them (its record can't be read, or the PC didn't answer), the Map says that
-  instead of nothing. _(the maintainer, 2026-12-13: "Maps built with Ship of Harkinian 0.5.11;
+  instead of nothing. When the installed plugin has no asset code for the game, the Map says it
+  can't rebuild them, not to rebuild: "This game's maps were built with Ship of Harkinian 0.5.11;
+  the installed Ship of Harkinian 0.8.0 can't rebuild them." _(the maintainer, 2026-12-13: "Maps built with Ship of Harkinian 0.5.11;
   rebuild to get routes through doors")_

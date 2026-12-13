@@ -38,6 +38,16 @@ describe("the Map's line on which asset code built the maps", () => {
             { state: 'unknown', reason: 'r', code: null },
             MAPS_BUILDER_UNREADABLE,
         ],
+        [
+            'maps the installed plugin has no asset code to rebuild',
+            { state: 'built', at: AT, code: { state: 'unbuildable', builtWith: OLD_A } },
+            "This game's maps were built with Plugin A 0.5.11; the installed Plugin A 0.7.0 can't rebuild them.",
+        ],
+        [
+            'unrecorded maps the installed plugin cannot rebuild',
+            { state: 'built', at: AT, code: { state: 'unbuildable', builtWith: null } },
+            "This game's maps were built with an older version; the installed Plugin A 0.7.0 can't rebuild them.",
+        ],
         ['current maps', { state: 'built', at: AT, code: { state: 'current' } }, null],
         ['no maps', { state: 'none' }, null],
     ])('MAP-17: %s', (_, maps, line) => {
@@ -55,6 +65,12 @@ describe("the cog's line on which asset code built the maps", () => {
         ['unrecorded', older(null), 'Built with an older version: rebuild to get the latest maps.'],
         /* the status line above says it can't tell, in the same colour */
         ['a record that cannot be read', { state: 'unknown', reason: 'r', code: null }, null],
+        /* never "rebuild" where nothing can: such a game has no row in the cog */
+        [
+            'maps nothing installed can rebuild',
+            { state: 'built', at: AT, code: { state: 'unbuildable', builtWith: OLD_A } },
+            null,
+        ],
         ['current maps', { state: 'built', at: AT, code: { state: 'current' } }, null],
         ['no maps', { state: 'none' }, null],
     ])('SETTINGS-45: %s', (_, maps, line) => {

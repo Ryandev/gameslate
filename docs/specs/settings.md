@@ -222,8 +222,10 @@
   the game's row in the cog says so in one line in the attention colour, above its build button,
   naming the version that built them: "Maps built with Ship of Harkinian 0.5.11, not the installed
   0.7.0: rebuild to update them." The row is shown even when no folder for the game is found, and
-  then says how to build its maps on the PC. The code is told apart by its hash, so a release that left its
-  asset code alone asks for no rebuild. Maps built before builds recorded this say "Built with an
+  then says how to build its maps on the PC. The code is told apart by its hash with those of the
+  WebAssembly modules it may load, so a release that changed neither asks for no rebuild. Where
+  the installed plugin has no asset code for the game, nothing says to rebuild (MAP-17 says it
+  can't). Maps built before builds recorded this say "Built with an
   older version: rebuild to get the latest maps."; a build record that can't be read is shown as a
   problem ("Can't tell whether maps are built: …"), never as up to date. _(the maintainer,
   2026-12-13: maps built before Ship of Harkinian 0.6.0 carry no walk data, so routes drew straight

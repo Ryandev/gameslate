@@ -48,11 +48,14 @@ export const MapsBuilderSchema = z.object({
 export type MapsBuilder = z.infer<typeof MapsBuilderSchema>;
 
 /** Whether a game's maps are what its installed plugin's asset code builds, told apart by that
- * code's sha256 (a release that left its asset code alone is current). `older`: other code built
- * them; `builtWith` is null for a build from before builds recorded it (SETTINGS-45). */
+ * code's and its WebAssembly's hashes (a release that changed neither is current). `older`: other
+ * code built them; `unbuildable`: the installed plugin has no asset code for the game, so nothing
+ * can rebuild them. `builtWith` is null for a build from before builds recorded it
+ * (SETTINGS-45). */
 export const MapsCodeSchema = z.discriminatedUnion('state', [
     z.object({ state: z.literal('current') }),
     z.object({ state: z.literal('older'), builtWith: MapsBuilderSchema.nullable() }),
+    z.object({ state: z.literal('unbuildable'), builtWith: MapsBuilderSchema.nullable() }),
 ]);
 export type MapsCode = z.infer<typeof MapsCodeSchema>;
 

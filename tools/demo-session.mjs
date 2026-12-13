@@ -20,7 +20,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO_LOCAL_ASSETS, DEMO_OLDER_MAPS } from './demo-games.mjs';
+import { writeBuildRecord } from './demo-build-record.mjs';
+import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 
 /* SIGUSR2 holds the demo at one moment (HOLD_T: in the Water Temple the arrow stands clear of
  * every pin, so no label hides behind it) until the next SIGUSR2, so the approved
@@ -47,29 +48,7 @@ const sockPath = path.join(tmpHome, 'gameslate.sock');
 if (DEMO_LOCAL_ASSETS[gameArg]) {
     const outDir = path.join(tmpHome, '.local/share/gameslate/local-assets', gameArg);
     fs.cpSync(path.join(ROOT, DEMO_LOCAL_ASSETS[gameArg]), outDir, { recursive: true });
-    writeBuildRecord(outDir, gameArg);
-}
-
-/* The record the daemon keeps beside built maps (packages/daemon/src/assets/build-record.ts),
- * naming the asset code that built them: the installed plugin's, or an older version's for the
- * games in DEMO_OLDER_MAPS. A copy of its format: if the two drift, `yarn ui:demo` fails, as the
- * Map then shows the notice for a game it shouldn't (tools/ui-check-maps-build.mjs). */
-function writeBuildRecord(outDir, game) {
-    const pluginsDir = path.join(ROOT, 'dist/plugins');
-    const manifest = fs
-        .readdirSync(pluginsDir)
-        .map(id => JSON.parse(fs.readFileSync(path.join(pluginsDir, id, 'manifest.json'), 'utf8')))
-        .find(m => m.games.some(g => g.id === game));
-    if (!manifest?.assets) throw new Error(`no plugin in dist/plugins builds maps for ${game}`);
-    const older = DEMO_OLDER_MAPS[game];
-    const builtWith = {
-        pluginId: manifest.id,
-        name: manifest.name,
-        version: older ?? manifest.version,
-        sha256: older ? '0'.repeat(64) : manifest.assets.sha256,
-    };
-    const record = { schemaVersion: 1, builtAt: new Date().toISOString(), builtWith };
-    fs.writeFileSync(path.join(outDir, '.last-build.json'), JSON.stringify(record));
+    writeBuildRecord(ROOT, outDir, gameArg);
 }
 
 const daemon = spawn(process.execPath, [path.join(ROOT, 'dist/gameslate.mjs'), 'daemon'], {

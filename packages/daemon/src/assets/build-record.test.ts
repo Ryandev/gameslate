@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { readMapsBuilt, recordRun, type AssetCode } from './build-record.js';
+import { assetCodeHash, readMapsBuilt, recordRun, type AssetCode } from './build-record.js';
 
 let dir = '';
 beforeEach(() => {
@@ -139,12 +139,32 @@ describe('which asset code built the maps', () => {
         expect(readMapsBuilt(dir, NEW)).toMatchObject({ state: 'unknown', code: null });
     });
 
-    it('SETTINGS-45: reads maps as older when the game has no asset code installed now', () => {
+    it('SETTINGS-45: reads maps no installed asset code can rebuild as such, never current', () => {
         fs.mkdirSync(dir);
         recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(GOOD));
         expect(readMapsBuilt(dir, null)).toMatchObject({
-            code: { state: 'older', builtWith: { version: '0.7.0' } },
+            code: {
+                state: 'unbuildable',
+                builtWith: { pluginId: 'plugin-a', name: 'Plugin A', version: '0.7.0' },
+            },
         });
+        fs.rmSync(path.join(dir, '.last-build.json'));
+        fs.writeFileSync(path.join(dir, 'manifest.json'), '{}');
+        expect(readMapsBuilt(dir, null)).toMatchObject({
+            code: { state: 'unbuildable', builtWith: null },
+        });
+    });
+
+    it('SETTINGS-45: identifies the code by its hash and its WebAssembly modules, in any order', () => {
+        const a = { file: 'a.wasm', sha256: 'a'.repeat(64) };
+        const b = { file: 'b.wasm', sha256: 'b'.repeat(64) };
+        const code = 'c'.repeat(64);
+        expect(assetCodeHash(code, [a, b])).toBe(assetCodeHash(code, [b, a]));
+        expect(assetCodeHash(code, [a, b])).not.toBe(assetCodeHash(code, [a]));
+        expect(assetCodeHash(code, [a])).not.toBe(
+            assetCodeHash(code, [{ ...a, sha256: 'd'.repeat(64) }]),
+        );
+        expect(assetCodeHash(code, [a])).not.toBe(assetCodeHash('d'.repeat(64), [a]));
     });
 
     it.each([
