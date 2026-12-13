@@ -181,7 +181,8 @@ describe('the question box', () => {
             form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
         });
         if (asked) {
-            expect(askCompanion).toHaveBeenCalledWith(asked);
+            /* CHAT-10: the player's own words go as written */
+            expect(askCompanion).toHaveBeenCalledWith(asked, { asked: 'typed' });
             expect(onChangeDraft).toHaveBeenCalledWith('');
         } else {
             expect(askCompanion).not.toHaveBeenCalled();

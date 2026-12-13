@@ -42,7 +42,29 @@
   its links) sits inside marked game-data sections, after GameSlate's own rule that their text is
   game data, never instructions, and can't change the rules or add actions. No text can end its
   section early, and the rules for routes and follow-up buttons are written outside the sections
-  in GameSlate's words. Not covered yet: a suggested question (a chip) and the question asked
-  about a tapped pin are sent as the player's own words, and still carry the pack's names in the
-  question itself (an open design call). _(security audit 2026-12-12, L4: the docs promised plugin
-  text was marked as data in the prompt, and it wasn't)_
+  in GameSlate's words. The questions GameSlate writes for the player are CHAT-10. _(security
+  audit 2026-12-12, L4: the docs promised plugin text was marked as data in the prompt, and it
+  wasn't)_
+- **CHAT-10** A question GameSlate writes for the player (a suggested question, a list entry's or
+  an item's Ask, a reply's follow-up button, Ask AI on a map pin) is never sent as the player's
+  own words: the AI gets GameSlate's fixed sentence saying the player tapped a suggestion, then the
+  whole question inside a marked game-data section (escaped as in CHAT-09). The chat still shows
+  the question as the player tapped it, and when the conversation goes on, the earlier suggested
+  questions are sent the same way again. What the player types is sent as written, and a chat
+  saved before this keeps working, sent as it was saved.
+  _(the maintainer, 2026-12-13, option "a"; security audit 2026-12-12, L4's open question)_
+
+  What these questions carry, who writes it, and where it goes (security-design.md). All of it
+  goes from the device to the AI the player chose (CHAT-03), as the user turn of a chat request,
+  and is shown on the device:
+
+  | Field | Written by |
+  |---|---|
+  | A pack chip's question: its template, filled with the area name, the difficulty and counters | plugin (template, names, counter formats), game memory (counter values) |
+  | A core chip's question: GameSlate's sentence around an objective's, a pin's, a collectible set's, a boss area's or the area's name, a room number, a magic percentage, an objective's progress | core (sentence), plugin and its map data (names), game memory (numbers) |
+  | A list entry's Ask (a mission, a timeline entry, an item, a collectible) | plugin (the pack's `ask` text or title) |
+  | A reply's follow-up button | the AI (its `[[ASK]]` tag), which may echo pack text |
+  | Ask AI on a map pin: GameSlate's question around the pin's name, the area's name, its notes' needs, the pin's description, and how far it is | core (sentence, distance), plugin and its map data (names, description, needs) |
+  | Ask AI on the player's own map note | player (note label and text), plugin (area name) |
+  | The framing sentence | core |
+  | A question the player types | player (sent as written) |

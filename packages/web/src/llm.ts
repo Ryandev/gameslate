@@ -2,6 +2,7 @@ import { type GameState, type MapLandmark } from '@gameslate/sdk';
 import type { PinRule } from '@gameslate/sdk';
 import { effectiveLandmarkKind, isPinCollected, isPinHidden } from '@gameslate/sdk';
 import { z } from 'zod';
+import { userTurnText } from './prompt-data.js';
 
 const HintTierSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 
@@ -9,6 +10,8 @@ export const ChatTurnSchema = z.object({
     role: z.enum(['user', 'assistant']),
     content: z.string(),
     tier: HintTierSchema.optional(),
+    /** who wrote a question's words (CHAT-10); absent on replies and on turns saved before it */
+    asked: z.enum(['typed', 'suggested']).optional(),
 });
 export type ChatTurn = z.infer<typeof ChatTurnSchema>;
 
@@ -118,8 +121,12 @@ export function cleanPersistedTurns<T extends ChatTurn>(raw: readonly T[]): T[] 
     return out;
 }
 
+/** The last turns as the AI receives them: a suggested question re-sent as data (CHAT-10). */
 export function sanitizeChatHistoryForLlm(history: ChatTurn[]): ChatTurn[] {
-    const cleaned = cleanPersistedTurns(history).map(t => ({ role: t.role, content: t.content }));
+    const cleaned = cleanPersistedTurns(history).map(t => ({
+        role: t.role,
+        content: userTurnText(t.content, t.asked),
+    }));
     const sliced = cleaned.slice(-8);
     while (sliced.length > 0 && sliced[0].role !== 'user') {
         sliced.shift();

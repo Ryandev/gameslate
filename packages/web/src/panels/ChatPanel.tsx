@@ -197,7 +197,7 @@ function Composer(props: ChatPanelProps) {
                 const q = draft.trim();
                 if (!q || props.streaming) return;
                 props.onChangeDraft('');
-                void props.askCompanion(q);
+                void props.askCompanion(q, { asked: 'typed' });
             }}
         >
             <input

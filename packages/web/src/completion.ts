@@ -24,7 +24,7 @@ import {
 import type { TokenUsage } from './ai-protocols.js';
 import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from './llm-usage.js';
 import { stripTrailTagForDisplay } from './llm.js';
-import { decodeDataEscapes } from './prompt-data.js';
+import { decodeDataEscapes, userTurnText, type Asked } from './prompt-data.js';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import type { CategoryShown } from './pinVisibility.js';
 import { resolveTrailFromReplyOrQuery } from './reply-actions.js';
@@ -59,7 +59,10 @@ export interface CompletionContext {
 }
 
 export interface CompletionRequest {
+    /** the question as the player sees it (pins named in it are matched as written) */
     prompt: string;
+    /** who wrote it: a suggested question is sent as data after the core's lead (CHAT-10) */
+    asked: Asked;
     tier: HintTier;
     priorTurns: ChatTurn[];
     onPartial?: (visibleText: string) => void;
@@ -167,12 +170,13 @@ async function streamReply(
     /* counted however the reply ends: a stream that fails midway was still paid for */
     let usage: Partial<TokenUsage> | null = null;
     let completed = false;
+    const userMessage = userTurnText(req.prompt, req.asked);
     try {
         await streamLlmReply({
             settings: ctx.llmSettings,
             systemPrompt,
             history: req.priorTurns,
-            userMessage: req.prompt,
+            userMessage,
             fast: req.fast,
             spend: { usage: ctx.aiUsage, now: ctx.now() },
             signal: req.signal,
@@ -186,7 +190,11 @@ async function streamReply(
         });
         completed = true;
     } finally {
-        const sent = [systemPrompt, req.prompt, ...req.priorTurns.map(t => t.content)];
+        const sent = [
+            systemPrompt,
+            userMessage,
+            ...req.priorTurns.map(t => userTurnText(t.content, t.asked)),
+        ];
         /* estimated only for a reply the AI answered (it finished, or sent text) and that may
          * charge; a refusal before any reply (a 503) is left uncounted, as before */
         const answered = completed || raw !== '';

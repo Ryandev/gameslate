@@ -1,6 +1,7 @@
 import type { MapLandmark } from '@gameslate/sdk';
 import { z } from 'zod';
 import { ChatTurnSchema, ReplyActionSchema, type ReplyAction } from './llm.js';
+import type { Asked } from './prompt-data.js';
 
 // Strictly separate, standalone optional panels — NEVER joined into a split screen.
 // "reference" (Quick Reference: songs, cycle & form notes) only exists for games that ship one.
@@ -49,6 +50,11 @@ export interface AskOptions {
     baseTurns?: DisplayTurn[];
     /** The target is in another area: only this map's exits may become waypoints. */
     offMapTarget?: boolean;
+    /**
+     * Who wrote the question: only the composer passes `typed`. Anything else (a chip, a list
+     * entry's Ask, a reply's follow-up) is GameSlate's wording, sent as data (CHAT-10).
+     */
+    asked?: Asked;
 }
 
 /** Sends a question to the AI companion (chat panel, or a concise answer where chat is off). */

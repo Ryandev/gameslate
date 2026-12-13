@@ -52,6 +52,8 @@ export function useNudge(deps: NudgeDeps) {
         try {
             const res = await deps.complete({
                 prompt: nudgeQuery(tier),
+                /* the core's own fixed words */
+                asked: 'typed',
                 tier,
                 priorTurns: [],
                 onPartial: text => {
@@ -129,6 +131,8 @@ export function spotCard(deps: SpotDeps) {
         try {
             const res = await deps.complete({
                 prompt,
+                /* written around the pack's pin and area names (CHAT-10) */
+                asked: 'suggested',
                 tier: deps.chatOptions.hintTier,
                 priorTurns: [],
                 focusedLandmark: lm,

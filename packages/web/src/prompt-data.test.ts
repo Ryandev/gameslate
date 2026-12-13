@@ -1,6 +1,7 @@
 import type { GameManifest } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { DATA_RULE, dataSection, promptJson } from './prompt-data.js';
+import { buildContextualChatPrompts } from './chat-chips.js';
+import { DATA_RULE, dataSection, promptJson, SUGGESTED_LEAD, userTurnText } from './prompt-data.js';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import { hint, hintGraph, oneLayerMap, packData, pin, state } from './testing/fixtures.js';
 import { section } from './testing/promptState.js';
@@ -162,5 +163,45 @@ describe('CHAT-09: data sections', () => {
             expect(outside).toContain(tag);
             expect(prompt.indexOf(tag)).toBeLessThan(prompt.indexOf(OPEN));
         }
+    });
+});
+
+/*
+ * CHAT-10: a question GameSlate writes for the player (a chip, a pin's Ask AI) carries pack text,
+ * so it goes to the AI as the core's lead plus a data section, never as the player's own words.
+ */
+describe('CHAT-10: suggested questions', () => {
+    /* what the AI reads as the player's message: the lead, then one SUGGESTION section */
+    const expectFramed = (sent: string, question: string) => {
+        expect(sent.startsWith(`${SUGGESTED_LEAD}\n${OPEN}SUGGESTION">\n`)).toBe(true);
+        expect(sent.endsWith(`\n${CLOSE}`)).toBe(true);
+        const body = section(sent, 'SUGGESTION');
+        expect(body).not.toMatch(/[<>&]/);
+        expect(JSON.parse(body)).toEqual({ question });
+        const outside = outsideData(sent);
+        expect(outside).toBe(`${SUGGESTED_LEAD}\n${OPEN}SUGGESTION">\n\n${CLOSE}`);
+    };
+
+    it("CHAT-10: a pack chip's hostile template is sent only inside the SUGGESTION section", () => {
+        const template = hostile('chip in {location}');
+        const chips = buildContextualChatPrompts({
+            pack: packData({ chips: [{ id: 'evil', label: 'Tip', prompt: template }] }),
+            manifest: { ...manifest, locations: { cave: { name: 'Cave' } } },
+            state: state({ locationId: 'cave' }),
+            chatCount: 0,
+            currentTier: 2,
+            categoryShown: () => true,
+        });
+        const chip = chips.find(c => c.id === 'evil');
+        if (!chip) throw new Error('the pack chip was not offered');
+        /* the chip still asks what the pack wrote, filled in: that is what the bubble shows */
+        expect(chip.prompt).toBe(hostile('chip in Cave'));
+        expectFramed(userTurnText(chip.prompt, 'suggested'), chip.prompt);
+    });
+
+    it('CHAT-10: what the player typed is sent as written, and so is a turn saved before CHAT-10', () => {
+        const typed = hostile('typed');
+        expect(userTurnText(typed, 'typed')).toBe(typed);
+        expect(userTurnText(typed, undefined)).toBe(typed);
     });
 });

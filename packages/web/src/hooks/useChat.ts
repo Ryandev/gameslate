@@ -109,13 +109,14 @@ export function useChat(deps: ChatDeps) {
             landmark: focusedLandmark,
             baseTurns: baseTurnsOverride,
             offMapTarget,
+            asked = 'suggested',
         } = opts;
         const gid = activeGameId();
         const tier = tierOverride ?? deps.chatOptions.hintTier;
         const baseTurns = cleanPersistedTurns(baseTurnsOverride ?? chatTurns);
         const nextTurns: DisplayTurn[] = [
             ...baseTurns,
-            { role: 'user', content: promptText, tier },
+            { role: 'user', content: promptText, tier, asked },
         ];
         setChatTurns(nextTurns);
         if (deps.chatEnabled && deps.activePanel !== 'chat') deps.setActivePanel('chat');
@@ -125,6 +126,7 @@ export function useChat(deps: ChatDeps) {
         try {
             const result = await deps.complete({
                 prompt: promptText,
+                asked,
                 tier,
                 priorTurns: baseTurns,
                 onPartial: partial => {

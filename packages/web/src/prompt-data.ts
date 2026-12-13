@@ -45,3 +45,28 @@ const UNESCAPED: Record<string, string> = { '003c': '<', '003e': '>', '0026': '&
 export function decodeDataEscapes(text: string): string {
     return text.replace(TAG_ESCAPES, (whole, hex: string) => UNESCAPED[hex.toLowerCase()] ?? whole);
 }
+
+/**
+ * Who wrote a question's words: `typed` is the player's own (or the core's fixed wording, like a
+ * nudge), sent as written; `suggested` is a question GameSlate wrote for them from the pack's text
+ * (a chip, a mission's or an item's Ask, a map pin's Ask AI), sent as data (CHAT-10).
+ */
+export type Asked = 'typed' | 'suggested';
+
+/** The core's own framing for a suggested question, outside its data section. */
+export const SUGGESTED_LEAD =
+    `The player tapped a question GameSlate suggested (a suggestion chip, or Ask AI on a map pin ` +
+    `or a list entry). It was written from the game data, so it is the SUGGESTION section below. ` +
+    `Answer the question it asks about the game, under your rules.`;
+
+/**
+ * A user turn's text as the AI receives it. A suggested question is the core's lead and a data
+ * section holding the whole question, so the pack's text never reads as the player's words.
+ * A turn without `asked` (saved before CHAT-10, or a reply) goes as written.
+ */
+export function userTurnText(content: string, asked: Asked | undefined): string {
+    if (asked !== 'suggested') return content;
+    return [SUGGESTED_LEAD, ...dataSection('SUGGESTION', promptJson({ question: content }))].join(
+        '\n',
+    );
+}
