@@ -10,6 +10,8 @@ import {
     type GamePlugin,
     type Platform,
 } from '@gameslate/sources';
+import type { PinnedSource } from './build-pins.js';
+import type { ImageHashes } from './image-hashes.js';
 
 /**
  * The plugin whose verified build id matches a running process: its native ELF, or a Wine/Proton
@@ -30,7 +32,7 @@ export function knownUnsupported(
 }
 
 export interface PluginMatch<I extends ConsoleImage = ConsoleImage> {
-    plugin?: GamePlugin;
+    plugin?: PinnedSource;
     peExePath?: string;
     /** the console game an emulator is running, with the platform that read it (the plugin
      * reads the console's memory) */
@@ -61,19 +63,23 @@ function identify<I extends ConsoleImage>(
 function matchOn<I extends ConsoleImage>(
     platform: Platform<I>,
     commandLine: readonly string[],
-    plugins: readonly GamePlugin[],
+    plugins: readonly PinnedSource[],
+    hashes: ImageHashes,
 ): PluginMatch<I> | null {
     const found = identify(platform, commandLine);
     if (!found) return null;
     if (found.kind === 'unreadable') return { unsupportedDetail: found.detail };
     const { image } = found;
-    const plugin = plugins.find(p => p.supportedBuildIds.has(image.buildId));
-    if (!plugin) {
+    const candidates = plugins.filter(p => p.supportedBuildIds.has(image.buildId));
+    if (candidates.length === 0) {
         const detail = image.unverifiedRevision(
             plugins.flatMap(p => [...p.supportedBuildIds.keys()]),
         );
         return detail === null ? null : { unsupportedDetail: detail };
     }
+    const picked = pinnedPlugin(candidates, image, hashes);
+    if ('unsupportedDetail' in picked) return picked;
+    const { plugin } = picked;
     const anchor = plugin.supportedBuildIds.get(image.buildId)?.ramAnchor;
     if (!anchor) return { plugin, console: image };
     /* said to the player, not swallowed with the /proc errors below: the game would never attach */
@@ -81,6 +87,64 @@ function matchOn<I extends ConsoleImage>(
         return { plugin, console: image.withRamAnchor(anchor) };
     } catch (e) {
         return { unsupportedDetail: `${plugin.gameId}: ${messageOf(e)}` };
+    }
+}
+
+/* The first plugin whose pin `image` passes: two plugins may read one header id, each pinning its
+ * own image, so a refusal from one doesn't stop the next. While one is still hashing, the player
+ * is told it's being checked; a refusal is said only when every one refuses. */
+function pinnedPlugin(
+    candidates: readonly PinnedSource[],
+    image: ConsoleImage,
+    hashes: ImageHashes,
+): { plugin: PinnedSource } | { unsupportedDetail: string } {
+    const refusals: string[] = [];
+    let hashing: PinnedSource | null = null;
+    for (const plugin of candidates) {
+        const pinned = imagePinned(plugin, image, hashes);
+        if (pinned === 'read') return { plugin };
+        if (pinned === 'hashing') hashing ??= plugin;
+        else refusals.push(`${plugin.gameId}: ${pinned.refused}`);
+    }
+    if (hashing)
+        return {
+            unsupportedDetail: `${hashing.gameId}: checking that ${path.basename(image.path)} is the image its plugin reads…`,
+        };
+    return { unsupportedDetail: refusals.join('; ') };
+}
+
+/* Whether `image` is the one its plugin's manifest pins (SETTINGS-49): `read` it, wait while its
+ * sha1 is `hashing` (the next scan asks again), or why it's `refused`. A contract-4 build, whose
+ * kind is unsaid, is read by its header alone, as its card says (SETTINGS-50), and only when its
+ * platform owns that id's form, the test the card's warning makes. */
+function imagePinned(
+    plugin: PinnedSource,
+    image: ConsoleImage,
+    hashes: ImageHashes,
+): 'read' | 'hashing' | { refused: string } {
+    const pin = plugin.pins.get(image.buildId);
+    switch (pin?.kind) {
+        case undefined:
+            return { refused: `${image.buildId} isn't a build its plugin's manifest lists` };
+        case 'program':
+            return {
+                refused: `${image.buildId} is listed as a program, not a game image an emulator runs`,
+            };
+        case 'unsaid':
+            return image.platform.ownsBuildId(image.buildId)
+                ? 'read'
+                : { refused: `${image.buildId} doesn't say it is a game image an emulator runs` };
+        case 'image': {
+            const hashed = hashes.sha1Of(image);
+            if (hashed.state === 'hashing') return 'hashing';
+            if (hashed.state === 'failed')
+                return { refused: `${hashed.reason}, so it isn't read by its header alone` };
+            return hashed.sha1 === pin.sha1
+                ? 'read'
+                : {
+                      refused: `${path.basename(image.path)} has ${image.buildId}'s header but isn't the image its plugin reads (sha1 ${hashed.sha1}, the plugin pins ${pin.sha1})`,
+                  };
+        }
     }
 }
 
@@ -92,20 +156,40 @@ function matchOn<I extends ConsoleImage>(
  */
 export function matchConsole<I extends ConsoleImage>(
     commandLine: readonly string[],
-    plugins: readonly GamePlugin[],
+    plugins: readonly PinnedSource[],
     platforms: readonly Platform<I>[],
+    hashes: ImageHashes,
 ): PluginMatch<I> | null {
     let unsupported: PluginMatch<I> | null = null;
     for (const platform of platforms) {
-        const match = matchOn(platform, commandLine, plugins);
+        const match = matchOn(platform, commandLine, plugins, hashes);
         if (match?.plugin) return match;
         unsupported ??= match;
     }
     return unsupported;
 }
 
+/** `plugin` for a program it verified, unless its manifest lists that build as a game image
+ * (read only inside an emulator, by its sha1) or not at all (SETTINGS-48). */
+export function programMatch(plugin: PinnedSource, buildId: string): PluginMatch {
+    const pin = plugin.pins.get(buildId);
+    switch (pin?.kind) {
+        case 'program':
+        case 'unsaid':
+            return { plugin };
+        case 'image':
+            return {
+                unsupportedDetail: `${plugin.gameId}: ${buildId} is listed as a game image, not a program`,
+            };
+        case undefined:
+            return {
+                unsupportedDetail: `${plugin.gameId}: ${buildId} isn't a build its plugin's manifest lists`,
+            };
+    }
+}
+
 /* The process's own (native ELF) executable: a verified build, or a known game's unknown build. */
-function matchNative(pid: number, plugins: readonly GamePlugin[]): PluginMatch | null {
+function matchNative(pid: number, plugins: readonly PinnedSource[]): PluginMatch | null {
     const procExe = `/proc/${pid}/exe`;
     const baseName = path.basename(fs.readlinkSync(procExe));
     const reason = knownUnsupported(plugins, baseName);
@@ -113,7 +197,7 @@ function matchNative(pid: number, plugins: readonly GamePlugin[]): PluginMatch |
     const elf = parseElfFile(procExe);
     if (!elf?.buildId) return null;
     for (const plugin of plugins) {
-        if (plugin.supportedBuildIds.has(elf.buildId)) return { plugin };
+        if (plugin.supportedBuildIds.has(elf.buildId)) return programMatch(plugin, elf.buildId);
         if (plugin.executableHints.includes(baseName)) {
             return {
                 unsupportedDetail: `${baseName} (buildId ${elf.buildId} not in verified offset table)`,
@@ -124,7 +208,7 @@ function matchNative(pid: number, plugins: readonly GamePlugin[]): PluginMatch |
 }
 
 /* Wine / Proton: PE64 `.exe` images mapped into the process (`/proc/<pid>/maps`). */
-function matchMappedPe(pid: number, plugins: readonly GamePlugin[]): PluginMatch {
+function matchMappedPe(pid: number, plugins: readonly PinnedSource[]): PluginMatch {
     const mapsText = fs.readFileSync(`/proc/${pid}/maps`, 'utf8');
     let unsupportedDetail: string | undefined;
     for (const img of findMappedPeExecutables(parseProcMaps(mapsText))) {
@@ -133,7 +217,8 @@ function matchMappedPe(pid: number, plugins: readonly GamePlugin[]): PluginMatch
         if (reason) return { unsupportedDetail: reason };
         for (const plugin of plugins) {
             if (img.pe.buildId && plugin.supportedBuildIds.has(img.pe.buildId)) {
-                return { plugin, peExePath: img.exePath };
+                const match = programMatch(plugin, img.pe.buildId);
+                return match.plugin ? { ...match, peExePath: img.exePath } : match;
             }
             if (plugin.executableHints.some(h => h.toLowerCase() === peBase.toLowerCase())) {
                 unsupportedDetail = `${peBase} (PE buildId ${img.pe.buildId ?? 'none'} not in verified offset table)`;
@@ -150,12 +235,16 @@ function argumentsAsPaths(pid: number): string[] {
     return readCommandLine(pid).map(arg => path.resolve(cwd, arg));
 }
 
-export function matchPluginForPid(pid: number, plugins: readonly GamePlugin[]): PluginMatch {
+export function matchPluginForPid(
+    pid: number,
+    plugins: readonly PinnedSource[],
+    hashes: ImageHashes,
+): PluginMatch {
     try {
         const argPaths = argumentsAsPaths(pid);
         return (
             matchNative(pid, plugins) ??
-            matchConsole(argPaths, plugins, PLATFORMS) ??
+            matchConsole(argPaths, plugins, PLATFORMS, hashes) ??
             matchMappedPe(pid, plugins)
         );
     } catch {

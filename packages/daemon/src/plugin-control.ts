@@ -11,7 +11,7 @@ import {
     type PluginsResponse,
     type PluginView,
 } from '@gameslate/sdk';
-import type { GamePlugin } from '@gameslate/sources';
+import { updateNotices, type PinnedSource } from './build-pins.js';
 import { downloadInputs, type DownloadCache } from './assets/downloads.js';
 import { readMapsBuilt, recordText } from './assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from './assets/job.js';
@@ -55,7 +55,7 @@ export interface PluginControlOptions {
     entryFile: string;
     localAssetsDir: string;
     /** the memory sources the switches leave on, whenever they change */
-    onLiveSources: (sources: GamePlugin[]) => void;
+    onLiveSources: (sources: PinnedSource[]) => void;
     /** a job wrote new assets for this game: screens reload them */
     onAssetsUpdated: (gameId: string) => void;
     log: (line: string) => void;
@@ -159,7 +159,7 @@ export class PluginControl {
     }
 
     /** The memory sources whose plugin has live reading switched on. */
-    liveSources(): GamePlugin[] {
+    liveSources(): PinnedSource[] {
         return this.loaded.sources.filter(s => {
             const owner = this.ownerOf(s.gameId);
             return owner ? this.opts.settings.isOn(owner.id, 'live') : false;
@@ -178,6 +178,7 @@ export class PluginControl {
                 name: manifest.name,
                 version: manifest.version,
                 untested: !manifest.testedWith.includes(this.opts.coreVersion),
+                updateNotices: updateNotices(manifest),
                 installed: this.opts.install?.installer.info(manifest.id, dir) ?? null,
                 notices: fs.existsSync(path.join(dir, NOTICES_FILE)),
                 features: {

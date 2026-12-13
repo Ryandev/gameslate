@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import type { GameState } from '@gameslate/sdk';
-import type { GamePlugin } from '@gameslate/sources';
+import type { PinnedSource } from './build-pins.js';
+import { ImageHashes } from './image-hashes.js';
 import type * as Consoles from '@gameslate/sources/consoles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KnownWrapper, ProcStat } from './launch-descent.js';
@@ -11,17 +12,18 @@ import type { KnownWrapper, ProcStat } from './launch-descent.js';
  * 103 is a launch wrapper's own process (this daemon's script with the ROM after it).
  */
 
-const plugin: GamePlugin = {
+const plugin: PinnedSource = {
     gameId: 'oot',
     stateSchemaVersion: 2,
     capabilities: [],
     supportedBuildIds: new Map([['CZLE.2', { region: 'us' }]]),
     executableHints: [],
     createSession: () => null,
+    pins: new Map([['CZLE.2', { kind: 'unsaid' }]]),
 };
 
 let match: {
-    plugin?: GamePlugin;
+    plugin?: PinnedSource;
     console?: { platform: { launcherHint?: string } };
     unsupportedDetail?: string;
 } = {};
@@ -103,6 +105,7 @@ function setup(opts: {
         {
             titleOf: id => (id === 'oot' ? 'Ocarina of Time' : 'unknown'),
             log: line => lines.push(line),
+            hashes: new ImageHashes({ file: null, log: () => {} }),
         },
         readStat,
     );

@@ -126,7 +126,7 @@ describe('PluginInstaller: adding a plugin by URL', () => {
             games: [{ id: 'demo-game', title: 'Game demo-game' }],
         });
         expect(preview.permissions.map(p => p.key)).toEqual([
-            'memory:demo-game',
+            'memory:demo-game:aaaa#game.exe@program',
             'files:~/Games/Demo',
         ]);
         expect(fs.existsSync(path.join(root, 'plugins'))).toBe(false);
@@ -362,7 +362,7 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.0.0');
         const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
         expect(update?.wants.map(p => p.label)).toEqual([
-            "Read Game new-game's memory while it runs, when you launch it through GameSlate",
+            'Read the memory of game.exe (Game new-game, build aaaa), when you launch it through GameSlate',
         ]);
         expect(update?.waitingForGame).toBe(false);
         expect(update?.automatic).toBe(false);
@@ -373,14 +373,16 @@ describe('PluginInstaller: updates', () => {
     /* "Closing the sandbox" item 4: matching another process is a new permission */
     it('holds a version that reads another build until the player confirms', async () => {
         const s = setup();
-        const installer = await installLatest(s, { builds: [{ id: 'aaaa', name: 'game.exe' }] });
-        s.latest({ version: '1.1.0', builds: [{ id: 'bbbb', name: 'firefox' }] });
+        const installer = await installLatest(s, {
+            builds: [{ id: 'aaaa', name: 'game.exe', kind: 'program' }],
+        });
+        s.latest({ version: '1.1.0', builds: [{ id: 'bbbb', name: 'firefox', kind: 'program' }] });
         await installer.checkForUpdates();
         await installer.applyWaitingUpdates();
         expect(versionOn()).toBe('1.0.0');
         expect(
             installer.info('demo', path.join(root, 'plugins/demo'))?.update?.wants.map(p => p.key),
-        ).toEqual(['memory:demo-game:bbbb#firefox']);
+        ).toEqual(['memory:demo-game:bbbb#firefox@program']);
     });
 
     /* Review fix: the player confirmed 1.1, a check found 1.2 (more permissions) before the tap

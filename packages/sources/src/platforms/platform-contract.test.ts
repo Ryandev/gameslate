@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -219,6 +220,25 @@ describe.each(FIXTURES)('the $id platform', fixture => {
             expect(fooled.identify(['emulator', fixture.imageFile])).toBeNull();
         },
     );
+
+    it('SETTINGS-49: hashes the image it identified, streamed from its file, as plugins pin it', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-platform-sha1-'));
+        dirs.push(dir);
+        const file = path.join(dir, path.basename(fixture.imageFile));
+        fs.writeFileSync(file, fixture.image);
+        /* the platform's own hashing (the files' sha1 left to it), on the file it read */
+        const image = fixture.create(new Map([[file, fixture.image]])).identify(['emulator', file]);
+        expect(await image?.sha1()).toBe(createHash('sha1').update(fixture.image).digest('hex'));
+    });
+
+    it("SETTINGS-50: owns its own build ids' form, and no other platform's", () => {
+        expect(platform.ownsBuildId(fixture.buildId)).toBe(true);
+        for (const other of FIXTURES.filter(o => o.id !== fixture.id))
+            expect(platform.ownsBuildId(other.buildId)).toBe(false);
+        /* programs: an ELF build id, a PE one */
+        expect(platform.ownsBuildId('0cd3fd52dd8834afa2fee593e555cb3ea893fab2')).toBe(false);
+        expect(platform.ownsBuildId('8a9aa6d976cb69489e87c4330cf86369')).toBe(false);
+    });
 
     it.each([0, 0x2c40, 0x13a000])(
         'attaches to its RAM placed %i bytes into a mapping',

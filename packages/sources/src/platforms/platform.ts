@@ -18,6 +18,10 @@ export interface ConsoleImage {
     readonly buildId: string;
     /** the file it was read from */
     readonly path: string;
+    /** The sha1 its plugins pin it by (SETTINGS-49), in the platform's own form (an N64 ROM's in
+     * big-endian byte order, a disc's data track), read as a stream. Rejects, naming the file,
+     * when it can't be hashed. */
+    sha1(): Promise<string>;
     /** The image with the code its plugin names as staying in RAM (BuildSupport.ramAnchor),
      * read from its file. Throws, naming the file, when it hasn't those bytes: the anchor was
      * declared for this build, so a search without it would never find the game. */
@@ -48,6 +52,9 @@ export interface Platform<I extends ConsoleImage = ConsoleImage> {
      * working directory); null when none is this platform's. Throws, naming what couldn't be
      * read, when a file is there but can't be read. */
     identify(args: readonly string[]): I | null;
+    /** Whether `buildId` has the form of this platform's build ids ("CZLE.2"): how a contract-4
+     * build, which doesn't say its kind, is known to be an image (SETTINGS-50). */
+    ownsBuildId(buildId: string): boolean;
 }
 
 /** Every console, in the order a command line is tried against them. */

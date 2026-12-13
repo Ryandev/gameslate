@@ -1,0 +1,38 @@
+{
+    "id": "idtech1",
+    "name": "idTech 1 (Doom, via dsda-doom)",
+    "version": "0.7.2",
+    "sdkApi": 4,
+    "games": [
+        {
+            "id": "doom",
+            "title": "Doom",
+            "inputs": [
+                {
+                    "label": "Steam DOOM + DOOM II (all nine campaigns)",
+                    "folders": [
+                        "~/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease",
+                        "~/.steam/steam/steamapps/common/Ultimate Doom/rerelease"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "4c82b6ce72a4173179c49c6b13538376fe92e3e4",
+                    "name": "dsda-doom"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "17b6931a5f3d32878dca8068c90d0b52fe23e18475ed117f1afd9726ffac542e"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "9a02ba0e843ef62bfcce72f0f6b6ef3b167804be0d59a56371ac563fed301677"
+    }
+}

@@ -95,7 +95,18 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.4.x` speaks plugin contract (`sdkApi`) 4: new 0.4 versions add tools, never change the contract. The core refuses a plugin built for another contract.
+`0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+
+- **0.5.0** (contract 5): every game a plugin's live code reads must list its `builds` (refused at
+  install, load and `validate` otherwise, at every contract: no plugin gets carte blanche access).
+  Each build says its `kind`: `"program"` (an ELF or PE build id) or `"image"`, a game read inside
+  an emulator, with the image's `sha1` (an N64 ROM's in big-endian `.z64` order, a PS1 disc's data
+  track); the core hashes the image the emulator loaded and refuses another. `buildPin(build)`
+  gives how a build is matched; `PREVIOUS_SDK_API` and `HEADER_ONLY_REFUSED_FROM` name the
+  transition. A 0.5 core still loads contract-4 plugins, their emulated games read by header only
+  with a warning on the card, until contract 6. **Rebuild against 0.5.0, set `sdkApi` 5, and add
+  `kind` (and `sha1` for images) to every build:** a 0.4 core refuses contract-5 plugins.
+  `PluginView` gains `updateNotices`. A memory permission is keyed by its pin too (`@program`, `@image:<sha1>`), so moving a plugin to contract 5 asks the player once.
 
 - **0.4.9**: a nav link may lead to another floor: `toLayer: <layerId>` makes `to` an area of that
   layer's graph (`navs/<layerId>.json`), and `dest`, when given, is where it arrives there (the

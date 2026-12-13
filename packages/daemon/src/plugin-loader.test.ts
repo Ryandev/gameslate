@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { SDK_API, type GamePack } from '@gameslate/sdk';
+import { PREVIOUS_SDK_API, SDK_API, type GamePack } from '@gameslate/sdk';
 import { loadQuickJs, PluginSandbox, readPluginManifest } from '@gameslate/sdk/host';
 import { assetCodeHash } from './assets/build-record.js';
 import { gameFolderRoots } from './game-folders.js';
@@ -64,8 +64,9 @@ function writePlugin(
         sourceGames?: string[];
         /** build ids the live code matches */
         codeBuilds?: string[];
-        /** build ids the manifest declares for each game (absent: none declared) */
-        builds?: string[];
+        /** builds the manifest lists for each game (absent: the code's builds, as programs;
+         * null: no `builds` key) */
+        builds?: Array<string | Record<string, string>> | null;
         sdkApi?: number;
         testedWith?: string[];
         tamper?: boolean;
@@ -104,7 +105,9 @@ function writePlugin(
             id: g,
             title: g,
             ...(opts.aliases ? { aliases: opts.aliases } : {}),
-            ...(opts.builds ? { builds: opts.builds.map(b => ({ id: b, name: `${b}.exe` })) } : {}),
+            ...(opts.builds === null
+                ? {}
+                : { builds: listedBuilds(opts.builds ?? opts.codeBuilds ?? []) }),
             ...(opts.folders ? { inputs: [{ label: 'Files', folders: opts.folders }] } : {}),
         })),
     };
@@ -114,6 +117,10 @@ function writePlugin(
     writeRegistry(dir, opts.registry ?? {});
     fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
 }
+
+/* a build id alone is a program called `<id>.exe` */
+const listedBuilds = (builds: ReadonlyArray<string | Record<string, string>>) =>
+    builds.map(b => (typeof b === 'string' ? { id: b, name: `${b}.exe`, kind: 'program' } : b));
 
 async function load(dirs: string[]) {
     const lines: string[] = [];
@@ -171,13 +178,18 @@ describe('loadPlugins', () => {
         ]);
     });
 
-    it('refuses a plugin built for another contract version', async () => {
-        const root = tmp();
-        writePlugin(root, { sdkApi: SDK_API + 1 });
-        const { ids, lines } = await load([root]);
-        expect(ids).toEqual([]);
-        expect(lines.join('\n')).toMatch(/plugin contract/);
-    });
+    it.each([PREVIOUS_SDK_API - 1, SDK_API + 1])(
+        'refuses a plugin built for contract %i, neither this one nor the previous',
+        async sdkApi => {
+            const root = tmp();
+            writePlugin(root, { sdkApi });
+            const { ids, loaded } = await load([root]);
+            expect(ids).toEqual([]);
+            expect(loaded.refused[0]?.reason).toBe(
+                `built for plugin contract ${sdkApi}, this core speaks ${SDK_API} (and still loads ${PREVIOUS_SDK_API})`,
+            );
+        },
+    );
 
     it('loads a plugin not tested with this core, with a warning', async () => {
         const root = tmp();
@@ -190,17 +202,76 @@ describe('loadPlugins', () => {
     /* "Closing the sandbox" item 4: what is read is what the player agreed to */
     it.each([
         ['declared', ['aaaa'], ['aaaa'], ['demo']],
-        ['from a manifest that declares no builds', ['aaaa'], undefined, ['demo']],
         ['not declared', ['aaaa', 'bbbb'], ['aaaa'], []],
         ['declared as none', ['aaaa'], [], []],
-    ])('loads code matching builds %s, or refuses it', async (_, codeBuilds, builds, want) => {
+    ])(
+        'SETTINGS-47: loads code matching builds %s, or refuses it',
+        async (_, codeBuilds, builds, want) => {
+            const root = tmp();
+            writePlugin(root, { codeBuilds, builds });
+            const { ids, loaded } = await load([root]);
+            expect(ids).toEqual(want);
+            if (want.length === 0) {
+                expect(loaded.refused[0]?.reason).toMatch(/reads builds its manifest doesn't list/);
+            }
+        },
+    );
+
+    /* M3 (security audit 2026-12-12): a manifest listing no builds skipped the check, so its code
+     * could match any process under a wrapper */
+    it.each([SDK_API, PREVIOUS_SDK_API])(
+        'SETTINGS-47: refuses, at contract %i, code reading a game whose manifest lists no builds',
+        async sdkApi => {
+            const root = tmp();
+            writePlugin(root, { sdkApi, codeBuilds: ['aaaa'], builds: null });
+            const { ids, loaded } = await load([root]);
+            expect(ids).toEqual([]);
+            expect(loaded.refused).toEqual([
+                {
+                    name: 'demo',
+                    version: '1.0.0',
+                    reason: "its code reads games whose builds its manifest doesn't list (demo-game): a game it reads must list them",
+                },
+            ]);
+        },
+    );
+
+    it('SETTINGS-50: loads a contract-4 plugin, its emulated game read by header with a warning', async () => {
         const root = tmp();
-        writePlugin(root, { codeBuilds, ...(builds ? { builds } : {}) });
-        const { ids, loaded } = await load([root]);
-        expect(ids).toEqual(want);
-        if (want.length === 0) {
-            expect(loaded.refused[0]?.reason).toMatch(/reads builds its manifest doesn't list/);
-        }
+        writePlugin(root, {
+            sdkApi: PREVIOUS_SDK_API,
+            codeBuilds: ['NTST.2'],
+            builds: [{ id: 'NTST.2', name: 'TEST' }],
+        });
+        const { ids, loaded, lines } = await load([root]);
+        expect(ids).toEqual(['demo']);
+        expect(loaded.sources[0]?.pins).toEqual(new Map([['NTST.2', { kind: 'unsaid' }]]));
+        expect(lines).toEqual([
+            '[plugins] demo: Reads demo-game by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract 6.',
+        ]);
+    });
+
+    it('SETTINGS-47: loads a game with no builds that no code reads (its pack alone)', async () => {
+        const root = tmp();
+        writePlugin(root, { games: ['demo-game', 'pack-only'], sourceGames: ['demo-game'] });
+        const dir = fs.readdirSync(root).map(d => path.join(root, d))[0] ?? '';
+        const file = path.join(dir, 'manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+        delete manifest.games[1].builds;
+        fs.writeFileSync(file, JSON.stringify(manifest));
+        expect((await load([root])).ids).toEqual(['demo']);
+    });
+
+    it('SETTINGS-47: the installer refuses code reading a game that lists no builds', async () => {
+        const root = tmp();
+        writePlugin(root, { codeBuilds: ['aaaa'], builds: null });
+        const dir = fs.readdirSync(root).map(d => path.join(root, d))[0] ?? '';
+        const read = readPluginManifest(dir);
+        if ('problem' in read) throw new Error(read.problem);
+        const opts = { coreVersion: '9.9.9', log: () => {}, gameFolders: GAME_FOLDERS };
+        expect(inspectForInstall(await loadQuickJs(), dir, read.manifest, opts)).toMatch(
+            /builds its manifest doesn't list \(demo-game\)/,
+        );
     });
 
     it('refuses code whose id differs from its manifest', async () => {

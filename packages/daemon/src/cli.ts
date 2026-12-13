@@ -17,6 +17,7 @@ import { PluginInstaller, PLUGINS_SUBDIR } from './install/installer.js';
 import { publicOnlyFetch } from './install/public-host.js';
 import { runDrive } from '@gameslate/drive';
 import { runLaunchWrapper } from './launch-wrapper.js';
+import { ImageHashes } from './image-hashes.js';
 import { localMissionLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { gameFolderRoots } from './game-folders.js';
@@ -78,7 +79,10 @@ function defaultPaths() {
         path.join(os.homedir(), '.local', 'share', 'gameslate', 'local-assets');
     /* files plugins declare as downloads, fetched for asset jobs, named by their sha256 */
     const downloadsDir = path.join(installRoot, 'downloads');
+    /* the sha1s of game images emulators ran, so a relaunch doesn't hash them again */
+    const imageHashesFile = path.join(installRoot, 'image-hashes.json');
     return {
+        imageHashesFile,
         port: Number(process.env.GAMESLATE_PORT ?? 4310),
         configDir,
         ipcSocketPath: process.env.GAMESLATE_SOCK ?? path.join(runtimeDir, 'gameslate.sock'),
@@ -125,12 +129,20 @@ function resolveGame(plugins: LoadedPlugins, name: string) {
 type ExtractGame = NonNullable<ReturnType<typeof resolveGame>>;
 
 /** The daemon's look at running games; `control` is read only once the daemon runs. */
-function newDirectAttach(daemon: GameSlateDaemon, control: () => PluginControl): DirectAttach {
+function newDirectAttach(
+    daemon: GameSlateDaemon,
+    control: () => PluginControl,
+    hashes: ImageHashes,
+): DirectAttach {
     return new DirectAttach(daemon, [], {
         titleOf: gameId => gameTitle(control().manifests(), gameId),
         log: line => console.log(line),
+        hashes,
     });
 }
+
+const imageHashes = (paths: Paths) =>
+    new ImageHashes({ file: paths.imageHashesFile, log: line => console.error(line) });
 
 /* Sources only cover games their manifest lists (the loader refuses others), so a miss is a bug. */
 function gameTitle(plugins: LoadedPlugins['plugins'], gameId: string): string {
@@ -305,7 +317,11 @@ async function runWrapped(args: string[], paths: Paths, plugins: LoadedPlugins):
     });
     const sources = control.liveSources();
     const providers = packProvidersOf(plugins.plugins);
-    return runLaunchWrapper(cmdArgs, paths.ipcSocketPath, sources, providers);
+    return runLaunchWrapper(cmdArgs, paths.ipcSocketPath, {
+        plugins: sources,
+        providers,
+        hashes: imageHashes(paths),
+    });
 }
 
 async function main() {
@@ -359,7 +375,7 @@ async function main() {
         `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
     );
 
-    const direct: DirectAttach = newDirectAttach(daemon, () => control);
+    const direct: DirectAttach = newDirectAttach(daemon, () => control, imageHashes(paths));
     const install = await pluginInstaller(paths, daemon, () => control);
     const control = pluginControl(paths, plugins, {
         onLiveSources: sources => direct.setPlugins(sources),

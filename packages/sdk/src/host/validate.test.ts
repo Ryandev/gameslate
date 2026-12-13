@@ -43,7 +43,9 @@ function builtPlugin(declared: string[], builds?: { listed: string[]; read: stri
             {
                 id: 'g',
                 title: 'G',
-                ...(builds && { builds: builds.listed.map(id => ({ id, name: 'g.exe' })) }),
+                ...(builds && {
+                    builds: builds.listed.map(id => ({ id, name: 'g.exe', kind: 'program' })),
+                }),
             },
         ],
     };
@@ -108,6 +110,18 @@ describe('validatePlugin', () => {
         expect(v.problems).toEqual(['build: g lists build b2 (g.exe), which no source reads']);
         const exact = builtPlugin(['keys', 'secrets'], { listed: ['b1'], read: ['b1'] });
         expect((await validatePlugin(exact, { log: () => {} })).problems).toEqual([]);
+    });
+
+    /* M3 (security audit 2026-12-12): a plugin's own check refuses what the core would */
+    it('SETTINGS-47: refuses, when it is built, code reading a game that lists no builds', async () => {
+        const dir = builtPlugin([], { listed: ['b1'], read: ['b1'] });
+        const file = path.join(dir, 'manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+        delete manifest.games[0].builds;
+        fs.writeFileSync(file, JSON.stringify(manifest));
+        expect((await validatePlugin(dir, { log: () => {} })).problems).toEqual([
+            "refused: its code reads games whose builds its manifest doesn't list (g): a game it reads must list them",
+        ]);
     });
 
     it('labels a plugin the core refuses as refused', async () => {

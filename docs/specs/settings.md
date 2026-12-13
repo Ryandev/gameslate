@@ -238,3 +238,29 @@
 - _SETTINGS-44 (not built: no screen lets the player choose a folder yet) A folder the player
   chooses for a game in the cog may be read for it, as a game folder, though never a place
   SETTINGS-41 names. (the maintainer, 2026-12-12, #17)_
+- **SETTINGS-47** No plugin reads a game's memory without listing what it will read: a plugin
+  whose code reads a game must list that game's builds, and may read no build it doesn't list.
+  One that doesn't is refused when it is installed and every time plugins load, at every contract
+  version, with the reason shown in Settings → Plugins; `gameslate-plugin validate` (and so the
+  plugin template's check) refuses it when it is built. _(the maintainer, 2026-12-13: "no plugin
+  gets carte blanche access, it must list what it will access"; security audit 2026-12-12, M3)_
+- **SETTINGS-48** Each build a plugin lists says what kind it is: a program (matched by its build
+  id) or a game image read inside an emulator (matched by its header id and its sha1). Which
+  emulators count is GameSlate's to decide, not the plugin's. The permission says which: "Read
+  the memory of soh.elf (Ship of Harkinian, build 0cd3fd52…)" for a program, "Read Ocarina of
+  Time running in an emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…)" for an image. An
+  update that pins another image or changes a build's kind asks the player again. _(the
+  maintainer, 2026-12-13; asking again, review 2026-12-13)_
+- **SETTINGS-49** A game image is read only when both its header id and its sha1 match a build
+  its plugin lists: an N64 ROM's sha1 is of its big-endian (.z64) bytes whichever order the
+  player's file is in, a PlayStation disc's of its data track. A matching header on an image
+  whose sha1 differs, or an image that can't be hashed, is refused with the reason shown to the
+  player (while it is checked, the player is told so), never read on the header alone. Hashing
+  doesn't hold GameSlate up, and an unchanged file (same path, size and change times) isn't
+  hashed again when the game is relaunched.
+  _(the maintainer, 2026-12-13)_
+- **SETTINGS-50** A plugin built for the previous contract (4) still loads, its programs checked
+  as before; a game it reads inside an emulator, whose builds carry no sha1, is read by its header
+  only, and the plugin's card in Settings → Plugins says so: "Reads <game> by its header only:
+  update the plugin to pin the exact image", naming the contract that will refuse it. _(the
+  maintainer, 2026-12-13: the transition, until the next contract version)_

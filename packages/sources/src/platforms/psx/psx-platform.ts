@@ -1,3 +1,4 @@
+import { fileSha1 } from '../common/file-sha1.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import { psxBuildId, type PsxDisc } from './psx-disc.js';
 import {
@@ -8,6 +9,10 @@ import {
     withPsxRamAnchor,
     type DiscFs,
 } from './psx-process.js';
+
+/* psxBuildId's form: a serial (bootPathToSerial: `SLUS-01041`, or the boot file's own name
+ * made safe), a dot, the boot EXE's CRC-32 in eight hex digits */
+const PSX_BUILD_ID = /^[A-Za-z0-9._-]+\.[0-9a-f]{8}$/;
 
 /* The PlayStation behind the Platform interface: a disc image on the emulator's command line
  * (psx-process.ts), its 2 MB RAM found by the boot executable's code (psx.ts). */
@@ -22,6 +27,7 @@ export interface PsxImage extends ConsoleImage {
 export interface PsxFiles {
     discFs?: DiscFs;
     readBytes?: (path: string, offset: number, length: number) => Uint8Array | null;
+    sha1?: (path: string) => Promise<string>;
 }
 
 function psxImage(
@@ -36,6 +42,8 @@ function psxImage(
         disc,
         path,
         buildId,
+        /* the data track file, as `drive attract` records it (dataTrackSha1) */
+        sha1: () => files.sha1(path),
         withRamAnchor: anchor =>
             psxImage(platform, withPsxRamAnchor(disc, path, anchor, files.readBytes), path, files),
         /* a serial a plugin knows with another executable CRC is a revision it hasn't verified */
@@ -53,6 +61,7 @@ export function createPsxPlatform(files: PsxFiles = {}): Platform<PsxImage> {
     const reads: Required<PsxFiles> = {
         discFs,
         readBytes: files.readBytes ?? ((p, o, l) => readPsxExeBytes(p, o, l, discFs)),
+        sha1: files.sha1 ?? (p => fileSha1(p)),
     };
     const platform: Platform<PsxImage> = {
         id: 'psx',
@@ -72,6 +81,7 @@ export function createPsxPlatform(files: PsxFiles = {}): Platform<PsxImage> {
             }
             return file ? psxImage(platform, file.disc, file.path, reads) : null;
         },
+        ownsBuildId: id => PSX_BUILD_ID.test(id),
     };
     return platform;
 }

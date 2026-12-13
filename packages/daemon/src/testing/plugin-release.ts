@@ -51,7 +51,8 @@ export function makeRelease(opts: ReleaseOptions = {}): Release {
             title: `Game ${g}`,
             inputs: opts.folders ? [{ label: 'Files', folders: opts.folders }] : [],
             downloads: [],
-            ...(opts.builds ? { builds: opts.builds } : {}),
+            /* every game read lists its builds (SETTINGS-47) */
+            builds: opts.builds ?? [{ id: 'aaaa', name: 'game.exe', kind: 'program' }],
         })),
     };
     const unknownKeys = opts.extract

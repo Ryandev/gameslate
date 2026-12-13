@@ -1,5 +1,6 @@
 import type { ConsoleImage, Platform } from '../platform.js';
 import { n64BuildId, type N64Rom } from './n64.js';
+import { n64RomSha1 } from './n64-sha1.js';
 import {
     n64MemoryOf,
     readRomBytes,
@@ -7,6 +8,9 @@ import {
     romFileFromCommandLine,
     withRamAnchor,
 } from './n64-process.js';
+
+/* n64BuildId's form: the header's four-character game code, a dot, its version byte */
+const N64_BUILD_ID = /^[A-Za-z0-9]{4}\.\d{1,3}$/;
 
 /* The Nintendo 64 behind the Platform interface: a ROM file on the emulator's command line
  * (n64-process.ts), its RDRAM found by the game's boot code (n64.ts). */
@@ -21,6 +25,7 @@ export interface N64Image extends ConsoleImage {
 export interface N64Files {
     readHead?: (path: string) => Uint8Array | null;
     readBytes?: (path: string, offset: number, length: number) => Uint8Array | null;
+    sha1?: (path: string) => Promise<string>;
 }
 
 function n64Image(
@@ -34,6 +39,7 @@ function n64Image(
         rom,
         path,
         buildId: n64BuildId(rom),
+        sha1: () => files.sha1(path),
         withRamAnchor: anchor =>
             n64Image(platform, withRamAnchor(rom, path, anchor, files.readBytes), path, files),
         /* N64 builds are told apart by header code and version alone: no other revision to name */
@@ -47,6 +53,7 @@ export function createN64Platform(files: N64Files = {}): Platform<N64Image> {
     const reads: Required<N64Files> = {
         readHead: files.readHead ?? readRomHead,
         readBytes: files.readBytes ?? readRomBytes,
+        sha1: files.sha1 ?? n64RomSha1,
     };
     const platform: Platform<N64Image> = {
         id: 'n64',
@@ -64,6 +71,7 @@ export function createN64Platform(files: N64Files = {}): Platform<N64Image> {
             }
             return file ? n64Image(platform, file.rom, file.path, reads) : null;
         },
+        ownsBuildId: id => N64_BUILD_ID.test(id),
     };
     return platform;
 }

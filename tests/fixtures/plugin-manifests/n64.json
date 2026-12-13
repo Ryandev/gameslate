@@ -1,0 +1,715 @@
+{
+    "id": "n64",
+    "name": "N64 (emulator)",
+    "version": "0.158.1",
+    "sdkApi": 4,
+    "games": [
+        {
+            "id": "mario-kart-64",
+            "title": "Mario Kart 64",
+            "inputs": [
+                {
+                    "label": "Mario Kart 64 (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NKTE.0",
+                    "name": "MARIOKART64"
+                }
+            ]
+        },
+        {
+            "id": "star-fox-64",
+            "title": "Star Fox 64",
+            "inputs": [
+                {
+                    "label": "Star Fox 64 (US 1.0) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NFXE.0",
+                    "name": "STARFOX64"
+                },
+                {
+                    "id": "NFXE.1",
+                    "name": "Star Fox 64 (U) (V1.1)"
+                }
+            ]
+        },
+        {
+            "id": "paper-mario-64",
+            "title": "Paper Mario",
+            "inputs": [
+                {
+                    "label": "Paper Mario (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NMQE.0",
+                    "name": "PAPER MARIO"
+                }
+            ]
+        },
+        {
+            "id": "dr-mario-64",
+            "title": "Dr. Mario 64",
+            "builds": [
+                {
+                    "id": "NN6E.0",
+                    "name": "DR.MARIO 64"
+                }
+            ]
+        },
+        {
+            "id": "smash-bros-64",
+            "title": "Super Smash Bros.",
+            "inputs": [
+                {
+                    "label": "Super Smash Bros. (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NALE.0",
+                    "name": "SMASH BROTHERS"
+                }
+            ]
+        },
+        {
+            "id": "harvest-moon-64",
+            "title": "Harvest Moon 64",
+            "inputs": [
+                {
+                    "label": "Harvest Moon 64 (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NYWE.0",
+                    "name": "HARVESTMOON64"
+                }
+            ]
+        },
+        {
+            "id": "kirby-64",
+            "title": "Kirby 64: The Crystal Shards",
+            "inputs": [
+                {
+                    "label": "Kirby 64: The Crystal Shards (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NK4E.0",
+                    "name": "Kirby64"
+                }
+            ]
+        },
+        {
+            "id": "quest-64",
+            "title": "Quest 64",
+            "inputs": [
+                {
+                    "label": "Quest 64 (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NETE.0",
+                    "name": "Quest 64"
+                }
+            ]
+        },
+        {
+            "id": "mario-party-3",
+            "title": "Mario Party 3",
+            "inputs": [
+                {
+                    "label": "Mario Party 3 (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NMVE.0",
+                    "name": "MarioParty3"
+                }
+            ]
+        },
+        {
+            "id": "f-zero-x",
+            "title": "F-Zero X",
+            "inputs": [
+                {
+                    "label": "F-Zero X (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "CFZE.0",
+                    "name": "F-ZERO X"
+                }
+            ]
+        },
+        {
+            "id": "wave-race-64",
+            "title": "Wave Race 64",
+            "inputs": [
+                {
+                    "label": "Wave Race 64 (US rev1) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NWRE.1",
+                    "name": "WAVE RACE 64"
+                }
+            ]
+        },
+        {
+            "id": "goldeneye-007",
+            "title": "GoldenEye 007",
+            "aliases": [
+                "goldeneye",
+                "ge007"
+            ],
+            "inputs": [
+                {
+                    "label": "GoldenEye 007 (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NGEE.0",
+                    "name": "GOLDENEYE"
+                }
+            ]
+        },
+        {
+            "id": "yoshis-story",
+            "title": "Yoshi's Story",
+            "inputs": [
+                {
+                    "label": "Yoshi's Story (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NYSE.0",
+                    "name": "YOSHI STORY"
+                }
+            ]
+        },
+        {
+            "id": "super-mario-64",
+            "title": "Super Mario 64",
+            "inputs": [
+                {
+                    "label": "Super Mario 64 (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NSME.0",
+                    "name": "SUPER MARIO 64"
+                }
+            ]
+        },
+        {
+            "id": "diddy-kong-racing",
+            "title": "Diddy Kong Racing",
+            "inputs": [
+                {
+                    "label": "Diddy Kong Racing (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NDYE.1",
+                    "name": "Diddy Kong Racing"
+                }
+            ]
+        },
+        {
+            "id": "banjo-kazooie",
+            "title": "Banjo-Kazooie",
+            "inputs": [
+                {
+                    "label": "Banjo-Kazooie (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NBKE.0",
+                    "name": "Banjo-Kazooie"
+                }
+            ]
+        },
+        {
+            "id": "mario-party",
+            "title": "Mario Party",
+            "inputs": [
+                {
+                    "label": "Mario Party (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "CLBE.0",
+                    "name": "MarioParty"
+                }
+            ]
+        },
+        {
+            "id": "conkers-bad-fur-day",
+            "title": "Conker's Bad Fur Day",
+            "inputs": [
+                {
+                    "label": "Conker's Bad Fur Day (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NFUE.0",
+                    "name": "CONKER BFD"
+                }
+            ]
+        },
+        {
+            "id": "donkey-kong-64",
+            "title": "Donkey Kong 64",
+            "inputs": [
+                {
+                    "label": "Donkey Kong 64 (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NDOE.0",
+                    "name": "DONKEY KONG 64"
+                }
+            ]
+        },
+        {
+            "id": "pokemon-puzzle-league",
+            "title": "Pokémon Puzzle League",
+            "builds": [
+                {
+                    "id": "NPNE.0",
+                    "name": "PUZZLE LEAGUE N64"
+                }
+            ]
+        },
+        {
+            "id": "castlevania-legacy-of-darkness",
+            "title": "Castlevania: Legacy of Darkness",
+            "inputs": [
+                {
+                    "label": "Castlevania: Legacy of Darkness (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "ND4E.0",
+                    "name": "CASTLEVANIA2"
+                }
+            ]
+        },
+        {
+            "id": "bomberman-hero",
+            "title": "Bomberman Hero",
+            "inputs": [
+                {
+                    "label": "Bomberman Hero (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NBDE.0",
+                    "name": "BOMBERMAN HERO"
+                }
+            ]
+        },
+        {
+            "id": "doom-64",
+            "title": "Doom 64",
+            "inputs": [
+                {
+                    "label": "Doom 64 (US 1.0) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NDME.0",
+                    "name": "Doom64"
+                }
+            ]
+        },
+        {
+            "id": "space-station-silicon-valley",
+            "title": "Space Station Silicon Valley",
+            "inputs": [
+                {
+                    "label": "Space Station Silicon Valley (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NSVE.0",
+                    "name": "Silicon Valley"
+                }
+            ]
+        },
+        {
+            "id": "mario-golf",
+            "title": "Mario Golf",
+            "inputs": [
+                {
+                    "label": "Mario Golf (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NMFE.0",
+                    "name": "MarioGolf64"
+                }
+            ]
+        },
+        {
+            "id": "mario-tennis",
+            "title": "Mario Tennis",
+            "builds": [
+                {
+                    "id": "NM8E.0",
+                    "name": "MarioTennis"
+                }
+            ]
+        },
+        {
+            "id": "pokemon-stadium",
+            "title": "Pokémon Stadium",
+            "builds": [
+                {
+                    "id": "NPOE.0",
+                    "name": "POKEMON STADIUM"
+                }
+            ]
+        },
+        {
+            "id": "body-harvest",
+            "title": "Body Harvest",
+            "inputs": [
+                {
+                    "label": "Body Harvest (US) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "NBHE.0",
+                    "name": "BODY HARVEST"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "4d1b9fb1804e44360aea9f4e55648ed41ff122fca8e7f5dc2c18b5eca3f39ce2"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "201530be7cb9f383d2feaf5cd5b0e01a08d72b7ce5c211eb6ff91b1d064c3040"
+    }
+}

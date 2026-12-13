@@ -1,16 +1,23 @@
 import fs from 'node:fs';
 import type { GameState } from '@gameslate/sdk';
-import type { GamePlugin } from '@gameslate/sources';
+import type { PinnedSource } from './build-pins.js';
+import { ImageHashes } from './image-hashes.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DirectAttach } from './direct-attach.js';
 
-const plugin: GamePlugin = {
+const plugin: PinnedSource = {
     gameId: 'g',
     stateSchemaVersion: 2,
     capabilities: [],
     supportedBuildIds: new Map(),
     executableHints: ['nothing-runs-this'],
     createSession: () => null,
+    pins: new Map(),
+};
+const host = {
+    titleOf: () => 'G',
+    log: () => {},
+    hashes: new ImageHashes({ file: null, log: () => {} }),
 };
 
 /* a wrapper's state the daemon would like to fill in (no npcs) */
@@ -44,7 +51,7 @@ describe('DirectAttach.enrich', () => {
             launchWrappers: () => [],
             reportUnsupported: () => {},
         };
-        const direct = new DirectAttach(daemon, [plugin], { titleOf: () => 'G', log: () => {} });
+        const direct = new DirectAttach(daemon, [plugin], host);
         const procScans = () => scans.mock.calls.filter(([p]) => p === '/proc').length;
         /* ten minutes of wrapper messages, five a second */
         for (let i = 0; i < 10 * 60 * 5; i++) {
@@ -72,7 +79,7 @@ describe('DirectAttach.enrich', () => {
             reportUnsupported: () => {},
         };
         const mm = { ...plugin, ...(wrapperMayOmit ? { wrapperMayOmit } : {}) };
-        const direct = new DirectAttach(daemon, [mm], { titleOf: () => 'G', log: () => {} });
+        const direct = new DirectAttach(daemon, [mm], host);
         const complete = { ...state, npcs: [], flagSets: { gs: [0] } };
         expect(direct.enrich('g', complete)).toBe(complete);
         expect(scans.mock.calls.filter(([p]) => p === '/proc')).toHaveLength(wanted);

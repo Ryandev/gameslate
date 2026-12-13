@@ -9,6 +9,7 @@ const plugin = (id: string, notices: boolean): PluginView => ({
     name: `Plugin ${id}`,
     version: '1.0.0',
     untested: false,
+    updateNotices: [],
     installed: null,
     notices,
     features: { live: { available: true, on: true }, assets: { available: false, on: false } },

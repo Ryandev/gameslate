@@ -4,9 +4,10 @@ import {
     LinuxProcMemoryReader,
     openPluginSession,
     readCommandLine,
-    type GamePlugin,
     type PluginSession,
 } from '@gameslate/sources';
+import type { PinnedSource } from './build-pins.js';
+import type { ImageHashes } from './image-hashes.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from './enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
 import { matchPluginForPid } from './process-match.js';
@@ -72,7 +73,7 @@ function logIfNew(previous: string | null, what: string, e: unknown): string {
  */
 export class DirectAttach {
     private attached: { pid: number; startTime: string } | null = null;
-    private plugin: GamePlugin | null = null;
+    private plugin: PinnedSource | null = null;
     private session: PluginSession | null = null;
     private lastScanAt = 0;
     private lastAttachError: string | null = null;
@@ -90,19 +91,21 @@ export class DirectAttach {
             | 'launchWrappers'
             | 'reportUnsupported'
         >,
-        private plugins: readonly GamePlugin[],
+        private plugins: readonly PinnedSource[],
         private readonly host: {
             /** A game's title, as the player knows it (its plugin's manifest). */
             titleOf: (gameId: string) => string;
             /** Where attach notices go (the gameslate command's stdout). */
             log: (line: string) => void;
+            /** the sha1s of the game images emulators run, checked against their pins */
+            hashes: ImageHashes;
         },
         private readonly readStat: ReadProcStat = readProcStat,
     ) {}
 
     /** The memory sources it may attach with (the cog's switches changed); drops a session whose
      * source was switched off. */
-    setPlugins(plugins: readonly GamePlugin[]): void {
+    setPlugins(plugins: readonly PinnedSource[]): void {
         this.plugins = plugins;
         if (this.plugin && !plugins.includes(this.plugin)) this.close();
     }
@@ -190,7 +193,7 @@ export class DirectAttach {
                 plugin,
                 console: emulated,
                 unsupportedDetail,
-            } = matchPluginForPid(pid, this.plugins);
+            } = matchPluginForPid(pid, this.plugins, this.host.hashes);
             if (plugin) {
                 const title = this.host.titleOf(plugin.gameId);
                 return {
@@ -264,7 +267,11 @@ export class DirectAttach {
 
     /** Whether it attached to `pid`, a descendant of a connected wrapper, as `gameId`. */
     private attachTo(pid: number, gameId: string): boolean {
-        const { plugin, peExePath, console: emulated } = matchPluginForPid(pid, this.plugins);
+        const {
+            plugin,
+            peExePath,
+            console: emulated,
+        } = matchPluginForPid(pid, this.plugins, this.host.hashes);
         if (plugin?.gameId !== gameId) return false;
         const startTime = this.readStat(pid)?.startTime;
         if (startTime === undefined) return false;

@@ -1,7 +1,9 @@
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { BuildPin } from '@gameslate/sdk';
 import type { GamePlugin, Platform } from '@gameslate/sources';
 import {
     createN64Platform,
@@ -12,35 +14,54 @@ import {
     readPsxDisc,
     type DiscFs,
 } from '@gameslate/sources/consoles';
-import { describe, expect, it } from 'vitest';
-import { knownUnsupported, matchConsole, matchPluginForPid } from './process-match.js';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import type { PinnedSource } from './build-pins.js';
+import { ImageHashes } from './image-hashes.js';
+import {
+    knownUnsupported,
+    matchConsole,
+    matchPluginForPid,
+    programMatch,
+} from './process-match.js';
+
+/* hashes kept in memory only; a test that saves them names its own file */
+const memoryHashes = () => new ImageHashes({ file: null, log: () => {} });
 
 type ReadBytes = (path: string, offset: number, length: number) => Uint8Array | null;
 
 /* matchConsole with one platform, reading its files from the test's fakes */
 const matchN64Rom = (
     commandLine: readonly string[],
-    plugins: readonly GamePlugin[],
+    plugins: readonly PinnedSource[],
     readHead: (path: string) => Uint8Array | null,
     readBytes?: ReadBytes,
 ) =>
-    matchConsole(commandLine, plugins, [
-        createN64Platform({ readHead, ...(readBytes ? { readBytes } : {}) }),
-    ]);
+    matchConsole(
+        commandLine,
+        plugins,
+        [createN64Platform({ readHead, ...(readBytes ? { readBytes } : {}) })],
+        memoryHashes(),
+    );
 const matchPsxDisc = (
     commandLine: readonly string[],
-    plugins: readonly GamePlugin[],
+    plugins: readonly PinnedSource[],
     discFs: DiscFs,
     readBytes?: ReadBytes,
 ) =>
-    matchConsole(commandLine, plugins, [
-        createPsxPlatform({ discFs, ...(readBytes ? { readBytes } : {}) }),
-    ]);
+    matchConsole(
+        commandLine,
+        plugins,
+        [createPsxPlatform({ discFs, ...(readBytes ? { readBytes } : {}) })],
+        memoryHashes(),
+    );
 
+/* a source for game `g` verifying `buildIds`, each listed in its manifest as `pin` (a contract-4
+ * build, whose kind is unsaid, unless the test says) */
 const plugin = (
     unsupportedExecutables?: GamePlugin['unsupportedExecutables'],
     buildIds: string[] = [],
-): GamePlugin => ({
+    pin: BuildPin = { kind: 'unsaid' },
+): PinnedSource => ({
     gameId: 'g',
     stateSchemaVersion: 1,
     capabilities: [],
@@ -48,6 +69,7 @@ const plugin = (
     executableHints: [],
     ...(unsupportedExecutables ? { unsupportedExecutables } : {}),
     createSession: () => null,
+    pins: new Map(buildIds.map(b => [b, pin])),
 });
 
 describe('knownUnsupported', () => {
@@ -87,8 +109,8 @@ describe('matchN64Rom', () => {
 
 describe('matchN64Rom with a RAM anchor', () => {
     const readHead = (path: string) => (path === '/roms/game.z64' ? romHead() : null);
-    const anchored: GamePlugin = {
-        ...plugin(),
+    const anchored: PinnedSource = {
+        ...plugin(undefined, ['NTST.2']),
         supportedBuildIds: new Map([
             ['NTST.2', { region: 'us', ramAnchor: { romOffset: 0x1300, ramAddress: 0x80042f50 } }],
         ]),
@@ -120,6 +142,155 @@ describe('matchN64Rom with a RAM anchor', () => {
             unsupportedDetail: expect.stringMatching(
                 /^g: \/roms\/game.z64 has no 64 bytes at 0x1300/,
             ),
+        });
+    });
+});
+
+/* SETTINGS-49: an image is read only when its header id and its sha1 both match a listed build */
+describe('matchConsole with an image pinned by its sha1', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pinned-'));
+    afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const rom = romHead();
+    const z64Sha1 = createHash('sha1').update(rom).digest('hex');
+    const write = (name: string, bytes: Uint8Array) => {
+        const at = path.join(dir, name);
+        fs.writeFileSync(at, bytes);
+        return at;
+    };
+    /* the platform reading real files: its header from the file, its sha1 streamed from it */
+    const n64 = [createN64Platform()];
+    const pinned = (sha1: string) => plugin(undefined, ['NTST.2'], { kind: 'image', sha1 });
+    const checking = (name: string) => ({
+        unsupportedDetail: `g: checking that ${name} is the image its plugin reads…`,
+    });
+    /* asks until the hash is done, as each scan does (a loaded machine's room, not a budget) */
+    const settled = (args: string[], plugins: PinnedSource[], hashes: ImageHashes) =>
+        vi.waitFor(
+            () => {
+                const match = matchConsole(args, plugins, n64, hashes);
+                if (match?.unsupportedDetail?.includes('checking that')) throw new Error('hashing');
+                return match;
+            },
+            { timeout: 10_000 },
+        );
+
+    it('SETTINGS-49: says it is checking the image while it is hashed, then reads the image it pins', async () => {
+        const file = write('game.z64', rom);
+        const source = pinned(z64Sha1);
+        const hashes = memoryHashes();
+        expect(matchConsole(['emu', file], [source], n64, hashes)).toEqual(checking('game.z64'));
+        const match = await settled(['emu', file], [source], hashes);
+        expect(match?.plugin).toBe(source);
+        expect(match?.console?.path).toBe(file);
+    });
+
+    it('SETTINGS-49: reads a .v64 dump of the pinned ROM, its sha1 taken in big-endian order', async () => {
+        const file = write(
+            'game.v64',
+            rom.map((_, i) => rom[i ^ 1] ?? 0),
+        );
+        const source = pinned(z64Sha1);
+        expect((await settled(['emu', file], [source], memoryHashes()))?.plugin).toBe(source);
+    });
+
+    it('SETTINGS-49: refuses a ROM with the pinned header but another sha1, saying so', async () => {
+        const patched = rom.slice();
+        patched[0x1030] = 0xff;
+        const file = write('patched.z64', patched);
+        const other = createHash('sha1').update(patched).digest('hex');
+        expect(await settled(['emu', file], [pinned(z64Sha1)], memoryHashes())).toEqual({
+            unsupportedDetail: `g: patched.z64 has NTST.2's header but isn't the image its plugin reads (sha1 ${other}, the plugin pins ${z64Sha1})`,
+        });
+    });
+
+    it("SETTINGS-49: refuses an image that can't be hashed, never reading it by its header", async () => {
+        /* a header, then a ragged last word: identified, but not a whole ROM */
+        const file = write('ragged.z64', new Uint8Array([...rom, 0]));
+        expect(await settled(['emu', file], [pinned(z64Sha1)], memoryHashes())).toEqual({
+            unsupportedDetail: expect.stringMatching(
+                /^g: ragged\.z64 couldn't be hashed: ragged\.z64 couldn't be hashed: it isn't a whole number of 4-byte words, so it isn't read by its header alone$/,
+            ),
+        });
+    });
+
+    /* review (correctness, 2026-12-13): two plugins may read one header id, each pinning its own
+     * image; the first one's refusal hid the second */
+    it('SETTINGS-49: reads the image with whichever plugin pins it, and says why when none does', async () => {
+        const file = write('shared.z64', rom);
+        const other = { ...pinned('0'.repeat(40)), gameId: 'other' };
+        const mine = pinned(z64Sha1);
+        expect((await settled(['emu', file], [other, mine], memoryHashes()))?.plugin).toBe(mine);
+        const third = { ...pinned('1'.repeat(40)), gameId: 'third' };
+        expect(await settled(['emu', file], [other, third], memoryHashes())).toEqual({
+            unsupportedDetail: expect.stringMatching(
+                /^other: shared\.z64 has NTST\.2's header but .*; third: shared\.z64 has NTST\.2's header but /,
+            ),
+        });
+    });
+
+    it("SETTINGS-47: refuses a header its plugin's code verifies but its manifest doesn't list", () => {
+        const file = write('unlisted.z64', rom);
+        expect(
+            matchConsole(
+                ['emu', file],
+                [{ ...pinned(z64Sha1), pins: new Map() }],
+                n64,
+                memoryHashes(),
+            ),
+        ).toEqual({ unsupportedDetail: "g: NTST.2 isn't a build its plugin's manifest lists" });
+    });
+
+    it("SETTINGS-50: reads a contract-4 build by header only when its platform owns the id's form", () => {
+        const file = write('owned.z64', rom);
+        const base = createN64Platform();
+        /* an N64 platform that doesn't own its ids' form, its images saying so */
+        const disowning: Platform = {
+            ...base,
+            ownsBuildId: () => false,
+            identify: args => {
+                const found = base.identify(args);
+                return found && { ...found, platform: disowning };
+            },
+        };
+        const unowned = [disowning];
+        const source = plugin(undefined, ['NTST.2'], { kind: 'unsaid' });
+        expect(matchConsole(['emu', file], [source], unowned, memoryHashes())).toEqual({
+            unsupportedDetail: "g: NTST.2 doesn't say it is a game image an emulator runs",
+        });
+    });
+
+    it('SETTINGS-48: refuses an emulated game its manifest lists as a program', () => {
+        const file = write('program.z64', rom);
+        const source = plugin(undefined, ['NTST.2'], { kind: 'program' });
+        expect(matchConsole(['emu', file], [source], n64, memoryHashes())).toEqual({
+            unsupportedDetail:
+                'g: NTST.2 is listed as a program, not a game image an emulator runs',
+        });
+    });
+
+    it('SETTINGS-50: reads a contract-4 build by its header alone, hashing nothing', () => {
+        const file = write('old.z64', rom);
+        const source = plugin(undefined, ['NTST.2'], { kind: 'unsaid' });
+        expect(matchConsole(['emu', file], [source], n64, memoryHashes())?.plugin).toBe(source);
+    });
+});
+
+describe('programMatch', () => {
+    it('SETTINGS-48: matches a program or a contract-4 build, never a build listed as an image', () => {
+        const program = plugin(undefined, ['abc'], { kind: 'program' });
+        expect(programMatch(program, 'abc')).toEqual({ plugin: program });
+        const old = plugin(undefined, ['abc']);
+        expect(programMatch(old, 'abc')).toEqual({ plugin: old });
+        expect(
+            programMatch(
+                plugin(undefined, ['abc'], { kind: 'image', sha1: 'd'.repeat(40) }),
+                'abc',
+            ),
+        ).toEqual({
+            unsupportedDetail: 'g: abc is listed as a game image, not a program',
+        });
+        expect(programMatch({ ...program, pins: new Map() }, 'abc')).toEqual({
+            unsupportedDetail: "g: abc isn't a build its plugin's manifest lists",
         });
     });
 });
@@ -208,8 +379,8 @@ describe('matchPsxDisc', () => {
     });
 
     describe('with a RAM anchor', () => {
-        const anchored: GamePlugin = {
-            ...plugin(),
+        const anchored: PinnedSource = {
+            ...plugin(undefined, [buildId]),
             supportedBuildIds: new Map([
                 [
                     buildId,
@@ -264,7 +435,12 @@ describe('matchConsole', () => {
 
     it('tries each platform in turn, past a game no plugin knows', () => {
         const psx = plugin(undefined, [buildId]);
-        const match = matchConsole(['emu', '/roms/game.z64', '/roms/cc.bin'], [psx], platforms);
+        const match = matchConsole(
+            ['emu', '/roms/game.z64', '/roms/cc.bin'],
+            [psx],
+            platforms,
+            memoryHashes(),
+        );
         expect(match?.plugin).toBe(psx);
         expect(match?.console?.platform).toBe(platforms[1]);
         expect(match?.console?.buildId).toBe(buildId);
@@ -272,7 +448,12 @@ describe('matchConsole', () => {
 
     it('takes the first platform whose game a plugin verified', () => {
         const both = plugin(undefined, ['NTST.2', buildId]);
-        const match = matchConsole(['emu', '/roms/cc.bin', '/roms/game.z64'], [both], platforms);
+        const match = matchConsole(
+            ['emu', '/roms/cc.bin', '/roms/game.z64'],
+            [both],
+            platforms,
+            memoryHashes(),
+        );
         expect(match?.console?.platform).toBe(platforms[0]);
     });
 
@@ -281,22 +462,32 @@ describe('matchConsole', () => {
         const unreadable: Platform = {
             id: 'broken',
             label: 'Broken',
+            ownsBuildId: () => false,
             identify: () => {
                 throw new Error("a disc couldn't be read: EIO");
             },
         };
         const psx = plugin(undefined, [buildId]);
         const args = ['emu', '/roms/cc.bin'];
-        expect(matchConsole(args, [psx], [unreadable, ...platforms])?.plugin).toBe(psx);
-        expect(matchConsole(args, [plugin()], [unreadable, ...platforms])).toEqual({
+        expect(matchConsole(args, [psx], [unreadable, ...platforms], memoryHashes())?.plugin).toBe(
+            psx,
+        );
+        expect(matchConsole(args, [plugin()], [unreadable, ...platforms], memoryHashes())).toEqual({
             unsupportedDetail: "a disc couldn't be read: EIO",
         });
     });
 
     it('is null without a console game, and with no platforms', () => {
-        expect(matchConsole(['firefox'], [plugin(undefined, ['NTST.2'])], platforms)).toBeNull();
         expect(
-            matchConsole(['emu', '/roms/game.z64'], [plugin(undefined, ['NTST.2'])], []),
+            matchConsole(['firefox'], [plugin(undefined, ['NTST.2'])], platforms, memoryHashes()),
+        ).toBeNull();
+        expect(
+            matchConsole(
+                ['emu', '/roms/game.z64'],
+                [plugin(undefined, ['NTST.2'])],
+                [],
+                memoryHashes(),
+            ),
         ).toBeNull();
     });
 });
@@ -318,7 +509,7 @@ describe('matchPluginForPid', () => {
         );
         try {
             await new Promise(resolve => emulator.once('spawn', resolve));
-            expect(matchPluginForPid(emulator.pid ?? 0, [n64]).plugin).toBe(n64);
+            expect(matchPluginForPid(emulator.pid ?? 0, [n64], memoryHashes()).plugin).toBe(n64);
         } finally {
             emulator.kill();
         }

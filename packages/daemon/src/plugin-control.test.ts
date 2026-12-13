@@ -7,7 +7,7 @@ import {
     PluginsResponseSchema,
     type DeclaredPinCategories,
 } from '@gameslate/sdk';
-import type { GamePlugin } from '@gameslate/sources';
+import type { PinnedSource } from './build-pins.js';
 import { recordRun } from './assets/build-record.js';
 import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,13 +29,14 @@ afterEach(() => {
     fs.rmSync(home, { recursive: true, force: true });
 });
 
-const source = (gameId: string): GamePlugin => ({
+const source = (gameId: string): PinnedSource => ({
     gameId,
     stateSchemaVersion: 2,
     capabilities: [],
     supportedBuildIds: new Map(),
     executableHints: [],
     createSession: () => null,
+    pins: new Map(),
 });
 
 const SOURCE = { id: 'source', url: 'https://example.com/source.tgz', sha256: 'b'.repeat(64) };
@@ -95,7 +96,7 @@ function loaded(downloads: unknown[] = []): LoadedPlugins {
 
 function control(
     opts: {
-        onLiveSources?: (s: GamePlugin[]) => void;
+        onLiveSources?: (s: PinnedSource[]) => void;
         result?: JobResult;
         /* what the job writes to the game's local-assets folder before it finishes */
         writes?: Record<string, string>;
@@ -162,6 +163,32 @@ describe('PluginControl', () => {
         });
     });
 
+    it.each([
+        [4, [{ id: 'NTST.2', name: 'TEST' }], ['Reads Game by its header only']],
+        [4, [{ id: '0cd3fd52dd8834afa2fee593e555cb3ea893fab2', name: 'g.elf' }], []],
+        [5, [{ id: 'NTST.2', name: 'TEST', kind: 'image', sha1: 'e'.repeat(40) }], []],
+    ])(
+        'SETTINGS-50: warns on the card of a contract-%i plugin reading %j only when it reads by header',
+        (sdkApi, builds, warned) => {
+            const c = control();
+            const base = loaded();
+            const [plugin] = base.plugins;
+            if (!plugin) throw new Error('no plugin');
+            const manifest = PluginManifestSchema.parse({
+                ...plugin.manifest,
+                sdkApi,
+                games: plugin.manifest.games.map(g => ({ ...g, builds })),
+            });
+            c.setLoaded({ ...base, plugins: [{ ...plugin, manifest }] });
+            const [view] = c.list();
+            expect(view?.updateNotices.map(w => w.split(':')[0])).toEqual(warned);
+            if (warned.length)
+                expect(view?.updateNotices[0]).toBe(
+                    'Reads Game by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract 6.',
+                );
+        },
+    );
+
     /* a ChimeraOS PC with EmuDeck has an ~/Emulation/roms/n64 holding only its placeholder .txt
      * files, ahead of the content folder that holds the ROMs: offering only the first folder that
      * exists left every N64 game with nothing to build from (2026-12-06) */
@@ -217,7 +244,7 @@ describe('PluginControl', () => {
     });
 
     it("switching live reading off saves it and drops that plugin's memory sources", () => {
-        const seen: GamePlugin[][] = [];
+        const seen: PinnedSource[][] = [];
         const c = control({ onLiveSources: s => seen.push(s) });
         expect(c.setFeature('demo', 'live', false)).toBeNull();
         expect(seen.at(-1)).toEqual([]);

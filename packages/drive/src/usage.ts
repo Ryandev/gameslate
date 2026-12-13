@@ -50,6 +50,8 @@ const USAGE_LINES = [
     "         at the core's rate; in ~/.cache/gameslate/snapshots/<serial>.<exe crc32>/attract-retroarch-…/<frame>/",
     '       gameslate drive m64 <movie.m64> <rom> --out <movie.bk2> [--bizhawk <version>] [--inexact allow]   a mupen64 movie as a .bk2 (one BizHawk pass)',
     '       gameslate drive ra [--port <n>] <COMMAND …>     a RetroArch network command, and its answer',
+    '       gameslate drive sha1 <rom|disc.cue>   the build id and sha1 a plugin manifest pins the image by (kind "image"):',
+    "         an N64 ROM's sha1 in big-endian (.z64) order whatever the dump's, a PS1 disc's data track",
     '       gameslate drive find <snapshot dir> --values 10,19,30 | --changes changed,same',
     '         [--at <frame>,…] (default: every snapshot) [--limit <n>] [--decomp <dir|.elf>]',
     '         [--poked allow] (snapshots after a --poke are refused otherwise)',

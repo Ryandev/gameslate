@@ -17,6 +17,7 @@ import { runPsxAttract } from './psx/psx-retroarch.js';
 import { runPsxTas } from './psx/psx-tas.js';
 import {
     driveConsole,
+    imagePinOf,
     platformOfGame,
     searchSeries,
     tasOfGame,
@@ -363,6 +364,15 @@ async function m64(args: readonly string[]): Promise<number> {
     return rest.length === 2 && movie && rom ? convertM64(movie, rom, flags) : usage();
 }
 
+/** `sha1 <game file>`: the build id and sha1 a plugin's manifest pins the image by, as JSON. */
+async function imageSha1(args: readonly string[]): Promise<number> {
+    const [file] = args;
+    if (!file || args.length !== 1) return usage();
+    const pin = await imagePinOf(file, PLATFORMS);
+    process.stdout.write(`${JSON.stringify({ ...pin, kind: 'image' })}\n`);
+    return 0;
+}
+
 /** What drive does per console (drive-consoles.ts): each console's folder supplies its own. */
 const CONSOLES: readonly DriveConsole[] = [
     {
@@ -409,6 +419,7 @@ const LINE_COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<nu
         ['find', a => searchSnapshots('find', a)],
         ['codes', a => searchSnapshots('codes', a)],
         ['m64', m64],
+        ['sha1', imageSha1],
     ]);
 
 async function runCommand(args: readonly string[]): Promise<number> {

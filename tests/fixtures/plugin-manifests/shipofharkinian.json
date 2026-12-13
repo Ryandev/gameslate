@@ -1,0 +1,111 @@
+{
+    "id": "shipofharkinian",
+    "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
+    "version": "0.7.0",
+    "sdkApi": 4,
+    "games": [
+        {
+            "id": "ship-of-harkinian",
+            "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
+            "inputs": [
+                {
+                    "label": "Ship of Harkinian's oot.o2r",
+                    "folders": [
+                        "~/Games/ShipOfHarkinan"
+                    ],
+                    "subfolders": [
+                        "mods"
+                    ]
+                },
+                {
+                    "label": "Ocarina of Time (US 1.2) ROM, for icons without Ship of Harkinian: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "partial": true
+                }
+            ],
+            "downloads": [
+                {
+                    "id": "soh-source",
+                    "url": "https://codeload.github.com/HarbourMasters/Shipwright/tar.gz/0dc6989438d29513b960866539f63455701d296f",
+                    "sha256": "f92743582439ccc0e06547810bfe98b8c71778ced9f977fc8ca96e93d32b4e64"
+                }
+            ],
+            "aliases": [
+                "oot"
+            ],
+            "builds": [
+                {
+                    "id": "0cd3fd52dd8834afa2fee593e555cb3ea893fab2",
+                    "name": "soh.elf"
+                },
+                {
+                    "id": "CZLE.2",
+                    "name": "THE LEGEND OF ZELDA"
+                }
+            ]
+        },
+        {
+            "id": "2ship2harkinian",
+            "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
+            "inputs": [
+                {
+                    "label": "2 Ship 2 Harkinian's mm.o2r",
+                    "folders": [
+                        "~/Games/2Ship2Harkinan"
+                    ],
+                    "subfolders": [
+                        "mods"
+                    ]
+                },
+                {
+                    "label": "Majora's Mask (US) ROM, for icons without 2 Ship 2 Harkinian: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "partial": true
+                }
+            ],
+            "downloads": [
+                {
+                    "id": "2s2h-source",
+                    "url": "https://codeload.github.com/HarbourMasters/2ship2harkinian/tar.gz/99a989d7a697ee551b2ba8bcc12f6624ad2eabf0",
+                    "sha256": "a2fb6b5d706e54498ba7afc381bdad00a5a804b3173d06d68f6f8a7dea337b6b"
+                }
+            ],
+            "aliases": [
+                "mm"
+            ],
+            "builds": [
+                {
+                    "id": "6d7eb1038a1eab8e024a0fa78c02b9ac4ccdff86",
+                    "name": "2s2h.elf"
+                },
+                {
+                    "id": "NZSE.0",
+                    "name": "ZELDA MAJORA'S MASK"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "1f67afe40197b24417a4de64ad1d43379b2742f0856111e1dffa32d9c3aa3e3c"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "f222f41108737c815f058d275c98c56bb1878192da4b7040bd7d60dd256b58a0"
+    }
+}

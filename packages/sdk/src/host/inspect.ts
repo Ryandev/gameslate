@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { PluginManifestSchema, SDK_API, type PluginManifest } from '../plugin-manifest.js';
+import {
+    PluginManifestSchema,
+    PREVIOUS_SDK_API,
+    SDK_API,
+    type PluginManifest,
+} from '../plugin-manifest.js';
 import type { SandboxDescription } from '../sandbox-protocol.js';
 import type { PluginModule } from '../plugin/index.js';
 import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asset-sandbox.js';
@@ -95,18 +100,18 @@ function describedProblem(manifest: PluginManifest, d: SandboxDescription): stri
     return undeclaredBuilds(manifest, d);
 }
 
-/* The builds a source matches are what the player consented to read: a source may match only
- * builds its game's manifest entry lists (a manifest from before builds were declared lists none,
- * and is not checked). */
+/* The builds a source matches are what the player consented to read (SETTINGS-47): a game its
+ * live code reads must list its builds, and a source may match only builds its game lists. No
+ * contract exempts a game: no plugin gets carte blanche access. */
 function undeclaredBuilds(manifest: PluginManifest, d: SandboxDescription): string | null {
-    const declared = new Map(
-        manifest.games.flatMap(g =>
-            g.builds ? [[g.id, new Set(g.builds.map(b => b.id))] as const] : [],
-        ),
+    const declared = new Map(manifest.games.map(g => [g.id, g.builds] as const));
+    const unlisted = [...new Set(d.sources.map(s => s.gameId))].filter(
+        id => declared.get(id) === undefined,
     );
+    if (unlisted.length)
+        return `its code reads games whose builds its manifest doesn't list (${unlisted.join(', ')}): a game it reads must list them`;
     const undeclared = d.sources.flatMap(s => {
-        const builds = declared.get(s.gameId);
-        if (!builds) return [];
+        const builds = new Set((declared.get(s.gameId) ?? []).map(b => b.id));
         return s.supportedBuildIds
             .filter(([id]) => !builds.has(id))
             .map(([id]) => `${s.gameId} ${id}`);
@@ -190,8 +195,8 @@ export function inspectPlugin(
     manifest: PluginManifest,
     opts: InspectOptions,
 ): InspectedPlugin | string {
-    if (manifest.sdkApi !== SDK_API) {
-        return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API}`;
+    if (manifest.sdkApi !== SDK_API && manifest.sdkApi !== PREVIOUS_SDK_API) {
+        return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API} (and still loads ${PREVIOUS_SDK_API})`;
     }
     const bad = [manifest.code, manifest.assets]
         .flatMap(code => (code ? [codeProblem(dir, code)] : []))

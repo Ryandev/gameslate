@@ -49,6 +49,21 @@ export function driveConsole(
     return known;
 }
 
+/** What a plugin's manifest pins `file` by, as a build of kind `image` (SETTINGS-49): its build
+ * id and its sha1 in the console's own form (an N64 ROM's in big-endian order whatever the dump's,
+ * a PS1 disc's data track); throws when no console reads it. */
+export async function imagePinOf(
+    file: string,
+    platforms: readonly Platform[],
+): Promise<{ id: string; sha1: string }> {
+    const args = [path.resolve(file)];
+    for (const platform of platforms) {
+        const image = platform.identify(args);
+        if (image) return { id: image.buildId, sha1: await image.sha1() };
+    }
+    throw new Error(`${path.basename(file)} isn't a game image any console reads`);
+}
+
 /** The platform whose game `file` is ("n64", "psx"), or undefined when none reads it. */
 export function platformOfGame(file: string, platforms: readonly Platform[]): string | undefined {
     const args = [path.resolve(file)];

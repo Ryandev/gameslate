@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { PluginVersionSchema, type PluginManifest } from './plugin-manifest.js';
+import {
+    buildPin,
+    PluginVersionSchema,
+    type BuildPin,
+    type GameBuild,
+    type PluginManifest,
+} from './plugin-manifest.js';
 
 /*
  * What a plugin may do, in the player's words, derived from its manifest (docs/plugin-architecture.md,
@@ -16,8 +22,17 @@ export const PluginPermissionSchema = z.object({
 });
 export type PluginPermission = z.infer<typeof PluginPermissionSchema>;
 
-export function pluginPermissions(manifest: PluginManifest): PluginPermission[] {
-    const memory = manifest.games.flatMap(memoryPermissions);
+/** What the core knows about build ids that the manifest doesn't say: whether a contract-4
+ * build's id has a console's form, so it is read by its header only (SETTINGS-50). */
+export interface PermissionContext {
+    readByHeader: (buildId: string) => boolean;
+}
+
+export function pluginPermissions(
+    manifest: PluginManifest,
+    context: PermissionContext = { readByHeader: () => false },
+): PluginPermission[] {
+    const memory = manifest.games.flatMap(g => memoryPermissions(g, context));
     /* the offered folders are read only by asset code */
     const folders = manifest.assets
         ? [...new Set(manifest.games.flatMap(g => g.inputs.flatMap(i => i.folders)))].map(f => ({
@@ -39,21 +54,51 @@ export function pluginPermissions(manifest: PluginManifest): PluginPermission[] 
 
 const BUILD_ID_SHOWN = 8;
 
-/* One per build, keyed by its id and name: matching another process, or calling a build by
- * another name, asks again. A manifest from before builds were declared names only the game. */
-function memoryPermissions(game: PluginManifest['games'][number]): PluginPermission[] {
-    if (!game.builds) {
-        return [
-            {
-                key: `memory:${game.id}`,
-                label: `Read ${game.title}'s memory while it runs, when you launch it through GameSlate`,
-            },
-        ];
+/* One per build, keyed by its id, name and pin: matching another process, calling a build by
+ * another name, pinning another image or changing a build's kind asks again (a contract-4 build,
+ * whose kind is unsaid, keys as before). The label says what kind of build it is (SETTINGS-48).
+ * Every game read lists its builds (SETTINGS-47): one that lists none is read by none of its
+ * plugin's code, so it asks for nothing. */
+function memoryPermissions(
+    game: PluginManifest['games'][number],
+    context: PermissionContext,
+): PluginPermission[] {
+    return (game.builds ?? []).map(b => {
+        const pin = buildPin(b);
+        return {
+            key: `memory:${game.id}:${b.id}#${b.name}${pinKey(pin)}`,
+            label: `${memoryLabel(game.title, b, pin, context)}, when you launch it through GameSlate`,
+        };
+    });
+}
+
+function pinKey(pin: BuildPin): string {
+    switch (pin.kind) {
+        case 'program':
+            return '@program';
+        case 'image':
+            return `@image:${pin.sha1}`;
+        case 'unsaid':
+            return '';
     }
-    return game.builds.map(b => ({
-        key: `memory:${game.id}:${b.id}#${b.name}`,
-        label: `Read the memory of ${b.name} (${game.title}, build ${shortBuildId(b.id)}), when you launch it through GameSlate`,
-    }));
+}
+
+function memoryLabel(
+    title: string,
+    b: GameBuild,
+    pin: BuildPin,
+    context: PermissionContext,
+): string {
+    switch (pin.kind) {
+        case 'program':
+            return `Read the memory of ${b.name} (${title}, build ${shortBuildId(b.id)})`;
+        case 'image':
+            return `Read ${title} running in an emulator (${b.name}, ${b.id}, sha1 ${shortBuildId(pin.sha1)})`;
+        case 'unsaid':
+            return context.readByHeader(b.id)
+                ? `Read ${title} running in an emulator by its header only (any image with header ${b.id}, ${b.name})`
+                : `Read the memory of ${b.name} (${title}, build ${shortBuildId(b.id)})`;
+    }
 }
 
 function shortBuildId(id: string): string {

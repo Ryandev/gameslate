@@ -13,6 +13,8 @@ import type { IpcMessage } from './boundaries.js';
 import type { PackProvider } from './pack-views.js';
 import { procStatFromText } from './launch-descent.js';
 import { matchPluginForPid } from './process-match.js';
+import type { PinnedSource } from './build-pins.js';
+import type { ImageHashes } from './image-hashes.js';
 
 const POLL_MS = 200;
 
@@ -125,14 +127,15 @@ class DaemonLink {
 /** Finds the game among the wrapped process and its descendants, then streams its state. */
 class WrappedGame {
     private pid: number | null = null;
-    private plugin: GamePlugin | null = null;
+    private plugin: PinnedSource | null = null;
     private session: PluginSession | null = null;
     private lastOpenError: string | null = null;
 
     constructor(
-        private readonly plugins: readonly GamePlugin[],
+        private readonly plugins: readonly PinnedSource[],
         private readonly providers: ReadonlyMap<string, PackProvider>,
         private readonly link: DaemonLink,
+        private readonly hashes: ImageHashes,
     ) {}
 
     tick(rootPid: number): void {
@@ -164,7 +167,7 @@ class WrappedGame {
      * the player once, not every tick, and retried: it may be a passing state of the game.
      */
     private open(
-        plugin: GamePlugin,
+        plugin: PinnedSource,
         reader: LinuxProcMemoryReader,
         emulated: ConsoleImage | undefined,
     ): PluginSession | null {
@@ -187,7 +190,7 @@ class WrappedGame {
                 peExePath,
                 console: emulated,
                 unsupportedDetail,
-            } = matchPluginForPid(pid, this.plugins);
+            } = matchPluginForPid(pid, this.plugins, this.hashes);
             if (unsupportedDetail)
                 this.link.send({ type: 'bridge:unsupported', detail: unsupportedDetail });
             if (!plugin) continue;
@@ -211,9 +214,14 @@ class WrappedGame {
 export async function runLaunchWrapper(
     cmdArgs: string[],
     socketPath: string,
-    plugins: readonly GamePlugin[],
-    providers: ReadonlyMap<string, PackProvider>,
+    reading: {
+        plugins: readonly PinnedSource[];
+        providers: ReadonlyMap<string, PackProvider>;
+        /** the sha1s of the game images emulators run, checked against their pins */
+        hashes: ImageHashes;
+    },
 ): Promise<number> {
+    const { plugins, providers, hashes } = reading;
     const [command, ...rest] = cmdArgs;
     if (command === undefined) {
         console.error('Usage: gameslate run -- <executable> [args...]');
@@ -235,7 +243,7 @@ export async function runLaunchWrapper(
     process.on('SIGINT', () => forwardSig('SIGINT'));
 
     const link = new DaemonLink(socketPath);
-    const game = new WrappedGame(plugins, providers, link);
+    const game = new WrappedGame(plugins, providers, link, hashes);
     const timer = setInterval(() => {
         link.keepConnected();
         if (child.pid) game.tick(child.pid);

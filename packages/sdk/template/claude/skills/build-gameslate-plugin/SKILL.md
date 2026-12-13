@@ -257,19 +257,34 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 
 An unknown build means refuse to attach, never "try the nearest offsets".
 
-**Declare the same builds in the manifest** (sdk 0.3.21), each with what the player knows it as,
-the executable's file name or the ROM's title:
+**Declare the same builds in the manifest**, each with what the player knows it as (the
+executable's file name or the ROM's title) and, since contract 5, its `kind`:
 
 ```json
 "games": [{ "id": "perfect-dark", "title": "Perfect Dark",
-            "builds": [{ "id": "0925a5f6…", "name": "pd.pal.x86_64" }] }]
+            "builds": [{ "id": "0925a5f6…", "name": "pd.pal.x86_64", "kind": "program" }] },
+          { "id": "ocarina", "title": "Ocarina of Time",
+            "builds": [{ "id": "CZLE.2", "name": "THE LEGEND OF ZELDA", "kind": "image",
+                         "sha1": "<the ROM's sha1, big-endian>" }] }]
 ```
 
-Each build is a permission ("Read the memory of pd.pal.x86_64 (Perfect Dark, build 0925a5f6…),
-when you launch it through GameSlate"), keyed by id and name: adding a build or renaming one makes
-every player confirm the update. The core (and `validate`) refuses live code that matches a build
-the manifest doesn't list. A manifest without `builds` still loads, with a permission naming only
-the game; declare them anyway, since that leniency is for releases built before 0.3.21.
+- `program`: a native binary, matched by its ELF or PE build id.
+- `image`: a game read inside an emulator, matched by its header id **and** the image's `sha1`.
+  For an N64 ROM it is the sha1 of the **big-endian (`.z64`) bytes**, whatever order your dump is
+  in (No-Intro's and TASVideos' ROM sha1); for a PS1 disc, of the data track file. Take both the
+  id and the sha1 from `gameslate drive sha1 <rom|disc.cue>`, which prints them as the core reads
+  them (don't paste `drive tas`'s `romSha1`: it is the file's own sha1, which differs for a
+  `.v64` or `.n64` dump). The core hashes
+  the image the emulator loaded and refuses a different one, with the reason shown to the player.
+
+Every game your live code reads must list its builds, and the code may match no build the list
+lacks: the core and `validate` refuse the plugin otherwise, at every contract version (no plugin
+gets carte blanche access; the maintainer, 2026-12-13). Each build is a permission ("Read the
+memory of pd.pal.x86_64 (Perfect Dark, build 0925a5f6…)", "Read Ocarina of Time running in an
+emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…)"), keyed by id and name: adding a build or
+renaming one, pinning another image or changing a build's kind makes every player confirm the
+update (so moving to contract 5 asks once). A contract-4 plugin still loads, but its
+emulated games are read by their header only, with a warning on its card, until contract 6.
 
 Read each name from the build itself, never from memory. An N64 ROM's name is its header's own
 title (bytes `0x20`-`0x33`, trimmed), which often differs from the box: `STARFOX64`,

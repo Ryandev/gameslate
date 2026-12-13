@@ -65,23 +65,40 @@ export interface N64Rom {
 export const n64BuildId = (rom: Pick<N64Rom, 'gameCode' | 'version'>): string =>
     `${rom.gameCode}.${rom.version}`;
 
-/** A ROM image in big-endian order, whatever order it was dumped in; null if it isn't one. */
-export function toBigEndianRom(image: Uint8Array): Uint8Array | null {
+const BIG_ENDIAN_ORDER: readonly number[] = [0, 1, 2, 3];
+
+/** Where each byte of a 4-byte word of the dump comes from in big-endian order, told by the
+ * dump's first word (.z64 native, .v64 16-bit swapped, .n64 32-bit little-endian); null if it
+ * isn't a ROM. */
+export function romWordOrder(image: Uint8Array): readonly number[] | null {
     if (image.length < 4) return null;
     const magic =
-        ((image[0] ?? 0) << 24) |
-        ((image[1] ?? 0) << 16) |
-        ((image[2] ?? 0) << 8) |
-        (image[3] ?? 0);
-    const out = new Uint8Array(image.length - (image.length % 4));
-    const word =
-        magic >>> 0 === N64_MAGIC ? [3, 2, 1, 0] : magic >>> 0 === V64_MAGIC ? [1, 0, 3, 2] : null;
-    if (magic >>> 0 === Z64_MAGIC) return image.subarray(0, out.length);
-    if (!word) return null;
+        (((image[0] ?? 0) << 24) |
+            ((image[1] ?? 0) << 16) |
+            ((image[2] ?? 0) << 8) |
+            (image[3] ?? 0)) >>>
+        0;
+    if (magic === Z64_MAGIC) return BIG_ENDIAN_ORDER;
+    if (magic === V64_MAGIC) return [1, 0, 3, 2];
+    if (magic === N64_MAGIC) return [3, 2, 1, 0];
+    return null;
+}
+
+/** Whole 4-byte words of a dump put in big-endian order (`order` from romWordOrder). */
+export function wordsToBigEndian(words: Uint8Array, order: readonly number[]): Uint8Array {
+    if (order === BIG_ENDIAN_ORDER) return words;
+    const out = new Uint8Array(words.length);
     for (let i = 0; i < out.length; i += 4) {
-        for (let k = 0; k < 4; k++) out[i + k] = image[i + (word[k] ?? 0)] ?? 0;
+        for (let k = 0; k < 4; k++) out[i + k] = words[i + (order[k] ?? 0)] ?? 0;
     }
     return out;
+}
+
+/** A ROM image in big-endian order, whatever order it was dumped in; null if it isn't one. */
+export function toBigEndianRom(image: Uint8Array): Uint8Array | null {
+    const order = romWordOrder(image);
+    if (!order) return null;
+    return wordsToBigEndian(image.subarray(0, image.length - (image.length % 4)), order);
 }
 
 const IPL3_START = 0x40;

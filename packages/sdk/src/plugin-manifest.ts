@@ -16,8 +16,20 @@ import { homeFolderProblem } from './game-folders.js';
  * 4: no `stats` bag in the state and no `chestFlag` / `gsFlag` on pins (a pin's `collectedBy`
  *    says when it's collected); `wrapperMayOmitStats` is
  *    `wrapperMayOmit: { counters, flagSets, flagSetPrefixes }`.
+ * 5: each build says its `kind`: a `program` (matched by its build id) or an `image` read inside
+ *    an emulator, pinned by its `sha1` as well as its header id (SETTINGS-48, 47).
  */
-export const SDK_API = 4;
+export const SDK_API = 5;
+
+/**
+ * The previous contract, which still loads (decided by the maintainer, 2026-12-13): its builds
+ * carry no kind, so its programs are checked as before and its emulated games are read by their
+ * header only, with a warning on the plugin's card (SETTINGS-50). `HEADER_ONLY_REFUSED_FROM`
+ * refuses it.
+ */
+export const PREVIOUS_SDK_API = 4;
+/** The contract from which a build read by its header only is refused (SETTINGS-50). */
+export const HEADER_ONLY_REFUSED_FROM = SDK_API + 1;
 
 /** A plugin or game id. `constructor` passes it: records keyed by id use `Object.hasOwn`. */
 export const PluginIdSchema = z
@@ -114,12 +126,21 @@ export const REGISTRY_INPUT_NAME = 'registry/manifest.json';
 export const isCoreInput = (name: string): boolean =>
     name === REGISTRY_INPUT_NAME || name.startsWith(DOWNLOADS_FOLDER);
 
+/** A sha1 in lower-case hex: how a game image a plugin reads is pinned (SETTINGS-49). */
+export const Sha1Schema = z.string().regex(/^[0-9a-f]{40}$/, 'a sha1 in lower-case hex');
+
 /**
  * A build of a game that the plugin's live code reads memory from: the id its source matches
  * (an ELF or PE build id, or an N64 ROM's code and version such as `CZLE.2`) and what the player
  * knows it as (the executable's file name, or the ROM's title). Each is a permission, keyed by
  * both, so a plugin that starts matching another process asks first ("Closing the sandbox" item 4).
- * When a game lists its builds, the core refuses live code that matches one it doesn't list.
+ * The core refuses live code that matches a build its game doesn't list, and a game with live
+ * code that lists none (SETTINGS-47).
+ *
+ * Since contract 5 it says its `kind` (SETTINGS-48): a `program`, a native binary matched by its
+ * build id, or an `image`, a game read inside an emulator, matched by its header id and the
+ * `sha1` of the image (an N64 ROM's in big-endian byte order, a PlayStation disc's data track).
+ * Which emulators count is the core's console code, never the plugin's.
  */
 export const GameBuildSchema = z
     .object({
@@ -132,8 +153,20 @@ export const GameBuildSchema = z
             .max(100)
             /* shown to the player in a permission: one plain line */
             .regex(/^[^\p{Cc}]+$/u, 'a name without control characters'),
+        /** absent only in a contract-4 manifest */
+        kind: z.enum(['program', 'image']).optional(),
+        /** an image's sha1 (contract 5); a program has none */
+        sha1: Sha1Schema.optional(),
     })
-    .strict();
+    .strict()
+    .refine(b => b.sha1 === undefined || b.kind === 'image', {
+        message: 'only an image build has a sha1',
+        path: ['sha1'],
+    })
+    .refine(b => b.kind !== 'image' || b.sha1 !== undefined, {
+        message: 'an image build is pinned by its sha1',
+        path: ['sha1'],
+    });
 export type GameBuild = z.infer<typeof GameBuildSchema>;
 
 const CodeFile = z.object({
@@ -209,8 +242,8 @@ export const PluginManifestSchema = z
                                 "a game's download ids are unique",
                             )
                             .default([]),
-                        /** the builds its live code reads memory from. Absent in manifests from
-                         * before sdk 0.3.21: then the permission names only the game. */
+                        /** the builds its live code reads memory from: required of a game its
+                         * live code reads (SETTINGS-47, checked against the code at load) */
                         builds: z
                             .array(GameBuildSchema)
                             .max(50)
@@ -235,5 +268,45 @@ export const PluginManifestSchema = z
     .refine(m => m.assets || m.games.every(g => g.downloads.length === 0), {
         message: 'downloads are read only by asset code: a plugin with downloads needs assets',
         path: ['games'],
+    })
+    .superRefine((m, ctx) => {
+        const problem = buildKindProblem(m.sdkApi, m.games);
+        if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['games'] });
     });
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
+
+/* Contract 5 builds say their kind; a contract-4 manifest's can't, since a core of its time
+ * refuses the keys (SETTINGS-48, 48). */
+function buildKindProblem(
+    sdkApi: number,
+    games: ReadonlyArray<{ id: string; builds?: readonly GameBuild[] | undefined }>,
+): string | null {
+    const builds = games.flatMap(g => (g.builds ?? []).map(b => ({ game: g.id, ...b })));
+    if (sdkApi <= PREVIOUS_SDK_API) {
+        const newer = builds.find(b => b.kind !== undefined);
+        return newer
+            ? `${newer.game} build ${newer.id} says its kind, which contract ${sdkApi} can't: build the plugin for contract ${SDK_API}`
+            : null;
+    }
+    const kindless = builds.find(b => b.kind === undefined);
+    return kindless
+        ? `${kindless.game} build ${kindless.id} doesn't say its kind ("program" or "image")`
+        : null;
+}
+
+/** How the core matches a build (SETTINGS-48, 48): a program by its build id; an image by its
+ * header id and sha1; a contract-4 build, whose kind isn't said, by its id alone, as before. */
+export type BuildPin = { kind: 'program' } | { kind: 'image'; sha1: string } | { kind: 'unsaid' };
+
+export function buildPin(build: GameBuild): BuildPin {
+    switch (build.kind) {
+        case 'program':
+            return { kind: 'program' };
+        case 'image':
+            /* GameBuildSchema refuses an image build without one */
+            if (build.sha1 === undefined) throw new Error(`image build ${build.id} has no sha1`);
+            return { kind: 'image', sha1: build.sha1 };
+        case undefined:
+            return { kind: 'unsaid' };
+    }
+}

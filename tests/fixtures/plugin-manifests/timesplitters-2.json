@@ -1,0 +1,40 @@
+{
+    "id": "timesplitters-2",
+    "name": "TimeSplitters 2",
+    "version": "0.3.2",
+    "sdkApi": 4,
+    "games": [
+        {
+            "id": "timesplitters-2",
+            "title": "TimeSplitters 2",
+            "inputs": [
+                {
+                    "label": "TS2 Story level paks (l_<level>_ST.pak) and TimeSplitters2.exe (in Bin64)",
+                    "folders": [
+                        "~/.local/share/Steam/steamapps/common/Homefront_The_Revolution"
+                    ],
+                    "subfolders": [
+                        "Bin64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "8a9aa6d976cb69489e87c4330cf86369",
+                    "name": "TimeSplitters2.exe"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "807855ade01a7a6161b89fad72d151f49f28768249446655562a809e0c8ebfbd"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "02acae9c539ab8cb01d14b9fe54198e5557f1aa4317851fa54e1fce5a9fb3a1a"
+    }
+}

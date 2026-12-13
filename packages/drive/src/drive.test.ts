@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { ConsoleImage, Platform } from '@gameslate/sources';
+import { PLATFORMS, type ConsoleImage, type Platform } from '@gameslate/sources';
 import { storedZip } from './n64/m64-bk2.js';
 import { movieSyncSettings } from './n64/bk2-settings.js';
 import {
@@ -21,7 +22,7 @@ import { pokesKey, readAlterations, readPokes } from './n64/poke.js';
 import { sha1 } from './n64/tas-run.js';
 import { tasInput } from './n64/altered-run.js';
 import { frameDir, writeRamSnapshot } from './common/snapshot-series.js';
-import { type DriveConsole, platformOfGame, tasOfGame } from './drive-consoles.js';
+import { type DriveConsole, imagePinOf, platformOfGame, tasOfGame } from './drive-consoles.js';
 
 describe('gameslate drive', () => {
     it.each([
@@ -495,6 +496,7 @@ describe('platformOfGame', () => {
         const self: Platform = {
             id,
             label: id,
+            ownsBuildId: () => false,
             identify: args =>
                 args[0]?.endsWith(ext)
                     ? ({ platform: self, buildId: id, path: args[0] } as ConsoleImage)
@@ -510,9 +512,41 @@ describe('platformOfGame', () => {
         expect(platformOfGame('notes.txt', platforms)).toBeUndefined();
         const seen: string[] = [];
         platformOfGame('game.cue', [
-            { id: 'x', label: 'x', identify: args => (seen.push(...args), null) },
+            {
+                id: 'x',
+                label: 'x',
+                ownsBuildId: () => false,
+                identify: args => (seen.push(...args), null),
+            },
         ]);
         expect(seen).toEqual([path.resolve('game.cue')]);
+    });
+});
+
+describe('imagePinOf', () => {
+    it("SETTINGS-49: gives a .v64 dump's build id and its big-endian sha1, as a manifest pins it", async () => {
+        const rom = new Uint8Array(0x1040);
+        new DataView(rom.buffer).setUint32(0, 0x80371240);
+        rom.set([0x4e, 0x54, 0x53, 0x54, 2], 0x3b);
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pin-'));
+        try {
+            const v64 = path.join(dir, 'game.v64');
+            fs.writeFileSync(
+                v64,
+                rom.map((_, i) => rom[i ^ 1] ?? 0),
+            );
+            expect(await imagePinOf(v64, PLATFORMS)).toEqual({
+                id: 'NTST.2',
+                sha1: createHash('sha1').update(rom).digest('hex'),
+            });
+            const notes = path.join(dir, 'notes.txt');
+            fs.writeFileSync(notes, 'not a game');
+            await expect(imagePinOf(notes, PLATFORMS)).rejects.toThrow(
+                "notes.txt isn't a game image any console reads",
+            );
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 });
 
@@ -521,6 +555,7 @@ describe('tasOfGame', () => {
         const self: Platform = {
             id,
             label: id,
+            ownsBuildId: () => false,
             identify: args =>
                 args[0]?.endsWith(ext)
                     ? ({ platform: self, buildId: id, path: args[0] } as ConsoleImage)
@@ -560,6 +595,7 @@ describe('tasOfGame', () => {
             const unreadable: Platform = {
                 id: 'psx',
                 label: 'psx',
+                ownsBuildId: () => false,
                 identify: () => {
                     const cause = Object.assign(new Error(`EACCES: open '${cue}'`), {
                         code: 'EACCES',

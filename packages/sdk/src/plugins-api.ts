@@ -81,6 +81,9 @@ export const PluginViewSchema = z.object({
     version: z.string(),
     /** built and tested with another core version */
     untested: z.boolean(),
+    /** why the plugin should be updated, each shown on its card, which is marked "needs an
+     * update" (a game read by its header only, SETTINGS-50) */
+    updateNotices: z.array(z.string()),
     /** null: a preset, which can be hidden but not removed */
     installed: InstalledInfoSchema.nullable(),
     /** it ships a THIRD_PARTY_NOTICES.md, served at /api/plugin-notices/<id> (Settings → About) */

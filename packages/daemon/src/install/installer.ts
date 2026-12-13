@@ -8,6 +8,7 @@ import {
     type PluginManifest,
     type PluginPreview,
 } from '@gameslate/sdk';
+import { PERMISSION_CONTEXT } from '../build-pins.js';
 import { claimProblem } from '../plugin-loader.js';
 import {
     downloadBundle,
@@ -141,7 +142,7 @@ export class PluginInstaller {
                 name: manifest.name,
                 version: manifest.version,
                 games: manifest.games.map(g => ({ id: g.id, title: g.title })),
-                permissions: pluginPermissions(manifest),
+                permissions: pluginPermissions(manifest, PERMISSION_CONTEXT),
                 sha256: fetched.kind === 'manifest' ? fetched.bundle.sha256 : fetched.sha256,
                 checksum: fetched.kind === 'manifest' ? 'manifest' : fetched.checksum,
                 replaces: here
@@ -284,7 +285,10 @@ export class PluginInstaller {
             const { manifest } = fetched;
             if (manifest.id !== id) throw new Error(`${entry.url} now serves ${manifest.id}`);
             const newer = compareVersions(manifest.version, entry.version) > 0;
-            const wants = addedPermissions(entry.permissions, pluginPermissions(manifest));
+            const wants = addedPermissions(
+                entry.permissions,
+                pluginPermissions(manifest, PERMISSION_CONTEXT),
+            );
             const failed = entry.failedSha256 === fetched.bundle.sha256;
             this.save(id, {
                 ...entry,
@@ -335,7 +339,7 @@ export class PluginInstaller {
             ...source,
             version: manifest.version,
             sha256: sha256Of(zip),
-            permissions: pluginPermissions(manifest),
+            permissions: pluginPermissions(manifest, PERMISSION_CONTEXT),
             installedAt: this.opts.now(),
             previous:
                 kept && was

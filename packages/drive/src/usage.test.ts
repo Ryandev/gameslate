@@ -14,6 +14,7 @@ const COMMANDS = [
     'find',
     'codes',
     'm64',
+    'sha1',
 ];
 
 describe('drive --help', () => {

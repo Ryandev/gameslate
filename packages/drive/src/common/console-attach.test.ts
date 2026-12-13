@@ -23,6 +23,7 @@ describe('consoleImageOf', () => {
         const self: Platform = {
             id,
             label: id.toUpperCase(),
+            ownsBuildId: () => false,
             identify: args => {
                 const file = args.find(a => a.endsWith(ext));
                 return file ? ({ platform: self, path: file, buildId: id } as ConsoleImage) : null;
@@ -47,6 +48,7 @@ describe('consoleImageOf', () => {
         const broken: Platform = {
             id: 'c',
             label: 'C',
+            ownsBuildId: () => false,
             identify: () => {
                 throw new Error("a C disc on the command line couldn't be read: EACCES");
             },

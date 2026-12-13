@@ -18,8 +18,14 @@ import {
     type InspectedPlugin,
     type InspectOptions,
 } from '@gameslate/sdk/host';
-import type { GamePlugin } from '@gameslate/sources';
+import { PLATFORMS } from '@gameslate/sources';
 import { assetCodeHash, type AssetCode } from './assets/build-record.js';
+import {
+    headerOnlyGames,
+    headerOnlyWarning,
+    pinnedSources,
+    type PinnedSource,
+} from './build-pins.js';
 import { pluginFolderProblem, type PcGameFolders } from './game-folders.js';
 import type { PackProvider } from './pack-views.js';
 
@@ -51,7 +57,8 @@ export interface GameAssets {
 export interface LoadedPlugins {
     plugins: Array<{ manifest: PluginManifest; dir: string }>;
     packs: GamePack[];
-    sources: GamePlugin[];
+    /** the memory sources, each with the builds its manifest lists */
+    sources: PinnedSource[];
     /** each game's asset code (assets.js), its WebAssembly and the plugin it's from, for
      * extraction jobs, with the pin categories its pack declares (to check extracted pins) */
     assets: Map<string, GameAssets>;
@@ -132,7 +139,12 @@ function loadOne(
 ): InspectedPlugin | string {
     const inspected = inspectPlugin(quickJs, candidate.dir, candidate.manifest, opts);
     if (typeof inspected === 'string') return inspected;
-    for (const w of inspected.warnings) opts.log(`[plugins] ${w}`);
+    const headerOnly = headerOnlyWarning(headerOnlyGames(candidate.manifest, PLATFORMS));
+    for (const w of [
+        ...inspected.warnings,
+        ...(headerOnly ? [`${candidate.manifest.id}: ${headerOnly}`] : []),
+    ])
+        opts.log(`[plugins] ${w}`);
     return inspected;
 }
 
@@ -186,7 +198,7 @@ function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins
     const part: LoadedPlugins = {
         plugins: [candidate],
         packs: [...inspected.live.packs],
-        sources: [...inspected.live.sources],
+        sources: pinnedSources(candidate.manifest, inspected.live.sources),
         assets: new Map(),
         registry: new Map(),
         registryManifests: new Map(),

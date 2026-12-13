@@ -1,0 +1,113 @@
+{
+    "id": "ps1",
+    "name": "PlayStation (PS1)",
+    "version": "0.1.0",
+    "sdkApi": 4,
+    "games": [
+        {
+            "id": "chrono-cross",
+            "title": "Chrono Cross",
+            "aliases": [
+                "cc"
+            ],
+            "inputs": [
+                {
+                    "label": "Chrono Cross (US Disc 1 & Disc 2)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-01041.3d7086f2",
+                    "name": "CHRONOCROSS (US Disc 1, SLUS-01041)"
+                },
+                {
+                    "id": "SLUS-01080.3d7086f2",
+                    "name": "CHRONOCROSS (US Disc 2, SLUS-01080)"
+                }
+            ]
+        },
+        {
+            "id": "vagrant-story",
+            "title": "Vagrant Story",
+            "aliases": [
+                "vs"
+            ],
+            "inputs": [
+                {
+                    "label": "Vagrant Story (US Disc, SLUS-01040)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-01040.130240e8",
+                    "name": "SLUS-01040 (Vagrant Story US)"
+                }
+            ]
+        },
+        {
+            "id": "legend-of-mana",
+            "title": "Legend of Mana",
+            "aliases": [
+                "lom"
+            ],
+            "inputs": [
+                {
+                    "label": "Legend of Mana (US Disc, SLUS-01013)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-01013.f8c50409",
+                    "name": "SLUS-01013 (Legend of Mana US)"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "fff203a16cb9a75c1dcd4f79a72795b4e826ca16aec2dfded2085072e4262c7f"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "7272532b2854b558a2127b39016e271aa83161b9ffbe3a57725392e432246260"
+    }
+}

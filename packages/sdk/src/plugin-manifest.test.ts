@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    buildPin,
     downloadInputName,
     downloadUrlProblem,
     isCoreInput,
@@ -142,6 +143,46 @@ describe('the manifest', () => {
         ['a loose field', [{ id: 'a', name: 'x', path: '/proc' }], /Unrecognized key/],
     ])('refuses %s', (_, builds, problem) => {
         expect(issues(manifest({}, { builds })).join()).toMatch(problem);
+    });
+});
+
+/* SETTINGS-48, 48: contract 5 builds say their kind and an image its sha1; contract 4's can't */
+describe("the manifest's build kinds", () => {
+    const sha1 = 'b'.repeat(40);
+    const program = { id: 'abc', name: 'a.elf', kind: 'program' };
+    const image = { id: 'CZLE.2', name: 'ZELDA', kind: 'image', sha1 };
+
+    it('SETTINGS-48: takes a program and an image pinned by its sha1 at contract 5', () => {
+        const parsed = PluginManifestSchema.parse(
+            manifest({ sdkApi: 5 }, { builds: [program, image] }),
+        );
+        expect(parsed.games[0]?.builds?.map(buildPin)).toEqual([
+            { kind: 'program' },
+            { kind: 'image', sha1 },
+        ]);
+    });
+
+    it.each([
+        ['a build without its kind', [{ id: 'abc', name: 'a.elf' }], /doesn't say its kind/],
+        ['an image without its sha1', [{ ...image, sha1: undefined }], /pinned by its sha1/],
+        ['a program with a sha1', [{ ...program, sha1 }], /only an image build has a sha1/],
+        ['an upper-case sha1', [{ ...image, sha1: 'B'.repeat(40) }], /sha1 in lower-case/],
+        ['a short sha1', [{ ...image, sha1: 'b'.repeat(39) }], /sha1 in lower-case/],
+        ['another kind', [{ ...program, kind: 'emulator' }], /Invalid enum/],
+    ])('SETTINGS-48: refuses %s at contract 5', (_, builds, problem) => {
+        expect(issues(manifest({ sdkApi: 5 }, { builds })).join()).toMatch(problem);
+    });
+
+    it('SETTINGS-50: takes contract-4 builds without a kind, as unsaid, and refuses a kind there', () => {
+        const old = { id: 'CZLE.2', name: 'ZELDA' };
+        expect(
+            PluginManifestSchema.parse(
+                manifest({ sdkApi: 4 }, { builds: [old] }),
+            ).games[0]?.builds?.map(buildPin),
+        ).toEqual([{ kind: 'unsaid' }]);
+        expect(issues(manifest({ sdkApi: 4 }, { builds: [image] })).join()).toMatch(
+            /contract 4 can't/,
+        );
     });
 });
 

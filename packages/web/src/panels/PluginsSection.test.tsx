@@ -17,6 +17,7 @@ const plugin: PluginView = {
     name: 'idTech 1',
     version: '0.1.0',
     untested: false,
+    updateNotices: [],
     installed: null,
     notices: false,
     features: { live: { available: true, on: true }, assets: { available: true, on: true } },
@@ -221,6 +222,22 @@ describe('PluginsSection: which plugin is open', () => {
         });
         expect(second?.open).toBe(true);
         expect(first?.open).toBe(false);
+    });
+
+    it('SETTINGS-50: marks a plugin read by its header only, and says what to do on its card', () => {
+        const warning =
+            'Reads Mario Kart 64 by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract 6.';
+        const r = render(
+            <PluginsSection
+                api={api({ data: data([plugin, { ...other, updateNotices: [warning] }]) })}
+                gameId="mk64"
+            />,
+        );
+        const [n64, idtech] = blocks(r);
+        expect(n64?.querySelector('.plugin-version')?.textContent).toBe('0.1.0 · needs an update');
+        expect(n64?.querySelector('.plugin-body .is-error')?.textContent).toBe(warning);
+        expect(idtech?.querySelector('.plugin-version')?.textContent).toBe('0.1.0');
+        expect(idtech?.querySelector('.plugin-body .is-error')).toBeNull();
     });
 
     it('opens none when no game is played', () => {

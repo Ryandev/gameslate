@@ -245,6 +245,21 @@ function GameMaps(props: {
     );
 }
 
+function PluginSummary({ plugin, playing }: { plugin: PluginView; playing: boolean }) {
+    return (
+        <summary>
+            <span className="plugin-name">{plugin.name}</span>
+            {playing && <span className="plugin-playing">Playing</span>}
+            <span className="plugin-version">
+                {plugin.version}
+                {plugin.untested ? ' · not tested with this version' : ''}
+                {plugin.updateNotices.length > 0 ? ' · needs an update' : ''}
+                {plugin.installed?.update ? ' · update available' : ''}
+            </span>
+        </summary>
+    );
+}
+
 function PluginBlock(props: {
     plugin: PluginView;
     job: JobStatus | null;
@@ -268,16 +283,13 @@ function PluginBlock(props: {
                 if (e.currentTarget.open !== props.open) props.onOpen(e.currentTarget.open);
             }}
         >
-            <summary>
-                <span className="plugin-name">{plugin.name}</span>
-                {props.playing && <span className="plugin-playing">Playing</span>}
-                <span className="plugin-version">
-                    {plugin.version}
-                    {plugin.untested ? ' · not tested with this version' : ''}
-                    {plugin.installed?.update ? ' · update available' : ''}
-                </span>
-            </summary>
+            <PluginSummary plugin={plugin} playing={props.playing} />
             <div className="plugin-body">
+                {plugin.updateNotices.map(w => (
+                    <p key={w} className="plugin-job-note is-error">
+                        {w}
+                    </p>
+                ))}
                 {live.available && (
                     <OptionToggle
                         label="Read the live game (position, items, progress)"

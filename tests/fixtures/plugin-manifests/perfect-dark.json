@@ -1,0 +1,51 @@
+{
+    "id": "perfect-dark",
+    "name": "Perfect Dark",
+    "version": "0.4.2",
+    "sdkApi": 4,
+    "games": [
+        {
+            "id": "perfect-dark",
+            "title": "Perfect Dark",
+            "inputs": [
+                {
+                    "label": "Perfect Dark (US 1.1) ROM: .z64, .v64 or .n64",
+                    "folders": [
+                        "~/Games/PerfectDark/data",
+                        "~/ROMs/n64",
+                        "~/roms/n64",
+                        "~/Emulation/roms/n64",
+                        "~/retrodeck/roms/n64",
+                        "~/.local/share/chimera/content/n64"
+                    ],
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "0925a5f6e0de10051c35266dac91f2e6771078bd",
+                    "name": "pd.pal.x86_64"
+                },
+                {
+                    "id": "78eeb068a6707049c30a08e925e643cc3cab9e6c",
+                    "name": "pd.x86_64"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "9d1bd8ac39294d99ef626a460bc7ea9ed6920f434ef29ef0b368db56ddda16e9"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "131f9c416c6b81f6b9e7fb99bdcf05fde8eabe3845ed99b8379461ab0d37eddb"
+    }
+}
