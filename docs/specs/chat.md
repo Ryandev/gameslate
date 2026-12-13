@@ -47,11 +47,15 @@
   wasn't)_
 - **CHAT-10** A question GameSlate writes for the player (a suggested question, a list entry's or
   an item's Ask, a reply's follow-up button, Ask AI on a map pin) is never sent as the player's
-  own words: the AI gets GameSlate's fixed sentence saying the player tapped a suggestion, then the
-  whole question inside a marked game-data section (escaped as in CHAT-09). The chat still shows
+  own words: the AI gets GameSlate's fixed sentence saying the player tapped a question GameSlate
+  wrote (from the game data or an earlier reply), then the whole question inside a marked
+  game-data section (escaped as in CHAT-09). GameSlate's rule about game data names that section
+  as the one whose question is answered, still under the rules. The chat still shows
   the question as the player tapped it, and when the conversation goes on, the earlier suggested
-  questions are sent the same way again. What the player types is sent as written, and a chat
-  saved before this keeps working, sent as it was saved.
+  questions are sent the same way again. What the player types is sent as written, and so are
+  the Map Nudge's own fixed questions. A chat saved before this keeps working, and its questions
+  are sent as suggestions (an old chip's pack text never goes raw; a typed one only gains the
+  framing). The cost estimate counts the turns as they are sent.
   _(the maintainer, 2026-12-13, option "a"; security audit 2026-12-12, L4's open question)_
 
   What these questions carry, who writes it, and where it goes (security-design.md). All of it
@@ -68,3 +72,4 @@
   | Ask AI on the player's own map note | player (note label and text), plugin (area name) |
   | The framing sentence | core |
   | A question the player types | player (sent as written) |
+  | The Map Nudge's question, and the question it adds when continued in Chat | core (fixed text, sent as written) |

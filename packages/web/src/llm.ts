@@ -10,7 +10,10 @@ export const ChatTurnSchema = z.object({
     role: z.enum(['user', 'assistant']),
     content: z.string(),
     tier: HintTierSchema.optional(),
-    /** who wrote a question's words (CHAT-10); absent on replies and on turns saved before it */
+    /**
+     * who wrote a question's words (CHAT-10). Absent on replies, and on questions saved before
+     * it, which are sent as suggestions: an old chip's pack text never goes raw.
+     */
     asked: z.enum(['typed', 'suggested']).optional(),
 });
 export type ChatTurn = z.infer<typeof ChatTurnSchema>;
@@ -125,7 +128,7 @@ export function cleanPersistedTurns<T extends ChatTurn>(raw: readonly T[]): T[] 
 export function sanitizeChatHistoryForLlm(history: ChatTurn[]): ChatTurn[] {
     const cleaned = cleanPersistedTurns(history).map(t => ({
         role: t.role,
-        content: userTurnText(t.content, t.asked),
+        content: t.role === 'user' ? userTurnText(t.content, t.asked ?? 'suggested') : t.content,
     }));
     const sliced = cleaned.slice(-8);
     while (sliced.length > 0 && sliced[0].role !== 'user') {

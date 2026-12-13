@@ -23,7 +23,7 @@ import {
 } from './ai-settings.js';
 import type { TokenUsage } from './ai-protocols.js';
 import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from './llm-usage.js';
-import { stripTrailTagForDisplay } from './llm.js';
+import { sanitizeChatHistoryForLlm, stripTrailTagForDisplay } from './llm.js';
 import { decodeDataEscapes, userTurnText, type Asked } from './prompt-data.js';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import type { CategoryShown } from './pinVisibility.js';
@@ -190,11 +190,9 @@ async function streamReply(
         });
         completed = true;
     } finally {
-        const sent = [
-            systemPrompt,
-            userMessage,
-            ...req.priorTurns.map(t => userTurnText(t.content, t.asked)),
-        ];
+        /* what goes out: the last turns as sent, suggested ones as data */
+        const history = sanitizeChatHistoryForLlm(req.priorTurns).map(t => t.content);
+        const sent = [systemPrompt, ...history, userMessage];
         /* estimated only for a reply the AI answered (it finished, or sent text) and that may
          * charge; a refusal before any reply (a 503) is left uncounted, as before */
         const answered = completed || raw !== '';

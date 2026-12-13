@@ -55,6 +55,34 @@ describe('Chat with no AI set up', () => {
     });
 });
 
+describe('a suggested question', () => {
+    /* CHAT-10: exactly these args, so no `asked: 'typed'`: the chip is asked as a suggestion */
+    it('CHAT-10: tapping a chip asks its prompt at its tier, about its pin, as a suggestion', () => {
+        const askCompanion = vi.fn();
+        const landmark = {
+            id: 'mill',
+            label: 'Mill',
+            kind: 'poi' as const,
+            world: [0, 0, 0] as [number, number, number],
+        };
+        const chip = {
+            id: 'c',
+            label: 'Get to the mill',
+            prompt: 'How do I reach the Mill?',
+            tierOverride: 3 as const,
+            landmark,
+        };
+        const r = render(
+            <ChatPanel {...props} askCompanion={askCompanion} contextualPrompts={[chip]} />,
+        );
+        r.click(r.button('Get to the mill'));
+        expect(askCompanion).toHaveBeenCalledWith('How do I reach the Mill?', {
+            tier: 3,
+            landmark,
+        });
+    });
+});
+
 describe('Chat with no usage limit chosen', () => {
     it('SETTINGS-36: says to set a limit, with a way to Settings, instead of the question box', () => {
         const onOpenSettings = vi.fn();
@@ -155,7 +183,8 @@ describe("a reply's buttons", () => {
         expect(r.button('Clear waypoint') !== undefined).toBe(shows.clear);
     });
 
-    it('a follow-up asks its own prompt at its own tier, and waits while a reply streams', () => {
+    /* CHAT-10: exactly these args, so no `asked: 'typed'`: a follow-up is GameSlate's wording */
+    it('CHAT-10: a follow-up asks its own prompt at its own tier, and waits while a reply streams', () => {
         const askCompanion = vi.fn();
         const idle = chat({ turns: [reply], askCompanion }).r;
         idle.click(idle.button('Tell me more'));

@@ -143,7 +143,13 @@ export function seedTurnsWithNudge(
     if (!nudge || !text || turns[turns.length - 1]?.content === text) return turns;
     return [
         ...turns,
-        { role: 'user', content: 'What should I focus on next from here?', tier: nudge.tier },
+        /* the core's own fixed words */
+        {
+            role: 'user',
+            content: 'What should I focus on next from here?',
+            tier: nudge.tier,
+            asked: 'typed',
+        },
         {
             role: 'assistant',
             content: text,

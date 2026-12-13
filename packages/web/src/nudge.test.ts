@@ -133,12 +133,14 @@ describe('seedTurnsWithNudge', () => {
         tier: 1 as const,
     };
 
-    it('adds the finished nudge as a question and answer', () => {
+    it('CHAT-10: adds the finished nudge as a question in the core words and its answer', () => {
         const turns = seedTurnsWithNudge([], nudge);
         expect(turns.map(t => [t.role, t.content])).toEqual([
             ['user', 'What should I focus on next from here?'],
             ['assistant', 'Try the east door.'],
         ]);
+        /* CHAT-10: the core's own question goes as written */
+        expect(turns[0]?.asked).toBe('typed');
     });
 
     it("doesn't repeat it, or add one still loading", () => {

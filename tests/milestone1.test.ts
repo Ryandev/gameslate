@@ -451,11 +451,12 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
     });
 
     it('sanitizes poisoned (Empty response), Error, consecutive same-role, and >8 turns in cleanPersistedTurns & sanitizeChatHistoryForLlm', () => {
+        /* typed questions, sent as written (CHAT-10) */
         const cleaned = sanitizeChatHistoryForLlm([
             { role: 'assistant', content: 'Orphan assistant turn' },
-            { role: 'user', content: 'Who is the witch?' },
+            { role: 'user', content: 'Who is the witch?', asked: 'typed' },
             { role: 'assistant', content: '(Empty response)' },
-            { role: 'user', content: 'Where do I go?' },
+            { role: 'user', content: 'Where do I go?', asked: 'typed' },
             { role: 'assistant', content: 'Follow the monkey in the Woods of Mystery.' },
             { role: 'user', content: 'Interrupted turn' },
             { role: 'assistant', content: 'Error: Network lost' },
@@ -472,7 +473,7 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
             { role: 'user' as const, content: 'Draft 1', tier: 1 as const },
             { role: 'user' as const, content: 'Q1', tier: 2 as const },
             { role: 'assistant' as const, content: 'A1', trailLabel: 'Route 1' },
-            { role: 'user' as const, content: 'Q2' },
+            { role: 'user' as const, content: 'Q2', asked: 'typed' as const },
             { role: 'assistant' as const, content: 'A2' },
             { role: 'user' as const, content: 'Q3' },
             { role: 'assistant' as const, content: '…' },

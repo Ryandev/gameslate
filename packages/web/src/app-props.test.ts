@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PackTheme } from '@gameslate/sdk';
 import type { AppModel } from './hooks/useAppModel.js';
-import { contextNotInStrip, logoOf, tabIconOf } from './app-props.js';
+import { contextNotInStrip, guideFor, logoOf, tabIconOf } from './app-props.js';
 
 describe('ITEMS-09: contextNotInStrip', () => {
     it.each([
@@ -54,5 +54,28 @@ describe("the header's logo and tab icons come from the theme, once the player's
         expect(icon('inventory')).toBe('/local-assets/game/icons/sword.webp');
         expect(icon('missions')).toBeNull();
         expect(icon('map')).toBeNull();
+    });
+});
+
+describe("the guide's Ask", () => {
+    /* CHAT-10: exactly the question and nothing else, so no `asked: 'typed'` */
+    it("CHAT-10: asks the guide's question as a suggestion and opens Chat", () => {
+        const askCompanion = vi.fn(() => Promise.resolve());
+        const setActivePanel = vi.fn();
+        const m = {
+            pack: undefined,
+            gameId: 'game',
+            localAssets: { icons: new Set() },
+            gameState: null,
+            locMap: null,
+            manifest: null,
+            way: { plotRouteToLandmark: () => undefined },
+            nav: { enabledPanels: ['chat'] },
+            setActivePanel,
+            chat: { askCompanion },
+        } as unknown as AppModel;
+        guideFor(m).ask('Where is the hostile & item?');
+        expect(askCompanion).toHaveBeenCalledWith('Where is the hostile & item?');
+        expect(setActivePanel).toHaveBeenCalledWith('chat');
     });
 });

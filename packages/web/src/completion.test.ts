@@ -235,7 +235,7 @@ describe('runCompletion: whose words each turn is', () => {
             { role: 'assistant', content: 'r1' },
             { role: 'user', content: 'typed one', asked: 'typed' },
             { role: 'assistant', content: 'r2' },
-            /* saved before CHAT-10: sent as it was then */
+            /* saved before CHAT-10: it may be an old chip, so it goes as a suggestion */
             { role: 'user', content: 'old one' },
             { role: 'assistant', content: 'r3' },
         ];
@@ -253,11 +253,37 @@ describe('runCompletion: whose words each turn is', () => {
             { role: 'assistant', content: 'r1' },
             { role: 'user', content: 'typed one' },
             { role: 'assistant', content: 'r2' },
-            { role: 'user', content: 'old one' },
+            { role: 'user', content: userTurnText('old one', 'suggested') },
             { role: 'assistant', content: 'r3' },
             { role: 'user', content: userTurnText(`${chip} again`, 'suggested') },
         ]);
         expect(JSON.stringify(messages)).not.toContain('</game_data> &');
+    });
+
+    it('CHAT-10, SETTINGS-11: the estimate counts the turns as sent: the last ones, suggested ones as data', async () => {
+        const bodies: string[] = [];
+        vi.stubGlobal('fetch', (_url: string, init: { body: string }) => {
+            bodies.push(init.body);
+            return Promise.resolve(sse([chunk('Go left.')]));
+        });
+        const onReplyUsage = vi.fn();
+        /* more turns than are sent, the last question a suggestion */
+        const priorTurns: ChatTurn[] = Array.from({ length: 12 }, (_, i) =>
+            i % 2 === 0
+                ? { role: 'user' as const, content: `question ${i}`, asked: 'suggested' as const }
+                : { role: 'assistant' as const, content: `reply ${i}` },
+        );
+        await runCompletion(
+            ctx({ llmSettings: READY, onReplyUsage, manifest, gameState: state() }),
+            { prompt: 'and now?', asked: 'typed', tier: 2, priorTurns },
+        );
+        const { messages } = JSON.parse(bodies[0] ?? '{}') as {
+            messages: { role: string; content: string }[];
+        };
+        expect(messages.filter(m => m.role === 'user')).toHaveLength(5);
+        const chars = messages.reduce((n, m) => n + m.content.length, 0) + 'Go left.'.length;
+        const [, end] = onReplyUsage.mock.calls[0] ?? [];
+        expect(end).toMatchObject({ estimatedTokens: Math.ceil(chars / 4) });
     });
 });
 
