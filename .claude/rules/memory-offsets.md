@@ -120,6 +120,10 @@ README's `## Verification` lists, with its date, on the console's route:
 - `live_route`: then a live run of the route (`verify/*.json`).
 - `live_played`: played live on the PC.
 
+A game with no TAS movie for its build stays at `attract_only` however many addresses its attract
+runs confirm, until a live run lifts it to `live_route` (decided by the maintainer, 2026-12-13):
+an attract run can't poke or press, so it never reaches what the player does.
+
 ## Each console's row
 
 The emulator is only the container: the core finds the console's RAM by the game's own code
