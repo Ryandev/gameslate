@@ -120,6 +120,8 @@ function holdsInputs(location: InputLocation, dir: string): boolean {
     try {
         return folderInputs(dir, location.subfolders ?? [], location.extensions).length > 0;
     } catch (e) {
+        /* over a limit it holds inputs, too many: offered, so picking it says why */
+        if (e instanceof InputLimitError) return true;
         /* offered still, so a build says why it can't read it (readableInputs) */
         debug('%s: %s', dir, e instanceof Error ? e.message : String(e));
         return false;

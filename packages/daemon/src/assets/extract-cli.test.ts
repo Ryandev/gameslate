@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { exitCodeOf, parseExtractArgs } from './extract-cli.js';
+import { MAX_INPUT_FILE_BYTES } from '../input-folders.js';
 
 describe('parseExtractArgs', () => {
     /* Review fix: an empty or mistyped folder fell through to the plugin's offered folder. */
@@ -15,6 +16,20 @@ describe('parseExtractArgs', () => {
             inputs: [path.join(dir, 'game.o2r')],
             pick: 'folder',
         });
+    });
+
+    /* review 2026-12-13: a folder over a limit died with a stack trace */
+    it('SETTINGS-52: says in one line why a folder over a limit is refused', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cli-'));
+        try {
+            fs.writeFileSync(path.join(dir, 'disk.img'), '');
+            fs.truncateSync(path.join(dir, 'disk.img'), MAX_INPUT_FILE_BYTES + 1);
+            expect(parseExtractArgs(['--input-dir', dir])).toBe(
+                `${dir} disk.img is over 4 GiB, too big for a game file`,
+            );
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     it('takes an output folder on its own, leaving the inputs to the offered folder', () => {

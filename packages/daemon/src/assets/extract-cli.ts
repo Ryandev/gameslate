@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import type { InputPick } from '@gameslate/sdk';
 import { runOutcome, type AssetJob, type JobEvent, type JobResult } from './job.js';
-import { folderInputs } from '../input-folders.js';
+import { folderInputs, InputLimitError } from '../input-folders.js';
 import { startAssetJob } from './job-worker.js';
 
 /*
@@ -39,7 +39,13 @@ export function parseExtractArgs(
     if (dir && files.length) return 'give files or a folder, not both';
     if (dir) {
         /* never fall back to another folder: a typo would quietly build from somewhere else */
-        const inputs = folderInputs(dir, subfolders);
+        let inputs: string[];
+        try {
+            inputs = folderInputs(dir, subfolders);
+        } catch (e) {
+            if (e instanceof InputLimitError) return `${dir} ${e.message}`;
+            throw e;
+        }
         if (inputs.length === 0) return `no files in ${dir}`;
         return { inputs, inputRoot: dir, pick: 'folder', outDir };
     }

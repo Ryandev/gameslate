@@ -278,4 +278,8 @@
   folder it may read, a location that names its file types (`.z64`) gets only files of those
   types, from the folder and its named subfolders; a link is never handed over, wherever it leads;
   and a folder holding more than 4,096 such files, or one over 4 GiB, isn't built from: the cog
-  says which file or how many, and nothing is cut down to fit. _(security audit 2026-12-12, M1)_
+  says which file or how many, and nothing is cut down to fit (the folder stays offered, so
+  picking it says why; `extract-assets --input-dir` says it in one line). The type filter only
+  narrows a plugin that declares its types: against a hostile plugin the boundary is the folder
+  rule (SETTINGS-40..43). A hard link or bind mount the player's own account makes into a game
+  folder is beyond any path check. _(security audit 2026-12-12, M1; review 2026-12-13)_

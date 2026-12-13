@@ -45,7 +45,8 @@ describe('homeFolderProblem', () => {
 });
 
 /* Security audit 2026-12-12, M1: the finding's examples (written against the rule before #17)
- * and the other secret stores it names, each refused as a manifest folder. */
+ * and the other secret stores it names, each refused as a manifest folder. #17's allow-list
+ * (SETTINGS-40, 41) already refused them all; this pins it for SETTINGS-52. */
 describe('homeFolderProblem: the M1 secret stores', () => {
     it.each([
         ['~/.steam/steam/config', /Steam's settings/],
@@ -65,7 +66,7 @@ describe('homeFolderProblem: the M1 secret stores', () => {
         ['~/Downloads', /not a game folder/],
         ['~/Desktop', /not a game folder/],
         ['~/Pictures', /not a game folder/],
-    ])('SETTINGS-52: refuses %s', (folder, problem) => {
+    ])('SETTINGS-40, SETTINGS-41, SETTINGS-52: refuses %s', (folder, problem) => {
         expect(homeFolderProblem(folder)).toMatch(problem);
     });
 });

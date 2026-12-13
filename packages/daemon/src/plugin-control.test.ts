@@ -871,9 +871,10 @@ describe('folderInputs', () => {
     });
 
     it(
-        `SETTINGS-52: refuses a folder of more than ${MAX_INPUT_FILES} files it takes`,
+        `SETTINGS-52: refuses a folder of more than ${MAX_INPUT_FILES} files it takes, offering it to say why`,
         () => {
-            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+            const dir = path.join(home, 'Games', 'g');
+            fs.mkdirSync(dir, { recursive: true });
             for (let i = 0; i < MAX_INPUT_FILES; i++)
                 fs.writeFileSync(path.join(dir, `${i}.bin`), '');
             expect(folderInputs(dir, [])).toHaveLength(MAX_INPUT_FILES);
@@ -882,6 +883,24 @@ describe('folderInputs', () => {
             /* files of other types don't count */
             fs.renameSync(path.join(dir, 'one-more.bin'), path.join(dir, 'one-more.txt'));
             expect(folderInputs(dir, [], ['.bin'])).toHaveLength(MAX_INPUT_FILES);
+            fs.renameSync(path.join(dir, 'one-more.txt'), path.join(dir, 'one-more.bin'));
+
+            /* review 2026-12-13: with another folder holding inputs, the one over the limit was
+             * dropped from the offer and nothing said why. Kept offered, picking it says why. */
+            fs.mkdirSync(path.join(home, 'ROMs', 'g'), { recursive: true });
+            fs.writeFileSync(path.join(home, 'ROMs', 'g', 'game.bin'), '');
+            const location = { label: 'Files', folders: ['~/ROMs/g', '~/Games/g'] };
+            expect(offeredFolders(location, pcFolders())).toEqual(['~/ROMs/g', '~/Games/g']);
+            expect(readableInputs('~/Games/g', location, pcFolders())).toBe(
+                '~/Games/g: holds 4097 files to build from, more than 4096',
+            );
+            const c = control();
+            c.setFeature('demo', 'assets', true);
+            expect(c.list()[0]?.games[0]?.sources.map(s => s.folder)).toContain('~/Games/g');
+            expect(c.startJob('g', '~/Games/g')).toBe(
+                '~/Games/g: holds 4097 files to build from, more than 4096',
+            );
+            expect(c.currentJob()).toBeNull();
         },
         30_000 /* not a budget: making 4,097 files on a loaded machine */,
     );
