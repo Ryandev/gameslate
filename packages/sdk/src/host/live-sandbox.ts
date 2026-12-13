@@ -5,6 +5,7 @@ import {
     GameStateSchema,
     PackViewsSchema,
     SandboxDescriptionSchema,
+    STATE_LIMITS,
     type GamePack,
     type GameState,
     type MissionLabels,
@@ -52,9 +53,25 @@ export const SANDBOX_LIMITS = {
     callMs: 250,
     /** the largest single memory read a plugin may ask for */
     maxReadBytes: 16 * 1024 * 1024,
+    /** memory a plugin may read per READ_WINDOW_MS, over all its sessions. The heaviest real
+     * reader, idtech1's thinker walk, reads about 280 bytes a thinker: about 0.6 MB a poll on
+     * the busiest Freedoom map, 2.3 MB at its 8,192-thinker cap, so 11.5 MB/s at 5 polls a
+     * second; the console plugins read a few KB of RAM a poll (2026-12-13) */
+    readBytesPerSecond: 64 * 1024 * 1024,
     /** each WebAssembly module's memory (live code's modules import nothing else) */
     wasmMemoryBytes: 16 * 1024 * 1024,
 } as const;
+
+/* the window the read budget is counted in */
+const READ_WINDOW_MS = 1000;
+
+/*
+ * The guest sees only each argument's last path segment: idtech1, the one plugin that reads the
+ * command line, wants the WAD names after `-iwad` and `-file`, and a full path carries the
+ * player's home folder and user name (security audit M2).
+ */
+export const commandLineForGuest = (args: readonly string[]): string[] =>
+    args.map(arg => arg.split(/[\\/]/).pop() ?? '');
 
 /* a poll's player position, before the schema: its coordinates as the JSON gave them */
 const RawPositionSchema = z.object({ position: z.record(z.string(), z.unknown()) }).passthrough();
@@ -89,6 +106,9 @@ export class PluginSandbox {
     private readonly memories = new Map<number, GameMemory>();
     private readonly sessionGames = new Map<number, { gameId: string; lastLog: string | null }>();
     private nextHandle = 1;
+    /* bytes read in the read window that started at `readWindowStart` */
+    private readWindowStart = 0;
+    private readWindowBytes = 0;
     /* each state's views, so a pack's three view accessors cost one call */
     private readonly viewsCache = new WeakMap<GameState, { labels: string; views: PackViews }>();
 
@@ -136,6 +156,7 @@ export class PluginSandbox {
         this.guest.dispose();
         this.memories.clear();
         this.sessionGames.clear();
+        this.readWindowBytes = 0;
         this.guest = this.newGuest();
         this.log(`[plugins] ${this.name}: restarted after breaking a sandbox limit`);
     }
@@ -160,7 +181,10 @@ export class PluginSandbox {
     }
 
     private call(fn: string, args: ReadonlyArray<string | number>): unknown {
-        return this.guest.call(fn, args);
+        const result = this.guest.call(fn, args);
+        /* a limit broken during the call voids its result, though the guest caught the error */
+        if (this.guest.switchedOff) throw new Error(`${this.name} broke a sandbox limit`);
+        return result;
     }
 
     private source(s: SandboxSource): GamePlugin {
@@ -198,7 +222,7 @@ export class PluginSandbox {
         this.sessionGames.set(handle, { gameId, lastLog: null });
         const info: SandboxMemoryInfo = {
             buildId: memory.buildId,
-            commandLine: [...memory.commandLine],
+            commandLine: commandLineForGuest(memory.commandLine),
             moduleBase: memory.moduleBase.toString(),
         };
         let started = false;
@@ -246,6 +270,11 @@ export class PluginSandbox {
         const raw = this.call('poll', [handle]);
         if (raw === null) return null;
         if (typeof raw !== 'string') throw new Error('poll returned no state text');
+        if (raw.length > STATE_LIMITS.stateJsonChars) {
+            throw new Error(
+                `invalid state (${raw.length} characters of JSON, over the limit of ${STATE_LIMITS.stateJsonChars})`,
+            );
+        }
         const { state, unread } = nullPositionToNone(JSON.parse(raw));
         /* through the plugin's log and its dedupe, as the guest says it */
         if (unread) this.sessionLog(handle, UNREAD_POSITION_LOG);
@@ -272,6 +301,11 @@ export class PluginSandbox {
         if (cached?.labels === labels) return cached.views;
         const raw = this.call('views', [gameId, JSON.stringify(state), labels]);
         if (typeof raw !== 'string') throw new Error(`${this.name}: views returned no text`);
+        if (raw.length > STATE_LIMITS.viewsJsonChars) {
+            throw new Error(
+                `${this.name}: views of ${raw.length} characters of JSON, over the limit of ${STATE_LIMITS.viewsJsonChars}`,
+            );
+        }
         const views = PackViewsSchema.parse(JSON.parse(raw));
         this.viewsCache.set(state, { labels, views });
         return views;
@@ -281,6 +315,23 @@ export class PluginSandbox {
         const memory = this.memories.get(this.guest.vm.getNumber(handle));
         if (!memory) throw new Error('no such memory handle');
         return memory;
+    }
+
+    /* A plugin that reads past its budget is switched off, even if it catches the error: a
+     * runaway or a memory-copying plugin, not a slow game, reads 64 MB a second. */
+    private spendReadBudget(byteLength: number): void {
+        const now = this.now();
+        if (now - this.readWindowStart >= READ_WINDOW_MS) {
+            this.readWindowStart = now;
+            this.readWindowBytes = 0;
+        }
+        this.readWindowBytes += byteLength;
+        const budget = SANDBOX_LIMITS.readBytesPerSecond;
+        if (this.readWindowBytes > budget) {
+            throw this.guest.breakLimit(
+                `read ${this.readWindowBytes} bytes of game memory within ${READ_WINDOW_MS} ms (budget ${budget})`,
+            );
+        }
     }
 
     /** `__gsHost`: the plugin's only capabilities, memory reads on the games it was given. */
@@ -294,6 +345,7 @@ export class PluginSandbox {
                 if (byteLength > SANDBOX_LIMITS.maxReadBytes) {
                     throw new Error(`a read of ${byteLength} bytes is over the limit`);
                 }
+                this.spendReadBudget(byteLength);
                 const bytes = memory.read(BigInt(vm().getString(address)), byteLength);
                 /* a copy of just the view: `data` may be a Node Buffer, whose `slice()` shares
                  * memory, so its `.buffer` was the whole 8 KB allocation pool and the guest read

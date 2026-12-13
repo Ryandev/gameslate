@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PackViewsSchema } from './views.js';
+import { boundedId, boundedRecord, STATE_LIMITS } from './state-limits.js';
 
 export const GameCapabilitySchema = z.enum([
     'location',
@@ -41,8 +42,8 @@ export const Position3DSchema = z.object({
 export type Position3D = z.infer<typeof Position3DSchema>;
 
 export const EnemyActorSchema = z.object({
-    id: z.string(),
-    label: z.string(),
+    id: boundedId(),
+    label: boundedId(),
     x: z.number().finite(),
     y: z.number().finite(),
     z: z.number().finite(),
@@ -61,26 +62,29 @@ export const ProvenanceSchema = z.object({
 });
 export type DataProvenance = z.infer<typeof ProvenanceSchema>;
 
+/* bounded (state-limits.ts): the state goes to every viewer and into the AI prompt */
 export const GameStateSchema = z.object({
     phase: GamePhaseSchema,
     provenance: ProvenanceSchema,
-    locationId: z.string(),
-    difficulty: z.string().optional(),
+    locationId: boundedId(),
+    difficulty: boundedId().optional(),
     /** one of the pack's declared variants (catalogue `variants`) */
-    variant: z.string().min(1).optional(),
+    variant: boundedId().min(1).optional(),
     position: Position3DSchema.nullable(),
-    enemies: z.array(EnemyActorSchema).optional(),
-    npcs: z.array(NpcActorSchema).optional(),
+    enemies: z.array(EnemyActorSchema).max(STATE_LIMITS.listEntries).optional(),
+    npcs: z.array(NpcActorSchema).max(STATE_LIMITS.listEntries).optional(),
     /** v2: named numbers (hearts, keys, capacities) read by `{ counter }` conditions. */
-    counters: z.record(z.string(), z.number()).optional(),
+    counters: boundedRecord(z.number()).optional(),
     /** v2: bitsets as byte arrays (e.g. `gs`, `chest:85`) read by `{ bit }` conditions. */
-    flagSets: z.record(z.string(), z.array(z.number().int().min(0).max(255))).optional(),
+    flagSets: boundedRecord(
+        z.array(z.number().int().min(0).max(255)).max(STATE_LIMITS.flagSetBytes),
+    ).optional(),
     /** item ids held; absent = the list isn't read now (a menu, say): `has` is unknown, slots "not tracked" */
-    inventory: z.array(z.string()).optional(),
-    equipped: z.string().nullable().optional(),
-    objectives: z.record(z.string(), ObjectiveStatusSchema),
-    objectiveProgress: z.record(z.string(), ObjectiveProgressSchema).optional(),
-    flags: z.record(z.string(), z.boolean()),
+    inventory: z.array(boundedId()).max(STATE_LIMITS.listEntries).optional(),
+    equipped: boundedId().nullable().optional(),
+    objectives: boundedRecord(ObjectiveStatusSchema),
+    objectiveProgress: boundedRecord(ObjectiveProgressSchema).optional(),
+    flags: boundedRecord(z.boolean()),
 });
 export type GameState = z.infer<typeof GameStateSchema>;
 

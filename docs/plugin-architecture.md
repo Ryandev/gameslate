@@ -168,8 +168,8 @@ log under the cog.
 
 | Capability | Available to | What the core enforces |
 |---|---|---|
-| `readMemory(addr, len)` | Features with `needs.memory` | Only the game process the core attached to, matched by the manifest's process names and build ids. Read-only. Size- and rate-limited. The plugin never sees a process id and never calls ptrace. |
-| `emitState(state)` | Live features | Validated against the `GameState` zod schema. String lengths and array sizes bounded. Invalid state is dropped and logged. |
+| `readMemory(addr, len)` | Features with `needs.memory` | Only the game process the core attached to, matched by the manifest's process names and build ids. Read-only. At most 16 MB a read and 64 MB a second over all its sessions (`SANDBOX_LIMITS`); past the budget the plugin is switched off, even if it catches the error. The plugin never sees a process id and never calls ptrace, and sees the command line only as each argument's last path segment (no home folder). |
+| `emitState(state)` | Live features | Validated against the `GameState` zod schema, bounded (`STATE_LIMITS`, at least 4x the largest real value): ids and labels 200 characters, actor and item lists 4,000 entries, records 4,000 keys, a flag set 8 KB, the whole poll's JSON 512 K characters. Views likewise: text 1,000 characters, 200 facts, 50 timelines of 1,000 entries, 64 K characters of JSON. Over a bound the state is dropped and logged with the field and the limit, never cut short. |
 | `input.size(h)`, `input.read(h, offset, len)` | Features with `needs.inputs` | Handles exist only for inputs the manifest declares and the user picked or confirmed. Random access by range: no whole-file loads, no paths. |
 | `emitChunk(bytes)` | `buildAsset`, for large results | Write-only into the core-owned buffer for the asset being built. Counted against the asset's quota. |
 | `log(msg)`, `progress(done, total)` | All | Rate-limited, length-limited, shown as text (never HTML). |

@@ -67,6 +67,7 @@ export type SandboxDescription = z.infer<typeof SandboxDescriptionSchema>;
 /** What the guest learns about the game it's attached to (no pid, no path). */
 export const SandboxMemoryInfoSchema = z.object({
     buildId: z.string().nullable(),
+    /** each argument's last path segment only (`commandLineForGuest`) */
     commandLine: z.array(z.string()),
     /** decimal: bigints don't cross the boundary as JSON */
     moduleBase: z.string().regex(/^\d+$/),

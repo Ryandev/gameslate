@@ -18,7 +18,9 @@ import type { WrapperMayOmit } from '../sandbox-protocol.js';
 export interface GameMemory {
     /** The matched build (already checked against `supportedBuildIds`). */
     readonly buildId: string | null;
-    /** The game's command line (e.g. which WADs a Doom port was started with). */
+    /** The game's command line (e.g. which WADs a Doom port was started with). In the sandbox
+     * each argument is cut to its last path segment (`/home/user/doom2.wad` → `doom2.wad`, sdk
+     * 0.5.3): a full path names the player's home folder. */
     readonly commandLine: readonly string[];
     /** Where the matched executable image is loaded (for PE images and PIE binaries). */
     readonly moduleBase: bigint;

@@ -152,6 +152,12 @@ export class QuickJsGuest {
         this.runtime.dispose();
     }
 
+    /** Switches the guest off for a limit a host function enforces; the error to throw at it. */
+    breakLimit(reason: string): Error {
+        if (!this.disabled) this.disable(reason);
+        return new Error(reason);
+    }
+
     private disable(reason: string): void {
         this.disabled = reason;
         this.opts.log(

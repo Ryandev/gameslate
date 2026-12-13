@@ -97,6 +97,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.3**: the state and views are bounded (`STATE_LIMITS`: ids and labels 200 characters,
+  lists and records 4,000, a flag set 8 KB, a poll's JSON 512 K characters, views 64 K), and a
+  live plugin may read 64 MB of game memory a second (`SANDBOX_LIMITS.readBytesPerSecond`);
+  over either it fails loud. The guest's `commandLine` holds each argument's last path segment
+  only. The contract stays 5: no call or field changes, and every pinned plugin fits with at
+  least 4x to spare.
 - **0.5.2**: `memory-offsets.md` gives the route every console shares, then one row per console
   (N64, and the PS1's, decided 2026-12-13: a BizHawk TAS replay where TASVideos has a movie,
   attract runs where it hasn't); a console without a row ships nothing above `attract_only`. The
