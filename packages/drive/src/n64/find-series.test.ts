@@ -120,6 +120,8 @@ const LEVEL = 0x800f8dfd;
 /* page and level at each of the run's 23 snapshots, read off BizHawk's screenshots */
 const PAGES = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2];
 const LEVELS = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+/* a search over all 23 snapshots' RDRAM takes seconds (about 8 in a full check), not a budget */
+const WHOLE_RUN_TIMEOUT_MS = 60_000;
 
 describe.runIf(fs.existsSync(path.join(YS_SNAPSHOTS, '004000', 'rdram.bin')))(
     "drive find rediscovers Yoshi's Story's addresses",
@@ -143,14 +145,18 @@ describe.runIf(fs.existsSync(path.join(YS_SNAPSHOTS, '004000', 'rdram.bin')))(
             expect(addresses(found)).toEqual([SCORE]);
         });
 
-        it('page and level, across the whole run', () => {
-            expect(series).toHaveLength(PAGES.length);
-            const pages = findAddresses(series, series, { kind: 'values', values: PAGES });
-            expect(addresses(pages)).toContain(PAGE);
-            expect(pages.find(c => c.address === PAGE)?.width).toBe(1);
-            const levels = findAddresses(series, series, { kind: 'values', values: LEVELS });
-            expect(addresses(levels)).toContain(LEVEL);
-        });
+        it(
+            'page and level, across the whole run',
+            () => {
+                expect(series).toHaveLength(PAGES.length);
+                const pages = findAddresses(series, series, { kind: 'values', values: PAGES });
+                expect(addresses(pages)).toContain(PAGE);
+                expect(pages.find(c => c.address === PAGE)?.width).toBe(1);
+                const levels = findAddresses(series, series, { kind: 'values', values: LEVELS });
+                expect(addresses(levels)).toContain(LEVEL);
+            },
+            WHOLE_RUN_TIMEOUT_MS,
+        );
 
         const decompDir = process.env.YS_DECOMP;
         const objdump = process.env.MIPS_OBJDUMP;
@@ -162,12 +168,19 @@ describe.runIf(fs.existsSync(path.join(YS_SNAPSHOTS, '004000', 'rdram.bin')))(
             const named = (c: { address: number; width: number }) =>
                 decomp ? refsTouching(decomp.refs, c.address, c.width).length > 0 : false;
 
-            it('ranks the level first and the page among the first two', () => {
-                const levels = findAddresses(series, series, { kind: 'values', values: LEVELS });
-                expect(addresses(rankNamedFirst(levels, named))[0]).toBe(LEVEL);
-                const pages = findAddresses(series, series, { kind: 'values', values: PAGES });
-                expect(addresses(rankNamedFirst(pages, named)).slice(0, 2)).toContain(PAGE);
-            });
+            it(
+                'ranks the level first and the page among the first two',
+                () => {
+                    const levels = findAddresses(series, series, {
+                        kind: 'values',
+                        values: LEVELS,
+                    });
+                    expect(addresses(rankNamedFirst(levels, named))[0]).toBe(LEVEL);
+                    const pages = findAddresses(series, series, { kind: 'values', values: PAGES });
+                    expect(addresses(rankNamedFirst(pages, named)).slice(0, 2)).toContain(PAGE);
+                },
+                WHOLE_RUN_TIMEOUT_MS,
+            );
 
             it('names the code that stores the fruit count', () => {
                 const refs = decomp ? refsTouching(decomp.refs, FRUIT, 4) : [];

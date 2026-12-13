@@ -29,11 +29,26 @@ export default defineConfig({
         },
     },
     test: {
-        include: ['tests/**/*.test.ts', 'packages/*/src/**/*.test.{ts,tsx}'],
-        /* node by default; component tests (.tsx) need a DOM */
-        environment: 'node',
-        environmentMatchGlobs: [['**/*.test.tsx', 'jsdom']],
         setupFiles: ['packages/web/src/testing/jsdom-setup.ts'],
+        /* node by default; component tests (.tsx) need a DOM */
+        projects: [
+            {
+                extends: true,
+                test: {
+                    name: 'node',
+                    include: ['tests/**/*.test.ts', 'packages/*/src/**/*.test.ts'],
+                    environment: 'node',
+                },
+            },
+            {
+                extends: true,
+                test: {
+                    name: 'dom',
+                    include: ['packages/*/src/**/*.test.tsx'],
+                    environment: 'jsdom',
+                },
+            },
+        ],
         coverage: {
             provider: 'v8',
             include: ['packages/*/src/**'],

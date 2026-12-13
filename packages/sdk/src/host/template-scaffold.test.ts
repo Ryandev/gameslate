@@ -59,7 +59,8 @@ describe("a new plugin's own check", () => {
     it('typechecks, tools included, and passes its own tests', () => {
         const dir = installed(scaffold());
         run(dir, ['node_modules/typescript/bin/tsc', '--noEmit', '-p', '.']);
-        const out = run(dir, ['node_modules/vitest/vitest.mjs', 'run']);
+        /* verbose: vitest's default reporter names no passing file once it isn't on a terminal */
+        const out = run(dir, ['node_modules/vitest/vitest.mjs', 'run', '--reporter=verbose']);
         expect(out).toMatch(/Test Files {2}\d+ passed \(\d+\)/);
         expect(out).toContain('theme.test.ts');
         expect(out).toContain('verify-specs.test.ts');

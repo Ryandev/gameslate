@@ -89,6 +89,10 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   `vm` timeout) is asserted by the budget it was given, not by how long it took.
 - A test about something else gets a budget with room for a loaded machine (seconds, not the
   production 250 ms); the budget is proved by its own test, on an injected clock.
+- vitest's timeout (5 s unless the test names one) holds a synchronous test too: one that
+  finishes late fails. A slow synchronous test (a sandbox filling its heap, a search over a whole
+  run's snapshots) names its timeout, with room, and says it isn't a budget. Why: vitest 2 timed
+  only async tests, so two 6-8 s tests failed on the move to vitest 5 (2026-12-13).
 
 Why: on 2026-12-05 and 06 the endless-loop test (1963 ms against a 1000 ms bound), the builder
 deadline (2 s) and the WebAssembly reach test (300 ms, first call compiling) failed in loaded

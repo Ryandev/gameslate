@@ -307,23 +307,30 @@ describe('PluginSandbox', () => {
         expect(stallOnce()).toBe('ok');
     });
 
+    /* filling QuickJS's heap to its limit takes seconds (about 7 in a full check), not a budget:
+     * the limit is what stops it */
+    const MEMORY_BOMB_TIMEOUT_MS = 60_000;
     it.each([
         ['many small objects', 'const a = []; for (;;) a.push({ n: a.length });'],
         ['doubling strings', 'let s = "x"; for (;;) s += s;'],
         ['big native arrays', 'const a = []; for (;;) a.push(new Array(1e5).fill(1));'],
-    ])('stops a memory bomb (%s) and switches the plugin off', (_kind, body) => {
-        const reads = countingMemory();
-        const {
-            state: got,
-            lines,
-            session,
-        } = poll(guest(`__gsHost.read(h, "0", 1); ${body}`), reads.mem);
-        expect(got).toBeNull();
-        expect(lines.join('\n')).toMatch(/out of memory|interrupted/i);
-        expect(reads.count()).toBe(1);
-        expect(session?.poll()).toBeNull();
-        expect(reads.count()).toBe(1);
-    });
+    ])(
+        'stops a memory bomb (%s) and switches the plugin off',
+        (_kind, body) => {
+            const reads = countingMemory();
+            const {
+                state: got,
+                lines,
+                session,
+            } = poll(guest(`__gsHost.read(h, "0", 1); ${body}`), reads.mem);
+            expect(got).toBeNull();
+            expect(lines.join('\n')).toMatch(/out of memory|interrupted/i);
+            expect(reads.count()).toBe(1);
+            expect(session?.poll()).toBeNull();
+            expect(reads.count()).toBe(1);
+        },
+        MEMORY_BOMB_TIMEOUT_MS,
+    );
 
     /* MAP-11: a plugin built before sdk 0.4.5 sends a NaN position as null coordinates */
     it('MAP-11: takes a position with a null coordinate as no position, keeping the rest of the reading', () => {
