@@ -33,43 +33,55 @@ function outcome(f: () => unknown): unknown {
     }
 }
 
+/* Thousands of random comparisons against Buffer: about a second idle, over vitest's 5 s on a
+ * loaded machine (2026-12-13). Room for load, not a budget (testing.md, "Time under load"). */
+const RANDOM_COMPARISON_TIMEOUT_MS = 30_000;
+
 describe('Bytes', () => {
-    it('reads every number type exactly as Buffer does, including past the end', () => {
-        for (let i = 0; i < 4000; i++) {
-            const buf = Buffer.from(Array.from({ length: rnd(24) }, () => rnd(256)));
-            const start = rnd(4);
-            const sub = buf.subarray(start);
-            const bytes = new Bytes(new Uint8Array(buf)).subarray(start);
-            for (const [method, size] of NUMBER_READS) {
-                const offset = rnd(sub.length + 2);
-                expect(
-                    outcome(() => bytes[method](offset)),
-                    `${method}@${offset}`,
-                ).toEqual(outcome(() => sub[method](offset)));
-                if (offset + size <= sub.length) {
-                    expect(bytes[method](offset)).toEqual(sub[method](offset));
+    it(
+        'reads every number type exactly as Buffer does, including past the end',
+        () => {
+            for (let i = 0; i < 4000; i++) {
+                const buf = Buffer.from(Array.from({ length: rnd(24) }, () => rnd(256)));
+                const start = rnd(4);
+                const sub = buf.subarray(start);
+                const bytes = new Bytes(new Uint8Array(buf)).subarray(start);
+                for (const [method, size] of NUMBER_READS) {
+                    const offset = rnd(sub.length + 2);
+                    expect(
+                        outcome(() => bytes[method](offset)),
+                        `${method}@${offset}`,
+                    ).toEqual(outcome(() => sub[method](offset)));
+                    if (offset + size <= sub.length) {
+                        expect(bytes[method](offset)).toEqual(sub[method](offset));
+                    }
                 }
             }
-        }
-    });
+        },
+        RANDOM_COMPARISON_TIMEOUT_MS,
+    );
 
-    it('matches Buffer for subarray, indexOf and latin1/ascii text', () => {
-        for (let i = 0; i < 2000; i++) {
-            const buf = Buffer.from(Array.from({ length: rnd(20) }, () => rnd(256)));
-            const bytes = new Bytes(new Uint8Array(buf));
-            const a = rnd(buf.length + 3) - 1;
-            const b = rnd(buf.length + 3) - 1;
-            expect([...bytes.subarray(a, b).data]).toEqual([...buf.subarray(a, b)]);
-            const needle = rnd(256);
-            const from = rnd(buf.length + 1);
-            expect(bytes.indexOf(needle, from)).toBe(buf.indexOf(needle, from));
-            const s = rnd(buf.length + 1);
-            const e = rnd(buf.length + 2);
-            for (const enc of ['latin1', 'ascii'] as const) {
-                expect(bytes.toString(enc, s, e)).toBe(buf.toString(enc, s, e));
+    it(
+        'matches Buffer for subarray, indexOf and latin1/ascii text',
+        () => {
+            for (let i = 0; i < 2000; i++) {
+                const buf = Buffer.from(Array.from({ length: rnd(20) }, () => rnd(256)));
+                const bytes = new Bytes(new Uint8Array(buf));
+                const a = rnd(buf.length + 3) - 1;
+                const b = rnd(buf.length + 3) - 1;
+                expect([...bytes.subarray(a, b).data]).toEqual([...buf.subarray(a, b)]);
+                const needle = rnd(256);
+                const from = rnd(buf.length + 1);
+                expect(bytes.indexOf(needle, from)).toBe(buf.indexOf(needle, from));
+                const s = rnd(buf.length + 1);
+                const e = rnd(buf.length + 2);
+                for (const enc of ['latin1', 'ascii'] as const) {
+                    expect(bytes.toString(enc, s, e)).toBe(buf.toString(enc, s, e));
+                }
             }
-        }
-    });
+        },
+        RANDOM_COMPARISON_TIMEOUT_MS,
+    );
 
     it('shares memory with the array it views', () => {
         const data = new Uint8Array([1, 2, 3, 4]);
