@@ -64,6 +64,8 @@ export class QuickJsGuest {
     private readonly runtime: QuickJSRuntime;
     private readonly api: QuickJSHandle;
     private disabled: string | null = null;
+    /* a limit a host function enforces (not the time budget), broken during a call */
+    private hostLimit: string | null = null;
     /* when the guest call running now must end, by `now` */
     private deadline = 0;
     private readonly now: () => number;
@@ -154,8 +156,14 @@ export class QuickJsGuest {
 
     /** Switches the guest off for a limit a host function enforces; the error to throw at it. */
     breakLimit(reason: string): Error {
+        this.hostLimit ??= reason;
         if (!this.disabled) this.disable(reason);
         return new Error(reason);
+    }
+
+    /** whether a host function's limit (`breakLimit`) switched it off */
+    get hostLimitBroken(): boolean {
+        return this.hostLimit !== null;
     }
 
     private disable(reason: string): void {

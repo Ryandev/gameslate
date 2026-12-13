@@ -264,3 +264,10 @@
   only, and the plugin's card in Settings → Plugins says so: "Reads <game> by its header only:
   update the plugin to pin the exact image", naming the contract that will refuse it. _(the
   maintainer, 2026-12-13: the transition, until the next contract version)_
+- **SETTINGS-51** What a plugin hands GameSlate, and what it reads, is bounded: its live state,
+  its views (the AI's facts, the status strip, timelines) and its game-memory reads stay within
+  the limits `docs/plugin-architecture.md` lists, and the game's command line reaches it without
+  its folders. Over a limit the reading is refused and the plugin's log names the field and the
+  limit, never cut down to fit; a plugin that reads past its budget is switched off, even if its
+  code catches the error. _(security audit 2026-12-12, M2: the architecture's "size- and
+  rate-limited" promise)_

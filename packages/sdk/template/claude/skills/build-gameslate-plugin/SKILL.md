@@ -23,6 +23,10 @@ skip verification: a wrong address that looks plausible is worse than no address
 4. **Labels match the evidence**: each build's `verification` is the run the README's
    `## Verification` names, as the console's row in `memory-offsets.md` requires (§7); nothing
    above `attract_only` for a console without a row.
+5. **States within the bounds** (sdk ≥0.5.3): every fixture or golden state the tests decode
+   passes `GameStateSchema`, and its JSON is at most a quarter of `STATE_LIMITS.stateJsonChars`
+   (the core refuses a poll over the limit, it never cuts one down). A state near a bound is a
+   question for the core, not a reason to trim what the player sees.
 
 ## 1. Pick the state source
 

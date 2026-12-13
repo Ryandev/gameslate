@@ -3,7 +3,7 @@ import { STATE_LIMITS } from './state-limits.js';
 import { GameStateSchema } from './types.js';
 import { PackViewsSchema } from './views.js';
 
-/* M2 (security audit 2026-12-12): a plugin's state and views are bounded, so it can't copy game
+/* SETTINGS-51 (security audit 2026-12-12, M2): a plugin's state and views are bounded, so it can't copy game
  * memory into what every viewer and the AI prompt receive */
 
 const state = {
@@ -21,13 +21,13 @@ const issue = (value: unknown) => {
 };
 
 describe('GameStateSchema bounds', () => {
-    it('refuses a 1 MB locationId, naming the field and the limit', () => {
+    it('SETTINGS-51: refuses a 1 MB locationId, naming the field and the limit', () => {
         const refused = issue({ ...state, locationId: 'x'.repeat(1024 * 1024) });
         expect(refused?.path).toEqual(['locationId']);
         expect(refused?.message).toMatch(new RegExp(`${STATE_LIMITS.idChars}`));
     });
 
-    it('refuses a flag set over its byte limit, and takes one at it', () => {
+    it('SETTINGS-51: refuses a flag set over its byte limit, and takes one at it', () => {
         const bytes = (n: number) => Array.from({ length: n }, () => 0xff);
         const refused = issue({
             ...state,
@@ -86,6 +86,23 @@ describe('PackViewsSchema bounds', () => {
         const many = PackViewsSchema.safeParse({
             ...views,
             facts: Array.from({ length: STATE_LIMITS.facts + 1 }, () => 'f'),
+        });
+        expect(many.success).toBe(false);
+    });
+
+    it('refuses a status strip label over the text limit, and too many timelines', () => {
+        const label = PackViewsSchema.safeParse({
+            ...views,
+            statusStrip: { label: 's'.repeat(STATE_LIMITS.textChars + 1) },
+        });
+        expect(label.success).toBe(false);
+        expect(
+            PackViewsSchema.safeParse({ ...views, statusStrip: { label: 'Day 1' } }).success,
+        ).toBe(true);
+        const timeline = { id: 't', title: 'T', entries: [] };
+        const many = PackViewsSchema.safeParse({
+            ...views,
+            timelines: Array.from({ length: STATE_LIMITS.timelines + 1 }, () => timeline),
         });
         expect(many.success).toBe(false);
     });

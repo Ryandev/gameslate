@@ -5,8 +5,8 @@ import type { GameMemory } from '../plugin/index.js';
 import { commandLineForGuest, loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
 
 /*
- * M2 (security audit 2026-12-12): what a plugin may emit and read is bounded. Over a bound the
- * poll is refused and the plugin's log says which bound, never a cut-down state.
+ * SETTINGS-51 (security audit 2026-12-12, M2): what a plugin may emit and read is bounded. Over
+ * a bound the poll is refused and the plugin's log says which bound, never a cut-down state.
  */
 
 let quickJs: QuickJSWASMModule;
@@ -23,9 +23,26 @@ const base = {
     flags: {},
 };
 
+const pack = {
+    id: 'g',
+    title: 'G',
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: [],
+        counters: [],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+    },
+};
+
 const description = {
     id: 'demo',
-    packs: [],
+    packs: [pack],
     sources: [
         {
             gameId: 'g',
@@ -37,8 +54,12 @@ const description = {
     ],
 };
 
-/* a guest whose poll runs `pollBody`, `base` the minimal state, `mem` its memory info */
-const guest = (pollBody: string) => `
+/* a guest whose poll runs `pollBody` (`base` the minimal state, `mem` its memory info) and whose
+ * views run `viewsBody` */
+const guest = (
+    pollBody: string,
+    viewsBody = 'return JSON.stringify({ facts: [], statusStrip: null, timelines: [] });',
+) => `
     const base = ${JSON.stringify(base)};
     const sessions = {};
     globalThis.__gs = {
@@ -46,33 +67,49 @@ const guest = (pollBody: string) => `
         createSession: (gameId, h, info) => { sessions[h] = JSON.parse(info); return true; },
         poll: h => { const mem = sessions[h]; ${pollBody} },
         closeSession: h => { delete sessions[h]; },
-        views: () => JSON.stringify({ facts: [], statusStrip: null, timelines: [] }),
+        views: () => { ${viewsBody} },
     };
 `;
 
-const memory = (commandLine: readonly string[] = []): GameMemory => ({
+const memory = (commandLine: readonly string[] = [], onRead = () => {}): GameMemory => ({
     buildId: 'abc',
     commandLine,
     moduleBase: 0x400000n,
-    read: (_address, length) => new Bytes(new Uint8Array(length)),
+    read: (_address, length) => {
+        onRead();
+        return new Bytes(new Uint8Array(length));
+    },
     isValidRange: () => true,
     resolveSymbol: () => null,
     refreshMappings: () => undefined,
 });
 
-function open(code: string, opts: { now?: () => number; commandLine?: string[] } = {}) {
+function open(
+    code: string,
+    opts: { now?: () => number; commandLine?: string[]; onRead?: () => void } = {},
+) {
     const lines: string[] = [];
     const sandbox = new PluginSandbox(quickJs, code, 'demo', {
         log: l => lines.push(l),
         ...(opts.now ? { now: opts.now } : {}),
     });
-    const [source] = sandbox.module(sandbox.describe()).sources;
-    const session = source?.createSession(memory(opts.commandLine));
-    return { session, lines };
+    const plugin = sandbox.module(sandbox.describe());
+    const [source] = plugin.sources;
+    const session = source?.createSession(memory(opts.commandLine, opts.onRead));
+    return { session, lines, source, pack: plugin.packs[0] };
 }
 
+const state = {
+    phase: 'in_stage' as const,
+    provenance: { source: 'ram' as const, asOf: 0 },
+    locationId: 'here',
+    position: null,
+    objectives: {},
+    flags: {},
+};
+
 describe('PluginSandbox bounds', () => {
-    it('refuses a state with a 1 MB locationId, naming the limit', () => {
+    it('SETTINGS-51: refuses a state with a 1 MB locationId, naming the limit', () => {
         const { session, lines } = open(
             guest(`return JSON.stringify({ ...base, locationId: 'x'.repeat(1024 * 1024) });`),
         );
@@ -140,6 +177,46 @@ describe('PluginSandbox bounds', () => {
         expect(session?.poll()).toBeNull();
     });
 
+    it('SETTINGS-51: refuses views whose JSON is over the size limit though each field is within its own', () => {
+        const fact = 'f'.repeat(STATE_LIMITS.textChars);
+        const facts = Math.ceil(STATE_LIMITS.viewsJsonChars / STATE_LIMITS.textChars) + 1;
+        const { pack: views } = open(
+            guest(
+                'return null;',
+                `return JSON.stringify({ facts: new Array(${facts}).fill('${fact}'), statusStrip: null, timelines: [] });`,
+            ),
+        );
+        expect(facts).toBeLessThanOrEqual(STATE_LIMITS.facts);
+        expect(() =>
+            views?.describeState?.(state, { missionLabels: {}, missionTitle: () => '' }),
+        ).toThrow(new RegExp(`over the limit of ${STATE_LIMITS.viewsJsonChars}`));
+    });
+
+    /* the fresh runtime gets a fresh budget: the old one's reads don't switch it off again */
+    it('gives a plugin restarted after its budget a full budget in the same second', () => {
+        const clock = 0;
+        const { session, source, lines } = open(reader(readsInBudget), { now: () => clock });
+        expect(session?.poll()?.locationId).toBe('here');
+        expect(session?.poll()).toBeNull();
+        const next = source?.createSession(memory());
+        expect(next?.poll()?.locationId).toBe('here');
+        expect(lines.filter(l => /budget/.test(l))).toHaveLength(1);
+    });
+
+    /* the time budget's after-the-fact rule (a call that ran past twice its budget on a loaded
+     * machine) switches the plugin off for next time but keeps this call's result, as before;
+     * only a limit a host function enforces voids it */
+    it('keeps the result of a call that ran slow, switching the plugin off after it', () => {
+        let clock = 0;
+        const { session, lines } = open(
+            guest(`__gsHost.read(h, "0", 4); return JSON.stringify(base);`),
+            { now: () => clock, onRead: () => (clock += SANDBOX_LIMITS.callMs * 3) },
+        );
+        expect(session?.poll()?.locationId).toBe('here');
+        expect(lines.join('\n')).toMatch(/off until restart: poll took/);
+        expect(session?.poll()).toBeNull();
+    });
+
     it('gives the guest each argument of the command line without its folders', () => {
         const commandLine = [
             '/home/user/.local/bin/dsda-doom',
@@ -157,6 +234,16 @@ describe('PluginSandbox bounds', () => {
         expect(session?.poll()?.locationId).toBe(
             'dsda-doom|-iwad|DOOM2.WAD|-file|nerve.wad|-warp|1',
         );
-        expect(commandLineForGuest(['/home/user/'])).toEqual(['']);
+    });
+
+    it.each([
+        ['a trailing separator', '/home/user/wads/', 'wads'],
+        ['a Windows trailing separator', 'C:\\Users\\user\\wads\\', 'wads'],
+        ['a flag with a path value', '--config=/home/user/dsda.cfg', '--config=dsda.cfg'],
+        ['a flag with a bare value', '-skill=4', '-skill=4'],
+        ['a path with = in a folder', '/home/user/a=b/doom.wad', 'doom.wad'],
+        ['only separators', '/', ''],
+    ])('cuts %s to its last segment', (_what, arg, expected) => {
+        expect(commandLineForGuest([arg])).toEqual([expected]);
     });
 });

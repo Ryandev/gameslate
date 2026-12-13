@@ -200,36 +200,43 @@ describe('ImageHashes', () => {
         expect(game.sha1).not.toHaveBeenCalled();
     });
 
-    it('keeps the most recent images and says when one could not be saved', async () => {
-        const dir = tmp();
-        const saved = path.join(dir, 'image-hashes.json');
-        const hashes = new ImageHashes({ file: saved, log: () => {} });
-        for (let i = 0; i <= MAX_SAVED_IMAGES; i++) {
-            const file = path.join(dir, `${i}.z64`);
-            fs.writeFileSync(file, String(i));
-            const game = image(file);
-            hashes.sha1Of(game);
-            await game.resolve(SHA1);
-        }
-        const kept: { images: Array<{ path: string }> } = JSON.parse(
-            fs.readFileSync(saved, 'utf8'),
-        );
-        expect(kept.images).toHaveLength(MAX_SAVED_IMAGES);
-        expect(kept.images[0]?.path).toBe(path.join(dir, '1.z64'));
+    /* 257 images hashed and saved one by one, each a file write: 0.9 s alone, past vitest's 5 s
+     * default in a loaded full check (2026-12-13). The timeout is room, not a budget. */
+    const SAVE_ALL_TIMEOUT_MS = 30_000;
+    it(
+        'keeps the most recent images and says when one could not be saved',
+        async () => {
+            const dir = tmp();
+            const saved = path.join(dir, 'image-hashes.json');
+            const hashes = new ImageHashes({ file: saved, log: () => {} });
+            for (let i = 0; i <= MAX_SAVED_IMAGES; i++) {
+                const file = path.join(dir, `${i}.z64`);
+                fs.writeFileSync(file, String(i));
+                const game = image(file);
+                hashes.sha1Of(game);
+                await game.resolve(SHA1);
+            }
+            const kept: { images: Array<{ path: string }> } = JSON.parse(
+                fs.readFileSync(saved, 'utf8'),
+            );
+            expect(kept.images).toHaveLength(MAX_SAVED_IMAGES);
+            expect(kept.images[0]?.path).toBe(path.join(dir, '1.z64'));
 
-        /* a folder it may not write to: the sha1 is still used */
-        const lines: string[] = [];
-        const readOnly = path.join(dir, 'read-only');
-        fs.mkdirSync(readOnly, { mode: 0o500 });
-        const blocked = new ImageHashes({
-            file: path.join(readOnly, 'image-hashes.json'),
-            log: l => lines.push(l),
-        });
-        const game = image(path.join(dir, '0.z64'));
-        blocked.sha1Of(game);
-        await game.resolve(SHA1);
-        fs.chmodSync(readOnly, 0o700);
-        expect(blocked.sha1Of(game)).toEqual({ state: 'hashed', sha1: SHA1 });
-        expect(lines).toEqual([expect.stringMatching(/0\.z64's sha1 wasn't saved: EACCES/)]);
-    });
+            /* a folder it may not write to: the sha1 is still used */
+            const lines: string[] = [];
+            const readOnly = path.join(dir, 'read-only');
+            fs.mkdirSync(readOnly, { mode: 0o500 });
+            const blocked = new ImageHashes({
+                file: path.join(readOnly, 'image-hashes.json'),
+                log: l => lines.push(l),
+            });
+            const game = image(path.join(dir, '0.z64'));
+            blocked.sha1Of(game);
+            await game.resolve(SHA1);
+            fs.chmodSync(readOnly, 0o700);
+            expect(blocked.sha1Of(game)).toEqual({ state: 'hashed', sha1: SHA1 });
+            expect(lines).toEqual([expect.stringMatching(/0\.z64's sha1 wasn't saved: EACCES/)]);
+        },
+        SAVE_ALL_TIMEOUT_MS,
+    );
 });

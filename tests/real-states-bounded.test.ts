@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { GameStateSchema, PackViewsSchema, STATE_LIMITS } from '@gameslate/sdk';
 
 /*
- * The state and views bounds (M2) leave the pinned plugins room: their largest real states, in
- * the shapes they emit, pass with at least 4x to spare. The sizes are the maxima measured
- * 2026-12-13 (state-limits.ts): the core holds no game data, so the states are built to those
- * sizes here, and the one golden state the core keeps is checked as it is.
+ * SETTINGS-51: a guard against lowering the bounds below the pinned plugins' largest values, as
+ * measured on 2026-12-13 (state-limits.ts). It doesn't run the plugins: the core holds no game
+ * data, so the states here are built by hand to the measured sizes and shapes, and only the one
+ * golden state the core keeps is a real reading. That a plugin's own states fit is its release
+ * checklist's job (the build skill, "Before every release").
  */
 
 const base = {
@@ -42,7 +43,7 @@ const freedoomBusiest = {
     inventory: Array.from({ length: 20 }, (_, i) => `weapon_${i}`),
 };
 
-describe('the pinned plugins’ largest states and views pass the bounds', () => {
+describe('SETTINGS-51: the bounds stay at least 4x above the 2026-12-13 measurements', () => {
     it('Freedoom’s busiest map, with the JSON at a quarter of the limit or less', () => {
         expect(GameStateSchema.safeParse(freedoomBusiest).success).toBe(true);
         expect(jsonChars(freedoomBusiest) * HEADROOM).toBeLessThanOrEqual(

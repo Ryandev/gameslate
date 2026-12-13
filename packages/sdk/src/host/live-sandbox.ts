@@ -23,6 +23,7 @@ import {
     type PluginSession,
 } from '../plugin/index.js';
 import { errorText, monotonicMs, QuickJsGuest, type HostFunction } from './quickjs-guest.js';
+import { ReadBudget } from './read-budget.js';
 import type { WasmFile } from './wasm-host.js';
 
 export { loadQuickJs } from './quickjs-guest.js';
@@ -53,7 +54,7 @@ export const SANDBOX_LIMITS = {
     callMs: 250,
     /** the largest single memory read a plugin may ask for */
     maxReadBytes: 16 * 1024 * 1024,
-    /** memory a plugin may read per READ_WINDOW_MS, over all its sessions. The heaviest real
+    /** memory a plugin may read in any READ_WINDOW_MS, over all its sessions. The heaviest real
      * reader, idtech1's thinker walk, reads about 280 bytes a thinker: about 0.6 MB a poll on
      * the busiest Freedoom map, 2.3 MB at its 8,192-thinker cap, so 11.5 MB/s at 5 polls a
      * second; the console plugins read a few KB of RAM a poll (2026-12-13) */
@@ -65,13 +66,28 @@ export const SANDBOX_LIMITS = {
 /* the window the read budget is counted in */
 const READ_WINDOW_MS = 1000;
 
+/* a flag that carries its value (`--config=/home/user/x.cfg`): the flag kept, the value a path */
+const FLAG_WITH_VALUE = /^(-[^=]*=)(.*)$/s;
+
+/* an argument's last path segment: trailing separators dropped, then everything to the last one */
+const lastSegment = (path: string): string => path.replace(/[\\/]+$/, '').replace(/^.*[\\/]/s, '');
+
 /*
- * The guest sees only each argument's last path segment: idtech1, the one plugin that reads the
- * command line, wants the WAD names after `-iwad` and `-file`, and a full path carries the
- * player's home folder and user name (security audit M2).
+ * The guest sees only each argument's last path segment (a flag's `=` value likewise): idtech1,
+ * the one plugin that reads the command line, wants the WAD names after `-iwad` and `-file`, and
+ * a full path carries the player's home folder and user name (security audit M2). A plugin that
+ * reads a native process's memory can still find argv on its stack: this keeps the path out of
+ * what every plugin is handed, it isn't a wall.
  */
 export const commandLineForGuest = (args: readonly string[]): string[] =>
-    args.map(arg => arg.split(/[\\/]/).pop() ?? '');
+    args.map(arg =>
+        FLAG_WITH_VALUE.test(arg)
+            ? arg.replace(
+                  FLAG_WITH_VALUE,
+                  (_arg, flag: string, value: string) => flag + lastSegment(value),
+              )
+            : lastSegment(arg),
+    );
 
 /* a poll's player position, before the schema: its coordinates as the JSON gave them */
 const RawPositionSchema = z.object({ position: z.record(z.string(), z.unknown()) }).passthrough();
@@ -106,9 +122,7 @@ export class PluginSandbox {
     private readonly memories = new Map<number, GameMemory>();
     private readonly sessionGames = new Map<number, { gameId: string; lastLog: string | null }>();
     private nextHandle = 1;
-    /* bytes read in the read window that started at `readWindowStart` */
-    private readWindowStart = 0;
-    private readWindowBytes = 0;
+    private readBudget = PluginSandbox.newReadBudget();
     /* each state's views, so a pack's three view accessors cost one call */
     private readonly viewsCache = new WeakMap<GameState, { labels: string; views: PackViews }>();
 
@@ -156,7 +170,7 @@ export class PluginSandbox {
         this.guest.dispose();
         this.memories.clear();
         this.sessionGames.clear();
-        this.readWindowBytes = 0;
+        this.readBudget = PluginSandbox.newReadBudget();
         this.guest = this.newGuest();
         this.log(`[plugins] ${this.name}: restarted after breaking a sandbox limit`);
     }
@@ -182,8 +196,9 @@ export class PluginSandbox {
 
     private call(fn: string, args: ReadonlyArray<string | number>): unknown {
         const result = this.guest.call(fn, args);
-        /* a limit broken during the call voids its result, though the guest caught the error */
-        if (this.guest.switchedOff) throw new Error(`${this.name} broke a sandbox limit`);
+        /* a host-enforced limit broken during the call voids its result, though the guest caught
+         * the error (a call that merely ran slow keeps its result: QuickJsGuest.call) */
+        if (this.guest.hostLimitBroken) throw new Error(`${this.name} broke a sandbox limit`);
         return result;
     }
 
@@ -317,19 +332,17 @@ export class PluginSandbox {
         return memory;
     }
 
+    private static newReadBudget(): ReadBudget {
+        return new ReadBudget(SANDBOX_LIMITS.readBytesPerSecond, READ_WINDOW_MS);
+    }
+
     /* A plugin that reads past its budget is switched off, even if it catches the error: a
      * runaway or a memory-copying plugin, not a slow game, reads 64 MB a second. */
     private spendReadBudget(byteLength: number): void {
-        const now = this.now();
-        if (now - this.readWindowStart >= READ_WINDOW_MS) {
-            this.readWindowStart = now;
-            this.readWindowBytes = 0;
-        }
-        this.readWindowBytes += byteLength;
-        const budget = SANDBOX_LIMITS.readBytesPerSecond;
-        if (this.readWindowBytes > budget) {
+        const over = this.readBudget.spend(this.now(), byteLength);
+        if (over !== null) {
             throw this.guest.breakLimit(
-                `read ${this.readWindowBytes} bytes of game memory within ${READ_WINDOW_MS} ms (budget ${budget})`,
+                `read ${over} bytes of game memory within ${READ_WINDOW_MS} ms (budget ${this.readBudget.limitBytes})`,
             );
         }
     }
