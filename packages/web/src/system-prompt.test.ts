@@ -51,7 +51,7 @@ const state: GameState = {
     counters: { rupees: 95, walletTier: 1, smallKeys: 1, healthPct: 75 },
 };
 const liveState = (prompt: string) =>
-    JSON.parse(section(prompt, 'LIVE_STATE') || '{}') as {
+    JSON.parse(section(prompt, 'LIVE_STATE')) as {
         counters: Record<string, string>;
         inventory: unknown;
         stageObjectives: { status: string }[];

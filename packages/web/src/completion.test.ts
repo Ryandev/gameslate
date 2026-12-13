@@ -4,7 +4,7 @@ import { loadLlmSettings, settingsForKind } from './ai-settings.js';
 import { addReplyUsage, emptyUsage } from './llm-usage.js';
 import type { CompletionContext } from './completion.js';
 import { errorText, offlineHintText, runCompletion } from './completion.js';
-import { hint, hintGraph, state } from './testing/fixtures.js';
+import { hint, hintGraph, oneLayerMap, pin, state } from './testing/fixtures.js';
 
 /* a paid type chats only with a usage limit chosen (SETTINGS-34): these tests have one */
 const limited = (...args: Parameters<typeof settingsForKind>) => ({
@@ -332,5 +332,41 @@ describe('errorText', () => {
         expect(errorText(new Error('boom'))).toBe('boom');
         expect(errorText({ message: 'shaped' })).toBe('shaped');
         expect(errorText('plain')).toBe('plain');
+    });
+});
+
+/* CHAT-09: the prompt's data sections write <, > and & as JSON escapes; a model may copy them */
+describe('reply tags copied from a data section with its escapes', () => {
+    const req = { prompt: 'Where can I eat?', tier: 2 as const, priorTurns: [] };
+    afterEach(() => vi.unstubAllGlobals());
+    const shop = pin('shop<1>', { label: 'Fish & Chips', kind: 'poi', world: [300, 0, 300] });
+    const withShop: GameManifest = {
+        ...manifest,
+        locations: { temple: { name: 'Temple', map: oneLayerMap([shop]) } },
+    };
+    const answer = (reply: string) => {
+        vi.stubGlobal('fetch', () => Promise.resolve(sse([chunk(reply)])));
+        return runCompletion(ctx({ llmSettings: READY, manifest: withShop }), req);
+    };
+
+    it('CHAT-09: decodes a waypoint tag before matching its pin', async () => {
+        const res = await answer(
+            'Over there.\n[[WAYPOINT:shop\\u003c1\\u003e|Set waypoint to Fish \\u0026 Chips]]',
+        );
+        expect(res.actions).toContainEqual(
+            expect.objectContaining({
+                kind: 'waypoint',
+                targetName: 'Fish & Chips',
+                label: 'Set waypoint to Fish & Chips',
+            }),
+        );
+    });
+
+    it('CHAT-09: decodes a trail tag before matching its pin', async () => {
+        const res = await answer(
+            'Over there. [[TRAIL:shop\\u003C1\\u003E|Route to Fish \\u0026 Chips]]',
+        );
+        expect(res.trail?.label).toBe('Route to Fish & Chips');
+        expect(res.trail?.waypoints.map(w => w.label).at(-1)).toBe('Fish & Chips');
     });
 });

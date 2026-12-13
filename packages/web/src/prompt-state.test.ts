@@ -134,10 +134,10 @@ describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
 
     it('CHAT-08: the cap holds to the character, with facts and enemies beside the lists', () => {
         const ids = many(MAX_KEYS, i => `item${i}`);
-        for (const labelChars of [1, 7, 13, 40]) {
-            const named = packData({
-                items: ids.map(id => ({ id, label: 'n'.repeat(labelChars) })),
-            });
+        /* CHAT-09: the last labels are escaped in the block (`<` is 6 characters), so the cap is
+         * on the escaped text */
+        for (const label of [1, 7, 13, 40].map(n => 'n'.repeat(n)).concat('<&>'.repeat(5))) {
+            const named = packData({ items: ids.map(id => ({ id, label })) });
             const s = makeState({
                 inventory: ids,
                 enemies: many(3, i => ({ id: `e${i}`, label: `Enemy ${i}`, x: 0, y: 0, z: 0 })),

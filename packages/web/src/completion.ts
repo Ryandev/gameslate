@@ -24,6 +24,7 @@ import {
 import type { TokenUsage } from './ai-protocols.js';
 import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from './llm-usage.js';
 import { stripTrailTagForDisplay } from './llm.js';
+import { decodeDataEscapes } from './prompt-data.js';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import type { CategoryShown } from './pinVisibility.js';
 import { resolveTrailFromReplyOrQuery } from './reply-actions.js';
@@ -105,10 +106,12 @@ export function offlineHintText(
         .join('\n\n');
 }
 
+/* The reply's \u escapes decoded first: a model may copy an id or label as the prompt's data
+ * sections write it (CHAT-09), and the tags match pins by their real text. */
 function resolveReply(ctx: CompletionContext, req: CompletionRequest, replyText: string) {
     return resolveTrailFromReplyOrQuery({
         pack: ctx.pack,
-        replyText,
+        replyText: decodeDataEscapes(replyText),
         userQuery: req.prompt,
         manifest: ctx.manifest,
         state: ctx.gameState,

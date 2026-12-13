@@ -8,13 +8,15 @@ export const secret = (i: number) => `leak${i}_`.padEnd(MAX_ID_CHARS, 'Q');
 export const many = <T>(n: number, f: (i: number) => T) =>
     Array.from({ length: n }, (_, i) => f(i));
 
-/** a data section's body as the prompt writes it (CHAT-09); '' when the prompt has none */
+/** a data section's body as the prompt writes it (CHAT-09); throws when it isn't there whole */
 export function section(prompt: string, name: string): string {
     const open = `<game_data name="${name}">\n`;
     const start = prompt.indexOf(open);
-    if (start < 0) return '';
+    if (start < 0) throw new Error(`the prompt has no ${name} section`);
     const body = prompt.slice(start + open.length);
-    return body.slice(0, body.indexOf('\n</game_data>'));
+    const end = body.indexOf('\n</game_data>');
+    if (end < 0) throw new Error(`the prompt's ${name} section is never closed`);
+    return body.slice(0, end);
 }
 
 /** the LIVE_STATE JSON as the prompt writes it */
