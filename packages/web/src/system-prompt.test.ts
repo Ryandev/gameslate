@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import { oneLayerMap, packData, pin } from './testing/fixtures.js';
+import { section } from './testing/promptState.js';
 import { categoryShownForCase, PIN_CATEGORY_CASES } from './testing/pinCategoryCases.js';
 
 /* The AI prompt over a made-up pack and its registry data, shaped as the daemon serves them. */
@@ -50,7 +51,7 @@ const state: GameState = {
     counters: { rupees: 95, walletTier: 1, smallKeys: 1, healthPct: 75 },
 };
 const liveState = (prompt: string) =>
-    JSON.parse(prompt.slice(prompt.indexOf('LIVE_STATE:\n') + 12).split('\n\n')[0] ?? '{}') as {
+    JSON.parse(section(prompt, 'LIVE_STATE') || '{}') as {
         counters: Record<string, string>;
         inventory: unknown;
         stageObjectives: { status: string }[];
@@ -93,8 +94,15 @@ describe('system prompt live state', () => {
                 state: { ...state, variant },
                 pack: testData,
             });
-        expect(prompt('randomizer')).toContain('SHUFFLED_ITEMS_NOTE: Randomizer —');
+        expect(prompt('randomizer')).toContain(
+            'SHUFFLED_ITEMS_NOTE: the game is played in a variant',
+        );
+        expect(JSON.parse(section(prompt('randomizer'), 'GAME'))).toEqual({
+            title: 'Game',
+            variant: 'Randomizer',
+        });
         expect(prompt('vanilla')).not.toContain('SHUFFLED_ITEMS_NOTE');
+        expect(JSON.parse(section(prompt('vanilla'), 'GAME'))).toEqual({ title: 'Game' });
         /* Pack not loaded yet: unknown, so no claim either way. */
         expect(
             buildSpoilerSafeSystemPrompt({ ...base, state: { ...state, variant: 'vanilla' } }),
@@ -195,9 +203,13 @@ describe('system prompt map pins', () => {
 
     it("tells the AI the tapped pin's own map data, so it can tell similar pins apart", () => {
         const prompt = buildSpoilerSafeSystemPrompt({ ...base, focusedLandmark: pin });
-        expect(prompt).toContain(
-            "The game's map data for it: Secret 2 of 3 on this map (sector 86)",
-        );
+        expect(JSON.parse(section(prompt, 'FOCUSED_PIN'))).toEqual({
+            id: 'secret_86',
+            label: 'Secret',
+            coords: [10, 0, 20],
+            context: 'Secret 2 of 3 on this map (sector 86). Through a hidden door.',
+        });
+        expect(prompt).toContain('Its "context", when present, is the game\'s own map data');
     });
 
     it("states the compass the pack's coordinates use", () => {
@@ -244,7 +256,9 @@ describe('system prompt pin links', () => {
                 links: [{ label: 'Opened by', to: 'switch_40' }],
             },
         });
-        expect(prompt).toContain('Its links: Opened by switch_40.');
+        expect(JSON.parse(section(prompt, 'FOCUSED_PIN')).links).toEqual([
+            { label: 'Opened by', to: 'switch_40' },
+        ]);
         expect(prompt).toContain('follow its links to the pin that does it');
     });
 });
@@ -290,10 +304,10 @@ describe('system prompt pins carry the kind the map draws them as', () => {
             maxTier: 2,
             categoryShown: () => true,
         });
-        expect(prompt).toContain('MAP_LANDMARKS:\n');
-        const pins = JSON.parse(
-            prompt.slice(prompt.indexOf('MAP_LANDMARKS:\n') + 15).split('\n')[0] ?? '[]',
-        ) as Array<{ id: string; kind: string }>;
+        const pins = JSON.parse(section(prompt, 'MAP_LANDMARKS')) as Array<{
+            id: string;
+            kind: string;
+        }>;
         expect(pins.find(p => p.id === 'bell')?.kind).toBe('objective');
         expect(pins.find(p => p.id === 'gate')?.kind).toBe('entry');
     });

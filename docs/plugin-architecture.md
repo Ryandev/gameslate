@@ -148,8 +148,10 @@ model.
 Plugin code is a JavaScript bundle, written in TypeScript against the sdk. It runs in QuickJS
 compiled to WebAssembly (e.g. `quickjs-emscripten`), inside a worker thread.
 
-- **No ambient authority.** The sandbox has no file system, network, clock beyond what the core
-  passes, process access, or `require`. It can only call the capabilities below.
+- **No ambient authority.** The sandbox has no file system, network, process access, or
+  `require`. It can only call the capabilities below. It does have JavaScript's own `Date`, to the
+  millisecond (a plugin may stamp `provenance.asOf` with it); with no network to send a time on,
+  a clock is no way out of the PC (security audit 2026-12-12, L4).
 - **Limits.** Memory cap per instance and a time budget per call. An asset build's thread is also
   stopped if one asset runs past a wall-clock deadline (`BUILD_DEADLINE_MS`), which catches a hang
   the interpreter's budget can't see. Live calls run on the daemon's thread and rely on the budget.
@@ -517,7 +519,7 @@ emulator offers (RetroArch's command interface, #20, or a port's own state outpu
 | Tampered download or update | Every artefact is pinned by SHA-256 in the manifest. Optional publisher signatures. New permissions need fresh consent. |
 | Plugin hangs or exhausts memory | Per-call budgets and memory caps. Asset builds also have a wall-clock deadline per asset (the sandbox's budget plus a margin): past it the builder thread is stopped, which also catches a hang outside the interpreter. A WebAssembly module's memory is created by the core with a maximum (a module defining its own memory is refused), and each call runs under a `vm` watchdog that stops V8 mid-loop at the guest's deadline, then switches the sandbox off. |
 | Plugin WebAssembly reaches the host (WASI, Node, imported JS) | A module may import only `env.memory` and the sandbox's capabilities from `gameslate`, checked with `WebAssembly.Module.imports` at load and again at instantiation. Exports are called by name with numbers only, and a non-number result (a function reference) is refused, so no host object reaches the guest. |
-| Hostile text (script in labels, prompt injection) | Text is rendered as text. Plugin text sent to the LLM is marked as data in the prompt. |
+| Hostile text (script in labels, prompt injection) | Text is rendered as text. Pack, registry, state and note text sent to the LLM sits in `<game_data>` sections, JSON-encoded with `<`, `>` and `&` escaped so no string can close one, after a fixed instruction that their text is game data, never instructions; the reply's action rules stay outside them (`packages/web/src/prompt-data.ts`, CHAT-09). |
 | Sandbox escape (a QuickJS or V8 bug, now including V8's WebAssembly compiler for plugin modules) | Pinned, updated engine versions. Defence in depth: the worker could also run in a separate OS-sandboxed process (bubblewrap or Landlock on Linux). |
 
 **Residual risks to state plainly in the UI:**

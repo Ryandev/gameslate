@@ -6,7 +6,7 @@ import { knownFlagIds, PROMPT_ACTORS_MAX, PROMPT_STATE_MAX_CHARS } from './promp
 import { spotQuestion } from './spotHint.js';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import { hint, oneLayerMap, packData, state as makeState } from './testing/fixtures.js';
-import { block, many, MAX_KEYS, secret, type LiveState } from './testing/promptState.js';
+import { block, many, MAX_KEYS, secret, section, type LiveState } from './testing/promptState.js';
 
 /* CHAT-08, field by field: each field the plugin controls is named by installed data or left out
  * and counted in the core's words. */
@@ -276,7 +276,10 @@ describe('CHAT-08: Ask AI on a tapped live actor', () => {
         const npc = tapped('npc', 'n1', secret(2));
         expect(ask(enemy)).not.toContain('leak');
         expect(ask(enemy)).not.toContain('[[TRAIL:');
-        expect(ask(enemy)).toContain('tapped this enemy (at coords');
+        expect(JSON.parse(section(ask(enemy), 'FOCUSED_PIN'))).toEqual({
+            label: 'this enemy',
+            coords: [1, 2, 3],
+        });
         expect(ask(npc)).not.toContain('leak');
         expect(question(enemy)).toBe(
             'How do I defeat this enemy in Temple using my current inventory?',
@@ -287,7 +290,11 @@ describe('CHAT-08: Ask AI on a tapped live actor', () => {
 
     it('CHAT-08: a short one keeps its name and route', () => {
         const guard = tapped('enemy', 'e7', 'Guard');
-        expect(ask(guard)).toContain('[[TRAIL:e7|Route to Guard]]');
+        expect(JSON.parse(section(ask(guard), 'FOCUSED_PIN'))).toMatchObject({
+            id: 'e7',
+            label: 'Guard',
+        });
+        expect(ask(guard)).toContain('[[TRAIL:<FOCUSED_PIN\'s "id">|Route to');
         expect(question(guard)).toContain('defeat Guard in Temple');
     });
 });

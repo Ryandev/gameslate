@@ -26,11 +26,14 @@ import {
     promptPinId,
     promptPinLabel,
 } from './prompt-names.js';
+import { DATA_RULE, dataSection, promptJson } from './prompt-data.js';
 import { PROMPT_ACTORS_MAX, promptLiveState, type StageObjective } from './prompt-state.js';
 
 /*
- * The system prompt for the AI companion: spoiler and hint-style rules, then the player's live
- * state, the pins on this map it may route to, notes, and the curated hints this tier allows.
+ * The system prompt for the AI companion: spoiler and hint-style rules and the reply tags, in the
+ * core's own words; then, inside data sections (CHAT-09), the game, the player's live state, the
+ * tapped pin, the pins on this map it may route to, notes, and the curated hints this tier allows.
+ * No pack, registry, state or note text is written outside a data section.
  */
 
 export interface SystemPromptParams {
@@ -204,13 +207,13 @@ function addPlayerNotes(
 }
 
 /** Who the companion is and the spoiler / hint-style rules (numbered 1-5). */
-function guidanceLines(p: SystemPromptParams, diffLabel: string | undefined): string[] {
-    const { manifest, state, maxTier } = p;
+function guidanceLines(p: SystemPromptParams): string[] {
+    const { maxTier } = p;
     return [
-        `You are GameSlate, an authoritative printed-field-manual companion for "${manifest.title}".`,
+        `You are GameSlate, an authoritative printed-field-manual companion for the game whose title is in the GAME section.`,
         `GUIDING & SPOILER RULES:`,
-        `1. Use your deep, accurate knowledge of "${manifest.title}" for the player's CURRENT area (${promptAreaName(manifest, state.locationId)}) — including specific items, secrets, ledges, switches, characters, and room layouts. NEVER say "my notes don't cover this" or refuse to explain a spot in the current area. When a pin has "context" in MAP_LANDMARKS, that is the game's own map data for that exact spot: use it to tell the spot apart from similar ones and to describe the way there. A pin's "links" say what connects to what ("Opened by" a switch, "Through" a door): when the player asks how to open or reach something, follow its links to the pin that does it, name that pin, and offer a waypoint to it.`,
-        `2. Ground your advice in LIVE_STATE: check what items, abilities and conditions (${diffLabel ?? 'current'}) the player actually has right now. If reaching a spot requires something they do NOT yet have in LIVE_STATE, tell them clearly what is needed without spoiling late-game plot twists.`,
+        `1. Use your deep, accurate knowledge of that game for the player's CURRENT area (LIVE_STATE's "location") — including specific items, secrets, ledges, switches, characters, and room layouts. NEVER say "my notes don't cover this" or refuse to explain a spot in the current area. When a pin has "context" in MAP_LANDMARKS, that is the game's own map data for that exact spot: use it to tell the spot apart from similar ones and to describe the way there. A pin's "links" say what connects to what ("Opened by" a switch, "Through" a door): when the player asks how to open or reach something, follow its links to the pin that does it, name that pin, and offer a waypoint to it.`,
+        `2. Ground your advice in LIVE_STATE: check what items, abilities and conditions (LIVE_STATE's "timeOrDifficulty") the player actually has right now. If reaching a spot requires something they do NOT yet have in LIVE_STATE, tell them clearly what is needed without spoiling late-game plot twists.`,
         `3. NEVER spoil future dungeons, unreached regions, story twists, or bosses beyond the player's current stage/progress.`,
         `4. Match the requested Hint Style (Tier ${maxTier}):`,
         `   - Tier 1 (Subtle): 1-2 short sentences giving a gentle observational nudge toward the right vantage point, mechanic, or NPC without handing over the whole solution.`,
@@ -220,23 +223,26 @@ function guidanceLines(p: SystemPromptParams, diffLabel: string | undefined): st
     ];
 }
 
-/* Rule 6 for a tapped pin. A live actor's id and label are the plugin's text: over the bound,
- * the pin goes by core words and without an id, so no route tag either (CHAT-08). */
-function focusedPinLine(focused: MapLandmark, allowMapTrail: boolean | undefined): string {
+/* The tapped pin as its data section shows it. A live actor's id and label are the plugin's text:
+ * over the bound, the pin goes by core words and without an id, so no route tag either (CHAT-08). */
+function focusedPinData(focused: MapLandmark) {
     const id = promptPinId(focused);
-    const label = promptPinLabel(focused);
-    const coords = `at coords [${focused.world.join(', ')}]`;
-    const pin =
-        id === undefined ? `${label} (${coords})` : `map pin "${id}" ("${label}" ${coords})`;
-    const context = focused.context ? ` The game's map data for it: ${focused.context}` : '';
-    const links = focused.links?.length
-        ? ` Its links: ${focused.links.map(l => `${l.label} ${l.to}`).join('; ')}.`
-        : '';
+    return {
+        ...(id === undefined ? {} : { id }),
+        label: promptPinLabel(focused),
+        coords: focused.world,
+        ...(focused.context ? { context: focused.context } : {}),
+        ...(focused.links?.length ? { links: focused.links } : {}),
+    };
+}
+
+/* Rule 6 for a tapped pin, in the core's words: what the pin is comes from FOCUSED_PIN. */
+function focusedPinLine(focused: MapLandmark, allowMapTrail: boolean | undefined): string {
     const trail =
-        allowMapTrail && id !== undefined
-            ? ` and end your reply with [[TRAIL:${id}|Route to ${label}]].`
+        allowMapTrail && promptPinId(focused) !== undefined
+            ? ` and end your reply with [[TRAIL:<FOCUSED_PIN's "id">|Route to <FOCUSED_PIN's "label">]].`
             : '.';
-    return `6. FOCUSED MAP PIN: The player specifically tapped ${pin}.${context}${links} Answer specifically about THIS single spot (distinguishing it from any other similar pins in the area)${trail}`;
+    return `6. FOCUSED MAP PIN: The player specifically tapped the pin in the FOCUSED_PIN section. Its "context", when present, is the game's own map data for that spot, and its "links" say what connects to it. Answer specifically about THIS single spot (distinguishing it from any other similar pins in the area)${trail}`;
 }
 
 /** Rules 6-7: route tags for a focused pin or the map, and the reply's action buttons. */
@@ -262,7 +268,7 @@ function directiveLines(p: SystemPromptParams, landmarkCount: number): string[] 
 }
 
 /** Pins it may route to, notes elsewhere, and curated hints (or the randomizer caveat). */
-function referenceLines(
+function referenceSections(
     p: SystemPromptParams,
     r: {
         mapLandmarks: PromptLandmark[];
@@ -274,14 +280,18 @@ function referenceLines(
     const { mapLandmarks, otherLocationNotes, allowedHints } = r;
     const out: string[] = [];
     if (mapLandmarks.length > 0) {
-        out.push(``, `MAP_LANDMARKS:`, JSON.stringify(mapLandmarks));
+        out.push(
+            ``,
+            `MAP_LANDMARKS (the pins on this map you may route to):`,
+            ...dataSection('MAP_LANDMARKS', promptJson(mapLandmarks)),
+        );
     }
 
     if (otherLocationNotes.length > 0) {
         out.push(
             ``,
             `PLAYER_BREADCRUMB_NOTES_ELSEWHERE (personal notes dropped by the player in other areas):`,
-            JSON.stringify(otherLocationNotes),
+            ...dataSection('PLAYER_BREADCRUMB_NOTES_ELSEWHERE', promptJson(otherLocationNotes)),
         );
     }
 
@@ -289,16 +299,25 @@ function referenceLines(
         out.push(
             ``,
             `CURATED_AREA_NOTES (supplemental reference if relevant to the question):`,
-            JSON.stringify(allowedHints, null, 2),
+            ...dataSection('CURATED_AREA_NOTES', promptJson(allowedHints, 2)),
         );
     } else if (variantShuffling(state, p.pack?.catalogue) === 'shuffled') {
-        const label = p.pack?.catalogue.variants?.find(v => v.id === state.variant)?.label;
         out.push(
             ``,
-            `SHUFFLED_ITEMS_NOTE: ${label} — item locations are shuffled, so explain how to physically reach a spot without assuming what's there in the original game.`,
+            `SHUFFLED_ITEMS_NOTE: the game is played in a variant whose item locations are shuffled (GAME's "variant"), so explain how to physically reach a spot without assuming what's there in the original game.`,
         );
     }
     return out;
+}
+
+/* The game itself: its title, and the variant's label when the shuffled note names it. */
+function gameData(p: SystemPromptParams) {
+    const { manifest, state, pack } = p;
+    const shuffled = variantShuffling(state, pack?.catalogue) === 'shuffled';
+    const variant = shuffled
+        ? pack?.catalogue.variants?.find(v => v.id === state.variant)?.label
+        : undefined;
+    return { title: manifest.title, ...(variant === undefined ? {} : { variant }) };
 }
 
 export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string {
@@ -323,18 +342,34 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
     );
     const otherLocationNotes = addPlayerNotes(params, mapLandmarks);
     const diffLabel = findDifficultyLabel(manifest, state.difficulty);
+    const focused = params.focusedLandmark;
     return [
-        ...guidanceLines(params, diffLabel),
+        ...guidanceLines(params),
         ...directiveLines(params, mapLandmarks.length),
         ``,
+        DATA_RULE,
+        ``,
+        `GAME:`,
+        ...dataSection('GAME', promptJson(gameData(params))),
+        ``,
         `LIVE_STATE:`,
-        promptLiveState({
-            ...params,
-            diffLabel,
-            stage: activeObjectives,
-            allObjectives: objectiveStatuses(objectives, state, shuffling),
-            npcsLeftOut,
-        }),
-        ...referenceLines(params, { mapLandmarks, otherLocationNotes, allowedHints }),
+        ...dataSection(
+            'LIVE_STATE',
+            promptLiveState({
+                ...params,
+                diffLabel,
+                stage: activeObjectives,
+                allObjectives: objectiveStatuses(objectives, state, shuffling),
+                npcsLeftOut,
+            }),
+        ),
+        ...(focused
+            ? [
+                  ``,
+                  `FOCUSED_PIN (the pin the player tapped):`,
+                  ...dataSection('FOCUSED_PIN', promptJson(focusedPinData(focused))),
+              ]
+            : []),
+        ...referenceSections(params, { mapLandmarks, otherLocationNotes, allowedHints }),
     ].join('\n');
 }

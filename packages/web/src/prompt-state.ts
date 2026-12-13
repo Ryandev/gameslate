@@ -12,6 +12,7 @@ import {
     type SessionEvent,
 } from '@gameslate/sdk';
 import { boundedActorText, findAreaName, UNLISTED_AREA } from './prompt-names.js';
+import { promptJson } from './prompt-data.js';
 import { omittedLine, type Counts } from './prompt-omissions.js';
 
 /*
@@ -141,16 +142,15 @@ function fill<T>(entries: readonly T[], cost: (e: T) => number, budget: { left: 
     return { kept, over: entries.length - kept.length };
 }
 
-/* An entry two levels deep in `JSON.stringify(_, null, 2)`: 4 more spaces on each of its lines,
- * then ",\n". */
+/* An entry two levels deep in `promptJson(_, 2)`: 4 more spaces on each of its lines, then ",\n".
+ * Measured escaped, as the block is written (a `<` takes 6 characters). */
 const ENTRY_OVERHEAD = 6;
 const NESTED_INDENT = 4;
 function listCost(value: unknown): number {
-    const text = JSON.stringify(value, null, 2);
+    const text = promptJson(value, 2);
     return text.length + NESTED_INDENT * (text.split('\n').length - 1) + ENTRY_OVERHEAD;
 }
-const recordCost = ([k, v]: readonly [string, unknown]) =>
-    JSON.stringify(k).length + 2 + listCost(v);
+const recordCost = ([k, v]: readonly [string, unknown]) => promptJson(k).length + 2 + listCost(v);
 /* a filled list's brackets over an empty one's, for each of the block's lists */
 const LIST_OVERHEAD = 4;
 const LISTS = 8;
@@ -319,8 +319,7 @@ export function promptLiveState(p: PromptStateInput): string {
     const unnamed: Counts = { ...named.unnamed, ...fixed.unnamed };
     unnamed.items = named.unnamed.items + fixed.unnamed.items;
     const omitted = (f: Filled) => omittedLine(unnamed, overLimitOf(p, f), p.pack !== undefined);
-    const block = (f: Filled) =>
-        JSON.stringify(assemble(fixed, listsOf(p, named, f), omitted(f)), null, 2);
+    const block = (f: Filled) => promptJson(assemble(fixed, listsOf(p, named, f), omitted(f)), 2);
     const none = emptyFill(p, named);
     const fixedChars = block(none).length + LISTS * LIST_OVERHEAD;
     if (fixedChars > PROMPT_STATE_MAX_CHARS) {

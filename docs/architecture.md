@@ -29,7 +29,8 @@
                                 ▼
 ┌─────────────────────────────────────── Phone Browser ───────────────────────────────────┐
 │  • Its own AI key and settings in localStorage; chat calls that AI directly            │
-│  • Renders maps ONLY as `<img>` + separate `rAF` CSS-transform pin overlay (no SVG XSS) │
+│  • Maps: registry SVGs parsed (DOMParser), only allow-listed shapes redrawn by React    │
+│    (numbers, hex inks; no markup, scripts or text kept) + CSS-transform pin overlay     │
 │  • Filters gated `hints.json` client-side BEFORE calling LLM (spoiler-safe by design)   │
 │  • Uses NoSleep muted-video fallback on HTTP (or native Wake Lock on Tailscale HTTPS)   │
 └───────────────────────┬─────────────────────────────────────────────┬───────────────────┘
@@ -65,7 +66,7 @@ Claude Code identity line the proxy sent went with it (docs/github-issues.md, is
 
 Therefore:
 - The gaming PC user account and local home Wi-Fi are inside the trust boundary (or users can enable the Tailscale HTTPS tier for TLS transport).
-- Release builds publish deterministic bundle SHA-256 hashes and Subresource Integrity (SRI) attributes.
+- Release builds publish the release tarball's SHA-256 (`release.yml`). The app's scripts and styles are served same-origin by the daemon from that tarball, under a CSP of `script-src 'self'` (`packages/daemon/src/file-routes.ts`), so there are no Subresource Integrity (SRI) attributes: SRI guards a file fetched from another origin, and whoever could change the daemon's files could change `index.html`'s hashes with them (security audit 2026-12-12, L4).
 - Every request and WebSocket upgrade checks the `Host` header against this machine's names (against DNS rebinding), and every change (a POST, a WebSocket upgrade) refuses a cross-site `Origin`; a request with no `Origin` (any non-browser client) passes that check (`packages/daemon/src/access.ts`).
 
 **Decided (the maintainer, 2026-12-12): GameSlate stays http only, with no pairing token.** Over
