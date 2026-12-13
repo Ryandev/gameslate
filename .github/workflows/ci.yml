@@ -6,14 +6,20 @@ on:
   pull_request:
     branches: [main]
 
+# read-only by default (security audit 2026-12-12, L8): nothing here writes to the repository
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: gameslate
+          # the job's token stays out of .git/config, where any install script could read it
+          persist-credentials: false
           # the whole history: the token check reads every commit the push or pull request adds
           fetch-depth: 0
 
@@ -35,7 +41,7 @@ jobs:
           sh tools/secret-check.sh range "$range"
 
       - name: Setup Node.js 24 & Corepack (Yarn 4)
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 

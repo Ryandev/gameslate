@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { windowsAsset } from './bizhawk.js';
+import { bizhawkZipSha256, windowsAsset } from './bizhawk.js';
 import type { BizhawkHost } from './bizhawk-run.js';
 
 /* BizHawk's own install for `drive` (%LOCALAPPDATA%\GameSlate\emulators), set up for unattended runs */
@@ -33,6 +34,32 @@ export function unattendedConfig(version: string): Record<string, unknown> {
 }
 
 /**
+ * Downloads a zip (`io.download` writes `url` to a file), checks it against `sha256` and only then
+ * unpacks it into `dir`; a mismatch deletes the download and throws, with nothing unpacked.
+ */
+export function installPinnedZip(
+    url: string,
+    dir: string,
+    sha256: string,
+    io: {
+        download: (url: string, file: string) => void;
+        unpack: (zip: string, dir: string) => void;
+    },
+): void {
+    const zip = `${dir}.zip`;
+    io.download(url, zip);
+    try {
+        const actual = createHash('sha256').update(fs.readFileSync(zip)).digest('hex');
+        if (actual !== sha256)
+            throw new Error(`${url} has sha256 ${actual}, not the pinned ${sha256}: not installed`);
+        fs.mkdirSync(dir, { recursive: true });
+        io.unpack(zip, dir);
+    } finally {
+        fs.rmSync(zip, { force: true });
+    }
+}
+
+/**
  * Empties every `<System>/SaveRAM` folder of this BizHawk, which only the tool uses. A movie
  * either carries its own save RAM (`StartsFromSaveRam`, MovieSaveRam.bin) or expects none, and
  * a game's earlier runs leave theirs behind (Star Fox 64 saves medals and scores).
@@ -58,7 +85,9 @@ export function ensureBizhawk(
 ): string {
     const dir = path.join(host.gameslateDir(), 'emulators', `BizHawk-${version}`);
     if (!fs.existsSync(path.join(dir, 'EmuHawk.exe'))) {
-        host.install(windowsAsset(host.release(version)).url, dir);
+        /* before anything is fetched: a version with no pin is refused, not downloaded */
+        const sha256 = bizhawkZipSha256(version);
+        host.install(windowsAsset(host.release(version)).url, dir, sha256);
         if (!fs.existsSync(path.join(dir, 'EmuHawk.exe')))
             throw new Error(`BizHawk ${version}'s zip has no EmuHawk.exe`);
     }

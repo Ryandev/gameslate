@@ -10,6 +10,9 @@ if [ -z "${1:-}" ] && [ -z "${GAMESLATE_PC:-}" ] && [ -f "$ROOT_DIR/.env.local" 
 fi
 HOST="${1:-${GAMESLATE_PC:?pass the gaming PC as user@host, or set GAMESLATE_PC (see .env.local.example)}}"
 NODE_VER="v22.14.0"
+# node-v22.14.0-linux-x64.tar.xz's line in nodejs.org's SHASUMS256.txt (its signature checked
+# against nodejs/release-keys); change it with NODE_VER (security audit 2026-12-12, L8)
+NODE_SHA256="69b09dba5c8dcb05c4e4273a4340db1005abeafe3927efda2bc5b249e80437ec"
 
 echo "==> Syncing GameSlate bundle and web SPA to $HOST..."
 ssh "$HOST" 'mkdir -p ~/.local/share/gameslate/web ~/.local/bin ~/.config/systemd/user'
@@ -21,7 +24,7 @@ scp "$ROOT_DIR/deploy/gameslate.service" "$HOST:~/.config/systemd/user/gameslate
 scp "$ROOT_DIR/deploy/gameslate" "$HOST:~/.local/bin/gameslate"
 
 echo "==> Configuring Node runtime, GameSlate CLI, Steam wrappers (PD + SoH + 2S2H + TS2), and systemd service on $HOST..."
-ssh "$HOST" "NODE_VER='$NODE_VER' bash -s" <<'REMOTE'
+ssh "$HOST" "NODE_VER='$NODE_VER' NODE_SHA256='$NODE_SHA256' bash -s" <<'REMOTE'
 set -euo pipefail
 
 rm -rf /tmp/inspect_soh /tmp/inspect_2ship
@@ -29,6 +32,12 @@ rm -rf /tmp/inspect_soh /tmp/inspect_2ship
 if [ ! -x "$HOME/.local/share/gameslate/node/bin/node" ]; then
   cd /tmp
   curl -fsSLO "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-linux-x64.tar.xz"
+  # a mismatch stops the install (set -e) before anything is unpacked
+  echo "${NODE_SHA256}  node-${NODE_VER}-linux-x64.tar.xz" | sha256sum -c - || {
+    rm -f "node-${NODE_VER}-linux-x64.tar.xz"
+    echo "node-${NODE_VER}-linux-x64.tar.xz doesn't match its pinned sha256" >&2
+    exit 1
+  }
   rm -rf "$HOME/.local/share/gameslate/node"
   mkdir -p "$HOME/.local/share/gameslate/node"
   tar -xJf "node-${NODE_VER}-linux-x64.tar.xz" --strip-components=1 -C "$HOME/.local/share/gameslate/node"

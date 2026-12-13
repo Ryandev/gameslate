@@ -97,6 +97,14 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.6**: new plugins' workflows pin every action to a commit (its tag in a trailing comment),
+  give jobs a read-only token (`permissions: contents: read`), check out without keeping the
+  token in `.git/config`, and release from two jobs: `build` installs, checks and uploads the
+  zip, its `.sha256` and `manifest.json` as an artefact; `publish`, the only job that may write,
+  runs no yarn and checks out nothing, and releases those same three files. `.github/dependabot.yml`
+  proposes new action commits weekly (security audit L8). An existing plugin repo copies
+  `.github/workflows/ci.yml` and `release.yml` (with its own id for `{{id}}`),
+  `.github/dependabot.yml` and `plugin/workflow-pins.test.ts` by hand. The contract stays 5.
 - **0.5.5**: new plugins' token check covers AI provider keys (OpenAI, OpenRouter, Google, beside
   npm, GitHub and Anthropic): the shapes are `tools/secret-patterns.ere`, which the pre-commit hook
   checks the staged changes against and CI the whole tree, both through `tools/secret-check.sh`

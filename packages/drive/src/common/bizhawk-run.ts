@@ -9,7 +9,7 @@ import {
     snapshotName,
     windowsPath,
 } from './bizhawk.js';
-import { ensureBizhawk } from './bizhawk-install.js';
+import { ensureBizhawk, installPinnedZip } from './bizhawk-install.js';
 import {
     LostSightError,
     type RunFiles,
@@ -43,8 +43,8 @@ export interface BizhawkHost {
     windowsPath: (linuxPath: string) => string;
     /** TASEmulators/BizHawk's release for a tag, as GitHub's API returns it */
     release: (tag: string) => unknown;
-    /** downloads a zip and unpacks it into `dir` */
-    install: (url: string, dir: string) => void;
+    /** downloads a zip, refuses it unless its sha256 is `sha256`, and unpacks it into `dir` */
+    install: (url: string, dir: string, sha256: string) => void;
     start: (exe: string, args: readonly string[], workingDir: string) => number;
     alive: (pid: number) => boolean;
     kill: (pid: number) => void;
@@ -120,13 +120,11 @@ export const windowsBizhawkHost: BizhawkHost = {
         );
         return json;
     },
-    install: (url, dir) => {
-        const zip = `${dir}.zip`;
-        execFileSync('curl', ['-sSfL', '-o', zip, url]);
-        fs.mkdirSync(dir, { recursive: true });
-        execFileSync('unzip', ['-q', '-o', zip, '-d', dir]);
-        fs.rmSync(zip);
-    },
+    install: (url, dir, sha256) =>
+        installPinnedZip(url, dir, sha256, {
+            download: (from, zip) => execFileSync('curl', ['-sSfL', '-o', zip, from]),
+            unpack: (zip, to) => execFileSync('unzip', ['-q', '-o', zip, '-d', to]),
+        }),
     start: startWindowsProgram,
     alive: windowsProcessAlive,
     kill: killWindowsProcess,

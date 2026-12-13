@@ -1,0 +1,13 @@
+# Workflows pin each action to a commit (security audit 2026-12-12, L8): a tag can be moved to
+# other code, a commit can't. Dependabot proposes the next release's commit, with its tag in the
+# trailing comment, as a pull request a person reviews; nothing updates by itself. Only actions:
+# npm packages move through yarn.lock and `yarn audit:deps`.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # a release gets a week to be noticed if it was hijacked before it's proposed
+    cooldown:
+      default-days: 7

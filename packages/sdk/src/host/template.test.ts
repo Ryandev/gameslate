@@ -229,6 +229,9 @@ describe('the plugin template', () => {
         ['tools/secret-check.sh', 'tools/secret-check.sh'],
         ['tools/secret-patterns.ere', 'tools/secret-patterns.ere'],
         ['plugin/secret-check.test.ts', 'tests/secret-check.test.ts'],
+        /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
+        ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
+        ['.github/dependabot.yml', '.github/dependabot.yml'],
     ])("gives every new plugin repo the core's %s, unchanged", (file, core) => {
         const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
         const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
@@ -240,6 +243,43 @@ describe('the plugin template', () => {
         expect(pkg).toContain('"check-and-commit": "node tools/check-and-commit.mjs"');
         /* under Yarn 1 `yarn check` runs no tests; the pin keeps CI and agents on Yarn 4 */
         expect(pkg).toMatch(/"packageManager": "yarn@4\./);
+    });
+
+    /* one commit per action across the core and every new plugin, so Dependabot's bumps line up */
+    it("pins a new plugin's actions to the commits the core's workflows use", () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+        initPlugin({ ...opts, dir, id: 'p' });
+        const pins = (workflows: string) =>
+            fs
+                .readdirSync(workflows)
+                .flatMap(name => [
+                    ...fs
+                        .readFileSync(path.join(workflows, name), 'utf8')
+                        .matchAll(/uses: ([\w/.-]+)@(.*)$/gm),
+                ])
+                .map((m): [string, string] => [m[1] ?? '', m[2] ?? '']);
+        const core = new Map(pins(path.join(ROOT, '.github/workflows')));
+        const plugin = pins(path.join(dir, '.github/workflows'));
+        expect(plugin.length).toBeGreaterThan(0);
+        for (const [action, pin] of plugin)
+            expect({ action, pin }).toEqual({ action, pin: core.get(action) });
+    });
+
+    /* the build job uploads what the publish job releases: the same three files as before the split */
+    it("publishes a new plugin's release from a job that installs nothing", () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+        const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+        initPlugin({ ...opts, dir, id: 'p' });
+        const release = fs.readFileSync(path.join(dir, '.github/workflows/release.yml'), 'utf8');
+        const [build = '', publish = ''] = release.split(/^ {2}publish:$/m);
+        const files = ['release/p-*.zip', 'release/p-*.zip.sha256', 'release/manifest.json'];
+        for (const file of files) {
+            expect(build).toContain(`            ${file}\n`);
+            expect(publish).toContain(file);
+        }
+        expect(publish).toMatch(/permissions:\n\s+contents: write/);
+        expect(publish).not.toMatch(/yarn|actions\/checkout/);
     });
 
     it("audits a new plugin's dependencies before its CI checks or releases", () => {

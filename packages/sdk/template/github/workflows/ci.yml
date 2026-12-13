@@ -3,12 +3,17 @@ on:
   push:
     branches: [main]
   pull_request:
+# read-only by default (security audit 2026-12-12, L8): nothing here writes to the repository
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # the job's token stays out of .git/config, where any install script could read it
+          persist-credentials: false
           # the whole history: the token check reads every commit the push or pull request adds
           fetch-depth: 0
       # the pre-commit hook's token shapes over every tracked file and every line the pushed
@@ -26,7 +31,7 @@ jobs:
           elif git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then range="$PUSH_BEFORE..HEAD"
           else range=HEAD; fi
           sh tools/secret-check.sh range "$range"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - run: corepack enable

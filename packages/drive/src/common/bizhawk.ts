@@ -78,6 +78,53 @@ export function windowsAsset(release: unknown): { name: string; url: string } {
     return { name: asset.name, url: asset.browser_download_url };
 }
 
+/*
+ * The sha256 of each Windows zip `drive` may install, by release tag (security audit 2026-12-12,
+ * L8): the download is refused unless it matches, so a moved release asset or a tampered
+ * download never runs as EmuHawk.exe. Every stable release from 2.2.1 (OLDEST_USABLE) to
+ * 2.11.1, hashed from GitHub on 2026-12-13 (2.11 and 2.11.1 also match the digests GitHub's API
+ * gives; older assets have none). None holds a symlink entry (zipinfo), and these bytes are the
+ * only ones unpacked, so the install's `unzip` needs no link check. A newer release: download its
+ * Windows zip from TASEmulators/BizHawk's releases, check it, and add its line.
+ */
+export const BIZHAWK_WINDOWS_ZIP_SHA256: Readonly<Record<string, string>> = {
+    '2.2.1': 'fc53ba2b96e91d9615827a3d941effed001e9e4304ad8008c5d5e65c79fe3aa0',
+    '2.2.2': '40dc3462e7c0a736ffb5ab48157a809b6db0136540b289ebdf8a196e73171c15',
+    '2.3': '5fc4f67bbd3e5603a35718ac1062ad828346fa8fb7a3b2a76d6ba11f9108b4d5',
+    '2.3.1': '95d5ef2e1c4dbc8e41e498d43f32b08c9d0ed2f0912e5a2e75ac4643a02d4841',
+    '2.3.2': '36a09248c125fc23a49f1fa3913ec8faba03c6c3b5bf0e312ab40e2968200623',
+    '2.3.3': '84c2054d209855278f7a42865c16078fb4b5cb10bb829ace7f8c1554e1ed2dfc',
+    '2.4': 'ae3e017345d2477549bf8320ff98d3aba0510576b75e8fb27d2c17ff3aec1728',
+    '2.4.1': '9216dfaa0238cc107b695082b5da58cb0aae3e278b7adae5d3e67bb72b3c1435',
+    '2.4.2': '0e642e54add4a1533525cb4cad5fcfa3d1e1234225321db28a1fbbaba98fd247',
+    '2.5': '44b290d8332d0c64307c8f602aedfe683c5739238db219fdcb72e4f361de5187',
+    '2.5.1': 'de02f02b989c80b6bf30197ddef70aa55eaebcdc0ba2e2459ae4315326bc097e',
+    '2.5.2': '0386c15db039fdf3c933c135f773fe154ed94fa6c0dd642f2ac7a29dcac2d99c',
+    '2.6': 'c0ec9ecde2fbb04d485a593a132fa1258c66d6b4963998003854cd2430e84aff',
+    '2.6.1': 'b2c15a03ce37f6807797a7d80a073c7fcf9d2365cb92d6828495e62e113f6d7e',
+    '2.6.2': '7ac5e2d5388ef81204e279ed07c19ef682f883618247c23fd037cee49f08bf34',
+    '2.6.3': '374076fbbd53c65cce6aea670f516050084b881e025e2ff5b9b0df54fd0dcc41',
+    '2.7': 'e7e69bbe10c52ef050ed0f4e09369c15c06fad8925073c1346b37dfe680e42b2',
+    '2.8': 'cbbbeb86684ad504ae818dfe5a151174e4a6f087afa5022e4775e05798a1e060',
+    '2.9': '9c456b7ccadc8b8859879343444d7284cd42c7268f9d7db5100ce08bd3ab3c54',
+    '2.9.1': 'ff6ddc657d474e37d3b06cb10154f19173a1455ab756476ed58236fca62387a9',
+    '2.10': 'fdd0e7ae57afcb04509861408fdbb499bec52cffcc7b008526b60d3548a872ec',
+    '2.11': '722b5aac5e1d89f890b2875b0150f4a86f5762d211f7cd47029cac70434955c0',
+    '2.11.1': 'dd7cbd5e205b09c5bce6afabc4f8aa525acc0bbeb9753b198a8db3fe6a5e5717',
+};
+
+/** The pinned sha256 of BizHawk `version`'s Windows zip; throws for a version with none. */
+export function bizhawkZipSha256(version: string): string {
+    const sha256 = Object.hasOwn(BIZHAWK_WINDOWS_ZIP_SHA256, version)
+        ? BIZHAWK_WINDOWS_ZIP_SHA256[version]
+        : undefined;
+    if (sha256 === undefined)
+        throw new Error(
+            `BizHawk ${version} has no pinned sha256: add its Windows zip's to BIZHAWK_WINDOWS_ZIP_SHA256 (packages/drive/src/common/bizhawk.ts), or pass --bizhawk with one of ${Object.keys(BIZHAWK_WINDOWS_ZIP_SHA256).join(', ')}`,
+        );
+    return sha256;
+}
+
 /** A WSL path as Windows sees it (`\\wsl.localhost\<distro>\…`), or a /mnt/<drive>/ path as `C:\…`. */
 export function windowsPath(linuxPath: string, distro: string): string {
     const drive = /^\/mnt\/([a-z])(\/.*)?$/.exec(linuxPath);
