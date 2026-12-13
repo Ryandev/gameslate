@@ -44,6 +44,32 @@ describe('homeFolderProblem', () => {
     });
 });
 
+/* Security audit 2026-12-12, M1: the finding's examples (written against the rule before #17)
+ * and the other secret stores it names, each refused as a manifest folder. */
+describe('homeFolderProblem: the M1 secret stores', () => {
+    it.each([
+        ['~/.steam/steam/config', /Steam's settings/],
+        ['~/.local/share/Steam/config', /Steam's settings/],
+        ['~/.local/share/Steam/userdata/12345/config', /Steam's settings/],
+        ['~/.var/app/com.valvesoftware.Steam/.local/share/Steam/userdata/1/config', /Steam's/],
+        ['~/.local/share/keyrings', /your keyrings/],
+        ['~/.gnupg', /GnuPG keys/],
+        ['~/.ssh', /SSH keys/],
+        ['~/.var/app/com.google.Chrome/config/google-chrome/Default', /web browser's profile/],
+        ['~/.var/app/org.signal.Signal/config', /not a game folder/],
+        ['~/.var/app/org.signal.Signal/.local', /not a game folder/],
+        ['~/.mozilla', /web browser's profile/],
+        ['~/.config/google-chrome', /web browser's profile/],
+        ['~/.config/Signal', /not a game folder/],
+        ['~/Documents', /not a game folder/],
+        ['~/Downloads', /not a game folder/],
+        ['~/Desktop', /not a game folder/],
+        ['~/Pictures', /not a game folder/],
+    ])('SETTINGS-52: refuses %s', (folder, problem) => {
+        expect(homeFolderProblem(folder)).toMatch(problem);
+    });
+});
+
 const sha = 'a'.repeat(64);
 const manifest = (over: Record<string, unknown> = {}, game: Record<string, unknown> = {}) => ({
     id: 'p',

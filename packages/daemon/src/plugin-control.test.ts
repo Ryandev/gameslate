@@ -13,7 +13,14 @@ import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assetJobFor, PluginControl, registryInputsFor } from './plugin-control.js';
 import { gameFolderRoots } from './game-folders.js';
-import { folderInputs, offeredFolders, offeredInputs, readableInputs } from './input-folders.js';
+import {
+    folderInputs,
+    MAX_INPUT_FILE_BYTES,
+    MAX_INPUT_FILES,
+    offeredFolders,
+    offeredInputs,
+    readableInputs,
+} from './input-folders.js';
 import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginSettings } from './plugin-settings.js';
 import { routeServer } from './testing/route-server.js';
@@ -829,6 +836,75 @@ describe('folderInputs', () => {
             }
         },
     );
+
+    /* security audit 2026-12-12, M1: the asset code got every file in the folder, whatever
+     * types the location declared */
+    it('SETTINGS-52: takes only the types the location names, in subfolders too', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+        fs.mkdirSync(path.join(dir, 'mods'));
+        for (const f of ['game.Z64', 'notes.txt', 'mods/hack.n64', 'mods/key.pem'])
+            fs.writeFileSync(path.join(dir, f), '');
+        expect(
+            folderInputs(dir, ['mods'], ['.z64', '.n64']).map(f => path.relative(dir, f)),
+        ).toEqual(['game.Z64', path.join('mods', 'hack.n64')]);
+        expect(folderInputs(dir, ['mods'])).toHaveLength(4);
+    });
+
+    it('SETTINGS-52: a build reads only the types its location names', () => {
+        const dir = path.join(home, 'ROMs', 'n64');
+        fs.mkdirSync(dir, { recursive: true });
+        for (const f of ['mk64.z64', 'passwords.txt']) fs.writeFileSync(path.join(dir, f), '');
+        const location = { label: 'ROM', folders: ['~/ROMs/n64'], extensions: ['.z64'] };
+        const read = readableInputs('~/ROMs/n64', location, pcFolders());
+        expect(typeof read === 'string' ? read : read.inputs.map(f => path.basename(f))).toEqual([
+            'mk64.z64',
+        ]);
+    });
+
+    it('SETTINGS-52: skips a link leading out of the folder', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+        const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-outside-'));
+        fs.writeFileSync(path.join(outside, 'id_ed25519'), 'secret');
+        fs.writeFileSync(path.join(dir, 'game.z64'), '');
+        fs.symlinkSync(path.join(outside, 'id_ed25519'), path.join(dir, 'key.z64'));
+        expect(folderInputs(dir, [], ['.z64']).map(f => path.basename(f))).toEqual(['game.z64']);
+    });
+
+    it(
+        `SETTINGS-52: refuses a folder of more than ${MAX_INPUT_FILES} files it takes`,
+        () => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+            for (let i = 0; i < MAX_INPUT_FILES; i++)
+                fs.writeFileSync(path.join(dir, `${i}.bin`), '');
+            expect(folderInputs(dir, [])).toHaveLength(MAX_INPUT_FILES);
+            fs.writeFileSync(path.join(dir, 'one-more.bin'), '');
+            expect(() => folderInputs(dir, [])).toThrow(/more than 4096/);
+            /* files of other types don't count */
+            fs.renameSync(path.join(dir, 'one-more.bin'), path.join(dir, 'one-more.txt'));
+            expect(folderInputs(dir, [], ['.bin'])).toHaveLength(MAX_INPUT_FILES);
+        },
+        30_000 /* not a budget: making 4,097 files on a loaded machine */,
+    );
+
+    it('SETTINGS-52: refuses a file over the size limit, saying which on the cog', () => {
+        const dir = path.join(home, 'Games', 'g');
+        fs.mkdirSync(dir, { recursive: true });
+        /* sparse: no disk used */
+        fs.writeFileSync(path.join(dir, 'data.pak'), '');
+        fs.truncateSync(path.join(dir, 'data.pak'), MAX_INPUT_FILE_BYTES);
+        expect(folderInputs(dir, [])).toHaveLength(1);
+        fs.writeFileSync(path.join(dir, 'disk.img'), '');
+        fs.truncateSync(path.join(dir, 'disk.img'), MAX_INPUT_FILE_BYTES + 1);
+        expect(() => folderInputs(dir, [])).toThrow(/disk\.img is over 4 GiB/);
+        const read = readableInputs(
+            '~/Games/g',
+            { label: 'Files', folders: ['~/Games/g'] },
+            pcFolders(),
+        );
+        expect(read).toBe('~/Games/g: disk.img is over 4 GiB, too big for a game file');
+        /* not a type the location takes: not counted */
+        expect(folderInputs(dir, [], ['.pak'])).toHaveLength(1);
+    });
 
     it('keeps a .reg file in a folder that is no prefix', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));

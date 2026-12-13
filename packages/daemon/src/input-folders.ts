@@ -34,10 +34,24 @@ function isPrefixRoot(names: readonly string[]): boolean {
     );
 }
 
-/* A folder's plain files (never links), less a prefix root's registry. A named subfolder that
- * is no folder (`subfolders: ["user.reg"]`) holds no inputs; one that can't be listed throws an
- * UnreadablePath, whose full path stays out of what screens see. */
-function filesIn(d: string): string[] {
+/** The most files one build hands a plugin's asset code (SETTINGS-52): every file is held open
+ * for the whole job. A ROM folder here holds 319 (an N64 set with hacks); a full No-Intro N64 set
+ * is about 1,100, a PS1 collection a few thousand tracks. */
+export const MAX_INPUT_FILES = 4096;
+/** The largest file a build hands a plugin's asset code (SETTINGS-52): a PS1 disc's data track,
+ * the biggest input a pinned plugin takes, is at most about 900 MB (a 99-minute CD); an N64 ROM
+ * 64 MiB, a WAD or an O2R archive hundreds of MB. A disk image or a video in a game folder is
+ * no game file. */
+export const MAX_INPUT_FILE_BYTES = 4 * 1024 ** 3;
+
+/** A folder over a limit: the message names only the file, so it can go on a screen. */
+export class InputLimitError extends Error {}
+
+/* A folder's plain files (never links: one leading out of the folder isn't the game's), less a
+ * prefix root's registry, and only those of a type the location takes when it names some. A
+ * named subfolder that is no folder (`subfolders: ["user.reg"]`) holds no inputs; one that
+ * can't be listed throws an UnreadablePath, whose full path stays out of what screens see. */
+function filesIn(d: string, extensions: readonly string[] | undefined): string[] {
     const stat = fs.statSync(d, { throwIfNoEntry: false });
     if (!stat) return [];
     if (!stat.isDirectory()) {
@@ -51,14 +65,43 @@ function filesIn(d: string): string[] {
         throw new UnreadablePath(d, e instanceof Error && 'code' in e ? String(e.code) : String(e));
     }
     const prefix = isPrefixRoot(entries.map(e => e.name));
+    const takes = (name: string) =>
+        !extensions || extensions.includes(path.extname(name).toLowerCase());
     return entries
-        .filter(e => e.isFile() && !(prefix && e.name.toLowerCase().endsWith('.reg')))
+        .filter(
+            e => e.isFile() && takes(e.name) && !(prefix && e.name.toLowerCase().endsWith('.reg')),
+        )
         .map(e => path.join(d, e.name));
 }
 
-/** A picked folder's files, and those of the subfolders its plugin names (missing ones skipped). */
-export function folderInputs(dir: string, subfolders: readonly string[]): string[] {
-    return [dir, ...subfolders.map(s => path.join(dir, s))].flatMap(filesIn).sort();
+/* Over a limit the build is refused, never cut down to fit: a build from part of a folder
+ * would wipe the maps the rest made. */
+function checkLimits(files: readonly string[]): void {
+    if (files.length > MAX_INPUT_FILES)
+        throw new InputLimitError(
+            `holds ${files.length} files to build from, more than ${MAX_INPUT_FILES}`,
+        );
+    for (const f of files) {
+        if (fs.statSync(f).size > MAX_INPUT_FILE_BYTES)
+            throw new InputLimitError(
+                `${path.basename(f)} is over ${MAX_INPUT_FILE_BYTES / 1024 ** 3} GiB, too big for a game file`,
+            );
+    }
+}
+
+/** A picked folder's files, and those of the subfolders its plugin names (missing ones
+ * skipped): only those of the types in `extensions` when given. Throws an InputLimitError over
+ * MAX_INPUT_FILES or MAX_INPUT_FILE_BYTES. */
+export function folderInputs(
+    dir: string,
+    subfolders: readonly string[],
+    extensions?: readonly string[],
+): string[] {
+    const files = [dir, ...subfolders.map(s => path.join(dir, s))]
+        .flatMap(d => filesIn(d, extensions))
+        .sort();
+    checkLimits(files);
+    return files;
 }
 
 /* the location's folders that exist here, each with its verdict */
@@ -74,18 +117,13 @@ function judgedFolders(location: InputLocation, pc: PcGameFolders) {
 /** Whether the real folder `dir` holds a file the location takes: any file, when it names no
  * extensions. */
 function holdsInputs(location: InputLocation, dir: string): boolean {
-    let files: string[];
     try {
-        files = folderInputs(dir, location.subfolders ?? []);
+        return folderInputs(dir, location.subfolders ?? [], location.extensions).length > 0;
     } catch (e) {
         /* offered still, so a build says why it can't read it (readableInputs) */
         debug('%s: %s', dir, e instanceof Error ? e.message : String(e));
         return false;
     }
-    const takes = location.extensions;
-    return takes
-        ? files.some(f => takes.includes(path.extname(f).toLowerCase()))
-        : files.length > 0;
 }
 
 /**
@@ -132,7 +170,7 @@ export function readableInputs(
     try {
         return {
             dir: judged.dir,
-            inputs: folderInputs(judged.dir, subfolders),
+            inputs: folderInputs(judged.dir, subfolders, location.extensions),
             checkedDirs: Object.fromEntries(listed.map(d => [d, realFolder(d)])),
         };
     } catch (e) {

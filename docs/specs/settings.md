@@ -271,3 +271,11 @@
   limit, never cut down to fit; a plugin that reads past its budget is switched off, even if its
   code catches the error. _(security audit 2026-12-12, M2: the architecture's "size- and
   rate-limited" promise)_
+- **SETTINGS-52** A map build hands the plugin's asset code only game files: no manifest may
+  name Steam's `config` or `userdata`, the keyrings, `~/.ssh`, `~/.gnupg`, a browser's or another
+  app's profile (`~/.var/app/<app>/config`, `~/.mozilla`, `~/.config/…`), `~/Documents`,
+  `~/Downloads`, `~/Desktop` or `~/Pictures` (none is a game folder, SETTINGS-40, 41); from a
+  folder it may read, a location that names its file types (`.z64`) gets only files of those
+  types, from the folder and its named subfolders; a link is never handed over, wherever it leads;
+  and a folder holding more than 4,096 such files, or one over 4 GiB, isn't built from: the cog
+  says which file or how many, and nothing is cut down to fit. _(security audit 2026-12-12, M1)_
