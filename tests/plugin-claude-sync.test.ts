@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { applyPlan, classify, planRepo } from '../tools/plugin-claude-sync.mjs';
+import { initPlugin } from '../packages/sdk/build/init-plugin.mjs';
+import { SDK_API } from '../packages/sdk/src/index.js';
+import { applyPlan, classify, ENTRY_POINTS, planRepo } from '../tools/plugin-claude-sync.mjs';
 
 const write = (dir: string, file: string, text: string) => {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
@@ -40,5 +42,91 @@ describe('plugin-claude-sync', () => {
         expect([read('agents/c.md'), read('skills/a/SKILL.md'), read('skills/b/SKILL.md')]).toEqual(
             ['c1', 'a3', 'b-local'],
         );
+    });
+
+    /* the entry points sit at a repo's root under their real names, at the template's root
+     * under `*.plugin.md` (an agent working on the sdk would read them as its own) */
+    it('keeps the entry points at the repo root, renamed, and only those', () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-claude-'));
+        const tpl = path.join(root, 'template');
+        const repo = path.join(root, 'repo');
+        write(tpl, 'AGENTS.plugin.md', 'agents2');
+        write(tpl, 'CLAUDE.plugin.md', 'claude1');
+        write(tpl, 'GEMINI.plugin.md', 'gemini1');
+        write(tpl, 'README.md', 'not an entry point');
+        write(repo, 'AGENTS.md', 'agents1');
+        write(repo, 'CLAUDE.md', 'claude1');
+        const targetOf = (f: string) => ENTRY_POINTS.get(f) ?? f;
+        const files = [...ENTRY_POINTS.keys()];
+        const plan = planRepo(tpl, repo, f => (f === 'AGENTS.plugin.md' ? ['agents1'] : []), {
+            files,
+            targetOf,
+        });
+        expect(plan).toEqual([
+            { file: 'AGENTS.plugin.md', state: 'older' },
+            { file: 'CLAUDE.plugin.md', state: 'same' },
+            { file: 'GEMINI.plugin.md', state: 'missing' },
+        ]);
+        applyPlan(tpl, repo, plan, targetOf);
+        const read = (f: string) => fs.readFileSync(path.join(repo, f), 'utf8');
+        expect([read('AGENTS.md'), read('GEMINI.md')]).toEqual(['agents2', 'gemini1']);
+        expect(fs.readdirSync(repo).sort()).toEqual(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md']);
+    });
+});
+
+const TEMPLATE = path.resolve(import.meta.dirname, '../packages/sdk/template');
+
+function scaffold(): string {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+    const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+    initPlugin({ ...opts, dir, id: 'p' });
+    return dir;
+}
+
+describe("a new plugin's agent kit", () => {
+    /* Why: until 2026-12-13 plugin repos had no entry point an agent reads, and gameslate-ps1,
+     * written by another tool, broke the rules its .claude/ carried */
+    it('gives a new plugin the entry points under the names the sync keeps them by', () => {
+        const dir = scaffold();
+        for (const [source, target] of ENTRY_POINTS)
+            expect(fs.readFileSync(path.join(dir, target), 'utf8')).toBe(
+                fs.readFileSync(path.join(TEMPLATE, source), 'utf8'),
+            );
+        expect(fs.readdirSync(dir).filter(f => f.endsWith('.plugin.md'))).toEqual([]);
+        for (const pointer of ['CLAUDE.md', 'GEMINI.md'])
+            expect(fs.readFileSync(path.join(dir, pointer), 'utf8')).toMatch(
+                /^@(\.\/)?AGENTS\.md$/m,
+            );
+    });
+
+    /* the review the core gives gameslate-n64, in every plugin repo (unattended-work.md) */
+    it('gives a new plugin the review lenses and a review command that runs every one', () => {
+        const dir = scaffold();
+        const agents = path.join(dir, '.claude/agents');
+        const lenses = fs.readdirSync(agents).filter(f => /^review-.+\.md$/.test(f));
+        expect(lenses.sort()).toEqual(
+            [
+                'correctness',
+                'data-licensing',
+                'evidence',
+                'fail-loud',
+                'security',
+                'test-quality',
+                'type-safety',
+            ].map(l => `review-${l}.md`),
+        );
+        const review = fs.readFileSync(path.join(dir, '.claude/commands/review.md'), 'utf8');
+        for (const lens of lenses) {
+            const name = lens.replace(/\.md$/, '');
+            expect(fs.readFileSync(path.join(agents, lens), 'utf8')).toMatch(
+                new RegExp(
+                    `^---\\nname: ${name}\\ndescription: .+\\ntools: Read, Bash, Grep, Glob\\n---\\n`,
+                ),
+            );
+            expect(review).toContain(`\`${name}\``);
+        }
+        expect(review).toMatch(/without slash commands/);
+        const agentsMd = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
+        expect(agentsMd).toContain('.claude/commands/review.md');
     });
 });

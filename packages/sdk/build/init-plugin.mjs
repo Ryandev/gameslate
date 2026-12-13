@@ -10,8 +10,15 @@ import { fileURLToPath } from 'node:url';
 
 const TEMPLATE = path.join(path.dirname(fileURLToPath(import.meta.url)), '../template');
 const ID = /^[a-z0-9][a-z0-9-]*$/;
-/* files whose leading dot npm would drop from the package, renamed on the way out */
-const DOTFILES = new Map([
+/*
+ * Files renamed on the way out: those whose leading dot npm would drop from the package, and the
+ * agent entry points, which under their real names would instruct an agent working on the sdk
+ * itself (Claude Code loads a CLAUDE.md in any folder it reads).
+ */
+const OUT_NAMES = new Map([
+    ['AGENTS.plugin.md', 'AGENTS.md'],
+    ['CLAUDE.plugin.md', 'CLAUDE.md'],
+    ['GEMINI.plugin.md', 'GEMINI.md'],
     ['gitignore', '.gitignore'],
     /* the machine settings the repo's tools and tests read, with made-up values */
     ['env.local.example', '.env.local.example'],
@@ -27,7 +34,7 @@ const EXECUTABLE_DIRS = new Set(['githooks']);
 function copy(from, to, fill, executable = false) {
     for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
         const src = path.join(from, entry.name);
-        const dest = path.join(to, DOTFILES.get(entry.name) ?? entry.name);
+        const dest = path.join(to, OUT_NAMES.get(entry.name) ?? entry.name);
         if (entry.isDirectory()) {
             fs.mkdirSync(dest, { recursive: true });
             copy(src, dest, fill, executable || EXECUTABLE_DIRS.has(entry.name));

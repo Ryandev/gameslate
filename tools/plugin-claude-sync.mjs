@@ -1,6 +1,7 @@
 /*
- * Keeps each plugin repo's agent files (.claude/) in step with the sdk template
- * (packages/sdk/template/claude/), where the plugin skills are refined. A repo's copy that is an
+ * Keeps each plugin repo's agent files (.claude/, and the AGENTS.md, CLAUDE.md and GEMINI.md entry
+ * points) in step with the sdk template (packages/sdk/template/claude/ and the template's
+ * `*.plugin.md`), where the plugin skills, rules and review lenses are refined. A repo's copy that is an
  * earlier template version is brought up to date; one that matches no template version was edited
  * in the repo, and is reported, never overwritten. Why: until 2026-12-10 the copies sat at the
  * sdk 0.4.0 template for weeks, missing the guide-writer agent and the guide's lessons, and no
@@ -15,7 +16,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TEMPLATE = 'packages/sdk/template/claude';
+const TEMPLATE = 'packages/sdk/template';
+/* the template's entry points and their names in a plugin repo (init-plugin.mjs renames them too) */
+export const ENTRY_POINTS = new Map([
+    ['AGENTS.plugin.md', 'AGENTS.md'],
+    ['CLAUDE.plugin.md', 'CLAUDE.md'],
+    ['GEMINI.plugin.md', 'GEMINI.md'],
+]);
 
 /** Every file under `dir`, relative to it, sorted. */
 export function filesUnder(dir) {
@@ -36,10 +43,19 @@ export function classify(template, copy, earlier) {
     return earlier.includes(copy) ? 'older' : 'edited';
 }
 
-/** Each template file's state in one repo; `earlierOf(file)` gives its earlier texts. */
-export function planRepo(templateDir, repoClaudeDir, earlierOf) {
-    return filesUnder(templateDir).map(file => {
-        const target = path.join(repoClaudeDir, file);
+/**
+ * Each template file's state in one repo; `earlierOf(file)` gives its earlier texts. `files`
+ * (default: every file under `templateDir`) are the template's names, `targetOf` their names in
+ * the repo (default: the same).
+ */
+export function planRepo(
+    templateDir,
+    repoDir,
+    earlierOf,
+    { files = filesUnder(templateDir), targetOf = f => f } = {},
+) {
+    return files.map(file => {
+        const target = path.join(repoDir, targetOf(file));
         const copy = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : undefined;
         const template = fs.readFileSync(path.join(templateDir, file), 'utf8');
         return { file, state: classify(template, copy, earlierOf(file)) };
@@ -47,10 +63,10 @@ export function planRepo(templateDir, repoClaudeDir, earlierOf) {
 }
 
 /** Writes the template's version of every 'older' or 'missing' file; returns what it wrote. */
-export function applyPlan(templateDir, repoClaudeDir, plan) {
+export function applyPlan(templateDir, repoDir, plan, targetOf = f => f) {
     const written = plan.filter(p => p.state === 'older' || p.state === 'missing');
     for (const { file } of written) {
-        const target = path.join(repoClaudeDir, file);
+        const target = path.join(repoDir, targetOf(file));
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.copyFileSync(path.join(templateDir, file), target);
     }
@@ -97,15 +113,26 @@ function main() {
     const templateDir = path.join(ROOT, TEMPLATE);
     const cache = new Map();
     const earlierOf = f => cache.get(f) ?? cache.set(f, gitEarlierOf(f)).get(f);
+    const entryTarget = f => ENTRY_POINTS.get(f) ?? f;
+    /* the .claude/ folder, then the entry points at the repo's root */
+    const parts = [
+        { from: 'claude', to: '.claude', files: undefined, targetOf: f => f },
+        { from: '', to: '', files: [...ENTRY_POINTS.keys()], targetOf: entryTarget },
+    ];
     let stale = 0;
     for (const repo of pluginRepos().filter(r => !skipped.has(path.basename(r)))) {
-        const claude = path.join(repo, '.claude');
-        const plan = planRepo(templateDir, claude, earlierOf);
-        const written = write ? applyPlan(templateDir, claude, plan) : [];
-        for (const { file, state } of plan.filter(p => p.state !== 'same')) {
-            const done = written.includes(file) ? ' (updated)' : '';
-            if (!done) stale++;
-            console.log(`${path.basename(repo)}: ${file} ${state}${done}`);
+        for (const part of parts) {
+            const from = path.join(templateDir, part.from);
+            const to = path.join(repo, part.to);
+            const prefixed = f => earlierOf(path.posix.join(part.from, f));
+            const plan = planRepo(from, to, prefixed, part);
+            const written = write ? applyPlan(from, to, plan, part.targetOf) : [];
+            for (const { file, state } of plan.filter(p => p.state !== 'same')) {
+                const done = written.includes(file) ? ' (updated)' : '';
+                if (!done) stale++;
+                const shown = path.posix.join(part.to, part.targetOf(file));
+                console.log(`${path.basename(repo)}: ${shown} ${state}${done}`);
+            }
         }
     }
     if (stale) {

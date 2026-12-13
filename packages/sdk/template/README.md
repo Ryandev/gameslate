@@ -12,8 +12,9 @@ yarn audit:deps  # known advisories and licences of every locked package (needs 
 
 `plugin/live.ts` is an example: replace its reads with offsets verified against the game (pin each
 build by its build id), and fill the pack's catalogue (items, missions, collectibles, pins).
-`plugin/assets.ts` is an example asset extractor. The agent skills in `.claude/skills/` are the
-how-to, and `.claude/rules/` the rules they cite.
+`plugin/assets.ts` is an example asset extractor. Agents start at `AGENTS.md`: the skills in
+`.claude/skills/` are the how-to, `.claude/rules/` the rules they cite, and `.claude/commands/review.md`
+the review every release gets.
 
 ## Support matrix
 

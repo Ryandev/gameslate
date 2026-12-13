@@ -97,6 +97,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.1**: new plugins get an agent entry point (`AGENTS.md`, with `CLAUDE.md` and `GEMINI.md`
+  pointing to it), the review lenses and a `review` command in `.claude/`, a "Before every
+  release" checklist in the build skill, and `plugin/pin-provenance.test.ts`: every `image`
+  build's `sha1` is named in full in its game's README on a line saying where it came from
+  (`drive sha1` or `run.json`). An existing plugin repo gets the `.claude/` files and entry points
+  from the core's `yarn plugins:claude --write`, and copies the test by hand.
 - **0.5.0** (contract 5): every game a plugin's live code reads must list its `builds` (refused at
   install, load and `validate` otherwise, at every contract: no plugin gets carte blanche access).
   Each build says its `kind`: `"program"` (an ELF or PE build id) or `"image"`, a game read inside

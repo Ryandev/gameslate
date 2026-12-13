@@ -37,6 +37,13 @@ The maintainer allowed it (2026-12-01): release a plugin version when it has new
 `package.json` and `plugin/manifest.json`, commit through the check, push the `vX.Y.Z` tag, check
 the release asset's sha256, then pin it in `plugins.lock.json`.
 
+A release from a repo this session doesn't review (another agent's or tool's, such as
+gameslate-ps1 or -psx) gets the lenses before `tools/pin-plugin.mjs`: clone it read-only into
+the scratchpad and run `/review v<last pinned>..v<new>` there. Pin it only with no high
+(must-fix) finding open; report the findings to its owner instead. Why: 2026-12-13, gameslate-ps1
+v0.2.0 committed disc-traced coordinates and title cards and pinned disc sha1s no run recorded;
+its repo carried the rules but not the review.
+
 ## Never, without asking
 
 - Quit or restart a game you didn't launch. Read state through the daemon or a headless browser.
