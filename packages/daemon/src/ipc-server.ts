@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { STATE_LIMITS } from '@gameslate/sdk';
 import { IpcMessageSchema, reportHandlerError, type IpcMessageParsed } from './boundaries.js';
 import { readProcStat, type KnownWrapper, type ReadProcStat } from './launch-descent.js';
 
@@ -17,6 +18,10 @@ export interface IpcHandlers {
  * The Unix socket `gameslate run` launch wrappers stream game state over (C5): one JSON message
  * per line, owner-only (the directory is 0700, the socket 0600).
  */
+/** The longest line a wrapper may send: one poll's state at its limit, plus room for the message's
+ * own fields. A longer one is a broken or hostile sender, and the buffer would grow without end. */
+export const MAX_IPC_LINE_CHARS = STATE_LIMITS.stateJsonChars + 64 * 1024;
+
 export class LaunchWrapperIpc {
     private server: net.Server | null = null;
     private readonly connections = new Set<net.Socket>();
@@ -116,6 +121,16 @@ export class LaunchWrapperIpc {
         };
         conn.on('data', chunk => {
             buffer += chunk.toString('utf8');
+            if (
+                buffer.length > MAX_IPC_LINE_CHARS &&
+                !buffer.slice(0, MAX_IPC_LINE_CHARS + 1).includes('\n')
+            ) {
+                console.warn(
+                    `[gameslate] Closing a launch-wrapper connection: a line longer than any state (over ${MAX_IPC_LINE_CHARS} characters)`,
+                );
+                conn.destroy();
+                return;
+            }
             let nl = buffer.indexOf('\n');
             while (nl !== -1) {
                 const line = buffer.slice(0, nl).trim();

@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProcStat } from './launch-descent.js';
-import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
+import { STATE_LIMITS } from '@gameslate/sdk';
+import { LaunchWrapperIpc, MAX_IPC_LINE_CHARS, type WrapperMessage } from './ipc-server.js';
 
 const state = {
     phase: 'in_stage',
@@ -74,6 +75,20 @@ describe('LaunchWrapperIpc', () => {
         await settle();
         expect(messages.map(m => m.type)).toEqual(['bridge:stopped']);
         expect(warn).toHaveBeenCalledOnce();
+        warn.mockRestore();
+    });
+
+    it('closes a connection whose line outgrows any state, and still takes a full-size one', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { conn, messages } = await started();
+        const big = { ...state, pad: 'x'.repeat(STATE_LIMITS.stateJsonChars - 1024) };
+        conn.write(JSON.stringify({ type: 'bridge:state', gameId: 'g', state: big }) + '\n');
+        await settle();
+        expect(messages.map(m => m.type)).toEqual(['bridge:state']);
+        const closed = new Promise(r => conn.once('close', r));
+        conn.write('x'.repeat(MAX_IPC_LINE_CHARS + 1));
+        await closed;
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('longer than any state'));
         warn.mockRestore();
     });
 
