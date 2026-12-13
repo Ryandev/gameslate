@@ -44,4 +44,16 @@ describe('local plugins', () => {
         fs.writeFileSync(path.join(bad, 'manifest.json'), JSON.stringify({ id: '../x' }));
         expect(() => installLocalPlugins([bad], tmp(), () => {})).toThrow(/no valid id/);
     });
+
+    it('refuses a built plugin holding a symlink, naming it, and copies nothing (L6)', () => {
+        const dir = built('p', { 'registry/games/g/manifest.json': '{}' });
+        const secret = path.join(tmp(), 'config.json');
+        fs.writeFileSync(secret, '{"token":"secret"}');
+        fs.symlinkSync(secret, path.join(dir, 'registry/games/g/leak.json'));
+        const out = tmp();
+        expect(() => installLocalPlugins([dir], out, () => {})).toThrow(
+            /holds a symlink, registry\/games\/g\/leak\.json/,
+        );
+        expect(fs.existsSync(path.join(out, 'p'))).toBe(false);
+    });
 });

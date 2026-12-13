@@ -39,6 +39,21 @@ export function handleUpgrade(
     upgrade: { req: http.IncomingMessage; socket: Duplex; head: Buffer },
     onConnection: (ws: WebSocket) => void,
 ): void {
+    try {
+        upgradeChecked(policy, wss, upgrade, onConnection);
+    } catch (e) {
+        /* like a route's throw: logged, and only this socket closes */
+        console.error(`[gameslate] WebSocket upgrade for ${upgrade.req.url} failed:`, e);
+        upgrade.socket.destroy();
+    }
+}
+
+function upgradeChecked(
+    policy: AccessPolicy,
+    wss: WebSocketServer,
+    upgrade: { req: http.IncomingMessage; socket: Duplex; head: Buffer },
+    onConnection: (ws: WebSocket) => void,
+): void {
     const { req, socket, head } = upgrade;
     if (pathnameOf(req) !== '/ws') {
         socket.destroy();
@@ -87,9 +102,25 @@ export function handleHttp(
         return;
     }
     const pathname = (req.url ?? '/').split('?')[0] ?? '/';
-    const found = findRoute(routesFor(ctx), req.method, pathname);
-    if (found) found.route.handle(req, res, found.rest);
-    else serveWebApp(req, res, ctx.webDistDir, pathname);
+    try {
+        const found = findRoute(routesFor(ctx), req.method, pathname);
+        if (found) found.route.handle(req, res, found.rest);
+        else serveWebApp(req, res, ctx.webDistDir, pathname);
+    } catch (e) {
+        answerFailedRoute(req, res, e);
+    }
+}
+
+/* A route that throws is a bug to see in the log, not a way for any LAN device to stop the
+ * daemon (an uncaught throw ends the process). The client learns nothing of the error. */
+function answerFailedRoute(req: http.IncomingMessage, res: http.ServerResponse, e: unknown): void {
+    console.error(`[gameslate] ${req.method} ${req.url} failed:`, e);
+    if (res.headersSent) {
+        res.destroy();
+        return;
+    }
+    res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Internal Server Error');
 }
 
 function serveHealth(ctx: HttpContext, res: http.ServerResponse): void {

@@ -13,17 +13,16 @@ import { insideFolder, readZip, topFolder } from '../packages/daemon/src/install
 /** @param {Buffer} zip @param {{ id: string, version: string }} preset @param {string} outRoot */
 export function unpackPreset(zip, preset, outRoot) {
     const label = `${preset.id} ${preset.version}`;
+    const refused = reason => new Error(`${label}: the release zip is refused: ${reason}`);
     let files;
+    let top;
     try {
         files = readZip(zip);
+        top = topFolder(files);
     } catch (e) {
-        throw new Error(
-            `${label}: the release zip is refused: ${e instanceof Error ? e.message : String(e)}`,
-        );
+        throw refused(e instanceof Error ? e.message : String(e));
     }
-    const top = topFolder(files);
-    if (top !== preset.id)
-        throw new Error(`${label}: the release's folder is ${top}, not ${preset.id}`);
+    if (top !== preset.id) throw refused(`its folder is ${top}, not ${preset.id}`);
     const out = path.join(outRoot, preset.id);
     fs.rmSync(out, { recursive: true, force: true });
     for (const file of files) {

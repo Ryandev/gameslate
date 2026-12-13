@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { acceptsGzip, ifNoneMatchHas, sendFile } from './static-files.js';
+import { acceptsGzip, fileInside, ifNoneMatchHas, sendFile } from './static-files.js';
 
 describe('acceptsGzip', () => {
     it.each([
@@ -111,5 +111,44 @@ describe('caching helpers (review fixes)', () => {
         [undefined, 'W/"a-1"', false],
     ])('If-None-Match %j vs %s → %s', (header, etag, expected) => {
         expect(ifNoneMatchHas(header, etag)).toBe(expected);
+    });
+});
+
+describe('fileInside (security audit L6)', () => {
+    const top = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inside-'));
+    const root = path.join(top, 'root');
+    const at = (rel: string) => path.join(root, rel);
+    fs.mkdirSync(at('folder'), { recursive: true });
+    fs.writeFileSync(at('data.bin'), 'x');
+    fs.writeFileSync(path.join(top, 'config.json'), '{"token":"secret"}');
+    fs.symlinkSync(at('data.bin'), at('alias.svg'));
+    fs.symlinkSync(path.join(top, 'config.json'), at('leak.json'));
+    fs.symlinkSync(at('loop'), at('loop'));
+    afterAll(() => fs.rmSync(top, { recursive: true, force: true }));
+
+    it.each([
+        ['a file inside', 'data.bin', at('data.bin')],
+        ['a link to a file inside, by the name asked for', 'alias.svg', at('alias.svg')],
+        ['a link out of the root', 'leak.json', null],
+        ['a folder', 'folder', null],
+        ['a missing file', 'none.json', null],
+        ['a link loop', 'loop', null],
+        ['a path through a file (ENOTDIR)', 'data.bin/x', null],
+        ['a NUL in the name', 'a\0b', null],
+    ])('%s', (_, rel, expected) => {
+        expect(fileInside(root, at(rel))).toBe(expected);
+    });
+
+    /* root reads every folder, so there is no EACCES to see */
+    it.skipIf(process.getuid?.() === 0)('throws for an unreadable folder: not a 404', () => {
+        const locked = at('locked');
+        fs.mkdirSync(locked);
+        fs.writeFileSync(path.join(locked, 'x'), 'x');
+        fs.chmodSync(locked, 0o000);
+        try {
+            expect(() => fileInside(root, path.join(locked, 'x'))).toThrow(/EACCES/);
+        } finally {
+            fs.chmodSync(locked, 0o755);
+        }
     });
 });

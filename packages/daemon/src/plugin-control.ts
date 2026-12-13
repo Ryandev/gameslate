@@ -26,7 +26,7 @@ import type { PluginInstaller } from './install/installer.js';
 import type { GameAssets, LoadedPlugins } from './plugin-loader.js';
 import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './plugin-settings.js';
 import type { Route } from './routes.js';
-import { realFileInside } from './static-files.js';
+import { hasNotices, sendNotices } from './plugin-notices.js';
 
 /*
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
@@ -128,9 +128,6 @@ function localManifestText(outDir: string): string | null {
 /* what screens show of the maps: the locations, and which code built them (MAP-17) */
 const mapsShown = (outDir: string) => [localManifestText(outDir), recordText(outDir)].join('\n');
 
-/* the notices a plugin build copies beside its code (packages/sdk/build/build-plugin.mjs) */
-const NOTICES_FILE = 'THIRD_PARTY_NOTICES.md';
-
 function replyNoStore(res: http.ServerResponse, status: number, body: unknown): void {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -181,7 +178,7 @@ export class PluginControl {
                 untested: !manifest.testedWith.includes(this.opts.coreVersion),
                 updateNotices: updateNotices(manifest),
                 installed: this.opts.install?.installer.info(manifest.id, dir) ?? null,
-                notices: realFileInside(dir, path.join(dir, NOTICES_FILE)) !== null,
+                notices: hasNotices(manifest.id, dir, this.opts.log),
                 features: {
                     live: {
                         available: loaded.sources.some(s => ids.has(s.gameId)),
@@ -381,18 +378,7 @@ export class PluginControl {
     /* only a loaded plugin's own file: the id is matched, never joined into a path */
     private serveNotices(res: http.ServerResponse, rawId: string): void {
         const entry = this.loaded.plugins.find(p => encodeURIComponent(p.manifest.id) === rawId);
-        /* the plugin's own file only, never one a symlink in its folder leads to (L6) */
-        const file = entry ? realFileInside(entry.dir, path.join(entry.dir, NOTICES_FILE)) : null;
-        if (!file) {
-            res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-            res.end('Not Found');
-            return;
-        }
-        res.writeHead(200, {
-            'Content-Type': 'text/plain; charset=utf-8',
-            'Cache-Control': 'no-cache',
-        });
-        res.end(fs.readFileSync(file, 'utf8'));
+        sendNotices(res, entry?.dir ?? null);
     }
 
     /* `paired` is for a tab opened before 2026-12-12, whose app requires it to read the list:

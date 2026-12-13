@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { zipEntries } from '../packages/sdk/build/zip.mjs';
 import { unpackPreset } from '../tools/unpack-preset.mjs';
 
@@ -9,7 +9,15 @@ import { unpackPreset } from '../tools/unpack-preset.mjs';
 const text = (s: string) => Buffer.from(s, 'utf8');
 const SYMLINK_MODE = 0o120777;
 const PRESET = { id: 'p', version: '1.0.0' };
-const outRoot = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-presets-'));
+const made: string[] = [];
+const outRoot = () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-presets-'));
+    made.push(dir);
+    return dir;
+};
+afterEach(() => {
+    for (const dir of made.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 describe('unpackPreset', () => {
     it("unpacks a release into the plugin's folder, replacing the one there", () => {
@@ -51,8 +59,33 @@ describe('unpackPreset', () => {
         expect(() => unpackPreset(zip, PRESET, outRoot())).toThrow(problem);
     });
 
-    it("refuses a release whose folder isn't the plugin's id", () => {
-        const zip = zipEntries([{ name: 'q/manifest.json', data: text('{}') }]);
-        expect(() => unpackPreset(zip, PRESET, outRoot())).toThrow(/folder is q, not p/);
+    it.each([
+        [
+            "another plugin's folder",
+            [{ name: 'q/manifest.json', data: text('{}') }],
+            /folder is q, not p/,
+        ],
+        [
+            'two folders',
+            [
+                { name: 'p/manifest.json', data: text('{}') },
+                { name: 'q/manifest.json', data: text('{}') },
+            ],
+            /exactly one folder/,
+        ],
+        [
+            'a loose top-level file',
+            [
+                { name: 'p/manifest.json', data: text('{}') },
+                { name: 'README.md', data: text('x') },
+            ],
+            /exactly one folder/,
+        ],
+    ])('refuses a release with %s', (_, entries, problem) => {
+        const zip = zipEntries(entries);
+        expect(() => unpackPreset(zip, PRESET, outRoot())).toThrow(
+            /^p 1\.0\.0: the release zip is refused: /,
+        );
+        expect(() => unpackPreset(zip, PRESET, outRoot())).toThrow(problem);
     });
 });

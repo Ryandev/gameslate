@@ -44,30 +44,30 @@ export function statOrNull(file: string): fs.Stats | null {
 const debug = createDebug('gameslate:files');
 
 const codeOf = (e: unknown) => (e instanceof Error && 'code' in e ? e.code : undefined);
-/* a file that isn't there (or a path through a file, or a link loop) is a 404, not an error */
-const NOT_THERE = new Set(['ENOENT', 'ENOTDIR', 'ELOOP']);
+/* a file that isn't there (gone since the check, a path through a file, a link loop, a NUL in the
+ * name) is a 404, not an error. Anything else (EACCES on a folder) throws: the caller decides. */
+const NOT_THERE = new Set(['ENOENT', 'ENOTDIR', 'ELOOP', 'ERR_INVALID_ARG_VALUE']);
 
 /**
- * `file`'s real path when, with every symlink resolved, it is a plain file inside `root`; null
+ * `file`, as asked for, when with every symlink resolved it is a plain file inside `root`; null
  * when it isn't there or a link leads out of the root. Plugin folders and their registry data can
  * hold links (a release zip unpacked by an older build, a local plugin's copy), and a link to the
- * daemon's config would serve its token to the LAN (security audit L6).
+ * daemon's config would serve its token to the LAN (security audit L6). The asked-for name is
+ * returned, not the target's, so its type and caching follow the name the page asked for.
  */
-export function realFileInside(root: string, file: string): string | null {
-    let realRoot: string;
-    let real: string;
+export function fileInside(root: string, file: string): string | null {
     try {
-        realRoot = fs.realpathSync(root);
-        real = fs.realpathSync(file);
+        const realRoot = fs.realpathSync(root);
+        const real = fs.realpathSync(file);
+        if (!real.startsWith(realRoot + path.sep)) {
+            debug('refused %s: it leads out of %s, to %s', file, realRoot, real);
+            return null;
+        }
+        return fs.statSync(real).isFile() ? file : null;
     } catch (e) {
         if (NOT_THERE.has(String(codeOf(e)))) return null;
         throw e;
     }
-    if (!real.startsWith(realRoot + path.sep)) {
-        debug('refused %s: it leads out of %s, to %s', file, realRoot, real);
-        return null;
-    }
-    return fs.statSync(real).isFile() ? real : null;
 }
 
 /** Whether If-None-Match (one tag, a list, or `*`) names this ETag. */

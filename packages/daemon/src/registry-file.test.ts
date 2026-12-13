@@ -55,7 +55,8 @@ describe('registryFile', () => {
         fs.symlinkSync(path.join(game, 'manifest.json'), path.join(game, 'alias.json'));
         expect(registryFile(registry, 'games/g/leak.json')).toBeNull();
         expect(registryFile(registry, 'games/g/leaks/config.json')).toBeNull();
-        expect(registryFile(registry, 'games/g/alias.json')).toBe(path.join(game, 'manifest.json'));
+        /* served under the name asked for, so its type follows that name */
+        expect(registryFile(registry, 'games/g/alias.json')).toBe(path.join(game, 'alias.json'));
         expect(registryFile(registry, 'games/g/manifest.json')).toBe(
             path.join(game, 'manifest.json'),
         );

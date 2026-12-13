@@ -105,6 +105,9 @@ beforeAll(async () => {
     write('secret.txt', 'outside every served root');
     write('local/g/icons/a.svg', '<svg/>');
     write('plugin/registry/games/g/manifest.json', '{"id":"g"}');
+    write('local/g/icons/data.bin', '<svg id="b"/>');
+    fs.symlinkSync(path.join(tmp, 'secret.txt'), path.join(tmp, 'local/g/icons/leak.svg'));
+    fs.symlinkSync(path.join(tmp, 'local/g/icons/data.bin'), path.join(tmp, 'local/g/icons/b.svg'));
     ctx = {
         policy: policy(),
         webDistDir: path.join(tmp, 'web'),
@@ -172,6 +175,7 @@ describe('the web app', () => {
         ['%2e%2e out of the root', '/%2e%2e/secret.txt'],
         ['%2f-encoded .. out of the root', '/..%2fsecret.txt'],
         ['malformed percent-encoding', '/%E0'],
+        ['a NUL in the name', '/%00'],
     ])('answers 404 for %s', async (_, target) => {
         const res = await request(target);
         expect(res.status).toBe(404);
@@ -214,10 +218,21 @@ describe('/local-assets', () => {
         ['%2f-encoded .. out of the root', '/local-assets/..%2fsecret.txt'],
         ['malformed percent-encoding', '/local-assets/%E0'],
         ['the root itself', '/local-assets/'],
+        ['a symlink out of the root (L6)', '/local-assets/g/icons/leak.svg'],
+        ['a NUL in the name', '/local-assets/%00'],
     ])('answers 404 for %s', async (_, target) => {
         const res = await request(target);
         expect(res.status).toBe(404);
         expect(res.body).toBe('Not Found');
+    });
+});
+
+describe('/local-assets through a link inside the root', () => {
+    it('serves it with the type of the name asked for', async () => {
+        const res = await request('/local-assets/g/icons/b.svg');
+        expect(res.status).toBe(200);
+        expect(res.body).toBe('<svg id="b"/>');
+        expect(res.headers['content-type']).toBe('image/svg+xml');
     });
 });
 
@@ -249,6 +264,7 @@ describe('/registry', () => {
         ['.. out of the plugin', '/registry/games/g/%2e%2e/%2e%2e/%2e%2e/secret.txt'],
         ['%2f-encoded .. out of the plugin', '/registry/games/g/..%2f..%2f..%2f..%2fsecret.txt'],
         ['a path outside games/', '/registry/index.json'],
+        ['a NUL in the name', '/registry/games/g/a%00b'],
     ])('answers 404 for %s', async (_, target) => {
         expect((await request(target)).status).toBe(404);
     });
@@ -464,5 +480,32 @@ describe('every change route', () => {
         } finally {
             s.close();
         }
+    });
+});
+
+describe('a route that throws', () => {
+    /* a registry whose lookup throws stands for any route's bug */
+    class ThrowingRegistry extends Map<string, string> {
+        override get(): string | undefined {
+            throw new Error('a bug in a route');
+        }
+    }
+
+    it('answers 500 without the error, and the daemon answers the next request', async () => {
+        const registry = ctx.registry;
+        ctx = { ...ctx, registry: new ThrowingRegistry() };
+        try {
+            const res = await request('/registry/games/g/manifest.json');
+            expect(res.status).toBe(500);
+            expect(res.body).toBe('Internal Server Error');
+        } finally {
+            ctx = { ...ctx, registry };
+        }
+        expect((await request('/healthz')).status).toBe(200);
+    });
+
+    it('a NUL in the path is a 404, and the daemon answers the next request', async () => {
+        expect((await request('/%00')).status).toBe(404);
+        expect((await request('/healthz')).status).toBe(200);
     });
 });

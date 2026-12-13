@@ -446,6 +446,28 @@ describe("a plugin's third-party notices", () => {
         }
     });
 
+    it.skipIf(process.getuid?.() === 0)(
+        "are unflagged, said in the log, for a plugin whose folder can't be read; the list still answers",
+        () => {
+            const dir = path.join(home, 'plugins', 'demo');
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, 'THIRD_PARTY_NOTICES.md'), '# Notices');
+            const lines: string[] = [];
+            const c = control({ log: l => lines.push(l) });
+            const next = loaded();
+            const plugin = next.plugins[0];
+            if (!plugin) throw new Error('fixture has no plugin');
+            c.setLoaded({ ...next, plugins: [{ ...plugin, dir }] });
+            fs.chmodSync(dir, 0o000);
+            try {
+                expect(c.list()[0]?.notices).toBe(false);
+            } finally {
+                fs.chmodSync(dir, 0o755);
+            }
+            expect(lines.join('\n')).toMatch(/demo: its notices can't be read \(EACCES/);
+        },
+    );
+
     it('SETTINGS-20: are not flagged for a plugin without the file', () => {
         expect(control().list()[0]?.notices).toBe(false);
     });

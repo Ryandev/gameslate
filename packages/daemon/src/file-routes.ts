@@ -4,7 +4,7 @@ import type { Route } from './routes.js';
 import {
     ifNoneMatchHas,
     mimeTypeFor,
-    realFileInside,
+    fileInside,
     sendFile,
     statOrNull,
     variesByEncoding,
@@ -57,13 +57,15 @@ function safeStaticFile(rootDir: string, urlPath: string): string | null {
     } catch {
         return null; // malformed percent-encoding (e.g. `%E0`) must 404, not throw out of the handler
     }
+    /* a NUL can't name a file; fs would throw on it */
+    if (decoded.includes('\0')) return null;
     const cleanRel = decoded.replace(/^\/+/, '');
     const resolvedRoot = path.resolve(rootDir);
     const candidate = path.resolve(resolvedRoot, cleanRel || 'index.html');
     if (candidate !== resolvedRoot && !candidate.startsWith(resolvedRoot + path.sep)) {
         return null;
     }
-    return realFileInside(resolvedRoot, candidate);
+    return fileInside(resolvedRoot, candidate);
 }
 
 /** /local-assets/ (when the daemon has a folder for them) and /registry/, any method. */
