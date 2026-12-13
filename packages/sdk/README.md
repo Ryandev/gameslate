@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.2**: `memory-offsets.md` gives the route every console shares, then one row per console
+  (N64, and the PS1's, decided 2026-12-13: a BizHawk TAS replay where TASVideos has a movie,
+  attract runs where it hasn't); a console without a row ships nothing above `attract_only`. The
+  evidence lens and the skills check labels against the row. Existing plugin repos get it with
+  `yarn plugins:claude --write`.
 - **0.5.1**: new plugins get an agent entry point (`AGENTS.md`, with `CLAUDE.md` and `GEMINI.md`
   pointing to it), the review lenses and a `review` command in `.claude/`, a "Before every
   release" checklist in the build skill, and `plugin/pin-provenance.test.ts`: every `image`

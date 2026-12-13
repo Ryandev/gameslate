@@ -21,8 +21,8 @@ skip verification: a wrong address that looks plausible is worse than no address
    `run.json` `dataTrackSha1`), named in full in the game's README on a line saying so (§4, "Pin
    the build"; `plugin/pin-provenance.test.ts` checks the line).
 4. **Labels match the evidence**: each build's `verification` is the run the README's
-   `## Verification` names, as `memory-offsets.md` requires for that console (§7); nothing for
-   the PS1 above `attract_only` until its route is decided.
+   `## Verification` names, as the console's row in `memory-offsets.md` requires (§7); nothing
+   above `attract_only` for a console without a row.
 
 ## 1. Pick the state source
 
@@ -32,7 +32,7 @@ Decide before writing code, and write the decision in the README.
 |---|---|---|
 | an open-source port (Ship of Harkinian, dsda-doom) | its process memory | `offsetof` / `sizeof` from its own headers, compiled for its ABI |
 | a console game in an emulator (N64) | the emulated RAM (the core finds it; big-endian, KSEG0 `0x80…` addresses) | a decompilation built **byte-identical** to the player's ROM; else a TAS replay's snapshots against the screen (`memory-offsets.md`) |
-| a console game in an emulator (PS1) | the emulated 2 MB RAM (the core's psx platform finds it by the boot EXE's code; **little-endian**, KSEG0 `0x80…` or KSEG1 `0xA0…` addresses) | a decomp building the boot EXE byte-identical (an `offsetof` probe for `mipsel`); else leads (GameShark, RA) checked against attract-demo snapshots. The PS1 verification route is proposed, not decided (`docs/platforms.md` (in the core repo), "Proposed: verifying a PS1 address"): no PS1 address ships until it is |
+| a console game in an emulator (PS1) | the emulated 2 MB RAM (the core's psx platform finds it by the boot EXE's code; **little-endian**, KSEG0 `0x80…` or KSEG1 `0xA0…` addresses) | a decomp building the boot EXE byte-identical (an `offsetof` probe for `mipsel`); else leads (GameShark, RA) checked against a TAS replay's snapshots in BizHawk where TASVideos has a movie for the build, an attract run's where it hasn't (`memory-offsets.md`, the PS1 row) |
 | a closed PC game | its process memory | leads (LiveSplit autosplitters, RetroAchievements code notes), verified live, read by signature (`memory.scan()`) |
 | protected by anti-cheat (VAC, EAC) | **nothing** | don't: use its mods or console, or skip it |
 

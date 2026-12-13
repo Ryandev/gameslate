@@ -14,5 +14,6 @@ routes need. Screenshots a run writes here (`*.png`) are game-derived and git-ig
 
 Set the variables in `.env.local` and export them before a run:
 `set -a && . ./.env.local && set +a`. The driving commands are the core's (`gameslate drive`,
-`docs/emulator-driving.md` (in the core repo)); a PS1 game has attract runs only (no TAS, no
-pokes or presses yet).
+`docs/emulator-driving.md` (in the core repo)); a PS1 game replays a TAS in BizHawk where
+TASVideos has a movie for it (pokes and presses too), and has attract runs (no pokes or presses)
+where it hasn't.

@@ -1,5 +1,5 @@
 ---
-description: Reading game memory — build-id pinning, offsetof verification, ptrace, never guessing
+description: Reading game memory — build pinning, offsetof verification, the route per console, ptrace, never guessing
 ---
 
 # Memory offsets
@@ -8,12 +8,23 @@ description: Reading game memory — build-id pinning, offsetof verification, pt
 > word for word: the sdk's template test fails when they drift. Paths are the core repo's, except
 > those under `plugin/`, `tools/` and `verify/`, which are this repo's too.
 
+What holds for every game comes first, then what stands in for each step on each console (the
+table), then native PC builds, then what a new console needs before anything ships as verified.
+
 ## Pin the build
 
-Every memory-read pack lists the exact builds it supports by **ELF/PE build id**. An unknown
-build id means **refuse to attach** (fail loud). Never "try the nearest offsets".
+Every memory-read pack lists the exact builds it supports. An unknown build means **refuse to
+attach** (fail loud). Never "try the nearest offsets".
 
-## Verify every offset against source
+- A native PC game is pinned by its **ELF/PE build id**.
+- An emulated game is pinned by its image's **header id and its sha1**, both taken from
+  `gameslate drive sha1 <image>`, which prints them as the core reads them. The game's README
+  names the full sha1 on a line saying where it came from, with the date
+  (`plugin/pin-provenance.test.ts` checks the line). What the id is and what the sha1 covers
+  differ per console (the table).
+- Evidence counts only from runs on the pinned image.
+
+## The decomp route
 
 Offsets come from compiling a probe against the game's own headers: `offsetof()` and `sizeof()`
 of the real structs. For SoH this is the `probe_soh.cpp` pattern:
@@ -26,26 +37,21 @@ Header comments like `/* 0x0E9C */` are **not** a source. In SoH the layout drif
 decomp comments after `0x66`. If a field can't be verified (no source, no compiler), say so
 in the code and the PR, and don't ship it as tracked.
 
-## Emulated consoles (N64)
+On a console, the decomp must build the player's program **byte-identical** (the table says what
+is compared), the probe compiles its headers for that console's CPU, and globals come from the
+build's symbol map.
 
-The emulator is only the container: the core finds the console's RAM by the game's own code
-(`packages/sources/src/platforms/n64/n64.ts`) and the plugin reads guest addresses (`0x80…`, big-endian,
-32-bit pointers). The build id is the ROM header's code and version (`CZLE.2`).
-
-- Offsets and addresses come from a decompilation build that is **byte-identical to the
-  player's ROM**: compare the md5 of the decomp's output with the ROM. The probe compiles the
-  decomp's headers for MIPS o32 (gameslate-shipofharkinian's `tools/probes/probe-oot-n64.c`); globals come
-  from the build's symbol map.
 - **Check the region.** zeldaret/oot's Makefile builds `ntsc-1.2` as the Japanese ROM unless you
   pass `REGION=US`, and its own checksum step still says `OK`, against the JP checksum.
 - A global pointer that outlives its object (OoT's camera `PlayState` pointer) is trusted only
   with a check from the same build, such as `state.main == Play_Main`.
 
-## N64 games without a usable decomp: addresses found from TAS runs
+## The route without a usable decomp: addresses found from runs
 
 The maintainer allowed it (2026-12-04) for the games in `docs/plan-4of5.md`'s cutoff that have no
-decompilation, or one that doesn't build the player's ROM or names too little. The addresses
-come from evidence, not guesses:
+decompilation, or one that doesn't build the player's image or names too little. The addresses
+come from evidence, not guesses. The run is a TAS replay or an attract run, as the console's row
+allows:
 
 - **Search for a decomp first, and record it.** Before a game takes this route, search GitHub
   for a decompilation of it (and of a sister game on the same engine), and read the README of
@@ -54,23 +60,21 @@ come from evidence, not guesses:
   without one fails the plugin's `decomp-search.test.ts`.
   A work-in-progress or unlicensed decomp still counts: its symbol names, struct layouts and
   type tables are facts (`data-licensing.md`), so use them to find addresses, cross-check
-  TAS-found ones, and name what a replay never shows (a status, which actor types are enemies).
+  run-found ones, and name what a run never shows (a status, which actor types are enemies).
   Why: on 2026-12-07 Bomberman Hero's README said no decomp covered it while
   Bomberhackers/bmhero decompiles the US ROM; `docs/plan-4of5.md`'s decomp column read "?"
   (unchecked) and the TAS route went ahead without the search.
-- **Find** each address with `gameslate drive find <snapshot dir>` over a TAS replay's
-  snapshots (`--values` for a number the screen shows, `--changes` for one that changes at
-  known frames), with cheat-code and LiveSplit leads (below) as a starting point when they
-  exist.
+- **Find** each address with `gameslate drive find <snapshot dir>` over the run's snapshots
+  (`--values` for a number the screen shows, `--changes` for one that changes at known frames),
+  with cheat-code and other leads (below) as a starting point when they exist.
 - **Confirm** each address in at least three snapshots where the screen (`screen.png`) shows
   its value, including at least one where it changes, and in a live run (RetroArch or the PC)
   before the pack ships as `live_route`. A value the screen never shows (a hidden flag) isn't
   shipped.
-- **Pin** the build as usual (ROM header code and version), and the ROM's sha1 must match the one
-  the movie was made on.
-- **Record** the evidence beside each address in a hand-written `addresses.ts`: the movie
-  (TASVideos id), the frames checked and what the screen showed. Struct layouts found this way
-  (a stride, a field offset) need the same evidence for at least two instances.
+- **Record** the evidence beside each address in a hand-written `addresses.ts`: the run (named
+  as the console's row says), the frames or snapshots checked and what the screen showed. Struct
+  layouts found this way (a stride, a field offset) need the same evidence for at least two
+  instances.
 - **Fail loud** still: bound every value by what the game can hold, so a wrong address throws
   instead of showing nonsense.
 
@@ -90,21 +94,89 @@ Why: on 2026-12-08 Castlevania: Legacy of Darkness's status byte had read 0x10 t
 the HUD showed GOOD, so reading alone couldn't say which bit was which; poked, 0x08 showed POISON
 and 0x04 VAMP.
 
-## Leads from cheat codes (N64)
+### Leads from cheat codes
 
 GameShark and Action Replay lists name RAM addresses directly, for nearly every N64 game in the
-cutoff. Use them as the first place to look in the TAS route above: `gameslate drive codes
+cutoff. Use them as the first place to look on the route above: `gameslate drive codes
 <snapshot dir> <cheats.txt>` reads each value a list names across a snapshot series
-(`docs/emulator-driving.md`, "Leads from cheat codes").
+(`docs/emulator-driving.md`, "Leads from cheat codes"). The console's row says which lists it reads.
 
-- **A lead, not a source**: each address still needs the TAS route's confirmation (three
+- **A lead, not a source**: each address still needs the route's confirmation (three
   snapshots against the screen, one a change, and a live run).
-- **The list must be for the pinned revision**, and the snapshots from that ROM.
+- **The list must be for the pinned revision**, and the snapshots from that image.
 - **Find the field's real width and start**: a code writes the smallest width that works (often
   the low byte of a 32-bit count).
 - **Record the list's URL** beside the address. Copy addresses, never the lists.
 
-## Leads from LiveSplit (closed-source builds)
+## What each verification label means
+
+A build's `verification` (the README frontmatter) and any "verified" in prose name a run the
+README's `## Verification` lists, with its date, on the console's route:
+
+- `unit_only`: tests only, no run of the game.
+- `attract_only`: an attract run, named, is the game's only run. It vouches for what its screens
+  show (where the row makes attract the route's run, the addresses confirmed on them).
+- `tas_verified`: a TAS replay checked against the screen (every address confirmed on it, or on
+  the decomp route).
+- `live_route`: then a live run of the route (`verify/*.json`).
+- `live_played`: played live on the PC.
+
+## Each console's row
+
+The emulator is only the container: the core finds the console's RAM by the game's own code
+(`packages/sources/src/platforms/<id>/`), and the plugin reads guest addresses. A row says what
+stands in for each step above on that console.
+
+| Console | Header id | The sha1 covers | Decomp: compare, probe for | TAS replay | Attract | Cheat lists | Evidence names |
+|---|---|---|---|---|---|---|---|
+| N64 | the ROM header's code and version (`CZLE.2`) | the whole ROM, big-endian (`.z64`) bytes; must match the movie's | the decomp's ROM md5 with the player's; MIPS o32 | BizHawk or RetroArch, on the movie's ROM | `drive attract` (BizHawk or RetroArch) | N64 GameShark, Action Replay | the TASVideos id and frame numbers |
+| PS1 | `<SERIAL>.<boot EXE crc32>` (`SLUS-01040.130240e8`) | the disc image's data track | the build's boot EXE with the disc's; MIPS little-endian (`mipsel`) | BizHawk, on a BIOS dumped from the maintainer's own console, where TASVideos has a movie for the build | `drive attract` (RetroArch, pcsx_rearmed's HLE BIOS), where there's no movie | PS1 GameShark | a replay: the TASVideos id and frame numbers; an attract run: its snapshot folders |
+
+### N64
+
+Guest addresses are `0x80…` KSEG0, big-endian, 32-bit pointers
+(`packages/sources/src/platforms/n64/n64.ts`).
+
+- The decomp route compares the md5 of the decomp's output with the player's ROM; the probe
+  compiles the decomp's headers for MIPS o32 (gameslate-shipofharkinian's
+  `tools/probes/probe-oot-n64.c`).
+- Without a decomp, the TAS replay is the run, and the ROM's sha1 must match the one the movie was
+  made on. Poke-and-watch and boot recipes apply on it.
+
+### PS1
+
+Guest addresses are `0x80…` KSEG0 (or `0xA0…` KSEG1), little-endian, 32-bit pointers, in 2 MB of
+main RAM (`packages/sources/src/platforms/psx/`). **Decided (the maintainer, 2026-12-13).**
+
+- **The id** is the disc serial from `SYSTEM.CNF` and the CRC-32 of the whole boot PS-X EXE, so
+  revisions sharing a serial differ. The EXE's CRC doesn't cover the rest of the disc (its data
+  files, a patched image), so the data track's sha1 is pinned beside it; every run records it
+  (`run.json`'s `dataTrackSha1`).
+- **The decomp route** compares the build's EXE with the disc's (its CRC is the id's). rood-reverse
+  (Vagrant Story, CC0) is the first to try.
+- **A TAS replay** (`drive tas … --emulator bizhawk`, `docs/emulator-driving.md`, "PS1 TAS
+  replays") is the run where TASVideos has a movie for the build, on the movie's disc (drive
+  refuses another by BizHawk's disc hash). The BIOS is dumped from the
+  maintainer's own console (`PSX_BIOS`), never downloaded. A replay on another BIOS than the
+  movie's (`--other-bios allow`) counts only once its own screens show it in sync at the frames
+  the evidence names. Poke-and-watch and boot recipes apply on a replay.
+- **`drive attract`** is the run where there's no movie. Its frames are counted by the clock, so
+  the evidence names the snapshot folders (the run folder and frame folder), never a frame number.
+  An attract run can't poke or press.
+
+## A new console
+
+No plugin for a console ships anything above `attract_only` or `unit_only` as verified until the
+console's row is written here (in the sdk template, `packages/sdk/template/claude/rules/`, and
+the core's copy) and agreed by the maintainer. Why: the PS1 landed on 2026-12-11 with no route,
+and its proposal waited two days for a decision while no PS1 address could ship.
+
+## Native PC builds (ELF/PE)
+
+Pinned by build id (above). Ports built from source (Ship of Harkinian, dsda-doom, the Perfect
+Dark port) take the decomp route's `offsetof` probe against their own headers.
+
+### Leads from LiveSplit (closed-source builds)
 
 When a game has no source to compile a probe against (a closed re-release such as Doom's KEX
 port), check LiveSplit's autosplitters first: `node tools/livesplit-lookup.mjs "<game>"`
@@ -125,9 +197,6 @@ and store versions.
 - **Anti-cheat still rules it out.** An autosplitter existing for a VAC or EAC game (Black Mesa,
   Halo MCC, Left 4 Dead) doesn't make reading it acceptable here.
 
-Ports built from source (Ship of Harkinian, dsda-doom, the Perfect Dark port) keep using the
-`offsetof` probe above.
-
 ## Read cheaply
 
 - Prefer fields inside blocks already read each tick (the save block is read in one
@@ -138,7 +207,6 @@ Ports built from source (Ship of Harkinian, dsda-doom, the Perfect Dark port) ke
 
 ChimeraOS uses `ptrace_scope=1`, so only an ancestor may read a process. That's why games launch
 through `gameslate run -- <game>`. Consequences:
-
 - Plugin changes reach a running game only after it is relaunched through the wrapper.
 - Never read memory of anti-cheat-protected processes (Black Mesa/VAC, Halo MCC/EAC). Use their
   cooperative interfaces (console, mods) or skip the game.

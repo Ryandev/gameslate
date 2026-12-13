@@ -183,9 +183,10 @@ had no network pad, so its presses went nowhere). Instead:
    name, never read a frame number as exact. Never `--watch` a timer (the run refuses one that
    changes at every poll): `--every` it. Check a first run's RAM is the console's: the boot PS-X
    EXE's text at its load address (Vagrant Story: 91.8% equal at 0x80010000, 2026-12-11) and
-   `screen.png` showing the game (docs/emulator-driving.md (in the core repo), "PS1"). No PS1 address ships from
-   snapshots yet: the route is proposed, not decided (docs/platforms.md (in the core repo), "Proposed: verifying a
-   PS1 address"); an attract run can't poke or press, a TAS replay can.
+   `screen.png` showing the game (docs/emulator-driving.md (in the core repo), "PS1"). Which run a PS1 address needs
+   is the PS1 row in `memory-offsets.md`: a TAS replay where there's a movie (frame numbers in the
+   evidence), an attract run where there isn't (snapshot folders); an attract run can't poke or
+   press, a TAS replay can.
 2. **Attract demos on the PC:** launch the game with `gs-game`, send no input, and sample the
    daemon's state and position while the demos play. SM64's demos alone covered seven courses.
    Packs report a demo as `menu` or `cutscene` with no position, so read the same addresses

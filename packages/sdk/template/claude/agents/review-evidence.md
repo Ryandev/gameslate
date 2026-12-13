@@ -23,16 +23,18 @@ Check:
   from a database or a web page, or one that no run in the README used, is high.
 - **Every verification label** (the README frontmatter's `verification`, a "verified" in prose,
   a comment or a commit message) matches a run the README's `## Verification` names, with its
-  date, and the route `memory-offsets.md` gives that console:
-  - `unit_only`: tests only. `attract_only`: an attract run, named. `tas_verified`: a TAS replay
-    checked against the screen. `live_route`: a live run of the route (`verify/*.json`) after
-    that. `live_played`: played live on the PC.
-  - N64 without a usable decomp: three snapshots against the screen per address, one a change
-    (a poke counts), and a live run before `live_route`.
-  - PS1: no route is decided (`docs/platforms.md` (in the core repo), "Proposed: verifying a PS1
-    address"). Unless an address comes from a decomp building the boot EXE byte-identical, a PS1
-    address from leads or attract snapshots isn't shipped as tracked, and any PS1 label above
-    `attract_only` is high.
+  date, and the console's row in `memory-offsets.md` ("Each console's row"):
+  - the label means what "What each verification label means" says: `tas_verified` needs a TAS
+    replay the console's row allows (on the PS1, a BizHawk replay on the movie's disc; on another
+    BIOS than the movie's, its screens shown in sync at the frames named), `live_route` a live run
+    of the route (`verify/*.json`) after that.
+  - without a usable decomp: three snapshots against the screen per address, one a change (a poke
+    counts), two instances for a stride or field offset, and a live run before `live_route`. The
+    evidence names the run as the row says: the TASVideos id and frame numbers for a replay, the
+    snapshot folders for a PS1 attract run (its frames are the clock's: a frame number there is a
+    finding).
+  - a console with no row: any label above `attract_only` or `unit_only` is high
+    (`memory-offsets.md`, "A new console").
 - **Counts that a README states** ("12 of 12 confirmed", "checked across levels") match what the
   named run shows; a claim with no run is a finding.
 

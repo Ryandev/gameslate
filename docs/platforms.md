@@ -109,6 +109,10 @@ interface ConsoleImage {
   not import a console's folder. `tests/platform-lint.test.ts` checks the rules fire. Why: adding the PS1
   edited the N64's search and live-copy code to fit it (2026-12-11), which could have broken
   every N64 game.
+- **A new console's verification route is written first**: its row in `memory-offsets.md`
+  (`packages/sdk/template/claude/rules/` and the core's `.claude/rules/`, word for word), agreed
+  by the maintainer. Until then no plugin for it ships anything above `attract_only` or
+  `unit_only` as verified.
 - **Adding a console touches only `platforms/<id>/` and one line in the list.** If it needs more,
   the interface is missing something: extend it, with a test, as the pack boundary does.
 - **The contract test** runs every platform against a fake emulator: identifies its own image and
@@ -170,46 +174,9 @@ interface ConsoleImage {
 - The unit is the console, with emulator quirks inside its folder (the PS1's mirrors).
 - PS1 landed before the restructure (`bbd7b54`); steps 1-3 move it with the N64.
 
-## Proposed: verifying a PS1 address
+## Verifying a PS1 address
 
-**Proposed (2026-12-11), awaiting the maintainer's decision.** Until it is decided, no PS1 address
-ships on this route, and `.claude/rules/memory-offsets.md` stays the N64's. When it is decided, it
-moves there, and that file's "N64 games without a usable decomp" heading loses its "(N64)" where
-the PS1 shares a rule.
-
-The emulator is the container, the core finds the 2 MB RAM by the boot EXE's code
-(`packages/sources/src/platforms/psx/`), and the plugin reads guest addresses (`0x80…` KSEG0,
-little-endian, 32-bit pointers).
-
-- **Pin the build** by its id, `<SERIAL>.<exe crc32>` (`SLUS-01040.130240e8`): the disc serial
-  from `SYSTEM.CNF` and the CRC-32 of the whole boot PS-X EXE, so revisions sharing a serial
-  differ, and an unknown one is refused. Beside it, pin the **sha1 of the disc image's data
-  track**, as the N64 pins the ROM's sha1: the EXE's CRC doesn't cover the rest of the disc (its
-  data files, a patched image). `drive attract` records it in each run's `run.json`
-  (`dataTrackSha1`), and evidence counts only from runs on that image.
-- **A decomp that builds the player's EXE byte-identical**, where one exists: compare the build's
-  EXE with the disc's (its CRC is the build id's), take globals from its symbol map, and field
-  offsets from an `offsetof` probe compiled for MIPS little-endian (`mipsel`) against its headers.
-  rood-reverse (Vagrant Story, CC0) is the first to try.
-- **Otherwise, every requirement of the N64's route without a decomp applies**
-  (`memory-offsets.md`: the decomp search recorded first, three snapshots against the screen with
-  one a change, a live run before `live_route`, two instances for a stride or a field offset,
-  bounded values, and the cheat-code rules: a lead, never a source, for the pinned revision,
-  its URL recorded, the list never copied), with these substitutions:
-  - `drive attract` on the disc (RetroArch, pcsx_rearmed's HLE BIOS; `docs/emulator-driving.md`,
-    "PS1") stands in for the TAS replay;
-  - PS1 GameShark lists stand in for the N64's (`drive codes` reads them);
-  - the build id and data-track sha1 above stand in for the ROM header and the ROM's sha1;
-  - a PS1 run's frames are named by the clock, so the evidence names the snapshot folders (the
-    run folder and frame folder), not frame numbers.
-- **What drive can do on the PS1 now (2026-12-12), for the decision.** Besides attract runs,
-  `drive tas` replays a PS1 TASVideos movie in BizHawk on a BIOS dumped from the maintainer's
-  own console (`PSX_BIOS`; never downloaded), refusing a disc or BIOS that isn't the movie's
-  unless told (`docs/emulator-driving.md`, "PS1 TAS replays"). Its snapshots are exact movie
-  frames in the attract layout, and it pokes main RAM and presses the pad as the N64 route does.
-  So the substitutions above could become: a **TAS replay** stands in for the N64's TAS replay
-  where TASVideos has a movie for the build (with frame numbers in the evidence, as on the N64),
-  and `drive attract` where it hasn't; **poke-and-watch and boot recipes** apply on a replay as on
-  the N64. A replay on another BIOS than the movie's counts only once its own screens show it in
-  sync at the frames the evidence names. Until this is decided, attract runs remain the only
-  route written here.
+**Decided 2026-12-13 (the maintainer):** the PS1 row in `.claude/rules/memory-offsets.md` (the
+sdk template's copy is the source plugin repos get). A TAS replay in BizHawk on a BIOS dumped
+from the maintainer's own console where TASVideos has a movie for the build, `drive attract`
+where it hasn't; the proposal it came from is in this file's git history.

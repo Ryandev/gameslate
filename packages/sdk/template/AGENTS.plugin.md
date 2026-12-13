@@ -27,8 +27,8 @@ commit is published and every release runs on someone's gaming PC.
    shown as 0, false or "not collected" (`.claude/rules/fail-loud.md`).
 4. **Nothing called verified without the run.** A build's `verification` label, and any
    "verified" in prose, needs the run `.claude/rules/memory-offsets.md` requires for its console,
-   named with its date in the README. The PS1 has no decided route yet
-   (`docs/platforms.md` (in the core repo)): no PS1 address from leads ships as tracked.
+   named with its date in the README, on the route the console's row there gives (N64 and PS1
+   have rows; a console without one ships nothing above `attract_only`).
 5. **Commit through the check**: `yarn check-and-commit -m "type(scope): description" <path>...`,
    naming only the paths you changed.
 6. **Review before every release**: run the review over everything since the last tag, and fix
