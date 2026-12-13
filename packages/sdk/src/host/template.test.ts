@@ -225,6 +225,10 @@ describe('the plugin template', () => {
         ['plugin/audit-deps.test.ts', 'tests/audit-deps.test.ts'],
         ['tools/spec-trace.d.mts', 'tools/spec-trace.d.mts'],
         ['plugin/spec-trace.test.ts', 'tests/spec-trace.test.ts'],
+        /* the token check the hook and CI share (security audit 2026-12-12, L5) */
+        ['tools/secret-check.sh', 'tools/secret-check.sh'],
+        ['tools/secret-patterns.ere', 'tools/secret-patterns.ere'],
+        ['plugin/secret-check.test.ts', 'tests/secret-check.test.ts'],
     ])("gives every new plugin repo the core's %s, unchanged", (file, core) => {
         const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
         const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };

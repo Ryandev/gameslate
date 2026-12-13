@@ -1,6 +1,6 @@
 #!/bin/sh
 # 1. No secrets: refuse .env files (but the example) and anything shaped like an npm, GitHub or
-#    Anthropic token.
+#    AI provider token.
 # 2. The full check (typecheck, lint caps, tests, build, validate, support) on the working tree,
 #    unstaged edits included: it vouches for the files on disk, not only for what is staged. It is
 #    skipped when `yarn check-and-commit` has just checked exactly the tree being committed (it
@@ -14,10 +14,7 @@ if git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR | gr
     echo "pre-commit: refusing to commit .env files (local secrets)." >&2
     exit 1
 fi
-if git diff --cached -U0 --diff-filter=ACMR | grep '^+' |
-    grep -E 'npm_[A-Za-z0-9]{36}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|sk-ant-[A-Za-z0-9_-]{20,}' >/dev/null; then
-    echo "pre-commit: the staged changes contain something shaped like a token; remove it." >&2
-    exit 1
-fi
+# the token shapes are tools/secret-patterns.ere, which CI also checks the whole tree against
+sh tools/secret-check.sh staged || exit 1
 node tools/check-and-commit.mjs --tree-checked && exit 0
 exec yarn run check

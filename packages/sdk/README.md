@@ -97,6 +97,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.5**: new plugins' token check covers AI provider keys (OpenAI, OpenRouter, Google, beside
+  npm, GitHub and Anthropic): the shapes are `tools/secret-patterns.ere`, which the pre-commit hook
+  checks the staged changes against and CI the whole tree, both through `tools/secret-check.sh`
+  (security audit L5). An existing plugin repo copies the two files, its hook's
+  `sh tools/secret-check.sh staged || exit 1` line, the CI step and `plugin/secret-check.test.ts`
+  by hand. The contract stays 5.
 - **0.5.4**: `collectReferences` also lists a condition's `flags`, `catalogueFlagRefs(catalogue)`
   gives every flag the catalogue's conditions read, and `hintAgeFlags(age)` names the two flags a
   hint's `age` reads. The core's AI prompt keeps only the flags these name (CHAT-08, security
