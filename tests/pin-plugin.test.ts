@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { pinnedLock, releaseZip, statedSha256 } from '../tools/pin-plugin.mjs';
+import { manifestCopy, pinnedLock, releaseZip, statedSha256 } from '../tools/pin-plugin.mjs';
 
 const zipBytes = Buffer.from('a release zip');
 const sha = createHash('sha256').update(zipBytes).digest('hex');
@@ -58,5 +58,22 @@ describe('pin-plugin', () => {
     it('reads the first word of a .sha256 file as the hash', () => {
         expect(statedSha256(`${sha}  x.zip\n`)).toBe(sha);
         expect(() => statedSha256('   ')).toThrow();
+    });
+
+    it("copies the zip's manifest for the release it pins, in the copies' layout", () => {
+        const text = JSON.stringify({ id: 'n64', version: '1.2.0', sdkApi: 5 });
+        expect(manifestCopy(text, { id: 'n64', version: '1.2.0' })).toBe(
+            '{\n    "id": "n64",\n    "version": "1.2.0",\n    "sdkApi": 5\n}\n',
+        );
+    });
+
+    it('refuses a manifest that names another plugin or version', () => {
+        const text = JSON.stringify({ id: 'n64', version: '1.1.0' });
+        expect(() => manifestCopy(text, { id: 'n64', version: '1.2.0' })).toThrow(
+            /says n64 1.1.0, not n64 1.2.0/,
+        );
+        expect(() => manifestCopy(text, { id: 'idtech1', version: '1.1.0' })).toThrow(
+            /not idtech1/,
+        );
     });
 });

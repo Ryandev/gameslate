@@ -1,8 +1,8 @@
 {
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
-    "version": "0.7.0",
-    "sdkApi": 4,
+    "version": "0.8.0",
+    "sdkApi": 5,
     "games": [
         {
             "id": "ship-of-harkinian",
@@ -42,11 +42,14 @@
             "builds": [
                 {
                     "id": "0cd3fd52dd8834afa2fee593e555cb3ea893fab2",
-                    "name": "soh.elf"
+                    "name": "soh.elf",
+                    "kind": "program"
                 },
                 {
                     "id": "CZLE.2",
-                    "name": "THE LEGEND OF ZELDA"
+                    "name": "THE LEGEND OF ZELDA",
+                    "kind": "image",
+                    "sha1": "41b3bdc48d98c48529219919015a1af22f5057c2"
                 }
             ]
         },
@@ -88,11 +91,14 @@
             "builds": [
                 {
                     "id": "6d7eb1038a1eab8e024a0fa78c02b9ac4ccdff86",
-                    "name": "2s2h.elf"
+                    "name": "2s2h.elf",
+                    "kind": "program"
                 },
                 {
                     "id": "NZSE.0",
-                    "name": "ZELDA MAJORA'S MASK"
+                    "name": "ZELDA MAJORA'S MASK",
+                    "kind": "image",
+                    "sha1": "d6133ace5afaa0882cf214cf88daba39e266c078"
                 }
             ]
         }
@@ -102,10 +108,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "1f67afe40197b24417a4de64ad1d43379b2742f0856111e1dffa32d9c3aa3e3c"
+        "sha256": "dbc07c17d2f45a06532a4003b263eabdf4423bb5182e4126191074649e526462"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "f222f41108737c815f058d275c98c56bb1878192da4b7040bd7d60dd256b58a0"
+        "sha256": "152caeb5b6ed616168ff715eaa2996201b157d70477f7edcd3b6396325079d5e"
     }
 }

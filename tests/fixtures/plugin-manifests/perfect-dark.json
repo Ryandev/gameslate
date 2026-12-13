@@ -1,8 +1,8 @@
 {
     "id": "perfect-dark",
     "name": "Perfect Dark",
-    "version": "0.4.2",
-    "sdkApi": 4,
+    "version": "0.5.0",
+    "sdkApi": 5,
     "games": [
         {
             "id": "perfect-dark",
@@ -28,11 +28,13 @@
             "builds": [
                 {
                     "id": "0925a5f6e0de10051c35266dac91f2e6771078bd",
-                    "name": "pd.pal.x86_64"
+                    "name": "pd.pal.x86_64",
+                    "kind": "program"
                 },
                 {
                     "id": "78eeb068a6707049c30a08e925e643cc3cab9e6c",
-                    "name": "pd.x86_64"
+                    "name": "pd.x86_64",
+                    "kind": "program"
                 }
             ]
         }
@@ -42,10 +44,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "9d1bd8ac39294d99ef626a460bc7ea9ed6920f434ef29ef0b368db56ddda16e9"
+        "sha256": "b6ad5c8fd599c147a5cc45657f811baf26ad909337c95339b9a8228e98269f73"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "131f9c416c6b81f6b9e7fb99bdcf05fde8eabe3845ed99b8379461ab0d37eddb"
+        "sha256": "484a3624d9e93f90dee754ba274ccba7acb4f96e5df76077a422b207bcb33855"
     }
 }

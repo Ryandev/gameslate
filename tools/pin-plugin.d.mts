@@ -14,3 +14,7 @@ export function pinnedLock(
     lock: PluginLock,
     release: { id: string; version: string; zipBytes: Uint8Array; shaFileText: string },
 ): PluginLock;
+export function manifestCopy(
+    manifestText: string,
+    release: { id: string; version: string },
+): string;

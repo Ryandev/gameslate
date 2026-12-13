@@ -71,8 +71,20 @@ describe('the pinned plugin releases', () => {
     });
 
     /* the change each plugin repo makes: its images' sha1s, every build's kind, the new contract */
-    it('SETTINGS-48: load at the new contract once each build says its kind and each image its sha1', () => {
-        for (const m of manifests.values()) {
+    it("SETTINGS-48: a release at the new contract says every build's kind and pins every image", () => {
+        const current = [...manifests.values()].filter(m => m.sdkApi === SDK_API);
+        for (const m of current) {
+            expect(headerOnlyGames(m, PLATFORMS)).toEqual([]);
+            for (const b of m.games.flatMap(g => g.builds ?? [])) {
+                expect(b.kind, `${m.id} ${b.id}`).toBeDefined();
+                if (b.kind === 'image') expect(b.sha1, `${m.id} ${b.id}`).toMatch(/^[0-9a-f]{40}$/);
+            }
+        }
+    });
+
+    it('SETTINGS-48: an older release loads at the new contract once each build says its kind and each image its sha1', () => {
+        const older = [...manifests.values()].filter(m => m.sdkApi < SDK_API);
+        for (const m of older) {
             const raw: { games: object[] } = JSON.parse(
                 fs.readFileSync(new URL(`${m.id}.json`, FIXTURES), 'utf8'),
             );

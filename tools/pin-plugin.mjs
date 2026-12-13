@@ -1,6 +1,7 @@
 /*
  * Pins a plugin release in plugins.lock.json: downloads the release's zip and its .sha256 with
- * `gh`, checks they agree, and writes the pin. Refuses an empty or malformed hash, a release with
+ * `gh`, checks they agree, and writes the pin, plus the copy of the release's manifest that
+ * `tests/plugin-manifests.test.ts` holds the pinned releases to. Refuses an empty or malformed hash, a release with
  * no zip or more than one, and a .sha256 that disagrees. Why: on 2026-12-12 a hand-run check
  * matched two zips in a folder, compared two empty strings, "passed", and wrote an empty sha256.
  *
@@ -15,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK = path.join(ROOT, 'plugins.lock.json');
+const MANIFEST_COPIES = path.join(ROOT, 'tests', 'fixtures', 'plugin-manifests');
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
 /** The one zip among a release's asset names, or a thrown reason. */
@@ -54,6 +56,16 @@ export function pinnedLock(lock, { id, version, zipBytes, shaFileText }) {
             p.id === id ? { ...p, version, url, sha256: computed } : p,
         ),
     };
+}
+
+/** The text of the manifest copy for a pinned release, after it names that plugin and version. */
+export function manifestCopy(manifestText, { id, version }) {
+    const manifest = JSON.parse(manifestText);
+    if (manifest.id !== id || manifest.version !== version)
+        throw new Error(
+            `the zip's manifest says ${manifest.id} ${manifest.version}, not ${id} ${version}`,
+        );
+    return `${JSON.stringify(manifest, null, 4)}\n`;
 }
 
 function main([id, version]) {
@@ -108,7 +120,14 @@ function main([id, version]) {
             zipBytes: fs.readFileSync(path.join(dir, zip)),
             shaFileText: fs.readFileSync(path.join(dir, `${zip}.sha256`), 'utf8'),
         });
+        const copy = manifestCopy(
+            execFileSync('unzip', ['-p', path.join(dir, zip), `${id}/manifest.json`], {
+                encoding: 'utf8',
+            }),
+            { id, version },
+        );
         fs.writeFileSync(LOCK, `${JSON.stringify(next, null, 2)}\n`);
+        fs.writeFileSync(path.join(MANIFEST_COPIES, `${id}.json`), copy);
         const pinned = next.plugins.find(p => p.id === id);
         console.log(`pinned ${id} ${version} ${pinned?.sha256}`);
     } finally {

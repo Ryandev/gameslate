@@ -1,8 +1,8 @@
 {
     "id": "timesplitters-2",
     "name": "TimeSplitters 2",
-    "version": "0.3.2",
-    "sdkApi": 4,
+    "version": "0.4.0",
+    "sdkApi": 5,
     "games": [
         {
             "id": "timesplitters-2",
@@ -21,7 +21,8 @@
             "builds": [
                 {
                     "id": "8a9aa6d976cb69489e87c4330cf86369",
-                    "name": "TimeSplitters2.exe"
+                    "name": "TimeSplitters2.exe",
+                    "kind": "program"
                 }
             ]
         }
@@ -31,10 +32,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "807855ade01a7a6161b89fad72d151f49f28768249446655562a809e0c8ebfbd"
+        "sha256": "da14289d968b32a9c9f77301a7dff8d9043ca55d7bc2effedecaf554c96c2401"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "02acae9c539ab8cb01d14b9fe54198e5557f1aa4317851fa54e1fce5a9fb3a1a"
+        "sha256": "ad4d630be5f54c87c2f54b0ab7579cf4fef686695d27a7ce671dd04d3acf6e8f"
     }
 }
