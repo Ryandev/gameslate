@@ -1,8 +1,8 @@
 {
     "id": "n64",
     "name": "N64 (emulator)",
-    "version": "0.158.1",
-    "sdkApi": 4,
+    "version": "0.159.0",
+    "sdkApi": 5,
     "games": [
         {
             "id": "mario-kart-64",
@@ -27,7 +27,9 @@
             "builds": [
                 {
                     "id": "NKTE.0",
-                    "name": "MARIOKART64"
+                    "name": "MARIOKART64",
+                    "kind": "image",
+                    "sha1": "579c48e211ae952530ffc8738709f078d5dd215e"
                 }
             ]
         },
@@ -54,11 +56,15 @@
             "builds": [
                 {
                     "id": "NFXE.0",
-                    "name": "STARFOX64"
+                    "name": "STARFOX64",
+                    "kind": "image",
+                    "sha1": "d8b1088520f7c5f81433292a9258c1184afa1457"
                 },
                 {
                     "id": "NFXE.1",
-                    "name": "Star Fox 64 (U) (V1.1)"
+                    "name": "Star Fox 64 (U) (V1.1)",
+                    "kind": "image",
+                    "sha1": "09f0d105f476b00efa5303a3ebc42e60a7753b7a"
                 }
             ]
         },
@@ -85,7 +91,9 @@
             "builds": [
                 {
                     "id": "NMQE.0",
-                    "name": "PAPER MARIO"
+                    "name": "PAPER MARIO",
+                    "kind": "image",
+                    "sha1": "3837f44cda784b466c9a2d99df70d77c322b97a0"
                 }
             ]
         },
@@ -95,7 +103,9 @@
             "builds": [
                 {
                     "id": "NN6E.0",
-                    "name": "DR.MARIO 64"
+                    "name": "DR.MARIO 64",
+                    "kind": "image",
+                    "sha1": "a130d3622ce40e0158db2da4247101f6e92206fc"
                 }
             ]
         },
@@ -122,7 +132,9 @@
             "builds": [
                 {
                     "id": "NALE.0",
-                    "name": "SMASH BROTHERS"
+                    "name": "SMASH BROTHERS",
+                    "kind": "image",
+                    "sha1": "e2929e10fccc0aa84e5776227e798abc07cedabf"
                 }
             ]
         },
@@ -149,7 +161,9 @@
             "builds": [
                 {
                     "id": "NYWE.0",
-                    "name": "HARVESTMOON64"
+                    "name": "HARVESTMOON64",
+                    "kind": "image",
+                    "sha1": "90631460f1876a14849df0541d534012b410a34c"
                 }
             ]
         },
@@ -176,7 +190,9 @@
             "builds": [
                 {
                     "id": "NK4E.0",
-                    "name": "Kirby64"
+                    "name": "Kirby64",
+                    "kind": "image",
+                    "sha1": "6cea2d46b929a3bb347b060a77fccc83526fb855"
                 }
             ]
         },
@@ -203,7 +219,9 @@
             "builds": [
                 {
                     "id": "NETE.0",
-                    "name": "Quest 64"
+                    "name": "Quest 64",
+                    "kind": "image",
+                    "sha1": "91b96e938c6d91699057fad91d726ee5a23ce33a"
                 }
             ]
         },
@@ -230,7 +248,9 @@
             "builds": [
                 {
                     "id": "NMVE.0",
-                    "name": "MarioParty3"
+                    "name": "MarioParty3",
+                    "kind": "image",
+                    "sha1": "6beb80ff822b96bcf85dcdb512e8b2b7969d8259"
                 }
             ]
         },
@@ -257,7 +277,9 @@
             "builds": [
                 {
                     "id": "CFZE.0",
-                    "name": "F-ZERO X"
+                    "name": "F-ZERO X",
+                    "kind": "image",
+                    "sha1": "5f658e88ffa9de23cba6986a8fd3d3a90d7b4340"
                 }
             ]
         },
@@ -284,7 +306,9 @@
             "builds": [
                 {
                     "id": "NWRE.1",
-                    "name": "WAVE RACE 64"
+                    "name": "WAVE RACE 64",
+                    "kind": "image",
+                    "sha1": "508dfc2d4caa42b6f6de5263d0aed5e44ac7966a"
                 }
             ]
         },
@@ -315,7 +339,9 @@
             "builds": [
                 {
                     "id": "NGEE.0",
-                    "name": "GOLDENEYE"
+                    "name": "GOLDENEYE",
+                    "kind": "image",
+                    "sha1": "abe01e4aeb033b6c0836819f549c791b26cfde83"
                 }
             ]
         },
@@ -342,7 +368,9 @@
             "builds": [
                 {
                     "id": "NYSE.0",
-                    "name": "YOSHI STORY"
+                    "name": "YOSHI STORY",
+                    "kind": "image",
+                    "sha1": "b13072fef6c6df48c07d8822c01e5bc59036f6da"
                 }
             ]
         },
@@ -369,7 +397,9 @@
             "builds": [
                 {
                     "id": "NSME.0",
-                    "name": "SUPER MARIO 64"
+                    "name": "SUPER MARIO 64",
+                    "kind": "image",
+                    "sha1": "9bef1128717f958171a4afac3ed78ee2bb4e86ce"
                 }
             ]
         },
@@ -396,7 +426,9 @@
             "builds": [
                 {
                     "id": "NDYE.1",
-                    "name": "Diddy Kong Racing"
+                    "name": "Diddy Kong Racing",
+                    "kind": "image",
+                    "sha1": "6d96743d46f8c0cd0edb0ec5600b003c89b93755"
                 }
             ]
         },
@@ -423,7 +455,9 @@
             "builds": [
                 {
                     "id": "NBKE.0",
-                    "name": "Banjo-Kazooie"
+                    "name": "Banjo-Kazooie",
+                    "kind": "image",
+                    "sha1": "1fe1632098865f639e22c11b9a81ee8f29c75d7a"
                 }
             ]
         },
@@ -450,7 +484,9 @@
             "builds": [
                 {
                     "id": "CLBE.0",
-                    "name": "MarioParty"
+                    "name": "MarioParty",
+                    "kind": "image",
+                    "sha1": "1159bd56730094bfc71be30113e1cfc8bacf34f3"
                 }
             ]
         },
@@ -477,7 +513,9 @@
             "builds": [
                 {
                     "id": "NFUE.0",
-                    "name": "CONKER BFD"
+                    "name": "CONKER BFD",
+                    "kind": "image",
+                    "sha1": "4cbadd3c4e0729dec46af64ad018050eada4f47a"
                 }
             ]
         },
@@ -504,7 +542,9 @@
             "builds": [
                 {
                     "id": "NDOE.0",
-                    "name": "DONKEY KONG 64"
+                    "name": "DONKEY KONG 64",
+                    "kind": "image",
+                    "sha1": "cf806ff2603640a748fca5026ded28802f1f4a50"
                 }
             ]
         },
@@ -514,7 +554,9 @@
             "builds": [
                 {
                     "id": "NPNE.0",
-                    "name": "PUZZLE LEAGUE N64"
+                    "name": "PUZZLE LEAGUE N64",
+                    "kind": "image",
+                    "sha1": "8173866fc8c7652abd44c48efcab85441c6806a1"
                 }
             ]
         },
@@ -541,7 +583,9 @@
             "builds": [
                 {
                     "id": "ND4E.0",
-                    "name": "CASTLEVANIA2"
+                    "name": "CASTLEVANIA2",
+                    "kind": "image",
+                    "sha1": "879ead98f197fd05edda867655da5b1ce25aa5b8"
                 }
             ]
         },
@@ -568,7 +612,9 @@
             "builds": [
                 {
                     "id": "NBDE.0",
-                    "name": "BOMBERMAN HERO"
+                    "name": "BOMBERMAN HERO",
+                    "kind": "image",
+                    "sha1": "a36364b7e59351f7551ab351cb3b41ebc4be285b"
                 }
             ]
         },
@@ -595,7 +641,9 @@
             "builds": [
                 {
                     "id": "NDME.0",
-                    "name": "Doom64"
+                    "name": "Doom64",
+                    "kind": "image",
+                    "sha1": "799a588d73da3fcce8031026a8187da92b91c817"
                 }
             ]
         },
@@ -622,7 +670,9 @@
             "builds": [
                 {
                     "id": "NSVE.0",
-                    "name": "Silicon Valley"
+                    "name": "Silicon Valley",
+                    "kind": "image",
+                    "sha1": "e5e09205aa743a9e5043a42df72adc379c746b0b"
                 }
             ]
         },
@@ -649,7 +699,9 @@
             "builds": [
                 {
                     "id": "NMFE.0",
-                    "name": "MarioGolf64"
+                    "name": "MarioGolf64",
+                    "kind": "image",
+                    "sha1": "c7b9e24f214386c40bf97e924f88055fe6ef8404"
                 }
             ]
         },
@@ -659,7 +711,9 @@
             "builds": [
                 {
                     "id": "NM8E.0",
-                    "name": "MarioTennis"
+                    "name": "MarioTennis",
+                    "kind": "image",
+                    "sha1": "999047f07cec931ffbdcc7b33b8502ef602807ee"
                 }
             ]
         },
@@ -669,7 +723,9 @@
             "builds": [
                 {
                     "id": "NPOE.0",
-                    "name": "POKEMON STADIUM"
+                    "name": "POKEMON STADIUM",
+                    "kind": "image",
+                    "sha1": "ed7bef5a306f88c0a6e96b15e71fee2ef32058f3"
                 }
             ]
         },
@@ -696,7 +752,9 @@
             "builds": [
                 {
                     "id": "NBHE.0",
-                    "name": "BODY HARVEST"
+                    "name": "BODY HARVEST",
+                    "kind": "image",
+                    "sha1": "bbb6666f5014a473747ee4145f036d9fb25d7348"
                 }
             ]
         }
@@ -706,10 +764,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "4d1b9fb1804e44360aea9f4e55648ed41ff122fca8e7f5dc2c18b5eca3f39ce2"
+        "sha256": "48a34e69f6166394dd134ce4669ac8d1149f031879d895aa8755effd42b154a0"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "201530be7cb9f383d2feaf5cd5b0e01a08d72b7ce5c211eb6ff91b1d064c3040"
+        "sha256": "c5f756fd59fc4fd379dabe37faf5a5f6230e6b79d06757726cd189ed581ec1f4"
     }
 }

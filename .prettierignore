@@ -9,3 +9,5 @@ yarn.lock
 tests/fixtures
 tools/fixtures
 coverage
+# agent worktrees (Claude Code isolation) are whole copies of the repo, checked in their own tree
+.claude/worktrees
