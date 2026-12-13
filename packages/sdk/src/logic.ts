@@ -73,6 +73,11 @@ export function objectivesById(
     return out;
 }
 
+/** The flags a hint's `requires.age` reads: either one set meets it. */
+export function hintAgeFlags(age: string): [string, string] {
+    return [`age_${age}`, `is_${age}`];
+}
+
 /* Difficulty (or MM day/night) and Link's age gates. */
 function meetsGates(req: HintNode['requires'], ctx: HintContext): boolean {
     const { state } = ctx;
@@ -85,7 +90,7 @@ function meetsGates(req: HintNode['requires'], ctx: HintContext): boolean {
     ) {
         return false;
     }
-    return !req.age || Boolean(state.flags[`age_${req.age}`] || state.flags[`is_${req.age}`]);
+    return !req.age || hintAgeFlags(req.age).some(f => state.flags[f]);
 }
 
 /** The hint's prerequisites all hold in the current state (an unread inventory proves no item). */

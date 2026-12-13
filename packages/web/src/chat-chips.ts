@@ -13,6 +13,7 @@ import {
 } from '@gameslate/sdk';
 import { getLandmarkDoneState, nextTier, shortenChipText } from './llm.js';
 import { inShownCategory, type CategoryShown } from './pinVisibility.js';
+import { findDifficultyLabel, promptAreaName } from './prompt-names.js';
 
 /*
  * The 3-4 suggested questions above the chat composer, from the player's room, boss fight,
@@ -249,12 +250,9 @@ export function buildContextualChatPrompts(p: ChipParams): ContextualPromptChip[
             },
         ];
     }
-    const loc = manifest.locations[state.locationId];
-    const locName = loc?.name ?? state.locationId;
-    const diffLabel =
-        state.difficulty && manifest.difficulties?.[state.difficulty]
-            ? manifest.difficulties[state.difficulty].label
-            : state.difficulty;
+    /* named by the registry or in the core's words, as the prompt names them (CHAT-08) */
+    const locName = promptAreaName(manifest, state.locationId);
+    const diffLabel = findDifficultyLabel(manifest, state.difficulty);
     const catalogue = p.pack?.catalogue;
     const base = {
         state,
@@ -281,6 +279,6 @@ export function buildContextualChatPrompts(p: ChipParams): ContextualPromptChip[
     objectiveChips(list, scene);
     pinChips(list, scene);
     if (pack) packChips(list, pack, scene, diffLabel);
-    generalChips(list, scene, Boolean(loc?.map));
+    generalChips(list, scene, Boolean(manifest.locations[state.locationId]?.map));
     return list.chips;
 }

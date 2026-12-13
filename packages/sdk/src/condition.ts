@@ -176,6 +176,8 @@ export interface ConditionReferences {
     counters: string[];
     flagSets: string[];
     variants: string[];
+    /** `{ flag }` keys (sdk 0.5.4: the AI prompt keeps only flags the pack reads) */
+    flags: string[];
 }
 
 export function collectReferences(cond: Condition): ConditionReferences {
@@ -185,6 +187,7 @@ export function collectReferences(cond: Condition): ConditionReferences {
         counters: [],
         flagSets: [],
         variants: [],
+        flags: [],
     };
     const walk = (c: Condition): void => {
         if ('has' in c) out.items.push(c.has);
@@ -193,6 +196,7 @@ export function collectReferences(cond: Condition): ConditionReferences {
         else if ('bit' in c) out.flagSets.push(c.bit.set);
         else if ('byte' in c) out.flagSets.push(c.byte.set);
         else if ('variant' in c) out.variants.push(c.variant);
+        else if ('flag' in c) out.flags.push(c.flag);
         else if ('all' in c) c.all.forEach(walk);
         else if ('any' in c) c.any.forEach(walk);
         else if ('not' in c) walk(c.not);

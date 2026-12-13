@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalogue } from './catalogue.js';
-import { CatalogueSchema, checkCatalogue } from './catalogue.js';
+import { CatalogueSchema, catalogueFlagRefs, checkCatalogue } from './catalogue.js';
 
 const valid: Catalogue = {
     items: [
@@ -389,5 +389,30 @@ describe('checkCatalogue', () => {
         ],
     ])('reports %s', (_name, cat, expected) => {
         expect(checkCatalogue(cat)).toContain(expected);
+    });
+});
+
+describe('catalogueFlagRefs', () => {
+    it('finds the flags every condition site reads: missions, pins, chips', () => {
+        const cat: Catalogue = {
+            ...valid,
+            missions: [
+                {
+                    id: 'm',
+                    title: 'M',
+                    group: 'main',
+                    done: { all: [{ flag: 'mission_flag' }, { has: 'kokiri_emerald' }] },
+                    availableWhen: { not: { flag: 'available_flag' } },
+                },
+            ],
+            pinRules: [{ id: 'p', match: { kind: 'npc' }, hiddenWhen: { flag: 'pin_flag' } }],
+            chips: [{ id: 'c', label: 'C', prompt: 'P', when: { any: [{ flag: 'chip_flag' }] } }],
+        };
+        expect([...catalogueFlagRefs(cat)].sort()).toEqual([
+            'available_flag',
+            'chip_flag',
+            'mission_flag',
+            'pin_flag',
+        ]);
     });
 });

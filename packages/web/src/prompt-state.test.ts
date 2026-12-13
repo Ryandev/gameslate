@@ -1,23 +1,26 @@
 import type { GameManifest, GameState, HintGraph, PackData } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import { omittedLine } from './prompt-omissions.js';
 import {
     PROMPT_ACTORS_MAX,
     PROMPT_FACTS_MAX_CHARS,
     PROMPT_STATE_MAX_CHARS,
-    omittedLine,
 } from './prompt-state.js';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import { hint, oneLayerMap, packData, state as makeState } from './testing/fixtures.js';
+import {
+    block,
+    many,
+    MAX_ID_CHARS,
+    MAX_KEYS,
+    secret,
+    type LiveState,
+} from './testing/promptState.js';
 
 /*
  * CHAT-08 (security audit M4): the prompt's LIVE_STATE carries only what the installed pack data
  * names, by its names, with the pack's free text bounded and the whole block capped.
  */
-
-const MAX_KEYS = 4000;
-const MAX_ID_CHARS = 200;
-/* a key as long as the state allows, unlike any word the prompt writes itself */
-const secret = (i: number) => `leak${i}_`.padEnd(MAX_ID_CHARS, 'Q');
 
 const manifest: GameManifest = {
     schemaVersion: 1,
@@ -29,7 +32,7 @@ const manifest: GameManifest = {
     items: { lamp: { name: 'Oil Lamp', category: 'tool' } },
 };
 const pack: PackData = packData({
-    items: [{ id: 'sword', label: 'Kokiri Sword' }],
+    items: [{ id: 'sword', label: 'Short Sword' }],
     missions: [
         {
             id: 'grow-up',
@@ -45,6 +48,8 @@ const hints: HintGraph = {
     hints: [{ ...hint('h1', 'Look up'), requires: { flags: ['bridge_down'] } }],
 };
 
+const live = (prompt: string) => JSON.parse(block(prompt)) as LiveState;
+
 function promptFor(state: GameState, over: { pack?: PackData; progressFacts?: string[] } = {}) {
     return buildSpoilerSafeSystemPrompt({
         manifest,
@@ -57,25 +62,6 @@ function promptFor(state: GameState, over: { pack?: PackData; progressFacts?: st
         ...over,
     });
 }
-
-/* the LIVE_STATE JSON as the prompt writes it */
-function block(prompt: string): string {
-    const start = prompt.indexOf('LIVE_STATE:\n') + 'LIVE_STATE:\n'.length;
-    return prompt.slice(start).split('\n\n')[0] ?? '';
-}
-const live = (prompt: string) =>
-    JSON.parse(block(prompt)) as {
-        inventory: unknown;
-        equipped: string;
-        flags: Record<string, boolean>;
-        allObjectivesStatus: Record<string, string>;
-        progressFacts?: string[];
-        activeEnemiesInArea?: string[];
-        recentEvents: string[];
-        notShown?: string;
-    };
-
-const many = <T>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
 
 describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
     it('CHAT-08: 4,000 uncatalogued flags stay off the prompt, counted in the core’s words', () => {
@@ -120,8 +106,8 @@ describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
         });
         const state = live(promptFor(s));
         expect(state.flags).toEqual({ is_adult: true, bridge_down: false });
-        expect(state.inventory).toEqual(['Kokiri Sword', 'Oil Lamp']);
-        expect(state.equipped).toBe('Kokiri Sword');
+        expect(state.inventory).toEqual(['Short Sword', 'Oil Lamp']);
+        expect(state.equipped).toBe('Short Sword');
         expect(state.notShown).toBe("1 flag not shown: not in the pack's catalogue.");
     });
 
@@ -196,7 +182,7 @@ describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
         );
     });
 
-    it('CHAT-08: a real-sized state fits whole: Paper Mario’s 354 items by name, Zelda’s facts', () => {
+    it('CHAT-08: a real-sized state fits whole: the largest pinned inventory (354 items) by name, 6 facts', () => {
         /* the largest real inventory (paper-mario-64, 354 items, names averaging 12 characters,
          * the longest 26), 6 facts at the longest real view text, 20 counters */
         const ids = many(354, i => `item_${i}`);
@@ -221,12 +207,18 @@ describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
 
 describe('omittedLine', () => {
     it('says nothing when nothing is left out', () => {
-        expect(omittedLine({}, { flags: 0 })).toBeUndefined();
+        expect(omittedLine({}, { flags: 0 }, true)).toBeUndefined();
     });
 
     it('names both reasons, singular and plural', () => {
-        expect(omittedLine({ flags: 1 }, { items: 2, facts: 1 })).toBe(
+        expect(omittedLine({ flags: 1 }, { items: 2, facts: 1 }, true)).toBe(
             "1 flag not shown: not in the pack's catalogue. 2 items and 1 fact not shown: over the prompt's size limit.",
+        );
+    });
+
+    it('CHAT-08: with no pack loaded, says so rather than blaming its catalogue', () => {
+        expect(omittedLine({ items: 2 }, {}, false)).toBe(
+            '2 items not shown: no game pack loaded.',
         );
     });
 });

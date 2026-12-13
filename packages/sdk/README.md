@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.4**: `collectReferences` also lists a condition's `flags`, `catalogueFlagRefs(catalogue)`
+  gives every flag the catalogue's conditions read, and `hintAgeFlags(age)` names the two flags a
+  hint's `age` reads. The core's AI prompt keeps only the flags these name (CHAT-08, security
+  audit M4): a flag no condition, registry objective or hint reads no longer reaches chat. The
+  contract stays 5.
 - **0.5.3**: the state and views are bounded (`STATE_LIMITS`: ids and labels 200 characters,
   lists and records 4,000, a flag set 8 KB, a poll's JSON 512 K characters, views 64 K), and a
   live plugin may read 64 MB of game memory a second (`SANDBOX_LIMITS.readBytesPerSecond`);

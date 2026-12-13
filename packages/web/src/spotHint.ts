@@ -15,6 +15,7 @@ import type { CheckNote, CheckNotes } from './checkNotes.js';
 import { checkNoteTitle, findCheckNote, formatNeeds } from './checkNotes.js';
 import { getLandmarkDoneState } from './llm.js';
 import type { SpotHintPayload } from './map-types.js';
+import { promptPinLabel } from './prompt-names.js';
 
 /* What the map's spot card says about a pin before the player asks the AI anything. */
 
@@ -162,10 +163,11 @@ export function spotQuestion(q: SpotQuestion): string {
         return `Regarding my personal map note "${customPin.label}"${detail} in ${locationTitle}: what item, condition, or route do I need here given my current progress?`;
     }
     if (!lm) return `What should I look for around ${title}?`;
+    /* a live actor's label is the plugin's text: bounded, else core words (CHAT-08) */
     if (lm.kind === 'enemy')
-        return `How do I defeat ${lm.label} in ${locationTitle} using my current inventory?`;
+        return `How do I defeat ${promptPinLabel(lm)} in ${locationTitle} using my current inventory?`;
     if (lm.kind === 'npc') {
-        return `What is ${lm.label}'s quest, schedule, or role here in ${locationTitle} given my current progress?`;
+        return `What is ${promptPinLabel(lm)}'s quest, schedule, or role here in ${locationTitle} given my current progress?`;
     }
     if (lm.context) return contextQuestion(lm, lm.context, locationTitle, q);
     if (!note) return `How do I reach ${lm.label} from where I am right now?`;

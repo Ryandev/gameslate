@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterHintGraph, getObjectiveStatus, objectivesById } from './logic.js';
+import { filterHintGraph, getObjectiveStatus, hintAgeFlags, objectivesById } from './logic.js';
 import type { GameManifest, HintGraph, HintNode, ObjectiveMeta } from './registry.js';
 import type { GameState } from './types.js';
 
@@ -179,5 +179,11 @@ describe('objectivesById', () => {
     it('takes the first of a shared id that two locations complete differently', () => {
         const byId = objectivesById(manifest([lamp], [{ ...lamp, completedByItems: ['torch'] }]));
         expect(byId.get('light')?.completedByItems).toEqual(['lamp']);
+    });
+});
+
+describe('hintAgeFlags', () => {
+    it("names the two flags a hint's age reads", () => {
+        expect(hintAgeFlags('adult')).toEqual(['age_adult', 'is_adult']);
     });
 });

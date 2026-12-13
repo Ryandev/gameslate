@@ -20,11 +20,13 @@ import {
 import { getLandmarkDoneState, isLandmarkHidden, makePinKey } from './llm.js';
 import { inShownCategory, type CategoryShown } from './pinVisibility.js';
 import {
-    PROMPT_ACTOR_TEXT_MAX_CHARS,
-    PROMPT_ACTORS_MAX,
-    promptLiveState,
-    type StageObjective,
-} from './prompt-state.js';
+    boundedActorText,
+    findDifficultyLabel,
+    promptAreaName,
+    promptPinId,
+    promptPinLabel,
+} from './prompt-names.js';
+import { PROMPT_ACTORS_MAX, promptLiveState, type StageObjective } from './prompt-state.js';
 
 /*
  * The system prompt for the AI companion: spoiler and hint-style rules, then the player's live
@@ -137,7 +139,7 @@ function addNpcLandmarks(map: LocationMap, state: GameState, into: PromptLandmar
     const existingNpcLabels = new Set(
         into.filter(m => m.kind === 'npc').map(m => m.label.toLowerCase()),
     );
-    const fits = (text: string) => text.length <= PROMPT_ACTOR_TEXT_MAX_CHARS;
+    const fits = (text: string) => boundedActorText(text) !== undefined;
     let added = 0;
     let leftOut = 0;
     for (const np of state.npcs ?? []) {
@@ -189,7 +191,7 @@ function addPlayerNotes(
                     ...(cp.note ? { note: cp.note } : {}),
                 });
             } else {
-                const otherLocName = manifest.locations[cp.locationId]?.name ?? cp.locationId;
+                const otherLocName = promptAreaName(manifest, cp.locationId);
                 otherLocationNotes.push({
                     location: otherLocName,
                     label: cp.label,
@@ -204,11 +206,10 @@ function addPlayerNotes(
 /** Who the companion is and the spoiler / hint-style rules (numbered 1-5). */
 function guidanceLines(p: SystemPromptParams, diffLabel: string | undefined): string[] {
     const { manifest, state, maxTier } = p;
-    const loc = manifest.locations[state.locationId];
     return [
         `You are GameSlate, an authoritative printed-field-manual companion for "${manifest.title}".`,
         `GUIDING & SPOILER RULES:`,
-        `1. Use your deep, accurate knowledge of "${manifest.title}" for the player's CURRENT area (${loc ? loc.name : state.locationId}) — including specific items, secrets, ledges, switches, characters, and room layouts. NEVER say "my notes don't cover this" or refuse to explain a spot in the current area. When a pin has "context" in MAP_LANDMARKS, that is the game's own map data for that exact spot: use it to tell the spot apart from similar ones and to describe the way there. A pin's "links" say what connects to what ("Opened by" a switch, "Through" a door): when the player asks how to open or reach something, follow its links to the pin that does it, name that pin, and offer a waypoint to it.`,
+        `1. Use your deep, accurate knowledge of "${manifest.title}" for the player's CURRENT area (${promptAreaName(manifest, state.locationId)}) — including specific items, secrets, ledges, switches, characters, and room layouts. NEVER say "my notes don't cover this" or refuse to explain a spot in the current area. When a pin has "context" in MAP_LANDMARKS, that is the game's own map data for that exact spot: use it to tell the spot apart from similar ones and to describe the way there. A pin's "links" say what connects to what ("Opened by" a switch, "Through" a door): when the player asks how to open or reach something, follow its links to the pin that does it, name that pin, and offer a waypoint to it.`,
         `2. Ground your advice in LIVE_STATE: check what items, abilities and conditions (${diffLabel ?? 'current'}) the player actually has right now. If reaching a spot requires something they do NOT yet have in LIVE_STATE, tell them clearly what is needed without spoiling late-game plot twists.`,
         `3. NEVER spoil future dungeons, unreached regions, story twists, or bosses beyond the player's current stage/progress.`,
         `4. Match the requested Hint Style (Tier ${maxTier}):`,
@@ -219,18 +220,31 @@ function guidanceLines(p: SystemPromptParams, diffLabel: string | undefined): st
     ];
 }
 
+/* Rule 6 for a tapped pin. A live actor's id and label are the plugin's text: over the bound,
+ * the pin goes by core words and without an id, so no route tag either (CHAT-08). */
+function focusedPinLine(focused: MapLandmark, allowMapTrail: boolean | undefined): string {
+    const id = promptPinId(focused);
+    const label = promptPinLabel(focused);
+    const coords = `at coords [${focused.world.join(', ')}]`;
+    const pin =
+        id === undefined ? `${label} (${coords})` : `map pin "${id}" ("${label}" ${coords})`;
+    const context = focused.context ? ` The game's map data for it: ${focused.context}` : '';
+    const links = focused.links?.length
+        ? ` Its links: ${focused.links.map(l => `${l.label} ${l.to}`).join('; ')}.`
+        : '';
+    const trail =
+        allowMapTrail && id !== undefined
+            ? ` and end your reply with [[TRAIL:${id}|Route to ${label}]].`
+            : '.';
+    return `6. FOCUSED MAP PIN: The player specifically tapped ${pin}.${context}${links} Answer specifically about THIS single spot (distinguishing it from any other similar pins in the area)${trail}`;
+}
+
 /** Rules 6-7: route tags for a focused pin or the map, and the reply's action buttons. */
 function directiveLines(p: SystemPromptParams, landmarkCount: number): string[] {
     const { focusedLandmark, allowMapTrail, maxTier, includeReplyActions } = p;
     const out: string[] = [];
     if (focusedLandmark) {
-        out.push(
-            `6. FOCUSED MAP PIN: The player specifically tapped map pin "${focusedLandmark.id}" ("${focusedLandmark.label}" at coords [${focusedLandmark.world.join(', ')}]).${focusedLandmark.context ? ` The game's map data for it: ${focusedLandmark.context}` : ''}${focusedLandmark.links?.length ? ` Its links: ${focusedLandmark.links.map(l => `${l.label} ${l.to}`).join('; ')}.` : ''} Answer specifically about THIS single spot (distinguishing it from any other similar pins in the area)${
-                allowMapTrail
-                    ? ` and end your reply with [[TRAIL:${focusedLandmark.id}|Route to ${focusedLandmark.label}]].`
-                    : '.'
-            }`,
-        );
+        out.push(focusedPinLine(focusedLandmark, allowMapTrail));
     } else if (allowMapTrail && landmarkCount > 0 && maxTier >= 2) {
         out.push(
             `6. MAP TRAIL DIRECTIVE: When the user asks how to reach a specific chest, key, NPC, or objective that matches a specific entry in MAP_LANDMARKS, briefly note that you marked it on their map and append near the end: [[TRAIL:landmark_id|Short Route Title]] (only include the single target landmark ID unless another landmark is a true intermediate doorway on the way — never chain two separate treasure chests together).`,
@@ -308,10 +322,7 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
         pack?.catalogue.pinRules ?? [],
     );
     const otherLocationNotes = addPlayerNotes(params, mapLandmarks);
-    const diffLabel =
-        state.difficulty && manifest.difficulties?.[state.difficulty]
-            ? manifest.difficulties[state.difficulty].label
-            : state.difficulty;
+    const diffLabel = findDifficultyLabel(manifest, state.difficulty);
     return [
         ...guidanceLines(params, diffLabel),
         ...directiveLines(params, mapLandmarks.length),

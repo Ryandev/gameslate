@@ -1,5 +1,7 @@
 import {
+    catalogueFlagRefs,
     getCounterView,
+    hintAgeFlags,
     objectivesById,
     type Catalogue,
     type GameManifest,
@@ -9,30 +11,29 @@ import {
     type PackData,
     type SessionEvent,
 } from '@gameslate/sdk';
+import { boundedActorText, findAreaName, UNLISTED_AREA } from './prompt-names.js';
+import { omittedLine, type Counts } from './prompt-omissions.js';
 
 /*
  * The LIVE_STATE block of the AI prompt (CHAT-08, security audit M4). Every chat request sends it
  * to the player's AI provider, so a plugin that copied game memory into its state could ship it
  * off the PC as flag keys, item ids or objective ids. The block carries only what the player's
- * installed pack data names (catalogue items and conditions, registry objectives and hints),
- * shown by those names; the pack's free text (facts, actor labels) is bounded small; the whole
- * block is capped. What's left out is counted in the core's own words, never the plugin's.
+ * installed pack data names (catalogue items and conditions, registry areas, objectives and
+ * hints), shown by those names; the pack's free text (facts, actor labels) is bounded small; the
+ * whole block is capped. What's left out is counted in the core's own words, never the plugin's.
  */
 
 /**
  * The block's size, in characters. Measured 2026-12-13 over the pinned plugins' registry data
- * with 15 counters and 6 facts: 2.1-4.3 KB for Ship of Harkinian, Perfect Dark and TimeSplitters
- * 2 holding 40% to all of their items, 8.4 KB for Paper Mario holding all 354 of its items (the largest real
- * inventory, held whole by prompt-state.test.ts).
+ * with 15 counters and 6 facts: 2.1-4.3 KB for three plugins holding 40% to all of their items,
+ * 8.4 KB for the largest pinned plugin's whole inventory (354 items, held whole by
+ * prompt-state.test.ts).
  */
 export const PROMPT_STATE_MAX_CHARS = 12 * 1024;
 /** the pack's facts together (real: 6 facts, the longest view text 201 characters) */
 export const PROMPT_FACTS_MAX_CHARS = 2 * 1024;
 /** live enemies and NPCs the prompt names (it listed 12 enemies before M4) */
 export const PROMPT_ACTORS_MAX = 12;
-/** an actor's label or id (real labels run to about 20, "Spider Mastermind"; the longest id
- * in any real state is 39) */
-export const PROMPT_ACTOR_TEXT_MAX_CHARS = 48;
 
 export interface StageObjective {
     id: string;
@@ -49,6 +50,7 @@ export interface PromptStateInput {
     pack?: PackData;
     hintGraph: HintGraph | null;
     progressFacts?: readonly string[];
+    /** the registry's label for the difficulty; undefined when it has none */
     diffLabel: string | undefined;
     stage: readonly StageObjective[];
     allObjectives: Record<string, ObjectiveView>;
@@ -56,75 +58,25 @@ export interface PromptStateInput {
     npcsLeftOut: number;
 }
 
-const OMISSIONS = ['flags', 'items', 'objectives', 'events', 'facts', 'enemies', 'npcs'] as const;
-type Omission = (typeof OMISSIONS)[number];
-type Counts = Partial<Record<Omission, number>>;
-
-const OMISSION_WORDS: Record<Omission, [string, string]> = {
-    flags: ['flag', 'flags'],
-    items: ['item', 'items'],
-    objectives: ['objective', 'objectives'],
-    events: ['recent event', 'recent events'],
-    facts: ['fact', 'facts'],
-    enemies: ['enemy name', 'enemy names'],
-    npcs: ['character', 'characters'],
-};
 const UNREAD_INVENTORY = 'not read right now (unknown, not empty)';
+const unnamedInventory = (n: number) =>
+    `${n} ${n === 1 ? 'item' : 'items'} held, none named by the pack`;
+const UNNAMED_EQUIPPED = "an item the pack doesn't name";
+const NOT_TRACKED = 'not tracked';
 /* the events the prompt lists, the latest last */
 const RECENT_EVENTS = 6;
-const UNCATALOGUED = "not in the pack's catalogue";
-const OVER_LIMIT = "over the prompt's size limit";
-
-/* "3 flags, 1 item and 2 facts" */
-function countsPhrase(counts: Counts): string | undefined {
-    const parts = OMISSIONS.flatMap(kind => {
-        const n = counts[kind] ?? 0;
-        const [one, many] = OMISSION_WORDS[kind];
-        return n > 0 ? [`${n} ${n === 1 ? one : many}`] : [];
-    });
-    if (parts.length === 0) return undefined;
-    const last = parts.pop();
-    return parts.length > 0 ? `${parts.join(', ')} and ${last}` : last;
-}
-
-/** What the block leaves out and why, in the core's words: counts only, never plugin text. */
-export function omittedLine(uncatalogued: Counts, overLimit: Counts): string | undefined {
-    const lines = [
-        [countsPhrase(uncatalogued), UNCATALOGUED],
-        [countsPhrase(overLimit), OVER_LIMIT],
-    ].flatMap(([phrase, why]) => (phrase ? [`${phrase} not shown: ${why}.`] : []));
-    return lines.length > 0 ? lines.join(' ') : undefined;
-}
-
-/* the longest line `omittedLine` can write, held back from the budget before the lists fill */
-const WORST_COUNT = 10 ** 6;
-const WORST_COUNTS: Counts = Object.fromEntries(OMISSIONS.map(k => [k, WORST_COUNT]));
-const WORST_OMITTED = omittedLine(WORST_COUNTS, WORST_COUNTS) ?? '';
-
-/* Collects `{ flag }` conditions anywhere in the pack's data: conditions sit at many catalogue
- * sites (missions, pins, slots, guides, chips), and `flag` is a key only conditions use. */
-function collectConditionFlags(value: unknown, into: Set<string>): void {
-    if (Array.isArray(value)) {
-        for (const v of value) collectConditionFlags(v, into);
-        return;
-    }
-    if (typeof value !== 'object' || value === null) return;
-    if ('flag' in value && typeof value.flag === 'string') into.add(value.flag);
-    for (const v of Object.values(value)) collectConditionFlags(v, into);
-}
 
 /**
  * Flags the installed pack data reads: the catalogue's conditions, the registry's objectives and
- * hints (a hint's `age` reads `age_<x>` or `is_<x>`). Pins' own conditions are left out: a done
- * pin already leaves MAP_LANDMARKS, and a map's item flags run to hundreds.
+ * hints (a hint's `age` reads `hintAgeFlags`). Pins' own conditions are left out: a done pin
+ * already leaves MAP_LANDMARKS, and a map's item flags run to hundreds.
  */
 export function knownFlagIds(
     catalogue: Catalogue | undefined,
     manifest: GameManifest,
     hintGraph: HintGraph | null,
 ): Set<string> {
-    const known = new Set<string>();
-    collectConditionFlags(catalogue, known);
+    const known = new Set(catalogue ? catalogueFlagRefs(catalogue) : []);
     for (const loc of Object.values(manifest.locations)) {
         for (const obj of loc.objectives ?? [])
             for (const f of obj.completedByFlags ?? []) known.add(f);
@@ -132,7 +84,7 @@ export function knownFlagIds(
     for (const hint of hintGraph?.hints ?? []) {
         for (const f of [...(hint.requires.flags ?? []), ...(hint.excludes.flags ?? [])])
             known.add(f);
-        if (hint.requires.age) known.add(`age_${hint.requires.age}`).add(`is_${hint.requires.age}`);
+        if (hint.requires.age) for (const f of hintAgeFlags(hint.requires.age)) known.add(f);
     }
     return known;
 }
@@ -146,17 +98,20 @@ export function itemNames(manifest: GameManifest, catalogue: Catalogue | undefin
 
 /* Counters as the player reads them, labelled by the pack's catalogue ("Wallet": "200"), so the
  * model never sees a raw number without its meaning and shared code names no game's stats. */
-function readableCounters(state: GameState, pack: PackData | undefined): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const counter of pack?.catalogue.counters ?? []) {
+function readableCounters(state: GameState, pack: PackData | undefined): Array<[string, string]> {
+    return (pack?.catalogue.counters ?? []).flatMap((counter): Array<[string, string]> => {
         const view = getCounterView(counter, state);
-        if (view) out[counter.label] = view.text;
-    }
-    return out;
+        return view ? [[counter.label, view.text]] : [];
+    });
 }
 
-/* Recent events by the names the pack data gives them; an event about an id it doesn't name
- * is left out. */
+interface Known {
+    names: ReadonlyMap<string, string>;
+    flags: ReadonlySet<string>;
+    objectiveIds: ReadonlySet<string>;
+}
+
+/* A recent event by the name the pack data gives it; undefined for an id it doesn't name. */
 function eventLine(
     e: SessionEvent,
     manifest: GameManifest,
@@ -173,13 +128,9 @@ function eventLine(
     return name === undefined ? undefined : `${e.kind}:${name}`;
 }
 
-interface Budget {
-    left: number;
-}
-
 /* Takes entries in order while each fits the budget; the rest are counted. `cost` is an entry's
  * characters in the pretty-printed block (indent and separator included). */
-function fill<T>(entries: readonly T[], cost: (e: T) => number, budget: Budget) {
+function fill<T>(entries: readonly T[], cost: (e: T) => number, budget: { left: number }) {
     const kept: T[] = [];
     for (const e of entries) {
         const c = cost(e);
@@ -190,71 +141,76 @@ function fill<T>(entries: readonly T[], cost: (e: T) => number, budget: Budget) 
     return { kept, over: entries.length - kept.length };
 }
 
-/* a list's entry, or a record's, two levels deep in `JSON.stringify(_, null, 2)`: 4 spaces of
- * indent, then ",\n" */
+/* An entry two levels deep in `JSON.stringify(_, null, 2)`: 4 more spaces on each of its lines,
+ * then ",\n". */
 const ENTRY_OVERHEAD = 6;
-const listCost = (e: string) => JSON.stringify(e).length + ENTRY_OVERHEAD;
-const recordCost = ([k, v]: [string, unknown]) =>
-    JSON.stringify(k).length + 2 + JSON.stringify(v).length + ENTRY_OVERHEAD;
-/* a filled list's brackets over an empty one's */
+const NESTED_INDENT = 4;
+function listCost(value: unknown): number {
+    const text = JSON.stringify(value, null, 2);
+    return text.length + NESTED_INDENT * (text.split('\n').length - 1) + ENTRY_OVERHEAD;
+}
+const recordCost = ([k, v]: readonly [string, unknown]) =>
+    JSON.stringify(k).length + 2 + listCost(v);
+/* a filled list's brackets over an empty one's, for each of the block's lists */
 const LIST_OVERHEAD = 4;
+const LISTS = 8;
 
 /* `facts` and `enemies` are left out of the block when the state has none: undefined */
 interface Lists {
     facts?: string[];
+    stage: StageObjective[];
+    counters: Array<[string, string]>;
+    events: string[];
     inventory: string[] | string;
     flags: Array<[string, boolean]>;
     objectives: Array<[string, ObjectiveView]>;
     enemies?: string[];
 }
 
-/* the block in its key order, with lists left empty when nothing fits */
-function assemble(
-    p: PromptStateInput,
-    fixed: ReturnType<typeof fixedFields>,
-    l: Lists,
-    omitted?: string,
-) {
+/* the block in its key order */
+function assemble(fixed: ReturnType<typeof fixedFields>, l: Lists, omitted?: string) {
     return {
         location: fixed.location,
-        timeOrDifficulty: p.diffLabel,
+        timeOrDifficulty: fixed.difficulty,
         ...(l.facts ? { progressFacts: l.facts } : {}),
         playerCoords: fixed.playerCoords,
-        roomId: p.state.position?.roomId,
+        roomId: fixed.roomId,
         equipped: fixed.equipped,
         inventory: l.inventory,
-        counters: fixed.counters,
+        counters: Object.fromEntries(l.counters),
         flags: Object.fromEntries(l.flags),
         allObjectivesStatus: Object.fromEntries(l.objectives),
-        stageObjectives: p.stage,
+        stageObjectives: l.stage,
         ...(l.enemies ? { activeEnemiesInArea: l.enemies } : {}),
-        recentEvents: fixed.events,
+        recentEvents: l.events,
         ...(omitted ? { notShown: omitted } : {}),
     };
 }
 
-interface Known {
-    names: ReadonlyMap<string, string>;
-    flags: ReadonlySet<string>;
-    objectiveIds: ReadonlySet<string>;
+/* `equipped` absent means the pack doesn't track it; null means nothing is equipped */
+function equippedName(state: GameState, names: ReadonlyMap<string, string>): string {
+    if (state.equipped === undefined) return NOT_TRACKED;
+    if (state.equipped === null) return 'None';
+    return names.get(state.equipped) ?? UNNAMED_EQUIPPED;
 }
 
+/* The block's fields that aren't lists: registry names or core words, and numbers. */
 function fixedFields(p: PromptStateInput, known: Known) {
     const { manifest, state } = p;
-    const loc = manifest.locations[state.locationId];
-    const events = p.recentEvents.slice(-RECENT_EVENTS).map(e => eventLine(e, manifest, known));
-    const equipped = state.equipped ? known.names.get(state.equipped) : 'None';
+    const area = findAreaName(manifest, state.locationId);
+    const equipped = equippedName(state, known.names);
     return {
-        location: loc ? `${loc.name}${loc.act ? ` (${loc.act})` : ''}` : state.locationId,
+        location: area ?? UNLISTED_AREA,
+        difficulty: p.diffLabel,
         playerCoords: state.position
             ? [state.position.x, state.position.y, state.position.z]
             : null,
+        roomId: state.position?.roomId,
         equipped,
-        counters: readableCounters(state, p.pack),
-        events: events.flatMap(e => (e === undefined ? [] : [e])),
-        uncatalogued: {
-            events: events.filter(e => e === undefined).length,
-            items: equipped === undefined ? 1 : 0,
+        unnamed: {
+            areas: area === undefined ? 1 : 0,
+            difficulties: state.difficulty !== undefined && p.diffLabel === undefined ? 1 : 0,
+            items: equipped === UNNAMED_EQUIPPED ? 1 : 0,
         },
     };
 }
@@ -262,27 +218,93 @@ function fixedFields(p: PromptStateInput, known: Known) {
 /* Distinct live enemy labels within the bound; the rest counted. */
 function enemyLabels(state: GameState): { labels: string[]; over: number } {
     const all = [...new Set((state.enemies ?? []).map(e => e.label))];
-    const fit = all
-        .filter(l => l.length <= PROMPT_ACTOR_TEXT_MAX_CHARS)
-        .slice(0, PROMPT_ACTORS_MAX);
+    const fit = all.flatMap(l => boundedActorText(l) ?? []).slice(0, PROMPT_ACTORS_MAX);
     return { labels: fit, over: all.length - fit.length };
 }
 
-/* What the pack data names, before the cap: an unread inventory stays a sentence. */
+/* What the pack data names, before the cap, and what it doesn't name, counted. */
 function namedLists(p: PromptStateInput, known: Known) {
-    const held = p.state.inventory?.flatMap(id => known.names.get(id) ?? []);
+    const inventory = p.state.inventory;
+    const held = inventory?.flatMap(id => known.names.get(id) ?? []);
     const flags = Object.entries(p.state.flags).filter(([k]) => known.flags.has(k));
     const objectives = Object.entries(p.allObjectives).filter(([id]) => known.objectiveIds.has(id));
+    const allEvents = p.recentEvents
+        .slice(-RECENT_EVENTS)
+        .map(e => eventLine(e, p.manifest, known));
+    const events = allEvents.flatMap(e => e ?? []);
     return {
-        held,
+        /* an unread inventory, or one with nothing named, is a sentence rather than a list */
+        inventory:
+            held === undefined
+                ? UNREAD_INVENTORY
+                : held.length === 0 && inventory && inventory.length > 0
+                  ? unnamedInventory(inventory.length)
+                  : undefined,
+        held: held ?? [],
         flags,
         objectives,
-        uncatalogued: {
+        events,
+        unnamed: {
             flags: Object.keys(p.state.flags).length - flags.length,
-            items: (p.state.inventory?.length ?? 0) - (held?.length ?? 0),
+            items: (inventory?.length ?? 0) - (held?.length ?? 0),
             objectives: Object.keys(p.allObjectives).length - objectives.length,
+            events: allEvents.length - events.length,
         },
     };
+}
+
+type Named = ReturnType<typeof namedLists>;
+
+/* Fills the lists in priority order within the budget; facts within their own bound too. */
+function fillLists(p: PromptStateInput, named: Named, budget: { left: number }) {
+    const facts = fill(p.progressFacts ?? [], listCost, {
+        left: Math.min(PROMPT_FACTS_MAX_CHARS, budget.left),
+    });
+    budget.left -= facts.kept.reduce((n, f) => n + listCost(f), 0);
+    const enemies = enemyLabels(p.state);
+    return {
+        facts,
+        stage: fill(p.stage, listCost, budget),
+        counters: fill(readableCounters(p.state, p.pack), recordCost, budget),
+        events: fill(named.events, listCost, budget),
+        held: fill(named.inventory === undefined ? named.held : [], listCost, budget),
+        flags: fill(named.flags, recordCost, budget),
+        objectives: fill(named.objectives, recordCost, budget),
+        enemies: { ...fill(enemies.labels, listCost, budget), boundOver: enemies.over },
+    };
+}
+
+type Filled = ReturnType<typeof fillLists>;
+
+function listsOf(p: PromptStateInput, named: Named, f: Filled): Lists {
+    return {
+        ...(p.progressFacts?.length ? { facts: f.facts.kept } : {}),
+        stage: f.stage.kept,
+        counters: f.counters.kept,
+        events: f.events.kept,
+        inventory: named.inventory ?? f.held.kept,
+        flags: f.flags.kept,
+        objectives: f.objectives.kept,
+        ...(p.state.enemies?.length ? { enemies: f.enemies.kept } : {}),
+    };
+}
+
+function overLimitOf(p: PromptStateInput, f: Filled): Counts {
+    return {
+        facts: f.facts.over,
+        items: f.held.over,
+        objectives: f.stage.over + f.objectives.over,
+        counters: f.counters.over,
+        events: f.events.over,
+        flags: f.flags.over,
+        enemies: f.enemies.over + f.enemies.boundOver,
+        npcs: p.npcsLeftOut,
+    };
+}
+
+/* Nothing fits: every list empty and every entry counted, the longest the "not shown" line gets. */
+function emptyFill(p: PromptStateInput, named: Named): Filled {
+    return fillLists(p, named, { left: -1 });
 }
 
 /** The prompt's LIVE_STATE: only named data, the free text bounded, the whole block capped. */
@@ -294,54 +316,17 @@ export function promptLiveState(p: PromptStateInput): string {
     };
     const fixed = fixedFields(p, known);
     const named = namedLists(p, known);
-    const enemies = enemyLabels(p.state);
-    const hasFacts = (p.progressFacts?.length ?? 0) > 0;
-    const hasEnemies = (p.state.enemies?.length ?? 0) > 0;
-    const block = (l: Lists, omitted?: string) =>
-        JSON.stringify(assemble(p, fixed, l, omitted), null, 2);
-    /* the block with every list empty and the longest omission line, then what's left for lists */
-    const emptyBlock = block(
-        {
-            ...(hasFacts ? { facts: [] } : {}),
-            inventory: named.held ? [] : UNREAD_INVENTORY,
-            flags: [],
-            objectives: [],
-            ...(hasEnemies ? { enemies: [] } : {}),
-        },
-        WORST_OMITTED,
-    );
-    const budget = { left: PROMPT_STATE_MAX_CHARS - emptyBlock.length - 5 * LIST_OVERHEAD };
-    const facts = fill(p.progressFacts ?? [], listCost, {
-        left: Math.min(PROMPT_FACTS_MAX_CHARS, budget.left),
-    });
-    budget.left -= facts.kept.reduce((n, f) => n + listCost(f), 0);
-    const inventory = fill(named.held ?? [], listCost, budget);
-    const flags = fill(named.flags, recordCost, budget);
-    const objectives = fill(named.objectives, recordCost, budget);
-    const shownEnemies = fill(enemies.labels, listCost, budget);
-    const omitted = omittedLine(
-        {
-            ...named.uncatalogued,
-            items: named.uncatalogued.items + fixed.uncatalogued.items,
-            events: fixed.uncatalogued.events,
-        },
-        {
-            facts: facts.over,
-            items: inventory.over,
-            flags: flags.over,
-            objectives: objectives.over,
-            enemies: enemies.over + shownEnemies.over,
-            npcs: p.npcsLeftOut,
-        },
-    );
-    return block(
-        {
-            ...(hasFacts ? { facts: facts.kept } : {}),
-            inventory: named.held ? inventory.kept : UNREAD_INVENTORY,
-            flags: flags.kept,
-            objectives: objectives.kept,
-            ...(hasEnemies ? { enemies: shownEnemies.kept } : {}),
-        },
-        omitted,
-    );
+    const unnamed: Counts = { ...named.unnamed, ...fixed.unnamed };
+    unnamed.items = named.unnamed.items + fixed.unnamed.items;
+    const omitted = (f: Filled) => omittedLine(unnamed, overLimitOf(p, f), p.pack !== undefined);
+    const block = (f: Filled) =>
+        JSON.stringify(assemble(fixed, listsOf(p, named, f), omitted(f)), null, 2);
+    const none = emptyFill(p, named);
+    const fixedChars = block(none).length + LISTS * LIST_OVERHEAD;
+    if (fixedChars > PROMPT_STATE_MAX_CHARS) {
+        throw new Error(
+            `The AI prompt's live state needs ${fixedChars} characters before any list, over its ${PROMPT_STATE_MAX_CHARS}`,
+        );
+    }
+    return block(fillLists(p, named, { left: PROMPT_STATE_MAX_CHARS - fixedChars }));
 }

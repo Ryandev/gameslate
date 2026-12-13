@@ -137,6 +137,7 @@ describe('collectReferences', () => {
                 { not: { bit: { set: 'gs', index: 0, mask: 1 } } },
                 { not: { variant: 'randomizer' } },
                 { byte: { set: 'objects', index: 3, eq: 17 } },
+                { any: [{ flag: 'is_adult' }] },
             ],
         });
         expect(refs).toEqual({
@@ -145,6 +146,7 @@ describe('collectReferences', () => {
             counters: ['hearts'],
             flagSets: ['gs', 'objects'],
             variants: ['randomizer'],
+            flags: ['is_adult'],
         });
     });
 });

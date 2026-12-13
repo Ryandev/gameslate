@@ -364,6 +364,11 @@ function conditionSites(cat: Catalogue): Site[] {
     return [...sites, ...slotSites(cat)];
 }
 
+/** Every flag the catalogue's conditions read (sdk 0.5.4: the AI prompt keeps only these). */
+export function catalogueFlagRefs(cat: Catalogue): Set<string> {
+    return new Set(conditionSites(cat).flatMap(([, cond]) => collectReferences(cond).flags));
+}
+
 function checkConditionReferences(where: string, cond: Condition, known: KnownIds): string[] {
     const refs = collectReferences(cond);
     return [
