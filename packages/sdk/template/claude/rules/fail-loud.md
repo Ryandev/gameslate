@@ -38,3 +38,17 @@ If either leg fails, **throw**.
   Render "not tracked". The collectibles checklist does this.
 - **Catch-and-report is a throw in disguise.** If you catch an error only to log it and continue
   with fabricated state, remove the catch.
+
+## Invent nothing
+
+A value the game didn't give you is left out, never made up to fill the shape.
+
+- **No stand-ins.** No first ally as the leader, no spawn point as the position, no fallback
+  place, no `enemies: []` when the list wasn't read (leave it out), no label filled from a guess.
+  A lookup that may miss is `find…` and returns `undefined`; one that must hit is `get…` and
+  throws.
+- **No clamps.** A value outside what its field can hold throws (a bounded read naming the field
+  and its range), never `Math.max(1, v)`: a clamp turns a wrong address into a plausible number.
+
+Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found decoders inventing a leader, a position
+and an empty enemy list, and clamping counts a wrong read would have exposed.

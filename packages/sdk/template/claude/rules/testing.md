@@ -79,6 +79,27 @@ pick this up from the template by hand, like the tool itself.
 - Never delete, skip or loosen a test to get green. Fix the code.
 - Never change an assertion to match broken behaviour.
 
+## Tests that can fail
+
+A test that passes on broken code holds nothing. Before calling one done, ask what it would
+see if the code were wrong.
+
+- **Failed reads abort.** Block each address a decode reads, one at a time, and check every
+  failure aborts the sample (gameslate-ps1's `readsThatDontAbort` lists the ones that don't;
+  assert the list is empty and that it read the address under test).
+- **Seed the sources apart.** Where a decoder could read one of two places (a party record and a
+  battle unit), give them different values, so the test tells which was read.
+- **Not null first.** A row asserting a field is `undefined` first asserts the state isn't
+  `null`: `null?.flags.x` is `undefined` too.
+- **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
+  every source or group on; one that decodes the shipped set passes while that set is empty.
+- **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
+  only the frames it names, and takes its expectations from the input at test time: no position,
+  count or total traced from the game written into the test.
+
+Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found tests that passed with the read they
+checked removed, a `null` state or an empty tracked set.
+
 ## Time under load
 
 A full check runs while emulators, builds and other agents load the machine, so a test can't

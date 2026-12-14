@@ -57,6 +57,11 @@ build's symbol map.
   pass `REGION=US`, and its own checksum step still says `OK`, against the JP checksum.
 - A global pointer that outlives its object (OoT's camera `PlayState` pointer) is trusted only
   with a check from the same build, such as `state.main == Play_Main`.
+- **Target hashes are not a build.** A decomp whose target checksums match the player's image only
+  says which image it aims at. Until a recorded build matches, its symbols and probed offsets are
+  leads, confirmed as on the route below. Say "target hashes match", never "byte-identical",
+  unless the build was recorded. Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found
+  offsets shipped on a decomp's matching target hashes that no build or run backed.
 
 ## The route without a usable decomp: addresses found from runs
 
@@ -135,7 +140,8 @@ README's `## Verification` lists, with its date, on the console's route:
   show (where the row makes attract the route's run, the addresses confirmed on them).
 - `tas_verified`: a TAS replay checked against the screen (every address confirmed on it, or on
   the decomp route).
-- `live_route`: then a live run of the route (`verify/*.json`).
+- `live_route`: then a recorded live run of the route (`verify/*.json`). Attract run folders
+  (RetroArch's or any other) don't count.
 - `live_played`: played live on the PC.
 
 A game with no TAS movie for its build stays at `attract_only` however many addresses its attract
@@ -176,7 +182,8 @@ main RAM (`packages/sources/src/platforms/psx/`). **Decided (the maintainer, 202
 - **The id** is the disc serial from `SYSTEM.CNF` and the CRC-32 of the whole boot PS-X EXE, so
   revisions sharing a serial differ. The EXE's CRC doesn't cover the rest of the disc (its data
   files, a patched image), so the data track's sha1 is pinned beside it; every run records it
-  (`run.json`'s `dataTrackSha1`).
+  (`run.json`'s `dataTrackSha1`). The README quotes each run's `dataTrackSha1` beside the
+  pinned sha1; a pinned disc no run has used yet (a Disc 2) says it waits on one.
 - **The decomp route** compares the build's EXE with the disc's (its CRC is the id's). rood-reverse
   (Vagrant Story, CC0) is the first to try.
 - **A TAS replay** (`drive tas … --emulator bizhawk`, `docs/emulator-driving.md`, "PS1 TAS

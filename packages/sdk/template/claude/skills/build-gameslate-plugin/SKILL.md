@@ -613,6 +613,30 @@ no cell: an inventory kept in save data (Body Harvest's `weaponSlots`) may carry
 it. Test the grid per level with the sdk's `layoutSlotViews` (which cells each level draws), not
 just the slot list (gameslate-n64, 2026-12-07).
 
+**Values no run backs yet: evidence groups.** An address found in a decomp or a lead but not yet
+confirmed by a run stays in the code, off. Group such reads by the run that would back them
+(`<GAME>_EVIDENCE_GROUPS` in `plugin/<game>/evidence.ts`, with `<GAME>_TRACKED`, the groups
+shipped on, and `<GAME>_ALL_GROUPS`), and give the state function a `tracked` set defaulting to
+the shipped one. An untracked group's counters, flags and items are left **out** of the state,
+never `0` or `false`. A run then lifts a group by adding it to the set, with its evidence in the
+README, in one change. gameslate-ps1 is the worked example.
+
+- **A group covers what rests on its addresses**: a location, a phase split (a world map's
+  submenus, a deployment screen) or a flag stays out with it. Leave the phase at what the backed
+  reads say (a load, a cutscene), never at a stale field or a default like `in_stage`.
+- **`inventory` is all or nothing**: emit it only when every group feeding it is tracked, or a
+  `has` reads "not done" for an item never read. Leave it out on loading and title screens too.
+- **Tests decode with every group on** (a `decodeAll` helper): a test of what a decoder leaves
+  out can't fail while the shipped set is empty. One test pins the shipped set and checks an
+  untracked value is absent in a shipped poll; a table turns on each group **alone** and checks
+  only its own values appear and `inventory` stays out; one checks the README has a row for each
+  group still off.
+- **The README says so**: a `### Untracked` table, one `| \`group\` |` row per group still off with
+  why and what run lifts it, and a `**Not tracked:**` bullet in `## Limitations`.
+
+Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found Chrono Trigger, Xenogears and Final Fantasy
+Tactics shipping values read from a decomp or a guess with no run behind them.
+
 **Reading:** read whole blocks (the save struct in one read) where the values sit together.
 Sample with `seqlockSample(readFrameCounter, readPayload)` (from `@gameslate/sdk/plugin`) so a
 frame isn't half old and half new: it rereads until the game's frame counter is the same before

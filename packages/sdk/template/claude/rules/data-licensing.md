@@ -33,11 +33,16 @@ GameSlate is public, so data goes in three tiers:
   `labels` asset output (`packages/sdk/src/mission-labels.ts`, which the daemon serves over the
   committed title and hands to `describeState`); a registry location's objective labels, the
   `objectives` of a `location` output (the local manifest merges over the registry's).
+  Boot recipes (`verify/*.steps`) describe the screen in our words ("dismiss the name entry
+  box"), never quoting a prompt or a line, and act and chapter titles are our own wording or
+  "Chapter N" (gameslate-ps1's v0.3.1 review, 2026-12-14).
 - **Data traced from the game is local tier.** Floorplans traced from collision or level geometry,
   their affines, spawn and exit positions, and room ids from level files are built by the plugin's
   extractor on the player's PC, never committed (the maintainer's call, 2026-12-05). Tests that need
-  them are gated on the input's env var; the rest use hand-made fixtures. A new kind of data whose
-  tier is unclear stays git-ignored until the maintainer rules on it.
+  them are gated on the input's env var; the rest use hand-made fixtures. Positions read in a run
+  and geometry totals (a triangle count) are traced data too: a README or test names the run
+  and its snapshots, never the numbers (2026-12-14). A new kind of
+  data whose tier is unclear stays git-ignored until the maintainer rules on it.
 - **Decided (the maintainer, 2026-12-06): ids commit, values don't.** A ROM table that only says
   which bit, map or slot means what (Conker's scene → task id and level, DK64's map → world) is a
   fact like a memory offset or flag number: commit it, with a test gated on the ROM that checks the
