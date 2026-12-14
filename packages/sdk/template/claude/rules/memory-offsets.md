@@ -206,6 +206,31 @@ main RAM (`packages/sources/src/platforms/psx/`). **Decided (the maintainer, 202
   names the recipe file, its pokes and the snapshot folders, and the run's `dataTrackSha1`
   matches the pin. A value only a poke changed stays untracked.
 
+### GameCube
+
+Guest addresses are `0x80…` cached, big-endian, 32-bit pointers, in MEM1's 24 MiB
+(`packages/sources/src/platforms/gamecube/`), read in RetroArch's Dolphin core.
+**Decided (the maintainer, 2026-12-14).**
+
+- **The id** is the disc header's game id and revision (`GZLE01.00`; zeldaret/tww's Korean
+  release shares `GZLE01` at revision 48, so the revision is part of the id). The sha1 pinned
+  beside it is the whole image's.
+- **The decomp route** compares the decomp's target `main.dol` sha1 (dtk's `config.yml` `hash`)
+  with the DOL taken from the player's disc (offset from header 0x420, length from the DOL
+  header's sections), and, for a game whose code sits in RELs, the RELs it reads. Matching
+  target hashes say which build the decomp aims at; until a recorded build matches
+  (`ninja` reporting the build's sha1s OK), its symbols and probed offsets are leads, confirmed
+  on the screen as below. The probe compiles the decomp's headers for PowerPC big-endian (the
+  decomp's own compiler, or `clang --target=powerpc-eabi` with its packing rules checked by
+  `sizeof` against the symbol map), and globals come from `symbols.txt`.
+- **Shared saves first**, as the PS3: memory-card saves shared online (`.gci`), loaded in a
+  headless-only memory card (its own folder, never the player's), compared across saves; presses
+  only to load a save. An address counts when its value matches the game's own screen in three
+  snapshots from at least two saves, one a change the game made itself. Pokes follow PS1's
+  last-resort rule.
+- **The evidence names** the saves (where each was found and its sha1, kept in the scratchpad or
+  `private/`, never committed), the snapshot folders, and the run's image sha1 matching the pin.
+
 ### PS3
 
 Guest addresses are 32-bit, big-endian, in RPCS3's guest memory, found by the game's ELF header
