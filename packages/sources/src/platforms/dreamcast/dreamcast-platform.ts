@@ -14,7 +14,7 @@ import {
     readIpBin,
     type DreamcastDisc,
 } from './dreamcast-disc.js';
-import { dreamcastMemoryOf } from './dreamcast-memory.js';
+import { dreamcastMemoryOf, FLYCAST_RAM_OBJECT } from './dreamcast-memory.js';
 
 /*
  * The Dreamcast behind the Platform interface, in RetroArch's Flycast core (ChimeraOS's
@@ -176,6 +176,7 @@ export function createDreamcastPlatform(files: DreamcastFiles = {}): Platform<Dr
             return null;
         },
         ownsBuildId: id => DREAMCAST_BUILD_ID.test(id),
+        ramObject: FLYCAST_RAM_OBJECT,
     };
     return platform;
 }

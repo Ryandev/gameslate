@@ -46,6 +46,16 @@ export interface ConsoleImage {
     ): ConsoleMemory | null;
 }
 
+/** A shared-memory object an emulator keeps a console's RAM in, at its start. */
+export interface RamObject {
+    /** its path as a link to it in /proc shows it, "(deleted)" once unlinked */
+    readonly name: RegExp;
+    /** for messages: "/dev/shm/dcnzorz_mem" */
+    readonly label: string;
+    /** the console's RAM: the object's first bytes */
+    readonly bytes: number;
+}
+
 /** A console GameSlate reads inside an emulator, and the kind of image it reads. */
 export interface Platform<I extends ConsoleImage = ConsoleImage> {
     /** short and stable: "n64", "psx", "ps3", "gamecube", "dreamcast", "xbox360" (also its folder under platforms/) */
@@ -64,6 +74,9 @@ export interface Platform<I extends ConsoleImage = ConsoleImage> {
     /** Whether `buildId` has the form of this platform's build ids ("CZLE.2"): how a contract-4
      * build, which doesn't say its kind, is known to be an image (SETTINGS-50). */
     ownsBuildId(buildId: string): boolean;
+    /** where the emulator keeps the console's RAM, when it's a named shared-memory object
+     * (`gameslate drive ram` dumps it through the emulator's open fd, with no ptrace) */
+    readonly ramObject?: RamObject;
 }
 
 /** Every console, in the order a command line is tried against them. */

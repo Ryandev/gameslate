@@ -11,7 +11,7 @@ import {
     readGameCubeDisc,
     type GameCubeDisc,
 } from './gamecube-disc.js';
-import { gameCubeMemoryOf } from './gamecube-memory.js';
+import { DOLPHIN_RAM_OBJECT, gameCubeMemoryOf } from './gamecube-memory.js';
 
 /*
  * The GameCube behind the Platform interface, in RetroArch's Dolphin core (ChimeraOS's
@@ -111,6 +111,7 @@ export function createGameCubePlatform(files: GameCubeFiles = {}): Platform<Game
             return null;
         },
         ownsBuildId: id => GAMECUBE_BUILD_ID.test(id),
+        ramObject: DOLPHIN_RAM_OBJECT,
     };
     return platform;
 }

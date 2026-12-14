@@ -1139,9 +1139,26 @@ as long as it says (`Cross 0.5s`); `shot <label>` saves `<nn>-<label>.png` (nn t
 number) through `gs-game shot`. Every step is checked before the run starts: an unknown button
 is refused, naming the emulator's own. The run folder is
 `~/.local/share/gameslate-dev/runs/headless/<date>-<app id>/` on the PC, with a copy of the recipe;
-the run prints each press and shot with its time from the start. There's no RAM dump step: under
-`ptrace_scope=1` only the launch wrapper may read the emulator, so read memory through the
-daemon while the recipe holds the game still.
+the run prints each press and shot with its time from the start. There's no RAM dump step in a
+recipe: under `ptrace_scope=1` only the launch wrapper may ptrace the emulator. For a GameCube or
+Dreamcast game, dump the RAM beside the run instead (below); for the others, read memory through
+the daemon while the recipe holds the game still.
+
+**RAM for evidence** (`gameslate drive ram <pid> <out.bin>`, `common/ram-dump.ts`): Dolphin and
+Flycast keep the console's memory in a shared-memory object (`/dev/shm/dolphin-emu.<pid>`,
+`/dev/shm/dcnzorz_mem`) that they unlink once mapped but keep open, so
+`/proc/<pid>/fd/<n>` still opens it, with no ptrace. The command finds that fd by the names the
+platforms read RAM by (`Platform.ramObject`), stops the emulator while it reads, and writes the
+console's RAM span (the GameCube's 24 MiB MEM1, the Dreamcast's 16 MiB main RAM, from guest
+`0x80000000` and `0x8C000000`) to a file that isn't there yet; it prints the platform, the object
+and the size as JSON. It refuses a process with no such object, or two, and an object shorter than
+the RAM; nothing else the emulator has open is read. Keep dumps in the scratchpad, as snapshots:
+they're game data.
+
+```sh
+# <pid>: the emulator's, known by its executable (the Dolphin core's process calls itself "Video thread")
+ssh "$GAMESLATE_PC" .local/bin/gameslate drive ram <pid> /tmp/ram-title.bin
+```
 
 **Buttons** are the console's (`Cross`, `Circle`, `Start`, `A`, `Z`), mapped per emulator in one
 table, `common/headless-buttons.ts`:

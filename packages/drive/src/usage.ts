@@ -4,6 +4,8 @@ const USAGE_LINES = [
     'usage: gameslate drive freeze <pid> | thaw <pid>',
     '       gameslate drive frame <pid> <out.png>       the screen, from RDRAM (frozen while read)',
     '       gameslate drive peek <pid> <0xaddr:size> …  guest values (signed, console byte order)',
+    "       gameslate drive ram <pid> <out.bin>   the console's RAM, from the memory object the emulator keeps",
+    "         open (Flycast's, Dolphin's), read through /proc/<pid>/fd with no ptrace (frozen while read); never over a file",
     "       gameslate drive press [--pid <pid>] <key> [<holdMs>] …   keys (XTEST), into pid's window",
     "         a key pad:<BUTTON> (pad:START, pad:B) goes to RetroArch's network RetroPad instead",
     '       gameslate drive tas <movie.bk2> <rom> <frame>[,<frame>…] --retroarch <exe> --core <.so>',

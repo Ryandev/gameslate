@@ -7,6 +7,7 @@ const COMMANDS = [
     'thaw',
     'frame',
     'peek',
+    'ram',
     'press',
     'tas',
     'attract',

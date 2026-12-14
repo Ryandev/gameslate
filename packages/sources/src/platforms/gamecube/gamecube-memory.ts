@@ -1,6 +1,7 @@
 import createDebug from 'debug';
 import { Bytes } from '@gameslate/sdk';
 import type { ConsoleMemory, MemoryRegion, ProcessMemory } from '../common/console-memory.js';
+import type { RamObject } from '../platform.js';
 import { RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
 import { MemorySearches } from '../common/ram-search.js';
 import { gameCubeBuildId, type GameCubeDisc } from './gamecube-disc.js';
@@ -29,6 +30,13 @@ const BOOT_HEADER_BYTES = 8;
 
 /* Dolphin's name for the object, as /proc/<pid>/maps shows it once unlinked */
 const DOLPHIN_SHM = /^\/dev\/shm\/dolphin-emu\.\d+(?: \(deleted\))?$/;
+
+/** Dolphin's memory object, MEM1 at its start. */
+export const DOLPHIN_RAM_OBJECT: RamObject = {
+    name: DOLPHIN_SHM,
+    label: '/dev/shm/dolphin-emu.<pid>',
+    bytes: GAMECUBE_MEM1_BYTES,
+};
 
 const hex = (n: bigint) => `0x${n.toString(16)}`;
 

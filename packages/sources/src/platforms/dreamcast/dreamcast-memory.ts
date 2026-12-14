@@ -1,6 +1,7 @@
 import createDebug from 'debug';
 import { Bytes } from '@gameslate/sdk';
 import type { ConsoleMemory, MemoryRegion, ProcessMemory } from '../common/console-memory.js';
+import type { RamObject } from '../platform.js';
 import { RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
 import { MemorySearches } from '../common/ram-search.js';
 import { dreamcastBuildId, IP_BIN_META_BYTES, type DreamcastDisc } from './dreamcast-disc.js';
@@ -30,6 +31,13 @@ export const IP_BIN_ADDRESS = 0x8c008000n;
 
 /* Flycast's name for the object, as /proc/<pid>/maps shows it once unlinked */
 const FLYCAST_SHM = /^\/dev\/shm\/dcnzorz_mem(?: \(deleted\))?$/;
+
+/** Flycast's memory object, main RAM at its start. */
+export const FLYCAST_RAM_OBJECT: RamObject = {
+    name: FLYCAST_SHM,
+    label: '/dev/shm/dcnzorz_mem',
+    bytes: DREAMCAST_RAM_BYTES,
+};
 
 const hex = (n: bigint) => `0x${n.toString(16)}`;
 

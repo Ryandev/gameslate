@@ -32,6 +32,7 @@ import { bizhawkSnapshotRoot, sha1 } from './n64/tas-run.js';
 import { retroArchPlan, tasInRetroArch } from './n64/retroarch-tas.js';
 import { X11Keyboard } from './common/x11-input.js';
 import { headless } from './headless.js';
+import { ramCommand } from './common/ram-dump.js';
 import { USAGE, helpFor } from './usage.js';
 
 /*
@@ -422,6 +423,7 @@ const LINE_COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<nu
         ['m64', m64],
         ['sha1', imageSha1],
         ['headless', headless],
+        ['ram', a => ramCommand(a, frozen) ?? usage()],
     ]);
 
 async function runCommand(args: readonly string[]): Promise<number> {
