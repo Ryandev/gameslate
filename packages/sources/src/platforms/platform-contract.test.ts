@@ -14,6 +14,13 @@ import { fakeEmulator, fakeRom } from './n64/testing/n64-fakes.js';
 import { PLATFORMS, type Platform } from './platform.js';
 import { PSX_EXE_HEADER_BYTES, PSX_RAM_BYTES, psxBuildId, readPsxDisc } from './psx/psx-disc.js';
 import { createPsxPlatform, type PsxFiles } from './psx/psx-platform.js';
+import { createDreamcastPlatform } from './dreamcast/dreamcast-platform.js';
+import {
+    FakeFlycast,
+    fakeGdi,
+    fakeIpBin,
+    fakeRawTrack,
+} from './dreamcast/testing/dreamcast-fakes.js';
 import { createGameCubePlatform } from './gamecube/gamecube-platform.js';
 import { FakeDolphin, fakeGameCubeDisc } from './gamecube/testing/gamecube-fakes.js';
 import { createPs3Platform } from './ps3/ps3-platform.js';
@@ -34,8 +41,14 @@ interface PlatformFixture {
     /** where its game image sits, named as its emulators take it */
     imageFile: string;
     image: Uint8Array;
-    /** the files beside the image a game needs (a PS3 game's PARAM.SFO) */
+    /** the files beside the image a game needs (a PS3 game's PARAM.SFO, a Dreamcast `.gdi`'s
+     * tracks) */
     companions: Files;
+    /** the file the image is read from and named by, when it isn't the one on the command line
+     * (a Dreamcast `.gdi` names the track IP.BIN is in) */
+    imagePath?: string;
+    /** the bytes its sha1 is of, when they aren't the image file's (a `.gdi`'s data tracks) */
+    pinned?: Uint8Array;
     buildId: string;
     /** an emulator process with the console's RAM after the game booted, once at each of
      * `copies` (placed that many bytes into a mapping), or with no game's RAM for none */
@@ -79,6 +92,7 @@ const psxFiles = (files: Files): PsxFiles => ({
 const rom = fakeRom();
 const psx = fakePsxImage();
 const gameCubeDisc = fakeGameCubeDisc('TEST01', 2);
+const dreamcastTrack = fakeRawTrack(fakeIpBin());
 
 const FIXTURES: PlatformFixture[] = [
     {
@@ -168,6 +182,36 @@ const FIXTURES: PlatformFixture[] = [
         }),
         /* MEM1 starts with the disc's header */
         probe: { address: 0x80000000n, bytes: gameCubeDisc.slice(0, 4) },
+        anchor: 'refused',
+        anchoredCode: () => undefined,
+    },
+    {
+        id: 'dreamcast',
+        create: files =>
+            createDreamcastPlatform({ readHead: (p, n) => files.get(p)?.slice(0, n) ?? null }),
+        imageFile: '/roms/game.gdi',
+        image: fakeGdi(),
+        companions: new Map([['/roms/track03.bin', dreamcastTrack]]),
+        imagePath: '/roms/track03.bin',
+        pinned: dreamcastTrack,
+        buildId: 'T-00001.V1.002',
+        emulator: copies => ({
+            memPath: '/proc/4242/mem',
+            /* one Flycast memory object per copy; none holds no game's RAM */
+            mem: new FakeFlycast(
+                copies.length === 0
+                    ? { path: '/dev/shm/other' }
+                    : {
+                          ipBin: fakeIpBin(),
+                          bases: copies.map(
+                              (offset, i) =>
+                                  0x7f00_0000_0000n + BigInt(offset) + BigInt(i) * 0x1_0000_0000n,
+                          ),
+                      },
+            ),
+        }),
+        /* the boot ROM loads IP.BIN to 0x8c008000 */
+        probe: { address: 0x8c008000n, bytes: fakeIpBin().slice(0, 4) },
         anchor: 'refused',
         anchoredCode: () => undefined,
     },
@@ -276,7 +320,7 @@ describe.each(FIXTURES)('the $id platform', fixture => {
         }
         expect(() =>
             image?.withRamAnchor({ romOffset: fixture.image.length + 0x1000, ramAddress }),
-        ).toThrow(fixture.imageFile);
+        ).toThrow(fixture.imagePath ?? fixture.imageFile);
     });
 
     it("says its file couldn't be read, rather than take it for no game", () => {
@@ -290,7 +334,7 @@ describe.each(FIXTURES)('the $id platform', fixture => {
         const image = platform.identify(['emulator', '--fullscreen', fixture.imageFile]);
         expect(image?.platform).toBe(platform);
         expect(image?.buildId).toBe(fixture.buildId);
-        expect(image?.path).toBe(fixture.imageFile);
+        expect(image?.path).toBe(fixture.imagePath ?? fixture.imageFile);
         expect(platform.identify(['emulator', '--fullscreen'])).toBeNull();
     });
 
@@ -320,7 +364,11 @@ describe.each(FIXTURES)('the $id platform', fixture => {
         const file = path.join(dir, fixture.imageFile);
         /* the platform's own hashing (the files' sha1 left to it), on the file it read */
         const image = fixture.create(files).identify(['emulator', file]);
-        expect(await image?.sha1()).toBe(createHash('sha1').update(fixture.image).digest('hex'));
+        expect(await image?.sha1()).toBe(
+            createHash('sha1')
+                .update(fixture.pinned ?? fixture.image)
+                .digest('hex'),
+        );
     });
 
     it("SETTINGS-50: owns its own build ids' form, and no other platform's", () => {

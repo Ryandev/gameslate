@@ -243,3 +243,33 @@ started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `pl
 - **Not yet**: standalone Dolphin (the Flatpak) names its object the same way, but inside its own
   `/dev/shm` and pid namespace. The GameCube's row in `memory-offsets.md` waits on the
   maintainer; until then no GameCube plugin ships anything above `attract_only` or `unit_only`.
+
+## Dreamcast (RetroArch's Flycast core)
+
+**#34, gameslate-dreamcast#1, 2026-12-14**: RetroArch's Flycast core (ChimeraOS's
+`/usr/bin/dreamcast`, started through `deploy/dreamcast-gameslate`). `platforms/dreamcast/`:
+
+- **Which game** (`dreamcast-platform.ts`, `dreamcast-disc.ts`): the `.gdi` on RetroArch's
+  command line. Its high-density area starts at sector 45000 with IP.BIN, whose product number
+  and version make the build id (`T-00001.V1.002`; a later disc of a game adds its number from
+  IP.BIN's `GD-ROM2/2`, `.d2`). Why not a CRC of the boot file, as PS1's id has its EXE's: a PS1
+  serial stays the same across revisions, while IP.BIN's version is SEGA's own mark for one;
+  a re-press that kept it is still caught by the sha1 pinned beside it, which covers the
+  high-density area's data tracks one after another (the code and the data files; a game may
+  put its boot file in the last track, past audio). The image's file is the first of those
+  tracks, and the others are its `otherFiles`, which the hash cache stamps with it, so a later
+  track replaced on its own is hashed again. Each is hashed only as a regular file (a `.gdi` can
+  name any path). Not yet handled: `.chd` (compressed, and PS1 discs use the form too)
+  and `.cdi` (DiscJuggler's layout), each needing its own reader.
+- **Its memory** (`dreamcast-memory.ts`): Flycast keeps the console's memory in one shared-memory
+  object opened by a fixed name, `/dev/shm/dcnzorz_mem`, unlinked at once: RAM is its first
+  16 MiB (VRAM at 0x1000000, sound RAM at 0x1800000), mapped several times. Any mapping of the
+  object at file offset 0, at least 16 MiB long, is a view of RAM, and guest 0x8C000000 is its
+  first byte, little-endian. No search; two objects in one process are refused (the name has
+  no pid in it). The game has booted once RAM holds the disc's IP.BIN (its first 256 bytes) at
+  0x8C008000, where the boot ROM loads it. Reads go from 0x8C000000 to 0x8CFFFFFF only.
+- **Which process**: RetroArch itself, matched by its command line.
+- `CONSOLE_ALIASES`: looked, added none: `dc` would match ordinary identifiers, and Flycast is
+  an emulator, not a console.
+- **Not decided yet**: the Dreamcast's row in `memory-offsets.md`. Until the maintainer agrees
+  one, no Dreamcast plugin ships anything above `attract_only` or `unit_only`.

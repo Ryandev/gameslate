@@ -327,3 +327,14 @@
   own shared-memory object, never in a copy elsewhere in the emulator, and only once it starts with
   the disc's header; a plugin reads it by `0x80000000` address, big-endian, and nothing outside
   it. Two Dolphin memory objects are refused, never guessed between. _(#34, 2026-12-14)_
+- **SETTINGS-59** A Dreamcast game run in RetroArch's Flycast core through `dreamcast-gameslate`
+  is identified by the IP.BIN at the start of its `.gdi`'s high-density area: the product number
+  and version (`T-00001.V1.002`), and the disc after a game's first (`.d2`); a plugin pins the
+  sha1 of the high-density area's data tracks, one after another, beside it; a `.gdi` whose
+  tracks or IP.BIN can't be read is said to the player, by its file's name, not taken for no
+  game. _(#34, gameslate-dreamcast#1, 2026-12-14)_
+- **SETTINGS-60** The core finds a running Dreamcast game's main RAM (16 MiB) in Flycast's own
+  shared-memory object, never in a copy elsewhere in the emulator, and only once it holds the
+  disc's IP.BIN at `0x8C008000`; a plugin reads it by `0x8C000000` address, little-endian, and
+  nothing outside it. Two Flycast memory objects are refused, never guessed between (their name
+  is fixed, so it can't say which Flycast made which). _(#34, 2026-12-14)_
