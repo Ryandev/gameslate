@@ -100,7 +100,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 - **0.5.9**: a build's `verification` may be `shared_save`: runs of saves shared online, the
   GameCube's and the PS3's route (`memory-offsets.md`, "What each verification label means"),
   shown as "shared saves" in the support matrix. The evidence lens checks it against the row.
-  Existing plugin repos get the rules with `yarn plugins:claude --write`; the contract stays 5.
+  New plugins' manifest test also refuses a bracketed note or a bare abbreviation in the
+  manifest's `name`. Existing plugin repos get the rules with `yarn plugins:claude --write`; the
+  contract stays 5.
 - **0.5.8**: the manifest takes `credits` (optional until the next contract): who made what the
   plugin is built on, `[{ name, for, url? }]`, at most 40, shown on its card in Settings → Plugins
   and in About, and an optional `author`. A name, an author and the plugin's own `name` are one

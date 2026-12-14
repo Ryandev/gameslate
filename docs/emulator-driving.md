@@ -1181,8 +1181,9 @@ controller, so headless runs have their own profiles under `~/.local/share/games
   That copy is the GameCube's headless-only memory card (`memory-offsets.md`, GameCube: shared
   saves first): the card file under `retroarch-headless/saves/ngc/User/GC/`. `gs-game
   save-import <save.gci>` puts a shared save on it (`gamecube/gci-card.ts`): it checks the card
-  as the console's CARD library does on mount (the id block, both directory and block-map copies
-  and their checksums), replaces a file of the same game code and name (a Wind Waker `.gci`
+  as the console's CARD library does on mount (the id block, both directory and block-map copies,
+  their checksums and free counts, the newer copy by its check code), replaces a file of the same
+  game code, maker and name, checking the old block chain as it frees it (a Wind Waker `.gci`
   holds all three Quest Logs, so one save replaces the last), writes both copies with the next
   check code, and refuses a card that's a link. The card's region is the save's game code's
   fourth letter (`GZLE01` → `MemoryCardA.USA.raw`). The game makes the card on its first

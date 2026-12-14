@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
     CARD_BLOCK,
@@ -37,6 +38,9 @@ function formatCard(mbits = 4): Uint8Array {
     return card;
 }
 
+/* the card the golden test writes, hashed once its table fields had been checked by hand */
+const GOLDEN_CARD_SHA256 = 'dec4435308d4c6fa06abb0d40a62fc7d620e0c5b99fc853bbf7b65f84ce2cc55';
+
 /* a .gci of `blocks` blocks, each block filled with `fill + its index` */
 function makeGci(name: string, blocks: number, fill: number, game = 'GZLE01'): Uint8Array {
     const gci = new Uint8Array(0x40 + blocks * CARD_BLOCK);
@@ -58,8 +62,8 @@ function makeGci(name: string, blocks: number, fill: number, game = 'GZLE01'): U
 /* the file's bytes, following the current block map from its directory entry */
 function readFile(card: Uint8Array, name: string): Uint8Array {
     const view = new DataView(card.buffer, card.byteOffset);
-    const newer = (a: number, b: number) =>
-        ((view.getUint16(a) - view.getUint16(b)) << 16) >> 16 < 0 ? 1 : 0;
+    /* VerifyDir / VerifyFAT: the s16 codes subtracted as ints, no wrap */
+    const newer = (a: number, b: number) => (view.getInt16(a) - view.getInt16(b) < 0 ? 1 : 0);
     const dir =
         CARD_BLOCK *
         (1 + newer(CARD_BLOCK + 127 * 0x40 + 0x3a, 2 * CARD_BLOCK + 127 * 0x40 + 0x3a));
@@ -77,6 +81,34 @@ function readFile(card: Uint8Array, name: string): Uint8Array {
         return Uint8Array.from(out);
     }
     throw new Error(`${name} isn't on the card`);
+}
+
+const DIR_CODE = 127 * 0x40 + 0x3a;
+const DIR_SUM = CARD_BLOCK - 4;
+
+/* re-seals one directory copy (1 or 2) after a test edits it */
+function sealDir(card: Uint8Array, copy: number): void {
+    const at = copy * CARD_BLOCK;
+    const [s, i] = cardChecksums(card.subarray(at, at + DIR_SUM));
+    new DataView(card.buffer).setUint16(at + DIR_SUM, s);
+    new DataView(card.buffer).setUint16(at + DIR_SUM + 2, i);
+}
+
+/* edits both block map copies' words, then counts their free blocks and re-seals them, so the
+ * card still mounts and only the edited chain is wrong */
+function editFat(card: Uint8Array, words: Record<number, number>): void {
+    const view = new DataView(card.buffer);
+    for (const copy of [3, 4]) {
+        const at = copy * CARD_BLOCK;
+        for (const [block, v] of Object.entries(words)) view.setUint16(at + Number(block) * 2, v);
+        let free = 0;
+        for (let b = 5; b < card.length / CARD_BLOCK; b++)
+            if (view.getUint16(at + b * 2) === 0) free++;
+        view.setUint16(at + 6, free);
+        const [s, i] = cardChecksums(card.subarray(at + 4, at + CARD_BLOCK));
+        view.setUint16(at, s);
+        view.setUint16(at + 2, i);
+    }
 }
 
 describe('putGciOnCard', () => {
@@ -142,6 +174,101 @@ describe('putGciOnCard', () => {
             card.subarray(2 * CARD_BLOCK, 3 * CARD_BLOCK),
         );
         expect(new DataView(card.buffer).getUint16(CARD_BLOCK + 127 * 0x40 + 0x3a)).toBe(2);
+    });
+});
+
+/* 2026-12-14, the review's left-over items for the core's .gci import */
+describe('putGciOnCard, as the console reads a card', () => {
+    it('follows a fragmented card: a replaced file takes the freed gap, then blocks past it', () => {
+        let card = putGciOnCard(formatCard(), makeGci('a', 2, 0x10)).card; /* blocks 5, 6 */
+        card = putGciOnCard(card, makeGci('b', 2, 0x20)).card; /* 7, 8 */
+        card = putGciOnCard(card, makeGci('c', 2, 0x30)).card; /* 9, 10 */
+        const b = makeGci('b', 3, 0x50);
+        const { card: out, replaced } = putGciOnCard(card, b);
+        expect(replaced).toBe(true);
+        const fat = new DataView(out.buffer, 4 * CARD_BLOCK);
+        expect([fat.getUint16(7 * 2), fat.getUint16(8 * 2), fat.getUint16(11 * 2)]).toEqual([
+            8, 11, 0xffff,
+        ]);
+        expect(readFile(out, 'GZLE01 b')).toEqual(b.subarray(0x40));
+        expect(readFile(out, 'GZLE01 c')).toEqual(makeGci('c', 2, 0x30).subarray(0x40));
+    });
+
+    it('writes a golden card: every table field checked by hand, every other byte by hash', () => {
+        const { card } = putGciOnCard(formatCard(), makeGci('gczelda', 3, 0x10));
+        const view = new DataView(card.buffer);
+        for (const copy of [3, 4]) {
+            const at = copy * CARD_BLOCK;
+            /* check code 1 was the newer, so 2; 64 blocks less 5 system and 3 used; last given 7 */
+            expect([2, 3, 4].map(w => view.getUint16(at + w * 2))).toEqual([2, 56, 7]);
+            expect([5, 6, 7, 8].map(b => view.getUint16(at + b * 2))).toEqual([6, 7, 0xffff, 0]);
+        }
+        for (const copy of [1, 2]) {
+            const at = copy * CARD_BLOCK;
+            expect(view.getUint16(at + 0x36), 'start block').toBe(5);
+            expect(view.getUint16(at + 0x38), 'length').toBe(3);
+            expect(view.getUint16(at + DIR_CODE)).toBe(2);
+            expect(card[at + 0x40], 'slot 1 stays free').toBe(0xff);
+        }
+        expect(createHash('sha256').update(card).digest('hex')).toBe(GOLDEN_CARD_SHA256);
+    });
+
+    it('mounts the copy with the newer code as the console does, 0x7fff newer than 0x8000', () => {
+        const card = putGciOnCard(formatCard(), makeGci('gczelda', 1, 0)).card;
+        const view = new DataView(card.buffer);
+        /* copy 1 holds the file at 0x7fff; copy 2 is empty at 0x8000 (-32768): VerifyDir's
+         * 0x7fff - (-32768) is positive, so copy 1 is the one mounted */
+        view.setUint16(CARD_BLOCK + DIR_CODE, 0x7fff);
+        sealDir(card, 1);
+        card.fill(0xff, 2 * CARD_BLOCK, 2 * CARD_BLOCK + 127 * 0x40);
+        view.setUint16(2 * CARD_BLOCK + DIR_CODE, 0x8000);
+        sealDir(card, 2);
+        expect(listCardFiles(card)).toEqual([{ name: 'GZLE01 gczelda', blocks: 1 }]);
+    });
+
+    it.each([
+        ['a block in the chain is free', { 6: 0 }, /reaches block 6, which is free/],
+        ['the chain ends early', { 5: 0xffff, 6: 0 }, /ends at block 5, short of its length/],
+        ['the chain loops back', { 6: 5 }, /reaches block 5, which is free/],
+        ['the chain runs on', { 7: 9 }, /runs on past its length/],
+    ])('refuses to free a file whose %s', (_why, words, error) => {
+        const card = putGciOnCard(formatCard(), makeGci('gczelda', 3, 0)).card; /* 5, 6, 7 */
+        editFat(card, words);
+        expect(() => putGciOnCard(card, makeGci('gczelda', 1, 0))).toThrow(error);
+    });
+
+    it('refuses a block map whose free count disagrees with its blocks', () => {
+        const card = formatCard();
+        const view = new DataView(card.buffer);
+        for (const copy of [3, 4]) {
+            const at = copy * CARD_BLOCK;
+            view.setUint16(at + 6, 58);
+            const [s, i] = cardChecksums(card.subarray(at + 4, at + CARD_BLOCK));
+            view.setUint16(at, s);
+            view.setUint16(at + 2, i);
+        }
+        expect(() => putGciOnCard(card, makeGci('a', 1, 0))).toThrow(
+            /counts 58 free blocks, it has 59/,
+        );
+    });
+
+    it('refuses a .gci whose directory entry is a free one', () => {
+        const gci = makeGci('gczelda', 1, 0);
+        gci[0] = 0xff;
+        expect(() => putGciOnCard(formatCard(), gci)).toThrow(/entry is a free one/);
+    });
+
+    it('matches a file by its game code, maker and name only, as the console does', () => {
+        const card = putGciOnCard(formatCard(), makeGci('gczelda', 1, 0x10)).card;
+        const same = makeGci('gczelda', 1, 0x20);
+        same[6] = 0x00; /* padding */
+        same[7] = 0x02; /* banner format */
+        same[8 + 'gczelda'.length + 1] = 0x41; /* past the name's NUL */
+        const replaced = putGciOnCard(card, same);
+        expect(replaced.replaced).toBe(true);
+        expect(listCardFiles(replaced.card)).toEqual([{ name: 'GZLE01 gczelda', blocks: 1 }]);
+        const otherMaker = putGciOnCard(card, makeGci('gczelda', 1, 0x30, 'GZLE02'));
+        expect(otherMaker.replaced).toBe(false);
     });
 });
 

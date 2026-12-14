@@ -19,7 +19,9 @@ const GCI_HEADER = DIR_ENTRY;
 /* directory entry fields (CARDDir) */
 const ENTRY_START_BLOCK = 0x36;
 const ENTRY_LENGTH = 0x38;
-const ENTRY_NAME_END = 0x28; /* game code, maker, padding, banner format, 32-byte file name */
+const ENTRY_CODE_END = 6; /* game code (4) and maker (2): __CARDAccess compares these */
+const ENTRY_FILENAME = 8;
+const ENTRY_NAME_END = 0x28; /* the 32-byte file name, NUL-terminated unless it fills them */
 const ENTRY_FREE = 0xff;
 
 /* the check block at the end of a directory copy (CARDDirCheck), from the block's start */
@@ -79,9 +81,12 @@ interface CardLayout {
     fat: number; /* byte offset of the current block map copy */
 }
 
-/* the copy the console would mount: both must check, then the one with the newer check code */
+/* the copy the console would mount: both must check, then the one with the newer check code.
+ * VerifyDir and VerifyFAT subtract the two codes as s16s promoted to int, so the difference
+ * doesn't wrap: 0x7fff is newer than 0x8000 (-32768), which a wrapped s16 difference gets
+ * backwards */
 const currentCopy = (codes: [number, number], first: number): number =>
-    first + (s16(codes[0] - codes[1]) < 0 ? CARD_BLOCK : 0);
+    first + (s16(codes[0]) - s16(codes[1]) < 0 ? CARD_BLOCK : 0);
 
 function readLayout(card: Uint8Array): CardLayout {
     const mbits = u16(card, CARD_ID_SIZE);
@@ -102,9 +107,19 @@ function readLayout(card: Uint8Array): CardLayout {
             )
         )
             throw new Error(`the card's directory copy ${copy} fails its checksum`);
-    for (const copy of [3, 4])
-        if (!checksumsHold(card, copy * CARD_BLOCK + 4, CARD_BLOCK - 4, copy * CARD_BLOCK))
+    for (const copy of [3, 4]) {
+        const at = copy * CARD_BLOCK;
+        if (!checksumsHold(card, at + 4, CARD_BLOCK - 4, at))
             throw new Error(`the card's block map copy ${copy - 2} fails its checksum`);
+        /* VerifyFAT also counts the free blocks against the map's own count */
+        let free = 0;
+        for (let b = SYSTEM_BLOCKS; b < blocks; b++)
+            if (u16(card, at + b * 2) === FAT_AVAIL) free++;
+        if (free !== u16(card, at + FAT_FREEBLOCKS * 2))
+            throw new Error(
+                `the card's block map copy ${copy - 2} counts ${u16(card, at + FAT_FREEBLOCKS * 2)} free blocks, it has ${free}`,
+            );
+    }
     const dirCodes: [number, number] = [
         u16(card, CARD_BLOCK + DIR_CHECK_CODE),
         u16(card, 2 * CARD_BLOCK + DIR_CHECK_CODE),
@@ -120,8 +135,17 @@ function readLayout(card: Uint8Array): CardLayout {
     };
 }
 
-const sameName = (a: Uint8Array, b: Uint8Array) =>
-    a.subarray(0, ENTRY_NAME_END).every((v, i) => v === b[i]);
+/* the console's own match: game code and maker (__CARDAccess), then the file name as a C string
+ * of at most 32 bytes (__CARDCompareFileName); the padding and banner bytes between aren't the
+ * name, and neither is anything after the name's NUL */
+function sameName(a: Uint8Array, b: Uint8Array): boolean {
+    for (let i = 0; i < ENTRY_CODE_END; i++) if (a[i] !== b[i]) return false;
+    for (let i = ENTRY_FILENAME; i < ENTRY_NAME_END; i++) {
+        if (a[i] !== b[i]) return false;
+        if (a[i] === 0) return true;
+    }
+    return true;
+}
 
 /** The file's game code and name, as a person reads them (`GZLE01 gczelda`). */
 export function gciName(entry: Uint8Array): string {
@@ -147,15 +171,23 @@ function claimSlot(card: Uint8Array, layout: CardLayout, entry: Uint8Array) {
     return { slot: free, replaced: false };
 }
 
+/* frees the old file's blocks, checking its chain as CARDCheckEx does: every block in the card,
+ * none free or visited twice, and the last one marked last after exactly its length */
 function freeChain(card: Uint8Array, layout: CardLayout, old: Uint8Array): void {
+    const broken = (why: string) =>
+        new Error(`${gciName(old)} on the card: its block chain ${why}`);
     let block = u16(old, ENTRY_START_BLOCK);
     for (let n = u16(old, ENTRY_LENGTH); n > 0; n--) {
         if (block < SYSTEM_BLOCKS || block >= layout.blocks)
-            throw new Error(`${gciName(old)} on the card runs off its blocks at ${block}`);
+            throw broken(`runs off the card's blocks at ${block}`);
         const next = u16(card, layout.fat + block * 2);
+        /* a freed block reads as free, so a loop back is caught here too */
+        if (next === FAT_AVAIL) throw broken(`reaches block ${block}, which is free`);
+        if (next === FAT_LAST && n > 1) throw broken(`ends at block ${block}, short of its length`);
         setU16(card, layout.fat + block * 2, FAT_AVAIL);
         block = next;
     }
+    if (block !== FAT_LAST) throw broken('runs on past its length');
 }
 
 /* both copies of each table become the current one, with the next check code */
@@ -188,6 +220,9 @@ export function putGciOnCard(
     const card = new Uint8Array(cardIn);
     const layout = readLayout(card);
     const entry = gci.subarray(0, GCI_HEADER);
+    /* 0xff in the game code's first byte marks a directory entry free: written, the save would
+     * vanish and its blocks be lost to the map */
+    if (entry[0] === ENTRY_FREE) throw new Error('not a .gci: its directory entry is a free one');
     const length = gci.length < GCI_HEADER ? 0 : u16(entry, ENTRY_LENGTH);
     if (length === 0 || gci.length !== GCI_HEADER + length * CARD_BLOCK)
         throw new Error(
