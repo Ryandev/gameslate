@@ -194,10 +194,10 @@ describe('the PlayStation 3 platform', () => {
         expect(image?.unverifiedRevision(['TEST00002.01.02', 'CZLE.2'])).toBeNull();
     });
 
-    it('refuses a RAM anchor, naming the executable: the header finds its memory', () => {
+    it("refuses a RAM anchor, naming the executable by its file's name alone: the header finds its memory", () => {
         const image = platform.identify(['rpcs3', EBOOT]);
         expect(() => image?.withRamAnchor({ romOffset: 0, ramAddress: 0x10000 })).toThrow(
-            `${EBOOT}: a PS3 game's memory is found by its executable's header`,
+            /^EBOOT\.BIN: a PS3 game's memory is found by its executable's header/,
         );
     });
 

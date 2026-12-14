@@ -64,7 +64,7 @@ function xbox360Image(
         sha1: () => files.sha1(file),
         withRamAnchor: () => {
             throw new Error(
-                `${file}: an Xbox 360 game's memory is found by Xenia's layout and its executable, so a RAM anchor isn't read`,
+                `${baseNameOf(file)}: an Xbox 360 game's memory is found by Xenia's layout and its executable, so a RAM anchor isn't read`,
             );
         },
         /* a title a plugin knows from another disc is a disc it hasn't verified */

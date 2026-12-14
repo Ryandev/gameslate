@@ -348,7 +348,8 @@ describe.each(FIXTURES)('the $id platform', fixture => {
         if (platform.launcherHint !== undefined) expect(platform.launcherHint).not.toBe('');
     });
 
-    /* by its name at least: a platform may leave its folders out (GameCube, Dreamcast) */
+    /* a refusal names the file alone: it's said in every notice, and its folders say nothing
+     * about the game; a failed read names the whole path it read */
     it('reads a RAM anchor from its image (or refuses one), and names the file when it has no such bytes', () => {
         const image = platform.identify([program, fixture.imageFile]);
         const { anchor } = fixture;
@@ -357,9 +358,17 @@ describe.each(FIXTURES)('the $id platform', fixture => {
             const { romOffset, code } = anchor;
             expect(fixture.anchoredCode(filesOf(fixture), { romOffset, ramAddress })).toEqual(code);
         }
-        expect(() =>
+        const file = fixture.imagePath ?? fixture.imageFile;
+        const error = errorOf(() =>
             image?.withRamAnchor({ romOffset: fixture.image.length + 0x1000, ramAddress }),
-        ).toThrow(path.basename(fixture.imagePath ?? fixture.imageFile));
+        );
+        if (anchor === 'refused') {
+            const name = `${path.basename(file)}: `;
+            expect(error.slice(0, name.length)).toBe(name);
+            expect(error).not.toContain(path.dirname(file));
+        } else {
+            expect(error).toContain(file);
+        }
     });
 
     it("says its file couldn't be read, rather than take it for no game", () => {

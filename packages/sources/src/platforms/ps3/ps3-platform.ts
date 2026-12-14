@@ -117,7 +117,7 @@ function ps3Image(
         sha1: () => files.sha1(eboot),
         withRamAnchor: () => {
             throw new Error(
-                `${eboot}: a PS3 game's memory is found by its executable's header, so a RAM anchor isn't read`,
+                `${path.basename(eboot)}: a PS3 game's memory is found by its executable's header, so a RAM anchor isn't read`,
             );
         },
         /* a title id a plugin knows at another version is a revision it hasn't verified */
