@@ -36,7 +36,7 @@ and turns on the pre-commit hook: the scaffold's own tests scan what git tracks.
 ## A plugin folder
 
 ```text
-manifest.json   id, name, version, sdkApi, games (where their files usually are, and any downloads)
+manifest.json   id, name, version, sdkApi, games (where their files usually are, and any downloads), credits
 live.ts         default export: { id, packs, sources }: game data and memory readers
 assets.ts       optional, default export: { id, extractors }: maps and meshes from the player's files
 wasm/*.wasm     optional: WebAssembly modules for hot loops, built by the repo's own toolchain
@@ -97,6 +97,17 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.8**: the manifest takes `credits` (optional until the next contract): who made what the
+  plugin is built on, `[{ name, for, url? }]`, at most 40, shown on its card in Settings → Plugins
+  and in About, and an optional `author`. A name, an author and the plugin's own `name` are one
+  plain line of at most 80 characters (`for` 160): trimmed, with no control, format (bidi,
+  zero-width) or line-break characters. A `url` is https, at most 300 characters, written exactly
+  as a browser writes it (`https://github.com/x/y`, a Unicode host in punycode), with no
+  credentials, port, `?` or `#`, and names a public site: never an IP address, `localhost`, a
+  single-label name or `.local`, `.lan`, `.home.arpa` or `.internal`. A core before 0.5.8
+  refuses a manifest with `credits` or `author` (the manifest is strict), so add them once the
+  core you test with takes them. New plugins start with `"credits": []`, and the build skill's
+  release checklist asks for them.
 - **0.5.7**: `memory-offsets.md` and the build skill gain the Freedoom and Terra spikes' lessons:
   check a struct's `sizeof` across every translation unit before trusting a probe, a code anchor
   is not a build id, how to pin a WebAssembly build reproducibly, pause before reading a position

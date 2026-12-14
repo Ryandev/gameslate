@@ -57,8 +57,9 @@ const ASSET_CODE = {
 
 const PIN_CATEGORIES = [{ id: 'keys', label: 'Keys', shownByDefault: true }];
 
-function loaded(downloads: unknown[] = []): LoadedPlugins {
+function loaded(downloads: unknown[] = [], extra: Record<string, unknown> = {}): LoadedPlugins {
     const manifest = PluginManifestSchema.parse({
+        ...extra,
         id: 'demo',
         name: 'Demo plugin',
         version: '1.0.0',
@@ -109,6 +110,8 @@ function control(
         writes?: Record<string, string>;
         onAssetsUpdated?: (gameId: string) => void;
         log?: (line: string) => void;
+        /* more manifest fields (credits, author) */
+        manifest?: Record<string, unknown>;
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -120,7 +123,7 @@ function control(
         undeclaredPinCategories: [],
     };
     return new PluginControl({
-        loaded: loaded(),
+        loaded: loaded([], opts.manifest),
         startAssetJob: (_entry, job) => {
             for (const [name, text] of Object.entries(opts.writes ?? {})) {
                 fs.mkdirSync(job.outDir, { recursive: true });
@@ -168,6 +171,21 @@ describe('PluginControl', () => {
             },
             games: [{ id: 'g', sources: [{ label: 'Steam copy', folder: '~/Games/g' }] }],
         });
+    });
+
+    it("SETTINGS-53: lists the manifest's author and credits, and none for a manifest without them", () => {
+        const credits = [
+            {
+                name: 'zeldaret/oot',
+                for: 'symbol addresses',
+                url: 'https://github.com/zeldaret/oot',
+            },
+            { name: 'A TAS movie', for: 'the routes checked against' },
+        ];
+        const [view] = control({ manifest: { author: 'Someone', credits } }).list();
+        expect(view).toMatchObject({ author: 'Someone', credits });
+        expect(PluginsResponseSchema.shape.plugins.element.parse(view).credits).toEqual(credits);
+        expect(control().list()[0]).toMatchObject({ author: null, credits: [] });
     });
 
     it.each([

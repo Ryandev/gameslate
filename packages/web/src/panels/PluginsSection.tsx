@@ -4,6 +4,7 @@ import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { mapsAreOlder, olderMapsNote } from '../mapsCode.js';
 import { OptionToggle } from './PanelChrome.js';
+import { CreditsDropdown } from './PluginCredits.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
 
 /*
@@ -317,6 +318,7 @@ function PluginBlock(props: {
                         api={api}
                     />
                 ))}
+                <CreditsDropdown plugin={plugin} />
                 {/* with the install record damaged, whether this is a preset is unknown */}
                 {installError ? null : plugin.installed ? (
                     <InstalledControls id={plugin.id} info={plugin.installed} api={api} />

@@ -27,6 +27,13 @@ skip verification: a wrong address that looks plausible is worse than no address
    passes `GameStateSchema`, and its JSON is at most a quarter of `STATE_LIMITS.stateJsonChars`
    (the core refuses a poll over the limit, it never cuts one down). A state near a bound is a
    question for the core, not a reason to trim what the player sees.
+6. **Credits listed** (sdk ≥0.5.8, a core that takes them): `credits` in `plugin/manifest.json`
+   names everyone whose work the plugin draws on, each `{ name, for, url? }`: the decomp or port
+   its offsets and structs come from, the TAS movies its runs replay, the emulators it was checked
+   in, the map, cheat-code and RAM-map sources its leads came from, and any asset or texture pack
+   it reads. `url` is the project's own https page as a browser writes it (no `?`, `#` or port);
+   `for` says what was used in a few words. Keep `THIRD_PARTY_NOTICES.md` for the licence texts:
+   the card links it from the same dropdown.
 
 ## 1. Pick the state source
 

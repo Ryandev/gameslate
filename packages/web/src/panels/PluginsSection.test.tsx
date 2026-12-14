@@ -20,6 +20,8 @@ const plugin: PluginView = {
     updateNotices: [],
     installed: null,
     notices: false,
+    author: null,
+    credits: [],
     features: { live: { available: true, on: true }, assets: { available: true, on: true } },
     games: [
         {
@@ -80,6 +82,24 @@ describe('PluginsSection', () => {
         expect(a.startJob).toHaveBeenCalledWith('doom', '~/Steam/rerelease');
         r.click(r.button(/Read the live game/));
         expect(a.setFeature).toHaveBeenCalledWith('idtech1', 'live', false);
+    });
+
+    it("SETTINGS-53: puts the plugin's Credits dropdown, its notices link inside, on its card", () => {
+        const credited: PluginView = {
+            ...plugin,
+            notices: true,
+            credits: [{ name: 'Freedoom project', for: 'the demo levels' }],
+        };
+        const a = api({
+            data: { plugins: [credited], job: null, hidden: [], refused: [], installError: null },
+        });
+        const r = render(<PluginsSection api={a} />);
+        const dropdown = r.container.querySelector(
+            '.plugin-block .plugin-body details.plugin-credits',
+        );
+        expect(dropdown?.querySelector('summary')?.textContent).toBe('Credits');
+        expect(dropdown?.textContent).toContain('Freedoom project');
+        expect(dropdown?.querySelector('a[href="/api/plugin-notices/idtech1"]')).not.toBeNull();
     });
 
     it('SETTINGS-09: shows a running job with progress and cancel, and no second build', () => {

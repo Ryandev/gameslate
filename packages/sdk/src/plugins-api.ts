@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CREDIT_NAME_MAX, plainText, PluginCreditsSchema } from './plugin-credits.js';
 import { Sha256Schema } from './plugin-manifest.js';
 import { PluginPermissionSchema } from './plugin-permissions.js';
 
@@ -88,6 +89,10 @@ export const PluginViewSchema = z.object({
     installed: InstalledInfoSchema.nullable(),
     /** it ships a THIRD_PARTY_NOTICES.md, served at /api/plugin-notices/<id> (Settings → About) */
     notices: z.boolean(),
+    /** who made the plugin, from its manifest */
+    author: plainText(CREDIT_NAME_MAX).nullable(),
+    /** its manifest's credits, held to the manifest's own schema here too (#32) */
+    credits: PluginCreditsSchema,
     features: z.object({ live: Feature, assets: Feature }),
     games: z.array(
         z.object({

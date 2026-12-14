@@ -4411,7 +4411,7 @@ select {
 .about-version {
     font-variant-numeric: tabular-nums;
 }
-.about-credits span {
+.about-credits > span {
     font-weight: 600;
 }
 .about-credits ul {
@@ -4419,6 +4419,93 @@ select {
     padding-left: 18px;
     display: flex;
     flex-direction: column;
+}
+
+/* SETTINGS-53: a plugin's credits, in its card's Credits dropdown and under its name in About.
+ * The dropdown opens in place on the plugin's own card: a list, not another card. */
+.plugin-credits > summary {
+    /* a whole touch-sized row (THEME-05), drawn as the card's other links */
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    cursor: pointer;
+    list-style: none;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-text);
+}
+[data-frame='page'] .plugin-credits > summary {
+    color: var(--trim);
+}
+.plugin-credits > summary::-webkit-details-marker {
+    display: none;
+}
+.plugin-credits > summary::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+}
+.plugin-credits[open] > summary::after {
+    transform: translateY(2px) rotate(225deg);
+}
+.plugin-credits-list {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink);
+}
+.plugin-credits-list ul {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.plugin-credits-list .credit-author {
+    margin: 0 0 4px;
+}
+.credit {
+    min-width: 0;
+}
+.credit-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    min-width: 0;
+}
+.plugin-credits-list a {
+    /* a whole touch-sized row (THEME-05) */
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--accent-text);
+    overflow-wrap: anywhere;
+}
+/* the link's real host, whole: it wraps and is never cut short, so a long name can't hide it */
+.credit-host {
+    min-width: 0;
+    font-size: 12px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+.credit-for {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.about-plugin {
+    margin-top: 8px;
+}
+.about-text .about-plugin-name {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 /* THEME-08: a game whose pictures are dark gives its slots their own light colour (theme.ts marks

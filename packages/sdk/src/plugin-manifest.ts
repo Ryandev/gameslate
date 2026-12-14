@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { homeFolderProblem } from './game-folders.js';
+import { CREDIT_NAME_MAX, plainText, PluginCreditsSchema } from './plugin-credits.js';
 
 /*
  * A plugin's manifest (docs/plugin-architecture.md): who it is, which contract it speaks, the
@@ -205,7 +206,10 @@ export type PluginBundle = z.infer<typeof PluginBundleSchema>;
 export const PluginManifestSchema = z
     .object({
         id: Id,
-        name: z.string().min(1),
+        /* shown as a heading in About (#32): one plain line */
+        name: plainText(CREDIT_NAME_MAX),
+        /** who made the plugin, shown above its credits */
+        author: plainText(CREDIT_NAME_MAX).optional(),
         version: PluginVersionSchema,
         sdkApi: z.number().int().positive(),
         /** core versions it was tested with; outside them it still loads, with a warning */
@@ -261,6 +265,9 @@ export const PluginManifestSchema = z
          * by URL): the zip it describes. The manifest inside the zip has none, since it can't carry
          * its own zip's hash. */
         bundle: PluginBundleSchema.optional(),
+        /** who made what the plugin is built on (decomps, TAS movies, emulators, map and cheat
+         * sources, asset packs), shown in Settings and About; required from the next contract */
+        credits: PluginCreditsSchema.optional(),
     })
     /* strict: a key this core doesn't know (an older contract's `extract`, code that ran outside
      * the sandbox) is refused, not silently dropped */

@@ -1,0 +1,207 @@
+/*
+ * SETTINGS-53 in the browser: a plugin's credits in its card's Credits dropdown and in About.
+ * The demo's plugins are pinned releases without credits, so the plugin list the page loads is
+ * given credits on its way in (in its own browser context, so the other checks see the real
+ * list): an ordinary link, a host at the 100-character cap, a punycode host and a credit with no
+ * link. Each host must be shown whole as the address spells it, wrapping rather than cut short,
+ * in its own left-to-right run, and every link and the dropdown a fingertip tall.
+ */
+
+import path from 'node:path';
+
+const TOUCH_PX = 44;
+/* a host at CREDIT_HOST_MAX (packages/sdk/src/plugin-credits.ts) */
+const HOST_MAX = 100;
+const LONG_HOST = `${'long-credit-host-'.repeat(3)}name.shown-whole-and-wrapped-${'x'.repeat(8)}.example.org`;
+if (LONG_HOST.length !== HOST_MAX)
+    throw new Error(`the long host is ${LONG_HOST.length} characters`);
+const CREDITS = [
+    {
+        name: 'zeldaret/oot',
+        for: 'struct layouts and symbol addresses',
+        url: 'https://github.com/zeldaret/oot',
+    },
+    {
+        name: 'A site with a long name',
+        for: 'the longest host a credit may name',
+        url: `https://${LONG_HOST}/`,
+    },
+    {
+        name: 'Punycode site',
+        for: 'a host shown as the address spells it',
+        url: 'https://xn--80ak6aa92e.com/',
+    },
+    { name: 'Freedoom project', for: "the demo's levels and art" },
+];
+const HOSTS = ['github.com', LONG_HOST, 'xn--80ak6aa92e.com'];
+const AUTHOR = 'The plugin author';
+
+/** Hands the page the real plugin list with credits on its first plugin; that plugin's name. */
+async function withCredits(ctx) {
+    let named = null;
+    await ctx.route(
+        url => url.pathname === '/api/plugins',
+        async route => {
+            const resp = await route.fetch();
+            const body = await resp.json();
+            const [first] = body.plugins;
+            if (first) {
+                Object.assign(first, { author: AUTHOR, credits: CREDITS, notices: true });
+                named = first.name;
+            }
+            await route.fulfill({ response: resp, json: body });
+        },
+    );
+    return () => named;
+}
+
+/** What a credits list shows, measured in the page: its hosts, its taps, and what clips. */
+function measureCredits(list) {
+    const box = list.getBoundingClientRect();
+    return {
+        text: list.textContent,
+        hosts: [...list.querySelectorAll('.credit-host')].map(h => {
+            const s = window.getComputedStyle(h);
+            /* the text's own line boxes: the host is a flex item, one box however many lines */
+            const range = document.createRange();
+            range.selectNodeContents(h);
+            const rects = [...range.getClientRects()];
+            return {
+                tag: h.tagName,
+                dir: h.getAttribute('dir'),
+                text: h.textContent,
+                lines: rects.length,
+                inside: rects.every(r => r.left >= box.left - 1 && r.right <= box.right + 1),
+                ellipsis: s.textOverflow === 'ellipsis',
+                hidden: s.overflow === 'hidden' || s.whiteSpace === 'nowrap',
+            };
+        }),
+        links: [...list.querySelectorAll('a')].map(a => ({
+            text: a.textContent,
+            href: a.getAttribute('href'),
+            rel: a.getAttribute('rel'),
+            height: a.getBoundingClientRect().height,
+        })),
+    };
+}
+
+function checkList(m, { game, where, expect, notices }) {
+    const at = `credits in ${where}:`;
+    for (const c of CREDITS)
+        expect(
+            game,
+            m.text.includes(c.name) && m.text.includes(c.for),
+            `${at} "${c.name}" isn't shown`,
+        );
+    expect(game, m.text.includes(`By ${AUTHOR}`), `${at} no author line`);
+    /* SETTINGS-53 */
+    expect(
+        game,
+        JSON.stringify(m.hosts.map(h => h.text)) === JSON.stringify(HOSTS),
+        `${at} the hosts shown were ${JSON.stringify(m.hosts.map(h => h.text))}`,
+    );
+    for (const h of m.hosts) {
+        /* SETTINGS-53 */
+        expect(
+            game,
+            h.tag === 'BDI' && h.dir === 'ltr',
+            `${at} ${h.text} isn't in its own ltr run`,
+        );
+        /* SETTINGS-53 */
+        expect(
+            game,
+            h.inside && !h.ellipsis && !h.hidden,
+            `${at} ${h.text.slice(0, 30)}… is cut short (inside ${h.inside}, ellipsis ${h.ellipsis}, hidden ${h.hidden})`,
+        );
+    }
+    /* SETTINGS-53: the 100-character host wraps at phone width rather than running off */
+    expect(game, (m.hosts[1]?.lines ?? 0) > 1, `${at} the long host doesn't wrap`);
+    const credited = m.links.filter(l => l.href?.startsWith('https://'));
+    /* SETTINGS-53 */
+    expect(
+        game,
+        credited.length === 3 && credited.every(l => l.rel === 'noreferrer noopener'),
+        `${at} links were ${JSON.stringify(credited.map(l => [l.text, l.rel]))}`,
+    );
+    /* SETTINGS-53 */
+    expect(
+        game,
+        m.links.some(l => l.text === 'Third-party notices' && l.href === notices),
+        `${at} no notices link`,
+    );
+    for (const l of m.links)
+        /* THEME-05 */
+        expect(game, l.height >= TOUCH_PX, `${at} "${l.text}" is ${l.height}px tall`);
+}
+
+export async function checkCredits(browser, { game, port, expect, outDir }) {
+    const ctx = await browser.newContext({
+        viewport: { width: 360, height: 780 },
+        deviceScaleFactor: 2,
+    });
+    try {
+        const pluginName = await withCredits(ctx);
+        const page = await ctx.newPage();
+        await page.goto(`http://localhost:${port}/`);
+        await page.waitForSelector('[data-panel-tab]');
+        await page.locator('[data-panel-tab="settings"]').first().click();
+        await page.locator('.settings-card > .ref-acc-head', { hasText: 'Plugins' }).click();
+        const name = pluginName();
+        if (!name) return expect(game, false, 'credits: the demo lists no plugin');
+        const card = page.locator('.plugin-block', {
+            has: page.locator('.plugin-name', { hasText: name }),
+        });
+        /* the playing game's plugin opens by itself once the state arrives: wait for that */
+        await card.waitFor();
+        await page.waitForTimeout(500);
+        if ((await card.getAttribute('open')) === null) await card.locator('> summary').click();
+        const dropdown = card.locator('.plugin-body > details.plugin-credits');
+        /* SETTINGS-53 */
+        expect(
+            game,
+            (await dropdown.count()) === 1,
+            "credits: the plugin's card has no Credits dropdown",
+        );
+        if ((await dropdown.count()) !== 1) return;
+        const summary = dropdown.locator('> summary');
+        const tall = (await summary.boundingBox())?.height ?? 0;
+        /* THEME-05 */
+        expect(game, tall >= TOUCH_PX, `credits: the dropdown is ${tall}px tall`);
+        expect(
+            game,
+            (await dropdown.getAttribute('open')) === null,
+            'credits: the dropdown starts open',
+        );
+        await summary.click();
+        const id = await page.evaluate(
+            n =>
+                fetch('/api/plugins')
+                    .then(r => r.json())
+                    .then(b => b.plugins.find(p => p.name === n)?.id),
+            name,
+        );
+        const notices = `/api/plugin-notices/${encodeURIComponent(id)}`;
+        const where = { game, expect, notices };
+        checkList(await dropdown.locator('.plugin-credits-list').evaluate(measureCredits), {
+            ...where,
+            where: 'Settings → Plugins',
+        });
+        await card.screenshot({ path: path.join(outDir, `demo-${game}-credits-settings.png`) });
+
+        await page.locator('.settings-card > .ref-acc-head', { hasText: 'About' }).click();
+        const about = page.locator('.about-plugin', {
+            has: page.locator('.about-plugin-name', { hasText: name }),
+        });
+        /* SETTINGS-53 */
+        expect(game, (await about.count()) === 1, `credits: About lists no credits under ${name}`);
+        if ((await about.count()) !== 1) return;
+        checkList(await about.locator('.plugin-credits-list').evaluate(measureCredits), {
+            ...where,
+            where: 'About',
+        });
+        await about.evaluate(el => el.scrollIntoView({ block: 'end' }));
+        await page.screenshot({ path: path.join(outDir, `demo-${game}-credits-about.png`) });
+    } finally {
+        await ctx.close();
+    }
+}

@@ -11,6 +11,7 @@
  *   - a game with no guide or map (Super Mario 64): Missions' empty card, its theme's pages
  *   - every game: no "No game streaming" banner while it runs; once it quits, the banner and the
  *     last game marked "Last played"
+ *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
  * Screenshots land in `.harness/demo-*.png`.
  */
 
@@ -33,6 +34,7 @@ import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
+import { checkCredits } from './ui-check-credits.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
@@ -421,6 +423,7 @@ try {
                 root: ROOT,
                 outDir: OUT_DIR,
             });
+            await checkCredits(browser, { game, port: PORT, expect, outDir: OUT_DIR });
             await checkGame(browser, game, demo);
         } catch (err) {
             failures.push(`[${game}] ${err.message}`);

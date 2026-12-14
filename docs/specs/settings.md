@@ -63,8 +63,10 @@
   (the core's, from the build, never typed in the UI); that it is free and open source (MIT) and
   anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
   that no game's publisher made or endorses it, game names belong to their owners and pictures
-  are built on the PC from the player's own game files; and credits: the fonts' licence and each
-  installed plugin's third-party notices. _(the maintainer, 2026-12-12)_
+  are built on the PC from the player's own game files; and credits: the fonts' licence, the
+  licences of the packages in the app, and each installed plugin's credits under its name
+  (SETTINGS-53). _(the maintainer, 2026-12-12; the plugins' credits replace their notices-only
+  lines, the maintainer 2026-12-14, #32)_
 - **SETTINGS-21** A type whose address Settings doesn't show (Anthropic, OpenAI, Google Gemini,
   OpenRouter) always talks to its provider's own address, whatever the device has stored, so
   stored or carried settings can't send the key somewhere the player can't see. _(security audit,
@@ -283,3 +285,18 @@
   narrows a plugin that declares its types: against a hostile plugin the boundary is the folder
   rule (SETTINGS-40..43). A hard link or bind mount the player's own account makes into a game
   folder is beyond any path check. _(security audit 2026-12-12, M1; review 2026-12-13)_
+- **SETTINGS-53** A plugin says who made what it's built on. Its card in Settings → Plugins has a
+  Credits dropdown (closed until tapped) listing its author, each credit's name and what it's
+  credited for, and its third-party notices link; About lists the same under the plugin's name.
+  A credit's name may be a link: it opens in a new tab sending no referrer, with the site's real
+  host beside it (as the address spells it, punycode never decoded, whole and wrapping, never
+  cut short, left to right whatever the text around it). The manifest's credits are optional
+  until the next contract: at most 40, each a name (up to 80 characters) and what it's for (up
+  to 160), and the author and the plugin's own name (up to 80) are each one plain line: trimmed,
+  not empty, with no control, format (bidi, zero-width), line- or paragraph-separator
+  characters. A link is https, up to 300 characters with a host up to 100, written exactly as a
+  browser writes it, with no credentials, port, query (`?`) or fragment (`#`), and never to an IP
+  address, this machine (`localhost`), a single-label name or a home-network name (`.local`,
+  `.lan`, `.home.arpa`, `.internal`). The web re-checks all of this when the list arrives, and
+  shows a name whose link fails the rule as plain text. Credits never go into the AI prompt.
+  _(the maintainer, 2026-12-14, #32 and its security review)_

@@ -53,6 +53,10 @@ describe('fetchPluginSource: a published manifest', () => {
         ['https://[fe80::1]/manifest.json', /local network address/],
         ['https://localhost/manifest.json', /is this machine/],
         ['https://router.local/manifest.json', /local network name/],
+        /* the sdk's name rule, shared with credit links since #32 */
+        ['https://nas.lan/manifest.json', /local network name/],
+        ['https://printer.home.arpa/manifest.json', /local network name/],
+        ['https://build.internal/manifest.json', /local network name/],
     ])('refuses a redirect to %s', async (to, why) => {
         const routes = new Map<string, FakeRoute>([
             [`${BASE}/manifest.json`, { location: to }],

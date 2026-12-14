@@ -18,6 +18,8 @@ export * from './arrays.js';
 export * from './bytes.js';
 export * from './navigation.js';
 export * from './plugin-manifest.js';
+export * from './plugin-credits.js';
+export * from './host-names.js';
 export * from './game-folders.js';
 export * from './plugin-permissions.js';
 export * from './sandbox-protocol.js';

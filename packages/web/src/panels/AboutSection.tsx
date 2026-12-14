@@ -1,6 +1,8 @@
-/* Settings → About (SETTINGS-20): what GameSlate is, its version, licence, source and credits. */
+/* Settings → About (SETTINGS-20): what GameSlate is, its version, licence, source and credits,
+ * each plugin's under its name (SETTINGS-53). */
 import type { PluginView } from '@gameslate/sdk';
 import { CORE_VERSION } from '../version.js';
+import { hasCredits, PluginCreditList } from './PluginCredits.js';
 
 export const SOURCE_URL = 'https://github.com/Ryandev/gameslate';
 /* the fonts' licence, shipped with them (packages/web/public/fonts/) */
@@ -8,12 +10,8 @@ const FONTS_LICENCE_URL = '/fonts/OFL.txt';
 /* the licences of the npm packages bundled into the app, written by the build (vite.config.ts) */
 const APP_LICENCES_URL = '/THIRD_PARTY_LICENSES.txt';
 
-/** The address a plugin's THIRD_PARTY_NOTICES.md is served at by the daemon. */
-export const pluginNoticesUrl = (pluginId: string) =>
-    `/api/plugin-notices/${encodeURIComponent(pluginId)}`;
-
 export function AboutSection(props: { plugins: readonly PluginView[] | undefined }) {
-    const withNotices = (props.plugins ?? []).filter(p => p.notices);
+    const credited = (props.plugins ?? []).filter(hasCredits);
     return (
         <div className="settings-section about-section">
             {/* one block of text, not a card per fact (the maintainer, 2026-12-12) */}
@@ -49,14 +47,14 @@ export function AboutSection(props: { plugins: readonly PluginView[] | undefined
                                 Packages in the app: their licences
                             </a>
                         </li>
-                        {withNotices.map(p => (
-                            <li key={p.id}>
-                                <a href={pluginNoticesUrl(p.id)} target="_blank" rel="noreferrer">
-                                    {p.name}: third-party notices
-                                </a>
-                            </li>
-                        ))}
                     </ul>
+                    {/* SETTINGS-53: each plugin's credits under its name */}
+                    {credited.map(p => (
+                        <div key={p.id} className="about-plugin">
+                            <p className="about-plugin-name">{p.name}</p>
+                            <PluginCreditList plugin={p} />
+                        </div>
+                    ))}
                 </div>
             </div>
         </div>

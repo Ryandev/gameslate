@@ -179,6 +179,8 @@ export class PluginControl {
                 updateNotices: updateNotices(manifest),
                 installed: this.opts.install?.installer.info(manifest.id, dir) ?? null,
                 notices: hasNotices(manifest.id, dir, this.opts.log),
+                author: manifest.author ?? null,
+                credits: manifest.credits ?? [],
                 features: {
                     live: {
                         available: loaded.sources.some(s => ids.has(s.gameId)),

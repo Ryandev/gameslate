@@ -1,4 +1,5 @@
 import net from 'node:net';
+import { localNameProblem } from '@gameslate/sdk';
 import type { FetchFn } from './fetch-plugin.js';
 
 /*
@@ -90,9 +91,8 @@ export function privateHostProblem(urlHostname: string): string | null {
     const host = urlHostname.replace(/^\[|\]$/g, '').toLowerCase();
     if (net.isIP(host) !== 0)
         return isPrivateAddress(host) ? `${host} is a local network address` : null;
-    if (host === 'localhost' || host.endsWith('.localhost')) return `${host} is this machine`;
-    if (host.endsWith('.local') || !host.includes('.')) return `${host} is a local network name`;
-    return null;
+    /* the name rules are the sdk's, shared with the credit-URL rule (#32) */
+    return localNameProblem(host);
 }
 
 export type LookupFn = (host: string) => Promise<readonly string[]>;

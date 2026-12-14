@@ -4,7 +4,7 @@ import { render } from '../testing/render.js';
 import { CORE_VERSION } from '../version.js';
 import { AboutSection } from './AboutSection.js';
 
-const plugin = (id: string, notices: boolean): PluginView => ({
+const plugin = (id: string, notices: boolean, over: Partial<PluginView> = {}): PluginView => ({
     id,
     name: `Plugin ${id}`,
     version: '1.0.0',
@@ -12,6 +12,9 @@ const plugin = (id: string, notices: boolean): PluginView => ({
     updateNotices: [],
     installed: null,
     notices,
+    author: null,
+    credits: [],
+    ...over,
     features: { live: { available: true, on: true }, assets: { available: false, on: false } },
     games: [],
 });
@@ -33,8 +36,23 @@ describe('Settings → About', () => {
         ).not.toBeNull();
     });
 
-    it("SETTINGS-20: credits the fonts' licence and each plugin that ships notices", () => {
-        const r = render(<AboutSection plugins={[plugin('n64', true), plugin('doom', false)]} />);
+    it("SETTINGS-20, SETTINGS-53: credits the fonts' licence, the app's packages, and each plugin's credits under its name", () => {
+        const credited = plugin('n64', true, {
+            author: 'Someone',
+            credits: [
+                {
+                    name: 'zeldaret/oot',
+                    for: 'symbol addresses',
+                    url: 'https://github.com/zeldaret/oot',
+                },
+                { name: 'A TAS movie', for: 'routes' },
+            ],
+        });
+        const r = render(
+            <AboutSection
+                plugins={[credited, plugin('doom', false), plugin('ps1', false, { author: 'Me' })]}
+            />,
+        );
         const links = [...r.container.querySelectorAll('.about-credits a')].map(a => [
             a.textContent,
             a.getAttribute('href'),
@@ -42,7 +60,23 @@ describe('Settings → About', () => {
         expect(links).toEqual([
             ['Fonts: SIL Open Font License', '/fonts/OFL.txt'],
             ['Packages in the app: their licences', '/THIRD_PARTY_LICENSES.txt'],
-            ['Plugin n64: third-party notices', '/api/plugin-notices/n64'],
+            ['zeldaret/oot', 'https://github.com/zeldaret/oot'],
+            ['Third-party notices', '/api/plugin-notices/n64'],
         ]);
+        /* a plugin with nothing to credit gets no heading; the notices-only line is gone */
+        const plugins = [...r.container.querySelectorAll('.about-plugin')].map(el => [
+            el.querySelector('.about-plugin-name')?.textContent,
+            el.querySelector('.credit-author')?.textContent,
+            [...el.querySelectorAll('.credit')].map(c => c.textContent),
+        ]);
+        expect(plugins).toEqual([
+            [
+                'Plugin n64',
+                'By Someone',
+                ['zeldaret/oot github.comsymbol addresses', 'A TAS movieroutes'],
+            ],
+            ['Plugin ps1', 'By Me', []],
+        ]);
+        expect(r.text()).not.toContain('third-party notices');
     });
 });
