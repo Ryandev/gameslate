@@ -4,3 +4,4 @@
  * enforces both (docs/platforms.md). */
 export * from './consoles/n64.js';
 export * from './consoles/psx.js';
+export * from './consoles/ps3.js';

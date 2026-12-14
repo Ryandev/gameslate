@@ -4,7 +4,11 @@ import { parseElfFile, type ElfSymbol } from './elf.js';
 import { parsePeFile, type PeBinaryInfo } from './pe.js';
 import { Bytes, SignatureSchema } from '@gameslate/sdk';
 import { scanImage } from './signature-scan.js';
-import type { MemoryRegion, SharedMapping } from './platforms/common/console-memory.js';
+import type {
+    MemoryRegion,
+    ProcessMemory,
+    SharedMapping,
+} from './platforms/common/console-memory.js';
 import type { ConsoleImage } from './platforms/platform.js';
 import type { GameMemory, GamePlugin, PluginSession } from '@gameslate/sdk/plugin';
 
@@ -333,6 +337,16 @@ export function gameMemoryOf(
     };
 }
 
+/** A reader as an emulated console's platform searches it: regions keep their `rw-s` identity
+ * (a console whose RAM is mapped as mirrors sees one RAM), and mappings can be read again. */
+export function processMemoryOf(reader: MemoryReader): ProcessMemory {
+    return {
+        regions: () => reader.sharedReadableRegions(),
+        read: (a, n) => reader.read(a, n),
+        refreshMappings: () => reader.refreshMappings(),
+    };
+}
+
 /**
  * Starts the plugin's session on an open reader: the process's own memory, or for an emulator
  * running a console game, the console's (its platform finds the RAM; regions keep their `rw-s`
@@ -349,14 +363,9 @@ export function openPluginSession(
     let session: PluginSession | null = null;
     try {
         const memory = emulated
-            ? emulated.attach(
-                  {
-                      regions: () => reader.sharedReadableRegions(),
-                      read: (a, n) => reader.read(a, n),
-                  },
-                  commandLine,
-                  { memPath: `/proc/${reader.pid}/mem` },
-              )
+            ? emulated.attach(processMemoryOf(reader), commandLine, {
+                  memPath: `/proc/${reader.pid}/mem`,
+              })
             : gameMemoryOf(reader, commandLine);
         session = memory ? plugin.createSession(memory) : null;
     } finally {

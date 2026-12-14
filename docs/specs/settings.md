@@ -303,3 +303,17 @@
   line. Credits never go into the AI prompt.
   _(the maintainer, 2026-12-14, #32 and its security review; one credit at a time, the review of
   the change, 2026-12-14)_
+- **SETTINGS-54** A PlayStation 3 game run in RPCS3 through `ps3-gameslate` is identified by the
+  `TITLE_ID` and `APP_VER` of the `PARAM.SFO` beside its executable's `USRDIR`
+  (`BLES00932.01.00`), never from memory; a game whose files are there but can't be read is
+  said to the player, not taken for no game, and a game with an update installed in RPCS3 is
+  refused (RPCS3 runs the update's executable), never read as the disc's version.
+  _(the maintainer, 2026-12-14, #34: "the easiest route first", no RPCS3 config change; updates,
+  the correctness review of the change)_
+- **SETTINGS-55** The core finds a running PS3 game's memory in RPCS3 by its executable's
+  header, wherever RPCS3 reserved it, and a plugin reads it by 32-bit guest address,
+  big-endian, including memory the game allocates later; two candidate places are refused, never
+  guessed between. _(the maintainer, 2026-12-14, #34)_
+- **SETTINGS-56** A console game no plugin reads stays quiet in the app; while its launcher's log
+  is on, the log says which game it is and whether the core found its RAM, once.
+  _(#34: the PS3's first step, 2026-12-14)_

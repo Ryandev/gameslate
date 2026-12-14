@@ -24,6 +24,7 @@ const { metafile } = await esbuild.build({
         '@gameslate/sdk': path.join(root, 'packages/sdk/src/index.ts'),
         '@gameslate/sources/consoles/n64': path.join(root, 'packages/sources/src/consoles/n64.ts'),
         '@gameslate/sources/consoles/psx': path.join(root, 'packages/sources/src/consoles/psx.ts'),
+        '@gameslate/sources/consoles/ps3': path.join(root, 'packages/sources/src/consoles/ps3.ts'),
         '@gameslate/sources/consoles': path.join(root, 'packages/sources/src/consoles.ts'),
         '@gameslate/sources': path.join(root, 'packages/sources/src/index.ts'),
         '@gameslate/drive': path.join(root, 'packages/drive/src/index.ts'),

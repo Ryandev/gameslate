@@ -4,6 +4,7 @@ import type { Bytes } from '@gameslate/sdk';
 import {
     LinuxProcMemoryReader,
     PLATFORMS,
+    processMemoryOf,
     readCommandLine,
     type ConsoleImage,
     type ConsoleMemory,
@@ -47,13 +48,9 @@ export async function openConsole(
     );
     const reader = LinuxProcMemoryReader.open(pid);
     if (!reader) throw new Error(`can't read process ${pid}`);
-    /* as the daemon attaches (openPluginSession): regions keep their rw-s identity, so a console
-     * whose RAM is mapped as mirrors (the PlayStation's) sees one RAM, and each platform guards
-     * its own search against what that collapses */
-    const mem = {
-        regions: () => reader.sharedReadableRegions(),
-        read: (a: bigint, n: number) => reader.read(a, n),
-    };
+    /* as the daemon attaches (openPluginSession); each platform guards its own search against
+     * what the rw-s collapse joins */
+    const mem = processMemoryOf(reader);
     try {
         for (let i = 0; i < ATTACH_TRIES; i++) {
             const memory = image.attach(mem, commandLine, { memPath: `/proc/${pid}/mem` });

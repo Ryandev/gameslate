@@ -2,6 +2,7 @@ import type { N64RamAnchor } from '@gameslate/sdk/plugin';
 import type { ConsoleMemory, ProcessMemory } from './common/console-memory.js';
 import type { RamSearch } from './common/ram-locator.js';
 import { n64Platform } from './n64/n64-platform.js';
+import { ps3Platform } from './ps3/ps3-platform.js';
 import { psxPlatform } from './psx/psx-platform.js';
 
 /*
@@ -41,7 +42,7 @@ export interface ConsoleImage {
 
 /** A console GameSlate reads inside an emulator, and the kind of image it reads. */
 export interface Platform<I extends ConsoleImage = ConsoleImage> {
-    /** short and stable: "n64", "psx" (also its folder under platforms/) */
+    /** short and stable: "n64", "psx", "ps3" (also its folder under platforms/) */
     readonly id: string;
     /** for notices: "Nintendo 64" */
     readonly label: string;
@@ -58,4 +59,4 @@ export interface Platform<I extends ConsoleImage = ConsoleImage> {
 }
 
 /** Every console, in the order a command line is tried against them. */
-export const PLATFORMS: readonly Platform[] = [n64Platform, psxPlatform];
+export const PLATFORMS: readonly Platform[] = [n64Platform, psxPlatform, ps3Platform];

@@ -180,3 +180,38 @@ interface ConsoleImage {
 sdk template's copy is the source plugin repos get). A TAS replay in BizHawk on a BIOS dumped
 from the maintainer's own console where TASVideos has a movie for the build, `drive attract`
 where it hasn't; the proposal it came from is in this file's git history.
+
+## PlayStation 3 (RPCS3)
+
+**Decided (the maintainer, 2026-12-14, #34): the easiest route first**: read RPCS3's memory
+directly through `/proc`, with no RPCS3 config change (PINE, which needs RPCS3's IPC server on,
+comes later, to make it easier for the player). `platforms/ps3/`:
+
+- **Which game** (`ps3-platform.ts`): the `EBOOT.BIN` in a `USRDIR` on RPCS3's command line
+  (`deploy/ps3-gameslate` starts `rpcs3 --no-gui <game>/PS3_GAME/USRDIR/EBOOT.BIN`), and the
+  `PARAM.SFO` beside that `USRDIR` (`param-sfo.ts`). The build id is its `TITLE_ID` and
+  `APP_VER` (`BLES00932.01.00`); the image's sha1 is the `EBOOT.BIN`'s. The id comes from the
+  file, never from memory: RPCS3's heap holds about 136 copies of it. The `EBOOT.BIN` must
+  start as an executable does (`SCE\0`, or `\x7fELF` decrypted). A game with an update
+  installed (a `PARAM.SFO` in `dev_hdd0/game/<TITLE_ID>/`, dev_hdd0 found through RPCS3's
+  `vfs.yml`, which EmuDeck points elsewhere) is refused: RPCS3 boots the update's executable,
+  so the disc's files would name a version that isn't running (`rpcs3-folders.ts`). Not yet
+  handled: identifying an updated game, and a game started from its folder rather than its
+  `EBOOT.BIN`.
+- **Its memory** (`ps3-memory.ts`): RPCS3 reserves the 32-bit guest at a 4 GiB-aligned address
+  (usually 0x3_0000_0000, stepping up 4 GiB when that's taken) and maps it again, writable,
+  4 GiB above. The game's PPU executable is at guest 0x10000, so the base is found by its ELF
+  header (`7f454c4602020166`) at a 4 GiB step + 0x10000 in shared memory, never assumed; the pair
+  4 GiB apart must be one memfd at one offset. Reads go through the writable view, big-endian,
+  bounded to the 32-bit guest; an unallocated page reads as nothing. RPCS3 maps pages as the game
+  allocates them, so `ConsoleMemory.refreshMappings` reads the mappings again
+  (`ProcessMemory.refreshMappings`).
+- **Which process**: the one holding the guest is `AppRun.wrapped`, a child of the AppImage's
+  runtime; both carry the game on their command line, and only the first finds its memory.
+- **No plugin yet** (gameslate-ps3#1): a game no plugin reads stays quiet in the app, as on
+  every console. The launch log (`~/.local/share/gameslate/ps3-launch.log`, on while `DEBUG`
+  names `gameslate:*`) says what the core made of it (`unclaimed-console.ts`, any console): the
+  game's build id, and whether its RAM was found. For an N64 or PS1 game that means one
+  background RAM search at launch, as a plugin's would.
+- **Not decided yet**: the PS3's row in `memory-offsets.md` (the verification route). Until the
+  maintainer agrees one, no PS3 plugin ships anything above `attract_only` or `unit_only`.

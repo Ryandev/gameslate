@@ -38,6 +38,10 @@ export interface MemoryRegion {
 export interface ProcessMemory {
     regions(): MemoryRegion[];
     read(address: bigint, byteLength: number): Uint8Array | null;
+    /** Reads the process's mappings again, for an emulator that maps guest memory as the game
+     * allocates it: regions() and read() see only the mappings of the last read. Absent where
+     * the mappings can't change (a test's fake). */
+    refreshMappings?(): void;
 }
 
 /** Code from the game's image to search the emulator for, as the emulator stores it. */

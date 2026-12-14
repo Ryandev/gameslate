@@ -15,6 +15,7 @@ import { procStatFromText } from './launch-descent.js';
 import { matchPluginForPid } from './process-match.js';
 import type { PinnedSource } from './build-pins.js';
 import type { ImageHashes } from './image-hashes.js';
+import { UnclaimedConsoles } from './unclaimed-console.js';
 
 const POLL_MS = 200;
 
@@ -130,6 +131,7 @@ class WrappedGame {
     private plugin: PinnedSource | null = null;
     private session: PluginSession | null = null;
     private lastOpenError: string | null = null;
+    private readonly unclaimed = new UnclaimedConsoles();
 
     constructor(
         private readonly plugins: readonly PinnedSource[],
@@ -193,6 +195,7 @@ class WrappedGame {
             } = matchPluginForPid(pid, this.plugins, this.hashes);
             if (unsupportedDetail)
                 this.link.send({ type: 'bridge:unsupported', detail: unsupportedDetail });
+            else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
             const reader = LinuxProcMemoryReader.open(pid, peExePath);
             if (!reader) continue;

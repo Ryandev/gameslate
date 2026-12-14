@@ -228,9 +228,9 @@ function matchMappedPe(pid: number, plugins: readonly PinnedSource[]): PluginMat
     return unsupportedDetail ? { unsupportedDetail } : {};
 }
 
-/* A process's arguments with relative paths resolved against its own working directory, not
+/** A process's arguments with relative paths resolved against its own working directory, not
  * the daemon's (`cd ~/roms && gopher64 oot.z64`). */
-function argumentsAsPaths(pid: number): string[] {
+export function argumentsAsPaths(pid: number): string[] {
     const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
     return readCommandLine(pid).map(arg => path.resolve(cwd, arg));
 }

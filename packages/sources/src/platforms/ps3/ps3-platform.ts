@@ -1,0 +1,203 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import createDebug from 'debug';
+import { fileSha1 } from '../common/file-sha1.js';
+import type { ConsoleImage, Platform } from '../platform.js';
+import {
+    MAX_SFO_BYTES,
+    parseParamSfo,
+    PS3_BUILD_ID,
+    ps3BuildId,
+    ps3TitleOf,
+    type Ps3Title,
+} from './param-sfo.js';
+import { ps3MemoryOf } from './ps3-memory.js';
+import { rpcs3ConfigDir, rpcs3Hdd0 } from './rpcs3-folders.js';
+
+/*
+ * The PlayStation 3 behind the Platform interface, in RPCS3 (#34). Which game: the executable
+ * RPCS3 was started with (`rpcs3 --no-gui <game>/PS3_GAME/USRDIR/EBOOT.BIN`, as
+ * deploy/ps3-gameslate starts it, or an installed game's `<TITLE_ID>/USRDIR/EBOOT.BIN`) and the
+ * PARAM.SFO beside its USRDIR, which names its title id. The id is read from the file, not from
+ * memory: RPCS3's heap holds about 136 copies of it. Its memory: ps3-memory.ts.
+ */
+
+const log = createDebug('gameslate:ps3');
+
+const EBOOT = /^EBOOT\.BIN$/i;
+const USRDIR = /^USRDIR$/i;
+const SFO_NAME = 'PARAM.SFO';
+/* An EBOOT.BIN is a signed executable (SELF: "SCE\0"), or a plain ELF where it was decrypted. */
+const EXECUTABLE_MAGICS = [
+    Uint8Array.of(0x53, 0x43, 0x45, 0x00),
+    Uint8Array.of(0x7f, 0x45, 0x4c, 0x46),
+];
+const MAGIC_BYTES = 4;
+/* a vfs.yml is a few hundred bytes */
+const MAX_VFS_BYTES = 64 * 1024;
+
+/** A PlayStation 3 game RPCS3 runs: its title, and the executable it was started with. */
+export interface Ps3Image extends ConsoleImage {
+    readonly platform: Platform<Ps3Image>;
+    readonly title: Ps3Title;
+}
+
+/** How the platform reads a game's files: replaced in tests. */
+export interface Ps3Files {
+    /** the file's bytes; null when it isn't there (or is a folder); throws when it can't be read */
+    readSfo?: (path: string) => Uint8Array | null;
+    /** the file's first `length` bytes (fewer when it's shorter); null and throws as readSfo */
+    readHead?: (path: string, length: number) => Uint8Array | null;
+    /** RPCS3's dev_hdd0 folder, where updates are installed */
+    hdd0?: () => string;
+    sha1?: (path: string) => Promise<string>;
+}
+
+/*
+ * Up to `length` bytes from the start of a regular file, judged by what was opened (a path can
+ * change between a check and a read; a FIFO would block): null when it isn't there or isn't a
+ * file, which is expected (it isn't a PS3 game's); any other failure (EACCES, EIO) is thrown.
+ */
+function readFileStart(filePath: string, length: number): Uint8Array | null {
+    let fd: number;
+    try {
+        fd = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    } catch (e) {
+        if (e instanceof Error && 'code' in e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) {
+            return null;
+        }
+        throw e;
+    }
+    try {
+        if (!fs.fstatSync(fd).isFile()) return null;
+        const start = new Uint8Array(length);
+        return start.subarray(0, fs.readSync(fd, start, 0, length, 0));
+    } finally {
+        fs.closeSync(fd);
+    }
+}
+
+/* RPCS3's dev_hdd0, read from its settings once: they change only when the player moves it */
+function hdd0FromSettings(): () => string {
+    let known: string | null = null;
+    return () => {
+        if (known !== null) return known;
+        const configDir = rpcs3ConfigDir();
+        const vfs = readFileStart(path.join(configDir, 'vfs.yml'), MAX_VFS_BYTES + 1);
+        if (vfs && vfs.length > MAX_VFS_BYTES)
+            throw new Error(`RPCS3's vfs.yml is too big to be one`);
+        known = rpcs3Hdd0(configDir, vfs ? new TextDecoder().decode(vfs) : null);
+        return known;
+    };
+}
+
+function readSfoFile(filePath: string): Uint8Array | null {
+    const bytes = readFileStart(filePath, MAX_SFO_BYTES + 1);
+    if (bytes && bytes.length > MAX_SFO_BYTES) {
+        throw new Error(`${path.basename(filePath)} is more than ${MAX_SFO_BYTES} bytes`);
+    }
+    return bytes;
+}
+
+const isExecutable = (head: Uint8Array) =>
+    EXECUTABLE_MAGICS.some(magic => magic.every((b, i) => head[i] === b));
+
+/** The executable on the command line and the PARAM.SFO that goes with it; null when there's none. */
+export function ps3GameFiles(args: readonly string[]): { eboot: string; sfo: string } | null {
+    for (const arg of args) {
+        const usrdir = path.dirname(arg);
+        if (!EBOOT.test(path.basename(arg)) || !USRDIR.test(path.basename(usrdir))) continue;
+        return { eboot: arg, sfo: path.join(path.dirname(usrdir), SFO_NAME) };
+    }
+    return null;
+}
+
+function ps3Image(
+    platform: Platform<Ps3Image>,
+    title: Ps3Title,
+    eboot: string,
+    files: Required<Ps3Files>,
+): Ps3Image {
+    const buildId = ps3BuildId(title);
+    return {
+        platform,
+        title,
+        path: eboot,
+        buildId,
+        /* the executable RPCS3 boots; its PARAM.SFO is in the build id */
+        sha1: () => files.sha1(eboot),
+        withRamAnchor: () => {
+            throw new Error(
+                `${eboot}: a PS3 game's memory is found by its executable's header, so a RAM anchor isn't read`,
+            );
+        },
+        /* a title id a plugin knows at another version is a revision it hasn't verified */
+        unverifiedRevision: verified =>
+            verified.some(id => id.startsWith(`${title.titleId}.`))
+                ? `${title.titleId} (buildId ${buildId} not in verified offset table)`
+                : null,
+        attach: (mem, commandLine, search) => ps3MemoryOf(mem, buildId, commandLine, search),
+    };
+}
+
+/*
+ * RPCS3 boots an installed update's executable (dev_hdd0/game/<TITLE_ID>/USRDIR/EBOOT.BIN)
+ * instead of the disc's, so the disc's PARAM.SFO and EBOOT.BIN would name a version that isn't
+ * running: until updates are identified, a game with one is refused, never read as the disc.
+ */
+function refuseUpdated(title: Ps3Title, eboot: string, files: Required<Ps3Files>): void {
+    const installed = path.join(files.hdd0(), 'game', title.titleId);
+    if (!path.relative(installed, eboot).startsWith('..')) return;
+    if (files.readSfo(path.join(installed, SFO_NAME)) === null) return;
+    throw new Error(
+        `${title.titleId} has an update installed in RPCS3, which runs the update's executable: GameSlate doesn't identify an updated PS3 game yet, so it isn't read`,
+    );
+}
+
+/** The PlayStation 3, reading a game's files through `files` (the file system by default). */
+export function createPs3Platform(files: Ps3Files = {}): Platform<Ps3Image> {
+    const reads: Required<Ps3Files> = {
+        readSfo: files.readSfo ?? readSfoFile,
+        readHead: files.readHead ?? readFileStart,
+        hdd0: files.hdd0 ?? hdd0FromSettings(),
+        sha1: files.sha1 ?? (p => fileSha1(p)),
+    };
+    /* the build id last said for each executable: identify runs on every scan */
+    const logged = new Map<string, string>();
+    const platform: Platform<Ps3Image> = {
+        id: 'ps3',
+        label: 'PlayStation 3',
+        launcherHint: 'for RPCS3, use ~/.local/bin/ps3-gameslate <game folder>',
+        identify: args => {
+            const game = ps3GameFiles(args);
+            if (!game) return null;
+            let title: Ps3Title;
+            try {
+                const head = reads.readHead(game.eboot, MAGIC_BYTES);
+                if (!head || !isExecutable(head)) return null;
+                const sfo = reads.readSfo(game.sfo);
+                if (!sfo) return null;
+                title = ps3TitleOf(parseParamSfo(sfo));
+            } catch (e) {
+                /* a game whose files are there but can't be read is said to the player, not
+                 * taken for "not a game" */
+                throw new Error(
+                    `a PlayStation 3 game's files couldn't be read: ${e instanceof Error ? e.message : String(e)}`,
+                    { cause: e },
+                );
+            }
+            refuseUpdated(title, game.eboot, reads);
+            const image = ps3Image(platform, title, game.eboot, reads);
+            if (logged.get(game.eboot) !== image.buildId) {
+                logged.set(game.eboot, image.buildId);
+                /* the title as the file has it, quoted: no line breaks or escapes in the log */
+                log('%s (%s) on the command line', image.buildId, JSON.stringify(title.title));
+            }
+            return image;
+        },
+        ownsBuildId: id => PS3_BUILD_ID.test(id),
+    };
+    return platform;
+}
+
+export const ps3Platform = createPs3Platform();
