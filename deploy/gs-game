@@ -1,52 +1,174 @@
 #!/usr/bin/env bash
-# Start or stop a game on the PC for testing, the way the user would: through its Steam shortcut
-# (so N64 games run under the GameSlate wrapper). The maintainer allowed agents to do this (2026-12-01;
-# .claude/rules/gaming-pc.md).
-#   gs-game list            the non-Steam shortcuts: app id, name, game id
-#   gs-game launch <name>   start the shortcut whose name contains <name> (case-insensitive)
-#   gs-game quit            close the running emulator (RetroArch)
-#   gs-game quit <name>     close a game started from its shortcut (any port or emulator), only one
-#                           an agent launched: SIGTERM, then SIGKILL what's left after 10 s
+# Start or stop a game on the PC for testing: through its Steam shortcut the way the user would
+# (so N64 games run under the GameSlate wrapper), or headless, with the screen off. The maintainer
+# allowed agents to do this (2026-12-01, headless 2026-12-14; .claude/rules/gaming-pc.md).
+#   gs-game list              the non-Steam shortcuts: app id, name, game id
+#   gs-game launch <name>     start the shortcut whose name contains <name> (case-insensitive)
+#   gs-game quit              close the running emulator (RetroArch)
+#   gs-game quit <name>       close a game started from its shortcut (any port or emulator), only one
+#                             an agent launched: SIGTERM, then SIGKILL what's left after 10 s
+#   gs-game headless <name>   run the shortcut's own command in a headless gamescope (no Steam, no
+#                             display needed); prints its X display
+#   gs-game shot <name> <png> screenshot a headless game into <png>
+#   gs-game stop <name>       stop a headless game: its recorded gamescope and what runs under it
 set -euo pipefail
-shortcuts() {
-  python3 - <<'PY'
-import glob, os, re, struct
-for f in glob.glob(os.path.expanduser('~/.local/share/Steam/userdata/*/config/shortcuts.vdf')):
-    data = open(f, 'rb').read()
-    for m in re.finditer(rb'\x02appid\x00(....)\x01AppName\x00([^\x00]*)\x00', data, re.S | re.I):
-        appid = struct.unpack('<I', m.group(1))[0]
-        # Steam's 64-bit game id for a shortcut; past bash's signed arithmetic, so done here
-        print(appid, m.group(2).decode(errors='replace'), (appid << 32) | 0x02000000, sep='\t')
-PY
+SELF="$(readlink -f "$0")"
+HERE="$(dirname "$SELF")"
+NODE="$HOME/.local/share/gameslate/node/bin/node"
+HEADLESS="$HOME/.cache/gameslate/headless"
+HEADLESS_SIZE=(-W 1280 -H 720)
+# a user-level podman image with xdotool, xwd and ImageMagick (deploy/gs-xtools.Containerfile)
+XTOOLS=gs-xtools
+
+shortcuts() { "$NODE" "$HERE/gs-shortcuts.mjs" "$@"; }
+
+# the one shortcut matching <name>, as "appid<TAB>name<TAB>gameid"
+match_one() {
+  local match
+  match=$(shortcuts list | grep -iF -- "$1" || true)
+  [ "$(printf '%s\n' "$match" | grep -c .)" = 1 ] || { echo "need exactly one shortcut matching '$1':" >&2; printf '%s\n' "$match" >&2; exit 1; }
+  printf '%s\n' "$match"
 }
+
+descendants() { local c; for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done; }
+
+# SIGTERM the pids, then SIGKILL what's left after 10 s
+kill_all() {
+  local pids="$*" left p
+  kill $pids 2>/dev/null || true
+  alive() { for p in $pids; do if [ -d "/proc/$p" ]; then echo "$p"; fi; done; }
+  for _ in $(seq 1 10); do [ -z "$(alive)" ] && break; sleep 1; done
+  left=$(alive)
+  if [ -n "$left" ]; then kill -9 $left 2>/dev/null || true; echo "killed after 10 s:" $left; fi
+}
+
+# the recorded headless gamescope of an app id, if it still runs (a reused pid isn't gamescope)
+headless_pid() {
+  local file="$HEADLESS/$1.pid" pid
+  [ -f "$file" ] || return 0
+  pid=$(cat "$file")
+  if [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = gamescope ]; then echo "$pid"; fi
+}
+
+steam_reaper() { pgrep -f -- "reaper SteamLaunch AppId=$1 " || true; }
+
+xtools() {
+  podman run --rm -i --network none -v /tmp/.X11-unix:/tmp/.X11-unix -e "DISPLAY=$1" "$XTOOLS" sh -c "$2"
+}
+
+# waits up to 15 s for a png under <dir> newer than <marker>, then moves it to <out>
+take_new_png() {
+  local dir="$1" marker="$2" out="$3" new=""
+  for _ in $(seq 1 30); do
+    new=$(find "$dir" -name '*.png' -newer "$marker" -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n1 | cut -d' ' -f2-)
+    [ -n "$new" ] && break
+    sleep 0.5
+  done
+  [ -n "$new" ] || { echo "no new screenshot under $dir after 15 s" >&2; exit 1; }
+  # the emulator may still be writing it
+  local size=-1
+  while [ "$size" != "$(stat -c %s "$new")" ]; do size=$(stat -c %s "$new"); sleep 0.5; done
+  mv -- "$new" "$out"
+}
+
 case "${1:-}" in
-  list) shortcuts ;;
+  list) shortcuts list ;;
   launch)
-    name="${2:?usage: gs-game launch <name>}"
-    match=$(shortcuts | grep -iF -- "$name" || true)
-    [ "$(printf '%s\n' "$match" | grep -c .)" = 1 ] || { echo "need exactly one shortcut matching '$name':"; printf '%s\n' "$match"; exit 1; }
+    match=$(match_one "${2:?usage: gs-game launch <name>}")
     echo "launching $(cut -f2 <<<"$match") ($(cut -f1 <<<"$match"))"
     DISPLAY="${DISPLAY:-:0}" steam -ifrunning "steam://rungameid/$(cut -f3 <<<"$match")" >/dev/null 2>&1 &
     ;;
   quit)
     if [ -z "${2:-}" ]; then pkill -x retroarch && echo "closed RetroArch" || echo "no RetroArch running"; exit 0; fi
-    match=$(shortcuts | grep -iF -- "$2" || true)
-    [ "$(printf '%s\n' "$match" | grep -c .)" = 1 ] || { echo "need exactly one shortcut matching '$2':"; printf '%s\n' "$match"; exit 1; }
+    match=$(match_one "$2")
     appid=$(cut -f1 <<<"$match")
     # Steam runs a shortcut under `reaper SteamLaunch AppId=<id>`; the game (and the GameSlate
     # wrapper) are its descendants. A native port can ignore one SIGTERM (Ship of Harkinian, 2026-12-08).
-    reaper=$(pgrep -f -- "reaper SteamLaunch AppId=$appid " || true)
+    reaper=$(steam_reaper "$appid")
     [ -n "$reaper" ] || { echo "$(cut -f2 <<<"$match") isn't running"; exit 0; }
-    descendants() { local c; for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done; }
     # the launch client's own arguments repeat the reaper's, so both match: count each pid once
     pids=$(for r in $reaper; do descendants "$r"; done | sort -un)
     [ -n "$pids" ] || { echo "nothing running under the shortcut"; exit 0; }
-    kill $pids 2>/dev/null || true
-    alive() { local p; for p in $pids; do if [ -d "/proc/$p" ]; then echo "$p"; fi; done; }
-    for _ in $(seq 1 10); do [ -z "$(alive)" ] && break; sleep 1; done
-    left=$(alive)
-    if [ -n "$left" ]; then kill -9 $left 2>/dev/null || true; echo "killed after 10 s:" $left; fi
+    kill_all $pids
     echo "closed $(cut -f2 <<<"$match")"
     ;;
-  *) sed -n '2,10p' "$0"; exit 1 ;;
+  headless)
+    match=$(match_one "${2:?usage: gs-game headless <name>}")
+    appid=$(cut -f1 <<<"$match")
+    [ -z "$(steam_reaper "$appid")" ] || { echo "$(cut -f2 <<<"$match") is running from Steam; not starting a second" >&2; exit 1; }
+    [ -z "$(headless_pid "$appid")" ] || { echo "$(cut -f2 <<<"$match") is already running headless" >&2; exit 1; }
+    found=$(shortcuts command "$appid")
+    cwd=$(sed -n 1p <<<"$found")
+    cmd=$(sed -n 2p <<<"$found")
+    [ -n "$cwd" ] && [ -n "$cmd" ] || { echo "shortcut $appid has no start folder or command" >&2; exit 1; }
+    mkdir -p "$HEADLESS"
+    before=$(ls /tmp/.X11-unix 2>/dev/null || true)
+    cd "$cwd"
+    # no Steam and no display: gamescope makes its own Xwayland for the game
+    XDG_RUNTIME_DIR="/run/user/$(id -u)" nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- bash -c "$cmd" \
+      > "$HEADLESS/$appid.log" 2>&1 < /dev/null &
+    echo $! > "$HEADLESS/$appid.pid"
+    display=""
+    for _ in $(seq 1 40); do
+      display=$(comm -13 <(printf '%s\n' "$before" | sort) <(ls /tmp/.X11-unix | sort) | sed -n 's/^X/:/p' | head -n1)
+      [ -n "$display" ] && break
+      [ -d "/proc/$(cat "$HEADLESS/$appid.pid")" ] || break
+      sleep 0.5
+    done
+    if [ -z "$display" ]; then
+      echo "gamescope made no X display in 20 s; its log, $HEADLESS/$appid.log:" >&2
+      tail -n 20 "$HEADLESS/$appid.log" >&2
+      "$SELF" stop "$2" >&2
+      exit 1
+    fi
+    echo "$display" > "$HEADLESS/$appid.display"
+    echo "started $(cut -f2 <<<"$match") ($appid) headless: gamescope pid $(cat "$HEADLESS/$appid.pid"), X display $display, log $HEADLESS/$appid.log"
+    ;;
+  shot)
+    match=$(match_one "${2:?usage: gs-game shot <name> <out.png>}")
+    out="${3:?usage: gs-game shot <name> <out.png>}"
+    appid=$(cut -f1 <<<"$match")
+    pid=$(headless_pid "$appid")
+    [ -n "$pid" ] || { echo "$(cut -f2 <<<"$match") isn't running headless" >&2; exit 1; }
+    [ -f "$HEADLESS/$appid.display" ] || { echo "no X display recorded for $(cut -f2 <<<"$match"); stop and start it again" >&2; exit 1; }
+    display=$(cat "$HEADLESS/$appid.display")
+    tree=$(descendants "$pid")
+    mkdir -p "$(dirname "$out")"
+    marker=$(mktemp)
+    trap 'rm -f "$marker"' EXIT
+    if [ -n "$tree" ] && ps -o comm= -p "$(tr '\n' ',' <<<"$tree" | sed 's/,$//')" | grep -qx retroarch; then
+      # RetroArch's network commands listen on one port: with two running, which one answers is a guess
+      [ "$(pgrep -cx retroarch)" = 1 ] || { echo "more than one RetroArch running; can't tell which takes the screenshot" >&2; exit 1; }
+      printf 'SCREENSHOT' > /dev/udp/127.0.0.1/55355
+      take_new_png "$HOME/.config/retroarch/screenshots" "$marker" "$out"
+    elif [ -n "$tree" ] && ps -o args= -p "$(tr '\n' ',' <<<"$tree" | sed 's/,$//')" | grep -qi rpcs3; then
+      # an X grab of RPCS3's Vulkan window is black: its own F12 screenshot, into its config folder
+      xtools "$display" 'w=$(xdotool search --name FPS | head -n1); [ -n "$w" ] || { echo "no RPCS3 game window (FPS in its title)" >&2; exit 1; }; xdotool key --window "$w" F12'
+      take_new_png "$HOME/.config/rpcs3" "$marker" "$out"
+    else
+      # no emulator shortcut known: the largest window, grabbed through X (black for Vulkan)
+      xtools "$display" '
+        best=""; area=0
+        for w in $(xdotool search --onlyvisible --name ""); do
+          eval "$(xdotool getwindowgeometry --shell "$w")"
+          if [ $((WIDTH * HEIGHT)) -gt "$area" ]; then area=$((WIDTH * HEIGHT)); best=$w; fi
+        done
+        [ -n "$best" ] || { echo "no visible window" >&2; exit 1; }
+        xwd -silent -id "$best" | convert xwd:- png:-' > "$out"
+    fi
+    [ "$(head -c 8 "$out" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] || { echo "$out isn't a PNG" >&2; exit 1; }
+    echo "$out"
+    ;;
+  stop)
+    match=$(match_one "${2:?usage: gs-game stop <name>}")
+    appid=$(cut -f1 <<<"$match")
+    pid=$(headless_pid "$appid")
+    if [ -z "$pid" ]; then echo "$(cut -f2 <<<"$match") isn't running headless"; rm -f "$HEADLESS/$appid".{pid,display}; exit 0; fi
+    # the game first, then gamescope: a game whose display vanishes first may not exit cleanly
+    pids="$(descendants "$pid" | sort -un) $pid"
+    kill_all $pids
+    rm -f "$HEADLESS/$appid".{pid,display}
+    echo "stopped $(cut -f2 <<<"$match")"
+    ;;
+  *) sed -n '2,15p' "$0"; exit 1 ;;
 esac

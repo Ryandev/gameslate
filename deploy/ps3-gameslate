@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# RPCS3 (its AppImage, ~/Applications/rpcs3.AppImage; ChimeraOS has no PS3 launcher) under
+# GameSlate's launch wrapper, so GameSlate may read the emulator's memory (Yama ptrace_scope=1
+# lets only an ancestor). Argument: the game folder holding PS3_GAME.
+# The wrapper's and emulator's output go to ~/.local/share/gameslate/ps3-launch.log (last launch).
+LOG="$HOME/.local/share/gameslate/ps3-launch.log"
+RPCS3="$HOME/Applications/rpcs3.AppImage"
+EBOOT="${1:?usage: ps3-gameslate <game folder holding PS3_GAME>}/PS3_GAME/USRDIR/EBOOT.BIN"
+[ -f "$EBOOT" ] || { echo "ps3-gameslate: no $EBOOT" >&2; exit 1; }
+[ -x "$RPCS3" ] || { echo "ps3-gameslate: no RPCS3 at $RPCS3" >&2; exit 1; }
+if [ -x "$HOME/.local/bin/gameslate" ] && [ -z "${GAMESLATE_WRAPPED:-}" ]; then
+  export GAMESLATE_WRAPPED=1
+  export DEBUG="${DEBUG:-gameslate:*}"
+  echo "$(date '+%F %T') launch: $*" > "$LOG"
+  exec "$HOME/.local/bin/gameslate" run -- "$RPCS3" --no-gui "$EBOOT" >> "$LOG" 2>&1
+else
+  exec "$RPCS3" --no-gui "$EBOOT"
+fi

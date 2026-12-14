@@ -29,9 +29,11 @@ describe('package-release', () => {
         expect(fs.readFileSync(path.join(stage, 'bin', 'n64-gameslate'), 'utf8')).toBe(
             'deploy/n64-gameslate',
         );
-        expect(fs.readFileSync(path.join(stage, 'bin', 'ps1-gameslate'), 'utf8')).toBe(
-            'deploy/ps1-gameslate',
-        );
+        for (const wrapper of ['ps1', 'ngc', 'dreamcast', 'ps3']) {
+            expect(fs.readFileSync(path.join(stage, 'bin', `${wrapper}-gameslate`), 'utf8')).toBe(
+                `deploy/${wrapper}-gameslate`,
+            );
+        }
         expect(fs.existsSync(path.join(stage, 'THIRD_PARTY_LICENSES.txt'))).toBe(true);
         expect(fs.existsSync(path.join(stage, 'plugins', 'index.txt'))).toBe(true);
     });

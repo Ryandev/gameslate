@@ -26,6 +26,20 @@ deploy). It launches through the Steam shortcut, so N64 games run under the wrap
 nothing is running (`pgrep -x retroarch`, or a Steam game in `ps`): never close a game someone is
 playing. Why: on 2026-12-01 a 20-minute PC window was lost waiting for the maintainer to launch Dr. Mario.
 
+**The screen may be off: test headless.** "You need to be able to test with the screen off as I
+plan on being elsewhere" (the maintainer, 2026-12-14). `gs-game headless <name>` runs the
+shortcut's own command (its exe, start folder and launch options, so still under the wrapper) in
+a headless gamescope, with no Steam and no display, and prints its X display;
+`gs-game shot <name> <out.png>` takes a screenshot on the PC (scp it back to read it);
+`gs-game stop <name>` stops only the gamescope it recorded and what runs under it. It refuses a
+game already running, from Steam or headless.
+
+**Never restart Steam (`steam -shutdown`, Chimera's "Restart Steam") with no display
+connected**, e.g. to pick up new shortcuts. Why: on 2026-12-14 the TV was off, the Steam
+session's gamescope crash-looped waiting for a display, and Steam stayed down until one was
+connected, so `gs-game launch` (which goes through Steam) couldn't start anything. Headless
+needs no Steam; new shortcuts can wait for the maintainer.
+
 On the PC, check a game from its **attract demos**: launch it, send no input, sample the state.
 Don't play it by screenshot and keypress (the maintainer, 2026-12-06): reach deeper moments with a TAS
 replay in the emulator on the dev machine, and leave the rest to a short sanity list for the maintainer

@@ -40,16 +40,22 @@ for (const args of pluginRsyncs(
 )) {
     execFileSync('rsync', args, { stdio: 'inherit' });
 }
-/* the N64 and PS1 launch wrappers the Steam shortcuts run, and the agents' test launcher
- * (gaming-pc.md) */
+/* the console launch wrappers the Steam shortcuts run, and the agents' test launcher with its
+ * shortcuts reader (gaming-pc.md) */
 execFileSync(
     'rsync',
     [
         '-az',
-        path.join(repoRoot, 'deploy/gameslate'),
-        path.join(repoRoot, 'deploy/n64-gameslate'),
-        path.join(repoRoot, 'deploy/ps1-gameslate'),
-        path.join(repoRoot, 'deploy/gs-game'),
+        ...[
+            'gameslate',
+            'n64-gameslate',
+            'ps1-gameslate',
+            'ngc-gameslate',
+            'dreamcast-gameslate',
+            'ps3-gameslate',
+            'gs-game',
+            'gs-shortcuts.mjs',
+        ].map(name => path.join(repoRoot, 'deploy', name)),
         `${host}:~/.local/bin/`,
     ],
     { stdio: 'inherit' },
@@ -76,9 +82,28 @@ execFileSync(
     'ssh',
     [
         host,
-        'mkdir -p ~/.local/share/gameslate/installed ~/.local/share/gameslate/local-assets ~/.local/share/gameslate/downloads' +
+        'mkdir -p ~/.local/share/gameslate/installed ~/.local/share/gameslate/local-assets ~/.local/share/gameslate/downloads ~/.cache/gameslate/gs-xtools' +
             ' && systemctl --user daemon-reload && systemctl --user restart gameslate.service',
     ],
     { stdio: 'inherit' },
 );
 console.log('Restarted gameslate.service on remote host.');
+
+/* gs-game shot's X tools for headless games, a user-level podman image built once */
+execFileSync(
+    'rsync',
+    [
+        '-az',
+        path.join(repoRoot, 'deploy/gs-xtools.Containerfile'),
+        `${host}:~/.cache/gameslate/gs-xtools/Containerfile`,
+    ],
+    { stdio: 'inherit' },
+);
+execFileSync(
+    'ssh',
+    [
+        host,
+        'podman image exists gs-xtools || podman build -t gs-xtools ~/.cache/gameslate/gs-xtools',
+    ],
+    { stdio: 'inherit' },
+);

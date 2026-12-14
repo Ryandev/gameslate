@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Packs a built tree (`yarn build`) into release/gameslate-<version>.tar.gz and its .sha256: the
- * daemon, the web app, the preset plugins, the gameslate command and N64 launch wrapper, the user
+ * daemon, the web app, the preset plugins, the gameslate command and the console launch wrappers, the user
  * service, and the licences of everything bundled. The release workflow runs it after `yarn verify`.
  */
 import { execFileSync } from 'node:child_process';
@@ -22,6 +22,9 @@ export const RELEASE_FILES = [
     ['deploy/gameslate', 'bin/gameslate'],
     ['deploy/n64-gameslate', 'bin/n64-gameslate'],
     ['deploy/ps1-gameslate', 'bin/ps1-gameslate'],
+    ['deploy/ngc-gameslate', 'bin/ngc-gameslate'],
+    ['deploy/dreamcast-gameslate', 'bin/dreamcast-gameslate'],
+    ['deploy/ps3-gameslate', 'bin/ps3-gameslate'],
     ['deploy/gameslate.service', 'gameslate.service'],
     ['LICENSE', 'LICENSE'],
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
