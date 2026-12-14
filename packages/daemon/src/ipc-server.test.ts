@@ -19,7 +19,12 @@ const state = {
 
 let dir = '';
 let ipc: LaunchWrapperIpc | null = null;
+let client: net.Socket | null = null;
 afterEach(async () => {
+    /* the client goes first: a server stopped under a client still writing (a test that failed
+     * mid-write) gives the client an EPIPE no test handles, which hides the real failure */
+    client?.destroy();
+    client = null;
     await ipc?.stop();
     fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -40,6 +45,7 @@ async function started() {
     );
     await ipc.start();
     const conn = net.createConnection(sock);
+    client = conn;
     await new Promise(r => conn.once('connect', r));
     return { sock, conn, messages, gone };
 }
@@ -83,8 +89,11 @@ describe('LaunchWrapperIpc', () => {
         const { conn, messages } = await started();
         const big = { ...state, pad: 'x'.repeat(STATE_LIMITS.stateJsonChars - 1024) };
         conn.write(JSON.stringify({ type: 'bridge:state', gameId: 'g', state: big }) + '\n');
-        await settle();
-        expect(messages.map(m => m.type)).toEqual(['bridge:state']);
+        /* half a megabyte takes longer than a settle to cross and parse on a loaded machine;
+         * the wait has room and isn't a budget */
+        await vi.waitFor(() => expect(messages.map(m => m.type)).toEqual(['bridge:state']), {
+            timeout: 5000,
+        });
         const closed = new Promise(r => conn.once('close', r));
         conn.write('x'.repeat(MAX_IPC_LINE_CHARS + 1));
         await closed;
