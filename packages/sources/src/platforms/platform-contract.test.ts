@@ -365,7 +365,8 @@ describe.each(FIXTURES)('the $id platform', fixture => {
         if (anchor === 'refused') {
             const name = `${path.basename(file)}: `;
             expect(error.slice(0, name.length)).toBe(name);
-            expect(error).not.toContain(path.dirname(file));
+            /* no part of a folder anywhere in it */
+            expect(error).not.toMatch(/[\\/]/);
         } else {
             expect(error).toContain(file);
         }
