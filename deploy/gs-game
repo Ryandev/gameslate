@@ -4,7 +4,8 @@
 # allowed agents to do this (2026-12-01, headless 2026-12-14; .claude/rules/gaming-pc.md).
 #   gs-game list              the non-Steam shortcuts: app id, name, game id
 #   gs-game launch <name>     start the shortcut whose name contains <name> (case-insensitive)
-#   gs-game quit              close the running emulator (RetroArch)
+#   gs-game quit              close RetroArch started from a shortcut, only one an agent launched
+#                             (never the player's); a headless one is left to `stop`
 #   gs-game quit <name>       close a game started from its shortcut (any port or emulator), only one
 #                             an agent launched: SIGTERM, then SIGKILL what's left after 10 s
 #   gs-game headless <name>   run the shortcut's own command in a headless gamescope (no Steam, no
@@ -95,9 +96,32 @@ press_target() {
   case "$emulator" in retroarch:*) one_retroarch ;; esac
 }
 
+# the pids of every RetroArch, known by its executable: the process renames itself (the Dolphin
+# core's is "Video thread", so `pkill -x retroarch` missed it, 2026-12-14). An upgraded one's link
+# ends " (deleted)".
+retroarch_pids() {
+  local d exe
+  for d in /proc/[0-9]*; do
+    exe=$(readlink "$d/exe" 2>/dev/null) || continue
+    exe=${exe% (deleted)}
+    [ "${exe##*/}" = retroarch ] && echo "${d#/proc/}"
+  done
+  return 0
+}
+
 # RetroArch's network ports are one per machine: with two running, which one answers is a guess
 one_retroarch() {
-  [ "$(pgrep -c -f '^(\S*/)?retroarch( |$)' || true)" -le 1 ] || { echo "more than one RetroArch running; can't tell which one a command reaches" >&2; exit 1; }
+  [ "$(retroarch_pids | grep -c . || true)" -le 1 ] || { echo "more than one RetroArch running; can't tell which one a command reaches" >&2; exit 1; }
+}
+
+# every process under a recorded headless gamescope that still runs
+headless_trees() {
+  local f pid
+  for f in "$HEADLESS"/*.pid; do
+    [ -f "$f" ] || continue
+    pid=$(headless_pid "$(basename "$f" .pid)")
+    [ -z "$pid" ] || descendants "$pid"
+  done
 }
 
 steam_reaper() { pgrep -f -- "reaper SteamLaunch AppId=$1 " || true; }
@@ -140,7 +164,13 @@ case "${1:-}" in
     DISPLAY="${DISPLAY:-:0}" steam -ifrunning "steam://rungameid/$(cut -f3 <<<"$match")" >/dev/null 2>&1 &
     ;;
   quit)
-    if [ -z "${2:-}" ]; then pkill -x retroarch && echo "closed RetroArch" || echo "no RetroArch running"; exit 0; fi
+    if [ -z "${2:-}" ]; then
+      pids=$(comm -23 <(retroarch_pids | sort -u) <(headless_trees | sort -u))
+      [ -n "$pids" ] || { echo "no RetroArch running outside headless runs (those stop with gs-game stop <name>)"; exit 0; }
+      kill_all $pids
+      echo "closed RetroArch"
+      exit 0
+    fi
     match=$(match_one "$2")
     appid=$(cut -f1 <<<"$match")
     # Steam runs a shortcut under `reaper SteamLaunch AppId=<id>`; the game (and the GameSlate
@@ -265,5 +295,5 @@ case "${1:-}" in
     rm -f "$HEADLESS/$appid".{pid,display}
     echo "stopped $(cut -f2 <<<"$match")"
     ;;
-  *) sed -n '2,20p' "$0"; exit 1 ;;
+  *) sed -n '2,21p' "$0"; exit 1 ;;
 esac

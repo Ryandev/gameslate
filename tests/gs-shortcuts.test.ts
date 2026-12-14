@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -232,6 +232,56 @@ describe('gs-game stop', () => {
         return Number(run.stdout.trim());
     }
     const alive = (pid: number) => fs.existsSync(`/proc/${pid}`);
+
+    /* A fake RetroArch gs-game knows by its executable: a copy of sleep named retroarch, run
+     * through a link named `as` (the name the process gets, as the Dolphin core's "Video
+     * thread"). gs-game counts and closes RetroArch machine-wide, so a test running one holds a
+     * lock across processes: two checks at once each saw the other's and gs-game shot refused. */
+    function fakeRetroarch(as = 'retroarch'): string {
+        const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-ra-'));
+        fs.copyFileSync(
+            spawnSync('sh', ['-c', 'command -v sleep'], { encoding: 'utf8' }).stdout.trim(),
+            path.join(bin, 'retroarch'),
+        );
+        fs.chmodSync(path.join(bin, 'retroarch'), 0o755);
+        if (as !== 'retroarch') fs.symlinkSync('retroarch', path.join(bin, as));
+        return path.join(bin, as);
+    }
+    const RETROARCH_LOCK = path.join(os.tmpdir(), 'gameslate-test-fake-retroarch.lock');
+    async function withRetroarchLock(body: () => void): Promise<void> {
+        /* flock holds the lock while it waits on cat, which waits on our stdin, so the lock goes
+         * when we die. -o keeps it out of cat: we release it by killing flock, a syscall made
+         * now, where closing stdin waits for an event loop the next test's spawnSync blocks
+         * (a check held the lock through a 30 s test and the other run timed out) */
+        const holder = spawn(
+            'flock',
+            ['-o', '-x', RETROARCH_LOCK, 'sh', '-c', 'echo locked; exec cat'],
+            { stdio: ['pipe', 'pipe', 'inherit'] },
+        );
+        await new Promise<void>((resolve, reject) => {
+            holder.stdout.once('data', () => resolve());
+            holder.once('exit', code => reject(new Error(`flock exited ${code}`)));
+        });
+        try {
+            body();
+        } finally {
+            holder.kill('SIGKILL');
+            holder.stdin.end();
+        }
+    }
+    /* every process whose executable is called retroarch, as gs-game finds them */
+    const retroarchPids = () =>
+        fs
+            .readdirSync('/proc')
+            .filter(d => /^\d+$/.test(d))
+            .filter(d => {
+                try {
+                    return path.basename(fs.readlinkSync(`/proc/${d}/exe`)) === 'retroarch';
+                } catch {
+                    return false;
+                }
+            })
+            .map(Number);
     const stop = (h: string, name: string) =>
         spawnSync('bash', [gsGame, 'stop', name], {
             encoding: 'utf8',
@@ -290,31 +340,33 @@ describe('gs-game stop', () => {
      * with no message */
     it(
         "says it found no screenshot when RetroArch's folder doesn't exist yet",
-        () => {
-            const h = home();
-            const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
-            const retroarch = path.join(bin, 'retroarch');
-            fs.writeFileSync(retroarch, '#!/bin/sh\nsleep 60\n', { mode: 0o755 });
-            fs.writeFileSync(path.join(bin, 'gamescope'), `#!/bin/sh\n"${retroarch}" &\nwait\n`, {
-                mode: 0o755,
-            });
-            const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
-            const headless = path.join(h, '.cache/gameslate/headless');
-            fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
-            fs.writeFileSync(path.join(headless, '12345.display'), ':99');
-            fs.writeFileSync(path.join(h, 'emulator'), 'retroarch:dolphin 1\n');
-            try {
-                spawnSync('sleep', ['0.5']);
-                const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', path.join(h, 's.png')], {
-                    encoding: 'utf8',
-                    env: { ...process.env, HOME: h },
-                });
-                expect(run.stderr).toContain('no new screenshot under');
-                expect(run.status).toBe(1);
-            } finally {
-                stop(h, 'Perfect');
-            }
-        },
+        () =>
+            withRetroarchLock(() => {
+                const h = home();
+                const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
+                fs.writeFileSync(
+                    path.join(bin, 'gamescope'),
+                    `#!/bin/sh\n"${fakeRetroarch()}" 60 &\nwait\n`,
+                    { mode: 0o755 },
+                );
+                const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
+                const headless = path.join(h, '.cache/gameslate/headless');
+                fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
+                fs.writeFileSync(path.join(headless, '12345.display'), ':99');
+                fs.writeFileSync(path.join(h, 'emulator'), 'retroarch:dolphin 1\n');
+                try {
+                    spawnSync('sleep', ['0.5']);
+                    const run = spawnSync(
+                        'bash',
+                        [gsGame, 'shot', 'Perfect', path.join(h, 's.png')],
+                        { encoding: 'utf8', env: { ...process.env, HOME: h } },
+                    );
+                    expect(run.stderr).toContain('no new screenshot under');
+                    expect(run.status).toBe(1);
+                } finally {
+                    stop(h, 'Perfect');
+                }
+            }),
         STOP_TIMEOUT_MS * 2,
     );
 
@@ -453,6 +505,46 @@ describe('gs-game stop', () => {
                 stop(h, 'Perfect');
             }
         },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    /* pkill -x retroarch missed RetroArch running the Dolphin core, which names itself "Video
+     * thread" (2026-12-14) */
+    it(
+        'quit with no name closes RetroArch by its executable, and leaves a headless one to stop',
+        () =>
+            withRetroarchLock(() => {
+                expect(retroarchPids(), 'close RetroArch before running this test').toEqual([]);
+                const h = home();
+                const launched = startOrphan(`"${fakeRetroarch('Video thread')}" 60`);
+                const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
+                fs.writeFileSync(
+                    path.join(bin, 'gamescope'),
+                    `#!/bin/sh\n"${fakeRetroarch()}" 60 &\nwait\n`,
+                    { mode: 0o755 },
+                );
+                const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
+                fs.writeFileSync(
+                    path.join(h, '.cache/gameslate/headless/12345.pid'),
+                    String(scope),
+                );
+                try {
+                    spawnSync('sleep', ['0.5']);
+                    expect(fs.readFileSync(`/proc/${launched}/comm`, 'utf8').trim()).toBe(
+                        'Video thread',
+                    );
+                    const headlessRa = retroarchPids().filter(p => p !== launched);
+                    expect(headlessRa).toHaveLength(1);
+                    const run = gs(h, 'quit');
+                    expect(run.status, run.stderr).toBe(0);
+                    expect(run.stdout).toContain('closed RetroArch');
+                    expect(alive(launched)).toBe(false);
+                    expect(headlessRa.every(alive)).toBe(true);
+                } finally {
+                    if (alive(launched)) process.kill(launched);
+                    stop(h, 'Perfect');
+                }
+            }),
         STOP_TIMEOUT_MS * 2,
     );
 
