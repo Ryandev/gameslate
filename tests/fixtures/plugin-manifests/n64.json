@@ -1,7 +1,8 @@
 {
     "id": "n64",
     "name": "N64 (emulator)",
-    "version": "0.159.0",
+    "author": "Ryandev",
+    "version": "0.159.1",
     "sdkApi": 5,
     "games": [
         {
@@ -759,15 +760,216 @@
             ]
         }
     ],
+    "credits": [
+        {
+            "name": "n64decomp",
+            "for": "Super Mario 64, Mario Kart 64 and GoldenEye 007 decompilations: symbol addresses and struct layouts",
+            "url": "https://github.com/n64decomp"
+        },
+        {
+            "name": "banjo.decomp",
+            "for": "Banjo-Kazooie decompilation: addresses, struct layouts and map formats",
+            "url": "https://gitlab.com/banjo.decomp/banjo-kazooie"
+        },
+        {
+            "name": "Body Harvest decompilation (jaytheham)",
+            "for": "Body Harvest addresses, struct layouts and level data format (facts only)",
+            "url": "https://github.com/jaytheham/body-harvest-decompilation"
+        },
+        {
+            "name": "Bomberhackers",
+            "for": "Bomberman Hero decompilation: facts used to check addresses",
+            "url": "https://github.com/Bomberhackers/bmhero"
+        },
+        {
+            "name": "k64ret",
+            "for": "Castlevania 64 decompilation and ROM decompressor notes: facts for Legacy of Darkness",
+            "url": "https://github.com/k64ret"
+        },
+        {
+            "name": "cvlod_extendedStageSelect (moisesPC)",
+            "for": "Castlevania: Legacy of Darkness headers: model, game state and save layouts",
+            "url": "https://github.com/moisesPC/cvlod_extendedStageSelect"
+        },
+        {
+            "name": "conker-decomp (sholdee)",
+            "for": "Conker's Bad Fur Day decompilation: addresses, struct layouts and task scripts",
+            "url": "https://github.com/sholdee/conker-decomp"
+        },
+        {
+            "name": "Diddy Kong Racing decompilation (DavidSM64)",
+            "for": "Diddy Kong Racing addresses and struct layouts",
+            "url": "https://github.com/DavidSM64/Diddy-Kong-Racing"
+        },
+        {
+            "name": "decomp_dk64 (Unstripped)",
+            "for": "Donkey Kong 64 decompilation: addresses, struct layouts and flag tables",
+            "url": "https://github.com/Unstripped/decomp_dk64"
+        },
+        {
+            "name": "DOOM64-RE (Erick194)",
+            "for": "Doom 64 reverse-engineered source: addresses, structs and the WAD and level formats",
+            "url": "https://github.com/Erick194/DOOM64-RE"
+        },
+        {
+            "name": "AngheloAlf",
+            "for": "Dr. Mario 64 and Pokémon Puzzle League decompilations: addresses and struct layouts",
+            "url": "https://github.com/AngheloAlf"
+        },
+        {
+            "name": "fzerox (inspectredc)",
+            "for": "F-Zero X decompilation: addresses, struct layouts and course data",
+            "url": "https://github.com/inspectredc/fzerox"
+        },
+        {
+            "name": "hm64-decomp (harvestwhisperer)",
+            "for": "Harvest Moon 64 decompilation: addresses, struct layouts and sprite banks",
+            "url": "https://github.com/harvestwhisperer/hm64-decomp"
+        },
+        {
+            "name": "Kirby64Ret",
+            "for": "Kirby 64: The Crystal Shards decompilation: addresses and struct layouts",
+            "url": "https://github.com/Kirby64Ret/kirby64"
+        },
+        {
+            "name": "mariogolf64 (monde-lointain)",
+            "for": "Mario Golf decompilation: addresses, struct layouts and course records",
+            "url": "https://github.com/monde-lointain/mariogolf64"
+        },
+        {
+            "name": "mariopartyrd",
+            "for": "Mario Party and Mario Party 3 decompilations: addresses and struct layouts",
+            "url": "https://github.com/mariopartyrd"
+        },
+        {
+            "name": "pmret",
+            "for": "Paper Mario decompilation: addresses and struct layouts",
+            "url": "https://github.com/pmret/papermario"
+        },
+        {
+            "name": "pret",
+            "for": "Pokémon Stadium decompilation, and Pokémon Red's party struct the battle reader follows",
+            "url": "https://github.com/pret"
+        },
+        {
+            "name": "Quest64-Decomp (Rainchus)",
+            "for": "Quest 64 decompilation: addresses and struct layouts",
+            "url": "https://github.com/Rainchus/Quest64-Decomp"
+        },
+        {
+            "name": "ssb-decomp-re (VetriTheRetri)",
+            "for": "Super Smash Bros. decompilation: addresses and struct layouts",
+            "url": "https://github.com/VetriTheRetri/ssb-decomp-re"
+        },
+        {
+            "name": "sssv (mkst)",
+            "for": "Space Station Silicon Valley decompilation: addresses and struct layouts",
+            "url": "https://github.com/mkst/sssv"
+        },
+        {
+            "name": "sf64 (sonicdcer)",
+            "for": "Star Fox 64 decompilation: addresses, struct layouts and save data",
+            "url": "https://github.com/sonicdcer/sf64"
+        },
+        {
+            "name": "Wave-Race-64 (LLONSIT)",
+            "for": "Wave Race 64 decompilation: addresses and struct layouts",
+            "url": "https://github.com/LLONSIT/Wave-Race-64"
+        },
+        {
+            "name": "decompals",
+            "for": "Yoshi's Story decompilation: addresses checked against it, and the asset compression the clean-room decoder was specified from",
+            "url": "https://github.com/decompals/yoshis-story"
+        },
+        {
+            "name": "ScriptHawk (Isotarge)",
+            "for": "Donkey Kong 64 actor type names",
+            "url": "https://github.com/Isotarge/ScriptHawk"
+        },
+        {
+            "name": "RetroAchievements",
+            "for": "community code notes used as address leads for Star Fox 64 and Mario Kart 64",
+            "url": "https://retroachievements.org/"
+        },
+        {
+            "name": "GameShark code lists",
+            "for": "cheat codes used as address leads: almarsguides.com (four games), Project64 and libretro cheat files (Doom 64)",
+            "url": "https://almarsguides.com/"
+        },
+        {
+            "name": "GameFAQs",
+            "for": "saves shared by players, loaded to verify Bomberman Hero and Castlevania: Legacy of Darkness",
+            "url": "https://gamefaqs.gamespot.com/"
+        },
+        {
+            "name": "Super Mario Wiki",
+            "for": "the spelling of Mario Party 3's board, minigame and partner names",
+            "url": "https://www.mariowiki.com/"
+        },
+        {
+            "name": "zlib (Mark Adler)",
+            "for": "puff.c, the reference inflate the ROM decompressor is ported from",
+            "url": "https://github.com/madler/zlib"
+        },
+        {
+            "name": "BizHawk",
+            "for": "the emulator the TAS movies are replayed in to verify addresses",
+            "url": "https://github.com/TASEmulators/BizHawk"
+        },
+        {
+            "name": "RetroArch and mupen64plus-next",
+            "for": "the emulator and N64 core the plugin reads live on the PC",
+            "url": "https://github.com/libretro/RetroArch"
+        },
+        {
+            "name": "ares",
+            "for": "an N64 emulator the plugin reads live",
+            "url": "https://github.com/ares-emulator/ares"
+        },
+        {
+            "name": "Gopher64",
+            "for": "an N64 emulator the verify routes and live checks run in",
+            "url": "https://github.com/gopher64/gopher64"
+        },
+        {
+            "name": "Hyperresonance, Captain_Forehead and zggzdydp",
+            "for": "TAS movies replayed to verify addresses: Banjo-Kazooie (3260M), Bomberman Hero (8700S), Castlevania: Legacy of Darkness (10360S)",
+            "url": "https://tasvideos.org/"
+        },
+        {
+            "name": "theballaam96, Headshot and 0xwas",
+            "for": "TAS movies replayed to verify addresses: Donkey Kong 64 (7165S), Doom 64 (3799M), Kirby 64 (7288M)",
+            "url": "https://tasvideos.org/"
+        },
+        {
+            "name": "g0goTBC, Lightmopp, dalerben61, Doomsday31415, alec_kermit and Beccachu",
+            "for": "TAS movies replayed to verify addresses: Mario Party 3 (8696S), Mario Party (6114S), Pokémon Stadium (5014S)",
+            "url": "https://tasvideos.org/"
+        },
+        {
+            "name": "Gibran, KM, mcill and puppy610",
+            "for": "TAS movies replayed to verify addresses: Super Smash Bros. (6069M), Space Station Silicon Valley (4012M), Mario Tennis (user file)",
+            "url": "https://tasvideos.org/"
+        },
+        {
+            "name": "Bobmario511 and WMJ",
+            "for": "TAS movies replayed to verify addresses: Yoshi's Story 100% and Body Harvest's level-1 test movie"
+        },
+        {
+            "name": "Zod",
+            "for": "data validation, bundled in the plugin's code",
+            "url": "https://github.com/colinhacks/zod"
+        }
+    ],
     "testedWith": [
         "2.3.0"
     ],
     "code": {
         "file": "live.js",
-        "sha256": "48a34e69f6166394dd134ce4669ac8d1149f031879d895aa8755effd42b154a0"
+        "sha256": "7c60d3aa0e383c8b05c798f0168c36dc7a4149cebbfefe46ff35ce159a64cccb"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "c5f756fd59fc4fd379dabe37faf5a5f6230e6b79d06757726cd189ed581ec1f4"
+        "sha256": "42242ac83f328bc75b0eb50f194e3d6e264374db8fc749f66c99d18431697d57"
     }
 }

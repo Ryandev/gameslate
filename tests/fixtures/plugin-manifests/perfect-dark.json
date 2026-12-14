@@ -1,7 +1,8 @@
 {
     "id": "perfect-dark",
     "name": "Perfect Dark",
-    "version": "0.5.0",
+    "author": "Ryandev",
+    "version": "0.5.1",
     "sdkApi": 5,
     "games": [
         {
@@ -39,15 +40,37 @@
             ]
         }
     ],
+    "credits": [
+        {
+            "name": "Perfect Dark PC port (fgsfdsfgs)",
+            "for": "the PC port the plugin reads live: memory offsets from its headers, and the ROM file, tiles, pads and setup formats from its tools",
+            "url": "https://github.com/perfect-dark-pc-port/perfect_dark"
+        },
+        {
+            "name": "Perfect Dark decompilation (Ryan Dwyer)",
+            "for": "the decompilation the PC port is built from",
+            "url": "https://github.com/n64decomp/perfect_dark"
+        },
+        {
+            "name": "CPython",
+            "for": "set iteration order and hypot, followed so the map builder matches its Python original",
+            "url": "https://github.com/python/cpython"
+        },
+        {
+            "name": "Zod",
+            "for": "data validation, bundled in the plugin's code",
+            "url": "https://github.com/colinhacks/zod"
+        }
+    ],
     "testedWith": [
         "2.3.0"
     ],
     "code": {
         "file": "live.js",
-        "sha256": "b6ad5c8fd599c147a5cc45657f811baf26ad909337c95339b9a8228e98269f73"
+        "sha256": "a9b7979dcf52f01642c658852c83e9157fa968c8dc88808da3e964aa0717401d"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "484a3624d9e93f90dee754ba274ccba7acb4f96e5df76077a422b207bcb33855"
+        "sha256": "df2c4fde1e0cec78701a0a24004a6f415c56e9b3ed5e3d0a901ddc6b2a2af1fc"
     }
 }

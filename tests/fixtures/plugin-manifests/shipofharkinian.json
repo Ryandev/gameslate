@@ -1,7 +1,8 @@
 {
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
-    "version": "0.8.1",
+    "author": "Ryandev",
+    "version": "0.8.2",
     "sdkApi": 5,
     "games": [
         {
@@ -103,15 +104,71 @@
             ]
         }
     ],
+    "credits": [
+        {
+            "name": "Ship of Harkinian (Harbour Masters)",
+            "for": "the Ocarina of Time PC port the plugin reads live: offsets verified against its headers, check notes from its source",
+            "url": "https://github.com/HarbourMasters/Shipwright"
+        },
+        {
+            "name": "2 Ship 2 Harkinian (Harbour Masters)",
+            "for": "the Majora's Mask PC port the plugin reads live: offsets verified against its headers, cartridge icon layouts",
+            "url": "https://github.com/2ship2harkinian/2ship2harkinian"
+        },
+        {
+            "name": "libultraship",
+            "for": "the O2R archive, texture and resource-path formats the map and icon builder reads",
+            "url": "https://github.com/Kenix3/libultraship"
+        },
+        {
+            "name": "zeldaret/oot",
+            "for": "Ocarina of Time decompilation: N64 cartridge offsets, door rules and actor and item ids",
+            "url": "https://github.com/zeldaret/oot"
+        },
+        {
+            "name": "zeldaret/mm",
+            "for": "Majora's Mask decompilation: N64 cartridge offsets, door rules and actor and item ids",
+            "url": "https://github.com/zeldaret/mm"
+        },
+        {
+            "name": "Pillow",
+            "for": "texture resizing, followed so the map and icon builder draws pixel for pixel as its Python original",
+            "url": "https://github.com/python-pillow/Pillow"
+        },
+        {
+            "name": "Gopher64",
+            "for": "the N64 emulator the cartridge verify routes run in",
+            "url": "https://github.com/gopher64/gopher64"
+        },
+        {
+            "name": "Zelda Wiki",
+            "for": "character names for map labels where the decompilations leave an actor undescribed",
+            "url": "https://zeldawiki.wiki/"
+        },
+        {
+            "name": "OoT Reloaded and MM Reloaded",
+            "for": "HD texture packs the map and icon builder was tested with"
+        },
+        {
+            "name": "fflate",
+            "for": "gzip decompression of the port source downloads and cartridge icons, bundled in the asset code",
+            "url": "https://github.com/101arrowz/fflate"
+        },
+        {
+            "name": "Zod",
+            "for": "data validation, bundled in the plugin's code",
+            "url": "https://github.com/colinhacks/zod"
+        }
+    ],
     "testedWith": [
         "2.3.0"
     ],
     "code": {
         "file": "live.js",
-        "sha256": "afe9fbd7886b68aea7d3acbd0c96625449adfa0d57c72811ec7bd6bb42a1bda1"
+        "sha256": "004af522c7076ef4c734a6f279db10a6da4949f77ea35f2c33658ed3bcdebf71"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "797532bc247f1f9617cea3c8025514a8be94c6dab74bd3042fcc0e67c257ea3c"
+        "sha256": "51d1af4ccf27c9aed6cb58e42b5f79145f69f4dcacddadf170814d21898dfd34"
     }
 }

@@ -1,7 +1,8 @@
 {
     "id": "idtech1",
     "name": "idTech 1 (Doom, via dsda-doom)",
-    "version": "0.8.1",
+    "author": "Ryandev",
+    "version": "0.8.2",
     "sdkApi": 5,
     "games": [
         {
@@ -25,15 +26,37 @@
             ]
         }
     ],
+    "credits": [
+        {
+            "name": "dsda-doom",
+            "for": "the Doom source port the plugin reads live; its headers verify the memory offsets",
+            "url": "https://github.com/dsda-org/dsda-doom"
+        },
+        {
+            "name": "Freedoom",
+            "for": "free game data the map extractor's golden test runs on",
+            "url": "https://freedoom.github.io/"
+        },
+        {
+            "name": "earcut (Mapbox)",
+            "for": "polygon triangulation for the 3D map meshes, bundled in the asset code",
+            "url": "https://github.com/mapbox/earcut"
+        },
+        {
+            "name": "Zod",
+            "for": "data validation, bundled in the plugin's code",
+            "url": "https://github.com/colinhacks/zod"
+        }
+    ],
     "testedWith": [
         "2.3.0"
     ],
     "code": {
         "file": "live.js",
-        "sha256": "84c259fecf2612b41b12c957802368667a5b2425a86a21dac144f323a6488374"
+        "sha256": "48705d78c45e52478d0bf2030f720574cef82e7af88f2ead6ac300d2b82dabbc"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "8b1aaa60b7f3f6645cdd639b1679cd60502a4a0e8a0754141ca53f655badfb95"
+        "sha256": "96ba64487a213500f94bf35b70f47d9fe986f210a56c64f93351b060bb01ccd4"
     }
 }
