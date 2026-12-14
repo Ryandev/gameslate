@@ -400,12 +400,16 @@ describe('gs-game stop', () => {
                 stop(h, 'Perfect');
             }
         },
-        STOP_TIMEOUT_MS * 2,
+        /* the press waits 30 s for an emulator to appear */
+        STOP_TIMEOUT_MS * 4,
     );
 
-    it(
-        'takes an RPCS3 screenshot from the screenshots folder of the config it runs with',
-        () => {
+    it.each([
+        ['written at once', false],
+        ['whose bytes come after its size', true],
+    ])(
+        'takes an RPCS3 screenshot from the screenshots folder of the config it runs with (%s)',
+        (_, late) => {
             const h = home();
             headlessGame(h);
             const profile = path.join(h, 'rpcs3-headless/config');
@@ -418,11 +422,23 @@ describe('gs-game stop', () => {
             /* RPCS3's F12, as the xtools container would send it: a new PNG in its screenshots */
             const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-podman-'));
             const shots = path.join(profile, 'rpcs3/screenshots');
+            /* a whole PNG: the signature, and the IEND chunk that ends every PNG */
+            const whole = path.join(bin, 'whole.png');
             fs.writeFileSync(
-                path.join(bin, 'podman'),
-                `#!/bin/sh\nmkdir -p "${shots}"\nprintf '\\211PNG\\r\\n\\032\\nfake' > "${shots}/f12.png"\n`,
-                { mode: 0o755 },
+                whole,
+                Buffer.concat([
+                    Buffer.from('89504e470d0a1a0a', 'hex'),
+                    Buffer.from('fake image data'),
+                    Buffer.from('0000000049454e44ae426082', 'hex'),
+                ]),
             );
+            /* as RetroArch did (2026-12-14): the file at its full size, its bytes filled in later */
+            const write = late
+                ? `head -c ${fs.statSync(whole).size} /dev/zero > "${shots}/f12.png"\n(sleep 1.5; cat "${whole}" > "${shots}/f12.png") &\n`
+                : `cp "${whole}" "${shots}/f12.png"\n`;
+            fs.writeFileSync(path.join(bin, 'podman'), `#!/bin/sh\nmkdir -p "${shots}"\n${write}`, {
+                mode: 0o755,
+            });
             try {
                 const out = path.join(h, 'shot.png');
                 const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', out], {
@@ -430,7 +446,7 @@ describe('gs-game stop', () => {
                     env: { ...process.env, HOME: h, PATH: `${bin}:${process.env.PATH ?? ''}` },
                 });
                 expect(run.status, run.stderr).toBe(0);
-                expect(fs.readFileSync(out, 'latin1')).toContain('PNG');
+                expect(fs.readFileSync(out)).toEqual(fs.readFileSync(whole));
                 expect(fs.existsSync(path.join(shots, 'f12.png'))).toBe(false);
             } finally {
                 process.kill(rpcs3Pid);

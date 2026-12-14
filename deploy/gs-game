@@ -80,12 +80,17 @@ emulator_under() {
   "$GAMESLATE" drive headless emulator $tree
 }
 
-# the emulator a press goes to: sets emulator; exits for a game with none
+# the emulator a press goes to: sets emulator; exits for a game with none after 30 s (a game just
+# started headless is still in its launch wrapper for a few seconds)
 press_target() {
   local found
-  found=$(emulator_under "$1")
-  emulator=${found%% *}
-  [ "$emulator" != none ] || { echo "no emulator GameSlate can press buttons in (RPCS3, RetroArch) runs under this game" >&2; exit 1; }
+  for _ in $(seq 1 30); do
+    found=$(emulator_under "$1")
+    emulator=${found%% *}
+    [ "$emulator" = none ] || break
+    sleep 1
+  done
+  [ "$emulator" != none ] || { echo "no emulator GameSlate can press buttons in (RPCS3, RetroArch) runs under this game after 30 s" >&2; exit 1; }
   case "$emulator" in retroarch:*) one_retroarch ;; esac
 }
 
@@ -100,6 +105,12 @@ xtools() {
   podman run --rm -i --network none -v /tmp/.X11-unix:/tmp/.X11-unix -e "DISPLAY=$1" "$XTOOLS" sh -c "$2"
 }
 
+# whether <file> is a whole PNG: the signature, and the IEND chunk at its end
+whole_png() {
+  [ "$(head -c 8 "$1" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] &&
+    [ "$(tail -c 12 "$1" | od -An -tx1 | tr -d ' \n')" = 0000000049454e44ae426082 ]
+}
+
 # waits up to 15 s for a png under <dir> newer than <marker>, then moves it to <out>
 take_new_png() {
   local dir="$1" marker="$2" out="$3" new=""
@@ -110,9 +121,13 @@ take_new_png() {
     sleep 0.5
   done
   [ -n "$new" ] || { echo "no new screenshot under $dir after 15 s" >&2; exit 1; }
-  # the emulator may still be writing it
-  local size=-1
-  while [ "$size" != "$(stat -c %s "$new")" ]; do size=$(stat -c %s "$new"); sleep 0.5; done
+  # the emulator may still be writing it: wait for a whole PNG, its signature and its IEND chunk
+  # (a size that held still for 0.5 s wasn't enough: RetroArch's came out headless, 2026-12-14)
+  for _ in $(seq 1 30); do
+    whole_png "$new" && break
+    sleep 0.5
+  done
+  whole_png "$new" || { echo "$new is still no whole PNG after 15 s" >&2; exit 1; }
   mv -- "$new" "$out"
 }
 
