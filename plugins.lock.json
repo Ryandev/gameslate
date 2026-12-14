@@ -63,6 +63,13 @@
       "version": "0.4.1",
       "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.1/timesplitters-2-0.4.1.zip",
       "sha256": "4e4a9fb3619761ba3226574be1a3a6c0e81626d82aa96617f0361593213351f7"
+    },
+    {
+      "id": "xbox360",
+      "repo": "Ryandev/gameslate-xbox360",
+      "version": "0.1.0",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.1.0/xbox360-0.1.0.zip",
+      "sha256": "d26f21a5105add3c9dd104d53f81b5a08fa0b16c3c5ecd0411c612a86cc2dfab"
     }
   ]
 }
