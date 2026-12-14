@@ -1116,6 +1116,7 @@ the recipe is written before the run and followed blind, and its screenshots are
 ssh "$GAMESLATE_PC" .local/bin/gs-game press "<name>" "Cross"              # now: buttons and waits, no shots
 ssh "$GAMESLATE_PC" .local/bin/gs-game recipe "<name>" <file.steps>        # a timed recipe; prints its run folder
 ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <PS3 save folder>        # a save into the headless RPCS3 profile
+ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <save.gci>               # a GameCube save onto the headless card
 ```
 
 **A recipe** is a `.steps` file in the emulator recipes' format (`parseStepsFile`: a step a line or
@@ -1178,8 +1179,15 @@ controller, so headless runs have their own profiles under `~/.local/share/games
   card and the Dolphin core's settings), copied on first use. It refuses to start when it can't
   tell where saves go, and `gs-game press` refuses a RetroArch that didn't start through it.
   That copy is the GameCube's headless-only memory card (`memory-offsets.md`, GameCube: shared
-  saves first): the card file under `retroarch-headless/saves/ngc/User/GC/`. Putting a shared
-  `.gci` save on it isn't built yet. While
+  saves first): the card file under `retroarch-headless/saves/ngc/User/GC/`. `gs-game
+  save-import <save.gci>` puts a shared save on it (`gamecube/gci-card.ts`): it checks the card
+  as the console's CARD library does on mount (the id block, both directory and block-map copies
+  and their checksums), replaces a file of the same game code and name (a Wind Waker `.gci`
+  holds all three Quest Logs, so one save replaces the last), writes both copies with the next
+  check code, and refuses a card that's a link. The card's region is the save's game code's
+  fourth letter (`GZLE01` → `MemoryCardA.USA.raw`). The game makes the card on its first
+  headless run; import with no game running headless (gs-game refuses otherwise: the emulator
+  would write its own copy back). While
   a headless RetroArch runs, any device on the home network can press its buttons on UDP 55400
   (RetroArch binds every interface; the network commands on 55355 already were, for the player's
   launches too).

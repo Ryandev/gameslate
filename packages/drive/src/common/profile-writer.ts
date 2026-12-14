@@ -75,7 +75,7 @@ export class ProfileWriter {
         fs.mkdirSync(this.target(rel), { recursive: true });
     }
 
-    write(rel: string, text: string, mode?: number): void {
+    write(rel: string, text: string | Uint8Array, mode?: number): void {
         const abs = this.target(rel);
         fs.mkdirSync(path.dirname(abs), { recursive: true });
         fs.writeFileSync(abs, text, mode === undefined ? undefined : { mode });

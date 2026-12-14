@@ -56,7 +56,7 @@ const USAGE_LINES = [
     '       gameslate drive headless <profile|emulator|press|recipe|save-import> …   for gs-game on the gaming PC (deploy/gs-game):',
     "         profile rpcs3|retroarch   build a headless run's own emulator profile; emulator <pid>…   which emulator runs there;",
     '         press <emulator> "<steps>"   buttons now; recipe <emulator> <file> <out dir> <gs-game> <name>   a timed recipe',
-    '         (wait 2s, Cross 0.5s, shot <label>); save-import <dir>   a PS3 save into the headless RPCS3 profile',
+    '         (wait 2s, Cross 0.5s, shot <label>); save-import <dir|.gci>   a PS3 save into the headless RPCS3 profile, a GameCube .gci onto its RetroArch memory card',
     '       gameslate drive find <snapshot dir> --values 10,19,30 | --changes changed,same',
     '         [--at <frame>,…] (default: every snapshot) [--limit <n>] [--decomp <dir|.elf>]',
     '         [--poked allow] (snapshots after a --poke are refused otherwise)',

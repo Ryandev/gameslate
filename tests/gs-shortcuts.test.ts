@@ -461,6 +461,29 @@ describe('gs-game stop', () => {
         expect(run.status).toBe(1);
         expect(run.stderr).toContain("need exactly one shortcut matching 'a'");
     });
+
+    /* an emulator running headless would write its own card back over an imported save */
+    it(
+        'imports a save only while no game runs headless',
+        () => {
+            const h = home();
+            headlessGame(h);
+            try {
+                const refused = gs(h, 'save-import', '/home/user/saves/a.gci');
+                expect(refused.status).toBe(1);
+                expect(refused.stderr).toContain('stop it before importing a save');
+                expect(fs.existsSync(path.join(h, 'gameslate.log'))).toBe(false);
+            } finally {
+                stop(h, 'Perfect');
+            }
+            const run = gs(h, 'save-import', '/home/user/saves/a.gci');
+            expect(run.status, run.stderr).toBe(0);
+            expect(calls(h).at(-1)).toMatch(
+                /^DISPLAY=\S* drive headless save-import \/home\/user\/saves\/a\.gci$/,
+            );
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
 });
 
 /* ps3-gameslate under gs-game headless runs RPCS3 with the headless profile, and only then */

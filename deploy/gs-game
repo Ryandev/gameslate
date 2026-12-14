@@ -14,7 +14,8 @@
 #   gs-game press <name> <steps>   press buttons in a headless game now: "Cross", "Start, wait 2s, A 0.5s"
 #   gs-game recipe <name> <file>   run a boot recipe (waits, presses, `shot <label>`) in a headless game;
 #                             its screenshots go to a new run folder, printed at the start
-#   gs-game save-import <dir> put a PS3 save folder into the headless RPCS3 profile (never the player's)
+#   gs-game save-import <dir|file.gci>  put a PS3 save folder into the headless RPCS3 profile, or a
+#                             GameCube .gci on the headless RetroArch's own memory card (never the player's)
 # Headless runs use their own emulator profiles (~/.local/share/gameslate-dev/*-headless), never the
 # player's settings or saves (docs/emulator-driving.md, "Headless runs on the gaming PC").
 set -euo pipefail
@@ -244,7 +245,13 @@ case "${1:-}" in
     DISPLAY="$display" "$GAMESLATE" drive headless recipe "$emulator" "$file" "$run" "$SELF" "$2"
     ;;
   save-import)
-    "$GAMESLATE" drive headless save-import "${2:?usage: gs-game save-import <PS3 save folder>}"
+    src="${2:?usage: gs-game save-import <PS3 save folder | GameCube .gci>}"
+    # an emulator running headless holds its saves open and writes them back over an import
+    for f in "$HEADLESS"/*.pid; do
+      [ -f "$f" ] || continue
+      [ -z "$(headless_pid "$(basename "$f" .pid)")" ] || { echo "a game runs headless (app $(basename "$f" .pid)): stop it before importing a save" >&2; exit 1; }
+    done
+    "$GAMESLATE" drive headless save-import "$src"
     ;;
   stop)
     match=$(match_one "${2:?usage: gs-game stop <name>}")
@@ -258,5 +265,5 @@ case "${1:-}" in
     rm -f "$HEADLESS/$appid".{pid,display}
     echo "stopped $(cut -f2 <<<"$match")"
     ;;
-  *) sed -n '2,19p' "$0"; exit 1 ;;
+  *) sed -n '2,20p' "$0"; exit 1 ;;
 esac

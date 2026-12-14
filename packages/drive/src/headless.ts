@@ -15,6 +15,7 @@ import {
     startedThroughProfile,
 } from './common/headless-retroarch.js';
 import { PC_ROOT } from './common/pc-host.js';
+import { importGci } from './gamecube/headless-card.js';
 import { padInput, pressPad } from './common/retroarch-pad.js';
 import { parseStepsFile, parseStepsFlag } from './common/steps.js';
 import { X11Keyboard } from './common/x11-input.js';
@@ -157,7 +158,16 @@ export async function headless(args: readonly string[]): Promise<number> {
             return recipe(rest);
         case 'save-import': {
             if (!rest[0])
-                throw new Error('usage: gameslate drive headless save-import <save folder>');
+                throw new Error(
+                    'usage: gameslate drive headless save-import <PS3 save folder | GameCube .gci>',
+                );
+            if (rest[0].toLowerCase().endsWith('.gci')) {
+                const { file, card, replaced } = importGci(profileRoot(RETROARCH_ROOT), rest[0]);
+                process.stdout.write(
+                    `${replaced ? 'replaced' : 'added'} ${file} on the headless RetroArch profile's ${card}\n`,
+                );
+                return 0;
+            }
             const { dest, replaced } = importRpcs3Save(profileRoot(RPCS3_ROOT), rest[0]);
             process.stdout.write(
                 `${replaced ? 'replaced' : 'added'} ${path.basename(dest)} in the headless RPCS3 profile\n`,
