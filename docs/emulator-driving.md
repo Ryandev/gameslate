@@ -972,6 +972,93 @@ MP 53/53, Risk 41 at 60000, 104/250, 61/61, 83 at 90000, 50/250, 2/75, 62 at 180
 60000,90000,180000,285000` names that HP (0x8011FA58) alone. Open: the opening's cutscenes
 (frames 1800 to 18000) were shot black, though the game time ran and the movie held sync after them.
 
+## BizHawk on the gaming PC
+
+A spike on 2026-12-14 (ChimeraOS, read-only root, user-level installs only: nothing from pacman
+on the host, nothing in system files). `gameslate drive tas` doesn't run there yet: its host is
+Windows (`BizhawkHost`, PowerShell paths). What does run, by hand, from `~/.local/share/gameslate-dev/`
+(`bizhawk/`, `bios/`, `discs/`, `roms/`, `movies/`; the player's files copied in under plain
+names, folders `chmod 700`, never committed):
+
+- **PS1 runs natively: BizHawk 2.9.1 Linux under Mono, in a podman container.** The release
+  tarball (`BizHawk-2.9.1-linux-x64.tar.gz`, sha256
+  `5afb39afef8874bc6ef62bdac1e40a2aa3c47d6b74f9acc62a057cc44d355634`; GitHub publishes no
+  digest for it) unpacks into `bizhawk/2.9.1/`. Mono comes from an image built on the PC:
+
+  ```sh
+  # bizhawk/image/Containerfile
+  FROM docker.io/library/archlinux:latest
+  RUN pacman -Syu --noconfirm mono libgdiplus openal lua54 sdl2 mesa libglvnd lsb-release ttf-dejavu procps-ng && pacman -Scc --noconfirm
+  # podman build -t gs-bizhawk bizhawk/image
+  ```
+
+  **`lua54`, not `lua`**: Arch's `lua` is 5.5 now, and BizHawk's NLua looks for
+  `liblua5.4.so`; without it `--lua` opens an "Exception" box (`NullReferenceException` in
+  `NLua.LuaState..ctor`) and the movie plays on with no script.
+- **The display** is a headless gamescope's Xwayland (`--backend headless`); the new display is
+  the one its log names (`Starting Xwayland on :<n>`):
+
+  ```sh
+  export XDG_RUNTIME_DIR=/run/user/$(id -u)
+  nohup gamescope --backend headless -W 640 -H 480 -- sleep 5400 > gamescope.log 2>&1 & echo $! > gamescope.pid
+  ```
+
+  Stop it with `kill $(cat gamescope.pid)` (its `sleep` child goes with it).
+- **A run**: `config.ini` beside `EmuHawk.exe` holds `unattendedConfig("2.9.1")` (above) plus
+  `"FirmwareUserSpecifications": {"PSX+U": "/gs/bios/psx-u.bin"}`; the BIOS loaded ("Active
+  Firmwares: PSX+U : <sha1>" in the output), no dialog. The `.cue` is rewritten to name the
+  copied `.bin`. Paths inside the container are under `/gs`:
+
+  ```sh
+  podman run --rm --name gs-bizhawk-spike --userns keep-id --network none \
+    -e HOME=/gs/bizhawk/home -e DISPLAY=:${N} -v /tmp/.X11-unix/X${N}:/tmp/.X11-unix/X${N} \
+    -v $HOME/.local/share/gameslate-dev:/gs gs-bizhawk sh -c "cd /gs/bizhawk/2.9.1 && \
+    ./EmuHawkMono.sh --mono-no-redirect --chromeless --movie=/gs/movies/${MOVIE}.bk2 \
+    --lua=/gs/bizhawk/run/snap.lua /gs/discs/${GAME}/disc.cue"
+  ```
+
+  `snap.lua` is `bizhawkSnapshotLua`'s loop cut down (screenshots at listed frames, a log line
+  every 3000, `client.exit()` at the last); `client.exit()` ends the container too.
+- **Proven: Vagrant Story, TASVideos 6315M** (BizHawk 2.9.1, Nymashock), from power-on to frame
+  24000 in 63 s (about 380 frames/s, twice the Windows machine's), on SCPH-5501 (the movie's own
+  BIOS). BizHawk's screenshots at 600, 1800, 3600, 6000, 9000, 12000, 18000 and 24000 are
+  **pixel-identical** (ImageMagick `compare -metric AE`: 0) to the Windows run's `screen.png`s,
+  though that run booted SCPH-1001: the Sony logo at 600, Ashley's HUD at 24000. 1800 to 18000
+  are black on both, so the black opening cutscenes are BizHawk's, not Windows'.
+- **N64 runs under Proton: BizHawk 2.11 Windows** (`BizHawk-2.11-win-x64.zip`, its sha256
+  checked against `bizhawkZipSha256`), unpacked into `bizhawk/win-2.11/`, started with Steam's
+  own Proton 10.0 (no Steam Linux Runtime needed; Proton's wine-mono stood in for .NET 4.8):
+
+  ```sh
+  P="$HOME/.local/share/Steam/steamapps/common/Proton 10.0"
+  DISPLAY=:${N} PROTON_USE_XALIA=0 WINEDEBUG=-all \
+    STEAM_COMPAT_DATA_PATH=$HOME/.local/share/gameslate-dev/bizhawk/proton-prefix \
+    STEAM_COMPAT_CLIENT_INSTALL_PATH=$HOME/.local/share/Steam \
+    nohup setsid "$P/proton" run <...>/win-2.11/EmuHawk.exe --chromeless \
+    '--movie=Z:\...\movies\<movie>.bk2' '--lua=Z:\...\n64.lua' 'Z:\...\roms\<rom>.z64' &
+  # stop: WINEPREFIX=<proton-prefix>/pfx "$P/files/bin/wineserver" -k   (only that prefix)
+  ```
+
+  Paths are `Z:` plus the Linux path with backslashes, in the Lua script too. Under Wine every
+  process is an administrator, so the config needs **`"SkipSuperuserPrivsCheck": true`**, or a
+  modal "EmuHawk detected it has Administrator privileges" waits for OK. `PROTON_USE_XALIA=0`
+  keeps Proton's gamepad helper from starting (it threw `NotImplementedException` into the log).
+- **Kirby 64, TASVideos 7288M** (BizHawk 2.11, Mupen64Plus, GLideN64): to frame 6000 in about
+  20 s. **The game holds sync; the picture doesn't.** RDRAM at 3000 and 6000 matches the
+  Windows run's `rdram.bin` everywhere except 0x803B0000-0x803FFFFF (112-125 KB, the frame and
+  depth buffers), and the HUD (lives 02, health, power bar) matches; but the 3D scene below the
+  horizon is drawn black. The same with `DispMethod` 0 (OpenGL) and 1 (GDI+), byte for byte, so
+  it's GLideN64 under Wine, not BizHawk's display. RDRAM-derived `screen.png`s would be wrong
+  too. Read state from RAM there; take pictures from the Windows machine.
+- **Flaky**: one Proton launch in five exited at once with no window, no log and no error
+  (`WINEDEBUG=-all`); the next identical launch ran. A tool must check its script's first log
+  line arrives (as `drive tas` does on Windows: 3 minutes) and relaunch once.
+
+Next: a `BizhawkHost` for the PC in `packages/drive` (ssh, podman for Mono builds, Proton for
+N64, the paths above), so `drive tas` runs there with its snapshots fetched back; and, for N64
+pictures, another video plugin under Wine (Angrylion is software, so it can't hit Wine's GL),
+proved against a Windows run.
+
 ## What didn't
 
 - **RetroArch's N64 core (mupen64plus-next) segfaulted on this machine** as its CPU core started,
