@@ -44,6 +44,7 @@ Decide before writing code, and write the decision in the README.
 | an open-source port (Ship of Harkinian, dsda-doom) | its process memory | `offsetof` / `sizeof` from its own headers, compiled for its ABI |
 | a console game in an emulator (N64) | the emulated RAM (the core finds it; big-endian, KSEG0 `0x80…` addresses) | a decompilation built **byte-identical** to the player's ROM; else a TAS replay's snapshots against the screen (`memory-offsets.md`) |
 | a console game in an emulator (PS1) | the emulated 2 MB RAM (the core's psx platform finds it by the boot EXE's code; **little-endian**, KSEG0 `0x80…` or KSEG1 `0xA0…` addresses) | a decomp building the boot EXE byte-identical (an `offsetof` probe for `mipsel`); else leads (GameShark, RA) checked against a TAS replay's snapshots in BizHawk where TASVideos has a movie for the build, an attract run's where it hasn't (`memory-offsets.md`, the PS1 row) |
+| a console game in an emulator (GameCube) | MEM1's 24 MiB in RetroArch's Dolphin core (the core's gamecube platform finds it by Dolphin's shared-memory object; **big-endian**, cached `0x80…` addresses) | a dtk decomp's `symbols.txt` and an `offsetof` probe of its C++ headers for `powerpc-eabi`, confirmed on screen with shared saves (`memory-offsets.md`, the GameCube row; gameslate-gamecube's Wind Waker is the worked example) |
 | a closed PC game | its process memory | leads (LiveSplit autosplitters, RetroAchievements code notes), verified live, read by signature (`memory.scan()`) |
 | protected by anti-cheat (VAC, EAC) | **nothing** | don't: use its mods or console, or skip it |
 
@@ -1230,6 +1231,29 @@ looks like it is trying loses players' trust for every plugin, so:
 **Add to this list as you go.** When a review, a route or a live run catches something a future
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
+
+- **A GameCube decomp's probe is C++ and its symbols are dtk's.** `gameslate-plugin addresses`
+  reads ld maps and splat files, not dtk's `symbols.txt` (`name = .bss:0x…; // size:0x…`), so
+  The Wind Waker got its own runner (gameslate-gamecube's `tools/probes/tww-probe.mjs`, 2026-12-14):
+  `clang --target=powerpc-eabi -x c++ -std=c++98 -nostdinc -nostdinc++` with the decomp's include
+  folders and its `VERSION` define, `-Dprivate=public -Dprotected=public` to name private fields,
+  and empty stubs for the build-generated `res/…` headers. Read back only the probe's own
+  constants: the headers define a few of their own. Check `sizeof` of the struct a global is
+  against the global's `size:` in `symbols.txt`.
+- **One planned press after a shared save loads can give the change the route needs.** A save
+  loaded and left alone rarely changes a counter. In Wind Waker a bomb held up (X) goes off and
+  takes a quarter heart, and Y held then let go fires one arrow; both show on the HUD. Write the
+  presses into the recipe before the run. A file select's emblems need reading: Wind Waker's
+  Triforce badge beside a Quest Log marks a finished game, not the shards (its detail screen
+  shows those).
+- **Run `yarn validate` on a build before copying it anywhere.** `build` passed a Wind Waker
+  registry `manifest.json` with no `items` (it is required, even `{}`); `validate` refuses it, but
+  it was skipped for an evidence build, and the PC's daemon refused the plugin (2026-12-14).
+- **A stage change writes the new stage's name frames before the new player.** In Wind Waker
+  (`d_s_play.cpp`) the stage name changes first; Link's actor pointer and the room stay the old
+  stage's while the disc loads. Read play only once the player actor's own room equals the
+  stage's, and name a loading sea by the sea alone: run ww12's load read Outset (the title's
+  room) for a moment before Windfall (2026-12-14). Look for the same order in any decomp.
 
 - **Check a built map against the game's own list of checks, and read every played setup.**
   Ship of Harkinian's map lacked 108 of the 265 chests and Gold Skulltulas its check notes listed
