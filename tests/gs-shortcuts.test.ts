@@ -236,7 +236,9 @@ describe('gs-game stop', () => {
     /* A fake RetroArch gs-game knows by its executable: a copy of sleep named retroarch, run
      * through a link named `as` (the name the process gets, as the Dolphin core's "Video
      * thread"). gs-game counts and closes RetroArch machine-wide, so a test running one holds a
-     * lock across processes: two checks at once each saw the other's and gs-game shot refused. */
+     * lock across processes: two checks at once each saw the other's and gs-game shot refused.
+     * Returns the shell command that runs it for 60 s, its argv[0] "sleep": a multicall
+     * coreutils (uutils, Ubuntu 26.04's) picks the tool by argv[0] and exits on "retroarch". */
     function fakeRetroarch(as = 'retroarch'): string {
         const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-ra-'));
         fs.copyFileSync(
@@ -245,7 +247,7 @@ describe('gs-game stop', () => {
         );
         fs.chmodSync(path.join(bin, 'retroarch'), 0o755);
         if (as !== 'retroarch') fs.symlinkSync('retroarch', path.join(bin, as));
-        return path.join(bin, as);
+        return `bash -c 'exec -a sleep "$0" 60' "${path.join(bin, as)}"`;
     }
     const RETROARCH_LOCK = path.join(os.tmpdir(), 'gameslate-test-fake-retroarch.lock');
     async function withRetroarchLock(body: () => void): Promise<void> {
@@ -346,7 +348,7 @@ describe('gs-game stop', () => {
                 const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
                 fs.writeFileSync(
                     path.join(bin, 'gamescope'),
-                    `#!/bin/sh\n"${fakeRetroarch()}" 60 &\nwait\n`,
+                    `#!/bin/sh\n${fakeRetroarch()} &\nwait\n`,
                     { mode: 0o755 },
                 );
                 const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
@@ -516,11 +518,11 @@ describe('gs-game stop', () => {
             withRetroarchLock(() => {
                 expect(retroarchPids(), 'close RetroArch before running this test').toEqual([]);
                 const h = home();
-                const launched = startOrphan(`"${fakeRetroarch('Video thread')}" 60`);
+                const launched = startOrphan(fakeRetroarch('Video thread'));
                 const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
                 fs.writeFileSync(
                     path.join(bin, 'gamescope'),
-                    `#!/bin/sh\n"${fakeRetroarch()}" 60 &\nwait\n`,
+                    `#!/bin/sh\n${fakeRetroarch()} &\nwait\n`,
                     { mode: 0o755 },
                 );
                 const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
