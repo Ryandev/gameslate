@@ -5,3 +5,4 @@
 export * from './consoles/n64.js';
 export * from './consoles/psx.js';
 export * from './consoles/ps3.js';
+export * from './consoles/xbox360.js';

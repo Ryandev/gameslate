@@ -8,7 +8,8 @@
     "./consoles": "./src/consoles.ts",
     "./consoles/n64": "./src/consoles/n64.ts",
     "./consoles/psx": "./src/consoles/psx.ts",
-    "./consoles/ps3": "./src/consoles/ps3.ts"
+    "./consoles/ps3": "./src/consoles/ps3.ts",
+    "./consoles/xbox360": "./src/consoles/xbox360.ts"
   },
   "dependencies": {
     "@gameslate/sdk": "workspace:^",

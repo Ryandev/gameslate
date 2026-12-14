@@ -1255,7 +1255,7 @@ double fork), so `xbox360-gameslate` runs it under its own `gamescopereaper`, in
 wrapper, and the daemon can read it.
 
 **What a run found**: the Dolphin core's process calls itself "Video thread" and RPCS3's
-"AppRun.wrapped", so `gs-game` knows an emulator by its executable (`common/headless-emulator.ts`);
+"AppRun.wrapped", so `gs-game` knows an emulator by its executable (`headless-emulator.ts`);
 `shot` had looked for a process named `retroarch` and grabbed a black X window instead. And
 `drive press --pid` can't focus RPCS3's window: Qt gives its client-leader window the same
 `_NET_WM_PID`, so the press goes to the headless display's focus instead.

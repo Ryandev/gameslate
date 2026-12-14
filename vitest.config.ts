@@ -23,6 +23,10 @@ export default defineConfig({
                 __dirname,
                 'packages/sources/src/consoles/ps3.ts',
             ),
+            '@gameslate/sources/consoles/xbox360': path.resolve(
+                __dirname,
+                'packages/sources/src/consoles/xbox360.ts',
+            ),
             '@gameslate/sources/consoles': path.resolve(
                 __dirname,
                 'packages/sources/src/consoles.ts',

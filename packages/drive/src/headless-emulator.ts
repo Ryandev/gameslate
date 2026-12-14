@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { baseNameOf, XENIA_EXE } from '@gameslate/sources/consoles/xbox360';
 
 /*
  * Which emulator a headless game runs in, from the processes under its gamescope: by each
@@ -17,8 +18,6 @@ export interface ProcessInfo {
     args: readonly string[];
 }
 
-/* Xenia's Windows executables, as Wine names the program a preloader runs */
-const XENIA_EXE = /^xenia(?:_canary)?\.exe$/i;
 const WINE_PRELOADER = /^wine(?:64)?-preloader$/;
 
 /** The emulator a press goes to (`rpcs3`, `xenia`, `retroarch:<core>`) and the process that is it. */
@@ -39,8 +38,7 @@ function retroarchCore(args: readonly string[]): string | null {
 function emulatorOfProcess(p: ProcessInfo): string | null {
     const name = path.basename(p.exe);
     if (name === 'rpcs3') return 'rpcs3';
-    if (WINE_PRELOADER.test(name) && XENIA_EXE.test(p.args[0]?.split(/[\\/]/).pop() ?? ''))
-        return 'xenia';
+    if (WINE_PRELOADER.test(name) && XENIA_EXE.test(baseNameOf(p.args[0] ?? ''))) return 'xenia';
     if (name === 'retroarch') {
         const core = retroarchCore(p.args);
         if (core === null) throw new Error(`RetroArch (process ${p.pid}) was started with no core`);

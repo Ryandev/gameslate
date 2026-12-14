@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { rpcs3ConfigDir, rpcs3Hdd0 } from '@gameslate/sources/consoles/ps3';
-import { findHeadlessEmulator, findProcessInfo } from './common/headless-emulator.js';
+import { findHeadlessEmulator, findProcessInfo } from './headless-emulator.js';
 import {
     parseHeadlessRecipe,
     runHeadlessRecipe,
