@@ -78,6 +78,17 @@ Its changes are reviewed as they're made, like the other repos this session work
 `gameslate-psx` is not another repo: it's the same one under its old name (a link on disk, a
 redirect on GitHub). No plugin repo is another agent's today.
 
+**Decided (the maintainer, 2026-12-14), for unattended work:**
+
+- Publish `@gameslate/sdk` patch and minor versions to npm as needed (CLAUDE.md's publish line);
+  never a major.
+- Change a per-game emulator setting in the player's own profile when it fixes a bug they'd hit
+  (Demon's Souls' Write Color Buffers): per game where the emulator allows, the old file backed up
+  beside it, the change written in the runsheet.
+- Reboot the PC if it stops responding (a GPU hang), only when no game of the player's is running.
+- Bug reports to other projects (RPCS3, Xenia, ChimeraOS's cores) are drafted and held for the
+  maintainer's review, never posted unasked.
+
 ## Never, without asking
 
 - Quit or restart a game you didn't launch. Read state through the daemon or a headless browser.
