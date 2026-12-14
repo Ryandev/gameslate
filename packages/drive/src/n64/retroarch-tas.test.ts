@@ -86,6 +86,13 @@ describe('planning a RetroArch replay from the command line', () => {
             log: () => {},
         });
 
+    it('refuses --host pc: N64 runs stay on Windows', () => {
+        const run = attract([]);
+        expect(() => plan(run.movieFile, run.targets, [...RA, ['host', 'pc']])).toThrow(
+            /--host pc replays PlayStation movies only/,
+        );
+    });
+
     it("gives an attract run's --pak and its --every frames to the replay", () => {
         const run = attract([['pak', 'memory']]);
         const { opts, targets } = plan(run.movieFile, run.targets, [...RA, ['pak', 'memory']]);

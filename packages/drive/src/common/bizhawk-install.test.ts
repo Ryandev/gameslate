@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { BIZHAWK_WINDOWS_ZIP_SHA256, bizhawkVersionFlag, bizhawkVersionFor } from './bizhawk.js';
 import { ensureBizhawk, installPinnedZip } from './bizhawk-install.js';
-import { type BizhawkHost, windowsBizhawkHost } from './bizhawk-run.js';
+import type { BizhawkHost } from './bizhawk-run.js';
+import { windowsBizhawkHost } from './windows-bizhawk-host.js';
 
 let root = '';
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -75,6 +76,21 @@ describe("BizHawk's install for drive", () => {
             X: 1,
             DispMethod: 7,
         });
+    });
+
+    it("never downloads a remote host's BizHawk (installed there by hand): only its config is written here", () => {
+        const { host, installs, releases } = fakeHost();
+        const remote = {
+            push: () => {},
+            pull: () => {},
+            remove: () => {},
+            machine: 'PC',
+            stopHint: () => '',
+        };
+        const dir = ensureBizhawk({ ...host, remote }, '2.9.1');
+        expect(releases).toEqual([]);
+        expect(installs).toEqual([]);
+        expect(fs.readdirSync(dir)).toEqual(['config.ini']);
     });
 
     /* security audit 2026-12-12, L8: the zip was unzipped and run unchecked */

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -7,26 +6,23 @@ import {
     bizhawkVersionFor,
     movieOrigin,
     snapshotName,
-    windowsPath,
 } from './bizhawk.js';
-import { ensureBizhawk, installPinnedZip } from './bizhawk-install.js';
+import { ensureBizhawk } from './bizhawk-install.js';
 import {
     LostSightError,
     type RunFiles,
     type RunReader,
-    nodeRunFiles,
     sizeOf,
     textOf,
     writeRunRecord,
 } from './run-files.js';
 import {
-    killWindowsProcess,
-    localAppData,
-    startWindowsProgram,
-    windowsProcessAlive,
-    windowsProcessesNamed,
-    wslDistro,
-} from './windows-host.js';
+    type RemoteRunFolder,
+    fetchRemoteRun,
+    machineOf,
+    pullOrLost,
+    stopHintFor,
+} from './remote-run.js';
 
 /*
  * `drive tas --emulator bizhawk` for any console: one BizHawk run plays the movie and leaves its
@@ -45,7 +41,8 @@ export interface BizhawkHost {
     release: (tag: string) => unknown;
     /** downloads a zip, refuses it unless its sha256 is `sha256`, and unpacks it into `dir` */
     install: (url: string, dir: string, sha256: string) => void;
-    start: (exe: string, args: readonly string[], workingDir: string) => number;
+    /** starts BizHawk on the run in `outDir`; its PID */
+    start: (exe: string, args: readonly string[], workingDir: string, outDir?: string) => number;
     alive: (pid: number) => boolean;
     kill: (pid: number) => void;
     /** the PIDs of every EmuHawk running on Windows */
@@ -54,6 +51,8 @@ export interface BizhawkHost {
     now: () => number;
     /** reads the run's folder while BizHawk writes it */
     files: RunFiles;
+    /** set when BizHawk runs on another machine (the gaming PC, common/pc-host.ts) */
+    remote?: RemoteRunFolder;
 }
 
 /** One frame filed: its folder, and whether its RAM was the empty RAM of a console reset. */
@@ -109,31 +108,6 @@ function aliveOrLost(host: BizhawkHost, pid: number): boolean {
     }
 }
 
-export const windowsBizhawkHost: BizhawkHost = {
-    gameslateDir: () => path.join(localAppData(), 'GameSlate'),
-    windowsPath: p => windowsPath(p, wslDistro()),
-    release: tag => {
-        const json: unknown = JSON.parse(
-            execFileSync('gh', ['api', `repos/TASEmulators/BizHawk/releases/tags/${tag}`], {
-                encoding: 'utf8',
-            }),
-        );
-        return json;
-    },
-    install: (url, dir, sha256) =>
-        installPinnedZip(url, dir, sha256, {
-            download: (from, zip) => execFileSync('curl', ['-sSfL', '-o', zip, from]),
-            unpack: (zip, to) => execFileSync('unzip', ['-q', '-o', zip, '-d', to]),
-        }),
-    start: startWindowsProgram,
-    alive: windowsProcessAlive,
-    kill: killWindowsProcess,
-    running: () => windowsProcessesNamed('EmuHawk'),
-    sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
-    now: () => Date.now(),
-    files: nodeRunFiles,
-};
-
 export interface BizhawkRunOptions {
     host: BizhawkHost;
     header: ReadonlyMap<string, string>;
@@ -188,21 +162,23 @@ export function refuseBesideEmuHawk(host: BizhawkHost): void {
     const pids = host.running();
     if (pids.length === 0) return;
     throw new Error(
-        `EmuHawk is already running (Windows PID ${pids.join(', ')}): close it first, or if it is a hung run of ours, Stop-Process -Id ${pids.join(',')}`,
+        `EmuHawk is already running (${machineOf(host)} PID ${pids.join(', ')}): close it first, or if it is a hung run of ours, ${host.remote ? 'stop it there' : `Stop-Process -Id ${pids.join(',')}`}`,
     );
 }
 
 /**
- * Stops BizHawk and deletes the run's inputs. For a run that failed, a BizHawk it couldn't stop
+ * Stops BizHawk and deletes the run's inputs (and, for a remote BizHawk, copies its last files
+ * back and deletes its run folder there). For a run that failed, a BizHawk it couldn't stop
  * comes back as a note for the run's own error, never as an error of its own: thrown, it
  * replaced why the run stopped and skipped filing the snapshots taken (review, 2026-12-05).
  */
 export async function cleanupRun(
     host: BizhawkHost,
-    pid: number,
+    run: { pid: number; outDir: string },
     inputs: readonly string[],
     finished: boolean,
 ): Promise<string> {
+    const { pid, outDir } = run;
     let note = '';
     try {
         if (host.alive(pid)) host.kill(pid);
@@ -210,7 +186,7 @@ export async function cleanupRun(
         /* snapshots.lua calls client.exit() right after done.txt; don't lose the run if
          * Stop-Process raced BizHawk's own exit */
         if (!finished)
-            note = `; couldn't stop BizHawk (Windows PID ${pid}; it may still be running: Stop-Process -Id ${pid}): ${errorText(e)}`;
+            note = `; couldn't stop BizHawk (${machineOf(host)} PID ${pid}; it may still be running: ${stopHintFor(host, pid)}): ${errorText(e)}`;
     }
     try {
         /* Windows keeps a stopped process's files locked until it has exited: deleting the ROM
@@ -221,6 +197,7 @@ export async function cleanupRun(
         /* interop is down (the same failure that stopped Stop-Process): stop waiting, still delete */
     }
     for (const f of inputs) fs.rmSync(f, { force: true });
+    if (host.remote) note += fetchRemoteRun(host.remote, outDir, finished);
     return note;
 }
 
@@ -354,7 +331,7 @@ export async function waitForDone(
     const logFile = path.join(outDir, 'log.txt');
     let [logSize, grewAt] = [-1, started];
     const doneFile = path.join(outDir, 'done.txt');
-    while ((await sizeOf(host, doneFile)) === undefined) {
+    for (pullOrLost(host, outDir); (await sizeOf(host, doneFile)) === undefined;) {
         const size = (await sizeOf(host, logFile)) ?? -1;
         if (size < 0 && host.now() - started > STARTUP_MS)
             throw new Error('BizHawk never started the script (a dialog waiting?); stopped it');
@@ -362,6 +339,8 @@ export async function waitForDone(
         if (size >= 0 && host.now() - grewAt > STALL_MS)
             throw await stalledError(host, logFile, startHint);
         if (!aliveOrLost(host, pid)) {
+            /* what a remote BizHawk wrote before it exited */
+            pullOrLost(host, outDir);
             /* the script exits right after done.txt, so a finished run can exit after the loop's
                done check: two finished runs read as early exits on 2026-12-08 */
             if ((await afterFailure(sizeOf(host, doneFile))) !== undefined) return;
@@ -374,6 +353,7 @@ export async function waitForDone(
         }
         if (host.now() > deadline) throw new Error(`BizHawk ran past ${timeoutMs} ms; stopped it`);
         await host.sleep(POLL_MS);
+        pullOrLost(host, outDir);
     }
 }
 
@@ -399,7 +379,9 @@ function startRun(
     /*
      * The movie and the game are copied for the run and deleted after: the movie is someone
      * else's work, the game the player's, and BizHawk 2.2.1 opened a \\wsl.localhost ROM but never
-     * showed its window. The copies never leave this machine.
+     * showed its window. They go no further than the machine BizHawk runs on: Windows here, or
+     * with --host pc the maintainer's own PC (files 600, folder 700), whose run folder is deleted
+     * after (remote-run.ts; the BIOS stays in its BizHawk's Firmware/, as on Windows).
      */
     const movie = path.join(outDir, 'movie.bk2');
     fs.copyFileSync(opts.moviePath, movie);
@@ -413,6 +395,7 @@ function startRun(
             resume && { stateFile: host.windowsPath(resume.file), frame: resume.frame },
         ),
     );
+    host.remote?.push(outDir, bizhawk);
     const pid = host.start(
         host.windowsPath(path.join(bizhawk, 'EmuHawk.exe')),
         [
@@ -421,6 +404,7 @@ function startRun(
             host.windowsPath(game.open),
         ],
         host.windowsPath(bizhawk),
+        outDir,
     );
     writeRunRecord(outDir, { snapshotDir: opts.snapshotDir, resumeFrom: opts.resumeFrom, pid });
     return {
@@ -437,15 +421,15 @@ export type RunStatus = 'running' | 'stopped' | 'unknown';
  * does: a lost WSL interop call (2026-12-07) once ended the command while BizHawk played on.
  */
 export function runNote(host: BizhawkHost, run: StartedRun, status: RunStatus): string {
-    const where = `BizHawk run ${run.id} (Windows PID ${run.pid}) writes to ${host.windowsPath(run.outDir)}`;
+    const where = `BizHawk run ${run.id} (${machineOf(host)} PID ${run.pid}) writes to ${host.windowsPath(run.outDir)}`;
     switch (status) {
         case 'running':
-            return `${where} and was left running: once done.txt is there, the same command with --collect ${run.id} files its snapshots; to stop it instead: Stop-Process -Id ${run.pid}`;
+            return `${where} and was left running: once done.txt is there, the same command with --collect ${run.id} files its snapshots; to stop it instead: ${stopHintFor(host, run.pid)}`;
         /* a stopped run writes no done.txt, and keepTaken has filed what it took */
         case 'stopped':
             return `${where}; it was stopped`;
         case 'unknown':
-            return `${where}; it may still be running: Stop-Process -Id ${run.pid}`;
+            return `${where}; it may still be running: ${stopHintFor(host, run.pid)}`;
     }
 }
 
@@ -504,7 +488,7 @@ export async function runBizhawkMovie(opts: BizhawkRunOptions): Promise<Map<numb
         } catch (e) {
             /* lost sight of, BizHawk may be fine: it keeps playing, and keeps the inputs it reads */
             if (e instanceof LostSightError) throw e;
-            const stopNote = await cleanupRun(host, run.pid, inputs, false);
+            const stopNote = await cleanupRun(host, run, inputs, false);
             status = stopNote === '' ? 'stopped' : 'unknown';
             const settleNote = await settleAfterFailure(
                 host,
@@ -518,7 +502,13 @@ export async function runBizhawkMovie(opts: BizhawkRunOptions): Promise<Map<numb
             );
             throw new Error(`${errorText(e)}${stopNote}${settleNote}${filed}`, { cause: e });
         }
-        await cleanupRun(host, run.pid, inputs, true);
+        try {
+            await cleanupRun(host, run, inputs, true);
+        } catch (e) {
+            /* a remote run's files not fetched: any dump fetched so far goes all the same */
+            const settleNote = await settleAfterFailure(host, opts.console, run.outDir, true);
+            throw new Error(`${errorText(e)}${settleNote}`, { cause: e });
+        }
         status = 'stopped';
         await opts.console.settleRunFiles?.(host, run.outDir, true);
         return await fileFinishedRun(host, opts.console, filing);

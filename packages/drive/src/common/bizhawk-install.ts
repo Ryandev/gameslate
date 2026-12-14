@@ -84,7 +84,10 @@ export function ensureBizhawk(
     consoleConfig?: (bizhawkDir: string) => Record<string, unknown>,
 ): string {
     const dir = path.join(host.gameslateDir(), 'emulators', `BizHawk-${version}`);
-    if (!fs.existsSync(path.join(dir, 'EmuHawk.exe'))) {
+    /* a remote host's BizHawk is installed there by hand, and checked as the run starts
+     * (common/pc-host.ts); its config is written here and copied over with the run */
+    if (host.remote) fs.mkdirSync(dir, { recursive: true });
+    else if (!fs.existsSync(path.join(dir, 'EmuHawk.exe'))) {
         /* before anything is fetched: a version with no pin is refused, not downloaded */
         const sha256 = bizhawkZipSha256(version);
         host.install(windowsAsset(host.release(version)).url, dir, sha256);

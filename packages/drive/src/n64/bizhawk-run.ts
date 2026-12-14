@@ -24,8 +24,8 @@ export {
     refuseBesideEmuHawk,
     snapshotFrames,
     waitForDone,
-    windowsBizhawkHost,
 } from '../common/bizhawk-run.js';
+export { windowsBizhawkHost } from '../common/windows-bizhawk-host.js';
 export { LostSightError, nodeRunFiles } from '../common/run-files.js';
 export { ensureBizhawk } from '../common/bizhawk-install.js';
 

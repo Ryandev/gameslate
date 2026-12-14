@@ -172,6 +172,12 @@ export const HEARTBEAT_PREFIX = 'frame ';
 /** A Lua string literal (5.1 in older BizHawk, 5.4 in newer: both read these escapes). */
 export const luaString = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 
+/** A folder as the script joins file names to it: Windows' separator, or a Linux BizHawk's `/`. */
+export function withSeparator(dir: string): string {
+    const separator = dir.startsWith('/') ? '/' : '\\';
+    return dir.endsWith(separator) ? dir : `${dir}${separator}`;
+}
+
 /** A snapshot's folder name: its frame, zero-padded to 6. */
 export const snapshotName = (frame: number) => String(frame).padStart(6, '0');
 
@@ -248,7 +254,7 @@ export function bizhawkSnapshotLua(
     const sorted = [...new Set(frames)].sort((a, b) => a - b);
     const reads = watches.map(w => luaRead(ram, w));
     return `-- written by gameslate drive tas; outputs go to ${outDir}
-local dir = ${luaString(outDir.endsWith('\\') ? outDir : `${outDir}\\`)}
+local dir = ${luaString(withSeparator(outDir))}
 local targets = { ${sorted.map(f => `[${f}] = true`).join(', ')} }
 -- with watches, play the whole movie and snapshot whenever one changes, and at the end
 local watching = ${watches.length > 0 ? 'true' : 'false'}

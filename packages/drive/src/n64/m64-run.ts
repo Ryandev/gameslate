@@ -176,10 +176,10 @@ export async function runM64Pass(
                 `${errorText(e)}\nthe pass's BizHawk (Windows PID ${pid}) writes to ${host.windowsPath(outDir)} and was left running: to stop it, Stop-Process -Id ${pid}`,
                 { cause: e },
             );
-        const stopNote = await cleanupRun(host, pid, inputs, false);
+        const stopNote = await cleanupRun(host, { pid, outDir }, inputs, false);
         throw new Error(`${errorText(e)}${stopNote}`, { cause: e });
     }
-    await cleanupRun(host, pid, inputs, true);
+    await cleanupRun(host, { pid, outDir }, inputs, true);
     /* over WSL's 9P mount of C:, as the run's own reads (run-files.ts) */
     const log = await textOf(host, path.join(outDir, 'log.txt'));
     const scriptError = /^error (.*)$/m.exec(log)?.[1];

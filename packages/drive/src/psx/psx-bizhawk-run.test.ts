@@ -165,6 +165,98 @@ describe('a PlayStation movie replayed in BizHawk', () => {
         expect(left()).toEqual([]);
     });
 
+    it('runs on a remote host (the PC): the run copied there, what BizHawk wrote fetched back and filed, no copy left there', async () => {
+        const { host: windows } = fakeHost({ frames: [600, 1200], finish: true });
+        const pc = path.join(root, 'pc');
+        const local = path.join(root, 'GameSlate');
+        const there = (p: string) => path.join(pc, path.relative(local, p));
+        const inputs = /^(movie\.bk2|rom\.|snapshots\.lua)/;
+        const pulls: string[] = [];
+        const host: BizhawkHost = {
+            ...windows,
+            /* BizHawk writes on the PC: what the fake wrote here moves there */
+            start: (exe, args, workingDir, outDir = '') => {
+                const pid = windows.start(exe, args, workingDir);
+                for (const f of fs.readdirSync(outDir).filter(f => !inputs.test(f)))
+                    fs.renameSync(path.join(outDir, f), path.join(there(outDir), f));
+                return pid;
+            },
+            remote: {
+                push: (outDir, bizhawkDir) => {
+                    fs.cpSync(outDir, there(outDir), { recursive: true });
+                    fs.cpSync(bizhawkDir, there(bizhawkDir), { recursive: true });
+                },
+                pull: outDir => {
+                    pulls.push(outDir);
+                    for (const f of fs.readdirSync(there(outDir)).filter(f => !inputs.test(f)))
+                        fs.copyFileSync(path.join(there(outDir), f), path.join(outDir, f));
+                },
+                remove: outDir => fs.rmSync(there(outDir), { recursive: true }),
+                machine: 'PC',
+                stopHint: pid => `kill ${pid}`,
+            },
+        };
+        const movie = path.join(root, 'vs.bk2');
+        fs.writeFileSync(movie, 'bk2');
+        const snaps = await runBizhawkMovie({
+            host,
+            header,
+            moviePath: movie,
+            game: disc(),
+            frames: [600, 1200],
+            snapshotDir: snapshotDir(),
+            log: () => undefined,
+            timeoutMs: 3_600_000,
+            console: psxConsole(),
+        });
+        expect([...snaps.keys()]).toEqual([600, 1200]);
+        expect(fs.readFileSync(path.join(snaps.get(600) ?? '', 'screen.png'), 'utf8')).toBe('png');
+        expect(pulls.length).toBeGreaterThan(0);
+        /* the run folder there, with its disc, movie and BIOS dump, is gone; the config stays */
+        expect(fs.readdirSync(path.join(pc, 'runs'))).toEqual([]);
+        expect(fs.existsSync(path.join(pc, 'emulators', 'BizHawk-2.9.1', 'config.ini'))).toBe(true);
+        expect(left()).toEqual([]);
+    });
+
+    it("fails a finished remote run whose files can't be fetched back, rather than file partial copies", async () => {
+        const { host: windows } = fakeHost({ frames: [600], finish: true });
+        let pulls = 0;
+        const host: BizhawkHost = {
+            ...windows,
+            remote: {
+                push: () => undefined,
+                /* the polls' pulls work; the last, once BizHawk has stopped, doesn't */
+                pull: () => {
+                    pulls += 1;
+                    if (pulls > 1)
+                        throw new Error('ssh: connect to host pc.local: No route to host');
+                },
+                remove: () => undefined,
+                machine: 'PC',
+                stopHint: pid => `on the PC, kill ${pid}`,
+            },
+        };
+        const movie = path.join(root, 'vs.bk2');
+        fs.writeFileSync(movie, 'bk2');
+        await expect(
+            runBizhawkMovie({
+                host,
+                header,
+                moviePath: movie,
+                game: disc(),
+                frames: [600],
+                snapshotDir: snapshotDir(),
+                log: () => undefined,
+                timeoutMs: 3_600_000,
+                console: psxConsole(),
+            }),
+        ).rejects.toThrow(
+            /couldn't fetch the run's files from where BizHawk ran.*No route to host[^]*\(PC PID 4242\)/,
+        );
+        expect(fs.existsSync(path.join(snapshotDir(), '000600'))).toBe(false);
+        expect(left()).toEqual([]);
+    });
+
     it('refuses a run that booted another BIOS, and files none of its frames', async () => {
         const other = Buffer.alloc(PSX_BIOS_BYTES, 4);
         const { result } = play({ frames: [600], finish: true, bios: other });

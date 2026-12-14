@@ -1,3 +1,4 @@
+import { bizhawkHostFlag } from '../common/pc-host.js';
 import { runPresses } from './attract.js';
 import { readBk2 } from './bk2.js';
 import {
@@ -22,6 +23,18 @@ import { sha1 } from './tas-run.js';
 /* what `drive tas --emulator bizhawk` plays and where it files, with its pokes and presses */
 
 const RECIPE_FLAGS = ['steps', 'steps-file'] as const;
+
+/*
+ * `--host pc` plays PlayStation movies only. The N64's BizHawk runs on the PC under Proton, where
+ * GLideN64 draws the 3D scene black (docs/emulator-driving.md, 2026-12-14): its screen.png and
+ * the frame buffer in its RDRAM would be wrong.
+ */
+export function refuseN64OnPc(flags: ReadonlyMap<string, string>): void {
+    if (bizhawkHostFlag(flags.get('host')) === 'pc')
+        throw new Error(
+            "--host pc replays PlayStation movies only: the N64's BizHawk runs there under Proton, where GLideN64 draws the 3D scene black, so its screens would be wrong. Replay N64 movies on Windows (no --host)",
+        );
+}
 
 /* RetroArch's replay feeds the movie's pads through its own input, with no copy to write presses into */
 export function refusePressesOff(emulator: string, flags: ReadonlyMap<string, string>): void {
@@ -128,6 +141,7 @@ export function planAlteredTas(run: {
     read: (file: string) => string;
 }): PokedRun & { played: Buffer | undefined; pokes: Poke[] } {
     const { flags, presses, quiets } = run;
+    refuseN64OnPc(flags);
     const movie = run.unpressed ?? run.movieFile;
     /* the movie is read for its length only when there are pokes to check against it */
     const poking = flags.has('poke') || flags.has('poke-file');

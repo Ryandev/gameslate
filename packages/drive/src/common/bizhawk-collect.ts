@@ -45,6 +45,8 @@ export async function collectBizhawkMovie(opts: {
             `BizHawk run ${runId} ${record.resumeFrom === undefined ? 'played from the start' : `resumed at ${record.resumeFrom}`}, not --resume ${opts.resumeFrom}`,
         );
     const filing = { outDir, snapshotDir, logName: logNameFor(record.resumeFrom) };
+    /* a remote BizHawk's outputs, as far as it has written them */
+    host.remote?.pull(outDir);
     const done = (await sizeOf(host, path.join(outDir, 'done.txt'))) !== undefined;
     try {
         if (!done) {
@@ -59,7 +61,7 @@ export async function collectBizhawkMovie(opts: {
         const inputs = fs.readdirSync(outDir).filter(f => RUN_INPUT.test(f));
         await cleanupRun(
             host,
-            record.pid,
+            { pid: record.pid, outDir },
             inputs.map(f => path.join(outDir, f)),
             true,
         );

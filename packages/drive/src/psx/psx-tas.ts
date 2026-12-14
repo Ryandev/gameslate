@@ -9,13 +9,9 @@ import {
     compareVersions,
     movieOrigin,
 } from '../common/bizhawk.js';
-import {
-    type BizhawkConsole,
-    type BizhawkHost,
-    runBizhawkMovie,
-    windowsBizhawkHost,
-} from '../common/bizhawk-run.js';
+import { type BizhawkConsole, type BizhawkHost, runBizhawkMovie } from '../common/bizhawk-run.js';
 import { collectBizhawkMovie } from '../common/bizhawk-collect.js';
+import { bizhawkHostFlag, bizhawkHostFor } from '../common/pc-host.js';
 import {
     type Poke,
     planPokedRun,
@@ -40,6 +36,7 @@ import {
     biosConfig,
     checkPsxBios,
     installPsxBios,
+    findEnvValue,
     psxBiosFromEnv,
     serialRegion,
 } from './psx-bios.js';
@@ -79,6 +76,7 @@ const FLAGS: ReadonlySet<string> = new Set([
     'steps-at',
     'quiet',
     'other-bios',
+    'host',
 ]);
 /* Nymashock arrived in BizHawk 2.8 (its tree); Octoshock is in every 2.x */
 const NYMASHOCK_SINCE = '2.8';
@@ -194,10 +192,10 @@ export function psxTasInput(
 export function psxTasSnapshotRoot(
     buildId: string,
     movieSha1: string,
-    bizhawkVersion: string,
+    emulator: string,
     biosSha1: string,
 ): string {
-    const name = `${movieSha1.slice(0, 12)}-bizhawk-${bizhawkVersion}-bios-${biosSha1.slice(0, 8)}`;
+    const name = `${movieSha1.slice(0, 12)}-${emulator}-bios-${biosSha1.slice(0, 8)}`;
     return path.join(os.homedir(), '.cache', 'gameslate', 'snapshots', buildId, name);
 }
 
@@ -215,6 +213,8 @@ export interface PsxTasPlan {
     movie: PsxMovie;
     buildId: string;
     bizhawkVersion: string;
+    /** `bizhawk-<v>` on Windows, `bizhawk-<v>-mono` on the PC (`--host pc`): another build, its own series */
+    emulator: string;
     bios: PsxBios;
     region: PsxBiosRegion;
     biosIs: 'movie' | 'other';
@@ -264,6 +264,7 @@ export function planPsxTas(run: {
         throw new Error(
             `a Nymashock movie needs BizHawk ${NYMASHOCK_SINCE} or later, not ${bizhawkVersion}`,
         );
+    const emulator = `bizhawk-${bizhawkVersion}${bizhawkHostFlag(flags.get('host')) === 'pc' ? '-mono' : ''}`;
     const targets = run.frameList === '-' ? [] : run.frameList.split(',').map(Number);
     if (targets.some(f => !Number.isInteger(f) || f <= 0))
         throw new Error(`"${run.frameList}" isn't a list of frames`);
@@ -272,7 +273,7 @@ export function planPsxTas(run: {
     const { presses, quiets } = psxTasInput(flags, movie.frames, run.read, region);
     const resumeFrom = frameFlag(flags.get('resume'), 'resume');
     const plan = planPokedRun({
-        root: psxTasSnapshotRoot(buildId, sha1(run.movieFile), bizhawkVersion, run.bios.sha1),
+        root: psxTasSnapshotRoot(buildId, sha1(run.movieFile), emulator, run.bios.sha1),
         pokes,
         presses,
         quiets,
@@ -286,6 +287,7 @@ export function planPsxTas(run: {
         movie,
         buildId,
         bizhawkVersion,
+        emulator,
         bios: run.bios,
         region,
         biosIs,
@@ -311,7 +313,7 @@ export function writePsxTasRecord(
         buildId: plan.buildId,
         dataTrackSha1: disc.dataTrackSha1,
         discHash: plan.movie.discHash,
-        emulator: `bizhawk-${plan.bizhawkVersion}`,
+        emulator: plan.emulator,
         core: plan.movie.core,
         movieSha1: disc.movieSha1,
         bios: { sha1: plan.bios.sha1, name: plan.bios.name, region: plan.bios.region },
@@ -334,8 +336,9 @@ export async function runPsxTas(
         flags: ReadonlyMap<string, string>;
         log: (line: string) => void;
     },
-    host: BizhawkHost = windowsBizhawkHost,
+    given?: BizhawkHost,
 ): Promise<number> {
+    const host = given ?? bizhawkHostFor(run.flags.get('host'), name => findEnvValue(name));
     const movieFile = fs.readFileSync(run.moviePath);
     const disc = path.resolve(run.disc);
     const image = withoutPath('the disc', () => psxPlatform.identify([disc]));

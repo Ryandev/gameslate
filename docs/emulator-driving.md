@@ -924,7 +924,8 @@ little-endian and never big-endian, the screens show the intro and then the titl
 ```sh
 # PSX_BIOS set in .env.local; the movie and the disc's .cue as for an N64 movie and ROM
 gameslate drive tas <movie.bk2> <disc.cue> 24000,30000 --emulator bizhawk [--other-bios allow] \
-    [--watch 0x8xxxxxxx:<1|2|4>,…] [--poke <frame>:u16@0x8005ff28=7] [--press 9000:Cross] [--steps … --steps-at …]
+    [--watch 0x8xxxxxxx:<1|2|4>,…] [--poke <frame>:u16@0x8005ff28=7] [--press 9000:Cross] [--steps … --steps-at …] \
+    [--host pc]   # on the gaming PC instead of Windows: "BizHawk on the gaming PC" below
 ```
 
 A PlayStation movie replays in the BizHawk it was made on, as an N64 movie does (the same
@@ -975,15 +976,15 @@ MP 53/53, Risk 41 at 60000, 104/250, 61/61, 83 at 90000, 50/250, 2/75, 62 at 180
 ## BizHawk on the gaming PC
 
 A spike on 2026-12-14 (ChimeraOS, read-only root, user-level installs only: nothing from pacman
-on the host, nothing in system files). `gameslate drive tas` doesn't run there yet: its host is
-Windows (`BizhawkHost`, PowerShell paths). What does run, by hand, from `~/.local/share/gameslate-dev/`
-(`bizhawk/`, `bios/`, `discs/`, `roms/`, `movies/`; the player's files copied in under plain
-names, folders `chmod 700`, never committed):
+on the host, nothing in system files), then `drive tas --host pc` the same day (below). The spike
+ran by hand from `~/.local/share/gameslate-dev/` (`bizhawk/`, `bios/`, `discs/`, `roms/`,
+`movies/`; the player's files copied in under plain names, folders `chmod 700`, never committed):
 
 - **PS1 runs natively: BizHawk 2.9.1 Linux under Mono, in a podman container.** The release
   tarball (`BizHawk-2.9.1-linux-x64.tar.gz`, sha256
   `5afb39afef8874bc6ef62bdac1e40a2aa3c47d6b74f9acc62a057cc44d355634`; GitHub publishes no
-  digest for it) unpacks into `bizhawk/2.9.1/`. Mono comes from an image built on the PC:
+  digest for it) unpacks into `emulators/BizHawk-2.9.1/` (the spike's `bizhawk/2.9.1/`, moved
+  where `drive tas --host pc` looks for it). Mono comes from an image built on the PC:
 
   ```sh
   # bizhawk/image/Containerfile
@@ -1054,10 +1055,55 @@ names, folders `chmod 700`, never committed):
   (`WINEDEBUG=-all`); the next identical launch ran. A tool must check its script's first log
   line arrives (as `drive tas` does on Windows: 3 minutes) and relaunch once.
 
-Next: a `BizhawkHost` for the PC in `packages/drive` (ssh, podman for Mono builds, Proton for
-N64, the paths above), so `drive tas` runs there with its snapshots fetched back; and, for N64
-pictures, another video plugin under Wine (Angrylion is software, so it can't hit Wine's GL),
-proved against a Windows run.
+### `drive tas --host pc`
+
+`gameslate drive tas <movie.bk2> <disc.cue> <frames> --emulator bizhawk --host pc` replays a
+PS1 movie on the PC (`GAMESLATE_PC`, environment or `.env.local`) instead of Windows. Everything
+else about the run is a Windows run's: the checks before it starts, the Lua script, the filing,
+`--resume` and `--collect`. The host (`packages/drive/src/common/pc-host.ts`):
+
+- writes the run folder under `~/.cache/gameslate/pc-bizhawk/` here, a mirror of the PC's
+  `~/.local/share/gameslate-dev/` (`emulators/BizHawk-<v>/config.ini` and `Firmware/`,
+  `runs/<id>/`), and copies it there with rsync, folders 700 and files 600. Paths in the script
+  and on BizHawk's command line are the container's (`/gs/…`), so the script joins file names
+  with `/`.
+- starts BizHawk with one `ssh … sh -s` script: it refuses a PC with no
+  `emulators/BizHawk-<v>/EmuHawkMono.sh` or no `localhost/gs-bizhawk` image (both installed by
+  hand, as above; nothing is downloaded), empties BizHawk's save RAM, and runs `setsid gamescope
+  --backend headless` with `podman run --pull never --network none` inside it. The gamescope's
+  PID is the run's PID (also in `runs/<id>/gamescope.pid`); setsid makes it its session's
+  leader, and the container is named `gs-bizhawk-<that PID>`, so stopping a run removes that
+  container and kills that gamescope, only while the PID still leads its own session and runs
+  `--backend headless` (the player's session compositor, `gamescope-wl`, leads a session too).
+- checks 10 s after the launch that the gamescope is alive or the script has logged, and
+  launches once more if neither (the spike's launch that exited at once).
+- copies the run folder back at every poll, in two rsync passes: `log.txt` and `done.txt`
+  first, then the rest, so a file the log names was whole when it was copied (in one sorted
+  pass `600.png` went before `log.txt`). Never `movie.bk2`, `rom.*`, `resume.state` or
+  `snapshots.lua`, and never a link. ssh gives up on a dead link in seconds
+  (`ConnectTimeout`, `ServerAlive*`); a failed pull is tried three times, and rsync's "files
+  vanished" (exit 24) counts as copied. Once BizHawk has stopped it copies the folder a last
+  time and deletes the run folder on the PC, with the disc and movie copies and the BIOS dump in
+  it; a finished run whose last copy fails is refused, its folder kept on the PC
+  (`~/.local/share/gameslate-dev/runs/<id>`, `/gs/runs/<id>` in messages).
+- files its snapshots in a series of its own, `<movie>-bizhawk-<v>-mono-bios-<sha1>/` (run.json's
+  `emulator` says `bizhawk-<v>-mono`): another build of BizHawk never writes over a Windows
+  series.
+
+N64 movies are refused on `--host pc`, naming why: under Proton the 3D scene is drawn black.
+
+**Proven on 2026-12-14: Vagrant Story, TASVideos 6315M**, frames 600, 1800, 3600 and 6000, on
+SCPH-5501 (the movie's own BIOS), in 74 s from the command to the filed snapshots (the disc's
+copy over Wi-Fi included). Each `screen.png` is pixel-identical to the Windows run's on
+SCPH-1001 (`535158e5bdbc-bizhawk-2.9.1-bios-10155d8d`): the Sony logo at 600, black at 1800 to
+6000 on both. Their RAM differs, as two BIOSes' would. Afterwards the PC held no run folder, no
+gamescope of ours, no EmuHawk and no container. A second run, to frames 3000 and 290000, was
+stopped by hand at about 45 s with the kill script (`podman rm -f gs-bizhawk-<PID>`, then the
+gamescope): the command reported "BizHawk exited early", filed the snapshot at 3000 it had
+taken, and left the PC as clean.
+
+Next, for N64 pictures: another video plugin under Wine (Angrylion is software, so it can't hit
+Wine's GL), proved against a Windows run.
 
 ## What didn't
 

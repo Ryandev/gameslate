@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PAKS, idleMovie } from './attract.js';
 import { readBk2, readZipEntry } from './bk2.js';
-import { planAlteredTas } from './altered-run.js';
+import { planAlteredTas, refuseN64OnPc } from './altered-run.js';
 import { pokesKey, readAlterations } from './poke.js';
 import { sha1 } from './tas-run.js';
 
@@ -96,5 +96,19 @@ describe('planning a BizHawk TAS run', () => {
             quiets: [],
         });
         expect(got.snapshotDir.endsWith(`-poke-${pokesKey([poke as never], [start])}`)).toBe(true);
+    });
+});
+
+describe('an N64 run on the gaming PC', () => {
+    it('refuses an N64 run on the PC host, naming why, and lets Windows runs by', () => {
+        expect(() => refuseN64OnPc(new Map([['host', 'pc']]))).toThrow(
+            /PlayStation movies only.*Proton.*3D scene black/,
+        );
+        expect(() => refuseN64OnPc(new Map())).not.toThrow();
+        expect(() => refuseN64OnPc(new Map([['host', 'windows']]))).not.toThrow();
+    });
+
+    it('refuses --host pc before a BizHawk replay or attract run is planned', () => {
+        expect(() => plan({ flags: [['host', 'pc']] })).toThrow(/PlayStation movies only/);
     });
 });

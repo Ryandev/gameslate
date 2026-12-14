@@ -85,6 +85,12 @@ describe('replaying a movie in BizHawk', () => {
         expect(windowsArg('--chromeless')).toBe('--chromeless');
     });
 
+    it("joins file names with a Linux BizHawk's / (the PC) and Windows' \\ alike", () => {
+        expect(snapshotLua('/gs/runs/1', [600])).toContain('local dir = "/gs/runs/1/"');
+        expect(snapshotLua('/gs/runs/1/', [600])).toContain('local dir = "/gs/runs/1/"');
+        expect(snapshotLua('C:\\out\\', [600])).toContain('local dir = "C:\\\\out\\\\"');
+    });
+
     it('writes a Lua script that snapshots each frame, in order, and says when it is done', () => {
         const lua = snapshotLua('C:\\out', [3000, 1640, 3000]);
         expect(lua).toContain('local dir = "C:\\\\out\\\\"');

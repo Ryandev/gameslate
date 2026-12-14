@@ -1,3 +1,4 @@
+import { refuseN64OnPc } from './altered-run.js';
 import { readBk2 } from './bk2.js';
 import { moviePak, type MoviePak } from './bk2-settings.js';
 import { type N64Core, n64CoreOf, parseCoreOptions } from './n64-cores.js';
@@ -68,6 +69,7 @@ export function retroArchPlan(run: {
     read: (file: string) => string;
     log: (line: string) => void;
 }): RetroArchPlan {
+    refuseN64OnPc(run.flags);
     const movie = readBk2(run.movieFile);
     refuseForRetroArch(movie);
     const optionsFile = run.flags.get('options');

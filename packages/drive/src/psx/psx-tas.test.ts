@@ -121,6 +121,14 @@ describe('a PlayStation replay, checked before BizHawk starts', () => {
         expect(p.played).toBeUndefined();
     });
 
+    it('files a run on the PC (--host pc, Mono) in a series of its own, never over the Windows one', () => {
+        const p = plan({ 'other-bios': 'allow', host: 'pc' });
+        expect(p.emulator).toBe('bizhawk-2.9.1-mono');
+        expect(p.snapshotDir).toMatch(/[0-9a-f]{12}-bizhawk-2\.9\.1-mono-bios-10155d8d$/);
+        expect(plan({ 'other-bios': 'allow', host: 'windows' }).emulator).toBe('bizhawk-2.9.1');
+        expect(() => plan({ 'other-bios': 'allow', host: 'mac' })).toThrow(/--host mac/);
+    });
+
     it('fails loud on a disc that is not the movie’s, naming both hashes', () => {
         expect(() => plan({ 'other-bios': 'allow' }, { discHash: '99E6AE41' })).toThrow(
             'the movie was made on the disc BizHawk hashes 074DD6D9; this disc is 99E6AE41',
