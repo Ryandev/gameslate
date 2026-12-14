@@ -1,0 +1,56 @@
+{
+    "id": "ps3",
+    "name": "PlayStation 3",
+    "version": "0.1.0",
+    "sdkApi": 5,
+    "credits": [
+        {
+            "name": "Soulbrandt (JonathanDC64)",
+            "for": "Leads for Demon's Souls' European game-data and area pointers (addresses only; each shipped one confirmed on the game's screen)",
+            "url": "https://github.com/JonathanDC64/Soulbrandt"
+        },
+        {
+            "name": "DemonSave-PS3 (jij3x)",
+            "for": "Demon's Souls' save layout, and its secure file id for reading a shared save (MIT)",
+            "url": "https://github.com/jij3x/DemonSave-PS3"
+        },
+        {
+            "name": "Apollo Save Tool's save database (bucanero)",
+            "for": "A shared save the addresses were checked against (not included)",
+            "url": "https://bucanero.github.io/apollo-saves/"
+        },
+        {
+            "name": "RPCS3",
+            "for": "The emulator the reads were confirmed in",
+            "url": "https://github.com/RPCS3/rpcs3"
+        }
+    ],
+    "games": [
+        {
+            "id": "demons-souls",
+            "title": "Demon's Souls",
+            "aliases": [
+                "des"
+            ],
+            "builds": [
+                {
+                    "id": "BLES00932.01.00",
+                    "name": "BLES00932 01.00 (Demon's Souls, Europe)",
+                    "kind": "image",
+                    "sha1": "f30a2b1ccfb22d5762e83c3cc62ea1333951db46"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "d554c2fb70220e32575e938286f76c793875d5699950856b456a423ea2834a32"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "e17e89e2863cc4b31a0bb116193c703afaa56526684e94d0cb6a3b7791100eda"
+    }
+}

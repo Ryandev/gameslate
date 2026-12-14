@@ -44,6 +44,17 @@ had no network pad, so its presses went nowhere). Instead:
    `shot <label>`), in the headless emulator profiles, never the player's; a PS3 save goes in with
    `gs-game save-import <folder>` (docs/emulator-driving.md (in the core repo), "Headless runs on
    the gaming PC").
+   PS3 lessons (Demon's Souls, 2026-12-14): a shared save is often PFD-encrypted and from another
+   region. Decrypt its data files with the game's secure file id (save editors list it), rename
+   the folder to the pinned disc's title id with the `PARAM.SFO`'s directory name to match, and
+   drop `PARAM.PFD`: RPCS3 keeps saves in plaintext and loads it. `save-import` refuses while any
+   headless game runs, another agent's included: with your own game stopped, copying the folder
+   into the headless profile's `dev_hdd0/home/00000001/savedata/` does the same. RPCS3's keyboard
+   pad puts the left stick on W A S D, which `gs-game press` has no name for: hold the key with
+   `xdotool` in the `gs-xtools` image on the game's display. To snapshot memory beside the screen,
+   a probe started as the game's parent (gamescope → probe → `gameslate run` → rpcs3) may read it
+   under `ptrace_scope=1`; keep its reads inside the guest's 4 GiB, past which lies RPCS3's own
+   memory (gameslate-ps3 `tools/ps3-headless/`).
    To confirm an address rather than only read it, **poke and watch** (the maintainer, 2026-12-08):
    `--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` or `--poke-file` on `drive tas` or
    `drive attract` writes the value at that frame (`:hold` until the next poke of the field) and

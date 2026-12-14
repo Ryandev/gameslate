@@ -44,6 +44,13 @@
       "sha256": "cdd882da1cb4a114aaf2cb25e93ed33b6ee5ce81e2456c44454908b7c4711ad5"
     },
     {
+      "id": "ps3",
+      "repo": "Ryandev/gameslate-ps3",
+      "version": "0.1.0",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.1.0/ps3-0.1.0.zip",
+      "sha256": "c63c4226b0b983aa0aefeb817147d7751312354750d5c8f262b7dee1379ab4ca"
+    },
+    {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
       "version": "0.8.2",

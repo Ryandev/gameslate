@@ -28,6 +28,7 @@ Games come in plugins. Each is its own repository, released separately and insta
 | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) | Ocarina of Time (Ship of Harkinian) and Majora's Mask (2 Ship 2 Harkinian) |
 | [gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark) | Perfect Dark (the PC port) |
 | [gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) | TimeSplitters 2 (TS2 Redux, under Proton) |
+| [gameslate-ps3](https://github.com/Ryandev/gameslate-ps3) | Demon's Souls (the European disc, in RPCS3) |
 
 Nothing from a game is committed to any of these repositories. Maps, icons and anything else
 taken from a game are built on your PC from your own files: use the build button in the app's
