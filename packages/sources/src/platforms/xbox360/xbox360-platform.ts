@@ -90,8 +90,12 @@ export function createXbox360Platform(files: Xbox360Files = {}): Platform<Xbox36
         launcherHint: 'for Xenia (EmuDeck), use ~/.local/bin/xbox360-gameslate',
         identify: args => {
             const [program, ...rest] = args;
-            if (program === undefined || !XENIA_EXE.test(baseNameOf(program))) return null;
-            for (const arg of rest) {
+            /* Xenia's own command line, or the image alone, as drive's tools name one (`drive
+             * sha1`): no process runs a disc image as its program */
+            const alone = rest.length === 0 && program !== undefined && DISC_IMAGE.test(program);
+            if (!alone && (program === undefined || !XENIA_EXE.test(baseNameOf(program))))
+                return null;
+            for (const arg of alone ? args : rest) {
                 if (!DISC_IMAGE.test(arg)) continue;
                 let xex: Xex | null;
                 try {

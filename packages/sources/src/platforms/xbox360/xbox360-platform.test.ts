@@ -21,6 +21,11 @@ describe('the Xbox 360 platform', () => {
         expect(platform.identify([program, '/roms/game.iso'])?.buildId).toBe(FAKE_BUILD_ID);
     });
 
+    it('reads an image named alone, as drive names one, and not one beside another program', () => {
+        expect(platform.identify(['/roms/game.iso'])?.buildId).toBe(FAKE_BUILD_ID);
+        expect(platform.identify(['/roms/game.iso', '/roms/game.iso'])).toBeNull();
+    });
+
     it.each([
         [
             'the shell running the launcher',
