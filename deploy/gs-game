@@ -60,7 +60,8 @@ xtools() {
 take_new_png() {
   local dir="$1" marker="$2" out="$3" new=""
   for _ in $(seq 1 30); do
-    new=$(find "$dir" -name '*.png' -newer "$marker" -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n1 | cut -d' ' -f2-)
+    # a folder the emulator hasn't made yet is no screenshot yet, not a failure
+    new=$({ find "$dir" -name '*.png' -newer "$marker" -printf '%T@ %p\n' 2>/dev/null || true; } | sort -n | tail -n1 | cut -d' ' -f2-)
     [ -n "$new" ] && break
     sleep 0.5
   done
@@ -142,9 +143,10 @@ case "${1:-}" in
       printf 'SCREENSHOT' > /dev/udp/127.0.0.1/55355
       take_new_png "$HOME/.config/retroarch/screenshots" "$marker" "$out"
     elif [ -n "$tree" ] && ps -o args= -p "$(tr '\n' ',' <<<"$tree" | sed 's/,$//')" | grep -qi rpcs3; then
-      # an X grab of RPCS3's Vulkan window is black: its own F12 screenshot, into its config folder
+      # an X grab of RPCS3's Vulkan window is black: its own F12 screenshot. Only its screenshots
+      # folder: the config folder also holds the virtual HDD, whose save icons are PNGs too
       xtools "$display" 'w=$(xdotool search --name FPS | head -n1); [ -n "$w" ] || { echo "no RPCS3 game window (FPS in its title)" >&2; exit 1; }; xdotool key --window "$w" F12'
-      take_new_png "$HOME/.config/rpcs3" "$marker" "$out"
+      take_new_png "$HOME/.config/rpcs3/screenshots" "$marker" "$out"
     else
       # no emulator shortcut known: the largest window, grabbed through X (black for Vulkan)
       xtools "$display" '
@@ -165,10 +167,11 @@ case "${1:-}" in
     pid=$(headless_pid "$appid")
     if [ -z "$pid" ]; then echo "$(cut -f2 <<<"$match") isn't running headless"; rm -f "$HEADLESS/$appid".{pid,display}; exit 0; fi
     # the game first, then gamescope: a game whose display vanishes first may not exit cleanly
-    pids="$(descendants "$pid" | sort -un) $pid"
-    kill_all $pids
+    tree=$(descendants "$pid" | sort -un)
+    if [ -n "$tree" ]; then kill_all $tree; fi
+    kill_all "$pid"
     rm -f "$HEADLESS/$appid".{pid,display}
     echo "stopped $(cut -f2 <<<"$match")"
     ;;
-  *) sed -n '2,15p' "$0"; exit 1 ;;
+  *) sed -n '2,13p' "$0"; exit 1 ;;
 esac

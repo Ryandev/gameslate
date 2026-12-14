@@ -99,9 +99,8 @@ describe('gs-shortcuts: reading shortcuts.vdf', () => {
     });
 
     it("gives Steam's 64-bit game id past 32-bit arithmetic", () => {
-        expect(shortcutGameId(0xf0e1d2c3)).toBe(
-            ((BigInt(0xf0e1d2c3) << 32n) | 0x02000000n).toString(),
-        );
+        /* worked out apart from the code: (0xf0e1d2c3 << 32) | 0x02000000 */
+        expect(shortcutGameId(0xf0e1d2c3)).toBe('17357386173856612352');
     });
 
     it('refuses a file cut short or with a value type it does not know', () => {
@@ -136,6 +135,9 @@ describe('gs-shortcuts: the command line gs-game calls', () => {
 
     it('lists app id, name and game id, and prints one shortcut start folder and command', () => {
         const h = home();
+        expect(runCli(['list'], h).split('\n')[0]).toBe(
+            '4041331395\tMario Kart 64\t17357386173856612352',
+        );
         expect(runCli(['list'], h).split('\n')[1]).toBe(
             `12345\tPerfect Dark\t${shortcutGameId(12345)}`,
         );
@@ -169,18 +171,128 @@ describe('gs-shortcuts: the command line gs-game calls', () => {
 
 describe('deploy scripts', () => {
     it('gs-game and the launch wrappers parse as bash', () => {
-        for (const name of [
-            'gs-game',
-            'n64-gameslate',
-            'ps1-gameslate',
-            'ngc-gameslate',
-            'dreamcast-gameslate',
-            'ps3-gameslate',
-        ]) {
-            const file = fileURLToPath(new URL(`../deploy/${name}`, import.meta.url));
+        const deploy = fileURLToPath(new URL('../deploy/', import.meta.url));
+        const wrappers = fs.readdirSync(deploy).filter(n => n.endsWith('-gameslate'));
+        expect(wrappers.length).toBeGreaterThanOrEqual(5);
+        for (const name of ['gs-game', ...wrappers]) {
+            const file = path.join(deploy, name);
             const run = spawnSync('bash', ['-n', file], { encoding: 'utf8' });
             expect(run.stderr, name).toBe('');
             expect(run.status, name).toBe(0);
         }
+    });
+});
+
+/* gs-game stop kills only a headless gamescope it recorded, and what runs under it */
+describe('gs-game stop', () => {
+    const gsGame = fileURLToPath(new URL('../deploy/gs-game', import.meta.url));
+    const STOP_TIMEOUT_MS = 30_000; /* room for a loaded machine; not a budget */
+
+    function home(): string {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-'));
+        const config = path.join(root, '.local/share/Steam/userdata/42/config');
+        fs.mkdirSync(config, { recursive: true });
+        fs.writeFileSync(path.join(config, 'shortcuts.vdf'), vdf([N64, PD]));
+        const node = path.join(root, '.local/share/gameslate/node/bin');
+        fs.mkdirSync(node, { recursive: true });
+        fs.symlinkSync(process.execPath, path.join(node, 'node'));
+        fs.mkdirSync(path.join(root, '.cache/gameslate/headless'), { recursive: true });
+        return root;
+    }
+    /* started from a shell that exits, so init reaps it and a killed one leaves no zombie */
+    function startOrphan(command: string): number {
+        const run = spawnSync('sh', ['-c', `${command} >/dev/null 2>&1 & echo $!`], {
+            encoding: 'utf8',
+        });
+        return Number(run.stdout.trim());
+    }
+    const alive = (pid: number) => fs.existsSync(`/proc/${pid}`);
+    const stop = (h: string, name: string) =>
+        spawnSync('bash', [gsGame, 'stop', name], {
+            encoding: 'utf8',
+            env: { ...process.env, HOME: h },
+        });
+
+    it(
+        'leaves a recorded pid alone once it is no longer gamescope, and forgets it',
+        () => {
+            const h = home();
+            const other = startOrphan('sleep 60');
+            const pidFile = path.join(h, '.cache/gameslate/headless/12345.pid');
+            fs.writeFileSync(pidFile, String(other));
+            try {
+                const run = stop(h, 'Perfect');
+                expect(run.status).toBe(0);
+                expect(run.stdout).toContain("Perfect Dark isn't running headless");
+                expect(alive(other)).toBe(true);
+                expect(fs.existsSync(pidFile)).toBe(false);
+            } finally {
+                process.kill(other);
+            }
+        },
+        STOP_TIMEOUT_MS,
+    );
+
+    it(
+        'stops a recorded gamescope and the game under it',
+        () => {
+            const h = home();
+            const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
+            const fake = path.join(bin, 'gamescope');
+            fs.writeFileSync(fake, '#!/bin/sh\nsleep 60 &\nwait\n', { mode: 0o755 });
+            const scope = startOrphan(`"${fake}"`);
+            let game = '';
+            for (let i = 0; i < 50 && !game; i++) {
+                game = spawnSync('pgrep', ['-P', String(scope)], {
+                    encoding: 'utf8',
+                }).stdout.trim();
+                if (!game) spawnSync('sleep', ['0.1']);
+            }
+            expect(game).not.toBe('');
+            fs.writeFileSync(path.join(h, '.cache/gameslate/headless/12345.pid'), String(scope));
+            const run = stop(h, 'Perfect');
+            expect(run.status).toBe(0);
+            expect(run.stdout).toContain('stopped Perfect Dark');
+            expect(alive(scope)).toBe(false);
+            expect(alive(Number(game))).toBe(false);
+        },
+        STOP_TIMEOUT_MS,
+    );
+
+    /* review fix: under set -e, find's exit on a folder RetroArch hasn't made yet ended the script
+     * with no message */
+    it(
+        "says it found no screenshot when RetroArch's folder doesn't exist yet",
+        () => {
+            const h = home();
+            const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
+            const retroarch = path.join(bin, 'retroarch');
+            fs.writeFileSync(retroarch, '#!/bin/sh\nsleep 60\n', { mode: 0o755 });
+            fs.writeFileSync(path.join(bin, 'gamescope'), `#!/bin/sh\n"${retroarch}" &\nwait\n`, {
+                mode: 0o755,
+            });
+            const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
+            const headless = path.join(h, '.cache/gameslate/headless');
+            fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
+            fs.writeFileSync(path.join(headless, '12345.display'), ':99');
+            try {
+                spawnSync('sleep', ['0.5']);
+                const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', path.join(h, 's.png')], {
+                    encoding: 'utf8',
+                    env: { ...process.env, HOME: h },
+                });
+                expect(run.stderr).toContain('no new screenshot under');
+                expect(run.status).toBe(1);
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    it('refuses a name that matches more than one shortcut', () => {
+        const run = stop(home(), 'a');
+        expect(run.status).toBe(1);
+        expect(run.stderr).toContain("need exactly one shortcut matching 'a'");
     });
 });

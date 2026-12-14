@@ -89,7 +89,8 @@ execFileSync(
 );
 console.log('Restarted gameslate.service on remote host.');
 
-/* gs-game shot's X tools for headless games, a user-level podman image built once */
+/* gs-game shot's X tools for headless games, a user-level podman image; built every deploy, so
+ * a changed Containerfile reaches the PC (an unchanged one is podman's layer cache) */
 execFileSync(
     'rsync',
     [
@@ -99,11 +100,6 @@ execFileSync(
     ],
     { stdio: 'inherit' },
 );
-execFileSync(
-    'ssh',
-    [
-        host,
-        'podman image exists gs-xtools || podman build -t gs-xtools ~/.cache/gameslate/gs-xtools',
-    ],
-    { stdio: 'inherit' },
-);
+execFileSync('ssh', [host, 'podman build -q -t gs-xtools ~/.cache/gameslate/gs-xtools'], {
+    stdio: 'inherit',
+});
