@@ -1,0 +1,48 @@
+{
+    "id": "dreamcast",
+    "name": "Dreamcast",
+    "version": "0.1.0",
+    "sdkApi": 5,
+    "credits": [
+        {
+            "name": "reshaped/sonic-adventure",
+            "for": "Sonic Adventure's matching decompilation: RAM addresses, types, game modes, stage and character ids",
+            "url": "https://github.com/reshaped/sonic-adventure"
+        },
+        {
+            "name": "Almar's Guides",
+            "for": "Sonic Adventure's US CodeBreaker codes, a lead for the lives, time and rings",
+            "url": "https://www.almarsguides.com/retro/walkthroughs/Dreamcast/Games/SonicAdventure/CodeBreaker/"
+        },
+        {
+            "name": "RetroArch and its Flycast core",
+            "for": "The emulator the reads were confirmed in",
+            "url": "https://github.com/flyinghead/flycast"
+        }
+    ],
+    "games": [
+        {
+            "id": "sonic-adventure",
+            "title": "Sonic Adventure",
+            "aliases": [
+                "sa1",
+                "sadx"
+            ],
+            "builds": [
+                {
+                    "id": "MK-51000.V1.005",
+                    "name": "MK-51000 V1.005 (Sonic Adventure US)",
+                    "kind": "image",
+                    "sha1": "965dc5def50f6b8c6e9776c292c1a13a0947c403"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "e48fed167268e16237d86607edca966b17e1b99b5d48b3a46eac8ad32c970ceb"
+    }
+}

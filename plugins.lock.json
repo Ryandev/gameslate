@@ -2,6 +2,13 @@
   "//": "Preset plugins built in their own repositories: yarn build fetches each release, checks its sha256 and unpacks it into dist/plugins/<id>/.",
   "plugins": [
     {
+      "id": "dreamcast",
+      "repo": "Ryandev/gameslate-dreamcast",
+      "version": "0.1.0",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.1.0/dreamcast-0.1.0.zip",
+      "sha256": "b296f84c6c2fea507778ba741e53e942751858a6d7a906c7af25650819a0a042"
+    },
+    {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
       "version": "0.2.0",
