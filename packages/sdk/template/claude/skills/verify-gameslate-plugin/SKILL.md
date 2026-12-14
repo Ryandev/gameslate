@@ -55,6 +55,13 @@ had no network pad, so its presses went nowhere). Instead:
    a probe started as the game's parent (gamescope → probe → `gameslate run` → rpcs3) may read it
    under `ptrace_scope=1`; keep its reads inside the guest's 4 GiB, past which lies RPCS3's own
    memory (gameslate-ps3 `tools/ps3-headless/`).
+   GameCube lessons (The Wind Waker, 2026-12-14): a headless game reports to the daemon at
+   `GAMESLATE_SOCK` with the plugins in `GAMESLATE_PLUGINS_DIR`, so launch it (`gs-game headless`)
+   with your scratch daemon's values; launched without them it reports to the PC's daemon, and
+   yours logs only menus. To back a position read, put each screen's read position on the map
+   the plugin built from the player's disc: the pin against the screen and the game's own
+   mini-map, and each stick walk's direction against the heading read at its end
+   (gameslate-gamecube `verify/wind-waker-walk-*.steps`). Note the run, never the numbers.
    To confirm an address rather than only read it, **poke and watch** (the maintainer, 2026-12-08):
    `--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` or `--poke-file` on `drive tas` or
    `drive attract` writes the value at that frame (`:hold` until the next poke of the field) and
