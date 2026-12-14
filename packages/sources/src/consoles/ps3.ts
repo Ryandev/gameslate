@@ -3,3 +3,4 @@
 export * from '../platforms/ps3/param-sfo.js';
 export * from '../platforms/ps3/ps3-memory.js';
 export * from '../platforms/ps3/ps3-platform.js';
+export * from '../platforms/ps3/rpcs3-folders.js';

@@ -39,6 +39,11 @@ had no network pad, so its presses went nowhere). Instead:
    screenshots, followed blind, checked from the snapshots afterwards, and adjusted between runs.
    Keep the save out of the repo; the recipe holds the menu path only
    (`docs/emulator-driving.md` (in the core repo), "Starting from a save"; SM64's file select, 2026-12-07).
+   On the gaming PC with the screen off (consoles with no TAS: GameCube, PS3), the same kind of
+   recipe runs in a headless game: `gs-game recipe <name> <file.steps>` (`wait 30s`, `Cross 0.5s`,
+   `shot <label>`), in the headless emulator profiles, never the player's; a PS3 save goes in with
+   `gs-game save-import <folder>` (docs/emulator-driving.md (in the core repo), "Headless runs on
+   the gaming PC").
    To confirm an address rather than only read it, **poke and watch** (the maintainer, 2026-12-08):
    `--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` or `--poke-file` on `drive tas` or
    `drive attract` writes the value at that frame (`:hold` until the next poke of the field) and

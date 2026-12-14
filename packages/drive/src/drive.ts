@@ -31,6 +31,7 @@ import { padInput, pressPad } from './common/retroarch-pad.js';
 import { bizhawkSnapshotRoot, sha1 } from './n64/tas-run.js';
 import { retroArchPlan, tasInRetroArch } from './n64/retroarch-tas.js';
 import { X11Keyboard } from './common/x11-input.js';
+import { headless } from './headless.js';
 import { USAGE, helpFor } from './usage.js';
 
 /*
@@ -420,6 +421,7 @@ const LINE_COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<nu
         ['codes', a => searchSnapshots('codes', a)],
         ['m64', m64],
         ['sha1', imageSha1],
+        ['headless', headless],
     ]);
 
 async function runCommand(args: readonly string[]): Promise<number> {

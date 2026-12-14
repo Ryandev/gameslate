@@ -2,12 +2,23 @@
 # RPCS3 (its AppImage, ~/Applications/rpcs3.AppImage; ChimeraOS has no PS3 launcher) under
 # GameSlate's launch wrapper, so GameSlate may read the emulator's memory (Yama ptrace_scope=1
 # lets only an ancestor). Argument: the game folder holding PS3_GAME.
+# With GAMESLATE_HEADLESS set (gs-game headless), RPCS3 runs with GameSlate's headless profile.
 # The wrapper's and emulator's output go to ~/.local/share/gameslate/ps3-launch.log (last launch).
 LOG="$HOME/.local/share/gameslate/ps3-launch.log"
 RPCS3="$HOME/Applications/rpcs3.AppImage"
 EBOOT="${1:?usage: ps3-gameslate <game folder holding PS3_GAME>}/PS3_GAME/USRDIR/EBOOT.BIN"
 [ -f "$EBOOT" ] || { echo "ps3-gameslate: no $EBOOT" >&2; exit 1; }
 [ -x "$RPCS3" ] || { echo "ps3-gameslate: no RPCS3 at $RPCS3" >&2; exit 1; }
+# a headless run (gs-game headless) uses GameSlate's own RPCS3 profile, built once from a copy of
+# the player's, so it never writes the player's settings or saves
+if [ -n "${GAMESLATE_HEADLESS:-}" ] && [ -z "${GAMESLATE_WRAPPED:-}" ]; then
+  profile=$("$HOME/.local/bin/gameslate" drive headless profile rpcs3) || { echo "ps3-gameslate: no headless RPCS3 profile" >&2; exit 1; }
+  unset XDG_CONFIG_HOME XDG_CACHE_HOME
+  while IFS='=' read -r name value; do
+    case "$name" in XDG_CONFIG_HOME | XDG_CACHE_HOME) export "$name=$value" ;; esac
+  done <<<"$profile"
+  [ -n "${XDG_CONFIG_HOME:-}" ] && [ -n "${XDG_CACHE_HOME:-}" ] || { echo "ps3-gameslate: the headless profile named no folders" >&2; exit 1; }
+fi
 if [ -x "$HOME/.local/bin/gameslate" ] && [ -z "${GAMESLATE_WRAPPED:-}" ]; then
   export GAMESLATE_WRAPPED=1
   export DEBUG="${DEBUG:-gameslate:*}"

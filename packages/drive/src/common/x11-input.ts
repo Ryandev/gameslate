@@ -24,6 +24,7 @@ const KEY_RELEASE = 3;
 
 /** Keysyms for the names a driver uses (X11's keysymdef.h); a single character is its own code. */
 const KEYSYMS: Record<string, number> = {
+    BackSpace: 0xff08,
     Return: 0xff0d,
     Escape: 0xff1b,
     space: 0x20,

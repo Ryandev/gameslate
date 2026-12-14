@@ -11,10 +11,18 @@
 #                             display needed); prints its X display
 #   gs-game shot <name> <png> screenshot a headless game into <png>
 #   gs-game stop <name>       stop a headless game: its recorded gamescope and what runs under it
+#   gs-game press <name> <steps>   press buttons in a headless game now: "Cross", "Start, wait 2s, A 0.5s"
+#   gs-game recipe <name> <file>   run a boot recipe (waits, presses, `shot <label>`) in a headless game;
+#                             its screenshots go to a new run folder, printed at the start
+#   gs-game save-import <dir> put a PS3 save folder into the headless RPCS3 profile (never the player's)
+# Headless runs use their own emulator profiles (~/.local/share/gameslate-dev/*-headless), never the
+# player's settings or saves (docs/emulator-driving.md, "Headless runs on the gaming PC").
 set -euo pipefail
 SELF="$(readlink -f "$0")"
 HERE="$(dirname "$SELF")"
 NODE="$HOME/.local/share/gameslate/node/bin/node"
+GAMESLATE="$HOME/.local/bin/gameslate"
+RUNS="$HOME/.local/share/gameslate-dev/runs/headless"
 HEADLESS="$HOME/.cache/gameslate/headless"
 HEADLESS_SIZE=(-W 1280 -H 720)
 # a user-level podman image with xdotool, xwd and ImageMagick (deploy/gs-xtools.Containerfile)
@@ -49,6 +57,41 @@ headless_pid() {
   [ -f "$file" ] || return 0
   pid=$(cat "$file")
   case "$(cat "/proc/$pid/comm" 2>/dev/null)" in gamescope | gamescope-wl) echo "$pid" ;; esac
+}
+
+# the running headless game of <name>: sets appid, pid (its gamescope), display; exits when it isn't
+running_headless() {
+  local match
+  match=$(match_one "$1")
+  appid=$(cut -f1 <<<"$match")
+  pid=$(headless_pid "$appid")
+  [ -n "$pid" ] || { echo "$(cut -f2 <<<"$match") isn't running headless" >&2; exit 1; }
+  [ -f "$HEADLESS/$appid.display" ] || { echo "no X display recorded for $(cut -f2 <<<"$match"); stop and start it again" >&2; exit 1; }
+  display=$(cat "$HEADLESS/$appid.display")
+}
+
+# "<emulator> <pid>" of the emulator under gamescope <pid>, known by its executable; "none" for a
+# game with no emulator GameSlate knows (a native port)
+emulator_under() {
+  local tree
+  tree=$(descendants "$1")
+  [ -n "$tree" ] || { echo "nothing runs under the headless gamescope" >&2; exit 1; }
+  # shellcheck disable=SC2086
+  "$GAMESLATE" drive headless emulator $tree
+}
+
+# the emulator a press goes to: sets emulator; exits for a game with none
+press_target() {
+  local found
+  found=$(emulator_under "$1")
+  emulator=${found%% *}
+  [ "$emulator" != none ] || { echo "no emulator GameSlate can press buttons in (RPCS3, RetroArch) runs under this game" >&2; exit 1; }
+  case "$emulator" in retroarch:*) one_retroarch ;; esac
+}
+
+# RetroArch's network ports are one per machine: with two running, which one answers is a guess
+one_retroarch() {
+  [ "$(pgrep -c -f '^(\S*/)?retroarch( |$)' || true)" -le 1 ] || { echo "more than one RetroArch running; can't tell which one a command reaches" >&2; exit 1; }
 }
 
 steam_reaper() { pgrep -f -- "reaper SteamLaunch AppId=$1 " || true; }
@@ -105,9 +148,11 @@ case "${1:-}" in
     [ -n "$cwd" ] && [ -n "$cmd" ] || { echo "shortcut $appid has no start folder or command" >&2; exit 1; }
     mkdir -p "$HEADLESS"
     before=$(ls /tmp/.X11-unix 2>/dev/null || true)
+    # the headless profiles: RetroArch's comes first on PATH; ps3-gameslate picks RPCS3's
+    shim=$("$GAMESLATE" drive headless profile retroarch)
     cd "$cwd"
     # no Steam and no display: gamescope makes its own Xwayland for the game
-    XDG_RUNTIME_DIR="/run/user/$(id -u)" nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- bash -c "$cmd" \
+    PATH="${shim:+$shim:}$PATH" GAMESLATE_HEADLESS=1 XDG_RUNTIME_DIR="/run/user/$(id -u)" nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- bash -c "$cmd" \
       > "$HEADLESS/$appid.log" 2>&1 < /dev/null &
     echo $! > "$HEADLESS/$appid.pid"
     display=""
@@ -127,40 +172,64 @@ case "${1:-}" in
     echo "started $(cut -f2 <<<"$match") ($appid) headless: gamescope pid $(cat "$HEADLESS/$appid.pid"), X display $display, log $HEADLESS/$appid.log"
     ;;
   shot)
-    match=$(match_one "${2:?usage: gs-game shot <name> <out.png>}")
     out="${3:?usage: gs-game shot <name> <out.png>}"
-    appid=$(cut -f1 <<<"$match")
-    pid=$(headless_pid "$appid")
-    [ -n "$pid" ] || { echo "$(cut -f2 <<<"$match") isn't running headless" >&2; exit 1; }
-    [ -f "$HEADLESS/$appid.display" ] || { echo "no X display recorded for $(cut -f2 <<<"$match"); stop and start it again" >&2; exit 1; }
-    display=$(cat "$HEADLESS/$appid.display")
-    tree=$(descendants "$pid")
+    running_headless "${2:?usage: gs-game shot <name> <out.png>}"
     mkdir -p "$(dirname "$out")"
     marker=$(mktemp)
     trap 'rm -f "$marker"' EXIT
-    if [ -n "$tree" ] && ps -o comm= -p "$(tr '\n' ',' <<<"$tree" | sed 's/,$//')" | grep -qx retroarch; then
-      # RetroArch's network commands listen on one port: with two running, which one answers is a guess
-      [ "$(pgrep -cx retroarch)" = 1 ] || { echo "more than one RetroArch running; can't tell which takes the screenshot" >&2; exit 1; }
-      printf 'SCREENSHOT' > /dev/udp/127.0.0.1/55355
-      take_new_png "$HOME/.config/retroarch/screenshots" "$marker" "$out"
-    elif [ -n "$tree" ] && ps -o args= -p "$(tr '\n' ',' <<<"$tree" | sed 's/,$//')" | grep -qi rpcs3; then
-      # an X grab of RPCS3's Vulkan window is black: its own F12 screenshot. Only its screenshots
-      # folder: the config folder also holds the virtual HDD, whose save icons are PNGs too
-      xtools "$display" 'w=$(xdotool search --name FPS | head -n1); [ -n "$w" ] || { echo "no RPCS3 game window (FPS in its title)" >&2; exit 1; }; xdotool key --window "$w" F12'
-      take_new_png "$HOME/.config/rpcs3/screenshots" "$marker" "$out"
-    else
-      # no emulator shortcut known: the largest window, grabbed through X (black for Vulkan)
-      xtools "$display" '
-        best=""; area=0
-        for w in $(xdotool search --onlyvisible --name ""); do
-          eval "$(xdotool getwindowgeometry --shell "$w")"
-          if [ $((WIDTH * HEIGHT)) -gt "$area" ]; then area=$((WIDTH * HEIGHT)); best=$w; fi
-        done
-        [ -n "$best" ] || { echo "no visible window" >&2; exit 1; }
-        xwd -silent -id "$best" | convert xwd:- png:-' > "$out"
-    fi
+    found=$(emulator_under "$pid")
+    emu_pid=${found#* }
+    case "$found" in
+      retroarch:*)
+        one_retroarch
+        printf 'SCREENSHOT' > /dev/udp/127.0.0.1/55355
+        # the headless RetroArch takes them into its profile (packages/drive/src/common/headless-retroarch.ts)
+        shots=$(sed -n 's/^screenshot_directory = "\(.*\)"$/\1/p' "$(dirname "$("$GAMESLATE" drive headless profile retroarch)")/run.cfg")
+        [ -n "$shots" ] || { echo "the headless RetroArch profile names no screenshot folder" >&2; exit 1; }
+        take_new_png "$shots" "$marker" "$out"
+        ;;
+      rpcs3\ *)
+        # an X grab of RPCS3's Vulkan window is black: its own F12 screenshot, in the screenshots
+        # folder of the config it runs with (the headless profile's). Only that folder: the config
+        # folder also holds the virtual HDD, whose save icons are PNGs too
+        config=$(tr '\0' '\n' < "/proc/$emu_pid/environ" | sed -n 's/^XDG_CONFIG_HOME=//p' | tail -n1)
+        xtools "$display" 'w=$(xdotool search --name FPS | head -n1); [ -n "$w" ] || { echo "no RPCS3 game window (FPS in its title)" >&2; exit 1; }; xdotool key --window "$w" F12'
+        [ -n "$config" ] || { echo "RPCS3 runs without the headless profile (no XDG_CONFIG_HOME): stop it and start it with gs-game headless" >&2; exit 1; }
+        take_new_png "$config/rpcs3/screenshots" "$marker" "$out"
+        ;;
+      none)
+        # no emulator known: the largest window, grabbed through X (black for Vulkan)
+        xtools "$display" '
+          best=""; area=0
+          for w in $(xdotool search --onlyvisible --name ""); do
+            eval "$(xdotool getwindowgeometry --shell "$w")"
+            if [ $((WIDTH * HEIGHT)) -gt "$area" ]; then area=$((WIDTH * HEIGHT)); best=$w; fi
+          done
+          [ -n "$best" ] || { echo "no visible window" >&2; exit 1; }
+          xwd -silent -id "$best" | convert xwd:- png:-' > "$out"
+        ;;
+      *) echo "no screenshot for $found yet" >&2; exit 1 ;;
+    esac
     [ "$(head -c 8 "$out" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] || { echo "$out isn't a PNG" >&2; exit 1; }
     echo "$out"
+    ;;
+  press)
+    steps="${3:?usage: gs-game press <name> <button>[, wait 1s, <button> 0.5s …]}"
+    running_headless "${2:?usage: gs-game press <name> <steps>}"
+    press_target "$pid"
+    DISPLAY="$display" "$GAMESLATE" drive headless press "$emulator" "$steps"
+    ;;
+  recipe)
+    file="${3:?usage: gs-game recipe <name> <recipe file>}"
+    [ -f "$file" ] || { echo "no recipe file $file" >&2; exit 1; }
+    running_headless "${2:?usage: gs-game recipe <name> <recipe file>}"
+    press_target "$pid"
+    run="$RUNS/$(date +%Y%m%d-%H%M%S)-$appid"
+    echo "run folder $run"
+    DISPLAY="$display" "$GAMESLATE" drive headless recipe "$emulator" "$file" "$run" "$SELF" "$2"
+    ;;
+  save-import)
+    "$GAMESLATE" drive headless save-import "${2:?usage: gs-game save-import <PS3 save folder>}"
     ;;
   stop)
     match=$(match_one "${2:?usage: gs-game stop <name>}")
@@ -174,5 +243,5 @@ case "${1:-}" in
     rm -f "$HEADLESS/$appid".{pid,display}
     echo "stopped $(cut -f2 <<<"$match")"
     ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  *) sed -n '2,19p' "$0"; exit 1 ;;
 esac

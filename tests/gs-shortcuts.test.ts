@@ -197,8 +197,33 @@ describe('gs-game stop', () => {
         fs.mkdirSync(node, { recursive: true });
         fs.symlinkSync(process.execPath, path.join(node, 'node'));
         fs.mkdirSync(path.join(root, '.cache/gameslate/headless'), { recursive: true });
+        /* GameSlate's CLI as gs-game calls it: records each call with its DISPLAY; names the
+         * emulator in <home>/emulator ("none" without it), and the headless RetroArch profile */
+        const profile = path.join(root, 'ra-headless');
+        fs.mkdirSync(path.join(profile, 'bin'), { recursive: true });
+        fs.writeFileSync(
+            path.join(profile, 'run.cfg'),
+            `screenshot_directory = "${path.join(profile, 'screenshots')}"\n`,
+        );
+        const cli = path.join(root, '.local/bin/gameslate');
+        fs.mkdirSync(path.dirname(cli), { recursive: true });
+        fs.writeFileSync(
+            cli,
+            [
+                '#!/bin/sh',
+                'echo "DISPLAY=$DISPLAY $*" >> "$HOME/gameslate.log"',
+                'case "$*" in',
+                '  "drive headless emulator "*) cat "$HOME/emulator" 2>/dev/null || echo none ;;',
+                `  "drive headless profile retroarch") echo "${path.join(profile, 'bin')}" ;;`,
+                'esac',
+                '',
+            ].join('\n'),
+            { mode: 0o755 },
+        );
         return root;
     }
+    const calls = (h: string) =>
+        fs.readFileSync(path.join(h, 'gameslate.log'), 'utf8').trim().split('\n');
     /* started from a shell that exits, so init reaps it and a killed one leaves no zombie */
     function startOrphan(command: string): number {
         const run = spawnSync('sh', ['-c', `${command} >/dev/null 2>&1 & echo $!`], {
@@ -277,6 +302,7 @@ describe('gs-game stop', () => {
             const headless = path.join(h, '.cache/gameslate/headless');
             fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
             fs.writeFileSync(path.join(headless, '12345.display'), ':99');
+            fs.writeFileSync(path.join(h, 'emulator'), 'retroarch:dolphin 1\n');
             try {
                 spawnSync('sleep', ['0.5']);
                 const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', path.join(h, 's.png')], {
@@ -292,9 +318,198 @@ describe('gs-game stop', () => {
         STOP_TIMEOUT_MS * 2,
     );
 
+    /* a headless game with something running under its gamescope, as gs-game records one */
+    function headlessGame(h: string): number {
+        const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
+        fs.writeFileSync(path.join(bin, 'gamescope'), '#!/bin/sh\nsleep 60 &\nwait\n', {
+            mode: 0o755,
+        });
+        const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
+        const headless = path.join(h, '.cache/gameslate/headless');
+        fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
+        fs.writeFileSync(path.join(headless, '12345.display'), ':99');
+        spawnSync('sleep', ['0.5']);
+        return scope;
+    }
+    const gs = (h: string, ...args: string[]) =>
+        spawnSync('bash', [gsGame, ...args], {
+            encoding: 'utf8',
+            env: { ...process.env, HOME: h },
+        });
+
+    it(
+        "presses in the game's own emulator, on its own headless display",
+        () => {
+            const h = home();
+            headlessGame(h);
+            fs.writeFileSync(path.join(h, 'emulator'), 'rpcs3 4242\n');
+            try {
+                const run = gs(h, 'press', 'Perfect', 'Cross, wait 1s, Circle 0.5s');
+                expect(run.status, run.stderr).toBe(0);
+                expect(calls(h).at(-1)).toBe(
+                    'DISPLAY=:99 drive headless press rpcs3 Cross, wait 1s, Circle 0.5s',
+                );
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    it(
+        'runs a recipe into a new run folder, its shots through gs-game shot',
+        () => {
+            const h = home();
+            headlessGame(h);
+            fs.writeFileSync(path.join(h, 'emulator'), 'retroarch:dolphin 4243\n');
+            const recipe = path.join(h, 'boot.steps');
+            fs.writeFileSync(recipe, 'wait 1s\nStart\nshot title\n');
+            try {
+                const run = gs(h, 'recipe', 'Perfect', recipe);
+                expect(run.status, run.stderr).toBe(0);
+                const folder = /^run folder (.+)$/m.exec(run.stdout)?.[1] ?? '';
+                expect(folder).toMatch(
+                    new RegExp(
+                        `^${h}/\\.local/share/gameslate-dev/runs/headless/\\d{8}-\\d{6}-12345$`,
+                    ),
+                );
+                expect(calls(h).at(-1)).toBe(
+                    `DISPLAY=:99 drive headless recipe retroarch:dolphin ${recipe} ${folder} ${gsGame} Perfect`,
+                );
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    it(
+        'refuses to press in a game with no emulator it knows, or one not running headless',
+        () => {
+            const h = home();
+            const notRunning = gs(h, 'press', 'Perfect', 'Cross');
+            expect(notRunning.status).toBe(1);
+            expect(notRunning.stderr).toContain("Perfect Dark isn't running headless");
+            headlessGame(h);
+            try {
+                const none = gs(h, 'press', 'Perfect', 'Cross');
+                expect(none.status).toBe(1);
+                expect(none.stderr).toContain('no emulator GameSlate can press buttons in');
+                expect(calls(h).some(c => c.includes('headless press'))).toBe(false);
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    it(
+        'takes an RPCS3 screenshot from the screenshots folder of the config it runs with',
+        () => {
+            const h = home();
+            headlessGame(h);
+            const profile = path.join(h, 'rpcs3-headless/config');
+            const rpcs3 = spawnSync('sh', ['-c', 'sleep 60 >/dev/null 2>&1 & echo $!'], {
+                encoding: 'utf8',
+                env: { ...process.env, XDG_CONFIG_HOME: profile },
+            });
+            const rpcs3Pid = Number(rpcs3.stdout.trim());
+            fs.writeFileSync(path.join(h, 'emulator'), `rpcs3 ${rpcs3Pid}\n`);
+            /* RPCS3's F12, as the xtools container would send it: a new PNG in its screenshots */
+            const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-podman-'));
+            const shots = path.join(profile, 'rpcs3/screenshots');
+            fs.writeFileSync(
+                path.join(bin, 'podman'),
+                `#!/bin/sh\nmkdir -p "${shots}"\nprintf '\\211PNG\\r\\n\\032\\nfake' > "${shots}/f12.png"\n`,
+                { mode: 0o755 },
+            );
+            try {
+                const out = path.join(h, 'shot.png');
+                const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', out], {
+                    encoding: 'utf8',
+                    env: { ...process.env, HOME: h, PATH: `${bin}:${process.env.PATH ?? ''}` },
+                });
+                expect(run.status, run.stderr).toBe(0);
+                expect(fs.readFileSync(out, 'latin1')).toContain('PNG');
+                expect(fs.existsSync(path.join(shots, 'f12.png'))).toBe(false);
+            } finally {
+                process.kill(rpcs3Pid);
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
     it('refuses a name that matches more than one shortcut', () => {
         const run = stop(home(), 'a');
         expect(run.status).toBe(1);
         expect(run.stderr).toContain("need exactly one shortcut matching 'a'");
+    });
+});
+
+/* ps3-gameslate under gs-game headless runs RPCS3 with the headless profile, and only then */
+describe('ps3-gameslate', () => {
+    const wrapper = fileURLToPath(new URL('../deploy/ps3-gameslate', import.meta.url));
+
+    function home(profileOutput: string): { h: string; game: string } {
+        const h = fs.mkdtempSync(path.join(os.tmpdir(), 'ps3-gameslate-'));
+        const game = path.join(h, 'game');
+        fs.mkdirSync(path.join(game, 'PS3_GAME/USRDIR'), { recursive: true });
+        fs.writeFileSync(path.join(game, 'PS3_GAME/USRDIR/EBOOT.BIN'), 'SCE');
+        fs.mkdirSync(path.join(h, 'Applications'));
+        fs.writeFileSync(
+            path.join(h, 'Applications/rpcs3.AppImage'),
+            '#!/bin/sh\necho "config=$XDG_CONFIG_HOME cache=$XDG_CACHE_HOME args=$*" > "$HOME/rpcs3.ran"\n',
+            { mode: 0o755 },
+        );
+        fs.mkdirSync(path.join(h, '.local/bin'), { recursive: true });
+        fs.writeFileSync(
+            path.join(h, '.local/bin/gameslate'),
+            [
+                '#!/bin/sh',
+                'if [ "$1 $2 $3 $4" = "drive headless profile rpcs3" ]; then',
+                `  printf '%s' '${profileOutput}'; exit 0`,
+                'fi',
+                'if [ "$1 $2" = "run --" ]; then shift 2; exec "$@"; fi',
+                'exit 9',
+                '',
+            ].join('\n'),
+            { mode: 0o755 },
+        );
+        fs.mkdirSync(path.join(h, '.local/share/gameslate'), { recursive: true });
+        return { h, game };
+    }
+    const run = (h: string, game: string, env: Record<string, string>) =>
+        spawnSync('bash', [wrapper, game], {
+            encoding: 'utf8',
+            env: { ...process.env, HOME: h, XDG_CONFIG_HOME: '/home/user/.config', ...env },
+        });
+
+    it("runs RPCS3 with the headless profile's folders under GAMESLATE_HEADLESS", () => {
+        const { h, game } = home(
+            'XDG_CONFIG_HOME=/p/config\nXDG_CACHE_HOME=/p/cache\nPATH=/evil\n',
+        );
+        const r = run(h, game, { GAMESLATE_HEADLESS: '1' });
+        expect(r.status, r.stderr).toBe(0);
+        expect(fs.readFileSync(path.join(h, 'rpcs3.ran'), 'utf8')).toBe(
+            `config=/p/config cache=/p/cache args=--no-gui ${game}/PS3_GAME/USRDIR/EBOOT.BIN\n`,
+        );
+    });
+
+    it('refuses to start RPCS3 when the profile names no folders', () => {
+        const { h, game } = home('');
+        const r = run(h, game, { GAMESLATE_HEADLESS: '1', XDG_CACHE_HOME: '/home/user/.cache' });
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain('the headless profile named no folders');
+        expect(fs.existsSync(path.join(h, 'rpcs3.ran'))).toBe(false);
+    });
+
+    it("leaves the player's own launch on the player's folders", () => {
+        const { h, game } = home('XDG_CONFIG_HOME=/p/config\nXDG_CACHE_HOME=/p/cache\n');
+        const r = run(h, game, { XDG_CACHE_HOME: '/home/user/.cache' });
+        expect(r.status, r.stderr).toBe(0);
+        expect(fs.readFileSync(path.join(h, 'rpcs3.ran'), 'utf8')).toContain(
+            'config=/home/user/.config cache=/home/user/.cache ',
+        );
     });
 });

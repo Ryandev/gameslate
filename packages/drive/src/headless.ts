@@ -1,0 +1,173 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { rpcs3ConfigDir, rpcs3Hdd0 } from '@gameslate/sources/consoles/ps3';
+import { findHeadlessEmulator, findProcessInfo } from './common/headless-emulator.js';
+import {
+    parseHeadlessRecipe,
+    runHeadlessRecipe,
+    type RecipeActions,
+} from './common/headless-recipe.js';
+import {
+    ensureRetroarchProfile,
+    findRetroarch,
+    startedThroughProfile,
+} from './common/headless-retroarch.js';
+import { PC_ROOT } from './common/pc-host.js';
+import { padInput, pressPad } from './common/retroarch-pad.js';
+import { parseStepsFile, parseStepsFlag } from './common/steps.js';
+import { X11Keyboard } from './common/x11-input.js';
+import { ensureRpcs3Profile, importRpcs3Save } from './ps3/rpcs3-profile.js';
+
+/*
+ * `gameslate drive headless …`: what gs-game (deploy/gs-game) asks of GameSlate for a game it
+ * runs headless on the gaming PC: the emulators' own profiles, which emulator a game is in, and
+ * presses and boot recipes in it (docs/emulator-driving.md, "Headless runs on the gaming PC").
+ */
+
+const profileRoot = (name: string) => path.join(os.homedir(), PC_ROOT, name);
+const RPCS3_ROOT = 'rpcs3-headless';
+const RETROARCH_ROOT = 'retroarch-headless';
+
+/* the player's RPCS3 folders, as RPCS3 finds them for the player's own launches */
+function playerRpcs3() {
+    const config = rpcs3ConfigDir();
+    const vfs = path.join(config, 'vfs.yml');
+    const cacheBase = process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
+    return {
+        config,
+        cache: path.join(cacheBase, 'rpcs3'),
+        hdd0: rpcs3Hdd0(config, fs.existsSync(vfs) ? fs.readFileSync(vfs, 'utf8') : null),
+    };
+}
+
+function profile(which: string | undefined): number {
+    if (which === 'rpcs3') {
+        const p = ensureRpcs3Profile(profileRoot(RPCS3_ROOT), playerRpcs3());
+        process.stdout.write(`XDG_CONFIG_HOME=${p.configHome}\nXDG_CACHE_HOME=${p.cacheHome}\n`);
+        return 0;
+    }
+    if (which === 'retroarch') {
+        const root = profileRoot(RETROARCH_ROOT);
+        const playerConfig = path.join(
+            process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'),
+            'retroarch',
+        );
+        const real = findRetroarch(process.env.PATH ?? '', path.join(root, 'bin'));
+        /* nothing on a PC with no RetroArch: gs-game then puts nothing on PATH */
+        if (real !== undefined)
+            process.stdout.write(`${ensureRetroarchProfile(root, playerConfig, real)}\n`);
+        return 0;
+    }
+    throw new Error('usage: gameslate drive headless profile rpcs3|retroarch');
+}
+
+/* presses a `drive press` key: RetroArch's network pad, or an X key into $DISPLAY's focus (a
+ * headless gamescope's display holds only the game, and gamescope gives it the keyboard) */
+async function pressKey(key: string, holdMs: number): Promise<void> {
+    const pad = padInput(key);
+    if (pad !== null) return pressPad(pad, holdMs);
+    const keyboard = await X11Keyboard.open();
+    try {
+        await keyboard.press(key, holdMs);
+    } finally {
+        keyboard.close();
+    }
+}
+
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+
+function actions(shot: RecipeActions['shot']): RecipeActions {
+    return {
+        press: pressKey,
+        shot,
+        sleep,
+        now: () => Date.now(),
+        log: line => process.stdout.write(`${line}\n`),
+    };
+}
+
+/** `headless press <emulator> "Cross, wait 2s, Circle 0.5s"`: steps without shots. */
+async function press(emulator: string | undefined, steps: string | undefined): Promise<number> {
+    if (!emulator || !steps)
+        throw new Error('usage: gameslate drive headless press <emulator> <steps>');
+    const parsed = parseHeadlessRecipe(parseStepsFlag(steps), emulator);
+    if (parsed.some(s => s.kind === 'shot')) throw new Error('press takes no shot: use a recipe');
+    await runHeadlessRecipe(
+        parsed,
+        '',
+        actions(() => Promise.resolve()),
+    );
+    return 0;
+}
+
+/** `headless recipe <emulator> <file> <out dir> <gs-game> <name>`: shots through gs-game shot. */
+async function recipe(args: readonly string[]): Promise<number> {
+    const [emulator, file, outDir, gsGame, name] = args;
+    if (!emulator || !file || !outDir || !gsGame || !name)
+        throw new Error(
+            'usage: gameslate drive headless recipe <emulator> <file> <out dir> <gs-game> <name>',
+        );
+    const steps = parseHeadlessRecipe(
+        parseStepsFile(fs.readFileSync(file, 'utf8'), file),
+        emulator,
+    );
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.copyFileSync(file, path.join(outDir, 'recipe.steps'));
+    const shot = (out: string) => {
+        execFileSync(gsGame, ['shot', name, out], { stdio: ['ignore', 'ignore', 'inherit'] });
+        return Promise.resolve();
+    };
+    await runHeadlessRecipe(steps, outDir, actions(shot));
+    return 0;
+}
+
+/** `headless emulator <pid>…`: the emulator among those processes, "none" without one. */
+function emulator(rest: readonly string[]): number {
+    const pids = rest.map(Number);
+    if (pids.length === 0 || !pids.every(Number.isInteger))
+        throw new Error('usage: gameslate drive headless emulator <pid>…');
+    const processes = pids.flatMap(pid => findProcessInfo(pid) ?? []);
+    const found = findHeadlessEmulator(processes);
+    const args = processes.find(p => p.pid === found?.pid)?.args ?? [];
+    if (
+        found?.emulator.startsWith('retroarch:') &&
+        !startedThroughProfile(args, profileRoot(RETROARCH_ROOT))
+    )
+        throw new Error(
+            "RetroArch didn't start through the headless profile (no network pad; the player's saves): stop it",
+        );
+    /* none: a game with no emulator gs-game knows, which shot grabs through X instead */
+    process.stdout.write(found ? `${found.emulator} ${found.pid}\n` : 'none\n');
+    return 0;
+}
+
+/** Runs `drive headless <sub> …`; the exit code. */
+export async function headless(args: readonly string[]): Promise<number> {
+    const [sub, ...rest] = args;
+    switch (sub) {
+        case 'profile':
+            return profile(rest[0]);
+        case 'emulator':
+            return emulator(rest);
+        case 'press':
+            return press(rest[0], rest.slice(1).join(' '));
+        case 'recipe':
+            return recipe(rest);
+        case 'save-import': {
+            if (!rest[0])
+                throw new Error('usage: gameslate drive headless save-import <save folder>');
+            const { dest, replaced } = importRpcs3Save(profileRoot(RPCS3_ROOT), rest[0]);
+            process.stdout.write(
+                `${replaced ? 'replaced' : 'added'} ${path.basename(dest)} in the headless RPCS3 profile\n`,
+            );
+            return 0;
+        }
+        case undefined:
+        default:
+            throw new Error(
+                'usage: gameslate drive headless profile|emulator|press|recipe|save-import …',
+            );
+    }
+}

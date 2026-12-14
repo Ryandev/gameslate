@@ -1105,6 +1105,86 @@ taken, and left the PC as clean.
 Next, for N64 pictures: another video plugin under Wine (Angrylion is software, so it can't hit
 Wine's GL), proved against a Windows run.
 
+## Headless runs on the gaming PC (`gs-game press`, `gs-game recipe`)
+
+The maintainer allowed it (2026-12-14): a game started with `gs-game headless <name>` (no Steam,
+no display, `.claude/rules/gaming-pc.md`) can be pressed, so a boot recipe runs on the PC with
+the screen off. The rule is the emulator recipes' (above, and `.claude/rules/unattended-work.md`):
+the recipe is written before the run and followed blind, and its screenshots are read after.
+
+```sh
+ssh "$GAMESLATE_PC" .local/bin/gs-game press "<name>" "Cross"              # now: buttons and waits, no shots
+ssh "$GAMESLATE_PC" .local/bin/gs-game recipe "<name>" <file.steps>        # a timed recipe; prints its run folder
+ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <PS3 save folder>        # a save into the headless RPCS3 profile
+```
+
+**A recipe** is a `.steps` file in the emulator recipes' format (`parseStepsFile`: a step a line or
+several split by commas, `#` comments), timed by the clock (`common/headless-recipe.ts`):
+
+```text
+# Demon's Souls (BLES00932), RPCS3 0.0.44: power-on to the title screen
+wait 60s     # the firmware's modules load, then the auto-save notice
+shot notice
+Cross        # OK
+wait 30s
+shot title
+```
+
+`wait 30s` or `wait 500ms` counts from the end of the step before; a button is held 150 ms, or
+as long as it says (`Cross 0.5s`); `shot <label>` saves `<nn>-<label>.png` (nn the step's
+number) through `gs-game shot`. Every step is checked before the run starts: an unknown button
+is refused, naming the emulator's own. The run folder is
+`~/.local/share/gameslate-dev/runs/headless/<date>-<app id>/` on the PC, with a copy of the recipe;
+the run prints each press and shot with its time from the start. There's no RAM dump step: under
+`ptrace_scope=1` only the launch wrapper may read the emulator, so read memory through the
+daemon while the recipe holds the game still.
+
+**Buttons** are the console's (`Cross`, `Circle`, `Start`, `A`, `Z`), mapped per emulator in one
+table, `common/headless-buttons.ts`:
+
+| Emulator (by its executable) | Buttons | Pressed through |
+|---|---|---|
+| `rpcs3` | Cross Circle Square Triangle Start Select, PS Button, Up Down Left Right, L1 R1 L2 R2 L3 R3 | X keys by XTEST into the headless display (gamescope gives the game the keyboard; nothing else is on that display) and RPCS3's Keyboard pad in the headless profile |
+| `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
+
+Another core (Flycast, mupen64plus, a PS1 core) needs its row, from the core's input
+descriptors, before a recipe can press in it.
+
+**The player's setup is never touched.** The maintainer plays these games on the TV with a
+controller, so headless runs have their own profiles under `~/.local/share/gameslate-dev/`:
+
+- **RPCS3** (`rpcs3-headless/`, `ps3/rpcs3-profile.ts`): `ps3-gameslate`, when `gs-game headless`
+  starts it (`GAMESLATE_HEADLESS`), sets `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` into the profile.
+  It's built once from copies (reflinks on the PC's btrfs) of the player's `config.yml`,
+  `custom_configs/` (Demon's Souls' Write Color Buffers), `games.yml`, the firmware's
+  `dev_flash*`, the compiled PPU/SPU caches, and `dev_hdd0`, with `vfs.yml` pointing at the
+  profile's own copy, and player 1 on a Keyboard pad written from the button table. Every write
+  goes through `common/profile-writer.ts`, which refuses a path outside the profile, by `..` or
+  through a link, and refuses to copy in anything holding a link (RPCS3 would later write
+  through it, into the player's folders). To rebuild it from the player's current setup, delete
+  the folder.
+- **Saves for PS3 evidence** (`memory-offsets.md`, PS3: shared saves first): `gs-game
+  save-import <folder>` copies a save folder (one holding `PARAM.SFO`, as RPCS3 keeps it) into
+  the profile's `dev_hdd0/home/00000001/savedata/`, replacing one of the same name, then a recipe
+  of the few presses that load it (title, Load, the slot) runs. Stop the game before importing.
+- **RetroArch** (`retroarch-headless/`, `common/headless-retroarch.ts`): `gs-game headless` puts
+  the profile's `bin/` first on PATH. Its `retroarch` adds one file to the end of the launcher's
+  `--appendconfig` list: the network RetroPad (port 55400) and network commands (55355) on,
+  `config_save_on_exit`, the history list and runtime logs off (so nothing is written in the
+  player's `~/.config/retroarch`), screenshots in the profile's `screenshots/`, and saves in the
+  profile's own copy of the save folder the launcher chose (`saves/ngc`, with the GameCube memory
+  card and the Dolphin core's settings), copied on first use. It refuses to start when it can't
+  tell where saves go, and `gs-game press` refuses a RetroArch that didn't start through it. While
+  a headless RetroArch runs, any device on the home network can press its buttons on UDP 55400
+  (RetroArch binds every interface; the network commands on 55355 already were, for the player's
+  launches too).
+
+**What a run found**: the Dolphin core's process calls itself "Video thread" and RPCS3's
+"AppRun.wrapped", so `gs-game` knows an emulator by its executable (`common/headless-emulator.ts`);
+`shot` had looked for a process named `retroarch` and grabbed a black X window instead. And
+`drive press --pid` can't focus RPCS3's window: Qt gives its client-leader window the same
+`_NET_WM_PID`, so the press goes to the headless display's focus instead.
+
 ## What didn't
 
 - **RetroArch's N64 core (mupen64plus-next) segfaulted on this machine** as its CPU core started,

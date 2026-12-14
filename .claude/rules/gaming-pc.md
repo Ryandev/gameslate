@@ -34,6 +34,15 @@ a headless gamescope, with no Steam and no display, and prints its X display;
 `gs-game stop <name>` stops only the gamescope it recorded and what runs under it. It refuses a
 game already running, from Steam or headless.
 
+**Pressing buttons headless** (the maintainer, 2026-12-14): `gs-game press <name> "<steps>"` and
+`gs-game recipe <name> <file.steps>` press the console's buttons (`Cross`, `Start`, `A`) in a
+headless game, and a recipe saves `shot <label>` screenshots into a run folder it prints. Write
+the recipe before the run, follow it blind, read the screenshots after (`unattended-work.md`),
+then scp the run folder back. Headless runs use their own RPCS3 and RetroArch profiles under
+`~/.local/share/gameslate-dev/` (own settings, own saves: `gs-game save-import <folder>` puts a
+PS3 save there), never the player's. How, and which buttons each emulator takes:
+`docs/emulator-driving.md`, "Headless runs on the gaming PC".
+
 **Never restart Steam (`steam -shutdown`, Chimera's "Restart Steam") with no display
 connected**, e.g. to pick up new shortcuts. Why: on 2026-12-14 the TV was off, the Steam
 session's gamescope crash-looped waiting for a display, and Steam stayed down until one was
