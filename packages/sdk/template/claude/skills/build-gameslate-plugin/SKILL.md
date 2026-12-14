@@ -1260,6 +1260,23 @@ the plugin repos) in the same change as the fix. The next game should not have t
   stage's while the disc loads. Read play only once the player actor's own room equals the
   stage's, and name a loading sea by the sea alone: run ww12's load read Outset (the title's
   room) for a moment before Windfall (2026-12-14). Look for the same order in any decomp.
+- **Read the shared saves before running them, as the card holds them.** A `.gci` is the game's
+  save struct as it writes it to the card, often a packed copy (`dSv_player_c_PACKED` in Wind
+  Waker: everything after a padding gap sits 2 bytes earlier than in memory), so decode it
+  offline with the packed layout to pick saves at the progress a run needs, and never take its
+  offsets for memory's. Each Wind Waker `.gci` holds three Quest Logs at different points: one
+  file, three saves to choose from (2026-12-14).
+- **A menu draws the best of an upgrade chain, so list what it draws.** Wind Waker's Quest Status
+  shows one sword and one shield, the best held (`d_menu_collect.cpp`'s `itemSet`), while the
+  save keeps a bit for each; run ww14 caught the inventory listing the Hero's Sword beside the
+  Master Sword. Read the menu's code for every grid before shipping it, and check each against
+  its own save's pause-menu screen across saves at different progress.
+- **A headless recipe presses one button at a time.** Anything needing two at once (Wind Waker's
+  arrow types: R while Y holds the bow drawn) can't be done; and a second Z over RetroArch's
+  network pad never swung Wind Waker's Deku Leaf (four runs), so its magic stayed without a
+  change. Pick a change one press makes (a bomb on X), or a save beside the pickup; and to move
+  Link somewhere, give the stick seconds, not presses: 8 s of `Stick Up` from a save's spot
+  carried him through a doorway into the next stage (runs ww17, ww20).
 
 - **Check a built map against the game's own list of checks, and read every played setup.**
   Ship of Harkinian's map lacked 108 of the 265 chests and Gold Skulltulas its check notes listed
