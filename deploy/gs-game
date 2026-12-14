@@ -42,12 +42,13 @@ kill_all() {
   if [ -n "$left" ]; then kill -9 $left 2>/dev/null || true; echo "killed after 10 s:" $left; fi
 }
 
-# the recorded headless gamescope of an app id, if it still runs (a reused pid isn't gamescope)
+# the recorded headless gamescope of an app id, if it still runs (a reused pid isn't gamescope).
+# A running gamescope renames itself gamescope-wl (seen on the PC, gamescope 3.16.9).
 headless_pid() {
   local file="$HEADLESS/$1.pid" pid
   [ -f "$file" ] || return 0
   pid=$(cat "$file")
-  if [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = gamescope ]; then echo "$pid"; fi
+  case "$(cat "/proc/$pid/comm" 2>/dev/null)" in gamescope | gamescope-wl) echo "$pid" ;; esac
 }
 
 steam_reaper() { pgrep -f -- "reaper SteamLaunch AppId=$1 " || true; }

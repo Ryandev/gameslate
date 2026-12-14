@@ -233,12 +233,14 @@ describe('gs-game stop', () => {
         STOP_TIMEOUT_MS,
     );
 
-    it(
-        'stops a recorded gamescope and the game under it',
-        () => {
+    /* a running gamescope names itself gamescope-wl: the first run on the PC took two live
+     * games for stale pids and left them running (2026-12-14) */
+    it.each(['gamescope', 'gamescope-wl'])(
+        'stops a recorded gamescope (named %s) and the game under it',
+        comm => {
             const h = home();
             const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
-            const fake = path.join(bin, 'gamescope');
+            const fake = path.join(bin, comm);
             fs.writeFileSync(fake, '#!/bin/sh\nsleep 60 &\nwait\n', { mode: 0o755 });
             const scope = startOrphan(`"${fake}"`);
             let game = '';
