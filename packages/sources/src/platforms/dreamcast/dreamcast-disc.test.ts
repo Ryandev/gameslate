@@ -65,6 +65,17 @@ describe('highDensityDataTracks', () => {
     it('says a .gdi with no data track at sector 45000', () => {
         const tracks = parseGdi('2\n1 0 4 2352 a.bin 0\n2 600 0 2352 b.raw 0\n')!;
         expect(() => highDensityDataTracks(tracks)).toThrow(/no data track at sector 45000/);
+        const audioThere = parseGdi('2\n1 0 4 2352 a.bin 0\n2 45000 0 2352 b.raw 0\n')!;
+        expect(() => highDensityDataTracks(audioThere)).toThrow(
+            'a .gdi with no data track at sector 45000 (no IP.BIN)',
+        );
+    });
+
+    it('says a .gdi laid out as a CD is not a GD-ROM, which is all it reads', () => {
+        const tracks = parseGdi('2\n1 0 4 2352 a.bin 0\n2 600 0 2352 b.raw 0\n')!;
+        expect(() => highDensityDataTracks(tracks)).toThrow(
+            /a \.gdi laid out as a CD.*only GD-ROM images are read/,
+        );
     });
 });
 
@@ -106,6 +117,12 @@ describe('readIpBin', () => {
         expect(disc).toMatchObject({ product: 'T-00001', version: 'V1.002', discNumber: 1 });
         expect(disc?.ipBin).toEqual(fakeIpBin());
         expect(dreamcastBuildId(disc!)).toBe('T-00001.V1.002');
+    });
+
+    it('reads a product number padded with NULs as one padded with spaces', () => {
+        const sector = fakeIpBin({ product: 'T-00001' });
+        sector.fill(0, 0x40 + 'T-00001'.length, 0x4a);
+        expect(readIpBin(sector)?.product).toBe('T-00001');
     });
 
     it('SETTINGS-59: gives a later disc of a game its own build id', () => {

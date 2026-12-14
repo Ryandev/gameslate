@@ -348,6 +348,7 @@ describe.each(FIXTURES)('the $id platform', fixture => {
         if (platform.launcherHint !== undefined) expect(platform.launcherHint).not.toBe('');
     });
 
+    /* by its name at least: a platform may leave its folders out (GameCube, Dreamcast) */
     it('reads a RAM anchor from its image (or refuses one), and names the file when it has no such bytes', () => {
         const image = platform.identify([program, fixture.imageFile]);
         const { anchor } = fixture;
@@ -358,7 +359,7 @@ describe.each(FIXTURES)('the $id platform', fixture => {
         }
         expect(() =>
             image?.withRamAnchor({ romOffset: fixture.image.length + 0x1000, ramAddress }),
-        ).toThrow(fixture.imagePath ?? fixture.imageFile);
+        ).toThrow(path.basename(fixture.imagePath ?? fixture.imageFile));
     });
 
     it("says its file couldn't be read, rather than take it for no game", () => {

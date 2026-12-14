@@ -78,8 +78,23 @@ describe('the GameCube platform', () => {
         expect(image?.unverifiedRevision(['OTHR01.02', 'TEST0.02'])).toBeNull();
     });
 
-    it("refuses a RAM anchor, naming the image: Dolphin's memory is found by its name", () => {
+    it("refuses a RAM anchor, naming the image by its file's name alone: Dolphin's memory is found by its name", () => {
         const image = platform.identify(['retroarch', ISO]);
-        expect(() => image?.withRamAnchor({ romOffset: 0, ramAddress: 0x80000000 })).toThrow(ISO);
+        expect(() => image?.withRamAnchor({ romOffset: 0, ramAddress: 0x80000000 })).toThrow(
+            /^Test Game\.iso: a GameCube game's memory is found by Dolphin's name/,
+        );
+    });
+
+    it('says which disc of a set a plugin has no build of, and a revision of one it has', () => {
+        const disc2 = platformWith(new Map([[ISO, fakeGameCubeDisc('TEST01', 2, 1)]])).identify([
+            'retroarch',
+            ISO,
+        ]);
+        expect(disc2?.unverifiedRevision(['TEST01.02'])).toBe(
+            'TEST01 disc 2 (buildId TEST01.02.d2 not in verified offset table: its plugin verified other discs)',
+        );
+        expect(disc2?.unverifiedRevision(['TEST01.00.d2'])).toBe(
+            'TEST01 (buildId TEST01.02.d2 not in verified offset table)',
+        );
     });
 });

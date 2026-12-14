@@ -156,10 +156,31 @@ describe('the Dreamcast platform', () => {
         expect(image?.unverifiedRevision(['T-000011.V1.002', 'T-0000.V1.002'])).toBeNull();
     });
 
-    it("refuses a RAM anchor, naming the image: Flycast's memory is found by its name", () => {
+    it("refuses a RAM anchor, naming the image by its file's name alone: Flycast's memory is found by its name", () => {
         const image = platform.identify(['retroarch', GDI]);
-        expect(() => image?.withRamAnchor({ romOffset: 0, ramAddress: 0x8c010000 })).toThrow(
-            TRACK3,
+        const error = errorOf(() => image?.withRamAnchor({ romOffset: 0, ramAddress: 0x8c010000 }));
+        expect(error).toMatch(
+            /^track03\.bin: a Dreamcast game's memory is found by Flycast's name/,
+        );
+        expect(error).not.toContain('/home/user');
+    });
+
+    it('says which disc of a set a plugin has no build of, and a version of one it has', () => {
+        const disc2 = platformWith(
+            new Map([
+                [GDI, fakeGdi()],
+                [TRACK3, fakeRawTrack(fakeIpBin({ device: '0000 GD-ROM2/2' }))],
+            ]),
+        ).identify(['retroarch', GDI]);
+        expect(disc2?.unverifiedRevision(['T-00001.V1.002'])).toBe(
+            'T-00001 disc 2 (buildId T-00001.V1.002.d2 not in verified offset table: its plugin verified other discs)',
+        );
+        expect(disc2?.unverifiedRevision(['T-00001.V1.000.d2'])).toBe(
+            'T-00001 (buildId T-00001.V1.002.d2 not in verified offset table)',
+        );
+        const disc1 = platform.identify(['retroarch', GDI]);
+        expect(disc1?.unverifiedRevision(['T-00001.V1.002.d2'])).toBe(
+            'T-00001 disc 1 (buildId T-00001.V1.002 not in verified offset table: its plugin verified other discs)',
         );
     });
 });

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
+import { unverifiedDiscRevision } from '../common/disc-revision.js';
 import { readFileStart } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import {
@@ -99,14 +100,10 @@ function dreamcastImage(
         sha1: () => files.sha1(tracks),
         withRamAnchor: () => {
             throw new Error(
-                `${first}: a Dreamcast game's memory is found by Flycast's name for it, so a RAM anchor isn't read`,
+                `${path.basename(first)}: a Dreamcast game's memory is found by Flycast's name for it, so a RAM anchor isn't read`,
             );
         },
-        /* a product number a plugin knows at another version is a version it hasn't verified */
-        unverifiedRevision: verified =>
-            verified.some(id => id.startsWith(`${disc.product}.`))
-                ? `${disc.product} (buildId ${buildId} not in verified offset table)`
-                : null,
+        unverifiedRevision: verified => unverifiedDiscRevision(disc.product, buildId, verified),
         attach: (mem, commandLine, search) => dreamcastMemoryOf(mem, disc, commandLine, search),
     };
 }

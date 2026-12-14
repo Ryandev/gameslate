@@ -1,6 +1,7 @@
 import path from 'node:path';
 import createDebug from 'debug';
 import { fileSha1 } from '../common/file-sha1.js';
+import { unverifiedDiscRevision } from '../common/disc-revision.js';
 import { readFileStart } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import {
@@ -63,14 +64,10 @@ function gameCubeImage(
         sha1: () => files.sha1(file),
         withRamAnchor: () => {
             throw new Error(
-                `${file}: a GameCube game's memory is found by Dolphin's name for it, so a RAM anchor isn't read`,
+                `${path.basename(file)}: a GameCube game's memory is found by Dolphin's name for it, so a RAM anchor isn't read`,
             );
         },
-        /* a game id a plugin knows at another revision is a revision it hasn't verified */
-        unverifiedRevision: verified =>
-            verified.some(id => id.startsWith(`${disc.gameId}.`))
-                ? `${disc.gameId} (buildId ${buildId} not in verified offset table)`
-                : null,
+        unverifiedRevision: verified => unverifiedDiscRevision(disc.gameId, buildId, verified),
         attach: (mem, commandLine, search) => gameCubeMemoryOf(mem, disc, commandLine, search),
     };
 }

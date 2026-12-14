@@ -91,6 +91,13 @@ export function highDensityDataTracks(tracks: readonly GdiTrack[]): GdiTrack[] {
         .filter(t => t.data && t.lba >= HIGH_DENSITY_LBA)
         .sort((a, b) => a.number - b.number);
     if (area[0]?.lba !== HIGH_DENSITY_LBA) {
+        /* a CD-ROM's tracks (a MIL-CD game, a homebrew disc) all start below the high-density
+         * area: its IP.BIN is elsewhere, and only GD-ROM images are read */
+        if (tracks.every(t => t.lba < HIGH_DENSITY_LBA)) {
+            throw new Error(
+                `a .gdi laid out as a CD, with no data track at sector ${HIGH_DENSITY_LBA}: only GD-ROM images are read`,
+            );
+        }
         throw new Error(`a .gdi with no data track at sector ${HIGH_DENSITY_LBA} (no IP.BIN)`);
     }
     return area;
@@ -145,7 +152,8 @@ export function readIpBin(sector: Uint8Array): DreamcastDisc | null {
     if (sector.length < IP_BIN_META_BYTES || text(sector, 0, HARDWARE_ID.length) !== HARDWARE_ID) {
         return null;
     }
-    const product = text(sector, PRODUCT_OFFSET, PRODUCT_BYTES).trimEnd();
+    /* padded with spaces, or NULs by some mastering tools */
+    const product = text(sector, PRODUCT_OFFSET, PRODUCT_BYTES).replace(/[ \0]+$/, '');
     const version = text(sector, VERSION_OFFSET, VERSION_BYTES);
     if (!PRODUCT.test(product) || !VERSION.test(version)) {
         throw new Error(
