@@ -132,18 +132,29 @@ describe.runIf(fs.existsSync(path.join(YS_SNAPSHOTS, '004000', 'rdram.bin')))(
         });
         const addresses = (found: ReadonlyArray<{ address: number }>) => found.map(c => c.address);
 
-        it('fruit and melons: 10 → 19 → 30 through 1-1 (every fruit a melon)', () => {
-            const at = snapshotsAt(series, [4000, 4700, 7200]);
-            const found = findAddresses(at, series, { kind: 'values', values: [10, 19, 30] });
-            expect(addresses(found).slice(0, 2).sort()).toEqual([MELONS, FRUIT]);
-            expect(found[0]).toMatchObject({ width: 4, values: [10, 19, 30] });
-        });
+        it(
+            'fruit and melons: 10 → 19 → 30 through 1-1 (every fruit a melon)',
+            () => {
+                const at = snapshotsAt(series, [4000, 4700, 7200]);
+                const found = findAddresses(at, series, { kind: 'values', values: [10, 19, 30] });
+                expect(addresses(found).slice(0, 2).sort()).toEqual([MELONS, FRUIT]);
+                expect(found[0]).toMatchObject({ width: 4, values: [10, 19, 30] });
+            },
+            WHOLE_RUN_TIMEOUT_MS,
+        );
 
-        it('score: 165 → 570 → 1395, alone', () => {
-            const at = snapshotsAt(series, [4000, 4700, 7200]);
-            const found = findAddresses(at, series, { kind: 'values', values: [165, 570, 1395] });
-            expect(addresses(found)).toEqual([SCORE]);
-        });
+        it(
+            'score: 165 → 570 → 1395, alone',
+            () => {
+                const at = snapshotsAt(series, [4000, 4700, 7200]);
+                const found = findAddresses(at, series, {
+                    kind: 'values',
+                    values: [165, 570, 1395],
+                });
+                expect(addresses(found)).toEqual([SCORE]);
+            },
+            WHOLE_RUN_TIMEOUT_MS,
+        );
 
         it(
             'page and level, across the whole run',

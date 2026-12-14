@@ -36,6 +36,13 @@ const CREDITS = [
 const HOSTS = ['github.com', LONG_HOST, 'xn--80ak6aa92e.com'];
 const AUTHOR = 'The plugin author';
 
+/* The app polls /api/plugins: a poll in flight when the context closes fails its route.fetch
+ * ("Request context disposed") and killed ui:demo once (2026-12-14). */
+async function closeRouted(ctx) {
+    await ctx.unrouteAll({ behavior: 'ignoreErrors' });
+    await ctx.close();
+}
+
 /** Hands the page the real plugin list with credits on its first plugin; that plugin's name. */
 async function withCredits(ctx) {
     let named = null;
@@ -271,6 +278,6 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
         await about.evaluate(el => el.scrollIntoView({ block: 'end' }));
         await page.screenshot({ path: path.join(outDir, `demo-${game}-credits-about.png`) });
     } finally {
-        await ctx.close();
+        await closeRouted(ctx);
     }
 }

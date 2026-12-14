@@ -100,7 +100,11 @@ describe('findTypeAssertions', () => {
     });
 });
 
-describe('gameslate-plugin build', () => {
+/* Each test runs a whole plugin build (esbuild, then the checks): about a second alone, past
+ * vitest's 5 s default under a loaded full check (5.2 s and 6.8 s, 2026-12-14). Not a budget. */
+const BUILD_TEST_TIMEOUT_MS = 30_000;
+
+describe('gameslate-plugin build', { timeout: BUILD_TEST_TIMEOUT_MS }, () => {
     async function build(helper: string) {
         const root = tempDir();
         const src = path.join(root, 'plugin');
