@@ -20,7 +20,7 @@ import { padInput, pressPad } from './common/retroarch-pad.js';
 import { parseStepsFile, parseStepsFlag } from './common/steps.js';
 import { X11Keyboard } from './common/x11-input.js';
 import { ensureRpcs3Profile, importRpcs3Save } from './ps3/rpcs3-profile.js';
-import { ensureXeniaProfile } from './xbox360/xenia-profile.js';
+import { ensureXeniaProfile, importXeniaSave } from './xbox360/xenia-profile.js';
 
 /*
  * `gameslate drive headless …`: what gs-game (deploy/gs-game) asks of GameSlate for a game it
@@ -170,12 +170,20 @@ export async function headless(args: readonly string[]): Promise<number> {
         case 'save-import': {
             if (!rest[0])
                 throw new Error(
-                    'usage: gameslate drive headless save-import <PS3 save folder | GameCube .gci>',
+                    'usage: gameslate drive headless save-import <PS3 save folder | GameCube .gci | Xbox 360 title folder>',
                 );
             if (rest[0].toLowerCase().endsWith('.gci')) {
                 const { file, card, replaced } = importGci(profileRoot(RETROARCH_ROOT), rest[0]);
                 process.stdout.write(
                     `${replaced ? 'replaced' : 'added'} ${file} on the headless RetroArch profile's ${card}\n`,
+                );
+                return 0;
+            }
+            /* Xenia keeps a title's saves in a folder named by its title id */
+            if (/^[0-9A-F]{8}$/i.test(path.basename(path.resolve(rest[0])))) {
+                const { dest, replaced } = importXeniaSave(profileRoot(XENIA_ROOT), rest[0]);
+                process.stdout.write(
+                    `${replaced ? 'replaced' : 'added'} ${path.basename(dest)}'s saves in the headless Xenia profile\n`,
                 );
                 return 0;
             }

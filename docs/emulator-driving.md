@@ -1117,6 +1117,7 @@ ssh "$GAMESLATE_PC" .local/bin/gs-game press "<name>" "Cross"              # now
 ssh "$GAMESLATE_PC" .local/bin/gs-game recipe "<name>" <file.steps>        # a timed recipe; prints its run folder
 ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <PS3 save folder>        # a save into the headless RPCS3 profile
 ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <save.gci>               # a GameCube save onto the headless card
+ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <title id folder>       # an Xbox 360 title's saves into the headless Xenia's content
 ```
 
 **A recipe** is a `.steps` file in the emulator recipes' format (`parseStepsFile`: a step a line or
@@ -1181,6 +1182,10 @@ controller, so headless runs have their own profiles under `~/.local/share/games
   under the same profile; none of the player's game saves. A fresh prefix shows Xenia's
   disclaimer once and waits; the wrapper records it as answered in the prefix's registry
   (`HKCU\Software\Xenia`, `XEFLAGS`) first. To rebuild it, delete the folder.
+- **Saves for Xbox 360 evidence** (`memory-offsets.md`, Xbox 360): `gs-game save-import
+  <folder>` copies a title's saves as Xenia keeps them (a folder named by the title id, holding
+  `Headers/` and the content folders such as `00000001/SYS-DATA/`) into the profile's
+  `content/<signed-in XUID>/`, replacing that title's saves there. Stop the game before importing.
 - **RetroArch** (`retroarch-headless/`, `common/headless-retroarch.ts`): `gs-game headless` puts
   the profile's `bin/` first on PATH. Its `retroarch` adds one file to the end of the launcher's
   `--appendconfig` list: the network RetroPad (port 55400) and network commands (55355) on,

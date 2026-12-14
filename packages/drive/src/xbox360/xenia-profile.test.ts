@@ -3,7 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { XENIA_KEYS } from '../common/headless-buttons.js';
-import { ensureXeniaProfile, headlessXeniaConfig, xeniaProfileXuid } from './xenia-profile.js';
+import {
+    ensureXeniaProfile,
+    headlessXeniaConfig,
+    importXeniaSave,
+    xeniaProfileXuid,
+} from './xenia-profile.js';
 
 const dirs: string[] = [];
 afterAll(() => {
@@ -183,5 +188,61 @@ describe('ensureXeniaProfile', () => {
         const player = playerXenia();
         fs.symlinkSync('/home/user', path.join(player, 'patches/out'));
         expect(() => ensureXeniaProfile(newRoot(), { dir: player })).toThrow(/it's a link/);
+    });
+});
+
+describe('importXeniaSave', () => {
+    /* a title's saves as shared online: the title folder, its Headers and a content folder */
+    const shared = (body: string, title = '54455354') => {
+        const d = fs.mkdtempSync(path.join(os.tmpdir(), 'xenia-shared-'));
+        dirs.push(d);
+        const dir = path.join(d, title);
+        fs.mkdirSync(path.join(dir, 'Headers/00000001'), { recursive: true });
+        fs.mkdirSync(path.join(dir, '00000001/SYS-DATA'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'Headers/00000001/SYS-DATA.header'), 'header');
+        fs.writeFileSync(path.join(dir, '00000001/SYS-DATA/SYS-DATA'), body);
+        return dir;
+    };
+
+    it("puts a title's saves under the profile it signs in, replacing them, never the player's", () => {
+        const player = playerXenia();
+        const root = newRoot();
+        ensureXeniaProfile(root, { dir: player });
+        const saved = path.join(root, 'content', XUID, '54455354/00000001/SYS-DATA/SYS-DATA');
+        expect(importXeniaSave(root, shared('save 1')).replaced).toBe(false);
+        expect(fs.readFileSync(saved, 'utf8')).toBe('save 1');
+        expect(importXeniaSave(root, shared('save 2')).replaced).toBe(true);
+        expect(fs.readFileSync(saved, 'utf8')).toBe('save 2');
+        expect(
+            fs.readFileSync(
+                path.join(player, 'content', XUID, '54455354/00000001/SYS-DATA/SYS-DATA'),
+                'utf8',
+            ),
+        ).toBe('the player’s save');
+    });
+
+    it('refuses before the profile is built, a folder no title id names, and one with no Headers', () => {
+        const player = playerXenia();
+        const root = newRoot();
+        expect(() => importXeniaSave(root, shared('x'))).toThrow(/isn't built yet/);
+        ensureXeniaProfile(root, { dir: player });
+        expect(() => importXeniaSave(root, shared('x', 'saves'))).toThrow(
+            /isn't named by a title id/,
+        );
+        const noHeaders = shared('x');
+        fs.rmSync(path.join(noHeaders, 'Headers'), { recursive: true });
+        expect(() => importXeniaSave(root, noHeaders)).toThrow(/holds no Headers folder/);
+    });
+
+    it('refuses when the profile signs no one in, and a save holding a link', () => {
+        const player = playerXenia(xeniaConfig(''));
+        const root = newRoot();
+        ensureXeniaProfile(root, { dir: player });
+        expect(() => importXeniaSave(root, shared('x'))).toThrow(/signs in no profile/);
+        const other = newRoot();
+        ensureXeniaProfile(other, { dir: playerXenia() });
+        const linked = shared('x');
+        fs.symlinkSync('/home/user', path.join(linked, '00000001/out'));
+        expect(() => importXeniaSave(other, linked)).toThrow(/link/);
     });
 });

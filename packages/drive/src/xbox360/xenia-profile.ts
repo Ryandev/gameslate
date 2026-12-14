@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { XENIA_KEYS } from '../common/headless-buttons.js';
-import { inside, ProfileWriter, realPathSoFar } from '../common/profile-writer.js';
+import { inside, ProfileWriter, realPathSoFar, refuseLinks } from '../common/profile-writer.js';
 
 /*
  * Xenia's own copy for headless runs on the gaming PC, so a run never touches the player's
@@ -119,4 +119,39 @@ export function ensureXeniaProfile(root: string, player: XeniaPlayerFolder): str
     out.mkdir('pfx');
     out.write(BUILT_MARK, `${new Date().toISOString()}\n`);
     return root;
+}
+
+/* a title's content folder, as Xenia keeps it under a profile: the title id */
+const TITLE_FOLDER = /^[0-9A-F]{8}$/i;
+
+/**
+ * Puts a title's saves (a folder named by its title id, holding `Headers/` and the content
+ * folders, as Xenia keeps them under a profile) into the headless profile's content, under the
+ * profile it signs in, replacing that title's saves there; where they went. The player's
+ * content is never touched.
+ */
+export function importXeniaSave(
+    root: string,
+    titleDir: string,
+): { dest: string; replaced: boolean } {
+    if (!fs.existsSync(path.join(root, BUILT_MARK)))
+        throw new Error(
+            "the headless Xenia profile isn't built yet: start an Xbox 360 game with gs-game headless first",
+        );
+    const title = path.basename(path.resolve(titleDir));
+    if (!TITLE_FOLDER.test(title))
+        throw new Error(`${titleDir} isn't named by a title id (8 hex digits): not Xenia's saves`);
+    if (!fs.statSync(path.join(titleDir, 'Headers'), { throwIfNoEntry: false })?.isDirectory())
+        throw new Error(`${titleDir} holds no Headers folder: not Xenia's saves`);
+    const xuid = xeniaProfileXuid(fs.readFileSync(path.join(root, CONFIG), 'utf8'));
+    if (xuid === null)
+        throw new Error('the headless Xenia profile signs in no profile to hold the saves');
+    const rel = path.join('content', xuid, title.toUpperCase());
+    /* before the old saves go: a refused import leaves them as they were */
+    refuseLinks(titleDir);
+    const out = new ProfileWriter(root);
+    const replaced = out.exists(rel);
+    out.remove(rel);
+    out.copy(titleDir, rel);
+    return { dest: path.join(root, rel), replaced };
 }
