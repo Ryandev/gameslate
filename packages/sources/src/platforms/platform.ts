@@ -20,6 +20,9 @@ export interface ConsoleImage {
     readonly buildId: string;
     /** the file it was read from */
     readonly path: string;
+    /** The other files its sha1 covers, when that isn't `path` alone (a Dreamcast disc's later
+     * data tracks): the hash cache stamps them with `path`, so a change to any is hashed again. */
+    readonly otherFiles?: readonly string[];
     /** The sha1 its plugins pin it by (SETTINGS-49), in the platform's own form (an N64 ROM's in
      * big-endian byte order, a disc's data track), read as a stream. Rejects, naming the file,
      * when it can't be hashed. */

@@ -84,6 +84,37 @@ describe('ImageHashes', () => {
         expect(changed.sha1).toHaveBeenCalledTimes(1);
     });
 
+    it("SETTINGS-49: hashes again when another file its sha1 covers changes, not only its own (a disc's later track)", async () => {
+        const dir = tmp();
+        const first = path.join(dir, 'track03.bin');
+        const later = path.join(dir, 'track05.bin');
+        const saved = path.join(dir, 'image-hashes.json');
+        fs.writeFileSync(first, 'ip.bin');
+        fs.writeFileSync(later, 'boot');
+        fs.utimesSync(first, WHOLE_SECOND, WHOLE_SECOND);
+        const disc = { ...image(first), otherFiles: [later] };
+        new ImageHashes({ file: saved, log: () => {} }).sha1Of(disc);
+        await disc.resolve(SHA1);
+        const unchanged = { ...image(first), otherFiles: [later] };
+        expect(new ImageHashes({ file: saved, log: () => {} }).sha1Of(unchanged)).toEqual({
+            state: 'hashed',
+            sha1: SHA1,
+        });
+        await new Promise(resolve => setTimeout(resolve, 20));
+        /* the same size, its times kept: only its ctime moves */
+        fs.writeFileSync(later, 'BOOT');
+        fs.utimesSync(later, WHOLE_SECOND, WHOLE_SECOND);
+        const patched = { ...image(first), otherFiles: [later] };
+        expect(new ImageHashes({ file: saved, log: () => {} }).sha1Of(patched)).toEqual({
+            state: 'hashing',
+        });
+        fs.rmSync(later);
+        const gone = { ...image(first), otherFiles: [later] };
+        expect(new ImageHashes({ file: null, log: () => {} }).sha1Of(gone)).toMatchObject({
+            state: 'failed',
+        });
+    });
+
     /* review (test quality, correctness 2026-12-13): a same-size rewrite reused the old sha1
      * unless the times are in the key; a copy that keeps its mtime still changes its ctime */
     it.each([

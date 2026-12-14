@@ -45,6 +45,17 @@ type Saved = z.infer<typeof SavedSchema>;
 /** How many images the file remembers: the most recently hashed. */
 export const MAX_SAVED_IMAGES = 256;
 
+/* the files' stamp as one: their sizes added, their latest times (a file replaced or written
+ * gets a new ctime, so any change moves the latest) */
+function stampOf(files: readonly string[]): Stamp {
+    const stats = files.map(f => fs.statSync(f));
+    return {
+        size: stats.reduce((sum, s) => sum + s.size, 0),
+        mtimeMs: Math.max(...stats.map(s => s.mtimeMs)),
+        ctimeMs: Math.max(...stats.map(s => s.ctimeMs)),
+    };
+}
+
 const keyOf = (filePath: string, stamp: Stamp) =>
     `${filePath}\0${stamp.size}\0${stamp.mtimeMs}\0${stamp.ctimeMs}`;
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -71,11 +82,10 @@ export class ImageHashes {
     /** The image's sha1, or `hashing` while it is read, or why it can't be had. Never throws: a
      * throw would read as "not a game" to the process scan. A hash that failed is said once, then
      * tried again by the next scan: an I/O error or a permission may pass. */
-    sha1Of(image: Pick<ConsoleImage, 'path' | 'sha1'>): ImageSha1 {
+    sha1Of(image: Pick<ConsoleImage, 'path' | 'otherFiles' | 'sha1'>): ImageSha1 {
         let stamp: Stamp;
         try {
-            const stat = fs.statSync(image.path);
-            stamp = { size: stat.size, mtimeMs: stat.mtimeMs, ctimeMs: stat.ctimeMs };
+            stamp = stampOf([image.path, ...(image.otherFiles ?? [])]);
         } catch (e) {
             return this.failed(image.path, messageOf(e));
         }
