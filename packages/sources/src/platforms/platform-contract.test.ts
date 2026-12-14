@@ -25,6 +25,13 @@ import { createGameCubePlatform } from './gamecube/gamecube-platform.js';
 import { FakeDolphin, fakeGameCubeDisc } from './gamecube/testing/gamecube-fakes.js';
 import { createPs3Platform } from './ps3/ps3-platform.js';
 import { FakeRpcs3, fakePs3GameSfo } from './ps3/testing/ps3-fakes.js';
+import {
+    FAKE_BUILD_ID,
+    fakePeHead,
+    FakeXenia,
+    fakeXbox360Iso,
+} from './xbox360/testing/xbox360-fakes.js';
+import { createXbox360Platform } from './xbox360/xbox360-platform.js';
 import { fakePsxEmulator, fakePsxImage, sliceReaderOf } from './psx/testing/psx-fakes.js';
 
 /*
@@ -36,6 +43,9 @@ type Files = ReadonlyMap<string, Uint8Array>;
 
 interface PlatformFixture {
     id: string;
+    /** the program its emulator's command line starts with, when the platform reads only that
+     * program's (an Xbox 360 disc is read only from Xenia's own command line, not its launchers') */
+    program?: string;
     /** the platform, reading files from `files` instead of the disk */
     create(files: Files): Platform;
     /** where its game image sits, named as its emulators take it */
@@ -93,6 +103,7 @@ const rom = fakeRom();
 const psx = fakePsxImage();
 const gameCubeDisc = fakeGameCubeDisc('TEST01', 2);
 const dreamcastTrack = fakeRawTrack(fakeIpBin());
+const xbox360Iso = fakeXbox360Iso();
 
 const FIXTURES: PlatformFixture[] = [
     {
@@ -215,6 +226,32 @@ const FIXTURES: PlatformFixture[] = [
         anchor: 'refused',
         anchoredCode: () => undefined,
     },
+    {
+        id: 'xbox360',
+        program: 'Z:\\home\\user\\Emulation\\roms\\xbox360\\xenia_canary.exe',
+        create: files =>
+            createXbox360Platform({
+                readAt: (p, offset, n) => files.get(p)?.slice(offset, offset + n) ?? null,
+            }),
+        imageFile: '/roms/game.iso',
+        image: xbox360Iso,
+        companions: new Map(),
+        buildId: FAKE_BUILD_ID,
+        emulator: copies => ({
+            memPath: '/proc/4242/mem',
+            /* one Xenia guest per copy, each at a power of two as Xenia places it; none: Xenia
+             * before it has loaded the game */
+            mem: new FakeXenia(
+                copies.length === 0
+                    ? { peHead: null }
+                    : { bases: copies.map((_, i) => 0x2_0000_0000n << BigInt(i)) },
+            ),
+        }),
+        /* the PE image Xenia loaded at the executable's base */
+        probe: { address: 0x82000000n, bytes: fakePeHead().slice(0, 4) },
+        anchor: 'refused',
+        anchoredCode: () => undefined,
+    },
 ];
 
 /* A search runs in a worker, and a full check loads the machine: room to finish, not a budget. */
@@ -301,6 +338,7 @@ it('lists every platform once, by its own id', () => {
 });
 
 describe.each(FIXTURES)('the $id platform', fixture => {
+    const program = fixture.program ?? 'emulator';
     const platform = fixture.create(filesOf(fixture));
     const listed = PLATFORMS.find(p => p.id === fixture.id);
 
@@ -311,7 +349,7 @@ describe.each(FIXTURES)('the $id platform', fixture => {
     });
 
     it('reads a RAM anchor from its image (or refuses one), and names the file when it has no such bytes', () => {
-        const image = platform.identify(['emulator', fixture.imageFile]);
+        const image = platform.identify([program, fixture.imageFile]);
         const { anchor } = fixture;
         const ramAddress = anchor === 'refused' ? 0x10000 : anchor.ramAddress;
         if (anchor !== 'refused') {
@@ -325,17 +363,17 @@ describe.each(FIXTURES)('the $id platform', fixture => {
 
     it("says its file couldn't be read, rather than take it for no game", () => {
         const unreadable = new UnreadableFiles();
-        expect(() => fixture.create(unreadable).identify(['emulator', fixture.imageFile])).toThrow(
+        expect(() => fixture.create(unreadable).identify([program, fixture.imageFile])).toThrow(
             /couldn't be read: EIO: i\/o error/,
         );
     });
 
     it('identifies its own image from the command line', () => {
-        const image = platform.identify(['emulator', '--fullscreen', fixture.imageFile]);
+        const image = platform.identify([program, '--fullscreen', fixture.imageFile]);
         expect(image?.platform).toBe(platform);
         expect(image?.buildId).toBe(fixture.buildId);
         expect(image?.path).toBe(fixture.imagePath ?? fixture.imageFile);
-        expect(platform.identify(['emulator', '--fullscreen'])).toBeNull();
+        expect(platform.identify([program, '--fullscreen'])).toBeNull();
     });
 
     it.each(FIXTURES.filter(other => other.id !== fixture.id))(
@@ -348,8 +386,8 @@ describe.each(FIXTURES)('the $id platform', fixture => {
                 [fixture.imageFile, other.image],
             ]);
             const fooled = fixture.create(files);
-            expect(fooled.identify(['emulator', other.imageFile])).toBeNull();
-            expect(fooled.identify(['emulator', fixture.imageFile])).toBeNull();
+            expect(fooled.identify([program, other.imageFile])).toBeNull();
+            expect(fooled.identify([program, fixture.imageFile])).toBeNull();
         },
     );
 
@@ -363,7 +401,7 @@ describe.each(FIXTURES)('the $id platform', fixture => {
         }
         const file = path.join(dir, fixture.imageFile);
         /* the platform's own hashing (the files' sha1 left to it), on the file it read */
-        const image = fixture.create(files).identify(['emulator', file]);
+        const image = fixture.create(files).identify([program, file]);
         expect(await image?.sha1()).toBe(
             createHash('sha1')
                 .update(fixture.pinned ?? fixture.image)
@@ -383,17 +421,17 @@ describe.each(FIXTURES)('the $id platform', fixture => {
     it.each([0, 0x2c40, 0x13a000])(
         'attaches to its RAM placed %i bytes into a mapping',
         async offset => {
-            const image = platform.identify(['emulator', fixture.imageFile]);
+            const image = platform.identify([program, fixture.imageFile]);
             if (!image) throw new Error('not identified');
             const { mem, memPath } = fixture.emulator([offset]);
             const searches = new MemorySearches();
             const memory = await vi.waitFor(() => {
-                const m = image.attach(mem, ['emulator', fixture.imageFile], { memPath, searches });
+                const m = image.attach(mem, [program, fixture.imageFile], { memPath, searches });
                 if (!m) throw new Error('still searching');
                 return m;
             }, SEARCH_WAIT);
             expect(memory.buildId).toBe(fixture.buildId);
-            expect(memory.commandLine).toEqual(['emulator', fixture.imageFile]);
+            expect(memory.commandLine).toEqual([program, fixture.imageFile]);
             expect(memory.read(fixture.probe.address, 4)?.data).toEqual(fixture.probe.bytes);
         },
     );
@@ -401,7 +439,7 @@ describe.each(FIXTURES)('the $id platform', fixture => {
     it(
         'refuses to choose between two copies of its RAM that look the same',
         async () => {
-            const image = platform.identify(['emulator', fixture.imageFile]);
+            const image = platform.identify([program, fixture.imageFile]);
             if (!image) throw new Error('not identified');
             const { mem, memPath } = fixture.emulator([0, 0]);
             const searches = new MemorySearches();
@@ -419,7 +457,7 @@ describe.each(FIXTURES)('the $id platform', fixture => {
     it(
         'says its RAM was not found, rather than wait forever',
         async () => {
-            const image = platform.identify(['emulator', fixture.imageFile]);
+            const image = platform.identify([program, fixture.imageFile]);
             if (!image) throw new Error('not identified');
             const { mem, memPath } = fixture.emulator([]);
             let now = 0;

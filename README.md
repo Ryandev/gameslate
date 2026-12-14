@@ -51,7 +51,8 @@ You need a Linux PC (x86-64), and the phone on the same network.
    binary) into `~/.local/share/gameslate/node`, so that `~/.local/share/gameslate/node/bin/node`
    exists. GameSlate brings its own Node because gaming distributions often have none.
 3. Copy `bin/gameslate` and the console launch wrappers (`bin/n64-gameslate`, `bin/ps1-gameslate`,
-   `bin/ngc-gameslate`, `bin/dreamcast-gameslate`, `bin/ps3-gameslate`) into `~/.local/bin`.
+   `bin/ngc-gameslate`, `bin/dreamcast-gameslate`, `bin/ps3-gameslate`,
+   `bin/xbox360-gameslate`) into `~/.local/bin`.
 4. Start it: `~/.local/bin/gameslate daemon`. It prints the link to open on your phone
    (`http://<pc>:4310/`; `gameslate status` prints it again). The connection is unsecured
    plain http: anyone on your local network or Wi-Fi can open it, see what GameSlate shows and
@@ -67,7 +68,8 @@ You need a Linux PC (x86-64), and the phone on the same network.
    options to `~/.local/bin/gameslate run -- %command%`. For console games on ChimeraOS,
    `n64-gameslate`, `ps1-gameslate`, `ngc-gameslate` and `dreamcast-gameslate` do the same for
    the system's N64, PS1, GameCube and Dreamcast launchers, and `ps3-gameslate <game folder>`
-   runs RPCS3's AppImage (`~/Applications/rpcs3.AppImage`) on a PS3 game. A game GameSlate knows
+   runs RPCS3's AppImage (`~/Applications/rpcs3.AppImage`) on a PS3 game, and
+   `xbox360-gameslate <disc image>` runs EmuDeck's Xenia (under Proton) on an Xbox 360 game. A game GameSlate knows
    but you started another way isn't read: the app says "Launch <game> through GameSlate to read it",
    with that launch option.
 6. The release has the plugins in the table above built in. To add another, open the settings (the

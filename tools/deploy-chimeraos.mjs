@@ -53,6 +53,7 @@ execFileSync(
             'ngc-gameslate',
             'dreamcast-gameslate',
             'ps3-gameslate',
+            'xbox360-gameslate',
             'gs-game',
             'gs-shortcuts.mjs',
         ].map(name => path.join(repoRoot, 'deploy', name)),

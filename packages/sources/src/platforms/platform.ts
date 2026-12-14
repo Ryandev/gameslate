@@ -6,6 +6,7 @@ import { gameCubePlatform } from './gamecube/gamecube-platform.js';
 import { n64Platform } from './n64/n64-platform.js';
 import { ps3Platform } from './ps3/ps3-platform.js';
 import { psxPlatform } from './psx/psx-platform.js';
+import { xbox360Platform } from './xbox360/xbox360-platform.js';
 
 /*
  * The consoles GameSlate reads inside an emulator (docs/platforms.md). Each lives in its own
@@ -47,7 +48,7 @@ export interface ConsoleImage {
 
 /** A console GameSlate reads inside an emulator, and the kind of image it reads. */
 export interface Platform<I extends ConsoleImage = ConsoleImage> {
-    /** short and stable: "n64", "psx", "ps3", "gamecube", "dreamcast" (also its folder under platforms/) */
+    /** short and stable: "n64", "psx", "ps3", "gamecube", "dreamcast", "xbox360" (also its folder under platforms/) */
     readonly id: string;
     /** for notices: "Nintendo 64" */
     readonly label: string;
@@ -70,4 +71,5 @@ export const PLATFORMS: readonly Platform[] = [
     ps3Platform,
     gameCubePlatform,
     dreamcastPlatform,
+    xbox360Platform,
 ];

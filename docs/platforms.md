@@ -273,3 +273,41 @@ started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `pl
   an emulator, not a console.
 - **Not decided yet**: the Dreamcast's row in `memory-offsets.md`. Until the maintainer agrees
   one, no Dreamcast plugin ships anything above `attract_only` or `unit_only`.
+
+## Xbox 360 (Xenia under Proton)
+
+**#34, gameslate-xbox360#1, 2026-12-14**: Xenia Canary's Windows build under Proton, as EmuDeck
+installs it, started through `deploy/xbox360-gameslate`. One game proves it: Sonic Unleashed
+(the maintainer: "keep to xenia emulator for now"). `platforms/xbox360/`:
+
+- **Which process** (`xbox360-platform.ts`): Xenia itself, whose command line starts with its
+  executable (`Z:\…\xenia_canary.exe`, as Wine shows it). The shell, Proton's Python and Wine's
+  `steam.exe` above it carry the disc's path too, and are never read: their memory holds no
+  guest, and a search there would end in "not found" while Xenia ran fine.
+- **The launch wrapper's reach**: Wine starts each Windows program with a double fork, so Xenia's
+  parent becomes the nearest subreaper (Steam's `reaper`, a headless gamescope's
+  `gamescopereaper`), not `gameslate run`, and `ptrace_scope=1` refused the read. The wrapper
+  runs the launcher under its own `gamescopereaper`, which makes Xenia its descendant again
+  (seen on the PC, 2026-12-14). The same holds for any Proton game read through the wrapper.
+- **Which game** (`xbox360-disc.ts`, `xdvdfs.ts`, `xex.ts`): the `.iso` after Xenia's executable.
+  Its XDVDFS volume (at 0, 0xFD90000 on XGD2, 0x2080000 on XGD3) holds `default.xex`, whose XEX2
+  header gives the title id and the disc's media id: the build id is `53450812.77A0CF1B`. The
+  sha1 plugins pin is the whole image's. A disc with no `default.xex`, or one whose header can't
+  be read, is said to the player by its file's name. Not yet handled: extracted folders and
+  GOD/STFS containers, and Windows paths (`Z:\…`) for the disc.
+- **Its memory** (`xbox360-memory.ts`): Xenia (`src/xenia/memory.cc`) maps one file mapping
+  (under Wine a memfd, `/memfd:wine-mapping`) as views at the first power of two from 4 GiB where
+  they fit (0x2_0000_0000 on the PC): guest address A at base + A, the file offset equal to A in
+  the virtual heaps and the executable's heap, and the physical views at file offset
+  0x1_0000_0000. From 0xE0000000 up a guest address is 0x1000 further on (Xenia's
+  `TranslateVirtual` on Windows). The base is a mapping's start minus its file offset where that
+  is a power of two from 4 GiB; the game has loaded once the PE image at its executable's load
+  address (0x82000000 for Sonic Unleashed) has the checksum and timestamp the disc's XEX header
+  names. Another executable there (a title update Xenia applied) is refused, never read as the
+  disc's; two guests are refused. Reads are big-endian, by 32-bit guest address, never across
+  0xE0000000.
+- `CONSOLE_ALIASES`: `xbox` (shared code names no Xbox). Xenia is an emulator, not a console.
+- **Decided (the maintainer, 2026-12-14)**: the Xbox 360's row in `memory-offsets.md`, the PS3
+  and GameCube pattern: no decomp exists, so Unleashed Recompiled's reverse-engineered symbols
+  and community cheat tables are leads, each address confirmed on the game's own screen in three
+  snapshots from shared saves; attract demos count too.

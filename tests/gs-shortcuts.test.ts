@@ -370,10 +370,11 @@ describe('gs-game stop', () => {
         STOP_TIMEOUT_MS * 2,
     );
 
-    /* a headless game with something running under its gamescope, as gs-game records one */
-    function headlessGame(h: string): number {
+    /* a headless game with something running under its gamescope, as gs-game records one; `env`
+     * is what gamescope gives it (GAMESCOPE_WAYLAND_DISPLAY) */
+    function headlessGame(h: string, env = ''): number {
         const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
-        fs.writeFileSync(path.join(bin, 'gamescope'), '#!/bin/sh\nsleep 60 &\nwait\n', {
+        fs.writeFileSync(path.join(bin, 'gamescope'), `#!/bin/sh\n${env} sleep 60 &\nwait\n`, {
             mode: 0o755,
         });
         const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
@@ -502,6 +503,86 @@ describe('gs-game stop', () => {
                 expect(fs.existsSync(path.join(shots, 'f12.png'))).toBe(false);
             } finally {
                 process.kill(rpcs3Pid);
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    /* a whole PNG: the signature, then the IEND chunk that ends every PNG */
+    const WHOLE_PNG = Buffer.concat([
+        Buffer.from('89504e470d0a1a0a', 'hex'),
+        Buffer.from('fake image data'),
+        Buffer.from('0000000049454e44ae426082', 'hex'),
+    ]);
+    /* a PATH whose gamescopectl and podman are the given scripts (podman's prints a PNG, as the
+     * xtools container's X grab would) */
+    function fakeTools(gamescopectl: string): { path: string; log: string } {
+        const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-tools-'));
+        const log = path.join(bin, 'calls.log');
+        fs.writeFileSync(path.join(bin, 'grab.png'), WHOLE_PNG);
+        fs.writeFileSync(path.join(bin, 'gamescopectl'), `#!/bin/sh\n${gamescopectl}`, {
+            mode: 0o755,
+        });
+        fs.writeFileSync(
+            path.join(bin, 'podman'),
+            `#!/bin/sh\necho "podman" >> "${log}"\ncat "${path.join(bin, 'grab.png')}"\n`,
+            { mode: 0o755 },
+        );
+        return { path: `${bin}:${process.env.PATH ?? ''}`, log };
+    }
+
+    it(
+        "takes a shot through the headless gamescope's own screenshot, on its own socket",
+        () => {
+            const h = home();
+            headlessGame(h, 'GAMESCOPE_WAYLAND_DISPLAY=gamescope-7');
+            fs.writeFileSync(path.join(h, 'emulator'), 'xenia 4242\n');
+            const tools = fakeTools(
+                `echo "$GAMESCOPE_WAYLAND_DISPLAY $XDG_RUNTIME_DIR $*" >> "$(dirname "$0")/calls.log"\ncp "$(dirname "$0")/grab.png" "$2"\n`,
+            );
+            try {
+                const out = path.join(h, 'shot.png');
+                const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', out], {
+                    encoding: 'utf8',
+                    env: { ...process.env, HOME: h, PATH: tools.path },
+                });
+                expect(run.status, run.stderr).toBe(0);
+                expect(fs.readFileSync(out)).toEqual(WHOLE_PNG);
+                const [call, ...more] = fs.readFileSync(tools.log, 'utf8').trim().split('\n');
+                expect(call).toMatch(
+                    new RegExp(
+                        `^gamescope-7 /run/user/\\d+ screenshot ${h}/\\.gs-game-shot-\\w{6}\\.png$`,
+                    ),
+                );
+                /* nothing else was asked: no X grab */
+                expect(more).toEqual([]);
+                expect(fs.readdirSync(h).filter(n => n.startsWith('.gs-game-shot'))).toEqual([]);
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    it(
+        "falls back to the emulator's own way when gamescope's screenshot fails",
+        () => {
+            const h = home();
+            headlessGame(h, 'GAMESCOPE_WAYLAND_DISPLAY=gamescope-7');
+            const tools = fakeTools('exit 1\n');
+            try {
+                const out = path.join(h, 'shot.png');
+                const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', out], {
+                    encoding: 'utf8',
+                    env: { ...process.env, HOME: h, PATH: tools.path },
+                });
+                expect(run.status, run.stderr).toBe(0);
+                expect(run.stderr).toContain("gamescope's screenshot failed");
+                /* no emulator known ("none"): the X grab of the largest window */
+                expect(fs.readFileSync(tools.log, 'utf8')).toBe('podman\n');
+                expect(fs.readFileSync(out)).toEqual(WHOLE_PNG);
+            } finally {
                 stop(h, 'Perfect');
             }
         },
@@ -642,5 +723,117 @@ describe('ps3-gameslate', () => {
         expect(fs.readFileSync(path.join(h, 'rpcs3.ran'), 'utf8')).toContain(
             'config=/home/user/.config cache=/home/user/.cache ',
         );
+    });
+});
+
+/* xbox360-gameslate runs Xenia under its own subreaper (Wine's double fork would take Xenia out
+ * from under the wrapper), and from the headless profile only under GAMESLATE_HEADLESS */
+describe('xbox360-gameslate', () => {
+    const wrapper = fileURLToPath(new URL('../deploy/xbox360-gameslate', import.meta.url));
+
+    /* a home with EmuDeck's settings and Xenia launcher, Proton, gameslate and gamescopereaper,
+     * each fake recording how it was run */
+    function home(): { h: string; iso: string; bin: string } {
+        const h = fs.mkdtempSync(path.join(os.tmpdir(), 'xbox360-gameslate-'));
+        const iso = path.join(h, 'game.iso');
+        fs.writeFileSync(iso, 'disc');
+        const write = (rel: string, text: string) => {
+            fs.mkdirSync(path.dirname(path.join(h, rel)), { recursive: true });
+            fs.writeFileSync(path.join(h, rel), text, { mode: 0o755 });
+        };
+        write(
+            '.config/EmuDeck/settings.sh',
+            'romsPath="$HOME"/Emulation/roms\ntoolsPath="$HOME"/Emulation/tools\necho noise\n',
+        );
+        write(
+            'Emulation/tools/launchers/xenia.sh',
+            '#!/bin/sh\necho "xenia.sh $*" >> "$HOME/ran.log"\n',
+        );
+        write(
+            '.local/share/Steam/steamapps/common/Proton - Experimental/proton',
+            '#!/bin/sh\necho "proton prefix=$STEAM_COMPAT_DATA_PATH $*" >> "$HOME/ran.log"\n',
+        );
+        write(
+            '.local/bin/gameslate',
+            [
+                '#!/bin/sh',
+                'if [ "$1 $2 $3 $4" = "drive headless profile xenia" ]; then',
+                '  echo "profile from $5" >> "$HOME/ran.log"; echo "$HOME/xenia-headless"; exit 0',
+                'fi',
+                'if [ "$1 $2" = "run --" ]; then shift 2; echo "run under $1" >> "$HOME/ran.log"; shift 2; exec "$@"; fi',
+                'exit 9',
+                '',
+            ].join('\n'),
+        );
+        fs.mkdirSync(path.join(h, '.local/share/gameslate'), { recursive: true });
+        const bin = path.join(h, 'bin');
+        write('bin/gamescopereaper', '#!/bin/sh\nexit 0\n');
+        return { h, iso, bin };
+    }
+    const run = (h: string, iso: string, bin: string, env: Record<string, string> = {}) =>
+        spawnSync('bash', [wrapper, iso], {
+            encoding: 'utf8',
+            env: { ...process.env, HOME: h, PATH: `${bin}:${process.env.PATH ?? ''}`, ...env },
+        });
+    const ran = (h: string) => fs.readFileSync(path.join(h, 'ran.log'), 'utf8').trim().split('\n');
+
+    it("runs the player's EmuDeck launcher under gamescopereaper, inside the wrapper", () => {
+        const { h, iso, bin } = home();
+        const r = run(h, iso, bin);
+        expect(r.status, r.stderr).toBe(0);
+        expect(ran(h)).toEqual([`run under ${bin}/gamescopereaper`, `xenia.sh ${iso}`]);
+    });
+
+    it("runs the headless profile's own Xenia in its own prefix, recording the disclaimer once", () => {
+        const { h, iso, bin } = home();
+        const profile = path.join(h, 'xenia-headless');
+        const r = run(h, iso, bin, { GAMESLATE_HEADLESS: '1' });
+        expect(r.status, r.stderr).toBe(0);
+        expect(ran(h)).toEqual([
+            `profile from ${h}/Emulation/roms/xbox360`,
+            `proton prefix=${profile}/pfx run reg add HKCU\\Software\\Xenia /v XEFLAGS /t REG_QWORD /d 1 /f`,
+            `run under ${bin}/gamescopereaper`,
+            `proton prefix=${profile}/pfx waitforexitandrun ${profile}/xenia_canary.exe ${iso}`,
+        ]);
+        /* a prefix that has it is left alone */
+        fs.mkdirSync(path.join(profile, 'pfx/pfx'), { recursive: true });
+        fs.writeFileSync(path.join(profile, 'pfx/pfx/user.reg'), '"XEFLAGS"=hex(b):01\n');
+        fs.rmSync(path.join(h, 'ran.log'));
+        expect(run(h, iso, bin, { GAMESLATE_HEADLESS: '1' }).status).toBe(0);
+        expect(ran(h).some(l => l.includes('reg add'))).toBe(false);
+    });
+
+    it('refuses to start Xenia where GameSlate could not read it: no gamescopereaper', () => {
+        const { h, iso, bin } = home();
+        fs.rmSync(path.join(bin, 'gamescopereaper'));
+        /* only the tools the wrapper runs before it looks, so a machine with gamescope (the PC)
+         * can't hand it the real one */
+        const bash = spawnSync('bash', ['-c', 'command -v bash'], {
+            encoding: 'utf8',
+        }).stdout.trim();
+        fs.symlinkSync(bash, path.join(bin, 'bash'));
+        const r = spawnSync(bash, [wrapper, iso], {
+            encoding: 'utf8',
+            env: { ...process.env, HOME: h, PATH: bin },
+        });
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain('no gamescopereaper');
+        expect(fs.existsSync(path.join(h, 'ran.log'))).toBe(false);
+    });
+
+    it('runs the launcher as it is when the wrapper already runs it', () => {
+        const { h, iso, bin } = home();
+        const r = run(h, iso, bin, { GAMESLATE_WRAPPED: '1' });
+        expect(r.status, r.stderr).toBe(0);
+        expect(ran(h)).toEqual([`xenia.sh ${iso}`]);
+    });
+
+    it('refuses a disc that is not there, and an EmuDeck that names no folders', () => {
+        const { h, iso, bin } = home();
+        expect(run(h, path.join(h, 'gone.iso'), bin).stderr).toContain('no disc image at');
+        fs.writeFileSync(path.join(h, '.config/EmuDeck/settings.sh'), 'romsPath=""\n');
+        const r = run(h, iso, bin);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain('name no romsPath or toolsPath');
     });
 });

@@ -141,7 +141,7 @@ README's `## Verification` lists, with its date, on the console's route:
 - `tas_verified`: a TAS replay checked against the screen (every address confirmed on it, or on
   the decomp route).
 - `shared_save`: runs of saves shared online, on a console whose row makes them the route
-  (GameCube, PS3). It vouches for the addresses its runs confirm as the row says (three snapshots
+  (GameCube, PS3, Xbox 360). It vouches for the addresses its runs confirm as the row says (three snapshots
   from at least two saves, one a change the game made itself); the README names each save, where
   it was found and its sha1. Its presses only load a save and make that change.
 - `live_route`: then a recorded live run of the route (`verify/*.json`). Attract run folders
@@ -263,6 +263,29 @@ Guest addresses are 32-bit, big-endian, in RPCS3's guest memory, found by the ga
 - **The evidence names** the saves (where each was found and its sha1, kept in the scratchpad or
   `private/`, never committed) and the snapshot folders, and the run's EBOOT sha1 matches the pin.
 - **The label** these runs earn is `shared_save`.
+
+### Xbox 360
+
+Guest addresses are 32-bit, big-endian, in Xenia's views of the guest, found by the executable's
+PE image (`packages/sources/src/platforms/xbox360/`), read in Xenia Canary under Proton.
+**Decided (the maintainer, 2026-12-14): the PS3 and GameCube pattern.**
+
+- **The id** is the disc's `default.xex`: its title id and the disc's media id
+  (`53450812.77A0CF1B`), and the sha1 pinned beside it is the whole `.iso`'s. A title update
+  Xenia applies runs other code, so it is refused until that build is pinned.
+- **The best source there is**: no decomp exists; a recompilation's reverse-engineered symbols
+  and headers (Sonic Unleashed: Unleashed Recompiled) and community cheat tables are leads, as
+  are a PC port's symbols where they name the same field. Each is confirmed on the screen as
+  below.
+- **Shared saves and attract demos.** Saves shared online, loaded in the headless Xenia
+  profile's own content folder (never the player's), with presses only to load a save; an
+  attract run (`gs-game headless`, no input) is a run too. An address counts when its value
+  matches the game's own screen in three snapshots, from at least two saves or demos, one a
+  change the game made itself. Pokes follow PS1's last-resort rule.
+- **The evidence names** the runs' snapshot folders, the saves (where each was found and its
+  sha1, kept in the scratchpad or `private/`, never committed), and the run's image sha1
+  matching the pin.
+- **The label** attract runs alone earn is `attract_only`; shared-save runs earn `shared_save`.
 
 ## A new console
 

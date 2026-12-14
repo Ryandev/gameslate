@@ -27,6 +27,7 @@ const KEYSYMS: Record<string, number> = {
     BackSpace: 0xff08,
     Return: 0xff0d,
     Escape: 0xff1b,
+    Home: 0xff50,
     space: 0x20,
     Shift_L: 0xffe1,
     Control_L: 0xffe3,

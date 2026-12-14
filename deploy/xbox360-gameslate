@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Xenia Canary (EmuDeck's Windows build, under Proton; ChimeraOS has no Xbox 360 launcher) under
+# GameSlate's launch wrapper, so GameSlate may read the emulator's memory (Yama ptrace_scope=1 lets
+# only an ancestor). Argument: the disc image (.iso).
+# Wine starts each Windows program with a double fork, so Xenia's parent becomes the nearest
+# subreaper (Steam's reaper), not the wrapper: gamescopereaper under the wrapper keeps Xenia its
+# descendant (docs/platforms.md, Xbox 360).
+# With GAMESLATE_HEADLESS set (gs-game headless), Xenia runs from GameSlate's headless profile: its
+# own copy of Xenia, settings, saves and Wine prefix, never the player's.
+# The wrapper's and emulator's output go to ~/.local/share/gameslate/xbox360-launch.log (last launch).
+LOG="$HOME/.local/share/gameslate/xbox360-launch.log"
+ISO="${1:?usage: xbox360-gameslate <disc image .iso>}"
+[ -f "$ISO" ] || { echo "xbox360-gameslate: no disc image at $ISO" >&2; exit 1; }
+# EmuDeck's folders, from its own settings (the ROMs folder can be on an SD card)
+SETTINGS="$HOME/.config/EmuDeck/settings.sh"
+[ -f "$SETTINGS" ] || { echo "xbox360-gameslate: no EmuDeck settings at $SETTINGS" >&2; exit 1; }
+roms=$(bash -c '. "$1" >/dev/null 2>&1; printf %s "$romsPath"' _ "$SETTINGS")
+tools=$(bash -c '. "$1" >/dev/null 2>&1; printf %s "$toolsPath"' _ "$SETTINGS")
+[ -n "$roms" ] && [ -n "$tools" ] || { echo "xbox360-gameslate: EmuDeck's settings name no romsPath or toolsPath" >&2; exit 1; }
+PROTON="$HOME/.local/share/Steam/steamapps/common/Proton - Experimental/proton"
+
+if [ -n "${GAMESLATE_HEADLESS:-}" ] && [ -z "${GAMESLATE_WRAPPED:-}" ]; then
+  profile=$("$HOME/.local/bin/gameslate" drive headless profile xenia "$roms/xbox360") && [ -n "$profile" ] || { echo "xbox360-gameslate: no headless Xenia profile" >&2; exit 1; }
+  [ -x "$PROTON" ] || { echo "xbox360-gameslate: no Proton at $PROTON" >&2; exit 1; }
+  export STEAM_COMPAT_DATA_PATH="$profile/pfx" STEAM_COMPAT_CLIENT_INSTALL_PATH="$HOME/.local/share/Steam"
+  # Xenia asks once per Wine prefix to accept its disclaimer; the player's prefix has, the profile's
+  # own records it the same way (seen 2026-12-14: a fresh prefix waited on the dialog)
+  if ! grep -qs '^"XEFLAGS"=' "$profile/pfx/pfx/user.reg"; then
+    "$PROTON" run reg add 'HKCU\Software\Xenia' /v XEFLAGS /t REG_QWORD /d 1 /f > /dev/null 2>&1 || { echo "xbox360-gameslate: couldn't record Xenia's disclaimer in the profile's prefix" >&2; exit 1; }
+  fi
+  cmd=("$PROTON" waitforexitandrun "$profile/xenia_canary.exe" "$ISO")
+else
+  [ -f "$tools/launchers/xenia.sh" ] || { echo "xbox360-gameslate: no EmuDeck Xenia launcher at $tools/launchers/xenia.sh" >&2; exit 1; }
+  cmd=(/usr/bin/bash "$tools/launchers/xenia.sh" "$ISO")
+fi
+
+if [ -x "$HOME/.local/bin/gameslate" ] && [ -z "${GAMESLATE_WRAPPED:-}" ]; then
+  reaper=$(command -v gamescopereaper) || { echo "xbox360-gameslate: no gamescopereaper (gamescope's), so GameSlate couldn't read Xenia" >&2; exit 1; }
+  export GAMESLATE_WRAPPED=1
+  export DEBUG="${DEBUG:-gameslate:*}"
+  echo "$(date '+%F %T') launch: $*" > "$LOG"
+  exec "$HOME/.local/bin/gameslate" run -- "$reaper" -- "${cmd[@]}" >> "$LOG" 2>&1
+else
+  exec "${cmd[@]}"
+fi

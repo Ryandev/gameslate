@@ -24,7 +24,7 @@ const CONSOLE_FOLDER = `(${PLATFORM_FOLDERS.join('|')})`;
  * console's name outside its folder under platforms/ (drive, tooling that drives emulators, and
  * tests are exempt). Import and export paths may name one. A console's folder name is one of
  * its names; a new console adds its other names here. */
-const CONSOLE_ALIASES = ['ps1', 'playstation', 'nintendo64'];
+const CONSOLE_ALIASES = ['ps1', 'playstation', 'nintendo64', 'xbox'];
 const CONSOLE_NAME = `/${[...PLATFORM_FOLDERS, ...CONSOLE_ALIASES].join('|')}/i`;
 const CONSOLE_NAME_MESSAGE =
     'Shared code never names a console: loop over PLATFORMS and use the Platform interface (docs/platforms.md).';

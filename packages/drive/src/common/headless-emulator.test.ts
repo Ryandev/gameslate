@@ -41,6 +41,28 @@ describe('findHeadlessEmulator', () => {
         ).toBe('retroarch:flycast');
     });
 
+    it("knows Xenia under Wine by the program its preloader runs, not Steam's helper that names it too", () => {
+        const proton =
+            '/home/user/.local/share/Steam/steamapps/common/Proton - Experimental/files/lib/wine';
+        const xenia = 'Z:\\home\\user\\Emulation\\roms\\xbox360\\xenia_canary.exe';
+        expect(
+            findHeadlessEmulator([
+                proc(30, '/usr/bin/python3.13', 'python3', 'proton', 'waitforexitandrun', xenia),
+                proc(
+                    31,
+                    `${proton}/x86_64-unix/wine-preloader`,
+                    'c:\\windows\\system32\\steam.exe',
+                    xenia,
+                    'game.iso',
+                ),
+                proc(32, `${proton}/x86_64-unix/wineserver`),
+                proc(33, `${proton}/i386-unix/wine64-preloader`, xenia, '/home/user/game.iso'),
+            ]),
+        ).toEqual({ emulator: 'xenia', pid: 33 });
+        /* a program named like Xenia that isn't run by Wine */
+        expect(findHeadlessEmulator([proc(34, '/usr/bin/bash', 'xenia.exe')])).toBeUndefined();
+    });
+
     it('finds none in a native port, and refuses two and a RetroArch with no core', () => {
         expect(
             findHeadlessEmulator([proc(1, '/usr/bin/bash'), proc(2, '/opt/port/soh.elf')]),

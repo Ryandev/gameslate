@@ -338,3 +338,13 @@
   disc's IP.BIN at `0x8C008000`; a plugin reads it by `0x8C000000` address, little-endian, and
   nothing outside it. Two Flycast memory objects are refused, never guessed between (their name
   is fixed, so it can't say which Flycast made which). _(#34, 2026-12-14)_
+- **SETTINGS-61** An Xbox 360 game run in Xenia through `xbox360-gameslate` is identified by its
+  `.iso`'s `default.xex`: the title id and the disc's media id (`53450812.77A0CF1B`), read only
+  from Xenia's own command line, never its launchers'; a plugin pins the whole image's sha1
+  beside it; an Xbox disc whose executable can't be read is said to the player, by its file's
+  name, not taken for no game. _(#34, gameslate-xbox360#1, 2026-12-14)_
+- **SETTINGS-62** The core finds a running Xbox 360 game's memory in Xenia's views of its guest,
+  at the power of two Xenia chose, only once the code at the executable's load address is the
+  disc's (its PE checksum and timestamp); a plugin reads it by 32-bit guest address, big-endian,
+  0xE0000000 up where Xenia keeps it. Another executable there (a title update) and two guests
+  are refused, never guessed between. _(#34, gameslate-xbox360#1, 2026-12-14)_

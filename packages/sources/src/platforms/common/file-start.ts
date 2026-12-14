@@ -7,6 +7,11 @@ import fs from 'node:fs';
  * other failure (EACCES, EIO) is thrown.
  */
 export function readFileStart(filePath: string, length: number): Uint8Array | null {
+    return readFileAt(filePath, 0, length);
+}
+
+/** As readFileStart, from `offset`: fewer bytes past the file's end. */
+export function readFileAt(filePath: string, offset: number, length: number): Uint8Array | null {
     let fd: number;
     try {
         fd = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
@@ -19,7 +24,7 @@ export function readFileStart(filePath: string, length: number): Uint8Array | nu
     try {
         if (!fs.fstatSync(fd).isFile()) return null;
         const start = new Uint8Array(length);
-        return start.subarray(0, fs.readSync(fd, start, 0, length, 0));
+        return start.subarray(0, fs.readSync(fd, start, 0, length, offset));
     } finally {
         fs.closeSync(fd);
     }

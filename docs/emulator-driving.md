@@ -1149,6 +1149,7 @@ table, `common/headless-buttons.ts`:
 |---|---|---|
 | `rpcs3` | Cross Circle Square Triangle Start Select, PS Button, Up Down Left Right, L1 R1 L2 R2 L3 R3 | X keys by XTEST into the headless display (gamescope gives the game the keyboard; nothing else is on that display) and RPCS3's Keyboard pad in the headless profile |
 | `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right (the D-pad), Stick Up Down Left Right (pushed all the way) | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
+| `xenia` (Xbox 360; Xenia's Windows build under Wine, known by the program its preloader runs) | A B X Y Start Back Guide, LB RB LT RT, LS RS (stick clicks), Up Down Left Right (the D-pad), Stick and Right Stick Up Down Left Right | X keys by XTEST into the headless display (Wine gives Xenia's window the keyboard) and Xenia's keyboard pad (`keyboard_mode = 1`, WinKey binds) in the headless profile |
 
 Another core (Flycast, mupen64plus, a PS1 core) needs its row, from the core's input
 descriptors, before a recipe can press in it.
@@ -1170,6 +1171,16 @@ controller, so headless runs have their own profiles under `~/.local/share/games
   save-import <folder>` copies a save folder (one holding `PARAM.SFO`, as RPCS3 keeps it) into
   the profile's `dev_hdd0/home/00000001/savedata/`, replacing one of the same name, then a recipe
   of the few presses that load it (title, Load, the slot) runs. Stop the game before importing.
+- **Xenia** (`xenia-headless/`, `xbox360/xenia-profile.ts`): `xbox360-gameslate`, when `gs-game
+  headless` starts it, runs the profile's own portable Xenia under Proton with the profile's own
+  Wine prefix (`pfx/`), never EmuDeck's launcher, the player's prefix or their content folder.
+  It's built once from copies of the player's executable, licence, `patches/` and shader cache,
+  their config with the keyboard as player 1's pad (WinKey binds from the button table, every
+  other bind emptied) and the content, cache and storage roots in the profile, and the
+  signed-in profile's `Account` and dashboard `FFFE07D1.gpd` only, so a game can save and load
+  under the same profile; none of the player's game saves. A fresh prefix shows Xenia's
+  disclaimer once and waits; the wrapper records it as answered in the prefix's registry
+  (`HKCU\Software\Xenia`, `XEFLAGS`) first. To rebuild it, delete the folder.
 - **RetroArch** (`retroarch-headless/`, `common/headless-retroarch.ts`): `gs-game headless` puts
   the profile's `bin/` first on PATH. Its `retroarch` adds one file to the end of the launcher's
   `--appendconfig` list: the network RetroPad (port 55400) and network commands (55355) on,
@@ -1209,6 +1220,17 @@ After the runs the player's RPCS3 `config.yml`, pad config and `games.yml` and t
 ChimeraOS's save folders was newer than the start. Two files in `~/.config/retroarch` were:
 ChimeraOS's launcher copies its own `retroarch-core-options.cfg` and the Dolphin remap there on
 every launch, the player's too, from the same templates; the profile doesn't change them.
+
+**Screenshots** (`gs-game shot`): gamescope's own (`gamescopectl screenshot`, on the run's own
+headless gamescope, its Wayland socket read from the environment it gives the game) for every
+emulator: it takes the frame gamescope composites, so a Vulkan window that an X grab gets black
+is taken too (Xenia, 2026-12-14). Only when that fails does `shot` fall back to the emulator's
+own (RetroArch's network command, RPCS3's F12) or the X grab.
+
+**Xenia** (Sonic Unleashed, 2026-12-14): `Start` (Return) took the intro to the title screen.
+Under Wine, Xenia's parent becomes the nearest subreaper (Wine starts a Windows program with a
+double fork), so `xbox360-gameslate` runs it under its own `gamescopereaper`, inside the launch
+wrapper, and the daemon can read it.
 
 **What a run found**: the Dolphin core's process calls itself "Video thread" and RPCS3's
 "AppRun.wrapped", so `gs-game` knows an emulator by its executable (`common/headless-emulator.ts`);

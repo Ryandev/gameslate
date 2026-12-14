@@ -11,6 +11,10 @@
  *   headless runs, so the player's keyboard binds are never read or changed. Which RetroPad button
  *   a console button is depends on the core: the Dolphin core's GameCube pad is its
  *   `descGC` input descriptors (libretro/dolphin, Source/Core/DolphinLibretro/Input.cpp).
+ * - Xenia reads the keyboard as player 1's pad (`keyboard_mode = 1`, its WinKey binds) in
+ *   GameSlate's own headless copy of it (xbox360/xenia-profile.ts writes the binds from this
+ *   table), so a button is an X key pressed with XTEST into the headless display, which Wine
+ *   hands to Xenia's window.
  */
 
 /** A key an emulator reads as a pad button: its X keysym name, and RPCS3's name for it. */
@@ -40,6 +44,45 @@ export const RPCS3_KEYS: Readonly<Record<string, PadKey>> = {
     R3: { keysym: 'g', qt: 'G' },
 };
 
+/** A key Xenia reads as a pad button: its X keysym name, the key as a WinKey bind names it (a
+ * letter or digit, or a Windows virtual-key code), and the bind's name (`keybind_<bind>`). */
+export interface XeniaKey {
+    keysym: string;
+    winkey: string;
+    bind: string;
+}
+
+/** Xenia's pad on the keyboard: the Xbox 360 controller's buttons, every WinKey bind Xenia has
+ * (`keybind_<name>` in its config). Proved: Start (2026-12-14, Sonic Unleashed: the intro to the
+ * title screen). */
+export const XENIA_KEYS: Readonly<Record<string, XeniaKey>> = {
+    A: { keysym: 'z', winkey: 'Z', bind: 'a' },
+    B: { keysym: 'x', winkey: 'X', bind: 'b' },
+    X: { keysym: 'c', winkey: 'C', bind: 'x' },
+    Y: { keysym: 'v', winkey: 'V', bind: 'y' },
+    Start: { keysym: 'Return', winkey: '0x0D', bind: 'start' },
+    Back: { keysym: 'BackSpace', winkey: '0x08', bind: 'back' },
+    LB: { keysym: 'q', winkey: 'Q', bind: 'left_shoulder' },
+    RB: { keysym: 'e', winkey: 'E', bind: 'right_shoulder' },
+    LT: { keysym: '1', winkey: '1', bind: 'left_trigger' },
+    RT: { keysym: '3', winkey: '3', bind: 'right_trigger' },
+    LS: { keysym: 'f', winkey: 'F', bind: 'left_thumb' },
+    RS: { keysym: 'g', winkey: 'G', bind: 'right_thumb' },
+    Up: { keysym: 'Up', winkey: '0x26', bind: 'dpad_up' },
+    Down: { keysym: 'Down', winkey: '0x28', bind: 'dpad_down' },
+    Left: { keysym: 'Left', winkey: '0x25', bind: 'dpad_left' },
+    Right: { keysym: 'Right', winkey: '0x27', bind: 'dpad_right' },
+    'Stick Up': { keysym: 'w', winkey: 'W', bind: 'left_thumb_up' },
+    'Stick Down': { keysym: 's', winkey: 'S', bind: 'left_thumb_down' },
+    'Stick Left': { keysym: 'a', winkey: 'A', bind: 'left_thumb_left' },
+    'Stick Right': { keysym: 'd', winkey: 'D', bind: 'left_thumb_right' },
+    'Right Stick Up': { keysym: 'i', winkey: 'I', bind: 'right_thumb_up' },
+    'Right Stick Down': { keysym: 'k', winkey: 'K', bind: 'right_thumb_down' },
+    'Right Stick Left': { keysym: 'j', winkey: 'J', bind: 'right_thumb_left' },
+    'Right Stick Right': { keysym: 'l', winkey: 'L', bind: 'right_thumb_right' },
+    Guide: { keysym: 'Home', winkey: '0x24', bind: 'guide' },
+};
+
 /** The Dolphin core's GameCube pad on the RetroPad. Proved: Start (2026-12-14, Wind Waker). */
 const DOLPHIN_PAD: Readonly<Record<string, string>> = {
     A: 'A',
@@ -65,9 +108,10 @@ const DOLPHIN_STICK: Readonly<Record<string, string>> = {
     'Stick Right': 'LSTICK:1,0',
 };
 
-/** The emulators a headless run can press buttons in: `rpcs3`, or `retroarch:<core>`. */
+/** The emulators a headless run can press buttons in: `rpcs3`, `xenia`, or `retroarch:<core>`. */
 const PRESS_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     rpcs3: Object.fromEntries(Object.entries(RPCS3_KEYS).map(([b, k]) => [b, k.keysym])),
+    xenia: Object.fromEntries(Object.entries(XENIA_KEYS).map(([b, k]) => [b, k.keysym])),
     'retroarch:dolphin': Object.fromEntries(
         Object.entries({ ...DOLPHIN_PAD, ...DOLPHIN_STICK }).map(([b, pad]) => [b, `pad:${pad}`]),
     ),

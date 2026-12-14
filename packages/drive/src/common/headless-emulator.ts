@@ -6,6 +6,8 @@ import path from 'node:path';
  * process's executable, not its name, since a process names itself what it likes (RetroArch's
  * Dolphin core runs as "Video thread", RPCS3's AppImage as "AppRun.wrapped": 2026-12-14, when
  * gs-game shot looked for a process named retroarch and grabbed a black window instead).
+ * A Windows emulator under Wine runs as Wine's preloader, so it's known by the program its
+ * command line starts with (`Z:\…\xenia_canary.exe`).
  */
 
 /** What a process is: its executable's path and its arguments. */
@@ -15,7 +17,11 @@ export interface ProcessInfo {
     args: readonly string[];
 }
 
-/** The emulator a press goes to (`rpcs3`, `retroarch:<core>`) and the process that is it. */
+/* Xenia's Windows executables, as Wine names the program a preloader runs */
+const XENIA_EXE = /^xenia(?:_canary)?\.exe$/i;
+const WINE_PRELOADER = /^wine(?:64)?-preloader$/;
+
+/** The emulator a press goes to (`rpcs3`, `xenia`, `retroarch:<core>`) and the process that is it. */
 export interface HeadlessEmulator {
     emulator: string;
     pid: number;
@@ -33,6 +39,8 @@ function retroarchCore(args: readonly string[]): string | null {
 function emulatorOfProcess(p: ProcessInfo): string | null {
     const name = path.basename(p.exe);
     if (name === 'rpcs3') return 'rpcs3';
+    if (WINE_PRELOADER.test(name) && XENIA_EXE.test(p.args[0]?.split(/[\\/]/).pop() ?? ''))
+        return 'xenia';
     if (name === 'retroarch') {
         const core = retroarchCore(p.args);
         if (core === null) throw new Error(`RetroArch (process ${p.pid}) was started with no core`);

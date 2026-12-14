@@ -20,6 +20,7 @@ import { padInput, pressPad } from './common/retroarch-pad.js';
 import { parseStepsFile, parseStepsFlag } from './common/steps.js';
 import { X11Keyboard } from './common/x11-input.js';
 import { ensureRpcs3Profile, importRpcs3Save } from './ps3/rpcs3-profile.js';
+import { ensureXeniaProfile } from './xbox360/xenia-profile.js';
 
 /*
  * `gameslate drive headless …`: what gs-game (deploy/gs-game) asks of GameSlate for a game it
@@ -30,6 +31,7 @@ import { ensureRpcs3Profile, importRpcs3Save } from './ps3/rpcs3-profile.js';
 const profileRoot = (name: string) => path.join(os.homedir(), PC_ROOT, name);
 const RPCS3_ROOT = 'rpcs3-headless';
 const RETROARCH_ROOT = 'retroarch-headless';
+const XENIA_ROOT = 'xenia-headless';
 
 /* the player's RPCS3 folders, as RPCS3 finds them for the player's own launches */
 function playerRpcs3() {
@@ -43,7 +45,7 @@ function playerRpcs3() {
     };
 }
 
-function profile(which: string | undefined): number {
+function profile(which: string | undefined, playerDir: string | undefined): number {
     if (which === 'rpcs3') {
         const p = ensureRpcs3Profile(profileRoot(RPCS3_ROOT), playerRpcs3());
         process.stdout.write(`XDG_CONFIG_HOME=${p.configHome}\nXDG_CACHE_HOME=${p.cacheHome}\n`);
@@ -61,7 +63,16 @@ function profile(which: string | undefined): number {
             process.stdout.write(`${ensureRetroarchProfile(root, playerConfig, real)}\n`);
         return 0;
     }
-    throw new Error('usage: gameslate drive headless profile rpcs3|retroarch');
+    if (which === 'xenia' && playerDir) {
+        /* the player's portable Xenia, as xbox360-gameslate finds it from EmuDeck's settings */
+        process.stdout.write(
+            `${ensureXeniaProfile(profileRoot(XENIA_ROOT), { dir: path.resolve(playerDir) })}\n`,
+        );
+        return 0;
+    }
+    throw new Error(
+        "usage: gameslate drive headless profile rpcs3|retroarch|xenia <the player's Xenia folder>",
+    );
 }
 
 /* presses a `drive press` key: RetroArch's network pad, or an X key into $DISPLAY's focus (a
@@ -149,7 +160,7 @@ export async function headless(args: readonly string[]): Promise<number> {
     const [sub, ...rest] = args;
     switch (sub) {
         case 'profile':
-            return profile(rest[0]);
+            return profile(rest[0], rest[1]);
         case 'emulator':
             return emulator(rest);
         case 'press':

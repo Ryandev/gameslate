@@ -25,6 +25,7 @@ export const RELEASE_FILES = [
     ['deploy/ngc-gameslate', 'bin/ngc-gameslate'],
     ['deploy/dreamcast-gameslate', 'bin/dreamcast-gameslate'],
     ['deploy/ps3-gameslate', 'bin/ps3-gameslate'],
+    ['deploy/xbox360-gameslate', 'bin/xbox360-gameslate'],
     ['deploy/gameslate.service', 'gameslate.service'],
     ['LICENSE', 'LICENSE'],
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],

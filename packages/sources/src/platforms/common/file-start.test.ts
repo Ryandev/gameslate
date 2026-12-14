@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { readFileStart } from './file-start.js';
+import { readFileAt, readFileStart } from './file-start.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-file-start-'));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -14,6 +14,14 @@ describe('readFileStart', () => {
         fs.writeFileSync(file, Uint8Array.of(1, 2, 3));
         expect(readFileStart(file, 2)).toEqual(Uint8Array.of(1, 2));
         expect(readFileStart(file, 8)).toEqual(Uint8Array.of(1, 2, 3));
+    });
+
+    it('reads from an offset, and fewer bytes, or none, past the end', () => {
+        const file = path.join(dir, 'offset');
+        fs.writeFileSync(file, Uint8Array.of(1, 2, 3, 4, 5));
+        expect(readFileAt(file, 3, 4)).toEqual(Uint8Array.of(4, 5));
+        expect(readFileAt(file, 9, 2)).toEqual(new Uint8Array(0));
+        expect(readFileAt(path.join(dir, 'gone'), 3, 2)).toBeNull();
     });
 
     it('takes what is not there, or is not a file, for no file', () => {

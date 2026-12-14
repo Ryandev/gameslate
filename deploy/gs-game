@@ -10,7 +10,7 @@
 #                             an agent launched: SIGTERM, then SIGKILL what's left after 10 s
 #   gs-game headless <name>   run the shortcut's own command in a headless gamescope (no Steam, no
 #                             display needed); prints its X display
-#   gs-game shot <name> <png> screenshot a headless game into <png>
+#   gs-game shot <name> <png> screenshot a headless game into <png> (gamescope's own, else the emulator's)
 #   gs-game stop <name>       stop a headless game: its recorded gamescope and what runs under it
 #   gs-game press <name> <steps>   press buttons in a headless game now: "Cross", "Start, wait 2s, A 0.5s"
 #   gs-game recipe <name> <file>   run a boot recipe (waits, presses, `shot <label>`) in a headless game;
@@ -92,7 +92,7 @@ press_target() {
     [ "$emulator" = none ] || break
     sleep 1
   done
-  [ "$emulator" != none ] || { echo "no emulator GameSlate can press buttons in (RPCS3, RetroArch) runs under this game after 30 s" >&2; exit 1; }
+  [ "$emulator" != none ] || { echo "no emulator GameSlate can press buttons in (RPCS3, RetroArch, Xenia) runs under this game after 30 s" >&2; exit 1; }
   case "$emulator" in retroarch:*) one_retroarch ;; esac
 }
 
@@ -134,6 +134,36 @@ xtools() {
 whole_png() {
   [ "$(head -c 8 "$1" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] &&
     [ "$(tail -c 12 "$1" | od -An -tx1 | tr -d ' \n')" = 0000000049454e44ae426082 ]
+}
+
+# the Wayland socket of headless gamescope <pid>, from the environment it gives what runs under it
+gamescope_socket() {
+  local c sock
+  for c in $(descendants "$1"); do
+    sock=$(tr '\0' '\n' < "/proc/$c/environ" 2> /dev/null | sed -n 's/^GAMESCOPE_WAYLAND_DISPLAY=//p' | tail -n1)
+    case "$sock" in gamescope-[0-9]*) echo "$sock"; return 0 ;; esac
+  done
+  return 0
+}
+
+# gamescope's own screenshot of headless gamescope <pid> into <out>: the frame it composites,
+# whatever draws it (an X grab of a Vulkan window is black; seen 2026-12-14 with Xenia). Fails
+# (status 1, nothing written) when it can't, so the emulator's own way can be tried.
+gamescope_shot() {
+  local sock tmp
+  sock=$(gamescope_socket "$1")
+  [ -n "$sock" ] && command -v gamescopectl > /dev/null || return 1
+  # an absolute name gamescope can't be pointed elsewhere by: it writes from its own folder, and
+  # the output's folder may be shared
+  tmp=$(mktemp -p "$(cd "$(dirname "$2")" && pwd)" .gs-game-shot-XXXXXX.png) || return 1
+  XDG_RUNTIME_DIR="/run/user/$(id -u)" GAMESCOPE_WAYLAND_DISPLAY="$sock" timeout 10 gamescopectl screenshot "$tmp" > /dev/null 2>&1 || { rm -f "$tmp"; return 1; }
+  # gamescope writes it at its next composited frame
+  for _ in $(seq 1 20); do
+    if [ -f "$tmp" ] && whole_png "$tmp"; then mv -- "$tmp" "$2"; return 0; fi
+    sleep 0.5
+  done
+  rm -f "$tmp"
+  return 1
 }
 
 # waits up to 15 s for a png under <dir> newer than <marker>, then moves it to <out>
@@ -221,6 +251,8 @@ case "${1:-}" in
     out="${3:?usage: gs-game shot <name> <out.png>}"
     running_headless "${2:?usage: gs-game shot <name> <out.png>}"
     mkdir -p "$(dirname "$out")"
+    if gamescope_shot "$pid" "$out"; then echo "$out"; exit 0; fi
+    echo "gamescope's screenshot failed; trying the emulator's own" >&2
     marker=$(mktemp)
     trap 'rm -f "$marker"' EXIT
     found=$(emulator_under "$pid")

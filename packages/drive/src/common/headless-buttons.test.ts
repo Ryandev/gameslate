@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buttonsOf, buttonToPressKey, RPCS3_KEYS } from './headless-buttons.js';
+import { buttonsOf, buttonToPressKey, RPCS3_KEYS, XENIA_KEYS } from './headless-buttons.js';
 import { padInput, PAD_BUTTONS } from './retroarch-pad.js';
 import { keysymOf } from './x11-input.js';
 
@@ -17,6 +17,9 @@ describe('the headless button map', () => {
         ['retroarch:dolphin', 'Up', 'pad:UP'],
         ['retroarch:dolphin', 'Stick Left', 'pad:LSTICK:-1,0'],
         ['retroarch:dolphin', 'Stick Down', 'pad:LSTICK:0,1'],
+        ['xenia', 'Start', 'Return'],
+        ['xenia', 'A', 'z'],
+        ['xenia', 'Stick Up', 'w'],
     ])('%s presses %s as %s', (emulator, button, key) => {
         expect(buttonToPressKey(emulator, button)).toBe(key);
     });
@@ -40,6 +43,16 @@ describe('the headless button map', () => {
         expect(new Set(keysyms).size).toBe(keysyms.length);
         const qt = Object.values(RPCS3_KEYS).map(k => k.qt);
         expect(new Set(qt).size).toBe(qt.length);
+    });
+
+    it('gives every Xenia button an X key drive press can make and its own WinKey bind, no two the same', () => {
+        const keys = Object.values(XENIA_KEYS);
+        const keysyms = keys.map(k => keysymOf(k.keysym));
+        expect(new Set(keysyms).size).toBe(keys.length);
+        expect(new Set(keys.map(k => k.winkey)).size).toBe(keys.length);
+        expect(new Set(keys.map(k => k.bind)).size).toBe(keys.length);
+        /* a letter or digit, or a virtual-key code: what Xenia's WinKey binds parse */
+        for (const k of keys) expect(k.winkey).toMatch(/^(?:[A-Z0-9]|0x[0-9A-F]{2})$/);
     });
 
     it('gives every GameCube button or stick push an input the network pad takes, no two the same', () => {
