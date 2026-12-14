@@ -63,7 +63,15 @@ function measureTouch() {
         /* map pins keep their drawn size: close ones group into a "zoom in" cluster instead */
         if (!el.getClientRects().length || el.closest('.map-landmark, .map-cluster')) continue;
         el.scrollIntoView({ block: 'center', inline: 'center' });
-        const r = el.getBoundingClientRect();
+        /* A stretched link (an absolute ::after over its row, SETTINGS-53's credits) is touched
+         * over the row: probe around the row's centre, not the text's. */
+        const after = window.getComputedStyle(el, '::after');
+        const stretched =
+            after.position === 'absolute' &&
+            after.content !== 'none' &&
+            window.getComputedStyle(el).position === 'static' &&
+            el.offsetParent;
+        const r = (stretched || el).getBoundingClientRect();
         const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
         if (!on(el, cx, cy)) continue;
         const probes = [
