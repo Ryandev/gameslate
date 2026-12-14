@@ -188,6 +188,16 @@ main RAM (`packages/sources/src/platforms/psx/`). **Decided (the maintainer, 202
 - **`drive attract`** is the run where there's no movie. Its frames are counted by the clock, so
   the evidence names the snapshot folders (the run folder and frame folder), never a frame number.
   An attract run can't poke or press.
+- **A BizHawk boot recipe with pokes** is the last resort where there's no movie and attract
+  can't reach the value. **Decided (the maintainer, 2026-12-14): "not preferable, but if it can
+  demonstrate that its changes are real and proven".** It counts only when the run proves the
+  game itself made the change: the recipe (presses and pokes, timed from power-on) is written
+  before the run and followed blind; a poke only sets the stage (a room, an item to use, a
+  battle to start) and never writes the address under test or its struct; the value then
+  changes through the game's own action (a press, a pickup, a hit), and the game's own screen
+  shows it before and after; three snapshots name it, one of them the change. The evidence
+  names the recipe file, its pokes and the snapshot folders, and the run's `dataTrackSha1`
+  matches the pin. A value only a poke changed stays untracked.
 
 ## A new console
 
