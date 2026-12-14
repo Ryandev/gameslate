@@ -15,6 +15,8 @@ describe('the headless button map', () => {
         ['retroarch:dolphin', 'L', 'pad:L2'],
         ['retroarch:dolphin', 'Start', 'pad:START'],
         ['retroarch:dolphin', 'Up', 'pad:UP'],
+        ['retroarch:dolphin', 'Stick Left', 'pad:LSTICK:-1,0'],
+        ['retroarch:dolphin', 'Stick Down', 'pad:LSTICK:0,1'],
     ])('%s presses %s as %s', (emulator, button, key) => {
         expect(buttonToPressKey(emulator, button)).toBe(key);
     });
@@ -40,12 +42,19 @@ describe('the headless button map', () => {
         expect(new Set(qt).size).toBe(qt.length);
     });
 
-    it('gives every GameCube button a RetroPad button the network pad takes, and no two the same', () => {
+    it('gives every GameCube button or stick push an input the network pad takes, no two the same', () => {
         const keys = buttonsOf('retroarch:dolphin').map(b =>
             buttonToPressKey('retroarch:dolphin', b),
         );
-        for (const key of keys) expect(padInput(key)).toMatchObject({ kind: 'button' });
-        expect(keys.every(k => k.slice(4) in PAD_BUTTONS)).toBe(true);
+        for (const key of keys) {
+            const input = padInput(key);
+            if (input?.kind === 'stick') expect(Math.abs(input.x) + Math.abs(input.y)).toBe(1);
+            else {
+                expect(input).toMatchObject({ kind: 'button' });
+                expect(key.slice(4) in PAD_BUTTONS).toBe(true);
+            }
+        }
+        expect(keys.filter(k => k.startsWith('pad:LSTICK:'))).toHaveLength(4);
         expect(new Set(keys).size).toBe(keys.length);
     });
 });

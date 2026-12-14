@@ -56,11 +56,20 @@ const DOLPHIN_PAD: Readonly<Record<string, string>> = {
     Right: 'RIGHT',
 };
 
+/* the control stick pushed all the way (libretro's axes: right is +x, down is +y); some menus
+ * read only the stick: Wind Waker's Yes / No ignored the D-pad (2026-12-14) */
+const DOLPHIN_STICK: Readonly<Record<string, string>> = {
+    'Stick Up': 'LSTICK:0,-1',
+    'Stick Down': 'LSTICK:0,1',
+    'Stick Left': 'LSTICK:-1,0',
+    'Stick Right': 'LSTICK:1,0',
+};
+
 /** The emulators a headless run can press buttons in: `rpcs3`, or `retroarch:<core>`. */
 const PRESS_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     rpcs3: Object.fromEntries(Object.entries(RPCS3_KEYS).map(([b, k]) => [b, k.keysym])),
     'retroarch:dolphin': Object.fromEntries(
-        Object.entries(DOLPHIN_PAD).map(([b, pad]) => [b, `pad:${pad}`]),
+        Object.entries({ ...DOLPHIN_PAD, ...DOLPHIN_STICK }).map(([b, pad]) => [b, `pad:${pad}`]),
     ),
 };
 

@@ -56,6 +56,15 @@ describe('parseHeadlessRecipe', () => {
 
     it("checks buttons against the emulator's own pad", () => {
         expect(() => parse('Start, A', 'retroarch:dolphin')).not.toThrow();
+        expect(parse('Stick Left 0.3s', 'retroarch:dolphin')).toEqual([
+            {
+                kind: 'press',
+                button: 'Stick Left',
+                key: 'pad:LSTICK:-1,0',
+                holdMs: 300,
+                where: 'r.steps:1',
+            },
+        ]);
         expect(() => parse('Cross', 'retroarch:dolphin')).toThrow(
             /isn't a button of retroarch:dolphin/,
         );

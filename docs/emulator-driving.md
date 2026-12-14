@@ -1123,10 +1123,12 @@ several split by commas, `#` comments), timed by the clock (`common/headless-rec
 
 ```text
 # Demon's Souls (BLES00932), RPCS3 0.0.44: power-on to the title screen
-wait 60s     # the firmware's modules load, then the auto-save notice
-shot notice
+wait 75s     # the firmware's modules, the boot, then the auto-save notice
 Cross        # OK
-wait 30s
+wait 35s     # logos, into the intro movie
+shot intro
+Start        # skip the intro
+wait 8s
 shot title
 ```
 
@@ -1145,7 +1147,7 @@ table, `common/headless-buttons.ts`:
 | Emulator (by its executable) | Buttons | Pressed through |
 |---|---|---|
 | `rpcs3` | Cross Circle Square Triangle Start Select, PS Button, Up Down Left Right, L1 R1 L2 R2 L3 R3 | X keys by XTEST into the headless display (gamescope gives the game the keyboard; nothing else is on that display) and RPCS3's Keyboard pad in the headless profile |
-| `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
+| `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right (the D-pad), Stick Up Down Left Right (pushed all the way) | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
 
 Another core (Flycast, mupen64plus, a PS1 core) needs its row, from the core's input
 descriptors, before a recipe can press in it.
@@ -1174,10 +1176,30 @@ controller, so headless runs have their own profiles under `~/.local/share/games
   player's `~/.config/retroarch`), screenshots in the profile's `screenshots/`, and saves in the
   profile's own copy of the save folder the launcher chose (`saves/ngc`, with the GameCube memory
   card and the Dolphin core's settings), copied on first use. It refuses to start when it can't
-  tell where saves go, and `gs-game press` refuses a RetroArch that didn't start through it. While
+  tell where saves go, and `gs-game press` refuses a RetroArch that didn't start through it.
+  That copy is the GameCube's headless-only memory card (`memory-offsets.md`, GameCube: shared
+  saves first): the card file under `retroarch-headless/saves/ngc/User/GC/`. Putting a shared
+  `.gci` save on it isn't built yet. While
   a headless RetroArch runs, any device on the home network can press its buttons on UDP 55400
   (RetroArch binds every interface; the network commands on 55355 already were, for the player's
   launches too).
+
+**Proven on 2026-12-14** (each recipe written before its run, screenshots read after):
+
+- **Demon's Souls** (RPCS3), two runs: the auto-save notice is up by 75 s and `Cross` takes it;
+  the logos, then the intro movie, drawn in 3D (the profile kept the game's Write Color Buffers);
+  `Start` 35 s later skips to the title, "PRESS START BUTTON", at 120 s. Nothing played past it.
+- **The Wind Waker** (RetroArch, Dolphin core), five runs: the title by 45 s, `Start`, and no
+  "no memory card" message: the card in Slot A is read. With no save on it the game asks to
+  create one; the D-pad didn't move its Yes / No cursor and the stick did (`Stick Left 0.3s`,
+  then `A`: "A save file has been created", on the profile's own copy of the card). From then on
+  `wait 45s, Start, wait 8s` lands on File Selection (three Quest Logs, New Game).
+
+After the runs the player's RPCS3 `config.yml`, pad config and `games.yml` and their
+`retroarch.cfg` had the same checksums, and nothing under their RPCS3 folders, their dev_hdd0 or
+ChimeraOS's save folders was newer than the start. Two files in `~/.config/retroarch` were:
+ChimeraOS's launcher copies its own `retroarch-core-options.cfg` and the Dolphin remap there on
+every launch, the player's too, from the same templates; the profile doesn't change them.
 
 **What a run found**: the Dolphin core's process calls itself "Video thread" and RPCS3's
 "AppRun.wrapped", so `gs-game` knows an emulator by its executable (`common/headless-emulator.ts`);
