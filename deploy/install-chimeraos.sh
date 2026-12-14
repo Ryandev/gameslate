@@ -15,7 +15,8 @@ NODE_VER="v22.14.0"
 NODE_SHA256="69b09dba5c8dcb05c4e4273a4340db1005abeafe3927efda2bc5b249e80437ec"
 
 echo "==> Syncing GameSlate bundle and web SPA to $HOST..."
-ssh "$HOST" 'mkdir -p ~/.local/share/gameslate/web ~/.local/bin ~/.config/systemd/user'
+# the unit's sandbox needs the folders it may write to exist before it starts (226/NAMESPACE)
+ssh "$HOST" 'mkdir -p ~/.local/share/gameslate/web ~/.local/bin ~/.config/systemd/user ~/.local/share/gameslate/installed ~/.local/share/gameslate/local-assets ~/.local/share/gameslate/downloads'
 
 scp "$ROOT_DIR/dist/gameslate.mjs" "$HOST:~/.local/share/gameslate/gameslate.mjs"
 scp "$ROOT_DIR/tools/harness/remote-agent.py" "$HOST:~/.local/share/gameslate/harness-agent.py"

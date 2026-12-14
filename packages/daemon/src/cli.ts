@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import dns from 'node:dns/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +12,7 @@ import { DirectAttach, DIRECT_POLL_MS } from './direct-attach.js';
 import { InstallRoutes } from './install/install-routes.js';
 import { readInstallState } from './install/install-state.js';
 import { hiddenPresets } from './install/install-files.js';
-import { PluginInstaller, PLUGINS_SUBDIR } from './install/installer.js';
+import { PluginInstaller } from './install/installer.js';
 import { publicOnlyFetch } from './install/public-host.js';
 import { runDrive } from '@gameslate/drive';
 import { runLaunchWrapper } from './launch-wrapper.js';
@@ -35,6 +34,7 @@ import { loadQuickJs } from '@gameslate/sdk/host';
 import { GameSlateDaemon, loadOrCreateDaemonConfig } from './server.js';
 import { commandOf, linkLines, startupNotices } from './cli-commands.js';
 import { extraAllowedHosts } from './host-allowlist.js';
+import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
 /* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
@@ -46,55 +46,7 @@ const FIRST_UPDATE_CHECK_MS = 60 * 1000;
 const WAITING_UPDATES_MS = 60 * 1000;
 const FETCH_TIMEOUT_MS = 60 * 1000;
 
-function defaultPaths() {
-    const uid = process.getuid ? process.getuid() : 1000;
-    const runtimeDir = process.env.XDG_RUNTIME_DIR ?? `/run/user/${uid}`;
-    const configDir = path.join(os.homedir(), '.config', 'gameslate');
-    const here = path.dirname(fileURLToPath(import.meta.url));
-    // Outside the systemd unit (e.g. `gameslate extract-assets` run by hand) the env vars are unset:
-    // prefer a source checkout (packages/daemon/dist, or the dist/gameslate.mjs bundle), else the
-    // installed ~/.local/share/gameslate layout.
-    const installRoot = path.join(os.homedir(), '.local', 'share', 'gameslate');
-    const firstExisting = (...cands: string[]) => cands.find(c => fs.existsSync(c)) ?? cands[0];
-    const webDistDir =
-        process.env.GAMESLATE_WEB_DIR ??
-        firstExisting(
-            path.resolve(here, '../../web/dist'),
-            path.resolve(here, '../packages/web/dist'),
-            path.join(installRoot, 'web'),
-        );
-    /* plugins the player added by URL (install/installer.ts) */
-    const installedRoot =
-        process.env.GAMESLATE_INSTALLED_DIR ?? path.join(installRoot, 'installed');
-    /* presets built with the core, then the player's own installs (later folders win) */
-    const pluginDirs = [
-        path.resolve(here, 'plugins'),
-        path.resolve(here, '../../../dist/plugins'),
-        path.join(installRoot, 'plugins'),
-        path.join(installedRoot, PLUGINS_SUBDIR),
-        ...(process.env.GAMESLATE_PLUGINS_DIR ? [process.env.GAMESLATE_PLUGINS_DIR] : []),
-    ].filter((d, i, all) => all.indexOf(d) === i);
-    const localAssetsDir =
-        process.env.GAMESLATE_LOCAL_ASSETS_DIR ??
-        path.join(os.homedir(), '.local', 'share', 'gameslate', 'local-assets');
-    /* files plugins declare as downloads, fetched for asset jobs, named by their sha256 */
-    const downloadsDir = path.join(installRoot, 'downloads');
-    /* the sha1s of game images emulators ran, so a relaunch doesn't hash them again */
-    const imageHashesFile = path.join(installRoot, 'image-hashes.json');
-    return {
-        imageHashesFile,
-        port: Number(process.env.GAMESLATE_PORT ?? 4310),
-        configDir,
-        ipcSocketPath: process.env.GAMESLATE_SOCK ?? path.join(runtimeDir, 'gameslate.sock'),
-        webDistDir,
-        localAssetsDir,
-        downloadsDir,
-        pluginDirs,
-        installedRoot,
-    };
-}
-
-type Paths = ReturnType<typeof defaultPaths>;
+type Paths = DaemonPaths;
 
 /** The presets the player hid, from the install record. A damaged record hides none here; the
  * daemon's cog reports it (PluginInstaller.damaged). */
@@ -195,7 +147,7 @@ const downloadCache = (paths: Paths) =>
  */
 async function runExtractAssets(
     args: readonly string[],
-    paths: ReturnType<typeof defaultPaths>,
+    paths: Paths,
     plugins: LoadedPlugins,
 ): Promise<number> {
     const game = resolveGame(plugins, args[1] ?? '');
@@ -230,7 +182,7 @@ async function runExtractAssets(
 
 /** The cog's plugin switches and jobs, over the player's saved settings. */
 function pluginControl(
-    paths: ReturnType<typeof defaultPaths>,
+    paths: Paths,
     plugins: LoadedPlugins,
     hooks: Pick<
         ConstructorParameters<typeof PluginControl>[0],
@@ -325,7 +277,12 @@ async function runWrapped(args: string[], paths: Paths, plugins: LoadedPlugins):
 }
 
 async function main() {
-    const paths = defaultPaths();
+    const paths = daemonPaths({
+        env: process.env,
+        home: os.homedir(),
+        uid: process.getuid ? process.getuid() : 1000,
+        here: path.dirname(fileURLToPath(import.meta.url)),
+    });
     const args = process.argv.slice(2);
     const sub = commandOf(args);
     if (typeof sub !== 'string') {

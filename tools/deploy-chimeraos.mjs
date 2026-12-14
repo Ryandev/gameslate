@@ -65,5 +65,20 @@ execFileSync(
     { stdio: 'inherit' },
 );
 
-execFileSync('ssh', [host, 'systemctl --user restart gameslate.service'], { stdio: 'inherit' });
+/* the unit and its sandbox (security audit L9): the folders it may write must exist before it
+ * starts, or systemd refuses it (226/NAMESPACE) */
+execFileSync(
+    'rsync',
+    ['-az', path.join(repoRoot, 'deploy/gameslate.service'), `${host}:~/.config/systemd/user/`],
+    { stdio: 'inherit' },
+);
+execFileSync(
+    'ssh',
+    [
+        host,
+        'mkdir -p ~/.local/share/gameslate/installed ~/.local/share/gameslate/local-assets ~/.local/share/gameslate/downloads' +
+            ' && systemctl --user daemon-reload && systemctl --user restart gameslate.service',
+    ],
+    { stdio: 'inherit' },
+);
 console.log('Restarted gameslate.service on remote host.');

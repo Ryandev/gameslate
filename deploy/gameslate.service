@@ -11,5 +11,55 @@ ExecStart=%h/.local/share/gameslate/node/bin/node %h/.local/share/gameslate/game
 Restart=on-failure
 RestartSec=3
 
+# The sandbox (security audit L9): a QuickJS or V8 escape gets only what the daemon needs.
+# Its own folders. A missing one stops the start (226/NAMESPACE): install-chimeraos.sh and
+# deploy-chimeraos.mjs make them. ("+" ExecStartPre can't make them: the hidden runtime folder
+# below stops a "+" process starting on systemd 257.)
+ConfigurationDirectory=gameslate
+ConfigurationDirectoryMode=0700
+# image-hashes.json (cli.ts)
+CacheDirectory=gameslate
+CacheDirectoryMode=0700
+# The launch wrappers' socket (cli.ts): its own folder, since the rest of the runtime folder
+# is hidden below.
+RuntimeDirectory=gameslate
+RuntimeDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.config/gameslate %h/.cache/gameslate %h/.local/share/gameslate/installed %h/.local/share/gameslate/local-assets %h/.local/share/gameslate/downloads
+# The runtime folder holds the session bus (systemd --user runs anything), the compositor's
+# display and input sockets, PipeWire and the keyrings: none of them the daemon's.
+TemporaryFileSystem=%t:ro
+BindPaths=%t/gameslate
+# What the daemon refuses plugins (the sdk's neverReadableIn, game-folders.ts; daemon-paths.test.ts
+# keeps the two lists in step): hidden from the daemon itself too.
+InaccessiblePaths=-%h/.ssh -%h/.gnupg -%h/.local/share/keyrings -%h/.local/share/kwalletd -%h/.password-store
+InaccessiblePaths=-%h/.local/share/Steam/userdata -%h/.local/share/Steam/config -%h/.steam/steam/userdata -%h/.steam/steam/config -%h/.steam/root/userdata -%h/.steam/root/config -%h/.steam/debian-installation/userdata -%h/.steam/debian-installation/config -%h/.var/app/com.valvesoftware.Steam/.local/share/Steam/userdata -%h/.var/app/com.valvesoftware.Steam/.local/share/Steam/config
+InaccessiblePaths=-%h/.mozilla -%h/.librewolf -%h/.config/google-chrome -%h/.config/chromium -%h/.config/BraveSoftware -%h/.config/microsoft-edge -%h/.config/vivaldi -%h/.config/opera -%h/snap/firefox -%h/snap/chromium -%h/.var/app/org.mozilla.firefox -%h/.var/app/com.google.Chrome -%h/.var/app/org.chromium.Chromium -%h/.var/app/com.brave.Browser -%h/.var/app/com.microsoft.Edge -%h/.var/app/io.gitlab.librewolf-community
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+# The LAN server and mDNS (AF_INET, AF_INET6), the launch wrappers' socket (AF_UNIX), and the
+# network interfaces Node lists for the LAN address (AF_NETLINK).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @mount @debug
+SystemCallErrorNumber=EPERM
+KeyringMode=private
+UMask=0077
+# Not MemoryDenyWriteExecute: V8's JIT writes the code it runs.
+# Not ProtectProc=invisible: the daemon finds games in /proc.
+
 [Install]
 WantedBy=default.target
