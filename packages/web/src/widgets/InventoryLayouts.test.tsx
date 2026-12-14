@@ -11,7 +11,13 @@ function renderLayouts(
     counters: Record<string, number>,
     /** null: the game isn't reading its inventory */
     inventory: string[] | null = [],
-    { guide = stubGuide(), hideNotFound = false, hideFound = false, icons = false } = {},
+    {
+        guide = stubGuide(),
+        hideNotFound = false,
+        hideFound = false,
+        icons = false,
+        onAsk = noop,
+    } = {},
 ) {
     const { inventory: _unread, ...unread } = state({ counters });
     return render(
@@ -19,7 +25,7 @@ function renderLayouts(
             catalogue={packData(catalogue).catalogue}
             state={inventory === null ? unread : state({ counters, inventory })}
             iconUrl={id => (icons && id ? `/icons/${id}.webp` : null)}
-            onAsk={noop}
+            onAsk={onAsk}
             onOpenCounter={noop}
             guide={guide}
             checklistSets={new Set()}
@@ -207,6 +213,20 @@ describe('InventoryLayouts', () => {
             );
             expect(r.container.querySelector('.mm-mask-detail .bomber-badge')).toBeNull();
             expect(r.button('Ask Guide')).toBeDefined();
+        });
+
+        /* CHAT-10: the question is GameSlate's, written from the item's own catalogue entry; the app
+         * sends it as a suggestion (app-props.test.ts) */
+        it.each([
+            ['with a source', 'Shop', 'How do I obtain Potion (Shop) from my current progress?'],
+            ['without one', undefined, 'How do I obtain Potion from my current progress?'],
+        ])("CHAT-10: a missing item's Ask Guide asks about that item, %s", (_n, source, asked) => {
+            const onAsk = vi.fn();
+            const items = [{ id: 'potion', label: 'Potion', source }, pouch.items[1]];
+            const r = renderLayouts({ ...pouch, items }, {}, ['sword'], { onAsk });
+            r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
+            r.click(r.button('Ask Guide'));
+            expect(onAsk).toHaveBeenCalledExactlyOnceWith(asked);
         });
 
         it('ITEMS-19: a pick-one grid has no count, draws the others plain, and marks the one chosen', () => {
