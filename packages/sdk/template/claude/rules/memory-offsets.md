@@ -140,6 +140,10 @@ README's `## Verification` lists, with its date, on the console's route:
   show (where the row makes attract the route's run, the addresses confirmed on them).
 - `tas_verified`: a TAS replay checked against the screen (every address confirmed on it, or on
   the decomp route).
+- `shared_save`: runs of saves shared online, on a console whose row makes them the route
+  (GameCube, PS3). It vouches for the addresses its runs confirm as the row says (three snapshots
+  from at least two saves, one a change the game made itself); the README names each save, where
+  it was found and its sha1. Its presses only load a save and make that change.
 - `live_route`: then a recorded live run of the route (`verify/*.json`). Attract run folders
   (RetroArch's or any other) don't count.
 - `live_played`: played live on the PC.
@@ -147,6 +151,9 @@ README's `## Verification` lists, with its date, on the console's route:
 A game with no TAS movie for its build stays at `attract_only` however many addresses its attract
 runs confirm, until a live run lifts it to `live_route` (decided by the maintainer, 2026-12-13):
 an attract run can't poke or press, so it never reaches what the player does.
+Likewise a game whose runs are shared saves stays at `shared_save` until a live run lifts it to
+`live_route`. Why: until 2026-12-14 no label named shared-save runs, and The Wind Waker's v0.1.0
+borrowed `attract_only` for runs that pressed buttons.
 
 ## Each console's row
 
@@ -230,6 +237,7 @@ Guest addresses are `0x80…` cached, big-endian, 32-bit pointers, in MEM1's 24 
   last-resort rule.
 - **The evidence names** the saves (where each was found and its sha1, kept in the scratchpad or
   `private/`, never committed), the snapshot folders, and the run's image sha1 matching the pin.
+- **The label** these runs earn is `shared_save`.
 
 ### PS3
 
@@ -254,6 +262,7 @@ Guest addresses are 32-bit, big-endian, in RPCS3's guest memory, found by the ga
   PS1's last-resort rule above.
 - **The evidence names** the saves (where each was found and its sha1, kept in the scratchpad or
   `private/`, never committed) and the snapshot folders, and the run's EBOOT sha1 matches the pin.
+- **The label** these runs earn is `shared_save`.
 
 ## A new console
 

@@ -31,6 +31,9 @@ export const SupportBuildSchema = z.object({
         'live_played',
         'live_route',
         'tas_verified',
+        /* runs of memory-card saves shared online (memory-offsets.md, "What each verification
+         * label means"): the GameCube's and the PS3's route, sdk 0.5.9 */
+        'shared_save',
         'attract_only',
         'unit_only',
     ]),
@@ -299,6 +302,7 @@ const VERIFY_BADGE: Record<GameSupport['builds'][number]['verification'], string
     live_played: 'live',
     live_route: 'live route',
     tas_verified: 'TAS',
+    shared_save: 'shared saves',
     attract_only: 'attract',
     unit_only: 'unit',
 };

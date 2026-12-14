@@ -26,8 +26,10 @@ Check:
   date, and the console's row in `memory-offsets.md` ("Each console's row"):
   - the label means what "What each verification label means" says: `tas_verified` needs a TAS
     replay the console's row allows (on the PS1, a BizHawk replay on the movie's disc; on another
-    BIOS than the movie's, its screens shown in sync at the frames named), `live_route` a live run
-    of the route (`verify/*.json`) after that.
+    BIOS than the movie's, its screens shown in sync at the frames named), `shared_save` the
+    shared-save runs the GameCube's or the PS3's row describes (each save's source and sha1
+    named, three snapshots from two saves per address, one a change the game made), `live_route`
+    a live run of the route (`verify/*.json`) after that.
   - without a usable decomp: three snapshots against the screen per address, one a change (a poke
     counts), two instances for a stride or field offset, and a live run before `live_route`. The
     evidence names the run as the row says: the TASVideos id and frame numbers for a replay, the

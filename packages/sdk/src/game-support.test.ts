@@ -685,6 +685,19 @@ describe('game-support', () => {
         expect(table).toContain('| exits, items, objectives, POIs, auto-hide, wayfind, notes |');
     });
 
+    /* 2026-12-14: the GameCube's and the PS3's route runs shared saves, which no label named
+     * (The Wind Waker v0.1.0 borrowed attract_only) */
+    it('takes a build verified with shared saves and badges it so', () => {
+        const readme = SAMPLE_README.replace(
+            'verification: live_route',
+            'verification: shared_save',
+        );
+        const { support } = parseGameSupportReadme(readme);
+        expect(support.builds[0]?.verification).toBe('shared_save');
+        const table = renderSupportTable([{ support, readmeRelPath: 'sample-game/README.md' }]);
+        expect(table).toContain('`N64E.0` (shared saves)');
+    });
+
     it('renders and splices the top-level support matrix table deterministically', () => {
         const { support } = parseGameSupportReadme(SAMPLE_README);
         const table = renderSupportTable([{ support, readmeRelPath: 'sample-game/README.md' }]);
