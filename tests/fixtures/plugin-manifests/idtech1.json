@@ -1,8 +1,8 @@
 {
     "id": "idtech1",
-    "name": "idTech 1 (Doom, via dsda-doom)",
+    "name": "Doom",
     "author": "Ryandev",
-    "version": "0.8.2",
+    "version": "0.8.3",
     "sdkApi": 5,
     "games": [
         {

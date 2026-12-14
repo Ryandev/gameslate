@@ -11,16 +11,16 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.8.2",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.8.2/idtech1-0.8.2.zip",
-      "sha256": "21614a483c4fc01ea71e2d4fa4e63de50b9aaa0b94ad1b1b28991b199202421c"
+      "version": "0.8.3",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.8.3/idtech1-0.8.3.zip",
+      "sha256": "37547a6ebb44e83c173e46fdfa85911ab4a48d23d5ba276aa513f0639e2fe106"
     },
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.159.1",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.1/n64-0.159.1.zip",
-      "sha256": "74ecd7f966f07e2a4adada617351c65c9dfd8a2aff6afdf4f967770e38b4b7ca"
+      "version": "0.159.2",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.2/n64-0.159.2.zip",
+      "sha256": "5f16f785f5d1908696a26ef659f8c0ea71c6923293c698e75d4bb9030ef60ca2"
     },
     {
       "id": "perfect-dark",
@@ -32,9 +32,9 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.0",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.0/ps1-0.4.0.zip",
-      "sha256": "b04e6d2f3ff70c24d004e256c6cfae2a0a9dee87a415f31838de57f35489dc7c"
+      "version": "0.4.1",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.1/ps1-0.4.1.zip",
+      "sha256": "cdd882da1cb4a114aaf2cb25e93ed33b6ee5ce81e2456c44454908b7c4711ad5"
     },
     {
       "id": "shipofharkinian",
