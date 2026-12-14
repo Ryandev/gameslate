@@ -297,6 +297,9 @@
   characters. A link is https, up to 300 characters with a host up to 100, written exactly as a
   browser writes it, with no credentials, port, query (`?`) or fragment (`#`), and never to an IP
   address, this machine (`localhost`), a single-label name or a home-network name (`.local`,
-  `.lan`, `.home.arpa`, `.internal`). The web re-checks all of this when the list arrives, and
-  shows a name whose link fails the rule as plain text. Credits never go into the AI prompt.
-  _(the maintainer, 2026-12-14, #32 and its security review)_
+  `.lan`, `.home.arpa`, `.internal`). The web re-checks each credit when the list arrives, one at
+  a time, so the rest of the list still shows: a credit whose link fails the rule is shown as
+  plain text without it, one whose text fails is left out, as is an author that isn't one plain
+  line. Credits never go into the AI prompt.
+  _(the maintainer, 2026-12-14, #32 and its security review; one credit at a time, the review of
+  the change, 2026-12-14)_

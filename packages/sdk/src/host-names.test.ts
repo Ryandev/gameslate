@@ -13,6 +13,7 @@ describe('isIpLiteral', () => {
         '[::1]',
         '::1',
         '1.2.3.4.',
+        '1.2.3.4..',
     ])('SETTINGS-53: %s is an IP address', host => expect(isIpLiteral(host)).toBe(true));
 
     it.each(['github.com', 'example.com.', '1.example.com', 'x0.org', 'a.0xg'])(
@@ -32,6 +33,15 @@ describe('localNameProblem', () => {
         ['nas.lan', /local network name/],
         ['printer.home.arpa', /local network name/],
         ['build.internal', /local network name/],
+        /* review 2026-12-14: every trailing dot, empty labels, the bare suffix */
+        ['localhost.', /this machine/],
+        ['localhost..', /this machine/],
+        ['x.local..', /local network name/],
+        ['nas.', /local network name/],
+        ['home.arpa', /local network name/],
+        ['home.arpa.', /local network name/],
+        ['a..example.com', /empty label/],
+        ['.example.com', /empty label/],
     ])('SETTINGS-53: refuses %s', (host, why) => {
         expect(localNameProblem(host)).toMatch(why);
     });

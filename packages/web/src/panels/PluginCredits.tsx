@@ -68,7 +68,14 @@ export function PluginCreditList({ plugin }: { plugin: PluginView }) {
 export function CreditsDropdown({ plugin }: { plugin: PluginView }) {
     if (!hasCredits(plugin)) return null;
     return (
-        <details className="plugin-credits">
+        <details
+            className="plugin-credits"
+            onToggle={e => {
+                /* what opens comes into view (docs/game-skins.md, UI checklist 11) */
+                if (e.currentTarget.open)
+                    e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }}
+        >
             <summary>Credits</summary>
             <PluginCreditList plugin={plugin} />
         </details>

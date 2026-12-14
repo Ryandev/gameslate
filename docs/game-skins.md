@@ -110,7 +110,8 @@ Proposal, for the maintainer to agree:
 
 A mockup or UI change passes these before it is shown (the `review-ui` lens runs them):
 
-1. **Two levels at most.** Section, then item. No accordion in an item, no sub-pages.
+1. **Two levels at most.** Section, then item. No accordion in an item, no sub-pages. One scoped
+   exception: a plugin card's Credits dropdown (SETTINGS-53, the maintainer, 2026-12-14, #32).
 2. **A level looks like itself.** Section titles sit on the gold; items are dark cards. Nothing at
    one level is drawn like another. One scoped exception: slots under a game's dark pictures
    (THEME-08) take a light `slotBg`, with dark lettering on them (Doom 64, 2026-12-12).

@@ -58,6 +58,9 @@ describe('privateHostProblem', () => {
         ['api.localhost', /this machine/],
         ['router.local', /local network name/],
         ['nas', /local network name/],
+        /* review 2026-12-14: a trailing dot names the same host */
+        ['localhost.', /this machine/],
+        ['nas.', /local network name/],
     ])('%s', (host, want) => {
         const problem = privateHostProblem(host);
         if (want === null) expect(problem).toBeNull();

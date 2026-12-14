@@ -16,10 +16,12 @@ const ROOTS = ['completion.ts', 'system-prompt.ts'];
 const PLUGIN_NAMES =
     /\b(?:PluginView|PluginCredits?|PluginCreditSchema|PluginsResponse|usePlugins|creditHost|hasCredits)\b|\/api\/plugins|\.credits\b|\.author\b/;
 
-/** The app's own modules `file` imports (relative imports, resolved to their .ts or .tsx). */
-function localImports(file: string): string[] {
-    const text = fs.readFileSync(file, 'utf8');
-    const specs = [...text.matchAll(/from\s+'(\.[^']+)'/g)].map(m => m[1] ?? '');
+/** The app's own modules `text` imports (relative imports, resolved to their .ts or .tsx). */
+function localImports(file: string, text = fs.readFileSync(file, 'utf8')): string[] {
+    /* `from '…'`, a side-effect `import '…'` and a dynamic `import('…')` */
+    const specs = [...text.matchAll(/(?:from\s+|import\s*\(?\s*)'(\.[^']+)'/g)].map(
+        m => m[1] ?? '',
+    );
     return specs.map(spec => {
         const base = path.resolve(path.dirname(file), spec.replace(/\.js$/, ''));
         const found = ['.ts', '.tsx'].map(ext => base + ext).find(f => fs.existsSync(f));
@@ -50,6 +52,17 @@ describe('the AI prompt', () => {
             .filter(f => PLUGIN_NAMES.test(fs.readFileSync(f, 'utf8')))
             .map(f => path.relative(SRC, f));
         expect(reaching).toEqual([]);
+    });
+
+    it('SETTINGS-53: the walk follows side-effect and dynamic imports', () => {
+        const from = path.join(SRC, 'completion.ts');
+        const text =
+            "import './llm.js';\nconst m = await import('./system-prompt.js');\nimport { x } from './prompt-data.js';";
+        expect(localImports(from, text).map(f => path.relative(SRC, f))).toEqual([
+            'llm.ts',
+            'system-prompt.ts',
+            'prompt-data.ts',
+        ]);
     });
 
     it('SETTINGS-53: the check finds a module that reads the credits', () => {

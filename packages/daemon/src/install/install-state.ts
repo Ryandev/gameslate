@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import createDebug from 'debug';
 import { z } from 'zod';
 import {
     PluginBundleSchema,
@@ -15,6 +16,26 @@ import {
  * folder): where each came from, the version and permissions the player accepted, the version kept
  * for a rollback, and an update found but not installed yet. Also the presets the player hid.
  */
+
+const debug = createDebug('gameslate:install');
+
+const PendingSchema = z.object({
+    manifest: PluginManifestSchema,
+    bundle: PluginBundleSchema,
+    wants: z.array(PluginPermissionSchema),
+});
+
+/* An update found by an older core is checked against this core's manifest rules (a name that
+ * is no longer plain text, #32): one that no longer passes is forgotten, and the next update
+ * check finds it again if it still applies, rather than the whole install state failing
+ * (decided 2026-12-14, #32 review). */
+const pendingStillValid = (raw: unknown): unknown => {
+    if (raw === null || raw === undefined) return raw;
+    const parsed = PendingSchema.safeParse(raw);
+    if (parsed.success) return raw;
+    debug('dropped a pending update that no longer validates: %s', parsed.error.issues[0]?.message);
+    return null;
+};
 
 const AcceptedSchema = z.object({
     version: PluginVersionSchema,
@@ -33,13 +54,7 @@ export const InstalledPluginSchema = AcceptedSchema.extend({
     skipVersion: PluginVersionSchema.nullable(),
     /** a newer version found at the URL: its published manifest, its zip (absolute URL), and the
      * permissions it adds */
-    pending: z
-        .object({
-            manifest: PluginManifestSchema,
-            bundle: PluginBundleSchema,
-            wants: z.array(PluginPermissionSchema),
-        })
-        .nullable(),
+    pending: z.preprocess(pendingStillValid, PendingSchema.nullable()),
     checkError: z.string().nullable(),
     /** the zip of an update that failed to install by itself: not tried again by itself */
     failedSha256: Sha256Schema.nullable().default(null),

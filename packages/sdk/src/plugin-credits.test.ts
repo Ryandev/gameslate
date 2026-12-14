@@ -50,11 +50,11 @@ describe('plainTextProblem', () => {
         ['two\nlines', /one plain line/],
         ['a\ttab', /one plain line/],
         ['nul\u0000', /one plain line/],
-        ['bidi ‮gnp.exe', /one plain line/] /* Cf: right-to-left override */,
-        ['zero​width', /one plain line/] /* Cf: zero-width space */,
-        ['soft­hyphen', /one plain line/] /* Cf */,
-        ['line sep', /one plain line/] /* Zl */,
-        ['para sep', /one plain line/] /* Zp */,
+        ['bidi \u202egnp.exe', /one plain line/] /* Cf: right-to-left override */,
+        ['zero\u200bwidth', /one plain line/] /* Cf: zero-width space */,
+        ['soft\u00adhyphen', /one plain line/] /* Cf */,
+        ['line\u2028sep', /one plain line/] /* Zl */,
+        ['para\u2029sep', /one plain line/] /* Zp */,
     ])('SETTINGS-53: refuses %j', (text, why) => {
         expect(plainTextProblem(text, CREDIT_NAME_MAX)).toMatch(why);
     });
@@ -116,6 +116,10 @@ describe('creditUrlProblem', () => {
         ['https://nas.lan/', /local network name/],
         ['https://printer.home.arpa/', /local network name/],
         ['https://build.internal/', /local network name/],
+        ['https://localhost../', /this machine/],
+        ['https://x.local../', /local network name/],
+        ['https://home.arpa/', /local network name/],
+        ['https://a..example.com/', /empty label/],
     ])('SETTINGS-53: refuses %s', (url, why) => {
         expect(creditUrlProblem(url)).toMatch(why);
     });
@@ -173,7 +177,7 @@ describe("the manifest's credits", () => {
                 `${field}: longer than 80 characters`,
             ]);
             expect(at('')).toEqual([`${field}: empty`]);
-            expect(at('A‮B')).toHaveLength(1);
+            expect(at('A\u202eB')).toHaveLength(1);
             expect(at(' padded')).toHaveLength(1);
         }
     });
@@ -198,20 +202,39 @@ describe("the web's plugin view", () => {
         ...extra,
     });
 
-    it("SETTINGS-53: re-checks the credits by the manifest's own rule", () => {
-        expect(PluginViewSchema.safeParse(view({ credits: [credit()] })).success).toBe(true);
+    const parse = (extra: Record<string, unknown>) => PluginViewSchema.parse(view(extra));
+
+    it("SETTINGS-53: re-checks each credit by the manifest's own rule, keeping the rest", () => {
+        expect(parse({ credits: [credit()] }).credits).toEqual([credit()]);
+        const plain = { name: credit().name, for: credit().for };
+        /* a link that fails the rule: the credit stays, as plain text */
+        for (const url of ['https://192.168.1.1/', 'https://example.com/?q', 'javascript:x'])
+            expect(parse({ credits: [credit({ url }), credit()] }).credits).toEqual([
+                plain,
+                credit(),
+            ]);
+        /* text that fails the rule: the credit goes */
         for (const bad of [
-            credit({ url: 'https://192.168.1.1/' }),
-            credit({ url: 'https://example.com/?q' }),
-            credit({ name: 'a​b' }),
+            credit({ name: 'a\u200bb' }),
             credit({ for: 'x'.repeat(CREDIT_FOR_MAX + 1) }),
+            credit({ name: '' }),
+            'not a credit',
+            null,
         ])
-            expect(PluginViewSchema.safeParse(view({ credits: [bad] })).success).toBe(false);
-        expect(
-            PluginViewSchema.safeParse(
-                view({ credits: Array.from({ length: CREDITS_MAX + 1 }, () => credit()) }),
-            ).success,
-        ).toBe(false);
-        expect(PluginViewSchema.safeParse(view({ author: 'x\ny' })).success).toBe(false);
+            expect(parse({ credits: [bad, credit()] }).credits).toEqual([credit()]);
+        const many = Array.from({ length: CREDITS_MAX + 1 }, (_, i) => credit({ name: `c${i}` }));
+        expect(parse({ credits: many }).credits).toEqual(many.slice(0, CREDITS_MAX));
+    });
+
+    it('SETTINGS-53: shows no author when it is not one plain line, and refuses what is no list', () => {
+        expect(parse({ author: 'x\ny' }).author).toBeNull();
+        expect(parse({ author: 'Someone' }).author).toBe('Someone');
+        expect(PluginViewSchema.safeParse(view({ credits: 'none' })).success).toBe(false);
+    });
+
+    it("SETTINGS-53: holds the plugin's name to the manifest's rule", () => {
+        expect(parse({ name: 'x'.repeat(CREDIT_NAME_MAX) }).name).toHaveLength(CREDIT_NAME_MAX);
+        for (const name of ['x'.repeat(CREDIT_NAME_MAX + 1), 'A\u202eB', '', ' padded'])
+            expect(PluginViewSchema.safeParse(view({ name })).success).toBe(false);
     });
 });

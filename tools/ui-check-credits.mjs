@@ -76,14 +76,37 @@ function measureCredits(list) {
                 hidden: s.overflow === 'hidden' || s.whiteSpace === 'nowrap',
             };
         }),
-        links: [...list.querySelectorAll('a')].map(a => ({
-            text: a.textContent,
-            href: a.getAttribute('href'),
-            rel: a.getAttribute('rel'),
-            height: a.getBoundingClientRect().height,
+        links: [...list.querySelectorAll('a')].map(a => {
+            /* a credit's link takes taps across its whole row; the notices link is its own row */
+            const row = (a.closest('.credit') ?? a).getBoundingClientRect();
+            a.scrollIntoView({ block: 'center' });
+            const r = (a.closest('.credit') ?? a).getBoundingClientRect();
+            const hits = y => {
+                const hit = document.elementFromPoint(r.left + r.width / 2, y);
+                return Boolean(hit) && (hit === a || a.contains(hit));
+            };
+            return {
+                text: a.textContent,
+                href: a.getAttribute('href'),
+                rel: a.getAttribute('rel'),
+                height: row.height,
+                /* the row's top and bottom edges, 2 px in, still land on the link */
+                edges: hits(r.top + 2) && hits(r.bottom - 2),
+            };
+        }),
+        /* each credit's row, and whether it has a link (the pitch must not depend on it) */
+        rows: [...list.querySelectorAll('.credit')].map(c => ({
+            linked: Boolean(c.querySelector('a')),
+            long: c.textContent.includes('long-credit-host'),
+            height: c.getBoundingClientRect().height,
         })),
+        hostColour: window.getComputedStyle(list.querySelector('.credit-host')).color,
+        forColour: window.getComputedStyle(list.querySelector('.credit-for')).color,
     };
 }
+
+/* a row's height may differ by this much between a linked and an unlinked credit */
+const PITCH_SLACK_PX = 2;
 
 function checkList(m, { game, where, expect, notices }) {
     const at = `credits in ${where}:`;
@@ -131,8 +154,38 @@ function checkList(m, { game, where, expect, notices }) {
     );
     for (const l of m.links)
         /* THEME-05 */
-        expect(game, l.height >= TOUCH_PX, `${at} "${l.text}" is ${l.height}px tall`);
+        expect(
+            game,
+            l.height >= TOUCH_PX && l.edges,
+            `${at} "${l.text}" takes taps on ${l.height}px (row edges ${l.edges ? '' : 'not '}on it)`,
+        );
+    /* SETTINGS-53: linked and unlinked credits sit at one pitch (the long host aside) */
+    const pitch = m.rows.filter(r => !r.long).map(r => r.height);
+    expect(
+        game,
+        pitch.length === 3 &&
+            Math.max(...pitch) - Math.min(...pitch) <= PITCH_SLACK_PX &&
+            m.rows.some(r => !r.linked && !r.long),
+        `${at} credit rows are ${pitch.map(h => h.toFixed(1)).join(', ')}px tall`,
+    );
+    /* SETTINGS-53: the host and what a credit is for read as different things */
+    expect(
+        game,
+        m.hostColour !== m.forColour,
+        `${at} the host and the "for" line share a colour (${m.hostColour})`,
+    );
 }
+
+/** About's own credit rows (the fonts, the app's packages), each a fingertip tall. */
+function measureAppCredits(about) {
+    return [...about.querySelectorAll('.about-credits > ul > li')].map(li => ({
+        text: li.textContent,
+        height: li.getBoundingClientRect().height,
+    }));
+}
+
+/* About's rows sit at an even pitch of about a fingertip */
+const ABOUT_ROW_MAX_PX = 48;
 
 export async function checkCredits(browser, { game, port, expect, outDir }) {
     const ctx = await browser.newContext({
@@ -199,6 +252,22 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
             ...where,
             where: 'About',
         });
+        for (const row of await page.locator('.about-section').evaluate(measureAppCredits))
+            /* SETTINGS-53, THEME-05 */
+            expect(
+                game,
+                row.height >= TOUCH_PX && row.height <= ABOUT_ROW_MAX_PX,
+                `credits in About: "${row.text}" is a ${row.height}px row`,
+            );
+        const indent = await about.evaluate(el => {
+            const credits = el.closest('.about-credits')?.querySelector(':scope > span');
+            const name = el.querySelector('.about-plugin-name');
+            return name && credits
+                ? name.getBoundingClientRect().left - credits.getBoundingClientRect().left
+                : 0;
+        });
+        /* SETTINGS-53: the plugin's name reads as an entry under "Credits", not a peer of it */
+        expect(game, indent >= 12, `credits in About: the plugin's name is indented ${indent}px`);
         await about.evaluate(el => el.scrollIntoView({ block: 'end' }));
         await page.screenshot({ path: path.join(outDir, `demo-${game}-credits-about.png`) });
     } finally {

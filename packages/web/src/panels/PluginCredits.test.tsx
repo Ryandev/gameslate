@@ -1,5 +1,6 @@
 import type { PluginView } from '@gameslate/sdk';
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { CreditLink, CreditsDropdown } from './PluginCredits.js';
 
@@ -98,6 +99,38 @@ describe("a plugin card's Credits dropdown", () => {
         expect([...r.container.querySelectorAll('details a')].map(a => a.textContent)).toEqual([
             'Third-party notices',
         ]);
+    });
+
+    it('SETTINGS-53: holds only the author line for a plugin with an author and nothing else', () => {
+        const r = render(<CreditsDropdown plugin={plugin({ author: 'Someone' })} />);
+        const list = r.container.querySelector('details.plugin-credits .plugin-credits-list');
+        expect(list?.textContent).toBe('By Someone');
+        expect(list?.querySelectorAll('a, li')).toHaveLength(0);
+    });
+
+    it('SETTINGS-53: brings what it reveals into view when opened, and not when closed', () => {
+        const scroll = vi.fn();
+        /* jsdom has no scrollIntoView: put back whatever was there */
+        const was = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+        Element.prototype.scrollIntoView = scroll;
+        try {
+            const r = render(<CreditsDropdown plugin={plugin({ author: 'Someone' })} />);
+            const details = r.container.querySelector('details');
+            if (!details) throw new Error('no dropdown');
+            const toggle = (open: boolean) =>
+                act(() => {
+                    details.open = open;
+                    details.dispatchEvent(new Event('toggle'));
+                });
+            toggle(true);
+            expect(scroll).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' });
+            scroll.mockClear();
+            toggle(false);
+            expect(scroll).not.toHaveBeenCalled();
+        } finally {
+            if (was) Object.defineProperty(Element.prototype, 'scrollIntoView', was);
+            else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+        }
     });
 
     it('SETTINGS-53: is left out for a plugin with nothing to credit', () => {

@@ -4365,7 +4365,8 @@ select {
     .reply-act-btn,
     .pr-btn,
     .fl-btn,
-    .guide-act
+    .guide-act,
+    .about-section a
 ) {
     position: relative;
 }
@@ -4380,7 +4381,8 @@ select {
     .reply-act-btn,
     .pr-btn,
     .fl-btn,
-    .guide-act
+    .guide-act,
+    .about-section a
 )::after {
     content: '';
     position: absolute;
@@ -4402,10 +4404,10 @@ select {
     margin: 0 0 8px;
 }
 .about-section a {
-    /* a whole touch-sized row (THEME-05) */
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
+    /* text in the line; its touch area is the THEME-05 one below */
+    display: inline;
+    min-height: 0;
+    position: relative;
     color: var(--accent-text);
 }
 .about-version {
@@ -4417,8 +4419,13 @@ select {
 .about-credits ul {
     margin: 2px 0 0;
     padding-left: 18px;
-    display: flex;
-    flex-direction: column;
+}
+/* the app's own credits: a row a fingertip tall each, bullets kept (20 px line + 24 = 44) */
+.about-credits > ul > li {
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 12px 0;
+    line-height: 20px;
 }
 
 /* SETTINGS-53: a plugin's credits, in its card's Credits dropdown and under its name in About.
@@ -4460,30 +4467,54 @@ select {
 .plugin-credits-list ul {
     margin: 0;
     padding-left: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
 }
 .plugin-credits-list .credit-author {
     margin: 0 0 4px;
 }
+/* a credit is a row a fingertip tall, linked or not; its link takes taps across the row */
 .credit {
+    position: relative;
     min-width: 0;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 4px 0;
 }
 .credit-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     column-gap: 8px;
     min-width: 0;
 }
 .plugin-credits-list a {
-    /* a whole touch-sized row (THEME-05) */
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
+    display: inline;
+    min-height: 0;
     color: var(--accent-text);
     overflow-wrap: anywhere;
+}
+/* the row is the touch area (THEME-05): positioned on .credit, not the link (About's links are
+ * positioned for their own area, which this replaces) */
+.credit a.credit-name {
+    position: static;
+}
+.credit a.credit-name::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+    transform: none;
+}
+/* the notices link is its own row */
+.plugin-credits-list a.credit-notices {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 44px;
+    position: static;
+}
+.plugin-credits-list a.credit-notices::after {
+    display: none;
 }
 /* the link's real host, whole: it wraps and is never cut short, so a long name can't hide it */
 .credit-host {
@@ -4495,12 +4526,15 @@ select {
 }
 .credit-for {
     display: block;
-    color: var(--muted);
+    /* the text, in the body colour; the host beside the name stays muted */
+    color: var(--ink);
     font-size: 12px;
     overflow-wrap: anywhere;
 }
 .about-plugin {
+    /* an entry under "Credits", indented like its rows, not a heading beside it */
     margin-top: 8px;
+    padding-left: 18px;
 }
 .about-text .about-plugin-name {
     margin: 0;
