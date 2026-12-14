@@ -196,7 +196,7 @@ describe('readCommitTree', () => {
             return { status: args[0] === 'add' ? 128 : 0, stdout: TREE };
         });
         expect(tree).toBeUndefined();
-        expect(calls).toEqual(['read-tree', 'add']);
+        expect(calls).toEqual(['rev-parse', 'read-tree', 'add']);
     });
 });
 
@@ -300,6 +300,28 @@ describe('the checked tree in a real commit', () => {
         expect(commitHookExit(['-m', 'plain', '--', 'a.txt'])).toBe('1');
     }, 20_000);
 
+    /* a new plugin repo's first commit: there is no HEAD to read the tree from. Why: on
+     * 2026-12-14 gameslate-gamecube's first check-and-commit handed over no tree, so the hook ran
+     * the whole check again inside git commit */
+    it("skips for the tree of a repository's first commit", () => {
+        const { dir, git, readTree } = emptyRepo();
+        const marker = path.join(dir, '.hook-exit');
+        const hooks = path.join(dir, '.hooks');
+        fs.mkdirSync(hooks);
+        fs.writeFileSync(
+            path.join(hooks, 'pre-commit'),
+            `#!/bin/sh\n"${process.execPath}" "${TOOL}" --tree-checked; echo $? > "${marker}"\n`,
+            { mode: 0o755 },
+        );
+        git(['config', 'core.hooksPath', hooks]);
+        fs.writeFileSync(path.join(dir, 'a.txt'), 'one\n');
+        const tree = readTree(['a.txt']);
+        expect(tree).toMatch(/^[0-9a-f]{40}$/);
+        git(['add', 'a.txt']);
+        git(['commit', '-q', '-m', 'first', '--', 'a.txt'], { [CHECKED_TREE_ENV]: tree ?? '' });
+        expect(fs.readFileSync(marker, 'utf8').trim()).toBe('0');
+    }, 20_000);
+
     it('runs when a committed file changed after the tree was read', () => {
         const { dir, readTree, commitHookExit } = repo();
         fs.writeFileSync(path.join(dir, 'a.txt'), 'two\n');
@@ -328,12 +350,6 @@ describe('the checked tree in a real commit', () => {
         });
         expect(git(['ls-files'])).toBe('a.txt\nd.txt\n');
         expect(git(['status', '--short', '--untracked-files=no'])).toBe('');
-    }, 20_000);
-
-    it('reads no tree in a repo with no commit yet', () => {
-        const { dir, readTree } = emptyRepo();
-        fs.writeFileSync(path.join(dir, 'a.txt'), 'one\n');
-        expect(readTree(['a.txt'])).toBeUndefined();
     }, 20_000);
 });
 

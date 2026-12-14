@@ -35,10 +35,17 @@ const ORDINARY = [
     `a hash: ${random(64)}`,
 ];
 
+/* the tests' own repositories: none of the GIT_* a pre-commit hook sets (GIT_INDEX_FILE names the
+ * outer repo's index, whose objects a test repo hasn't got). Why: on 2026-12-14 the whole check
+ * run inside gameslate-gamecube's first commit failed 20 of these tests on "invalid object" */
+const outsideGit = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+);
+
 /* a scratch repo with the check, and the repo's own hook cut off after its token check */
 function scratchRepo(): { dir: string; hook: string } {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-secrets-'));
-    execFileSync('git', ['init', '-q'], { cwd: dir });
+    execFileSync('git', ['init', '-q'], { cwd: dir, env: outsideGit });
     fs.mkdirSync(path.join(dir, 'tools'));
     for (const file of TOOLS) {
         fs.copyFileSync(path.join(ROOT, 'tools', file), path.join(dir, 'tools', file));
@@ -55,13 +62,13 @@ function run(dir: string, args: string[], env: Record<string, string> = {}) {
     const r = spawnSync('sh', args, {
         cwd: dir,
         encoding: 'utf8',
-        env: { ...process.env, ...env },
+        env: { ...outsideGit, ...env },
     });
     return { status: r.status, stdout: r.stdout, stderr: r.stderr.trim() };
 }
 
 const git = (dir: string, args: string[]) =>
-    execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+    execFileSync('git', args, { cwd: dir, encoding: 'utf8', env: outsideGit }).trim();
 
 /* a commit of one file's text, made without hooks or signing; returns its id */
 function commitFile(dir: string, file: string, text: string): string {
@@ -95,11 +102,14 @@ describe('the token check', () => {
     const { dir, hook } = scratchRepo();
     const staged = (text: string) => {
         fs.writeFileSync(path.join(dir, 'notes.ts'), `${text}\n`);
-        execFileSync('git', ['add', 'notes.ts'], { cwd: dir });
+        execFileSync('git', ['add', 'notes.ts'], { cwd: dir, env: outsideGit });
         try {
             return { hook: run(dir, [hook]), tree: run(dir, ['tools/secret-check.sh', 'tree']) };
         } finally {
-            execFileSync('git', ['rm', '-q', '--cached', 'notes.ts'], { cwd: dir });
+            execFileSync('git', ['rm', '-q', '--cached', 'notes.ts'], {
+                cwd: dir,
+                env: outsideGit,
+            });
         }
     };
 

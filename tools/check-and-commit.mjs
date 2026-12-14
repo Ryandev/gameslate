@@ -99,8 +99,9 @@ export function inheritedRunner(spawn) {
 }
 
 /**
- * The tree `git commit -- <paths>` would make now: HEAD plus the paths as they are on disk,
- * built in a throwaway index so the real one is untouched. Undefined when any step fails.
+ * The tree `git commit -- <paths>` would make now: HEAD (none before the first commit) plus the
+ * paths as they are on disk, built in a throwaway index so the real one is untouched. Undefined
+ * when any step fails.
  */
 export function readCommitTree(paths, spawn) {
     const dir = mkdtempSync(join(tmpdir(), 'check-and-commit-'));
@@ -108,8 +109,11 @@ export function readCommitTree(paths, spawn) {
     const git = args =>
         spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', env });
     try {
+        /* a repository's first commit has no HEAD: it starts from the empty tree */
+        const hasHead = exitStatus(git(['rev-parse', '--verify', '-q', 'HEAD'])) === 0;
+        const base = hasHead ? ['HEAD'] : ['--empty'];
         for (const args of [
-            ['read-tree', 'HEAD'],
+            ['read-tree', ...base],
             ['add', '--', ...paths],
         ])
             if (exitStatus(git(args)) !== 0) return undefined;
