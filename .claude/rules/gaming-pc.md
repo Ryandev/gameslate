@@ -56,6 +56,12 @@ replay in the emulator on the dev machine, and leave the rest to a short sanity 
 
 ## Plugin releases
 
+**Decided (the maintainer, 2026-12-14): new plugins may be created as needed** ("You have permission
+to create new gameslate plugins as needed too & link them to the gameslate core project"): create
+the GitHub repo (`gh repo create Ryandev/gameslate-<id> --public`), scaffold it from the sdk
+template, release it, and pin it in the core, without asking. Its tickets and the core's link
+(`plugins.lock.json`, the plugin list in the README and `CLAUDE.md`'s repo list) go in the same work.
+
 The maintainer allowed it (2026-12-01): release a plugin version when it has new work, without asking. Bump
 `package.json` and `plugin/manifest.json`, commit through the check, push the `vX.Y.Z` tag, check
 the release asset's sha256, then pin it in `plugins.lock.json`.
