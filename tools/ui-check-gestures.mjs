@@ -205,8 +205,15 @@ async function checkNoteGestures(page, report) {
 
     await touchAt(page, 'touchstart', spot);
     /* the editor opens while the finger is still down; wait for it (a busy runner can be slow) */
-    await noteInput.waitFor({ timeout: 2000 }).catch(() => undefined);
+    await noteInput.waitFor({ timeout: 5000 }).catch(() => undefined);
+    /*
+     * Keep holding past the app's 650 ms tap suppression before lifting: the lift used to count as
+     * a bare tap then and close the editor the press had opened, which a loaded runner's late
+     * touchend hit at random (2026-12-14). Holding on purpose makes the check see it every time.
+     */
+    await page.waitForTimeout(1000);
     await touchAt(page, 'touchend', spot);
+    /* MAP-18 */
     report((await noteInput.count()) === 1, 'long-press did not open the note editor');
     await saveAndDeleteNote(page, report);
 

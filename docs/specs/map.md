@@ -95,3 +95,7 @@
   can't rebuild them, not to rebuild: "This game's maps were built with Ship of Harkinian 0.5.11;
   the installed Ship of Harkinian 0.8.0 can't rebuild them." _(the maintainer, 2026-12-13: "Maps built with Ship of Harkinian 0.5.11;
   rebuild to get routes through doors")_
+- **MAP-18** A long press on an empty spot of the map opens the note editor there while the finger
+  is still down, and lifting the finger leaves it open, however long it was held; a quick tap opens
+  no note. _(ui:demo's long-press check, 2026-12-14: a finger held past about a second closed the
+  editor it had opened)_

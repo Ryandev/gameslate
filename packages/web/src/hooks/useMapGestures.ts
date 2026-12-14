@@ -61,6 +61,8 @@ interface GestureState {
     startTouchX: number;
     startTouchY: number;
     longPressTimer: number | null;
+    /** The finger down now has long-pressed (opened a note): its lift ends the press, not a tap. */
+    longPressed: boolean;
     touchOnOverlay: boolean;
     mouseDown: boolean;
     orbitMouseDown: boolean;
@@ -107,6 +109,7 @@ function onTouchStart(ctx: GestureCtx, e: TouchEvent): void {
         g.lastMidY = 0.5 * (e.touches[0].clientY + e.touches[1].clientY);
     } else if (e.touches.length === 1) {
         g.movedDuringTouch = false;
+        g.longPressed = false;
         g.startTouchX = e.touches[0].clientX;
         g.startTouchY = e.touches[0].clientY;
         g.lastX = g.startTouchX;
@@ -117,6 +120,7 @@ function onTouchStart(ctx: GestureCtx, e: TouchEvent): void {
             g.longPressTimer = null;
             if (!g.movedDuringTouch) {
                 g.dragActive = false;
+                g.longPressed = true;
                 env.suppressTapUntilRef.current = Date.now() + 650;
                 navigator.vibrate?.(15);
                 env.openNoteAtClientPosRef.current?.(g.startTouchX, g.startTouchY);
@@ -259,7 +263,7 @@ const DOUBLE_TAP_ZOOM = 2.35;
 /** A lifted finger that didn't move and isn't on a button, pin or card: the touch point, else null. */
 function bareTapPoint(g: GestureState, e: TouchEvent): Touch | null {
     const t = e.changedTouches[0];
-    if (g.movedDuringTouch || e.changedTouches.length !== 1 || !t) return null;
+    if (g.movedDuringTouch || g.longPressed || e.changedTouches.length !== 1 || !t) return null;
     return closestFromEvent(
         e,
         `${CONTROL_SELECTOR}, .panel-config-pop, .spot-popover, .map-landmark`,
@@ -400,6 +404,7 @@ export function useMapGestures(env: GestureEnv): void {
             startTouchX: 0,
             startTouchY: 0,
             longPressTimer: null,
+            longPressed: false,
             touchOnOverlay: false,
             mouseDown: false,
             orbitMouseDown: false,
