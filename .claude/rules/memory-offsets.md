@@ -205,6 +205,24 @@ main RAM (`packages/sources/src/platforms/psx/`). **Decided (the maintainer, 202
   names the recipe file, its pokes and the snapshot folders, and the run's `dataTrackSha1`
   matches the pin. A value only a poke changed stays untracked.
 
+### PS3
+
+Guest addresses are 32-bit, big-endian, in RPCS3's guest memory, found by the game's ELF header
+(`packages/sources/src/platforms/ps3/`). **Decided (the maintainer, 2026-12-14): screen matching.**
+
+- **The id** is `TITLE_ID.APP_VER` from the game's `PARAM.SFO` (`BLES00932.01.00`), and the sha1
+  pinned beside it is the `EBOOT.BIN`'s. A game with an update installed in RPCS3 runs the
+  update's EBOOT, so it is refused until that build is pinned.
+- **No decomp and no TAS:** RPCS3 can't record or replay input, and no big PS3 game has a
+  decomp. Community cheat tables and RPCS3 patches are leads only.
+- **The run is a boot recipe on the PC:** RPCS3 in a headless gamescope (`gs-game headless`,
+  `shot`, `stop`), the presses timed from boot and written before the run, from a new game or a
+  shared save. An address counts when its value matches the game's own screen in three snapshots
+  of the run, one of them a change the game made itself (a press, a pickup, a hit). Pokes follow
+  PS1's last-resort rule above.
+- **The evidence names** the recipe file and the snapshot folders, and the run's EBOOT sha1
+  matches the pin.
+
 ## A new console
 
 No plugin for a console ships anything above `attract_only` or `unit_only` as verified until the
