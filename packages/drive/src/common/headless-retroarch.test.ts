@@ -101,6 +101,11 @@ describe('the headless RetroArch', () => {
         expect(HEADLESS_CFG).toContain('config_save_on_exit = "false"');
     });
 
+    it('draws no screenshot notice or flash over the game in the next shot', () => {
+        expect(HEADLESS_CFG).toContain('notification_show_screenshot = "false"');
+        expect(HEADLESS_CFG).toContain('notification_show_screenshot_flash = "2"');
+    });
+
     it("keeps a run's saves in its copy: the next run doesn't copy the player's again", () => {
         expect(runShim(['--appendconfig', launcherCfg]).status).toBe(0);
         const card = path.join(root, 'saves/ngc/User/GC/MemoryCardA.raw');

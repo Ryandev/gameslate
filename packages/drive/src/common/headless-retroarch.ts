@@ -16,7 +16,8 @@ export const RETROARCH_CMD_PORT = 55355;
  *   (headless-buttons.ts), so the player's keyboard binds are neither read nor changed;
  * - keeps the network commands on (gs-game shot's SCREENSHOT);
  * - turns config_save_on_exit off, so RetroArch never writes the player's retroarch.cfg;
- * - takes screenshots into the profile's screenshots/ (gs-game shot reads them there);
+ * - takes screenshots into the profile's screenshots/ (gs-game shot reads them there), with no
+ *   notice or flash drawn over the next one;
  * - moves the save folder to the profile's own copy of the one the launcher chose (the
  *   GameCube's memory card and the Dolphin core's settings live there), copied on first use.
  *
@@ -34,6 +35,10 @@ export const HEADLESS_CFG = [
     'history_list_enable = "false"',
     'content_runtime_log = "false"',
     'content_runtime_log_aggregate = "false"',
+    /* gs-game shot's screenshots would otherwise each carry the last one's "Screenshot saved"
+     * notice and white flash over the game (flash "2" is RetroArch's "off") */
+    'notification_show_screenshot = "false"',
+    'notification_show_screenshot_flash = "2"',
     '',
 ].join('\n');
 
