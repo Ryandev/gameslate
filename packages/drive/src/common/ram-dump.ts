@@ -27,21 +27,25 @@ export interface OpenRam {
     fdPath: string;
 }
 
-/* the RAM object open on one fd, by the platforms' names for theirs; null for any other fd, or
- * one closed since the folder was listed */
-function ramOn(fdPath: string, platforms: readonly Platform[], proc: ProcFds): OpenRam | null {
-    let link: string;
+const isGone = (e: unknown) => e instanceof Error && 'code' in e && e.code === 'ENOENT';
+
+/* the RAM object open on one fd, by the platforms' names for theirs, and its inode; null for any
+ * other fd, or one the emulator closed since the folder was listed (it runs on meanwhile) */
+function ramOn(
+    fdPath: string,
+    platforms: readonly Platform[],
+    proc: ProcFds,
+): { open: OpenRam; inode: number } | null {
     try {
-        link = proc.readLink(fdPath);
+        const link = proc.readLink(fdPath);
+        const platform = platforms.find(p => p.ramObject?.name.test(link));
+        const object = platform?.ramObject;
+        if (!platform || !object) return null;
+        return { open: { platform, object, fdPath }, inode: fs.statSync(fdPath).ino };
     } catch (e) {
-        if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return null;
+        if (isGone(e)) return null;
         throw e;
     }
-    for (const platform of platforms) {
-        const object = platform.ramObject;
-        if (object?.name.test(link)) return { platform, object, fdPath };
-    }
-    return null;
 }
 
 /**
@@ -57,7 +61,7 @@ export function findOpenRam(
     const byInode = new Map<string, OpenRam>();
     for (const fd of fs.readdirSync(fdDir)) {
         const found = ramOn(path.join(fdDir, fd), platforms, proc);
-        if (found) byInode.set(`${fs.statSync(found.fdPath).ino}`, found);
+        if (found) byInode.set(String(found.inode), found.open);
     }
     const [first, ...more] = byInode.values();
     if (!first) {
@@ -111,11 +115,16 @@ export function dumpRam(
 }
 
 /** `ram <pid> <out.bin>`: the dump, said as JSON; null for arguments it doesn't take. */
-export function ramCommand(args: readonly string[], hold: Hold): number | null {
+export function ramCommand(
+    args: readonly string[],
+    hold: Hold,
+    platforms: readonly Platform[] = PLATFORMS,
+    proc: ProcFds = PROC,
+): number | null {
     const [pidText, out] = args;
     const pid = Number(pidText);
     if (args.length !== 2 || !out || !Number.isInteger(pid) || pid <= 0) return null;
-    const dumped = dumpRam({ pid, out, hold });
+    const dumped = dumpRam({ pid, out, hold }, platforms, proc);
     process.stdout.write(`${JSON.stringify({ ...dumped, out })}\n`);
     return 0;
 }

@@ -45,6 +45,12 @@ describe('parseEnviron', () => {
             EMPTY: '',
         });
     });
+
+    it("takes the first of a name given twice, as RPCS3's getenv does", () => {
+        expect(
+            parseEnviron('XDG_CONFIG_HOME=/a\0HOME=/h\0XDG_CONFIG_HOME=/b\0').XDG_CONFIG_HOME,
+        ).toBe('/a');
+    });
 });
 
 describe('rpcs3Hdd0', () => {

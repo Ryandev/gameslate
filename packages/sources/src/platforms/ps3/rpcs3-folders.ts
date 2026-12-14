@@ -24,12 +24,14 @@ export function rpcs3ConfigDir(env: Readonly<Record<string, string | undefined>>
     );
 }
 
-/** A process's environment from /proc/<pid>/environ's text: NUL-separated `NAME=value`s. */
+/** A process's environment from /proc/<pid>/environ's text: NUL-separated `NAME=value`s. A name
+ * given twice is its first value, as getenv finds it. */
 export function parseEnviron(text: string): Record<string, string> {
     const env: Record<string, string> = {};
     for (const entry of text.split('\0')) {
         const eq = entry.indexOf('=');
-        if (eq > 0) env[entry.slice(0, eq)] = entry.slice(eq + 1);
+        const name = entry.slice(0, eq);
+        if (eq > 0 && !(name in env)) env[name] = entry.slice(eq + 1);
     }
     return env;
 }

@@ -221,6 +221,23 @@ describe('the PlayStation 3 platform on the file system', () => {
     };
     const sfoOf = (name: string) => path.join(dir, name, 'PS3_GAME', 'PARAM.SFO');
 
+    it("reads each RPCS3's own dev_hdd0: the player's, then a headless run's, in one daemon", () => {
+        const eboot = gameFolder('updated');
+        fs.writeFileSync(sfoOf('updated'), fakePs3GameSfo());
+        const player = path.join(dir, 'player-config');
+        const headless = path.join(dir, 'headless-config');
+        const installed = path.join(headless, 'rpcs3', 'dev_hdd0', 'game', 'TEST00001');
+        fs.mkdirSync(installed, { recursive: true });
+        fs.writeFileSync(path.join(installed, 'PARAM.SFO'), fakePs3GameSfo('TEST00001', '01.05'));
+        const platform = createPs3Platform({
+            readEnviron: pid => `XDG_CONFIG_HOME=${pid === 1 ? player : headless}\0`,
+        });
+        expect(platform.identify(['rpcs3', eboot], 1)?.buildId).toBe('TEST00001.01.02');
+        expect(() => platform.identify(['rpcs3', eboot], 2)).toThrow(
+            'TEST00001 has an update installed in RPCS3',
+        );
+    });
+
     it('reads the PARAM.SFO beside USRDIR, and none where there is none', () => {
         const eboot = gameFolder('game');
         expect(onDisk().identify(['rpcs3', eboot])).toBeNull();

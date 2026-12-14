@@ -246,12 +246,13 @@ export function matchPluginForPid(
     pid: number,
     plugins: readonly PinnedSource[],
     hashes: ImageHashes,
+    platforms: readonly Platform[] = PLATFORMS,
 ): PluginMatch {
     try {
         const argPaths = argumentsAsPaths(pid);
         return (
             matchNative(pid, plugins) ??
-            matchConsole({ args: argPaths, pid }, plugins, PLATFORMS, hashes) ??
+            matchConsole({ args: argPaths, pid }, plugins, platforms, hashes) ??
             matchMappedPe(pid, plugins)
         );
     } catch {

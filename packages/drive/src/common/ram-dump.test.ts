@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PLATFORMS, type Platform } from '@gameslate/sources';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dumpRam, findOpenRam, ramCommand, type ProcFds } from './ram-dump.js';
 
 const RAM_BYTES = 64;
@@ -26,22 +26,35 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 /* A fake /proc: process 77's fds are files here, each reading as the link /proc would show. */
 function fakeProc(
-    fds: Record<string, { link: string; bytes?: Uint8Array; sameAs?: string }>,
+    fds: Record<
+        string,
+        {
+            link: string;
+            bytes?: Uint8Array;
+            sameAs?: string;
+            /** closed before its link is read, or between that and its stat */
+            closes?: 'before link' | 'after link';
+        }
+    >,
 ): ProcFds {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-ram-dump-'));
     const dir = path.join(root, '77', 'fd');
     fs.mkdirSync(dir, { recursive: true });
     const links = new Map<string, string>();
-    for (const [fd, { link, bytes, sameAs }] of Object.entries(fds)) {
+    const closing = new Map<string, 'before link' | 'after link'>();
+    for (const [fd, { link, bytes, sameAs, closes }] of Object.entries(fds)) {
         const file = path.join(dir, fd);
         if (sameAs) fs.linkSync(path.join(dir, sameAs), file);
         else fs.writeFileSync(file, bytes ?? new Uint8Array(8));
         links.set(file, link);
+        if (closes) closing.set(file, closes);
     }
     return {
         root,
         readLink: p => {
-            const link = links.get(p);
+            const closes = closing.get(p);
+            if (closes) fs.rmSync(p);
+            const link = closes === 'before link' ? undefined : links.get(p);
             if (link === undefined)
                 throw Object.assign(new Error(`ENOENT: ${p}`), { code: 'ENOENT' });
             return link;
@@ -74,6 +87,35 @@ describe('drive ram', () => {
         });
         expect(new Uint8Array(fs.readFileSync(out))).toEqual(ram.subarray(0, RAM_BYTES));
         expect(held).toEqual(['stopped 77', 'resumed 77']);
+    });
+
+    it.each(['before link', 'after link'] as const)(
+        'passes over an fd the emulator closed while it looked (%s)',
+        closes => {
+            const proc = fakeProc({
+                '4': { link: '/dev/shm/test_ram (deleted)', bytes: ram, closes },
+                '5': { link: '/dev/shm/test_ram (deleted)', bytes: ram },
+            });
+            expect(findOpenRam(77, [testConsole], proc).fdPath).toBe(path.join(root, '77/fd/5'));
+        },
+    );
+
+    it('says what it wrote, as JSON, for the command line', () => {
+        const proc = fakeProc({ '5': { link: '/dev/shm/test_ram (deleted)', bytes: ram } });
+        const out = path.join(root, 'ram.bin');
+        const said: string[] = [];
+        const write = vi.spyOn(process.stdout, 'write').mockImplementation(chunk => {
+            said.push(String(chunk));
+            return true;
+        });
+        try {
+            expect(ramCommand(['77', out], holding, [testConsole], proc)).toBe(0);
+        } finally {
+            write.mockRestore();
+        }
+        expect(said.map(line => JSON.parse(line) as unknown)).toEqual([
+            { platform: 'test', object: '/dev/shm/test_ram', bytes: RAM_BYTES, out },
+        ]);
     });
 
     it('takes two fds on one object for one', () => {

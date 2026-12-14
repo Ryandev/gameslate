@@ -546,4 +546,25 @@ describe('matchPluginForPid', () => {
             emulator.kill();
         }
     });
+
+    it("hands the platforms the emulator's process: its settings may say what runs", async () => {
+        const asked: Array<number | undefined> = [];
+        const watching: Platform = {
+            id: 'w',
+            label: 'W',
+            ownsBuildId: () => false,
+            identify: (_, pid) => {
+                asked.push(pid);
+                return null;
+            },
+        };
+        const emulator = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 10000)', 'x.iso']);
+        try {
+            await new Promise(resolve => emulator.once('spawn', resolve));
+            matchPluginForPid(emulator.pid ?? 0, [plugin()], memoryHashes(), [watching]);
+            expect(asked).toEqual([emulator.pid]);
+        } finally {
+            emulator.kill();
+        }
+    });
 });

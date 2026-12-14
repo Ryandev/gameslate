@@ -307,7 +307,10 @@
   `TITLE_ID` and `APP_VER` of the `PARAM.SFO` beside its executable's `USRDIR`
   (`BLES00932.01.00`), never from memory; a game whose files are there but can't be read is
   said to the player, not taken for no game, and a game with an update installed in RPCS3 is
-  refused (RPCS3 runs the update's executable), never read as the disc's version.
+  refused (RPCS3 runs the update's executable), never read as the disc's version. The update is
+  looked for in the dev_hdd0 of the RPCS3 that runs, found from that process's own environment
+  as RPCS3 finds it (a headless run's profile, not the player's); an environment that can't be
+  read is said, not guessed.
   _(the maintainer, 2026-12-14, #34: "the easiest route first", no RPCS3 config change; updates,
   the correctness review of the change)_
 - **SETTINGS-55** The core finds a running PS3 game's memory in RPCS3 by its executable's

@@ -78,7 +78,7 @@ const reasonOf = (e: unknown) =>
           ? e.message
           : String(e);
 
-const readEnvironFile = (pid: number) => fs.readFileSync(`/proc/${pid}/environ`, 'latin1');
+const readEnvironFile = (pid: number) => fs.readFileSync(`/proc/${pid}/environ`, 'utf8');
 
 function readSfoFile(filePath: string): Uint8Array | null {
     const bytes = readFileStart(filePath, MAX_SFO_BYTES + 1);
