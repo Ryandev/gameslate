@@ -1,7 +1,7 @@
 {
     "id": "gamecube",
     "name": "GameCube",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "sdkApi": 5,
     "credits": [
         {
@@ -33,6 +33,22 @@
                 "tww",
                 "ww"
             ],
+            "inputs": [
+                {
+                    "label": "The Wind Waker (US disc, GZLE01, first revision) as a plain disc image: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
             "builds": [
                 {
                     "id": "GZLE01.00",
@@ -48,6 +64,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "3b861c65ad2d914f93622b112dfb50d82afe66dbfababc6a4784f8f373df827a"
+        "sha256": "b5cde67e135310609de8abce799e0356286f3825bdddc5384c1be0f31def2bed"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "176b456ca4d1f810f31faea633aa20e261d5047aa2d3378c5e6350c4ab5ee02c"
     }
 }
