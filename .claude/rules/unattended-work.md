@@ -40,6 +40,14 @@ Why: on 2026-12-05 item 2's chest work was briefed after `107ced1` had already d
 stale when the terrain landed on 2026-12-03. Both runs cost an agent's time to find the work done.
 When a change finishes a maps-backlog gap, update its row in the same change.
 
+## After the conversation is condensed, read the record before answering
+
+A summary of earlier work leaves things out. Before saying whether something was done, reported
+or relayed, check the record: `gh issue list` and the tickets' comments, `git log`, and a
+finished agent's report. Answer from what they show. Why: on 2026-12-14 the maintainer was told a
+finished spike's report "may never have been passed on", when it had gone into #24,
+gameslate-idtech1#8 and #31 within twenty minutes of finishing; the summary didn't mention it.
+
 ## Report a blocker the minute you hit it
 
 When something blocks a task the maintainer is waiting on (a permission denial, a step only they can do), tell
