@@ -15,7 +15,7 @@ Full design: `docs/architecture-v3.md`. This file is the short "where does it go
 | `packages/drive` | Developer tooling: driving emulators for verification (`gameslate drive …`: TAS replays, attract demos, peek, press, find, codes). The daemon's CLI dispatches to it; the server never imports it (an ESLint error outside `cli.ts`). Split like `platforms/`: `src/<console>/` per console, `common/` shared, commands in `src/*.ts` | sdk, sources |
 | `packages/daemon` | Generic server: WebSocket, static files, registry, local-assets, CLI (no AI relay: chat runs in the browser) | sdk, sources, drive (only `cli.ts`, for the `drive` subcommand; plugins are loaded at runtime from `dist/plugins/`) |
 | `packages/web` | React app: shell, panels, generic widgets | sdk only: pack data from `/api/packs/<id>`, computed views from `pack:views` |
-| plugin repos | Everything game-specific: decoder, source and offsets, catalogue, AI chips, asset extractors, registry data, fixtures (`../gameslate-n64`, `-idtech1`, `-perfectdark`, `-timesplitters2`, `-shipofharkinian`) | `@gameslate/sdk` from npm |
+| plugin repos | Everything game-specific: decoder, source and offsets, catalogue, AI chips, asset extractors, registry data, fixtures (`../gameslate-n64`, `-idtech1`, `-perfectdark`, `-timesplitters2`, `-shipofharkinian`, `-ps1`) | `@gameslate/sdk` from npm |
 | `tools/` | Generic CLIs: deploy, UI checks, release packing | anything |
 
 (`packages/sources` holds ELF/PE parsing, the `/proc` reader, `seqlockSample` and the
