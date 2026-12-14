@@ -1,3 +1,4 @@
+/*! Derived from zeldaret/tww (CC0-1.0): the CARD library's card layout and mount checks (CARDCheck.c, CARDDir.c, CARDOpen.c) */
 /*
  * Putting a shared GameCube save (`.gci`) on a raw memory card image (`MemoryCardA.USA.raw`, what
  * Dolphin keeps for a card in Slot A), so a headless run can load it (memory-offsets.md, GameCube:
@@ -171,8 +172,9 @@ function claimSlot(card: Uint8Array, layout: CardLayout, entry: Uint8Array) {
     return { slot: free, replaced: false };
 }
 
-/* frees the old file's blocks, checking its chain as CARDCheckEx does: every block in the card,
- * none free or visited twice, and the last one marked last after exactly its length */
+/* frees the old file's blocks, checking its own chain as CARDCheckEx does: every block in the
+ * card, none free or visited twice, and the last one marked last after exactly its length. Unlike
+ * CARDCheckEx it doesn't walk the other files' chains, so a block two files share isn't caught */
 function freeChain(card: Uint8Array, layout: CardLayout, old: Uint8Array): void {
     const broken = (why: string) =>
         new Error(`${gciName(old)} on the card: its block chain ${why}`);

@@ -9,6 +9,23 @@ derived file by its path and what it follows, then the licence text in a fenced 
 derived file starts with `/*! Derived from <repo> (<licence>, <copyright>) */`. GPL code, or code
 with no licence, is never ported (`.claude/rules/data-licensing.md`).
 
+## zeldaret/tww
+
+<https://github.com/zeldaret/tww>, the decompilation of The Legend of Zelda: The Wind Waker,
+including the Dolphin SDK's CARD library (CC0-1.0).
+
+- `packages/drive/src/gamecube/gci-card.ts` (and its test): the memory card's layout (the
+  directory and block-map copies, their check codes and checksums) and the checks the console runs
+  on mount and open (`CARDCheck.c`'s VerifyID, VerifyDir, VerifyFAT and CARDCheckEx;
+  `CARDOpen.c`'s `__CARDAccess` and `__CARDCompareFileName`).
+
+```text
+CC0 1.0 Universal: the person who associated a work with this deed has dedicated the work to the
+public domain by waiving all of his or her rights to the work worldwide under copyright law,
+including all related and neighboring rights, to the extent allowed by law.
+<https://creativecommons.org/publicdomain/zero/1.0/legalcode>
+```
+
 ## BizHawk
 
 <https://github.com/TASEmulators/BizHawk>, the BizHawk team's own C# (MIT; the repository's

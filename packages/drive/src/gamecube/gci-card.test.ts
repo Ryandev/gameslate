@@ -269,6 +269,39 @@ describe('putGciOnCard, as the console reads a card', () => {
         expect(listCardFiles(replaced.card)).toEqual([{ name: 'GZLE01 gczelda', blocks: 1 }]);
         const otherMaker = putGciOnCard(card, makeGci('gczelda', 1, 0x30, 'GZLE02'));
         expect(otherMaker.replaced).toBe(false);
+        const otherGame = putGciOnCard(card, makeGci('gczelda', 1, 0x30, 'GZLJ01'));
+        expect(otherGame.replaced).toBe(false);
+    });
+
+    it('matches a name that fills all 32 bytes, with no NUL', () => {
+        const name = 'abcdefghijklmnopqrstuvwxyz012345';
+        const card = putGciOnCard(formatCard(), makeGci(name, 1, 0x10)).card;
+        expect(putGciOnCard(card, makeGci(name, 1, 0x20)).replaced).toBe(true);
+        const near = putGciOnCard(card, makeGci(`${name.slice(0, 31)}6`, 1, 0x20));
+        expect(near.replaced).toBe(false);
+    });
+
+    it('uses the block map copy with the newer code, 0x7fff newer than 0x8000', () => {
+        const card = putGciOnCard(formatCard(), makeGci('gczelda', 1, 0)).card; /* block 5 */
+        const view = new DataView(card.buffer);
+        const seal = (at: number) => {
+            const [s, i] = cardChecksums(card.subarray(at + 4, at + CARD_BLOCK));
+            view.setUint16(at, s);
+            view.setUint16(at + 2, i);
+        };
+        /* copy 1 holds the file at 0x7fff; copy 2 is a blank map at 0x8000 (-32768): mounting
+         * copy 2 would find the file's block free and refuse to replace it */
+        for (const copy of [3, 4]) {
+            const at = copy * CARD_BLOCK;
+            if (copy === 4) {
+                card.fill(0, at, at + CARD_BLOCK);
+                view.setUint16(at + 6, 59);
+                view.setUint16(at + 8, 4);
+            }
+            view.setUint16(at + 4, copy === 3 ? 0x7fff : 0x8000);
+            seal(at);
+        }
+        expect(putGciOnCard(card, makeGci('gczelda', 1, 0x20)).replaced).toBe(true);
     });
 });
 
