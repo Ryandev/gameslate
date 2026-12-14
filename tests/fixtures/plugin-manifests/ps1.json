@@ -1,8 +1,9 @@
 {
     "id": "ps1",
     "name": "PlayStation (PS1)",
-    "version": "0.1.0",
-    "sdkApi": 4,
+    "author": "Ryandev",
+    "version": "0.4.0",
+    "sdkApi": 5,
     "games": [
         {
             "id": "chrono-cross",
@@ -30,11 +31,15 @@
             "builds": [
                 {
                     "id": "SLUS-01041.3d7086f2",
-                    "name": "CHRONOCROSS (US Disc 1, SLUS-01041)"
+                    "name": "CHRONOCROSS (US Disc 1, SLUS-01041)",
+                    "kind": "image",
+                    "sha1": "91ce7726d264111c068a0bee89784f6ebd42ac54"
                 },
                 {
                     "id": "SLUS-01080.3d7086f2",
-                    "name": "CHRONOCROSS (US Disc 2, SLUS-01080)"
+                    "name": "CHRONOCROSS (US Disc 2, SLUS-01080)",
+                    "kind": "image",
+                    "sha1": "0ad65d093b36ae9ecf02aa9abb15952503cb5adf"
                 }
             ]
         },
@@ -64,7 +69,9 @@
             "builds": [
                 {
                     "id": "SLUS-01040.130240e8",
-                    "name": "SLUS-01040 (Vagrant Story US)"
+                    "name": "SLUS-01040 (Vagrant Story US)",
+                    "kind": "image",
+                    "sha1": "38c63db6c49a06b91d87cd5a4e31b1ec68fe212c"
                 }
             ]
         },
@@ -94,9 +101,212 @@
             "builds": [
                 {
                     "id": "SLUS-01013.f8c50409",
-                    "name": "SLUS-01013 (Legend of Mana US)"
+                    "name": "SLUS-01013 (Legend of Mana US)",
+                    "kind": "image",
+                    "sha1": "c1b536c99f0d390584eb30462a7e37f2bbef3902"
                 }
             ]
+        },
+        {
+            "id": "castlevania-sotn",
+            "title": "Castlevania: Symphony of the Night",
+            "aliases": [
+                "sotn"
+            ],
+            "inputs": [
+                {
+                    "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00067.f9c90ea5",
+                    "name": "SLUS-00067 (Castlevania: Symphony of the Night US)",
+                    "kind": "image",
+                    "sha1": "f967119e006695a59a6442237f9fc7c7811cf7bf"
+                }
+            ]
+        },
+        {
+            "id": "final-fantasy-tactics",
+            "title": "Final Fantasy Tactics",
+            "aliases": [
+                "fft"
+            ],
+            "inputs": [
+                {
+                    "label": "Final Fantasy Tactics (US Disc, SCUS-94221)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SCUS-94221.62bf6c0a",
+                    "name": "SCUS-94221 (Final Fantasy Tactics US)",
+                    "kind": "image",
+                    "sha1": "2b5d4db3229cdc7bbd0358b95fcba33dddae8bba"
+                }
+            ]
+        },
+        {
+            "id": "chrono-trigger",
+            "title": "Chrono Trigger",
+            "aliases": [
+                "ct"
+            ],
+            "inputs": [
+                {
+                    "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-01363.12d8bb23",
+                    "name": "SLUS-01363 (Chrono Trigger US)",
+                    "kind": "image",
+                    "sha1": "d169c65f4d2ed543ac9bcb961e429c04a2674f28"
+                }
+            ]
+        },
+        {
+            "id": "xenogears",
+            "title": "Xenogears",
+            "aliases": [
+                "xg"
+            ],
+            "inputs": [
+                {
+                    "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00664.25adc86e",
+                    "name": "SLUS-00664 (Xenogears US Disc 1)",
+                    "kind": "image",
+                    "sha1": "12db8ccb93516c391630f046a143762337cc21f4"
+                },
+                {
+                    "id": "SLUS-00669.f566b6af",
+                    "name": "SLUS-00669 (Xenogears US Disc 2)",
+                    "kind": "image",
+                    "sha1": "0a4c56e6c64db11f8eada43545c2af08e948665c"
+                }
+            ]
+        }
+    ],
+    "credits": [
+        {
+            "name": "rood-reverse (ser-pounce)",
+            "for": "Vagrant Story decompilation: RAM addresses, struct layouts and map formats",
+            "url": "https://github.com/ser-pounce/rood-reverse"
+        },
+        {
+            "name": "lom-decomp (celophi)",
+            "for": "Legend of Mana decompilation: addresses, struct layouts and map formats",
+            "url": "https://github.com/celophi/lom-decomp"
+        },
+        {
+            "name": "Noah (yaz0r)",
+            "for": "Xenogears re-implementation: struct offsets used as address leads",
+            "url": "https://github.com/yaz0r/Noah"
+        },
+        {
+            "name": "sotn-decomp (Xeeynamo)",
+            "for": "Castlevania: Symphony of the Night decompilation: addresses and struct layouts (facts only)",
+            "url": "https://github.com/Xeeynamo/sotn-decomp"
+        },
+        {
+            "name": "fft_decomp (adamrt)",
+            "for": "Final Fantasy Tactics decompilation: symbol addresses and struct layouts (facts only)",
+            "url": "https://github.com/adamrt/fft_decomp"
+        },
+        {
+            "name": "RetroArch",
+            "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
+            "url": "https://github.com/libretro/RetroArch"
+        },
+        {
+            "name": "Beetle PSX",
+            "for": "a PS1 emulator core the plugin reads live",
+            "url": "https://github.com/libretro/beetle-psx-libretro"
+        },
+        {
+            "name": "SwanStation",
+            "for": "a PS1 emulator core the plugin reads live",
+            "url": "https://github.com/libretro/swanstation"
+        },
+        {
+            "name": "PCSX-ReARMed",
+            "for": "a PS1 emulator core the plugin reads live and runs attract checks in",
+            "url": "https://github.com/libretro/pcsx_rearmed"
+        },
+        {
+            "name": "BizHawk",
+            "for": "the emulator the TAS movies and boot recipes are replayed in to verify addresses",
+            "url": "https://github.com/TASEmulators/BizHawk"
+        },
+        {
+            "name": "Darko",
+            "for": "TAS movie replayed to verify addresses: Vagrant Story (6315M)",
+            "url": "https://tasvideos.org/6315M"
+        },
+        {
+            "name": "despoa and forgonemoos",
+            "for": "TAS movie replayed to verify addresses: Castlevania: Symphony of the Night (6684M)",
+            "url": "https://tasvideos.org/6684M"
+        },
+        {
+            "name": "Zod",
+            "for": "data validation, bundled in the plugin's code",
+            "url": "https://github.com/colinhacks/zod"
         }
     ],
     "testedWith": [
@@ -104,10 +314,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "fff203a16cb9a75c1dcd4f79a72795b4e826ca16aec2dfded2085072e4262c7f"
+        "sha256": "bf5db7422398d4786fd70608c4ae65055d4983c3a0324ba4943b154c984c2240"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "7272532b2854b558a2127b39016e271aa83161b9ffbe3a57725392e432246260"
+        "sha256": "c91e9f2715fd0accccd249501ce98cf4963b039529bac16fc9db41746ef7424b"
     }
 }

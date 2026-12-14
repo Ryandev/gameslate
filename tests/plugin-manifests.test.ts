@@ -64,10 +64,14 @@ describe('the pinned plugin releases', () => {
                     : null,
             );
         }
-        /* the pinned releases do read some games by header: the check above isn't vacuous */
-        expect([...manifests.values()].some(m => headerOnlyGames(m, PLATFORMS).length > 0)).toBe(
-            true,
-        );
+        /* The pinned releases read games inside an emulator, so an empty warning above is a
+         * result, not a loop over nothing. Since ps1 0.4.0 (2026-12-14) none is at the older
+         * contract; the warning firing is held by build-pins.test.ts's hand-made manifests. */
+        expect(
+            [...manifests.values()].some(m =>
+                m.games.some(g => (g.builds ?? []).some(b => owned(b.id))),
+            ),
+        ).toBe(true);
     });
 
     /* the change each plugin repo makes: its images' sha1s, every build's kind, the new contract */
