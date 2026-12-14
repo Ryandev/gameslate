@@ -38,6 +38,21 @@ describe('consoleImageOf', () => {
         expect(consoleImageOf(1, ['emu', '/g/x.cue', '/g/y.rom'], platforms).buildId).toBe('a');
     });
 
+    it("hands each platform the emulator's process: its settings may say what runs", () => {
+        const asked: Array<number | undefined> = [];
+        const watching: Platform = {
+            id: 'w',
+            label: 'W',
+            ownsBuildId: () => false,
+            identify: (_, pid) => {
+                asked.push(pid);
+                return null;
+            },
+        };
+        consoleImageOf(31, ['emu', '/g/x.cue'], [watching, ...platforms]);
+        expect(asked).toEqual([31]);
+    });
+
     it('names the consoles it tried when none finds a game', () => {
         expect(() => consoleImageOf(7, ['emu', '--help'], platforms)).toThrow(
             'process 7 has no game for any console on its command line (A, B)',

@@ -10,12 +10,13 @@ type Attach = ConsoleImage['attach'];
 
 /* a console whose game is on `pid`s' command lines, attaching as `attach` says; a game.bad
  * there can't be read */
-function consoleWith(attach: Attach): Platform {
+function consoleWith(attach: Attach, asked: Array<number | undefined> = []): Platform {
     const platform: Platform = {
         id: 'test',
         label: 'Test Console',
         ownsBuildId: () => true,
-        identify: args => {
+        identify: (args, pid) => {
+            asked.push(pid);
             if (args.includes('game.bad')) throw new Error('EIO: i/o error');
             return args.includes('game.img')
                 ? {
@@ -47,11 +48,12 @@ function harness(options: {
     const lines: string[] = [];
     const opened: number[] = [];
     const closed: number[] = [];
+    const asked: Array<number | undefined> = [];
     const args = options.args ?? { 10: ['emu', 'game.img'] };
     const deps: UnclaimedConsoleDeps = {
         enabled: () => options.enabled ?? true,
         say: line => lines.push(line),
-        platforms: [consoleWith(options.attach)],
+        platforms: [consoleWith(options.attach, asked)],
         argumentsOf: pid => {
             const found = args[pid];
             if (!found) throw new Error(`ENOENT: /proc/${pid}/cwd`);
@@ -68,7 +70,7 @@ function harness(options: {
             };
         },
     };
-    return { unclaimed: new UnclaimedConsoles(deps), lines, opened, closed, args };
+    return { unclaimed: new UnclaimedConsoles(deps), lines, opened, closed, args, asked };
 }
 
 describe('UnclaimedConsoles', () => {
@@ -81,6 +83,13 @@ describe('UnclaimedConsoles', () => {
             'Test Console game TEST.1: its RAM was found (PID 10)',
         ]);
         expect(closed).toEqual([10]);
+    });
+
+    it("hands the platform the emulator's process: its settings may say what runs", () => {
+        const { unclaimed, asked } = harness({ attach: () => memory });
+        unclaimed.check(10);
+        expect(asked.length).toBeGreaterThan(0);
+        expect(new Set(asked)).toEqual(new Set([10]));
     });
 
     it('looks again while the RAM is still being searched for', () => {

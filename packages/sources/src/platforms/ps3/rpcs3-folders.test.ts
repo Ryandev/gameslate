@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rpcs3ConfigDir, rpcs3Hdd0 } from './rpcs3-folders.js';
+import { parseEnviron, rpcs3ConfigDir, rpcs3Hdd0 } from './rpcs3-folders.js';
 
 const CONFIG = '/home/user/.config/rpcs3';
 
@@ -8,6 +8,42 @@ describe('rpcs3ConfigDir', () => {
         expect(rpcs3ConfigDir({ XDG_CONFIG_HOME: '/home/user/conf' })).toBe(
             '/home/user/conf/rpcs3',
         );
+    });
+
+    it.each([
+        [
+            'under HOME when XDG_CONFIG_HOME is unset',
+            { HOME: '/home/user' },
+            '/home/user/.config/rpcs3',
+        ],
+        [
+            'XDG_CONFIG_HOME over HOME',
+            { HOME: '/home/user', XDG_CONFIG_HOME: '/home/user/x' },
+            '/home/user/x/rpcs3',
+        ],
+        [
+            'at the root when XDG_CONFIG_HOME is set empty, as RPCS3 does',
+            { XDG_CONFIG_HOME: '', HOME: '/home/user' },
+            '/rpcs3',
+        ],
+    ])('is %s', (_, env, dir) => {
+        expect(rpcs3ConfigDir(env)).toBe(dir);
+    });
+
+    it('says a process with neither variable has no settings folder it can find', () => {
+        expect(() => rpcs3ConfigDir({ PATH: '/usr/bin' })).toThrow(
+            'RPCS3 runs with neither XDG_CONFIG_HOME nor HOME',
+        );
+    });
+});
+
+describe('parseEnviron', () => {
+    it("reads /proc/<pid>/environ's NUL-separated variables, an = in a value kept", () => {
+        expect(parseEnviron('HOME=/home/user\0OPTS=a=b\0EMPTY=\0junk\0')).toEqual({
+            HOME: '/home/user',
+            OPTS: 'a=b',
+            EMPTY: '',
+        });
     });
 });
 

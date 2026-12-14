@@ -37,7 +37,7 @@ const matchN64Rom = (
     readBytes?: ReadBytes,
 ) =>
     matchConsole(
-        commandLine,
+        { args: commandLine },
         plugins,
         [createN64Platform({ readHead, ...(readBytes ? { readBytes } : {}) })],
         memoryHashes(),
@@ -49,7 +49,7 @@ const matchPsxDisc = (
     readBytes?: ReadBytes,
 ) =>
     matchConsole(
-        commandLine,
+        { args: commandLine },
         plugins,
         [createPsxPlatform({ discFs, ...(readBytes ? { readBytes } : {}) })],
         memoryHashes(),
@@ -167,7 +167,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
     const settled = (args: string[], plugins: PinnedSource[], hashes: ImageHashes) =>
         vi.waitFor(
             () => {
-                const match = matchConsole(args, plugins, n64, hashes);
+                const match = matchConsole({ args: args }, plugins, n64, hashes);
                 if (match?.unsupportedDetail?.includes('checking that')) throw new Error('hashing');
                 return match;
             },
@@ -178,7 +178,9 @@ describe('matchConsole with an image pinned by its sha1', () => {
         const file = write('game.z64', rom);
         const source = pinned(z64Sha1);
         const hashes = memoryHashes();
-        expect(matchConsole(['emu', file], [source], n64, hashes)).toEqual(checking('game.z64'));
+        expect(matchConsole({ args: ['emu', file] }, [source], n64, hashes)).toEqual(
+            checking('game.z64'),
+        );
         const match = await settled(['emu', file], [source], hashes);
         expect(match?.plugin).toBe(source);
         expect(match?.console?.path).toBe(file);
@@ -232,7 +234,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
         const file = write('unlisted.z64', rom);
         expect(
             matchConsole(
-                ['emu', file],
+                { args: ['emu', file] },
                 [{ ...pinned(z64Sha1), pins: new Map() }],
                 n64,
                 memoryHashes(),
@@ -254,7 +256,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
         };
         const unowned = [disowning];
         const source = plugin(undefined, ['NTST.2'], { kind: 'unsaid' });
-        expect(matchConsole(['emu', file], [source], unowned, memoryHashes())).toEqual({
+        expect(matchConsole({ args: ['emu', file] }, [source], unowned, memoryHashes())).toEqual({
             unsupportedDetail: "g: NTST.2 doesn't say it is a game image an emulator runs",
         });
     });
@@ -262,7 +264,7 @@ describe('matchConsole with an image pinned by its sha1', () => {
     it('SETTINGS-48: refuses an emulated game its manifest lists as a program', () => {
         const file = write('program.z64', rom);
         const source = plugin(undefined, ['NTST.2'], { kind: 'program' });
-        expect(matchConsole(['emu', file], [source], n64, memoryHashes())).toEqual({
+        expect(matchConsole({ args: ['emu', file] }, [source], n64, memoryHashes())).toEqual({
             unsupportedDetail:
                 'g: NTST.2 is listed as a program, not a game image an emulator runs',
         });
@@ -271,7 +273,9 @@ describe('matchConsole with an image pinned by its sha1', () => {
     it('SETTINGS-50: reads a contract-4 build by its header alone, hashing nothing', () => {
         const file = write('old.z64', rom);
         const source = plugin(undefined, ['NTST.2'], { kind: 'unsaid' });
-        expect(matchConsole(['emu', file], [source], n64, memoryHashes())?.plugin).toBe(source);
+        expect(matchConsole({ args: ['emu', file] }, [source], n64, memoryHashes())?.plugin).toBe(
+            source,
+        );
     });
 });
 
@@ -436,7 +440,7 @@ describe('matchConsole', () => {
     it('tries each platform in turn, past a game no plugin knows', () => {
         const psx = plugin(undefined, [buildId]);
         const match = matchConsole(
-            ['emu', '/roms/game.z64', '/roms/cc.bin'],
+            { args: ['emu', '/roms/game.z64', '/roms/cc.bin'] },
             [psx],
             platforms,
             memoryHashes(),
@@ -449,12 +453,33 @@ describe('matchConsole', () => {
     it('takes the first platform whose game a plugin verified', () => {
         const both = plugin(undefined, ['NTST.2', buildId]);
         const match = matchConsole(
-            ['emu', '/roms/cc.bin', '/roms/game.z64'],
+            { args: ['emu', '/roms/cc.bin', '/roms/game.z64'] },
             [both],
             platforms,
             memoryHashes(),
         );
         expect(match?.console?.platform).toBe(platforms[0]);
+    });
+
+    it("hands each platform the emulator's process: its settings may say what runs", () => {
+        const asked: Array<number | undefined> = [];
+        const watching: Platform = {
+            id: 'w',
+            label: 'W',
+            ownsBuildId: () => false,
+            identify: (_, pid) => {
+                asked.push(pid);
+                return null;
+            },
+        };
+        matchConsole(
+            { args: ['emu', '/roms/cc.bin'], pid: 31 },
+            [plugin()],
+            [watching],
+            memoryHashes(),
+        );
+        matchConsole({ args: ['emu', '/roms/cc.bin'] }, [plugin()], [watching], memoryHashes());
+        expect(asked).toEqual([31, undefined]);
     });
 
     /* a platform that can't read its file mustn't hide another's verified game */
@@ -469,21 +494,28 @@ describe('matchConsole', () => {
         };
         const psx = plugin(undefined, [buildId]);
         const args = ['emu', '/roms/cc.bin'];
-        expect(matchConsole(args, [psx], [unreadable, ...platforms], memoryHashes())?.plugin).toBe(
-            psx,
-        );
-        expect(matchConsole(args, [plugin()], [unreadable, ...platforms], memoryHashes())).toEqual({
+        expect(
+            matchConsole({ args: args }, [psx], [unreadable, ...platforms], memoryHashes())?.plugin,
+        ).toBe(psx);
+        expect(
+            matchConsole({ args: args }, [plugin()], [unreadable, ...platforms], memoryHashes()),
+        ).toEqual({
             unsupportedDetail: "a disc couldn't be read: EIO",
         });
     });
 
     it('is null without a console game, and with no platforms', () => {
         expect(
-            matchConsole(['firefox'], [plugin(undefined, ['NTST.2'])], platforms, memoryHashes()),
+            matchConsole(
+                { args: ['firefox'] },
+                [plugin(undefined, ['NTST.2'])],
+                platforms,
+                memoryHashes(),
+            ),
         ).toBeNull();
         expect(
             matchConsole(
-                ['emu', '/roms/game.z64'],
+                { args: ['emu', '/roms/game.z64'] },
                 [plugin(undefined, ['NTST.2'])],
                 [],
                 memoryHashes(),

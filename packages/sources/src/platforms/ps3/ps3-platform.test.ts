@@ -94,6 +94,72 @@ describe('the PlayStation 3 platform', () => {
         expect(platformWith(other).identify(['rpcs3', EBOOT])?.buildId).toBe('TEST00001.01.02');
     });
 
+    describe("with RPCS3's process: its own settings folder, as RPCS3 finds it", () => {
+        const HEADLESS = '/home/user/.local/share/gameslate-dev/rpcs3-headless/config';
+        const environ = (vars: string) => (pid: number) => {
+            if (pid !== 4242) throw new Error(`asked for process ${pid}`);
+            return vars;
+        };
+        const running = (
+            files: ReadonlyMap<string, Uint8Array>,
+            readEnviron: (pid: number) => string,
+        ) =>
+            createPs3Platform({
+                readSfo: p => files.get(p) ?? null,
+                readHead: (p, n) => (p === EBOOT ? SELF : files.get(p))?.slice(0, n) ?? null,
+                hdd0: configDir => `${configDir}/dev_hdd0`,
+                readEnviron,
+            });
+        const updateIn = (configDir: string) =>
+            new Map([
+                [SFO, fakePs3GameSfo()],
+                [
+                    `${configDir}/dev_hdd0/game/TEST00001/PARAM.SFO`,
+                    fakePs3GameSfo('TEST00001', '01.05'),
+                ],
+            ]);
+
+        it("SETTINGS-54: refuses a headless run's game with an update in the headless profile's dev_hdd0", () => {
+            const platform = running(
+                updateIn(`${HEADLESS}/rpcs3`),
+                environ(`HOME=/home/user\0XDG_CONFIG_HOME=${HEADLESS}\0GAMESLATE_HEADLESS=1\0`),
+            );
+            expect(() => platform.identify(['rpcs3', EBOOT], 4242)).toThrow(
+                'TEST00001 has an update installed in RPCS3',
+            );
+        });
+
+        it("reads a headless run's game as the disc when only the player's RPCS3 has its update", () => {
+            const platform = running(
+                updateIn('/home/user/.config/rpcs3'),
+                environ(`HOME=/home/user\0XDG_CONFIG_HOME=${HEADLESS}\0`),
+            );
+            expect(platform.identify(['rpcs3', EBOOT], 4242)?.buildId).toBe('TEST00001.01.02');
+        });
+
+        it("looks under the process's HOME when it has no XDG_CONFIG_HOME", () => {
+            const platform = running(
+                updateIn('/home/user/.config/rpcs3'),
+                environ('HOME=/home/user\0'),
+            );
+            expect(() => platform.identify(['rpcs3', EBOOT], 4242)).toThrow(
+                'TEST00001 has an update installed in RPCS3',
+            );
+        });
+
+        it("says RPCS3's environment couldn't be read, rather than guess its settings folder", () => {
+            const denied = Object.assign(new Error('EACCES: permission denied'), {
+                code: 'EACCES',
+            });
+            const platform = running(updateIn(HEADLESS), () => {
+                throw denied;
+            });
+            expect(() => platform.identify(['rpcs3', EBOOT], 4242)).toThrow(
+                "RPCS3's environment couldn't be read, so where its updates are installed isn't known: EACCES",
+            );
+        });
+    });
+
     it('reads a game installed on the virtual drive as itself', () => {
         const eboot = `${HDD0}/game/TEST00001/USRDIR/EBOOT.BIN`;
         const files = new Map([

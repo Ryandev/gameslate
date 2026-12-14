@@ -42,16 +42,23 @@ export interface PluginMatch<I extends ConsoleImage = ConsoleImage> {
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** An emulator's arguments (paths resolved against its working directory), and its process when
+ * it's running: a platform may read its settings (RPCS3's installed updates). */
+export interface EmulatorProcess {
+    args: readonly string[];
+    pid?: number;
+}
+
 type Identified<I> = { kind: 'image'; image: I } | { kind: 'unreadable'; detail: string } | null;
 
 /* The game `platform` finds on the command line, or what the player is told when its file is
  * there but can't be read: matchPluginForPid's catch would hide that as "not a game". */
 function identify<I extends ConsoleImage>(
     platform: Platform<I>,
-    commandLine: readonly string[],
+    { args, pid }: EmulatorProcess,
 ): Identified<I> {
     try {
-        const image = platform.identify(commandLine);
+        const image = platform.identify(args, pid);
         return image ? { kind: 'image', image } : null;
     } catch (e) {
         return { kind: 'unreadable', detail: messageOf(e) };
@@ -62,11 +69,11 @@ function identify<I extends ConsoleImage>(
  * revision of a game a plugin knows is reported, any other game stays quiet. */
 function matchOn<I extends ConsoleImage>(
     platform: Platform<I>,
-    commandLine: readonly string[],
+    emulator: EmulatorProcess,
     plugins: readonly PinnedSource[],
     hashes: ImageHashes,
 ): PluginMatch<I> | null {
-    const found = identify(platform, commandLine);
+    const found = identify(platform, emulator);
     if (!found) return null;
     if (found.kind === 'unreadable') return { unsupportedDetail: found.detail };
     const { image } = found;
@@ -155,14 +162,14 @@ function imagePinned(
  * a later verified match wins, else the first such detail is the answer.
  */
 export function matchConsole<I extends ConsoleImage>(
-    commandLine: readonly string[],
+    emulator: EmulatorProcess,
     plugins: readonly PinnedSource[],
     platforms: readonly Platform<I>[],
     hashes: ImageHashes,
 ): PluginMatch<I> | null {
     let unsupported: PluginMatch<I> | null = null;
     for (const platform of platforms) {
-        const match = matchOn(platform, commandLine, plugins, hashes);
+        const match = matchOn(platform, emulator, plugins, hashes);
         if (match?.plugin) return match;
         unsupported ??= match;
     }
@@ -244,7 +251,7 @@ export function matchPluginForPid(
         const argPaths = argumentsAsPaths(pid);
         return (
             matchNative(pid, plugins) ??
-            matchConsole(argPaths, plugins, PLATFORMS, hashes) ??
+            matchConsole({ args: argPaths, pid }, plugins, PLATFORMS, hashes) ??
             matchMappedPe(pid, plugins)
         );
     } catch {

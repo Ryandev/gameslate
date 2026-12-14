@@ -1,18 +1,37 @@
-import os from 'node:os';
 import path from 'node:path';
 
 /*
  * Where RPCS3 keeps its virtual hard drive (dev_hdd0), whose game/<TITLE_ID>/ folders hold
  * installed games and updates. RPCS3 keeps its settings in $XDG_CONFIG_HOME/rpcs3 (or
- * ~/.config/rpcs3), and vfs.yml there may move dev_hdd0 (EmuDeck puts it under
+ * ~/.config/rpcs3) of its own environment: a headless run's (ps3-gameslate under
+ * GAMESLATE_HEADLESS) is its profile's, not the player's. vfs.yml there may move dev_hdd0 (EmuDeck puts it under
  * ~/Emulation/storage/rpcs3/). A value may start with $(EmulatorDir), itself set in vfs.yml;
  * empty, that is RPCS3's settings folder.
  */
 
-/** RPCS3's settings folder for this user. */
-export function rpcs3ConfigDir(env: NodeJS.ProcessEnv = process.env): string {
-    const base = env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
-    return path.join(base, 'rpcs3');
+/**
+ * RPCS3's settings folder for a process with environment `env`, as RPCS3 finds it on Linux
+ * (fs::get_config_dir): $XDG_CONFIG_HOME/rpcs3 when it's set (even empty), else
+ * $HOME/.config/rpcs3. Throws with neither: RPCS3 would use ./config under its working folder.
+ * (A portable RPCS3, with a portable/ folder beside its executable, isn't followed.)
+ */
+export function rpcs3ConfigDir(env: Readonly<Record<string, string | undefined>>): string {
+    const xdg = env.XDG_CONFIG_HOME;
+    if (xdg !== undefined) return path.normalize(`${xdg}/rpcs3`);
+    if (env.HOME !== undefined) return path.normalize(`${env.HOME}/.config/rpcs3`);
+    throw new Error(
+        `RPCS3 runs with neither XDG_CONFIG_HOME nor HOME, so its settings folder isn't known`,
+    );
+}
+
+/** A process's environment from /proc/<pid>/environ's text: NUL-separated `NAME=value`s. */
+export function parseEnviron(text: string): Record<string, string> {
+    const env: Record<string, string> = {};
+    for (const entry of text.split('\0')) {
+        const eq = entry.indexOf('=');
+        if (eq > 0) env[entry.slice(0, eq)] = entry.slice(eq + 1);
+    }
+    return env;
 }
 
 const EMULATOR_DIR = '$(EmulatorDir)';

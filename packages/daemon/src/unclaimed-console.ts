@@ -116,7 +116,7 @@ export class UnclaimedConsoles {
         try {
             const args = this.deps.argumentsOf(pid);
             for (const platform of this.deps.platforms) {
-                const image = platform.identify(args);
+                const image = platform.identify(args, pid);
                 if (image) return image;
             }
         } catch {

@@ -35,7 +35,7 @@ const XENIA_ROOT = 'xenia-headless';
 
 /* the player's RPCS3 folders, as RPCS3 finds them for the player's own launches */
 function playerRpcs3() {
-    const config = rpcs3ConfigDir();
+    const config = rpcs3ConfigDir(process.env);
     const vfs = path.join(config, 'vfs.yml');
     const cacheBase = process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
     return {

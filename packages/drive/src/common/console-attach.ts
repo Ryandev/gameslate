@@ -26,7 +26,7 @@ export function consoleImageOf(
     platforms: readonly Platform[],
 ): ConsoleImage {
     for (const platform of platforms) {
-        const image = platform.identify(args);
+        const image = platform.identify(args, pid);
         if (image) return image;
     }
     const tried = platforms.map(p => p.label).join(', ');
