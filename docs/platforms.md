@@ -215,3 +215,31 @@ comes later, to make it easier for the player). `platforms/ps3/`:
   background RAM search at launch, as a plugin's would.
 - **Not decided yet**: the PS3's row in `memory-offsets.md` (the verification route). Until the
   maintainer agrees one, no PS3 plugin ships anything above `attract_only` or `unit_only`.
+
+## GameCube (RetroArch's Dolphin core)
+
+**#34, 2026-12-14**: the first step reads RetroArch's Dolphin core (ChimeraOS's `/usr/bin/ngc`,
+started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `platforms/gamecube/`:
+
+- **Which game** (`gamecube-platform.ts`, `gamecube-disc.ts`): the disc image on RetroArch's
+  command line (`.iso`, `.gcm`) whose header carries the GameCube magic word (0xc2339f3d at 0x1c).
+  The build id is the header's game id and revision byte (0x07), `GZLE01.00`; the sha1 plugins
+  pin is the whole image's, as a PS1 disc's data track: the header names the code's revision, the
+  sha1 covers the data files and a trimmed or patched image. Not yet handled: Dolphin's
+  compressed images (`.rvz`, `.gcz`, `.ciso`) and Wii discs. A two-disc game's second disc adds
+  its number (`GXXE01.00.d2`): each disc is its own image with its own pin. A disc swapped in
+  RetroArch while the game runs isn't seen (the command line still names the first), as PS1's
+  `.m3u`.
+- **Its memory** (`gamecube-memory.ts`): Dolphin keeps the console's physical memory in one
+  shared-memory object, `/dev/shm/dolphin-emu.<pid>` (unlinked once mapped), and maps it about 25
+  times. MEM1 is its first 24 MiB: any mapping of the object at file offset 0 is a view of it,
+  and guest 0x80000000 is its first byte. No search: the object is found by its name in the
+  mappings (`SharedMapping.path`), and two objects are refused. RetroArch's heap holds copies of
+  the disc header, so nothing outside the object is read. The game has booted once MEM1 starts
+  with the disc header's first 8 bytes (id, disc, revision), checked against the image on the
+  command line. Reads are big-endian, from 0x80000000 to 0x817fffff only.
+- **Which process**: RetroArch itself; under the Dolphin core its `comm` becomes `Video thread`,
+  so it's matched by its command line, as every console is.
+- **Not yet**: standalone Dolphin (the Flatpak) names its object the same way, but inside its own
+  `/dev/shm` and pid namespace. The GameCube's row in `memory-offsets.md` waits on the
+  maintainer; until then no GameCube plugin ships anything above `attract_only` or `unit_only`.

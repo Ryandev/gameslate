@@ -26,25 +26,36 @@ describe('readableRegionsOf', () => {
 });
 
 describe('sharedReadableRegionsOf', () => {
-    it("names each rw-s file mapping's dev:inode and hex offset; private and GPU mappings have none", () => {
+    it("names each rw-s file mapping's dev:inode, hex offset and file; private and GPU mappings have none", () => {
         expect(sharedReadableRegionsOf(parseProcMaps(`${MAPS}${MIRROR}\n`))).toEqual([
             { start: 0x7e868cffb000n, end: 0x7e868d7fb000n },
             {
                 start: 0x7e8674000000n,
                 end: 0x7e8678000000n,
-                shared: { id: '00:01:77', fileOffset: 0n },
+                shared: { id: '00:01:77', fileOffset: 0n, path: '/memfd:pulseaudio (deleted)' },
             },
             {
                 start: 0x7e8739d5a000n,
                 end: 0x7e873ad5b000n,
-                shared: { id: '00:19:88', fileOffset: 0n },
+                shared: { id: '00:19:88', fileOffset: 0n, path: '/dev/shm/u1000-Shm_389bc051' },
             },
             {
                 start: 0x7e8740000000n,
                 end: 0x7e8740200000n,
-                shared: { id: '00:01:1025', fileOffset: 0x200000n },
+                shared: {
+                    id: '00:01:1025',
+                    fileOffset: 0x200000n,
+                    path: '/memfd:lightrec_memfd (deleted)',
+                },
             },
         ]);
+    });
+
+    it('gives a shared mapping without a name no path', () => {
+        const [region] = sharedReadableRegionsOf(
+            parseProcMaps('7e8740000000-7e8740200000 rw-s 00000000 00:01 1026'),
+        );
+        expect(region?.shared).toEqual({ id: '00:01:1026', fileOffset: 0n });
     });
 
     it('throws on a shared mapping line missing its offset or file', () => {

@@ -41,13 +41,21 @@ export interface MemoryReader {
 }
 
 /* A `rw-s` mapping of a file (inode 0 is anonymous shared memory, with no file to alias). */
-function sharedMappingOf(line: string, parts: readonly string[]): SharedMapping | undefined {
+function sharedMappingOf(
+    line: string,
+    parts: readonly string[],
+    pathname: string,
+): SharedMapping | undefined {
     const [, perms, offsetHex, dev, inode] = parts;
     if (!perms?.includes('s') || inode === '0') return undefined;
     if (!offsetHex || !dev || !inode || !/^[0-9a-fA-F]+$/.test(offsetHex)) {
         throw new Error(`a shared mapping in /proc/<pid>/maps without its offset or file: ${line}`);
     }
-    return { id: `${dev}:${inode}`, fileOffset: BigInt('0x' + offsetHex) };
+    return {
+        id: `${dev}:${inode}`,
+        fileOffset: BigInt('0x' + offsetHex),
+        ...(pathname ? { path: pathname } : {}),
+    };
 }
 
 function parseProcMapsLine(line: string): MemoryMapping | null {
@@ -58,7 +66,7 @@ function parseProcMapsLine(line: string): MemoryMapping | null {
     const perms = parts[1];
     if (!startHex || !endHex || !perms) return null;
     const pathname = parts.length >= 6 ? parts.slice(5).join(' ') : '';
-    const shared = sharedMappingOf(trimmed, parts);
+    const shared = sharedMappingOf(trimmed, parts, pathname);
     return {
         start: BigInt('0x' + startHex),
         end: BigInt('0x' + endHex),

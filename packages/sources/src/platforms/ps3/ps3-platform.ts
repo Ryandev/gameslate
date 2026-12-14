@@ -1,7 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
 import { fileSha1 } from '../common/file-sha1.js';
+import { readFileStart } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import {
     MAX_SFO_BYTES,
@@ -51,30 +51,6 @@ export interface Ps3Files {
     /** RPCS3's dev_hdd0 folder, where updates are installed */
     hdd0?: () => string;
     sha1?: (path: string) => Promise<string>;
-}
-
-/*
- * Up to `length` bytes from the start of a regular file, judged by what was opened (a path can
- * change between a check and a read; a FIFO would block): null when it isn't there or isn't a
- * file, which is expected (it isn't a PS3 game's); any other failure (EACCES, EIO) is thrown.
- */
-function readFileStart(filePath: string, length: number): Uint8Array | null {
-    let fd: number;
-    try {
-        fd = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
-    } catch (e) {
-        if (e instanceof Error && 'code' in e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) {
-            return null;
-        }
-        throw e;
-    }
-    try {
-        if (!fs.fstatSync(fd).isFile()) return null;
-        const start = new Uint8Array(length);
-        return start.subarray(0, fs.readSync(fd, start, 0, length, 0));
-    } finally {
-        fs.closeSync(fd);
-    }
 }
 
 /* RPCS3's dev_hdd0, read from its settings once: they change only when the player moves it */

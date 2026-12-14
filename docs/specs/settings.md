@@ -317,3 +317,13 @@
 - **SETTINGS-56** A console game no plugin reads stays quiet in the app; while its launcher's log
   is on, the log says which game it is and whether the core found its RAM, once.
   _(#34: the PS3's first step, 2026-12-14)_
+- **SETTINGS-57** A GameCube game run in RetroArch's Dolphin core through `ngc-gameslate` is
+  identified by its disc image's header (`.iso` or `.gcm`): the game id and the revision
+  (`GZLE01.00`), and the disc after a two-disc game's first (`GXXE01.00.d2`); a plugin pins the
+  whole image's sha1 beside it; a GameCube disc whose header
+  can't be named is said to the player, not taken for no game. _(#34: the GameCube's first step,
+  2026-12-14)_
+- **SETTINGS-58** The core finds a running GameCube game's main memory (MEM1, 24 MiB) in Dolphin's
+  own shared-memory object, never in a copy elsewhere in the emulator, and only once it starts with
+  the disc's header; a plugin reads it by `0x80000000` address, big-endian, and nothing outside
+  it. Two Dolphin memory objects are refused, never guessed between. _(#34, 2026-12-14)_

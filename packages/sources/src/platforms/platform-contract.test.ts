@@ -14,6 +14,8 @@ import { fakeEmulator, fakeRom } from './n64/testing/n64-fakes.js';
 import { PLATFORMS, type Platform } from './platform.js';
 import { PSX_EXE_HEADER_BYTES, PSX_RAM_BYTES, psxBuildId, readPsxDisc } from './psx/psx-disc.js';
 import { createPsxPlatform, type PsxFiles } from './psx/psx-platform.js';
+import { createGameCubePlatform } from './gamecube/gamecube-platform.js';
+import { FakeDolphin, fakeGameCubeDisc } from './gamecube/testing/gamecube-fakes.js';
 import { createPs3Platform } from './ps3/ps3-platform.js';
 import { FakeRpcs3, fakePs3GameSfo } from './ps3/testing/ps3-fakes.js';
 import { fakePsxEmulator, fakePsxImage, sliceReaderOf } from './psx/testing/psx-fakes.js';
@@ -76,6 +78,7 @@ const psxFiles = (files: Files): PsxFiles => ({
 
 const rom = fakeRom();
 const psx = fakePsxImage();
+const gameCubeDisc = fakeGameCubeDisc('TEST01', 2);
 
 const FIXTURES: PlatformFixture[] = [
     {
@@ -137,6 +140,34 @@ const FIXTURES: PlatformFixture[] = [
         }),
         /* the ELF header's type and machine fields */
         probe: { address: 0x10010n, bytes: Uint8Array.of(0x00, 0x02, 0x00, 0x15) },
+        anchor: 'refused',
+        anchoredCode: () => undefined,
+    },
+    {
+        id: 'gamecube',
+        create: files =>
+            createGameCubePlatform({ readHead: (p, n) => files.get(p)?.slice(0, n) ?? null }),
+        imageFile: '/roms/game.iso',
+        image: gameCubeDisc,
+        companions: new Map(),
+        buildId: 'TEST01.02',
+        emulator: copies => ({
+            memPath: '/proc/4242/mem',
+            /* one Dolphin memory object per copy; none holds no game's RAM */
+            mem: new FakeDolphin(
+                copies.length === 0
+                    ? { path: '/dev/shm/other' }
+                    : {
+                          mem1Head: gameCubeDisc.subarray(0, 0x20),
+                          bases: copies.map(
+                              (offset, i) =>
+                                  0x7f00_0000_0000n + BigInt(offset) + BigInt(i) * 0x1_0000_0000n,
+                          ),
+                      },
+            ),
+        }),
+        /* MEM1 starts with the disc's header */
+        probe: { address: 0x80000000n, bytes: gameCubeDisc.slice(0, 4) },
         anchor: 'refused',
         anchoredCode: () => undefined,
     },

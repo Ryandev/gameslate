@@ -23,6 +23,9 @@ export function isDistinctive(needle: Uint8Array): boolean {
 export interface SharedMapping {
     id: string;
     fileOffset: bigint;
+    /** the backing file as /proc/<pid>/maps names it (`/dev/shm/<name> (deleted)`), for an
+     * emulator that names its RAM's file */
+    path?: string;
 }
 
 /** A readable memory region of a process, with its shared-mapping identity when mapped `rw-s`,
