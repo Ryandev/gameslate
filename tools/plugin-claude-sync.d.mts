@@ -18,3 +18,4 @@ export function applyPlan(
     plan: readonly { file: string; state: CopyState }[],
     targetOf?: (file: string) => string,
 ): string[];
+export function pluginReposIn(parent: string): string[];

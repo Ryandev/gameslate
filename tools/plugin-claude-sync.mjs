@@ -90,17 +90,21 @@ function gitEarlierOf(file) {
         });
 }
 
-/* the plugin repos beside the core: ../gameslate-<name> with a plugin manifest */
-function pluginRepos() {
-    const parent = path.dirname(ROOT);
+/* The plugin repos in `parent`: gameslate-<name> folders with a plugin manifest, each once.
+ * A link to another (gameslate-psx -> gameslate-ps1, an old name) is the same repo: synced
+ * twice, a `--skip` of one name didn't hold for the other. */
+export function pluginReposIn(parent) {
     return fs
         .readdirSync(parent)
         .filter(n => n.startsWith('gameslate-'))
         .map(n => path.join(parent, n))
+        .filter(d => !fs.lstatSync(d).isSymbolicLink())
         .filter(d => fs.existsSync(path.join(d, 'plugin/manifest.json')));
 }
 
-/* `--skip gameslate-psx`: a repo another agent owns is left alone (unattended-work.md) */
+const pluginRepos = () => pluginReposIn(path.dirname(ROOT));
+
+/* `--skip <repo>`: a repo another agent owns is left alone (unattended-work.md) */
 function skippedRepos(argv) {
     return new Set(
         argv.flatMap((arg, i) => (arg === '--skip' && argv[i + 1] ? [argv[i + 1]] : [])),

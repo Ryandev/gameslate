@@ -4,7 +4,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { initPlugin } from '../packages/sdk/build/init-plugin.mjs';
 import { SDK_API } from '../packages/sdk/src/index.js';
-import { applyPlan, classify, ENTRY_POINTS, planRepo } from '../tools/plugin-claude-sync.mjs';
+import {
+    applyPlan,
+    classify,
+    ENTRY_POINTS,
+    planRepo,
+    pluginReposIn,
+} from '../tools/plugin-claude-sync.mjs';
 
 const write = (dir: string, file: string, text: string) => {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
@@ -12,6 +18,19 @@ const write = (dir: string, file: string, text: string) => {
 };
 
 describe('plugin-claude-sync', () => {
+    it('visits each plugin repo once, not again through a link under an old name', () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-repos-'));
+        write(root, 'gameslate-ps1/plugin/manifest.json', '{}');
+        write(root, 'gameslate-n64/plugin/manifest.json', '{}');
+        write(root, 'gameslate-notes/readme.md', 'not a plugin');
+        fs.symlinkSync(path.join(root, 'gameslate-ps1'), path.join(root, 'gameslate-psx'));
+        expect(
+            pluginReposIn(root)
+                .map(d => path.basename(d))
+                .sort(),
+        ).toEqual(['gameslate-n64', 'gameslate-ps1']);
+    });
+
     it.each([
         ['same', 'v3', 'v3'],
         ['missing', 'v3', undefined],

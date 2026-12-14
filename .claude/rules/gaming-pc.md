@@ -37,8 +37,7 @@ The maintainer allowed it (2026-12-01): release a plugin version when it has new
 `package.json` and `plugin/manifest.json`, commit through the check, push the `vX.Y.Z` tag, check
 the release asset's sha256, then pin it in `plugins.lock.json`.
 
-A release from a repo this session doesn't review (another agent's or tool's, such as
-gameslate-psx) gets the lenses before `tools/pin-plugin.mjs`: clone it read-only into
+A release from a repo this session doesn't review (another agent's or tool's) gets the lenses before `tools/pin-plugin.mjs`: clone it read-only into
 the scratchpad and run `/review v<last pinned>..v<new>` there. Pin it only with no high
 (must-fix) finding open; report the findings to its owner instead. Why: 2026-12-13, gameslate-ps1
 v0.2.0 committed disc-traced coordinates and title cards and pinned disc sha1s no run recorded;
@@ -46,8 +45,9 @@ its repo carried the rules but not the review.
 
 **Decided (the maintainer, 2026-12-14): gameslate-ps1 is this session's repo now.** Gemini paused
 and handed it over, and its history is rewritten to drop the game data committed before then.
-Its changes are reviewed as they're made, like the other repos this session works in;
-gameslate-psx stays another agent's.
+Its changes are reviewed as they're made, like the other repos this session works in.
+`gameslate-psx` is not another repo: it's the same one under its old name (a link on disk, a
+redirect on GitHub). No plugin repo is another agent's today.
 
 ## Never, without asking
 
