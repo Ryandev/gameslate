@@ -6,7 +6,7 @@ import { CreditLink, CreditsDropdown } from './PluginCredits.js';
 
 const plugin = (over: Partial<PluginView> = {}): PluginView => ({
     id: 'n64',
-    name: 'N64 (emulator)',
+    name: 'Nintendo 64',
     version: '1.0.0',
     untested: false,
     updateNotices: [],

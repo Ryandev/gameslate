@@ -90,7 +90,7 @@ these. Releases carry the manifest and artefacts as release assets:
 ```jsonc
 {
   "id": "idtech1",
-  "name": "idTech 1 (Doom, Heretic, Hexen)",
+  "name": "Doom",
   "version": "1.4.0",
   "sdkApi": 4,                       // the core refuses plugins built for an API it doesn't speak
   "publisher": { "name": "GameSlate", "key": "ed25519:…" },   // optional signature: "verified publisher"

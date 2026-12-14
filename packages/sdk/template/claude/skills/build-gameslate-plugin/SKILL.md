@@ -61,6 +61,12 @@ just those paths only when it exits 0: a commit chained with `;` after a check k
 went in anyway (gameslate-n64, 2026-12-06). You get:
 
 - `plugin/manifest.json`: the plugin's id, name, version, `sdkApi`, and `games[]`;
+  `name` heads the plugin's card in Settings, so it's what the player knows it as: a console
+  plugin names the console in full ("Nintendo 64", "PlayStation", "GameCube"), a game or port
+  plugin names the game or port ("Doom", "Perfect Dark"). No bracketed note and no bare
+  abbreviation: "N64 (emulator)" and "PlayStation (PS1)" were renamed (the maintainer,
+  2026-12-14), and `plugin/manifest.test.ts` fails on either. How it's read (the engine, the
+  emulator) goes in the README;
 - `plugin/live.ts`: the plugin module, with its packs and memory sources. Put the decoder in
   `plugin/decode.ts` and the offsets in `plugin/offsets.ts`, both imported by `live.ts`. When a
   plugin supports multiple games (like `gameslate-n64`), give each game its own folder
