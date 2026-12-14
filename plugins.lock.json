@@ -2,6 +2,13 @@
   "//": "Preset plugins built in their own repositories: yarn build fetches each release, checks its sha256 and unpacks it into dist/plugins/<id>/.",
   "plugins": [
     {
+      "id": "gamecube",
+      "repo": "Ryandev/gameslate-gamecube",
+      "version": "0.1.0",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.1.0/gamecube-0.1.0.zip",
+      "sha256": "587ba1aa0bbd47aefdb92b584bda3d8ec5dc03cdf2ce6c899d285149aa73fe9c"
+    },
+    {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
       "version": "0.8.2",

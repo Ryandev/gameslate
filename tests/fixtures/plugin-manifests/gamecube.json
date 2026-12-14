@@ -1,0 +1,53 @@
+{
+    "id": "gamecube",
+    "name": "GameCube",
+    "version": "0.1.0",
+    "sdkApi": 5,
+    "credits": [
+        {
+            "name": "zeldaret/tww",
+            "for": "The Wind Waker decompilation (CC0-1.0): RAM addresses, struct layouts, item and stage ids",
+            "url": "https://github.com/zeldaret/tww"
+        },
+        {
+            "name": "Wind Waker Randomizer (LagoLunatic)",
+            "for": "Stage and island names (MIT)",
+            "url": "https://github.com/LagoLunatic/wwrando"
+        },
+        {
+            "name": "CryZe/WindWakerSaves and gc-saves.com",
+            "for": "Shared memory-card saves the addresses were checked against (not included)",
+            "url": "https://github.com/CryZe/WindWakerSaves"
+        },
+        {
+            "name": "RetroArch and its Dolphin core",
+            "for": "The emulator the reads were confirmed in",
+            "url": "https://github.com/libretro/dolphin"
+        }
+    ],
+    "games": [
+        {
+            "id": "wind-waker",
+            "title": "The Legend of Zelda: The Wind Waker",
+            "aliases": [
+                "tww",
+                "ww"
+            ],
+            "builds": [
+                {
+                    "id": "GZLE01.00",
+                    "name": "GZLE01 rev 0 (The Wind Waker US)",
+                    "kind": "image",
+                    "sha1": "baef7b91023a42336cb1e16677a205986fe54e34"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "1cd30eebc890b0f51566bd0cbe5a880fb6ac105e2737cef12af43b3447bfdd30"
+    }
+}
