@@ -23,6 +23,10 @@ attach** (fail loud). Never "try the nearest offsets".
   (`plugin/pin-provenance.test.ts` checks the line). What the id is and what the sha1 covers
   differ per console (the table).
 - Evidence counts only from runs on the pinned image.
+- **A code anchor is not a build id.** Finding a program's RAM by a byte pattern in its code
+  works, but two builds can share the pattern while their data moves: identify the build by its
+  image's or module's hash. Why: on 2026-12-13 two builds of Uncharted Terra 2264 shared an
+  anchor while `player` moved 0x8050.
 
 ## The decomp route
 
@@ -32,6 +36,14 @@ of the real structs. For SoH this is the `probe_soh.cpp` pattern:
 - `sizeof(SaveContext) == 138240` confirms the headers match the shipped build.
 - Then each field's `offsetof` is printed, and the value goes into `offsets.ts` with a comment
   naming the struct field.
+
+A probe holds only for the source files whose includes it reproduces. Check each struct the pack
+reads has one `sizeof` across every translation unit in the build's debug info (one pass of
+`llvm-dwarfdump --debug-info`), and each global's size in the symbol map against count ×
+`sizeof`. Any disagreement blocks the offsets until it's explained. Why: on 2026-12-13
+Chocolate Doom's WebAssembly build made `boolean` a 1-byte `_Bool` in files that saw `stdbool.h`
+first and a 4-byte enum elsewhere, so `player_t` was 268 bytes in 2 units and 288 in 30, and
+`players[]` lived in a 268-byte one: a probe compiled the other way gave every offset wrong.
 
 Header comments like `/* 0x0E9C */` are **not** a source. In SoH the layout drifts from the
 decomp comments after `0x66`. If a field can't be verified (no source, no compiler), say so
@@ -94,6 +106,11 @@ Why: on 2026-12-08 Castlevania: Legacy of Darkness's status byte had read 0x10 t
 the HUD showed GOOD, so reading alone couldn't say which bit was which; poked, 0x08 showed POISON
 and 0x04 VAMP.
 
+**A position cheat read off the screen:** stop, pause the game, then type the cheat, so the
+position it prints is the one in memory. A cheat's letters can be movement keys: on 2026-12-13
+Doom's `idmypos` (D, S, O, P) moved the player while it was typed, and the printed position was
+already stale.
+
 ### Leads from cheat codes
 
 GameShark and Action Replay lists name RAM addresses directly, for nearly every N64 game in the
@@ -146,6 +163,10 @@ Guest addresses are `0x80…` KSEG0, big-endian, 32-bit pointers
   `tools/probes/probe-oot-n64.c`).
 - Without a decomp, the TAS replay is the run, and the ROM's sha1 must match the one the movie was
   made on. Poke-and-watch and boot recipes apply on it.
+- **libdragon games** (homebrew, jam games): the `offsetof` probe needs `-mabi=o64
+  -march=vr4300`, `-include ktls.h` and `-I<libdragon>/…/newlib_overrides`. Browser emulators
+  fail on them (2026-12-13): n64js breaks on libdragon's XKPHYS cart reads, and libdragon's
+  IPL3 hangs old mupen cores (N64Wasm).
 
 ### PS1
 
@@ -179,6 +200,17 @@ and its proposal waited two days for a decision while no PS1 address could ship.
 
 Pinned by build id (above). Ports built from source (Ship of Harkinian, dsda-doom, the Perfect
 Dark port) take the decomp route's `offsetof` probe against their own headers.
+
+### WebAssembly builds
+
+A program compiled to WebAssembly (an engine run in a browser) is pinned by the **sha256 of the
+exact bytes handed to the runtime** (emscripten's `wasmBinary`), and a page refuses any other.
+Globals come from the linker's map (`-Wl,-Map`), with debug info in a sidecar
+(`-gseparate-dwarf`) for the probe check above. Build with `-ffile-prefix-map` for the source,
+the cache and the toolchain, and install the toolchain at a fixed path: otherwise `__FILE__`
+strings move the data segment, and the hash and every global change with the checkout's path.
+Why: on 2026-12-13 the same Chocolate Doom source built at another path got another sha256 and
+moved `players` by 0x10.
 
 ### Leads from LiveSplit (closed-source builds)
 

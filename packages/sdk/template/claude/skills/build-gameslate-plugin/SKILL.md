@@ -325,6 +325,11 @@ the emulator through the spec's `gameslate` wrapper by default.
 comments like `/* 0x0E9C */` are not a source, and never carry N64 decomp offsets onto a 64-bit PC
 port (pointer widening shifts every downstream member: Perfect Dark's `chrdata` grows `0x354 → 0x3d0`
 and `floorroom` moves `0x2b2 → 0x2fe`).
+Then check the probe was compiled the way the code that owns each global was: every struct you
+read has one `sizeof` across all the build's translation units (`llvm-dwarfdump --debug-info`
+on its debug info), and each global's size in the map is count × `sizeof`. Chocolate Doom's
+WebAssembly build had two `player_t` layouts, 268 and 288 bytes, from one include-order
+difference (memory-offsets.md, "The decomp route"; 2026-12-13).
 
 **Console decompilations:**
 

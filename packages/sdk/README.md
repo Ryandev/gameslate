@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.7**: `memory-offsets.md` and the build skill gain the Freedoom and Terra spikes' lessons:
+  check a struct's `sizeof` across every translation unit before trusting a probe, a code anchor
+  is not a build id, how to pin a WebAssembly build reproducibly, pause before reading a position
+  cheat off the screen, and libdragon's probe flags. Existing plugin repos get them with
+  `yarn plugins:claude --write`; no code changes.
 - **0.5.6**: new plugins' workflows pin every action to a commit (its tag in a trailing comment),
   give jobs a read-only token (`permissions: contents: read`), check out without keeping the
   token in `.git/config`, and release from two jobs: `build` installs, checks and uploads the
