@@ -216,13 +216,19 @@ Guest addresses are 32-bit, big-endian, in RPCS3's guest memory, found by the ga
   update's EBOOT, so it is refused until that build is pinned.
 - **No decomp and no TAS:** RPCS3 can't record or replay input, and no big PS3 game has a
   decomp. Community cheat tables and RPCS3 patches are leads only.
-- **The run is a boot recipe on the PC:** RPCS3 in a headless gamescope (`gs-game headless`,
-  `shot`, `stop`), the presses timed from boot and written before the run, from a new game or a
-  shared save. An address counts when its value matches the game's own screen in three snapshots
-  of the run, one of them a change the game made itself (a press, a pickup, a hit). Pokes follow
+- **Shared saves first.** **Decided (the maintainer, 2026-12-14): "I would prioritize online game
+  saves … boot it up and see how the memory addresses change".** Gather saves shared online, load
+  each on the PC in RPCS3 under the headless profile (its own save folder, never the player's),
+  and compare memory across them: an address follows a value when it differs between saves as
+  their screens differ. Presses are only the few that load a save (title, Load, the slot); a
+  generated press sequence that plays the game is the weakest lead, used only where no save
+  reaches the moment.
+- An address counts when its value matches the game's own screen in three snapshots, from at least
+  two saves; a change the game made itself (a press, a pickup, a hit) in one of them where the
+  value can change in play. A save's page is a lead: what counts is its screen. Pokes follow
   PS1's last-resort rule above.
-- **The evidence names** the recipe file and the snapshot folders, and the run's EBOOT sha1
-  matches the pin.
+- **The evidence names** the saves (where each was found and its sha1, kept in the scratchpad or
+  `private/`, never committed) and the snapshot folders, and the run's EBOOT sha1 matches the pin.
 
 ## A new console
 
