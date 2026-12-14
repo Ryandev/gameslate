@@ -117,6 +117,30 @@ describe('gameFolderRoots', () => {
         }
     });
 
+    it.skipIf(process.getuid?.() === 0)(
+        "SETTINGS-43: never reads Steam's config/ copy of the list, a never-readable place",
+        () => {
+            /* the systemd unit hides config/ (InaccessiblePaths, from neverReadableIn): reading
+             * it there gave EACCES and three false "left out" lines on every start */
+            fs.writeFileSync(
+                at(VDF),
+                `"libraryfolders" { "0" { "path" "${home}/.local/share/Steam" } }`,
+            );
+            const config = at('.local/share/Steam/config');
+            fs.mkdirSync(config, { recursive: true });
+            fs.writeFileSync(path.join(config, 'libraryfolders.vdf'), '"libraryfolders" {}');
+            fs.chmodSync(config, 0o000);
+            try {
+                const { pc, lines } = rootsOf();
+                expect(pc.dropped).toEqual([]);
+                expect(lines).toEqual([]);
+                expect(pc.steamLibraries).toContain(at('.local/share/Steam'));
+            } finally {
+                fs.chmodSync(config, 0o700);
+            }
+        },
+    );
+
     it('SETTINGS-42: drops a game folder that leads to the home folder or a refused one', () => {
         fs.rmdirSync(at('Games'));
         link('Games', home);

@@ -96,14 +96,16 @@ export function steamLibraryPaths(vdf: string): string[] {
 
 type Dropped = Array<{ folder: string; reason: string }>;
 
-/* Steam keeps the list in steamapps/ (config/ in older clients). No file: no Steam there, which
- * is expected. A file that can't be read, or lists no library, is left out and said. */
+/* Steam keeps the list in steamapps/. Its copy in config/ is never read: config/ holds Steam's
+ * logins, a never-readable place (sdk neverReadableIn) that the systemd unit hides. No file: no
+ * Steam there, which is expected. A file that can't be read, or lists no library, is left out
+ * and said. */
 function vdfLibraries(
     install: string,
     drop: (folder: string, reason: string) => void,
     log: (line: string) => void,
 ): string[] {
-    return ['steamapps', 'config'].flatMap(d => {
+    return ['steamapps'].flatMap(d => {
         const file = path.join(install, d, 'libraryfolders.vdf');
         let text: string;
         try {
