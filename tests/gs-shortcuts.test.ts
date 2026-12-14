@@ -233,21 +233,19 @@ describe('gs-game stop', () => {
     }
     const alive = (pid: number) => fs.existsSync(`/proc/${pid}`);
 
-    /* A fake RetroArch gs-game knows by its executable: a copy of sleep named retroarch, run
-     * through a link named `as` (the name the process gets, as the Dolphin core's "Video
-     * thread"). gs-game counts and closes RetroArch machine-wide, so a test running one holds a
-     * lock across processes: two checks at once each saw the other's and gs-game shot refused.
-     * Returns the shell command that runs it for 60 s, its argv[0] "sleep": a multicall
-     * coreutils (uutils, Ubuntu 26.04's) picks the tool by argv[0] and exits on "retroarch". */
+    /* A fake RetroArch gs-game knows by its executable: a copy of the system shell named
+     * retroarch, run through a link named `as` (the name the process gets, as the Dolphin core's
+     * "Video thread"), returned as the command that runs it for 60 s. Not a copy of sleep: CI's
+     * coreutils (uutils, Ubuntu 26.04) is one binary that picks its tool by name, and a copy
+     * named retroarch exited at once. The loop keeps the shell itself alive, not a child.
+     * gs-game counts and closes RetroArch machine-wide, so a test running one holds a lock
+     * across processes: two checks at once each saw the other's and gs-game shot refused. */
     function fakeRetroarch(as = 'retroarch'): string {
         const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-ra-'));
-        fs.copyFileSync(
-            spawnSync('sh', ['-c', 'command -v sleep'], { encoding: 'utf8' }).stdout.trim(),
-            path.join(bin, 'retroarch'),
-        );
+        fs.copyFileSync(fs.realpathSync('/bin/sh'), path.join(bin, 'retroarch'));
         fs.chmodSync(path.join(bin, 'retroarch'), 0o755);
         if (as !== 'retroarch') fs.symlinkSync('retroarch', path.join(bin, as));
-        return `bash -c 'exec -a sleep "$0" 60' "${path.join(bin, as)}"`;
+        return `"${path.join(bin, as)}" -c 'i=0; while [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done'`;
     }
     const RETROARCH_LOCK = path.join(os.tmpdir(), 'gameslate-test-fake-retroarch.lock');
     async function withRetroarchLock(body: () => void): Promise<void> {
