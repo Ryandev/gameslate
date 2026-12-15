@@ -1,7 +1,7 @@
 {
     "id": "ps3",
     "name": "PlayStation 3",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "sdkApi": 5,
     "credits": [
         {
@@ -11,8 +11,13 @@
         },
         {
             "name": "DemonSave-PS3 (jij3x)",
-            "for": "Demon's Souls' save layout, and its secure file id for reading a shared save (MIT)",
+            "for": "Demon's Souls' save layout and its secure file id, to read a shared save and move it into each world on the PC (MIT)",
             "url": "https://github.com/jij3x/DemonSave-PS3"
+        },
+        {
+            "name": "DeS-SaveEdit (Wulf2k)",
+            "for": "The warp positions a shared save was moved to on the PC, through DemonSave-PS3's table (not included)",
+            "url": "https://github.com/Wulf2k/DeS-SaveEdit"
         },
         {
             "name": "Apollo Save Tool's save database (bucanero)",
@@ -47,7 +52,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "d554c2fb70220e32575e938286f76c793875d5699950856b456a423ea2834a32"
+        "sha256": "6e3495fc7e9e2449a199bcc9b85ed7993e726e053180bc9b8f9e0a7ee4891dbe"
     },
     "assets": {
         "file": "assets.js",
