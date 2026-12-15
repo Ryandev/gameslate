@@ -11,7 +11,8 @@
 #   gs-game headless <name>   run the shortcut's own command in a headless gamescope (no Steam, no
 #                             display needed); prints its X display
 #   gs-game shot <name> <png> screenshot a headless game into <png> (gamescope's own, else the emulator's)
-#   gs-game stop <name>       stop a headless game: its recorded gamescope and what runs under it
+#   gs-game stop <name>       stop a headless game: its recorded gamescope and what runs under it,
+#                             or, if gamescope died first, what its session left (Proton under Xenia)
 #   gs-game press <name> <steps>   press buttons in a headless game now: "Cross", "Start, wait 2s, A 0.5s"
 #   gs-game recipe <name> <file>   run a boot recipe (waits, presses, `shot <label>`) in a headless game;
 #                             its screenshots go to a new run folder, printed at the start
@@ -137,6 +138,17 @@ one_retroarch() {
   [ "$(retroarch_pids | grep -c . || true)" -le 1 ] || { echo "more than one RetroArch running; can't tell which one a command reaches" >&2; exit 1; }
 }
 
+# what a dead headless gamescope of an app id left running: its session's members, reparented to
+# init. Only once the recorded pid is gone: the kernel keeps a session's id from being reused
+# while a member lives, so these are the run's own.
+session_orphans() {
+  local file="$HEADLESS/$1.pid" sid
+  [ -f "$file" ] || return 0
+  sid=$(cat "$file")
+  [ -d "/proc/$sid" ] && return 0
+  ps -eo pid=,sid= | awk -v s="$sid" '$2 == s { print $1 }'
+}
+
 # every process under a recorded headless gamescope that still runs
 headless_trees() {
   local f pid
@@ -250,8 +262,9 @@ case "${1:-}" in
     # the headless profiles: RetroArch's comes first on PATH; ps3-gameslate picks RPCS3's
     shim=$("$GAMESLATE" drive headless profile retroarch)
     cd "$cwd"
-    # no Steam and no display: gamescope makes its own Xwayland for the game
-    PATH="${shim:+$shim:}$PATH" GAMESLATE_HEADLESS=1 XDG_RUNTIME_DIR="/run/user/$(id -u)" nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- bash -c "$cmd" \
+    # no Steam and no display: gamescope makes its own Xwayland for the game. Its own session
+    # (setsid execs in place, so $! stays gamescope) lets stop find the game if gamescope dies first.
+    PATH="${shim:+$shim:}$PATH" GAMESLATE_HEADLESS=1 XDG_RUNTIME_DIR="/run/user/$(id -u)" setsid nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- bash -c "$cmd" \
       > "$HEADLESS/$appid.log" 2>&1 < /dev/null &
     echo $! > "$HEADLESS/$appid.pid"
     display=""
@@ -348,13 +361,19 @@ case "${1:-}" in
     match=$(match_one "${2:?usage: gs-game stop <name>}")
     appid=$(cut -f1 <<<"$match")
     pid=$(headless_pid "$appid")
-    if [ -z "$pid" ]; then echo "$(cut -f2 <<<"$match") isn't running headless"; rm -f "$HEADLESS/$appid".{pid,display}; exit 0; fi
-    # the game first, then gamescope: a game whose display vanishes first may not exit cleanly
-    tree=$(descendants "$pid" | sort -un)
-    if [ -n "$tree" ]; then kill_all $tree; fi
-    kill_all "$pid"
+    left=$(session_orphans "$appid")
+    if [ -z "$pid" ] && [ -z "$left" ]; then echo "$(cut -f2 <<<"$match") isn't running headless"; rm -f "$HEADLESS/$appid".{pid,display}; exit 0; fi
+    if [ -n "$pid" ]; then
+      # the game first, then gamescope: a game whose display vanishes first may not exit cleanly
+      tree=$(descendants "$pid" | sort -un)
+      if [ -n "$tree" ]; then kill_all $tree; fi
+      kill_all "$pid"
+    else
+      echo "its gamescope had gone; stopping what it left:" $left
+      kill_all $left
+    fi
     rm -f "$HEADLESS/$appid".{pid,display}
     echo "stopped $(cut -f2 <<<"$match")"
     ;;
-  *) sed -n '2,21p' "$0"; exit 1 ;;
+  *) sed -n '2,22p' "$0"; exit 1 ;;
 esac
