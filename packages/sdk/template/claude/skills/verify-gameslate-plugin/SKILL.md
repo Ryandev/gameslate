@@ -84,6 +84,19 @@ had no network pad, so its presses went nowhere). Instead:
    a shared `.gci`, read its first four bytes: a `GZLJ` (Japanese) save can't load on the US
    disc, and `gs-game save-import` refuses it naming a missing `MemoryCardA.JAP.raw` (every
    CryZe casual and 100% save, 2026-12-15).
+   To see a table of save bits on the game's own screen (Wind Waker's 134 gallery figurines,
+   2026-12-15), edit a shared save rather than hunt for saves at each stage: set the quest log's
+   return place to the room that shows the bits (its stage name, room and spawn point), write the
+   bits in two patterns (even numbers only, then odd only), and fix the game's own checksums (Wind
+   Waker sums each Quest Log's bytes, and their complements, into the 8 bytes after it). Record the
+   tool, the byte ranges changed and the sha1 before and after, and keep the saves in the
+   scratchpad. Compare one Quest Log edited two ways, never two Quest Logs: each loads Link facing
+   its own way, so the same recipe frames another view, while the two edits of one Quest Log
+   frame the same view and differ only in what the bits draw. Each spot is then filled in one
+   frame and empty in the other; name the spots from the room's actor list drawn as a plan.
+   To check a table of names (an index to a subject) against the game, read the game's own
+   message for each index from the player's disc in a gated test and assert only the list of
+   mismatches: the text stays in the test's memory.
    To back a live enemy and NPC list, pick a save whose creature stays on screen: a companion
    following Link (Wind Waker's Tetra in Hyrule Castle) or a boss arena; a town at night or in
    rain, or a sea sector, loads creatures thousands of units off camera. Walk a RAM dump's actor
