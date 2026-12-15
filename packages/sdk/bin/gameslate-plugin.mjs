@@ -56,7 +56,7 @@ const USAGE = [
 ].join('\n');
 
 if (command === 'overlap' && dir && positionals.length > 2) {
-    const { findSharedRuns, OVERLAP_MIN_WORDS, MIN_SOURCE_SITES, sourceSites } =
+    const { findSharedRuns, OVERLAP_MIN_WORDS, MIN_SOURCE_SITES, sourceSites, isCodeFile } =
         await import('../lib/host/index.js');
     const minWords = values.words ? Number(values.words) : OVERLAP_MIN_WORDS;
     if (!Number.isInteger(minWords) || minWords < 2)
@@ -70,7 +70,12 @@ if (command === 'overlap' && dir && positionals.length > 2) {
     if (sources.size === 0) throw new Error(`${dir}: no source files to check against`);
     let total = 0;
     for (const file of positionals.slice(2)) {
-        for (const run of findSharedRuns(fs.readFileSync(file, 'utf8'), sources, minWords)) {
+        for (const run of findSharedRuns(
+            fs.readFileSync(file, 'utf8'),
+            sources,
+            minWords,
+            isCodeFile(file),
+        )) {
             total++;
             console.log(`${file}:${run.line}: "${run.words}" (${run.sources.join(', ')})`);
         }

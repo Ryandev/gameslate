@@ -95,7 +95,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **0.5.12**: two optional additions for an inventory read in part. `GameState.inventoryUnread`
   lists the item ids the decoder doesn't read while it reads the rest (an item no menu confirmed):
@@ -111,6 +111,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   core built on sdk >= 0.5.12 (require `@gameslate/sdk` ^0.5.12):** an older core's
   `GameStateSchema` drops `inventoryUnread` (so those items read "not held" again), and its
   catalogue schema refuses a `chain` slot, and with it all of the plugin's packs.
+  `gameslate-plugin overlap` reads a code file's (`.ts`, `.js`, `.json`) string literals alone,
+  each its own (`isCodeFile`), so a notes array or an id beside its name isn't a shared run.
 - **0.5.11**: `gameslate-plugin overlap` fails when the sources come from fewer than three
   sites (`sourceSites`: a folder under `sources/`, or a file's name up to its first `-`), so a
   guide's facts can be checked against each other.

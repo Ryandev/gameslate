@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { findSharedRuns, MIN_SOURCE_SITES, sourceSite, sourceSites } from './overlap.js';
+import {
+    findSharedRuns,
+    isCodeFile,
+    MIN_SOURCE_SITES,
+    sourceSite,
+    sourceSites,
+} from './overlap.js';
 
 const source = new Map([
     ['guide', 'Use your shield to deflect its nuts back into the creature, then chase him down.'],
@@ -43,6 +49,36 @@ describe('findSharedRuns', () => {
         expect(findSharedRuns('chase him down now', source, 3).map(r => r.words)).toEqual([
             'chase him down',
         ]);
+    });
+});
+
+describe('findSharedRuns in code', () => {
+    const notes = new Map([
+        ['wiki-songs.txt', 'The notes are up down left right up down in order.'],
+    ]);
+
+    it('reads a string literal, escapes and all, and names its line', () => {
+        const code =
+            "export const a = 1;\nconst hint = 'Play up down left right up down to\\'s end';";
+        expect(findSharedRuns(code, notes, 6, true)).toEqual([
+            { line: 2, words: 'up down left right up down', sources: ['wiki-songs.txt'] },
+        ]);
+    });
+
+    it("doesn't join separate strings into a run, as plain text would", () => {
+        const code = "const beats = ['up', 'down', 'left', 'right', 'up', 'down'];";
+        expect(findSharedRuns(code, notes, 6, true)).toEqual([]);
+        expect(findSharedRuns(code, notes, 6)).toHaveLength(1);
+    });
+
+    it('treats scripts and JSON as code, and text as prose', () => {
+        expect(['a.ts', 'a.tsx', 'a.mjs', 'hints.json'].map(isCodeFile)).toEqual([
+            true,
+            true,
+            true,
+            true,
+        ]);
+        expect(['master.md', 'notes.txt'].map(isCodeFile)).toEqual([false, false]);
     });
 });
 

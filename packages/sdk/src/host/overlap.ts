@@ -32,6 +32,30 @@ function tokenize(text: string): Token[] {
     return tokens;
 }
 
+/* A word no source has: a run can't cross it. */
+const BREAK = '\u0000';
+
+/* A string literal in code: single, double or back quotes, escapes kept for unescaping. */
+const STRING_LITERAL = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
+
+/* In code only the strings are prose, each its own: a run across two of them (a song's notes
+ * array, an id beside its name) is structure no rewording can change (Wind Waker, 2026-12-15) */
+function tokenizeCode(text: string): Token[] {
+    const tokens: Token[] = [];
+    for (const m of text.matchAll(STRING_LITERAL)) {
+        const startLine = text.slice(0, m.index).split('\n').length;
+        const body = m[0].slice(1, -1).replace(/\\(.)/g, '$1');
+        for (const t of tokenize(body)) tokens.push({ word: t.word, line: startLine + t.line - 1 });
+        tokens.push({ word: BREAK, line: startLine });
+    }
+    return tokens;
+}
+
+/** Whether a checked file is code, whose strings alone are its prose. */
+export function isCodeFile(name: string): boolean {
+    return /\.(?:[cm]?[jt]sx?|json)$/.test(name);
+}
+
 function shingles(words: readonly string[], n: number): Set<string> {
     const out = new Set<string>();
     for (let i = 0; i + n <= words.length; i++) out.add(words.slice(i, i + n).join(' '));
@@ -40,14 +64,16 @@ function shingles(words: readonly string[], n: number): Set<string> {
 
 /**
  * Every maximal run of at least `minWords` words that `text` shares with any source. A run
- * covered by several sources is reported once, naming them all.
+ * covered by several sources is reported once, naming them all. With `code`, only the words
+ * inside string literals count, and no run crosses from one literal to the next.
  */
 export function findSharedRuns(
     text: string,
     sources: ReadonlyMap<string, string>,
     minWords = OVERLAP_MIN_WORDS,
+    code = false,
 ): SharedRun[] {
-    const tokens = tokenize(text);
+    const tokens = code ? tokenizeCode(text) : tokenize(text);
     const words = tokens.map(t => t.word);
     const sourceShingles = [...sources].map(
         ([name, body]) =>
