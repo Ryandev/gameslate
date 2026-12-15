@@ -95,7 +95,8 @@ export function parseVmi(vmi: Uint8Array): VmiInfo {
         bcd(hour!),
         bcd(minute!),
         bcd(second!),
-        bcd(weekday!),
+        /* a VMI counts the weekday from Sunday, a directory entry from Monday */
+        bcd((weekday! + 6) % 7),
     ]);
     return {
         name,
@@ -182,6 +183,33 @@ export function listVmuFiles(card: Uint8Array): { name: string; blocks: number }
         }));
 }
 
+/** Frees the blocks of the card's file named as `vmi` names it, after checking its chain;
+ * returns its directory entry's offset, or undefined when there's none. Throws on a game of
+ * that name, two files of it, or a chain that doesn't check. */
+function freeSameName(card: Uint8Array, layout: CardLayout, vmi: VmiInfo): number | undefined {
+    const { fat, userBlocks } = layout;
+    const named = entryOffsets(layout).filter(
+        at => card[at + ENTRY_TYPE] !== TYPE_NONE && sameName(card, at, vmi.name),
+    );
+    if (named.length > 1)
+        throw new Error(`the VMU holds ${named.length} files named ${vmi.label}: not choosing one`);
+    const old = named[0];
+    if (old === undefined) return undefined;
+    if (card[old + ENTRY_TYPE] === TYPE_GAME)
+        throw new Error(`${vmi.label} on the VMU is a game, not a save: not replacing it`);
+    const blocks = chain(card, fat, {
+        first: u16(card, old + ENTRY_FIRST),
+        limit: userBlocks,
+        what: `${vmi.label} on the VMU`,
+    });
+    if (blocks.length !== u16(card, old + ENTRY_SIZE))
+        throw new Error(
+            `${vmi.label} on the VMU: its chain holds ${blocks.length} blocks, its entry says ${u16(card, old + ENTRY_SIZE)}`,
+        );
+    for (const b of blocks) setFat(card, fat, b, FAT_FREE);
+    return old;
+}
+
 /**
  * The card with the `.VMS` on it as the `.VMI` names it, replacing a file of the same name.
  * Throws on a card or pair that doesn't check, and when the card has no room.
@@ -200,23 +228,7 @@ export function putVmsOnCard(
     const layout = readLayout(card);
     const { fat, userBlocks } = layout;
     const entries = entryOffsets(layout);
-    const old = entries.find(
-        at => card[at + ENTRY_TYPE] !== TYPE_NONE && sameName(card, at, vmi.name),
-    );
-    if (old !== undefined) {
-        if (card[old + ENTRY_TYPE] === TYPE_GAME)
-            throw new Error(`${vmi.label} on the VMU is a game, not a save: not replacing it`);
-        const blocks = chain(card, fat, {
-            first: u16(card, old + ENTRY_FIRST),
-            limit: userBlocks,
-            what: `${vmi.label} on the VMU`,
-        });
-        if (blocks.length !== u16(card, old + ENTRY_SIZE))
-            throw new Error(
-                `${vmi.label} on the VMU: its chain holds ${blocks.length} blocks, its entry says ${u16(card, old + ENTRY_SIZE)}`,
-            );
-        for (const b of blocks) setFat(card, fat, b, FAT_FREE);
-    }
+    const old = freeSameName(card, layout, vmi);
     const at = old ?? entries.find(e => card[e + ENTRY_TYPE] === TYPE_NONE);
     if (at === undefined) throw new Error(`the VMU's directory is full: no entry for ${vmi.label}`);
     const need = vms.length / VMU_BLOCK;

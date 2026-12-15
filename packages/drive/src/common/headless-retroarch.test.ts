@@ -78,7 +78,9 @@ describe('the headless RetroArch', () => {
 
     it('reads a quoted savefile_directory, as RetroArch writes one', () => {
         fs.writeFileSync(launcherCfg, `savefile_directory = "${playerSaves}"\n`);
-        expect(runShim(['--appendconfig', launcherCfg]).status).toBe(0);
+        expect(runShim(['--appendconfig', launcherCfg, '-L', 'dolphin_libretro.so']).status).toBe(
+            0,
+        );
         expect(fs.existsSync(path.join(root, 'saves/ngc/User/GC/MemoryCardA.raw'))).toBe(true);
     });
 
@@ -107,22 +109,33 @@ describe('the headless RetroArch', () => {
     });
 
     it("keeps a run's saves in its copy: the next run doesn't copy the player's again", () => {
-        expect(runShim(['--appendconfig', launcherCfg]).status).toBe(0);
+        expect(runShim(['--appendconfig', launcherCfg, '-L', 'dolphin_libretro.so']).status).toBe(
+            0,
+        );
         const card = path.join(root, 'saves/ngc/User/GC/MemoryCardA.raw');
         fs.writeFileSync(card, 'written headless');
-        expect(runShim(['--appendconfig', launcherCfg]).status).toBe(0);
+        expect(runShim(['--appendconfig', launcherCfg, '-L', 'dolphin_libretro.so']).status).toBe(
+            0,
+        );
         expect(fs.readFileSync(card, 'utf8')).toBe('written headless');
         expect(fs.readFileSync(path.join(playerSaves, 'User/GC/MemoryCardA.raw'), 'utf8')).toBe(
             'player card',
         );
     });
 
+    it("refuses to start RetroArch when it can't tell which core runs", () => {
+        const r = runShim(['--appendconfig', launcherCfg, 'game.iso']);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toMatch(/no core/);
+        expect(fs.existsSync(path.join(dir, 'args'))).toBe(false);
+    });
+
     it("refuses to start RetroArch when it can't tell where saves go", () => {
-        const noAppend = runShim(['game.iso']);
+        const noAppend = runShim(['-L', 'dolphin_libretro.so', 'game.iso']);
         expect(noAppend.status).toBe(1);
         expect(noAppend.stderr).toMatch(/no --appendconfig/);
         fs.writeFileSync(launcherCfg, 'network_cmd_enable = "true"\n');
-        const noSaves = runShim(['--appendconfig', launcherCfg]);
+        const noSaves = runShim(['--appendconfig', launcherCfg, '-L', 'dolphin_libretro.so']);
         expect(noSaves.status).toBe(1);
         expect(noSaves.stderr).toMatch(/no savefile_directory/);
         expect(fs.existsSync(path.join(dir, 'args'))).toBe(false);
@@ -188,6 +201,34 @@ describe('the headless RetroArch', () => {
                 'system_directory',
             );
             expect(fs.existsSync(path.join(root, 'system'))).toBe(false);
+        });
+
+        it.each([
+            ['--libretro=/usr/lib/libretro/flycast_libretro.so'],
+            ['-L/usr/lib/libretro/flycast_libretro.so'],
+            ['-L', '/usr/lib/libretro/flycast2021_libretro.so'],
+        ])('knows Flycast named as %s', (...core) => {
+            const r = runShim(['--appendconfig', launcherCfg, ...core, 'game.gdi']);
+            expect(r.status, r.stderr).toBe(0);
+            expect(fs.readFileSync(path.join(root, 'run.cfg'), 'utf8')).toContain(
+                `system_directory = "${path.join(root, 'system/dreamcast')}"`,
+            );
+        });
+
+        /* a link in the copy would have Flycast write through it, into the player's VMU */
+        it.each([
+            ['VMU', 'dc/vmu_save_A1.bin'],
+            ['dc folder', 'dc'],
+        ])('refuses a link for the player’s %s, copying nothing', (_, rel) => {
+            const real = path.join(dir, 'elsewhere');
+            fs.renameSync(path.join(playerSystem, rel), real);
+            fs.symlinkSync(real, path.join(playerSystem, rel));
+            const r = flycast();
+            expect(r.status).toBe(1);
+            expect(r.stderr).toMatch(/holds a link/);
+            expect(fs.existsSync(path.join(root, 'system/dreamcast/dc'))).toBe(false);
+            expect(fs.readdirSync(path.join(root, 'system/dreamcast'))).toEqual([]);
+            expect(fs.existsSync(path.join(dir, 'args'))).toBe(false);
         });
 
         it("refuses to start Flycast when it can't tell where the VMUs are", () => {

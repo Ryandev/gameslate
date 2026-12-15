@@ -51,6 +51,7 @@ export const HEADLESS_CFG = [
  * profile's own system folder with a copy of that subfolder, so it never writes the player's VMU.
  * Why: until 2026-12-15 headless Dreamcast runs used the player's own VMU, which held their save. */
 export const SYSTEM_SAVES: Readonly<Record<string, string>> = { flycast: 'dc' };
+/* (a key names a core by its file's start: flycast2021_libretro.so is Flycast too) */
 
 /* the file the shim appends last: a RetroArch whose --appendconfig list doesn't end with it
  * didn't start through the profile (an absolute path, a Flatpak) */
@@ -69,7 +70,7 @@ const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 /** The `retroarch` the profile puts first on PATH, for the real one at `realRetroarch`. */
 export function retroarchShim(root: string, realRetroarch: string): string {
     const cases = Object.entries(SYSTEM_SAVES)
-        .map(([core, sub]) => `  ${shellQuote(core)}) sys_sub=${shellQuote(sub)} ;;`)
+        .map(([core, sub]) => `  ${shellQuote(core)}*) sys_sub=${shellQuote(sub)} ;;`)
         .concat('  *) sys_sub="" ;;')
         .join('\n');
     return `#!/usr/bin/env bash
@@ -82,7 +83,12 @@ first=""
 core=""
 args=()
 while [ $# -gt 0 ]; do
-  if { [ "$1" = --libretro ] || [ "$1" = -L ]; } && [ $# -ge 2 ]; then core=$(basename "$2" _libretro.so); fi
+  # the core as getopt takes it: -L <path>, -L<path>, --libretro <path> or --libretro=<path>
+  case "$1" in
+    --libretro=*) core="\${1#--libretro=}" ;;
+    -L?*) core="\${1#-L}" ;;
+    --libretro|-L) [ $# -lt 2 ] || core="$2" ;;
+  esac
   if [ "$1" = --appendconfig ] && [ $# -ge 2 ]; then
     first="\${2%%|*}"
     args+=(--appendconfig "$2|$ROOT/run.cfg")
@@ -93,6 +99,18 @@ while [ $# -gt 0 ]; do
   fi
 done
 fail() { echo "gameslate headless retroarch: $*; not starting" >&2; exit 1; }
+# a copy of $1 at $2 holding no link: the emulator would write through one into the player's files
+copy_own() {
+  rm -rf "$2.part"
+  cp -a --reflink=auto "$1" "$2.part"
+  if [ -n "$(find "$2.part" -type l -print -quit)" ]; then
+    rm -rf "$2.part"
+    fail "$1 holds a link, which the profile's copy would keep"
+  fi
+  mv "$2.part" "$2"
+}
+[ -n "$core" ] || fail "no core (-L or --libretro), so where it keeps saves can't be told"
+core=$(basename "$core" _libretro.so)
 # a setting's last value in a RetroArch config, quoted or not
 cfg_value() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\\"\\{0,1\\}\\([^\\"]*\\)\\"\\{0,1\\}[[:space:]]*\\$/\\1/p" "$2" | tail -n1; }
 [ -n "$first" ] || fail "no --appendconfig, so where the launcher puts saves can't be told"
@@ -101,9 +119,7 @@ saves=$(cfg_value savefile_directory "$first")
 own="$ROOT/saves/$(basename "$saves")"
 if [ ! -d "$own" ]; then
   mkdir -p "$ROOT/saves"
-  rm -rf "$own.part"
-  cp -a --reflink=auto "$saves" "$own.part"
-  mv "$own.part" "$own"
+  copy_own "$saves" "$own"
 fi
 own_sys=""
 case "$core" in
@@ -115,9 +131,7 @@ if [ -n "$sys_sub" ]; then
   own_sys="$ROOT/system/$(basename "$(readlink -f "$sys")")"
   if [ ! -d "$own_sys/$sys_sub" ]; then
     mkdir -p "$own_sys"
-    rm -rf "$own_sys/$sys_sub.part"
-    cp -a --reflink=auto "$sys/$sys_sub" "$own_sys/$sys_sub.part"
-    mv "$own_sys/$sys_sub.part" "$own_sys/$sys_sub"
+    copy_own "$sys/$sys_sub" "$own_sys/$sys_sub"
   fi
 fi
 mkdir -p "$ROOT/screenshots"

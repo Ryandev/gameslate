@@ -74,9 +74,9 @@ describe('putVmsOnCard: a shared .VMS onto a VMU image', () => {
         expect([fatOf(card, 199), fatOf(card, 198), fatOf(card, 197)]).toEqual([198, 197, 0xfffa]);
         const e = dirEntry(card, 0);
         expect([e[0], e[1], e[2]! | (e[3]! << 8), e[0x18]]).toEqual([0x33, 0, 199, 3]);
-        /* 2003-05-31 02:00:12, a Saturday, in BCD */
+        /* 2003-05-31 02:00:12, a Saturday (the VMI's 6 from Sunday, the entry's 5 from Monday), in BCD */
         expect([...e.subarray(0x10, 0x18)]).toEqual([
-            0x20, 0x03, 0x05, 0x31, 0x02, 0x00, 0x12, 0x06,
+            0x20, 0x03, 0x05, 0x31, 0x02, 0x00, 0x12, 0x05,
         ]);
         expect(listVmuFiles(card)).toEqual([{ name: 'SONICADV_INT', blocks: 3 }]);
     });
@@ -104,6 +104,16 @@ describe('putVmsOnCard: a shared .VMS onto a VMU image', () => {
             v => v !== 0xfffc,
         );
         expect(used).toHaveLength(4);
+    });
+
+    it('refuses a card holding two files of the name, choosing neither', () => {
+        const once = putVmsOnCard(formatVmu(), vmiFor('SONICADV_INT', 1), vmsOf(1, 0)).card;
+        const twice = Uint8Array.from(once);
+        /* a second entry of the same name, as some tools write one */
+        twice.set(dirEntry(once, 0), 253 * VMU_BLOCK + 32);
+        expect(() => putVmsOnCard(twice, vmiFor('SONICADV_INT', 1), vmsOf(1, 1))).toThrow(
+            /holds 2 files named SONICADV_INT/,
+        );
     });
 
     it('marks a copy-protected save as the VMI says', () => {
