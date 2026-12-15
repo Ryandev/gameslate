@@ -825,6 +825,18 @@ In the sandbox:
     Look at a contact sheet of every candidate on the PC before choosing.
   - A disc's archive names keep their own case (`res/Object/Bk.arc` for the code's "Bk", `AM.arc`):
     match them case-insensitively.
+  - A checklist entry's picture (sdk 0.5.14's `icon`) can be the same renderer with `purpose:
+    'icon'` and the entry's id (The Wind Waker's gallery figurines, `figurine-<n>`). When code
+    loads a model by resource id (`dComIfG_getObjectIDRes`), read the name from the decomp's
+    generated resource headers (`assets/<build>/res/Object/<arc>.h`, the `dRes_ID_` enum): the
+    ids aren't in file order. Read every picture in a contact sheet at full size and at 32 px. The
+    tokens' shoulders-up framing crops a figure with a tall prop (a staff, a pole, a puppet's
+    strings) to the prop alone, so leave those out by name, with why, and pin the names in a test.
+  - Time a batch of renders in the asset sandbox (`AssetSandbox` from `@gameslate/sdk/host`, on
+    the PC), not in vitest: QuickJS ran 134 figurines in 179 s against V8's 6 s, past the 120 s
+    an asset gets, so split them (an asset a hall) and keep the slowest well under. A gated test's
+    "lit" floor that suits creatures fails a subject dark in the game itself (Ganondorf's robes):
+    name those few with a lower floor rather than lowering it for all.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
 
