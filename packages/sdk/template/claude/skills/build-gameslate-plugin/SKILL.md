@@ -200,6 +200,14 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   requirement data for this one", which the maintainer called unhelpful (The Wind Waker's
   figurines, 2026-12-15). Pieces of Heart and other "where is it" sets follow Ocarina of Time:
   a checklist opened from their counter, each entry with its place, needs and map pin.
+  A row's `pinId` and `collectedBy` come from the same function the map's pin builder uses
+  (gameslate-gamecube's `pin-ids.ts`), and a gated test on the player's files checks each row's
+  pin exists with the same condition and every pin of that kind has a row. Where the files can't
+  say which pin is which (The Wind Waker's two submarines share one stage, and nothing on the
+  disc ties a sea sector to its room), leave both rows unpinned and untracked and name the pins
+  the test expects to stay unmatched, rather than guess a pairing. A quest item's slot (each
+  Triforce Shard) gets an item-guide entry too: `where`, `rows` for the steps (its chart, who
+  reads it) and `needs`, so a tap answers where it is without a trip to Ref (2026-12-15).
 - Show each count once on the Inventory tab. The vitals bar already draws the health and magic
   counters, so a `counters` layout leaves them out; a counter goes in the counter row or a
   layout, not both; and no count card sits over a slot grid of the same things (a "Triforce 3"
