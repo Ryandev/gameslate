@@ -97,6 +97,22 @@ had no network pad, so its presses went nowhere). Instead:
    To check a table of names (an index to a subject) against the game, read the game's own
    message for each index from the player's disc in a gated test and assert only the list of
    mismatches: the text stays in the test's memory.
+   For per-place save bits (chests opened, items taken, treasure salvaged; Wind Waker, 2026-12-15),
+   find the spot from the player's own disc before editing: walk every room's actor list and
+   spawn points (on the PC, niced, output in the scratchpad) and rank each collectible by its
+   distance and bearing from a spawn's facing; a spawn with the thing straight ahead within ten
+   metres or so frames it from the first screen. Set the return place's room and spawn point too,
+   and anything the thing needs to show (a night-only light wants the save's time set to night).
+   Compute a card offset from the game's own save routine: Wind Waker's card packs the save's
+   parts (`memory_to_card`), so its stage tables sit 0xC before their place in RAM. Then add a
+   run that makes the game set the bit itself (Link runs into the shut chest and opens it). Pick a
+   room with no enemy over the spot: a Red Bubble burning on the Tower of the Gods' dais hid both
+   chests in both frames. Two edited copies say which value goes with which screen, not that the
+   bit follows play: a kind ships only once one side is the save's own value (a chest the player
+   opened, edit only the return place) or a run where the game changes it; field items and
+   salvage stayed not tracked for want of one. A small thing to one side of a spawn may sit out
+   of the first frames (the camera starts close behind Link): before the run, check the recipe's
+   turns bring its bearing into view, not only that it's near.
    To back a live enemy and NPC list, pick a save whose creature stays on screen: a companion
    following Link (Wind Waker's Tetra in Hyrule Castle) or a boss arena; a town at night or in
    rain, or a sea sector, loads creatures thousands of units off camera. Walk a RAM dump's actor
