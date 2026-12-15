@@ -778,6 +778,25 @@ In the sandbox:
   setting the baker doesn't evaluate instead of treating it as an add: on the US disc two
   places' materials used comparison stages (Jabun's Cave, Mother and Child Isles), found only by
   a whole-disc run. Run the gated disc test over every listed asset on the PC before landing.
+- **Actor tokens from a game's own models** (OoT's `zelda/tools/token.ts` in
+  gameslate-shipofharkinian, The Wind Waker's `wind-waker/tools/token.ts` in gameslate-gamecube):
+  an image asset with `purpose: 'actor'` and the id the app makes from the pin's label
+  (`actorLabelToSlug` in the core's `packages/web/src/actorSlug.ts`; a plugin copies it and holds
+  the copy to the core's test rows). Draw the bind pose, framed to the model's bounds, lit as
+  the game lights an actor, and read the light from the game's code, not by eye:
+  - TWW's actor palette is Pale's first six bytes (`mActor_C0`, `mActor_K0`), not a background
+    model's. Its toon materials look up a ramp texture by the lit colour (GX_TG_SRTG from
+    GX_TG_COLOR0): that stage's map is no surface's texture, so never pick it as the main one
+    (the whole model came out white), and a token reads the ramp's lit end. TEV colour 3's alpha
+    names the point light's stage (`setLightTevColorType_sub`): cut it and those after when no
+    point light reaches the actor (left in, K1 washed every enemy yellow).
+  - Map only what the decomp's actor code loads: many TWW actor files are unmatched stubs (every
+    Korok, most of Windfall), so their model can't be read off the code. Leave out an actor drawn
+    in parts (a separate head, arms, mask or armour; a boss whose head and hands are one kind), a
+    label for several looks, and a model whose colour an animation sets (white or magenta alone).
+    Look at a contact sheet of every candidate on the PC before choosing.
+  - A disc's archive names keep their own case (`res/Object/Bk.arc` for the code's "Bk", `AM.arc`):
+    match them case-insensitively.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
 
