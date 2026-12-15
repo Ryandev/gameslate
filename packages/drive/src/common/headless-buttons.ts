@@ -10,7 +10,8 @@
  * - RetroArch takes its network RetroPad (`pad:<BUTTON>`, retroarch-pad.ts), enabled only for
  *   headless runs, so the player's keyboard binds are never read or changed. Which RetroPad button
  *   a console button is depends on the core: the Dolphin core's GameCube pad is its
- *   `descGC` input descriptors (libretro/dolphin, Source/Core/DolphinLibretro/Input.cpp).
+ *   `descGC` input descriptors (libretro/dolphin, Source/Core/DolphinLibretro/Input.cpp), the Flycast core's Dreamcast pad its
+ *   `MDT_SegaController` descriptors.
  * - Xenia reads the keyboard as player 1's pad (`keyboard_mode = 1`, its WinKey binds) in
  *   GameSlate's own headless copy of it (xbox360/xenia-profile.ts writes the binds from this
  *   table), so a button is an X key pressed with XTEST into the headless display, which Wine
@@ -121,12 +122,33 @@ const DOLPHIN_STICK: Readonly<Record<string, string>> = {
     'Stick Right': 'LSTICK:1,0',
 };
 
+/** The Flycast core's Dreamcast pad on the RetroPad: its `MDT_SegaController` input descriptors
+ * (flyinghead/flycast, shell/libretro/libretro.cpp), which put the console's A on the RetroPad's
+ * B (the bottom face button) and its X on the RetroPad's Y, and the triggers on L2 and R2. */
+const FLYCAST_PAD: Readonly<Record<string, string>> = {
+    A: 'B',
+    B: 'A',
+    X: 'Y',
+    Y: 'X',
+    L: 'L2',
+    R: 'R2',
+    Start: 'START',
+    Up: 'UP',
+    Down: 'DOWN',
+    Left: 'LEFT',
+    Right: 'RIGHT',
+};
+
 /** The emulators a headless run can press buttons in: `rpcs3`, `xenia`, or `retroarch:<core>`. */
 const PRESS_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     rpcs3: Object.fromEntries(Object.entries(RPCS3_KEYS).map(([b, k]) => [b, k.keysym])),
     xenia: Object.fromEntries(Object.entries(XENIA_KEYS).map(([b, k]) => [b, k.keysym])),
     'retroarch:dolphin': Object.fromEntries(
         Object.entries({ ...DOLPHIN_PAD, ...DOLPHIN_STICK }).map(([b, pad]) => [b, `pad:${pad}`]),
+    ),
+    /* the Dreamcast's analog stick is the RetroPad's left stick, as the GameCube's is */
+    'retroarch:flycast': Object.fromEntries(
+        Object.entries({ ...FLYCAST_PAD, ...DOLPHIN_STICK }).map(([b, pad]) => [b, `pad:${pad}`]),
     ),
 };
 

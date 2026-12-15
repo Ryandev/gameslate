@@ -1117,6 +1117,7 @@ ssh "$GAMESLATE_PC" .local/bin/gs-game press "<name>" "Cross"              # now
 ssh "$GAMESLATE_PC" .local/bin/gs-game recipe "<name>" <file.steps>        # a timed recipe; prints its run folder
 ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <PS3 save folder>        # a save into the headless RPCS3 profile
 ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <save.gci>               # a GameCube save onto the headless card
+ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <save.VMS>               # a Dreamcast save (its .VMI beside it) onto the headless VMU
 ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <title id folder>       # an Xbox 360 title's saves into the headless Xenia's content
 ```
 
@@ -1167,9 +1168,10 @@ table, `common/headless-buttons.ts`:
 |---|---|---|
 | `rpcs3` | Cross Circle Square Triangle Start Select, PS Button, Up Down Left Right (the D-pad), L1 R1 L2 R2 L3 R3, Stick and Right Stick Up Down Left Right (pushed all the way; on Xenia's keys, W A S D and I J K L) | X keys by XTEST into the headless display (gamescope gives the game the keyboard; nothing else is on that display) and RPCS3's Keyboard pad in the headless profile |
 | `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right (the D-pad), Stick Up Down Left Right (pushed all the way) | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
+| `retroarch:flycast` (Dreamcast) | A B X Y L R (the triggers) Start, Up Down Left Right (the D-pad), Stick Up Down Left Right | the network RetroPad, as the Dolphin core; Flycast's descriptors put the Dreamcast's A on the RetroPad's B and its X on the RetroPad's Y |
 | `xenia` (Xbox 360; Xenia's Windows build under Wine, known by the program its preloader runs) | A B X Y Start Back Guide, LB RB LT RT, LS RS (stick clicks), Up Down Left Right (the D-pad), Stick and Right Stick Up Down Left Right | X keys by XTEST into the headless display (Wine gives Xenia's window the keyboard) and Xenia's keyboard pad (`keyboard_mode = 1`, WinKey binds) in the headless profile |
 
-Another core (Flycast, mupen64plus, a PS1 core) needs its row, from the core's input
+Another core (mupen64plus, a PS1 core) needs its row, from the core's input
 descriptors, before a recipe can press in it.
 
 RPCS3's pad config names the sticks' directions `Left Stick Up` and so on; the table's
@@ -1178,7 +1180,7 @@ start, so a key added to the table reaches a profile built before it.
 
 **An import waits for its own emulator only.** `gs-game save-import` refuses while the emulator
 whose profile the save goes into runs headless (it holds its saves open and writes its own copy
-back over the import): RPCS3 for a PS3 save, RetroArch for a `.gci`, Xenia for a title folder
+back over the import): RPCS3 for a PS3 save, RetroArch for a `.gci` or a `.VMS`, Xenia for a title folder
 (`gameslate drive headless save-target <save>` names which). A headless run of another emulator,
 another agent's say, doesn't stop it. A game started under 30 s ago with no emulator yet may
 still be in its launch wrapper, so the import waits until one appears (and refuses if it's the
@@ -1232,7 +1234,18 @@ controller, so headless runs have their own profiles under `~/.local/share/games
   holds all three Quest Logs, so one save replaces the last), writes both copies with the next
   check code, and refuses a card that's a link. The card's region is the save's game code's
   fourth letter (`GZLE01` → `MemoryCardA.USA.raw`). The game makes the card on its first
-  headless run; import with no RetroArch running headless. While
+  headless run; import with no RetroArch running headless.
+- **Dreamcast VMUs** (`memory-offsets.md`, Dreamcast: shared saves): Flycast keeps its VMUs in
+  RetroArch's *system* folder (`<system>/dc/vmu_save_A1.bin`), not the save folder, so the
+  profile's `retroarch` gives a Flycast run the profile's own system folder too
+  (`system/dreamcast/`, with a copy of the launcher's `dc/` made on first use; `SYSTEM_SAVES` in
+  `common/headless-retroarch.ts`). Until 2026-12-15 headless Dreamcast runs used the player's own
+  VMU, which holds their save. `gs-game save-import <save.VMS>` puts a shared save (the `.VMS`
+  and the `.VMI` beside it that names it, as save sites share them) on that VMU
+  (`dreamcast/vmu-card.ts`): it checks the root block and the directory's chain, replaces a file of
+  the same VMU name (checking the old chain as it frees it), and gives the save the highest free
+  blocks, chained downward, as the BIOS does. VMU games (they go at block 0) are refused. Start
+  the game headless once first (that copies the VMU), stop it, then import. While
   a headless RetroArch runs, any device on the home network can press its buttons on UDP 55400
   (RetroArch binds every interface; the network commands on 55355 already were, for the player's
   launches too).

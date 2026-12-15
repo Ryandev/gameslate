@@ -15,6 +15,7 @@ import {
     startedThroughProfile,
 } from './common/headless-retroarch.js';
 import { PC_ROOT } from './common/pc-host.js';
+import { importVms } from './dreamcast/headless-vmu.js';
 import { importGci } from './gamecube/headless-card.js';
 import { padInput, pressPad } from './common/retroarch-pad.js';
 import { parseStepsFile, parseStepsFlag } from './common/steps.js';
@@ -156,11 +157,11 @@ function emulator(rest: readonly string[]): number {
 }
 
 /** The headless profile a save goes into, by the emulator that keeps it: a GameCube `.gci`
- * onto RetroArch's memory card, an Xbox 360 title's folder (named by its title id) into Xenia's
+ * onto RetroArch's memory card, a Dreamcast `.VMS` (beside its `.VMI`) onto RetroArch's VMU, an Xbox 360 title's folder (named by its title id) into Xenia's
  * content, anything else into RPCS3's dev_hdd0 as a PS3 save folder. gs-game refuses an import
  * while that emulator runs headless (it writes its own copy back), and only then. */
 export function saveTargetOf(src: string): 'retroarch' | 'xenia' | 'rpcs3' {
-    if (src.toLowerCase().endsWith('.gci')) return 'retroarch';
+    if (/\.(?:gci|vms)$/i.test(src)) return 'retroarch';
     if (/^[0-9A-F]{8}$/i.test(path.basename(path.resolve(src)))) return 'xenia';
     return 'rpcs3';
 }
@@ -168,7 +169,7 @@ export function saveTargetOf(src: string): 'retroarch' | 'xenia' | 'rpcs3' {
 function saveSource(src: string | undefined): string {
     if (!src)
         throw new Error(
-            'usage: gameslate drive headless save-import|save-target <PS3 save folder | GameCube .gci | Xbox 360 title folder>',
+            'usage: gameslate drive headless save-import|save-target <PS3 save folder | GameCube .gci | Dreamcast .VMS | Xbox 360 title folder>',
         );
     return src;
 }
@@ -176,7 +177,9 @@ function saveSource(src: string | undefined): string {
 function saveImport(src: string): number {
     const target = saveTargetOf(src);
     if (target === 'retroarch') {
-        const { file, card, replaced } = importGci(profileRoot(RETROARCH_ROOT), src);
+        const { file, card, replaced } = /\.vms$/i.test(src)
+            ? importVms(profileRoot(RETROARCH_ROOT), src)
+            : importGci(profileRoot(RETROARCH_ROOT), src);
         process.stdout.write(
             `${replaced ? 'replaced' : 'added'} ${file} on the headless RetroArch profile's ${card}\n`,
         );

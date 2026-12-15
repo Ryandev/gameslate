@@ -19,7 +19,9 @@ export const RETROARCH_CMD_PORT = 55355;
  * - takes screenshots into the profile's screenshots/ (gs-game shot reads them there), with no
  *   notice or flash drawn over the next one;
  * - moves the save folder to the profile's own copy of the one the launcher chose (the
- *   GameCube's memory card and the Dolphin core's settings live there), copied on first use.
+ *   GameCube's memory card and the Dolphin core's settings live there), copied on first use;
+ * - for a core that keeps saves in the system folder (SYSTEM_SAVES: Flycast's VMUs in `dc/`),
+ *   moves the system folder too, to the profile's own one holding a copy of that subfolder.
  *
  * Nothing else changes: the player's own launch never sees the profile.
  */
@@ -42,6 +44,14 @@ export const HEADLESS_CFG = [
     '',
 ].join('\n');
 
+/** Cores that keep the player's saves in RetroArch's system folder rather than its save folder,
+ * and the subfolder they keep them in: Flycast reads and writes its VMUs at
+ * `<system>/dc/vmu_save_A1.bin` (flyinghead/flycast, shell/libretro/oslib.cpp's getVmuPath, unless
+ * its per-content VMU option is on), beside its BIOS and flash. A headless run of one gets the
+ * profile's own system folder with a copy of that subfolder, so it never writes the player's VMU.
+ * Why: until 2026-12-15 headless Dreamcast runs used the player's own VMU, which held their save. */
+export const SYSTEM_SAVES: Readonly<Record<string, string>> = { flycast: 'dc' };
+
 /* the file the shim appends last: a RetroArch whose --appendconfig list doesn't end with it
  * didn't start through the profile (an absolute path, a Flatpak) */
 const RUN_CFG = 'run.cfg';
@@ -58,6 +68,10 @@ const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /** The `retroarch` the profile puts first on PATH, for the real one at `realRetroarch`. */
 export function retroarchShim(root: string, realRetroarch: string): string {
+    const cases = Object.entries(SYSTEM_SAVES)
+        .map(([core, sub]) => `  ${shellQuote(core)}) sys_sub=${shellQuote(sub)} ;;`)
+        .concat('  *) sys_sub="" ;;')
+        .join('\n');
     return `#!/usr/bin/env bash
 # GameSlate's headless RetroArch (packages/drive/src/common/headless-retroarch.ts writes it):
 # the real one with one more --appendconfig file, and saves in the profile's own copy.
@@ -65,8 +79,10 @@ set -euo pipefail
 ROOT=${shellQuote(root)}
 REAL=${shellQuote(realRetroarch)}
 first=""
+core=""
 args=()
 while [ $# -gt 0 ]; do
+  if { [ "$1" = --libretro ] || [ "$1" = -L ]; } && [ $# -ge 2 ]; then core=$(basename "$2" _libretro.so); fi
   if [ "$1" = --appendconfig ] && [ $# -ge 2 ]; then
     first="\${2%%|*}"
     args+=(--appendconfig "$2|$ROOT/run.cfg")
@@ -77,8 +93,10 @@ while [ $# -gt 0 ]; do
   fi
 done
 fail() { echo "gameslate headless retroarch: $*; not starting" >&2; exit 1; }
+# a setting's last value in a RetroArch config, quoted or not
+cfg_value() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\\"\\{0,1\\}\\([^\\"]*\\)\\"\\{0,1\\}[[:space:]]*\\$/\\1/p" "$2" | tail -n1; }
 [ -n "$first" ] || fail "no --appendconfig, so where the launcher puts saves can't be told"
-saves=$(sed -n 's/^[[:space:]]*savefile_directory[[:space:]]*=[[:space:]]*"\\{0,1\\}\\([^"]*\\)"\\{0,1\\}[[:space:]]*$/\\1/p' "$first" | tail -n1)
+saves=$(cfg_value savefile_directory "$first")
 [ -n "$saves" ] && [ -d "$saves" ] || fail "no savefile_directory folder in $first"
 own="$ROOT/saves/$(basename "$saves")"
 if [ ! -d "$own" ]; then
@@ -87,8 +105,23 @@ if [ ! -d "$own" ]; then
   cp -a --reflink=auto "$saves" "$own.part"
   mv "$own.part" "$own"
 fi
+own_sys=""
+case "$core" in
+${cases}
+esac
+if [ -n "$sys_sub" ]; then
+  sys=$(cfg_value system_directory "$first")
+  [ -n "$sys" ] && [ -d "$sys/$sys_sub" ] || fail "no system_directory holding $sys_sub/ in $first, so where the core keeps its saves can't be told"
+  own_sys="$ROOT/system/$(basename "$(readlink -f "$sys")")"
+  if [ ! -d "$own_sys/$sys_sub" ]; then
+    mkdir -p "$own_sys"
+    rm -rf "$own_sys/$sys_sub.part"
+    cp -a --reflink=auto "$sys/$sys_sub" "$own_sys/$sys_sub.part"
+    mv "$own_sys/$sys_sub.part" "$own_sys/$sys_sub"
+  fi
+fi
 mkdir -p "$ROOT/screenshots"
-{ cat "$ROOT/headless.cfg"; printf 'savefile_directory = "%s"\\nsavestate_directory = "%s"\\nscreenshot_directory = "%s"\\n' "$own" "$own" "$ROOT/screenshots"; } > "$ROOT/run.cfg"
+{ cat "$ROOT/headless.cfg"; printf 'savefile_directory = "%s"\\nsavestate_directory = "%s"\\nscreenshot_directory = "%s"\\n' "$own" "$own" "$ROOT/screenshots"; [ -z "$own_sys" ] || printf 'system_directory = "%s"\\n' "$own_sys"; } > "$ROOT/run.cfg"
 exec "$REAL" "\${args[@]}"
 `;
 }

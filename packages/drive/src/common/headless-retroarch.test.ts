@@ -140,4 +140,62 @@ describe('the headless RetroArch', () => {
         expect(findRetroarch(`${shimDir}:${path.dirname(real)}:/nowhere`, shimDir)).toBe(real);
         expect(findRetroarch(shimDir, shimDir)).toBeUndefined();
     });
+
+    describe("Flycast's VMUs, which it keeps in the system folder", () => {
+        let playerSystem: string;
+        let systemLink: string;
+        beforeEach(() => {
+            /* ChimeraOS points a link in /tmp at the platform's content folder, and names the
+             * link as the system folder */
+            playerSystem = path.join(dir, 'chimera/content/dreamcast');
+            fs.mkdirSync(path.join(playerSystem, 'dc'), { recursive: true });
+            fs.writeFileSync(path.join(playerSystem, 'dc/vmu_save_A1.bin'), 'player vmu');
+            systemLink = path.join(dir, 'chimera-retroarch-system-dir');
+            fs.symlinkSync(playerSystem, systemLink);
+            fs.appendFileSync(launcherCfg, `system_directory = "${systemLink}"\n`);
+        });
+        const flycast = (core = '/usr/lib/libretro/flycast_libretro.so', flag = '--libretro') =>
+            runShim(['--appendconfig', launcherCfg, flag, core, 'game.gdi']);
+
+        it("gives a Flycast run the profile's own system folder, with a copy of dc/", () => {
+            const r = flycast();
+            expect(r.status, r.stderr).toBe(0);
+            const own = path.join(root, 'system/dreamcast');
+            expect(fs.readFileSync(path.join(root, 'run.cfg'), 'utf8')).toMatch(
+                new RegExp(`\nsystem_directory = "${own}"\n$`),
+            );
+            expect(fs.readFileSync(path.join(own, 'dc/vmu_save_A1.bin'), 'utf8')).toBe(
+                'player vmu',
+            );
+        });
+
+        it("keeps the run's VMU: the next run doesn't copy the player's again", () => {
+            expect(flycast('flycast_libretro.so', '-L').status).toBe(0);
+            const vmu = path.join(root, 'system/dreamcast/dc/vmu_save_A1.bin');
+            fs.writeFileSync(vmu, 'written headless');
+            expect(flycast().status).toBe(0);
+            expect(fs.readFileSync(vmu, 'utf8')).toBe('written headless');
+            expect(fs.readFileSync(path.join(playerSystem, 'dc/vmu_save_A1.bin'), 'utf8')).toBe(
+                'player vmu',
+            );
+        });
+
+        it("leaves another core's system folder as the launcher chose it", () => {
+            expect(
+                runShim(['--appendconfig', launcherCfg, '-L', 'dolphin_libretro.so']).status,
+            ).toBe(0);
+            expect(fs.readFileSync(path.join(root, 'run.cfg'), 'utf8')).not.toContain(
+                'system_directory',
+            );
+            expect(fs.existsSync(path.join(root, 'system'))).toBe(false);
+        });
+
+        it("refuses to start Flycast when it can't tell where the VMUs are", () => {
+            fs.writeFileSync(launcherCfg, `savefile_directory = ${playerSaves}\n`);
+            const r = flycast();
+            expect(r.status).toBe(1);
+            expect(r.stderr).toMatch(/no system_directory holding dc\//);
+            expect(fs.existsSync(path.join(dir, 'args'))).toBe(false);
+        });
+    });
 });

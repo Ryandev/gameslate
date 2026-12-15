@@ -20,6 +20,16 @@ describe('the headless button map', () => {
         ['retroarch:dolphin', 'Up', 'pad:UP'],
         ['retroarch:dolphin', 'Stick Left', 'pad:LSTICK:-1,0'],
         ['retroarch:dolphin', 'Stick Down', 'pad:LSTICK:0,1'],
+        /* the Dreamcast's A is the RetroPad's B, its X the RetroPad's Y (Flycast's descriptors) */
+        ['retroarch:flycast', 'A', 'pad:B'],
+        ['retroarch:flycast', 'B', 'pad:A'],
+        ['retroarch:flycast', 'X', 'pad:Y'],
+        ['retroarch:flycast', 'Y', 'pad:X'],
+        ['retroarch:flycast', 'L', 'pad:L2'],
+        ['retroarch:flycast', 'R', 'pad:R2'],
+        ['retroarch:flycast', 'Start', 'pad:START'],
+        ['retroarch:flycast', 'Down', 'pad:DOWN'],
+        ['retroarch:flycast', 'Stick Up', 'pad:LSTICK:0,-1'],
         ['xenia', 'Start', 'Return'],
         ['xenia', 'A', 'z'],
         ['xenia', 'Stick Up', 'w'],
@@ -36,8 +46,8 @@ describe('the headless button map', () => {
     });
 
     it('refuses an emulator it has no map for', () => {
-        expect(() => buttonsOf('retroarch:flycast')).toThrow(
-            /no button map for "retroarch:flycast"/,
+        expect(() => buttonsOf('retroarch:mupen64plus_next')).toThrow(
+            /no button map for "retroarch:mupen64plus_next"/,
         );
     });
 
@@ -77,19 +87,20 @@ describe('the headless button map', () => {
         for (const k of keys) expect(k.winkey).toMatch(/^(?:[A-Z0-9]|0x[0-9A-F]{2})$/);
     });
 
-    it('gives every GameCube button or stick push an input the network pad takes, no two the same', () => {
-        const keys = buttonsOf('retroarch:dolphin').map(b =>
-            buttonToPressKey('retroarch:dolphin', b),
-        );
-        for (const key of keys) {
-            const input = padInput(key);
-            if (input?.kind === 'stick') expect(Math.abs(input.x) + Math.abs(input.y)).toBe(1);
-            else {
-                expect(input).toMatchObject({ kind: 'button' });
-                expect(key.slice(4) in PAD_BUTTONS).toBe(true);
+    it.each(['retroarch:dolphin', 'retroarch:flycast'])(
+        'gives every %s button or stick push an input the network pad takes, no two the same',
+        emulator => {
+            const keys = buttonsOf(emulator).map(b => buttonToPressKey(emulator, b));
+            for (const key of keys) {
+                const input = padInput(key);
+                if (input?.kind === 'stick') expect(Math.abs(input.x) + Math.abs(input.y)).toBe(1);
+                else {
+                    expect(input).toMatchObject({ kind: 'button' });
+                    expect(key.slice(4) in PAD_BUTTONS).toBe(true);
+                }
             }
-        }
-        expect(keys.filter(k => k.startsWith('pad:LSTICK:'))).toHaveLength(4);
-        expect(new Set(keys).size).toBe(keys.length);
-    });
+            expect(keys.filter(k => k.startsWith('pad:LSTICK:'))).toHaveLength(4);
+            expect(new Set(keys).size).toBe(keys.length);
+        },
+    );
 });
