@@ -238,6 +238,12 @@ Guest addresses are `0x80…` cached, big-endian, 32-bit pointers, in MEM1's 24 
 - **The evidence names** the saves (where each was found and its sha1, kept in the scratchpad or
   `private/`, never committed), the snapshot folders, and the run's image sha1 matching the pin.
 - **The label** these runs earn is `shared_save`.
+- **Decided (the maintainer, 2026-12-15): what a pause menu draws counts on the menus alone.**
+  An inventory bit or slot the pause menu shows (The Wind Waker's items, equipment, songs, pearls
+  and shards) ships tracked when it matches the menu of at least two shared saves, each bit seen
+  set in one and clear in another, with no change made in a run. The maintainer checks it against
+  an end-game save. Why: "pause menu alone is enough. I can verify with an 'end game' save after
+  too" (2026-12-15), after the grids had waited since v0.2.0 for a pickup no blind run reached.
 
 ### PS3
 
