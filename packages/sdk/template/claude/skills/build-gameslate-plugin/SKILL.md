@@ -666,7 +666,14 @@ Anything with a place to move through, a track or a board still gets one.
 
 `assets.ts` exports an extractor per game:
 
-- `listAssets(inputs, pick)` must be cheap: name what can be built.
+- `listAssets(inputs, pick)` must be cheap: name what can be built. An asset you know can't
+  build from these inputs (what it needs isn't in the files) is left off the list, with a note
+  naming it and why, never listed to fail: the core records a build's asset code only when the
+  whole run is done with nothing failed (SETTINGS-46), so one asset that always fails keeps the
+  cog's "built with an older version" notice up after every Build. Decide it with the build's
+  own read (a predicate sharing the walk that throws), not a copy, and keep the build throwing.
+  Why: on 2026-12-15 The Wind Waker listed a cave's textured map whose light runs past its stage
+  file's end; every Build failed on it and the notice never cleared.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
   (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
