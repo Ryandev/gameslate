@@ -65,7 +65,8 @@ had no network pad, so its presses went nowhere). Instead:
    (gameslate-gamecube `verify/wind-waker-walk-*.steps`). Note the run, never the numbers.
    To walk a 3D game to a spot blind (Wind Waker's pot, 2026-12-15), steer with the camera: a
    held `Stick Up` runs the camera's way in a straight line, and `Right Stick Left 0.43s` at rest
-   turns the camera (and so the next run) by a set amount, the same each replay; a sideways push
+   turns the camera (and so the next run) by about the same amount each replay (a few degrees apart
+   across runs: aim a leg so that still ends on the target); a sideways push
    instead curves as the camera swings after Link. Measure each turn and leg from the state's
    position log, plan the next run's numbers from it, and end a leg by walking into the thing
    (a pot stops Link, facing it). Plan the route on the room's ground drawn from the player's own
