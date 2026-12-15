@@ -103,8 +103,9 @@
   get it rather than "No requirement data for this one". An unknown item id fails the pack
   contract. _(the maintainer, 2026-12-15: the figurines' rows mostly said "No requirement data";
   "list if they have the items at a stage to collect it, like MM does")_
-- **ITEMS-28** A checklist entry with a picture (`icon`) shows it greyed until collected and in
-  colour once it is. _(the maintainer, 2026-12-15: "could we have the enemy grayed out, and then
+- **ITEMS-28** A checklist entry with a picture (`icon`) shows it in colour once collected and
+  dimmed while missing; while not tracked it is drawn as a slot grid draws "not tracked" (grey in
+  a dashed frame), never as missing. _(the maintainer, 2026-12-15: "could we have the enemy grayed out, and then
   in colour after completing it?")_
 - **ITEMS-26** A count the Inventory tab would show twice (in the counter row and a section, in
   two sections, or health or magic in a section as well as the vitals bar) is a warning in the

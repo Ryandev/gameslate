@@ -84,6 +84,8 @@ function ChecklistRowBody({
 
 const rowClass = (status: CollectibleStatus) =>
     status === 'collected' ? 'is-done' : status === 'missing' ? 'is-missing' : '';
+const picClass = (status: CollectibleStatus) =>
+    status === 'collected' ? '' : status === 'missing' ? 'is-missing' : 'is-untracked';
 const dotClass = (status: CollectibleStatus) =>
     status === 'collected' ? 'got' : status === 'missing' ? 'missing' : 'unknown';
 
@@ -103,12 +105,13 @@ function ChecklistRow({ row, props }: { row: Row; props: ChecklistSheetProps }) 
                     {status === 'collected' ? <IconCheck /> : null}
                 </span>
                 {pic && (
-                    /* in colour once collected, greyed until then (ITEMS-28) */
+                    /* in colour once collected, dimmed while missing, and drawn as a slot grid
+                     * draws "not tracked" while unknown, never as missing (ITEMS-28) */
                     <img
                         src={pic}
                         alt=""
                         loading="lazy"
-                        className={`collect-pic ${status === 'collected' ? '' : 'is-grey'}`}
+                        className={`collect-pic ${picClass(status)}`}
                     />
                 )}
                 <span className="collect-name">{entry.name}</span>

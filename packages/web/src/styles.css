@@ -4577,15 +4577,22 @@ select {
     box-shadow: 0 0 0 3px var(--slot-bg);
 }
 
-/* a checklist entry's picture: greyed until collected, in colour once it is (ITEMS-28) */
+/* a checklist entry's picture, as a slot grid draws its item (ITEMS-28): in colour once
+ * collected, dimmed while missing, and grey in a dashed frame while not tracked */
 .collect-pic {
     width: 32px;
     height: 32px;
     flex-shrink: 0;
     object-fit: contain;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
 }
 
-.collect-pic.is-grey {
-    filter: grayscale(1);
-    opacity: 0.45;
+.collect-pic.is-missing {
+    filter: grayscale(1) brightness(0.45) opacity(0.24);
+}
+
+.collect-pic.is-untracked {
+    filter: grayscale(1) opacity(0.5);
+    border: 1px dashed var(--border-strong);
 }

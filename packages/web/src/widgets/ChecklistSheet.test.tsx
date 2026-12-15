@@ -229,7 +229,7 @@ describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
             icon: 'pic-gone',
             needItems: ['bow'],
         },
-        { id: 'bare', name: 'Bare' },
+        { id: 'bare', name: 'Bare', icon: 'pic-bare' },
     ];
     const r = () => {
         const v = render(
@@ -252,11 +252,13 @@ describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
         return v;
     };
 
-    it('draws the picture in colour once collected and greyed until then', () => {
+    it('draws the picture in colour once collected, dimmed while missing, and as unknown while not tracked', () => {
         const pics = [...r().container.querySelectorAll('img.collect-pic')];
-        expect(pics.map(p => [p.getAttribute('src'), p.classList.contains('is-grey')])).toEqual([
-            ['/pics/pic-got.webp', false],
-            ['/pics/pic-gone.webp', true],
+        expect(pics.map(p => [p.getAttribute('src'), p.className])).toEqual([
+            ['/pics/pic-got.webp', 'collect-pic '],
+            ['/pics/pic-gone.webp', 'collect-pic is-missing'],
+            /* not tracked is drawn as unknown, never as missing */
+            ['/pics/pic-bare.webp', 'collect-pic is-untracked'],
         ]);
     });
 
