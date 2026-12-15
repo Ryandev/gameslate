@@ -132,6 +132,15 @@ had no network pad, so its presses went nowhere). Instead:
    salvage stayed not tracked for want of one. A small thing to one side of a spawn may sit out
    of the first frames (the camera starts close behind Link): before the run, check the recipe's
    turns bring its bearing into view, not only that it's near.
+   A bit only a fight sets (a boss beaten; Wind Waker, 2026-12-15) needs no walk: put the return
+   place on the boss room's plain spawn point (the room's mode-0 spawn, facing the arena) in an
+   end-game save whose bit is its own, and copy it once more with the bit cleared. One look-round
+   recipe then frames the empty arena with its warp beside the boss fighting, for every boss
+   alike (six bosses, twelve runs, one recipe). Take each boss's table from its boss room's own
+   stage file (STAG's save table, from the disc), not from the dungeon's name: rematch rooms
+   use another table. Before calling a save the player's own, diff it with the shared saves:
+   the Wind Waker "player's save" on the card was a shared one put there for them that morning.
+   A wait loop over ssh must not `pgrep -f` a name its own command line holds: it never ends.
    To back a live enemy and NPC list, pick a save whose creature stays on screen: a companion
    following Link (Wind Waker's Tetra in Hyrule Castle) or a boss arena; a town at night or in
    rain, or a sea sector, loads creatures thousands of units off camera. Walk a RAM dump's actor
