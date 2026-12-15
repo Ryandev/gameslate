@@ -833,8 +833,9 @@ In the sandbox:
     tokens' shoulders-up framing crops a figure with a tall prop (a staff, a pole, a puppet's
     strings) to the prop alone, so leave those out by name, with why, and pin the names in a test.
   - Time a batch of renders in the asset sandbox (`AssetSandbox` from `@gameslate/sdk/host`, on
-    the PC), not in vitest: QuickJS ran 134 figurines in 179 s against V8's 6 s, past the 120 s
-    an asset gets, so split them (an asset a hall) and keep the slowest well under. A gated test's
+    the PC), not in vitest: QuickJS ran 134 figurines in 179 s against V8's 6 s. An asset gets 600 s
+    (`ASSET_LIMITS.callMs`; read the constant, not a doc), so a batch that long is legal, but split
+    a slow one (an asset a hall) so a Build shows progress and one failure costs little. A gated test's
     "lit" floor that suits creatures fails a subject dark in the game itself (Ganondorf's robes):
     name those few with a lower floor rather than lowering it for all.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are

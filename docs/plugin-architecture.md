@@ -719,7 +719,7 @@ The boundary is made real inside this repo first, then repos are split:
      sdk 0.3.19 ("Closing the sandbox", item 2).
 5. **Extractor jobs.** *Core and Doom done (2026-11-28); UI and Zelda to do.* A plugin's
    `assets.js` (built behind `exposeAssetsToHost`) runs in its own QuickJS sandbox in a worker
-   thread (`packages/daemon/src/assets/`): 1 GB cap, 120 s per asset, ranged reads of the files
+   thread (`packages/daemon/src/assets/`): 1 GB cap, 600 s per asset (`ASSET_LIMITS.callMs`, with a wall-clock deadline past it, `BUILD_DEADLINE_MS`), ranged reads of the files
    the core opened (no paths), and outputs as data: a floorplan is a drawing the core writes as
    SVG (`floorplanToSvg`), an image is RGBA the core encodes as PNG, meshes are checked as GS3D,
    route graphs and locations against their schemas. The core picks every file name and merges
