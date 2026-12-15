@@ -728,6 +728,21 @@ In the sandbox:
   hand.
 - **One asset per unit of work** (per map, per actor): each gets its own time budget (10 minutes)
   and its own up-to-date stamp, and jobs build assets across several threads.
+- **One asset writes at most 256 MB, counted raw** (RGBA before encoding): a 1200 px render is
+  about 5.5 MB and a 2048 px atlas up to 16 MB, so a place of dozens of layers passes it. Split
+  it into an asset per layer (The Wind Waker's Savage Labyrinth builds a textured asset a room,
+  2026-12-15: "this asset is over its output quota").
+- **A layer's atlas, mesh and render share the layer's id; write the atlas first.** The writer
+  takes the first image of a mesh's atlas id as the atlas and refuses a `map` image there ("its
+  atlas X is an map image"): output `atlas`, `mesh`, then `map`, as OoT's `buildLayer` does
+  (every Wind Waker textured map failed on its first PC run, 2026-12-15).
+- **No spread of a long array** (`out.push(...tris)`, `Math.max(...xs)`): the build refuses it,
+  as the sandbox can't call with more than 65535 arguments. Append in a loop, or take `Math.max`
+  of named values.
+- **Measure the sandbox on the PC, not in vitest.** `GAMESLATE_PLUGINS_DIR=<dist parent>
+  GAMESLATE_LOCAL_ASSETS_DIR=<scratch> gameslate extract-assets <game> --input <file>` runs a
+  local build in QuickJS without touching the player's assets (The Wind Waker's 145 textured maps
+  took minutes in all, against under a second each in V8).
 - Inputs are named relative to the folder the player picked (`mods/pack.o2r`). The core also hands
   in the game's registry manifest as `registry/manifest.json` when there is one, so renders line up
   with the registry's maps, and each download as `downloads/<id>`. Code that reads every picked
@@ -742,6 +757,15 @@ In the sandbox:
   11 MB `.tar.gz` (97 MB of tar) gunzips with `fflate/browser`'s streaming `Gunzip` in about 10 s.
   Read the input in chunks and keep only the members you need. A plugin with no assets code can't
   declare downloads.
+- **GameCube models (J3D) look right only through their TEV.** A room's floor texture is often
+  multiplied by a register the game loads at run time (The Wind Waker's C0 and K0 come from the
+  stage's light palette, not the file: drawn with the file's own registers whole dungeons came
+  out black), so read the material's TEV stages, load the registers the game loads, and bake
+  each material's texture through them at full light, leaving each corner the share of that
+  light its colour lets through (gameslate-gamecube's `tev.ts`, `scenery.ts`). Place each room's
+  models where the stage puts them (TWW's MULT: sea islands and some dungeon rooms are modelled
+  about their own origin), and cut a top-down render to the floor's collision: a ceiling more
+  than a step over the ground hides the room.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
 
