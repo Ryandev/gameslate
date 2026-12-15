@@ -9,6 +9,9 @@ describe('the headless button map', () => {
         ['rpcs3', 'Circle', 'c'],
         ['rpcs3', 'Start', 'Return'],
         ['rpcs3', 'PS Button', 'BackSpace'],
+        ['rpcs3', 'Stick Up', 'w'],
+        ['rpcs3', 'Stick Left', 'a'],
+        ['rpcs3', 'Right Stick Down', 'k'],
         ['retroarch:dolphin', 'A', 'pad:A'],
         ['retroarch:dolphin', 'B', 'pad:B'],
         ['retroarch:dolphin', 'Z', 'pad:R'],
@@ -43,6 +46,25 @@ describe('the headless button map', () => {
         expect(new Set(keysyms).size).toBe(keysyms.length);
         const qt = Object.values(RPCS3_KEYS).map(k => k.qt);
         expect(new Set(qt).size).toBe(qt.length);
+    });
+
+    /* the Demon's Souls agent pressed raw W A S D for want of these (2026-12-14) */
+    it("names each stick direction as the other emulators' tables do, on the keys Xenia's are on", () => {
+        const sticks = ['Stick', 'Right Stick'].flatMap(s =>
+            ['Up', 'Down', 'Left', 'Right'].map(d => `${s} ${d}`),
+        );
+        for (const button of sticks) {
+            expect(buttonToPressKey('rpcs3', button), button).toBe(
+                buttonToPressKey('xenia', button),
+            );
+            /* RPCS3's own setting: "Stick Up" is its "Left Stick Up" */
+            expect(RPCS3_KEYS[button]?.setting, button).toBe(
+                button.startsWith('Right') ? button : `Left ${button}`,
+            );
+        }
+        expect(buttonsOf('retroarch:dolphin').filter(b => b.startsWith('Stick '))).toEqual(
+            sticks.slice(0, 4),
+        );
     });
 
     it('gives every Xenia button an X key drive press can make and its own WinKey bind, no two the same', () => {

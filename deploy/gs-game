@@ -18,7 +18,7 @@
 #   gs-game save-import <dir|file.gci>  put a PS3 save folder into the headless RPCS3 profile, a
 #                             GameCube .gci on the headless RetroArch's own memory card, or an Xbox 360
 #                             title's saves (a folder named by its title id) in the headless Xenia's
-#                             content (never the player's)
+#                             content (never the player's); refused only while that emulator runs headless
 # Headless runs use their own emulator profiles (~/.local/share/gameslate-dev/*-headless), never the
 # player's settings or saves (docs/emulator-driving.md, "Headless runs on the gaming PC").
 set -euo pipefail
@@ -82,6 +82,22 @@ emulator_under() {
   [ -n "$tree" ] || { echo "nothing runs under the headless gamescope" >&2; exit 1; }
   # shellcheck disable=SC2086
   "$GAMESLATE" drive headless emulator $tree
+}
+
+# the emulator headless gamescope <pid> runs, without its core (rpcs3, retroarch, xenia), or "none"
+# (a native port): sets family. A game started under 30 s ago with none yet may still be in its
+# launch wrapper, about to start one, so it's waited for, as press_target does.
+headless_family() {
+  local found age
+  while :; do
+    found=none
+    [ -z "$(descendants "$1")" ] || found=$(emulator_under "$1")
+    age=$(ps -o etimes= -p "$1" | tr -d ' ' || true)
+    [ "$found" = none ] && [ -n "$age" ] && [ "$age" -lt 30 ] || break
+    sleep 1
+  done
+  family=${found%% *}
+  family=${family%%:*}
 }
 
 # the emulator a press goes to: sets emulator; exits for a game with none after 30 s (a game just
@@ -310,10 +326,16 @@ case "${1:-}" in
     ;;
   save-import)
     src="${2:?usage: gs-game save-import <PS3 save folder | GameCube .gci | Xbox 360 title folder>}"
-    # an emulator running headless holds its saves open and writes them back over an import
+    # an emulator running headless holds its saves open and writes them back over an import: refuse
+    # while the emulator whose profile the save goes into runs headless, and only then (another
+    # agent's run of another emulator is left to run)
+    target=$("$GAMESLATE" drive headless save-target "$src")
     for f in "$HEADLESS"/*.pid; do
       [ -f "$f" ] || continue
-      [ -z "$(headless_pid "$(basename "$f" .pid)")" ] || { echo "a game runs headless (app $(basename "$f" .pid)): stop it before importing a save" >&2; exit 1; }
+      pid=$(headless_pid "$(basename "$f" .pid)")
+      [ -n "$pid" ] || continue
+      headless_family "$pid"
+      [ "$family" != "$target" ] || { echo "$target runs headless (app $(basename "$f" .pid)): stop it before importing a save into its profile" >&2; exit 1; }
     done
     "$GAMESLATE" drive headless save-import "$src"
     ;;

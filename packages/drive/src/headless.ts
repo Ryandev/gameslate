@@ -155,6 +155,45 @@ function emulator(rest: readonly string[]): number {
     return 0;
 }
 
+/** The headless profile a save goes into, by the emulator that keeps it: a GameCube `.gci`
+ * onto RetroArch's memory card, an Xbox 360 title's folder (named by its title id) into Xenia's
+ * content, anything else into RPCS3's dev_hdd0 as a PS3 save folder. gs-game refuses an import
+ * while that emulator runs headless (it writes its own copy back), and only then. */
+export function saveTargetOf(src: string): 'retroarch' | 'xenia' | 'rpcs3' {
+    if (src.toLowerCase().endsWith('.gci')) return 'retroarch';
+    if (/^[0-9A-F]{8}$/i.test(path.basename(path.resolve(src)))) return 'xenia';
+    return 'rpcs3';
+}
+
+function saveSource(src: string | undefined): string {
+    if (!src)
+        throw new Error(
+            'usage: gameslate drive headless save-import|save-target <PS3 save folder | GameCube .gci | Xbox 360 title folder>',
+        );
+    return src;
+}
+
+function saveImport(src: string): number {
+    const target = saveTargetOf(src);
+    if (target === 'retroarch') {
+        const { file, card, replaced } = importGci(profileRoot(RETROARCH_ROOT), src);
+        process.stdout.write(
+            `${replaced ? 'replaced' : 'added'} ${file} on the headless RetroArch profile's ${card}\n`,
+        );
+    } else if (target === 'xenia') {
+        const { dest, replaced } = importXeniaSave(profileRoot(XENIA_ROOT), src);
+        process.stdout.write(
+            `${replaced ? 'replaced' : 'added'} ${path.basename(dest)}'s saves in the headless Xenia profile\n`,
+        );
+    } else {
+        const { dest, replaced } = importRpcs3Save(profileRoot(RPCS3_ROOT), src);
+        process.stdout.write(
+            `${replaced ? 'replaced' : 'added'} ${path.basename(dest)} in the headless RPCS3 profile\n`,
+        );
+    }
+    return 0;
+}
+
 /** Runs `drive headless <sub> …`; the exit code. */
 export async function headless(args: readonly string[]): Promise<number> {
     const [sub, ...rest] = args;
@@ -167,36 +206,15 @@ export async function headless(args: readonly string[]): Promise<number> {
             return press(rest[0], rest.slice(1).join(' '));
         case 'recipe':
             return recipe(rest);
-        case 'save-import': {
-            if (!rest[0])
-                throw new Error(
-                    'usage: gameslate drive headless save-import <PS3 save folder | GameCube .gci | Xbox 360 title folder>',
-                );
-            if (rest[0].toLowerCase().endsWith('.gci')) {
-                const { file, card, replaced } = importGci(profileRoot(RETROARCH_ROOT), rest[0]);
-                process.stdout.write(
-                    `${replaced ? 'replaced' : 'added'} ${file} on the headless RetroArch profile's ${card}\n`,
-                );
-                return 0;
-            }
-            /* Xenia keeps a title's saves in a folder named by its title id */
-            if (/^[0-9A-F]{8}$/i.test(path.basename(path.resolve(rest[0])))) {
-                const { dest, replaced } = importXeniaSave(profileRoot(XENIA_ROOT), rest[0]);
-                process.stdout.write(
-                    `${replaced ? 'replaced' : 'added'} ${path.basename(dest)}'s saves in the headless Xenia profile\n`,
-                );
-                return 0;
-            }
-            const { dest, replaced } = importRpcs3Save(profileRoot(RPCS3_ROOT), rest[0]);
-            process.stdout.write(
-                `${replaced ? 'replaced' : 'added'} ${path.basename(dest)} in the headless RPCS3 profile\n`,
-            );
+        case 'save-target':
+            process.stdout.write(`${saveTargetOf(saveSource(rest[0]))}\n`);
             return 0;
-        }
+        case 'save-import':
+            return saveImport(saveSource(rest[0]));
         case undefined:
         default:
             throw new Error(
-                'usage: gameslate drive headless profile|emulator|press|recipe|save-import …',
+                'usage: gameslate drive headless profile|emulator|press|recipe|save-target|save-import …',
             );
     }
 }

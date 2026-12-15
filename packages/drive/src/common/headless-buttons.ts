@@ -17,13 +17,17 @@
  *   hands to Xenia's window.
  */
 
-/** A key an emulator reads as a pad button: its X keysym name, and RPCS3's name for it. */
+/** A key an emulator reads as a pad button: its X keysym name, RPCS3's name for the key, and
+ * RPCS3's name for the pad input where it isn't the button's name here (the sticks: RPCS3's
+ * "Left Stick Up" is the "Stick Up" every emulator's table names). */
 export interface PadKey {
     keysym: string;
     qt: string;
+    setting?: string;
 }
 
-/** RPCS3's Keyboard pad: the DualShock 3's buttons. Proved: Cross (2026-12-14, Demon's Souls). */
+/** RPCS3's Keyboard pad: the DualShock 3's buttons, and each stick pushed all the way.
+ * Proved: Cross (2026-12-14, Demon's Souls). */
 export const RPCS3_KEYS: Readonly<Record<string, PadKey>> = {
     Cross: { keysym: 'x', qt: 'X' },
     Circle: { keysym: 'c', qt: 'C' },
@@ -42,6 +46,15 @@ export const RPCS3_KEYS: Readonly<Record<string, PadKey>> = {
     R2: { keysym: '3', qt: '3' },
     L3: { keysym: 'f', qt: 'F' },
     R3: { keysym: 'g', qt: 'G' },
+    /* the sticks on the keys Xenia's are on */
+    'Stick Up': { keysym: 'w', qt: 'W', setting: 'Left Stick Up' },
+    'Stick Down': { keysym: 's', qt: 'S', setting: 'Left Stick Down' },
+    'Stick Left': { keysym: 'a', qt: 'A', setting: 'Left Stick Left' },
+    'Stick Right': { keysym: 'd', qt: 'D', setting: 'Left Stick Right' },
+    'Right Stick Up': { keysym: 'i', qt: 'I', setting: 'Right Stick Up' },
+    'Right Stick Down': { keysym: 'k', qt: 'K', setting: 'Right Stick Down' },
+    'Right Stick Left': { keysym: 'j', qt: 'J', setting: 'Right Stick Left' },
+    'Right Stick Right': { keysym: 'l', qt: 'L', setting: 'Right Stick Right' },
 };
 
 /** A key Xenia reads as a pad button: its X keysym name, the key as a WinKey bind names it (a

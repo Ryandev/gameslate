@@ -15,7 +15,8 @@ import { inside, ProfileWriter, realPathSoFar, refuseLinks } from '../common/pro
  * - dev_hdd0, copied into the profile and vfs.yml pointed at it, so saves a run makes or a
  *   `save-import` puts in stay in the profile;
  * - the compiled PPU/SPU caches (not the logs), so the first run doesn't recompile everything;
- * - a Keyboard pad for player 1, written from headless-buttons.ts, where the player has a controller.
+ * - a Keyboard pad for player 1, written from headless-buttons.ts, where the player has a controller
+ *   (written again on every start, so a key added to the table reaches a profile already built).
  *
  * Copies are reflinks where the filesystem can (btrfs on the PC: no extra space).
  */
@@ -53,7 +54,9 @@ export function rpcs3ProfileFolders(root: string): Rpcs3Profile {
 
 /** RPCS3's pad settings: player 1 on the keyboard, the keys from headless-buttons.ts. */
 export function keyboardPadYaml(): string {
-    const lines = Object.entries(RPCS3_KEYS).map(([button, key]) => `    ${button}: ${key.qt}`);
+    const lines = Object.entries(RPCS3_KEYS).map(
+        ([button, key]) => `    ${key.setting ?? button}: ${key.qt}`,
+    );
     return [
         'Player 1 Input:',
         '  Handler: Keyboard',
@@ -67,6 +70,7 @@ export function keyboardPadYaml(): string {
 /* dev_hdd0 in the profile; every other device keeps RPCS3's default, under the profile */
 const VFS_YML = '$(EmulatorDir): ""\n/dev_hdd0/: $(EmulatorDir)dev_hdd0/\n';
 const ACTIVE_PROFILES_YML = 'Active Profiles:\n  global: Default\n';
+const PAD_YML = path.join('config', 'rpcs3', 'input_configs', 'global', 'Default.yml');
 
 /**
  * Builds the profile at `root` unless it's built; its folders. Throws when `root` overlaps a
@@ -79,7 +83,11 @@ export function ensureRpcs3Profile(root: string, player: Rpcs3PlayerFolders): Rp
     for (const dir of playerDirs.flatMap(d => [d, realPathSoFar(d)]))
         if (roots.some(r => inside(r, dir) || inside(dir, r)))
             throw new Error(`the headless profile ${root} overlaps the player's ${dir}`);
-    if (fs.existsSync(path.join(root, BUILT_MARK))) return folders;
+    if (fs.existsSync(path.join(root, BUILT_MARK))) {
+        /* the pad is the button table's alone: a profile built before a key was added gets it */
+        new ProfileWriter(root).write(PAD_YML, keyboardPadYaml());
+        return folders;
+    }
     /* the firmware: a player whose vfs.yml moved it elsewhere gets told, not a profile that can't boot */
     if (!fs.existsSync(path.join(player.config, 'dev_flash')))
         throw new Error(
@@ -100,7 +108,7 @@ export function ensureRpcs3Profile(root: string, player: Rpcs3PlayerFolders): Rp
     for (const name of FROM_CACHE)
         out.copyIfThere(path.join(player.cache, name), path.join('cache', 'rpcs3', name));
     out.write(path.join(config, 'vfs.yml'), VFS_YML);
-    out.write(path.join(config, 'input_configs', 'global', 'Default.yml'), keyboardPadYaml());
+    out.write(PAD_YML, keyboardPadYaml());
     out.write(path.join(config, 'input_configs', 'active_profiles.yml'), ACTIVE_PROFILES_YML);
     out.write(BUILT_MARK, `${new Date().toISOString()}\n`);
     return folders;

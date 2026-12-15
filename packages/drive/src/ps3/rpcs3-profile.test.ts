@@ -115,7 +115,25 @@ describe('ensureRpcs3Profile', () => {
         );
         expect(pad).toContain(`    Cross: ${RPCS3_KEYS.Cross?.qt}\n`);
         expect(pad).toContain('    PS Button: Backspace\n');
+        /* RPCS3's own names for the sticks' directions */
+        expect(pad).toContain('    Left Stick Up: W\n');
+        expect(pad).toContain('    Right Stick Right: L\n');
+        expect(pad).not.toMatch(/^ {4}Stick /m);
         expect(profileFile('input_configs/active_profiles.yml')).toContain('global: Default');
+    });
+
+    /* the PC's profile was built before the sticks were in the table (2026-12-14) */
+    it('writes the pad again for a profile built with an older table, and nothing else', () => {
+        ensureRpcs3Profile(root, player);
+        const padFile = path.join(root, 'config/rpcs3/input_configs/global/Default.yml');
+        fs.writeFileSync(
+            padFile,
+            'Player 1 Input:\n  Handler: Keyboard\n  Config:\n    Cross: X\n',
+        );
+        fs.writeFileSync(path.join(root, 'config/rpcs3/games.yml'), 'written by a run');
+        ensureRpcs3Profile(root, player);
+        expect(profileFile('input_configs/global/Default.yml')).toBe(keyboardPadYaml());
+        expect(profileFile('games.yml')).toBe('written by a run');
     });
 
     it('builds once: a second call leaves what runs wrote', () => {

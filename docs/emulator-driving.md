@@ -1165,12 +1165,24 @@ table, `common/headless-buttons.ts`:
 
 | Emulator (by its executable) | Buttons | Pressed through |
 |---|---|---|
-| `rpcs3` | Cross Circle Square Triangle Start Select, PS Button, Up Down Left Right, L1 R1 L2 R2 L3 R3 | X keys by XTEST into the headless display (gamescope gives the game the keyboard; nothing else is on that display) and RPCS3's Keyboard pad in the headless profile |
+| `rpcs3` | Cross Circle Square Triangle Start Select, PS Button, Up Down Left Right (the D-pad), L1 R1 L2 R2 L3 R3, Stick and Right Stick Up Down Left Right (pushed all the way; on Xenia's keys, W A S D and I J K L) | X keys by XTEST into the headless display (gamescope gives the game the keyboard; nothing else is on that display) and RPCS3's Keyboard pad in the headless profile |
 | `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right (the D-pad), Stick Up Down Left Right (pushed all the way) | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
 | `xenia` (Xbox 360; Xenia's Windows build under Wine, known by the program its preloader runs) | A B X Y Start Back Guide, LB RB LT RT, LS RS (stick clicks), Up Down Left Right (the D-pad), Stick and Right Stick Up Down Left Right | X keys by XTEST into the headless display (Wine gives Xenia's window the keyboard) and Xenia's keyboard pad (`keyboard_mode = 1`, WinKey binds) in the headless profile |
 
 Another core (Flycast, mupen64plus, a PS1 core) needs its row, from the core's input
 descriptors, before a recipe can press in it.
+
+RPCS3's pad config names the sticks' directions `Left Stick Up` and so on; the table's
+`setting` maps the shared names to them. The profile's pad is written again on every headless
+start, so a key added to the table reaches a profile built before it.
+
+**An import waits for its own emulator only.** `gs-game save-import` refuses while the emulator
+whose profile the save goes into runs headless (it holds its saves open and writes its own copy
+back over the import): RPCS3 for a PS3 save, RetroArch for a `.gci`, Xenia for a title folder
+(`gameslate drive headless save-target <save>` names which). A headless run of another emulator,
+another agent's say, doesn't stop it. A game started under 30 s ago with no emulator yet may
+still be in its launch wrapper, so the import waits until one appears (and refuses if it's the
+save's) or the game is 30 s old (a native port: no emulator, nothing to race).
 
 **The player's setup is never touched.** The maintainer plays these games on the TV with a
 controller, so headless runs have their own profiles under `~/.local/share/gameslate-dev/`:
@@ -1188,7 +1200,7 @@ controller, so headless runs have their own profiles under `~/.local/share/games
 - **Saves for PS3 evidence** (`memory-offsets.md`, PS3: shared saves first): `gs-game
   save-import <folder>` copies a save folder (one holding `PARAM.SFO`, as RPCS3 keeps it) into
   the profile's `dev_hdd0/home/00000001/savedata/`, replacing one of the same name, then a recipe
-  of the few presses that load it (title, Load, the slot) runs. Stop the game before importing.
+  of the few presses that load it (title, Load, the slot) runs. Stop the PS3 game first (below).
 - **Xenia** (`xenia-headless/`, `xbox360/xenia-profile.ts`): `xbox360-gameslate`, when `gs-game
   headless` starts it, runs the profile's own portable Xenia under Proton with the profile's own
   Wine prefix (`pfx/`), never EmuDeck's launcher, the player's prefix or their content folder.
@@ -1202,7 +1214,7 @@ controller, so headless runs have their own profiles under `~/.local/share/games
 - **Saves for Xbox 360 evidence** (`memory-offsets.md`, Xbox 360): `gs-game save-import
   <folder>` copies a title's saves as Xenia keeps them (a folder named by the title id, holding
   `Headers/` and the content folders such as `00000001/SYS-DATA/`) into the profile's
-  `content/<signed-in XUID>/`, replacing that title's saves there. Stop the game before importing.
+  `content/<signed-in XUID>/`, replacing that title's saves there. Stop the Xbox 360 game first.
 - **RetroArch** (`retroarch-headless/`, `common/headless-retroarch.ts`): `gs-game headless` puts
   the profile's `bin/` first on PATH. Its `retroarch` adds one file to the end of the launcher's
   `--appendconfig` list: the network RetroPad (port 55400) and network commands (55355) on,
@@ -1220,8 +1232,7 @@ controller, so headless runs have their own profiles under `~/.local/share/games
   holds all three Quest Logs, so one save replaces the last), writes both copies with the next
   check code, and refuses a card that's a link. The card's region is the save's game code's
   fourth letter (`GZLE01` → `MemoryCardA.USA.raw`). The game makes the card on its first
-  headless run; import with no game running headless (gs-game refuses otherwise: the emulator
-  would write its own copy back). While
+  headless run; import with no RetroArch running headless. While
   a headless RetroArch runs, any device on the home network can press its buttons on UDP 55400
   (RetroArch binds every interface; the network commands on 55355 already were, for the player's
   launches too).

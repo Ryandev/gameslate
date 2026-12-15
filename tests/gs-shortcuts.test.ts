@@ -214,6 +214,9 @@ describe('gs-game stop', () => {
                 'echo "DISPLAY=$DISPLAY $*" >> "$HOME/gameslate.log"',
                 'case "$*" in',
                 '  "drive headless emulator "*) cat "$HOME/emulator" 2>/dev/null || echo none ;;',
+                /* drive's own saveTargetOf, for the saves these tests import */
+                '  "drive headless save-target "*.gci) echo retroarch ;;',
+                '  "drive headless save-target "*) echo rpcs3 ;;',
                 `  "drive headless profile retroarch") echo "${path.join(profile, 'bin')}" ;;`,
                 'esac',
                 '',
@@ -636,16 +639,20 @@ describe('gs-game stop', () => {
     });
 
     /* an emulator running headless would write its own card back over an imported save */
+    const imports = (h: string) => calls(h).filter(c => c.includes('headless save-import'));
     it(
-        'imports a save only while no game runs headless',
+        'refuses to import a save while its own emulator runs headless, and imports once it stops',
         () => {
             const h = home();
             headlessGame(h);
+            fs.writeFileSync(path.join(h, 'emulator'), 'retroarch:dolphin 4243\n');
             try {
                 const refused = gs(h, 'save-import', '/home/user/saves/a.gci');
                 expect(refused.status).toBe(1);
-                expect(refused.stderr).toContain('stop it before importing a save');
-                expect(fs.existsSync(path.join(h, 'gameslate.log'))).toBe(false);
+                expect(refused.stderr).toContain(
+                    'retroarch runs headless (app 12345): stop it before importing a save into its profile',
+                );
+                expect(imports(h)).toEqual([]);
             } finally {
                 stop(h, 'Perfect');
             }
@@ -656,6 +663,73 @@ describe('gs-game stop', () => {
             );
         },
         STOP_TIMEOUT_MS * 2,
+    );
+
+    /* the Demon's Souls agent's import was refused for another agent's Wind Waker run
+     * (Ryandev/gameslate-ps3#1, 2026-12-14) */
+    it(
+        'imports a save while another emulator runs headless, leaving that run alone',
+        () => {
+            const h = home();
+            const scope = headlessGame(h);
+            fs.writeFileSync(path.join(h, 'emulator'), 'rpcs3 4242\n');
+            try {
+                const run = gs(h, 'save-import', '/home/user/saves/a.gci');
+                expect(run.status, run.stderr).toBe(0);
+                expect(imports(h)).toHaveLength(1);
+                expect(alive(scope)).toBe(true);
+                const refused = gs(h, 'save-import', '/home/user/saves/BLES00932-SAVE');
+                expect(refused.status).toBe(1);
+                expect(refused.stderr).toContain('rpcs3 runs headless (app 12345)');
+                expect(imports(h)).toHaveLength(1);
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    /* a game just started headless is in its launch wrapper for a few seconds before the
+     * emulator starts */
+    it(
+        "waits for the emulator of a game started moments ago, and refuses when it is the save's",
+        () => {
+            const h = home();
+            headlessGame(h);
+            startOrphan(
+                `sh -c 'sleep 2; echo "retroarch:dolphin 4243" > "${path.join(h, 'emulator')}"'`,
+            );
+            try {
+                const refused = gs(h, 'save-import', '/home/user/saves/a.gci');
+                expect(refused.status).toBe(1);
+                expect(refused.stderr).toContain('retroarch runs headless');
+                expect(imports(h)).toEqual([]);
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    it(
+        'imports beside a native port, once it has run 30 s with no emulator',
+        () => {
+            const h = home();
+            headlessGame(h);
+            try {
+                const run = gs(h, 'save-import', '/home/user/saves/a.gci');
+                expect(run.status, run.stderr).toBe(0);
+                expect(imports(h)).toHaveLength(1);
+                /* it asked which emulator runs there until the game was 30 s old */
+                expect(
+                    calls(h).filter(c => c.includes('headless emulator')).length,
+                ).toBeGreaterThan(10);
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        /* the wait for an emulator to appear is 30 s */
+        STOP_TIMEOUT_MS * 4,
     );
 });
 
