@@ -44,9 +44,17 @@ describe('yaz0Decode', () => {
         expect([...out.subarray(0x88a)]).toEqual([5, 6, 6]);
     });
 
-    it('stops a back-reference at the decompressed size', () => {
+    it('accepts a last back-reference longer than the block, cut at its size', () => {
         /* distance 1, length 17 (N=15) asked for, but the block holds only 5 bytes */
         expect([...yaz0Decode(block(5, [0b1000_0000, 9, 0xf0, 0x00]))]).toEqual([9, 9, 9, 9, 9]);
+    });
+
+    it('reads a block that sits inside a larger buffer (a view with an offset)', () => {
+        /* the bytes before it would read as a size of 0xaabb5961 from the buffer's start */
+        const inside = new Uint8Array([0xaa, 0xbb, ...block(3, [0b1110_0000, 1, 2, 3])]).subarray(
+            2,
+        );
+        expect([...yaz0Decode(inside)]).toEqual([1, 2, 3]);
     });
 
     it('refuses what is not a Yaz0 block, and one that runs short', () => {
@@ -61,14 +69,30 @@ describe('yaz0Decode', () => {
         );
     });
 
-    it('refuses a header shorter than 16 bytes, or a size its bytes cannot hold', () => {
+    it('refuses a header shorter than 16 bytes', () => {
         expect(() => yaz0Decode(new Uint8Array([0x59, 0x61, 0x7a, 0x30, 0, 0, 0, 0]))).toThrow(
             /shorter than its 16-byte header/,
         );
-        /* 3 bytes after the header hold at most one 0x111-byte run */
-        expect(() => yaz0Decode(block(0xff, [0, 0, 0]))).not.toThrow(/says it holds/);
-        const huge = block(0, [0, 0, 0]);
-        huge.set([0xff, 0xff, 0xff, 0xff], 4);
-        expect(() => yaz0Decode(huge)).toThrow(/a Yaz0 block of 19 bytes says it holds 4294967295/);
+        expect(() => yaz0Decode(block(0, []).subarray(0, 15))).toThrow(
+            /shorter than its 16-byte header/,
+        );
+    });
+
+    it('refuses a size its bytes cannot hold, and no size they can', () => {
+        /* 3 bytes after the header hold at most one 0x111-byte run: 0x111 passes the header and
+         * fails on its first chunk, 0x112 fails at the header */
+        expect(() => yaz0Decode(block(0x111, [0, 0x10, 0]))).toThrow(
+            /reference before the start at 0/,
+        );
+        expect(() => yaz0Decode(block(0x112, [0, 0x10, 0]))).toThrow(
+            /a Yaz0 block of 19 bytes says it holds 274/,
+        );
+        /* 4 bytes could start a second run: rounded up, two runs' worth passes the header */
+        expect(() => yaz0Decode(block(0x222, [0, 0x10, 0, 0]))).toThrow(
+            /reference before the start at 0/,
+        );
+        expect(() => yaz0Decode(block(0xffffffff, [0, 0, 0]))).toThrow(
+            /a Yaz0 block of 19 bytes says it holds 4294967295/,
+        );
     });
 });

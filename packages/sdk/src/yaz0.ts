@@ -15,8 +15,7 @@ const MAX_RUN = 0x111;
 
 /** The decompressed size a Yaz0 block's header gives, once the header is checked. */
 function readSize(src: Uint8Array): number {
-    /* spread-ok: four bytes */
-    const magic = String.fromCharCode(...src.subarray(0, MAGIC.length));
+    const magic = String.fromCharCode(src[0] ?? 0, src[1] ?? 0, src[2] ?? 0, src[3] ?? 0);
     if (magic !== MAGIC) throw new Error(`not a Yaz0 block (starts "${magic}")`);
     if (src.length < HEADER_BYTES)
         throw new Error(`a Yaz0 block shorter than its ${HEADER_BYTES}-byte header`);
