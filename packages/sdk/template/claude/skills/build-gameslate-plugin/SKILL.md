@@ -244,6 +244,10 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   - Write a master walkthrough in your own words first, in the repo's git-ignored
     `private/<game>/master.md`, from sources kept beside it in `private/<game>/sources/`; cut
     the catalogue's short steps from it, and run `gameslate-plugin overlap` on both.
+  - Gather sources from at least three independent sites (`private/<game>/sources/<site>/`
+    or `<site>-<page>.txt`): `gameslate-plugin overlap` fails with fewer. Why: on 2026-12-15
+    The Wind Waker's guide was written from 113 pages of one wiki, and a fact the review
+    doubted had nothing to be checked against.
   - Draft the text with the `guide-writer` agent (`.claude/agents/guide-writer.md`, on
     Sonnet): it writes the master and the catalogue's titles, texts and summaries, passes the
     overlap check, and hands back the steps that need wiring and the facts to check. Then wire

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findSharedRuns } from './overlap.js';
+import { findSharedRuns, MIN_SOURCE_SITES, sourceSite, sourceSites } from './overlap.js';
 
 const source = new Map([
     ['guide', 'Use your shield to deflect its nuts back into the creature, then chase him down.'],
@@ -43,5 +43,22 @@ describe('findSharedRuns', () => {
         expect(findSharedRuns('chase him down now', source, 3).map(r => r.words)).toEqual([
             'chase him down',
         ]);
+    });
+});
+
+describe('sourceSites', () => {
+    it('names a source by its folder, else by its name up to the first dash', () => {
+        expect(sourceSite('zeldadungeon/chapter-1.txt')).toBe('zeldadungeon');
+        expect(sourceSite('fandom-bomb-bag.txt')).toBe('fandom');
+        expect(sourceSite('Fandom-Bow.txt')).toBe('fandom');
+        expect(sourceSite('gamefaqs.txt')).toBe('gamefaqs');
+    });
+
+    it("counts one wiki's many pages as one site", () => {
+        expect(
+            sourceSites(['fandom-a.txt', 'fandom-b.txt', 'strategywiki/x.html', 'ign-y.txt']),
+        ).toEqual(['fandom', 'ign', 'strategywiki']);
+        expect(sourceSites(['fandom-a.txt', 'fandom-b.txt'])).toHaveLength(1);
+        expect(MIN_SOURCE_SITES).toBe(3);
     });
 });

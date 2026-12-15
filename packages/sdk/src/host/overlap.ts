@@ -87,3 +87,24 @@ export function findSharedRuns(
     }
     return runs;
 }
+
+/** The fewest independent sites a guide's sources may come from (`guide-writer`). */
+export const MIN_SOURCE_SITES = 3;
+
+/**
+ * The site a source file came from: its first folder under `sources/` (`zeldadungeon/ch1.txt`),
+ * else its name up to the first `-` (`fandom-bomb.txt`). One wiki's hundred pages are one site:
+ * a guide written from them repeats one site's errors with nothing to check them against.
+ */
+export function sourceSite(name: string): string {
+    const parts = name.split(/[\\/]/);
+    const first = parts[0] ?? '';
+    if (parts.length > 1) return first;
+    const dash = first.indexOf('-');
+    return (dash > 0 ? first.slice(0, dash) : first.replace(/\.[^.]*$/, '')).toLowerCase();
+}
+
+/** The distinct sites among source names, sorted. */
+export function sourceSites(names: Iterable<string>): string[] {
+    return [...new Set([...names].map(sourceSite))].sort();
+}

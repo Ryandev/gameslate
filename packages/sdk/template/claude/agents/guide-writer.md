@@ -7,7 +7,8 @@ tools: Read, Write, Edit, Bash, Grep, Glob
 
 You write a game's guide **in your own words**. The lead briefs you with the game, what to write
 (chapters, a Ref section, a checklist's entry names) and the files to write into. Read the
-"A guide" part of `.claude/skills/build-gameslate-plugin/SKILL.md` first: it is the contract you
+"A guide" part of `.claude/skills/build-gameslate-plugin/SKILL.md` first, in the plugin repo
+you were briefed on (work from that repo: its `private/`, its files, its checks): it is the contract you
 write to.
 
 ## What you write
@@ -27,6 +28,14 @@ write to.
 3. **Leave the wiring alone.** Don't write or change `done`, `collectedBy`, `revealWhen`,
    `hiddenWhen`, flags, pin ids, location ids or decoder code. Where a step needs one, list it in
    your report: the lead sets it from the game's own code.
+
+## Sources: three sites at least
+
+Gather the part's sources from **at least three independent sites** (a wiki, two or more
+walkthroughs or FAQs: Zelda Dungeon, StrategyWiki, GameFAQs, IGN), into
+`private/<game>/sources/<site>/` or as `<site>-<page>.txt`. A wiki's hundred pages are one site:
+written from one site alone, a guide repeats its mistakes with nothing to catch them. The
+overlap command fails with fewer than three sites.
 
 ## The overlap gate
 

@@ -52,11 +52,12 @@ const USAGE = [
     '       gameslate-plugin addresses <spec.json> [--out <file.ts>]',
     '       gameslate-plugin support <gamesDir> [--readme README.md] [--built <builtDir>] [--write]',
     '       gameslate-plugin names <map or symbol file> …   does the decomp name the game? (triage)',
-    '       gameslate-plugin overlap <sourcesDir> <file> … [--words 6]   shared runs to reword',
+    '       gameslate-plugin overlap <sourcesDir> <file> … [--words 6]   shared runs to reword (sources from 3+ sites)',
 ].join('\n');
 
 if (command === 'overlap' && dir && positionals.length > 2) {
-    const { findSharedRuns, OVERLAP_MIN_WORDS } = await import('../lib/host/index.js');
+    const { findSharedRuns, OVERLAP_MIN_WORDS, MIN_SOURCE_SITES, sourceSites } =
+        await import('../lib/host/index.js');
     const minWords = values.words ? Number(values.words) : OVERLAP_MIN_WORDS;
     if (!Number.isInteger(minWords) || minWords < 2)
         throw new Error(`--words ${values.words}: a whole number, 2 or more`);
@@ -74,10 +75,16 @@ if (command === 'overlap' && dir && positionals.length > 2) {
             console.log(`${file}:${run.line}: "${run.words}" (${run.sources.join(', ')})`);
         }
     }
+    const sites = sourceSites(sources.keys());
     console.log(
-        `${total} shared run(s) of ${minWords}+ words against ${sources.size} source file(s)`,
+        `${total} shared run(s) of ${minWords}+ words against ${sources.size} source file(s) from ${sites.length} site(s): ${sites.join(', ')}`,
     );
-    process.exitCode = total > 0 ? 1 : 0;
+    const fewSites = sites.length < MIN_SOURCE_SITES;
+    if (fewSites)
+        console.log(
+            `too few sites: a guide is written from at least ${MIN_SOURCE_SITES} independent sites (sources/<site>/… or <site>-<page>.txt), so their facts can be checked against each other`,
+        );
+    process.exitCode = total > 0 || fewSites ? 1 : 0;
 } else if (command === 'build' && dir && values.out) {
     const built = await buildPlugin({
         srcDir: path.resolve(dir),

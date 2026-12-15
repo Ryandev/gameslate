@@ -78,6 +78,16 @@ Use `/add-game`. Checklist:
    `## Limitations`, `## Verification`), then refresh the plugin's support matrix
    (`gameslate-plugin support <gamesDir> --built <distDir> --write`).
 
+## A guide's text
+
+A pack's guide text (walkthrough, Reference, item guide, hints) is drafted by the `guide-writer`
+agent (`.claude/agents/guide-writer.md`, on Sonnet) from sources gathered from **at least three
+independent sites**, then wired and fact-checked by the lead or agent that briefed it. A brief
+for guide work names guide-writer and the plugin repo to work from; `gameslate-plugin overlap`
+fails with fewer than three sites. Why: on 2026-12-15 The Wind Waker's guide was written by a
+general agent from 113 pages of one wiki: its brief didn't name guide-writer, and the agent
+type existed only in the plugin repos, out of reach of agents started from the core.
+
 ## Each game makes the next one easier
 
 Adding or fixing a game updates the plugin skills (`packages/sdk/template/claude/skills`, copied

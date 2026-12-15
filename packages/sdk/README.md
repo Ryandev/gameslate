@@ -97,6 +97,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.11**: `gameslate-plugin overlap` fails when the sources come from fewer than three
+  sites (`sourceSites`: a folder under `sources/`, or a file's name up to its first `-`), so a
+  guide's facts can be checked against each other.
 - **0.5.10**: `yaz0Decode`, Nintendo's Yaz0 decompression (the GameCube's archives, the Zelda
   cartridges' files), for asset code that had carried its own copy. It refuses a block that isn't
   Yaz0, a header shorter than 16 bytes, a size its bytes can't hold, a reference before the start
