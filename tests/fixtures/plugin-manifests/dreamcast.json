@@ -1,7 +1,7 @@
 {
     "id": "dreamcast",
     "name": "Dreamcast",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "sdkApi": 5,
     "credits": [
         {
@@ -43,6 +43,6 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "e48fed167268e16237d86607edca966b17e1b99b5d48b3a46eac8ad32c970ceb"
+        "sha256": "f52308cb15e761d1cb3be870ea900cc27bf27e8aa556f6be201e64bd2ae300eb"
     }
 }
