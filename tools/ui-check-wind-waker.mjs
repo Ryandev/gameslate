@@ -2,8 +2,7 @@ import { openPanel } from './ui-check-nav.mjs';
 
 /* The Wind Waker's guide from the gamecube plugin (its TWW-16 to TWW-20), on the demo's save past
  * Fire Mountain in Dragon Roost Cavern: the next step, the songs' and pearls' slots, a song's
- * time, an item's entry and the dungeon chip. Not in the default games until a gamecube release
- * with the guide is pinned: run it with GAMESLATE_DEMO_GAMES=wind-waker and a local build. */
+ * time, an item's entry and the dungeon chip. */
 export async function checkWindWaker(page, game, expect) {
     await openPanel(page, 'Missions');
     await page.waitForTimeout(300);

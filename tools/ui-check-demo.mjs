@@ -411,7 +411,8 @@ const safari = await webkit.launch().catch(err => {
 });
 try {
     const games = (
-        process.env.GAMESLATE_DEMO_GAMES ?? '2ship2harkinian,ship-of-harkinian,doom,super-mario-64'
+        process.env.GAMESLATE_DEMO_GAMES ??
+        '2ship2harkinian,ship-of-harkinian,doom,super-mario-64,wind-waker'
     ).split(',');
     for (const game of games) {
         /* a demo that won't start is this game's failure; the other games still run */
