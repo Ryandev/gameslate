@@ -48,6 +48,17 @@ finished agent's report. Answer from what they show. Why: on 2026-12-14 the main
 finished spike's report "may never have been passed on", when it had gone into #24,
 gameslate-idtech1#8 and #31 within twenty minutes of finishing; the summary didn't mention it.
 
+## Ask the maintainer only what the record doesn't decide
+
+Before putting a question to the maintainer, answer it from the decomp, the rules and the recorded
+decisions (`grep -rn "Decided" .claude/rules docs/`). An agent's "the maintainer's call" is a
+question for the lead to check, not one to relay. Ask only what those leave open, and say what
+was checked.
+
+Why: on 2026-12-15 the lead relayed "should a Hero's Shield byte of 0 count as no shield?" from
+an agent's report. The decomp named the bit (`item_func_shield`), and the GameCube rule already
+said how to confirm it on screen. The maintainer asked "why did you ask me then?"
+
 ## Report a blocker the minute you hit it
 
 When something blocks a task the maintainer is waiting on (a permission denial, a step only they can do), tell
