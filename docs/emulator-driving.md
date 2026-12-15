@@ -1167,7 +1167,7 @@ table, `common/headless-buttons.ts`:
 | Emulator (by its executable) | Buttons | Pressed through |
 |---|---|---|
 | `rpcs3` | Cross Circle Square Triangle Start Select, PS Button, Up Down Left Right (the D-pad), L1 R1 L2 R2 L3 R3, Stick and Right Stick Up Down Left Right (pushed all the way; on Xenia's keys, W A S D and I J K L) | X keys by XTEST into the headless display (gamescope gives the game the keyboard; nothing else is on that display) and RPCS3's Keyboard pad in the headless profile |
-| `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right (the D-pad), Stick Up Down Left Right (pushed all the way) | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
+| `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right (the D-pad), Stick Up Down Left Right and the diagonals Stick Up Left, Up Right, Down Left, Down Right (pushed all the way), Right Stick Up Down Left Right (the C-stick) | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
 | `retroarch:flycast` (Dreamcast) | A B X Y L R (the triggers) Start, Up Down Left Right (the D-pad), Stick Up Down Left Right | the network RetroPad, as the Dolphin core; Flycast's descriptors put the Dreamcast's A on the RetroPad's B and its X on the RetroPad's Y |
 | `xenia` (Xbox 360; Xenia's Windows build under Wine, known by the program its preloader runs) | A B X Y Start Back Guide, LB RB LT RT, LS RS (stick clicks), Up Down Left Right (the D-pad), Stick and Right Stick Up Down Left Right | X keys by XTEST into the headless display (Wine gives Xenia's window the keyboard) and Xenia's keyboard pad (`keyboard_mode = 1`, WinKey binds) in the headless profile |
 

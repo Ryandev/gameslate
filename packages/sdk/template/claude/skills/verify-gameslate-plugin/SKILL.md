@@ -63,6 +63,13 @@ had no network pad, so its presses went nowhere). Instead:
    the plugin built from the player's disc: the pin against the screen and the game's own
    mini-map, and each stick walk's direction against the heading read at its end
    (gameslate-gamecube `verify/wind-waker-walk-*.steps`). Note the run, never the numbers.
+   To walk a 3D game to a spot blind (Wind Waker's pot, 2026-12-15), steer with the camera: a
+   held `Stick Up` runs the camera's way in a straight line, and `Right Stick Left 0.43s` at rest
+   turns the camera (and so the next run) by a set amount, the same each replay; a sideways push
+   instead curves as the camera swings after Link. Measure each turn and leg from the state's
+   position log, plan the next run's numbers from it, and end a leg by walking into the thing
+   (a pot stops Link, facing it). Plan the route on the room's ground drawn from the player's own
+   files, with the pot and the spawn from the room's actor list.
    To confirm an address rather than only read it, **poke and watch** (the maintainer, 2026-12-08):
    `--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` or `--poke-file` on `drive tas` or
    `drive attract` writes the value at that frame (`:hold` until the next poke of the field) and

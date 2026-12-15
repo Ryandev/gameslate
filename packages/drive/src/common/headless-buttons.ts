@@ -122,6 +122,25 @@ const DOLPHIN_STICK: Readonly<Record<string, string>> = {
     'Stick Right': 'LSTICK:1,0',
 };
 
+/* half way between two directions, pushed all the way: a 3D game's run is the camera's way plus
+ * the stick's, so a turn of 45 needs one (Wind Waker's walk into a pot beside Link, 2026-12-15) */
+const DIAGONAL = Math.SQRT1_2.toFixed(4);
+const DOLPHIN_DIAGONALS: Readonly<Record<string, string>> = {
+    'Stick Up Left': `LSTICK:-${DIAGONAL},-${DIAGONAL}`,
+    'Stick Up Right': `LSTICK:${DIAGONAL},-${DIAGONAL}`,
+    'Stick Down Left': `LSTICK:-${DIAGONAL},${DIAGONAL}`,
+    'Stick Down Right': `LSTICK:${DIAGONAL},${DIAGONAL}`,
+};
+
+/* the GameCube's C-stick, the RetroPad's right stick: in Wind Waker it turns the camera, and a held
+ * Stick Up then runs Link the new way in a straight line (2026-12-15) */
+const DOLPHIN_C_STICK: Readonly<Record<string, string>> = {
+    'Right Stick Up': 'RSTICK:0,-1',
+    'Right Stick Down': 'RSTICK:0,1',
+    'Right Stick Left': 'RSTICK:-1,0',
+    'Right Stick Right': 'RSTICK:1,0',
+};
+
 /** The Flycast core's Dreamcast pad on the RetroPad: its `MDT_SegaController` input descriptors
  * (flyinghead/flycast, shell/libretro/libretro.cpp), which put the console's A on the RetroPad's
  * B (the bottom face button) and its X on the RetroPad's Y, and the triggers on L2 and R2. */
@@ -144,7 +163,12 @@ const PRESS_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     rpcs3: Object.fromEntries(Object.entries(RPCS3_KEYS).map(([b, k]) => [b, k.keysym])),
     xenia: Object.fromEntries(Object.entries(XENIA_KEYS).map(([b, k]) => [b, k.keysym])),
     'retroarch:dolphin': Object.fromEntries(
-        Object.entries({ ...DOLPHIN_PAD, ...DOLPHIN_STICK }).map(([b, pad]) => [b, `pad:${pad}`]),
+        Object.entries({
+            ...DOLPHIN_PAD,
+            ...DOLPHIN_STICK,
+            ...DOLPHIN_DIAGONALS,
+            ...DOLPHIN_C_STICK,
+        }).map(([b, pad]) => [b, `pad:${pad}`]),
     ),
     /* the Dreamcast's analog stick is the RetroPad's left stick, as the GameCube's is */
     'retroarch:flycast': Object.fromEntries(

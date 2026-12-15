@@ -72,8 +72,8 @@ describe('the headless button map', () => {
                 button.startsWith('Right') ? button : `Left ${button}`,
             );
         }
-        expect(buttonsOf('retroarch:dolphin').filter(b => b.startsWith('Stick '))).toEqual(
-            sticks.slice(0, 4),
+        expect(buttonsOf('retroarch:dolphin').filter(b => /^(Right )?Stick \w+$/.test(b))).toEqual(
+            sticks,
         );
     });
 
@@ -93,14 +93,27 @@ describe('the headless button map', () => {
             const keys = buttonsOf(emulator).map(b => buttonToPressKey(emulator, b));
             for (const key of keys) {
                 const input = padInput(key);
-                if (input?.kind === 'stick') expect(Math.abs(input.x) + Math.abs(input.y)).toBe(1);
+                if (input?.kind === 'stick') expect(Math.hypot(input.x, input.y)).toBeCloseTo(1, 3);
                 else {
                     expect(input).toMatchObject({ kind: 'button' });
                     expect(key.slice(4) in PAD_BUTTONS).toBe(true);
                 }
             }
-            expect(keys.filter(k => k.startsWith('pad:LSTICK:'))).toHaveLength(4);
+            expect(keys.filter(k => k.startsWith('pad:LSTICK:'))).toHaveLength(
+                emulator === 'retroarch:dolphin' ? 8 : 4,
+            );
             expect(new Set(keys).size).toBe(keys.length);
         },
+    );
+
+    /* Wind Waker's pot run (2026-12-15) turned the camera with the C-stick and walked Link into
+     * a pot half way between the stick's up and left */
+    it.each([
+        ['Right Stick Left', { kind: 'stick', index: 1, x: -1, y: 0 }],
+        ['Right Stick Down', { kind: 'stick', index: 1, x: 0, y: 1 }],
+        ['Stick Up Left', { kind: 'stick', index: 0, x: -0.7071, y: -0.7071 }],
+        ['Stick Down Right', { kind: 'stick', index: 0, x: 0.7071, y: 0.7071 }],
+    ])('pushes the GameCube %s', (button, input) =>
+        expect(padInput(buttonToPressKey('retroarch:dolphin', button))).toEqual(input),
     );
 });
