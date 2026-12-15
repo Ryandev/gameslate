@@ -9,6 +9,7 @@ import type { Vital } from '../vitals.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
 import { CounterIcon, CounterLabelRow } from '../widgets/CounterIcon.js';
+import { UnknownMark } from '../widgets/GuideBits.js';
 
 export interface InventoryCounter {
     label: string;
@@ -107,7 +108,7 @@ function EquipmentList(props: {
                 {items ? (
                     <span>{items.length} Items</span>
                 ) : (
-                    <span className="is-untracked">Not tracked</span>
+                    <UnknownMark size={16} className="is-untracked" />
                 )}
             </div>
             {!items ? (

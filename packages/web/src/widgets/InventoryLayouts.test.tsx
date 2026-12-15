@@ -1,7 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import { stubGuide } from '../testing/guide.js';
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '../testing/render.js';
+import { render, spokenText } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
 import { InventoryLayouts } from './InventoryLayouts.js';
 
@@ -46,7 +46,7 @@ const bottles = {
 describe('InventoryLayouts', () => {
     /* review fix (ui-polish-notes item 7): an unread counter showed a bare dash, which reads as
      * "none" */
-    it('says an unread counter is not tracked', () => {
+    it('ITEMS-30: says an unread counter is not tracked with the unknown mark, never the words', () => {
         const { container } = renderLayouts(
             {
                 ...bottles,
@@ -60,10 +60,12 @@ describe('InventoryLayouts', () => {
             'Player 1',
             'Player 2',
         ]);
-        expect([...container.querySelectorAll('.counter-val')].map(e => e.textContent)).toEqual([
+        expect([...container.querySelectorAll('.counter-val')].map(spokenText)).toEqual([
             '4',
-            'Not tracked',
+            '[Not tracked]',
         ]);
+        /* ITEMS-30: the unknown mark, never the words */
+        expect(container.textContent).not.toMatch(/not tracked/i);
     });
 
     /* ITEMS-14 */
@@ -243,7 +245,7 @@ describe('InventoryLayouts', () => {
             expect(slots[1]?.getAttribute('title')).toBe('Sword (chosen)');
             expect(r.text()).not.toMatch(/\d\/\d/);
             /* unread, it still says so */
-            expect(renderLayouts(tee, {}, null).text()).toContain('Not tracked');
+            expect(renderLayouts(tee, {}, null).spoken()).toContain('[Not tracked]');
         });
 
         it('ITEMS-12: hiding items not found yet draws an empty slot with no picture, name or detail', () => {
@@ -400,10 +402,14 @@ describe('InventoryLayouts', () => {
         it("shows every slot not tracked, never missing, when the inventory isn't read", () => {
             const r = renderLayouts(pouch, {}, null);
             expect(slotClasses(r.container)).toEqual(['is-untracked', 'is-untracked']);
-            expect(r.text()).toContain('Not tracked');
+            expect(r.spoken()).toContain('[Not tracked]');
             expect(r.text()).not.toContain('0/2');
             r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
-            expect(r.container.querySelector('.bomber-badge')?.textContent).toBe('Not tracked');
+            expect(
+                r.container
+                    .querySelector('.mm-mask-detail [role="img"]')
+                    ?.getAttribute('aria-label'),
+            ).toBe('Not tracked');
             expect(r.button('Ask Guide')).toBeUndefined();
         });
     });
@@ -446,7 +452,9 @@ describe('InventoryLayouts', () => {
                 ['is-owned', 'is-missing', 'is-untracked'].find(c => e.classList.contains(c)),
             ]);
         const header = (container: HTMLElement) =>
-            container.querySelector('.sec-kicker span:last-child')?.textContent;
+            spokenText(
+                container.querySelector('.sec-kicker > :last-child') ?? document.createElement('i'),
+            );
 
         it('ITEMS-23: draws one slot, the latest stage held, counted once', () => {
             const r = camera(state({ inventory: ['picto', 'deluxe'] }));
@@ -477,7 +485,7 @@ describe('InventoryLayouts', () => {
                 ['Picto Box (not tracked)', 'is-untracked'],
                 ['Shield (not tracked)', 'is-untracked'],
             ]);
-            expect(header(r.container)).toBe('Not tracked');
+            expect(header(r.container)).toBe('[Not tracked]');
         });
 
         it('ITEMS-24: a held stage that may stand for an unread later one is not tracked, but counted held', () => {
@@ -495,7 +503,7 @@ describe('InventoryLayouts', () => {
                 ['Deluxe Picto Box', 'is-owned'],
                 ['Shield (not tracked)', 'is-untracked'],
             ]);
-            expect(header(r.container)).toBe('1/1 · 1 not tracked');
+            expect(header(r.container)).toBe('1/1 · 1 [Not tracked]');
         });
     });
 
@@ -548,7 +556,9 @@ describe('InventoryLayouts', () => {
                 ['is-owned', 'is-missing', 'is-untracked'].find(c => e.classList.contains(c)),
             ]);
         const header = (container: HTMLElement) =>
-            container.querySelector('.sec-kicker span:last-child')?.textContent;
+            spokenText(
+                container.querySelector('.sec-kicker > :last-child') ?? document.createElement('i'),
+            );
 
         it('draws only the slots that apply here, and counts only those', () => {
             const r = weapons(['gun'], { loaded: true }, 'greece');
@@ -567,9 +577,13 @@ describe('InventoryLayouts', () => {
                 ['Gun', 'is-owned'],
                 ['Starburst (not tracked)', 'is-untracked'],
             ]);
-            expect(header(r.container)).toBe('1/1 · 1 not tracked');
+            expect(header(r.container)).toBe('1/1 · 1 [Not tracked]');
             r.click(r.container.querySelectorAll<HTMLElement>('.mm-mask-slot')[1]);
-            expect(r.container.querySelector('.bomber-badge')?.textContent).toBe('Not tracked');
+            expect(
+                r.container
+                    .querySelector('.mm-mask-detail [role="img"]')
+                    ?.getAttribute('aria-label'),
+            ).toBe('Not tracked');
         });
 
         it("deselects a slot that stops applying, so its detail doesn't reopen on return", () => {

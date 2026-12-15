@@ -125,13 +125,45 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
    versions and paths.
 7. **Say a thing once.** No label repeating what sits right below it; no badge for what position
    already shows.
-8. **The quietest thing is the least important.** "Not tracked" is said, quietly.
+8. **The quietest thing is the least important.** Not tracked is shown quietly, by the unknown
+   mark (design rule 4).
 9. **Same tone everywhere:** a card's gradient doesn't stretch with its height.
 10. **Show only what helps:** a folder path only when there is more than one to tell apart.
 11. **What opens comes into view** (a tapped item's details, an opened card).
 12. **Nothing pinned under the bar.** Everything a page shows, its options and status included,
     renders in its scrolling column; only a warning for every page may sit under the bar
     (SHELL-14).
+
+## Design rules (every game)
+
+**Decided (the maintainer, 2026-12-15):** "this speaks to needing a design rulebook or guidelines
+that carries over to any UI". These hold for every game, skinned or not, beside the checklist
+above; the `review-ui` lens checks both. Specs: ITEMS-29, ITEMS-30, ITEMS-31.
+
+1. **Graphics over text.** Where the game has a picture for a thing (an item, a collectible, a
+   set), show the picture, not a word or a symbol for it. Why: "I want to use graphics instead of
+   icons where possible"; a list of dotted circles told the player nothing a heart would.
+2. **State is the thing's own picture, coloured or greyed.** Collected or held: in colour.
+   Missing: dimmed. Not tracked: grey in a dashed frame, as a slot grid draws it. No separate
+   status dot beside a picture. Why: "use the heart graphic but grey/colour it based on state …
+   drop the dotted circle if you have a graphic to show".
+3. **Done is the green tick on the right**, the one Missions gives a done step, wherever a row
+   is done or collected. Why: "use the green tick (like missions) on the right when done".
+4. **Unknown is the one unknown mark, never words.** Anything the game isn't reporting shows the
+   generic question mark in a dashed ring (`UnknownMark`), named "Not tracked" for screen readers
+   and a long press; a count's unread part is "10/19 · 2" and the mark. It is the same for every
+   game. Why: "can we use an icon instead of 'Not tracked' everywhere (a generic icon, not zelda
+   specific…)".
+5. **No abbreviation where a picture exists.** A slot or row whose item has a picture built shows
+   it in every state; its short label ("Btl") is only for an item with no picture yet. Why: "the
+   bottle graphic icons under inventory just show 'Btl' again use an icon when you have one".
+6. **Not tracked never looks like missing.** Missing is dimmed or an empty ring; not tracked is
+   the unknown mark in the quiet ink, or a picture greyed in a dashed frame. Why: unknown is not
+   false (`fail-loud.md`): a player told an item is missing goes looking for one they may hold.
+
+A pack's part: every slot item and every checklist set (and entry, where the game draws one) names
+a picture its asset code builds (the plugin build skill's "Pictures" line), so the core has a
+graphic to show.
 
 ## Across games
 

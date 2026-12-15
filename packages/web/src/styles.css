@@ -1769,12 +1769,8 @@ select {
 }
 
 .counter-val.is-untracked {
-    /* said quietly, as everywhere: words in the body font, not a reading */
-    font-family: var(--font-body);
-    font-style: italic;
+    /* the unknown mark, quiet, in place of a reading */
     color: var(--muted);
-    font-size: 12px;
-    font-weight: 500;
 }
 
 .counter-val.is-pack-error {
@@ -2205,11 +2201,13 @@ select {
     font-weight: 600;
 }
 
-/* a count's unread part, said quietly (MISSIONS-14, MISSIONS-17, MISSIONS-06), on its own line
- * under the count: beside it, "4/4 · 2 not tracked" read as a full count (the maintainer,
- * 2026-12-12) */
-.ref-acc-badge .is-untracked {
-    font-style: italic;
+/* a count's unread part, "2" and the unknown mark, quiet (MISSIONS-14, MISSIONS-17, MISSIONS-06),
+ * on its own line under the count: beside it, "4/4 · 2 not tracked" read as a full count (the
+ * maintainer, 2026-12-12) */
+.has-untracked .is-untracked {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font-weight: 500;
 }
 .has-untracked {
@@ -2419,6 +2417,29 @@ select {
     color: var(--ink-on-accent);
 }
 
+/* "not tracked", the one generic picture for unknown (docs/game-skins.md, design rules 4, 6):
+ * the quiet ink, never the dim of missing. Inside a count it takes the count's ink. */
+.unknown-mark {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+}
+.unknown-mark.is-mark {
+    width: 22px;
+    height: 22px;
+}
+:is(.kicker-count, .collect-sub, .is-untracked) > .unknown-mark {
+    color: inherit;
+}
+.kicker-count,
+.collect-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
 .goal-open-tag {
     font-family: var(--font-body);
     font-variant-numeric: tabular-nums;
@@ -2448,14 +2469,8 @@ select {
     padding: 10px 12px;
 }
 
-/* a section that isn't reported says so quietly, in words, not in the kicker's capitals */
+/* a section that isn't reported says so quietly, with the unknown mark */
 .sec-kicker .is-untracked {
-    font-family: var(--font-body);
-    font-style: italic;
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0;
-    text-transform: none;
     color: var(--muted);
 }
 
@@ -3657,6 +3672,8 @@ select {
     height: 20px;
     border-radius: 50%;
     flex-shrink: 0;
+    /* centred in a picture's 32 px column, so names line up beside pictured rows */
+    margin: 0 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3667,11 +3684,6 @@ select {
     background: var(--active-bg);
     border-color: var(--active-bg);
     color: var(--active-ink);
-}
-
-.collect-dot.got svg {
-    width: 12px;
-    height: 12px;
 }
 
 .collect-dot.unknown {
@@ -4028,7 +4040,7 @@ select {
     color: var(--page-ink);
     padding: 4px 8px 0;
 }
-/* on the gold, the quiet "not tracked" keeps the page's ink: muted grey is 1:1 there (MISSIONS-17) */
+/* on the gold, the quiet unknown mark keeps the page's ink: muted grey is 1:1 there (MISSIONS-17) */
 [data-frame='page'] :is(.goal-section, .slot-section) > .sec-kicker .is-untracked {
     color: var(--page-ink);
 }

@@ -96,7 +96,8 @@
   _(the lead, 2026-12-15, The Wind Waker; fail-loud: unknown is not false)_
 - **ITEMS-25** An item the game's pack doesn't read while it reads the rest (The Wind Waker's
   Hero's Shield, which no menu confirmed) is "not tracked": on its slot, never greyed as missing;
-  outside the grid's count, which says how many it leaves out ("1/1 · 1 not tracked"); and never
+  outside the grid's count, which says how many it leaves out ("1/1 · 1" and the unknown mark,
+  ITEMS-30); and never
   offered in chat as an item to go and get. _(the lead, 2026-12-15, The Wind Waker; fail-loud)_
 - **ITEMS-27** A checklist entry may say where it is (`where`) and which items it takes
   (`needItems`, catalogue ids, each shown held or not as Ref's needs are), so a row says how to
@@ -107,6 +108,26 @@
   dimmed while missing; while not tracked it is drawn as a slot grid draws "not tracked" (grey in
   a dashed frame), never as missing. _(the maintainer, 2026-12-15: "could we have the enemy grayed out, and then
   in colour after completing it?")_
+- **ITEMS-29** A checklist row's mark on the left is a picture where there is one: the entry's
+  own (`icon`) alone, with no dot; else the set's picture (`icon`), each in colour once collected,
+  dimmed while missing and drawn as a slot grid draws not tracked; the dot only when neither has a
+  picture. On the right, a collected row shows the green tick Missions gives a done step, a row
+  not tracked the unknown mark (ITEMS-30), and a missing row nothing. _(the maintainer,
+  2026-12-15: "Instead of a dotted circle use the heart graphic but grey/colour it based on
+  state … use the green tick (like missions) on the right when done … drop the dotted circle if
+  you have a graphic to show")_
+- **ITEMS-30** Not tracked is shown everywhere by one generic picture, a question mark in a
+  dashed ring, never the words "Not tracked": a count's unread part is "10/19 · 2" and the mark,
+  an unread counter's value is the mark, a row's or a detail's state is the mark alone. It is
+  drawn in the quiet ink, never as missing is (dimmed), and says "Not tracked" to a screen reader
+  and on a long press. _(the maintainer, 2026-12-15: "can we use an icon instead of 'Not
+  tracked' everywhere (a generic icon, not zelda specific to denote missing)"; it stands for
+  unknown, which is not missing, `fail-loud.md`)_
+- **ITEMS-31** A slot whose item has a picture built shows the picture in every state (held,
+  missing, not tracked, chosen or not), never its short label ("Btl"); the short label is
+  written only while the item has no picture or it isn't built yet. _(the maintainer,
+  2026-12-15: "the bottle graphic icons under inventory just show 'Btl' again use an icon when
+  you have one")_
 - **ITEMS-26** A count the Inventory tab would show twice (in the counter row and a section, in
   two sections, or health or magic in a section as well as the vitals bar) is a warning in the
   plugin's `validate`, never a failure: existing packs are flagged, not broken (the maintainer,

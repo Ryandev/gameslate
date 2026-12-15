@@ -208,6 +208,12 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   the test expects to stay unmatched, rather than guess a pairing. A quest item's slot (each
   Triforce Shard) gets an item-guide entry too: `where`, `rows` for the steps (its chart, who
   reads it) and `needs`, so a tap answers where it is without a trip to Ref (2026-12-15).
+- **Pictures:** give every slot item an `icon` and every checklist set an `icon` (a
+  piece-of-heart for Pieces of Heart), built by the asset code from the player's files. The core
+  shows pictures over words, greys or colours them by state, and writes an item's `short` label
+  ("Btl") only while it has no picture (`docs/game-skins.md` (in the core repo), "Design rules
+  (every game)", the maintainer, 2026-12-15: "use an icon when you have one"). Several slots of
+  one kind (bottles) share one picture rather than none.
 - Show each count once on the Inventory tab. The vitals bar already draws the health and magic
   counters, so a `counters` layout leaves them out; a counter goes in the counter row or a
   layout, not both; and no count card sits over a slot grid of the same things (a "Triforce 3"

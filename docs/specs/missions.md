@@ -9,8 +9,9 @@
 - **MISSIONS-04** There is no "You are here" label. _(the maintainer, 2026-12-09)_
 - **MISSIONS-05** A finished step or mission shows a tick and is struck through; a step still to
   do shows a dashed ring. _(the maintainer, 2026-12-09)_
-- **MISSIONS-06** A step the save can't show is marked "not tracked", small and quiet, never as
-  missing. _(2026-12-09)_
+- **MISSIONS-06** A step the save can't show is marked not tracked, small and quiet, never as
+  missing: with the one unknown mark (ITEMS-30), never the words. _(2026-12-09; the mark in
+  place of the words, the maintainer, 2026-12-15)_
 - **MISSIONS-07** The walkthrough never says everything is done while a step the save can't
   show (the final boss) is left. _(the maintainer, 2026-12-09)_
 - **MISSIONS-08** A game with a walkthrough shows it alone under Main Quests: no second list of
@@ -18,7 +19,7 @@
   _(the UI checklist the maintainer approved, 2026-12-09: "say a thing once"; found by the review
   of Missions)_
 - **MISSIONS-09** An open mission or objective carries no word ("Active"): its missing tick says
-  it. "Not tracked" and "Failed" keep theirs. _(the UI checklist, 2026-12-09; found by the review
+  it. Not tracked keeps its unknown mark (ITEMS-30) and "Failed" its word. _(the UI checklist, 2026-12-09; found by the review
   of Missions)_
 - **MISSIONS-10** Main and Side Quests are offered as tabs only when Side Quests has something;
   a game with none shows no dead tab. _(the UI checklist, 2026-12-09; found by the review of
@@ -38,7 +39,7 @@
 - **MISSIONS-14** A walkthrough chapter whose every step is done shows a green tick in place of its
   count, and its name as written, never struck through: struck through read as dropped, not
   achieved. A step the game doesn't record is counted aside, as a section's missions are
-  (MISSIONS-17): the count is "2/2" with "1 not tracked" written under it, never "2/3" (one to do
+  (MISSIONS-17): the count is "2/2" with "1" and the unknown mark (ITEMS-30) under it, never "2/3" (one to do
   that isn't known to be) nor a bare full count, which only ever appears as the tick. A chapter
   with a step not tracked is never shown as done: no tick, not hidden by "Hide finished
   chapters", and not marked done in the page. _(the maintainer, 2026-12-10; the full count beside
@@ -52,9 +53,9 @@
 - **MISSIONS-16** On a game with a walkthrough, "Hide quests not reached yet" (MISSIONS-21; until
   2026-12-12 its own option, "Hide chapters still ahead") counts the chapters still to come
   ("Still ahead: 3 more chapters"), not naming them. _(the maintainer, 2026-12-10)_
-- **MISSIONS-17** A section's count is over the missions whose state is read: "1/2" with "1 not
-  tracked" written under it, as a chapter's (MISSIONS-14), or "Not tracked" when none is, never
-  "0/7" for missions that aren't read. Found 2026-12-11 by a UI review of the N64 Missions pages;
+- **MISSIONS-17** A section's count is over the missions whose state is read: "1/2" with "1" and
+  the unknown mark (ITEMS-30) under it, as a chapter's (MISSIONS-14), or the unknown mark alone
+  when none is, never "0/7" for missions that aren't read. Found 2026-12-11 by a UI review of the N64 Missions pages;
   _(the maintainer, 2026-12-12: "not tracked" under the count, like chapters, not beside it)_
 - **MISSIONS-18** A mission's detail line runs the whole width of its row, under the title and
   the status, not squeezed beside them. Found 2026-12-11 by a UI review: F-Zero X's cups wrapped

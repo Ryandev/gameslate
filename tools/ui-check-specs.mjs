@@ -135,27 +135,57 @@ function measurePicked(shown) {
         });
 }
 
-/** How a "Not tracked" label is set, against body text (MISSIONS-06). */
+/** The "not tracked" labels left in words, and each unknown mark's size, ink and dimming, against
+ * what it sits in (MISSIONS-06, ITEMS-30). */
 function measureUntracked(shown) {
-    const body = parseFloat(window.getComputedStyle(document.body).fontSize);
-    return (
-        shown
-            /* alone, or a count's unread part ("· 1 not tracked") */
-            .filter(
-                el =>
-                    /^(?:· \d+ )?not tracked$/i.test(el.textContent.trim()) &&
-                    el.children.length === 0,
+    /* a label, alone or a count's part ("· 1 not tracked"), not prose that says the words */
+    const label = /^(?:· )?(?:\d+ )?not tracked$/i;
+    /* a probe in `parent`'s place, coloured by `value`, says what that colour computes to there
+     * (inside: page.evaluate runs only this function's own code) */
+    const colourIn = (parent, value) => {
+        const probe = document.createElement('span');
+        probe.style.color = value;
+        parent.append(probe);
+        const colour = window.getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+    };
+    return {
+        words: shown
+            .filter(el =>
+                [...el.childNodes].some(n => n.nodeType === 3 && label.test(n.textContent.trim())),
             )
+            .map(el => el.textContent.trim().slice(0, 40)),
+        marks: shown
+            .filter(el => el.classList.contains('unknown-mark'))
             .map(el => {
+                const box = el.getBoundingClientRect();
                 const s = window.getComputedStyle(el);
+                const parent = el.parentElement;
+                const ps = window.getComputedStyle(parent);
+                /* a row's mark takes the tick's 22 px column; a counter's stands for a reading */
+                const limit = el.classList.contains('is-mark')
+                    ? 22
+                    : el.classList.contains('counter-val')
+                      ? 24
+                      : parseFloat(ps.fontSize) * 1.6;
+                /* the quiet ink, the page's ink on the gold, or the count's own ink inside a count */
+                const inks = [
+                    colourIn(parent, 'var(--muted)'),
+                    colourIn(parent, 'var(--page-ink)'),
+                ];
+                if (parent.matches('.kicker-count, .collect-sub, .is-untracked'))
+                    inks.push(ps.color);
                 return {
-                    size: parseFloat(s.fontSize),
-                    weight: Number(s.fontWeight),
-                    upper: s.textTransform === 'uppercase',
-                    body,
+                    name: el.getAttribute('aria-label'),
+                    size: Math.max(box.width, box.height),
+                    limit,
+                    quietInk: inks.includes(s.color),
+                    colour: s.color,
+                    dimmed: Number(s.opacity) < 1 || s.filter !== 'none',
                 };
-            })
-    );
+            }),
+    };
 }
 
 /** Where health and magic and the place name show (ITEMS-01, ITEMS-02, MAP-01, SHELL-07). */
@@ -280,13 +310,26 @@ function checkDrawing(m, { game, label, at, expect }) {
             s.accent && !s.green,
             `${at} "${s.name}" is picked without the selection colours${s.green ? ' (green)' : ''}`,
         );
-    /* MISSIONS-06: "not tracked" stays quiet: no larger than body text, not bold, not capitals */
-    for (const u of m.untracked)
+    /* ITEMS-30: not tracked is the unknown mark, never the words, and the mark says its name */
+    for (const text of m.untracked.words)
+        expect(game, false, `${at} "${text}" says not tracked in words, not with the unknown mark`);
+    for (const u of m.untracked.marks)
+        expect(game, u.name === 'Not tracked', `${at} an unknown mark is named "${u.name}"`);
+    /* MISSIONS-06: the mark stays quiet: no bigger than its line (a row's in the tick's 22 px
+     * column, a counter's as its reading), in the quiet ink; ITEMS-30: never dimmed as missing */
+    for (const u of m.untracked.marks) {
         expect(
             game,
-            u.size <= u.body && u.weight < 600 && !u.upper,
-            `${at} "Not tracked" is loud (${u.size}px, weight ${u.weight}${u.upper ? ', capitals' : ''})`,
+            u.size <= u.limit + 0.5,
+            `${at} an unknown mark is loud (${u.size.toFixed(1)}px, over ${u.limit.toFixed(1)}px)`,
         );
+        expect(
+            game,
+            u.quietInk,
+            `${at} an unknown mark is drawn in ${u.colour}, not the quiet ink`,
+        );
+        expect(game, !u.dimmed, `${at} an unknown mark is dimmed, as missing is drawn`);
+    }
 }
 
 /** One page, its sections open: `where` names it in a failure (a sub-tab's name added). */

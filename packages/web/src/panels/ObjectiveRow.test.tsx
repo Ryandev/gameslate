@@ -41,7 +41,8 @@ describe('ObjectiveRow', () => {
     it("says Not tracked, not Active or On Map, while the inventory isn't read", () => {
         const { inventory: _read, ...unread } = state();
         const r = renderRow(unread);
-        expect(r.text()).toContain('Not tracked');
+        expect(r.spoken()).toContain('[Not tracked]');
+        expect(r.text()).not.toMatch(/not tracked/i);
         expect(r.text()).not.toContain('On Map');
         expect(r.text()).not.toContain('Active');
     });
@@ -53,7 +54,8 @@ describe('ObjectiveRow', () => {
         ['held', state({ inventory: ['lamp'] })],
     ])('says Not tracked where items may be shuffled, the item %s', (_name, gameState) => {
         const r = renderRow(gameState, true);
-        expect(r.text()).toContain('Not tracked');
+        expect(r.spoken()).toContain('[Not tracked]');
+        expect(r.text()).not.toMatch(/not tracked/i);
         expect(r.text()).not.toContain('On Map');
     });
 

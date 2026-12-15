@@ -20,17 +20,11 @@ import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
 import type { GuideContext } from '../guide-context.js';
 import type { AskGuide, IconUrl } from './common.js';
-import { DoneMark, PinAction } from './GuideBits.js';
+import { DoneMark, PinAction, UnknownMark } from './GuideBits.js';
 import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
 import { CounterIcon, CounterLabelRow } from './CounterIcon.js';
-import { Slot, slotCountText } from './SlotTile.js';
-
-const SLOT_PILL: Record<CollectibleStatus, { text: string; className: string }> = {
-    collected: { text: 'Collected', className: 'is-done-pill' },
-    missing: { text: 'Uncollected', className: 'is-soon-pill' },
-    untracked: { text: 'Not tracked', className: 'is-muted-pill' },
-};
+import { Slot, slotCount } from './SlotTile.js';
 
 export interface InventoryLayoutsProps {
     catalogue: Catalogue;
@@ -56,7 +50,7 @@ function CounterValue({ reading }: { reading: CounterReading }) {
         case 'shown':
             return <span className="counter-val">{reading.view.text}</span>;
         case 'unread':
-            return <span className="counter-val is-untracked">Not tracked</span>;
+            return <UnknownMark size={22} className="counter-val is-untracked" />;
         case 'malformed':
             return (
                 <span className="counter-val is-pack-error" title={reading.reason}>
@@ -144,20 +138,12 @@ function findRevealedItemEntry(
         : undefined;
 }
 
-/* a tick for held, a ring for missing (not yet, not a warning), words only for untracked */
-function SlotMark({
-    status,
-    text,
-    className,
-}: {
-    status: CollectibleStatus;
-    text: string;
-    className: string;
-}) {
-    if (status === 'collected') return <DoneMark label={text} />;
+/* a slot's state beside its name in the detail: the tick, the empty ring, or the unknown mark */
+function SlotMark({ status }: { status: CollectibleStatus }) {
+    if (status === 'collected') return <DoneMark label="Collected" />;
     if (status === 'missing')
-        return <span className="guide-mark is-not_done" role="img" aria-label={text} />;
-    return <span className={`bomber-badge ${className}`}>{text}</span>;
+        return <span className="guide-mark is-not_done" role="img" aria-label="Uncollected" />;
+    return <UnknownMark />;
 }
 
 function SlotDetail({
@@ -179,14 +165,13 @@ function SlotDetail({
     onClose: () => void;
     onAsk: AskGuide;
 }) {
-    const pill = SLOT_PILL[status];
     const ref = useScrolledIntoView<HTMLDivElement>(item.id, true);
     return (
         <div className="mm-mask-detail" ref={ref}>
             <div className="mm-mask-detail-top">
                 <div className="mm-mask-detail-title-wrap">
                     <strong>{item.label}</strong>
-                    <SlotMark status={status} text={pill.text} className={pill.className} />
+                    <SlotMark status={status} />
                 </div>
                 <button
                     type="button"
@@ -233,6 +218,18 @@ function SlotDetail({
     );
 }
 
+/* "10/19 · 2" and the unknown mark: the slots left out, said by the picture (ITEMS-25, ITEMS-30) */
+function SlotCountText({ slots }: { slots: Parameters<typeof slotCount>[0] }) {
+    const { count, untracked } = slotCount(slots);
+    if (untracked === 0) return <span>{count}</span>;
+    return (
+        <span className="kicker-count">
+            {`${count} · ${untracked} `}
+            <UnknownMark size={14} />
+        </span>
+    );
+}
+
 /* the count is over every slot, hidden ones included (ITEMS-22) */
 function SlotGridHead({
     layout,
@@ -241,16 +238,16 @@ function SlotGridHead({
 }: {
     layout: Extract<CatalogueLayout, { kind: 'slotGrid' }>;
     state: GameState;
-    slots: Parameters<typeof slotCountText>[0];
+    slots: Parameters<typeof slotCount>[0];
 }) {
     return (
         <div className="sec-kicker">
             <span>{layout.title}</span>
             {/* a pick-one grid is choices, not a collection: no count (ITEMS-19) */}
             {!state.inventory ? (
-                <span className="is-untracked">Not tracked</span>
+                <UnknownMark size={16} className="is-untracked" />
             ) : layout.pick === 'one' ? null : (
-                <span>{slotCountText(slots)}</span>
+                <SlotCountText slots={slots} />
             )}
         </div>
     );

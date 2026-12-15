@@ -17,11 +17,21 @@ afterEach(() => {
     mounted.clear();
 });
 
+/** An element's text as a screen reader gets it: a picture (`role="img"`) by its name, in brackets. */
+export function spokenText(node: Node): string {
+    if (node instanceof Element && node.getAttribute('role') === 'img')
+        return `[${node.getAttribute('aria-label') ?? ''}]`;
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+    return [...node.childNodes].map(spokenText).join('');
+}
+
 export function render(ui: ReactElement): {
     container: HTMLElement;
     /** the button whose text is or matches `name` */
     button: (name: string | RegExp) => HTMLButtonElement | undefined;
     text: () => string;
+    /** the text with each picture said by its name in brackets ("1/3 · 1 [Not tracked]") */
+    spoken: () => string;
     click: (el: HTMLElement | undefined) => void;
     /** renders new props into the same root, as a parent's re-render would */
     rerender: (next: ReactElement) => void;
@@ -45,6 +55,7 @@ export function render(ui: ReactElement): {
                 return typeof name === 'string' ? label === name : name.test(label);
             }),
         text: () => container.textContent ?? '',
+        spoken: () => spokenText(container),
         click: el => {
             if (!el) throw new Error('nothing to click');
             act(() => el.click());

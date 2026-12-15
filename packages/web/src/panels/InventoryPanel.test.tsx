@@ -3,7 +3,7 @@ import type { GameState, PackData } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { inventoryCountersFor } from '../inventoryCounters.js';
 import { packData, state } from '../testing/fixtures.js';
-import { render } from '../testing/render.js';
+import { render, spokenText } from '../testing/render.js';
 import type { Vital } from '../vitals.js';
 import { InventoryPanel } from './InventoryPanel.js';
 
@@ -57,7 +57,7 @@ function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
     );
     const section = kicker?.parentElement;
     return {
-        count: kicker?.lastElementChild?.textContent,
+        count: kicker?.lastElementChild ? spokenText(kicker.lastElementChild) : undefined,
         note: section?.querySelector('.empty-note')?.textContent,
         items: [...(section?.querySelectorAll('.item-cell') ?? [])].map(e => e.textContent),
     };
@@ -82,7 +82,7 @@ describe('InventoryPanel equipment list', () => {
 
     it("says Not tracked while the game's inventory isn't read", () => {
         expect(renderEquipment(undefined)).toEqual({
-            count: 'Not tracked',
+            count: '[Not tracked]',
             note: "The game isn't reporting its items right now.",
             items: [],
         });
@@ -133,7 +133,7 @@ describe('InventoryPanel equipment list', () => {
             count: '1 Items',
             items: ['Bow'],
         });
-        expect(renderEquipment(undefined, swordGrid).count).toBe('Not tracked');
+        expect(renderEquipment(undefined, swordGrid).count).toBe('[Not tracked]');
     });
 });
 

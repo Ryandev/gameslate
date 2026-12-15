@@ -1,4 +1,4 @@
-import { DoneMark } from '../widgets/GuideBits.js';
+import { DoneMark, UnknownMark } from '../widgets/GuideBits.js';
 import type {
     CustomMapPin,
     GameManifest,
@@ -64,7 +64,7 @@ export function objectiveRowView({
             prog && prog.target > 0
                 ? Math.min(100, Math.round((prog.current / prog.target) * 100))
                 : 0,
-        /* an objective that may be done (unknown) shows "Not tracked", not a map pin to chase */
+        /* an objective that may be done (unknown) shows the unknown mark, not a map pin to chase */
         canPin: (status === 'incomplete' || status === 'failed') && canPinBase,
         showBar: prog !== undefined && status === 'incomplete' && prog.current > 0,
         askPrompt:
@@ -84,9 +84,6 @@ interface ObjectiveRowProps {
     sendSpotlight: MissionsPanelProps['sendSpotlight'];
     askCompanion: AskCompanion;
 }
-
-/* an open objective needs no word: its missing tick says it (MISSIONS-09) */
-const OPEN_TAG = { failed: 'Failed', unknown: 'Not tracked', incomplete: null } as const;
 
 /* Done tag, an On Map pin toggle, or (when it can't be pinned) its status and Ask Guide. */
 function ObjectiveControl(
@@ -118,9 +115,9 @@ function ObjectiveControl(
     }
     return (
         <>
-            {OPEN_TAG[view.status] && (
-                <span className="goal-open-tag">{OPEN_TAG[view.status]}</span>
-            )}
+            {/* an open objective needs no word: its missing tick says it (MISSIONS-09) */}
+            {view.status === 'failed' && <span className="goal-open-tag">Failed</span>}
+            {view.status === 'unknown' && <UnknownMark />}
             <button
                 type="button"
                 className="bomber-ask-btn"

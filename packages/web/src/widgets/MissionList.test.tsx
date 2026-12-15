@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogueMission } from '@gameslate/sdk';
 import { createEvaluationContext } from '@gameslate/sdk';
-import { render } from '../testing/render.js';
+import { render, spokenText } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
 import { MissionList, sectionCount } from './MissionList.js';
 
@@ -35,7 +35,7 @@ function renderMissions(flags: Record<string, boolean>, hideDone = false) {
 /* what the status says: a word, or a mark's spoken label (Done is a tick) */
 const tag = (container: HTMLElement) => {
     const el = container.querySelector('.goal-item-right span');
-    return el?.getAttribute('aria-label') ?? el?.textContent;
+    return el ? spokenText(el) : undefined;
 };
 
 describe('MissionList', () => {
@@ -48,7 +48,7 @@ describe('MissionList', () => {
         [
             'Done (a tick) over failed when both hold',
             { escort_done: true, escort_failed: true },
-            'Done',
+            '[Done]',
         ],
         /* MISSIONS-09: an open mission has no word, its missing tick says it */
         [
@@ -56,7 +56,8 @@ describe('MissionList', () => {
             { escort_done: false, escort_failed: false },
             undefined,
         ],
-        ['Not tracked when failure is unread', { escort_done: false }, 'Not tracked'],
+        /* MISSIONS-06, ITEMS-30: the unknown mark, never the words */
+        ['Not tracked when failure is unread', { escort_done: false }, '[Not tracked]'],
     ])('tags a mission %s', (_name, flags, expected) => {
         expect(tag(renderMissions(flags).container)).toBe(expected);
     });
@@ -172,20 +173,21 @@ it("says what a section's count leaves out, quietly", () => {
         const kicker = container.querySelector('.sec-kicker > span:last-child');
         return [
             kicker?.className,
-            [...(kicker?.children ?? [])].map(c => [c.className, c.textContent]),
-            kicker?.textContent,
+            [...(kicker?.children ?? [])].map(c => [c.getAttribute('class') ?? '', spokenText(c)]),
+            kicker ? spokenText(kicker) : undefined,
         ];
     };
-    /* "N not tracked" on its own line under the count, as a chapter's (MISSIONS-14) */
+    /* "N" and the unknown mark on its own line under the count, as a chapter's (MISSIONS-14),
+     * never the words (MISSIONS-06) */
     expect(shown({ escort_done: true, escort_failed: false })).toEqual([
         'has-untracked',
         [
             ['count-figure', '1/1'],
-            ['is-untracked', '1 not tracked'],
+            ['is-untracked', '1 [Not tracked]'],
         ],
-        '1/11 not tracked',
+        '1/11 [Not tracked]',
     ]);
-    expect(shown({})).toEqual(['is-untracked', [], 'Not tracked']);
+    expect(shown({})).toEqual(['unknown-mark is-untracked', [['', '']], '[Not tracked]']);
 });
 
 describe("a section's count", () => {

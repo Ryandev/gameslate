@@ -1,7 +1,7 @@
 import type { EvaluationContext, GameState, GuideStatus } from '@gameslate/sdk';
 import { evaluate } from '@gameslate/sdk';
 import type { GuideContext } from '../guide-context.js';
-import { IconChat, IconRoute } from '../icons.js';
+import { IconChat, IconRoute, IconUnknown } from '../icons.js';
 
 /* Small pieces the Reference rows and the Walkthrough share. */
 
@@ -30,25 +30,16 @@ export function ItemIcon({
     );
 }
 
-const STATUS_TEXT: Record<'item' | 'secret' | 'step', Record<GuideStatus, string>> = {
-    item: { done: 'Have', not_done: 'Not yet', untracked: 'Not tracked' },
-    secret: { done: 'Found', not_done: 'Missing', untracked: 'Not tracked' },
-    step: { done: 'Done', not_done: 'To do', untracked: 'Not tracked' },
+const STATUS_TEXT: Record<'item' | 'secret' | 'step', Record<'done' | 'not_done', string>> = {
+    item: { done: 'Have', not_done: 'Not yet' },
+    secret: { done: 'Found', not_done: 'Missing' },
+    step: { done: 'Done', not_done: 'To do' },
 };
-
-export function StatusPill({
-    status,
-    kind,
-}: {
-    status: GuideStatus;
-    kind: 'item' | 'secret' | 'step';
-}) {
-    return <span className={`guide-pill is-${status}`}>{STATUS_TEXT[kind][status]}</span>;
-}
 
 /**
  * An item's or secret's state as a mark: a green tick once held or found, an empty ring until
- * then (its words for screen readers). Unknown stays in words: a ring would claim "not yet".
+ * then (its words for screen readers), and the unknown mark while it isn't read: a ring would
+ * claim "not yet".
  */
 export function StatusMark({
     status,
@@ -57,7 +48,7 @@ export function StatusMark({
     status: GuideStatus;
     kind: 'item' | 'secret' | 'step';
 }) {
-    if (status === 'untracked') return <StatusPill status={status} kind={kind} />;
+    if (status === 'untracked') return <UnknownMark />;
     return (
         <span
             className={`guide-mark is-${status}`}
@@ -65,6 +56,21 @@ export function StatusMark({
             aria-label={STATUS_TEXT[kind][status]}
         >
             {status === 'done' ? '✓' : ''}
+        </span>
+    );
+}
+
+/**
+ * "Not tracked" as the one generic picture, never words (docs/game-skins.md, design rules): a
+ * question mark in a dashed ring, in the quiet ink. It stands for unknown, never missing; its
+ * name is said to screen readers and shown on a long press.
+ */
+export function UnknownMark({ size, className }: { size?: number; className?: string }) {
+    /* with no size it is a row's mark, in the same 22 px column as the tick and the ring */
+    const classes = ['unknown-mark', size === undefined && 'is-mark', className].filter(Boolean);
+    return (
+        <span className={classes.join(' ')} role="img" aria-label="Not tracked" title="Not tracked">
+            <IconUnknown size={size ?? 18} />
         </span>
     );
 }

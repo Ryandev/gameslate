@@ -7,9 +7,10 @@ import type {
 import { getCollectibleStatus } from '@gameslate/sdk';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
+import { IconChat, IconClose, IconRoute } from '../icons.js';
 import { checklistRowsShown } from './checklist-rows.js';
 import { formatNeeds } from './common.js';
+import { DoneMark, UnknownMark } from './GuideBits.js';
 
 export interface ChecklistSheetProps {
     set: CollectibleSet;
@@ -89,10 +90,30 @@ const picClass = (status: CollectibleStatus) =>
 const dotClass = (status: CollectibleStatus) =>
     status === 'collected' ? 'got' : status === 'missing' ? 'missing' : 'unknown';
 
+/*
+ * The row's mark on the left: the entry's own picture, else the set's picture, each in colour once
+ * collected, dimmed while missing and drawn as a slot grid draws "not tracked" while unknown
+ * (ITEMS-28, ITEMS-29); a dot only when there is no picture at all.
+ */
+function RowMarker({ row, props }: { row: Row; props: ChecklistSheetProps }) {
+    const pic = props.iconUrl(row.entry.icon) ?? props.iconUrl(props.set.icon);
+    if (!pic) return <span className={`collect-dot ${dotClass(row.status)}`} />;
+    return (
+        <img src={pic} alt="" loading="lazy" className={`collect-pic ${picClass(row.status)}`} />
+    );
+}
+
+/* on the right, as Missions marks a done step: the tick once collected, the unknown mark while
+ * not tracked, nothing while missing (ITEMS-29) */
+function RowState({ status }: { status: CollectibleStatus }) {
+    if (status === 'collected') return <DoneMark label="Collected" />;
+    if (status === 'untracked') return <UnknownMark />;
+    return null;
+}
+
 function ChecklistRow({ row, props }: { row: Row; props: ChecklistSheetProps }) {
     const [open, setOpen] = useState(false);
     const { entry, status } = row;
-    const pic = props.iconUrl(entry.icon);
     return (
         <div className={`collect-row ${rowClass(status)} ${open ? 'is-open' : ''}`}>
             <button
@@ -101,23 +122,9 @@ function ChecklistRow({ row, props }: { row: Row; props: ChecklistSheetProps }) 
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
             >
-                <span className={`collect-dot ${dotClass(status)}`}>
-                    {status === 'collected' ? <IconCheck /> : null}
-                </span>
-                {pic && (
-                    /* in colour once collected, dimmed while missing, and drawn as a slot grid
-                     * draws "not tracked" while unknown, never as missing (ITEMS-28) */
-                    <img
-                        src={pic}
-                        alt=""
-                        loading="lazy"
-                        className={`collect-pic ${picClass(status)}`}
-                    />
-                )}
+                <RowMarker row={row} props={props} />
                 <span className="collect-name">{entry.name}</span>
-                {status === 'untracked' && (
-                    <span className="guide-pill is-untracked">Not tracked</span>
-                )}
+                <RowState status={status} />
             </button>
             {open && <ChecklistRowBody entry={entry} props={props} />}
         </div>
@@ -136,7 +143,13 @@ function ChecklistHeader(p: {
             <div>
                 <h2>{p.title}</h2>
                 <div className="collect-sub">
-                    {p.got}/{p.total} collected{p.untracked ? ` · ${p.untracked} not tracked` : ''}
+                    {p.got}/{p.total} collected
+                    {p.untracked > 0 && (
+                        <>
+                            {` · ${p.untracked} `}
+                            <UnknownMark size={14} />
+                        </>
+                    )}
                 </div>
             </div>
             <button

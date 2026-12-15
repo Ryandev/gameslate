@@ -98,20 +98,24 @@ describe('ReferenceSections: guide rows', () => {
         );
     });
 
-    it("says in words when a secret's flag isn't read", () => {
-        expect(renderSections([secrets], state({ flags: {} })).text()).toContain('Not tracked');
+    it("MISSIONS-06: says a secret's flag isn't read with the unknown mark, never the words", () => {
+        const r = renderSections([secrets], state({ flags: {} }));
+        expect(r.spoken()).toContain('[Not tracked]');
+        expect(r.text()).not.toMatch(/not tracked/i);
     });
 
-    it('says an unread state in words, never as an empty mark', () => {
+    it('says an unread state with the unknown mark, never as an empty ring', () => {
         const r = renderSections([secrets], state({ flags: {} }));
         expect(marks(r)).toEqual([]);
-        expect(r.text()).toContain('Not tracked');
+        expect(r.container.querySelector('.unknown-mark')?.getAttribute('title')).toBe(
+            'Not tracked',
+        );
     });
 
     it('gives a row nothing tracks no status at all', () => {
         const r = renderSections([{ ...secrets, entries: [secrets.entries[1]] }], player);
         expect(marks(r)).toEqual([]);
-        expect(r.text()).not.toContain('Not tracked');
+        expect(r.spoken()).not.toContain('Not tracked');
     });
 
     it('leaves rows without a summary as they were: details shown, no tap needed', () => {

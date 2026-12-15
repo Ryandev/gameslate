@@ -2,7 +2,7 @@ import type { GameState, MapLandmark, Walkthrough as WalkthroughData } from '@ga
 import { describe, expect, it } from 'vitest';
 import type { GuideContext } from '../guide-context.js';
 import { pin, state } from '../testing/fixtures.js';
-import { render } from '../testing/render.js';
+import { render, spokenText } from '../testing/render.js';
 import { orderChapters, Walkthrough } from './Walkthrough.js';
 
 const walkthrough: WalkthroughData = {
@@ -324,9 +324,9 @@ describe('Walkthrough chapters', () => {
         const deku = head(r, 'Inside the Deku Tree');
         /* the count, then what it leaves out on a line of its own (the maintainer, 2026-12-12) */
         const badge = deku?.querySelector('.ref-acc-badge');
-        expect([...(badge?.children ?? [])].map(c => [c.className, c.textContent])).toEqual([
+        expect([...(badge?.children ?? [])].map(c => [c.className, spokenText(c)])).toEqual([
             ['count-figure', '1/1'],
-            ['is-untracked', '1 not tracked'],
+            ['is-untracked', '1 [Not tracked]'],
         ]);
         expect(badge?.classList.contains('has-untracked')).toBe(true);
         expect(deku?.querySelector('.ref-acc-head .guide-mark')).toBeNull();

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { state } from '../testing/fixtures.js';
-import { render } from '../testing/render.js';
+import { render, spokenText } from '../testing/render.js';
 import { ChecklistSheet } from './ChecklistSheet.js';
 
 const SET: CollectibleSet = { id: 'jars', title: 'Jars', noun: 'jar' };
@@ -37,6 +37,10 @@ function sheet(
     );
 }
 
+const spoken = (r: ReturnType<typeof sheet>, selector: string) => {
+    const el = r.container.querySelector(selector);
+    return el ? spokenText(el) : undefined;
+};
 const names = (r: ReturnType<typeof sheet>) =>
     [...r.container.querySelectorAll('.collect-name')].map(e => e.textContent);
 const headings = (r: ReturnType<typeof sheet>) =>
@@ -53,9 +57,7 @@ describe('ChecklistSheet', () => {
         expect(r.container.querySelector('.collect-hidden-note')?.textContent).toBe(
             '1 more not found yet',
         );
-        expect(r.container.querySelector('.collect-sub')?.textContent).toBe(
-            '1/3 collected · 1 not tracked',
-        );
+        expect(spoken(r, '.collect-sub')).toBe('1/3 collected · 1 [Not tracked]');
         /* the Missing/All filter isn't offered while an option decides */
         expect(r.button('Missing')).toBeUndefined();
         expect(r.button('All')).toBeUndefined();
@@ -136,7 +138,7 @@ describe('ChecklistSheet', () => {
         expect(struck).toEqual([]);
         const r = sheet({ hideNotFound: true });
         expect(
-            r.container.querySelector('.collect-row.is-done .collect-dot.got svg'),
+            r.container.querySelector('.collect-row.is-done .guide-mark.is-done'),
         ).not.toBeNull();
     });
 
@@ -165,9 +167,7 @@ describe('ChecklistSheet', () => {
     it("ITEMS-22: with items found hidden, the found row leaves and the set's count stays", () => {
         const r = sheet({ hideFound: true });
         expect(names(r)).toEqual(['Not yet', 'Who knows']);
-        expect(r.container.querySelector('.collect-sub')?.textContent).toBe(
-            '1/3 collected · 1 not tracked',
-        );
+        expect(spoken(r, '.collect-sub')).toBe('1/3 collected · 1 [Not tracked]');
         expect(r.button('All')).toBeUndefined();
         /* everything found: nothing left, and it says so */
         const done = render(
@@ -207,9 +207,7 @@ describe('ChecklistSheet', () => {
         expect(r.container.querySelector('.quickref-count-label')?.textContent).toBe(
             '1 still to find',
         );
-        expect(r.container.querySelector('.collect-sub')?.textContent).toBe(
-            '1/3 collected · 1 not tracked',
-        );
+        expect(spoken(r, '.collect-sub')).toBe('1/3 collected · 1 [Not tracked]');
     });
 });
 
@@ -270,5 +268,112 @@ describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
         expect(v.container.querySelector('.test-needs')?.textContent).toBe('bow');
         expect(v.container.querySelectorAll('.collect-needs')).toHaveLength(1);
         expect(text).toContain('No requirement data for this one.');
+    });
+});
+
+describe('ITEMS-29: a checklist row marked by its picture, the tick and the unknown mark', () => {
+    /* one row of each state, with an entry picture, with only the set's, or with none */
+    const rows = (entries: CollectibleEntry[], set: CollectibleSet = SET) => {
+        const v = render(
+            <ChecklistSheet
+                set={set}
+                entries={entries}
+                state={state({ flags: { got: true, gone: false } })}
+                locationName={() => 'Here'}
+                currentLocationName={undefined}
+                findWayfind={() => null}
+                hideNotFound={false}
+                hideFound={false}
+                onAsk={() => undefined}
+                onClose={() => undefined}
+                iconUrl={id => (id ? `/pics/${id}.webp` : null)}
+                needItems={() => null}
+            />,
+        );
+        v.click(v.button('All'));
+        return [...v.container.querySelectorAll('.collect-row-head')].map(head => ({
+            name: head.querySelector('.collect-name')?.textContent,
+            dot: head.querySelector('.collect-dot') !== null,
+            pic: head.querySelector('img.collect-pic')?.getAttribute('src') ?? null,
+            picClass: head.querySelector('img.collect-pic')?.className ?? null,
+            /* what follows the name, said as a screen reader says it */
+            right: [...head.children]
+                .slice([...head.children].findIndex(c => c.classList.contains('collect-name')) + 1)
+                .map(spokenText)
+                .join(''),
+            title: head.querySelector('[title]')?.getAttribute('title') ?? null,
+            words: head.textContent,
+        }));
+    };
+    const THREE = (icon?: (id: string) => string): CollectibleEntry[] => [
+        { id: 'got', name: 'Got it', collectedBy: { flag: 'got' }, icon: icon?.('got') },
+        { id: 'gone', name: 'Not yet', collectedBy: { flag: 'gone' }, icon: icon?.('gone') },
+        { id: 'bare', name: 'Who knows', icon: icon?.('bare') },
+    ];
+
+    it("an entry's own picture is its only mark, coloured or greyed by state, with no dot", () => {
+        const got = rows(
+            THREE(id => `own-${id}`),
+            { ...SET, icon: 'set-pic' },
+        );
+        expect(got.map(r => [r.dot, r.pic, r.picClass])).toEqual([
+            [false, '/pics/own-got.webp', 'collect-pic '],
+            [false, '/pics/own-gone.webp', 'collect-pic is-missing'],
+            [false, '/pics/own-bare.webp', 'collect-pic is-untracked'],
+        ]);
+    });
+
+    it("without its own, the set's picture is the mark, coloured or greyed by state", () => {
+        const got = rows(THREE(), { ...SET, icon: 'heart-piece' });
+        expect(got.map(r => [r.dot, r.pic, r.picClass])).toEqual([
+            [false, '/pics/heart-piece.webp', 'collect-pic '],
+            [false, '/pics/heart-piece.webp', 'collect-pic is-missing'],
+            [false, '/pics/heart-piece.webp', 'collect-pic is-untracked'],
+        ]);
+    });
+
+    it("an entry's picture not built yet gives way to the set's", () => {
+        const v = render(
+            <ChecklistSheet
+                set={{ ...SET, icon: 'heart-piece' }}
+                entries={[
+                    { id: 'got', name: 'Got it', collectedBy: { flag: 'got' }, icon: 'unbuilt' },
+                ]}
+                state={state({ flags: { got: true } })}
+                locationName={() => 'Here'}
+                currentLocationName={undefined}
+                findWayfind={() => null}
+                hideNotFound={false}
+                hideFound={false}
+                onAsk={() => undefined}
+                onClose={() => undefined}
+                iconUrl={id => (id && id !== 'unbuilt' ? `/pics/${id}.webp` : null)}
+                needItems={() => null}
+            />,
+        );
+        v.click(v.button('All'));
+        expect(v.container.querySelector('img.collect-pic')?.getAttribute('src')).toBe(
+            '/pics/heart-piece.webp',
+        );
+    });
+
+    it('with no picture at all, the dot stays', () => {
+        expect(rows(THREE()).map(r => [r.dot, r.pic])).toEqual([
+            [true, null],
+            [true, null],
+            [true, null],
+        ]);
+    });
+
+    it('on the right: the green tick once collected, the unknown mark while not tracked, nothing while missing', () => {
+        const got = rows(THREE(), { ...SET, icon: 'heart-piece' });
+        expect(got.map(r => [r.name, r.right])).toEqual([
+            ['Got it', '[Collected]'],
+            ['Not yet', ''],
+            ['Who knows', '[Not tracked]'],
+        ]);
+        /* the unknown mark says its name on a long press, and never as words on the row */
+        expect(got[2]?.title).toBe('Not tracked');
+        expect(got.map(r => r.words)).not.toContainEqual(expect.stringMatching(/not tracked/i));
     });
 });

@@ -130,6 +130,17 @@ export function IconCheck({ size = 12 }: { size?: number }) {
     );
 }
 
+/** Unknown, not missing: a question mark in a dashed ring, for state the game isn't reporting. */
+export function IconUnknown({ size = 14 }: { size?: number }) {
+    return (
+        <StrokeIcon size={size} strokeWidth="2">
+            <circle cx="12" cy="12" r="10" strokeDasharray="3.2 2.9" />
+            <path d="M8.6 8.9a3.5 3.5 0 0 1 6.8 1.2c0 2.3-3.4 2.9-3.4 5" />
+            <line x1="12" y1="18.4" x2="12.01" y2="18.4" strokeWidth="2.8" />
+        </StrokeIcon>
+    );
+}
+
 export function IconClose({ size = 13 }: { size?: number }) {
     return (
         <StrokeIcon size={size} strokeWidth="2">

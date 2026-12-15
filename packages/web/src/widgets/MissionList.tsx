@@ -1,4 +1,4 @@
-import { DoneMark } from './GuideBits.js';
+import { DoneMark, UnknownMark } from './GuideBits.js';
 import type {
     CatalogueMission,
     EvaluationContext,
@@ -46,7 +46,7 @@ function StatusTag({ status }: { status: MissionStatus }) {
         case 'failed':
             return <span className="goal-failed-tag">Failed</span>;
         case 'unknown':
-            return <span className="goal-open-tag">Not tracked</span>;
+            return <UnknownMark />;
         case 'active':
             /* the missing tick says it (MISSIONS-09) */
             return null;
@@ -236,13 +236,13 @@ export function sectionCount(statuses: MissionStatus[]): {
 /** The count, with what isn't read said quietly (MISSIONS-06). */
 function SectionCount({ statuses }: { statuses: MissionStatus[] }) {
     const { count, untracked } = sectionCount(statuses);
-    if (count === null) return <span className="is-untracked">Not tracked</span>;
+    if (count === null) return <UnknownMark size={16} className="is-untracked" />;
     return <UntrackedCount count={count} untracked={untracked} />;
 }
 
 /**
- * A count with "N not tracked" on its own line under it, a section's and a chapter's alike: beside
- * it, "4/4 · 2 not tracked" read as finished (MISSIONS-14, MISSIONS-17).
+ * A count with "N" and the unknown mark on its own line under it, a section's and a chapter's
+ * alike: beside it, "4/4 · 2 not tracked" read as finished (MISSIONS-14, MISSIONS-17).
  */
 export function UntrackedCount(props: { count: string; untracked: number; className?: string }) {
     const { count, untracked, className } = props;
@@ -250,7 +250,10 @@ export function UntrackedCount(props: { count: string; untracked: number; classN
     return (
         <span className={className ? `${className} has-untracked` : 'has-untracked'}>
             <span className="count-figure">{count}</span>
-            <span className="is-untracked">{untracked} not tracked</span>
+            <span className="is-untracked">
+                {`${untracked} `}
+                <UnknownMark size={14} />
+            </span>
         </span>
     );
 }

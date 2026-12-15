@@ -70,28 +70,6 @@
     opacity: 0.45;
 }
 
-.guide-pill {
-    flex-shrink: 0;
-    font-family: var(--font-kicker); /* THEME-06: mono is for versions and paths */
-    font-size: 9.5px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: var(--surface-subtle);
-    color: var(--muted);
-    white-space: nowrap;
-}
-.guide-pill.is-done {
-    background: color-mix(in srgb, var(--secondary) 16%, transparent);
-    color: var(--secondary);
-}
-.guide-pill.is-not_done {
-    background: var(--accent-soft);
-    color: var(--accent-text);
-}
-
 .guide-needs {
     margin: 0;
     display: flex;
@@ -238,17 +216,4 @@
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--muted);
-}
-
-/* "not tracked" is said, but it is the least important thing on a row (docs/game-skins.md) */
-.guide-pill.is-untracked {
-    font-family: var(--font-body);
-    font-size: 11px;
-    font-weight: 400;
-    font-style: italic;
-    text-transform: none;
-    letter-spacing: 0;
-    background: transparent;
-    color: var(--muted);
-    padding: 0;
 }

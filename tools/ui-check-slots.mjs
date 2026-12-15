@@ -275,8 +275,8 @@ async function cardProblems(page) {
                 : [];
         }),
     );
-    /* ITEMS-15: a counter card's top row keeps an icon's height even with no icon and the small
-       "Not tracked", so it lines up with a card beside it that has one. The demo's counters all
+    /* ITEMS-15: a counter card's top row keeps an icon's height even with no icon and the
+       unknown mark (ITEMS-30), so it lines up with a card beside it that has one. The demo's counters all
        show large values, so the check builds that card from a real one. */
     const rowProblem = await page.$$eval('.counter-top-row', rows => {
         const real = rows.find(r => r.getBoundingClientRect().height > 0);
@@ -285,8 +285,11 @@ async function cardProblems(page) {
         probe.querySelector('.counter-hd-icon')?.remove();
         const val = probe.querySelector('.counter-val');
         if (val) {
-            val.className = 'counter-val is-untracked';
-            val.textContent = 'Not tracked';
+            val.className = 'unknown-mark counter-val is-untracked';
+            val.textContent = '';
+            val.append(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+            val.firstElementChild.setAttribute('width', '22');
+            val.firstElementChild.setAttribute('height', '22');
         }
         real.parentElement.append(probe);
         const { height } = probe.getBoundingClientRect();
