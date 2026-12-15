@@ -88,10 +88,15 @@ emulator_under() {
 # (a native port): sets family. A game started under 30 s ago with none yet may still be in its
 # launch wrapper, about to start one, so it's waited for, as press_target does.
 headless_family() {
-  local found age
+  local tree found age
   while :; do
+    # the tree read once: one that empties between two reads is a game ending, not an error
+    tree=$(descendants "$1")
     found=none
-    [ -z "$(descendants "$1")" ] || found=$(emulator_under "$1")
+    # shellcheck disable=SC2086
+    if [ -n "$tree" ]; then
+      found=$("$GAMESLATE" drive headless emulator $tree) || { echo "can't tell which emulator headless gamescope $1 runs (above), so not importing: stop that game first" >&2; exit 1; }
+    fi
     age=$(ps -o etimes= -p "$1" | tr -d ' ' || true)
     [ "$found" = none ] && [ -n "$age" ] && [ "$age" -lt 30 ] || break
     sleep 1

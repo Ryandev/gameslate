@@ -131,9 +131,23 @@ describe('ensureRpcs3Profile', () => {
             'Player 1 Input:\n  Handler: Keyboard\n  Config:\n    Cross: X\n',
         );
         fs.writeFileSync(path.join(root, 'config/rpcs3/games.yml'), 'written by a run');
+        const pad = 'config/rpcs3/input_configs/global/Default.yml';
+        const { [pad]: _, ...before } = snapshot(root);
         ensureRpcs3Profile(root, player);
         expect(profileFile('input_configs/global/Default.yml')).toBe(keyboardPadYaml());
-        expect(profileFile('games.yml')).toBe('written by a run');
+        const { [pad]: __, ...after } = snapshot(root);
+        expect(after).toEqual(before);
+    });
+
+    it("refuses to write the pad through a link into the player's config", () => {
+        ensureRpcs3Profile(root, player);
+        const padFile = path.join(root, 'config/rpcs3/input_configs/global/Default.yml');
+        const players = path.join(player.config, 'input_configs/global/Default.yml');
+        fs.rmSync(padFile);
+        fs.symlinkSync(players, padFile);
+        const before = snapshot(player.config);
+        expect(() => ensureRpcs3Profile(root, player)).toThrow(/it's a link/);
+        expect(snapshot(player.config)).toEqual(before);
     });
 
     it('builds once: a second call leaves what runs wrote', () => {

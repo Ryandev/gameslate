@@ -213,9 +213,14 @@ describe('gs-game stop', () => {
                 '#!/bin/sh',
                 'echo "DISPLAY=$DISPLAY $*" >> "$HOME/gameslate.log"',
                 'case "$*" in',
-                '  "drive headless emulator "*) cat "$HOME/emulator" 2>/dev/null || echo none ;;',
+                /* per game: <home>/emulator.<pid> names the emulator for a tree holding <pid> */
+                '  "drive headless emulator "*)',
+                '    shift 3; for p; do [ ! -f "$HOME/emulator.$p" ] || { cat "$HOME/emulator.$p"; exit 0; }; done',
+                '    [ ! -f "$HOME/emulator-fails" ] || { echo "more than one emulator" >&2; exit 1; }',
+                '    cat "$HOME/emulator" 2>/dev/null || echo none ;;',
                 /* drive's own saveTargetOf, for the saves these tests import */
                 '  "drive headless save-target "*.gci) echo retroarch ;;',
+                '  "drive headless save-target "*/[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]) echo xenia ;;',
                 '  "drive headless save-target "*) echo rpcs3 ;;',
                 `  "drive headless profile retroarch") echo "${path.join(profile, 'bin')}" ;;`,
                 'esac',
@@ -375,15 +380,15 @@ describe('gs-game stop', () => {
 
     /* a headless game with something running under its gamescope, as gs-game records one; `env`
      * is what gamescope gives it (GAMESCOPE_WAYLAND_DISPLAY) */
-    function headlessGame(h: string, env = ''): number {
+    function headlessGame(h: string, env = '', appid = '12345'): number {
         const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
         fs.writeFileSync(path.join(bin, 'gamescope'), `#!/bin/sh\n${env} sleep 60 &\nwait\n`, {
             mode: 0o755,
         });
         const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
         const headless = path.join(h, '.cache/gameslate/headless');
-        fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
-        fs.writeFileSync(path.join(headless, '12345.display'), ':99');
+        fs.writeFileSync(path.join(headless, `${appid}.pid`), String(scope));
+        fs.writeFileSync(path.join(headless, `${appid}.display`), ':99');
         spawnSync('sleep', ['0.5']);
         return scope;
     }
@@ -711,25 +716,105 @@ describe('gs-game stop', () => {
         STOP_TIMEOUT_MS * 2,
     );
 
+    /* a PATH whose ps gives a headless game's age (etimes) as 28 s, then 29, then 30 */
+    function agingPs(): string {
+        const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-ps-'));
+        const age = path.join(bin, 'age');
+        fs.writeFileSync(
+            path.join(bin, 'ps'),
+            `#!/bin/sh\nn=$(cat "${age}" 2>/dev/null || echo 28)\necho "$n"\necho $((n + 1)) > "${age}"\n`,
+            { mode: 0o755 },
+        );
+        return `${bin}:${process.env.PATH ?? ''}`;
+    }
+
     it(
-        'imports beside a native port, once it has run 30 s with no emulator',
+        'imports beside a native port once it is 30 s old with no emulator, asking until then',
         () => {
             const h = home();
             headlessGame(h);
             try {
-                const run = gs(h, 'save-import', '/home/user/saves/a.gci');
+                const run = spawnSync('bash', [gsGame, 'save-import', '/home/user/saves/a.gci'], {
+                    encoding: 'utf8',
+                    env: { ...process.env, HOME: h, PATH: agingPs() },
+                });
                 expect(run.status, run.stderr).toBe(0);
                 expect(imports(h)).toHaveLength(1);
-                /* it asked which emulator runs there until the game was 30 s old */
-                expect(
-                    calls(h).filter(c => c.includes('headless emulator')).length,
-                ).toBeGreaterThan(10);
+                /* at 28 s, 29 s and 30 s: no more, no fewer */
+                expect(calls(h).filter(c => c.includes('headless emulator'))).toHaveLength(3);
             } finally {
                 stop(h, 'Perfect');
             }
         },
-        /* the wait for an emulator to appear is 30 s */
-        STOP_TIMEOUT_MS * 4,
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    /* two agents' runs (Ryandev/gameslate-ps3#1): the one that matters may be listed second */
+    it(
+        "refuses for any recorded run of the save's emulator, not only the first it looks at",
+        () => {
+            const h = home();
+            const child = (scope: number) =>
+                spawnSync('pgrep', ['-P', String(scope)], { encoding: 'utf8' }).stdout.trim();
+            const ps3 = headlessGame(h, '', '12345');
+            const gc = headlessGame(h, '', '4041331395');
+            fs.writeFileSync(path.join(h, `emulator.${child(ps3)}`), 'rpcs3 4242\n');
+            fs.writeFileSync(path.join(h, `emulator.${child(gc)}`), 'retroarch:dolphin 4243\n');
+            try {
+                const refused = gs(h, 'save-import', '/home/user/saves/a.gci');
+                expect(refused.status).toBe(1);
+                expect(refused.stderr).toContain('retroarch runs headless (app 4041331395)');
+                const xenia = gs(h, 'save-import', '/home/user/saves/534507D4');
+                expect(xenia.status, xenia.stderr).toBe(0);
+                expect(imports(h)).toEqual([
+                    expect.stringMatching(/save-import \/home\/user\/saves\/534507D4$/),
+                ]);
+            } finally {
+                stop(h, 'Perfect');
+                stop(h, 'Mario Kart');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    /* drive refuses a tree it can't read (two emulators, a RetroArch outside the profile) */
+    it(
+        "refuses, saying why, when it can't tell which emulator a headless run is",
+        () => {
+            const h = home();
+            const scope = headlessGame(h);
+            fs.writeFileSync(path.join(h, 'emulator-fails'), '');
+            try {
+                const refused = gs(h, 'save-import', '/home/user/saves/a.gci');
+                expect(refused.status).toBe(1);
+                expect(refused.stderr).toContain('more than one emulator');
+                expect(refused.stderr).toContain(
+                    `can't tell which emulator headless gamescope ${scope} runs`,
+                );
+                expect(imports(h)).toEqual([]);
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    it(
+        'refuses an Xbox 360 title folder while Xenia runs headless',
+        () => {
+            const h = home();
+            headlessGame(h);
+            fs.writeFileSync(path.join(h, 'emulator'), 'xenia 4242\n');
+            try {
+                const refused = gs(h, 'save-import', '/home/user/saves/534507D4');
+                expect(refused.status).toBe(1);
+                expect(refused.stderr).toContain('xenia runs headless (app 12345)');
+                expect(imports(h)).toEqual([]);
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
     );
 });
 
