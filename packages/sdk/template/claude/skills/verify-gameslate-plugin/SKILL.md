@@ -78,6 +78,19 @@ had no network pad, so its presses went nowhere). Instead:
    (gameslate-gamecube runs ww46 and ww47, 2026-12-15). Give the watcher the emulator's PID
    from the run, not a process name: ww45's dumps never happened because its watcher looked
    for the wrong name.
+   A GameCube emulator's process is found with `pgrep -x "Video thread"` (the Dolphin core's
+   thread name, matched exactly): `pgrep -f "Video thread"` matches command lines and finds
+   nothing, so a busy check written that way never sees a running game. Before planning runs on
+   a shared `.gci`, read its first four bytes: a `GZLJ` (Japanese) save can't load on the US
+   disc, and `gs-game save-import` refuses it naming a missing `MemoryCardA.JAP.raw` (every
+   CryZe casual and 100% save, 2026-12-15).
+   To back a live enemy and NPC list, pick a save whose creature stays on screen: a companion
+   following Link (Wind Waker's Tetra in Hyrule Castle) or a boss arena; a town at night or in
+   rain, or a sea sector, loads creatures thousands of units off camera. Walk a RAM dump's actor
+   list with the pack's own reader and list the process ids the pack's table doesn't name: an
+   actor table built from the decomp's file headings missed the headingless townsfolk, so
+   Windfall read no characters until the dump showed them (gameslate-gamecube runs pins-2 to
+   pins-8).
    To confirm an address rather than only read it, **poke and watch** (the maintainer, 2026-12-08):
    `--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` or `--poke-file` on `drive tas` or
    `drive attract` writes the value at that frame (`:hold` until the next poke of the field) and
