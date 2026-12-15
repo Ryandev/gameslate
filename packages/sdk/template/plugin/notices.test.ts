@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { COMMIT_PATHS_ENV } from '../tools/check-and-commit.mjs';
 
 /*
  * A file ported from another project carries a `/*! Derived from … *\/` header, and the repo's
@@ -22,7 +23,35 @@ export function unlistedDerivedFiles(
         .map(f => f.path);
 }
 
+const CODE = /\.(ts|mts|mjs|js|c|h|rs|zig)$/;
+
+/**
+ * The code files to check: the tracked ones and those check-and-commit is committing
+ * (`GAMESLATE_COMMIT_PATHS`, one per line), which may be new. Why: a new derived file went in
+ * unnamed until the next commit's check (gameslate-gamecube, 2026-12-15).
+ */
+export function filesToCheck(
+    lsFiles: string,
+    committing: string | undefined,
+    exists: (file: string) => boolean,
+): string[] {
+    const named = [...lsFiles.split('\n'), ...(committing ?? '').split('\n')];
+    return [...new Set(named)].filter(f => CODE.test(f) && exists(f));
+}
+
 describe('third-party notices', () => {
+    it('checks the files being committed as well as the tracked ones', () => {
+        const onDisk = new Set(['plugin/old.ts', 'plugin/new.ts', 'plugin/new.md']);
+        expect(
+            filesToCheck('plugin/old.ts\nplugin/gone.ts\n', 'plugin/new.ts\nplugin/new.md', f =>
+                onDisk.has(f),
+            ),
+        ).toEqual(['plugin/old.ts', 'plugin/new.ts']);
+        expect(filesToCheck('plugin/old.ts\n', undefined, f => onDisk.has(f))).toEqual([
+            'plugin/old.ts',
+        ]);
+    });
+
     it('finds a derived file the notices leave out', () => {
         const files = [
             { path: 'plugin/a.ts', text: '/*! Derived from x/y (MIT, 2020 X) */\nexport {};' },
@@ -35,9 +64,11 @@ describe('third-party notices', () => {
     });
 
     it('names every tracked derived file', () => {
-        const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' })
-            .split('\n')
-            .filter(f => /\.(ts|mts|mjs|js|c|h|rs|zig)$/.test(f));
+        const tracked = filesToCheck(
+            execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }),
+            process.env[COMMIT_PATHS_ENV],
+            f => fs.existsSync(path.join(ROOT, f)),
+        );
         const files = tracked.map(f => ({
             path: f,
             text: fs.readFileSync(path.join(ROOT, f), 'utf8'),

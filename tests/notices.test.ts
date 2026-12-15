@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { COMMIT_PATHS_ENV } from '../tools/check-and-commit.mjs';
 
 /*
  * A file ported from another project carries a `/*! Derived from … *\/` header, and
@@ -35,8 +36,11 @@ describe('third-party notices', () => {
     });
 
     it('names every tracked derived file', () => {
-        const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' })
-            .split('\n')
+        /* and the paths check-and-commit is committing, which may be new (gameslate-gamecube,
+         * 2026-12-15: a new derived file went in unnamed); the plugin template's filesToCheck tests it */
+        const listed = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' });
+        const committing = process.env[COMMIT_PATHS_ENV] ?? '';
+        const tracked = [...new Set(`${listed}\n${committing}`.split('\n'))]
             /* the plugin template's own files are another repo's, with its own notices */
             .filter(
                 f => /\.(ts|tsx|mts|mjs|js)$/.test(f) && !f.startsWith('packages/sdk/template/'),
