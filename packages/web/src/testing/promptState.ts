@@ -28,6 +28,7 @@ export interface LiveState {
     location: string;
     timeOrDifficulty?: string;
     inventory: unknown;
+    inventoryNotRead?: string[];
     equipped: string;
     counters: Record<string, string>;
     flags: Record<string, boolean>;

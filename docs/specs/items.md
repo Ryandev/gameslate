@@ -84,3 +84,17 @@
   list (what you carry, ITEMS-18) and the counter cards are not affected. _(the maintainer,
   2026-12-10: "I want the option to hide completed missions … Same for items too"; Gear and
   counters, and the found grid gone, from the review, 2026-12-12)_
+- **ITEMS-23** An upgrade chain (The Wind Waker's Picto Box and Deluxe Picto Box, a sword's
+  stages, a wallet's sizes) takes one slot in its grid and counts once: the latest stage held, in
+  full colour, or the first stage greyed when none is held. _(the lead, 2026-12-15, from The Wind
+  Waker's pack: its menu draws one picture in the chain's place, and the pack had to fake it with
+  a slot per stage and an extra flag)_
+- **ITEMS-24** A chain is "not tracked", never greyed as missing, while a stage that would decide
+  it isn't read: with the inventory unread (a menu, a stage loading) it shows its first stage; with
+  a later stage the game's pack can't read, the latest stage known held (a held bow may already be
+  the Light Arrows), and the grid's count takes it as held, since some stage of it is.
+  _(the lead, 2026-12-15, The Wind Waker; fail-loud: unknown is not false)_
+- **ITEMS-25** An item the game's pack doesn't read while it reads the rest (The Wind Waker's
+  Hero's Shield, which no menu confirmed) is "not tracked": on its slot, never greyed as missing;
+  outside the grid's count, which says how many it leaves out ("1/1 · 1 not tracked"); and never
+  offered in chat as an item to go and get. _(the lead, 2026-12-15, The Wind Waker; fail-loud)_

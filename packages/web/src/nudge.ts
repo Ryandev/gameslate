@@ -99,7 +99,7 @@ export function nudgeTrail(target: PinOnMap): MapTrail {
 
 export function nudgeQuery(tier: 1 | 2): string {
     return tier === 1
-        ? 'Give me a 2-sentence subtle directional nudge for what I should be doing next right now based on my live location, room, inventory (never tell me to get an item I already have in LIVE_STATE.inventory!), counters, and incomplete objectives.'
+        ? 'Give me a 2-sentence subtle directional nudge for what I should be doing next right now based on my live location, room, inventory (never tell me to get an item I already have in LIVE_STATE.inventory, or one in LIVE_STATE.inventoryNotRead, which I may have!), counters, and incomplete objectives.'
         : 'Give me a clear, practical 2-3 sentence direction on exactly what to do next from my current room/location using the items I already have in LIVE_STATE.inventory.';
 }
 

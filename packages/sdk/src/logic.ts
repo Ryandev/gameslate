@@ -7,6 +7,7 @@ import type {
     ObjectiveMeta,
 } from './registry.js';
 import type { ConditionResult } from './condition.js';
+import { evaluate } from './condition.js';
 import type { GameState, ObjectiveStatus, Position3D } from './types.js';
 
 const DIFFICULTY_RANK: Record<string, number> = {
@@ -33,8 +34,6 @@ export interface FilteredHint {
 
 interface HintContext {
     state: GameState;
-    /** undefined: the inventory isn't read now */
-    inventory: ReadonlySet<string> | undefined;
     diffRank: number;
     difficultyRanks: Record<string, number>;
     /** undefined: the caller has no manifest, so only what the state reports counts */
@@ -100,16 +99,16 @@ function meetsRequirements(req: HintNode['requires'], ctx: HintContext): boolean
     return (
         (req.objectivesIncomplete ?? []).every(id => isKnownIncomplete(ctx, id)) &&
         (req.objectivesComplete ?? []).every(id => isComplete(ctx, id)) &&
-        (req.inventory ?? []).every(item => ctx.inventory?.has(item) === true) &&
+        (req.inventory ?? []).every(item => evaluate({ has: item }, state) === 'met') &&
         (req.flags ?? []).every(flag => Boolean(state.flags[flag]))
     );
 }
 
-/** Something the player already has or has done rules the hint out; with the inventory unread, an
- * item that might be held does too (no hint toward an item the player may have). */
+/** Something the player already has or has done rules the hint out; with the inventory (or that
+ * item) unread, an item that might be held does too (no hint toward an item the player may have). */
 function isExcluded(exc: HintNode['excludes'], ctx: HintContext): boolean {
     return (
-        (exc.inventory ?? []).some(item => ctx.inventory?.has(item) !== false) ||
+        (exc.inventory ?? []).some(item => evaluate({ has: item }, ctx.state) !== 'unmet') ||
         (exc.flags ?? []).some(flag => Boolean(ctx.state.flags[flag])) ||
         (exc.objectivesComplete ?? []).some(id => mayBeComplete(ctx, id))
     );
@@ -146,7 +145,6 @@ export function filterHintGraph(
     const difficultyRanks = opts.difficultyRanks ?? DIFFICULTY_RANK;
     const ctx: HintContext = {
         state,
-        inventory: state.inventory && new Set(state.inventory),
         diffRank: state.difficulty ? (difficultyRanks[state.difficulty] ?? 0) : 0,
         difficultyRanks,
         objectives: opts.objectives,
@@ -305,12 +303,10 @@ export function getActiveObjectivesForDifficulty(
  * read now: unknown, not "incomplete". */
 export type ObjectiveView = ObjectiveStatus | 'unknown';
 
-/* whether the objective's items complete it: an unread inventory can't say */
+/* whether the objective's items complete it: an unread inventory, or an unread item, can't say */
 function itemsComplete(obj: ObjectiveMeta, state: GameState): ConditionResult | 'none' {
     if (!obj.completedByItems || obj.completedByItems.length === 0) return 'none';
-    const held = state.inventory;
-    if (!held) return 'unknown';
-    return obj.completedByItems.every(id => held.includes(id)) ? 'met' : 'unmet';
+    return evaluate({ all: obj.completedByItems.map(has => ({ has })) }, state);
 }
 
 const hasCompletionRule = (obj: ObjectiveMeta) =>

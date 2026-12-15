@@ -86,9 +86,13 @@ function fromOptional(actual: string | undefined, expected: string): ConditionRe
     return actual === undefined ? 'unknown' : fromBoolean(actual === expected);
 }
 
-/** An inventory left out isn't read now (a menu): unknown, not "not held". */
+/**
+ * An inventory left out isn't read now (a menu), and an item in `inventoryUnread` is one the
+ * decoder can't read: either is unknown, not "not held".
+ */
 function evaluateHas(item: string, state: GameState): ConditionResult {
-    return state.inventory === undefined ? 'unknown' : fromBoolean(state.inventory.includes(item));
+    if (state.inventory === undefined || state.inventoryUnread?.includes(item)) return 'unknown';
+    return fromBoolean(state.inventory.includes(item));
 }
 
 /** A counter's value, or undefined when the state doesn't carry it. */

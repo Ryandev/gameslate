@@ -153,7 +153,7 @@ function listCost(value: unknown): number {
 const recordCost = ([k, v]: readonly [string, unknown]) => promptJson(k).length + 2 + listCost(v);
 /* a filled list's brackets over an empty one's, for each of the block's lists */
 const LIST_OVERHEAD = 4;
-const LISTS = 8;
+const LISTS = 9;
 
 /* `facts` and `enemies` are left out of the block when the state has none: undefined */
 interface Lists {
@@ -162,6 +162,8 @@ interface Lists {
     counters: Array<[string, string]>;
     events: string[];
     inventory: string[] | string;
+    /* items the pack doesn't read while it reads the rest (ITEMS-25): may be held */
+    inventoryNotRead?: string[];
     flags: Array<[string, boolean]>;
     objectives: Array<[string, ObjectiveView]>;
     enemies?: string[];
@@ -177,6 +179,7 @@ function assemble(fixed: ReturnType<typeof fixedFields>, l: Lists, omitted?: str
         roomId: fixed.roomId,
         equipped: fixed.equipped,
         inventory: l.inventory,
+        ...(l.inventoryNotRead ? { inventoryNotRead: l.inventoryNotRead } : {}),
         counters: Object.fromEntries(l.counters),
         flags: Object.fromEntries(l.flags),
         allObjectivesStatus: Object.fromEntries(l.objectives),
@@ -226,6 +229,9 @@ function enemyLabels(state: GameState): { labels: string[]; over: number } {
 function namedLists(p: PromptStateInput, known: Known) {
     const inventory = p.state.inventory;
     const held = inventory?.flatMap(id => known.names.get(id) ?? []);
+    /* with the whole inventory unread, its sentence already says no item is known */
+    const unreadIds = inventory ? (p.state.inventoryUnread ?? []) : [];
+    const notRead = unreadIds.flatMap(id => known.names.get(id) ?? []);
     const flags = Object.entries(p.state.flags).filter(([k]) => known.flags.has(k));
     const objectives = Object.entries(p.allObjectives).filter(([id]) => known.objectiveIds.has(id));
     const allEvents = p.recentEvents
@@ -241,12 +247,16 @@ function namedLists(p: PromptStateInput, known: Known) {
                   ? unnamedInventory(inventory.length)
                   : undefined,
         held: held ?? [],
+        notRead,
         flags,
         objectives,
         events,
         unnamed: {
             flags: Object.keys(p.state.flags).length - flags.length,
-            items: (inventory?.length ?? 0) - (held?.length ?? 0),
+            items:
+                (inventory?.length ?? 0) -
+                (held?.length ?? 0) +
+                (unreadIds.length - notRead.length),
             objectives: Object.keys(p.allObjectives).length - objectives.length,
             events: allEvents.length - events.length,
         },
@@ -268,6 +278,7 @@ function fillLists(p: PromptStateInput, named: Named, budget: { left: number }) 
         counters: fill(readableCounters(p.state, p.pack), recordCost, budget),
         events: fill(named.events, listCost, budget),
         held: fill(named.inventory === undefined ? named.held : [], listCost, budget),
+        notRead: fill(named.notRead, listCost, budget),
         flags: fill(named.flags, recordCost, budget),
         objectives: fill(named.objectives, recordCost, budget),
         enemies: { ...fill(enemies.labels, listCost, budget), boundOver: enemies.over },
@@ -283,6 +294,7 @@ function listsOf(p: PromptStateInput, named: Named, f: Filled): Lists {
         counters: f.counters.kept,
         events: f.events.kept,
         inventory: named.inventory ?? f.held.kept,
+        ...(named.notRead.length ? { inventoryNotRead: f.notRead.kept } : {}),
         flags: f.flags.kept,
         objectives: f.objectives.kept,
         ...(p.state.enemies?.length ? { enemies: f.enemies.kept } : {}),
@@ -292,7 +304,7 @@ function listsOf(p: PromptStateInput, named: Named, f: Filled): Lists {
 function overLimitOf(p: PromptStateInput, f: Filled): Counts {
     return {
         facts: f.facts.over,
-        items: f.held.over,
+        items: f.held.over + f.notRead.over,
         objectives: f.stage.over + f.objectives.over,
         counters: f.counters.over,
         events: f.events.over,

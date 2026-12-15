@@ -97,6 +97,20 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.12**: two optional additions for an inventory read in part. `GameState.inventoryUnread`
+  lists the item ids the decoder doesn't read while it reads the rest (an item no menu confirmed):
+  `{ has }` on one reads unknown, its slot "Not tracked" and out of the grid's count, and the AI
+  prompt lists it apart as possibly held, rather than "not held"; an id also in
+  `inventory` is refused (`findInventoryContradiction`), and the list is bounded like `inventory`.
+  A slot grid takes an upgrade chain, `{ chain: ['picto_box', 'deluxe_picto_box'] }`, first to
+  last: one slot, counted once, drawn as the latest stage held, the first stage missing when none
+  is, and not tracked while a stage that would decide it is unknown (the inventory unread, or a
+  later stage in `inventoryUnread`: then the latest stage known held, counted held). `checkCatalogue` refuses a
+  chain naming an unknown item, an empty one, and a stage in two slots; `slotItemIds(slot)` lists
+  a slot's items. `layoutSlotViews` gives each slot its `status` and `held` (for the count). **A plugin using either needs a
+  core built on sdk >= 0.5.12 (require `@gameslate/sdk` ^0.5.12):** an older core's
+  `GameStateSchema` drops `inventoryUnread` (so those items read "not held" again), and its
+  catalogue schema refuses a `chain` slot, and with it all of the plugin's packs.
 - **0.5.11**: `gameslate-plugin overlap` fails when the sources come from fewer than three
   sites (`sourceSites`: a folder under `sources/`, or a file's name up to its first `-`), so a
   guide's facts can be checked against each other.

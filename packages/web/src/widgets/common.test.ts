@@ -77,4 +77,24 @@ describe("the items Items' own list leaves out, as another part of the guide sho
         });
         expect([...itemsShownElsewhere(catalogue)].sort()).toEqual(['map', 'stone', 'sword']);
     });
+
+    it('ITEMS-23: takes every stage of a chain, not only the one drawn first', () => {
+        const { catalogue } = packData({
+            items: ['sword', 'boots', 'hover_boots'].map(id => ({ id, label: id })),
+            inventoryLayouts: [
+                {
+                    kind: 'slotGrid',
+                    id: 'g',
+                    title: 'Items',
+                    columns: 3,
+                    slots: ['sword', { chain: ['boots', 'hover_boots'] }],
+                },
+            ],
+        });
+        expect([...itemsShownElsewhere(catalogue)].sort()).toEqual([
+            'boots',
+            'hover_boots',
+            'sword',
+        ]);
+    });
 });

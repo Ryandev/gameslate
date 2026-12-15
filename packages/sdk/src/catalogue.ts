@@ -71,7 +71,10 @@ export const VariantSchema = z
     })
     .strict();
 
-/** A slot grid's slot: an item id, or one drawn only where `when` holds (a per-level item) */
+/**
+ * A slot grid's slot: an item id, one drawn only where `when` holds (a per-level item), or an
+ * upgrade chain (sdk 0.5.12).
+ */
 export const SlotSchema = z.union([
     Id,
     z
@@ -81,11 +84,30 @@ export const SlotSchema = z.union([
             when: ConditionSchema,
         })
         .strict(),
+    z
+        .object({
+            /**
+             * One slot for items that replace each other, first to last (Picto Box → Deluxe Picto
+             * Box, a wallet's sizes): the latest one held is drawn, the first missing when none
+             * is (`layoutSlotViews`).
+             */
+            chain: z.array(Id).nonempty(),
+        })
+        .strict(),
 ]);
 export type CatalogueSlot = z.infer<typeof SlotSchema>;
 
-export const slotItemId = (slot: CatalogueSlot): string =>
-    typeof slot === 'string' ? slot : slot.id;
+/** Every item a slot can show: its own, or each stage of a chain. */
+export const slotItemIds = (slot: CatalogueSlot): string[] => {
+    if (typeof slot === 'string') return [slot];
+    return 'chain' in slot ? slot.chain : [slot.id];
+};
+
+/** The item a slot is drawn as when nothing decides otherwise: a chain's first stage. */
+export const slotItemId = (slot: CatalogueSlot): string => {
+    if (typeof slot === 'string') return slot;
+    return 'chain' in slot ? slot.chain[0] : slot.id;
+};
 
 export const LayoutSchema = z.discriminatedUnion('kind', [
     z
@@ -337,7 +359,7 @@ function slotSites(cat: Catalogue): Site[] {
     return cat.inventoryLayouts.flatMap((layout): Site[] =>
         layout.kind === 'slotGrid'
             ? layout.slots.flatMap((slot): Site[] =>
-                  typeof slot === 'string'
+                  typeof slot === 'string' || !('when' in slot)
                       ? []
                       : [[`layout ${layout.id} slot ${slot.id}.when`, slot.when]],
               )
@@ -454,11 +476,12 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
     for (const layout of cat.inventoryLayouts) {
         const [ids, pool, noun] =
             layout.kind === 'slotGrid'
-                ? [layout.slots.map(slotItemId), known.items, 'item']
+                ? [layout.slots.flatMap(slotItemIds), known.items, 'item']
                 : [layout.counters, known.counters, 'counter'];
         for (const id of ids.filter(x => !pool.has(x)))
             problems.push(`layout ${layout.id}: unknown ${noun} "${id}"`);
-        /* one item on several levels takes one slot, when: { any: [...] } */
+        /* one item on several levels takes one slot, when: { any: [...] }; a chain's stages are
+         * its own, in no other slot */
         if (layout.kind === 'slotGrid') {
             for (const id of duplicates(ids))
                 problems.push(`layout ${layout.id}: duplicate slot "${id}"`);

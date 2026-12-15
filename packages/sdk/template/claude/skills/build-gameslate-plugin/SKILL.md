@@ -213,7 +213,8 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   (the golfer on the tee, the pilot racing) is `pick: 'one'` (sdk 0.4.4): no "1/18" count, the
   others drawn plain in full colour rather than greyed as missing, the chosen one marked. Use it
   wherever the slots are a roster, not a collection (the core's ITEMS-19, the maintainer,
-  2026-12-11). A shield or HP gets `role: 'health'`
+  2026-12-11). Items that replace each other in one place of the menu are one
+  `{ chain: [...] }` slot (sdk 0.5.12, ITEMS-23). A shield or HP gets `role: 'health'`
   and `max` naming another counter when its maximum changes (`shieldMax`).
 - **Missions from the save:** one per thing the save records (a cup's trophy per class, a planet's
   medal), with steps for each tier, and `availableWhen` for what the game unlocks later (Extra
@@ -636,7 +637,9 @@ README, in one change. gameslate-ps1 is the worked example.
   submenus, a deployment screen) or a flag stays out with it. Leave the phase at what the backed
   reads say (a load, a cutscene), never at a stale field or a default like `in_stage`.
 - **`inventory` is all or nothing**: emit it only when every group feeding it is tracked, or a
-  `has` reads "not done" for an item never read. Leave it out on loading and title screens too.
+  `has` reads "not done" for an item never read; or emit it with the items of a group still off
+  in `inventoryUnread` (sdk >= 0.5.12), which read unknown. Leave it out on loading and title
+  screens too.
 - **Tests decode with every group on** (a `decodeAll` helper): a test of what a decoder leaves
   out can't fail while the shipped set is empty. One test pins the shipped set and checks an
   untracked value is absent in a shipped poll; a table turns on each group **alone** and checks
@@ -1063,15 +1066,22 @@ bundles; a package without a licence file fails the build) and copies the repo's
    pin the groups that share one: water and forest water are one picture in two files, and a
    wrong read shows as many ids on one picture. Its mean luminance is pinned there, beside the
    ungated contrast test, so a theme change is still checked without the disc.
-   **An item the evidence never showed both ways, in an inventory that ships.** The sdk has no
-   unknown for one id: leave it off the inventory and give its slot a `when` on a flag the
-   decoder never sets (`wind-waker.unread`), so the grid draws it not tracked rather than missing;
-   tie that to the evidence group that would ship it, so turning the group on tracks it. A chain
-   whose later stage is left off (the bow, then the Light Arrows) draws its last read stage, held,
-   not tracked, never as the answer. The AI still reads a left-off id as not held: say so in the
-   README. An upgrade chain whose inventory is unread draws every stage (at the title, and on
-   every stage load, a bottle's eleven): have the decoder set a flag saying it read the inventory
-   and gate each later stage on it; a place check (`not at menus`) missed the loads.
+   **An item the evidence never showed both ways, in an inventory that ships.** List its id in
+   the state's `inventoryUnread` (sdk >= 0.5.12) and leave it out of `inventory`: `{ has }` on it
+   reads unknown and its slot "Not tracked", not missing (an id in both lists is refused). Tie the
+   list to the evidence group that would ship it, so turning the group on tracks it. Before
+   0.5.12 Wind Waker faked this with a slot `when` on a flag the decoder never set
+   (`wind-waker.unread`): don't. The core keeps it out of the grid's count and tells the AI it
+   may be held; an id simply left off reads as not held everywhere.
+   **An upgrade chain** (Picto Box then Deluxe Picto Box, a sword's stages, a wallet's sizes) is
+   one slot, `{ chain: [first, ..., last] }` (sdk >= 0.5.12), counted once: the core draws the
+   latest stage held, the first missing when none is, and the first not tracked while the
+   inventory is unread. A held stage before one in `inventoryUnread` (the bow, then the Light
+   Arrows) is drawn not tracked, never as the answer, and counted held. Don't build it from one `{ id, when }` slot per stage: while
+   the inventory is unread every `when` is unknown and every stage is drawn (a bottle's eleven at
+   the title and on every stage load), which Wind Waker papered over with an "inventory read"
+   flag. A plugin using either requires `@gameslate/sdk` ^0.5.12: an older core refuses a `chain`
+   slot and drops `inventoryUnread`.
    **GameCube textures:** CMPR's middle colours are 5:3 blends (`(5a + 3b) >> 3`), not DXT1's
    thirds; with the ends not in order, index 3 is the midpoint made clear; I4 and I8 take their
    intensity as alpha too (facts as Dolphin decodes them; take no code from it, GPL).

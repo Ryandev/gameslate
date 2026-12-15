@@ -81,12 +81,29 @@ export const GameStateSchema = z.object({
     ).optional(),
     /** item ids held; absent = the list isn't read now (a menu, say): `has` is unknown, slots "not tracked" */
     inventory: z.array(boundedId()).max(STATE_LIMITS.listEntries).optional(),
+    /**
+     * item ids the decoder doesn't read while it reads the rest (sdk 0.5.12): `has` on one is
+     * unknown, its slot "not tracked", rather than "not held". Never also in `inventory`
+     * (`findInventoryContradiction`).
+     */
+    inventoryUnread: z.array(boundedId()).max(STATE_LIMITS.listEntries).optional(),
     equipped: boundedId().nullable().optional(),
     objectives: boundedRecord(ObjectiveStatusSchema),
     objectiveProgress: boundedRecord(ObjectiveProgressSchema).optional(),
     flags: boundedRecord(z.boolean()),
 });
 export type GameState = z.infer<typeof GameStateSchema>;
+
+/**
+ * An item listed both as held and as not read: the plugin contradicts itself, so the state is
+ * refused (the sandbox's poll) rather than either list believed. `undefined` when there's none.
+ */
+export function findInventoryContradiction(state: GameState): string | undefined {
+    if (!state.inventory || !state.inventoryUnread) return undefined;
+    const held = new Set(state.inventory);
+    const both = state.inventoryUnread.find(id => held.has(id));
+    return both === undefined ? undefined : `inventoryUnread: "${both}" is also in inventory`;
+}
 
 /*
  * The GameState fields a pack may leave out ("not tracked / not streamed"). A state:patch names the
@@ -101,6 +118,7 @@ export const OptionalStateFieldSchema = z.enum([
     'counters',
     'flagSets',
     'inventory',
+    'inventoryUnread',
     'equipped',
     'objectiveProgress',
 ]);

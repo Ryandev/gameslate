@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue, CatalogueMission } from './catalogue.js';
-import type { Condition } from './condition.js';
+import type { Catalogue, CatalogueMission, CatalogueSlot } from './catalogue.js';
 import {
     counterByRole,
     counterRowViews,
@@ -20,7 +19,7 @@ import {
     layoutSlotViews,
     variantShuffling,
 } from './status.js';
-import type { MissionReach, VariantShuffling } from './status.js';
+import type { MissionReach, SlotView, VariantShuffling } from './status.js';
 import type { ObjectiveMeta } from './registry.js';
 import type { GameState } from './types.js';
 
@@ -583,17 +582,27 @@ describe('objectiveStatuses', () => {
 });
 
 describe('layoutSlotViews', () => {
-    const grid = (slots: Array<string | { id: string; when: Condition }>) =>
+    const grid = (slots: CatalogueSlot[]) =>
         ({ kind: 'slotGrid', id: 'g', title: 'G', columns: 3, slots }) as const;
-    const views = (slots: Array<string | { id: string; when: Condition }>) =>
-        layoutSlotViews(grid(slots), base, createEvaluationContext(catalogue, base));
+    const views = (slots: CatalogueSlot[], state: GameState = base) =>
+        layoutSlotViews(grid(slots), state, createEvaluationContext(catalogue, state));
+    const { inventory: _read, ...inventoryUnread } = base;
 
-    it.each([
-        ['a plain slot is always drawn', 'goron_ruby', [{ id: 'goron_ruby', applies: 'yes' }]],
+    it.each<[string, CatalogueSlot, SlotView[]]>([
+        [
+            'a plain slot is always drawn, held',
+            'kokiri_emerald',
+            [{ id: 'kokiri_emerald', applies: 'yes', status: 'collected', held: 'met' }],
+        ],
+        [
+            'a plain slot is always drawn, not held',
+            'goron_ruby',
+            [{ id: 'goron_ruby', applies: 'yes', status: 'missing', held: 'unmet' }],
+        ],
         [
             'a slot whose when is met is drawn',
             { id: 'goron_ruby', when: { at: 'kokiri_forest' } },
-            [{ id: 'goron_ruby', applies: 'yes' }],
+            [{ id: 'goron_ruby', applies: 'yes', status: 'missing', held: 'unmet' }],
         ],
         [
             'a slot whose when is unmet is left out',
@@ -601,12 +610,31 @@ describe('layoutSlotViews', () => {
             [],
         ],
         [
-            'a slot whose when is unknown is drawn, applies unknown',
-            { id: 'goron_ruby', when: { flag: 'unread' } },
-            [{ id: 'goron_ruby', applies: 'unknown' }],
+            'a slot whose when is unknown is drawn, applies unknown, not tracked',
+            { id: 'kokiri_emerald', when: { flag: 'unread' } },
+            [{ id: 'kokiri_emerald', applies: 'unknown', status: 'untracked', held: 'unknown' }],
         ],
-    ] as const)('%s', (_name, slot, expected) => {
+    ])('%s', (_name, slot, expected) => {
         expect(views([slot])).toEqual(expected);
+    });
+
+    it.each<[string, GameState, string, SlotView['status']]>([
+        [
+            'an unread inventory: a plain slot is not tracked',
+            inventoryUnread,
+            'kokiri_emerald',
+            'untracked',
+        ],
+        [
+            'ITEMS-25: an item the decoder does not read is not tracked, not missing',
+            { ...base, inventoryUnread: ['goron_ruby'] },
+            'goron_ruby',
+            'untracked',
+        ],
+    ])('%s', (_name, state, slot, status) => {
+        expect(views([slot], state)).toEqual([
+            { id: slot, applies: 'yes', status, held: 'unknown' },
+        ]);
     });
 
     it('keeps the order of the slots it draws', () => {
@@ -617,5 +645,103 @@ describe('layoutSlotViews', () => {
                 { id: 'zora_sapphire', when: { at: 'kokiri_forest' } },
             ]).map(v => v.id),
         ).toEqual(['kokiri_emerald', 'zora_sapphire']);
+    });
+});
+
+/* ITEMS-23: an upgrade chain is one slot, the stage held */
+describe('layoutSlotViews: a chain', () => {
+    const chain: CatalogueSlot = { chain: ['picto', 'deluxe', 'golden'] };
+    const at = (inventory: string[] | undefined, inventoryUnread?: string[]): GameState => {
+        const { inventory: _base, ...rest } = base;
+        return {
+            ...rest,
+            ...(inventory ? { inventory } : {}),
+            ...(inventoryUnread ? { inventoryUnread } : {}),
+        };
+    };
+    const view = (state: GameState) =>
+        layoutSlotViews(
+            { kind: 'slotGrid', id: 'g', title: 'G', columns: 3, slots: [chain] },
+            state,
+            createEvaluationContext(catalogue, state),
+        );
+
+    it.each<[string, GameState, string, SlotView['status'], SlotView['held']]>([
+        ['ITEMS-23: none held: the first stage, missing', at([]), 'picto', 'missing', 'unmet'],
+        ['ITEMS-23: the first held: it, held', at(['picto']), 'picto', 'collected', 'met'],
+        [
+            'ITEMS-23: a middle stage held: it',
+            at(['picto', 'deluxe']),
+            'deluxe',
+            'collected',
+            'met',
+        ],
+        [
+            'ITEMS-23: the latest held wins, whatever else is',
+            at(['golden', 'picto']),
+            'golden',
+            'collected',
+            'met',
+        ],
+        ['ITEMS-23: a later stage held alone: it', at(['deluxe']), 'deluxe', 'collected', 'met'],
+        [
+            'ITEMS-24: the inventory unread: the first stage, not tracked',
+            at(undefined),
+            'picto',
+            'untracked',
+            'unknown',
+        ],
+        [
+            'ITEMS-24: none held and a stage unread: the first stage, not tracked',
+            at([], ['golden']),
+            'picto',
+            'untracked',
+            'unknown',
+        ],
+        [
+            'ITEMS-24: a held stage may stand for a later one unread: it, not tracked, but held',
+            at(['picto'], ['golden']),
+            'picto',
+            'untracked',
+            'met',
+        ],
+        [
+            'ITEMS-24: an unread stage before the one held decides nothing',
+            at(['golden'], ['deluxe']),
+            'golden',
+            'collected',
+            'met',
+        ],
+        [
+            'ITEMS-24: an unread stage before the latest held, a later one read and not held',
+            at(['deluxe'], ['picto']),
+            'deluxe',
+            'collected',
+            'met',
+        ],
+    ])('%s', (...row) => {
+        const [, state, id, status, held] = row;
+        expect(view(state)).toEqual([{ id, applies: 'yes', status, held }]);
+    });
+
+    it('ITEMS-23: a chain of one is that item', () => {
+        const one = (state: GameState) =>
+            layoutSlotViews(
+                {
+                    kind: 'slotGrid',
+                    id: 'g',
+                    title: 'G',
+                    columns: 3,
+                    slots: [{ chain: ['picto'] }],
+                },
+                state,
+                createEvaluationContext(catalogue, state),
+            );
+        expect(one(at(['picto']))).toEqual([
+            { id: 'picto', applies: 'yes', status: 'collected', held: 'met' },
+        ]);
+        expect(one(at([]))).toEqual([
+            { id: 'picto', applies: 'yes', status: 'missing', held: 'unmet' },
+        ]);
     });
 });

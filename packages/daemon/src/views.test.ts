@@ -43,10 +43,18 @@ describe('confirmedSample', () => {
         ...base,
         variant: 'plain',
         inventory: ['sword', 'bow'],
+        inventoryUnread: [],
         objectives: { mask: 'complete' },
     };
     const moved: GameState = { ...next, locationId: 'termina' };
-    const held = { ...next, variant: 'rando', inventory: ['sword'], objectives: base.objectives };
+    const prevUnread = { ...prev, inventoryUnread: ['bow'] };
+    const held = {
+        ...next,
+        variant: 'rando',
+        inventory: ['sword'],
+        inventoryUnread: undefined,
+        objectives: base.objectives,
+    };
     it.each<{
         name: string;
         from: GameState | null;
@@ -82,6 +90,13 @@ describe('confirmedSample', () => {
             confirmed: false,
             out: held,
         },
+        {
+            name: 'an unread list is held with the inventory, never paired with the next one',
+            from: prevUnread,
+            sample: next,
+            confirmed: false,
+            out: { ...held, inventoryUnread: ['bow'] },
+        },
     ])('$name', ({ from, sample, confirmed, out }) => {
         expect(confirmedSample(from, sample, confirmed)).toEqual(out);
     });
@@ -99,6 +114,24 @@ describe('SampleGate', () => {
     const objectives = new Map([[emerald.id, emerald]]);
     const plain: ObjectiveRules = { objectives, shuffling: 'plain' };
     const shuffled: ObjectiveRules = { objectives, shuffling: 'shuffled' };
+    it('confirms a change to the unread items over two samples, as the inventory', () => {
+        const gate = new SampleGate();
+        const read: GameState = { ...base, inventoryUnread: ['bow'] };
+        const lifted: GameState = { ...base, inventory: ['sword', 'bow'], inventoryUnread: [] };
+        const first = gate.admit(gate.admit(null, read), read);
+        const torn = gate.admit(first, lifted);
+        expect([torn.inventory, torn.inventoryUnread]).toEqual([['sword'], ['bow']]);
+        expect(gate.admit(torn, lifted)).toEqual(lifted);
+    });
+
+    it('holds a sample whose only change is its unread items', () => {
+        const gate = new SampleGate();
+        const read: GameState = { ...base, inventoryUnread: [] };
+        const first = gate.admit(gate.admit(null, read), read);
+        const sample = gate.admit(first, { ...read, inventoryUnread: ['bow'] });
+        expect(sample.inventoryUnread).toEqual([]);
+    });
+
     it('undoes what a held variant seeded across two entries', () => {
         const gate = new SampleGate();
         const start: GameState = { ...base, objectives: {} };

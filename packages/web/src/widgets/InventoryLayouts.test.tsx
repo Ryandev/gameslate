@@ -1,3 +1,4 @@
+import type { GameState } from '@gameslate/sdk';
 import { stubGuide } from '../testing/guide.js';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
@@ -404,6 +405,97 @@ describe('InventoryLayouts', () => {
             r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
             expect(r.container.querySelector('.bomber-badge')?.textContent).toBe('Not tracked');
             expect(r.button('Ask Guide')).toBeUndefined();
+        });
+    });
+
+    describe('a slot grid with an upgrade chain', () => {
+        const camera = (shown: GameState) =>
+            render(
+                <InventoryLayouts
+                    catalogue={
+                        packData({
+                            items: [
+                                { id: 'picto', label: 'Picto Box' },
+                                { id: 'deluxe', label: 'Deluxe Picto Box' },
+                                { id: 'shield', label: 'Shield' },
+                            ],
+                            inventoryLayouts: [
+                                {
+                                    kind: 'slotGrid',
+                                    id: 'gear',
+                                    title: 'Gear',
+                                    columns: 3,
+                                    slots: [{ chain: ['picto', 'deluxe'] }, 'shield'],
+                                },
+                            ],
+                        }).catalogue
+                    }
+                    state={shown}
+                    iconUrl={() => null}
+                    onAsk={noop}
+                    onOpenCounter={noop}
+                    hideNotFound={false}
+                    hideFound={false}
+                    guide={stubGuide()}
+                    checklistSets={new Set()}
+                />,
+            );
+        const drawn = (container: HTMLElement) =>
+            [...container.querySelectorAll('.mm-mask-slot')].map(e => [
+                e.getAttribute('title'),
+                ['is-owned', 'is-missing', 'is-untracked'].find(c => e.classList.contains(c)),
+            ]);
+        const header = (container: HTMLElement) =>
+            container.querySelector('.sec-kicker span:last-child')?.textContent;
+
+        it('ITEMS-23: draws one slot, the latest stage held, counted once', () => {
+            const r = camera(state({ inventory: ['picto', 'deluxe'] }));
+            expect(drawn(r.container)).toEqual([
+                ['Deluxe Picto Box', 'is-owned'],
+                ['Shield', 'is-missing'],
+            ]);
+            expect(header(r.container)).toBe('1/2');
+            r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
+            expect(r.container.querySelector('.mm-mask-detail strong')?.textContent).toBe(
+                'Deluxe Picto Box',
+            );
+        });
+
+        it('ITEMS-23: draws the first stage, greyed, when none is held', () => {
+            const r = camera(state({ inventory: ['shield'] }));
+            expect(drawn(r.container)).toEqual([
+                ['Picto Box', 'is-missing'],
+                ['Shield', 'is-owned'],
+            ]);
+            expect(header(r.container)).toBe('1/2');
+        });
+
+        it("ITEMS-24: draws the first stage not tracked, once, while the inventory isn't read", () => {
+            const { inventory: _unread, ...unread } = state();
+            const r = camera(unread);
+            expect(drawn(r.container)).toEqual([
+                ['Picto Box (not tracked)', 'is-untracked'],
+                ['Shield (not tracked)', 'is-untracked'],
+            ]);
+            expect(header(r.container)).toBe('Not tracked');
+        });
+
+        it('ITEMS-24: a held stage that may stand for an unread later one is not tracked, but counted held', () => {
+            const r = camera(state({ inventory: ['picto'], inventoryUnread: ['deluxe'] }));
+            expect(drawn(r.container)).toEqual([
+                ['Picto Box (not tracked)', 'is-untracked'],
+                ['Shield', 'is-missing'],
+            ]);
+            expect(header(r.container)).toBe('1/2');
+        });
+
+        it('ITEMS-25: an item the pack does not read is not tracked, never greyed as missing, and outside the count', () => {
+            const r = camera(state({ inventory: ['deluxe'], inventoryUnread: ['shield'] }));
+            expect(drawn(r.container)).toEqual([
+                ['Deluxe Picto Box', 'is-owned'],
+                ['Shield (not tracked)', 'is-untracked'],
+            ]);
+            expect(header(r.container)).toBe('1/1 · 1 not tracked');
         });
     });
 

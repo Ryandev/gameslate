@@ -91,6 +91,7 @@ export function discreteSignature(state: GameState): string {
     return JSON.stringify({
         variant: state.variant,
         inv: state.inventory,
+        invUnread: state.inventoryUnread,
         obj: state.objectives,
         objProg: state.objectiveProgress,
         flags: state.flags,
@@ -116,7 +117,9 @@ export function confirmedSample(
     return {
         ...next,
         variant: prev.variant,
+        /* held together: one sample's inventory with another's unread list can contradict */
         inventory: prev.inventory,
+        inventoryUnread: prev.inventoryUnread,
         objectives: prev.objectives,
         objectiveProgress: prev.objectiveProgress,
         flags: prev.flags,

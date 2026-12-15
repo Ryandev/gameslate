@@ -49,6 +49,12 @@ describe('filterHintGraph and the inventory', () => {
         ],
         /* an unread inventory proves no item held, nor any item missing */
         ['not read: only hints that ask nothing of it', unread, ['plain']],
+        /* nor does an item the decoder doesn't read (sdk 0.5.12) */
+        [
+            'the lamp and rope not read: only hints that ask nothing of them',
+            { ...held, inventory: [], inventoryUnread: ['lamp', 'rope'] },
+            ['plain'],
+        ],
     ])('%s', (_name, state, expected) => {
         expect(hintIds(state)).toEqual(expected);
     });
@@ -65,6 +71,11 @@ describe('getObjectiveStatus by items', () => {
         ['held', held, 'complete'],
         ['not held', { ...held, inventory: [] }, 'incomplete'],
         ['inventory not read: unknown, not incomplete', unread, 'unknown'],
+        [
+            'its item not read: unknown, not incomplete',
+            { ...held, inventory: [], inventoryUnread: ['lamp'] },
+            'unknown',
+        ],
         ['not read, but its flags complete it', { ...unread, flags: { lit: true } }, 'complete'],
         /* where items may be shuffled they prove nothing either way */
         ['not read, in a shuffled run items never count', unread, 'unknown', true],

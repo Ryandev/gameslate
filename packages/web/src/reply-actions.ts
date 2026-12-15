@@ -1,5 +1,6 @@
 import {
     effectiveLandmarkKind,
+    evaluate,
     selectMapLayer,
     worldToMapPoint,
     type CustomMapPin,
@@ -384,12 +385,11 @@ function waypointActions(scope: Omit<WaypointScope, 'buttons' | 'isGenericGuard'
     return full.buttons.actions;
 }
 
-/* Items the reply names that the player lacks: none while the inventory isn't read */
+/* Items the reply names that the player lacks: none while the inventory, or the item, isn't read */
 function namedItemsLacking(manifest: GameManifest, state: GameState, reply: string) {
-    const lacks = (id: string) => state.inventory?.includes(id) === false;
     const named = (name: string) => name.length >= 4 && reply.includes(name.toLowerCase());
     return Object.entries(manifest.items).flatMap(([id, it]) =>
-        lacks(id) && named(it.name) ? [it] : [],
+        evaluate({ has: id }, state) === 'unmet' && named(it.name) ? [it] : [],
     );
 }
 

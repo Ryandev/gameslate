@@ -111,6 +111,18 @@ describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
         expect(state.notShown).toBe("1 flag not shown: not in the pack's catalogue.");
     });
 
+    it("ITEMS-25: items the pack doesn't read are named apart, never as not held", () => {
+        const s = makeState({ inventory: ['sword'], inventoryUnread: ['lamp', secret(0)] });
+        const state = live(promptFor(s));
+        expect(state.inventory).toEqual(['Short Sword']);
+        expect(state.inventoryNotRead).toEqual(['Oil Lamp']);
+        expect(state.notShown).toBe("1 item not shown: not in the pack's catalogue.");
+        const none = live(promptFor(makeState({ inventory: ['sword'] })));
+        expect(none).not.toHaveProperty('inventoryNotRead');
+        const { inventory: _read, ...unread } = makeState({ inventoryUnread: ['lamp'] });
+        expect(live(promptFor(unread))).not.toHaveProperty('inventoryNotRead');
+    });
+
     it('CHAT-08: the cap holds over a huge catalogued set, the rest counted', () => {
         const ids = many(MAX_KEYS, i => `item${i}`);
         const huge = packData({

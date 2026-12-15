@@ -65,6 +65,17 @@ describe('GameStateSchema bounds', () => {
         expect(issue({ ...state, ...over })).not.toBeNull();
     });
 
+    it('SETTINGS-51: bounds the unread items as it does the inventory', () => {
+        const ids = (n: number) => Array.from({ length: n }, (_, i) => `i${i}`);
+        expect(issue({ ...state, inventoryUnread: ids(STATE_LIMITS.listEntries) })).toBeNull();
+        expect(
+            issue({ ...state, inventoryUnread: ids(STATE_LIMITS.listEntries + 1) })?.path,
+        ).toEqual(['inventoryUnread']);
+        expect(
+            issue({ ...state, inventoryUnread: ['i'.repeat(STATE_LIMITS.idChars + 1)] })?.path,
+        ).toEqual(['inventoryUnread', 0]);
+    });
+
     it('refuses a record with too many keys, naming the limit', () => {
         const flags = Object.fromEntries(
             Array.from({ length: STATE_LIMITS.recordKeys + 1 }, (_, i) => [`f${i}`, true]),

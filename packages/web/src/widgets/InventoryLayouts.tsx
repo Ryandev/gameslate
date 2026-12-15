@@ -7,7 +7,6 @@ import type {
     EvaluationContext,
     GameState,
     ReferenceEntry,
-    SlotView,
 } from '@gameslate/sdk';
 import {
     createEvaluationContext,
@@ -26,13 +25,6 @@ import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
 import { CounterIcon, CounterLabelRow } from './CounterIcon.js';
 import { Slot, slotCountText } from './SlotTile.js';
-
-const SLOT_STATUS = { met: 'collected', unmet: 'missing', unknown: 'untracked' } as const;
-
-/* an inventory the game isn't reporting (a menu), or a slot not known to apply now, is
- * untracked, never missing */
-const slotStatus = (slot: SlotView, state: GameState): CollectibleStatus =>
-    slot.applies === 'yes' ? SLOT_STATUS[evaluate({ has: slot.id }, state)] : 'untracked';
 
 const SLOT_PILL: Record<CollectibleStatus, { text: string; className: string }> = {
     collected: { text: 'Collected', className: 'is-done-pill' },
@@ -279,10 +271,8 @@ function SlotGrid({
 >) {
     const [selected, setSelected] = useState<string | null>(null);
     const ctx = createEvaluationContext(catalogue, state);
-    const slots = layoutSlotViews(layout, state, ctx).map(slot => ({
-        ...slot,
-        status: slotStatus(slot, state),
-    }));
+    /* an unread inventory or item, or a slot not known to apply now, is untracked, never missing */
+    const slots = layoutSlotViews(layout, state, ctx);
     /* unknown isn't "not found": an unread slot keeps its picture (fail-loud) */
     const blank = (status: CollectibleStatus) => hideNotFound && status === 'missing';
     /* the head's count stays over every slot; only the drawn ones are filtered (ITEMS-22) */

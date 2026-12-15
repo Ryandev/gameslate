@@ -58,7 +58,7 @@ describe('resolveTrailFromReplyOrQuery', () => {
         );
     });
 
-    it("offers how to obtain a named item only when the inventory says it isn't held", () => {
+    it("ITEMS-25: offers how to obtain a named item only when the inventory says it isn't held", () => {
         const { inventory: _read, ...unread } = atPalace;
         const obtainOffers = (s: typeof atPalace) =>
             resolveTrailFromReplyOrQuery({
@@ -72,6 +72,8 @@ describe('resolveTrailFromReplyOrQuery', () => {
         expect(obtainOffers(atPalace)).toHaveLength(1);
         expect(obtainOffers({ ...atPalace, inventory: ['red_potion'] })).toHaveLength(0);
         expect(obtainOffers(unread)).toHaveLength(0);
+        /* an item the pack doesn't read may be held */
+        expect(obtainOffers({ ...atPalace, inventoryUnread: ['red_potion'] })).toHaveLength(0);
     });
 
     it('offers this map’s exits when a nudge sends the player to another area, never a guard', () => {

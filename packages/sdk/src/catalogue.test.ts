@@ -76,6 +76,34 @@ describe('checkCatalogue', () => {
         expect(checkCatalogue(valid)).toEqual([]);
     });
 
+    it('ITEMS-23: refuses a chain of no stages', () => {
+        const cat = {
+            ...valid,
+            inventoryLayouts: [
+                { kind: 'slotGrid', id: 'g', title: 'G', columns: 2, slots: [{ chain: [] }] },
+            ],
+        };
+        expect(checkCatalogue(cat)).toEqual([
+            expect.stringMatching(/^schema: inventoryLayouts\.0\.slots\.0/),
+        ]);
+    });
+
+    it('ITEMS-23: accepts a chain of known items, beside plain slots', () => {
+        const cat = {
+            ...valid,
+            inventoryLayouts: [
+                {
+                    kind: 'slotGrid',
+                    id: 'g',
+                    title: 'G',
+                    columns: 2,
+                    slots: ['song_lullaby', { chain: ['kokiri_emerald'] }],
+                },
+            ],
+        };
+        expect(checkCatalogue(cat)).toEqual([]);
+    });
+
     /* sdk 0.4.0: the pin notes file is declared, not guessed from a collectible set */
     it.each<[string, unknown, boolean]>([
         ['a pin notes file', { file: 'notes/check-notes.json' }, true],
@@ -316,6 +344,54 @@ describe('checkCatalogue', () => {
                 ],
             },
             'layout g: duplicate slot "kokiri_emerald"',
+        ],
+        [
+            'ITEMS-23: a chain naming an unknown item',
+            {
+                ...valid,
+                inventoryLayouts: [
+                    {
+                        kind: 'slotGrid',
+                        id: 'g',
+                        title: 'G',
+                        columns: 2,
+                        slots: [{ chain: ['song_lullaby', 'ghost'] }],
+                    },
+                ],
+            },
+            'layout g: unknown item "ghost"',
+        ],
+        [
+            'ITEMS-23: a chain stage also in another slot',
+            {
+                ...valid,
+                inventoryLayouts: [
+                    {
+                        kind: 'slotGrid',
+                        id: 'g',
+                        title: 'G',
+                        columns: 2,
+                        slots: ['kokiri_emerald', { chain: ['song_lullaby', 'kokiri_emerald'] }],
+                    },
+                ],
+            },
+            'layout g: duplicate slot "kokiri_emerald"',
+        ],
+        [
+            'ITEMS-23: a stage twice in one chain',
+            {
+                ...valid,
+                inventoryLayouts: [
+                    {
+                        kind: 'slotGrid',
+                        id: 'g',
+                        title: 'G',
+                        columns: 2,
+                        slots: [{ chain: ['song_lullaby', 'kokiri_emerald', 'song_lullaby'] }],
+                    },
+                ],
+            },
+            'layout g: duplicate slot "song_lullaby"',
         ],
         [
             'progress on an unknown counter',

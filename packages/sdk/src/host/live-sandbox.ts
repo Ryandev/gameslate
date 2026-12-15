@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
     SignatureSchema,
     GameStateSchema,
+    findInventoryContradiction,
     PackViewsSchema,
     SandboxDescriptionSchema,
     STATE_LIMITS,
@@ -298,6 +299,8 @@ export class PluginSandbox {
             const issue = parsed.error.issues[0];
             throw new Error(`invalid state (${issue?.path.join('.')}: ${issue?.message})`);
         }
+        const contradiction = findInventoryContradiction(parsed.data);
+        if (contradiction) throw new Error(`invalid state (${contradiction})`);
         return parsed.data;
     }
 

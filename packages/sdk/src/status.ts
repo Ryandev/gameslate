@@ -216,27 +216,64 @@ export function layoutCounterIds(
     return layout.counters.filter(id => readCounter(state, id) !== undefined);
 }
 
-export interface SlotView {
-    id: string;
-    /** `unknown`: whether the slot applies now isn't known, so it's drawn not tracked */
-    applies: 'yes' | 'unknown';
+/**
+ * A slot as drawn now. `status` is what its picture shows; `held` whether the slot is filled, for
+ * the grid's count: a chain known to hold some stage is held though which stage isn't known.
+ */
+export type SlotView =
+    | {
+          /** the item drawn: the slot's own, or the chain stage that stands for it now */
+          id: string;
+          applies: 'yes';
+          status: CollectibleStatus;
+          held: ConditionResult;
+      }
+    /* whether the slot applies now isn't known, so it's drawn not tracked, outside the count */
+    | { id: string; applies: 'unknown'; status: 'untracked'; held: 'unknown' };
+
+const HELD_STATUS = { met: 'collected', unmet: 'missing', unknown: 'untracked' } as const;
+
+/**
+ * A chain's one slot: the latest stage held; the first, missing, when every stage is known not
+ * held. Any stage that would decide it unknown (the inventory unread, or a later stage the decoder
+ * doesn't read) leaves it not tracked, drawn as the latest stage known held, else the first: a
+ * held bow may stand for an unread later stage. A stage known held fills the slot all the same.
+ */
+function chainSlotView(chain: readonly [string, ...string[]], state: GameState): SlotView {
+    const results = chain.map(id => evaluate({ has: id }, state));
+    const latest = results.lastIndexOf('met');
+    const id = chain.find((_, i) => i === latest) ?? chain[0];
+    const undecided = results.slice(latest + 1).includes('unknown');
+    if (latest !== -1)
+        return { id, applies: 'yes', status: undecided ? 'untracked' : 'collected', held: 'met' };
+    const held = undecided ? 'unknown' : 'unmet';
+    return { id, applies: 'yes', status: HELD_STATUS[held], held };
 }
 
 /**
- * The slots a `slotGrid` layout draws now, in order: a slot whose `when` is unmet is left out (a
- * per-level item on another level); unknown stays, drawn not tracked: hiding it would make an
- * unread state look like "this level has no such item".
+ * The slots a `slotGrid` layout draws now, in order, each with its status: a slot whose `when` is
+ * unmet is left out (a per-level item on another level); unknown stays, drawn not tracked: hiding
+ * it would make an unread state look like "this level has no such item". A chain is one slot.
  */
 export function layoutSlotViews(
     layout: Extract<CatalogueLayout, { kind: 'slotGrid' }>,
     state: GameState,
     ctx: EvaluationContext,
 ): SlotView[] {
+    const held = (id: string): SlotView => {
+        const result = evaluate({ has: id }, state);
+        return { id, applies: 'yes', status: HELD_STATUS[result], held: result };
+    };
     return layout.slots.flatMap((slot): SlotView[] => {
-        if (typeof slot === 'string') return [{ id: slot, applies: 'yes' }];
+        if (typeof slot === 'string') return [held(slot)];
+        if ('chain' in slot) return [chainSlotView(slot.chain, state)];
         const result = evaluate(slot.when, state, ctx);
         if (result === 'unmet') return [];
-        return [{ id: slot.id, applies: result === 'met' ? 'yes' : 'unknown' }];
+        return [
+            result === 'met'
+                ? held(slot.id)
+                : { id: slot.id, applies: 'unknown', status: 'untracked', held: 'unknown' },
+        ];
     });
 }
 

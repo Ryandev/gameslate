@@ -11,6 +11,7 @@ const state: GameState = {
     difficulty: 'day_1',
     variant: 'vanilla',
     inventory: ['song_lullaby', 'kokiri_sword'],
+    inventoryUnread: ['din_fire'],
     objectives: {},
     flags: { is_adult: false },
     counters: { heartContainers: 5 },
@@ -20,6 +21,13 @@ const state: GameState = {
 const cases: Array<[string, Condition, ConditionResult]> = [
     ['has: owned item', { has: 'song_lullaby' }, 'met'],
     ['has: missing item', { has: 'song_time' }, 'unmet'],
+    ['has: an item the decoder does not read is unknown', { has: 'din_fire' }, 'unknown'],
+    ['not: an unread item stays unknown', { not: { has: 'din_fire' } }, 'unknown'],
+    [
+        'any: a held item decides past an unread one',
+        { any: [{ has: 'din_fire' }, { has: 'kokiri_sword' }] },
+        'met',
+    ],
     ['flag: false', { flag: 'is_adult' }, 'unmet'],
     ['flag: not streamed is unknown, not false', { flag: 'deku_tree_clear' }, 'unknown'],
     ['bit: set', { bit: { set: 'gs', index: 12, mask: 0x02 } }, 'met'],

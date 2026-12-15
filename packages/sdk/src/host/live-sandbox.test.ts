@@ -370,6 +370,19 @@ describe('PluginSandbox', () => {
         expect(lines.join('\n')).toMatch(/invalid state/);
     });
 
+    it("drops a state listing an item both as held and as not read, and keeps one that doesn't", () => {
+        const reply = (unread: string[]) =>
+            guest(
+                `return ${JSON.stringify(JSON.stringify({ ...state, inventory: ['bow'], inventoryUnread: unread }))};`,
+            );
+        expect(poll(reply(['light_arrows'])).state?.inventoryUnread).toEqual(['light_arrows']);
+        const { state: got, lines } = poll(reply(['bow']));
+        expect(got).toBeNull();
+        expect(lines.join('\n')).toMatch(
+            /invalid state \(inventoryUnread: "bow" is also in inventory\)/,
+        );
+    });
+
     it('rejects code that never exposes itself to the core', () => {
         expect(() => new PluginSandbox(quickJs, '1 + 1', 'demo', { log: () => {} })).toThrow(
             /didn't expose itself/,

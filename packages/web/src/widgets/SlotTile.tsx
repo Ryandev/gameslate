@@ -68,13 +68,14 @@ export function Slot({
 }
 
 /**
- * "owned/applies", over the slots known to apply here. A slot not known to apply isn't in the
- * total (it may belong to another level), so the count says how many it leaves out rather than
- * claim a total it can't know: "1/1 · 1 not tracked".
+ * "owned/known", over the slots known to apply here and known held or not. A slot not known to
+ * apply (it may belong to another level), or whose item isn't read, isn't in the total, so the
+ * count says how many it leaves out rather than claim a total it can't know: "1/1 · 1 not
+ * tracked". A chain known to hold some stage is owned, whichever stage it is.
  */
-export function slotCountText(slots: Array<SlotView & { status: CollectibleStatus }>): string {
-    const known = slots.filter(slot => slot.applies === 'yes');
-    const owned = known.filter(slot => slot.status === 'collected').length;
+export function slotCountText(slots: SlotView[]): string {
+    const known = slots.filter(slot => slot.applies === 'yes' && slot.held !== 'unknown');
+    const owned = known.filter(slot => slot.held === 'met').length;
     const unknown = slots.length - known.length;
     return `${owned}/${known.length}${unknown > 0 ? ` · ${unknown} not tracked` : ''}`;
 }
