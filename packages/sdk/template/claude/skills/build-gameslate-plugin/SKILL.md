@@ -1105,7 +1105,13 @@ bundles; a package without a licence file fails the build) and copies the repo's
    list to the evidence group that would ship it, so turning the group on tracks it. Before
    0.5.12 Wind Waker faked this with a slot `when` on a flag the decoder never set
    (`wind-waker.unread`): don't. The core keeps it out of the grid's count and tells the AI it
-   may be held; an id simply left off reads as not held everywhere.
+   may be held; an id simply left off reads as not held everywhere. List it only where no read
+   rules it out, or every empty slot turns "Not tracked": an empty slot whose own item was seen
+   both ways rules out its later stages (no bow, no Light Arrows), and a bottle holding a content
+   a menu showed holds no other. Test the grids through the decoder (fake memory, the state,
+   `layoutSlotViews`), not hand-made states, and sweep every slot's every item: whatever the read
+   with every group on holds, the shipped read lists held or unread, never neither (Wind Waker's
+   `source.test.ts`, ITEMS-25).
    **An upgrade chain** (Picto Box then Deluxe Picto Box, a sword's stages, a wallet's sizes) is
    one slot, `{ chain: [first, ..., last] }` (sdk >= 0.5.12), counted once: the core draws the
    latest stage held, the first missing when none is, and the first not tracked while the
