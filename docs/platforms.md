@@ -271,8 +271,9 @@ started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `pl
 - **Which process**: RetroArch itself, matched by its command line.
 - `CONSOLE_ALIASES`: looked, added none: `dc` would match ordinary identifiers, and Flycast is
   an emulator, not a console.
-- **Not decided yet**: the Dreamcast's row in `memory-offsets.md`. Until the maintainer agrees
-  one, no Dreamcast plugin ships anything above `attract_only` or `unit_only`.
+- **Decided (the maintainer, 2026-12-14)**: the Dreamcast's row in `memory-offsets.md`, the PS3
+  and GameCube pattern: the best source there is, confirmed on the game's own screen in attract
+  runs and shared VMU saves.
 
 ## Xbox 360 (Xenia under Proton)
 
