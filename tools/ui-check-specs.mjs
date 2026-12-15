@@ -345,7 +345,7 @@ export async function checkSpecs(page, game, expect) {
  * colour. Every slot on Items and Ref is tapped until one has a where line; a game whose
  * entries all have one (WHERE_GAMES) must show it.
  */
-const WHERE_GAMES = new Set(['ship-of-harkinian']);
+const WHERE_GAMES = new Set(['ship-of-harkinian', 'wind-waker']);
 
 async function checkWhereLines(page, game, expect) {
     /* the pages this game has: Doom has no Ref */

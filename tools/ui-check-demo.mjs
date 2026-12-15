@@ -40,6 +40,7 @@ import { checkTheme } from './ui-check-theme.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
 import { openPanel, openSettings, panelTabs } from './ui-check-nav.mjs';
 import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
+import { checkWindWaker } from './ui-check-wind-waker.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -316,6 +317,10 @@ const checkZelda = {
 
 const GAME_CHECKS = {
     doom: { tabs: ['Map', 'Inventory', 'Missions', 'Chat'], run: checkDoom },
+    'wind-waker': {
+        tabs: ['Map', 'Inventory', 'Missions', 'Ref', 'Chat'],
+        run: (page, game) => checkWindWaker(page, game, expect),
+    },
     /* a game with no written guide: the N64 games' usual Missions, its empty card on the gold */
     'super-mario-64': { tabs: ['Map', 'Inventory', 'Missions', 'Ref', 'Chat'], run: checkNoGuide },
 };

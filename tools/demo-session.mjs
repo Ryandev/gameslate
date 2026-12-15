@@ -12,6 +12,7 @@
  *   yarn demo 2ship2harkinian          # Woodfall Temple
  *   yarn demo doom                     # Freedoom E1M1 (map from tools/fixtures/doom-freedoom)
  *   yarn demo super-mario-64           # a game with no written guide: counters only
+ *   yarn demo wind-waker               # Dragon Roost Cavern, on the way to the temples
  */
 
 import { spawn } from 'node:child_process';
@@ -22,6 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeBuildRecord } from './demo-build-record.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
+import { wwFrame } from './demo-frame-wind-waker.mjs';
 
 /* SIGUSR2 holds the demo at one moment (HOLD_T: in the Water Temple the arrow stands clear of
  * every pin, so no label hides behind it) until the next SIGUSR2, so the approved
@@ -417,6 +419,7 @@ function frameFor(t) {
     if (gameArg === 'doom') return doomFrame(t);
     if (gameArg.includes('2ship')) return twoShipFrame(t);
     if (gameArg === 'super-mario-64') return sm64Frame();
+    if (gameArg === 'wind-waker') return wwFrame(tick);
     return ts2Frame(t);
 }
 

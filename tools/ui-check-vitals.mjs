@@ -15,6 +15,11 @@ const DEMO_VITALS = {
     ],
     /* the idtech1 plugin's health counter has the role too; armour isn't a vital */
     doom: [['Health', '100']],
+    /* the demo's 5.75 of 8 hearts and 12 of 16 magic (tools/demo-session.mjs, wwFrame) */
+    'wind-waker': [
+        ['Hearts', '72'],
+        ['Magic', '75'],
+    ],
 };
 
 /* Health and magic show with the items only (the maintainer, 2026-12-09): none on the map. */
