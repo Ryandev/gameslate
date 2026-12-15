@@ -11,7 +11,7 @@ runs the plugin in a QuickJS sandbox, validates everything it returns, and owns 
 
 | Import | For |
 |---|---|
-| `@gameslate/sdk` | Game state, catalogue (items, missions, collectibles, pins), conditions, map and asset schemas, `Bytes` |
+| `@gameslate/sdk` | Game state, catalogue (items, missions, collectibles, pins), conditions, map and asset schemas, `Bytes`, `yaz0Decode` |
 | `@gameslate/sdk/plugin` | The plugin contract (`GamePlugin`, `GameMemory`, `AssetExtractor`, `PluginModule`), `seqlockSample`, and the sandbox adapters |
 | `@gameslate/sdk/host` | (Node) the core's own sandbox and checks, for testing a built plugin the way the core runs it |
 | `gameslate-plugin init` | Scaffolds a new plugin repository: an example plugin, a test in the core's sandbox, CI |
@@ -97,6 +97,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools, never change the contract. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.10**: `yaz0Decode`, Nintendo's Yaz0 decompression (the GameCube's archives, the Zelda
+  cartridges' files), for asset code that had carried its own copy. It refuses a block that isn't
+  Yaz0, a header shorter than 16 bytes, a size its bytes can't hold, a reference before the start
+  and a block that runs short. The contract stays 5.
 - **0.5.9**: a build's `verification` may be `shared_save`: runs of saves shared online, the
   GameCube's and the PS3's route (`memory-offsets.md`, "What each verification label means"),
   shown as "shared saves" in the support matrix. The evidence lens checks it against the row.
