@@ -71,6 +71,13 @@ had no network pad, so its presses went nowhere). Instead:
    position log, plan the next run's numbers from it, and end a leg by walking into the thing
    (a pot stops Link, facing it). Plan the route on the room's ground drawn from the player's own
    files, with the pot and the spawn from the room's actor list.
+   To catch the memory behind a state change you can't time (a stage or place switching as a
+   walk crosses a doorway), have the script that tails your scratch daemon's state log run
+   `gameslate drive ram <pid> <out>` the moment the read value first changes. The dump then holds the
+   bytes the read came from, and the screenshot nearest it shows what the game showed
+   (gameslate-gamecube runs ww46 and ww47, 2026-12-15). Give the watcher the emulator's PID
+   from the run, not a process name: ww45's dumps never happened because its watcher looked
+   for the wrong name.
    To confirm an address rather than only read it, **poke and watch** (the maintainer, 2026-12-08):
    `--poke <frame>:<u8|u16|u32|f32>@0x80xxxxxx=<value>[:hold]` or `--poke-file` on `drive tas` or
    `drive attract` writes the value at that frame (`:hold` until the next poke of the field) and
