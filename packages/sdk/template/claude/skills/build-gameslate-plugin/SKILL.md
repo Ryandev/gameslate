@@ -194,6 +194,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 - The Inventory panel's top row of key and token counts is the catalogue's `counterRow` (sdk
   0.3.36): `count` cells name a counter, `held` cells a condition (a boss key's flag), shown
   Yes / No (sdk 0.3.38; a dash before). Nothing shows there unless the pack declares it.
+- Show each count once on the Inventory tab. The vitals bar already draws the health and magic
+  counters, so a `counters` layout leaves them out; a counter goes in the counter row or a
+  layout, not both; and no count card sits over a slot grid of the same things (a "Triforce 3"
+  card over the eight shard slots, which count themselves). `validate` warns on the first two
+  (sdk 0.5.13, ITEMS-26); the third only a look at the panel finds. Why: The Wind Waker showed its
+  Triforce three times (a card, the grid, a checklist of "First shard" names behind the card)
+  and its hearts and magic twice, and 22 other packs repeated a count (2026-12-15).
 - A counter's `display` text is what the player reads: say "None" for a tier the player hasn't
   got (the state says so), never a bare dash, which reads as "not read". An unread counter shows
   "Not tracked" by itself (sdk 0.3.38).

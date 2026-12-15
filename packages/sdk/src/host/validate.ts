@@ -1,5 +1,6 @@
 import type { PluginManifest } from '../plugin-manifest.js';
 import type { GamePlugin } from '../plugin/contract.js';
+import { repeatedCountWarnings } from '../count-repeats.js';
 import { inspectPlugin, readPluginManifest } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { registryPinCategoryProblems } from './plugin-registry.js';
@@ -49,6 +50,11 @@ export async function validatePlugin(
                 `  assets:  ${assets?.games.join(', ') || 'none'}`,
                 `  registry: ${registryGames.join(', ') || 'none'}`,
                 ...warnings.map(w => `  warning: ${w}`),
+                ...live.packs.flatMap(p =>
+                    repeatedCountWarnings(p.catalogue).map(
+                        w => `  warning: ${p.id}: ${w} (shown twice)`,
+                    ),
+                ),
             ],
             problems,
         };

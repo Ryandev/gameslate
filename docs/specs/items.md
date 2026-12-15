@@ -98,3 +98,8 @@
   Hero's Shield, which no menu confirmed) is "not tracked": on its slot, never greyed as missing;
   outside the grid's count, which says how many it leaves out ("1/1 · 1 not tracked"); and never
   offered in chat as an item to go and get. _(the lead, 2026-12-15, The Wind Waker; fail-loud)_
+- **ITEMS-26** A count the Inventory tab would show twice (in the counter row and a section, in
+  two sections, or health or magic in a section as well as the vitals bar) is a warning in the
+  plugin's `validate`, never a failure: existing packs are flagged, not broken (the maintainer,
+  2026-12-15: "any existing issues, just flag as a warning", after The Wind Waker showed its
+  Triforce three times and its hearts and magic twice).

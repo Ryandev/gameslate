@@ -97,6 +97,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.13**: `repeatedCountWarnings(catalogue)` lists the counts the Inventory tab would show
+  twice: a counter in the counter row and a `counters` layout, in two layouts, or a health or
+  magic counter (the vitals bar's) in a layout too. `gameslate-plugin validate` prints them as
+  warnings and still passes (ITEMS-26). Nothing in the contract changes.
 - **0.5.12**: two optional additions for an inventory read in part. `GameState.inventoryUnread`
   lists the item ids the decoder doesn't read while it reads the rest (an item no menu confirmed):
   `{ has }` on one reads unknown, its slot "Not tracked" and out of the grid's count, and the AI

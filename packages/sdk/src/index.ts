@@ -3,6 +3,7 @@ export * from './registry.js';
 export * from './logic.js';
 export * from './condition.js';
 export * from './catalogue.js';
+export * from './count-repeats.js';
 export * from './guide.js';
 export * from './mission-labels.js';
 export * from './status.js';

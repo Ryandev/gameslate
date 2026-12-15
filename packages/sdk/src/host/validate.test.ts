@@ -9,7 +9,11 @@ import { unreadBuildProblems, validatePlugin } from './validate.js';
 /* A built plugin with one game whose pack declares `declared` and whose registry map has a pin in
  * "keys", one in "secrets" and one with none; its manifest lists `builds`, its one source reads
  * `read` (no source when both are absent). */
-function builtPlugin(declared: string[], builds?: { listed: string[]; read: string[] }): string {
+function builtPlugin(
+    declared: string[],
+    builds?: { listed: string[]; read: string[] },
+    catalogueOver: Record<string, unknown> = {},
+): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-validate-'));
     const catalogue = Object.fromEntries(
         ['items', 'counters', 'flagSets', 'inventoryLayouts', 'missions', 'collectibles']
@@ -27,7 +31,7 @@ function builtPlugin(declared: string[], builds?: { listed: string[]; read: stri
     });
     const description = {
         id: 'demo',
-        packs: [{ ...pack, catalogue: { ...catalogue, pinCategories } }],
+        packs: [{ ...pack, catalogue: { ...catalogue, pinCategories, ...catalogueOver } }],
         sources: builds ? [source(builds.read)] : [],
     };
     const code = `globalThis.__gs = { describe: () => ${JSON.stringify(JSON.stringify(description))} };\n`;
@@ -79,6 +83,22 @@ function builtPlugin(declared: string[], builds?: { listed: string[]; read: stri
 }
 
 describe('validatePlugin', () => {
+    it('ITEMS-26: warns on a count shown twice, and still passes', async () => {
+        const v = await validatePlugin(
+            builtPlugin(['keys', 'secrets'], undefined, {
+                counters: [{ id: 'hp', label: 'HP', role: 'health' }],
+                inventoryLayouts: [
+                    { kind: 'counters', id: 'link', title: 'Link', counters: ['hp'] },
+                ],
+            }),
+            { log: () => {} },
+        );
+        expect(v.problems).toEqual([]);
+        expect(v.report).toContainEqual(
+            '  warning: g: counter "hp" is in the vitals bar and in layout link (shown twice)',
+        );
+    });
+
     it('passes a plugin whose registry pins name only declared categories', async () => {
         const v = await validatePlugin(builtPlugin(['keys', 'secrets']), { log: () => {} });
         expect(v.problems).toEqual([]);
