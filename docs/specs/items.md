@@ -98,6 +98,14 @@
   Hero's Shield, which no menu confirmed) is "not tracked": on its slot, never greyed as missing;
   outside the grid's count, which says how many it leaves out ("1/1 · 1 not tracked"); and never
   offered in chat as an item to go and get. _(the lead, 2026-12-15, The Wind Waker; fail-loud)_
+- **ITEMS-27** A checklist entry may say where it is (`where`) and which items it takes
+  (`needItems`, catalogue ids, each shown held or not as Ref's needs are), so a row says how to
+  get it rather than "No requirement data for this one". An unknown item id fails the pack
+  contract. _(the maintainer, 2026-12-15: the figurines' rows mostly said "No requirement data";
+  "list if they have the items at a stage to collect it, like MM does")_
+- **ITEMS-28** A checklist entry with a picture (`icon`) shows it greyed until collected and in
+  colour once it is. _(the maintainer, 2026-12-15: "could we have the enemy grayed out, and then
+  in colour after completing it?")_
 - **ITEMS-26** A count the Inventory tab would show twice (in the counter row and a section, in
   two sections, or health or magic in a section as well as the vitals bar) is a warning in the
   plugin's `validate`, never a failure: existing packs are flagged, not broken (the maintainer,

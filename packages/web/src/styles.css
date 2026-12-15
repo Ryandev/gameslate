@@ -4576,3 +4576,16 @@ select {
     border-radius: 6px;
     box-shadow: 0 0 0 3px var(--slot-bg);
 }
+
+/* a checklist entry's picture: greyed until collected, in colour once it is (ITEMS-28) */
+.collect-pic {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    object-fit: contain;
+}
+
+.collect-pic.is-grey {
+    filter: grayscale(1);
+    opacity: 0.45;
+}

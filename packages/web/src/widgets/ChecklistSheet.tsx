@@ -5,6 +5,7 @@ import type {
     GameState,
 } from '@gameslate/sdk';
 import { getCollectibleStatus } from '@gameslate/sdk';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
 import { checklistRowsShown } from './checklist-rows.js';
@@ -25,6 +26,10 @@ export interface ChecklistSheetProps {
     hideFound: boolean;
     onAsk: (entry: CollectibleEntry, needsText: string | null) => void;
     onClose: () => void;
+    /** an entry's picture by icon id, when the player's assets have it */
+    iconUrl: (iconId: string | undefined) => string | null;
+    /** the items an entry takes, each shown held or not (Ref's needs line) */
+    needItems: (ids: readonly string[]) => ReactNode;
 }
 
 interface Row {
@@ -41,54 +46,77 @@ function groupRows(rows: Row[], name: (e: CollectibleEntry) => string, here: str
     return [...groups.entries()].sort(([a], [b]) => (a === here ? -1 : b === here ? 1 : 0));
 }
 
+function ChecklistRowBody({
+    entry,
+    props,
+}: {
+    entry: CollectibleEntry;
+    props: ChecklistSheetProps;
+}) {
+    const needs = formatNeeds(entry.needs);
+    const wayfind = props.findWayfind(entry);
+    const told = Boolean(entry.where || needs || entry.needItems?.length);
+    return (
+        <div className="collect-body">
+            {entry.where && <p className="entry-where">{entry.where}</p>}
+            {needs && <p className="collect-needs">{`Needs: ${needs}`}</p>}
+            {entry.needItems?.length ? props.needItems(entry.needItems) : null}
+            {!told && <p className="collect-needs">No requirement data for this one.</p>}
+            <div className="bomber-actions">
+                {wayfind && (
+                    <button type="button" className="tool-btn" onClick={wayfind}>
+                        <IconRoute size={13} />
+                        <span>Wayfind</span>
+                    </button>
+                )}
+                <button
+                    type="button"
+                    className="tool-btn"
+                    onClick={() => props.onAsk(entry, needs)}
+                >
+                    <IconChat />
+                    <span>Ask in Chat</span>
+                </button>
+            </div>
+        </div>
+    );
+}
+
+const rowClass = (status: CollectibleStatus) =>
+    status === 'collected' ? 'is-done' : status === 'missing' ? 'is-missing' : '';
+const dotClass = (status: CollectibleStatus) =>
+    status === 'collected' ? 'got' : status === 'missing' ? 'missing' : 'unknown';
+
 function ChecklistRow({ row, props }: { row: Row; props: ChecklistSheetProps }) {
     const [open, setOpen] = useState(false);
     const { entry, status } = row;
-    const needs = formatNeeds(entry.needs);
-    const wayfind = open ? props.findWayfind(entry) : null;
+    const pic = props.iconUrl(entry.icon);
     return (
-        <div
-            className={`collect-row ${status === 'collected' ? 'is-done' : status === 'missing' ? 'is-missing' : ''} ${open ? 'is-open' : ''}`}
-        >
+        <div className={`collect-row ${rowClass(status)} ${open ? 'is-open' : ''}`}>
             <button
                 type="button"
                 className="collect-row-head"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
             >
-                <span
-                    className={`collect-dot ${status === 'collected' ? 'got' : status === 'missing' ? 'missing' : 'unknown'}`}
-                >
+                <span className={`collect-dot ${dotClass(status)}`}>
                     {status === 'collected' ? <IconCheck /> : null}
                 </span>
+                {pic && (
+                    /* in colour once collected, greyed until then (ITEMS-28) */
+                    <img
+                        src={pic}
+                        alt=""
+                        loading="lazy"
+                        className={`collect-pic ${status === 'collected' ? '' : 'is-grey'}`}
+                    />
+                )}
                 <span className="collect-name">{entry.name}</span>
                 {status === 'untracked' && (
                     <span className="guide-pill is-untracked">Not tracked</span>
                 )}
             </button>
-            {open && (
-                <div className="collect-body">
-                    <p className="collect-needs">
-                        {needs ? `Needs: ${needs}` : 'No requirement data for this one.'}
-                    </p>
-                    <div className="bomber-actions">
-                        {wayfind && (
-                            <button type="button" className="tool-btn" onClick={wayfind}>
-                                <IconRoute size={13} />
-                                <span>Wayfind</span>
-                            </button>
-                        )}
-                        <button
-                            type="button"
-                            className="tool-btn"
-                            onClick={() => props.onAsk(entry, needs)}
-                        >
-                            <IconChat />
-                            <span>Ask in Chat</span>
-                        </button>
-                    </div>
-                </div>
-            )}
+            {open && <ChecklistRowBody entry={entry} props={props} />}
         </div>
     );
 }

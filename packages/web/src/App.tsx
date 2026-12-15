@@ -26,6 +26,7 @@ import { TAB_LABEL, TopBar, pageTitle, type Page } from './panels/ShellChrome.js
 import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
+import { makeIconUrl } from './widgets/common.js';
 import { useApplyTheme } from './theme.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai-settings.js';
@@ -206,7 +207,13 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
         pack,
     } = m;
     const sheetSet = pack?.catalogue.collectibles.find(c => c.id === shell.collectSheet);
-    if (!(shell.collectSheet && sheetSet && gameState && collectibleLoad.status === 'ready'))
+    if (!(
+        pack &&
+        shell.collectSheet &&
+        sheetSet &&
+        gameState &&
+        collectibleLoad.status === 'ready'
+    ))
         return null;
     return (
         <CollectiblesSheet
@@ -224,6 +231,9 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
             hideNotFound={prefs.inventoryOptions.hideNotFound}
             hideFound={prefs.inventoryOptions.hideFound}
             onClose={() => setCollectSheet(null)}
+            catalogue={pack.catalogue}
+            guide={guideFor(m)}
+            iconUrl={makeIconUrl(m.gameId, m.localAssets.icons)}
         />
     );
 }

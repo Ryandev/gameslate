@@ -8,6 +8,7 @@ import { render } from '../testing/render.js';
 import { ChecklistSheet } from './ChecklistSheet.js';
 
 const SET: CollectibleSet = { id: 'jars', title: 'Jars', noun: 'jar' };
+const NO_EXTRAS = { iconUrl: () => null, needItems: () => null };
 const ENTRIES: CollectibleEntry[] = [
     { id: 'got', name: 'Got it', collectedBy: { flag: 'got' } },
     { id: 'gone', name: 'Not yet', collectedBy: { flag: 'gone' } },
@@ -27,6 +28,7 @@ function sheet(
             locationName={e => `${e.name} place`}
             currentLocationName={opts.here}
             findWayfind={() => null}
+            {...NO_EXTRAS}
             hideNotFound={opts.hideNotFound ?? false}
             hideFound={opts.hideFound ?? false}
             onAsk={() => undefined}
@@ -94,6 +96,7 @@ describe('ChecklistSheet', () => {
                         locationName={e => e.locationName ?? e.name}
                         currentLocationName={here}
                         findWayfind={() => null}
+                        {...NO_EXTRAS}
                         {...opts}
                         onAsk={() => undefined}
                         onClose={() => undefined}
@@ -175,6 +178,7 @@ describe('ChecklistSheet', () => {
                 locationName={e => e.name}
                 currentLocationName={undefined}
                 findWayfind={() => null}
+                {...NO_EXTRAS}
                 hideNotFound={false}
                 hideFound
                 onAsk={() => undefined}
@@ -193,6 +197,7 @@ describe('ChecklistSheet', () => {
                 locationName={e => e.name}
                 currentLocationName={undefined}
                 findWayfind={() => null}
+                {...NO_EXTRAS}
                 hideNotFound={false}
                 hideFound={false}
                 onAsk={() => undefined}
@@ -205,5 +210,63 @@ describe('ChecklistSheet', () => {
         expect(r.container.querySelector('.collect-sub')?.textContent).toBe(
             '1/3 collected · 1 not tracked',
         );
+    });
+});
+
+describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
+    const ENTRY_SET: CollectibleEntry[] = [
+        {
+            id: 'got',
+            name: 'Got it',
+            collectedBy: { flag: 'got' },
+            icon: 'pic-got',
+            where: 'On the hill.',
+        },
+        {
+            id: 'gone',
+            name: 'Not yet',
+            collectedBy: { flag: 'gone' },
+            icon: 'pic-gone',
+            needItems: ['bow'],
+        },
+        { id: 'bare', name: 'Bare' },
+    ];
+    const r = () => {
+        const v = render(
+            <ChecklistSheet
+                set={SET}
+                entries={ENTRY_SET}
+                state={state({ flags: { got: true, gone: false } })}
+                locationName={e => e.name}
+                currentLocationName={undefined}
+                findWayfind={() => null}
+                hideNotFound={false}
+                hideFound={false}
+                onAsk={() => undefined}
+                onClose={() => undefined}
+                iconUrl={id => (id ? `/pics/${id}.webp` : null)}
+                needItems={ids => <span className="test-needs">{ids.join('+')}</span>}
+            />,
+        );
+        v.click(v.button('All'));
+        return v;
+    };
+
+    it('draws the picture in colour once collected and greyed until then', () => {
+        const pics = [...r().container.querySelectorAll('img.collect-pic')];
+        expect(pics.map(p => [p.getAttribute('src'), p.classList.contains('is-grey')])).toEqual([
+            ['/pics/pic-got.webp', false],
+            ['/pics/pic-gone.webp', true],
+        ]);
+    });
+
+    it('opens to its where line and its items, and says there is no data only when it has none', () => {
+        const v = r();
+        for (const name of [/Got it/, /Not yet/, /^Bare/]) v.click(v.button(name));
+        const text = v.text();
+        expect(text).toContain('On the hill.');
+        expect(v.container.querySelector('.test-needs')?.textContent).toBe('bow');
+        expect(v.container.querySelectorAll('.collect-needs')).toHaveLength(1);
+        expect(text).toContain('No requirement data for this one.');
     });
 });

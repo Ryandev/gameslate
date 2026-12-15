@@ -420,6 +420,21 @@ describe('checkCatalogue', () => {
             'collectibles y: needs entries or a localSource',
         ],
         [
+            'ITEMS-27: a checklist entry needing an unknown item',
+            {
+                ...valid,
+                collectibles: [
+                    {
+                        id: 'y',
+                        title: 'Y',
+                        noun: 'Y',
+                        entries: [{ id: 'e', name: 'E', needItems: ['nope'] }],
+                    },
+                ],
+            },
+            'collectibles y/e: needItems: unknown item "nope"',
+        ],
+        [
             'failed condition referencing an unknown item',
             {
                 ...valid,

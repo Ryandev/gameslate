@@ -4,6 +4,7 @@ import { collectReferences, ConditionSchema } from './condition.js';
 import { append, duplicates } from './arrays.js';
 import { CatalogueIdSchema } from './catalogue-id.js';
 import { checkMissionSections, MissionSchema, MissionSectionSchema } from './catalogue-missions.js';
+import { collectibleProblems } from './catalogue-collectibles.js';
 import {
     guideConditionSites,
     guideIdGroups,
@@ -182,6 +183,12 @@ export const CollectibleEntrySchema = z
         needs: z.array(z.array(z.string())).optional(),
         /** map pin to wayfind to, when one exists */
         pinId: z.string().optional(),
+        /** where it is and how to get it, in a sentence (sdk 0.5.14) */
+        where: z.string().min(1).optional(),
+        /** items it takes, by catalogue id, each shown held or not as Ref's needs are (0.5.14) */
+        needItems: z.array(z.string().min(1)).optional(),
+        /** its picture, an icon the player's assets build: greyed until collected (0.5.14) */
+        icon: z.string().min(1).optional(),
     })
     .strict();
 export type CollectibleEntry = z.infer<typeof CollectibleEntrySchema>;
@@ -469,10 +476,7 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
         if (!e.item)
             problems.push(`itemGuide ${e.id}: names no item (a slot shows it by its item)`);
     }
-    for (const set of cat.collectibles) {
-        if (!set.entries && !set.localSource)
-            problems.push(`collectibles ${set.id}: needs entries or a localSource`);
-    }
+    for (const p of collectibleProblems(cat, known.items)) problems.push(p);
     for (const layout of cat.inventoryLayouts) {
         const [ids, pool, noun] =
             layout.kind === 'slotGrid'

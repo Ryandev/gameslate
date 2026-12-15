@@ -1,4 +1,5 @@
 import type {
+    Catalogue,
     CollectibleEntry,
     CollectibleSet,
     GameManifest,
@@ -6,7 +7,11 @@ import type {
     MapLandmark,
 } from '@gameslate/sdk';
 import type { AskCompanion, WaypointAction } from '../appConfig.js';
+import { createEvaluationContext } from '@gameslate/sdk';
+import type { GuideContext } from '../guide-context.js';
 import { ChecklistSheet } from '../widgets/ChecklistSheet.js';
+import { NeedsLine } from '../widgets/GuideBits.js';
+import type { IconUrl } from '../widgets/common.js';
 
 interface CollectiblesSheetProps {
     set: CollectibleSet;
@@ -25,6 +30,9 @@ interface CollectiblesSheetProps {
     hideNotFound: boolean;
     hideFound: boolean;
     onClose: () => void;
+    catalogue: Catalogue;
+    guide: GuideContext;
+    iconUrl: IconUrl;
 }
 
 /** The checklist for one collectible set, with wayfind and ask-the-guide actions per entry. */
@@ -41,6 +49,15 @@ export function CollectiblesSheet(props: CollectiblesSheetProps) {
             currentLocationName={manifest?.locations?.[gameState.locationId]?.name}
             hideNotFound={props.hideNotFound}
             hideFound={props.hideFound}
+            iconUrl={props.iconUrl}
+            needItems={ids => (
+                <NeedsLine
+                    guide={props.guide}
+                    needs={ids}
+                    state={gameState}
+                    ctx={createEvaluationContext(props.catalogue, gameState)}
+                />
+            )}
             findWayfind={entry => {
                 const pin = collectiblePin(entry);
                 if (!pin) return null;

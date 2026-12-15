@@ -1,6 +1,7 @@
 import type { CollectibleEntry, CollectibleSet } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
-import { state } from '../testing/fixtures.js';
+import { packData, state } from '../testing/fixtures.js';
+import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { CollectiblesSheet } from './CollectiblesSheet.js';
 
@@ -31,6 +32,9 @@ function sheetElement(
             hideNotFound={hideNotFound}
             hideFound={hideFound}
             onClose={() => undefined}
+            catalogue={packData().catalogue}
+            guide={stubGuide()}
+            iconUrl={() => null}
         />
     );
 }

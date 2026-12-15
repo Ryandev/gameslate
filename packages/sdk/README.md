@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.14**: three optional fields on a checklist entry: `where` (where it is and how to get it,
+  a sentence), `needItems` (catalogue item ids, each shown held or not, as a Ref entry's needs are)
+  and `icon` (a picture from the player's assets, greyed until collected). `checkCatalogue` refuses
+  an unknown `needItems` id (ITEMS-27, ITEMS-28). **A plugin using them requires
+  `@gameslate/sdk` ^0.5.14**: an older core refuses the unknown keys, and so all its packs.
 - **0.5.13**: `repeatedCountWarnings(catalogue)` lists the counts the Inventory tab would show
   twice: a counter in the counter row and a `counters` layout, in two layouts, or a health or
   magic counter (the vitals bar's) in a layout too. `gameslate-plugin validate` prints them as
