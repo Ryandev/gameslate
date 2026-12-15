@@ -770,6 +770,11 @@ In the sandbox:
   models where the stage puts them (TWW's MULT: sea islands and some dungeon rooms are modelled
   about their own origin), and cut a top-down render to the floor's collision: a ceiling more
   than a step over the ground hides the room.
+  Take J3D's own defaults for an unset index (a constant colour is white, a channel takes the
+  material colour: J3DMaterialFactory), take alpha from its own channel entry, and refuse a TEV
+  setting the baker doesn't evaluate instead of treating it as an add: on the US disc two
+  places' materials used comparison stages (Jabun's Cave, Mother and Child Isles), found only by
+  a whole-disc run. Run the gated disc test over every listed asset on the PC before landing.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
   built on the player's machine and never committed.
 
