@@ -1,7 +1,7 @@
 {
     "id": "gamecube",
     "name": "GameCube",
-    "version": "0.8.9",
+    "version": "0.8.10",
     "sdkApi": 5,
     "credits": [
         {
@@ -64,10 +64,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "1c2c5ae63f7e61104d315a802511260606a87970fceb108562e3861934317409"
+        "sha256": "5127194f41f1f74eaaec0c6bf13ab1c8bf162e29af7666dc1a06093e6d9abb24"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "acbc9f63eebaa5c434b9ea2b572244a970510c71a5b8acf568bb49c26216b500"
+        "sha256": "a8d7ee36dfac5d21897b9649497a59220ae642b3aca80e9f4cc32ff99715ba7c"
     }
 }
