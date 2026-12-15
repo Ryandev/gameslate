@@ -272,9 +272,8 @@ describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
 });
 
 describe('ITEMS-29: a checklist row marked by its picture, the tick and the unknown mark', () => {
-    /* one row of each state, with an entry picture, with only the set's, or with none */
-    const rows = (entries: CollectibleEntry[], set: CollectibleSet = SET) => {
-        const v = render(
+    const sheetOf = (entries: CollectibleEntry[], set: CollectibleSet = SET) =>
+        render(
             <ChecklistSheet
                 set={set}
                 entries={entries}
@@ -290,6 +289,9 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
                 needItems={() => null}
             />,
         );
+    /* one row of each state, with an entry picture, with only the set's, or with none */
+    const rows = (entries: CollectibleEntry[], set: CollectibleSet = SET) => {
+        const v = sheetOf(entries, set);
         v.click(v.button('All'));
         return [...v.container.querySelectorAll('.collect-row-head')].map(head => ({
             name: head.querySelector('.collect-name')?.textContent,
@@ -355,6 +357,35 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
         expect(v.container.querySelector('img.collect-pic')?.getAttribute('src')).toBe(
             '/pics/heart-piece.webp',
         );
+    });
+
+    it('in a list with pictures, an entry with none keeps the square frame, a "?" in it, by state', () => {
+        const entries: CollectibleEntry[] = [
+            { id: 'pic', name: 'Pictured', collectedBy: { flag: 'got' }, icon: 'own-pic' },
+            { id: 'got', name: 'Got it', collectedBy: { flag: 'got' } },
+            { id: 'gone', name: 'Not yet', collectedBy: { flag: 'gone' } },
+            { id: 'bare', name: 'Who knows' },
+        ];
+        const frames = (v: ReturnType<typeof render>) =>
+            [...v.container.querySelectorAll('.collect-row-head')].map(head => [
+                head.querySelector('.collect-name')?.textContent,
+                head.querySelector('.collect-dot') !== null,
+                head.querySelector('.collect-pic')?.className ?? null,
+                head.querySelector('.collect-pic-none')?.textContent ?? null,
+            ]);
+        const v = sheetOf(entries);
+        /* "Missing" shows first: the pictured row is hidden, and the rest keep its shape */
+        expect(frames(v)).toEqual([
+            ['Not yet', false, 'collect-pic collect-pic-none is-missing', '?'],
+            ['Who knows', false, 'collect-pic collect-pic-none is-untracked', '?'],
+        ]);
+        v.click(v.button('All'));
+        expect(frames(v)).toEqual([
+            ['Pictured', false, 'collect-pic ', null],
+            ['Got it', false, 'collect-pic collect-pic-none ', '?'],
+            ['Not yet', false, 'collect-pic collect-pic-none is-missing', '?'],
+            ['Who knows', false, 'collect-pic collect-pic-none is-untracked', '?'],
+        ]);
     });
 
     it('with no picture at all, the dot stays', () => {

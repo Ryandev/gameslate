@@ -5,11 +5,12 @@
  */
 
 import { checkNoAiNote } from './ui-check-chat.mjs';
-import { contrast, luminance } from './css-colour.mjs';
+import { luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
 import { forEachSubtab, openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
 import { checkLayout } from './ui-check-layout.mjs';
+import { checkMarks } from './ui-check-marks.mjs';
 
 /* everything tappable answers a touch this big in both directions (THEME-05) */
 const TOUCH_PX = 44;
@@ -345,18 +346,7 @@ async function checkPage(page, { game, label, expect, where = label }) {
         const squeezed = await detailSqueezed(page);
         if (squeezed) expect(game, false, `${at} ${squeezed}`);
     }
-    /* THEME-07: the done tick is text on its green plate, so it needs text contrast */
-    for (const { fg, bg } of await page.$$eval('.guide-mark.is-done', marks =>
-        marks.map(m => {
-            const s = window.getComputedStyle(m);
-            return { fg: s.color, bg: s.backgroundColor };
-        }),
-    ))
-        expect(
-            game,
-            contrast(fg, bg) >= 4.5,
-            `${at} a done tick is ${contrast(fg, bg).toFixed(1)}:1 on its plate, under 4.5`,
-        );
+    await checkMarks(page, { game, at, expect });
 }
 
 /* A page with sub-tabs (Missions' Main and Side Quests) is checked on each (forEachSubtab). */

@@ -20,7 +20,7 @@ import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
 import type { GuideContext } from '../guide-context.js';
 import type { AskGuide, IconUrl } from './common.js';
-import { DoneMark, PinAction, UnknownMark } from './GuideBits.js';
+import { DoneMark, InlineUnknownCount, PinAction, UnknownMark } from './GuideBits.js';
 import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
 import { CounterIcon, CounterLabelRow } from './CounterIcon.js';
@@ -218,16 +218,8 @@ function SlotDetail({
     );
 }
 
-/* "10/19 · 2" and the unknown mark: the slots left out, said by the picture (ITEMS-25, ITEMS-30) */
 function SlotCountText({ slots }: { slots: Parameters<typeof slotCount>[0] }) {
-    const { count, untracked } = slotCount(slots);
-    if (untracked === 0) return <span>{count}</span>;
-    return (
-        <span className="kicker-count">
-            {`${count} · ${untracked} `}
-            <UnknownMark size={14} />
-        </span>
-    );
+    return <InlineUnknownCount {...slotCount(slots)} />;
 }
 
 /* the count is over every slot, hidden ones included (ITEMS-22) */

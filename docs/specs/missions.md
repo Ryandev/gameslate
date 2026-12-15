@@ -8,7 +8,8 @@
   button opens the rest. _(the maintainer, 2026-12-09)_
 - **MISSIONS-04** There is no "You are here" label. _(the maintainer, 2026-12-09)_
 - **MISSIONS-05** A finished step or mission shows a tick and is struck through; a step still to
-  do shows a dashed ring. _(the maintainer, 2026-12-09)_
+  do shows a solid ring (dashed means not tracked, and nothing else). _(the maintainer,
+  2026-12-09; solid, the maintainer, 2026-12-15)_
 - **MISSIONS-06** A step the save can't show is marked not tracked, small and quiet, never as
   missing: with the one unknown mark (ITEMS-30), never the words. _(2026-12-09; the mark in
   place of the words, the maintainer, 2026-12-15)_

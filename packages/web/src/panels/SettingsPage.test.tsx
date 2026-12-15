@@ -4,7 +4,7 @@ import { STORAGE_KEYS } from '../appConfig.js';
 import { settingsForKind } from '../ai-settings.js';
 import { emptyUsage } from '../llm-usage.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import { render } from '../testing/render.js';
+import { render, spokenText } from '../testing/render.js';
 import { SettingsPage, type SettingsPageProps } from './SettingsPage.js';
 
 const plugins: PluginsApi = {
@@ -58,8 +58,60 @@ describe('SettingsPage', () => {
             ['Share with another device', 'false'],
             ['This screen', 'false'],
             ['Chat AI', 'false'],
+            ['How to read GameSlate', 'false'],
             ['About', 'false'],
         ]);
+    });
+
+    it('SETTINGS-63: explains each mark beside the mark itself, drawn by the screens’ own code', () => {
+        const r = settings();
+        expect(r.container.querySelector('#settings-reading')).toBeNull();
+        r.click(r.button('How to read GameSlate'));
+        const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
+        const mark = (i: number) => rows[i]?.querySelector('.reading-key-mark') ?? null;
+        const said = rows.map(li => {
+            const m = li.querySelector('.reading-key-mark');
+            return m ? spokenText(m) : '';
+        });
+        /* Missions' count is two lines: its parts are checked below */
+        expect(said).toHaveLength(9);
+        expect(said.slice(0, 8)).toEqual([
+            '[Done]',
+            '[To do]',
+            '[Not tracked]',
+            '',
+            '',
+            '',
+            '?',
+            '10/19 · 2 [Not tracked]',
+        ]);
+        /* the tick, the ring and the unknown mark are the screens' own */
+        expect(mark(0)?.querySelector('.guide-mark.is-done')).not.toBeNull();
+        expect(mark(1)?.querySelector('.guide-mark.is-not_done')).not.toBeNull();
+        expect(mark(2)?.querySelector('.unknown-mark.is-mark[title="Not tracked"]')).not.toBeNull();
+        /* the checklist's picture in each state, and its frame with no picture */
+        expect([3, 4, 5, 6].map(i => mark(i)?.firstElementChild?.className)).toEqual([
+            'collect-pic ',
+            'collect-pic is-missing',
+            'collect-pic is-untracked',
+            'collect-pic collect-pic-none is-untracked',
+        ]);
+        /* the "?" stands for the picture, which is unnamed too: the line beside it says it */
+        expect(mark(6)?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+        /* a neutral picture, no game's: drawn here, not fetched from a plugin's assets */
+        expect(mark(3)?.querySelector('img')?.getAttribute('src')).toMatch(
+            /^data:image\/svg\+xml,/,
+        );
+        /* both counts the screens draw: a slot grid's on one line, Missions' over its mark */
+        expect(mark(7)?.querySelector('.kicker-count')).not.toBeNull();
+        expect(mark(8)?.querySelector('.has-untracked > .count-figure')?.textContent).toBe('4/6');
+        expect(
+            mark(8)?.querySelector('.has-untracked > .is-untracked > .unknown-mark'),
+        ).not.toBeNull();
+        /* one short line each */
+        for (const li of rows) expect(li.textContent?.length).toBeLessThan(70);
+        /* no mark is a button: the card is the one place they're explained */
+        expect(r.container.querySelector('#settings-reading button')).toBeNull();
     });
 
     it('SETTINGS-03: opens Connection by itself while not connected', () => {

@@ -138,7 +138,8 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
 
 **Decided (the maintainer, 2026-12-15):** "this speaks to needing a design rulebook or guidelines
 that carries over to any UI". These hold for every game, skinned or not, beside the checklist
-above; the `review-ui` lens checks both. Specs: ITEMS-29, ITEMS-30, ITEMS-31.
+above; the `review-ui` lens checks both. Specs: ITEMS-29, ITEMS-30, ITEMS-31, MISSIONS-05,
+SETTINGS-63.
 
 1. **Graphics over text.** Where the game has a picture for a thing (an item, a collectible, a
    set), show the picture, not a word or a symbol for it. Why: "I want to use graphics instead of
@@ -160,6 +161,22 @@ above; the `review-ui` lens checks both. Specs: ITEMS-29, ITEMS-30, ITEMS-31.
 6. **Not tracked never looks like missing.** Missing is dimmed or an empty ring; not tracked is
    the unknown mark in the quiet ink, or a picture greyed in a dashed frame. Why: unknown is not
    false (`fail-loud.md`): a player told an item is missing goes looking for one they may hold.
+7. **Consistency where possible.** One thing is drawn one way everywhere, and the items in one
+   list share one shape, so a row's look differs only by its state. A checklist row with no
+   picture, beside rows that have one, keeps the same square frame with a "?" in it, never a
+   round dot. Why (the maintainer, 2026-12-15): "under figurines an uncollected item has the
+   square dotted outline with the model inside, an unknown is a circle dotted line, instead I
+   want the same consistent outline the square one, but for the model, just put a question mark.
+   A design rule should be consistency where possible".
+8. **Dashed means not tracked, and nothing else.** A step or row still to do is a solid ring; a
+   dashed outline (a ring, a frame) only ever says the game isn't reporting it. Why: the
+   maintainer approved solid to-do rings on 2026-12-15, so the dashed unknown mark and the to-do
+   ring stop looking alike.
+9. **The marks are explained in one place**: Settings → "How to read GameSlate", drawn with the
+   app's own marks, never a tappable "?" beside them. Why (the maintainer, 2026-12-15): "I'd drop
+   that (?) tappable & instead we should put something under settings describing how to read the
+   UI"; "we just need to express them in a single place". A new mark is added to that card in
+   the same change.
 
 A pack's part: every slot item and every checklist set (and entry, where the game draws one) names
 a picture its asset code builds (the plugin build skill's "Pictures" line), so the core has a

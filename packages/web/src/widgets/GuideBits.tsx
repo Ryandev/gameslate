@@ -75,6 +75,18 @@ export function UnknownMark({ size, className }: { size?: number; className?: st
     );
 }
 
+/** "10/19 · 2" and the unknown mark: a count whose unread part is said by the picture (ITEMS-25,
+ * ITEMS-30) */
+export function InlineUnknownCount({ count, untracked }: { count: string; untracked: number }) {
+    if (untracked === 0) return <span>{count}</span>;
+    return (
+        <span className="kicker-count">
+            {`${count} · ${untracked} `}
+            <UnknownMark size={14} />
+        </span>
+    );
+}
+
 /** A tick for something done (a mission, a step), its words for screen readers. */
 export function DoneMark({ label = 'Done' }: { label?: string }) {
     return (

@@ -110,12 +110,16 @@
   in colour after completing it?")_
 - **ITEMS-29** A checklist row's mark on the left is a picture where there is one: the entry's
   own (`icon`) alone, with no dot; else the set's picture (`icon`), each in colour once collected,
-  dimmed while missing and drawn as a slot grid draws not tracked; the dot only when neither has a
-  picture. On the right, a collected row shows the green tick Missions gives a done step, a row
+  dimmed while missing and drawn as a slot grid draws not tracked. In a list where any entry or
+  the set has a picture, an entry with none gets the same square frame, drawn in every state,
+  with a small quiet question mark in it, dimmed while missing and dashed while not tracked; the dot only in a list with no
+  pictures at all. On the right, a collected row shows the green tick Missions gives a done step, a row
   not tracked the unknown mark (ITEMS-30), and a missing row nothing. _(the maintainer,
   2026-12-15: "Instead of a dotted circle use the heart graphic but grey/colour it based on
   state … use the green tick (like missions) on the right when done … drop the dotted circle if
-  you have a graphic to show")_
+  you have a graphic to show"; the frame for an entry with no picture, the maintainer,
+  2026-12-15: "I want the same consistent outline the square one, but for the model, just put a
+  question mark")_
 - **ITEMS-30** Not tracked is shown everywhere by one generic picture, a question mark in a
   dashed ring, never the words "Not tracked": a count's unread part is "10/19 · 2" and the mark,
   an unread counter's value is the mark, a row's or a detail's state is the mark alone. It is

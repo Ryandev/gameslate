@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { IconChat, IconClose, IconRoute } from '../icons.js';
 import { checklistRowsShown } from './checklist-rows.js';
 import { formatNeeds } from './common.js';
+import { CollectDot, CollectPicture } from './CollectMark.js';
 import { DoneMark, UnknownMark } from './GuideBits.js';
 
 export interface ChecklistSheetProps {
@@ -85,22 +86,24 @@ function ChecklistRowBody({
 
 const rowClass = (status: CollectibleStatus) =>
     status === 'collected' ? 'is-done' : status === 'missing' ? 'is-missing' : '';
-const picClass = (status: CollectibleStatus) =>
-    status === 'collected' ? '' : status === 'missing' ? 'is-missing' : 'is-untracked';
-const dotClass = (status: CollectibleStatus) =>
-    status === 'collected' ? 'got' : status === 'missing' ? 'missing' : 'unknown';
 
 /*
- * The row's mark on the left: the entry's own picture, else the set's picture, each in colour once
- * collected, dimmed while missing and drawn as a slot grid draws "not tracked" while unknown
- * (ITEMS-28, ITEMS-29); a dot only when there is no picture at all.
+ * The row's mark on the left: the entry's own picture, else the set's picture (ITEMS-28,
+ * ITEMS-29). In a list where some row has a picture, a row without one keeps the same square
+ * frame, so the rows differ only by state; the dot only in a list with no pictures at all.
  */
-function RowMarker({ row, props }: { row: Row; props: ChecklistSheetProps }) {
+function RowMarker({
+    row,
+    props,
+    pictured,
+}: {
+    row: Row;
+    props: ChecklistSheetProps;
+    pictured: boolean;
+}) {
     const pic = props.iconUrl(row.entry.icon) ?? props.iconUrl(props.set.icon);
-    if (!pic) return <span className={`collect-dot ${dotClass(row.status)}`} />;
-    return (
-        <img src={pic} alt="" loading="lazy" className={`collect-pic ${picClass(row.status)}`} />
-    );
+    if (!pic && !pictured) return <CollectDot status={row.status} />;
+    return <CollectPicture src={pic} status={row.status} />;
 }
 
 /* on the right, as Missions marks a done step: the tick once collected, the unknown mark while
@@ -111,7 +114,15 @@ function RowState({ status }: { status: CollectibleStatus }) {
     return null;
 }
 
-function ChecklistRow({ row, props }: { row: Row; props: ChecklistSheetProps }) {
+function ChecklistRow({
+    row,
+    props,
+    pictured,
+}: {
+    row: Row;
+    props: ChecklistSheetProps;
+    pictured: boolean;
+}) {
     const [open, setOpen] = useState(false);
     const { entry, status } = row;
     return (
@@ -122,7 +133,7 @@ function ChecklistRow({ row, props }: { row: Row; props: ChecklistSheetProps }) 
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
             >
-                <RowMarker row={row} props={props} />
+                <RowMarker row={row} props={props} pictured={pictured} />
                 <span className="collect-name">{entry.name}</span>
                 <RowState status={status} />
             </button>
@@ -195,6 +206,10 @@ function ChecklistFilterBar(p: {
     );
 }
 
+/* over every entry, hidden ones too, so a filter never changes the rows' shape (ITEMS-29) */
+const hasPictures = ({ set, entries, iconUrl }: ChecklistSheetProps) =>
+    iconUrl(set.icon) !== null || entries.some(e => iconUrl(e.icon) !== null);
+
 /** Checklist for any collectible set: grouped by area (current first), collected vs missing. */
 export function ChecklistSheet(props: ChecklistSheetProps) {
     const [showAll, setShowAll] = useState(false);
@@ -203,6 +218,7 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
         status: getCollectibleStatus(entry, props.state),
     }));
     const got = rows.filter(r => r.status === 'collected').length;
+    const pictured = hasPictures(props);
     const untracked = rows.filter(r => r.status === 'untracked').length;
     const { hideNotFound, hideFound } = props;
     const { shown, notFoundHidden } = checklistRowsShown(rows, {
@@ -257,7 +273,12 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                                     </span>
                                 </div>
                                 {list.map(r => (
-                                    <ChecklistRow key={r.entry.id} row={r} props={props} />
+                                    <ChecklistRow
+                                        key={r.entry.id}
+                                        row={r}
+                                        props={props}
+                                        pictured={pictured}
+                                    />
                                 ))}
                             </div>
                         ),

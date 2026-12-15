@@ -4333,6 +4333,27 @@ select {
     border-radius: 16px;
     padding: 12px 14px;
 }
+/* Settings → How to read GameSlate: each mark in one column, its line beside it (SETTINGS-63) */
+.reading-key {
+    margin: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.reading-key li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    line-height: 1.4;
+}
+.reading-key-mark {
+    flex: 0 0 76px;
+    white-space: nowrap;
+    display: inline-flex;
+    justify-content: center;
+}
 .settings-page .screens-count-mono {
     font-family: var(--font-body);
 }
@@ -4607,4 +4628,23 @@ select {
 .collect-pic.is-untracked {
     filter: grayscale(1) opacity(0.5);
     border: 1px dashed var(--border-strong);
+}
+/* an entry with no picture, in a list with pictures: the same square, a "?" for the picture
+ * (ITEMS-29). Without a picture's own shape the frame is drawn in every state (dashed only
+ * while not tracked, from .is-untracked above), and the "?" stays smaller and quieter than the
+ * unknown mark on the right, so it reads as "no picture", not as a second "not tracked". */
+.collect-pic-none {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-color: var(--border-strong);
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1;
+}
+/* a picture's dimming leaves a glyph unreadable (1.3:1): dimmed here is a fainter frame and "?" */
+.collect-pic-none.is-missing {
+    filter: none;
+    opacity: 0.6;
 }

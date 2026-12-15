@@ -1,0 +1,61 @@
+/* Settings → How to read GameSlate (SETTINGS-63): every mark the app uses, drawn by the same
+ * components and CSS the screens use, so the key can't drift from them. The one place the marks
+ * are explained: no mark is tappable for help (the maintainer, 2026-12-15). */
+import type { ReactNode } from 'react';
+import { CollectPicture } from '../widgets/CollectMark.js';
+import { UntrackedCount } from '../widgets/MissionList.js';
+import { DoneMark, InlineUnknownCount, StatusMark, UnknownMark } from '../widgets/GuideBits.js';
+
+/* a neutral picture, no game's: a gem in two colours, so dimmed and greyed read against it */
+const KEY_PICTURE = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">' +
+        '<path d="M16 3 27 12 16 29 5 12Z" fill="#3f9fd8"/>' +
+        '<path d="M16 3 21 12 16 29 11 12Z" fill="#8fd3ff"/>' +
+        '<path d="M5 12h22" stroke="#1d5f8c" stroke-width="1.5"/>' +
+        '</svg>',
+)}`;
+
+const KEY: readonly { mark: ReactNode; text: string }[] = [
+    { mark: <DoneMark />, text: 'Done or collected.' },
+    { mark: <StatusMark status="not_done" kind="step" />, text: 'Still to do.' },
+    {
+        mark: <UnknownMark />,
+        text: "Not tracked: GameSlate can't read it, so it may be done or not.",
+    },
+    {
+        mark: <CollectPicture src={KEY_PICTURE} status="collected" />,
+        text: 'In colour: you have it.',
+    },
+    { mark: <CollectPicture src={KEY_PICTURE} status="missing" />, text: 'Dimmed: still missing.' },
+    {
+        mark: <CollectPicture src={KEY_PICTURE} status="untracked" />,
+        text: 'Grey in a dashed frame: not tracked.',
+    },
+    {
+        mark: <CollectPicture src={null} status="untracked" />,
+        text: 'A question mark: no picture yet.',
+    },
+    {
+        mark: <InlineUnknownCount count="10/19" untracked={2} />,
+        text: '10 of 19 done or held, and 2 not tracked.',
+    },
+    {
+        mark: <UntrackedCount count="4/6" untracked={2} />,
+        text: 'In Missions: 4 of 6 done, and under it 2 not tracked.',
+    },
+];
+
+export function ReadingKeySection() {
+    return (
+        <div className="settings-section">
+            <ul className="settings-plate reading-key">
+                {KEY.map(({ text, mark }) => (
+                    <li key={text}>
+                        <span className="reading-key-mark">{mark}</span>
+                        <span>{text}</span>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}

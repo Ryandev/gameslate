@@ -126,7 +126,8 @@
     color: var(--ink-on-accent);
 }
 .guide-mark.is-not_done {
-    border: 1.5px dashed var(--border-strong);
+    /* the quiet ink: --border-strong was 2:1 on the surface, and the ring alone says "to do" */
+    border: 1.5px solid var(--muted);
 }
 
 .guide-acts {

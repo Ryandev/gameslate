@@ -1,7 +1,8 @@
 # Settings and plugins
 
 - **SETTINGS-01** Settings' sections are, in order: Connection, Plugins, Share with another
-  device, This screen, Chat AI, About. _(the maintainer, 2026-12-09; About added 2026-12-12)_
+  device, This screen, Chat AI, How to read GameSlate, About. _(the maintainer, 2026-12-09; About
+  added 2026-12-12; How to read GameSlate 2026-12-15)_
 - **SETTINGS-02** Two levels at most: a section is a gold card titled on the gold, its items are
   dark cards; nothing opens a sub-page. _(the maintainer, 2026-12-09)_
 - **SETTINGS-03** Sections start closed, except Connection when the PC or game isn't connected;
@@ -351,3 +352,12 @@
   disc's (its PE checksum and timestamp); a plugin reads it by 32-bit guest address, big-endian,
   0xE0000000 up where Xenia keeps it. Another executable there (a title update) and two guests
   are refused, never guessed between. _(#34, gameslate-xbox360#1, 2026-12-14)_
+- **SETTINGS-63** "How to read GameSlate", closed at first like every section, explains each mark
+  the app uses in one short line beside the mark itself, drawn by the app's own code: the green
+  tick (done), the to-do ring, the unknown mark (not tracked), a picture in colour, dimmed and
+  grey in a dashed frame, the "?" frame of an entry with no picture, and the counts with the unknown
+  mark (a slot grid's on one line, Missions' under the count). Its picture is a neutral one, no
+  game's. It is the one place the marks are explained: no mark in this card is tappable, and no
+  tappable "?" is added beside a mark elsewhere. _(the maintainer, 2026-12-15: "I'd drop that (?) tappable & instead
+  we should put something under settings describing how to read the UI"; "we just need to
+  express them in a single place")_

@@ -20,7 +20,10 @@ from the hex colours (WCAG relative luminance), touch areas from the CSS sizes p
 Look hardest at what a first pass misses: text on the gold, struck-through or muted text, small
 controls (dots, chevrons, close buttons), two levels drawn alike, a word or badge repeating what
 is next to it, green used for something that isn't on or done, a word or abbreviation where a
-picture exists, the words "Not tracked" anywhere, and not tracked drawn like missing.
+picture exists, the words "Not tracked" anywhere, and not tracked drawn like missing. For
+consistency (design rules 7 to 9): one thing drawn two ways on different screens, a row in a list
+shaped unlike its neighbours (a round dot among square pictures), a dashed outline that doesn't
+mean "not tracked", and a new mark missing from Settings → "How to read GameSlate".
 
 ## Output
 

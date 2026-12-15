@@ -4,6 +4,7 @@ import { limitNeeded } from '../ai-settings.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { PluginsSection } from './PluginsSection.js';
 import { AboutSection } from './AboutSection.js';
+import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
 import {
     AiSection,
@@ -16,13 +17,14 @@ import {
 
 export { type SettingsPageProps } from './SettingsSections.js';
 
-type SectionId = 'connection' | 'plugins' | 'share' | 'screen' | 'ai' | 'about';
+type SectionId = 'connection' | 'plugins' | 'share' | 'screen' | 'ai' | 'reading' | 'about';
 const SECTION_IDS: readonly SectionId[] = [
     'connection',
     'plugins',
     'share',
     'screen',
     'ai',
+    'reading',
     'about',
 ];
 const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id === v);
@@ -83,8 +85,9 @@ const CONN_BADGE: Record<ConnStatus, string> = {
     offline: 'Offline',
 };
 
-/** Settings, behind the bar's cog: connection, plugins, sharing, this screen, the AI and About, each a
- * section that opens in place (docs/game-skins.md); the QR code opens in a pop-up. */
+/** Settings, behind the bar's cog: connection, plugins, sharing, this screen, the AI, how to read
+ * the marks and About, each a section that opens in place (docs/game-skins.md); the QR code opens
+ * in a pop-up. */
 export function SettingsPage(props: SettingsPageProps) {
     const aiNeedsLimit = limitNeeded(props.llmSettings);
     const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning, aiNeedsLimit);
@@ -135,6 +138,7 @@ export function SettingsPage(props: SettingsPageProps) {
                 aiNeedsLimit ? 'Limit needed' : undefined,
                 <AiSection {...props} />,
             )}
+            {card('reading', 'How to read GameSlate', undefined, <ReadingKeySection />)}
             {card(
                 'about',
                 'About',
