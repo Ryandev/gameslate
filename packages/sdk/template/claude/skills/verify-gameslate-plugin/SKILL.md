@@ -47,14 +47,15 @@ had no network pad, so its presses went nowhere). Instead:
    PS3 lessons (Demon's Souls, 2026-12-14): a shared save is often PFD-encrypted and from another
    region. Decrypt its data files with the game's secure file id (save editors list it), rename
    the folder to the pinned disc's title id with the `PARAM.SFO`'s directory name to match, and
-   drop `PARAM.PFD`: RPCS3 keeps saves in plaintext and loads it. `save-import` refuses while any
-   headless game runs, another agent's included: with your own game stopped, copying the folder
-   into the headless profile's `dev_hdd0/home/00000001/savedata/` does the same. RPCS3's keyboard
-   pad puts the left stick on W A S D, which `gs-game press` has no name for: hold the key with
-   `xdotool` in the `gs-xtools` image on the game's display. To snapshot memory beside the screen,
+   drop `PARAM.PFD`: RPCS3 keeps saves in plaintext and loads it. `save-import` refuses only
+   while headless RPCS3 itself runs. The sticks are `Stick Up` … `Right Stick Right` in
+   `gs-game press`. To snapshot memory beside the screen,
    a probe started as the game's parent (gamescope → probe → `gameslate run` → rpcs3) may read it
    under `ptrace_scope=1`; keep its reads inside the guest's 4 GiB, past which lies RPCS3's own
-   memory (gameslate-ps3 `tools/ps3-headless/`).
+   memory (gameslate-ps3 `tools/ps3-headless/`). RPCS3's real process is `AppRun.wrapped`, not
+   the AppImage. A paused emulator can't be screenshotted: read memory just before and just
+   after the shot instead. Wait on a PID, never `pgrep -f '<pattern>'` in a loop: the loop's own
+   command line matches and it never ends (twice on 2026-12-15).
    GameCube lessons (The Wind Waker, 2026-12-14): a headless game reports to the daemon at
    `GAMESLATE_SOCK` with the plugins in `GAMESLATE_PLUGINS_DIR`, so launch it (`gs-game headless`)
    with your scratch daemon's values; launched without them it reports to the PC's daemon, and
