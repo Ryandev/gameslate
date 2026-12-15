@@ -62,6 +62,17 @@ async function withCredits(ctx) {
     return () => named;
 }
 
+const NAME_WAIT_MS = 10_000;
+const NAME_POLL_MS = 100;
+async function waitForName(pluginName) {
+    for (let waited = 0; waited < NAME_WAIT_MS; waited += NAME_POLL_MS) {
+        const name = pluginName();
+        if (name) return name;
+        await new Promise(resolve => setTimeout(resolve, NAME_POLL_MS));
+    }
+    return pluginName();
+}
+
 /** What a credits list shows, measured in the page: its hosts, its taps, and what clips. */
 function measureCredits(list) {
     const box = list.getBoundingClientRect();
@@ -206,7 +217,9 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
         await page.waitForSelector('[data-panel-tab]');
         await page.locator('[data-panel-tab="settings"]').first().click();
         await page.locator('.settings-card > .ref-acc-head', { hasText: 'Plugins' }).click();
-        const name = pluginName();
+        /* the page asks for /api/plugins as Settings renders: read the name once the route has
+         * answered, not at the click, which raced it (2026-12-15) */
+        const name = await waitForName(pluginName);
         if (!name) return expect(game, false, 'credits: the demo lists no plugin');
         const card = page.locator('.plugin-block', {
             has: page.locator('.plugin-name', { hasText: name }),

@@ -52,7 +52,9 @@ describe('parseElfFile', () => {
         expect(info).not.toBeNull();
         expect(info?.buildId ?? '').toMatch(/^([0-9a-f]{2})*$/);
         expect(typeof info?.isPie).toBe('boolean');
-    });
+        /* reads the whole node binary (about 100 MB) and its symbol table: room for a loaded
+         * machine, not a budget (testing.md, "Time under load") */
+    }, 30_000);
     it('a non-ELF or missing file is null', () => {
         expect(parseElfFile('/proc/self/status')).toBeNull();
         expect(parseElfFile('/nonexistent')).toBeNull();
