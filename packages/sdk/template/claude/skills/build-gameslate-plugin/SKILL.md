@@ -748,7 +748,7 @@ In the sandbox:
   of named values.
 - **Measure the sandbox on the PC, not in vitest.** `GAMESLATE_PLUGINS_DIR=<dist parent>
   GAMESLATE_LOCAL_ASSETS_DIR=<scratch> gameslate extract-assets <game> --input <file>` runs a
-  local build in QuickJS without touching the player's assets (The Wind Waker's 145 textured maps
+  local build in QuickJS without touching the player's assets (The Wind Waker's whole set of textured maps
   took minutes in all, against under a second each in V8).
 - Inputs are named relative to the folder the player picked (`mods/pack.o2r`). The core also hands
   in the game's registry manifest as `registry/manifest.json` when there is one, so renders line up
