@@ -94,6 +94,25 @@ had no network pad, so its presses went nowhere). Instead:
    its own way, so the same recipe frames another view, while the two edits of one Quest Log
    frame the same view and differ only in what the bits draw. Each spot is then filled in one
    frame and empty in the other; name the spots from the room's actor list drawn as a plan.
+   To frame a room's spots without walking (walking that changes nothing falls outside a shared
+   save's presses), look from where the game puts Link: Wind Waker's first-person view (the
+   C-stick up, `Right Stick Up 0.3s`) holds Link still and each `Stick Left|Right 0.25s` pans
+   it a step, so one recipe sweeps a hall in about eleven frames, the same on both edits. Read
+   each frame's heading from the state log as the plateau after the pan stops, project every
+   spot from the actor list (the focal length fitted once from two spots), and crop each spot from
+   the frame where the fewest nearer spots cover it, the two edits side by side. Count a spot
+   only when its own edit shows its subject (recognisably that one, as the game names it) and
+   the other shows its stand empty: in Wind Waker's galleries the back rows crowd each other from
+   the door, neighbouring stands of one parity can't be told apart, and visitors walk through
+   the hall, so 73 of 134 passed (gameslate-gamecube#2) and the rest stay not tracked. Check
+   the state log read each edit's pattern in every run before reading a frame.
+   A pickup made blind: from a spawn with the thing ahead, `L` puts the camera behind Link, a held
+   `Stick Up` runs about 510 units a second (Wind Waker), so time the leg from the distance and
+   end with a short sideways step across the spot; the state log's bit going 0 to 1 with the
+   counter moving (rupees 820 to 840) is the change the game made (run take-1). At sea, pick a
+   sector with nothing that shoots: at Cyclops Reef by night Link was knocked out of the boat
+   two seconds into the turn (run salvage-1), and the boat turns in place far faster than the
+   tiller's numbers suggest (about 70 degrees a second at full stick).
    To check a table of names (an index to a subject) against the game, read the game's own
    message for each index from the player's disc in a gated test and assert only the list of
    mismatches: the text stays in the test's memory.
