@@ -90,6 +90,25 @@ describe('checkAndCommit', () => {
     });
 });
 
+describe('checkAndCommit with files edited during the check', () => {
+    it('commits nothing when the tree to commit changed while the check ran', () => {
+        const { calls, run } = runner({});
+        const trees = ['a'.repeat(40), 'b'.repeat(40)];
+        expect(checkAndCommit(commit, run, () => trees.shift(), allOnDisk)).toEqual({
+            committed: false,
+            reason: 'the named files changed during the check: nothing committed',
+        });
+        expect(calls).toEqual(['yarn run check']);
+    });
+
+    it('commits when the tree is the one checked', () => {
+        const { run } = runner({});
+        expect(checkAndCommit(commit, run, () => 'a'.repeat(40), allOnDisk)).toEqual({
+            committed: true,
+        });
+    });
+});
+
 describe('checkAndCommit with a deleted path', () => {
     it('adds only the paths on disk, and commits the deleted one too', () => {
         const { calls, run } = runner({});

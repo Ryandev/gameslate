@@ -73,6 +73,8 @@ It also hands the check the paths it's committing (`GAMESLATE_COMMIT_PATHS`): a 
 `lint:caps` lints only tracked files, so a new file went in unlinted until 2026-12-12, when
 gameslate-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
 pick this up from the template by hand, like the tool itself.
+It refuses to commit when the named files changed while the check ran: the core's hook doesn't
+check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked.
 
 ## Never weaken tests
 

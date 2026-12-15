@@ -61,6 +61,13 @@ export function checkAndCommit({ message, paths }, run, readTree, onDisk) {
     const check = run('yarn', ['run', 'check'], { [COMMIT_PATHS_ENV]: paths.join('\n') });
     if (check !== 0)
         return { committed: false, reason: `yarn run check exited ${check}: nothing committed` };
+    /* a file edited while the check ran would go in unchecked: the core's hook doesn't run the
+     * check again (2026-12-15, 9165325 took an edit made during its check) */
+    if (tree !== undefined && readTree(paths) !== tree)
+        return {
+            committed: false,
+            reason: 'the named files changed during the check: nothing committed',
+        };
     /*
      * New files need adding; a deleted one can't be (git add fails on a removal already staged,
      * 2026-12-07), and `git commit -- <path>` records its removal from HEAD anyway
