@@ -1019,6 +1019,29 @@ bundles; a package without a licence file fails the build) and copies the repo's
    you read: Mario Golf's menu strip has Bowser's face in Metal Mario's place, but the round's HUD
    loads a face of his own (2026-12-10). Prefer the table in the pack's own order to a reordering
    you copy by hand, and pin each copied table in the ROM-gated test.
+   **A disc's archives (The Wind Waker in gameslate-gamecube, 2026-12-15).** A GameCube game's
+   menu pictures are BTI files in a RARC archive (`res/Msg/itemicon.arc`); the decomp's tables
+   name each file (`d_item_data.cpp`'s `item_texture_tbl`, `d_menu_collect.cpp`'s `triTex`), so
+   commit the names, find each by its name in the archive (exactly one match, or throw) and decode
+   with the shared GX texture code in `plugin/gamecube/`. Read the pause menu's own draw code for
+   which picture a slot shows: Quest Status draws the Master Sword with its first picture and
+   every song with the baton, and a get-item picture like `get_rupy` is a grey shape the game
+   tints, so leave it to the app. In the disc-gated test, group the outputs by their pixels and
+   pin the groups that share one: water and forest water are one picture in two files, and a
+   wrong read shows as many ids on one picture. Its mean luminance is pinned there, beside the
+   ungated contrast test, so a theme change is still checked without the disc.
+   **An item the evidence never showed both ways, in an inventory that ships.** The sdk has no
+   unknown for one id: leave it off the inventory and give its slot a `when` on a flag the
+   decoder never sets (`wind-waker.unread`), so the grid draws it not tracked rather than missing;
+   tie that to the evidence group that would ship it, so turning the group on tracks it. A chain
+   whose later stage is left off (the bow, then the Light Arrows) draws its last read stage, held,
+   not tracked, never as the answer. The AI still reads a left-off id as not held: say so in the
+   README. An upgrade chain whose inventory is unread draws every stage (at the title, and on
+   every stage load, a bottle's eleven): have the decoder set a flag saying it read the inventory
+   and gate each later stage on it; a place check (`not at menus`) missed the loads.
+   **GameCube textures:** CMPR's middle colours are 5:3 blends (`(5a + 3b) >> 3`), not DXT1's
+   thirds; with the ends not in order, index 3 is the midpoint made clear; I4 and I8 take their
+   intensity as alpha too (facts as Dolphin decodes them; take no code from it, GPL).
 20. **A theme from the game's own screens.** Run its attract demos (`gameslate drive attract`)
    and sample the screens' main colours; a game whose demo shows only a pak prompt gets the
    series' colours, said so in its comment. Give a game four seeds (a dark base, an accent, its
