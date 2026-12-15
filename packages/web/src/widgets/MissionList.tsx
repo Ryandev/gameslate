@@ -251,6 +251,8 @@ export function UntrackedCount(props: { count: string; untracked: number; classN
         <span className={className ? `${className} has-untracked` : 'has-untracked'}>
             <span className="count-figure">{count}</span>
             <span className="is-untracked">
+                {/* the line break is only seen: without a pause it is heard as "4/62" */}
+                <span className="visually-hidden">, </span>
                 {`${untracked} `}
                 <UnknownMark size={14} />
             </span>

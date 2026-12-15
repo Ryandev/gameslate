@@ -183,9 +183,10 @@ it("says what a section's count leaves out, quietly", () => {
         'has-untracked',
         [
             ['count-figure', '1/1'],
-            ['is-untracked', '1 [Not tracked]'],
+            ['is-untracked', ', 1 [Not tracked]'],
         ],
-        '1/11 [Not tracked]',
+        /* a screen reader hears a pause, not "1/11": the line break is only drawn */
+        '1/1, 1 [Not tracked]',
     ]);
     expect(shown({})).toEqual(['unknown-mark is-untracked', [['', '']], '[Not tracked]']);
 });

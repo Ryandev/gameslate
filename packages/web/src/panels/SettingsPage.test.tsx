@@ -74,11 +74,12 @@ describe('SettingsPage', () => {
             return m ? spokenText(m) : '';
         });
         /* Missions' count is two lines: its parts are checked below */
-        expect(said).toHaveLength(9);
-        expect(said.slice(0, 8)).toEqual([
+        expect(said).toHaveLength(10);
+        expect(said.slice(0, 9)).toEqual([
             '[Done]',
             '[To do]',
             '[Not tracked]',
+            '',
             '',
             '',
             '',
@@ -90,23 +91,23 @@ describe('SettingsPage', () => {
         expect(mark(1)?.querySelector('.guide-mark.is-not_done')).not.toBeNull();
         expect(mark(2)?.querySelector('.unknown-mark.is-mark[title="Not tracked"]')).not.toBeNull();
         /* the checklist's picture in each state, and its frame with no picture */
-        expect([3, 4, 5, 6].map(i => mark(i)?.firstElementChild?.className)).toEqual([
+        expect([3, 4, 5, 7].map(i => mark(i)?.firstElementChild?.className)).toEqual([
             'collect-pic ',
             'collect-pic is-missing',
             'collect-pic is-untracked',
             'collect-pic collect-pic-none is-untracked',
         ]);
         /* the "?" stands for the picture, which is unnamed too: the line beside it says it */
-        expect(mark(6)?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+        expect(mark(7)?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
         /* a neutral picture, no game's: drawn here, not fetched from a plugin's assets */
         expect(mark(3)?.querySelector('img')?.getAttribute('src')).toMatch(
             /^data:image\/svg\+xml,/,
         );
         /* both counts the screens draw: a slot grid's on one line, Missions' over its mark */
-        expect(mark(7)?.querySelector('.kicker-count')).not.toBeNull();
-        expect(mark(8)?.querySelector('.has-untracked > .count-figure')?.textContent).toBe('4/6');
+        expect(mark(8)?.querySelector('.kicker-count')).not.toBeNull();
+        expect(mark(9)?.querySelector('.has-untracked > .count-figure')?.textContent).toBe('4/6');
         expect(
-            mark(8)?.querySelector('.has-untracked > .is-untracked > .unknown-mark'),
+            mark(9)?.querySelector('.has-untracked > .is-untracked > .unknown-mark'),
         ).not.toBeNull();
         /* one short line each */
         for (const li of rows) expect(li.textContent?.length).toBeLessThan(70);
@@ -114,6 +115,21 @@ describe('SettingsPage', () => {
         expect(r.container.querySelector('#settings-reading button')).toBeNull();
     });
 
+    it('SETTINGS-63: the empty slot, and count lines that say what the totals leave out', () => {
+        const r = settings();
+        r.click(r.button('How to read GameSlate'));
+        const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
+        /* design rule 9: the empty slot "Hide items not found yet" draws (ITEMS-12), as a slot grid's */
+        expect(rows[6]?.querySelector('.reading-key-mark')?.firstElementChild?.className).toBe(
+            'mm-mask-slot is-blank reading-key-slot',
+        );
+        /* every count (slot grids, checklists, Missions) leaves the unread out of its total, and
+         * the key says so: "2 more", not 2 of the 19 (ITEMS-21, ITEMS-25, MISSIONS-17) */
+        expect(rows.slice(8).map(li => li.lastElementChild?.textContent)).toEqual([
+            '10 of 19 done, held or collected, and 2 more not tracked.',
+            'In Missions: 4 of 6 done, and under it 2 more not tracked.',
+        ]);
+    });
     it('SETTINGS-03: opens Connection by itself while not connected', () => {
         expect(heads(settings({ connStatus: 'offline' }))[0]).toEqual(['Connection', 'true']);
     });

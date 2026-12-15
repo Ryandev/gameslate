@@ -34,6 +34,7 @@ import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
+import { checkChecklistMarks } from './ui-check-marks.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
@@ -48,6 +49,9 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 const PORT = await demoPort();
 
 const failures = [];
+/* what ui-check-marks reached on Inventory: the run fails if no game offered a checklist, or
+ * an item not found to hide */
+const marksReached = { checklists: 0, blankSlots: 0 };
 const expect = (game, cond, msg) => {
     if (!cond) failures.push(`[${game}] ${msg}`);
 };
@@ -130,6 +134,9 @@ async function checkGame(browser, game, demo) {
 
     await (GAME_CHECKS[game] ?? checkZelda).run(page, game);
     await checkSpecs(page, game, expect);
+    const reached = await checkChecklistMarks(page, { game, expect });
+    marksReached.checklists += reached.checklists;
+    marksReached.blankSlots += reached.blankSlots;
     await checkAiUsageBars(page, game, expect, OUT_DIR);
     await checkVitals(page, game, expect);
     /* THEME-02 holds on every game's pages, not only the Zelda ports' (it ran only in their
@@ -443,6 +450,9 @@ try {
 }
 
 failures.push(...unmeasured());
+if (!process.env.GAMESLATE_DEMO_GAMES)
+    for (const [what, n] of Object.entries(marksReached))
+        if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
 
 if (failures.length) {
     console.error('UI demo check FAILED:\n  ' + failures.join('\n  '));

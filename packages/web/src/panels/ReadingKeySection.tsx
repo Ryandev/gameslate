@@ -32,16 +32,21 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
         text: 'Grey in a dashed frame: not tracked.',
     },
     {
+        /* the screens' own empty slot (ITEMS-12): solid, never dashed (design rule 8) */
+        mark: <span className="mm-mask-slot is-blank reading-key-slot" />,
+        text: 'An empty place: not found yet, kept hidden.',
+    },
+    {
         mark: <CollectPicture src={null} status="untracked" />,
         text: 'A question mark: no picture yet.',
     },
     {
         mark: <InlineUnknownCount count="10/19" untracked={2} />,
-        text: '10 of 19 done or held, and 2 not tracked.',
+        text: '10 of 19 done, held or collected, and 2 more not tracked.',
     },
     {
         mark: <UntrackedCount count="4/6" untracked={2} />,
-        text: 'In Missions: 4 of 6 done, and under it 2 not tracked.',
+        text: 'In Missions: 4 of 6 done, and under it 2 more not tracked.',
     },
 ];
 

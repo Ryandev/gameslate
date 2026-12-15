@@ -886,7 +886,6 @@ select {
 
 .reply-act-btn.is-chat-jump {
     background: var(--surface);
-    border-style: dashed;
     color: var(--ink);
 }
 
@@ -1417,7 +1416,8 @@ select {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    border: 2px dashed #4f86c0;
+    /* solid: dashed means not tracked and nothing else (docs/game-skins.md, design rule 8) */
+    border: 2px solid #4f86c0;
     background: rgba(43, 76, 111, 0.16);
     transform: translate(-50%, -50%);
     pointer-events: none;
@@ -1844,11 +1844,6 @@ select {
     box-shadow: var(--elev-shadow);
 }
 
-.mm-remains-cell.is-missing {
-    background: var(--surface-subtle);
-    border-style: dashed;
-}
-
 .mm-remains-icon {
     width: 32px;
     height: 32px;
@@ -1944,9 +1939,11 @@ select {
 }
 
 .mm-mask-slot.is-blank {
-    /* a slot not found yet: its place kept, nothing in it */
-    background: transparent;
-    border: 1.5px dashed var(--border-strong);
+    /* a slot not found yet: its place kept, nothing in it, a well sunk in the page. Solid: dashed
+     * means not tracked and nothing else (docs/game-skins.md, design rule 8) */
+    background: rgba(0, 0, 0, 0.14);
+    border: 1.5px solid var(--border-strong);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
 }
 .mm-mask-slot.is-missing {
     background: var(--slot-bg-subtle);
@@ -2067,11 +2064,6 @@ select {
     box-shadow: var(--elev-shadow);
 }
 
-.mm-song-card.is-utility {
-    background: var(--surface);
-    border-style: dashed;
-}
-
 .mm-song-top {
     display: flex;
     justify-content: space-between;
@@ -2122,8 +2114,10 @@ select {
 }
 
 .mm-song-card.is-unlearned {
+    /* not learned yet: an empty place, as a blank slot is drawn; never dashed (design rule 8) */
     opacity: 0.72;
-    border-style: dashed;
+    background: transparent;
+    box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.28);
 }
 
 .mm-song-title-wrap {
@@ -2201,10 +2195,25 @@ select {
     font-weight: 600;
 }
 
+/* said to screen readers, never drawn. Its parent is positioned: placed against the page, it
+ * stretched the document into scrolling (SHELL-10) */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
 /* a count's unread part, "2" and the unknown mark, quiet (MISSIONS-14, MISSIONS-17, MISSIONS-06),
  * on its own line under the count: beside it, "4/4 · 2 not tracked" read as a full count (the
  * maintainer, 2026-12-12) */
 .has-untracked .is-untracked {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -2539,11 +2548,6 @@ select {
     align-items: center;
     gap: 8px;
     box-shadow: var(--elev-shadow);
-}
-
-.sq-owl-chip.is-locked {
-    background: var(--surface-subtle);
-    border-style: dashed;
 }
 
 .sq-owl-chip.is-here {
@@ -3686,8 +3690,13 @@ select {
     color: var(--active-ink);
 }
 
-.collect-dot.unknown {
-    border-style: dashed;
+/* not tracked: the one unknown mark, centred in the 32 px column as the dot is */
+.reading-key-slot {
+    /* a slot is as wide as its column makes it: here, a picture's 32 px */
+    width: 32px;
+}
+.unknown-mark.collect-dot-unknown {
+    margin: 0 5px;
 }
 
 .collect-name {
@@ -4091,7 +4100,9 @@ select {
 /* a slot not found yet is an empty place cut in the page, not a dark one */
 [data-frame='page'] .mm-mask-slot.is-blank {
     background: transparent;
-    border: 2px dashed color-mix(in srgb, var(--page-ink) 60%, transparent);
+    /* 60% ink: the edge alone marks the place, so it keeps 3:1 on the page (the dashed one did) */
+    border: 2px solid color-mix(in srgb, var(--page-ink) 60%, transparent);
+    box-shadow: inset 0 1px 4px color-mix(in srgb, var(--page-ink) 40%, transparent);
 }
 /* its 2 px border adds to the padding-made height but not the width: take it back off, so a blank
  * slot is as square as the others (4 px taller showed once slots were capped, ITEMS-10) */

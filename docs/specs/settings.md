@@ -355,8 +355,9 @@
 - **SETTINGS-63** "How to read GameSlate", closed at first like every section, explains each mark
   the app uses in one short line beside the mark itself, drawn by the app's own code: the green
   tick (done), the to-do ring, the unknown mark (not tracked), a picture in colour, dimmed and
-  grey in a dashed frame, the "?" frame of an entry with no picture, and the counts with the unknown
-  mark (a slot grid's on one line, Missions' under the count). Its picture is a neutral one, no
+  grey in a dashed frame, the empty slot of an item not found yet and hidden (ITEMS-12), the "?" frame of an entry with no picture, and the counts with the unknown
+  mark (a slot grid's or a checklist's on one line, Missions' under the count; each total leaves
+  the unread out, so its line says "2 more"). Its picture is a neutral one, no
   game's. It is the one place the marks are explained: no mark in this card is tappable, and no
   tappable "?" is added beside a mark elsewhere. _(the maintainer, 2026-12-15: "I'd drop that (?) tappable & instead
   we should put something under settings describing how to read the UI"; "we just need to

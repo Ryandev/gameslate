@@ -57,11 +57,69 @@ describe('ChecklistSheet', () => {
         expect(r.container.querySelector('.collect-hidden-note')?.textContent).toBe(
             '1 more not found yet',
         );
-        expect(spoken(r, '.collect-sub')).toBe('1/3 collected · 1 [Not tracked]');
+        expect(spoken(r, '.collect-sub')).toBe('1/2 collected · 1 [Not tracked]');
         /* the Missing/All filter isn't offered while an option decides */
         expect(r.button('Missing')).toBeUndefined();
         expect(r.button('All')).toBeUndefined();
         expect(r.container.querySelector('.quickref-count-label')).toBeNull();
+    });
+
+    it('ITEMS-21: counts leave the rows not tracked out of the total and say them aside, as a slot grid and Missions do', () => {
+        const entries: CollectibleEntry[] = [
+            { id: 'a', name: 'A', collectedBy: { flag: 'a' }, locationName: 'Lake' },
+            { id: 'b', name: 'B', collectedBy: { flag: 'b' }, locationName: 'Lake' },
+            { id: 'c', name: 'C', locationName: 'Lake' },
+            { id: 'd', name: 'D', locationName: 'Hill' },
+        ];
+        const r = render(
+            <ChecklistSheet
+                set={SET}
+                entries={entries}
+                state={state({ flags: { a: true, b: false } })}
+                locationName={e => e.locationName ?? e.name}
+                currentLocationName="Lake"
+                findWayfind={() => null}
+                {...NO_EXTRAS}
+                hideNotFound={false}
+                hideFound={false}
+                onAsk={() => undefined}
+                onClose={() => undefined}
+            />,
+        );
+        r.click(r.button('All'));
+        /* 1 of the 2 read, not "1/4": 2 more aside with the mark */
+        expect(spoken(r, '.collect-sub')).toBe('1/2 collected · 2 [Not tracked]');
+        const kickers = [...r.container.querySelectorAll('.collect-group .sec-kicker')].map(k =>
+            [...k.children].map(spokenText),
+        );
+        expect(kickers).toEqual([
+            ['Lake', 'You are here · 1/2 · 1 [Not tracked]'],
+            /* nothing there is read: the mark alone, as a Missions section with none read */
+            ['Hill', '[Not tracked]'],
+        ]);
+    });
+
+    it.each([
+        ['an empty set', [], {}, '0/0 collected'],
+        ['nothing read', [ENTRIES[2]], {}, '[Not tracked]'],
+        ['all read', ENTRIES.slice(0, 2), { got: true, gone: false }, '1/2 collected'],
+    ] as const)('ITEMS-21: the header count of %s', (_, entries, flags, said) => {
+        const r = render(
+            <ChecklistSheet
+                set={SET}
+                entries={[...entries]}
+                state={state({ flags })}
+                locationName={e => e.name}
+                currentLocationName={undefined}
+                findWayfind={() => null}
+                {...NO_EXTRAS}
+                hideNotFound={false}
+                hideFound={false}
+                onAsk={() => undefined}
+                onClose={() => undefined}
+            />,
+        );
+        expect(spoken(r, '.collect-sub')).toBe(said);
     });
 
     it('ITEMS-21: nothing found and all hidden: the count, never "Nothing left to find"', () => {
@@ -167,7 +225,7 @@ describe('ChecklistSheet', () => {
     it("ITEMS-22: with items found hidden, the found row leaves and the set's count stays", () => {
         const r = sheet({ hideFound: true });
         expect(names(r)).toEqual(['Not yet', 'Who knows']);
-        expect(spoken(r, '.collect-sub')).toBe('1/3 collected · 1 [Not tracked]');
+        expect(spoken(r, '.collect-sub')).toBe('1/2 collected · 1 [Not tracked]');
         expect(r.button('All')).toBeUndefined();
         /* everything found: nothing left, and it says so */
         const done = render(
@@ -207,7 +265,7 @@ describe('ChecklistSheet', () => {
         expect(r.container.querySelector('.quickref-count-label')?.textContent).toBe(
             '1 still to find',
         );
-        expect(spoken(r, '.collect-sub')).toBe('1/3 collected · 1 [Not tracked]');
+        expect(spoken(r, '.collect-sub')).toBe('1/2 collected · 1 [Not tracked]');
     });
 });
 
@@ -388,11 +446,22 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
         ]);
     });
 
-    it('with no picture at all, the dot stays', () => {
-        expect(rows(THREE()).map(r => [r.dot, r.pic])).toEqual([
-            [true, null],
-            [true, null],
-            [true, null],
+    it('with no picture at all, the dot stays, and a row not tracked has the one unknown mark instead', () => {
+        const v = sheetOf(THREE());
+        v.click(v.button('All'));
+        const left = [...v.container.querySelectorAll('.collect-row-head')].map(head => {
+            const mark = head.firstElementChild;
+            return [
+                head.querySelector('.collect-name')?.textContent,
+                mark?.className,
+                mark ? spokenText(mark) : '',
+            ];
+        });
+        expect(left).toEqual([
+            ['Got it', 'collect-dot got', ''],
+            ['Not yet', 'collect-dot missing', ''],
+            /* design rules 4 and 8: UnknownMark itself, not a dashed ring of the dot's own */
+            ['Who knows', 'unknown-mark is-mark collect-dot-unknown', '[Not tracked]'],
         ]);
     });
 

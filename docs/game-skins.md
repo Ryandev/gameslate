@@ -169,7 +169,10 @@ SETTINGS-63.
    want the same consistent outline the square one, but for the model, just put a question mark.
    A design rule should be consistency where possible".
 8. **Dashed means not tracked, and nothing else.** A step or row still to do is a solid ring; a
-   dashed outline (a ring, a frame) only ever says the game isn't reporting it. Why: the
+   dashed outline (a ring, a frame) only ever says the game isn't reporting it. An empty place (a
+   slot not found yet, a song not learned) is a well sunk in the page with a solid edge, and a
+   plain checklist's row not tracked has the unknown mark, not a dashed dot (`ui-check-marks`
+   fails on any other dashed border). Why: the
    maintainer approved solid to-do rings on 2026-12-15, so the dashed unknown mark and the to-do
    ring stop looking alike.
 9. **The marks are explained in one place**: Settings → "How to read GameSlate", drawn with the

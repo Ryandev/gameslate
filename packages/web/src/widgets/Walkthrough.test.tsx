@@ -326,7 +326,7 @@ describe('Walkthrough chapters', () => {
         const badge = deku?.querySelector('.ref-acc-badge');
         expect([...(badge?.children ?? [])].map(c => [c.className, spokenText(c)])).toEqual([
             ['count-figure', '1/1'],
-            ['is-untracked', '1 [Not tracked]'],
+            ['is-untracked', ', 1 [Not tracked]'],
         ]);
         expect(badge?.classList.contains('has-untracked')).toBe(true);
         expect(deku?.querySelector('.ref-acc-head .guide-mark')).toBeNull();

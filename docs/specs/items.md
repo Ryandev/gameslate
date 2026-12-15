@@ -42,8 +42,9 @@
 - **ITEMS-15** Counter cards side by side line their values up, whether or not a card has an icon.
   _(UI review, 2026-12-11: an icon pushed its card's "Not tracked" 4 px below its neighbour's)_
 - **ITEMS-12** Items' options offer "Hide items not found yet" (off at first), against spoilers: an
-  item not found is an empty slot, with no picture, name or detail to tap. An item whose state
-  isn't read keeps its slot. _(the maintainer, 2026-12-10)_
+  item not found is an empty slot, with no picture, name or detail to tap: an empty place sunk
+  in the page with a solid edge, never dashed, which says not tracked (docs/game-skins.md, design
+  rule 8). An item whose state isn't read keeps its slot. _(the maintainer, 2026-12-10)_
 - **ITEMS-10** On a wide screen (an iPad) item and quest slots stop growing at an icon's useful
   size (96 px, 160 px for a wide slot) and the row centres, rather than stretching to fill the
   column. _(the maintainer, 2026-12-10)_
@@ -67,14 +68,18 @@
   Skulltulas, Pieces of Heart) names only what's found and what isn't read: what's known not to be
   found leaves the list and is counted under it ("3 more not found yet"), never named, nor its
   place's heading when nothing there is left to show. The sheet's header count stays the whole
-  set's ("1/4 collected"), and a place's heading counts what's found of all its rows, hidden ones
-  included ("1/3"; "You are here · 1/3" where the player stands): a count names nothing. A row the
-  game doesn't report stays as it is ("Not tracked"): unknown is never counted as not found. With
+  set's, and a place's heading counts what's found of all its rows, hidden ones included ("You
+  are here · 1/3" where the player stands): a count names nothing. Both count as a slot grid
+  (ITEMS-25) and a Missions section (MISSIONS-17) do: over the rows whose state is read, the
+  unread ones said aside ("1/2 collected · 2" and the unknown mark), or the unknown mark alone
+  when none is read; never "1/4" with two unread rows in the total. A row the game doesn't
+  report stays as it is (the unknown mark): unknown is never counted as not found. With
   an option on, the sheet's own Missing/All filter isn't offered; it lists what the options
   leave. The option is offered on a game with a checklist and no slot grid too. _(the maintainer,
   2026-12-10: "another option to hide missions not visible (aka not active/not-done) (Avoid
   spoilers). Same for items too"; ITEMS-12 had covered slot grids only; place counts from the
-  review, 2026-12-12)_
+  review, 2026-12-12; unread rows out of the total, the maintainer, 2026-12-15: "A design rule
+  should be consistency where possible")_
 - **ITEMS-22** Items' options offer "Hide items found" (off at first), saved apart from "Hide
   items not found yet": a found or held slot leaves its grid, and a found row leaves its
   checklist. A section's count stays the whole set's ("4/6"), not of the slots left showing, and
@@ -113,7 +118,8 @@
   dimmed while missing and drawn as a slot grid draws not tracked. In a list where any entry or
   the set has a picture, an entry with none gets the same square frame, drawn in every state,
   with a small quiet question mark in it, dimmed while missing and dashed while not tracked; the dot only in a list with no
-  pictures at all. On the right, a collected row shows the green tick Missions gives a done step, a row
+  pictures at all: filled once collected, an empty ring while missing, and the unknown mark
+  (ITEMS-30) itself while not tracked, never a dashed ring of its own. On the right, a collected row shows the green tick Missions gives a done step, a row
   not tracked the unknown mark (ITEMS-30), and a missing row nothing. _(the maintainer,
   2026-12-15: "Instead of a dotted circle use the heart graphic but grey/colour it based on
   state … use the green tick (like missions) on the right when done … drop the dotted circle if

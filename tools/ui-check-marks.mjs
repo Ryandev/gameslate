@@ -5,6 +5,7 @@
  */
 
 import { contrast } from './css-colour.mjs';
+import { openPanel } from './ui-check-nav.mjs';
 
 /** The done tick, the to-do ring and checklist pictures, as drawn. */
 export async function checkMarks(page, { game, at, expect }) {
@@ -21,10 +22,33 @@ export async function checkMarks(page, { game, at, expect }) {
             `${at} a done tick is ${contrast(fg, bg).toFixed(1)}:1 on its plate, under 4.5`,
         );
     await checkOutlines(page, { game, at, expect });
+    /* MISSIONS-17: a count's spoken separator is heard, never drawn */
+    for (const box of await page.$$eval('.visually-hidden', els =>
+        els.map(el => el.getBoundingClientRect()).map(r => ({ w: r.width, h: r.height })),
+    ))
+        expect(game, box.w <= 1 && box.h <= 1, `${at} text meant only to be heard is drawn`);
 }
 
 /** Dashed means not tracked and nothing else (docs/game-skins.md, design rules). */
 async function checkOutlines(page, { game, at, expect }) {
+    /* design rule 8: anything drawn with a dashed border or outline is a not-tracked state */
+    for (const el of await page.$$eval('body *', els =>
+        els
+            .filter(el => el.getClientRects().length > 0 && !el.classList.contains('is-untracked'))
+            .filter(el => window.getComputedStyle(el).visibility !== 'hidden')
+            .filter(el => {
+                const s = window.getComputedStyle(el);
+                const sides = ['Top', 'Right', 'Bottom', 'Left'];
+                const side = k =>
+                    s[`border${k}Style`] === 'dashed' && parseFloat(s[`border${k}Width`]) > 0;
+                return (
+                    sides.some(side) ||
+                    (s.outlineStyle === 'dashed' && parseFloat(s.outlineWidth) > 0)
+                );
+            })
+            .map(el => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}`),
+    ))
+        expect(game, false, `${at} ${el} is dashed, and dashed means not tracked only`);
     /* MISSIONS-05: a step still to do is a solid ring */
     for (const style of await page.$$eval('.guide-mark.is-not_done', marks =>
         marks.map(m => window.getComputedStyle(m).borderTopStyle),
@@ -58,4 +82,70 @@ async function checkOutlines(page, { game, at, expect }) {
             `${at} ${what} is ${p.dashed ? '' : 'not '}dashed while ${p.untracked ? '' : 'not '}untracked`,
         );
     }
+}
+
+/* Opens Inventory's options and flips one, closing them again. */
+async function toggleInventoryOption(page, label) {
+    const options = page.locator('button[aria-label="Inventory panel options"]:visible').first();
+    await options.click();
+    await page.getByText(label, { exact: true }).click();
+    await options.click();
+    await page.waitForTimeout(200);
+}
+
+/* Every checklist Inventory offers, opened in turn with all its rows listed. */
+async function checkEachChecklist(page, { game, expect }) {
+    const buttons = page.locator('button[aria-label$=" checklist"]:visible');
+    const count = await buttons.count();
+    for (let i = 0; i < count; i++) {
+        const list = await buttons.nth(i).getAttribute('aria-label');
+        await buttons.nth(i).click();
+        const all = page.locator('.collect-sheet .d-pill', { hasText: /^All$/ });
+        if (await all.count()) await all.click();
+        await page.waitForTimeout(200);
+        const rows = await page.locator('.collect-row').count();
+        expect(game, rows > 0, `Inventory: the ${list} lists no rows`);
+        await checkMarks(page, { game, at: `Inventory (${list}):`, expect });
+        await page.click('button[aria-label="Close checklist"]');
+        await page.waitForTimeout(200);
+    }
+    return count;
+}
+
+/* ITEMS-12: a slot not found yet, hidden, is an empty place with a solid edge, sunk in the page */
+async function checkBlankSlots(page, { game, expect }) {
+    await toggleInventoryOption(page, 'Hide items not found yet');
+    try {
+        const blanks = await page.$$eval('.mm-mask-slot.is-blank', slots =>
+            slots.map(el => {
+                const s = window.getComputedStyle(el);
+                return { edge: s.borderTopStyle, sunk: s.boxShadow.includes('inset') };
+            }),
+        );
+        expect(game, blanks.length > 0, 'Inventory: "Hide items not found yet" drew no empty slot');
+        for (const b of blanks)
+            expect(
+                game,
+                b.edge === 'solid' && b.sunk,
+                `Inventory: an empty slot is drawn ${b.edge}${b.sunk ? '' : ', not sunk'}`,
+            );
+        await checkMarks(page, { game, at: 'Inventory (items not found hidden):', expect });
+    } finally {
+        await toggleInventoryOption(page, 'Hide items not found yet');
+    }
+}
+
+/**
+ * The marks where the pages alone don't show them: every checklist Inventory opens, and Inventory
+ * with "Hide items not found yet" on, so a slot not found yet is drawn empty (ITEMS-12, ITEMS-29).
+ * The demo's packs give real checklists: no picture is extracted, so their rows carry the plain
+ * dot or the unknown mark. Returns what it reached, so the run can fail when no game had either.
+ */
+export async function checkChecklistMarks(page, { game, expect }) {
+    await openPanel(page, 'Inventory');
+    await page.waitForTimeout(300);
+    const checklists = await checkEachChecklist(page, { game, expect });
+    const missing = await page.locator('.mm-mask-slot.is-missing').count();
+    if (missing > 0) await checkBlankSlots(page, { game, expect });
+    return { checklists, blankSlots: missing > 0 ? 1 : 0 };
 }

@@ -11,7 +11,7 @@ import { IconChat, IconClose, IconRoute } from '../icons.js';
 import { checklistRowsShown } from './checklist-rows.js';
 import { formatNeeds } from './common.js';
 import { CollectDot, CollectPicture } from './CollectMark.js';
-import { DoneMark, UnknownMark } from './GuideBits.js';
+import { DoneMark, InlineUnknownCount, UnknownMark } from './GuideBits.js';
 
 export interface ChecklistSheetProps {
     set: CollectibleSet;
@@ -142,25 +142,30 @@ function ChecklistRow({
     );
 }
 
-function ChecklistHeader(p: {
-    title: string;
-    got: number;
-    total: number;
-    untracked: number;
-    onClose: () => void;
-}) {
+/**
+ * "collected/read" over the rows whose state is read, and the unread ones aside, as a slot grid
+ * and a Missions section count (design rule 7): an unread row is neither collected nor missing,
+ * so it isn't in the total. With none read, the unknown mark alone, as Missions draws it.
+ */
+function RowsCount({ rows, noun = '' }: { rows: readonly Row[]; noun?: string }) {
+    const untracked = rows.filter(r => r.status === 'untracked').length;
+    if (untracked === rows.length && rows.length > 0) return <UnknownMark size={14} />;
+    const got = rows.filter(r => r.status === 'collected').length;
+    return (
+        <InlineUnknownCount
+            count={`${got}/${rows.length - untracked}${noun}`}
+            untracked={untracked}
+        />
+    );
+}
+
+function ChecklistHeader(p: { title: string; rows: readonly Row[]; onClose: () => void }) {
     return (
         <div className="modal-header">
             <div>
                 <h2>{p.title}</h2>
                 <div className="collect-sub">
-                    {p.got}/{p.total} collected
-                    {p.untracked > 0 && (
-                        <>
-                            {` · ${p.untracked} `}
-                            <UnknownMark size={14} />
-                        </>
-                    )}
+                    <RowsCount rows={p.rows} noun=" collected" />
                 </div>
             </div>
             <button
@@ -217,9 +222,7 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
         entry,
         status: getCollectibleStatus(entry, props.state),
     }));
-    const got = rows.filter(r => r.status === 'collected').length;
     const pictured = hasPictures(props);
-    const untracked = rows.filter(r => r.status === 'untracked').length;
     const { hideNotFound, hideFound } = props;
     const { shown, notFoundHidden } = checklistRowsShown(rows, {
         showAll,
@@ -227,11 +230,10 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
         hideFound,
     });
     /* over all the place's rows, hidden ones too: a count names nothing (ITEMS-21, ITEMS-22) */
-    const placeCount = (place: string) => {
-        const here = rows.filter(r => props.locationName(r.entry) === place);
-        return `${here.filter(r => r.status === 'collected').length}/${here.length}`;
-    };
-    /* an untracked row isn't known to be missing (fail-loud.md): it's counted in the header */
+    const placeCount = (place: string) => (
+        <RowsCount rows={rows.filter(r => props.locationName(r.entry) === place)} />
+    );
+    /* an untracked row isn't known to be missing (fail-loud.md): it's counted aside in the header */
     const missing = rows.filter(r => r.status === 'missing').length;
     return (
         <div className="settings-backdrop" onClick={props.onClose}>
@@ -241,13 +243,7 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                 aria-label={`${props.set.noun} checklist`}
                 onClick={e => e.stopPropagation()}
             >
-                <ChecklistHeader
-                    title={props.set.title}
-                    got={got}
-                    total={rows.length}
-                    untracked={untracked}
-                    onClose={props.onClose}
-                />
+                <ChecklistHeader title={props.set.title} rows={rows} onClose={props.onClose} />
                 {/* with an Items option on, it decides what's listed (ITEMS-21, ITEMS-22) */}
                 {!hideNotFound && !hideFound && (
                     <ChecklistFilterBar
@@ -267,9 +263,8 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                                 <div className="sec-kicker">
                                     <span>{group}</span>
                                     <span>
-                                        {group === props.currentLocationName
-                                            ? `You are here · ${placeCount(group)}`
-                                            : placeCount(group)}
+                                        {group === props.currentLocationName && 'You are here · '}
+                                        {placeCount(group)}
                                     </span>
                                 </div>
                                 {list.map(r => (
