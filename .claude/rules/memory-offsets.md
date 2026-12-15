@@ -265,6 +265,15 @@ Guest addresses are 32-bit, big-endian, in RPCS3's guest memory, found by the ga
   two saves; a change the game made itself (a press, a pickup, a hit) in one of them where the
   value can change in play. A save's page is a lead: what counts is its screen. Pokes follow
   PS1's last-resort rule above.
+- **Decided (the maintainer, 2026-12-15): the player's own save and edited shared saves count.**
+  The maintainer's own save (copied into the headless profile, never loaded from theirs) may be
+  one of the two saves. A shared save edited with a save tool counts once the edit is proved:
+  the README names the tool, the bytes it changed and the save's sha1 before and after, and the
+  game's own screen shows what the edit set (Demon's Souls' HUD naming the world a moved save
+  loads in). The edit says which value goes with which screen; that the address follows play
+  still rests on an unedited save or a change the game made. Why: "my save is fine to count,
+  edited shared save is fine, provided you prove it" (2026-12-15), when only one Demon's Souls
+  save shared online could be fetched.
 - **The evidence names** the saves (where each was found and its sha1, kept in the scratchpad or
   `private/`, never committed) and the snapshot folders, and the run's EBOOT sha1 matches the pin.
 - **The label** these runs earn is `shared_save`.
