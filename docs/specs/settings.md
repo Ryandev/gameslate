@@ -281,12 +281,13 @@
   `~/Downloads`, `~/Desktop` or `~/Pictures` (none is a game folder, SETTINGS-40, 41); from a
   folder it may read, a location that names its file types (`.z64`) gets only files of those
   types, from the folder and its named subfolders; a link is never handed over, wherever it leads;
-  and a folder holding more than 4,096 such files, or one over 4 GiB, isn't built from: the cog
+  and a folder holding more than 4,096 such files, or one over 64 GiB, isn't built from: the cog
   says which file or how many, and nothing is cut down to fit (the folder stays offered, so
   picking it says why; `extract-assets --input-dir` says it in one line). The type filter only
   narrows a plugin that declares its types: against a hostile plugin the boundary is the folder
   rule (SETTINGS-40..43). A hard link or bind mount the player's own account makes into a game
-  folder is beyond any path check. _(security audit 2026-12-12, M1; review 2026-12-13)_
+  folder is beyond any path check. _(security audit 2026-12-12, M1; review 2026-12-13; 64 GiB, not
+  4, since 2026-12-16: a port's 22.6 GiB 4K texture pack refused a whole Majora's Mask build)_
 - **SETTINGS-53** A plugin says who made what it's built on. Its card in Settings → Plugins has a
   Credits dropdown (closed until tapped) listing its author, each credit's name and what it's
   credited for, and its third-party notices link; About lists the same under the plugin's name.

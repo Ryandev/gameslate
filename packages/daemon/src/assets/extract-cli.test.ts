@@ -25,7 +25,7 @@ describe('parseExtractArgs', () => {
             fs.writeFileSync(path.join(dir, 'disk.img'), '');
             fs.truncateSync(path.join(dir, 'disk.img'), MAX_INPUT_FILE_BYTES + 1);
             expect(parseExtractArgs(['--input-dir', dir])).toBe(
-                `${dir} disk.img is over 4 GiB, too big for a game file`,
+                `${dir} disk.img is over 64 GiB, too big for a game file`,
             );
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });

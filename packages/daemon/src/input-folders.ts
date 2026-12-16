@@ -38,11 +38,12 @@ function isPrefixRoot(names: readonly string[]): boolean {
  * for the whole job. A ROM folder here holds 319 (an N64 set with hacks); a full No-Intro N64 set
  * is about 1,100, a PS1 collection a few thousand tracks. */
 export const MAX_INPUT_FILES = 4096;
-/** The largest file a build hands a plugin's asset code (SETTINGS-52): a PS1 disc's data track,
- * the biggest input a pinned plugin takes, is at most about 900 MB (a 99-minute CD); an N64 ROM
- * 64 MiB, a WAD or an O2R archive hundreds of MB. A disk image or a video in a game folder is
- * no game file. */
-export const MAX_INPUT_FILE_BYTES = 4 * 1024 ** 3;
+/** The largest file a build hands a plugin's asset code (SETTINGS-52). The biggest input a pinned
+ * plugin takes is a port's HD texture pack in `mods/`: 2 Ship 2 Harkinian's 4K pack is 22.6 GiB
+ * on the PC (4 GiB refused its whole build, 2026-12-16), Ship of Harkinian's 3.8 GiB. Files go
+ * to the sandbox as open handles, each read capped (maxReadBytes), so a file's size costs nothing
+ * until it's read; the cap keeps a whole-disk image out. */
+export const MAX_INPUT_FILE_BYTES = 64 * 1024 ** 3;
 
 /** A folder over a limit: the message names only the file, so it can go on a screen. */
 export class InputLimitError extends Error {}

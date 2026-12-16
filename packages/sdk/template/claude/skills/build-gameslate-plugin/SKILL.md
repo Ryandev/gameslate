@@ -765,6 +765,12 @@ Anything with a place to move through, a track or a board still gets one.
   and name them in a note. Before calling bytes past a file's end unknowable, find what the game
   has loaded there: JKRMemArchive holds a whole archive, so past one file lies the archive's next;
   only past its last file is it the heap (2026-12-16).
+- `buildAsset(id, inputs)` runs in a fresh sandbox (each builder thread its own) that never ran
+  `listAssets`, and isn't told the pick: work out from the inputs and the id alone what to read,
+  and read a file as your format only once its header says so. A picked folder holds more than
+  game files (a re-release's zips, DLLs, logs). Why: on 2026-12-16 every Doom asset failed on the
+  PC with "Common.kpf: not a WAD": a builder defaulted to "files picked one by one" and opened the
+  KEX folder's every file as a WAD; the tests passed because they listed first in one instance.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
   (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),

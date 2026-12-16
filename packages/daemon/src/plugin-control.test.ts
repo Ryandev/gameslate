@@ -923,6 +923,21 @@ describe('folderInputs', () => {
         30_000 /* not a budget: making 4,097 files on a loaded machine */,
     );
 
+    /* 2026-12-16: 2 Ship 2 Harkinian's 4K texture pack in mods/ is 22.6 GiB on the PC, and the old
+     * 4 GiB limit refused the player's whole Majora's Mask build over it */
+    it("SETTINGS-52: builds from a port's folder whose texture pack is tens of GiB", () => {
+        const dir = path.join(home, 'Games', 'port');
+        fs.mkdirSync(path.join(dir, 'mods'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'mm.o2r'), 'zip');
+        /* sparse: no disk used */
+        fs.writeFileSync(path.join(dir, 'mods', 'hd.o2r'), '');
+        fs.truncateSync(path.join(dir, 'mods', 'hd.o2r'), 23 * 1024 ** 3);
+        expect(folderInputs(dir, ['mods'])).toEqual([
+            path.join(dir, 'mm.o2r'),
+            path.join(dir, 'mods', 'hd.o2r'),
+        ]);
+    });
+
     it('SETTINGS-52: refuses a file over the size limit, saying which on the cog', () => {
         const dir = path.join(home, 'Games', 'g');
         fs.mkdirSync(dir, { recursive: true });
@@ -932,13 +947,13 @@ describe('folderInputs', () => {
         expect(folderInputs(dir, [])).toHaveLength(1);
         fs.writeFileSync(path.join(dir, 'disk.img'), '');
         fs.truncateSync(path.join(dir, 'disk.img'), MAX_INPUT_FILE_BYTES + 1);
-        expect(() => folderInputs(dir, [])).toThrow(/disk\.img is over 4 GiB/);
+        expect(() => folderInputs(dir, [])).toThrow(/disk\.img is over 64 GiB/);
         const read = readableInputs(
             '~/Games/g',
             { label: 'Files', folders: ['~/Games/g'] },
             pcFolders(),
         );
-        expect(read).toBe('~/Games/g: disk.img is over 4 GiB, too big for a game file');
+        expect(read).toBe('~/Games/g: disk.img is over 64 GiB, too big for a game file');
         /* not a type the location takes: not counted */
         expect(folderInputs(dir, [], ['.pak'])).toHaveLength(1);
     });
