@@ -388,9 +388,10 @@ async function checkWhereLines(page, game, expect) {
         await openAllSections(page);
         const slots = page.locator('.mm-mask-slot:visible');
         let line = null;
-        for (let i = 0, n = await slots.count(); i < n && !line; i++) {
+        /* past the first where line, on until a detail shows a Needs label too (ITEMS-32) */
+        for (let i = 0, n = await slots.count(); i < n && !line?.needsColor; i++) {
             await slots.nth(i).click();
-            line = await page.evaluate(() => {
+            const seen = await page.evaluate(() => {
                 const el = document.querySelector('.entry-where');
                 if (!el || !el.getClientRects().length) return null;
                 const s = window.getComputedStyle(el);
@@ -398,9 +399,16 @@ async function checkWhereLines(page, game, expect) {
                 probe.style.color = 'var(--ink)';
                 el.parentElement.append(probe);
                 const ink = window.getComputedStyle(probe).color;
+                probe.style.color = 'var(--muted)';
+                const muted = window.getComputedStyle(probe).color;
                 probe.remove();
-                return { weight: Number(s.fontWeight), color: s.color, ink };
+                const lbl = document.querySelector('.guide-needs-lbl');
+                const needsColor = lbl?.getClientRects().length
+                    ? window.getComputedStyle(lbl).color
+                    : null;
+                return { weight: Number(s.fontWeight), color: s.color, ink, muted, needsColor };
             });
+            if (seen) line = { ...seen, needsColor: seen.needsColor ?? line?.needsColor ?? null };
         }
         if (!line) {
             expect(game, !WHERE_GAMES.has(game), `${label}: no tapped slot shows where to get it`);
@@ -412,6 +420,9 @@ async function checkWhereLines(page, game, expect) {
             line.color === line.ink,
             `${label}: the where line isn't in the body colour (${line.color}, body ${line.ink})`,
         );
+        /* ITEMS-32: Needs is labelled in the quiet ink here too, as a checklist row labels it */
+        const needsInk = `the Needs label isn't in the quiet ink (${line.needsColor}, quiet ${line.muted})`;
+        if (line.needsColor) expect(game, line.needsColor === line.muted, `${label}: ${needsInk}`);
     }
 }
 

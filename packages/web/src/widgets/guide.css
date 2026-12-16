@@ -84,7 +84,9 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--accent-text);
+    /* the quiet ink a checklist row's fact labels use, so Needs reads the same on every screen
+     * (design rules 7 and 10) */
+    color: var(--muted);
 }
 .guide-need {
     display: inline-flex;
