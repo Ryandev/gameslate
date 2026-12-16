@@ -3026,3 +3026,17 @@ the plugin repos) in the same change as the fix. The next game should not have t
   minute, and wrote stale screenshots; its snapshots landed in the movie's folder and would have
   changed counts a gated test pins. Snapshot every 30+ frames, about 20 at a time, and move a
   window's snapshots to their own folder.
+- **A layer several locations share is built by one asset.** The core's writer takes a layer's
+  drawing only from a floorplan the same asset built, so a whole-world layer every sector opens on
+  (The Wind Waker's Great Sea, priority 1 in each sector's room beside its island at 2) makes the
+  world and all its sectors one asset, with one location per sector and the shared drawing once.
+  Measure it in the sandbox on the real files before shipping: the 49 sectors built in under a
+  second there (gameslate-gamecube, 2026-12-16).
+- **Tell an actor's kind by what its own files do, not by its name.** Five ship names share
+  `daObj_Ikada_c`, which picks its collision by a params field; the submarines are the kind whose
+  collision on the disc carries the exit the decomp sends into the submarine stage
+  (`dStage_changeSceneExitId`). The disc check found exactly the game's seven. A place reached only
+  through another stage (Outset's fairy fountain, through the Fairy Woods) has no doorway on the
+  world map: leave its pin out, name it in the gated disc test and the README's Limitations,
+  never pin it at a guessed spot
+  (gameslate-gamecube, 2026-12-16).
