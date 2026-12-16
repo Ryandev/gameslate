@@ -8,6 +8,7 @@ export interface PluginPin {
 export interface PluginLock {
     plugins: PluginPin[];
 }
+export function lockEntry(lock: PluginLock, id: string): PluginPin;
 export function releaseZip(assetNames: readonly string[], id: string, version: string): string;
 export function statedSha256(shaFileText: string): string;
 export function pinnedLock(

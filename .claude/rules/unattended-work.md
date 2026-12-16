@@ -105,6 +105,13 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   Give the worktree its own `yarn install`, never a `node_modules` link to the main tree: the
   link resolves the workspace packages (`@gameslate/sources`) to the main tree's copies, so a
   branch that changes one typechecks against the wrong code (2026-12-11, psx-core).
+  A commit made wholly in the worktree leaves the main checkout's index and files at `<base>`
+  after `update-ref`, so its staged state reads as a revert of your commit. Bring it along with
+  `git -C <main checkout> read-tree -m -u <base> <new>`: it refuses rather than overwrite local
+  edits (stop and report then; never force it). If the commit changed a `package.json` or
+  `yarn.lock`, run `yarn install` in the main checkout too. Why: on 2026-12-16 worktree commits
+  left main checkouts looking reverted, and gameslate-ps1's still on sdk 0.5.16 after its
+  worktree moved it to 0.6.0.
 - Never `git checkout -- <path>`, `git restore` or `git stash` a path in a shared tree: it throws
   away another agent's unstaged edits with no warning. To drop your own change to a shared file,
   edit it back by hand. To put a file in step with your commit, do it in your temporary worktree.

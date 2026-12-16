@@ -20,6 +20,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { lockEntry } from './pin-plugin.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -84,8 +85,7 @@ export const commitMessage = (subject, trailers) =>
 
 /** The plugin's lock entry, and its repo's folder beside the core. */
 export function findRepo(lock, id, coreDir) {
-    const entry = lock.plugins.find(p => p.id === id);
-    if (!entry) throw new Error(`plugins.lock.json has no plugin "${id}"`);
+    const entry = lockEntry(lock, id);
     const name = entry.repo.split('/')[1];
     if (!name) throw new Error(`plugins.lock.json's repo for "${id}" is not owner/name`);
     return { slug: entry.repo, dir: path.join(path.dirname(coreDir), name) };

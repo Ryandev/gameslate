@@ -236,4 +236,29 @@ describe('release-plugins', () => {
         ).rejects.toThrow(/no plugin "nope"/);
         expect(w.calls).toEqual([]);
     });
+
+    it('names the id for a repo name and lists the known ids, before touching any repo', async () => {
+        const w = world();
+        const repoNamed = {
+            plugins: [
+                ...lock.plugins,
+                {
+                    id: 'perfect-dark',
+                    repo: 'Owner/gameslate-perfectdark',
+                    version: '0.5.2',
+                    url: 'u',
+                    sha256: 's',
+                },
+            ],
+        };
+        await expect(
+            releasePlugins(
+                { ...args, releases: [...args.releases, { id: 'perfectdark', note: 'n' }] },
+                { ...w.deps, lock: repoNamed },
+            ),
+        ).rejects.toThrow(
+            'plugins.lock.json has no plugin "perfectdark"; did you mean "perfect-dark" (repo gameslate-perfectdark)? (known ids: gamecube, ps1, perfect-dark)',
+        );
+        expect(w.calls).toEqual([]);
+    });
 });

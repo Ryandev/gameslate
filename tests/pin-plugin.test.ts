@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+    lockEntry,
     manifestCopy,
     parsePins,
     pinnedLock,
@@ -49,6 +50,39 @@ describe('pin-plugin', () => {
         expect(() =>
             pinnedLock(lock, { id: 'nope', version: '1.0.0', zipBytes, shaFileText: sha }),
         ).toThrow(/no plugin "nope"/);
+    });
+
+    it('lists the known ids when refusing one', () => {
+        expect(() =>
+            pinnedLock(lock, { id: 'nope', version: '1.0.0', zipBytes, shaFileText: sha }),
+        ).toThrow(/no plugin "nope" \(known ids: n64, other\)$/);
+    });
+
+    it('names the id when given a repo name without its gameslate- prefix, and never pins it', () => {
+        const repoNamed = {
+            plugins: [
+                ...lock.plugins,
+                {
+                    id: 'perfect-dark',
+                    repo: 'Owner/gameslate-perfectdark',
+                    version: '0.5.2',
+                    url: 'u',
+                    sha256: 's',
+                },
+            ],
+        };
+        expect(() => lockEntry(repoNamed, 'perfectdark')).toThrow(
+            'plugins.lock.json has no plugin "perfectdark"; did you mean "perfect-dark" (repo gameslate-perfectdark)? (known ids: n64, other, perfect-dark)',
+        );
+        expect(() =>
+            pinnedLock(repoNamed, {
+                id: 'perfectdark',
+                version: '0.5.3',
+                zipBytes,
+                shaFileText: sha,
+            }),
+        ).toThrow(/did you mean "perfect-dark"/);
+        expect(lockEntry(repoNamed, 'perfect-dark').repo).toBe('Owner/gameslate-perfectdark');
     });
 
     it('finds the one zip for the version, and refuses a release without it or its .sha256', () => {

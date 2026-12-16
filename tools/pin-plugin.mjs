@@ -26,6 +26,20 @@ const PLUGIN_ID = /^[a-z0-9][a-z0-9-]*$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
 const USAGE = 'usage: node tools/pin-plugin.mjs <id> <version> | <id>@<version>...';
 
+/**
+ * The lock's entry for `id`; throws listing the known ids, and naming the id when `id` is a
+ * repo's name without `gameslate-`. Why: on 2026-12-16 `perfectdark=…` was refused with no hint
+ * that the id is `perfect-dark` (repo gameslate-perfectdark).
+ */
+export function lockEntry(lock, id) {
+    const entry = lock.plugins.find(p => p.id === id);
+    if (entry) return entry;
+    const byRepo = lock.plugins.find(p => p.repo.split('/')[1] === `gameslate-${id}`);
+    const hint = byRepo ? `; did you mean "${byRepo.id}" (repo ${byRepo.repo.split('/')[1]})?` : '';
+    const known = lock.plugins.map(p => p.id).join(', ');
+    throw new Error(`plugins.lock.json has no plugin "${id}"${hint} (known ids: ${known})`);
+}
+
 /** The pins named on the command line, each checked; throws naming a malformed one. */
 export function parsePins(argv) {
     if (!argv.length) throw new Error(USAGE);
@@ -71,8 +85,7 @@ export function pinnedLock(lock, { id, version, zipBytes, shaFileText }) {
         throw new Error(
             `${id} ${version}: the zip hashes to ${computed}, its .sha256 says ${stated}`,
         );
-    const entry = lock.plugins.find(p => p.id === id);
-    if (!entry) throw new Error(`plugins.lock.json has no plugin "${id}"`);
+    const entry = lockEntry(lock, id);
     const url = `https://github.com/${entry.repo}/releases/download/v${version}/${id}-${version}.zip`;
     return {
         ...lock,
@@ -94,8 +107,7 @@ export function manifestCopy(manifestText, { id, version }) {
 
 function pinOne({ id, version }) {
     const lock = JSON.parse(fs.readFileSync(LOCK, 'utf8'));
-    const entry = lock.plugins.find(p => p.id === id);
-    if (!entry) throw new Error(`plugins.lock.json has no plugin "${id}"`);
+    const entry = lockEntry(lock, id);
     const names = execFileSync(
         'gh',
         [
