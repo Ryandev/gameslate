@@ -45,3 +45,12 @@ export function startupNotices(env: Readonly<Record<string, string | undefined>>
         ? []
         : ['  GAMESLATE_REQUIRE_TOKEN has no effect: there is no pairing since 2026-12-12.'];
 }
+
+/** Whether the daemon scans /proc for games (DirectAttach): not when GAMESLATE_DIRECT_ATTACH=0
+ * (demo runs mustn't touch the machine's games), and only where there is a /proc (NETCMD-16). */
+export function directAttachOn(
+    env: Readonly<Record<string, string | undefined>>,
+    platform: NodeJS.Platform,
+): boolean {
+    return env.GAMESLATE_DIRECT_ATTACH !== '0' && platform === 'linux';
+}

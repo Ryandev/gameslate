@@ -1003,6 +1003,30 @@ beyond loopback. The runbook tells users to enable it without mentioning that.
 `READ_CORE_MEMORY` and `GET_STATUS`. Add a unit test asserting that the emulator client can't
 construct write commands.
 
+**Measured (the netcmd spike, 2026-12-16, RetroArch 1.22.2), severity high for a player who
+turns the port on:** 1.22.2 binds the port to every interface (`socket_init(..., NULL, ...)`,
+`AI_PASSIVE`; `ss` showed `0.0.0.0:<port>`; a read sent from another machine was answered), and
+there is no way to bind it to loopback before RetroArch master's unreleased
+`network_cmd_bind_address`. Any device on the Wi-Fi can then read and write the game's RAM, quit
+or crash RetroArch (`GET_STATUS` segfaults 1.22.2), read folder paths that name the user
+(`GET_CONFIG_PARAM`), load a core from any path (`LOAD_CORE`; on Windows a `\\host\share` DLL, by
+source reading), and read RetroArch's own memory past the console's RAM (`READ_CORE_RAM 1ffff0 48`
+returned an ELF header). Who: a device on the player's network. GameSlate doesn't open the port;
+the tester's setup turns it on.
+
+**Fix** (`docs/specs/netcmd.md`, #20). Built: GameSlate sends only `VERSION`,
+`READ_CORE_MEMORY` and `READ_CORE_RAM` (never `GET_STATUS`), to `127.0.0.1` only, each read
+bounded to the console's RAM and its core's regions (NETCMD-01..04, 09), and the daemon logs a
+warning while the port listens beyond the machine (NETCMD-18). Not built: the tester's setup
+(#23, step 5), which adds, with the player's yes, a Windows Firewall inbound **block** rule for
+UDP 55355 on every profile (block wins over an earlier "Allow" click's rule; loopback isn't
+filtered, so GameSlate still reads) and writes `network_cmd_bind_address = "127.0.0.1"` on a
+RetroArch that has it. The port stays on while the player plays. Until that setup exists the
+tester's build isn't handed over without the rule's command
+(`New-NetFirewallRule -DisplayName "RetroArch command port (block)" -Direction Inbound -Protocol
+UDP -LocalPort 55355 -Action Block -Profile Any`), and Settings doesn't show the warning yet
+(NETCMD-19). On Linux the route is for development only.
+
 ---
 
 ### M12. Windows inbound firewall and network profile

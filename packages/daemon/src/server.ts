@@ -69,6 +69,7 @@ export class GameSlateDaemon {
     private httpServer: http.Server | null = null;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
+    private wrapperListener: (() => void) | null = null;
     private packs = new PackCatalog([], [], NO_MISSION_LABELS, new Map());
     private keptUnder: KeptUnder = { notKept: 'no game has streamed' };
     private registry: ReadonlyMap<string, string> = new Map();
@@ -144,6 +145,11 @@ export class GameSlateDaemon {
     setPacks(packs: PackCatalog): void {
         this.packs = packs;
         if (!this.live.activeGameId) this.store.reportStaleSession(packs);
+    }
+
+    /** Told of every launch-wrapper message before it's handled (NETCMD-15). */
+    onWrapperMessage(fn: (() => void) | null): void {
+        this.wrapperListener = fn;
     }
 
     setBridgeStateEnricher(fn: ((gameId: string, state: GameState) => GameState) | null): void {
@@ -425,6 +431,7 @@ export class GameSlateDaemon {
 
     /** One launch-wrapper message (already validated by the IPC server). */
     private handleIpcMessage(msg: WrapperMessage): void {
+        this.wrapperListener?.();
         if (msg.type === 'bridge:state') {
             const state = this.bridgeStateEnricher?.(msg.gameId, msg.state) ?? msg.state;
             this.keptUnder = sessionReader(msg.gameId, msg.plugin ?? 'unknown', this.packs);

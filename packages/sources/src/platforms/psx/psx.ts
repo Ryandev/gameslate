@@ -192,6 +192,16 @@ export function findPsxRam(mem: ProcessMemory, disc: PsxDisc): bigint | null {
     return null;
 }
 
+/** A KSEG0 (0x80…) or KSEG1 (0xA0…) address as an offset into the 2 MB of main RAM
+ * (`address & 0x1FFFFFFF`), or null when it isn't one or `byteLength` passes RAM's end. */
+export function psxRamOffset(address: bigint, byteLength: number): number | null {
+    const a = address >= SIGN_EXTENDED ? address - SIGN_EXTENDED : address;
+    const segment = a & ~BigInt(KSEG_MASK);
+    if (segment !== KSEG0 && segment !== KSEG1) return null;
+    const phys = Number(a & BigInt(KSEG_MASK));
+    return byteLength >= 0 && phys + byteLength <= PSX_RAM_BYTES ? phys : null;
+}
+
 /**
  * The PlayStation's 2 MB main RAM as a plugin reads it: guest addresses in KSEG0 (0x80000000) or
  * KSEG1 (0xA0000000), bytes in the R3000A's native little-endian order.
@@ -213,11 +223,7 @@ export class PsxMemory implements ConsoleMemory {
     }
 
     private physical(address: bigint, byteLength: number): number | null {
-        const a = address >= SIGN_EXTENDED ? address - SIGN_EXTENDED : address;
-        const segment = a & ~BigInt(KSEG_MASK);
-        if (segment !== KSEG0 && segment !== KSEG1) return null;
-        const phys = Number(a & BigInt(KSEG_MASK));
-        return byteLength >= 0 && phys + byteLength <= PSX_RAM_BYTES ? phys : null;
+        return psxRamOffset(address, byteLength);
     }
 
     isValidRange(address: bigint, byteLength: number): boolean {

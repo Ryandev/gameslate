@@ -1,0 +1,245 @@
+import path from 'node:path';
+import {
+    NETCMD_DEFAULT_PORT,
+    NetcmdGameGoneError,
+    NetcmdUnansweredError,
+    openNetcmdSession,
+    openTryOn,
+    PLATFORMS,
+    type NetcmdSession,
+    type OpenTry,
+    type Platform,
+} from '@gameslate/sources';
+import type { PinnedSource } from './build-pins.js';
+import type { ImageHashes } from './image-hashes.js';
+import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
+import { matchConsole } from './process-match.js';
+import type { GameSlateDaemon } from './server.js';
+
+/*
+ * The daemon's own reader for a game in RetroArch, through its network commands on this machine
+ * (docs/specs/netcmd.md): no launch wrapper and no /proc, so it works on Windows too. On only
+ * when the player names the disc RetroArch runs (NETCMD-11).
+ */
+
+/** The gap between one sample's end and the next's start: the launch wrapper's rate
+ * (NETCMD-13). Samples never overlap. */
+export const NETCMD_POLL_MS = 200;
+/* how often RetroArch is looked for while nothing streams */
+const LOOK_INTERVAL_MS = 1200;
+/* samples in a row that may fail before the game is taken as stopped (NETCMD-14) */
+const FAILED_SAMPLES = 3;
+
+/** What the daemon is told to read: the disc and RetroArch's command port. */
+export interface NetcmdSettings {
+    disc: string;
+    port: number;
+}
+
+/** The player's settings (`GAMESLATE_NETCMD_DISC`, `GAMESLATE_NETCMD_PORT`); null when no disc is
+ * named. A port that isn't one throws: a reader that silently isn't there helps nobody. */
+export function netcmdSettings(env: NodeJS.ProcessEnv): NetcmdSettings | null {
+    const disc = env.GAMESLATE_NETCMD_DISC;
+    if (!disc) return null;
+    const portText = env.GAMESLATE_NETCMD_PORT;
+    const port = portText === undefined || portText === '' ? NETCMD_DEFAULT_PORT : Number(portText);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error(`GAMESLATE_NETCMD_PORT=${portText} isn't a port`);
+    }
+    return { disc: path.resolve(disc), port };
+}
+
+type Daemon = Pick<
+    GameSlateDaemon,
+    | 'hasIpcBridge'
+    | 'hasUnintroducedWrapper'
+    | 'reportUnsupported'
+    | 'ingestGameState'
+    | 'ingestGameStopped'
+>;
+
+interface Streaming {
+    plugin: PinnedSource;
+    session: NetcmdSession;
+    failures: number;
+}
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+export class NetcmdAttach {
+    private streaming: Streaming | null = null;
+    private lookedAt = -Infinity;
+    private notice: string | null = null;
+    private lastLogged: string | null = null;
+    private readonly open: OpenTry;
+
+    constructor(
+        private readonly daemon: Daemon,
+        private plugins: readonly PinnedSource[],
+        private readonly host: {
+            settings: NetcmdSettings;
+            hashes: ImageHashes;
+            log: (line: string) => void;
+            now?: () => number;
+            open?: OpenTry;
+            platforms?: readonly Platform[];
+            exposure?: (port: number) => Promise<PortExposure>;
+        },
+    ) {
+        this.open = host.open ?? openTryOn(host.settings.port);
+    }
+
+    /** The sources it may read with (the cog's switches); stops one switched off. */
+    setPlugins(plugins: readonly PinnedSource[]): void {
+        this.plugins = plugins;
+        if (this.streaming && !plugins.includes(this.streaming.plugin)) this.stop('stopped');
+    }
+
+    /** Stops reading when a launch wrapper connects (NETCMD-15): its game is its own, so the
+     * screens aren't told this one stopped. Called before the wrapper's first message. */
+    wrapperConnected(): void {
+        this.stop('handed-over');
+    }
+
+    /** One step: a sample while a game streams, else a look for one. Run one at a time. */
+    async tick(): Promise<void> {
+        if (this.daemon.hasIpcBridge() || this.daemon.hasUnintroducedWrapper()) {
+            return this.stop('handed-over');
+        }
+        if (this.streaming) return this.sample(this.streaming);
+        if (this.now() - this.lookedAt < LOOK_INTERVAL_MS) return;
+        this.lookedAt = this.now();
+        await this.look();
+    }
+
+    close(): void {
+        this.stop('stopped');
+        this.say(null);
+    }
+
+    private now(): number {
+        return (this.host.now ?? Date.now)();
+    }
+
+    /* Identifies the named disc and, when RetroArch holds its game, starts streaming. */
+    private async look(): Promise<void> {
+        const match = matchConsole(
+            { args: [this.host.settings.disc] },
+            this.plugins,
+            this.host.platforms ?? PLATFORMS,
+            this.host.hashes,
+        );
+        const image = match?.console;
+        if (!match?.plugin || !image) return this.say(match?.unsupportedDetail ?? null);
+        if (!image.attachOverNetcmd) {
+            return this.say(
+                `${image.platform.label} games aren't read through RetroArch's network commands`,
+            );
+        }
+        const plugin = match.plugin;
+        let memory: Awaited<ReturnType<NonNullable<typeof image.attachOverNetcmd>>>;
+        try {
+            memory = await image.attachOverNetcmd(this.open);
+        } catch (e) {
+            /* RetroArch not running, or its port off: expected, and said nowhere */
+            if (e instanceof NetcmdUnansweredError) return this.say(null);
+            return this.say(`${plugin.gameId}: ${messageOf(e)}`);
+        }
+        /* RetroArch on its BIOS screen, or running another game */
+        if (!memory) return this.say(null);
+        /* a wrapper came while RetroArch was asked */
+        if (this.daemon.hasIpcBridge()) return memory.close();
+        const session = openNetcmdSession(plugin, memory);
+        if (!session) return;
+        this.say(null);
+        this.streaming = { plugin, session, failures: 0 };
+        this.host.log(`Reading ${plugin.gameId} through RetroArch's network commands`);
+        await this.warnIfExposed();
+    }
+
+    /* NETCMD-18 */
+    private async warnIfExposed(): Promise<void> {
+        const { port } = this.host.settings;
+        try {
+            if ((await (this.host.exposure ?? portExposure)(port)) === 'network') {
+                this.host.log(`[WARN] ${exposedPortWarning(port)}`);
+            }
+        } catch (e) {
+            this.host.log(`Couldn't check where RetroArch's command port listens: ${messageOf(e)}`);
+        }
+    }
+
+    private async sample(s: Streaming): Promise<void> {
+        let state: Awaited<ReturnType<NetcmdSession['poll']>>;
+        try {
+            state = await s.session.poll();
+        } catch (e) {
+            if (this.streaming !== s) return;
+            if (e instanceof NetcmdGameGoneError) {
+                this.host.log(`${s.plugin.gameId}: ${e.message}`);
+                return this.stop('stopped');
+            }
+            this.logOnce(`Reading ${s.plugin.gameId} through RetroArch failed: ${messageOf(e)}`);
+            /* RetroArch closed, or its replies stopped making sense */
+            if (++s.failures >= FAILED_SAMPLES) this.stop('stopped');
+            return;
+        }
+        /* stopped while it ran (a wrapper connected, the source switched off) */
+        if (this.streaming !== s) return;
+        s.failures = 0;
+        if (state) {
+            this.daemon.ingestGameState(
+                s.plugin.gameId,
+                s.plugin.stateSchemaVersion,
+                s.plugin.capabilities,
+                state,
+            );
+        }
+    }
+
+    private stop(why: 'stopped' | 'handed-over'): void {
+        const s = this.streaming;
+        if (!s) return;
+        this.streaming = null;
+        this.lookedAt = this.now();
+        try {
+            s.session.close();
+        } finally {
+            if (why === 'stopped') this.daemon.ingestGameStopped(s.plugin.gameId);
+        }
+    }
+
+    /* Its own notice only: clearing never takes down another reader's. */
+    private say(detail: string | null): void {
+        if (detail === this.notice) return;
+        this.notice = detail;
+        this.daemon.reportUnsupported(detail);
+    }
+
+    private logOnce(line: string): void {
+        if (line === this.lastLogged) return;
+        this.lastLogged = line;
+        this.host.log(line);
+    }
+}
+
+/** Runs `attach` one step at a time, NETCMD_POLL_MS after each ends; returns the stop. */
+export function runNetcmdAttach(attach: NetcmdAttach): () => void {
+    let timer: NodeJS.Timeout | null = null;
+    let stopped = false;
+    const next = () => {
+        if (stopped) return;
+        timer = setTimeout(() => {
+            attach.tick().then(next, e => {
+                console.error(`RetroArch reading: ${messageOf(e)}`);
+                next();
+            });
+        }, NETCMD_POLL_MS);
+    };
+    next();
+    return () => {
+        stopped = true;
+        if (timer) clearTimeout(timer);
+        attach.close();
+    };
+}

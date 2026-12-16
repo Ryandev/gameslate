@@ -1,6 +1,7 @@
 import { fileSha1 } from '../common/file-sha1.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import { psxBuildId, type PsxDisc } from './psx-disc.js';
+import { psxNetcmdMemory } from './psx-netcmd.js';
 import {
     discFileFromCommandLine,
     nodeDiscFs,
@@ -52,6 +53,7 @@ function psxImage(
                 ? `${disc.serial} (buildId ${buildId} not in verified offset table)`
                 : null,
         attach: (mem, commandLine, search) => psxMemoryOf(mem, disc, commandLine, search),
+        attachOverNetcmd: open => psxNetcmdMemory(open, disc),
     };
 }
 

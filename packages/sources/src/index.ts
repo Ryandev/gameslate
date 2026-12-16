@@ -13,5 +13,8 @@ export * from './platforms/common/code-search.js';
 export * from './platforms/common/console-memory.js';
 export * from './platforms/common/crc32.js';
 export * from './platforms/common/live-copy.js';
+export * from './platforms/common/netcmd-link.js';
+export * from './platforms/common/netcmd-memory.js';
+export * from './platforms/common/netcmd-snapshot.js';
 export * from './platforms/common/ram-locator.js';
 export * from './platforms/common/ram-search.js';

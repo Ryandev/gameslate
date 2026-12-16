@@ -4,3 +4,4 @@ export * from '../platforms/psx/psx-disc.js';
 export * from '../platforms/psx/psx.js';
 export * from '../platforms/psx/psx-platform.js';
 export * from '../platforms/psx/psx-process.js';
+export * from '../platforms/psx/psx-netcmd.js';

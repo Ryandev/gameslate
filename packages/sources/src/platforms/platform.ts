@@ -1,5 +1,6 @@
 import type { N64RamAnchor } from '@gameslate/sdk/plugin';
 import type { ConsoleMemory, ProcessMemory } from './common/console-memory.js';
+import type { NetcmdMemory, OpenTry } from './common/netcmd-memory.js';
 import type { RamSearch } from './common/ram-locator.js';
 import { dreamcastPlatform } from './dreamcast/dreamcast-platform.js';
 import { gameCubePlatform } from './gamecube/gamecube-platform.js';
@@ -44,6 +45,10 @@ export interface ConsoleImage {
         commandLine: readonly string[],
         search: RamSearch,
     ): ConsoleMemory | null;
+    /** The console's RAM through RetroArch's network commands on this machine
+     * (docs/specs/netcmd.md), or null while RAM doesn't hold this game. Throws when RetroArch's
+     * core gives no RAM. Absent for a console not read that way. */
+    attachOverNetcmd?(open: OpenTry): Promise<NetcmdMemory | null>;
 }
 
 /** A shared-memory object an emulator keeps a console's RAM in, at its start. */
