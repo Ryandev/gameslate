@@ -11,9 +11,9 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.15",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.15/gamecube-0.8.15.zip",
-      "sha256": "cd69bcdb3e612aafbda3cb1fd90e2e2a0f81f9e5ff1918577159ca21590297d8"
+      "version": "0.8.16",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.16/gamecube-0.8.16.zip",
+      "sha256": "af6ad8b99c97a43a5a67789d20e5a6181e903b1d132d9becb3c88f0d19100eba"
     },
     {
       "id": "idtech1",
