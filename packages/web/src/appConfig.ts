@@ -12,8 +12,6 @@ export interface InventoryOptions {
     showEquipment: boolean;
     showFieldManual?: boolean;
     equippedFirst: boolean;
-    /** an item not found yet is an empty slot, and counted, not named, on a checklist (ITEMS-12, ITEMS-21) */
-    hideNotFound: boolean;
     /** a found or held slot, and a found checklist row, leave the list (ITEMS-22) */
     hideFound: boolean;
 }
@@ -23,8 +21,6 @@ export interface MissionsOptions {
     showPersonalNotes: boolean;
     /** finished chapters (or main quests) leave the list; the current one keeps its steps (MISSIONS-15) */
     hideFinishedChapters: boolean;
-    /** quests not reached yet, and chapters still ahead, are counted, not named (MISSIONS-16, MISSIONS-21) */
-    hideNotReached: boolean;
 }
 
 export interface ChatOptions {

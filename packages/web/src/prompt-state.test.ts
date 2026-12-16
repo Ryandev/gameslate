@@ -1,4 +1,5 @@
 import type { GameManifest, GameState, HintGraph, PackData } from '@gameslate/sdk';
+import { EVERYTHING_SCOPE } from './spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
 import { omittedLine } from './prompt-omissions.js';
 import {
@@ -58,6 +59,7 @@ function promptFor(state: GameState, over: { pack?: PackData; progressFacts?: st
         recentEvents: [],
         maxTier: 2,
         categoryShown: () => true,
+        spoilers: EVERYTHING_SCOPE,
         pack,
         ...over,
     });
@@ -90,6 +92,7 @@ describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
             })),
             maxTier: 2,
             categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
             pack,
         });
         expect(prompt).not.toContain('leak');
@@ -178,6 +181,7 @@ describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
             recentEvents: [],
             maxTier: 2,
             categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
             pack,
             progressFacts: facts,
         });

@@ -95,8 +95,25 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` and `0.6.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.6.0**: one spoiler level per game decides what the core draws of what the player hasn't
+  found (the core's `docs/specs/spoilers.md`, design rule 11): a pack says when a thing is safe to
+  show with `revealWhen`, now on an item, a checklist entry and its set, a counter, both layout
+  kinds, a mission, a walkthrough chapter and step, a pin and a pin rule (a Ref entry had it). A
+  pin gains `contextRevealWhen` (its `context`, what a chest holds, held back apart from the pin),
+  `area` (the location it is in or leads to: unseen until the player has been there) and
+  `storyLayer` (a stretch of the story; a pin rule matches it with `match.storyLayer`, so
+  `hiddenWhen` on the pack's live read hides another layer's pins); a pin rule takes
+  `revealWhen`, `contextRevealWhen` and `area`. `spoilerView`, `SPOILER_LEVELS`,
+  `DEFAULT_SPOILER_LEVEL`, `spoilerKey`, `namesMatcher`, `unseenNames` and `walkthroughReach` are
+  the core's rules, exported so a plugin test can ask what a level draws; `spoilerProblems(catalogue)`
+  lists always-drawn text (a chip, a title) that names a thing the pack gates, and the template's
+  pack test asserts it's empty. `findPinRevealWhen`, `findPinContextRevealWhen`, `findPinArea`
+  and `isPinFindable` read a pin's own field, else the first matching rule's. **A plugin using
+  any of the new fields requires `@gameslate/sdk` ^0.6.0**: the schemas are strict, so an older
+  core refuses all of the plugin's packs. Setting none of them is fine: a title naming something
+  unseen is held back with it.
 - **0.5.18**: a catalogue mission gains `where`, `needsText` and `reward` (a sentence or
   tiers), drawn as the labelled lines Where, Needs, Reward across its row and before its
   `detail` (MISSIONS-23). A mission's older `location` is now drawn, as its Where line (it was
@@ -249,8 +266,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 - **0.4.8**: `getMissionReach(mission, state, ctx)`: `'reached'` (done, failed, open by its
   `availableWhen`, or started by its `progress` or a step), `'ahead'`, or `'unknown'` when it
   declares none of those signs or one isn't read. `location` is no sign (it lasts only while
-  there). The core's "Hide quests not reached yet" (MISSIONS-21) hides only `'ahead'`; give the
-  next mission a sign so it shows. No contract change.
+  there). The core's spoiler level 1 (until 0.6.0 its "Hide quests not reached yet", MISSIONS-21)
+  hides only `'ahead'`; give the next mission a sign so it shows. No contract change.
 - **0.4.7**: a theme may give item slots their own colours, `slotBg` behind a picture and
   `slotInk` for a name or count on it (**a plugin using them needs a core on sdk >= 0.4.7**: an
   older core refuses the keys; the schema refuses one without the other); unset, a slot is the

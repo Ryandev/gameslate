@@ -14,6 +14,8 @@ import {
 import { getLandmarkDoneState, nextTier, shortenChipText } from './llm.js';
 import { inShownCategory, type CategoryShown } from './pinVisibility.js';
 import { findDifficultyLabel, promptAreaName } from './prompt-names.js';
+import { pinSpoilerView } from './pinSpoilers.js';
+import type { SpoilerScope } from './spoiler-scope.js';
 
 /*
  * The 3-4 suggested questions above the chat composer, from the player's room, boss fight,
@@ -41,22 +43,36 @@ export interface ChipParams {
     manualDoneForGame?: Set<string>;
     /** whether pins of this category may be offered (`categoryOfferedFor`) */
     categoryShown: CategoryShown;
+    /** the game's spoiler level and reveals: no chip names what it keeps back (SPOILERS-16) */
+    spoilers: SpoilerScope;
 }
 
 const MAX_CHIPS = 4;
 /* Some sections stop at three so the general "next step" / "secrets" chips still fit. */
 const ROOM_FOR_GENERAL = 3;
 
-/** At most four chips, no two with the same label (case-insensitive). */
+/** At most four chips, no two with the same label (case-insensitive), none naming something the
+ * spoiler level keeps back (SPOILERS-16). */
 class ChipList {
     readonly chips: ContextualPromptChip[] = [];
+    private readonly spoilers: SpoilerScope;
+
+    constructor(spoilers: SpoilerScope) {
+        this.spoilers = spoilers;
+    }
 
     get count(): number {
         return this.chips.length;
     }
 
+    /** level 1: the prompt names no objective not done (SPOILERS-15), so no chip asks about one */
+    get namesOpenObjectives(): boolean {
+        return this.spoilers.level !== 'found';
+    }
+
     push(chip: ContextualPromptChip): void {
         if (this.chips.length >= MAX_CHIPS) return;
+        if (this.spoilers.namesUnseen(chip.label) || this.spoilers.namesUnseen(chip.prompt)) return;
         const label = chip.label.toLowerCase();
         if (this.chips.some(c => c.label.toLowerCase() === label)) return;
         this.chips.push(chip);
@@ -125,7 +141,7 @@ function objectiveChips(
         });
     }
     for (const obj of objectives) {
-        if (list.count >= ROOM_FOR_GENERAL) break;
+        if (list.count >= ROOM_FOR_GENERAL || !list.namesOpenObjectives) break;
         if (getObjectiveStatus(obj, state, shuffled) !== 'incomplete') continue;
         const prog = state.objectiveProgress?.[obj.id];
         const remaining = prog ? Math.max(0, prog.target - prog.current) : 0;
@@ -233,7 +249,14 @@ function uncollectedPins(scene: Omit<Scene, 'uncollected'>, p: ChipParams): MapL
                 kind !== 'calibration' &&
                 kind !== 'enemy' &&
                 inShownCategory(lm, p.categoryShown) &&
-                !getLandmarkDoneState(lm, state, p.manualDoneForGame, pinRules).done
+                !getLandmarkDoneState(lm, state, p.manualDoneForGame, pinRules).done &&
+                /* SPOILERS-16: only a pin the map draws by name */
+                pinSpoilerView(lm, state.locationId, {
+                    scope: p.spoilers,
+                    state,
+                    pinRules,
+                    manualDoneForGame: p.manualDoneForGame,
+                }) === 'shown'
             );
         }),
     );
@@ -262,7 +285,7 @@ export function buildContextualChatPrompts(p: ChipParams): ContextualPromptChip[
         shuffled: variantShuffling(state, catalogue) !== 'plain',
     };
     const scene: Scene = { ...base, uncollected: uncollectedPins(base, p) };
-    const list = new ChipList();
+    const list = new ChipList(p.spoilers);
     /* Just asked something on Subtle/Guided: offer to escalate. */
     if (p.chatCount > 0 && p.currentTier < 3) {
         list.push({

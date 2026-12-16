@@ -14,6 +14,8 @@ import { pinMatchesEntry } from './widgets/pins.js';
 import type { ReplyAction } from './llm.js';
 import type { NudgeCardState } from './map-types.js';
 import { getLandmarkDoneState } from './llm.js';
+import { pinSpoilerView } from './pinSpoilers.js';
+import type { SpoilerScope } from './spoiler-scope.js';
 import { inShownCategory, type CategoryShown } from './pinVisibility.js';
 
 export type LocationMap = LocationMapConfig;
@@ -51,12 +53,14 @@ export interface PinProgress {
     pinRules: readonly PinRule[];
     /** whether pins of this category may be offered (`categoryOfferedFor`): never nudge to a hidden one */
     categoryShown: CategoryShown;
+    /** the game's spoiler level: never nudge to a pin it keeps back (SPOILERS-16) */
+    spoilers: SpoilerScope;
 }
 
 export function pickNudgeTarget(
     map: LocationMap,
     objectives: readonly ActiveObjective[],
-    { state, manualDone, pinRules, shuffled, categoryShown }: PinProgress,
+    { state, manualDone, pinRules, shuffled, categoryShown, spoilers }: PinProgress,
 ): PinOnMap | null {
     /* an objective that may be done (items unread) is never pointed at: that would be a guess */
     const unknown = new Set(
@@ -66,7 +70,13 @@ export function pickNudgeTarget(
         !(lm.requiresObjective !== undefined && unknown.has(lm.requiresObjective)) &&
         effectiveLandmarkKind(lm) !== 'calibration' &&
         inShownCategory(lm, categoryShown) &&
-        !getLandmarkDoneState(lm, state, manualDone, pinRules).done;
+        !getLandmarkDoneState(lm, state, manualDone, pinRules).done &&
+        pinSpoilerView(lm, state.locationId, {
+            scope: spoilers,
+            state,
+            pinRules,
+            manualDoneForGame: manualDone,
+        }) === 'shown';
     for (const obj of objectives) {
         if (getObjectiveStatus(obj, state, shuffled) === 'complete') continue;
         const pin = findPinOnMap(map, lm => lm.requiresObjective === obj.id && open(lm));

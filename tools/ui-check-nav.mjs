@@ -54,3 +54,10 @@ export async function forEachSubtab(page, visit) {
         await visit(name.trim());
     }
 }
+
+/** Sets the running game's spoiler level in Settings → Spoilers (SPOILERS-01), by its value. */
+export async function setSpoilerLevel(page, level) {
+    await openSettings(page, 'Spoilers');
+    await page.locator('.spoiler-level select').selectOption(level);
+    await page.waitForTimeout(200);
+}

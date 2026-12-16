@@ -1,3 +1,5 @@
+import type { SpoilerLevel } from '@gameslate/sdk';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { describe, expect, it } from 'vitest';
 import type { CatalogueMission } from '@gameslate/sdk';
 import { createEvaluationContext } from '@gameslate/sdk';
@@ -202,9 +204,10 @@ describe("a section's count", () => {
     });
 });
 
-/* MISSIONS-21: "Hide quests not reached yet". Each quest has one lasting sign, a step (<id>_s);
- * a quest with none declared can't be known not reached. */
-describe('hiding quests not reached yet', () => {
+/* MISSIONS-21, SPOILERS-10: level 1 ("Only what I've found") keeps quests not reached back. Each
+ * quest has one lasting sign, a step (<id>_s); a quest with none declared can't be known not
+ * reached. */
+describe('SPOILERS-10: quests not reached yet', () => {
     const quest = (id: string, extra: Partial<CatalogueMission> = {}): CatalogueMission => ({
         id,
         title: `Quest ${id}`,
@@ -217,20 +220,26 @@ describe('hiding quests not reached yet', () => {
     const show = (
         missions: CatalogueMission[],
         flags: Record<string, boolean>,
-        opts: { hideNotReached?: boolean; hideDone?: boolean } = {},
+        opts: { level?: SpoilerLevel; hideDone?: boolean; reveals?: string[] } = {},
     ) => {
         const s = state({ flags, locationId: 'athens' });
         const catalogue = packData({ missions }).catalogue;
         const { container } = render(
-            <MissionList
-                missions={catalogue.missions}
-                group="main"
-                state={s}
-                ctx={createEvaluationContext(catalogue, s)}
-                hideDone={opts.hideDone ?? false}
-                hideNotReached={opts.hideNotReached ?? true}
-                onAsk={noop}
-            />,
+            underSpoilers(
+                <MissionList
+                    missions={catalogue.missions}
+                    group="main"
+                    state={s}
+                    ctx={createEvaluationContext(catalogue, s)}
+                    hideDone={opts.hideDone ?? false}
+                    onAsk={noop}
+                />,
+                scopeAt(opts.level ?? 'found', {
+                    catalogue,
+                    state: s,
+                    reveals: opts.reveals ?? [],
+                }),
+            ),
         );
         return {
             rows: [
@@ -241,6 +250,9 @@ describe('hiding quests not reached yet', () => {
                 k => k.textContent,
             ),
             sections: container.querySelectorAll('.goal-section').length,
+            unseen: [...container.querySelectorAll('[data-unseen]')].map(u =>
+                u.getAttribute('data-unseen'),
+            ),
             text: container.textContent ?? '',
         };
     };
@@ -276,7 +288,7 @@ describe('hiding quests not reached yet', () => {
     });
 
     it('lists the open quests with the option off, and counts no locked one', () => {
-        const off = { hideNotReached: false };
+        const off = { level: 'all' as const };
         expect(show(greece, { ...flags, open_d: true }, off).rows).toEqual([
             'Quest a',
             'Quest b',
@@ -326,9 +338,8 @@ describe('hiding quests not reached yet', () => {
         expect(r.counts).toEqual([]);
         expect(r.hidden).toEqual(['1 more not reached yet']);
         expect(
-            show([quest('d', { availableWhen: { flag: 'open_d' } })], flags, {
-                hideNotReached: false,
-            }).sections,
+            show([quest('d', { availableWhen: { flag: 'open_d' } })], flags, { level: 'all' })
+                .sections,
         ).toBe(0);
     });
 
@@ -339,5 +350,30 @@ describe('hiding quests not reached yet', () => {
         expect(r.hidden).toEqual(['2 more not reached yet']);
         /* a section left with nothing reached nor hidden is gone */
         expect(show([quest('a')], { a: true }, { hideDone: true }).sections).toBe(0);
+    });
+
+    it('level 2 names a quest not reached when its title names nothing unseen, and a "?" when its pack\'s reveal doesn\'t hold', () => {
+        const veiled = quest('f', { revealWhen: { flag: 'f_seen' } });
+        const r = show(
+            [...greece, veiled],
+            { ...flags, f: false, f_s: false, f_seen: false },
+            {
+                level: 'left',
+            },
+        );
+        expect(r.rows).toEqual(['Quest a', 'Quest b', 'Quest c', 'Quest e']);
+        expect(r.unseen).toEqual(['mission:f']);
+        expect(r.text).not.toContain('Quest f');
+        /* SPOILERS-13: revealed, it's drawn */
+        const shown = show(
+            [...greece, veiled],
+            { ...flags, f: false, f_s: false, f_seen: false },
+            {
+                level: 'left',
+                reveals: ['mission:f'],
+            },
+        );
+        expect(shown.rows).toContain('Quest f');
+        expect(shown.unseen).toEqual([]);
     });
 });

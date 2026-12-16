@@ -39,7 +39,6 @@ const SavedInventoryOptionsSchema = z
         showEquipment: optBool,
         showFieldManual: optBool,
         equippedFirst: optBool,
-        hideNotFound: optBool,
         hideFound: optBool,
     })
     .catch({});
@@ -48,8 +47,6 @@ const SavedMissionsOptionsSchema = z
         hideCompletedSideQuests: optBool,
         showPersonalNotes: optBool,
         hideFinishedChapters: optBool,
-        /* not the walkthrough's old hideAhead: that was one game's choice (MISSIONS-21) */
-        hideNotReached: optBool,
     })
     .catch({});
 const SavedChatOptionsSchema = z
@@ -92,7 +89,6 @@ export function inventoryOptionsFromSaved(raw: unknown): InventoryOptions {
         showEquipment: saved.showEquipment ?? true,
         showFieldManual: saved.showFieldManual ?? true,
         equippedFirst: saved.equippedFirst ?? true,
-        hideNotFound: saved.hideNotFound ?? false,
         hideFound: saved.hideFound ?? false,
     };
 }
@@ -103,7 +99,6 @@ export function missionsOptionsFromSaved(raw: unknown): MissionsOptions {
         hideCompletedSideQuests: saved.hideCompletedSideQuests ?? false,
         showPersonalNotes: saved.showPersonalNotes ?? true,
         hideFinishedChapters: saved.hideFinishedChapters ?? false,
-        hideNotReached: saved.hideNotReached ?? false,
     };
 }
 

@@ -4707,3 +4707,81 @@ select {
     filter: none;
     opacity: 0.6;
 }
+
+/* SPOILERS-08 to -13: something the player hasn't seen is a "?" in its place, with its Reveal.
+ * Solid, never dashed: dashed means not tracked (design rule 8), and a "?" isn't unknown, it's
+ * held back. The mark is the body font's question mark in the muted ink. */
+.unseen-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-body);
+    font-weight: 700;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--muted);
+}
+.unseen-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+.unseen-row .unseen-mark {
+    width: 28px;
+    height: 28px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
+}
+.unseen-row-label {
+    flex: 1;
+    font-size: 13px;
+    color: var(--muted);
+}
+.collect-group.is-unseen {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+/* a slot's "?" sits where its picture would, centred over the padding-made square */
+.mm-mask-slot.is-unseen,
+.mm-mask-slot.is-more {
+    background: var(--slot-bg-subtle);
+    box-shadow: none;
+}
+.mm-mask-slot.is-unseen > .unseen-mark,
+.mm-mask-slot.is-more > .unseen-mark {
+    position: absolute;
+    inset: 0;
+    font-size: 22px;
+}
+.sq-upgrade-card.is-unseen {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.sq-upgrade-card.is-unseen > .unseen-mark {
+    font-size: 26px;
+}
+.spot-popover.is-unseen .reveal-btn {
+    margin-top: 8px;
+}
+.spoiler-level-help {
+    display: block;
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+/* the dropdown's buttons keep their own width on the plate's column */
+.spoiler-ask .ai-fields > .tool-btn,
+.spoiler-section .ai-fields > .tool-btn {
+    align-self: flex-start;
+}

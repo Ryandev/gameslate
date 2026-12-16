@@ -73,7 +73,6 @@ function openItem(entry: Omit<ReferenceEntry, 'item'>) {
             onOpenCounter={noop}
             guide={guide}
             checklistSets={new Set()}
-            hideNotFound={false}
             hideFound={false}
         />,
     );
@@ -322,7 +321,6 @@ describe('design rule 7: a checklist row, an item, a Ref entry, a timeline entry
                 locationName={() => 'Here'}
                 currentLocationName={undefined}
                 findWayfind={() => null}
-                hideNotFound={false}
                 hideFound={false}
                 onAsk={noop}
                 onClose={noop}

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { CollectPicture } from '../widgets/CollectMark.js';
 import { UntrackedCount } from '../widgets/MissionList.js';
 import { DoneMark, InlineUnknownCount, StatusMark, UnknownMark } from '../widgets/GuideBits.js';
+import { UnseenMark } from '../widgets/Spoilers.js';
 
 /* a neutral picture, no game's: a gem in two colours, so dimmed and greyed read against it */
 const KEY_PICTURE = `data:image/svg+xml,${encodeURIComponent(
@@ -32,7 +33,8 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
         text: 'Grey in a dashed frame: not tracked.',
     },
     {
-        /* the screens' own empty slot (ITEMS-12): solid, never dashed (design rule 8) */
+        /* the screens' own empty slot (SPOILERS-08, SPOILERS-11): solid, never dashed (design
+         * rule 8) */
         mark: <span className="mm-mask-slot is-blank reading-key-slot" />,
         text: 'An empty place: not found yet, kept hidden.',
     },
@@ -47,6 +49,15 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
     {
         mark: <UntrackedCount count="4/6" untracked={2} />,
         text: 'In Missions: 4 of 6 done, and under it 2 more not tracked.',
+    },
+    {
+        /* SPOILERS-08: the screens' own "?" slot */
+        mark: (
+            <span className="mm-mask-slot is-unseen reading-key-slot">
+                <UnseenMark />
+            </span>
+        ),
+        text: 'A “?” you can reveal: not seen yet. Tap it, then Reveal, to see it.',
     },
 ];
 

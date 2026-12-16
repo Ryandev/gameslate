@@ -7,6 +7,7 @@ import type { UsageRecord } from '../llm-usage.js';
 import { CopyLinkButton, UnsecuredNote } from './ShareSheet.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
+import type { SpoilerSettings } from './SpoilerSection.js';
 
 export type ConnStatus = 'connecting' | 'live' | 'offline';
 
@@ -26,6 +27,8 @@ export interface SettingsPageProps {
     chatOptions: ChatOptions;
     onChangeChatOptions: (next: ChatOptions) => void;
     plugins: PluginsApi;
+    /** the game's spoiler level and reveals (SPOILERS-01, SPOILERS-14) */
+    spoilers: SpoilerSettings;
 }
 
 function statusLabel(p: SettingsPageProps): string {

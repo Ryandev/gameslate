@@ -1,4 +1,5 @@
 import type { GameManifest } from '@gameslate/sdk';
+import { EVERYTHING_SCOPE } from './spoiler-scope.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadLlmSettings, settingsForKind } from './ai-settings.js';
 import { addReplyUsage, emptyUsage } from './llm-usage.js';
@@ -36,6 +37,7 @@ function ctx(over: Partial<CompletionContext> = {}): CompletionContext {
         onReplyUsage: vi.fn(),
         now: () => NOW,
         categoryShown: () => true,
+        spoilers: EVERYTHING_SCOPE,
         ...over,
     };
 }

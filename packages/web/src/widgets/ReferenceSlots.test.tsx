@@ -1,4 +1,5 @@
-import type { ReferenceSection } from '@gameslate/sdk';
+import type { ReferenceSection, SpoilerLevel } from '@gameslate/sdk';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { describe, expect, it } from 'vitest';
 import type { GuideContext } from '../guide-context.js';
 import { state } from '../testing/fixtures.js';
@@ -39,16 +40,25 @@ const guide: GuideContext = {
     keyNames: [],
 };
 
-const renderStones = (inventory: string[] | undefined) =>
+const renderStones = (
+    inventory: string[] | undefined,
+    level: SpoilerLevel = 'left',
+    reveals: string[] = [],
+    onReveal: (key: string) => void = () => {},
+) =>
     render(
-        <ReferenceSections
-            sections={[stones]}
-            state={state({ inventory })}
-            ctx={{}}
-            isOpen={() => true}
-            onToggle={() => undefined}
-            guide={guide}
-        />,
+        underSpoilers(
+            <ReferenceSections
+                sections={[stones]}
+                state={state({ inventory })}
+                ctx={{}}
+                isOpen={() => true}
+                onToggle={() => undefined}
+                guide={guide}
+            />,
+            scopeAt(level, { reveals }),
+            onReveal,
+        ),
     );
 
 const slots = (r: { container: HTMLElement }) => [
@@ -56,15 +66,18 @@ const slots = (r: { container: HTMLElement }) => [
 ];
 
 describe('ReferenceSections: a section drawn as slots', () => {
-    it('QUEST-06: draws every entry in its place: held, not yet, and blank while hidden', () => {
+    it('QUEST-06, SPOILERS-11: draws every entry in its place: held, not yet, a "?" at level 2 while hidden, and blank at level 1 for all not found', () => {
+        const kinds = (r: ReturnType<typeof renderStones>) =>
+            slots(r).map(s => s.className.match(/is-(owned|missing|untracked|blank|unseen)/)?.[1]);
         const r = renderStones(['emerald']);
-        expect(
-            slots(r).map(s => s.className.match(/is-(owned|missing|untracked|blank)/)?.[1]),
-        ).toEqual(['owned', 'missing', 'blank']);
+        expect(kinds(r)).toEqual(['owned', 'missing', 'unseen']);
         /* the hidden one gives nothing away */
         expect(r.text()).not.toContain('Opal');
         expect(slots(r)[0]?.querySelector('img')?.getAttribute('src')).toBe('/icons/emerald.webp');
         expect(slots(r)[1]?.textContent).toBe('Ruby');
+        const found = renderStones(['emerald'], 'found');
+        expect(kinds(found)).toEqual(['owned', 'blank', 'blank']);
+        expect(found.text()).not.toContain('Ruby');
     });
 
     it('QUEST-02: names a slot under its icon, since icons can look alike (every song is a note)', () => {
@@ -120,22 +133,29 @@ describe('ReferenceSections: a section drawn as slots', () => {
         expect(r.container.querySelectorAll('.mm-mask-detail')).toHaveLength(1);
     });
 
-    it('QUEST-03: shows a hidden slot once the player asks to see all', () => {
-        const r = renderStones([]);
-        expect([...r.container.querySelectorAll('[role="tab"]')].map(t => t.textContent)).toEqual([
-            'Unlocked',
-            'All',
-        ]);
-        r.click(r.button(/^All$/));
-        expect(r.button(/^All$/)?.getAttribute('aria-selected')).toBe('true');
-        expect(slots(r)[2]?.className).toContain('is-missing');
-        expect(r.text()).toContain('Opal');
+    it('SPOILERS-11, SPOILERS-13: at level 2 a hidden slot is a "?" whose tap offers Reveal, and a revealed one is drawn', () => {
+        const heard: string[] = [];
+        const r = renderStones([], 'left', [], k => heard.push(k));
+        /* the old Unlocked / All tabs are gone: the level decides */
+        expect(r.container.querySelector('[role="tab"]')).toBeNull();
+        expect(slots(r)[2]?.className).toContain('is-unseen');
+        expect(r.text()).not.toContain('Opal');
+        r.click(slots(r)[2]);
+        r.click(r.button('Reveal'));
+        expect(heard).toEqual(['ref:stones/opal']);
+        const shown = renderStones([], 'left', ['ref:stones/opal']);
+        expect(slots(shown)[2]?.className).toContain('is-missing');
+        expect(shown.text()).toContain('Opal');
+        /* level 3 draws it as level 3 always did */
+        expect(renderStones([], 'all').text()).toContain('Opal');
     });
 
     it('marks every slot untracked when the inventory is not read', () => {
         /* unknown, not missing: and a reveal it can't judge isn't hidden either */
-        const r = renderStones(undefined);
+        const r = renderStones(undefined, 'all');
         expect(slots(r).filter(s => s.className.includes('is-untracked'))).toHaveLength(3);
+        /* SPOILERS-06: below level 3 a reveal that isn't read keeps its entry back */
+        expect(slots(renderStones(undefined, 'left'))[2]?.className).toContain('is-unseen');
     });
 
     it('gives no count while nothing is read, rather than 0', () => {

@@ -1,4 +1,5 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState, SpoilerLevel } from '@gameslate/sdk';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { stubGuide } from '../testing/guide.js';
 import { describe, expect, it, vi } from 'vitest';
 import { render, spokenText } from '../testing/render.js';
@@ -19,25 +20,38 @@ function renderLayouts(
     inventory: string[] | null = [],
     {
         guide = stubGuide(),
-        hideNotFound = false,
+        level = 'all',
+        reveals = [],
+        onReveal = noop,
         hideFound = false,
         icons = false,
         onAsk = noop,
+    }: {
+        guide?: ReturnType<typeof stubGuide>;
+        level?: SpoilerLevel;
+        reveals?: string[];
+        onReveal?: (key: string) => void;
+        hideFound?: boolean;
+        icons?: boolean;
+        onAsk?: () => void;
     } = {},
 ) {
     const { inventory: _unread, ...unread } = state({ counters });
     return render(
-        <InventoryLayouts
-            catalogue={packData(catalogue).catalogue}
-            state={inventory === null ? unread : state({ counters, inventory })}
-            iconUrl={id => (icons && id ? `/icons/${id}.webp` : null)}
-            onAsk={onAsk}
-            onOpenCounter={noop}
-            guide={guide}
-            checklistSets={new Set()}
-            hideNotFound={hideNotFound}
-            hideFound={hideFound}
-        />,
+        underSpoilers(
+            <InventoryLayouts
+                catalogue={packData(catalogue).catalogue}
+                state={inventory === null ? unread : state({ counters, inventory })}
+                iconUrl={id => (icons && id ? `/icons/${id}.webp` : null)}
+                onAsk={onAsk}
+                onOpenCounter={noop}
+                guide={guide}
+                checklistSets={new Set()}
+                hideFound={hideFound}
+            />,
+            scopeAt(level, { reveals }),
+            onReveal,
+        ),
     );
 }
 
@@ -49,6 +63,84 @@ const bottles = {
 };
 
 describe('InventoryLayouts', () => {
+    it('SPOILERS-18: a counter whose pack reveal doesn\'t hold is a "?" card at level 2, gone at level 1, and drawn once counted', () => {
+        const pearls = {
+            counters: [{ id: 'pearls', label: 'Pearls', max: 3, revealWhen: { flag: 'seen' } }],
+            inventoryLayouts: [
+                { kind: 'counters' as const, id: 'c', title: 'Quest', counters: ['pearls'] },
+            ],
+        };
+        const at = (level: SpoilerLevel, value: number) =>
+            renderLayouts(pearls, { pearls: value }, [], { level });
+        const masked = at('left', 0);
+        expect(masked.text()).not.toContain('Pearls');
+        expect(masked.container.querySelector('.is-unseen')).not.toBeNull();
+        expect(masked.button('Reveal')).toBeDefined();
+        expect(at('found', 0).text()).not.toContain('Pearls');
+        expect(at('found', 0).container.querySelector('.is-unseen')).toBeNull();
+        expect(at('found', 1).text()).toContain('Pearls');
+        expect(at('all', 0).text()).toContain('Pearls');
+    });
+
+    it('SPOILERS-18: a row of counters whose pack reveal doesn\'t hold is one "?" row at level 2, gone at level 1, until one is counted', () => {
+        const charts = {
+            counters: [
+                { id: 'charts', label: 'Charts', max: 3 },
+                { id: 'maps', label: 'Sea maps' },
+            ],
+            inventoryLayouts: [
+                {
+                    kind: 'counters' as const,
+                    id: 'sea',
+                    title: 'Salvage',
+                    counters: ['charts', 'maps'],
+                    revealWhen: { flag: 'seen' },
+                },
+            ],
+        };
+        const at = (level: SpoilerLevel, counters: Record<string, number>) =>
+            renderLayouts(charts, counters, [], { level });
+        const masked = at('left', { charts: 0, maps: 0 });
+        expect(masked.text()).not.toMatch(/Charts|Sea maps|Salvage/);
+        expect(masked.container.querySelector('[data-unseen="layout:sea"]')).not.toBeNull();
+        expect(masked.button('Reveal')).toBeDefined();
+        expect(at('found', { charts: 0, maps: 0 }).container.textContent).toBe('');
+        /* one counted: the row is the player's own now */
+        expect(at('found', { charts: 0, maps: 2 }).text()).toContain('Salvage');
+        expect(at('left', { charts: 0, maps: 0 }).text()).not.toContain('Salvage');
+        expect(at('all', { charts: 0, maps: 0 }).text()).toMatch(/Salvage.*Charts.*Sea maps/);
+        const revealed = renderLayouts(charts, { charts: 0, maps: 0 }, [], {
+            level: 'left',
+            reveals: ['layout:sea'],
+        });
+        expect(revealed.text()).toContain('Salvage');
+    });
+
+    it("SPOILERS-18: a set's reveal holds the counter that totals it", () => {
+        const triforce = {
+            counters: [{ id: 'shards', label: 'Triforce Shards', max: 8 }],
+            collectibles: [
+                {
+                    id: 'triforce',
+                    title: 'Triforce Shards',
+                    noun: 'Triforce Shard',
+                    counter: 'shards',
+                    revealWhen: { flag: 'seen' },
+                    entries: [{ id: 's1', name: 'Shard 1' }],
+                },
+            ],
+            inventoryLayouts: [
+                { kind: 'counters' as const, id: 'q', title: 'Quest', counters: ['shards'] },
+            ],
+        };
+        const masked = renderLayouts(triforce, { shards: 0 }, [], { level: 'left' });
+        expect(masked.text()).not.toContain('Triforce');
+        expect(masked.container.querySelector('.sq-upgrade-card.is-unseen')).not.toBeNull();
+        expect(renderLayouts(triforce, { shards: 0 }, [], { level: 'all' }).text()).toContain(
+            'Triforce Shards',
+        );
+    });
+
     /* review fix (ui-polish-notes item 7): an unread counter showed a bare dash, which reads as
      * "none" */
     it('ITEMS-30: says an unread counter is not tracked with the unknown mark, never the words', () => {
@@ -253,20 +345,76 @@ describe('InventoryLayouts', () => {
             expect(renderLayouts(tee, {}, null).spoken()).toContain('[Not tracked]');
         });
 
-        it('ITEMS-12: hiding items not found yet draws an empty slot with no picture, name or detail', () => {
-            const r = renderLayouts(pouch, {}, ['sword'], { hideNotFound: true });
-            const blanks = r.container.querySelectorAll('.mm-mask-slot.is-blank');
-            expect(blanks).toHaveLength(1);
-            expect(blanks[0]?.tagName).toBe('SPAN');
-            expect(blanks[0]?.getAttribute('aria-label')).toBe('Missing');
+        it('SPOILERS-08: at level 2 an item not found is a "?" slot with no picture or name, and the count stays the set\'s', () => {
+            const r = renderLayouts(pouch, {}, ['sword'], { level: 'left' });
+            const unseen = r.container.querySelectorAll('.mm-mask-slot.is-unseen');
+            expect(unseen).toHaveLength(1);
+            expect(unseen[0]?.getAttribute('aria-label')).toBe('Not seen yet');
             expect(r.text()).not.toContain('Potion');
             expect(slotClasses(r.container)).toEqual([undefined, 'is-owned']);
+            expect(r.container.querySelector('.slot-section .sec-kicker')?.textContent).toBe(
+                'Pouch1/2',
+            );
         });
 
-        it("ITEMS-12: an unread inventory isn't hidden as not found: unknown keeps its slot", () => {
-            const r = renderLayouts(pouch, {}, null, { hideNotFound: true });
-            expect(r.container.querySelector('.mm-mask-slot.is-blank')).toBeNull();
-            expect(slotClasses(r.container)).toEqual(['is-untracked', 'is-untracked']);
+        it('SPOILERS-08, SPOILERS-13: tapping a "?" slot offers Reveal, and nothing that names it', () => {
+            const heard: string[] = [];
+            const r = renderLayouts(pouch, {}, ['sword'], {
+                level: 'left',
+                onReveal: k => heard.push(k),
+            });
+            r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot.is-unseen') ?? undefined);
+            expect(r.text()).not.toContain('Potion');
+            r.click(r.button('Reveal'));
+            expect(heard).toEqual(['item:potion']);
+            /* revealed, the slot is drawn as level 3 draws it */
+            const shown = renderLayouts(pouch, {}, ['sword'], {
+                level: 'left',
+                reveals: ['item:potion'],
+            });
+            expect(shown.container.querySelector('.mm-mask-slot.is-unseen')).toBeNull();
+            expect(slotClasses(shown.container)).toEqual(['is-missing', 'is-owned']);
+        });
+
+        it('SPOILERS-08: at level 1 only the found are drawn, then one "?", and the count has no total', () => {
+            const r = renderLayouts(pouch, {}, ['sword'], { level: 'found' });
+            const slots = [...r.container.querySelectorAll('.mm-mask-slot')];
+            expect(slots.map(s => s.getAttribute('title') ?? s.getAttribute('aria-label'))).toEqual(
+                [expect.stringContaining('Sword'), 'More to find'],
+            );
+            expect(r.text()).not.toContain('Potion');
+            expect(r.container.querySelector('.slot-section .sec-kicker')?.textContent).toBe(
+                'Pouch1 found',
+            );
+            expect(r.text()).not.toContain('/2');
+        });
+
+        it("SPOILERS-05: an unread inventory isn't kept back as not found: unknown keeps its slots", () => {
+            for (const level of ['found', 'left'] as const) {
+                const r = renderLayouts(pouch, {}, null, { level });
+                expect(r.container.querySelector('.is-unseen, .is-more')).toBeNull();
+                expect(slotClasses(r.container)).toEqual(['is-untracked', 'is-untracked']);
+            }
+        });
+
+        it('SPOILERS-18: a grid whose pack reveal doesn\'t hold is one "?" row at level 2 and gone at level 1, until a slot is found', () => {
+            const gated = (flags: Record<string, boolean>) => ({
+                ...pouch,
+                inventoryLayouts: [{ ...pouch.inventoryLayouts[0], revealWhen: { flag: 'seen' } }],
+                flags: Object.keys(flags).map(id => ({ id, label: id })),
+            });
+            const at = (level: SpoilerLevel, inventory: string[]) =>
+                renderLayouts(gated({}), {}, inventory, { level });
+            const masked = at('left', []);
+            expect(masked.container.querySelector('.mm-mask-slot')).toBeNull();
+            expect(masked.text()).not.toContain('Pouch');
+            expect(masked.container.querySelector('[data-unseen="layout:pouch"]')).not.toBeNull();
+            expect(at('found', []).container.textContent).toBe('');
+            /* found one: the grid is the player's own now */
+            expect(at('found', ['sword']).text()).toContain('Pouch');
+            /* no reveal set: a grid's title is drawn, its slots "?" (SPOILERS-08) */
+            expect(renderLayouts(pouch, {}, [], { level: 'left' }).text()).toContain('Pouch');
+            expect(at('all', []).text()).toContain('Pouch');
         });
 
         it("ITEMS-22: hiding items found takes a held slot out of its grid, and the grid's count stays the set's", () => {
@@ -276,13 +424,10 @@ describe('InventoryLayouts', () => {
             expect(r.container.querySelector('.slot-section .sec-kicker')?.textContent).toBe(
                 'Pouch1/2',
             );
-            /* with both options, a held slot leaves and a missing one is an empty slot */
-            const both = renderLayouts(pouch, {}, ['sword'], {
-                hideFound: true,
-                hideNotFound: true,
-            });
+            /* with level 2 too, a held slot leaves and a missing one is a "?" */
+            const both = renderLayouts(pouch, {}, ['sword'], { hideFound: true, level: 'left' });
             expect(both.container.querySelectorAll('.mm-mask-slot')).toHaveLength(1);
-            expect(both.container.querySelector('.mm-mask-slot.is-blank')).not.toBeNull();
+            expect(both.container.querySelector('.mm-mask-slot.is-unseen')).not.toBeNull();
         });
 
         it('ITEMS-22: a grid with every item found is gone; one unread keeps its slots', () => {
@@ -447,7 +592,6 @@ describe('InventoryLayouts', () => {
                     iconUrl={() => null}
                     onAsk={noop}
                     onOpenCounter={noop}
-                    hideNotFound={false}
                     hideFound={false}
                     guide={stubGuide()}
                     checklistSets={new Set()}
@@ -550,7 +694,6 @@ describe('InventoryLayouts', () => {
                 iconUrl={() => null}
                 onAsk={noop}
                 onOpenCounter={noop}
-                hideNotFound={false}
                 hideFound={false}
                 guide={stubGuide()}
                 checklistSets={new Set()}
@@ -630,7 +773,6 @@ describe('InventoryLayouts', () => {
                         onOpenCounter={noop}
                         guide={stubGuide()}
                         checklistSets={new Set()}
-                        hideNotFound={false}
                         hideFound={false}
                     />,
                 );

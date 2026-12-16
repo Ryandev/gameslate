@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { MapLandmark, MapLayer } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../llm.js';
 import { isSpotlit } from '../map-focus.js';
@@ -7,7 +7,44 @@ import type { MapPanelProps } from '../map-types.js';
 import { noteLandmark } from '../MapPins.js';
 import { categoryShownFor, isPinVisible } from '../pinVisibility.js';
 import { useLiveActors } from './useLiveActors.js';
+import { pinAsNamed, pinAsShown, pinSpoilerView, unseenPin } from '../pinSpoilers.js';
+import { useSpoilers } from '../widgets/Spoilers.js';
 import type { useMapView } from './useMapView.js';
+
+/**
+ * SPOILERS-12: a pin the level keeps back is left out, or drawn as a "?" whose tap opens a card
+ * with its Reveal and nothing else (SPOILERS-13); a routed pin is the player's own ask.
+ */
+function usePinsAsSeen(
+    passed: readonly MapLandmark[],
+    p: Pick<MapPanelProps, 'gameState' | 'manualDoneForGame' | 'pinRules' | 'locationId'>,
+    isSpotlighted: (lm: MapLandmark) => boolean,
+) {
+    const { scope } = useSpoilers();
+    const [open, setOpen] = useState<string | null>(null);
+    const sc = {
+        scope,
+        state: p.gameState,
+        pinRules: p.pinRules,
+        manualDoneForGame: p.manualDoneForGame,
+    };
+    const viewed = passed.map(lm => ({
+        lm,
+        view: isSpotlighted(lm) ? 'shown' : pinSpoilerView(lm, p.locationId, sc),
+    }));
+    const ids = new Set(viewed.filter(v => v.view === 'masked').map(v => v.lm.id));
+    const landmarks = viewed.flatMap(({ lm, view }) =>
+        view === 'withheld'
+            ? []
+            : [view === 'masked' ? unseenPin(lm) : pinAsShown(lm, p.locationId, sc)],
+    );
+    return {
+        landmarks,
+        unseen: { ids, open: open !== null && ids.has(open) ? open : null, setOpen },
+        /** a pin of this floor as a link may name it, or undefined while it's kept back */
+        named: (lm: MapLandmark) => pinAsNamed(lm, p.locationId, sc, isSpotlighted(lm)),
+    };
+}
 
 /**
  * What the map draws on this floor: the pins that pass the player's filters, their own notes,
@@ -27,6 +64,7 @@ export function useVisiblePins(
         | 'customPinsForLocation'
         | 'spotlight'
         | 'activeTrail'
+        | 'locationId'
     >,
     activeLayer: MapLayer,
     v: Pick<ReturnType<typeof useMapView>, 'view3d' | 'roomPolygons' | 'isTiltedOrRotated'>,
@@ -38,7 +76,7 @@ export function useVisiblePins(
     const actors = useLiveActors(gameState, mapOptions, activeLayer, p.mapConfig.layers);
     const categoryShown = categoryShownFor(p);
     /* Opened chests and marked pins stay, greyed out, unless the player hides completed ones. */
-    const landmarks = activeLayer.landmarks.filter(lm =>
+    const passed = activeLayer.landmarks.filter(lm =>
         isPinVisible(lm, {
             gameState,
             manualDoneForGame,
@@ -51,6 +89,7 @@ export function useVisiblePins(
             categoryShown,
         }),
     );
+    const { landmarks, unseen, named } = usePinsAsSeen(passed, p, isSpotlighted);
     /* Recomputed every render: whether a note shows depends on the spotlight and route too. */
     const notes = p.customPinsForLocation.filter(cp => {
         if (cp.layerId !== activeLayer.id) return false;
@@ -67,5 +106,15 @@ export function useVisiblePins(
         [trail, view3d, roomPolygons, tilted],
     );
     const waypoints = useMemo(() => routeWaypointsFor(trail, view3d), [trail, view3d]);
-    return { landmarks, notes, actors, isSpotlighted, categoryShown, nudgeHighlight, waypoints };
+    return {
+        landmarks,
+        unseen,
+        named,
+        notes,
+        actors,
+        isSpotlighted,
+        categoryShown,
+        nudgeHighlight,
+        waypoints,
+    };
 }

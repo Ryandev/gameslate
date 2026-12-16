@@ -1,5 +1,12 @@
-import type { EvaluationContext, GameState, GuideStatus, ReferenceEntry } from '@gameslate/sdk';
-import { getReferenceEntryStatus } from '@gameslate/sdk';
+import type {
+    EvaluationContext,
+    GameState,
+    GuideStatus,
+    ReferenceEntry,
+    SpoilerView,
+} from '@gameslate/sdk';
+import { getReferenceEntryStatus, spoilerKey } from '@gameslate/sdk';
+import { UnseenMark, UnseenRow } from './Spoilers.js';
 import type { GuideContext } from '../guide-context.js';
 import { entryIconSrc } from '../guide-context.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
@@ -10,15 +17,17 @@ import { slotGridColumns } from './slot-columns.js';
 
 /*
  * A Ref section drawn as a game's quest screen: its entries' pictures in a grid, greyed until
- * held, a tap opening the entry below with the cursor on its slot. A slot whose entry isn't
- * revealed yet stays in its place, blank, so the grid keeps the game's shape and gives nothing
- * away.
+ * held, a tap opening the entry below with the cursor on its slot. An entry the spoiler level
+ * keeps back stays in its place, so the grid keeps the game's shape: a "?" with its Reveal at
+ * level 2, blank at level 1 (SPOILERS-11, QUEST-06).
  */
 
 export interface SlotView {
     entry: ReferenceEntry;
-    /** not revealed yet (and the player hasn't asked to see all): a blank slot */
-    hidden: boolean;
+    /** still locked, drawn at level 3: greyed */
+    locked: boolean;
+    /** what the game's spoiler level draws of it */
+    view: SpoilerView;
 }
 
 interface GridProps {
@@ -26,6 +35,8 @@ interface GridProps {
     selected: string | null;
     onSelect: (entryId: string | null) => void;
     columns: number;
+    /** the section's id, for an entry's Reveal (`spoilerKey.reference`) */
+    sectionId: string;
     views: SlotView[];
     state: GameState | null;
     ctx: EvaluationContext;
@@ -45,11 +56,25 @@ function EntrySlot(props: {
     selected: boolean;
     onToggle: () => void;
 }) {
-    const { entry, hidden } = props.view;
-    if (hidden)
+    const { entry, view } = props.view;
+    if (view === 'withheld')
         return (
             <div className="slot-cell" role="listitem">
                 <span className="mm-mask-slot is-blank" aria-label="Missing" />
+            </div>
+        );
+    if (view === 'masked')
+        return (
+            <div className="slot-cell" role="listitem">
+                <button
+                    type="button"
+                    className={`mm-mask-slot is-unseen ${props.selected ? 'is-selected' : ''}`}
+                    aria-label="Not seen yet"
+                    aria-pressed={props.selected}
+                    onClick={props.onToggle}
+                >
+                    <UnseenMark />
+                </button>
             </div>
         );
     const icon = entryIconSrc(props.guide, entry);
@@ -122,8 +147,8 @@ export function ReferenceSlotGrid(props: GridProps) {
     const { selected, onSelect, columns, views, state, ctx, guide } = props;
     const statusOf = (e: ReferenceEntry): GuideStatus =>
         state ? getReferenceEntryStatus(e, state, ctx) : 'untracked';
-    /* a slot that goes blank again (show all turned off) closes its detail */
-    const chosen = views.find(v => v.entry.id === selected && !v.hidden);
+    /* a slot that goes blank again (the level lowered) closes its detail */
+    const chosen = views.find(v => v.entry.id === selected && v.view !== 'withheld');
     return (
         <>
             <div
@@ -143,7 +168,12 @@ export function ReferenceSlotGrid(props: GridProps) {
                     />
                 ))}
             </div>
-            {chosen && (
+            {chosen?.view === 'masked' && (
+                <div className="mm-mask-detail">
+                    <UnseenRow revealKey={spoilerKey.reference(props.sectionId, chosen.entry.id)} />
+                </div>
+            )}
+            {chosen?.view === 'shown' && (
                 <EntrySlotDetail
                     entry={chosen.entry}
                     status={statusOf(chosen.entry)}

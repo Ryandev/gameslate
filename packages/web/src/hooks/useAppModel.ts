@@ -26,6 +26,10 @@ import { pickNudgeTarget } from '../nudge.js';
 import { categoryOfferedFor } from '../pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
+import type { Spoilers } from '../widgets/Spoilers.js';
+import { buildSpoilerScope } from '../spoiler-scope.js';
+import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoiler-prefs.js';
+import { useVisitedAreas } from './useVisitedAreas.js';
 
 /* Games without a pack have no pin rules: pins keep their registry-only status. */
 const NO_PIN_RULES: readonly PinRule[] = [];
@@ -38,6 +42,37 @@ function usePack(gameId: string | null, registrySyncTick: number) {
     const pinRules = pack?.catalogue.pinRules ?? NO_PIN_RULES;
     const pinCategories = pack?.catalogue.pinCategories ?? NO_PIN_CATEGORIES;
     return { packLoad, pack, pinRules, pinCategories };
+}
+
+/** The game's spoiler scope and its Reveal (docs/specs/spoilers.md): read by every page, the map
+ * and the chat. */
+function useSpoilerScope(
+    prefs: ReturnType<typeof useDevicePrefs>,
+    live: ReturnType<typeof useLiveSession>,
+    pack: ReturnType<typeof usePack>['pack'],
+    manifest: ReturnType<typeof useRegistryData>['manifest'],
+): Spoilers {
+    const { gameId, gameState } = live;
+    const visited = useVisitedAreas(gameId, gameState?.locationId, live.events);
+    const { spoilers, updateSpoilers } = prefs;
+    const level = gameId ? levelFor(spoilers, gameId) : spoilers.startLevel;
+    const reveals = gameId ? revealsFor(spoilers, gameId) : NO_REVEALS;
+    const scope = useMemo(
+        () =>
+            buildSpoilerScope({
+                level,
+                reveals,
+                catalogue: pack?.catalogue,
+                state: gameState,
+                manifest,
+                visited,
+            }),
+        [level, reveals, pack, gameState, manifest, visited],
+    );
+    const reveal = (key: string) => {
+        if (gameId) updateSpoilers(prev => withReveal(prev, gameId, key));
+    };
+    return { scope, reveal };
 }
 
 /** Session, prefs, navigation, the current pack, its registry data and the player's pins. */
@@ -66,6 +101,7 @@ function useCore() {
     const loc = useLocationInfo(manifest, gameState, pack?.title);
     const locMap = loc.locMeta?.map;
     const pins = useMapPins(live, flashToast);
+    const spoilers = useSpoilerScope(prefs, live, pack, manifest);
 
     const localNotesFile = pack?.catalogue.pinNotes?.file;
     const notesLoad = useCheckNotes(gameId, localNotesFile, registrySyncTick);
@@ -109,11 +145,13 @@ function useCore() {
         checkNotes: notesLoad.notes,
         collectibleLoad,
         setCollectSheet,
+        spoilers,
     };
 }
 
 /** The completion context, and the chat and nudge that complete through it. */
 function useChatAndNudge({
+    spoilers,
     prefs,
     live,
     gameId,
@@ -146,6 +184,7 @@ function useChatAndNudge({
         onReplyUsage: prefs.addAiUsage,
         now: () => new Date(),
         categoryShown,
+        spoilers: spoilers.scope,
     };
     const complete = (req: CompletionRequest) => runCompletion(completionCtx, req);
 
@@ -169,6 +208,7 @@ function useChatAndNudge({
                       pinRules,
                       shuffled: variantShuffling(gameState, pack?.catalogue) !== 'plain',
                       categoryShown,
+                      spoilers: spoilers.scope,
                   })
                 : null,
         activeTrail: live.activeTrail,
@@ -249,6 +289,7 @@ function useAssistants(core: ReturnType<typeof useCore>) {
 
 /** Values the panels show, derived from the live state. */
 function useDerivedViews({
+    spoilers,
     prefs,
     shell,
     gameState,
@@ -275,8 +316,9 @@ function useDerivedViews({
                 currentTier: hintTier,
                 manualDoneForGame: manualDone,
                 categoryShown,
+                spoilers: spoilers.scope,
             }),
-        [pack, manifest, gameState, chatCount, hintTier, manualDone, categoryShown],
+        [pack, manifest, gameState, chatCount, hintTier, manualDone, categoryShown, spoilers.scope],
     );
     const sortedInventoryItems = useMemo(
         () => itemsInDisplayOrder(gameState, prefs.inventoryOptions.equippedFirst),
@@ -339,6 +381,7 @@ export function useAppModel() {
         contextualPrompts: m.contextualPrompts,
         sortedInventoryItems: m.sortedInventoryItems,
         openSettings: m.openSettings,
+        spoilers: m.spoilers,
     };
 }
 

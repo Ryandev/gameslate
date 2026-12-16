@@ -1,3 +1,4 @@
+import { EVERYTHING_SCOPE } from './spoiler-scope.js';
 import {
     packToData,
     packViewsFor,
@@ -66,6 +67,7 @@ describe('system prompt live state', () => {
         recentEvents: [],
         maxTier: 2 as const,
         categoryShown: () => true,
+        spoilers: EVERYTHING_SCOPE,
     };
 
     /* Regression: counters were read only from the old `stats` bag under Zelda names, so packs
@@ -193,6 +195,7 @@ describe('system prompt map pins', () => {
         recentEvents: [],
         maxTier: 2 as const,
         categoryShown: () => true,
+        spoilers: EVERYTHING_SCOPE,
     };
     const pin = {
         id: 'secret_86',
@@ -235,6 +238,7 @@ describe('system prompt style', () => {
             recentEvents: [],
             maxTier: 2,
             categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(prompt).toContain('Never read coordinates out to the player');
     });
@@ -249,6 +253,7 @@ describe('system prompt pin links', () => {
             recentEvents: [],
             maxTier: 2,
             categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
             focusedLandmark: {
                 id: 'door_12',
                 label: 'Secret Door',
@@ -276,6 +281,7 @@ describe('system prompt pins skip a category the player does not show', () => {
             recentEvents: [],
             maxTier: 2,
             categoryShown: categoryShownForCase(c),
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(prompt.includes('"supply_cache"')).toBe(c.offered);
     });
@@ -303,6 +309,7 @@ describe('system prompt pins carry the kind the map draws them as', () => {
             recentEvents: [],
             maxTier: 2,
             categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
         });
         const pins = JSON.parse(section(prompt, 'MAP_LANDMARKS')) as Array<{
             id: string;

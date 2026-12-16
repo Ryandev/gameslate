@@ -1,4 +1,5 @@
-import type { CollectibleEntry, CollectibleSet } from '@gameslate/sdk';
+import type { CollectibleEntry, CollectibleSet, SpoilerLevel } from '@gameslate/sdk';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { describe, expect, it, vi } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
@@ -12,12 +13,12 @@ const ENTRIES: CollectibleEntry[] = [
 ];
 
 function sheetElement(
-    hideNotFound: boolean,
+    level: SpoilerLevel,
     hideFound: boolean,
     askCompanion: () => Promise<void> = () => Promise.resolve(),
     entries: CollectibleEntry[] = ENTRIES,
 ) {
-    return (
+    return underSpoilers(
         <CollectiblesSheet
             set={SET}
             entries={entries}
@@ -30,18 +31,18 @@ function sheetElement(
             onSetWaypoint={() => undefined}
             onShowChat={() => undefined}
             askCompanion={askCompanion}
-            hideNotFound={hideNotFound}
             hideFound={hideFound}
             onClose={() => undefined}
             catalogue={packData().catalogue}
             guide={stubGuide()}
             iconUrl={() => null}
-        />
+        />,
+        scopeAt(level),
     );
 }
 
-function sheet(hideNotFound: boolean, hideFound: boolean) {
-    const r = render(sheetElement(hideNotFound, hideFound));
+function sheet(level: SpoilerLevel, hideFound: boolean) {
+    const r = render(sheetElement(level, hideFound));
     return {
         names: [...r.container.querySelectorAll('.collect-name')].map(e => e.textContent),
         note: r.container.querySelector('.collect-hidden-note')?.textContent,
@@ -49,9 +50,9 @@ function sheet(hideNotFound: boolean, hideFound: boolean) {
 }
 
 describe('CollectiblesSheet', () => {
-    it("ITEMS-21, ITEMS-22: hands Items' two hiding options to the checklist, each to its own", () => {
-        expect(sheet(true, false)).toEqual({ names: ['Got it'], note: '1 more not found yet' });
-        expect(sheet(false, true)).toEqual({ names: ['Not yet'], note: undefined });
+    it("ITEMS-22, SPOILERS-09: hands the game's level and Items' hiding option to the checklist", () => {
+        expect(sheet('found', false)).toEqual({ names: ['Got it'], note: 'More not found yet' });
+        expect(sheet('all', true)).toEqual({ names: ['Not yet'], note: undefined });
     });
 });
 
@@ -60,7 +61,7 @@ describe('ITEMS-32: a row’s needed items under the row’s own Needs label', (
         const entries: CollectibleEntry[] = [
             { id: 'n', name: 'Needy', collectedBy: { flag: 'gone' }, needItems: ['bow'] },
         ];
-        const r = render(sheetElement(false, false, undefined, entries));
+        const r = render(sheetElement('all', false, undefined, entries));
         r.click(r.button('All'));
         r.click(r.button('Needy'));
         const facts = r.container.querySelector('.facts');
@@ -75,7 +76,7 @@ describe("a collectible's Ask in Chat", () => {
     /* CHAT-10: exactly these args, so no `asked: 'typed'`: the question names the pack's entry */
     it('CHAT-10: asks about the entry as a suggestion', () => {
         const askCompanion = vi.fn(() => Promise.resolve());
-        const r = render(sheetElement(false, false, askCompanion));
+        const r = render(sheetElement('all', false, askCompanion));
         r.click(r.button('Not yet'));
         r.click(r.button('Ask in Chat'));
         expect(askCompanion).toHaveBeenCalledWith(expect.stringContaining('the jar "Not yet"'), {

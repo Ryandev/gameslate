@@ -26,8 +26,7 @@ interface CollectiblesSheetProps {
     onSetWaypoint: (action: WaypointAction) => void;
     onShowChat: () => void;
     askCompanion: AskCompanion;
-    /** Items' hiding options (ITEMS-21, ITEMS-22) */
-    hideNotFound: boolean;
+    /** Items' "Hide items found" (ITEMS-22) */
     hideFound: boolean;
     onClose: () => void;
     catalogue: Catalogue;
@@ -54,7 +53,6 @@ export function CollectiblesSheet(props: CollectiblesSheetProps) {
             total={setTotal(props.catalogue, set, gameState)}
             locationName={locName}
             currentLocationName={manifest?.locations?.[gameState.locationId]?.name}
-            hideNotFound={props.hideNotFound}
             hideFound={props.hideFound}
             iconUrl={props.iconUrl}
             needItems={ids => (

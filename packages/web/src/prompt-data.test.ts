@@ -1,4 +1,5 @@
 import type { GameManifest } from '@gameslate/sdk';
+import { EVERYTHING_SCOPE } from './spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from './chat-chips.js';
 import { DATA_RULE, dataSection, promptJson, SUGGESTED_LEAD, userTurnText } from './prompt-data.js';
@@ -56,6 +57,7 @@ function hostilePrompt({ shuffled }: { shuffled: boolean } = { shuffled: false }
         allowMapTrail: true,
         includeReplyActions: true,
         categoryShown: () => true,
+        spoilers: EVERYTHING_SCOPE,
         progressFacts: [hostile('fact')],
         focusedLandmark: pin('altar', {
             label: hostile('focused label'),
@@ -191,6 +193,7 @@ describe('CHAT-10: suggested questions', () => {
             chatCount: 0,
             currentTier: 2,
             categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
         });
         const chip = chips.find(c => c.id === 'evil');
         if (!chip) throw new Error('the pack chip was not offered');

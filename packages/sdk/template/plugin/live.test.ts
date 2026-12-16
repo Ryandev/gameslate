@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Bytes, checkCatalogue } from '@gameslate/sdk';
+import { Bytes, checkCatalogue, spoilerProblems } from '@gameslate/sdk';
 import { buildPlugin } from '@gameslate/sdk/build';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
 import type { GameMemory } from '@gameslate/sdk/plugin';
@@ -45,6 +45,9 @@ it(
         expect(state?.counters).toEqual({ health: 73 });
         /* the pack contract: every condition, slot and counter names something the catalogue has */
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
+        /* always-drawn text (a chip, a title) names nothing the pack gates with revealWhen: the
+         * core's spoiler level would hold the gated thing back and the text would give it away */
+        for (const pack of plugin.live.packs) expect(spoilerProblems(pack.catalogue)).toEqual([]);
     },
     BUILD_AND_SANDBOX_TIMEOUT_MS,
 );

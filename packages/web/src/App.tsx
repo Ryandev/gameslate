@@ -34,6 +34,48 @@ import { UnreadGameBanner } from './UnreadGameBanner.js';
 import { NoGameBanner, useStreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
+import { SpoilersProvider } from './widgets/Spoilers.js';
+import { SpoilerFirstOpen, type SpoilerSettings } from './panels/SpoilerSection.js';
+import {
+    levelFor,
+    revealsFor,
+    gameToAskAbout,
+    withLevel,
+    withoutReveals,
+} from './spoiler-prefs.js';
+
+/** Settings' Spoilers section for the game being played (SPOILERS-01, SPOILERS-14). */
+function spoilerSettingsOf(m: AppModel): SpoilerSettings {
+    const { prefs, gameId } = m;
+    const { spoilers, updateSpoilers } = prefs;
+    return {
+        gameTitle: gameId ? (m.manifest?.title ?? m.pack?.title ?? gameId) : null,
+        level: gameId ? levelFor(spoilers, gameId) : spoilers.startLevel,
+        revealed: gameId ? revealsFor(spoilers, gameId).length : 0,
+        onLevel: level => {
+            if (gameId) updateSpoilers(prev => withLevel(prev, gameId, level));
+        },
+        onHideRevealed: () => {
+            if (gameId) updateSpoilers(prev => withoutReveals(prev, gameId));
+        },
+    };
+}
+
+const spoilerQuestionFor = ({ gameId, pack, prefs }: AppModel): string | null =>
+    gameToAskAbout(prefs.spoilers, gameId, pack !== undefined);
+
+function SpoilerQuestion({ m, gameId }: { m: AppModel; gameId: string }) {
+    const { prefs } = m;
+    return (
+        <main className="fm-main">
+            <SpoilerFirstOpen
+                gameTitle={m.manifest?.title ?? m.pack?.title ?? gameId}
+                level={levelFor(prefs.spoilers, gameId)}
+                onDone={level => prefs.updateSpoilers(prev => withLevel(prev, gameId, level))}
+            />
+        </main>
+    );
+}
 
 function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode }) {
     const { prefs, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } = m;
@@ -54,6 +96,7 @@ function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode })
             chatOptions={prefs.chatOptions}
             onChangeChatOptions={prefs.setChatOptions}
             plugins={plugins}
+            spoilers={spoilerSettingsOf(m)}
         />
     );
 }
@@ -228,7 +271,6 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
             onSetWaypoint={act => way.setWaypointFromAction(act)}
             onShowChat={() => setActivePanel('chat')}
             askCompanion={chat.askCompanion}
-            hideNotFound={prefs.inventoryOptions.hideNotFound}
             hideFound={prefs.inventoryOptions.hideFound}
             onClose={() => setCollectSheet(null)}
             catalogue={pack.catalogue}
@@ -244,6 +286,36 @@ function pageShown(enabled: readonly PanelId[], active: PanelId, settingsOpen: b
     const currentPanel: PanelId = enabled.includes(active) ? active : (enabled[0] ?? 'map');
     const page: Page = settingsOpen || enabled.length === 0 ? 'settings' : currentPanel;
     return { currentPanel, page };
+}
+
+/** The page under the bar, every part of it reading the game's spoiler level (SPOILERS-05);
+ * a game opened here for the first time asks for its level first (SPOILERS-03). */
+function PageBody(props: {
+    m: AppModel;
+    page: Page;
+    currentPanel: PanelId;
+    chrome: PanelChromeProps;
+    place: Place;
+}) {
+    const { m, page, chrome } = props;
+    const askSpoilersFor = spoilerQuestionFor(m);
+    return (
+        <SpoilersProvider value={m.spoilers}>
+            {page === 'settings' ? (
+                <SettingsSlot m={m} titleStrip={chrome.titleStrip} />
+            ) : askSpoilersFor ? (
+                <SpoilerQuestion key={askSpoilersFor} m={m} gameId={askSpoilersFor} />
+            ) : (
+                <CurrentPanel
+                    m={m}
+                    currentPanel={props.currentPanel}
+                    chrome={chrome}
+                    place={props.place}
+                />
+            )}
+            <CollectibleSheetSlot m={m} />
+        </SpoilersProvider>
+    );
 }
 
 export function App() {
@@ -323,12 +395,7 @@ export function App() {
             />
             <PackProblemBanner load={m.packLoad} assetProblems={m.assetProblems} />
 
-            {page === 'settings' ? (
-                <SettingsSlot m={m} titleStrip={titleStrip} />
-            ) : (
-                <CurrentPanel m={m} currentPanel={currentPanel} chrome={chrome} place={place} />
-            )}
-            <CollectibleSheetSlot m={m} />
+            <PageBody m={m} page={page} currentPanel={currentPanel} chrome={chrome} place={place} />
             {toast}
         </div>
     );

@@ -14,6 +14,8 @@ import {
 import { boundedActorText, findAreaName, UNLISTED_AREA } from './prompt-names.js';
 import { promptJson } from './prompt-data.js';
 import { omittedLine, type Counts } from './prompt-omissions.js';
+import { promptFactsFor } from './prompt-spoilers.js';
+import type { SpoilerScope } from './spoiler-scope.js';
 
 /*
  * The LIVE_STATE block of the AI prompt (CHAT-08, security audit M4). Every chat request sends it
@@ -57,6 +59,39 @@ export interface PromptStateInput {
     allObjectives: Record<string, ObjectiveView>;
     /** live NPCs the map pins left out (too many, or a label or id over the bound) */
     npcsLeftOut: number;
+    /** the game's spoiler level: what it keeps back is cut before the block is built (SPOILERS-15) */
+    spoilers: SpoilerScope;
+    /** the map's "?" pins, left out of MAP_LANDMARKS (SPOILERS-15) */
+    unseenPins: number;
+}
+
+/* The input with what the spoiler level keeps back cut out, and what it kept back counted. */
+function withoutSpoilers(p: PromptStateInput): { input: PromptStateInput; keptBack: Counts } {
+    const { facts, keptBack } = promptFactsFor(
+        {
+            flags: p.state.flags,
+            allObjectives: p.allObjectives,
+            stage: p.stage,
+            progressFacts: p.progressFacts,
+            inventoryUnread: p.state.inventoryUnread,
+        },
+        p.spoilers,
+    );
+    const { inventoryUnread: _unread, ...stateRest } = p.state;
+    return {
+        input: {
+            ...p,
+            state: {
+                ...stateRest,
+                flags: facts.flags,
+                ...(facts.inventoryUnread ? { inventoryUnread: [...facts.inventoryUnread] } : {}),
+            },
+            allObjectives: facts.allObjectives,
+            stage: facts.stage,
+            ...(facts.progressFacts ? { progressFacts: facts.progressFacts } : {}),
+        },
+        keptBack: p.spoilers.level === 'left' ? { ...keptBack, spots: p.unseenPins } : keptBack,
+    };
 }
 
 const UNREAD_INVENTORY = 'not read right now (unknown, not empty)';
@@ -320,7 +355,8 @@ function emptyFill(p: PromptStateInput, named: Named): Filled {
 }
 
 /** The prompt's LIVE_STATE: only named data, the free text bounded, the whole block capped. */
-export function promptLiveState(p: PromptStateInput): string {
+export function promptLiveState(input: PromptStateInput): string {
+    const { input: p, keptBack } = withoutSpoilers(input);
     const known: Known = {
         names: itemNames(p.manifest, p.pack?.catalogue),
         flags: knownFlagIds(p.pack?.catalogue, p.manifest, p.hintGraph),
@@ -330,7 +366,8 @@ export function promptLiveState(p: PromptStateInput): string {
     const named = namedLists(p, known);
     const unnamed: Counts = { ...named.unnamed, ...fixed.unnamed };
     unnamed.items = named.unnamed.items + fixed.unnamed.items;
-    const omitted = (f: Filled) => omittedLine(unnamed, overLimitOf(p, f), p.pack !== undefined);
+    const omitted = (f: Filled) =>
+        omittedLine(unnamed, overLimitOf(p, f), p.pack !== undefined, keptBack);
     const block = (f: Filled) => promptJson(assemble(fixed, listsOf(p, named, f), omitted(f)), 2);
     const none = emptyFill(p, named);
     const fixedChars = block(none).length + LISTS * LIST_OVERHEAD;

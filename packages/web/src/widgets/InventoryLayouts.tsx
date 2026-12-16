@@ -12,9 +12,20 @@ import {
     createEvaluationContext,
     evaluate,
     layoutCounterIds,
-    layoutSlotViews,
     readCounterView,
+    spoilerKey,
 } from '@gameslate/sdk';
+import { UnseenRow, useSpoilers } from './Spoilers.js';
+import {
+    counterLayoutSpoilerView,
+    counterSpoilerView,
+    MoreToFind,
+    slotGridSpoilers,
+    UnseenCounterCard,
+    UnseenSlot,
+    type SlotGridLayout,
+    type SlotGridSpoilers,
+} from './inventory-spoilers.js';
 import { useState } from 'react';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
@@ -24,7 +35,7 @@ import { DoneMark, InlineUnknownCount, PinAction, UnknownMark } from './GuideBit
 import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
 import { CounterIcon, CounterLabelRow } from './CounterIcon.js';
-import { Slot, slotCount } from './SlotTile.js';
+import { Slot, slotCount, slotsHeld } from './SlotTile.js';
 
 export interface InventoryLayoutsProps {
     catalogue: Catalogue;
@@ -37,8 +48,6 @@ export interface InventoryLayoutsProps {
     checklistSets: ReadonlySet<string>;
     /** a tapped slot shows its item's guide entry: needs, and the pin to route to */
     guide: GuideContext;
-    /** ITEMS-12: an item not found yet is an empty slot, its picture, name and entry withheld */
-    hideNotFound: boolean;
     /** ITEMS-22: a held slot leaves its grid (a pick-one grid's choices stay) */
     hideFound: boolean;
 }
@@ -74,7 +83,17 @@ function CounterCards({
     const opensChecklist = new Set(
         catalogue.collectibles.filter(c => checklistSets.has(c.id)).map(c => c.counter),
     );
-    const shown = layoutCounterIds(layout, state);
+    const { scope } = useSpoilers();
+    const whole = counterLayoutSpoilerView(scope, layout, catalogue, state);
+    if (whole === 'withheld') return null;
+    if (whole === 'masked') return <UnseenRow revealKey={spoilerKey.layout(layout.id)} />;
+    const views = new Map(
+        layoutCounterIds(layout, state).map(id => [
+            id,
+            counterSpoilerView(scope, catalogue, state, id),
+        ]),
+    );
+    const shown = [...views].filter(([, v]) => v !== 'withheld').map(([id]) => id);
     if (shown.length === 0) return null;
     return (
         <div>
@@ -85,6 +104,8 @@ function CounterCards({
                 {shown.map(id => {
                     const counter = catalogue.counters.find(c => c.id === id);
                     if (!counter) return null;
+                    /* SPOILERS-18: a card kept back is a "?" with its Reveal, no label or count */
+                    if (views.get(id) === 'masked') return <UnseenCounterCard key={id} id={id} />;
                     const reading = readCounterView(counter, state);
                     const icon = iconUrl(counter.icon);
                     const tappable = opensChecklist.has(id);
@@ -218,8 +239,21 @@ function SlotDetail({
     );
 }
 
-function SlotCountText({ slots }: { slots: Parameters<typeof slotCount>[0] }) {
-    return <InlineUnknownCount {...slotCount(slots)} />;
+/* SPOILERS-08: at level 1 the count is the number found, with no total */
+function SlotCountText({
+    slots,
+    foundOnly,
+}: {
+    slots: Parameters<typeof slotCount>[0];
+    foundOnly: boolean;
+}) {
+    const { count, untracked } = slotCount(slots);
+    return (
+        <InlineUnknownCount
+            count={foundOnly ? `${slotsHeld(slots)} found` : count}
+            untracked={untracked}
+        />
+    );
 }
 
 /* the count is over every slot, hidden ones included (ITEMS-22) */
@@ -227,10 +261,12 @@ function SlotGridHead({
     layout,
     state,
     slots,
+    foundOnly,
 }: {
     layout: Extract<CatalogueLayout, { kind: 'slotGrid' }>;
     state: GameState;
     slots: Parameters<typeof slotCount>[0];
+    foundOnly: boolean;
 }) {
     return (
         <div className="sec-kicker">
@@ -239,7 +275,7 @@ function SlotGridHead({
             {!state.inventory ? (
                 <UnknownMark size={16} className="is-untracked" />
             ) : layout.pick === 'one' ? null : (
-                <SlotCountText slots={slots} />
+                <SlotCountText slots={slots} foundOnly={foundOnly} />
             )}
         </div>
     );
@@ -252,65 +288,47 @@ function SlotGrid({
     iconUrl,
     onAsk,
     guide,
-    hideNotFound,
     hideFound,
-}: { layout: Extract<CatalogueLayout, { kind: 'slotGrid' }> } & Omit<
-    InventoryLayoutsProps,
-    'onOpenCounter'
->) {
+}: { layout: SlotGridLayout } & Omit<InventoryLayoutsProps, 'onOpenCounter'>) {
     const [selected, setSelected] = useState<string | null>(null);
+    const { scope } = useSpoilers();
     const ctx = createEvaluationContext(catalogue, state);
-    /* an unread inventory or item, or a slot not known to apply now, is untracked, never missing */
-    const slots = layoutSlotViews(layout, state, ctx);
-    /* unknown isn't "not found": an unread slot keeps its picture (fail-loud) */
-    const blank = (status: CollectibleStatus) => hideNotFound && status === 'missing';
-    /* the head's count stays over every slot; only the drawn ones are filtered (ITEMS-22) */
-    const drawn =
-        hideFound && layout.pick !== 'one'
-            ? slots.filter(slot => slot.status !== 'collected')
-            : slots;
-    const chosen = drawn.find(slot => slot.id === selected && !blank(slot.status));
+    const grid = slotGridSpoilers(scope, { layout, catalogue, state, ctx, hideFound });
+    const chosen = grid.drawn.find(slot => slot.id === selected);
     /* a selected slot that stops applying (the level changed) is deselected, so its detail
      * doesn't reopen when the player comes back */
     if (selected !== null && !chosen) setSelected(null);
+    if (grid.view === 'withheld') return null;
+    if (grid.view === 'masked')
+        return (
+            <div className="slot-section">
+                <UnseenRow revealKey={spoilerKey.layout(layout.id)} />
+            </div>
+        );
     /* every slot belongs to other levels, or every one is found and hidden: no empty grid */
-    if (drawn.length === 0) return null;
-    const item = chosen && catalogue.items.find(i => i.id === chosen.id);
+    if (grid.drawn.length === 0 && !grid.kept) return null;
+    const item = chosen?.view === 'shown' && catalogue.items.find(i => i.id === chosen.id);
     /* one card, its title inside it, as Missions' sections (ITEMS-20) */
     return (
         <div className="slot-section">
-            <SlotGridHead layout={layout} state={state} slots={slots} />
-            <div
-                className={`mm-mask-grid ${layout.columns <= 4 ? 'slot-grid-wide' : ''}`}
-                style={{
-                    gridTemplateColumns: slotGridColumns(layout.columns, drawn.length),
-                }}
-                data-columns={layout.columns}
-                role="list"
-            >
-                {drawn.map(({ id, status }) =>
-                    blank(status) ? (
-                        <span
-                            key={id}
-                            className="mm-mask-slot is-blank"
-                            role="listitem"
-                            aria-label="Missing"
-                        />
-                    ) : (
-                        <Slot
-                            key={id}
-                            id={id}
-                            status={status}
-                            pick={layout.pick === 'one'}
-                            catalogue={catalogue}
-                            state={state}
-                            iconUrl={iconUrl}
-                            selected={selected === id}
-                            onToggle={() => setSelected(cur => (cur === id ? null : id))}
-                        />
-                    ),
-                )}
-            </div>
+            <SlotGridHead
+                layout={layout}
+                state={state}
+                slots={grid.slots}
+                foundOnly={scope.level === 'found'}
+            />
+            <SlotGridCells
+                layout={layout}
+                grid={grid}
+                selected={selected}
+                onToggle={id => setSelected(cur => (cur === id ? null : id))}
+                tile={{ catalogue, state, iconUrl }}
+            />
+            {chosen?.view === 'masked' && (
+                <div className="mm-mask-detail">
+                    <UnseenRow revealKey={spoilerKey.item(chosen.id)} />
+                </div>
+            )}
             {chosen && item && (
                 <SlotDetail
                     item={item}
@@ -323,6 +341,46 @@ function SlotGrid({
                     onAsk={onAsk}
                 />
             )}
+        </div>
+    );
+}
+
+function SlotGridCells(props: {
+    layout: SlotGridLayout;
+    grid: SlotGridSpoilers;
+    selected: string | null;
+    onToggle: (id: string) => void;
+    tile: Pick<InventoryLayoutsProps, 'catalogue' | 'state' | 'iconUrl'>;
+}) {
+    const { layout, grid, selected, onToggle } = props;
+    return (
+        <div
+            className={`mm-mask-grid ${layout.columns <= 4 ? 'slot-grid-wide' : ''}`}
+            style={{
+                gridTemplateColumns: slotGridColumns(
+                    layout.columns,
+                    grid.drawn.length + (grid.kept ? 1 : 0),
+                ),
+            }}
+            data-columns={layout.columns}
+            role="list"
+        >
+            {grid.drawn.map(({ id, status, view }) =>
+                view === 'masked' ? (
+                    <UnseenSlot key={id} selected={selected === id} onToggle={() => onToggle(id)} />
+                ) : (
+                    <Slot
+                        key={id}
+                        id={id}
+                        status={status}
+                        pick={layout.pick === 'one'}
+                        {...props.tile}
+                        selected={selected === id}
+                        onToggle={() => onToggle(id)}
+                    />
+                ),
+            )}
+            {grid.kept && <MoreToFind />}
         </div>
     );
 }

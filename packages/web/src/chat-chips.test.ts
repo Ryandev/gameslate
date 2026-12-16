@@ -1,4 +1,6 @@
-import type { GameManifest, GameState, PackData } from '@gameslate/sdk';
+import type { GameManifest, GameState, PackData, SpoilerLevel } from '@gameslate/sdk';
+import { scopeAt } from './testing/spoilers.js';
+import { EVERYTHING_SCOPE } from './spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from './chat-chips.js';
 import { oneLayerMap, pin, state as baseState } from './testing/fixtures.js';
@@ -75,6 +77,7 @@ const chipIds = (locationId: string, name: string, counters: Record<string, numb
         chatCount: 0,
         currentTier: 1,
         categoryShown: () => true,
+        spoilers: EVERYTHING_SCOPE,
     }).map(c => c.id);
 
 describe('chips from counters declared by role', () => {
@@ -108,6 +111,7 @@ describe('chips skip pins from a category the player does not show', () => {
             chatCount: 0,
             currentTier: 1,
             categoryShown: categoryShownForCase(c),
+            spoilers: EVERYTHING_SCOPE,
         }).map(chip => chip.id);
         expect(ids.includes('chest-target')).toBe(c.offered);
     });
@@ -134,6 +138,7 @@ describe('chips read a kind-less pin as the map draws it', () => {
             chatCount: 0,
             currentTier: 1,
             categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
         }).map(chip => chip.id);
         expect(ids).toContain('poi-side_chest');
         expect(ids).not.toContain('poi-boss_chest');
@@ -158,6 +163,7 @@ describe('chip words', () => {
             chatCount: 0,
             currentTier: 1,
             categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(chips.find(c => c.id === 'poi-plain')?.label).toBe('Chest');
         for (const c of chips) expect(c.label.trim()).not.toBe('');
@@ -165,7 +171,7 @@ describe('chip words', () => {
 });
 
 describe('objective chips', () => {
-    const lampChips = (s: GameState) =>
+    const lampChips = (s: GameState, spoilers = EVERYTHING_SCOPE) =>
         buildContextualChatPrompts({
             pack,
             manifest: {
@@ -183,6 +189,7 @@ describe('objective chips', () => {
             chatCount: 0,
             currentTier: 1,
             categoryShown: () => true,
+            spoilers,
         }).map(c => c.id);
 
     it('asks how to finish an objective only when it is known to be open', () => {
@@ -195,5 +202,75 @@ describe('objective chips', () => {
         /* an unread inventory can't say the lamp isn't held: the objective may be done */
         const { inventory: _read, ...unread } = baseState({ locationId: 'cave' });
         expect(lampChips(unread)).not.toContain('obj-inc-light');
+    });
+
+    it('SPOILERS-16: level 1 asks about no objective not done, as its prompt names none', () => {
+        const open = baseState({ locationId: 'cave', inventory: [] });
+        expect(lampChips(open, scopeAt('left', { state: open }))).toContain('obj-inc-light');
+        expect(lampChips(open, scopeAt('found', { state: open }))).not.toContain('obj-inc-light');
+    });
+});
+
+describe('SPOILERS-16: chips at each level', () => {
+    const withPack: PackData = {
+        ...pack,
+        catalogue: {
+            ...pack.catalogue,
+            items: [{ id: 'bow', label: 'Fairy Bow' }],
+            chips: [
+                { id: 'bow-tips', label: 'Fairy Bow tips', prompt: 'How do I aim?' },
+                { id: 'aim', label: 'Aiming', prompt: 'How do I aim the Fairy Bow?' },
+            ],
+        },
+    };
+    const chips = (level: SpoilerLevel, reveals: string[] = []) => {
+        const s = baseState();
+        const m: GameManifest = {
+            ...manifest('temple', 'Temple'),
+            locations: {
+                temple: {
+                    name: 'Temple',
+                    map: oneLayerMap([
+                        pin('secret', { label: 'Hidden Chest', revealWhen: { flag: 'seen' } }),
+                    ]),
+                },
+            },
+        };
+        return buildContextualChatPrompts({
+            pack: withPack,
+            manifest: m,
+            state: s,
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+            spoilers: scopeAt(level, {
+                catalogue: withPack.catalogue,
+                state: s,
+                manifest: m,
+                reveals,
+            }),
+        })
+            .map(c => c.id)
+            .filter(id => ['poi-secret', 'bow-tips', 'aim'].includes(id));
+    };
+
+    it('level 3 offers every chip', () => {
+        expect(chips('all')).toEqual(['poi-secret', 'bow-tips', 'aim']);
+    });
+
+    it.each(['left', 'found'] as const)(
+        'level %s offers no chip whose words or question name something unseen, nor a pin it keeps back',
+        level => {
+            const ids = chips(level);
+            expect(ids).toEqual([]);
+        },
+    );
+
+    it('SPOILERS-13: a revealed thing is asked about again', () => {
+        expect(chips('left', ['item:bow', 'pin:temple/secret'])).toEqual([
+            'poi-secret',
+            'bow-tips',
+            'aim',
+        ]);
     });
 });

@@ -51,9 +51,10 @@
   chapters leave the list, a chapter ahead finished out of order too, the current chapter stays
   with its finished steps. A game without a
   walkthrough hides its completed main quests instead. _(the maintainer, 2026-12-10)_
-- **MISSIONS-16** On a game with a walkthrough, "Hide quests not reached yet" (MISSIONS-21; until
-  2026-12-12 its own option, "Hide chapters still ahead") counts the chapters still to come
-  ("Still ahead: 3 more chapters"), not naming them. _(the maintainer, 2026-12-10)_
+- **MISSIONS-16** On a game with a walkthrough, spoiler level 1 (SPOILERS-10; until 2026-12-16
+  "Hide quests not reached yet", and until 2026-12-12 "Hide chapters still ahead") counts the
+  chapters still to come ("Still ahead: 3 more chapters"), not naming them. _(the maintainer,
+  2026-12-10)_
 - **MISSIONS-17** A section's count is over the missions whose state is read: "1/2" with "1" and
   the unknown mark (ITEMS-30) under it, as a chapter's (MISSIONS-14), or the unknown mark alone
   when none is, never "0/7" for missions that aren't read. Found 2026-12-11 by a UI review of the N64 Missions pages;
@@ -68,9 +69,8 @@
 - **MISSIONS-19** With finished missions hidden, a section's count is still the section's
   ("1/2"), not of the rows left showing ("0/1"); a section with nothing left to show is gone.
   Found 2026-12-11 by a correctness review.
-- **MISSIONS-21** Missions' options offer "Hide quests not reached yet" (off at first) on every
-  game, one option with one label, against spoilers, saved apart from the walkthrough's old "Hide
-  chapters still ahead" (that was one game's choice). Main and side quests alike keep the ones done
+- **MISSIONS-21** At spoiler level 1 (SPOILERS-10; until 2026-12-16 Missions' own option, "Hide
+  quests not reached yet", which the level replaced), on every game, main and side quests alike keep the ones done
   or failed and the ones reached; a quest neither done nor reached leaves its section, and the
   section counts what it hides under its rows ("3 more not reached yet"), never naming them, a
   quest still locked (the pack's rule for when it shows doesn't hold) counted with them. A quest is
@@ -81,7 +81,7 @@
   MISSIONS-06): unknown is never counted as not reached. When nothing in a section is known to be
   reached, the section shows its title and count, its done quests, and the line; a section whose
   quests are all locked shows its title and the line. The section's count stays its listed
-  quests' (MISSIONS-19). On a game with a walkthrough the same option also hides the chapters
+  quests' (MISSIONS-19). On a game with a walkthrough the same level also counts the chapters
   still ahead (MISSIONS-16). _(the maintainer, 2026-12-10: "another option to hide missions not
   visible (aka not active/not-done) (Avoid spoilers)"; 2026-12-12: "a way to hide spoilers no? to
   hide missions that ive not done & not the current active mission under the options?"; signs,

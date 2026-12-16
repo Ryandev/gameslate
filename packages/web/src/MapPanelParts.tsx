@@ -1,5 +1,7 @@
 import { useLayoutEffect } from 'react';
-import type { MapLayer, NavLink } from '@gameslate/sdk';
+import { spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
+import { IconClose } from './icons.js';
+import { RevealButton } from './widgets/Spoilers.js';
 import type { FloorChange, NavMap } from './nav/navMap.js';
 import { FloorChangeTags } from './MapFloorTags.js';
 import { floorsNamedAsButtons } from './floor-names.js';
@@ -13,6 +15,7 @@ import type { MapPanelProps } from './map-types.js';
 import { NoteEditor } from './NoteEditor.js';
 import { NudgeCard } from './NudgeCard.js';
 import { routeAllFor } from './nav/routeAll.js';
+import { pinsToRoute } from './pinSpoilers.js';
 import { SpotPopover } from './SpotPopover.js';
 import { openPins, type MapPopovers } from './hooks/useMapPopovers.js';
 import type { MapElements } from './hooks/useMapRouting.js';
@@ -106,6 +109,32 @@ export function MapChromeLayer({
     );
 }
 
+/** A "?" pin's card (SPOILERS-12, SPOILERS-13): its Reveal, and nothing that names it. */
+function UnseenPinCard(props: { revealKey: string; onClose: () => void }) {
+    return (
+        <div className="spot-popover is-unseen" onClick={e => e.stopPropagation()}>
+            <div className="pop-title">
+                <span className="spot-title-wrap">Not seen yet</span>
+                <button
+                    type="button"
+                    className="close-hit-btn"
+                    aria-label="Close"
+                    onClick={props.onClose}
+                >
+                    <IconClose />
+                </button>
+            </div>
+            <RevealButton revealKey={props.revealKey} />
+        </div>
+    );
+}
+
+/** The pin a spot card's link points at: never one the level keeps back (SPOILERS-12). */
+function linkedPin(layer: MapLayer, pins: VisiblePins, id: string) {
+    const lm = layer.landmarks.find(l => l.id === id);
+    return lm && pins.named(lm);
+}
+
 /** The nudge card, the note editor, or a pin's spot card: at most one shows. */
 export function MapPopoverLayer({
     p,
@@ -121,6 +150,7 @@ export function MapPopoverLayer({
 }) {
     const { gameState, manualDoneForGame, pinRules } = p;
     const { spotCard, noteDraft } = pop;
+    const routable = pinsToRoute(pins.landmarks, pins.unseen.ids);
     return (
         <>
             {p.nudgeCard && !spotCard && (
@@ -143,6 +173,12 @@ export function MapPopoverLayer({
                     onSubmit={pop.submitNoteDraft}
                 />
             )}
+            {pins.unseen.open !== null && (
+                <UnseenPinCard
+                    revealKey={spoilerKey.pin(p.locationId, pins.unseen.open)}
+                    onClose={() => pins.unseen.setOpen(null)}
+                />
+            )}
             {spotCard && !noteDraft && (
                 <SpotPopover
                     spotCard={spotCard}
@@ -158,11 +194,11 @@ export function MapPopoverLayer({
                     onPlotRouteToLandmark={p.onPlotRouteToLandmark}
                     onTogglePinDone={p.onTogglePinDone}
                     onTriggerWayfind={p.onTriggerWayfind}
-                    resolvePin={id => activeLayer.landmarks.find(l => l.id === id)}
+                    resolvePin={id => linkedPin(activeLayer, pins, id)}
                     onOpenPin={pop.openSpotCardForLandmark}
                     routeAll={routeAllFor({
                         pin: spotCard.payload.landmark,
-                        open: openPins(pins.landmarks, gameState, manualDoneForGame, pinRules),
+                        open: openPins(routable, gameState, manualDoneForGame, pinRules),
                         floors: { shown: activeLayer.id, player: playerLayer.id },
                         categories: p.pinCategories,
                         nav,
@@ -249,9 +285,14 @@ export function MapViewport({
                 art={{ gameId, actors: p.localActors, icons: p.localIcons, gameState, pinRules }}
                 isSpotlit={pins.isSpotlighted}
                 doneState={lm => getLandmarkDoneState(lm, gameState, manualDoneForGame, pinRules)}
-                onOpen={pop.openSpotCardForLandmark}
+                onOpen={(lm, note) =>
+                    pins.unseen.ids.has(lm.id)
+                        ? pins.unseen.setOpen(lm.id)
+                        : pop.openSpotCardForLandmark(lm, note)
+                }
                 playerPinRef={el.playerPin}
                 grouping={pinGrouping(v, p.mapOptions.groupPinsBelowZoom)}
+                unseen={pins.unseen.ids}
             />
         </div>
     );

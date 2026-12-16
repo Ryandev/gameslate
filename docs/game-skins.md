@@ -197,6 +197,21 @@ SETTINGS-63.
     skulltulas '20 - stone of agony\n30 - bigger wallet' or something like that otherwise sounds
     good go for it". Specs: ITEMS-32, ITEMS-34, ITEMS-35, QUEST-07, MISSIONS-22 (a timeline entry, asked
     for everywhere that fits on the same call: design rule 7), MISSIONS-23 (a mission).
+11. **The app shows only what the player has seen.** Anything ahead is a count, a "?" or a tap to
+    reveal, never a name, picture or place, unless the game's spoiler level allows it. One
+    setting per game decides it for every page, the map and the chat: a dropdown in Settings →
+    Spoilers of three levels, "Only what I've found", "What's left, not what it is" (the default)
+    and "Everything", asked once the first time a game is opened. Every "?" has a Reveal under
+    it, which shows that one thing, accepting the spoiler, remembered per game and thing, undone
+    by "Hide revealed again" in Settings; the chat may then name it. A pack says when a thing is
+    safe to show with `revealWhen`, and its always-shown text names places, not bosses or
+    twists. **Decided (the maintainer, 2026-12-16):** "perhaps we need a dropdown option here
+    between all the options & then we use that from settings to decide what is drawn"; "Id add
+    one caveat and thats a button under each question mark/item to reveal, accepting any spoilers
+    (per item)". It replaced three switches that each did part of the job (Items' "Hide items not
+    found yet", Missions' "Hide quests not reached yet", Ref's "Unlocked" / "All"). The default
+    level was the lead's choice, not the maintainer's: one constant, `DEFAULT_SPOILER_LEVEL`.
+    Specs: `docs/specs/spoilers.md` (SPOILERS-01 to SPOILERS-20).
 
 A pack's part: every slot item and every checklist set (and entry, where the game draws one) names
 a picture its asset code builds (the plugin build skill's "Pictures" line), so the core has a

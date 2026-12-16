@@ -1,0 +1,152 @@
+# Spoilers: one level per game
+
+What the app draws of a game the player hasn't seen yet. One setting per game decides it for
+every page, the map and the chat. Design rule 11 (`docs/game-skins.md`) holds the maintainer's
+words. _(the maintainer, 2026-12-16: "perhaps we need a dropdown option here between all the
+options & then we use that from settings to decide what is drawn"; "Id add one caveat and thats a
+button under each question mark/item to reveal, accepting any spoilers (per item)")_
+
+The principle: the app shows only what the player has seen; anything ahead is a count, a "?" or a
+tap to reveal, never a name, picture or place, unless the level allows it.
+
+| Level | Items, checklists | Missions, walkthrough | Map | Ref | AI chat |
+|---|---|---|---|---|---|
+| 1. Only what I've found | found only; the rest one "?", no total | reached quests and chapters; the next step behind Hint | pins for found things, and pins naming nothing unseen | unlocked entries only | told only what's seen |
+| 2. What's left, not what it is | "?" slots and rows, counted | titles shown unless they name something unseen | a pin naming an unvisited area or an unseen thing is a "?" pin | locked entries are "?" | may say how many are left, not what |
+| 3. Everything | as before 2026-12-16 | as before | as before | as before | anything |
+
+**Default: level 2, "What's left, not what it is".** The maintainer didn't pick one: the lead chose
+the middle level, the nearest to what the old switches did when turned on. Changing it is one
+constant, `DEFAULT_SPOILER_LEVEL` in `packages/sdk/src/spoilers.ts`.
+
+Words used below: a thing is **found** when its pack's condition for it holds (an item held, a row
+collected, a quest reached, a step done or reached, a pin collected, a Ref entry done). It is
+**unseen** at a level when that level doesn't draw it (SPOILERS-05). A **name** is a title or label
+the app would otherwise draw.
+
+## The setting
+
+- **SPOILERS-01** Settings has a "Spoilers" section for the game being played, with one dropdown
+  of the three levels, in order, labelled "Only what I've found", "What's left, not what it is"
+  and "Everything". It is saved per game on this device. It replaces the three switches that did
+  part of its job, which are gone: Items' "Hide items not found yet" (ITEMS-12), Missions' "Hide
+  quests not reached yet" (MISSIONS-21) and Ref's "Unlocked" / "All" tabs (QUEST-03).
+- **SPOILERS-02** A game with no level chosen on this device is drawn at "What's left, not what it
+  is" (the default above).
+- **SPOILERS-03** The first time a game is opened on a device, a card asks once, with the same
+  dropdown, how much to show, before the page under it is drawn; "Done" saves the choice for that
+  game and the card never comes back for it. Changing the level later is Settings' job.
+- **SPOILERS-04** A device that saved the old switches starts every game at the nearest level:
+  either "Hide items not found yet" or "Hide quests not reached yet" saved on → "What's left, not
+  what it is"; both saved off → "Everything"; otherwise (neither saved, or one saved off alone,
+  which saving any other Items option did) → the default. The walkthrough's older "Hide chapters
+  still ahead" counts for nothing. The first-open card
+  still asks, set to that level.
+
+## What a level draws
+
+- **SPOILERS-05** A found thing is drawn, with its name, at every level. A thing whose state the
+  game doesn't report is never counted as not found (fail-loud): it is drawn not tracked, as
+  before, unless its pack's reveal (SPOILERS-06) or its name (SPOILERS-07) keeps it back. A thing
+  not found is drawn at level 3; at level 2 it is drawn when its pack's reveal holds or, with no
+  reveal set, when it is a quest, a chapter, a step, a Ref entry or a pin (titles), and is a "?"
+  otherwise (an item, a checklist row); at level 1 it is drawn only when its pack's reveal holds,
+  or it is something nobody finds (a door, a person, a rule in Ref) naming nothing unseen.
+- **SPOILERS-06** A pack can say when a thing is safe to show with a condition, `revealWhen`, on
+  an item, a checklist entry, a mission, a walkthrough chapter or step, a pin or pin rule, and a
+  Ref entry (as before), and on Items' layouts and counters (SPOILERS-18). While it doesn't hold, or isn't read, the thing is a "?" at level 2 and
+  left out at level 1; once it holds the thing is drawn at both.
+- **SPOILERS-07** At levels 1 and 2, a name that names something unseen at that level (an item
+  not found, a quest, chapter or Ref entry kept back, an area the player hasn't been to) makes the
+  thing carrying it unseen too, whatever its pack set, unless it's found; a checklist row's place,
+  which heads its group, counts as one of its names. Names match whole words, any case.
+- **SPOILERS-08** Items at level 1: a slot grid draws its found slots and, when some aren't, one
+  "?" after them; its count is the number found, with no total. At level 2 each slot not found is
+  a "?" in its place and the count is the whole grid's ("3/12"). Gear and counters are as before.
+- **SPOILERS-09** A checklist at level 1 lists its found rows and, under them, "More not found
+  yet", with no number; its header and place counts are the numbers found, with no total. At
+  level 2 a row not found is a "?" row under "Not found yet" at the end of the list, no name and
+  no place, and every count is the whole set's. Rows not tracked stay as they are.
+- **SPOILERS-10** Missions at level 1 list the quests reached or done; the rest of a section is
+  counted under it ("3 more not reached yet", MISSIONS-21), never named. The walkthrough draws the
+  chapters reached and counts the chapters ahead ("Still ahead: 3 more chapters", MISSIONS-16).
+  At level 2 every quest and chapter is listed, the unseen ones (SPOILERS-05) as "?" rows in their
+  place, and inside a chapter a step after the next one that is unseen is a "?" row. The next
+  step stays behind its Hint tap at every level.
+- **SPOILERS-11** Ref at level 1 draws its unlocked entries (found, or revealed by the pack, or
+  with no lock and naming nothing unseen) and leaves out the rest. At level 2 a locked entry is a
+  "?" in its place, in a list or a slot grid.
+- **SPOILERS-12** The map at level 1 draws a pin for a found thing, and a pin that isn't for
+  something to find (a door, a person) when it names nothing unseen; at level 2 it draws every
+  pin it did before, an unseen one as a "?" pin with no label, no picture, no context and no
+  route, whose tap offers only its Reveal. A pin in, or leading to, an area the player hasn't
+  visited (its pack's `area`, on the pin or a pin rule) is unseen until the area is visited. Areas
+  visited are the ones this device has seen the player in (the live state's place and the
+  daemon's "entered" events), kept per game; past 2,000 the oldest are forgotten. A pin the
+  player routed to is theirs, and drawn. A drawn pin's links never name a pin the level keeps
+  back, and "Route all" never goes through a "?" pin.
+
+## Reveal
+
+- **SPOILERS-13** At level 2, every "?" (a slot, a checklist row, a quest, a chapter, a step, a
+  Ref entry, a pin) has a "Reveal" button under it (in its details when tapped, for a slot or a
+  pin); pressing it draws that one thing as level 3 would, accepting the spoiler. It is remembered
+  per game and thing on this device, and its name stops counting as unseen (SPOILERS-07).
+- **SPOILERS-14** Settings' "Spoilers" section has "Hide revealed again", with how many are
+  revealed, offered only when some are; it forgets that game's reveals.
+
+## AI
+
+- **SPOILERS-15** At levels 1 and 2 the facts in the chat's prompt are filtered before it is
+  built, so the model is never asked to keep a secret: flags only when set; the area's objectives
+  only when done or (level 2) when their names name nothing unseen, the rest counted at level 2
+  and left out at level 1; every objective's status only when done, the rest counted at level 2;
+  items not read are counted, not named; pins only those the map draws by name (level 2 counts
+  the "?" ones); the pack's facts, curated notes and pin context left out when they name something
+  unseen, and curated notes left out at level 1. A revealed thing may be named. The prompt says
+  the level in the core's words. A nudge never points at a pin the map keeps back.
+- **SPOILERS-16** At levels 1 and 2 no suggested question names something unseen: one whose label
+  or question does (a pack's chip, a pin's, an objective's) isn't offered, and at level 1 none
+  asks about an objective not done (the prompt names none, SPOILERS-15).
+
+## The contract
+
+- **SPOILERS-17** A plugin can test that its always-drawn text names nothing it gates:
+  `spoilerProblems(catalogue)` in `@gameslate/sdk` lists every title or chip of a pack that names
+  an item, mission, chapter, step, Ref entry or checklist entry carrying a `revealWhen`, where the
+  text isn't gated the same way; the plugin template's pack test asserts the list is empty.
+
+- **SPOILERS-18** A pack can put `revealWhen` on a counter, a collectible set and both kinds of
+  Items layout (a slot grid, a row of counters). A layout or counter whose reveal doesn't hold,
+  with nothing in it found (a counter above nought, a slot held), is one "?" row (a grid) or a "?"
+  card (a counter) with its Reveal at level 2, and left out at level 1; a set's reveal holds the
+  counter that totals it. Wind Waker's Triforce grid (0/8), Songs (0/6), Pearls (0/3) and Charts
+  counters are the cases. _(gameslate-gamecube, 2026-12-16)_
+- **SPOILERS-19** A pack can hold back a pin's `context` (what a chest holds) apart from the pin,
+  with `contextRevealWhen` on the pin or a pin rule. Below level 3 the context is drawn, and given
+  to the chat, only when the pin is found, its context reveal holds, or the pin is revealed, and
+  never when it names something unseen; the pin itself is drawn by its own rules (SPOILERS-12).
+- **SPOILERS-20** A pin can carry a `storyLayer` (a pack's name for a stretch of the story, such
+  as who stands where before and after an event), and a pin rule can match it
+  (`match.storyLayer`), so a pack hides another layer's pins with `hiddenWhen` on its live read of
+  the layer. Reading the layer is the pack's job. _(gameslate-gamecube, 2026-12-16)_
+
+## Security design (`.claude/rules/security-design.md`)
+
+The chat sends the prompt to the player's AI provider. This change only removes fields from it
+(and adds one line in the core's words); it sends nothing new.
+
+| Field | Controlled by | Change |
+|---|---|---|
+| the level's sentence in guidance rule 3 | the core (three fixed strings) | new |
+| `notShown`'s "kept back" counts | the core (numbers it computes, in its own words) | new, level 2 only |
+| LIVE_STATE `flags` | registry/pack ids, values from game memory | unset flags left out at levels 1, 2 |
+| LIVE_STATE `allObjectivesStatus`, `stageObjectives` | registry names, status from memory | not-done left out at level 1; counted (a number the core computes) at level 2 |
+| LIVE_STATE `inventoryNotRead` | pack item names | counted, not named, at levels 1, 2 |
+| LIVE_STATE `progressFacts` | plugin text (bounded, CHAT-08) | a fact naming something unseen left out |
+| MAP_LANDMARKS, `context` | registry/pack | unseen pins left out, counted at level 2; a held-back context left out (SPOILERS-19) |
+| CURATED_AREA_NOTES | registry hints | left out at level 1, or when one names something unseen |
+| chips | core and pack text | a chip naming something unseen not offered |
+
+The receiver is the player's AI provider, as before. The reveals and level are stored on the
+device and never sent anywhere but as the filter above.

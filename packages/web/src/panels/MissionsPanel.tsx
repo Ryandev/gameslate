@@ -343,7 +343,6 @@ export function MainQuests(props: TabProps) {
                     guide={props.guide}
                     shuffling={variantShuffling(gameState, pack.catalogue)}
                     hideFinished={props.options.hideFinishedChapters}
-                    hideAhead={props.options.hideNotReached}
                 />
             )}
             {/* the walkthrough's open chapter is the area's steps: a second list repeated them
@@ -357,7 +356,6 @@ export function MainQuests(props: TabProps) {
                     state={gameState}
                     ctx={ctx}
                     hideDone={props.options.hideFinishedChapters}
-                    hideNotReached={props.options.hideNotReached}
                     onAsk={ask}
                 />
             )}
@@ -380,7 +378,6 @@ function SideQuests(props: TabProps) {
                     state={gameState}
                     ctx={ctx}
                     hideDone={options.hideCompletedSideQuests}
-                    hideNotReached={options.hideNotReached}
                     onAsk={ask}
                 />
             )}

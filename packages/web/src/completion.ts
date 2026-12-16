@@ -29,6 +29,7 @@ import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import type { CategoryShown } from './pinVisibility.js';
 import { resolveTrailFromReplyOrQuery } from './reply-actions.js';
 import { streamLlmReply } from './llm-stream.js';
+import type { SpoilerScope } from './spoiler-scope.js';
 
 export type HintTier = 1 | 2 | 3;
 
@@ -56,6 +57,8 @@ export interface CompletionContext {
     now: () => Date;
     /** whether pins of this category may be offered (`categoryOfferedFor`) */
     categoryShown: CategoryShown;
+    /** the game's spoiler level and reveals (SPOILERS-15) */
+    spoilers: SpoilerScope;
 }
 
 export interface CompletionRequest {
@@ -234,6 +237,7 @@ async function liveReply(
         manualDoneForGame: ctx.manualDoneForGame,
         customPinsForGame: ctx.customPinsForGame,
         categoryShown: ctx.categoryShown,
+        spoilers: ctx.spoilers,
     });
     const raw = await streamReply(ctx, req, systemPrompt);
     if (!raw.trim()) throw new Error('AI stream returned empty output — please try again.');

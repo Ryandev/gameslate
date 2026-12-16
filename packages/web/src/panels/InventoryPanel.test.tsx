@@ -36,7 +36,6 @@ function panel(
                 showCounters: false,
                 showEquipment: true,
                 equippedFirst: false,
-                hideNotFound: false,
                 hideFound: false,
             }}
             onChangeOptions={noop}
@@ -101,7 +100,7 @@ describe('InventoryPanel equipment list', () => {
         expect(options).toContain('Gear');
     });
 
-    it('ITEMS-21, ITEMS-22: offers both hiding options on a game with a checklist and no slot grid', () => {
+    it('ITEMS-22, SPOILERS-01: offers hiding items found on a game with a checklist and no slot grid; not found is the spoiler level', () => {
         const checklistOnly = packData({
             collectibles: [{ id: 'jars', title: 'Jars', noun: 'jar' }],
         });
@@ -111,12 +110,9 @@ describe('InventoryPanel equipment list', () => {
                     '.opt-row-btn > span:first-child',
                 ),
             ].map(l => l.textContent);
-        expect(optionLabels(checklistOnly)).toEqual(
-            expect.arrayContaining(['Hide items found', 'Hide items not found yet']),
-        );
-        expect(optionLabels(swordGrid)).toEqual(
-            expect.arrayContaining(['Hide items found', 'Hide items not found yet']),
-        );
+        expect(optionLabels(checklistOnly)).toContain('Hide items found');
+        expect(optionLabels(swordGrid)).toContain('Hide items found');
+        expect(optionLabels(swordGrid)).not.toContain('Hide items not found yet');
         expect(optionLabels(undefined)).not.toContain('Hide items found');
     });
 
@@ -203,7 +199,6 @@ function renderCounterRow(
                 showCounters: true,
                 showEquipment: false,
                 equippedFirst: false,
-                hideNotFound: false,
                 hideFound: false,
             }}
             onChangeOptions={noop}

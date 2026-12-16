@@ -28,6 +28,8 @@ import {
 } from './prompt-names.js';
 import { DATA_RULE, dataSection, promptJson } from './prompt-data.js';
 import { PROMPT_ACTORS_MAX, promptLiveState, type StageObjective } from './prompt-state.js';
+import { pinAsShown, pinSpoilerView } from './pinSpoilers.js';
+import type { SpoilerScope } from './spoiler-scope.js';
 
 /*
  * The system prompt for the AI companion: spoiler and hint-style rules and the reply tags, in the
@@ -53,6 +55,8 @@ export interface SystemPromptParams {
     progressFacts?: readonly string[];
     /** whether pins of this category may be listed (`categoryOfferedFor`): a hidden spoiler isn't */
     categoryShown: CategoryShown;
+    /** the game's spoiler level and reveals: what it keeps back never reaches the prompt (SPOILERS-15) */
+    spoilers: SpoilerScope;
 }
 
 type LocationMap = NonNullable<GameManifest['locations'][string]['map']>;
@@ -114,11 +118,13 @@ function mapLandmarksFor(
     p: SystemPromptParams,
     activeObjSet: Set<string>,
     pinRules: readonly PinRule[],
-): { mapLandmarks: PromptLandmark[]; npcsLeftOut: number } {
+): { mapLandmarks: PromptLandmark[]; npcsLeftOut: number; unseenPins: number } {
     const { state, manualDoneForGame } = p;
     const loc = p.manifest.locations[state.locationId];
     const mapLandmarks: PromptLandmark[] = [];
     let npcsLeftOut = 0;
+    let unseenPins = 0;
+    const sc = { scope: p.spoilers, state, pinRules, manualDoneForGame };
     if (loc?.map) {
         for (const layer of loc.map.layers) {
             for (const lm of layer.landmarks) {
@@ -128,12 +134,19 @@ function mapLandmarksFor(
                 if (getLandmarkDoneState(lm, state, manualDoneForGame, pinRules).done) continue;
                 if (isLandmarkHidden(lm, state, pinRules)) continue;
                 if (!inShownCategory(lm, p.categoryShown)) continue;
-                mapLandmarks.push(promptLandmark(lm, kind, layer.name));
+                /* SPOILERS-15: only the pins the map draws by name, their context as it draws it */
+                if (pinSpoilerView(lm, state.locationId, sc) !== 'shown') {
+                    unseenPins += 1;
+                    continue;
+                }
+                mapLandmarks.push(
+                    promptLandmark(pinAsShown(lm, state.locationId, sc), kind, layer.name),
+                );
             }
         }
         npcsLeftOut = addNpcLandmarks(loc.map, state, mapLandmarks);
     }
-    return { mapLandmarks, npcsLeftOut };
+    return { mapLandmarks, npcsLeftOut, unseenPins };
 }
 
 /* Live NPCs join the pins once per label (a pin may already name them). Their labels and ids are
@@ -206,6 +219,13 @@ function addPlayerNotes(
     return otherLocationNotes;
 }
 
+/* SPOILERS-15: the level in the core's words; the data below already leaves out what it keeps back */
+const SPOILER_LEVEL_RULE: Record<SpoilerScope['level'], string> = {
+    found: `The player chose to see only what they have found: name nothing they haven't found or reached yet.`,
+    left: `The player chose to see what's left but not what it is: you may say how many things are left, never what or where they are.`,
+    all: `The player chose to see everything: you may name what's ahead when they ask.`,
+};
+
 /** Who the companion is and the spoiler / hint-style rules (numbered 1-5). */
 function guidanceLines(p: SystemPromptParams): string[] {
     const { maxTier } = p;
@@ -214,7 +234,7 @@ function guidanceLines(p: SystemPromptParams): string[] {
         `GUIDING & SPOILER RULES:`,
         `1. Use your deep, accurate knowledge of that game for the player's CURRENT area (LIVE_STATE's "location") — including specific items, secrets, ledges, switches, characters, and room layouts. NEVER say "my notes don't cover this" or refuse to explain a spot in the current area. When a pin has "context" in MAP_LANDMARKS, that is the game's own map data for that exact spot: use it to tell the spot apart from similar ones and to describe the way there. A pin's "links" say what connects to what ("Opened by" a switch, "Through" a door): when the player asks how to open or reach something, follow its links to the pin that does it, name that pin, and offer a waypoint to it.`,
         `2. Ground your advice in LIVE_STATE: check what items, abilities and conditions (LIVE_STATE's "timeOrDifficulty", when present) the player actually has right now. If reaching a spot requires something they do NOT yet have in LIVE_STATE, tell them clearly what is needed without spoiling late-game plot twists.`,
-        `3. NEVER spoil future dungeons, unreached regions, story twists, or bosses beyond the player's current stage/progress.`,
+        `3. NEVER spoil future dungeons, unreached regions, story twists, or bosses beyond the player's current stage/progress. ${SPOILER_LEVEL_RULE[p.spoilers.level]}`,
         `4. Match the requested Hint Style (Tier ${maxTier}):`,
         `   - Tier 1 (Subtle): 1-2 short sentences giving a gentle observational nudge toward the right vantage point, mechanic, or NPC without handing over the whole solution.`,
         `   - Tier 2 (Guided): Clear, practical direction explaining how to reach or solve it from their current area and what reward/purpose it serves.`,
@@ -320,6 +340,12 @@ function gameData(p: SystemPromptParams) {
     return { title: manifest.title, ...(variant === undefined ? {} : { variant }) };
 }
 
+/* SPOILERS-15: curated notes only at levels 2 and 3, and never one naming something unseen */
+function hintsForLevel<T>(scope: SpoilerScope, hints: T[]): T[] {
+    if (scope.level === 'found') return [];
+    return hints.filter(h => !scope.namesUnseen(JSON.stringify(h)));
+}
+
 export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string {
     const { manifest, hintGraph, state, maxTier, pack } = params;
     const shuffling = variantShuffling(state, pack?.catalogue);
@@ -328,14 +354,17 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
     const diffRanks = manifest.difficulties
         ? Object.fromEntries(Object.entries(manifest.difficulties).map(([k, v]) => [k, v.rank]))
         : undefined;
-    const allowedHints = hintGraph
-        ? filterHintGraph(hintGraph, state, maxTier, {
-              shuffled: shuffling !== 'plain',
-              difficultyRanks: diffRanks,
-              objectives,
-          })
-        : [];
-    const { mapLandmarks, npcsLeftOut } = mapLandmarksFor(
+    const allowedHints = hintsForLevel(
+        params.spoilers,
+        hintGraph
+            ? filterHintGraph(hintGraph, state, maxTier, {
+                  shuffled: shuffling !== 'plain',
+                  difficultyRanks: diffRanks,
+                  objectives,
+              })
+            : [],
+    );
+    const { mapLandmarks, npcsLeftOut, unseenPins } = mapLandmarksFor(
         params,
         new Set(activeObjectives.map(o => o.id)),
         pack?.catalogue.pinRules ?? [],
@@ -361,6 +390,7 @@ export function buildSpoilerSafeSystemPrompt(params: SystemPromptParams): string
                 stage: activeObjectives,
                 allObjectives: objectiveStatuses(objectives, state, shuffling),
                 npcsLeftOut,
+                unseenPins,
             }),
         ),
         ...(focused

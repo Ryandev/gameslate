@@ -47,7 +47,8 @@ export const ReferenceEntrySchema = z
         /** the map pin to show (on the map of `locationId`) */
         pinId: z.string().min(1).optional(),
         locationId: z.string().min(1).optional(),
-        /** hidden (or shown greyed under "show all") until this holds; absent = always shown */
+        /** a "?" at spoiler level 2 and left out at level 1 until this holds (SPOILERS-06,
+         * SPOILERS-11); absent = an entry nobody finds is shown */
         revealWhen: ConditionSchema.optional(),
     })
     .strict();
@@ -94,6 +95,8 @@ export const WalkthroughStepSchema = z
         needs: z.array(Id).optional(),
         pinId: z.string().min(1).optional(),
         locationId: z.string().min(1).optional(),
+        /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
+        revealWhen: ConditionSchema.optional(),
     })
     .strict();
 export type WalkthroughStep = z.infer<typeof WalkthroughStepSchema>;
@@ -103,6 +106,8 @@ export const WalkthroughChapterSchema = z
         id: Id,
         title: z.string().min(1),
         locationId: z.string().min(1).optional(),
+        /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
+        revealWhen: ConditionSchema.optional(),
         steps: z.array(WalkthroughStepSchema).min(1),
     })
     .strict();
@@ -235,8 +240,11 @@ export function guideConditionSites(
         }
     }
     for (const ch of walkthrough?.chapters ?? []) {
+        if (ch.revealWhen) sites.push([`walkthrough ${ch.id}.revealWhen`, ch.revealWhen]);
         for (const st of ch.steps) {
             if (st.done) sites.push([`walkthrough ${ch.id}/${st.id}`, st.done]);
+            if (st.revealWhen)
+                sites.push([`walkthrough ${ch.id}/${st.id}.revealWhen`, st.revealWhen]);
         }
     }
     return sites;

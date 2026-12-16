@@ -42,10 +42,6 @@
   value)_
 - **ITEMS-15** Counter cards side by side line their values up, whether or not a card has an icon.
   _(UI review, 2026-12-11: an icon pushed its card's "Not tracked" 4 px below its neighbour's)_
-- **ITEMS-12** Items' options offer "Hide items not found yet" (off at first), against spoilers: an
-  item not found is an empty slot, with no picture, name or detail to tap: an empty place sunk
-  in the page with a solid edge, never dashed, which says not tracked (docs/game-skins.md, design
-  rule 8). An item whose state isn't read keeps its slot. _(the maintainer, 2026-12-10)_
 - **ITEMS-10** On a wide screen (an iPad) item and quest slots stop growing at an icon's useful
   size (96 px, 160 px for a wide slot) and the row centres, rather than stretching to fill the
   column. _(the maintainer, 2026-12-10)_
@@ -65,24 +61,26 @@
 - **ITEMS-19** A grid of choices, one of them current (Mario Golf's golfer on the tee, F-Zero X's
   pilot), isn't counted like a collection: no "1/18", the others drawn plain in full colour, the
   one chosen marked. _(the maintainer, 2026-12-11, call (n): "agreed")_
-- **ITEMS-21** With "Hide items not found yet" on (ITEMS-12), a collectible checklist (Gold
-  Skulltulas, Pieces of Heart) names only what's found and what isn't read: what's known not to be
-  found leaves the list and is counted under it ("3 more not found yet"), never named, nor its
-  place's heading when nothing there is left to show. The sheet's header count stays the whole
-  set's, and a place's heading counts what's found of all its rows, hidden ones included ("You
-  are here · 1/3" where the player stands): a count names nothing. Both count as a slot grid
+- **ITEMS-21** At spoiler level 1 (SPOILERS-09; until 2026-12-16 Items' "Hide items not found
+  yet", ITEMS-12, retired), a collectible checklist (Gold Skulltulas, Pieces of Heart) names only
+  what's found and what isn't read: what's known not to be found leaves the list, said under it as
+  "More not found yet" with no number (2026-12-16; it was "3 more not found yet"), never named, nor its
+  place's heading when nothing there is left to show. The sheet's header and a place's heading
+  say how many are found, with no total ("1 collected", "You are here · 1"; SPOILERS-09,
+  2026-12-16); at levels 2 and 3 they count the whole set, and a place all its rows, hidden ones
+  included ("You are here · 1/3"). Both count as a slot grid
   (ITEMS-25) and a Missions section (MISSIONS-17) do: over the rows whose state is read, the
   unread ones said aside ("1/2 collected · 2" and the unknown mark), or the unknown mark alone
   when none is read; never "1/4" with two unread rows in the total. A row the game doesn't
-  report stays as it is (the unknown mark): unknown is never counted as not found. With
-  an option on, the sheet's own Missing/All filter isn't offered; it lists what the options
-  leave. The option is offered on a game with a checklist and no slot grid too. _(the maintainer,
+  report stays as it is (the unknown mark): unknown is never counted as not found. Below level 3,
+  or with "Hide items found" on, the sheet's own Missing/All filter isn't offered; it lists what
+  they leave. "Hide items found" is offered on a game with a checklist and no slot grid too. _(the maintainer,
   2026-12-10: "another option to hide missions not visible (aka not active/not-done) (Avoid
   spoilers). Same for items too"; ITEMS-12 had covered slot grids only; place counts from the
   review, 2026-12-12; unread rows out of the total, the maintainer, 2026-12-15: "A design rule
   should be consistency where possible")_
-- **ITEMS-22** Items' options offer "Hide items found" (off at first), saved apart from "Hide
-  items not found yet": a found or held slot leaves its grid, and a found row leaves its
+- **ITEMS-22** Items' options offer "Hide items found" (off at first), apart from the spoiler
+  level (SPOILERS-01): a found or held slot leaves its grid, and a found row leaves its
   checklist. A section's count stays the whole set's ("4/6"), not of the slots left showing, and
   a place's heading on a checklist counts all its rows (ITEMS-21). A grid with nothing left to
   show is gone, as a Missions section is (MISSIONS-19). A pick-one grid (ITEMS-19) is choices,

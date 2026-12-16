@@ -1,4 +1,6 @@
+import type { SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import { EVERYTHING_SCOPE } from './spoiler-scope.js';
 import type { ReplyAction } from './llm.js';
 import {
     collectiblePinOnMap,
@@ -9,6 +11,7 @@ import {
 } from './nudge.js';
 import { oneLayerMap, pin, pos, state } from './testing/fixtures.js';
 import { categoryShownForCase, PIN_CATEGORY_CASES } from './testing/pinCategoryCases.js';
+import { scopeAt } from './testing/spoilers.js';
 
 const progress = (s = state()) => ({
     state: s,
@@ -16,6 +19,7 @@ const progress = (s = state()) => ({
     pinRules: [],
     shuffled: false,
     categoryShown: () => true,
+    spoilers: EVERYTHING_SCOPE,
 });
 const obj = (id: string) => ({ id, label: id });
 
@@ -61,6 +65,24 @@ describe('pickNudgeTarget', () => {
     });
 });
 
+describe('SPOILERS-15: a nudge never points at a pin the map keeps back', () => {
+    const goal = pin('boss_door', { kind: 'objective', revealWhen: { flag: 'seen' } });
+    const here = state({ flags: { seen: false } });
+    const at = (level: SpoilerLevel, reveals: string[] = []) =>
+        pickNudgeTarget(oneLayerMap([goal]), [], {
+            ...progress(here),
+            spoilers: scopeAt(level, { state: here, reveals }),
+        })?.lm.id;
+    it.each<[string, SpoilerLevel, string[], string | undefined]>([
+        ['level 2, kept back', 'left', [], undefined],
+        ['level 1, kept back', 'found', [], undefined],
+        ['level 2, revealed', 'left', [`pin:${here.locationId}/boss_door`], 'boss_door'],
+        ['level 3', 'all', [], 'boss_door'],
+    ])('%s', (_name, level, reveals, expected) => {
+        expect(at(level, reveals)).toBe(expected);
+    });
+});
+
 describe('pickNudgeTarget reads a kind-less pin as the map draws it', () => {
     /* Regression: a kind-less ref_ pin was not calibration here, so a nudge could point at it */
     it('never points at a ref_ calibration pin, even one tied to an objective', () => {
@@ -75,6 +97,7 @@ describe('pickNudgeTarget skips pins from a category the player does not show', 
         const target = pickNudgeTarget(oneLayerMap([goal]), [], {
             ...progress(),
             categoryShown: categoryShownForCase(c),
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(target?.lm.id === 'goal').toBe(c.offered);
     });
@@ -86,6 +109,7 @@ describe('pickNudgeTarget skips the pin of an active objective in a category the
         const target = pickNudgeTarget(oneLayerMap([goal]), [obj('o1')], {
             ...progress(),
             categoryShown: categoryShownForCase(c),
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(target?.lm.id === 'goal').toBe(c.offered);
     });

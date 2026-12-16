@@ -5,7 +5,7 @@ import type {
     GameState,
     CounterView,
 } from '@gameslate/sdk';
-import { getCollectibleStatus } from '@gameslate/sdk';
+import { evaluate, getCollectibleStatus, spoilerKey, type SpoilerView } from '@gameslate/sdk';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { IconChat, IconClose, IconRoute } from '../icons.js';
@@ -14,6 +14,7 @@ import { formatNeeds } from './common.js';
 import { CollectDot, CollectPicture } from './CollectMark.js';
 import { FactLines } from './FactLines.js';
 import { DoneMark, InlineUnknownCount, UnknownMark } from './GuideBits.js';
+import { foundOf, UnseenRow, useSpoilers } from './Spoilers.js';
 
 export interface ChecklistSheetProps {
     set: CollectibleSet;
@@ -26,8 +27,6 @@ export interface ChecklistSheetProps {
     findWayfind: (entry: CollectibleEntry) => (() => void) | null;
     /** the set's own total, from the counter that totals it, when the state reads it (ITEMS-33) */
     total?: CounterView | null;
-    /** Items' "Hide items not found yet": the not found are counted, not named (ITEMS-21) */
-    hideNotFound: boolean;
     /** Items' "Hide items found": the found leave the list (ITEMS-22) */
     hideFound: boolean;
     onAsk: (entry: CollectibleEntry, needsText: string | null) => void;
@@ -41,6 +40,8 @@ export interface ChecklistSheetProps {
 interface Row {
     entry: CollectibleEntry;
     status: CollectibleStatus;
+    /** what the game's spoiler level draws of it (SPOILERS-09) */
+    view: SpoilerView;
 }
 
 function groupRows(rows: Row[], name: (e: CollectibleEntry) => string, here: string | undefined) {
@@ -152,13 +153,22 @@ function ChecklistRow({
  * and a Missions section count (design rule 7): an unread row is neither collected nor missing,
  * so it isn't in the total. With none read, the unknown mark alone, as Missions draws it.
  */
-function RowsCount({ rows, noun = '' }: { rows: readonly Row[]; noun?: string }) {
+function RowsCount({
+    rows,
+    noun = '',
+    foundOnly,
+}: {
+    rows: readonly Row[];
+    noun?: string;
+    /** SPOILERS-09: level 1 counts what's found, with no total */
+    foundOnly: boolean;
+}) {
     const untracked = rows.filter(r => r.status === 'untracked').length;
     if (untracked === rows.length && rows.length > 0) return <UnknownMark size={14} />;
     const got = rows.filter(r => r.status === 'collected').length;
     return (
         <InlineUnknownCount
-            count={`${got}/${rows.length - untracked}${noun}`}
+            count={foundOnly ? `${got}${noun}` : `${got}/${rows.length - untracked}${noun}`}
             untracked={untracked}
         />
     );
@@ -168,6 +178,7 @@ function ChecklistHeader(p: {
     title: string;
     rows: readonly Row[];
     total: CounterView | null;
+    foundOnly: boolean;
     onClose: () => void;
 }) {
     return (
@@ -177,10 +188,10 @@ function ChecklistHeader(p: {
                 <div className="collect-sub">
                     {/* the counter knows more than the rows can say: a pair the save counts but
                      * can't tell apart is two unread rows and one collected (ITEMS-33) */}
-                    {p.total ? (
+                    {p.total && !p.foundOnly ? (
                         <span>{`${p.total.text} collected`}</span>
                     ) : (
-                        <RowsCount rows={p.rows} noun=" collected" />
+                        <RowsCount rows={p.rows} noun=" collected" foundOnly={p.foundOnly} />
                     )}
                 </div>
             </div>
@@ -231,23 +242,64 @@ function ChecklistFilterBar(p: {
 const hasPictures = ({ set, entries, iconUrl }: ChecklistSheetProps) =>
     iconUrl(set.icon) !== null || entries.some(e => iconUrl(e.icon) !== null);
 
+/* SPOILERS-09: a row is drawn, a "?" or kept back by the game's spoiler level */
+function useRows(props: ChecklistSheetProps): Row[] {
+    const { scope } = useSpoilers();
+    return props.entries.map(entry => {
+        const status = getCollectibleStatus(entry, props.state);
+        const view = scope.view(
+            spoilerKey.row(props.set.id, entry.id),
+            {
+                found: foundOf(status),
+                safe: entry.revealWhen ? evaluate(entry.revealWhen, props.state) : undefined,
+                kind: 'find',
+            },
+            /* its place heads its group: an area not visited keeps the row back (SPOILERS-07) */
+            [entry.name, props.locationName(entry)],
+        );
+        return { entry, status, view };
+    });
+}
+
+/* SPOILERS-09: level 2's "?" rows, no name and no place, each with Reveal */
+function UnseenGroup({ setId, rows }: { setId: string; rows: readonly Row[] }) {
+    if (rows.length === 0) return null;
+    return (
+        <div className="collect-group is-unseen">
+            <div className="sec-kicker">
+                <span>Not found yet</span>
+                <span>{rows.length}</span>
+            </div>
+            {rows.map(r => (
+                <UnseenRow
+                    key={r.entry.id}
+                    className="collect-row"
+                    revealKey={spoilerKey.row(setId, r.entry.id)}
+                />
+            ))}
+        </div>
+    );
+}
+
 /** Checklist for any collectible set: grouped by area (current first), collected vs missing. */
 export function ChecklistSheet(props: ChecklistSheetProps) {
     const [showAll, setShowAll] = useState(false);
-    const rows: Row[] = props.entries.map(entry => ({
-        entry,
-        status: getCollectibleStatus(entry, props.state),
-    }));
+    const { scope } = useSpoilers();
+    const rows = useRows(props);
     const pictured = hasPictures(props);
-    const { hideNotFound, hideFound } = props;
-    const { shown, notFoundHidden } = checklistRowsShown(rows, {
+    const { hideFound } = props;
+    const foundOnly = scope.level === 'found';
+    const { shown, unseen, notFoundHidden } = checklistRowsShown(rows, {
         showAll,
-        hideNotFound,
+        level: scope.level,
         hideFound,
     });
     /* over all the place's rows, hidden ones too: a count names nothing (ITEMS-21, ITEMS-22) */
     const placeCount = (place: string) => (
-        <RowsCount rows={rows.filter(r => props.locationName(r.entry) === place)} />
+        <RowsCount
+            rows={rows.filter(r => props.locationName(r.entry) === place)}
+            foundOnly={foundOnly}
+        />
     );
     /* an untracked row isn't known to be missing (fail-loud.md): it's counted aside in the header */
     const missing = rows.filter(r => r.status === 'missing').length;
@@ -263,10 +315,11 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                     title={props.set.title}
                     rows={rows}
                     total={props.total ?? null}
+                    foundOnly={foundOnly}
                     onClose={props.onClose}
                 />
-                {/* with an Items option on, it decides what's listed (ITEMS-21, ITEMS-22) */}
-                {!hideNotFound && !hideFound && (
+                {/* below level 3, or with an Items option on, they decide (SPOILERS-09, ITEMS-22) */}
+                {scope.level === 'all' && !hideFound && (
                     <ChecklistFilterBar
                         showAll={showAll}
                         total={rows.length}
@@ -275,7 +328,7 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                     />
                 )}
                 <div className="collect-groups">
-                    {shown.length === 0 && notFoundHidden === 0 && (
+                    {shown.length === 0 && unseen.length === 0 && notFoundHidden === 0 && (
                         <p className="empty-note">Nothing left to find. Nice work!</p>
                     )}
                     {groupRows(shown, props.locationName, props.currentLocationName).map(
@@ -299,10 +352,9 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                             </div>
                         ),
                     )}
+                    <UnseenGroup setId={props.set.id} rows={unseen} />
                     {notFoundHidden > 0 && (
-                        <p className="empty-note collect-hidden-note">
-                            {notFoundHidden} more not found yet
-                        </p>
+                        <p className="empty-note collect-hidden-note">More not found yet</p>
                     )}
                 </div>
             </section>

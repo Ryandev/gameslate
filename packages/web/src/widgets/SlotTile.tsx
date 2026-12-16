@@ -75,6 +75,10 @@ export function Slot({
  */
 export function slotCount(slots: SlotView[]): { count: string; untracked: number } {
     const known = slots.filter(slot => slot.applies === 'yes' && slot.held !== 'unknown');
-    const owned = known.filter(slot => slot.held === 'met').length;
-    return { count: `${owned}/${known.length}`, untracked: slots.length - known.length };
+    return { count: `${slotsHeld(slots)}/${known.length}`, untracked: slots.length - known.length };
+}
+
+/** How many of a grid's slots are held, for a count with no total (SPOILERS-08). */
+export function slotsHeld(slots: SlotView[]): number {
+    return slots.filter(slot => slot.applies === 'yes' && slot.held === 'met').length;
 }

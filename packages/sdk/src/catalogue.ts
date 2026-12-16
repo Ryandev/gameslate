@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import type { Condition } from './condition.js';
 import { collectReferences, ConditionSchema } from './condition.js';
-import { append, duplicates } from './arrays.js';
+import { duplicates } from './arrays.js';
 import { CatalogueIdSchema } from './catalogue-id.js';
 import { checkMissions, MissionSchema, MissionSectionSchema } from './catalogue-missions.js';
+import { conditionSites } from './catalogue-sites.js';
 import { collectibleProblems } from './catalogue-collectibles.js';
 import {
-    guideConditionSites,
     guideFactProblems,
     guideIdGroups,
     guideItemReferences,
@@ -24,6 +24,7 @@ import { RewardSchema } from './facts.js';
  */
 
 export { CatalogueIdSchema };
+export { catalogueFlagRefs } from './catalogue-sites.js';
 export * from './catalogue-missions.js';
 const Id = CatalogueIdSchema;
 
@@ -40,6 +41,8 @@ export const ItemSchema = z
         source: z.string().optional(),
         /** a counter holding how many the player holds (potions in a pouch): its slot shows ×N */
         count: Id.optional(),
+        /** safe to name before it's found once this holds (SPOILERS-06, sdk 0.6.0) */
+        revealWhen: ConditionSchema.optional(),
     })
     .strict();
 export type CatalogueItem = z.infer<typeof ItemSchema>;
@@ -59,6 +62,9 @@ export const CounterSchema = z
          * milliseconds, shown as 1'23"456 (also in chips); any other value reads as unknown, and
          * `display` doesn't apply */
         format: z.enum(['number', 'percent', 'duration']).optional(),
+        /** its card is safe to show at spoiler levels 1 and 2 once this holds, or once its value
+         * is above nought (SPOILERS-18, sdk 0.6.0) */
+        revealWhen: ConditionSchema.optional(),
     })
     .strict();
 export type CatalogueCounter = z.infer<typeof CounterSchema>;
@@ -127,6 +133,10 @@ export const LayoutSchema = z.discriminatedUnion('kind', [
              * the held one marked as chosen. Needs a core on sdk >= 0.4.4.
              */
             pick: z.literal('one').optional(),
+            /** the layout is safe to show before anything in it is held once this holds: until
+             * then a "?" at spoiler level 2 and left out at level 1, count and all (SPOILERS-18,
+             * sdk 0.6.0) */
+            revealWhen: ConditionSchema.optional(),
         })
         .strict(),
     z
@@ -140,6 +150,10 @@ export const LayoutSchema = z.discriminatedUnion('kind', [
              * counter the decoder failed to read is hidden too, so use it only where absence means
              * "doesn't apply" */
             hideMissing: z.boolean().optional(),
+            /** the layout is safe to show before anything in it is held once this holds: until
+             * then a "?" at spoiler level 2 and left out at level 1, count and all (SPOILERS-18,
+             * sdk 0.6.0) */
+            revealWhen: ConditionSchema.optional(),
         })
         .strict(),
 ]);
@@ -194,6 +208,8 @@ export const CollectibleEntrySchema = z
         needItems: z.array(z.string().min(1)).optional(),
         /** its picture, an icon the player's assets build: greyed until collected (0.5.14) */
         icon: z.string().min(1).optional(),
+        /** safe to name before it's collected once this holds (SPOILERS-06, sdk 0.6.0) */
+        revealWhen: ConditionSchema.optional(),
     })
     .strict();
 export type CollectibleEntry = z.infer<typeof CollectibleEntrySchema>;
@@ -211,6 +227,9 @@ export const CollectibleSetSchema = z
         entries: z.array(CollectibleEntrySchema).optional(),
         /** …or loaded at runtime from a locally generated file (`local-assets/<game>/<file>`) */
         localSource: z.object({ file: z.string(), key: z.string() }).strict().optional(),
+        /** the set (its counter card, its checklist) is safe to show once this holds, or once one
+         * of it is collected (SPOILERS-18, sdk 0.6.0) */
+        revealWhen: ConditionSchema.optional(),
     })
     .strict();
 export type CollectibleSet = z.infer<typeof CollectibleSetSchema>;
@@ -241,6 +260,8 @@ export const PinRuleSchema = z
                 ids: z.array(z.string().min(1)).min(1).optional(),
                 label: z.string().min(1).optional(),
                 labelContains: z.string().min(1).optional(),
+                /** the pin's `storyLayer` (sdk 0.6.0) */
+                storyLayer: z.string().min(1).optional(),
             })
             .strict()
             .refine(m => Object.keys(m).length > 0, 'match needs at least one field'),
@@ -249,11 +270,25 @@ export const PinRuleSchema = z
         hiddenWhen: ConditionSchema.optional(),
         /* local-assets icon id drawn for the pin when it was extracted on the PC */
         icon: Id.optional(),
+        /** the pin is safe to name before it's collected once this holds (SPOILERS-06, sdk 0.6.0) */
+        revealWhen: ConditionSchema.optional(),
+        /** its `context` (what a chest holds) is safe to show before it's collected once this
+         * holds (SPOILERS-19, sdk 0.6.0) */
+        contextRevealWhen: ConditionSchema.optional(),
+        /** the area (location id) the pin is in or leads to, where its map spans several: unvisited,
+         * it is unseen (SPOILERS-12, sdk 0.6.0) */
+        area: z.string().min(1).optional(),
     })
     .strict()
     .refine(
-        r => r.collectedBy ?? r.hiddenWhen ?? r.icon,
-        'rule needs collectedBy, hiddenWhen or icon',
+        r =>
+            r.collectedBy ??
+            r.hiddenWhen ??
+            r.icon ??
+            r.revealWhen ??
+            r.contextRevealWhen ??
+            r.area,
+        'rule needs collectedBy, hiddenWhen, icon, revealWhen, contextRevealWhen or area',
     );
 export type PinRule = z.infer<typeof PinRuleSchema>;
 
@@ -344,63 +379,6 @@ interface KnownIds {
     flagSets: Set<string>;
     /** null: the pack declares no variants, so any variant name is allowed */
     variants: Set<string> | null;
-}
-
-type Site = [string, Condition];
-
-const siteIf = (where: string, cond: Condition | undefined): Site[] =>
-    cond ? [[where, cond]] : [];
-
-function missionSites(cat: Catalogue): Site[] {
-    return cat.missions.flatMap((m): Site[] => [
-        [`mission ${m.id}.done`, m.done],
-        ...siteIf(`mission ${m.id}.failed`, m.failed),
-        ...siteIf(`mission ${m.id}.availableWhen`, m.availableWhen),
-        ...(m.steps ?? []).map((st): Site => [`mission ${m.id} step ${st.id}`, st.done]),
-    ]);
-}
-
-function pinRuleSites(cat: Catalogue): Site[] {
-    return cat.pinRules.flatMap((r): Site[] => [
-        ...siteIf(`pin rule ${r.id}.collectedBy`, r.collectedBy),
-        ...siteIf(`pin rule ${r.id}.hiddenWhen`, r.hiddenWhen),
-    ]);
-}
-
-function slotSites(cat: Catalogue): Site[] {
-    return cat.inventoryLayouts.flatMap((layout): Site[] =>
-        layout.kind === 'slotGrid'
-            ? layout.slots.flatMap((slot): Site[] =>
-                  typeof slot === 'string' || !('when' in slot)
-                      ? []
-                      : [[`layout ${layout.id} slot ${slot.id}.when`, slot.when]],
-              )
-            : [],
-    );
-}
-
-/** Every place a condition appears, labelled for error messages. */
-function conditionSites(cat: Catalogue): Site[] {
-    const sites: Site[] = [...missionSites(cat), ...pinRuleSites(cat)];
-    append(
-        sites,
-        guideConditionSites(guideSections(cat.reference, cat.itemGuide), cat.walkthrough),
-    );
-    for (const set of cat.collectibles) {
-        for (const e of set.entries ?? []) {
-            if (e.collectedBy) sites.push([`collectibles ${set.id}/${e.id}`, e.collectedBy]);
-        }
-    }
-    for (const chip of cat.chips) if (chip.when) sites.push([`chip ${chip.id}`, chip.when]);
-    for (const cell of cat.counterRow ?? []) {
-        if (cell.kind === 'held') sites.push([`counter row ${cell.id}`, cell.held]);
-    }
-    return [...sites, ...slotSites(cat)];
-}
-
-/** Every flag the catalogue's conditions read (sdk 0.5.4: the AI prompt keeps only these). */
-export function catalogueFlagRefs(cat: Catalogue): Set<string> {
-    return new Set(conditionSites(cat).flatMap(([, cond]) => collectReferences(cond).flags));
 }
 
 function checkConditionReferences(where: string, cond: Condition, known: KnownIds): string[] {

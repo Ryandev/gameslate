@@ -6,7 +6,7 @@
 
 import { contrast } from './css-colour.mjs';
 import { checkFactLines } from './ui-check-facts.mjs';
-import { openPanel } from './ui-check-nav.mjs';
+import { openPanel, setSpoilerLevel } from './ui-check-nav.mjs';
 
 /** The done tick, the to-do ring and checklist pictures, as drawn. */
 export async function checkMarks(page, { game, at, expect }) {
@@ -85,15 +85,6 @@ async function checkOutlines(page, { game, at, expect }) {
     }
 }
 
-/* Opens Inventory's options and flips one, closing them again. */
-async function toggleInventoryOption(page, label) {
-    const options = page.locator('button[aria-label="Inventory panel options"]:visible').first();
-    await options.click();
-    await page.getByText(label, { exact: true }).click();
-    await options.click();
-    await page.waitForTimeout(200);
-}
-
 /* ITEMS-32: an opened row's facts, measured; its first row opened */
 async function checkRowFacts(page, { game, list, expect }) {
     await page.locator('.collect-row-head').first().click();
@@ -123,9 +114,12 @@ async function checkEachChecklist(page, { game, expect }) {
     return { count, facts };
 }
 
-/* ITEMS-12: a slot not found yet, hidden, is an empty place with a solid edge, sunk in the page */
+/* SPOILERS-08: at level 1 the rest of a grid is one empty place with a solid edge, sunk in the
+ * page, and its "?" */
 async function checkBlankSlots(page, { game, expect }) {
-    await toggleInventoryOption(page, 'Hide items not found yet');
+    await setSpoilerLevel(page, 'found');
+    await openPanel(page, 'Inventory');
+    await page.waitForTimeout(300);
     try {
         const blanks = await page.$$eval('.mm-mask-slot.is-blank', slots =>
             slots.map(el => {
@@ -133,22 +127,24 @@ async function checkBlankSlots(page, { game, expect }) {
                 return { edge: s.borderTopStyle, sunk: s.boxShadow.includes('inset') };
             }),
         );
-        expect(game, blanks.length > 0, 'Inventory: "Hide items not found yet" drew no empty slot');
+        expect(game, blanks.length > 0, 'Inventory: level 1 drew no empty slot');
         for (const b of blanks)
             expect(
                 game,
                 b.edge === 'solid' && b.sunk,
                 `Inventory: an empty slot is drawn ${b.edge}${b.sunk ? '' : ', not sunk'}`,
             );
-        await checkMarks(page, { game, at: 'Inventory (items not found hidden):', expect });
+        await checkMarks(page, { game, at: 'Inventory (spoiler level 1):', expect });
     } finally {
-        await toggleInventoryOption(page, 'Hide items not found yet');
+        await setSpoilerLevel(page, 'all');
+        await openPanel(page, 'Inventory');
+        await page.waitForTimeout(300);
     }
 }
 
 /**
  * The marks where the pages alone don't show them: every checklist Inventory opens, and Inventory
- * with "Hide items not found yet" on, so a slot not found yet is drawn empty (ITEMS-12, ITEMS-29).
+ * at spoiler level 1, so the slots not found yet end in an empty place (SPOILERS-08, ITEMS-29).
  * The demo's packs give real checklists: no picture is extracted, so their rows carry the plain
  * dot or the unknown mark. Returns what it reached, so the run can fail when no game had either.
  */

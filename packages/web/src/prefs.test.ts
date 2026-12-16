@@ -8,27 +8,23 @@ import {
 } from './prefs.js';
 
 describe('saved preferences', () => {
-    it('MISSIONS-15, MISSIONS-16, MISSIONS-21, ITEMS-12: the hiding options start off, and a saved choice is kept', () => {
-        expect(missionsOptionsFromSaved({})).toMatchObject({
-            hideFinishedChapters: false,
-            hideNotReached: false,
-        });
-        expect(inventoryOptionsFromSaved({}).hideNotFound).toBe(false);
-        expect(missionsOptionsFromSaved({ hideNotReached: true }).hideNotReached).toBe(true);
-        expect(inventoryOptionsFromSaved({ hideNotFound: true }).hideNotFound).toBe(true);
+    it('MISSIONS-15: hiding finished chapters starts off, and a saved choice is kept', () => {
+        expect(missionsOptionsFromSaved({}).hideFinishedChapters).toBe(false);
+        expect(missionsOptionsFromSaved({ hideFinishedChapters: true }).hideFinishedChapters).toBe(
+            true,
+        );
     });
 
-    it('ITEMS-22: "Hide items found" starts off and is saved apart from "Hide items not found yet"', () => {
+    it('ITEMS-22: "Hide items found" starts off, and a saved choice is kept', () => {
         expect(inventoryOptionsFromSaved({}).hideFound).toBe(false);
-        expect(inventoryOptionsFromSaved({ hideFound: true })).toMatchObject({
-            hideFound: true,
-            hideNotFound: false,
-        });
-        expect(inventoryOptionsFromSaved({ hideNotFound: true }).hideFound).toBe(false);
-    });
-
-    it('MISSIONS-21: the walkthrough\'s old "Hide chapters still ahead" doesn\'t turn on hiding for every game', () => {
-        expect(missionsOptionsFromSaved({ hideAhead: true }).hideNotReached).toBe(false);
+        expect(inventoryOptionsFromSaved({ hideFound: true }).hideFound).toBe(true);
+        /* SPOILERS-01: the old "not found" switch is no longer an inventory option */
+        expect(inventoryOptionsFromSaved({ hideNotFound: true })).not.toHaveProperty(
+            'hideNotFound',
+        );
+        expect(missionsOptionsFromSaved({ hideNotReached: true })).not.toHaveProperty(
+            'hideNotReached',
+        );
     });
 
     it('falls back to the Map for an unknown saved panel', () => {

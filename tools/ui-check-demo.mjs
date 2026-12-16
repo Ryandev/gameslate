@@ -12,6 +12,7 @@
  *   - every game: no "No game streaming" banner while it runs; once it quits, the banner and the
  *     last game marked "Last played"
  *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
+ *   - Ship of Harkinian: the spoiler levels' question, each level, a Reveal (ui-check-spoilers)
  * Screenshots land in `.harness/demo-*.png`.
  */
 
@@ -43,6 +44,8 @@ import { checkVitals } from './ui-check-vitals.mjs';
 import { openPanel, openSettings, panelTabs } from './ui-check-nav.mjs';
 import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
 import { checkWindWaker } from './ui-check-wind-waker.mjs';
+import { showingEverything } from './demo-spoilers.mjs';
+import { checkSpoilers } from './ui-check-spoilers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -419,16 +422,17 @@ async function checkZeldaPanels(page, game) {
     expect(game, (await panelTabs(page)).includes('Ref'), 'Ref tab missing');
 }
 
-const browser = await chromium.launch();
+const games = (
+    process.env.GAMESLATE_DEMO_GAMES ??
+    '2ship2harkinian,ship-of-harkinian,doom,super-mario-64,wind-waker'
+).split(',');
+const launch = async engine => showingEverything(await engine.launch(), games);
+const browser = await launch(chromium);
 /* Safari's engine: a missing install fails here, naming the fix, rather than skipping */
-const safari = await webkit.launch().catch(err => {
+const safari = await launch(webkit).catch(err => {
     throw new Error(`WebKit won't start (run: yarn playwright install webkit): ${err.message}`);
 });
 try {
-    const games = (
-        process.env.GAMESLATE_DEMO_GAMES ??
-        '2ship2harkinian,ship-of-harkinian,doom,super-mario-64,wind-waker'
-    ).split(',');
     for (const game of games) {
         /* a demo that won't start is this game's failure; the other games still run */
         let demo = null;
@@ -445,6 +449,7 @@ try {
                 outDir: OUT_DIR,
             });
             await checkCredits(browser, { game, port: PORT, expect, outDir: OUT_DIR });
+            await checkSpoilers(browser.raw, { game, port: PORT, expect, outDir: OUT_DIR });
             await checkGame(browser, game, demo);
         } catch (err) {
             failures.push(`[${game}] ${err.message}`);

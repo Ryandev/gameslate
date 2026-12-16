@@ -277,17 +277,39 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   after a 150cc gold in every cup, read from the unlock function, not a wiki).
 - **Missions from live play:** a level's target while flying it (`availableWhen: { at }`,
   `progress: { counter, target }`, steps per requirement).
-- **Say which missions are reached.** "Hide quests not reached yet" (the core's MISSIONS-21)
+- **Say which missions are reached.** The core's spoiler level 1 (MISSIONS-21, SPOILERS-10)
   keeps a mission the save marks done or failed, or reached on a sign the save keeps: its
   `availableWhen` holds, its `progress` is above nought, or one of its steps is done
   (`getMissionReach`, sdk 0.4.8). Its `location` is no sign: being there lasts only while there,
   so the mission would hide again on leaving; put a visited or entered flag in `availableWhen`
-  instead. A mission with none of these declared stays listed whatever the option says, so give
+  instead. A mission with none of these declared stays listed at every level, so give
   the next stage, cup or chapter one: `availableWhen` on the one before it
   (`{ mission: '<previous id>' }`); the first, a condition a started save meets. A mission locked
   by an unmet `availableWhen` is counted among the hidden. Check it in a test with
   `getMissionReach`: a fresh save reaches the first mission, a mid-game save the one the player is
   on, and a mission ahead is `'ahead'`, not `'unknown'`.
+- **Mark spoilers (sdk 0.6.0).** The player picks one spoiler level per game in the core
+  (design rule 11): "Only what I've found", "What's left, not what it is" (the default) or
+  "Everything", and every page, the map and the chat draw by it. Found and reached things are
+  always drawn. What the pack adds:
+  - `revealWhen` on anything whose name alone gives the game away before the player meets it:
+    a boss's mission, a late chapter, a song or pearl in Ref, a figurine, a layout or counter
+    that names a late collection (a Triforce grid, a Pearls counter). Use the game's own "met"
+    or "seen" flag, not "beaten". While it doesn't hold, level 2 draws a "?" with a Reveal
+    button and level 1 leaves it out.
+  - A pin's `area` (the location id it is in or leads to): its label is held back until the
+    player has been there. `contextRevealWhen` holds back what a chest holds apart from the pin.
+    `storyLayer` on a pin, matched by a pin rule's `match.storyLayer` with `hiddenWhen` on the
+    pack's live read of the layer, shows only the current layer's characters.
+  - **Always-shown text names places, not bosses or twists.** A chapter title, a step that
+    isn't gated, a chip, a section note and a counter label are drawn at every level: "The
+    temple in the volcano", never the boss inside it. A name that names a gated thing is held
+    back with it, so a title that gives a boss away hides itself at levels 1 and 2.
+  - The template's pack test asserts `spoilerProblems(catalogue)` is empty: it lists always-drawn
+    text naming a gated item, mission, chapter, step, Ref entry or checklist entry. Keep a
+    reveal-word test beside the guide as well, listing the boss and twist words that must not
+    appear in always-shown text before their reveal (gameslate-gamecube's TWW-48 in
+    `plugin/wind-waker/guide.test.ts` is the worked example).
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
 - **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,

@@ -4,7 +4,16 @@ import type {
     ReferenceEntry,
     ReferenceSection,
 } from '@gameslate/sdk';
-import { getReferenceEntryStatus, getReferenceVisibility } from '@gameslate/sdk';
+import {
+    evaluate,
+    getReferenceEntryStatus,
+    getReferenceVisibility,
+    referenceFound,
+    spoilerKey,
+    type SpoilerView,
+} from '@gameslate/sdk';
+import type { SpoilerScope } from '../spoiler-scope.js';
+import { UnseenRow, useSpoilers } from './Spoilers.js';
 import { useState } from 'react';
 import type { GuideContext } from '../guide-context.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
@@ -93,24 +102,23 @@ function EntryCard(props: EntryProps) {
     );
 }
 
-/** Unlocked / All: a switch between two views, drawn as Missions' Main / Side tabs. */
-function ShowAllTabs(props: { showAll: boolean; onChange: (all: boolean) => void }) {
-    const tab = (all: boolean, label: string) => (
-        <button
-            type="button"
-            role="tab"
-            aria-selected={props.showAll === all}
-            className={`inv-subtab ${props.showAll === all ? 'active' : ''}`}
-            onClick={() => props.onChange(all)}
-        >
-            {label}
-        </button>
-    );
-    return (
-        <div className="inv-subtabs" role="tablist" aria-label="Filter">
-            {tab(false, 'Unlocked')}
-            {tab(true, 'All')}
-        </div>
+/* SPOILERS-11: an entry is seen once found or unlocked (its reveal), or when nobody finds it and
+ * it names nothing unseen. With nothing read, a reveal can't hold. */
+function entryView(
+    scope: SpoilerScope,
+    section: ReferenceSection,
+    entry: ReferenceEntry,
+    { state, ctx }: { state: GameState | null; ctx: EvaluationContext },
+): SpoilerView {
+    const safe = entry.revealWhen
+        ? state
+            ? evaluate(entry.revealWhen, state, ctx)
+            : 'unknown'
+        : undefined;
+    return scope.view(
+        spoilerKey.reference(section.id, entry.id),
+        { found: state ? referenceFound(entry, state, ctx) : 'unknown', safe, kind: 'title' },
+        [entry.title],
     );
 }
 
@@ -129,25 +137,20 @@ function SectionBody({
     selected: string | null;
     onSelect: (entryId: string | null) => void;
 }) {
-    const [showAll, setShowAll] = useState(false);
+    const { scope } = useSpoilers();
     const views = section.entries.map(e => ({
         entry: e,
-        visibility: state ? getReferenceVisibility(e, state, ctx) : 'unknown',
+        /* at level 3, an entry still locked is drawn greyed, "Not yet" */
+        locked: state !== null && getReferenceVisibility(e, state, ctx) === 'hidden',
+        view: entryView(scope, section, e, { state, ctx }),
     }));
-    const gated = section.entries.some(e => e.revealWhen);
-    /* a slot grid keeps every slot in its place, the hidden ones blank */
-    const shown =
-        showAll || !gated || section.slots ? views : views.filter(v => v.visibility !== 'hidden');
+    /* a slot grid keeps every slot in its place, one left out blank (QUEST-06) */
+    const listed = section.slots ? views : views.filter(v => v.view !== 'withheld');
     return (
         <div className="ref-acc-body">
-            {gated && (
-                /* the count is the section's badge: said once */
-                <div className="quickref-filter-bar">
-                    <ShowAllTabs showAll={showAll} onChange={setShowAll} />
-                </div>
-            )}
-            {shown.length === 0 && (
-                <p className="empty-note">Nothing unlocked yet. Tap “All” to preview.</p>
+            {/* with no state read, nothing is known to be locked: say nothing (fail-loud) */}
+            {listed.length === 0 && state !== null && (
+                <p className="empty-note">Nothing unlocked yet.</p>
             )}
             {section.intro && <p className="guide-intro">{section.intro}</p>}
             {section.slots ? (
@@ -155,26 +158,32 @@ function SectionBody({
                     selected={selected}
                     onSelect={onSelect}
                     columns={section.slots.columns}
-                    views={shown.map(v => ({
-                        entry: v.entry,
-                        hidden: v.visibility === 'hidden' && !showAll,
-                    }))}
+                    sectionId={section.id}
+                    views={listed}
                     state={state}
                     ctx={ctx}
                     guide={guide}
                 />
             ) : (
                 <div className="mm-song-list">
-                    {shown.map(v => (
-                        <EntryCard
-                            key={v.entry.id}
-                            entry={v.entry}
-                            hidden={v.visibility === 'hidden'}
-                            state={state}
-                            ctx={ctx}
-                            guide={guide}
-                        />
-                    ))}
+                    {listed.map(v =>
+                        v.view === 'masked' ? (
+                            <UnseenRow
+                                key={v.entry.id}
+                                className="mm-song-card"
+                                revealKey={spoilerKey.reference(section.id, v.entry.id)}
+                            />
+                        ) : (
+                            <EntryCard
+                                key={v.entry.id}
+                                entry={v.entry}
+                                hidden={v.locked}
+                                state={state}
+                                ctx={ctx}
+                                guide={guide}
+                            />
+                        ),
+                    )}
                 </div>
             )}
         </div>

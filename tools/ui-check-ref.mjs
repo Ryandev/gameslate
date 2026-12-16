@@ -17,20 +17,15 @@ export async function checkZeldaReference(page, game, expect, OUT_DIR) {
     await page.waitForTimeout(150);
     const openBodies = await page.locator('.quickref-panel .ref-acc-body').count();
     expect(game, openBodies === sections, `expanded ${openBodies}/${sections} Ref sections`);
-    /* a gated section (songs: cards, or slots as a quest screen) counts the learned in its badge */
-    const gated = '.quickref-panel .ref-acc:has(.quickref-filter-bar)';
+    /* a section of songs (cards, or slots as a quest screen) counts the learned in its badge */
+    const gated = '.quickref-panel .ref-acc:has(:is(.mm-song-card, .mm-mask-slot))';
     const learnedLabel = await page.locator(`${gated} .ref-acc-badge`).first().innerText();
     expect(
         game,
         !learnedLabel.startsWith('0/'),
         `demo state has songs but Ref shows "${learnedLabel}"`,
     );
-    // "All" in every gated section shows every song, learned or not
-    const allPills = page.locator(
-        `.quickref-panel .quickref-filter-bar [role="tab"]:has-text('All')`,
-    );
-    for (let i = 0; i < (await allPills.count()); i++) await allPills.nth(i).click();
-    await page.waitForTimeout(150);
+    /* at "Everything" (the demo's level, demo-spoilers.mjs) every song shows, learned or not */
     const songs = await page.locator(`${gated} :is(.mm-song-card, .mm-mask-slot)`).count();
     expect(game, songs >= 12, `expected >=12 songs across Ref sections, got ${songs}`);
     // collapsing every section hides all bodies

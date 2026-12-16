@@ -1,6 +1,7 @@
 import { render } from '../testing/render.js';
 import { describe, expect, it, vi } from 'vitest';
-import type { CatalogueMission, TimelineView } from '@gameslate/sdk';
+import type { CatalogueMission, SpoilerLevel, TimelineView } from '@gameslate/sdk';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { packData, state } from '../testing/fixtures.js';
 import { hasSideContent, MissionsPanel, type MissionsSubTab } from './MissionsPanel.js';
 
@@ -25,7 +26,7 @@ const side = (over: Partial<Parameters<typeof hasSideContent>[0]>) =>
 type PanelProps = Parameters<typeof MissionsPanel>[0];
 
 /* the panel with nothing open and every option off, unless a test says otherwise */
-function panel(over: Partial<PanelProps>) {
+function panel(over: Partial<PanelProps>, level: SpoilerLevel = 'all') {
     const props: PanelProps = {
         titleStrip: null,
         openPanelOptions: null,
@@ -40,7 +41,6 @@ function panel(over: Partial<PanelProps>) {
             hideCompletedSideQuests: false,
             showPersonalNotes: false,
             hideFinishedChapters: false,
-            hideNotReached: false,
         },
         onChangeOptions: () => undefined,
         subTab: 'main',
@@ -66,7 +66,7 @@ function panel(over: Partial<PanelProps>) {
         },
         ...over,
     };
-    return render(<MissionsPanel {...props} />);
+    return render(underSpoilers(<MissionsPanel {...props} />, scopeAt(level)));
 }
 
 describe("a mission's Ask Guide", () => {
@@ -121,8 +121,8 @@ describe("the Missions panel's section notes", () => {
     });
 });
 
-/* MISSIONS-21: the option is offered on a game without a walkthrough, and hides on both tabs */
-describe('"Hide quests not reached yet" on the Missions panel', () => {
+/* MISSIONS-21, SPOILERS-10: level 1 on a game without a walkthrough hides on both tabs */
+describe('SPOILERS-01, SPOILERS-10: the spoiler level on the Missions panel', () => {
     const quest = (id: string, group: 'main' | 'side'): CatalogueMission => ({
         id,
         title: `Quest ${id}`,
@@ -138,24 +138,17 @@ describe('"Hide quests not reached yet" on the Missions panel', () => {
     const gameState = state({
         flags: { won: true, next: false, next_s: false, bonus: false, bonus_s: false },
     });
-    const options = (hideNotReached: boolean) => ({
-        hideCompletedSideQuests: false,
-        showPersonalNotes: false,
-        hideFinishedChapters: false,
-        hideNotReached,
-    });
+    const level = (hide: boolean): SpoilerLevel => (hide ? 'found' : 'all');
 
-    it('offers the option, off at first, and turns it on', () => {
-        const onChangeOptions = vi.fn<(next: PanelProps['options']) => void>();
-        const r = panel({ pack, gameState, openPanelOptions: 'missions', onChangeOptions });
-        r.click(r.button('Hide quests not reached yet'));
-        expect(onChangeOptions).toHaveBeenCalledWith(options(true));
+    it('SPOILERS-01: the panel no longer offers its own switch: the level is in Settings', () => {
+        const r = panel({ pack, gameState, openPanelOptions: 'missions' });
+        expect(r.button('Hide quests not reached yet')).toBeUndefined();
     });
 
     it.each(['main', 'side'] as const)('counts what it hides on %s quests', subTab => {
-        const off = panel({ pack, gameState, subTab, options: options(false) });
+        const off = panel({ pack, gameState, subTab }, level(false));
         expect(off.container.querySelector('.goal-ahead-note')).toBeNull();
-        const on = panel({ pack, gameState, subTab, options: options(true) });
+        const on = panel({ pack, gameState, subTab }, level(true));
         expect(on.container.querySelector('.goal-ahead-note')?.textContent).toBe(
             '1 more not reached yet',
         );
@@ -176,7 +169,7 @@ describe('"Hide quests not reached yet" on the Missions panel', () => {
             },
         });
         const side = (hide: boolean) =>
-            panel({ pack: guided, gameState, subTab: 'side', options: options(hide) });
+            panel({ pack: guided, gameState, subTab: 'side' }, level(hide));
         expect(side(false).text()).toContain('Quest bonus');
         const on = side(true);
         expect(on.text()).not.toContain('Quest bonus');

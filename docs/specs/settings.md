@@ -1,8 +1,9 @@
 # Settings and plugins
 
 - **SETTINGS-01** Settings' sections are, in order: Connection, Plugins, Share with another
-  device, This screen, Chat AI, How to read GameSlate, About. _(the maintainer, 2026-12-09; About
-  added 2026-12-12; How to read GameSlate 2026-12-15)_
+  device, This screen, Spoilers, Chat AI, How to read GameSlate, About. _(the maintainer,
+  2026-12-09; About added 2026-12-12; How to read GameSlate 2026-12-15; Spoilers 2026-12-16,
+  SPOILERS-01)_
 - **SETTINGS-02** Two levels at most: a section is a gold card titled on the gold, its items are
   dark cards; nothing opens a sub-page. _(the maintainer, 2026-12-09)_
 - **SETTINGS-03** Sections start closed, except Connection when the PC or game isn't connected;
@@ -355,7 +356,7 @@
 - **SETTINGS-63** "How to read GameSlate", closed at first like every section, explains each mark
   the app uses in one short line beside the mark itself, drawn by the app's own code: the green
   tick (done), the to-do ring, the unknown mark (not tracked), a picture in colour, dimmed and
-  grey in a dashed frame, the empty slot of an item not found yet and hidden (ITEMS-12), the "?" frame of an entry with no picture, and the counts with the unknown
+  grey in a dashed frame, the empty slot of an item not found yet and kept back (SPOILERS-08), the "?" a level draws in its place, with how to reveal it (SPOILERS-13), the "?" frame of an entry with no picture, and the counts with the unknown
   mark (a slot grid's or a checklist's on one line, Missions' under the count; each total leaves
   the unread out, so its line says "2 more"). Its picture is a neutral one, no
   game's. It is the one place the marks are explained: no mark in this card is tappable, and no

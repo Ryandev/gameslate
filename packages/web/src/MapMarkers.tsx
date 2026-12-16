@@ -54,8 +54,10 @@ function LandmarkPin(props: {
     isSpotlighted: boolean;
     done: { done: boolean; auto: boolean };
     onOpen: (lm: MapLandmark) => void;
+    /** a "?" pin: no picture or glyph that could say what it is (SPOILERS-12) */
+    unseen: boolean;
 }) {
-    const { lm, view } = props;
+    const { lm, view, unseen } = props;
     const p = projectWorldToMap3D(view, {
         x: lm.world[0],
         y: lm.world[1],
@@ -69,11 +71,11 @@ function LandmarkPin(props: {
             kind={kind}
             left={`${((p.u / view.vbW) * 100).toFixed(2)}%`}
             top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
-            tokenUrl={pinTokenUrl(props.art, { id: lm.id, kind, label: lm.label })}
+            tokenUrl={unseen ? null : pinTokenUrl(props.art, { id: lm.id, kind, label: lm.label })}
             isSpotlighted={props.isSpotlighted}
             done={props.done}
             onOpen={props.onOpen}
-            glyph={glyphFor(lm, kind, props.categories)}
+            glyph={unseen ? null : glyphFor(lm, kind, props.categories)}
         />
     );
 }
@@ -230,6 +232,8 @@ export function MapMarkers(props: {
     playerPinRef: RefObject<HTMLDivElement | null>;
     /** null: every pin drawn on its own (zoomed in) */
     grouping: PinGrouping | null;
+    /** the "?" pins' ids (SPOILERS-12) */
+    unseen: ReadonlySet<string>;
 }) {
     const { view, art, onOpen, noteDraft, grouping } = props;
     const { singles, clusters } = layoutLandmarks({ ...props, view });
@@ -263,6 +267,7 @@ export function MapMarkers(props: {
                     isSpotlighted={props.isSpotlit(lm)}
                     done={props.doneState(lm)}
                     onOpen={onOpen}
+                    unseen={props.unseen.has(lm.id)}
                 />
             ))}
 

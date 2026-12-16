@@ -51,13 +51,11 @@ function optionRows(pack: PackData | undefined): Array<readonly [InventoryOption
         ...(pack && pack.catalogue.inventoryLayouts.length > 0
             ? ([['showFieldManual', 'Status & capacity subscreen']] as const)
             : []),
-        /* they hide in slot grids and checklists alike (ITEMS-12, ITEMS-21, ITEMS-22) */
+        /* it hides in slot grids and checklists alike (ITEMS-22); what isn't found yet is the
+         * spoiler level's (SPOILERS-01) */
         ...(pack &&
         (pack.catalogue.inventoryLayouts.length > 0 || pack.catalogue.collectibles.length > 0)
-            ? ([
-                  ['hideNotFound', 'Hide items not found yet'],
-                  ['hideFound', 'Hide items found'],
-              ] as const)
+            ? ([['hideFound', 'Hide items found']] as const)
             : []),
         ['equippedFirst', 'Pin equipped items first'],
     ];
@@ -218,7 +216,6 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         iconUrl={makeIconUrl(gameId, localIcons)}
                         checklistSets={props.checklistSets}
                         guide={props.guide}
-                        hideNotFound={options.hideNotFound}
                         hideFound={options.hideFound}
                         onAsk={props.onAsk}
                         onOpenCounter={counterId =>

@@ -39,4 +39,5 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [quest.md](quest.md) | `QUEST-`: the reference page (Quest in a skinned game) |
 | [chat.md](chat.md) | `CHAT-`: the chat page and its suggested questions |
 | [settings.md](settings.md) | `SETTINGS-`: Settings and plugins |
+| [spoilers.md](spoilers.md) | `SPOILERS-`: the per-game spoiler level, every page's "?" and Reveal, the chat's filter |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |

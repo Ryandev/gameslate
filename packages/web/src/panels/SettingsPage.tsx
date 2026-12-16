@@ -6,6 +6,7 @@ import { PluginsSection } from './PluginsSection.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
+import { SpoilerSection } from './SpoilerSection.js';
 import {
     AiSection,
     ScreenSection,
@@ -17,12 +18,14 @@ import {
 
 export { type SettingsPageProps } from './SettingsSections.js';
 
-type SectionId = 'connection' | 'plugins' | 'share' | 'screen' | 'ai' | 'reading' | 'about';
+type SectionId =
+    'connection' | 'plugins' | 'share' | 'screen' | 'spoilers' | 'ai' | 'reading' | 'about';
 const SECTION_IDS: readonly SectionId[] = [
     'connection',
     'plugins',
     'share',
     'screen',
+    'spoilers',
     'ai',
     'reading',
     'about',
@@ -85,7 +88,7 @@ const CONN_BADGE: Record<ConnStatus, string> = {
     offline: 'Offline',
 };
 
-/** Settings, behind the bar's cog: connection, plugins, sharing, this screen, the AI, how to read
+/** Settings, behind the bar's cog: connection, plugins, sharing, this screen, spoilers, the AI, how to read
  * the marks and About, each a section that opens in place (docs/game-skins.md); the QR code opens
  * in a pop-up. */
 export function SettingsPage(props: SettingsPageProps) {
@@ -132,6 +135,7 @@ export function SettingsPage(props: SettingsPageProps) {
                 props.stayAwakeOn ? 'Awake' : undefined,
                 <ScreenSection {...props} />,
             )}
+            {card('spoilers', 'Spoilers', undefined, <SpoilerSection {...props.spoilers} />)}
             {card(
                 'ai',
                 'Chat AI',

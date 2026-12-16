@@ -1,0 +1,35 @@
+import type { ReactElement } from 'react';
+import type { Catalogue, GameManifest, GameState, SpoilerLevel } from '@gameslate/sdk';
+import { buildSpoilerScope, type SpoilerScope } from '../spoiler-scope.js';
+import { SpoilersProvider } from '../widgets/Spoilers.js';
+
+/* A game's spoiler scope for a test, and a widget rendered under it (docs/specs/spoilers.md). */
+
+export function scopeAt(
+    level: SpoilerLevel,
+    over: {
+        catalogue?: Catalogue;
+        state?: GameState | null;
+        manifest?: GameManifest | null;
+        reveals?: string[];
+        visited?: string[];
+    } = {},
+): SpoilerScope {
+    return buildSpoilerScope({
+        level,
+        reveals: over.reveals ?? [],
+        catalogue: over.catalogue,
+        state: over.state ?? null,
+        manifest: over.manifest ?? null,
+        visited: new Set(over.visited ?? []),
+    });
+}
+
+/** `ui` under `scope`; `onReveal` hears each Reveal pressed. */
+export function underSpoilers(
+    ui: ReactElement,
+    scope: SpoilerScope,
+    onReveal: (key: string) => void = () => {},
+): ReactElement {
+    return <SpoilersProvider value={{ scope, reveal: onReveal }}>{ui}</SpoilersProvider>;
+}

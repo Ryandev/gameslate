@@ -1,10 +1,11 @@
-import type { CollectibleEntry, CollectibleSet } from '@gameslate/sdk';
+import type { CollectibleEntry, CollectibleSet, GameManifest, SpoilerLevel } from '@gameslate/sdk';
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { state } from '../testing/fixtures.js';
 import { render, spokenText } from '../testing/render.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { ChecklistSheet } from './ChecklistSheet.js';
 
 const SET: CollectibleSet = { id: 'jars', title: 'Jars', noun: 'jar' };
@@ -17,23 +18,32 @@ const ENTRIES: CollectibleEntry[] = [
 ];
 
 function sheet(
-    opts: { hideNotFound?: boolean; hideFound?: boolean; here?: string } = {},
+    opts: {
+        level?: SpoilerLevel;
+        hideFound?: boolean;
+        here?: string;
+        manifest?: GameManifest;
+        onReveal?: (key: string) => void;
+    } = {},
     flags: Record<string, boolean> = { got: true, gone: false },
 ) {
     return render(
-        <ChecklistSheet
-            set={SET}
-            entries={ENTRIES}
-            state={state({ flags })}
-            locationName={e => `${e.name} place`}
-            currentLocationName={opts.here}
-            findWayfind={() => null}
-            {...NO_EXTRAS}
-            hideNotFound={opts.hideNotFound ?? false}
-            hideFound={opts.hideFound ?? false}
-            onAsk={() => undefined}
-            onClose={() => undefined}
-        />,
+        underSpoilers(
+            <ChecklistSheet
+                set={SET}
+                entries={ENTRIES}
+                state={state({ flags })}
+                locationName={e => `${e.name} place`}
+                currentLocationName={opts.here}
+                findWayfind={() => null}
+                {...NO_EXTRAS}
+                hideFound={opts.hideFound ?? false}
+                onAsk={() => undefined}
+                onClose={() => undefined}
+            />,
+            scopeAt(opts.level ?? 'all', { manifest: opts.manifest }),
+            opts.onReveal,
+        ),
     );
 }
 
@@ -49,19 +59,49 @@ const headings = (r: ReturnType<typeof sheet>) =>
     );
 
 describe('ChecklistSheet', () => {
-    it("ITEMS-21: with items not found hidden, names the found and the unread, counts the rest, and keeps the set's count", () => {
-        const r = sheet({ hideNotFound: true });
+    it('ITEMS-21, SPOILERS-09: at level 1, names the found and the unread, and says there are more, with no total', () => {
+        const r = sheet({ level: 'found' });
         expect(names(r)).toEqual(['Got it', 'Who knows']);
         expect(headings(r)).toEqual(['Got it place', 'Who knows place']);
         expect(r.text()).not.toContain('Not yet');
         expect(r.container.querySelector('.collect-hidden-note')?.textContent).toBe(
-            '1 more not found yet',
+            'More not found yet',
         );
-        expect(spoken(r, '.collect-sub')).toBe('1/2 collected · 1 [Not tracked]');
+        expect(spoken(r, '.collect-sub')).toBe('1 collected · 1 [Not tracked]');
         /* the Missing/All filter isn't offered while an option decides */
         expect(r.button('Missing')).toBeUndefined();
         expect(r.button('All')).toBeUndefined();
         expect(r.container.querySelector('.quickref-count-label')).toBeNull();
+    });
+
+    it('SPOILERS-09, SPOILERS-13: at level 2, a row not found is a "?" row under "Not found yet" at the end, no name, no place, with its Reveal', () => {
+        const revealed: string[] = [];
+        const r = sheet({ level: 'left', onReveal: key => revealed.push(key) });
+        expect(names(r)).toEqual(['Got it', 'Who knows']);
+        expect(r.text()).not.toContain('Not yet');
+        expect(headings(r).at(-1)).toBe('Not found yet');
+        const unseen = r.container.querySelectorAll('[data-unseen]');
+        expect([...unseen].map(e => e.getAttribute('data-unseen'))).toEqual(['row:jars/gone']);
+        const reveal = unseen[0]?.querySelector('button');
+        if (!reveal) throw new Error('no Reveal on the "?" row');
+        reveal.click();
+        expect(revealed).toEqual(['row:jars/gone']);
+    });
+
+    it("SPOILERS-07: a row drawn under a place the player hasn't been to is kept back with it", () => {
+        const manifest: GameManifest = {
+            schemaVersion: 1,
+            gameId: 'test',
+            requiresStateSchema: 2,
+            title: 'Test',
+            capabilities: [],
+            items: {},
+            locations: { far: { name: 'Who knows place' } },
+        };
+        const r = sheet({ level: 'left', manifest });
+        expect(r.text()).not.toContain('Who knows');
+        expect(names(r)).toEqual(['Got it']);
+        expect(sheet({ level: 'all', manifest }).text()).toContain('Who knows place');
     });
 
     it('ITEMS-21: counts leave the rows not tracked out of the total and say them aside, as a slot grid and Missions do', () => {
@@ -80,7 +120,6 @@ describe('ChecklistSheet', () => {
                 currentLocationName="Lake"
                 findWayfind={() => null}
                 {...NO_EXTRAS}
-                hideNotFound={false}
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}
@@ -113,7 +152,6 @@ describe('ChecklistSheet', () => {
                 currentLocationName={undefined}
                 findWayfind={() => null}
                 {...NO_EXTRAS}
-                hideNotFound={false}
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}
@@ -141,7 +179,6 @@ describe('ChecklistSheet', () => {
                     currentLocationName={undefined}
                     findWayfind={() => null}
                     {...NO_EXTRAS}
-                    hideNotFound={false}
                     hideFound={false}
                     onAsk={() => undefined}
                     onClose={() => undefined}
@@ -162,11 +199,11 @@ describe('ChecklistSheet', () => {
         expect(spoken(sheetWith(null), '.collect-sub')).toBe('1/1 collected · 2 [Not tracked]');
     });
 
-    it('ITEMS-21: nothing found and all hidden: the count, never "Nothing left to find"', () => {
-        const r = sheet({ hideNotFound: true }, { got: false, gone: false });
+    it('ITEMS-21, SPOILERS-09: nothing found and all kept back: "More not found yet", never "Nothing left to find"', () => {
+        const r = sheet({ level: 'found' }, { got: false, gone: false });
         expect(names(r)).toEqual(['Who knows']);
         expect(r.container.querySelector('.collect-hidden-note')?.textContent).toBe(
-            '2 more not found yet',
+            'More not found yet',
         );
         expect(r.text()).not.toContain('Nothing left to find');
     });
@@ -178,7 +215,7 @@ describe('ChecklistSheet', () => {
         ).toBeNull();
     });
 
-    it("ITEMS-21, ITEMS-22: a place's heading counts what's found of all its rows, hidden ones included", () => {
+    it("ITEMS-21, ITEMS-22, SPOILERS-09: a place's heading counts what's found of all its rows, hidden ones included", () => {
         const place = (name: string) => ({ locationName: name });
         const entries: CollectibleEntry[] = [
             { id: 'a', name: 'A', collectedBy: { flag: 'a' }, ...place('Lake') },
@@ -186,41 +223,46 @@ describe('ChecklistSheet', () => {
             { id: 'c', name: 'C', collectedBy: { flag: 'c' }, ...place('Lake') },
             { id: 'd', name: 'D', collectedBy: { flag: 'd' }, ...place('Hill') },
         ];
-        const kickers = (opts: { hideNotFound: boolean; hideFound: boolean }, here?: string) =>
+        const kickers = (opts: { level: SpoilerLevel; hideFound: boolean }, here?: string) =>
             [
                 ...render(
-                    <ChecklistSheet
-                        set={SET}
-                        entries={entries}
-                        state={state({ flags: { a: true, b: false, c: false, d: true } })}
-                        locationName={e => e.locationName ?? e.name}
-                        currentLocationName={here}
-                        findWayfind={() => null}
-                        {...NO_EXTRAS}
-                        {...opts}
-                        onAsk={() => undefined}
-                        onClose={() => undefined}
-                    />,
+                    underSpoilers(
+                        <ChecklistSheet
+                            set={SET}
+                            entries={entries}
+                            state={state({ flags: { a: true, b: false, c: false, d: true } })}
+                            locationName={e => e.locationName ?? e.name}
+                            currentLocationName={here}
+                            findWayfind={() => null}
+                            {...NO_EXTRAS}
+                            hideFound={opts.hideFound}
+                            onAsk={() => undefined}
+                            onClose={() => undefined}
+                        />,
+                        scopeAt(opts.level),
+                    ),
                 ).container.querySelectorAll('.collect-group .sec-kicker'),
             ].map(k => [...k.children].map(c => c.textContent));
-        /* the Lake shows one row either way, and says 1/3 */
-        expect(kickers({ hideNotFound: true, hideFound: false })).toEqual([
-            ['Lake', '1/3'],
-            ['Hill', '1/1'],
+        /* the Lake shows one row either way; level 1 says what's found, with no total */
+        expect(kickers({ level: 'found', hideFound: false })).toEqual([
+            ['Lake', '1'],
+            ['Hill', '1'],
         ]);
-        expect(kickers({ hideNotFound: false, hideFound: true })).toEqual([['Lake', '1/3']]);
-        expect(kickers({ hideNotFound: false, hideFound: false }, 'Lake')).toEqual([
+        expect(kickers({ level: 'all', hideFound: true })).toEqual([['Lake', '1/3']]);
+        /* level 2 counts the whole place */
+        expect(kickers({ level: 'left', hideFound: false })[0]).toEqual(['Lake', '1/3']);
+        expect(kickers({ level: 'all', hideFound: false }, 'Lake')).toEqual([
             ['Lake', 'You are here · 1/3'],
         ]);
     });
 
     it('ITEMS-21: "You are here" goes with its place when every row there is hidden, and keeps a shown place first', () => {
         /* "Not yet place" is current, and its one row is hidden as not found */
-        const hidden = sheet({ hideNotFound: true, here: 'Not yet place' });
+        const hidden = sheet({ level: 'found', here: 'Not yet place' });
         expect(headings(hidden)).toEqual(['Got it place', 'Who knows place']);
         expect(hidden.text()).not.toContain('You are here');
         /* a found row's place, current, comes first */
-        const shown = sheet({ hideNotFound: true, here: 'Who knows place' });
+        const shown = sheet({ level: 'found', here: 'Who knows place' });
         expect(headings(shown)).toEqual(['Who knows place', 'Got it place']);
         expect(shown.text()).toContain('You are here');
     });
@@ -234,7 +276,7 @@ describe('ChecklistSheet', () => {
             .filter(([, , body]) => body?.includes('line-through'))
             .map(([, sel]) => sel?.trim());
         expect(struck).toEqual([]);
-        const r = sheet({ hideNotFound: true });
+        const r = sheet({ level: 'found' });
         expect(
             r.container.querySelector('.collect-row.is-done .guide-mark.is-done'),
         ).not.toBeNull();
@@ -277,7 +319,6 @@ describe('ChecklistSheet', () => {
                 currentLocationName={undefined}
                 findWayfind={() => null}
                 {...NO_EXTRAS}
-                hideNotFound={false}
                 hideFound
                 onAsk={() => undefined}
                 onClose={() => undefined}
@@ -296,7 +337,6 @@ describe('ChecklistSheet', () => {
                 currentLocationName={undefined}
                 findWayfind={() => null}
                 {...NO_EXTRAS}
-                hideNotFound={false}
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}
@@ -336,7 +376,6 @@ describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
                 locationName={e => e.name}
                 currentLocationName={undefined}
                 findWayfind={() => null}
-                hideNotFound={false}
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}
@@ -382,7 +421,6 @@ describe('ITEMS-32: a row’s facts each on a labelled line, Where, Needs, Rewar
                 locationName={e => e.name}
                 currentLocationName={undefined}
                 findWayfind={() => null}
-                hideNotFound={false}
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}
@@ -445,7 +483,6 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
                 locationName={() => 'Here'}
                 currentLocationName={undefined}
                 findWayfind={() => null}
-                hideNotFound={false}
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}
@@ -509,7 +546,6 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
                 locationName={() => 'Here'}
                 currentLocationName={undefined}
                 findWayfind={() => null}
-                hideNotFound={false}
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}

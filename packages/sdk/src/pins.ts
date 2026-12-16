@@ -17,12 +17,18 @@ export interface PinRef {
     collectedBy?: Condition;
     /** registry-declared absence (e.g. a Doom thing that only spawns on some skills) */
     hiddenWhen?: Condition;
+    /** registry-declared reveal: safe to name before it's collected once this holds */
+    revealWhen?: Condition;
+    contextRevealWhen?: Condition;
+    area?: string;
+    storyLayer?: string;
 }
 
 /** Whether `rule` matches `pin` while the player is at `locationId` (a pin's own location, for
  * a check that has no live state). */
 export function pinRuleMatchesAt(rule: PinRule, pin: PinRef, locationId: string): boolean {
-    const { at, kind, ids, label, labelContains } = rule.match;
+    const { at, kind, ids, label, labelContains, storyLayer } = rule.match;
+    if (storyLayer !== undefined && pin.storyLayer !== storyLayer) return false;
     if (at !== undefined && locationId !== at) return false;
     if (kind !== undefined && pin.kind !== kind) return false;
     if (ids !== undefined && !ids.includes(pin.id)) return false;
@@ -64,4 +70,46 @@ export function findPinIcon(
     state: GameState,
 ): string | undefined {
     return rules.find(r => r.icon !== undefined && ruleMatches(r, pin, state))?.icon;
+}
+
+/** When a pin is safe to name before it's collected (SPOILERS-06): its own `revealWhen`, else the
+ * first matching rule's; undefined when neither sets one. */
+export function findPinRevealWhen(
+    pin: PinRef,
+    rules: readonly PinRule[],
+    state: GameState,
+): Condition | undefined {
+    return (
+        pin.revealWhen ?? rules.find(r => r.revealWhen && ruleMatches(r, pin, state))?.revealWhen
+    );
+}
+
+/** Whether a pin is a thing to find: it has a collected state, its own or a rule's. */
+export function isPinFindable(pin: PinRef, rules: readonly PinRule[], state: GameState): boolean {
+    return (
+        pin.collectedBy !== undefined ||
+        rules.some(r => r.collectedBy !== undefined && ruleMatches(r, pin, state))
+    );
+}
+
+/** When a pin's `context` is safe to show before it's collected (SPOILERS-19): its own
+ * `contextRevealWhen`, else the first matching rule's. */
+export function findPinContextRevealWhen(
+    pin: PinRef,
+    rules: readonly PinRule[],
+    state: GameState,
+): Condition | undefined {
+    return (
+        pin.contextRevealWhen ??
+        rules.find(r => r.contextRevealWhen && ruleMatches(r, pin, state))?.contextRevealWhen
+    );
+}
+
+/** The area a pin is in or leads to, where its pack says (SPOILERS-12). */
+export function findPinArea(
+    pin: PinRef,
+    rules: readonly PinRule[],
+    state: GameState,
+): string | undefined {
+    return pin.area ?? rules.find(r => r.area && ruleMatches(r, pin, state))?.area;
 }

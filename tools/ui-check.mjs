@@ -8,6 +8,7 @@
  * 4. Chat Companion reply with contextual action buttons (`.reply-act-btn`), plus Fast Mode toggle & the Chat AI usage line.
  */
 
+import { SPOILERS_KEY } from './demo-spoilers.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,13 +78,33 @@ await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
 
 // Ensure all 4 panels are enabled cleanly in localStorage
-await page.evaluate(() => {
-    localStorage.setItem(
-        'gameslate.panels',
-        JSON.stringify({ map: true, inventory: true, missions: true, reference: true, chat: true }),
-    );
-    localStorage.setItem('gameslate.activePanel', 'map');
-});
+await page.evaluate(
+    ([key]) => {
+        localStorage.setItem(
+            'gameslate.panels',
+            JSON.stringify({
+                map: true,
+                inventory: true,
+                missions: true,
+                reference: true,
+                chat: true,
+            }),
+        );
+        localStorage.setItem('gameslate.activePanel', 'map');
+        /* the check reads every name a page draws: the running game at "Everything", answered
+         * (docs/specs/spoilers.md) */
+        const game = localStorage.getItem('gameslate.lastGameId');
+        if (game)
+            localStorage.setItem(
+                key,
+                JSON.stringify({
+                    startLevel: 'all',
+                    games: { [game]: { level: 'all', reveals: [] } },
+                }),
+            );
+    },
+    [SPOILERS_KEY],
+);
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
 await dismissHostSwitch();
@@ -230,13 +251,7 @@ const refNav = page.locator('[data-panel-tab="reference"]').first();
 if (await refNav.count()) {
     await refNav.click();
     await page.waitForTimeout(300);
-    const allSongsBtn = page
-        .locator('.quickref-panel .quickref-filter-bar [role="tab"]', { hasText: 'All' })
-        .first();
-    if (await allSongsBtn.count()) {
-        await allSongsBtn.click();
-        await page.waitForTimeout(200);
-    }
+    /* at "Everything", seeded above, every song shows, learned or not */
     quickRefSongCount = await page.locator('.quickref-panel .mm-song-card').count();
     await page.screenshot({ path: path.join(OUT_DIR, 'verify_quick_reference_songs.png') });
 

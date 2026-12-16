@@ -34,6 +34,8 @@ export const MissionSchema = z
         failed: ConditionSchema.optional(),
         /** shown only while this holds (e.g. adult-only quests) */
         availableWhen: ConditionSchema.optional(),
+        /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
+        revealWhen: ConditionSchema.optional(),
         progress: z
             .object({ counter: Id, target: z.number().int().positive() })
             .strict()

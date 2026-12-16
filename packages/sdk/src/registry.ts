@@ -51,6 +51,17 @@ export const LandmarkSchema = z.object({
     collectedBy: ConditionSchema.optional(),
     /** v3: the pin isn't there in this state (e.g. a Doom thing absent on the current skill). */
     hiddenWhen: ConditionSchema.optional(),
+    /** safe to name before it's collected once this holds (SPOILERS-06, sdk 0.6.0) */
+    revealWhen: ConditionSchema.optional(),
+    /** its `context` (what a chest holds) is safe to show before it's collected once this holds
+     * (SPOILERS-19, sdk 0.6.0) */
+    contextRevealWhen: ConditionSchema.optional(),
+    /** the area (location id) it is in or leads to, where one map spans several (a sea chart's
+     * islands): unvisited, the pin is unseen (SPOILERS-12, sdk 0.6.0) */
+    area: z.string().min(1).optional(),
+    /** which story layer of the area it belongs to (the characters of one chapter), for a pack's
+     * pin rule to match (`match.storyLayer`) and hide while another layer is live (sdk 0.6.0) */
+    storyLayer: z.string().min(1).optional(),
     /** Which of the pack's pin categories it is in (the player filters by these). */
     category: z.string().optional(),
     /** How this pin connects to others on the map, e.g. a switch "Opens" a door, a door is

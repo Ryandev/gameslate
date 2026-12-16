@@ -38,6 +38,13 @@ function settings(over: Partial<SettingsPageProps> = {}) {
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
         plugins,
+        spoilers: {
+            gameTitle: 'Doom',
+            level: 'left',
+            revealed: 0,
+            onLevel: () => undefined,
+            onHideRevealed: () => undefined,
+        },
         ...over,
     };
     return render(<SettingsPage {...props} />);
@@ -57,6 +64,7 @@ describe('SettingsPage', () => {
             ['Plugins', 'false'],
             ['Share with another device', 'false'],
             ['This screen', 'false'],
+            ['Spoilers', 'false'],
             ['Chat AI', 'false'],
             ['How to read GameSlate', 'false'],
             ['About', 'false'],
@@ -74,7 +82,9 @@ describe('SettingsPage', () => {
             return m ? spokenText(m) : '';
         });
         /* Missions' count is two lines: its parts are checked below */
-        expect(said).toHaveLength(10);
+        expect(said).toHaveLength(11);
+        /* SPOILERS-08: the "?" a level keeps a thing back with, said by its name */
+        expect(said[10]).toBe('[Not seen yet]');
         expect(said.slice(0, 9)).toEqual([
             '[Done]',
             '[To do]',
@@ -119,13 +129,16 @@ describe('SettingsPage', () => {
         const r = settings();
         r.click(r.button('How to read GameSlate'));
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
-        /* design rule 9: the empty slot "Hide items not found yet" draws (ITEMS-12), as a slot grid's */
+        /* design rule 9: the empty slot level 1 draws (SPOILERS-08), as a slot grid's, and the "?"
+         * level 2 draws, with how to reveal it */
         expect(rows[6]?.querySelector('.reading-key-mark')?.firstElementChild?.className).toBe(
             'mm-mask-slot is-blank reading-key-slot',
         );
+        expect(rows[10]?.querySelector('.mm-mask-slot.is-unseen .unseen-mark')).not.toBeNull();
+        expect(rows[10]?.textContent).toContain('Reveal');
         /* every count (slot grids, checklists, Missions) leaves the unread out of its total, and
          * the key says so: "2 more", not 2 of the 19 (ITEMS-21, ITEMS-25, MISSIONS-17) */
-        expect(rows.slice(8).map(li => li.lastElementChild?.textContent)).toEqual([
+        expect(rows.slice(8, 10).map(li => li.lastElementChild?.textContent)).toEqual([
             '10 of 19 done, held or collected, and 2 more not tracked.',
             'In Missions: 4 of 6 done, and under it 2 more not tracked.',
         ]);
@@ -149,14 +162,14 @@ describe('SettingsPage', () => {
     it('SETTINGS-36: opens Chat AI by itself, marked, while a set-up AI has no usage limit', () => {
         const keyed = { ...settingsForKind('anthropic', 'pc.local'), apiKey: 'sk-ant-api03-k' };
         const r = settings({ llmSettings: keyed });
-        expect(heads(r)[4]).toEqual(['Chat AI', 'true']);
+        expect(heads(r)[5]).toEqual(['Chat AI', 'true']);
         const badge = r.container
-            .querySelectorAll('.settings-card')[4]
+            .querySelectorAll('.settings-card')[5]
             ?.querySelector('.ref-acc-badge');
         expect(badge?.textContent).toBe('Limit needed');
         localStorage.clear();
         const limited = settings({ llmSettings: { ...keyed, tokensPerDay: 1000 } });
-        expect(heads(limited)[4]).toEqual(['Chat AI', 'false']);
+        expect(heads(limited)[5]).toEqual(['Chat AI', 'false']);
         expect(limited.container.textContent).not.toContain('Limit needed');
     });
 

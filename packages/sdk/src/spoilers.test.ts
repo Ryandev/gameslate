@@ -1,0 +1,523 @@
+import { describe, expect, it } from 'vitest';
+import type { Catalogue } from './catalogue.js';
+import {
+    CatalogueSchema,
+    checkCatalogue,
+    ItemSchema,
+    MissionSchema,
+    PinRuleSchema,
+} from './catalogue.js';
+import type { Condition } from './condition.js';
+import { WalkthroughChapterSchema, WalkthroughStepSchema } from './guide.js';
+import { LandmarkSchema } from './registry.js';
+import {
+    findPinArea,
+    findPinContextRevealWhen,
+    findPinRevealWhen,
+    isPinFindable,
+    isPinHidden,
+} from './pins.js';
+import type { SpoilerFacts, SpoilerLevel, SpoilerView } from './spoilers.js';
+import {
+    DEFAULT_SPOILER_LEVEL,
+    namesMatcher,
+    spoilerKey,
+    spoilerProblems,
+    spoilerView,
+    unseenNames,
+    walkthroughReach,
+} from './spoilers.js';
+import type { GameState } from './types.js';
+
+const state: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'village',
+    position: null,
+    inventory: ['slingshot'],
+    objectives: {},
+    flags: { gate_open: true, boss_beaten: false },
+    counters: {},
+};
+const MET: Condition = { flag: 'gate_open' };
+const UNMET: Condition = { flag: 'boss_beaten' };
+const UNKNOWN: Condition = { flag: 'never_read' };
+
+const empty: Catalogue = {
+    items: [],
+    counters: [],
+    flagSets: [],
+    inventoryLayouts: [],
+    missions: [],
+    collectibles: [],
+    reference: [],
+    pinRules: [],
+    chips: [],
+};
+
+describe('spoilerView: what a level draws of one thing', () => {
+    const find = (extra: Partial<SpoilerFacts>): SpoilerFacts => ({
+        found: 'unmet',
+        kind: 'find',
+        ...extra,
+    });
+    const rows: Array<[string, SpoilerLevel, SpoilerFacts, SpoilerView]> = [
+        /* SPOILERS-05 */
+        ['found is shown at level 1', 'found', find({ found: 'met' }), 'shown'],
+        [
+            'found is shown even when its name names something unseen',
+            'left',
+            find({ found: 'met', namesUnseen: true }),
+            'shown',
+        ],
+        ['not read is drawn, not tracked', 'found', find({ found: 'unknown' }), 'shown'],
+        ['nothing to find is drawn at level 1', 'found', find({ found: 'none' }), 'shown'],
+        ['a find not found is a "?" at level 2', 'left', find({}), 'masked'],
+        ['a find not found is left out at level 1', 'found', find({}), 'withheld'],
+        ['a title not reached is drawn at level 2', 'left', find({ kind: 'title' }), 'shown'],
+        [
+            'a title not reached is left out at level 1',
+            'found',
+            find({ kind: 'title' }),
+            'withheld',
+        ],
+        [
+            'anything is drawn at level 3',
+            'all',
+            find({ namesUnseen: true, safe: 'unmet' }),
+            'shown',
+        ],
+        /* SPOILERS-06 */
+        ['a reveal that holds draws a find at level 2', 'left', find({ safe: 'met' }), 'shown'],
+        ['a reveal that holds draws a find at level 1', 'found', find({ safe: 'met' }), 'shown'],
+        [
+            'a reveal unmet hides a title at level 2',
+            'left',
+            find({ kind: 'title', safe: 'unmet' }),
+            'masked',
+        ],
+        [
+            'a reveal unread hides a title at level 2',
+            'left',
+            find({ kind: 'title', safe: 'unknown' }),
+            'masked',
+        ],
+        [
+            'a reveal unmet hides a thing not read',
+            'left',
+            find({ found: 'unknown', safe: 'unmet' }),
+            'masked',
+        ],
+        [
+            'a reveal unmet leaves a title out at level 1',
+            'found',
+            find({ kind: 'title', safe: 'unmet' }),
+            'withheld',
+        ],
+        /* SPOILERS-07 */
+        [
+            'a name naming something unseen hides a title at level 2',
+            'left',
+            find({ kind: 'title', found: 'none', namesUnseen: true }),
+            'masked',
+        ],
+        [
+            'a name naming something unseen wins over a reveal',
+            'left',
+            find({ safe: 'met', namesUnseen: true }),
+            'masked',
+        ],
+        /* SPOILERS-13 */
+        ['a revealed thing is drawn', 'left', find({ revealed: true, namesUnseen: true }), 'shown'],
+        ['a revealed thing is drawn at level 1', 'found', find({ revealed: true }), 'shown'],
+    ];
+    it.each(rows)('%s', (_c, level, facts, view) => {
+        expect(spoilerView(level, facts)).toBe(view);
+    });
+
+    it('SPOILERS-02: a game with no level chosen is drawn at level 2', () => {
+        expect(DEFAULT_SPOILER_LEVEL).toBe('left');
+    });
+});
+
+describe('namesMatcher (SPOILERS-07)', () => {
+    const names = namesMatcher(['Bow', 'Fire Temple', 'Bottle (Milk)', 'Up']);
+    it.each([
+        ['a whole word', 'Get the Fairy Bow', true],
+        ['any case', 'the fire temple waits', true],
+        ['a name ending in a bracket', 'Fill a Bottle (Milk) here', true],
+        ['not inside another word', 'Beat Bowser', false],
+        ['not a name under three letters', 'Look up', false],
+        ['nothing named', 'Talk to the guard', false],
+    ])('%s', (_c, text, named) => {
+        expect(names(text)).toBe(named);
+    });
+    it('names nothing with no names', () => {
+        expect(namesMatcher([])('anything')).toBe(false);
+    });
+});
+
+const chapterA = WalkthroughChapterSchema.parse({
+    id: 'a',
+    title: 'Village',
+    steps: [
+        { id: 'a1', title: 'Get the Slingshot', text: 'x', done: { has: 'slingshot' } },
+        { id: 'a2', title: 'Open the gate', text: 'x', done: UNMET },
+        { id: 'a3', title: 'Cross the bridge', text: 'x', done: UNMET },
+    ],
+});
+const chapterB = WalkthroughChapterSchema.parse({
+    id: 'b',
+    title: 'Fire Temple',
+    steps: [{ id: 'b1', title: 'Beat the boss', text: 'x', done: UNMET }],
+});
+
+describe('walkthroughReach', () => {
+    const reach = walkthroughReach({ chapters: [chapterA, chapterB] }, state, {});
+    it.each([
+        ['a done step', 'a1', 'met'],
+        ['the next step', 'a2', 'met'],
+        ['a step after the next', 'a3', 'unmet'],
+        ['a step in a chapter ahead', 'b1', 'unmet'],
+        ['a step it has no record of', 'zz', 'unknown'],
+    ])('%s', (_c, id, result) => {
+        expect(reach.step(id)).toBe(result);
+    });
+    it('reaches the current chapter, not the one ahead', () => {
+        expect([reach.chapter('a'), reach.chapter('b')]).toEqual(['met', 'unmet']);
+    });
+    const chapter = (id: string, steps: { id: string; done: unknown }[]) =>
+        WalkthroughChapterSchema.parse({
+            id,
+            title: id,
+            steps: steps.map(st => ({ ...st, title: st.id, text: 'x' })),
+        });
+    it('reaches a chapter ahead the player finished a step of, out of order', () => {
+        const out = walkthroughReach(
+            { chapters: [chapterA, chapter('c', [{ id: 'c1', done: MET }])] },
+            state,
+            {},
+        );
+        expect([out.chapter('c'), out.step('c1')]).toEqual(['met', 'met']);
+    });
+    it('reaches every chapter and step once all are done', () => {
+        const all = walkthroughReach(
+            {
+                chapters: [
+                    chapter('d', [
+                        { id: 'd1', done: MET },
+                        { id: 'd2', done: MET },
+                    ]),
+                ],
+            },
+            state,
+            {},
+        );
+        expect([all.chapter('d'), all.step('d2')]).toEqual(['met', 'met']);
+    });
+    it('past the last step, one whose state is not read is reached with the rest', () => {
+        const last = walkthroughReach(
+            {
+                chapters: [
+                    chapter('f', [
+                        { id: 'f1', done: MET },
+                        { id: 'f2', done: UNKNOWN },
+                    ]),
+                ],
+            },
+            state,
+            {},
+        );
+        expect(last.step('f2')).toBe('met');
+    });
+    it('a step after the next one whose state is not read is unknown, never not reached', () => {
+        const unread = walkthroughReach(
+            {
+                chapters: [
+                    chapter('e', [
+                        { id: 'e1', done: UNMET },
+                        { id: 'e2', done: UNKNOWN },
+                    ]),
+                ],
+            },
+            state,
+            {},
+        );
+        expect([unread.step('e1'), unread.step('e2')]).toEqual(['met', 'unknown']);
+    });
+    it('reaches nothing it can tell while no step is read or done', () => {
+        const unread = walkthroughReach(
+            {
+                chapters: [
+                    WalkthroughChapterSchema.parse({
+                        id: 'c',
+                        title: 'C',
+                        steps: [{ id: 'c1', title: 'C1', text: 'x', done: UNKNOWN }],
+                    }),
+                ],
+            },
+            state,
+            {},
+        );
+        expect([unread.chapter('c'), unread.step('c1')]).toEqual(['unknown', 'unknown']);
+    });
+});
+
+describe('unseenNames (SPOILERS-07)', () => {
+    const cat: Catalogue = {
+        ...empty,
+        items: [
+            ItemSchema.parse({ id: 'slingshot', label: 'Slingshot' }),
+            ItemSchema.parse({ id: 'hookshot', label: 'Hookshot' }),
+            ItemSchema.parse({ id: 'map', label: 'Dungeon Map', revealWhen: MET }),
+        ],
+        missions: [
+            MissionSchema.parse({
+                id: 'm1',
+                title: 'Rescue the Princess',
+                group: 'main',
+                done: UNMET,
+                /* a sign the save keeps, not met: the quest is ahead (MISSIONS-21) */
+                steps: [{ id: 'm1s', label: 'Find her', done: UNMET }],
+            }),
+            MissionSchema.parse({
+                id: 'm2',
+                title: 'Beat Volvagia',
+                group: 'main',
+                done: UNMET,
+                revealWhen: UNMET,
+            }),
+        ],
+        walkthrough: { chapters: [chapterA, chapterB] },
+        reference: [
+            {
+                id: 'songs',
+                title: 'Songs',
+                entries: [
+                    { id: 'lullaby', title: 'Lullaby', done: MET },
+                    { id: 'bolero', title: 'Bolero', revealWhen: UNMET },
+                ],
+            },
+        ],
+    };
+    const names = (level: SpoilerLevel, revealed: string[] = []) =>
+        unseenNames({
+            catalogue: cat,
+            state,
+            ctx: {},
+            level,
+            isRevealed: key => revealed.includes(key),
+            unvisitedAreas: ['Lost Woods'],
+        });
+    it('keeps back at level 2 an item not found, a gated quest and Ref entry, and areas not visited', () => {
+        expect(names('left').sort()).toEqual(
+            ['Beat Volvagia', 'Bolero', 'Hookshot', 'Lost Woods'].sort(),
+        );
+    });
+    it('keeps back at level 1 every quest and chapter not reached too', () => {
+        expect(names('found')).toEqual(
+            expect.arrayContaining(['Rescue the Princess', 'Fire Temple', 'Hookshot']),
+        );
+        expect(names('found')).not.toContain('Village');
+        expect(names('found')).not.toContain('Dungeon Map');
+    });
+    it('keeps nothing back at level 3', () => {
+        expect(names('all')).toEqual([]);
+    });
+    it('SPOILERS-13: a revealed thing stops being unseen', () => {
+        expect(names('left', [spoilerKey.item('hookshot')])).not.toContain('Hookshot');
+    });
+});
+
+describe('revealWhen in the contract (SPOILERS-06)', () => {
+    it('is taken on items, missions, chapters, steps, pins and pin rules', () => {
+        expect(ItemSchema.parse({ id: 'a', label: 'A', revealWhen: MET }).revealWhen).toEqual(MET);
+        expect(
+            MissionSchema.parse({ id: 'm', title: 'M', group: 'main', done: MET, revealWhen: MET })
+                .revealWhen,
+        ).toEqual(MET);
+        expect(
+            WalkthroughStepSchema.parse({ id: 's', title: 'S', text: 't', revealWhen: MET })
+                .revealWhen,
+        ).toEqual(MET);
+        expect(
+            WalkthroughChapterSchema.parse({
+                id: 'c',
+                title: 'C',
+                steps: [{ id: 'c1', title: 'C1', text: 'x' }],
+                revealWhen: MET,
+            }).revealWhen,
+        ).toEqual(MET);
+        expect(
+            LandmarkSchema.parse({ id: 'p', label: 'P', world: [0, 0, 0], revealWhen: MET })
+                .revealWhen,
+        ).toEqual(MET);
+        expect(
+            PinRuleSchema.safeParse({ id: 'r', match: { at: 'x' }, revealWhen: MET }).success,
+        ).toBe(true);
+    });
+    it('is checked for ids it names like any condition', () => {
+        const cat = { ...empty, items: [{ id: 'a', label: 'A', revealWhen: { has: 'nope' } }] };
+        expect(checkCatalogue(cat).join('\n')).toContain('item a.revealWhen');
+    });
+    it("a pin's own reveal wins, else the first matching rule's", () => {
+        const rule = PinRuleSchema.parse({
+            id: 'r',
+            match: { labelContains: 'Chest' },
+            revealWhen: UNMET,
+        });
+        const pin = { id: 'p', label: 'Big Chest' };
+        expect(findPinRevealWhen(pin, [rule], state)).toEqual(UNMET);
+        expect(findPinRevealWhen({ ...pin, revealWhen: MET }, [rule], state)).toEqual(MET);
+        expect(findPinRevealWhen({ id: 'q', label: 'Door' }, [rule], state)).toBeUndefined();
+    });
+    it('a pin is a thing to find when it, or a rule for it, has a collected state', () => {
+        const rule = PinRuleSchema.parse({ id: 'r', match: { ids: ['p'] }, collectedBy: MET });
+        expect(isPinFindable({ id: 'p', label: 'P' }, [rule], state)).toBe(true);
+        expect(isPinFindable({ id: 'q', label: 'Q' }, [rule], state)).toBe(false);
+        expect(isPinFindable({ id: 'q', label: 'Q', collectedBy: MET }, [], state)).toBe(true);
+    });
+});
+
+describe('the rest of the contract (SPOILERS-18, SPOILERS-19, SPOILERS-20)', () => {
+    it('SPOILERS-18: takes revealWhen on counters, collectible sets and entries, and both layouts, and checks it', () => {
+        const cat = CatalogueSchema.parse({
+            ...empty,
+            items: [{ id: 'piece', label: 'Piece' }],
+            counters: [{ id: 'pearls', label: 'Pearls', revealWhen: MET }],
+            collectibles: [
+                {
+                    id: 'figs',
+                    title: 'Figurines',
+                    noun: 'figurine',
+                    revealWhen: MET,
+                    entries: [{ id: 'zelda', name: 'Princess Zelda', revealWhen: { has: 'nope' } }],
+                },
+            ],
+            inventoryLayouts: [
+                {
+                    kind: 'slotGrid',
+                    id: 'tri',
+                    title: 'Triforce',
+                    columns: 4,
+                    slots: ['piece'],
+                    revealWhen: MET,
+                },
+                {
+                    kind: 'counters',
+                    id: 'c',
+                    title: 'Quest',
+                    counters: ['pearls'],
+                    revealWhen: { has: 'nope' },
+                },
+            ],
+        });
+        expect(cat.counters[0]?.revealWhen).toEqual(MET);
+        expect(cat.collectibles[0]?.revealWhen).toEqual(MET);
+        expect(cat.inventoryLayouts.map(l => l.revealWhen)).toEqual([MET, { has: 'nope' }]);
+        const problems = checkCatalogue(cat).join('\n');
+        expect(problems).toContain('collectibles figs/zelda.revealWhen');
+        expect(problems).toContain('layout c.revealWhen');
+    });
+
+    it("SPOILERS-19: a pin's context reveal and area, its own first, else the first matching rule's", () => {
+        const rule = PinRuleSchema.parse({
+            id: 'r',
+            match: { labelContains: 'Chest' },
+            contextRevealWhen: UNMET,
+            area: 'cellar',
+        });
+        const pin = { id: 'p', label: 'Big Chest' };
+        expect(findPinContextRevealWhen(pin, [rule], state)).toEqual(UNMET);
+        expect(findPinContextRevealWhen({ ...pin, contextRevealWhen: MET }, [rule], state)).toEqual(
+            MET,
+        );
+        expect(findPinArea(pin, [rule], state)).toBe('cellar');
+        expect(findPinArea({ ...pin, area: 'attic' }, [rule], state)).toBe('attic');
+        expect(findPinArea({ id: 'd', label: 'Door' }, [rule], state)).toBeUndefined();
+        expect(
+            LandmarkSchema.parse({
+                id: 'p',
+                label: 'P',
+                world: [0, 0, 0],
+                contextRevealWhen: MET,
+                area: 'x',
+            }),
+        ).toMatchObject({ contextRevealWhen: MET, area: 'x' });
+        /* a rule that only gates context or names an area is a rule */
+        expect(PinRuleSchema.safeParse({ id: 'r', match: { at: 'x' }, area: 'y' }).success).toBe(
+            true,
+        );
+        expect(PinRuleSchema.safeParse({ id: 'r', match: { at: 'x' } }).success).toBe(false);
+    });
+
+    it("SPOILERS-20: a pin's story layer is kept, and a rule can match it, so a pack hides another layer's pins", () => {
+        const lm = LandmarkSchema.parse({
+            id: 'p',
+            label: 'Tetra',
+            world: [0, 0, 0],
+            storyLayer: 'before',
+        });
+        expect(lm.storyLayer).toBe('before');
+        const rule = PinRuleSchema.parse({
+            id: 'r',
+            match: { storyLayer: 'before' },
+            hiddenWhen: MET,
+        });
+        expect(isPinHidden(lm, [rule], state)).toBe(true);
+        expect(isPinHidden({ ...lm, storyLayer: 'after' }, [rule], state)).toBe(false);
+        expect(isPinHidden({ id: 'q', label: 'Q' }, [rule], state)).toBe(false);
+    });
+});
+
+describe('spoilerProblems (SPOILERS-17)', () => {
+    const boss = MissionSchema.parse({
+        id: 'boss',
+        title: 'Beat Volvagia',
+        group: 'main',
+        done: UNMET,
+        revealWhen: UNMET,
+    });
+    it('names a chip and a chapter that give a gated name away', () => {
+        const cat: Catalogue = {
+            ...empty,
+            missions: [boss],
+            chips: [{ id: 'c', label: 'Beat Volvagia fast', prompt: 'How do I beat Volvagia?' }],
+            walkthrough: {
+                chapters: [
+                    WalkthroughChapterSchema.parse({
+                        id: 'ch',
+                        title: 'Beat Volvagia here',
+                        steps: [{ id: 's', title: 'Go', text: 'x' }],
+                    }),
+                ],
+            },
+        };
+        const problems = spoilerProblems(cat);
+        expect(problems).toHaveLength(3);
+        expect(problems.join('\n')).toContain('chip c');
+        expect(problems.join('\n')).toContain('chapter ch');
+    });
+    it('passes text drawn under the same reveal, and a thing naming itself', () => {
+        const cat: Catalogue = {
+            ...empty,
+            missions: [boss],
+            walkthrough: {
+                chapters: [
+                    WalkthroughChapterSchema.parse({
+                        id: 'ch',
+                        title: 'Volvagia',
+                        revealWhen: UNMET,
+                        steps: [{ id: 's', title: 'Beat Volvagia', text: 'x' }],
+                    }),
+                ],
+            },
+        };
+        expect(spoilerProblems(cat)).toEqual([]);
+    });
+    it('names nothing for a pack that gates nothing', () => {
+        expect(
+            spoilerProblems({ ...empty, missions: [{ ...boss, revealWhen: undefined }] }),
+        ).toEqual([]);
+    });
+});

@@ -1,4 +1,5 @@
-import type { GameState, ReferenceSection } from '@gameslate/sdk';
+import type { GameState, ReferenceSection, SpoilerLevel } from '@gameslate/sdk';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { describe, expect, it } from 'vitest';
 import type { GuideContext } from '../guide-context.js';
 import { state } from '../testing/fixtures.js';
@@ -157,5 +158,96 @@ describe("QUEST-08: a Ref entry's own icon", () => {
             ],
         };
         expect(pictures(renderSections([section], player))).toEqual(['/icons/slingshot.webp']);
+    });
+});
+
+describe('SPOILERS-11: a Ref list at each level', () => {
+    const gated: ReferenceSection = {
+        id: 'songs',
+        title: 'Songs',
+        entries: [
+            {
+                id: 'lullaby',
+                title: "Zelda's Lullaby",
+                notes: ['Opens crests.'],
+                revealWhen: { flag: 'lullaby' },
+            },
+            {
+                id: 'bolero',
+                title: 'Bolero of Fire',
+                notes: ['To the crater.'],
+                revealWhen: { flag: 'bolero' },
+            },
+        ],
+    };
+    const s = state({ flags: { lullaby: true, bolero: false } });
+    const at = (level: SpoilerLevel, reveals: string[] = []) =>
+        render(
+            underSpoilers(
+                <ReferenceSections
+                    sections={[gated]}
+                    state={s}
+                    ctx={{}}
+                    isOpen={() => true}
+                    onToggle={() => undefined}
+                    guide={guide}
+                />,
+                scopeAt(level, { state: s, reveals }),
+            ),
+        );
+
+    it("level 1 with no state read never says nothing's unlocked: it isn't known", () => {
+        const none = render(
+            underSpoilers(
+                <ReferenceSections
+                    sections={[gated]}
+                    state={null}
+                    ctx={{}}
+                    isOpen={() => true}
+                    onToggle={() => undefined}
+                    guide={guide}
+                />,
+                scopeAt('found', { state: null }),
+            ),
+        );
+        expect(none.text()).not.toContain('Bolero');
+        expect(none.text()).not.toContain('Nothing unlocked yet');
+        /* with the state read and nothing unlocked, it says so */
+        const locked = state({ flags: { lullaby: false, bolero: false } });
+        const read = render(
+            underSpoilers(
+                <ReferenceSections
+                    sections={[gated]}
+                    state={locked}
+                    ctx={{}}
+                    isOpen={() => true}
+                    onToggle={() => undefined}
+                    guide={guide}
+                />,
+                scopeAt('found', { state: locked }),
+            ),
+        );
+        expect(read.text()).toContain('Nothing unlocked yet');
+    });
+
+    it('level 1 lists only the unlocked', () => {
+        const r = at('found');
+        expect(r.text()).toContain("Zelda's Lullaby");
+        expect(r.text()).not.toContain('Bolero');
+        expect(r.container.querySelector('[data-unseen]')).toBeNull();
+    });
+
+    it('level 2 draws a "?" row with its Reveal in a locked one\'s place', () => {
+        const r = at('left');
+        expect(r.text()).not.toContain('Bolero');
+        expect(r.container.querySelector('[data-unseen="ref:songs/bolero"]')).not.toBeNull();
+        expect(r.button('Reveal')).toBeDefined();
+        expect(at('left', ['ref:songs/bolero']).text()).toContain('Bolero of Fire');
+    });
+
+    it('level 3 lists it greyed, "Not yet"', () => {
+        const r = at('all');
+        expect(r.text()).toContain('Bolero of Fire');
+        expect(r.text()).toContain('Not yet');
     });
 });

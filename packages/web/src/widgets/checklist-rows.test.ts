@@ -1,71 +1,98 @@
-import type { CollectibleStatus } from '@gameslate/sdk';
+import type { CollectibleStatus, SpoilerLevel, SpoilerView } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { checklistRowsShown } from './checklist-rows.js';
 
-const ROWS: Array<{ id: string; status: CollectibleStatus }> = [
-    { id: 'got', status: 'collected' },
-    { id: 'gone', status: 'missing' },
-    { id: 'gone2', status: 'missing' },
-    { id: 'unknown', status: 'untracked' },
-];
+/* each row's view as the level would draw it: a found row is always drawn; a row not found is
+ * drawn at level 3, a "?" at level 2 and kept back at level 1; one not read is drawn */
+const at = (level: SpoilerLevel) => {
+    const view = (status: CollectibleStatus): SpoilerView => {
+        if (status !== 'missing' || level === 'all') return 'shown';
+        return level === 'left' ? 'masked' : 'withheld';
+    };
+    return [
+        { id: 'got', status: 'collected' as const },
+        { id: 'gone', status: 'missing' as const },
+        { id: 'gone2', status: 'missing' as const },
+        { id: 'unknown', status: 'untracked' as const },
+    ].map(r => ({ ...r, view: view(r.status) }));
+};
 
 describe('checklistRowsShown', () => {
     it.each<
-        [string, { showAll: boolean; hideNotFound: boolean; hideFound: boolean }, string[], number]
+        [string, SpoilerLevel, { showAll: boolean; hideFound: boolean }, string[], string[], number]
     >([
         [
-            'no option, the Missing filter',
-            { showAll: false, hideNotFound: false, hideFound: false },
+            'level 3, the Missing filter',
+            'all',
+            { showAll: false, hideFound: false },
             ['gone', 'gone2', 'unknown'],
+            [],
             0,
         ],
         [
-            'no option, the All filter',
-            { showAll: true, hideNotFound: false, hideFound: false },
+            'level 3, the All filter',
+            'all',
+            { showAll: true, hideFound: false },
             ['got', 'gone', 'gone2', 'unknown'],
+            [],
             0,
         ],
-        /* ITEMS-21: the not found are counted, not named; the found stay whatever the filter */
+        /* SPOILERS-09: level 1 names the found and counts the rest; the sheet's filter is ignored */
         [
-            'ITEMS-21: hide not found, filter on Missing',
-            { showAll: false, hideNotFound: true, hideFound: false },
+            'SPOILERS-09: level 1, filter on Missing',
+            'found',
+            { showAll: false, hideFound: false },
             ['got', 'unknown'],
+            [],
             2,
         ],
         [
-            'ITEMS-21: hide not found, filter on All',
-            { showAll: true, hideNotFound: true, hideFound: false },
+            'SPOILERS-09: level 1, filter on All',
+            'found',
+            { showAll: true, hideFound: false },
             ['got', 'unknown'],
+            [],
             2,
         ],
+        /* SPOILERS-09: level 2 draws a "?" row for each not found */
         [
-            'ITEMS-21, ITEMS-22: both, filter on Missing',
-            { showAll: false, hideNotFound: true, hideFound: true },
+            'SPOILERS-09: level 2',
+            'left',
+            { showAll: false, hideFound: false },
+            ['got', 'unknown'],
+            ['gone', 'gone2'],
+            0,
+        ],
+        [
+            'SPOILERS-09, ITEMS-22: level 1 and hide found',
+            'found',
+            { showAll: false, hideFound: true },
             ['unknown'],
+            [],
             2,
         ],
         [
             'ITEMS-22: hide found, filter on Missing',
-            { showAll: false, hideNotFound: false, hideFound: true },
+            'all',
+            { showAll: false, hideFound: true },
             ['gone', 'gone2', 'unknown'],
+            [],
             0,
         ],
         /* ITEMS-22: the found leave, even with the filter on All */
         [
             'ITEMS-22: hide found, filter on All',
-            { showAll: true, hideNotFound: false, hideFound: true },
+            'all',
+            { showAll: true, hideFound: true },
             ['gone', 'gone2', 'unknown'],
+            [],
             0,
         ],
-        [
-            "ITEMS-21, ITEMS-22: both: only what isn't read",
-            { showAll: true, hideNotFound: true, hideFound: true },
-            ['unknown'],
-            2,
-        ],
-    ])('%s', (_name, filter, shown, notFoundHidden) => {
-        const r = checklistRowsShown(ROWS, filter);
+    ])('%s', (...row) => {
+        const [, level, filter, shown, unseen, notFoundHidden] = row;
+        const r = checklistRowsShown(at(level), { ...filter, level });
         expect(r.shown.map(row => row.id)).toEqual(shown);
+        expect(r.unseen.map(row => row.id)).toEqual(unseen);
         expect(r.notFoundHidden).toBe(notFoundHidden);
     });
 });

@@ -15,8 +15,12 @@ import {
     getMissionReach,
     getMissionStatus,
     isMissionAvailable,
+    spoilerKey,
+    type SpoilerView,
 } from '@gameslate/sdk';
 import type { AskGuide } from './common.js';
+import type { SpoilerScope } from '../spoiler-scope.js';
+import { UnseenRow, useSpoilers } from './Spoilers.js';
 
 export interface MissionListProps {
     missions: CatalogueMission[];
@@ -24,9 +28,6 @@ export interface MissionListProps {
     state: GameState;
     ctx: EvaluationContext;
     hideDone: boolean;
-    /** quests not reached yet, locked ones included, leave the list, counted, not named
-     * (MISSIONS-21) */
-    hideNotReached?: boolean;
     onAsk: AskGuide;
     /** what a section's missions share, said once under its title (MISSIONS-20) */
     sections?: readonly MissionSection[];
@@ -131,31 +132,58 @@ function MissionFacts({ mission }: { mission: CatalogueMission }) {
     );
 }
 
+/* SPOILERS-10: a quest is seen once reached (MISSIONS-21's signs), or its pack's reveal holds */
+function missionView(
+    m: CatalogueMission,
+    props: MissionListProps,
+    scope: SpoilerScope,
+): SpoilerView {
+    const { state, ctx } = props;
+    const reach = getMissionReach(m, state, ctx);
+    return scope.view(
+        spoilerKey.mission(m.id),
+        {
+            found: reach === 'reached' ? 'met' : reach === 'ahead' ? 'unmet' : 'unknown',
+            safe: m.revealWhen ? evaluate(m.revealWhen, state, ctx) : undefined,
+            kind: 'title',
+        },
+        [m.title],
+    );
+}
+
 /**
  * What a section shows: its listed quests' statuses (its count, MISSIONS-19), the rows left
- * showing, and how many it hides as not reached (MISSIONS-21): a listed quest the save says is
- * ahead, and one locked by its open rule. Locked quests are counted only with the option on.
+ * showing, a "?" for each the level masks, and how many it keeps back (MISSIONS-21, SPOILERS-10):
+ * a listed quest left out at level 1, and one locked by its open rule. Locked quests are counted
+ * only at level 1.
  */
-function sectionView(list: CatalogueMission[], props: MissionListProps) {
+function sectionView(list: CatalogueMission[], props: MissionListProps, scope: SpoilerScope) {
     const { state, ctx, hideDone } = props;
-    const listed = list.filter(m => isMissionAvailable(m, state, ctx));
-    const statuses = listed.map(m => getMissionStatus(m, state, ctx));
-    const hideNotReached = props.hideNotReached === true;
-    const ahead = listed.map(m => hideNotReached && getMissionReach(m, state, ctx) === 'ahead');
-    const shown = listed.filter((_, i) => !(hideDone && statuses[i] === 'done') && !ahead[i]);
-    const locked = hideNotReached ? list.length - listed.length : 0;
-    return { statuses, shown, hiddenCount: ahead.filter(Boolean).length + locked };
+    const listed = list
+        .filter(m => isMissionAvailable(m, state, ctx))
+        .map(mission => ({
+            mission,
+            status: getMissionStatus(mission, state, ctx),
+            view: missionView(mission, props, scope),
+        }));
+    const locked = scope.level === 'found' ? list.length - listed.length : 0;
+    return {
+        statuses: listed.map(r => r.status),
+        rows: listed.filter(r => r.view !== 'withheld' && !(hideDone && r.status === 'done')),
+        hiddenCount: listed.filter(r => r.view === 'withheld').length + locked,
+    };
 }
 
 /** Any pack's main or side missions, grouped by section, with status from conditions. */
 export function MissionList(props: MissionListProps) {
     const { missions, group, state, ctx, onAsk } = props;
     const notes = new Map((props.sections ?? []).map(s => [s.section, s.note]));
+    const { scope } = useSpoilers();
     return (
         <>
             {groupBySection(missions.filter(m => m.group === group)).map(([section, list]) => {
-                const { statuses, shown, hiddenCount } = sectionView(list, props);
-                if (shown.length === 0 && hiddenCount === 0) return null;
+                const { statuses, rows, hiddenCount } = sectionView(list, props, scope);
+                if (rows.length === 0 && hiddenCount === 0) return null;
                 return (
                     <div key={section || group} className="goal-section">
                         {section && (
@@ -167,17 +195,25 @@ export function MissionList(props: MissionListProps) {
                         {section && notes.has(section) && (
                             <p className="guide-intro goal-section-note">{notes.get(section)}</p>
                         )}
-                        {shown.length > 0 && (
+                        {rows.length > 0 && (
                             <div className="goal-list">
-                                {shown.map(m => (
-                                    <MissionRow
-                                        key={m.id}
-                                        mission={m}
-                                        state={state}
-                                        ctx={ctx}
-                                        onAsk={onAsk}
-                                    />
-                                ))}
+                                {rows.map(({ mission: m, view }) =>
+                                    view === 'masked' ? (
+                                        <UnseenRow
+                                            key={m.id}
+                                            className="goal-item"
+                                            revealKey={spoilerKey.mission(m.id)}
+                                        />
+                                    ) : (
+                                        <MissionRow
+                                            key={m.id}
+                                            mission={m}
+                                            state={state}
+                                            ctx={ctx}
+                                            onAsk={onAsk}
+                                        />
+                                    ),
+                                )}
                             </div>
                         )}
                         {hiddenCount > 0 && (

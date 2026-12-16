@@ -1,4 +1,5 @@
 import type { GameManifest, GameState, HintGraph, PackData, SessionEvent } from '@gameslate/sdk';
+import { EVERYTHING_SCOPE } from './spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from './chat-chips.js';
 import { UNLISTED_AREA } from './prompt-names.js';
@@ -42,6 +43,7 @@ function promptFor(state: GameState, over: Over = {}) {
         recentEvents: [],
         maxTier: 2,
         categoryShown: () => true,
+        spoilers: EVERYTHING_SCOPE,
         pack,
         ...over,
     });
@@ -75,6 +77,7 @@ describe('CHAT-08: the area and the difficulty', () => {
             chatCount: 0,
             currentTier: 1,
             categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(chips.length).toBeGreaterThan(0);
         expect(JSON.stringify(chips.map(c => [c.label, c.prompt]))).not.toContain('leak');
@@ -259,6 +262,7 @@ describe('CHAT-08: Ask AI on a tapped live actor', () => {
             recentEvents: [],
             maxTier: 2,
             categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
             allowMapTrail: true,
             focusedLandmark,
         });

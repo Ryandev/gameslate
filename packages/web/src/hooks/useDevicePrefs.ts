@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { loadJson, readSaved, STORAGE_KEYS } from '../appConfig.js';
 import { loadLlmSettings, saveLlmSettings, type LlmSettings } from '../ai-settings.js';
 import type { TokenUsage } from '../ai-protocols.js';
@@ -16,6 +16,7 @@ import {
     mapOptionsFromSaved,
     missionsOptionsFromSaved,
 } from '../prefs.js';
+import { SPOILERS_KEY, spoilerPrefsFromSaved, type SpoilerPrefs } from '../spoiler-prefs.js';
 
 const REF_OPEN_KEY = 'gameslate.refOpen';
 
@@ -59,6 +60,27 @@ function useRefOpen() {
     return { refOpen, toggleRefSection };
 }
 
+/** The spoiler level and reveals per game (SPOILERS-01); a first load saves what it migrated
+ * from the old switches at once, since saving the options drops them (SPOILERS-04). */
+function useSpoilerPrefs() {
+    const [spoilers, setSpoilers] = useState<SpoilerPrefs>(() =>
+        spoilerPrefsFromSaved(
+            readSaved(SPOILERS_KEY),
+            readSaved(STORAGE_KEYS.inventoryOptions),
+            readSaved(STORAGE_KEYS.missionsOptions),
+        ),
+    );
+    useEffect(() => {
+        try {
+            localStorage.setItem(SPOILERS_KEY, JSON.stringify(spoilers));
+        } catch {
+            /* storage full or blocked: the level holds for this visit */
+        }
+    }, [spoilers]);
+    const updateSpoilers = (change: (prev: SpoilerPrefs) => SpoilerPrefs) => setSpoilers(change);
+    return { spoilers, updateSpoilers };
+}
+
 /** Everything this device remembers about how it's set up (per device, not per game). */
 export function useDevicePrefs() {
     const [mapOptions, setMapOptions] = useSavedJson(STORAGE_KEYS.mapOptions, () =>
@@ -84,7 +106,10 @@ export function useDevicePrefs() {
     };
     const { refOpen, toggleRefSection } = useRefOpen();
     const { aiUsage, addAiUsage } = useAiUsage();
+    const { spoilers, updateSpoilers } = useSpoilerPrefs();
     return {
+        spoilers,
+        updateSpoilers,
         aiUsage,
         addAiUsage,
         mapOptions,
