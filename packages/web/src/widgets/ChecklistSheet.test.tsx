@@ -122,6 +122,46 @@ describe('ChecklistSheet', () => {
         expect(spoken(r, '.collect-sub')).toBe(said);
     });
 
+    it("ITEMS-33: a set totalled by a counter the state reads is counted as Inventory counts it, its rows' marks unchanged", () => {
+        /* the counter knows 2 of 3 while the rows read 1, with 2 a pair it can't tell apart */
+        const entries: CollectibleEntry[] = [
+            { id: 'a', name: 'A', collectedBy: { flag: 'a' }, locationName: 'Lake' },
+            /* the pair: unread, as a row with nothing to read */
+            { id: 'b', name: 'B', locationName: 'Lake' },
+            { id: 'c', name: 'C', locationName: 'Lake' },
+        ];
+        const sheetWith = (total: { value: number; text: string; max: number } | null) =>
+            render(
+                <ChecklistSheet
+                    set={SET}
+                    entries={entries}
+                    state={state({ flags: { a: true } })}
+                    total={total}
+                    locationName={e => e.locationName ?? e.name}
+                    currentLocationName={undefined}
+                    findWayfind={() => null}
+                    {...NO_EXTRAS}
+                    hideNotFound={false}
+                    hideFound={false}
+                    onAsk={() => undefined}
+                    onClose={() => undefined}
+                />,
+            );
+        const counted = sheetWith({ value: 2, text: '2/3', max: 3 });
+        expect(spoken(counted, '.collect-sub')).toBe('2/3 collected');
+        counted.click(counted.button('All'));
+        /* the pair keeps its marks: the counter says how many, not which */
+        const unread = [...counted.container.querySelectorAll('.collect-row')].filter(row =>
+            row.querySelector('.unknown-mark'),
+        );
+        expect(unread.map(row => row.querySelector('.collect-name')?.textContent)).toEqual([
+            'B',
+            'C',
+        ]);
+        /* the counter unread: the rows' own count, as before */
+        expect(spoken(sheetWith(null), '.collect-sub')).toBe('1/1 collected · 2 [Not tracked]');
+    });
+
     it('ITEMS-21: nothing found and all hidden: the count, never "Nothing left to find"', () => {
         const r = sheet({ hideNotFound: true }, { got: false, gone: false });
         expect(names(r)).toEqual(['Who knows']);

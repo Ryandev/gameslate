@@ -147,6 +147,12 @@
   no words in it fails the pack contract. _(the maintainer, 2026-12-16: "I think the great
   fairies text needs a split between Where: & Reward: & I think this split applies to alot,
   like tingle statues, treasure charts")_
+- **ITEMS-33** A checklist whose set names the counter that totals it shows that counter's count
+  in its header, as Inventory shows it, whenever the state reads the counter; its rows keep their
+  own marks. The counter can know more than the rows: a save that counts two fairies giving the
+  same upgrade but can't say which one gave it counts one, while both rows stay not tracked.
+  With the counter unread, the header counts the rows (ITEMS-21). _(the maintainer, 2026-12-16:
+  The Wind Waker's Great Fairies "shows 6/7 on inventory, on the popup shows 5/5 collected")_
 - **ITEMS-26** A count the Inventory tab would show twice (in the counter row and a section, in
   two sections, or health or magic in a section as well as the vitals bar) is a warning in the
   plugin's `validate`, never a failure: existing packs are flagged, not broken (the maintainer,

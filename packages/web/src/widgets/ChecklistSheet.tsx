@@ -3,6 +3,7 @@ import type {
     CollectibleSet,
     CollectibleStatus,
     GameState,
+    CounterView,
 } from '@gameslate/sdk';
 import { getCollectibleStatus } from '@gameslate/sdk';
 import type { ReactNode } from 'react';
@@ -22,6 +23,8 @@ export interface ChecklistSheetProps {
     currentLocationName: string | undefined;
     /** returns a wayfind action when this entry has a pin on the current map */
     findWayfind: (entry: CollectibleEntry) => (() => void) | null;
+    /** the set's own total, from the counter that totals it, when the state reads it (ITEMS-33) */
+    total?: CounterView | null;
     /** Items' "Hide items not found yet": the not found are counted, not named (ITEMS-21) */
     hideNotFound: boolean;
     /** Items' "Hide items found": the found leave the list (ITEMS-22) */
@@ -195,13 +198,24 @@ function RowsCount({ rows, noun = '' }: { rows: readonly Row[]; noun?: string })
     );
 }
 
-function ChecklistHeader(p: { title: string; rows: readonly Row[]; onClose: () => void }) {
+function ChecklistHeader(p: {
+    title: string;
+    rows: readonly Row[];
+    total: CounterView | null;
+    onClose: () => void;
+}) {
     return (
         <div className="modal-header">
             <div>
                 <h2>{p.title}</h2>
                 <div className="collect-sub">
-                    <RowsCount rows={p.rows} noun=" collected" />
+                    {/* the counter knows more than the rows can say: a pair the save counts but
+                     * can't tell apart is two unread rows and one collected (ITEMS-33) */}
+                    {p.total ? (
+                        <span>{`${p.total.text} collected`}</span>
+                    ) : (
+                        <RowsCount rows={p.rows} noun=" collected" />
+                    )}
                 </div>
             </div>
             <button
@@ -279,7 +293,12 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                 aria-label={`${props.set.noun} checklist`}
                 onClick={e => e.stopPropagation()}
             >
-                <ChecklistHeader title={props.set.title} rows={rows} onClose={props.onClose} />
+                <ChecklistHeader
+                    title={props.set.title}
+                    rows={rows}
+                    total={props.total ?? null}
+                    onClose={props.onClose}
+                />
                 {/* with an Items option on, it decides what's listed (ITEMS-21, ITEMS-22) */}
                 {!hideNotFound && !hideFound && (
                     <ChecklistFilterBar

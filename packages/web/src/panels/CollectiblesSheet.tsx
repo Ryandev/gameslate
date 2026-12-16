@@ -7,7 +7,7 @@ import type {
     MapLandmark,
 } from '@gameslate/sdk';
 import type { AskCompanion, WaypointAction } from '../appConfig.js';
-import { createEvaluationContext } from '@gameslate/sdk';
+import { createEvaluationContext, getCounterView } from '@gameslate/sdk';
 import type { GuideContext } from '../guide-context.js';
 import { ChecklistSheet } from '../widgets/ChecklistSheet.js';
 import { NeedItems } from '../widgets/GuideBits.js';
@@ -35,6 +35,12 @@ interface CollectiblesSheetProps {
     iconUrl: IconUrl;
 }
 
+/** The set's total from the counter that totals it, as Inventory shows it (ITEMS-33). */
+function setTotal(catalogue: Catalogue, set: CollectibleSet, state: GameState) {
+    const counter = set.counter && catalogue.counters.find(c => c.id === set.counter);
+    return counter ? getCounterView(counter, state) : null;
+}
+
 /** The checklist for one collectible set, with wayfind and ask-the-guide actions per entry. */
 export function CollectiblesSheet(props: CollectiblesSheetProps) {
     const { set, gameState, manifest, locationTitle, collectiblePin } = props;
@@ -45,6 +51,7 @@ export function CollectiblesSheet(props: CollectiblesSheetProps) {
             set={set}
             entries={props.entries}
             state={gameState}
+            total={setTotal(props.catalogue, set, gameState)}
             locationName={locName}
             currentLocationName={manifest?.locations?.[gameState.locationId]?.name}
             hideNotFound={props.hideNotFound}
