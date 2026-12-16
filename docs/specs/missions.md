@@ -86,3 +86,13 @@
   visible (aka not active/not-done) (Avoid spoilers)"; 2026-12-12: "a way to hide spoilers no? to
   hide missions that ive not done & not the current active mission under the options?"; signs,
   place and locked quests from the review, 2026-12-12)_
+- **MISSIONS-22** A timeline entry (Missions → Side Quests, Majora's Mask's Bombers' Notebook)
+  gives its facts on the labelled lines an opened checklist row, an item's details and a Ref
+  entry use (ITEMS-32, ITEMS-34, QUEST-07, design rule 10): **Where**, **Needs** and **Reward**,
+  in that order, a reward in tiers one line a tier (ITEMS-35), under its time and before its
+  detail. A fact the pack doesn't give has no line, and there is no placeholder; an entry from a
+  plugin without them shows its time and detail as before. A blank where, needs text, reward or
+  tier, or tiers whose counts fall or repeat, refuse the pack's views. _(the maintainer,
+  2026-12-16, approving the labelled lines: "otherwise sounds good go for it", and asking for
+  them everywhere that fits; the Bombers' Notebook ran each reward into its detail as
+  "Reward. Summary")_

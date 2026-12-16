@@ -1,7 +1,8 @@
 /*
  * An entry's facts on labelled lines, Where, Needs, Reward (design rule 10), measured on the demo
  * wherever an entry opens: a checklist row (ITEMS-32, from ui-check-marks), an item's details
- * (ITEMS-34) and a Ref entry (QUEST-07), and a reward in tiers one line a tier (ITEMS-35).
+ * (ITEMS-34), a Ref entry (QUEST-07) and a timeline entry (MISSIONS-22), and a reward in tiers
+ * one line a tier (ITEMS-35).
  */
 
 import { openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
@@ -94,6 +95,25 @@ function withCheckFacts(pack) {
     };
 }
 
+/* the check's copy of the daemon's views: every timeline entry with a where, needs and tiers */
+function withCheckTimelineFacts(message) {
+    if (typeof message !== 'string') return message;
+    const msg = JSON.parse(message);
+    if (msg.type !== 'pack:views') return message;
+    const add = e => ({ ...e, where: 'At the inn.', needsText: CHECK_NEEDS, reward: CHECK_TIERS });
+    const timelines = msg.views.timelines.map(t => ({ ...t, entries: t.entries.map(add) }));
+    return JSON.stringify({ ...msg, views: { ...msg.views, timelines } });
+}
+
+/* the socket's messages passed through, a pack's views given the check's timeline facts */
+async function routeCheckViews(page) {
+    await page.routeWebSocket('**/ws', ws => {
+        const server = ws.connectToServer();
+        server.onMessage(m => ws.send(withCheckTimelineFacts(m)));
+        ws.onMessage(m => server.send(m));
+    });
+}
+
 /** Opens every closed section on the page shown. */
 async function openAllSections(page) {
     const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
@@ -156,14 +176,51 @@ async function checkItemDetail(page, { game, expect }) {
     return 0;
 }
 
+/* MISSIONS-22: the first entry of a timeline on Side Quests, its facts before its detail */
+async function checkTimelineEntry(page, { game, expect }) {
+    await openPanel(page, 'Missions');
+    await page.waitForTimeout(250);
+    const sideTab = page.locator("button.inv-subtab:has-text('Side Quests')");
+    if (!(await sideTab.count())) return 0;
+    await sideTab.click();
+    await page.waitForTimeout(250);
+    const scope = '.goal-list > .goal-item:first-child:has(.facts)';
+    if (!(await page.locator(scope).count())) return 0;
+    const at = 'Side Quests timeline:';
+    const reached = await checkFactLines(page, { game, at, scope, expect });
+    const laid = await page.$eval(scope, el => {
+        const facts = el.querySelector('.facts')?.getBoundingClientRect();
+        const detail = el.querySelector('.facts ~ .sq-fairy-reward')?.getBoundingClientRect();
+        const main = el.querySelector('.goal-item-main')?.getBoundingClientRect();
+        const right = el.querySelector('.goal-item-right')?.getBoundingClientRect();
+        return {
+            below: !detail || (facts !== undefined && detail.top >= facts.bottom),
+            under:
+                facts !== undefined &&
+                main !== undefined &&
+                right !== undefined &&
+                facts.top >= Math.max(main.bottom, right.bottom) &&
+                Math.abs(facts.left - main.left) < 1,
+        };
+    });
+    expect(game, laid.below, `${at} an entry's detail isn't below its labelled facts`);
+    expect(
+        game,
+        laid.under,
+        `${at} an entry's facts sit beside its title or status, not under them`,
+    ); /* MISSIONS-22 */
+    await expectTiers(page, { game, at, scope, expect });
+    return reached;
+}
+
 /* a picture of what was measured, to look at (not a baseline) */
 async function shoot(page, scope, file) {
     await page.locator(scope).first().screenshot({ path: file });
 }
 
 /**
- * Opens the game in a page of its own whose pack gives tiers and needs text, and measures an
- * item's details and a Ref entry. Returns what it reached.
+ * Opens the game in a page of its own whose pack and timelines give tiers and needs text, and
+ * measures an item's details, a Ref entry and a timeline entry. Returns what it reached.
  */
 export async function checkEntryFacts(ctx, { game, url, expect, outDir }) {
     const page = await ctx.newPage();
@@ -172,6 +229,7 @@ export async function checkEntryFacts(ctx, { game, url, expect, outDir }) {
         if (!resp.ok()) return route.fulfill({ response: resp });
         await route.fulfill({ response: resp, json: withCheckFacts(await resp.json()) });
     });
+    await routeCheckViews(page);
     try {
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
@@ -190,7 +248,14 @@ export async function checkEntryFacts(ctx, { game, url, expect, outDir }) {
                 '.guide-entry:has(> .guide-entry-body)',
                 `${outDir}/demo-${game}-facts-ref.png`,
             );
-        return { itemFacts, refFacts };
+        const timelineFacts = await checkTimelineEntry(page, { game, expect });
+        if (timelineFacts)
+            await shoot(
+                page,
+                '.goal-list > .goal-item:first-child:has(.facts)',
+                `${outDir}/demo-${game}-facts-timeline.png`,
+            );
+        return { itemFacts, refFacts, timelineFacts };
     } finally {
         await page.close();
     }

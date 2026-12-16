@@ -208,7 +208,10 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `needs` (item ids), `needsText` (any other requirement, a sentence) and `reward` apart, and keep
   `uses` and `notes` for what's left; never pack where, needs and reward into one note
   (Ocarina of Time's Gold Skulltulas, 2026-12-16). A plugin using `needsText`, a Ref `reward`
-  or tiers requires `@gameslate/sdk` ^0.5.16.
+  or tiers requires `@gameslate/sdk` ^0.5.16. A `ui.timelines` entry takes the same `where`,
+  `needsText` and `reward`, drawn before its `detail` (MISSIONS-22): never `detail: "${reward}.
+  ${summary}"` (the Bombers' Notebook until sdk 0.5.17); a plugin using them requires
+  `@gameslate/sdk` ^0.5.17.
   A row with none of them shows nothing when opened, which the maintainer called
   unhelpful (The Wind Waker's figurines, 2026-12-15), so give every row its where. Pieces of Heart and other "where is it" sets follow Ocarina of Time:
   a checklist opened from their counter, each entry with its place, needs and map pin.

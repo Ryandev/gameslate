@@ -50,9 +50,9 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 const PORT = await demoPort();
 
 const failures = [];
-/* what ui-check-marks reached on Inventory: the run fails if no game offered a checklist, or
- * an item not found to hide */
-const marksReached = { checklists: 0, rowFacts: 0, blankSlots: 0, itemFacts: 0, refFacts: 0 };
+/* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
+const REACHED = ['checklists', 'rowFacts', 'blankSlots', 'itemFacts', 'refFacts', 'timelineFacts'];
+const marksReached = Object.fromEntries(REACHED.map(what => [what, 0]));
 const expect = (game, cond, msg) => {
     if (!cond) failures.push(`[${game}] ${msg}`);
 };

@@ -24,12 +24,13 @@ picture exists, the words "Not tracked" anywhere, and not tracked drawn like mis
 consistency (design rules 7 to 9): one thing drawn two ways on different screens, a row in a list
 shaped unlike its neighbours (a round dot among square pictures), a dashed outline that doesn't
 mean "not tracked", and a new mark missing from Settings → "How to read GameSlate". For design
-rule 10: an entry's where, needs and reward (a checklist row, an item's details, a Ref entry)
+rule 10: an entry's where, needs and reward (a checklist row, an item's details, a Ref entry, a
+timeline entry)
 drawn as one paragraph, out of the Where, Needs, Reward order, or by anything but the shared
 `FactLines`; a fact line without its label; a placeholder where a fact is missing; uses or notes
 above the lines; a reward in tiers run into one sentence or not leading with its count; and (in a
-plugin's data) a reward or its tiers written into a `where` sentence or a Ref entry's notes
-instead of the entry's `reward`.
+plugin's data) a reward or its tiers written into a `where` sentence, a Ref entry's notes or a
+timeline entry's `detail` instead of the entry's `reward`.
 
 ## Output
 

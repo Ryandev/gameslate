@@ -97,6 +97,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.17**: a timeline entry (`ui.timelines`) gains `where`, `needsText` and `reward` (a
+  sentence or tiers, as on a checklist entry), drawn as the labelled lines Where, Needs, Reward
+  under its `when` and before its `detail` (MISSIONS-22). The views schema refuses a blank one,
+  tiers whose counts don't rise or repeat, and more than 100 tiers. **A plugin using them
+  requires `@gameslate/sdk` ^0.5.17**: an older core drops the unknown keys, so the reward
+  would show nowhere.
 - **0.5.16**: an entry's facts on labelled lines wherever it opens, and rewards in tiers. A
   Reference entry, and so an `itemGuide` entry, gains `needsText` (a requirement in words, drawn
   before its `needs` items) and `reward`; an item's details and an opened Ref entry draw `where`,

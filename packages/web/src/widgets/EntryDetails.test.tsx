@@ -1,10 +1,16 @@
-import type { CollectibleEntry, ReferenceEntry, ReferenceSection } from '@gameslate/sdk';
+import type {
+    CollectibleEntry,
+    ReferenceEntry,
+    ReferenceSection,
+    TimelineEntry,
+} from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { ChecklistSheet } from './ChecklistSheet.js';
 import { InventoryLayouts } from './InventoryLayouts.js';
+import { TimelineList } from './MissionList.js';
 import { ReferenceSections } from './ReferenceSections.js';
 
 const noop = () => undefined;
@@ -73,6 +79,23 @@ function openItem(entry: Omit<ReferenceEntry, 'item'>) {
     const detail = r.container.querySelector('.mm-mask-detail');
     if (!detail) throw new Error('the item did not open');
     return detail;
+}
+
+/* Missions → Side Quests: a pack's timeline with one entry */
+function timelineEntry(entry: Omit<TimelineEntry, 'status' | 'when'>) {
+    const r = render(
+        <TimelineList
+            timeline={{
+                id: 't',
+                title: 'Notebook',
+                entries: [{ when: 'Day 1, 10:00', status: 'now', ...entry }],
+            }}
+            onAsk={noop}
+        />,
+    );
+    const row = r.container.querySelector('.goal-item');
+    if (!row) throw new Error('no timeline entry drawn');
+    return row;
 }
 
 const lines = (el: Element) =>
@@ -167,8 +190,55 @@ describe("ITEMS-34: an item's details lead with labelled lines, then what it's f
     });
 });
 
-describe('design rule 7: a checklist row, an item and a Ref entry draw their facts alike', () => {
-    it('gives the same lines for the same facts on all three', () => {
+describe("MISSIONS-22: a timeline entry's labelled Where, Needs and Reward lines, before its detail", () => {
+    const ENTRY = {
+        id: 'kafei',
+        title: 'Meet at the inn',
+        detail: 'Show the letter at the counter.',
+        reward: [
+            { count: 1, text: 'A mask' },
+            { count: 2, text: 'A heart piece' },
+        ],
+        needsText: 'A room key.',
+        where: 'The inn, after dark.',
+    };
+
+    it('labels each fact, in the one order, tiers one a line', () => {
+        const row = timelineEntry(ENTRY);
+        expect(lines(row)).toEqual([
+            ['Where', 'The inn, after dark.'],
+            ['Needs', 'A room key.'],
+            ['Reward', '1 · A mask2 · A heart piece'],
+        ]);
+        expect(tiers(row)).toEqual(['1 · A mask', '2 · A heart piece']);
+    });
+
+    it('puts the detail after the lines, both under the title and status, not beside them', () => {
+        const row = timelineEntry({ ...ENTRY, reward: 'A mask' });
+        const block = row.querySelector(':scope > .goal-item-detail');
+        expect([...(block?.children ?? [])].map(el => el.className)).toEqual([
+            'facts',
+            'sq-fairy-reward',
+        ]);
+        expect(block?.lastElementChild?.textContent).toBe(ENTRY.detail);
+        expect(row.querySelector('.goal-item-main')?.textContent).toBe(
+            'Meet at the innDay 1, 10:00',
+        );
+    });
+
+    it('draws an entry from a plugin without the fields as before: its time and detail, no lines', () => {
+        const row = timelineEntry({ id: 'old', title: 'Old', detail: 'A mask. Meet at the inn.' });
+        expect(row.querySelector('.facts')).toBeNull();
+        expect([...row.querySelectorAll('.goal-item-main > *')].map(el => el.textContent)).toEqual([
+            'Old',
+            'Day 1, 10:00',
+            'A mask. Meet at the inn.',
+        ]);
+    });
+});
+
+describe('design rule 7: a checklist row, an item, a Ref entry and a timeline entry draw their facts alike', () => {
+    it('gives the same lines for the same facts on all four', () => {
         const facts = {
             where: 'Out at night.',
             reward: [{ count: 10, text: 'A bigger wallet' }],
@@ -197,5 +267,6 @@ describe('design rule 7: a checklist row, an item and a Ref entry draw their fac
         expect(drawn).toBeDefined();
         expect(html(openItem({ id: 'i', title: 'I', ...facts }))).toBe(drawn);
         expect(html(openRef({ id: 'e', title: 'E', summary: 'S.', ...facts }))).toBe(drawn);
+        expect(html(timelineEntry({ id: 't', title: 'T', ...facts }))).toBe(drawn);
     });
 });

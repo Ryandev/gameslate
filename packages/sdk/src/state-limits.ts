@@ -29,6 +29,8 @@ export const STATE_LIMITS = {
     /** timelines and their entries (real: 1 timeline, the MM notebook's 17 entries) */
     timelines: 50,
     timelineEntries: 1000,
+    /** a timeline entry's reward tiers (real: none yet, sdk 0.5.17) */
+    rewardTiers: 100,
     /** a state's views as JSON (real: 6.8 KB, the MM notebook) */
     viewsJsonChars: 64 * 1024,
 } as const;

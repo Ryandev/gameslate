@@ -2351,6 +2351,14 @@ select {
     margin: -6px 0 0;
 }
 
+/* a timeline entry's facts, then its detail, full width (MISSIONS-22) */
+.timeline-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 0;
+}
+
 /* a sequence's steps: a full-width row under the title, not a third column beside it */
 .mission-steps {
     flex-basis: 100%;

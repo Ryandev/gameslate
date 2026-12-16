@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STATE_LIMITS } from './state-limits.js';
 import { PackViewsSchema, StatusStripViewSchema, TimelineViewSchema } from './views.js';
 
 describe('StatusStripViewSchema', () => {
@@ -32,5 +33,71 @@ describe('TimelineViewSchema', () => {
         const entry = { id: 'a', title: 'A', when: 'Day 1', detailShort: 'x', status: 'now' };
         const parsed = TimelineViewSchema.parse({ id: 't', title: 'T', entries: [entry] });
         expect(parsed.entries[0]).not.toHaveProperty('detailShort');
+    });
+});
+
+describe("MISSIONS-22: a timeline entry's Where, Needs and Reward", () => {
+    const entry = { id: 'a', title: 'A', when: 'Day 1', status: 'now' };
+    const timeline = (e: object) => ({ id: 't', title: 'T', entries: [{ ...entry, ...e }] });
+
+    it('keeps the facts a pack gives, a sentence or tiers, and an entry without them', () => {
+        const facts = { where: 'The inn', needsText: 'A mask', reward: 'A heart piece' };
+        expect(TimelineViewSchema.parse(timeline(facts)).entries[0]).toMatchObject(facts);
+        const tiers = [
+            { count: 1, text: 'A' },
+            { count: 2, text: 'B' },
+        ];
+        expect(TimelineViewSchema.parse(timeline({ reward: tiers })).entries[0]?.reward).toEqual(
+            tiers,
+        );
+        expect(TimelineViewSchema.parse(timeline({})).entries[0]).not.toHaveProperty('reward');
+    });
+
+    it.each([
+        ['a blank where', { where: ' ' }, /where is blank/],
+        ['a blank needs text', { needsText: '' }, /needsText is blank/],
+        ['a blank reward', { reward: '  ' }, /reward is blank/],
+        ['a blank tier', { reward: [{ count: 1, text: ' ' }] }, /reward at 1 is blank/],
+        [
+            'tiers that fall',
+            {
+                reward: [
+                    { count: 2, text: 'B' },
+                    { count: 1, text: 'A' },
+                ],
+            },
+            /don't rise/,
+        ],
+        [
+            'a count given twice',
+            {
+                reward: [
+                    { count: 1, text: 'A' },
+                    { count: 1, text: 'B' },
+                ],
+            },
+            /given twice/,
+        ],
+        ['no tiers', { reward: [] }, /./],
+    ])('refuses %s', (_name, facts, message) => {
+        const parsed = TimelineViewSchema.safeParse(timeline(facts));
+        expect(parsed.success).toBe(false);
+        expect(parsed.error?.issues.map(i => i.message).join('\n')).toMatch(message);
+    });
+
+    it('refuses a reward over the text limit or with too many tiers', () => {
+        const long = 'r'.repeat(STATE_LIMITS.textChars + 1);
+        expect(TimelineViewSchema.safeParse(timeline({ reward: long })).success).toBe(false);
+        expect(
+            TimelineViewSchema.safeParse(timeline({ reward: [{ count: 1, text: long }] })).success,
+        ).toBe(false);
+        const many = Array.from({ length: STATE_LIMITS.rewardTiers + 1 }, (_, i) => ({
+            count: i + 1,
+            text: 'x',
+        }));
+        expect(TimelineViewSchema.safeParse(timeline({ reward: many })).success).toBe(false);
+        expect(TimelineViewSchema.safeParse(timeline({ reward: many.slice(1) })).success).toBe(
+            true,
+        );
     });
 });

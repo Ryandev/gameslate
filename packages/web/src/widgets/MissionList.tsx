@@ -1,3 +1,4 @@
+import { FactLines } from './FactLines.js';
 import { DoneMark, UnknownMark } from './GuideBits.js';
 import type {
     CatalogueMission,
@@ -181,6 +182,45 @@ const TIMELINE_PILL: Record<TimelineView['entries'][number]['status'], string> =
     missed: 'is-muted-pill',
 };
 
+type TimelineEntry = TimelineView['entries'][number];
+
+/*
+ * MISSIONS-22: an entry with facts gives them, then its detail, across the row's whole width under
+ * the title and status (MISSIONS-18): beside them the lines wrapped a word at a time on a phone.
+ * An entry without facts (an older plugin's) keeps its detail under its time, as before.
+ */
+function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
+    const hasFacts = Boolean(e.where ?? e.needsText ?? e.reward);
+    const detail = e.detail && <span className="sq-fairy-reward">{e.detail}</span>;
+    return (
+        <div className={`goal-item ${e.status === 'done' ? 'is-done' : ''}`}>
+            <div className="goal-item-main">
+                <span>{e.title}</span>
+                <span className="sq-fairy-reward">{e.when}</span>
+                {!hasFacts && detail}
+            </div>
+            <div className="goal-item-right">
+                <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>{e.status}</span>
+                {e.ask && e.status !== 'done' && (
+                    <button
+                        type="button"
+                        className="bomber-ask-btn"
+                        onClick={() => onAsk(e.ask ?? e.title)}
+                    >
+                        Ask Guide
+                    </button>
+                )}
+            </div>
+            {hasFacts && (
+                <div className="goal-item-detail timeline-facts">
+                    <FactLines where={e.where} needsText={e.needsText} reward={e.reward} />
+                    {detail}
+                </div>
+            )}
+        </div>
+    );
+}
+
 /** A pack-computed schedule (e.g. Bombers' Notebook), rendered generically. */
 export function TimelineList({ timeline, onAsk }: { timeline: TimelineView; onAsk: AskGuide }) {
     return (
@@ -191,27 +231,7 @@ export function TimelineList({ timeline, onAsk }: { timeline: TimelineView; onAs
             </div>
             <div className="goal-list">
                 {timeline.entries.map(e => (
-                    <div key={e.id} className={`goal-item ${e.status === 'done' ? 'is-done' : ''}`}>
-                        <div className="goal-item-main">
-                            <span>{e.title}</span>
-                            <span className="sq-fairy-reward">{e.when}</span>
-                            {e.detail && <span className="sq-fairy-reward">{e.detail}</span>}
-                        </div>
-                        <div className="goal-item-right">
-                            <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>
-                                {e.status}
-                            </span>
-                            {e.ask && e.status !== 'done' && (
-                                <button
-                                    type="button"
-                                    className="bomber-ask-btn"
-                                    onClick={() => onAsk(e.ask ?? e.title)}
-                                >
-                                    Ask Guide
-                                </button>
-                            )}
-                        </div>
-                    </div>
+                    <TimelineEntryRow key={e.id} e={e} onAsk={onAsk} />
                 ))}
             </div>
         </div>

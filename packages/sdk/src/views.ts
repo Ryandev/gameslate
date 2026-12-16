@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { entryFactProblems } from './facts.js';
 import { boundedId, boundedText, STATE_LIMITS } from './state-limits.js';
 
 /*
@@ -27,22 +28,40 @@ export const StatusStripViewSchema = z
     });
 export type StatusStripView = z.infer<typeof StatusStripViewSchema>;
 
+/* RewardSchema (facts.ts) with a view's bounds: a pack's views come from its sandboxed code */
+const TimelineRewardSchema = z.union([
+    boundedText().min(1),
+    z
+        .array(z.object({ count: z.number().int().min(1), text: boundedText().min(1) }).strict())
+        .min(1)
+        .max(STATE_LIMITS.rewardTiers),
+]);
+
+export const TimelineEntrySchema = z
+    .object({
+        id: boundedId(),
+        title: boundedText(),
+        when: boundedText(),
+        /** where it happens, what it takes and what it gives, drawn as the labelled lines
+         * Where, Needs, Reward before `detail` (design rule 10, MISSIONS-22, sdk 0.5.17) */
+        where: boundedText().optional(),
+        needsText: boundedText().optional(),
+        reward: TimelineRewardSchema.optional(),
+        detail: boundedText().optional(),
+        status: z.enum(['done', 'now', 'soon', 'later', 'missed']),
+        ask: boundedText().optional(),
+    })
+    .superRefine((entry, ctx) => {
+        for (const message of entryFactProblems(`timeline entry ${entry.id}`, entry))
+            ctx.addIssue({ code: 'custom', message });
+    });
+export type TimelineEntry = z.infer<typeof TimelineEntrySchema>;
+
 export const TimelineViewSchema = z.object({
     id: boundedId(),
     title: boundedText(),
     subtitle: boundedText().optional(),
-    entries: z
-        .array(
-            z.object({
-                id: boundedId(),
-                title: boundedText(),
-                when: boundedText(),
-                detail: boundedText().optional(),
-                status: z.enum(['done', 'now', 'soon', 'later', 'missed']),
-                ask: boundedText().optional(),
-            }),
-        )
-        .max(STATE_LIMITS.timelineEntries),
+    entries: z.array(TimelineEntrySchema).max(STATE_LIMITS.timelineEntries),
 });
 export type TimelineView = z.infer<typeof TimelineViewSchema>;
 
