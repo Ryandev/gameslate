@@ -10,7 +10,8 @@ export interface ChecklistFilter {
 }
 
 /**
- * The rows a checklist names, the "?" rows it draws, and how many it keeps back unnamed. Below
+ * The rows a checklist names, the "?" rows it draws, and how many not found it keeps back
+ * unnamed. Below
  * level 3, or with "Hide items found" on, the sheet's own filter is ignored. A row whose state
  * isn't read is named unless the level keeps it back: unknown is never counted as not found
  * (fail-loud.md).
@@ -32,6 +33,7 @@ export function checklistRowsShown<R extends { status: CollectibleStatus; view: 
     return {
         shown: rows.filter(r => r.view === 'shown' && named(r.status)),
         unseen: rows.filter(r => r.view === 'masked'),
-        notFoundHidden: rows.filter(r => r.view === 'withheld').length,
+        /* SPOILERS-22: a row not read isn't counted as not found, not even without a number */
+        notFoundHidden: rows.filter(r => r.view === 'withheld' && r.status !== 'untracked').length,
     };
 }

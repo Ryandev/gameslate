@@ -1,0 +1,52 @@
+import {
+    actorLabelToSlug,
+    ActorNotesFileSchema,
+    effectiveLandmarkKind,
+    type ActorFacts,
+    type ActorNotesFile,
+    type MapLandmark,
+} from '@gameslate/sdk';
+import { fetchLocalNotes, useLocalNotes, type NotesLoad } from './checkNotes.js';
+
+/*
+ * What each kind of enemy or actor is (HP, weaknesses, drops), from the file a pack declares as
+ * its `actorNotes`, built from the player's own game data (MAP-20). Drawn on a pin's card; never
+ * sent to the chat.
+ */
+
+export type ActorNotes = ActorNotesFile['actors'];
+
+export const ACTOR_NOTES_UNREADABLE =
+    "This game's enemy facts can't be read: rebuild them in the cog (⚙).";
+
+function readActorNotes(raw: unknown, file: string) {
+    const parsed = ActorNotesFileSchema.safeParse(raw);
+    if (parsed.success) return { notes: parsed.data.actors, problem: null };
+    console.error(`${file} is invalid`, parsed.error);
+    return { notes: null, problem: ACTOR_NOTES_UNREADABLE };
+}
+
+export function fetchActorNotes(gameId: string, file: string): Promise<NotesLoad<ActorNotes>> {
+    return fetchLocalNotes(gameId, file, readActorNotes, ACTOR_NOTES_UNREADABLE);
+}
+
+/** The pack's actor facts, once built. */
+export function useActorNotes(
+    gameId: string | null,
+    file: string | undefined,
+    refreshKey: number,
+): NotesLoad<ActorNotes> {
+    return useLocalNotes(gameId, file, refreshKey, fetchActorNotes);
+}
+
+/** A live actor's or an actor pin's facts, by its label's actor key; only an enemy or NPC has any. */
+export function findActorFacts(
+    notes: ActorNotes | null,
+    lm: MapLandmark | null | undefined,
+): ActorFacts | undefined {
+    if (!notes || !lm) return undefined;
+    const kind = effectiveLandmarkKind(lm);
+    if (kind !== 'enemy' && kind !== 'npc') return undefined;
+    const key = actorLabelToSlug(lm.label);
+    return Object.hasOwn(notes, key) ? notes[key] : undefined;
+}

@@ -95,8 +95,26 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` and `0.6.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x`, `0.6.x` and `0.7.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.7.0**: a `percent` counter takes `decimals` (0 to 3), so 2006 of 1000 shows "200.6%"
+  (ITEMS-37). A map can hide unexplored cells: a floorplan layer's `cells` names the cell each
+  path draws (written as `data-cell`), and a map layer's `exploredWhen` gives each cell id the
+  condition that it's explored, such as a bit of the game's own map memory; below spoiler level 3
+  a cell not explored is an outline (level 2) or not drawn (level 1), and an unread one is drawn
+  (MAP-19). A catalogue's `actorNotes: { file }` names a local file of what each kind of enemy or
+  actor is (`ActorNotesFileSchema`: `hp`, `stats`, `weakTo`, `resists`, `immuneTo`, `absorbs`,
+  `drops` with a `chance`), keyed by `actorLabelToSlug(label)`, now exported (the key its
+  `actors/<key>` picture already used); the core draws them on the pin's card and never sends
+  them to the chat (MAP-20). `spoilerProblems` now checks mission section headings and notes, and
+  reads a collectible set's and a layout's title as drawn under its own `revealWhen`, and a chip
+  under its `when`; a chip takes `revealWhen` too, offered below level 3 only once it holds
+  (SPOILERS-26). The core also fixes
+  0.6.0's gaps: Items' key and token row honours a counter's `revealWhen`, a count of what's kept
+  back never counts what isn't read, a pin's held-back context has its own Reveal, and the
+  buttons under an AI reply name nothing unseen (SPOILERS-21 to 25). **A plugin using any of the
+  new fields requires `@gameslate/sdk` ^0.7.0**: the schemas are strict, so an older core refuses
+  all of the plugin's packs.
 - **0.6.0**: one spoiler level per game decides what the core draws of what the player hasn't
   found (the core's `docs/specs/spoilers.md`, design rule 11): a pack says when a thing is safe to
   show with `revealWhen`, now on an item, a checklist entry and its set, a counter, both layout

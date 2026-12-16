@@ -128,6 +128,7 @@ function resolveReply(ctx: CompletionContext, req: CompletionRequest, replyText:
         multiWayfind: req.multiWayfind,
         offMapTarget: req.offMapTarget,
         categoryShown: ctx.categoryShown,
+        spoilers: ctx.spoilers,
     });
 }
 

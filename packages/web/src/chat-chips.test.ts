@@ -266,6 +266,35 @@ describe('SPOILERS-16: chips at each level', () => {
         },
     );
 
+    /* gameslate-n64 d527f9b: a chip that may name what its revealWhen keeps back */
+    it('SPOILERS-26: below level 3 a pack chip waits for its revealWhen', () => {
+        const gated: PackData = {
+            ...pack,
+            catalogue: {
+                ...pack.catalogue,
+                chips: [
+                    { id: 'g', label: 'Late tips', prompt: 'Tips?', revealWhen: { flag: 'late' } },
+                ],
+            },
+        };
+        const ids = (level: SpoilerLevel, flags: Record<string, boolean>) => {
+            const s = baseState({ flags });
+            return buildContextualChatPrompts({
+                pack: gated,
+                manifest: manifest('temple', 'Temple'),
+                state: s,
+                chatCount: 0,
+                currentTier: 1,
+                categoryShown: () => true,
+                spoilers: scopeAt(level, { catalogue: gated.catalogue, state: s }),
+            }).map(c => c.id);
+        };
+        expect(ids('left', {})).not.toContain('g');
+        expect(ids('found', {})).not.toContain('g');
+        expect(ids('all', {})).toContain('g');
+        expect(ids('left', { late: true })).toContain('g');
+    });
+
     it('SPOILERS-13: a revealed thing is asked about again', () => {
         expect(chips('left', ['item:bow', 'pin:temple/secret'])).toEqual([
             'poi-secret',

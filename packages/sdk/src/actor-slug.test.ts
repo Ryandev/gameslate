@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actorLabelToSlug } from './actorSlug.js';
+import { actorLabelToSlug } from './actor-slug.js';
 
 describe('actorLabelToSlug', () => {
     it.each([

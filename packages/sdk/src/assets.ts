@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { NavGraphSchema } from './navigation.js';
 import { MissionLabelsSchema } from './mission-labels.js';
-import { LocationMetaSchema } from './registry.js';
+import { LocationMetaSchema, MapCellIdSchema } from './registry.js';
 
 /*
  * Asset extraction (docs/plugin-architecture.md § Asset extraction). A plugin lists what it can
@@ -35,16 +35,23 @@ const Colour = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a #rrggbb colour');
 const PathData = z.string().regex(/^[MLHVZmlhvz0-9 .,eE+-]*$/, 'path data');
 const Size = z.number().positive().max(100_000);
 
-export const FloorplanLayerSchema = z.object({
-    /** a filled layer draws each path as its own shape; an unfilled one strokes them as one */
-    fill: Colour.optional(),
-    fillRule: z.enum(['evenodd', 'nonzero']).optional(),
-    stroke: Colour.optional(),
-    strokeWidth: z.number().positive().max(100).optional(),
-    strokeOpacity: z.number().min(0).max(1).optional(),
-    lineCap: z.enum(['round', 'butt', 'square']).optional(),
-    paths: z.array(PathData),
-});
+export const FloorplanLayerSchema = z
+    .object({
+        /** a filled layer draws each path as its own shape; an unfilled one strokes them as one */
+        fill: Colour.optional(),
+        fillRule: z.enum(['evenodd', 'nonzero']).optional(),
+        stroke: Colour.optional(),
+        strokeWidth: z.number().positive().max(100).optional(),
+        strokeOpacity: z.number().min(0).max(1).optional(),
+        lineCap: z.enum(['round', 'butt', 'square']).optional(),
+        paths: z.array(PathData),
+        /** the cell each path draws, one per path: the map hides a cell its layer's `exploredWhen`
+         * says isn't explored (MAP-19, sdk 0.7.0) */
+        cells: z.array(MapCellIdSchema).optional(),
+    })
+    .refine(l => l.cells === undefined || l.cells.length === l.paths.length, {
+        message: 'cells names one cell for each path',
+    });
 export type FloorplanLayer = z.infer<typeof FloorplanLayerSchema>;
 
 export const FloorplanDrawingSchema = z.object({
@@ -58,12 +65,27 @@ export const FloorplanDrawingSchema = z.object({
 });
 export type FloorplanDrawing = z.infer<typeof FloorplanDrawingSchema>;
 
+const cellAttr = (cell: string | undefined) => (cell === undefined ? '' : ` data-cell="${cell}"`);
+
+/* a stroked layer's paths, one stroke per cell (each path's own, in order), or all as one */
+function strokeRuns(layer: FloorplanLayer): Array<{ cell: string | undefined; d: string }> {
+    const { cells } = layer;
+    if (!cells) return [{ cell: undefined, d: layer.paths.join('') }];
+    const byCell = new Map<string, string[]>();
+    layer.paths.forEach((d, i) => {
+        const cell = cells[i];
+        if (cell === undefined) throw new Error(`floorplan layer: path ${i} has no cell`);
+        byCell.set(cell, [...(byCell.get(cell) ?? []), d]);
+    });
+    return [...byCell].map(([cell, ds]) => ({ cell, d: ds.join('') }));
+}
+
 function layerToSvg(layer: FloorplanLayer): string[] {
     if (layer.fill) {
         const rule = layer.fillRule ? ` fill-rule="${layer.fillRule}"` : '';
         return [
             `  <g fill="${layer.fill}"${rule} stroke="none">`,
-            ...layer.paths.map(d => `    <path d="${d}"/>`),
+            ...layer.paths.map((d, i) => `    <path${cellAttr(layer.cells?.[i])} d="${d}"/>`),
             '  </g>',
         ];
     }
@@ -75,7 +97,9 @@ function layerToSvg(layer: FloorplanLayer): string[] {
         layer.lineCap ? `stroke-linecap="${layer.lineCap}"` : '',
         'fill="none"',
     ].filter(Boolean);
-    return [`  <path ${attrs.join(' ')} d="${layer.paths.join('')}"/>`];
+    return strokeRuns(layer).map(
+        run => `  <path${cellAttr(run.cell)} ${attrs.join(' ')} d="${run.d}"/>`,
+    );
 }
 
 /** The SVG for a drawing. Every value in it has passed the schema, so it's safe to serve. */

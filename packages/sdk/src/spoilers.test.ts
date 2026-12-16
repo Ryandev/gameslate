@@ -515,6 +515,69 @@ describe('spoilerProblems (SPOILERS-17)', () => {
         };
         expect(spoilerProblems(cat)).toEqual([]);
     });
+    /* gameslate-gamecube 2318b9d: a section's heading is drawn whatever its quests gate */
+    it("names a mission section's heading and note that give a gated name away", () => {
+        const cat: Catalogue = {
+            ...empty,
+            missions: [{ ...boss, section: 'Megaton Hammer' }],
+            missionSections: [{ section: 'Megaton Hammer', note: 'Beat Volvagia for it' }],
+            items: [{ id: 'hammer', label: 'Megaton Hammer', revealWhen: UNMET }],
+        };
+        const problems = spoilerProblems(cat).join('\n');
+        expect(problems).toContain(
+            'mission section Megaton Hammer: "Megaton Hammer" names item hammer',
+        );
+        expect(problems).toContain(
+            'mission section Megaton Hammer: "Beat Volvagia for it" names mission boss',
+        );
+    });
+    /* gameslate-gamecube 2318b9d: a set's title is drawn under its own reveal */
+    it("passes a collectible set's title drawn under the reveal of what it names", () => {
+        const cat: Catalogue = {
+            ...empty,
+            items: [{ id: 'pearl', label: "Din's Pearl", revealWhen: UNMET }],
+            collectibles: [
+                {
+                    id: 'pearls',
+                    title: "Din's Pearl and the rest",
+                    noun: 'Pearl',
+                    revealWhen: UNMET,
+                },
+            ],
+        };
+        expect(spoilerProblems(cat)).toEqual([]);
+        const open = { ...cat.collectibles[0]!, revealWhen: undefined };
+        expect(spoilerProblems({ ...cat, collectibles: [open] })).toHaveLength(1);
+    });
+    /* gameslate-n64 d527f9b: a layout's title is drawn under its own reveal */
+    it("passes a layout's title drawn under the reveal of what it names", () => {
+        const layout = {
+            kind: 'counters' as const,
+            id: 'gb',
+            title: 'Golden Bananas',
+            counters: [],
+            revealWhen: UNMET,
+        };
+        const cat: Catalogue = {
+            ...empty,
+            items: [{ id: 'gb', label: 'Golden Bananas', revealWhen: UNMET }],
+            inventoryLayouts: [layout],
+        };
+        expect(spoilerProblems(cat)).toEqual([]);
+        const open = { ...layout, revealWhen: undefined };
+        expect(spoilerProblems({ ...cat, inventoryLayouts: [open] })).toHaveLength(1);
+    });
+    /* gameslate-n64 d527f9b: a chip is offered only while its `when` holds, and its
+     * `revealWhen` below level 3 (SPOILERS-26) */
+    it.each([
+        ['its when', { when: UNMET }],
+        ['its revealWhen', { revealWhen: UNMET }],
+    ])('passes a chip offered only under the reveal of what it names (%s)', (_, gate) => {
+        const chip = { id: 'c', label: 'Beat Volvagia fast', prompt: 'How?' };
+        const cat: Catalogue = { ...empty, missions: [boss], chips: [{ ...chip, ...gate }] };
+        expect(spoilerProblems(cat)).toEqual([]);
+        expect(spoilerProblems({ ...cat, chips: [chip] })).toHaveLength(1);
+    });
     it('names nothing for a pack that gates nothing', () => {
         expect(
             spoilerProblems({ ...empty, missions: [{ ...boss, revealWhen: undefined }] }),

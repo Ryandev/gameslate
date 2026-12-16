@@ -1,7 +1,15 @@
 import { useLayoutEffect } from 'react';
-import { spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
+import {
+    actorLabelToSlug,
+    spoilerKey,
+    type GameState,
+    type MapLayer,
+    type NavLink,
+} from '@gameslate/sdk';
+import { findActorFacts, type ActorNotes } from './actorNotes.js';
 import { IconClose } from './icons.js';
-import { RevealButton } from './widgets/Spoilers.js';
+import { RevealButton, useSpoilers } from './widgets/Spoilers.js';
+import { cellViewFor, layerHidesCells } from './mapCells.js';
 import type { FloorChange, NavMap } from './nav/navMap.js';
 import { FloorChangeTags } from './MapFloorTags.js';
 import { floorsNamedAsButtons } from './floor-names.js';
@@ -135,6 +143,32 @@ function linkedPin(layer: MapLayer, pins: VisiblePins, id: string) {
     return lm && pins.named(lm);
 }
 
+/* SPOILERS-24: a pin drawn by name whose context is held back offers that context's own Reveal;
+ * once pressed, the card opens again on the pin as it now is, context and all */
+function heldContextFor(
+    spotCard: NonNullable<MapPopovers['spotCard']>,
+    locationId: string,
+    pins: VisiblePins,
+    pop: MapPopovers,
+) {
+    const shown = spotCard.payload.landmark;
+    if (!shown || spotCard.payload.customPin) return null;
+    const held = pins.heldContext(shown.id);
+    return held
+        ? {
+              revealKey: spoilerKey.pinContext(locationId, held.id),
+              onRevealed: () => pop.openSpotCardForLandmark(held),
+          }
+        : null;
+}
+
+/* MAP-20: an enemy's or actor's facts, for the card of its live dot or its pin */
+function actorFor(spotCard: NonNullable<MapPopovers['spotCard']>, notes: ActorNotes | null) {
+    const lm = spotCard.payload.landmark;
+    const facts = findActorFacts(notes, lm);
+    return lm && facts ? { key: actorLabelToSlug(lm.label), facts } : null;
+}
+
 /** The nudge card, the note editor, or a pin's spot card: at most one shows. */
 export function MapPopoverLayer({
     p,
@@ -182,6 +216,8 @@ export function MapPopoverLayer({
             {spotCard && !noteDraft && (
                 <SpotPopover
                     spotCard={spotCard}
+                    heldContext={heldContextFor(spotCard, p.locationId, pins, pop)}
+                    actor={actorFor(spotCard, p.actorNotes ?? null)}
                     setSpotCard={pop.setSpotCard}
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}
@@ -212,6 +248,21 @@ export function MapPopoverLayer({
     );
 }
 
+/* which base map draws, and (MAP-19) which of its cells the spoiler level lets it draw */
+function useBaseMap(v: MapPartProps['v'], activeLayer: MapLayer, gameState: GameState | null) {
+    const { scope } = useSpoilers();
+    const kind = baseMapKind({
+        hasMesh: v.base.hasMeshLayer,
+        tilted: v.isTiltedOrRotated,
+        showRendered: v.base.showRendered3d,
+        pitchDeg: v.angles3d.pitchDeg,
+        hasRenderedUrl: Boolean(v.base.renderedMapUrl),
+        hasVector: v.vectorFloorplan !== null,
+        hidesCells: layerHidesCells(activeLayer, scope.level),
+    });
+    return { kind, cellView: cellViewFor(activeLayer, gameState, scope.level) };
+}
+
 /** The map itself: base layer (mesh, render, vector or raw SVG), overlays, route and pins. */
 export function MapViewport({
     p,
@@ -228,14 +279,7 @@ export function MapViewport({
 }) {
     const { gameState, manualDoneForGame, pinRules, gameId } = p;
     const tilted = v.isTiltedOrRotated;
-    const kind = baseMapKind({
-        hasMesh: v.base.hasMeshLayer,
-        tilted,
-        showRendered: v.base.showRendered3d,
-        pitchDeg: v.angles3d.pitchDeg,
-        hasRenderedUrl: Boolean(v.base.renderedMapUrl),
-        hasVector: v.vectorFloorplan !== null,
-    });
+    const { kind, cellView } = useBaseMap(v, activeLayer, gameState);
     /* After every render, so on each state frame (the panel takes the live state) and zoom
      * change: labels clear the player as the animation loop had drawn it then. Between frames the
      * arrow glides on without a re-check, and a label shown by hover or tap is meant to show
@@ -257,6 +301,7 @@ export function MapViewport({
                 renderedUrl={v.base.renderedMapUrl}
                 rawSvgUrl={v.base.rawSvgUrl}
                 plan={v.vectorFloorplan}
+                cellView={cellView}
                 onCenterYLoaded={v.setMeshCenterY}
             />
             <MapOverlay

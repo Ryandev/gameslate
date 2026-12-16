@@ -4761,13 +4761,15 @@ select {
     inset: 0;
     font-size: 22px;
 }
-.sq-upgrade-card.is-unseen {
+.sq-upgrade-card.is-unseen,
+.counter-cell.is-unseen {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
 }
-.sq-upgrade-card.is-unseen > .unseen-mark {
+.sq-upgrade-card.is-unseen > .unseen-mark,
+.counter-cell.is-unseen > .unseen-mark {
     font-size: 26px;
 }
 .spot-popover.is-unseen .reveal-btn {
@@ -4784,4 +4786,24 @@ select {
 .spoiler-ask .ai-fields > .tool-btn,
 .spoiler-section .ai-fields > .tool-btn {
     align-self: flex-start;
+}
+
+/* ITEMS-36, design rules 2 and 8: on the page, an item not held is the empty well a slot not
+ * found yet is (the subtle fill, opaque for ITEMS-17, with a solid edge sunk in), its picture
+ * greyed or its name in the muted ink; only a held one is the filled disc. A name in muted ink on
+ * the same disc read as held (a revealed Deku Stick beside held items, 2026-12-16). */
+[data-frame='page'] .mm-mask-slot.is-missing {
+    background: var(--slot-bg-subtle);
+    border-color: var(--slot-muted);
+    box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.25);
+}
+
+/* MAP-20: an enemy's facts on its pin's card; a drop kept back is its rate, a "?" and a Reveal */
+.actor-facts {
+    margin: 8px 0 0;
+}
+.actor-drop.is-unseen {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }

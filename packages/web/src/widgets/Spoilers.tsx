@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { CollectibleStatus, ConditionResult } from '@gameslate/sdk';
+import type { CollectibleStatus, ConditionResult, SpoilerView } from '@gameslate/sdk';
+import { UnknownMark } from './GuideBits.js';
 import { EVERYTHING_SCOPE, type SpoilerScope } from '../spoiler-scope.js';
 
 /*
@@ -37,7 +38,14 @@ export function UnseenMark({ className = '' }: { className?: string }) {
 }
 
 /** Under a "?": shows that one thing, accepting the spoiler (SPOILERS-13). */
-export function RevealButton({ revealKey }: { revealKey: string }) {
+export function RevealButton({
+    revealKey,
+    onRevealed,
+}: {
+    revealKey: string;
+    /** after the reveal, for a card that redraws what it now shows */
+    onRevealed?: () => void;
+}) {
     const { reveal } = useSpoilers();
     return (
         <button
@@ -47,6 +55,7 @@ export function RevealButton({ revealKey }: { revealKey: string }) {
                 /* the "?" may sit in a row that opens on a tap */
                 e.stopPropagation();
                 reveal(revealKey);
+                onRevealed?.();
             }}
         >
             Reveal
@@ -75,4 +84,40 @@ export function UnseenRow({
 export function foundOf(status: CollectibleStatus): ConditionResult {
     if (status === 'collected') return 'met';
     return status === 'missing' ? 'unmet' : 'unknown';
+}
+
+/**
+ * SPOILERS-22: what a level keeps back unnamed, counted as a note under a list says it: the
+ * things known not found or not reached, and apart from them those whose state isn't read,
+ * which are never counted as not found (design rules 4 and 6, fail-loud.md).
+ */
+export function keptBack(
+    rows: ReadonlyArray<{ view: SpoilerView; found: ConditionResult | 'none' }>,
+): { notFound: number; unread: number } {
+    const withheld = rows.filter(r => r.view === 'withheld');
+    const unread = withheld.filter(r => r.found === 'unknown').length;
+    return { notFound: withheld.length - unread, unread };
+}
+
+/** "3 more not reached yet · 2" and the unknown mark: the unread part said by the picture. */
+export function KeptBackNote(props: {
+    notFound: number;
+    unread: number;
+    /** the words for the ones known not found or reached */
+    text: (count: number) => string;
+    className: string;
+}) {
+    const { notFound, unread } = props;
+    if (notFound === 0 && unread === 0) return null;
+    return (
+        <p className={props.className}>
+            {notFound > 0 && props.text(notFound)}
+            {unread > 0 && (
+                <span className="kept-unread">
+                    {`${notFound > 0 ? ' · ' : ''}${unread} `}
+                    <UnknownMark size={14} />
+                </span>
+            )}
+        </p>
+    );
 }

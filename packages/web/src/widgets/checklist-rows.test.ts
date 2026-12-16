@@ -96,3 +96,15 @@ describe('checklistRowsShown', () => {
         expect(r.notFoundHidden).toBe(notFoundHidden);
     });
 });
+
+/* regression: a gated row whose state isn't read, kept back at level 1, said "More not found yet" */
+it('SPOILERS-22: a kept-back row not read is never counted as not found', () => {
+    const rows = [
+        { id: 'got', status: 'collected' as const, view: 'shown' as const },
+        { id: 'gated', status: 'untracked' as const, view: 'withheld' as const },
+    ];
+    const filter = { showAll: false, hideFound: false, level: 'found' as const };
+    expect(checklistRowsShown(rows, filter).notFoundHidden).toBe(0);
+    const missing = { id: 'gone', status: 'missing' as const, view: 'withheld' as const };
+    expect(checklistRowsShown([...rows, missing], filter).notFoundHidden).toBe(1);
+});

@@ -31,8 +31,7 @@ export const NOTES_OLDER =
     "This game's pin notes were built by an older GameSlate: rebuild them in the cog (⚙) to see them.";
 export const NOTES_UNREADABLE = "This game's pin notes can't be read: rebuild them in the cog (⚙).";
 
-export type CheckNotesRead =
-    { notes: CheckNotes; problem: null } | { notes: null; problem: string };
+export type CheckNotesRead = NotesRead<CheckNotes>;
 
 /** A notes file's notes, or what the player should hear when they can't be used. */
 export function readCheckNotes(raw: unknown, file: string): CheckNotesRead {
@@ -70,54 +69,80 @@ export function checkNoteTitle(lm: MapLandmark, note: CheckNote | null): string 
     return note?.name ?? lm.label;
 }
 
-export interface CheckNotesLoad {
-    notes: CheckNotes | null;
+/** A notes file as loaded: its notes, or why a file that is there can't be used. */
+export interface NotesLoad<T> {
+    notes: T | null;
     /** why a notes file that is there can't be used; null when it can, or isn't built yet */
     problem: string | null;
 }
-const NOT_LOADED: CheckNotesLoad = { notes: null, problem: null };
+export type CheckNotesLoad = NotesLoad<CheckNotes>;
+type NotesRead<T> = { notes: T; problem: null } | { notes: null; problem: string };
+/** A notes file's notes from its JSON, or what the player should hear when they can't be used. */
+export type ReadNotes<T> = (raw: unknown, file: string) => NotesRead<T>;
+
 const HTTP_NOT_FOUND = 404;
 
 /**
- * The notes file of a game: a 404, or no answer from the PC, is nothing built yet (pins keep
- * their labels); any other failure, or a body that isn't JSON, is a file the player must rebuild.
+ * A notes file of a game, generated on the player's PC: a 404, or no answer from the PC, is
+ * nothing built yet; any other failure, or a body that isn't JSON, is a file the player must
+ * rebuild (`unreadable`); a body `read` refuses says why itself.
  */
-export async function fetchCheckNotes(gameId: string, file: string): Promise<CheckNotesLoad> {
+export async function fetchLocalNotes<T>(
+    gameId: string,
+    file: string,
+    read: ReadNotes<T>,
+    unreadable: string,
+): Promise<NotesLoad<T>> {
     const r = await fetch(`/local-assets/${gameId}/${file}`, { cache: 'no-cache' }).catch(
         () => null,
     );
-    if (!r || r.status === HTTP_NOT_FOUND) return NOT_LOADED;
+    if (!r || r.status === HTTP_NOT_FOUND) return { notes: null, problem: null };
     if (!r.ok) {
         console.error(`${file}: HTTP ${r.status}`);
-        return { notes: null, problem: NOTES_UNREADABLE };
+        return { notes: null, problem: unreadable };
     }
     const body: unknown = await r.json().catch((e: unknown) => {
         console.error(`${file} is not JSON`, e);
         return undefined;
     });
-    return body === undefined
-        ? { notes: null, problem: NOTES_UNREADABLE }
-        : readCheckNotes(body, file);
+    return body === undefined ? { notes: null, problem: unreadable } : read(body, file);
 }
 
-/** Loads the notes file when the pack declares one; absent until extracted on the PC. */
+/** Pin notes: names and requirements for map pins. */
+export function fetchCheckNotes(gameId: string, file: string): Promise<CheckNotesLoad> {
+    return fetchLocalNotes(gameId, file, readCheckNotes, NOTES_UNREADABLE);
+}
+
+/** Loads a notes file when the pack declares one; absent until extracted on the PC. */
+export function useLocalNotes<T>(
+    gameId: string | null,
+    file: string | undefined,
+    refreshKey: number,
+    load: (gameId: string, file: string) => Promise<NotesLoad<T>>,
+): NotesLoad<T> {
+    /* the game and file it was loaded for: another's is never shown, not even for the render
+     * between a switch and its effect, yet a refresh of the same keeps it (no flicker) */
+    const [loaded, setLoaded] = useState<{ gameId: string; file: string; value: NotesLoad<T> }>();
+    useEffect(() => {
+        if (!gameId || !file) return;
+        let cancelled = false;
+        void load(gameId, file).then(value => {
+            if (!cancelled) setLoaded({ gameId, file, value });
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [gameId, file, refreshKey, load]);
+    return loaded && loaded.gameId === gameId && loaded.file === file
+        ? loaded.value
+        : { notes: null, problem: null };
+}
+
+/** The pack's pin notes, once built. */
 export function useCheckNotes(
     gameId: string | null,
     file: string | undefined,
     refreshKey: number,
 ): CheckNotesLoad {
-    /* the game and file it was loaded for: another's is never shown, not even for the render
-     * between a switch and its effect, yet a refresh of the same keeps it (no flicker) */
-    const [load, setLoad] = useState<{ gameId: string; file: string; value: CheckNotesLoad }>();
-    useEffect(() => {
-        if (!gameId || !file) return;
-        let cancelled = false;
-        void fetchCheckNotes(gameId, file).then(value => {
-            if (!cancelled) setLoad({ gameId, file, value });
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [gameId, file, refreshKey]);
-    return load && load.gameId === gameId && load.file === file ? load.value : NOT_LOADED;
+    return useLocalNotes(gameId, file, refreshKey, fetchCheckNotes);
 }

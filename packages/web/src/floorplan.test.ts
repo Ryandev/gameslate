@@ -10,6 +10,16 @@ const svg = (body: string) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${body}</svg>`;
 
 describe('parseVectorFloorplan', () => {
+    it("MAP-19: keeps each shape's cell, its own or its group's, and drops a cell id that isn't one", () => {
+        const parsed = parseVectorFloorplan(
+            svg(
+                '<g data-cell="r1"><path d="M0 0L1 1"/><path data-cell="r2" d="M2 2L3 3"/></g>' +
+                    '<path data-cell="a b" d="M4 4L5 5"/><path d="M6 6L7 7"/>',
+            ),
+        );
+        expect(parsed?.shapes.map(s => s.cell)).toEqual(['r1', 'r2', undefined, undefined]);
+    });
+
     it.each([
         ['a script', '<script>alert(1)</script>'],
         ['an event handler', '<rect onclick="x()" width="1" height="1"/>'],

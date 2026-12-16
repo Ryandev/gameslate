@@ -246,6 +246,8 @@ describe('SPOILERS-10: quests not reached yet', () => {
                 ...container.querySelectorAll('.goal-item > .goal-item-main > span:first-child'),
             ].map(r => r.textContent),
             hidden: [...container.querySelectorAll('.goal-ahead-note')].map(n => n.textContent),
+            /* the notes with each picture said by its name */
+            notes: [...container.querySelectorAll('.goal-ahead-note')].map(spokenText),
             counts: [...container.querySelectorAll('.sec-kicker > span:nth-child(2)')].map(
                 k => k.textContent,
             ),
@@ -322,6 +324,55 @@ describe('SPOILERS-10: quests not reached yet', () => {
         });
         expect(r.rows).toEqual(['Quest a', 'Quest b', 'Quest c', 'Quest d', 'Quest e', 'Quest g']);
         expect(r.hidden).toEqual([]);
+    });
+
+    /* regression: a gated quest whose reach isn't read was counted as not reached */
+    it("SPOILERS-22: counts a kept-back quest whose reach isn't read apart, by the unknown mark", () => {
+        const gated = (id: string) => quest(id, { revealWhen: { flag: `${id}_seen` } });
+        const unread = { a: true, b: false, b_s: true, c: false, c_s: false, g: false };
+        const r = show([quest('a'), quest('b'), quest('c'), gated('g')], unread);
+        expect(r.rows).toEqual(['Quest a', 'Quest b']);
+        expect(r.text).not.toContain('Quest g');
+        expect(r.notes).toEqual(['1 more not reached yet · 1 [Not tracked]']);
+        /* none known not reached: the mark alone */
+        expect(show([quest('a'), gated('g')], { a: true, g: false }).notes).toEqual([
+            '1 [Not tracked]',
+        ]);
+    });
+
+    /* gameslate-gamecube 2318b9d: a shared counter read the Master Sword quest reached at one
+     * pearl. Progress above nought is a sign of reach; the build skill's fix is the quest's real
+     * start as its availableWhen, which this holds. */
+    it('SPOILERS-23: a quest whose progress counter has begun is kept back while its availableWhen is unmet', () => {
+        const sword = quest('m', {
+            steps: undefined,
+            progress: { counter: 'pearls', target: 3 },
+            revealWhen: { flag: 'm_seen' },
+        });
+        const show2 = (available: boolean) => {
+            const s = state({
+                counters: { pearls: 1 },
+                flags: { m: false, m_seen: false, open_m: available },
+            });
+            const missions = [{ ...sword, availableWhen: { flag: 'open_m' } }];
+            const catalogue = packData({ missions }).catalogue;
+            return render(
+                underSpoilers(
+                    <MissionList
+                        missions={catalogue.missions}
+                        group="main"
+                        state={s}
+                        ctx={createEvaluationContext(catalogue, s)}
+                        hideDone={false}
+                        onAsk={noop}
+                    />,
+                    scopeAt('left', { catalogue, state: s }),
+                ),
+            ).text();
+        };
+        expect(show2(false)).not.toContain('Quest m');
+        /* once it opens, progress counts as reached: drawn by name */
+        expect(show2(true)).toContain('Quest m');
     });
 
     it('keeps the section, its count and the line when nothing in it is known to be reached', () => {

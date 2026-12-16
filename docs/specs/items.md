@@ -169,3 +169,12 @@
   plugin's `validate`, never a failure: existing packs are flagged, not broken (the maintainer,
   2026-12-15: "any existing issues, just flag as a warning", after The Wind Waker showed its
   Triforce three times and its hearts and magic twice).
+- **ITEMS-36** On the page, a slot whose item isn't held looks missing, picture or not: it is the
+  empty place sunk in the page that a slot not found yet is (design rule 8), with its greyed
+  picture or its name in the page's ink in it; only a held slot is the filled disc. _(2026-12-16:
+  a revealed Deku Stick with no picture, drawn as its name on the filled disc beside held items,
+  read as held: design rules 2 and 6)_
+- **ITEMS-37** A `percent` counter shows the digits after the point its pack asks for
+  (`decimals`, 0 to 3; none by default): Symphony of the Night's 200.6% is a value of 2006 and a
+  max of 1000 with `decimals: 1`. `decimals` on a counter that isn't a percent fails the pack
+  contract. _(gameslate-ps1's Castlevania: Symphony of the Night, 2026-12-16: it showed "200")_

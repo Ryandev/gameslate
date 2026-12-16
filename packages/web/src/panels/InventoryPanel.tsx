@@ -1,5 +1,11 @@
 import type { GuideContext } from '../guide-context.js';
-import type { CollectibleSet, GameManifest, PackData, GameState } from '@gameslate/sdk';
+import {
+    spoilerKey,
+    type CollectibleSet,
+    type GameManifest,
+    type PackData,
+    type GameState,
+} from '@gameslate/sdk';
 import type { InventoryOptions } from '../appConfig.js';
 import { humanizeId } from '../appConfig.js';
 import { itemsShownElsewhere, makeIconUrl } from '../widgets/common.js';
@@ -10,6 +16,9 @@ import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
 import { CounterIcon, CounterLabelRow } from '../widgets/CounterIcon.js';
 import { UnknownMark } from '../widgets/GuideBits.js';
+import { counterSpoilerView } from '../widgets/inventory-spoilers.js';
+import { RevealButton, UnseenMark, useSpoilers } from '../widgets/Spoilers.js';
+import type { SpoilerScope } from '../spoiler-scope.js';
 
 export interface InventoryCounter {
     label: string;
@@ -142,32 +151,60 @@ function EquipmentList(props: {
     );
 }
 
+/* SPOILERS-21: a cell showing a counter is drawn as the level draws that counter's card: itself,
+ * a "?" with its Reveal, or left out */
+function cellView(props: InventoryPanelProps, scope: SpoilerScope, c: InventoryCounter) {
+    const { pack, gameState } = props;
+    if (c.counterId === undefined || !pack || !gameState) return 'shown';
+    return counterSpoilerView(scope, pack.catalogue, gameState, c.counterId);
+}
+
 /* Counter cells; a counter opens the checklist of the pack collectible set it totals. */
 function CountersGrid(props: InventoryPanelProps) {
     const { pack, gameId, localIcons } = props;
+    const { scope } = useSpoilers();
+    const cells = props.counters.flatMap(c => {
+        const view = cellView(props, scope, c);
+        return view === 'withheld' ? [] : [{ c, view }];
+    });
+    if (cells.length === 0) return null;
     return (
         <div className="counters-grid">
-            {props.counters.map(c => (
-                <CounterCell
-                    key={c.label}
-                    counter={c}
-                    iconSrc={
-                        c.iconId && gameId && localIcons.has(c.iconId)
-                            ? `/local-assets/${gameId}/icons/${c.iconId}.webp`
-                            : null
-                    }
-                    sheetSet={
-                        c.counterId !== undefined
-                            ? pack?.catalogue.collectibles.find(
-                                  set =>
-                                      set.counter === c.counterId &&
-                                      props.checklistSets.has(set.id),
-                              )
-                            : undefined
-                    }
-                    onOpenSheet={props.onOpenSheet}
-                />
-            ))}
+            {cells.map(({ c, view }) =>
+                view === 'masked' && c.counterId !== undefined ? (
+                    <UnseenCounterCell key={c.label} id={c.counterId} />
+                ) : (
+                    <CounterCell
+                        key={c.label}
+                        counter={c}
+                        iconSrc={
+                            c.iconId && gameId && localIcons.has(c.iconId)
+                                ? `/local-assets/${gameId}/icons/${c.iconId}.webp`
+                                : null
+                        }
+                        sheetSet={
+                            c.counterId !== undefined
+                                ? pack?.catalogue.collectibles.find(
+                                      set =>
+                                          set.counter === c.counterId &&
+                                          props.checklistSets.has(set.id),
+                                  )
+                                : undefined
+                        }
+                        onOpenSheet={props.onOpenSheet}
+                    />
+                ),
+            )}
+        </div>
+    );
+}
+
+/** A counter cell kept back: a "?" with its Reveal, no label or value (SPOILERS-21). */
+function UnseenCounterCell({ id }: { id: string }) {
+    return (
+        <div className="counter-cell is-unseen" data-unseen={spoilerKey.counter(id)}>
+            <UnseenMark />
+            <RevealButton revealKey={spoilerKey.counter(id)} />
         </div>
     );
 }

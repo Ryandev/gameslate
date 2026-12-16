@@ -1,8 +1,10 @@
 import type { GameManifest, MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { resolveTrailFromReplyOrQuery, type ReplyResult } from './reply-actions.js';
-import { oneLayerMap, pin, pos, state } from './testing/fixtures.js';
+import { oneLayerMap, packData, pin, pos, state } from './testing/fixtures.js';
 import { categoryShownForCase, PIN_CATEGORY_CASES } from './testing/pinCategoryCases.js';
+import { EVERYTHING_SCOPE } from './spoiler-scope.js';
+import { scopeAt } from './testing/spoilers.js';
 
 /* A made-up game: the player is in a palace with two exits, a fountain and a guard. */
 function manifest(landmarks: MapLandmark[]): GameManifest {
@@ -47,6 +49,7 @@ describe('resolveTrailFromReplyOrQuery', () => {
             state: atPalace,
             maxTier: 2,
             categoryShown: showAll,
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(r.cleanText).toBe('The witch here needs medicine from the potion shop.');
         expect(waypointTargets(r)).toContain('Witch');
@@ -68,6 +71,7 @@ describe('resolveTrailFromReplyOrQuery', () => {
                 state: s,
                 maxTier: 3,
                 categoryShown: showAll,
+                spoilers: EVERYTHING_SCOPE,
             }).actions.filter(a => a.kind === 'followup' && a.label === 'More info on Red Potion');
         expect(obtainOffers(atPalace)).toHaveLength(1);
         expect(obtainOffers({ ...atPalace, inventory: ['red_potion'] })).toHaveLength(0);
@@ -84,6 +88,7 @@ describe('resolveTrailFromReplyOrQuery', () => {
             state: atPalace,
             maxTier: 1,
             categoryShown: showAll,
+            spoilers: EVERYTHING_SCOPE,
             multiWayfind: true,
         });
         const targets = waypointTargets(r);
@@ -104,6 +109,7 @@ describe('resolveTrailFromReplyOrQuery', () => {
             },
             maxTier: 1,
             categoryShown: showAll,
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(waypointTargets(r)).toContain('Seed Seller');
     });
@@ -117,6 +123,7 @@ describe('resolveTrailFromReplyOrQuery', () => {
             state: atPalace,
             maxTier: 2 as const,
             categoryShown: showAll,
+            spoilers: EVERYTHING_SCOPE,
         };
         const everyTarget = (r: ReplyResult) => [
             ...(r.trail?.waypoints ?? []).map(w => w.label),
@@ -147,6 +154,7 @@ describe('reply waypoints skip pins from a category the player does not show', (
             maxTier: 1,
             multiWayfind: true,
             categoryShown: categoryShownForCase(c),
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(waypointTargets(r).includes('Supply Cache')).toBe(c.offered);
     });
@@ -160,6 +168,7 @@ describe('reply waypoints skip pins from a category the player does not show', (
             state: atPalace,
             maxTier: 2,
             categoryShown: categoryShownForCase(c),
+            spoilers: EVERYTHING_SCOPE,
         });
         const routed = [...(r.trail?.waypoints ?? []).map(w => w.label), ...waypointTargets(r)];
         expect(routed.includes('Supply Cache')).toBe(c.offered);
@@ -175,6 +184,7 @@ describe('reply waypoints skip pins from a category the player does not show', (
             maxTier: 2,
             focusedLandmark: cache(hidden),
             categoryShown: categoryShownForCase(hidden),
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(r.trail?.waypoints.map(w => w.label)).toContain('Supply Cache');
     });
@@ -199,6 +209,7 @@ describe('reply waypoints read a kind-less pin as the map draws it', () => {
             maxTier: 1,
             multiWayfind: true,
             categoryShown: showAll,
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(waypointTargets(r)[0]).toBe('Throne');
     });
@@ -213,7 +224,62 @@ describe('reply waypoints read a kind-less pin as the map draws it', () => {
             maxTier: 2,
             offMapTarget: true,
             categoryShown: showAll,
+            spoilers: EVERYTHING_SCOPE,
         });
         expect(waypointTargets(r)).toContain('Palace Gate');
+    });
+});
+
+/* regression: a model's guess at a kept-back pin or item became a button naming it */
+describe('SPOILERS-25: reply buttons name nothing the spoiler level keeps back', () => {
+    const shrine = pin('shrine', {
+        label: 'Hidden Shrine',
+        kind: 'poi',
+        world: [-200, 0, 0],
+        revealWhen: { flag: 'shrine_seen' },
+    });
+    const here = { ...atPalace, flags: { shrine_seen: false } };
+    const reply = [
+        'Try the Hidden Shrine, and bring a Red Potion.',
+        '[[WAYPOINT:shrine|Set waypoint to Hidden Shrine]]',
+        '[[ASK:Hidden Shrine?|What is in the Hidden Shrine?]]',
+    ].join('\n');
+    const replyAt = (level: 'left' | 'all', reveals: string[] = []) =>
+        resolveTrailFromReplyOrQuery({
+            replyText: reply,
+            userQuery: 'Where next?',
+            manifest: manifest([...palacePins, shrine]),
+            state: here,
+            maxTier: 3,
+            categoryShown: showAll,
+            spoilers: scopeAt(level, { state: here, reveals }),
+        });
+    const named = (r: ReplyResult) =>
+        r.actions.map(a => (a.kind === 'waypoint' ? a.targetName : a.label));
+
+    it('offers no waypoint to, nor question about, a pin the map keeps back', () => {
+        const r = replyAt('left');
+        expect(named(r).join('\n')).not.toContain('Hidden Shrine');
+        expect(r.trail).toBeNull();
+        expect(named(replyAt('all'))).toEqual(
+            expect.arrayContaining(['Hidden Shrine', 'Hidden Shrine?']),
+        );
+        /* once revealed, it may be named */
+        expect(named(replyAt('left', ['pin:temple/shrine']))).toContain('Hidden Shrine');
+    });
+
+    it('offers no "More info" on an item the level keeps back', () => {
+        const pack = packData({ items: [{ id: 'red_potion', label: 'Red Potion' }] });
+        const r = resolveTrailFromReplyOrQuery({
+            replyText: 'Bring a Red Potion.',
+            userQuery: 'Any tips?',
+            manifest: manifest(palacePins),
+            state: atPalace,
+            maxTier: 3,
+            categoryShown: showAll,
+            pack,
+            spoilers: scopeAt('left', { catalogue: pack.catalogue, state: atPalace }),
+        });
+        expect(named(r).join('\n')).not.toContain('Red Potion');
     });
 });

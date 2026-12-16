@@ -3,6 +3,7 @@ import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk
 
 import { REGISTRY_URL } from '../appConfig.js';
 import { useCheckNotes } from '../checkNotes.js';
+import { useActorNotes } from '../actorNotes.js';
 import type { CompletionContext, CompletionRequest } from '../completion.js';
 import { runCompletion } from '../completion.js';
 import { useCarriedSettings } from './useCarriedSettings.js';
@@ -105,6 +106,7 @@ function useCore() {
 
     const localNotesFile = pack?.catalogue.pinNotes?.file;
     const notesLoad = useCheckNotes(gameId, localNotesFile, registrySyncTick);
+    const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
     const collectibleLoad = useCollectibleEntries(pack, registrySyncTick);
     /* a checklist sheet belongs to the entries it was opened on: the collectible sets' files */
     const sheetSources = pack?.catalogue.collectibles.map(c => c.localSource?.file).join('\n');
@@ -135,7 +137,7 @@ function useCore() {
         hintGraph,
         localAssets,
         /* built maps and pin notes that can't be used, for the banner */
-        assetProblems: [mapsProblem, notesLoad.problem],
+        assetProblems: [mapsProblem, notesLoad.problem, actorLoad.problem],
         mapsBuild: registry.mapsBuild,
         registryStatus,
         loc,
@@ -143,6 +145,7 @@ function useCore() {
         pins,
         localNotesFile,
         checkNotes: notesLoad.notes,
+        actorNotes: actorLoad.notes,
         collectibleLoad,
         setCollectSheet,
         spoilers,
@@ -370,6 +373,7 @@ export function useAppModel() {
         loc: m.loc,
         locMap: m.locMap,
         pins: m.pins,
+        actorNotes: m.actorNotes,
         collectibleLoad: m.collectibleLoad,
         setCollectSheet: m.setCollectSheet,
         chat: m.chat,

@@ -74,6 +74,48 @@ describe('floorplanToSvg', () => {
         expect(svg).not.toContain('#0f1720');
         expect(svg).not.toContain('<rect');
     });
+
+    it('MAP-19: tags each filled path with its cell', () => {
+        const svg = floorplanToSvg(
+            FloorplanDrawingSchema.parse({
+                ...drawing,
+                layers: [{ fill: '#112233', paths: ['M0 0Z', 'M1 1Z'], cells: ['a', 'b'] }],
+            }),
+        );
+        expect(svg).toContain('<path data-cell="a" d="M0 0Z"/>');
+        expect(svg).toContain('<path data-cell="b" d="M1 1Z"/>');
+    });
+
+    it("MAP-19: strokes a cell's walls as one path a cell, in the paths' order", () => {
+        const svg = floorplanToSvg(
+            FloorplanDrawingSchema.parse({
+                ...drawing,
+                layers: [
+                    {
+                        stroke: '#445566',
+                        paths: ['M0 0L1 0', 'M5 5L6 5', 'M0 1L1 1'],
+                        cells: ['a', 'b', 'a'],
+                    },
+                ],
+            }),
+        );
+        expect(svg).toContain(
+            '<path data-cell="a" stroke="#445566" fill="none" d="M0 0L1 0M0 1L1 1"/>',
+        );
+        expect(svg).toContain('<path data-cell="b" stroke="#445566" fill="none" d="M5 5L6 5"/>');
+    });
+
+    it.each([
+        ['a cell short', { fill: '#112233', paths: ['M0 0Z', 'M1 1Z'], cells: ['a'] }],
+        [
+            'a cell id that could become markup',
+            { fill: '#112233', paths: ['M0 0Z'], cells: ['a"b'] },
+        ],
+    ])('MAP-19: refuses %s', (_what, layer) => {
+        expect(FloorplanDrawingSchema.safeParse({ ...drawing, layers: [layer] }).success).toBe(
+            false,
+        );
+    });
 });
 
 describe('isValidAssetOutput', () => {

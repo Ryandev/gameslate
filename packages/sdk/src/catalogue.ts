@@ -62,6 +62,9 @@ export const CounterSchema = z
          * milliseconds, shown as 1'23"456 (also in chips); any other value reads as unknown, and
          * `display` doesn't apply */
         format: z.enum(['number', 'percent', 'duration']).optional(),
+        /** a `percent`'s digits after the point, as the game shows it ("200.6%" is 1); none by
+         * default (ITEMS-37, sdk 0.7.0) */
+        decimals: z.number().int().min(0).max(3).optional(),
         /** its card is safe to show at spoiler levels 1 and 2 once this holds, or once its value
          * is above nought (SPOILERS-18, sdk 0.6.0) */
         revealWhen: ConditionSchema.optional(),
@@ -240,6 +243,11 @@ export const ChipSchema = z
         label: z.string().min(1),
         prompt: z.string().min(1),
         when: ConditionSchema.optional(),
+        /**
+         * Below spoiler level 3 the chip is offered only once this holds, so a chip may name
+         * what this reveal keeps back (SPOILERS-26, sdk 0.7.0).
+         */
+        revealWhen: ConditionSchema.optional(),
     })
     .strict();
 export type CatalogueChip = z.infer<typeof ChipSchema>;
@@ -368,6 +376,16 @@ export const CatalogueSchema = z
             .object({ file: z.string().min(1) })
             .strict()
             .optional(),
+        /**
+         * A locally generated file (`local-assets/<game>/<file>`) of what each kind of enemy or
+         * actor is: `{ actors: { <actorLabelToSlug(label)>: { hp?, stats?, weakTo?, resists?,
+         * immuneTo?, absorbs?, drops? } } }` (`ActorNotesFileSchema`), drawn on its pin's card
+         * (MAP-20, sdk 0.7.0).
+         */
+        actorNotes: z
+            .object({ file: z.string().min(1) })
+            .strict()
+            .optional(),
     })
     .strict();
 export type Catalogue = z.infer<typeof CatalogueSchema>;
@@ -458,6 +476,10 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
     for (const e of cat.itemGuide ?? []) {
         if (!e.item)
             problems.push(`itemGuide ${e.id}: names no item (a slot shows it by its item)`);
+    }
+    for (const c of cat.counters) {
+        if (c.decimals !== undefined && c.format !== 'percent')
+            problems.push(`counter ${c.id}: decimals apply only to a percent`);
     }
     for (const p of collectibleProblems(cat, known.items)) problems.push(p);
     for (const p of guideFactProblems(guideSections(cat.reference, cat.itemGuide)))

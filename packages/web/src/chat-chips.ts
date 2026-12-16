@@ -1,5 +1,6 @@
 import {
     effectiveLandmarkKind,
+    evaluate,
     counterByRole,
     getActiveChips,
     getActiveObjectivesForDifficulty,
@@ -68,6 +69,12 @@ class ChipList {
     /** level 1: the prompt names no objective not done (SPOILERS-15), so no chip asks about one */
     get namesOpenObjectives(): boolean {
         return this.spoilers.level !== 'found';
+    }
+
+    /** SPOILERS-26: below level 3 a pack chip with a `revealWhen` waits for it to hold */
+    offersChip(id: string, catalogue: Catalogue, state: GameState): boolean {
+        const gate = catalogue.chips.find(c => c.id === id)?.revealWhen;
+        return !gate || this.spoilers.level === 'all' || evaluate(gate, state) === 'met';
     }
 
     push(chip: ContextualPromptChip): void {
@@ -216,6 +223,7 @@ function packChips(list: ChipList, pack: PackData, scene: Scene, diffLabel?: str
     }
     const vars = { location: locName, ...(diffLabel ? { difficulty: diffLabel } : {}) };
     for (const chip of getActiveChips(pack.catalogue, state, vars)) {
+        if (!list.offersChip(chip.id, pack.catalogue, state)) continue;
         list.push({ ...chip, label: shortenChipText(chip.label, 28) });
     }
 }

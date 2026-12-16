@@ -1,6 +1,5 @@
 import {
     effectiveLandmarkKind,
-    evaluate,
     selectMapLayer,
     worldToMapPoint,
     type CustomMapPin,
@@ -24,6 +23,8 @@ import {
     type ReplyAction,
 } from './llm.js';
 import { inShownCategory, type CategoryShown } from './pinVisibility.js';
+import { namedItemsLacking, pinShownForReply, replyNamesKept } from './reply-filters.js';
+import type { SpoilerScope } from './spoiler-scope.js';
 
 /*
  * An AI reply turned into what the map and chat show: the route it marks ([[TRAIL:…]], a focused pin,
@@ -50,6 +51,8 @@ export interface ReplyContext {
     pack?: PackData;
     /** whether pins of this category may be offered (`categoryOfferedFor`); a tapped pin always is */
     categoryShown: CategoryShown;
+    /** the game's spoiler level and reveals: no button names what it keeps back (SPOILERS-25) */
+    spoilers: SpoilerScope;
 }
 
 export interface ReplyResult {
@@ -91,6 +94,7 @@ const NUDGE_DEFAULT_KIND_SCORE = 26;
 
 function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameState, into: Targets) {
     const pinRules: readonly PinRule[] = ctx.pack?.catalogue.pinRules ?? [];
+    const pinShown = pinShownForReply(ctx, state);
     for (const layer of map.layers) {
         for (const lm of layer.landmarks) {
             const kind = effectiveLandmarkKind(lm);
@@ -98,7 +102,8 @@ function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameStat
             if (ctx.offMapTarget && kind !== 'exit' && kind !== 'entry') continue;
             if (isLandmarkHidden(lm, state, pinRules)) continue;
             const tapped = lm.id === ctx.focusedLandmark?.id;
-            if (!tapped && !inShownCategory(lm, ctx.categoryShown)) continue;
+            /* SPOILERS-25: a pin the map keeps back is never a button, whatever the model guessed */
+            if (!tapped && !(inShownCategory(lm, ctx.categoryShown) && pinShown(lm))) continue;
             into.set(lm.id, {
                 id: lm.id,
                 label: lm.label,
@@ -385,14 +390,6 @@ function waypointActions(scope: Omit<WaypointScope, 'buttons' | 'isGenericGuard'
     return full.buttons.actions;
 }
 
-/* Items the reply names that the player lacks: none while the inventory, or the item, isn't read */
-function namedItemsLacking(manifest: GameManifest, state: GameState, reply: string) {
-    const named = (name: string) => name.length >= 4 && reply.includes(name.toLowerCase());
-    return Object.entries(manifest.items).flatMap(([id, it]) =>
-        evaluate({ has: id }, state) === 'unmet' && named(it.name) ? [it] : [],
-    );
-}
-
 /* [[ASK:label|prompt]] tags, else follow-ups the app can always offer: items the reply names that
  * the player lacks, a more specific hint, what comes next. */
 function followupActions(
@@ -401,10 +398,13 @@ function followupActions(
     manifest: GameManifest,
     cleanText: string,
 ): ReplyAction[] {
+    const namesKept = replyNamesKept(ctx, state);
     const actions: ReplyAction[] = [];
     const seen = new Set<string>();
     const add = (label: string, prompt: string, tierOverride?: 1 | 2 | 3) => {
         if (actions.length >= MAX_FOLLOWUPS) return;
+        /* SPOILERS-25: no follow-up names something the level keeps back */
+        if (namesKept(label) || namesKept(prompt)) return;
         const short = shortenChipText(label, 34);
         const key = short.toLowerCase();
         if (!short || !prompt.trim() || seen.has(key)) return;

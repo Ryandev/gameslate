@@ -71,6 +71,8 @@ export const spoilerKey = {
     layout: (id: string) => `layout:${id}`,
     set: (id: string) => `set:${id}`,
     counter: (id: string) => `counter:${id}`,
+    /** what an enemy drops, on its card (MAP-20) */
+    actorDrop: (actor: string, item: string) => `drop:${actor}/${item}`,
 };
 
 /** Shortest name matched: a two-letter name ("Up") would match half the guide's sentences. */
@@ -253,7 +255,19 @@ function gatedNames(cat: Catalogue): Gated[] {
 function drawnTexts(cat: Catalogue): Drawn[] {
     const gate = (c: Condition | undefined) => (c ? [c] : []);
     const chapters = cat.walkthrough?.chapters ?? [];
+    /* a section's heading and note are drawn over its quests whatever they gate */
+    const sections = [...new Set(cat.missions.flatMap(m => (m.section ? [m.section] : [])))];
     return [
+        ...sections.map(section => ({
+            key: `mission section ${section}`,
+            text: section,
+            gates: [],
+        })),
+        ...(cat.missionSections ?? []).map(n => ({
+            key: `mission section ${n.section}`,
+            text: n.note,
+            gates: [],
+        })),
         ...cat.missions.map(m => ({
             key: `mission ${m.id}`,
             text: m.title,
@@ -277,11 +291,24 @@ function drawnTexts(cat: Catalogue): Drawn[] {
                 })),
             ),
         ]),
+        /* a chip is offered only while its `when` holds, and below level 3 its `revealWhen` */
         ...cat.chips.flatMap(c =>
-            [c.label, c.prompt].map(text => ({ key: `chip ${c.id}`, text, gates: [] })),
+            [c.label, c.prompt].map(text => ({
+                key: `chip ${c.id}`,
+                text,
+                gates: [...gate(c.when), ...gate(c.revealWhen)],
+            })),
         ),
-        ...cat.collectibles.map(s => ({ key: `collectibles ${s.id}`, text: s.title, gates: [] })),
-        ...cat.inventoryLayouts.map(l => ({ key: `layout ${l.id}`, text: l.title, gates: [] })),
+        ...cat.collectibles.map(s => ({
+            key: `collectibles ${s.id}`,
+            text: s.title,
+            gates: gate(s.revealWhen),
+        })),
+        ...cat.inventoryLayouts.map(l => ({
+            key: `layout ${l.id}`,
+            text: l.title,
+            gates: gate(l.revealWhen),
+        })),
     ];
 }
 

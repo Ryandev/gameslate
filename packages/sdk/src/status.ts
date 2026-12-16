@@ -179,13 +179,21 @@ export function readCounterView(counter: CatalogueCounter, state: GameState): Co
         if (!(of > 0)) return { kind: 'malformed', reason: `${counter.id}: a percent of ${of}` };
         return {
             kind: 'shown',
-            view: { value, text: `${Math.round((value / of) * 100)}%`, max: of },
+            view: {
+                value,
+                text: `${percentText((value / of) * 100, counter.decimals)}%`,
+                max: of,
+            },
         };
     }
     const mapped = counter.display?.[String(value)];
     const text = mapped ?? (max !== null ? `${value}/${max}` : String(value));
     return { kind: 'shown', view: { value, text, max } };
 }
+
+/* rounded to its digits: 200.59999 (2006 / 1000 in floating point) shows as 200.6 */
+const percentText = (pct: number, decimals = 0) =>
+    decimals === 0 ? String(Math.round(pct)) : pct.toFixed(decimals);
 
 /** Counter value + display text; null when it can't be shown (`readCounterView` says why). */
 export function getCounterView(counter: CatalogueCounter, state: GameState): CounterView | null {

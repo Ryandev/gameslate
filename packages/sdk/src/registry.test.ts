@@ -283,3 +283,28 @@ describe('effectiveLandmarkKind', () => {
         ['a plain pin', { id: 'a' }, 'poi'],
     ])('%s', (_name, pin, kind) => expect(effectiveLandmarkKind(pin)).toBe(kind));
 });
+
+describe('a map layer’s explored cells', () => {
+    const local = (exploredWhen: unknown) =>
+        LocalManifestSchema.safeParse({
+            schemaVersion: 1,
+            locations: {
+                e1m1: {
+                    name: 'Hangar',
+                    map: { viewBox: [10, 10], layers: [{ ...layer, exploredWhen }] },
+                },
+            },
+        });
+
+    it('MAP-19: takes a condition a cell, by the ids its drawing tags', () => {
+        const cells = { r0_c1: { bit: { set: 'castleMap', index: 0, mask: 3 } } };
+        const parsed = local(cells);
+        expect(parsed.success && parsed.data.locations.e1m1?.map?.layers[0]?.exploredWhen).toEqual(
+            cells,
+        );
+    });
+
+    it('MAP-19: refuses a cell id a drawing could not carry', () => {
+        expect(local({ 'a"b': { flag: 'x' } }).success).toBe(false);
+    });
+});

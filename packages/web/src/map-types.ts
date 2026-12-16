@@ -11,6 +11,7 @@ import type {
     SpotlightTarget,
 } from '@gameslate/sdk';
 import type { ReplyAction } from './llm.js';
+import type { ActorNotes } from './actorNotes.js';
 import type { Place } from './app-props.js';
 
 /* The map panel's props and the shapes its parts share. */
@@ -61,6 +62,8 @@ export interface MapPanelProps {
     localImageExt?: 'webp' | 'png';
     localActors?: Set<string>;
     localIcons?: Set<string>;
+    /** what each kind of enemy or actor is, for its card (MAP-20); null until built */
+    actorNotes?: ActorNotes | null;
     /** that other asset code than the installed plugin's built this game's maps, or that the PC
      * can't say which did (MAP-17); null when they're current or none are built */
     mapsBuild: string | null;

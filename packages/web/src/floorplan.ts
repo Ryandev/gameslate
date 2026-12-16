@@ -29,6 +29,8 @@ export interface VectorShape {
     /* fill and stroke go in a style, not attributes: a CSS variable in a presentation attribute
      * isn't something every browser reads (Safari on the phones and tablets this runs on) */
     paint: { fill?: string; stroke?: string };
+    /** the map cell it draws (`data-cell`, on it or a group round it), for MAP-19 */
+    cell?: string;
 }
 
 export interface ParsedVectorFloorplan {
@@ -132,12 +134,26 @@ function geometryOf(el: Element, kind: VectorShape['kind']): Record<string, stri
 const SHAPE_KINDS = new Set<string>(['rect', 'line', 'polygon', 'polyline', 'circle', 'path']);
 const isShapeKind = (tag: string): tag is VectorShape['kind'] => SHAPE_KINDS.has(tag);
 
-/* Groups pass their style down; anything that isn't a known shape (text, scripts...) is dropped. */
-function walkShapes(el: Element, inherited: InheritedStyle, into: VectorShape[]): void {
+/* a cell id as the sdk's MapCellIdSchema takes it; anything else tags no cell */
+const CELL_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
+const cellOf = (el: Element, inherited: string | undefined) => {
+    const own = el.getAttribute('data-cell');
+    return own !== null && CELL_RE.test(own) ? own : inherited;
+};
+
+/* Groups pass their style and cell down; anything that isn't a known shape (text, scripts...) is
+ * dropped. */
+function walkShapes(
+    el: Element,
+    inherited: InheritedStyle,
+    into: VectorShape[],
+    inheritedCell?: string,
+): void {
     const tag = el.tagName.toLowerCase();
     const style = styleOf(el, inherited);
+    const cell = cellOf(el, inheritedCell);
     if (tag === 'g' || tag === 'svg') {
-        for (const child of Array.from(el.children)) walkShapes(child, style, into);
+        for (const child of Array.from(el.children)) walkShapes(child, style, into, cell);
         return;
     }
     if (!isShapeKind(tag)) return;
@@ -147,6 +163,7 @@ function walkShapes(el: Element, inherited: InheritedStyle, into: VectorShape[])
             kind: tag,
             attrs: { ...presentationAttrs(style), ...geometry },
             paint: paintOf(style),
+            ...(cell !== undefined ? { cell } : {}),
         });
 }
 

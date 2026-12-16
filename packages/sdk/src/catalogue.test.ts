@@ -303,6 +303,11 @@ describe('checkCatalogue', () => {
             'counter hp.max: unknown counter "nope"',
         ],
         [
+            'ITEMS-37: decimals on a counter that is no percent',
+            { counters: [...valid.counters, { id: 'hp', label: 'HP', decimals: 1 }] },
+            'counter hp: decimals apply only to a percent',
+        ],
+        [
             'a counter row cell showing an unknown counter',
             { counterRow: [{ kind: 'count', counter: 'nope' }] },
             'counter row: unknown counter "nope"',

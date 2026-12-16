@@ -23,7 +23,7 @@ import { AskAction, DoneMark, NeedsLine, PinAction, StatusMark } from './GuideBi
 import { splitOnNames } from './key-names.js';
 import { sectionCount, UntrackedCount } from './MissionList.js';
 import type { SpoilerScope } from '../spoiler-scope.js';
-import { UnseenRow, useSpoilers } from './Spoilers.js';
+import { keptBack, UnseenRow, useSpoilers } from './Spoilers.js';
 
 interface Shared {
     state: GameState;
@@ -301,9 +301,15 @@ export function Walkthrough(
             props,
         );
     const recent = ordered.recent.filter(shown);
-    const ahead = ordered.ahead.filter(shown).map(chapter => ({ chapter, view: viewOf(chapter) }));
-    /* MISSIONS-16, SPOILERS-10: level 1 counts the chapters it keeps back, never naming them */
-    const kept = ahead.filter(a => a.view === 'withheld').length;
+    const ahead = ordered.ahead.filter(shown).map(chapter => ({
+        chapter,
+        view: viewOf(chapter),
+        found: reach.chapter(chapter.id),
+    }));
+    /* MISSIONS-16, SPOILERS-10: level 1 counts the chapters it keeps back, never naming them;
+     * SPOILERS-22: one whose reach isn't read isn't counted (walkthroughReach reads a chapter
+     * after the next step as not reached, so today there is none) */
+    const kept = keptBack(ahead);
     const listedAhead = ahead.filter(a => a.view !== 'withheld');
     return (
         <div className="guide-walkthrough">
@@ -320,8 +326,8 @@ export function Walkthrough(
             ))}
             {ahead.length > 0 && (
                 <p className="guide-ahead">
-                    {kept > 0
-                        ? `Still ahead: ${kept} more ${kept === 1 ? 'chapter' : 'chapters'}`
+                    {kept.notFound > 0
+                        ? `Still ahead: ${kept.notFound} more ${kept.notFound === 1 ? 'chapter' : 'chapters'}`
                         : 'Still ahead'}
                 </p>
             )}

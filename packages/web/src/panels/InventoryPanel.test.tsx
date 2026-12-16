@@ -6,6 +6,8 @@ import { packData, state } from '../testing/fixtures.js';
 import { render, spokenText } from '../testing/render.js';
 import type { Vital } from '../vitals.js';
 import { InventoryPanel } from './InventoryPanel.js';
+import { EVERYTHING_SCOPE, type SpoilerScope } from '../spoiler-scope.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 
 const noop = () => undefined;
 /* a pack whose slot grid shows the sword, so the equipment list leaves it out */
@@ -182,33 +184,37 @@ function renderCounterRow(
     pack: PackData,
     gameState: GameState,
     loaded: ReadonlySet<string> = new Set(pack.catalogue.collectibles.map(c => c.id)),
+    scope: SpoilerScope = EVERYTHING_SCOPE,
 ) {
     const { container } = render(
-        <InventoryPanel
-            titleStrip={null}
-            openPanelOptions={null}
-            setOpenPanelOptions={noop}
-            pack={pack}
-            gameId="game"
-            gameState={gameState}
-            manifest={null}
-            localIcons={new Set(['small_key', 'boss_key', 'gold_skulltula'])}
-            guide={stubGuide()}
-            checklistSets={loaded}
-            options={{
-                showCounters: true,
-                showEquipment: false,
-                equippedFirst: false,
-                hideFound: false,
-            }}
-            onChangeOptions={noop}
-            contextLabel=""
-            vitals={[]}
-            counters={inventoryCountersFor(pack.catalogue, gameState)}
-            sortedItems={gameState.inventory}
-            onOpenSheet={noop}
-            onAsk={noop}
-        />,
+        underSpoilers(
+            <InventoryPanel
+                titleStrip={null}
+                openPanelOptions={null}
+                setOpenPanelOptions={noop}
+                pack={pack}
+                gameId="game"
+                gameState={gameState}
+                manifest={null}
+                localIcons={new Set(['small_key', 'boss_key', 'gold_skulltula'])}
+                guide={stubGuide()}
+                checklistSets={loaded}
+                options={{
+                    showCounters: true,
+                    showEquipment: false,
+                    equippedFirst: false,
+                    hideFound: false,
+                }}
+                onChangeOptions={noop}
+                contextLabel=""
+                vitals={[]}
+                counters={inventoryCountersFor(pack.catalogue, gameState)}
+                sortedItems={gameState.inventory}
+                onOpenSheet={noop}
+                onAsk={noop}
+            />,
+            scope,
+        ),
     );
     return [...container.querySelectorAll('.counters-grid .counter-cell')].map(cell => [
         cell.querySelector('.counter-val')?.textContent,
@@ -320,4 +326,93 @@ it("ITEMS-08: doesn't open a set's checklist until that set's entries have loade
         new Set(['all_coins']),
     );
     expect(cells.map(c => c[4])).toEqual(['Coin checklist', null]);
+});
+
+/* regression (gameslate-ps1 abe1473): the row drew a counter its pack's revealWhen keeps back */
+describe('SPOILERS-21: the key and token row at each spoiler level', () => {
+    const pack = packData({
+        flagSets: ['story'],
+        counters: [
+            { id: 'keys', label: 'Keys' },
+            {
+                id: 'secondRelics',
+                label: 'Second Castle Relics',
+                revealWhen: { flag: 'second_castle' },
+            },
+        ],
+        counterRow: [
+            { kind: 'count', counter: 'keys' },
+            { kind: 'count', counter: 'secondRelics' },
+        ],
+    });
+    const at = (gameState: GameState, level: 'found' | 'left' | 'all', reveals: string[] = []) => {
+        const scope = scopeAt(level, { catalogue: pack.catalogue, state: gameState, reveals });
+        return renderCounterRow(pack, gameState, new Set(), scope).map(c => c[1] ?? '?');
+    };
+    const before = state({
+        counters: { keys: 1, secondRelics: 0 },
+        flags: { second_castle: false },
+    });
+
+    it.each([
+        ['found', ['Keys']],
+        ['left', ['Keys', '?']],
+        ['all', ['Keys', 'Second Castle Relics']],
+    ] as const)('at level %s', (level, cells) => {
+        expect(at(before, level)).toEqual(cells);
+    });
+
+    it('draws the counter once its reveal holds, its value is above nought, or Reveal is pressed', () => {
+        expect(at({ ...before, flags: { second_castle: true } }, 'found')).toEqual([
+            'Keys',
+            'Second Castle Relics',
+        ]);
+        expect(at({ ...before, counters: { keys: 1, secondRelics: 2 } }, 'found')).toEqual([
+            'Keys',
+            'Second Castle Relics',
+        ]);
+        expect(at(before, 'left', ['counter:secondRelics'])).toEqual([
+            'Keys',
+            'Second Castle Relics',
+        ]);
+    });
+
+    it('offers the Reveal under the "?"', () => {
+        const scope = scopeAt('left', { catalogue: pack.catalogue, state: before });
+        const revealed: string[] = [];
+        const { container } = render(
+            underSpoilers(
+                <InventoryPanel
+                    titleStrip={null}
+                    openPanelOptions={null}
+                    setOpenPanelOptions={noop}
+                    pack={pack}
+                    gameId="game"
+                    gameState={before}
+                    manifest={null}
+                    localIcons={new Set()}
+                    guide={stubGuide()}
+                    checklistSets={new Set()}
+                    options={{
+                        showCounters: true,
+                        showEquipment: false,
+                        equippedFirst: false,
+                        hideFound: false,
+                    }}
+                    onChangeOptions={noop}
+                    contextLabel=""
+                    vitals={[]}
+                    counters={inventoryCountersFor(pack.catalogue, before)}
+                    sortedItems={before.inventory}
+                    onOpenSheet={noop}
+                    onAsk={noop}
+                />,
+                scope,
+                key => revealed.push(key),
+            ),
+        );
+        const reveal = container.querySelector<HTMLButtonElement>('.counter-cell .reveal-btn');
+        reveal?.click();
+        expect(revealed).toEqual(['counter:secondRelics']);
+    });
 });

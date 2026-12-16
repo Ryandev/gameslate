@@ -237,6 +237,12 @@ async function heldProblems(page) {
             probe.remove();
             return ink;
         };
+        /* ITEMS-36: not held is the empty place in the page, never the held one's filled disc */
+        const fill = slot => (slot ? window.getComputedStyle(slot).backgroundColor : null);
+        if (owned[0] && missing[0] && fill(owned[0]) === fill(missing[0]))
+            out.push(
+                `a missing slot has a held one's fill (${fill(owned[0])}), so it reads as held`,
+            );
         const ownedInk = nameInk(owned[0]);
         const missingInk = nameInk(missing[0]);
         if (ownedInk && missingInk && ownedInk === missingInk)

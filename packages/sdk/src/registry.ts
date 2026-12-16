@@ -77,6 +77,9 @@ export const LandmarkSchema = z.object({
 });
 export type MapLandmark = z.infer<typeof LandmarkSchema>;
 
+/** A map cell's id, as a drawing tags its shapes and a map layer's `exploredWhen` names it. */
+export const MapCellIdSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,64}$/, 'a cell id');
+
 export const MapLayerSchema = z.object({
     id: z.string(),
     name: z.string(),
@@ -88,6 +91,10 @@ export const MapLayerSchema = z.object({
     headingOffsetDeg: z.number(),
     headingSign: z.union([z.literal(1), z.literal(-1)]),
     landmarks: z.array(LandmarkSchema).min(3),
+    /** when each cell of its drawing (a shape's `data-cell`, `FloorplanLayer.cells`) is explored:
+     * below spoiler level 3 a cell not explored is an outline (level 2) or not drawn (level 1); a
+     * cell it doesn't name, or whose condition isn't read, is drawn (MAP-19, sdk 0.7.0) */
+    exploredWhen: z.record(MapCellIdSchema, ConditionSchema).optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 

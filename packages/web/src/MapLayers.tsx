@@ -4,7 +4,9 @@ import {
     findContainingOrNearestPolygon,
     type ParsedPolygon,
     type ParsedVectorFloorplan,
+    type VectorShape,
 } from './floorplan.js';
+import type { CellView } from './mapCells.js';
 import { Map3DCanvas } from './Map3DCanvas.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
@@ -66,9 +68,13 @@ export function routeWaypointsFor(trail: MapTrail | null, view: MapView3D): Rout
     });
 }
 
-export type BaseMapKind = 'mesh' | 'rendered' | 'vector' | 'raw';
+export type BaseMapKind = 'mesh' | 'rendered' | 'vector' | 'raw' | 'none';
 
-/** The 3D mesh while tilted/rotated (or for the 3D view), else the render, the vector plan, the SVG. */
+/**
+ * The 3D mesh while tilted/rotated (or for the 3D view), else the render, the vector plan, the SVG.
+ * A layer hiding cells (MAP-19) is drawn only by the vector plan, the one drawing that can leave a
+ * cell out, and by nothing until it has loaded.
+ */
 export function baseMapKind(o: {
     hasMesh: boolean;
     tilted: boolean;
@@ -76,7 +82,9 @@ export function baseMapKind(o: {
     pitchDeg: number;
     hasRenderedUrl: boolean;
     hasVector: boolean;
+    hidesCells?: boolean;
 }): BaseMapKind {
+    if (o.hidesCells) return o.hasVector ? 'vector' : 'none';
     if (o.hasMesh && (o.tilted || (o.showRendered && o.pitchDeg < 89.2))) return 'mesh';
     if (o.showRendered && o.hasRenderedUrl) return 'rendered';
     /* A mesh but no pre-rendered image (Doom): the mesh, seen from above, is the textured view */
@@ -84,14 +92,44 @@ export function baseMapKind(o: {
     return o.hasVector ? 'vector' : 'raw';
 }
 
+/* MAP-19: a cell not explored, at level 2, is its outline alone in the plan's quiet line */
+const UNEXPLORED_PAINT = { fill: 'none', stroke: 'var(--plan-line-muted)' };
+const UNEXPLORED_ATTRS = { strokeWidth: '1', vectorEffect: 'non-scaling-stroke' };
+
+function VectorShapeEl({ shape: s, unexplored }: { shape: VectorShape; unexplored: boolean }) {
+    const attrs = unexplored ? { ...s.attrs, ...UNEXPLORED_ATTRS } : s.attrs;
+    const props = {
+        ...attrs,
+        style: unexplored ? UNEXPLORED_PAINT : s.paint,
+        ...(s.cell !== undefined ? { 'data-cell': s.cell } : {}),
+        ...(unexplored ? { className: 'is-unexplored' } : {}),
+    };
+    switch (s.kind) {
+        case 'rect':
+            return <rect {...props} />;
+        case 'line':
+            return <line {...props} />;
+        case 'polygon':
+            return <polygon {...props} />;
+        case 'polyline':
+            return <polyline {...props} />;
+        case 'circle':
+            return <circle {...props} />;
+        case 'path':
+            return <path {...props} />;
+    }
+}
+
 function VectorFloorplan({
     plan,
     view,
     rotate,
+    cellView,
 }: {
     plan: ParsedVectorFloorplan;
     view: MapView3D;
     rotate?: string;
+    cellView: CellView;
 }) {
     return (
         <svg
@@ -102,13 +140,9 @@ function VectorFloorplan({
             style={rotate ? { transform: rotate } : undefined}
         >
             {plan.shapes.map((s, idx) => {
-                if (s.kind === 'rect') return <rect key={idx} {...s.attrs} style={s.paint} />;
-                if (s.kind === 'line') return <line key={idx} {...s.attrs} style={s.paint} />;
-                if (s.kind === 'polygon') return <polygon key={idx} {...s.attrs} style={s.paint} />;
-                if (s.kind === 'polyline')
-                    return <polyline key={idx} {...s.attrs} style={s.paint} />;
-                if (s.kind === 'circle') return <circle key={idx} {...s.attrs} style={s.paint} />;
-                return <path key={idx} {...s.attrs} style={s.paint} />;
+                const shown = cellView(s.cell);
+                if (shown === 'withheld') return null;
+                return <VectorShapeEl key={idx} shape={s} unexplored={shown === 'masked'} />;
             })}
         </svg>
     );
@@ -124,6 +158,8 @@ export function BaseMap(props: {
     renderedUrl: string | null;
     rawSvgUrl: string;
     plan: ParsedVectorFloorplan | null;
+    /** what the spoiler level draws of each cell (MAP-19) */
+    cellView: CellView;
     onCenterYLoaded: (y: number) => void;
 }) {
     const { kind, view } = props;
@@ -156,7 +192,15 @@ export function BaseMap(props: {
         );
     }
     if (kind === 'vector' && props.plan)
-        return <VectorFloorplan plan={props.plan} view={view} rotate={rotate} />;
+        return (
+            <VectorFloorplan
+                plan={props.plan}
+                view={view}
+                rotate={rotate}
+                cellView={props.cellView}
+            />
+        );
+    if (kind === 'none') return null;
     return (
         <img src={props.rawSvgUrl} alt={view.layer.name} className="map-img" draggable={false} />
     );

@@ -1,9 +1,11 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import type { GameState, MapLandmark, PinRule } from '@gameslate/sdk';
+import type { ActorFacts, GameState, MapLandmark, PinRule } from '@gameslate/sdk';
 import { IconChat, IconCheck, IconClose, IconRoute } from './icons.js';
 import { getLandmarkDoneState, type ReplyAction } from './llm.js';
 import type { MapPanelProps, SpotHintPayload } from './map-types.js';
 import type { NoteDraft } from './note-draft.js';
+import { RevealButton, UnseenMark } from './widgets/Spoilers.js';
+import { ActorFactsCard } from './widgets/ActorFactsCard.js';
 
 /*
  * The card that opens when a map pin (or the nudge highlight) is tapped: its hint, a second hint
@@ -40,6 +42,10 @@ export interface SpotPopoverProps extends Pick<
     resolvePin: (id: string) => MapLandmark | undefined;
     /** open another pin's card (following a link) */
     onOpenPin: (lm: MapLandmark) => void;
+    /** the pin's context is held back (SPOILERS-24): its own Reveal, and what follows it */
+    heldContext?: { revealKey: string; onRevealed: () => void } | null;
+    /** what the game's data says of the actor this pin is (MAP-20), by its actor key */
+    actor?: { key: string; facts: ActorFacts } | null;
 }
 
 function spotPin(p: SpotPopoverProps) {
@@ -165,6 +171,22 @@ function SpotBody(props: SpotPopoverProps) {
     return (
         <div className="spot-body">
             {!spotCard.aiReply && <p className="spot-hint-copy">{spotCard.payload.tier1}</p>}
+            {!spotCard.aiReply && props.heldContext && (
+                <div
+                    className="unseen-row spot-held-context"
+                    data-unseen={props.heldContext.revealKey}
+                >
+                    <UnseenMark />
+                    <span className="unseen-row-label">What's here, not seen yet</span>
+                    <RevealButton
+                        revealKey={props.heldContext.revealKey}
+                        onRevealed={props.heldContext.onRevealed}
+                    />
+                </div>
+            )}
+            {!spotCard.aiReply && props.actor && (
+                <ActorFactsCard actor={props.actor.key} facts={props.actor.facts} />
+            )}
             {!spotCard.aiReply && <PinLinks {...props} />}
             {spotCard.step2Open && spotCard.payload.tier2 && !spotCard.aiReply && (
                 <p className="spot-hint-copy step2">{spotCard.payload.tier2}</p>

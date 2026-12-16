@@ -10,6 +10,8 @@ export * from './mission-labels.js';
 export * from './status.js';
 export * from './pins.js';
 export * from './pin-notes.js';
+export * from './actor-notes.js';
+export * from './actor-slug.js';
 export * from './pin-categories.js';
 export * from './chips.js';
 export * from './pack.js';

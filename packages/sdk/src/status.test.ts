@@ -306,6 +306,20 @@ describe('counter roles and formats', () => {
         expect(getCounterView(share, { ...base, counters: { hp: 0.4 } })?.text).toBe('40%');
     });
 
+    it('ITEMS-37: shows a percent with the digits its pack asks for', () => {
+        const explored = (decimals?: number): Catalogue['counters'][number] => ({
+            id: 'rooms',
+            label: 'Castle explored',
+            format: 'percent',
+            max: 1000,
+            ...(decimals === undefined ? {} : { decimals }),
+        });
+        const state = { ...base, counters: { rooms: 2006 } };
+        expect(getCounterView(explored(1), state)?.text).toBe('200.6%');
+        expect(getCounterView(explored(2), state)?.text).toBe('200.60%');
+        expect(getCounterView(explored(), state)?.text).toBe('201%');
+    });
+
     /* Unknown is not 0: a max that isn't streamed, or is 0, gives no share at all. */
     it('shows no percent when its max counter is unread or not positive', () => {
         const ofCap: Catalogue['counters'][number] = {

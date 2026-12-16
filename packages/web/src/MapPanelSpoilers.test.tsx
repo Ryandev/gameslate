@@ -139,4 +139,36 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         const m = mapAt('left', { reveals: ['pin:temple/boss_door'] });
         expect(m.pinNamed('boss door')).toBeDefined();
     });
+
+    /* regression: a pin drawn by name with its context held back offered no Reveal for it */
+    it("SPOILERS-24: a pin whose context is held back offers that context's own Reveal, then shows it", () => {
+        const chest = pin('chest', {
+            kind: 'poi',
+            world: [20, 0, 20],
+            context: 'Holds the Boss Key',
+            contextRevealWhen: { flag: 'seen' },
+        });
+        const panel = {
+            mapConfig: oneLayerMap([chest, lever]),
+            getSpotHint: (lm: MapLandmark | null) =>
+                lm ? { title: lm.label, tier1: lm.context ?? 'No context', landmark: lm } : null,
+        };
+        const m = mapAt('left', { panel });
+        tap(m.pinNamed('chest'));
+        const card = () => m.container.querySelector('.spot-popover');
+        expect(card()?.textContent).not.toContain('Boss Key');
+        const row = card()?.querySelector('.spot-held-context');
+        expect(row?.getAttribute('data-unseen')).toBe('pin-context:temple/chest');
+        tap(row?.querySelector<HTMLButtonElement>('.reveal-btn') ?? undefined);
+        expect(m.onReveal).toHaveBeenCalledWith('pin-context:temple/chest');
+        /* the card opens again on the pin as it is, context and all */
+        expect(card()?.textContent).toContain('Holds the Boss Key');
+        /* once revealed it offers no Reveal; at Everything there's none to offer */
+        const revealed = mapAt('left', { panel, reveals: ['pin-context:temple/chest'] });
+        tap(revealed.pinNamed('chest'));
+        expect(revealed.container.querySelector('.spot-held-context')).toBeNull();
+        const all = mapAt('all', { panel });
+        tap(all.pinNamed('chest'));
+        expect(all.container.querySelector('.spot-held-context')).toBeNull();
+    });
 });

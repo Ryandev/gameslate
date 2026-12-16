@@ -7,7 +7,13 @@ import type { MapPanelProps } from '../map-types.js';
 import { noteLandmark } from '../MapPins.js';
 import { categoryShownFor, isPinVisible } from '../pinVisibility.js';
 import { useLiveActors } from './useLiveActors.js';
-import { pinAsNamed, pinAsShown, pinSpoilerView, unseenPin } from '../pinSpoilers.js';
+import {
+    pinAsNamed,
+    pinAsShown,
+    pinContextShown,
+    pinSpoilerView,
+    unseenPin,
+} from '../pinSpoilers.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import type { useMapView } from './useMapView.js';
 
@@ -43,6 +49,12 @@ function usePinsAsSeen(
         unseen: { ids, open: open !== null && ids.has(open) ? open : null, setOpen },
         /** a pin of this floor as a link may name it, or undefined while it's kept back */
         named: (lm: MapLandmark) => pinAsNamed(lm, p.locationId, sc, isSpotlighted(lm)),
+        /** SPOILERS-24: a drawn pin whose context the level holds back, as it is with it */
+        heldContext: (id: string): MapLandmark | undefined => {
+            const lm = viewed.find(v => v.lm.id === id && v.view === 'shown')?.lm;
+            if (lm?.context === undefined) return undefined;
+            return pinContextShown(lm, p.locationId, sc) ? undefined : lm;
+        },
     };
 }
 
@@ -89,7 +101,7 @@ export function useVisiblePins(
             categoryShown,
         }),
     );
-    const { landmarks, unseen, named } = usePinsAsSeen(passed, p, isSpotlighted);
+    const { landmarks, unseen, named, heldContext } = usePinsAsSeen(passed, p, isSpotlighted);
     /* Recomputed every render: whether a note shows depends on the spotlight and route too. */
     const notes = p.customPinsForLocation.filter(cp => {
         if (cp.layerId !== activeLayer.id) return false;
@@ -110,6 +122,7 @@ export function useVisiblePins(
         landmarks,
         unseen,
         named,
+        heldContext,
         notes,
         actors,
         isSpotlighted,

@@ -114,7 +114,12 @@ the app would otherwise draw.
 - **SPOILERS-17** A plugin can test that its always-drawn text names nothing it gates:
   `spoilerProblems(catalogue)` in `@gameslate/sdk` lists every title or chip of a pack that names
   an item, mission, chapter, step, Ref entry or checklist entry carrying a `revealWhen`, where the
-  text isn't gated the same way; the plugin template's pack test asserts the list is empty.
+  text isn't gated the same way; the plugin template's pack test asserts the list is empty. A
+  mission section's heading and its note are always drawn, so they are checked too; a collectible
+  set's title is drawn under the set's own `revealWhen`, a layout's title under the layout's,
+  and a chip under its `when` and its `revealWhen` (SPOILERS-26). _(gameslate-gamecube
+  `2318b9d` and gameslate-n64 `d527f9b`, 2026-12-16: section headings weren't checked, and gated
+  set and layout titles and a chip shown only in its level were false alarms)_
 
 - **SPOILERS-18** A pack can put `revealWhen` on a counter, a collectible set and both kinds of
   Items layout (a slot grid, a row of counters). A layout or counter whose reveal doesn't hold,
@@ -130,6 +135,37 @@ the app would otherwise draw.
   as who stands where before and after an event), and a pin rule can match it
   (`match.storyLayer`), so a pack hides another layer's pins with `hiddenWhen` on its live read of
   the layer. Reading the layer is the pack's job. _(gameslate-gamecube, 2026-12-16)_
+
+## Gaps found after 0.6.0 (sdk 0.7.0)
+
+- **SPOILERS-21** Items' key and token row draws a counter as its card is drawn (SPOILERS-18): a
+  counter whose reveal doesn't hold, at nought, is a "?" with its Reveal at level 2 and left out
+  at level 1. _(gameslate-ps1 `abe1473`, 2026-12-16: the row showed the second castle's counters,
+  so the pack had to leave them out of it)_
+- **SPOILERS-22** What a level keeps back unnamed is counted only as far as it's known: a thing
+  kept back whose found or reached state isn't read is never counted as not found. Missions'
+  "3 more not reached yet" counts the quests known not reached, and those not read apart as
+  "· 2" and the unknown mark (design rule 4); a checklist's "More not found yet" shows only when
+  a row kept back is known not found; the walkthrough's "Still ahead: N more chapters" counts
+  only chapters known to be ahead. _(2026-12-16, design rules 4 and 6)_
+- **SPOILERS-23** A quest whose open rule (`availableWhen`) is unmet isn't drawn at levels 2 and
+  3, whatever its progress counter reads; once open, progress above nought reads it reached and
+  draws it. A pack whose progress counter fills before the quest starts gives the quest its real
+  start as `availableWhen` (the build skill's "Mark spoilers"). _(gameslate-gamecube `2318b9d`,
+  2026-12-16: the Master Sword quest showed after one pearl. Reach stays progress above nought:
+  the core can't tell a shared counter from the quest's own)_
+- **SPOILERS-24** A pin drawn by name whose context is held back (SPOILERS-19) has, on its card,
+  a "?" row with a Reveal for the context alone; pressing it shows the card again with the context.
+  _(the maintainer's "a button under each question mark/item to reveal … per item")_
+- **SPOILERS-25** At levels 1 and 2 the buttons under an AI reply name nothing unseen: no waypoint
+  to a pin the map keeps back (the pin asked about aside), no "More info" on an item kept back, and
+  no follow-up (the model's own included) whose label or question names something unseen or a
+  pin kept back on this map. A revealed thing may be named. _(2026-12-16: a model that guessed a
+  hidden pin's name got a button naming it)_
+- **SPOILERS-26** A pack's chip may carry a `revealWhen`: at levels 1 and 2 it is offered only
+  once that holds (at level 3 always, while its `when` holds), so a chip can name what that reveal
+  keeps back. _(gameslate-n64 `d527f9b`, 2026-12-16: Donkey Kong 64's level chips counted as
+  always drawn)_
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -147,6 +183,8 @@ The chat sends the prompt to the player's AI provider. This change only removes 
 | MAP_LANDMARKS, `context` | registry/pack | unseen pins left out, counted at level 2; a held-back context left out (SPOILERS-19) |
 | CURATED_AREA_NOTES | registry hints | left out at level 1, or when one names something unseen |
 | chips | core and pack text | a chip naming something unseen not offered |
+| buttons under a reply (SPOILERS-25) | model text, pin and item names | one naming something unseen not offered; nothing is sent |
+| actor facts (MAP-20) | plugin, from the player's game data | drawn on the card only; never in the prompt |
 
 The receiver is the player's AI provider, as before. The reveals and level are stored on the
 device and never sent anywhere but as the filter above.

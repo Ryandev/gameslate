@@ -16,11 +16,12 @@ import {
     getMissionStatus,
     isMissionAvailable,
     spoilerKey,
+    type ConditionResult,
     type SpoilerView,
 } from '@gameslate/sdk';
 import type { AskGuide } from './common.js';
 import type { SpoilerScope } from '../spoiler-scope.js';
-import { UnseenRow, useSpoilers } from './Spoilers.js';
+import { keptBack, KeptBackNote, UnseenRow, useSpoilers } from './Spoilers.js';
 
 export interface MissionListProps {
     missions: CatalogueMission[];
@@ -137,18 +138,20 @@ function missionView(
     m: CatalogueMission,
     props: MissionListProps,
     scope: SpoilerScope,
-): SpoilerView {
+): { view: SpoilerView; found: ConditionResult } {
     const { state, ctx } = props;
     const reach = getMissionReach(m, state, ctx);
-    return scope.view(
+    const found = reach === 'reached' ? 'met' : reach === 'ahead' ? 'unmet' : 'unknown';
+    const view = scope.view(
         spoilerKey.mission(m.id),
         {
-            found: reach === 'reached' ? 'met' : reach === 'ahead' ? 'unmet' : 'unknown',
+            found,
             safe: m.revealWhen ? evaluate(m.revealWhen, state, ctx) : undefined,
             kind: 'title',
         },
         [m.title],
     );
+    return { view, found };
 }
 
 /**
@@ -164,13 +167,14 @@ function sectionView(list: CatalogueMission[], props: MissionListProps, scope: S
         .map(mission => ({
             mission,
             status: getMissionStatus(mission, state, ctx),
-            view: missionView(mission, props, scope),
+            ...missionView(mission, props, scope),
         }));
     const locked = scope.level === 'found' ? list.length - listed.length : 0;
+    const kept = keptBack(listed);
     return {
         statuses: listed.map(r => r.status),
         rows: listed.filter(r => r.view !== 'withheld' && !(hideDone && r.status === 'done')),
-        hiddenCount: listed.filter(r => r.view === 'withheld').length + locked,
+        kept: { notFound: kept.notFound + locked, unread: kept.unread },
     };
 }
 
@@ -182,8 +186,8 @@ export function MissionList(props: MissionListProps) {
     return (
         <>
             {groupBySection(missions.filter(m => m.group === group)).map(([section, list]) => {
-                const { statuses, rows, hiddenCount } = sectionView(list, props, scope);
-                if (rows.length === 0 && hiddenCount === 0) return null;
+                const { statuses, rows, kept } = sectionView(list, props, scope);
+                if (rows.length === 0 && kept.notFound === 0 && kept.unread === 0) return null;
                 return (
                     <div key={section || group} className="goal-section">
                         {section && (
@@ -216,11 +220,11 @@ export function MissionList(props: MissionListProps) {
                                 )}
                             </div>
                         )}
-                        {hiddenCount > 0 && (
-                            <p className="empty-note goal-ahead-note">
-                                {hiddenCount} more not reached yet
-                            </p>
-                        )}
+                        <KeptBackNote
+                            {...kept}
+                            text={n => `${n} more not reached yet`}
+                            className="empty-note goal-ahead-note"
+                        />
                     </div>
                 );
             })}

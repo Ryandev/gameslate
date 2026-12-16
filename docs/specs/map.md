@@ -99,3 +99,20 @@
   is still down, and lifting the finger leaves it open, however long it was held; a quick tap opens
   no note. _(ui:demo's long-press check, 2026-12-14: a finger held past about a second closed the
   editor it had opened)_
+- **MAP-19** A pack can hide a map's unexplored cells: its drawing tags each shape with a cell
+  (`FloorplanLayer.cells`, one id a path, drawn as `data-cell`), and the map layer says when each
+  cell is explored (`exploredWhen`, a condition per cell id, such as a bit of the game's own map
+  memory). Below level 3 a cell not explored is drawn as its outline alone at "What's left, not
+  what it is" and not drawn at "Only what I've found"; at "Everything" every cell is drawn. A cell
+  the layer names no condition for, or whose condition isn't read, is drawn (unknown is never
+  "not explored"). While a layer hides cells only its vector drawing is shown (never a rendered
+  image or a 3D mesh, which can't leave a cell out), and nothing until it has loaded. _(gameslate-ps1's
+  Castlevania: Symphony of the Night, which streams `g_CastleMap`, 2026-12-16)_
+- **MAP-20** A pack can file what its game's data says of each kind of enemy or actor (`actorNotes`,
+  a file its asset code builds on the player's PC, keyed by `actorLabelToSlug` of the label):
+  HP, other stats in the game's words, what it's weak to, resists, is immune to and absorbs, and
+  its drops with their chance. A live enemy's dot, or an enemy or actor pin, opens a card with
+  them on labelled lines (design rule 10), a drop's chance first ("3.1% · Potion"); a line the
+  pack gave nothing for is left out. Below level 3 a drop naming something unseen is its chance,
+  a "?" and a Reveal. None of it goes to the chat. A file that can't be read is the banner's
+  "rebuild in the cog". _(gameslate-ps1's Castlevania: Symphony of the Night, 2026-12-16)_

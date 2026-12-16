@@ -187,7 +187,9 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `GameStateSchema`), so pin the plugin only in a core that has the change.
 - Give counters a `role` (`health`, `magic`, `armor`, `keys`) so shared UI finds them.
 - Use `format: 'percent'` with a `max` for meters. A chip's `{counter:id}` fills it as the card
-  shows it (`25%`, sdk >= 0.3.35), so don't write the raw value or your own `%` around it.
+  shows it (`25%`, sdk >= 0.3.35), so don't write the raw value or your own `%` around it. A
+  percentage the game shows with a decimal takes `decimals` (sdk 0.7.0): Symphony of the Night's
+  200.6% is a value of 2006, a `max` of 1000 and `decimals: 1`.
 - Use `format: 'duration'` for times kept in milliseconds (shown as 1'23"456), give an item
   `count` (a counter id) when the player holds several, and set `hideMissing` on a `counters`
   layout whose counters exist only in some modes (Dr. Mario's other bottles). Needs sdk 0.3.13.
@@ -243,6 +245,17 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   ("Btl") only while it has no picture (`docs/game-skins.md` (in the core repo), "Design rules
   (every game)", the maintainer, 2026-12-15: "use an icon when you have one"). Several slots of
   one kind (bottles) share one picture rather than none.
+  - **Only the game's own files.** Build pictures from the game itself, never from mods or
+    add-ons beside it: gameslate-idtech1 reads IWADs only, so a PWAD can't redraw the game's
+    pictures. A sprite one edition lacks is an expected gap the asset list's notes explain, not a
+    build failure (Doom's Super Shotgun without Doom II).
+  - **Test every icon name against the game's own table.** Keep a pack test that every icon its
+    items, counters and sets name is in that game's icon table: Majora's Mask's Wallet and Bomb
+    Bag named Ocarina-only icons and nothing caught it (gameslate-shipofharkinian `b02a7f4`,
+    MM-12).
+  - **Read the HUD's palette code before writing "one picture for all" or "untinted".**
+    Banjo-Kazooie's `jinjoscore.c` builds a separate palette per Jinjo, so one picture would draw
+    every Jinjo the same colour (gameslate-n64 `932e1cd`).
 - Show each count once on the Inventory tab. The vitals bar already draws the health and magic
   counters, so a `counters` layout leaves them out; a counter goes in the counter row or a
   layout, not both; and no count card sits over a slot grid of the same things (a "Triforce 3"
@@ -306,10 +319,24 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     temple in the volcano", never the boss inside it. A name that names a gated thing is held
     back with it, so a title that gives a boss away hides itself at levels 1 and 2.
   - The template's pack test asserts `spoilerProblems(catalogue)` is empty: it lists always-drawn
-    text naming a gated item, mission, chapter, step, Ref entry or checklist entry. Keep a
+    text naming a gated item, mission, chapter, step, Ref entry or checklist entry. Since sdk
+    0.7.0 it reads mission section headings and section notes (always drawn), a set's and a
+    layout's title as drawn under its own `revealWhen`, and a chip under its `when`. A chip that
+    names a gated thing takes that thing's condition as its `revealWhen` (offered below level 3
+    only once it holds), or a `when` equal to it. Keep a
     reveal-word test beside the guide as well, listing the boss and twist words that must not
     appear in always-shown text before their reveal (gameslate-gamecube's TWW-48 in
     `plugin/wind-waker/guide.test.ts` is the worked example).
+  - **A step that repeats its quest's title is flagged unless it carries the same reveal.**
+    `spoilerProblems` reads a walkthrough step as drawn under its chapter's and its own
+    `revealWhen`, so "Beat Volvagia" under an ungated chapter names the gated "Beat Volvagia"
+    mission. Give each step its place's reveal (the condition its mission or chapter carries),
+    or word it by the place ("Climb to the volcano's peak") (gameslate-ps1 `abe1473`, 2026-12-16).
+  - **A progress counter at 1 reads the quest reached.** `getMissionReach` takes progress above
+    nought as a sign the quest has begun, and a reached quest is drawn whatever its
+    `revealWhen`. A counter that fills before the quest starts (Wind Waker's pearls, before the
+    Master Sword quest) shows it early: give the quest its real start as `availableWhen`, which
+    keeps it out until it holds (SPOILERS-23; gameslate-gamecube `2318b9d`, 2026-12-16).
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
 - **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
@@ -779,6 +806,19 @@ Anything with a place to move through, a track or a board still gets one.
   (`name` is the spot card's whole title; `needs`, alternatives of requirements). So a pin the
   notes describe needs an id both builders can compute from the game's own data (SoH:
   `chest_<flag>`, `gs_<byte>_<mask>`), not an index into an actor list (sdk 0.4.0).
+- **Enemy and actor facts (sdk 0.7.0):** a notes file the catalogue names as
+  `actorNotes: { file }` is what the game's own data says of each kind of enemy or actor:
+  `{ actors: { <key>: { hp?, stats?, weakTo?, resists?, immuneTo?, absorbs?, drops? } } }`
+  (`ActorNotesFileSchema`; a drop is `{ item, chance? }`, the chance a share of one). The key is
+  `actorLabelToSlug(label)` of the label its live dot or pin carries, the same key as its
+  `actors/<key>` picture: import it from the sdk, never spell your own. The core draws the facts
+  on the pin's card and sends none to the chat; read them from the player's files at extraction,
+  never commit them (`data-licensing.md`).
+- **Hide what the player hasn't explored (sdk 0.7.0):** a floorplan layer's `cells` names the cell
+  each path draws (one id a path), and the map layer's `exploredWhen` gives each cell id its
+  explored condition, a bit of the game's own map memory where it keeps one (Symphony of the
+  Night's `g_CastleMap`). Below spoiler level 3 an unexplored cell is an outline or not drawn;
+  an unread one is drawn. A cell with no condition is always drawn.
 - **A nav graph is one map floor's** (`{ kind: 'nav', id: <layerId>, graph }`, written as
   `navs/<layerId>.json`). Stairs or a door to another floor is a link with `toLayer: <layerId>`:
   `to` is then an area of that floor's graph and `dest` where the player arrives there (the top

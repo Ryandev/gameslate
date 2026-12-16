@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import {
+    actorLabelToSlug,
     effectiveLandmarkKind,
     findPinIcon,
     type CustomMapPin,
@@ -9,7 +10,6 @@ import {
     type PinCategory,
     type PinRule,
 } from '@gameslate/sdk';
-import { actorLabelToSlug } from './actorSlug.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark } from './MapPins.js';
 import type { NoteDraft } from './note-draft.js';

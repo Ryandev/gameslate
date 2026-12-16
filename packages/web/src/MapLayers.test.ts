@@ -96,6 +96,21 @@ describe('baseMapKind', () => {
         ['flat with a mesh, textured view off', { hasMesh: true, hasVector: true }, 'vector'],
         ['vector plan', { hasVector: true }, 'vector'],
         ['plain SVG', {}, 'raw'],
+        [
+            'MAP-19: a layer hiding cells, rendered image on: the vector plan',
+            { hidesCells: true, showRendered: true, hasRenderedUrl: true, hasVector: true },
+            'vector',
+        ],
+        [
+            'MAP-19: a layer hiding cells, tilted with a mesh',
+            { hidesCells: true, hasMesh: true, tilted: true, hasVector: true },
+            'vector',
+        ],
+        [
+            'MAP-19: a layer hiding cells, its plan not loaded: nothing',
+            { hidesCells: true },
+            'none',
+        ],
     ] as const)('%s', (_name, over, kind) => {
         expect(baseMapKind({ ...base, ...over })).toBe(kind);
     });
