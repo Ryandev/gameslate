@@ -74,12 +74,15 @@ describe('ReferenceSections: a section drawn as slots', () => {
         expect(slots(r)[1]?.textContent).toBe('Ruby');
     });
 
-    it('QUEST-05: opens a tapped slot below the grid with where, uses and its sequence; a second tap closes it', () => {
+    it('QUEST-05, QUEST-07: opens a tapped slot below the grid with where, uses and its sequence; a second tap closes it', () => {
         const r = renderStones(['emerald']);
         r.click(slots(r)[0]);
         expect(slots(r)[0]?.className).toContain('is-selected');
         const detail = r.container.querySelector('.mm-mask-detail');
-        expect(detail?.querySelector('.entry-where')?.textContent).toBe('The forest');
+        /* QUEST-07: the where sentence on its labelled line, before the uses */
+        expect(detail?.querySelector('.facts > dt')?.textContent).toBe('Where');
+        expect(detail?.querySelector('.fact.is-where')?.textContent).toBe('The forest');
+        expect(detail?.querySelector('.facts ~ .entry-uses')).not.toBeNull();
         expect(
             [...(detail?.querySelectorAll('.entry-uses li') ?? [])].map(l => l.textContent),
         ).toEqual(['Opens the door']);

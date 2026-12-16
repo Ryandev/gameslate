@@ -201,7 +201,15 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   lines, Where, Needs, Reward. `where` says only where it is and how to get in; what it gives
   beyond the thing itself (a fairy's bigger quiver, a chart's sunken treasure, a payment) is
   `reward`, never the where sentence's last clause; leave `reward` out where the thing is its
-  own prize. A row with none of them shows nothing when opened, which the maintainer called
+  own prize. A reward given in tiers (a count of tokens buying a wallet at 10, a stone at 20)
+  is `reward: [{ count, text }]`, in rising count, never a sentence listing them: each tier is
+  drawn on its own line, count first (sdk 0.5.16, ITEMS-35). The same lines open from an item's
+  slot and from a Ref entry (ITEMS-34, QUEST-07): give an `itemGuide` or Ref entry its `where`,
+  `needs` (item ids), `needsText` (any other requirement, a sentence) and `reward` apart, and keep
+  `uses` and `notes` for what's left; never pack where, needs and reward into one note
+  (Ocarina of Time's Gold Skulltulas, 2026-12-16). A plugin using `needsText`, a Ref `reward`
+  or tiers requires `@gameslate/sdk` ^0.5.16.
+  A row with none of them shows nothing when opened, which the maintainer called
   unhelpful (The Wind Waker's figurines, 2026-12-15), so give every row its where. Pieces of Heart and other "where is it" sets follow Ocarina of Time:
   a checklist opened from their counter, each entry with its place, needs and map pin.
   A row's `pinId` and `collectedBy` come from the same function the map's pin builder uses

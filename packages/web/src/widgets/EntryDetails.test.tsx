@@ -1,0 +1,201 @@
+import type { CollectibleEntry, ReferenceEntry, ReferenceSection } from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { packData, state } from '../testing/fixtures.js';
+import { stubGuide } from '../testing/guide.js';
+import { render } from '../testing/render.js';
+import { ChecklistSheet } from './ChecklistSheet.js';
+import { InventoryLayouts } from './InventoryLayouts.js';
+import { ReferenceSections } from './ReferenceSections.js';
+
+const noop = () => undefined;
+const guide = stubGuide({ itemLabel: id => (id === 'bombs' ? 'Bombs' : id) });
+
+/* given out of order, so a detail drawing fields as the entry lists them fails */
+const SKULLS: ReferenceEntry = {
+    id: 'skulls',
+    title: 'Gold Skulltulas',
+    summary: '100 hidden spiders.',
+    notes: ['Each one leaves a token.'],
+    reward: [
+        { count: 10, text: 'A bigger wallet' },
+        { count: 20, text: 'Stone of Agony' },
+    ],
+    needs: ['bombs'],
+    needsText: 'A weapon that reaches.',
+    where: 'Out at night.',
+};
+
+/* Ref: an entry with a summary, opened by a tap */
+function openRef(entry: ReferenceEntry) {
+    const section: ReferenceSection = { id: 'secrets', title: 'Secrets', entries: [entry] };
+    const r = render(
+        <ReferenceSections
+            sections={[section]}
+            state={state({ inventory: [] })}
+            ctx={{}}
+            isOpen={() => true}
+            onToggle={noop}
+            guide={guide}
+        />,
+    );
+    r.click(r.container.querySelector<HTMLElement>('.guide-entry-head') ?? undefined);
+    const body = r.container.querySelector('.guide-entry-body');
+    if (!body) throw new Error('the entry did not open');
+    return body;
+}
+
+/* Inventory: an item's slot, tapped */
+function openItem(entry: Omit<ReferenceEntry, 'item'>) {
+    const catalogue = packData({
+        items: [
+            { id: 'hook', label: 'Hook' },
+            { id: 'bombs', label: 'Bombs' },
+        ],
+        inventoryLayouts: [
+            { kind: 'slotGrid', id: 'g', title: 'Items', columns: 3, slots: ['hook'] },
+        ],
+        itemGuide: [{ ...entry, item: 'hook' }],
+    }).catalogue;
+    const r = render(
+        <InventoryLayouts
+            catalogue={catalogue}
+            state={state({ inventory: [] })}
+            iconUrl={() => null}
+            onAsk={noop}
+            onOpenCounter={noop}
+            guide={guide}
+            checklistSets={new Set()}
+            hideNotFound={false}
+            hideFound={false}
+        />,
+    );
+    r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
+    const detail = r.container.querySelector('.mm-mask-detail');
+    if (!detail) throw new Error('the item did not open');
+    return detail;
+}
+
+const lines = (el: Element) =>
+    [...el.querySelectorAll('.facts > dt')].map(dt => [
+        dt.textContent,
+        dt.nextElementSibling?.textContent,
+    ]);
+const tiers = (el: Element) =>
+    [...el.querySelectorAll('.fact.is-reward li')].map(li => li.textContent);
+
+describe('QUEST-07: a Ref entry opens to labelled Where, Needs and Reward lines, then its notes', () => {
+    it('labels each fact, in the one order, the needs text before the items', () => {
+        expect(lines(openRef(SKULLS))).toEqual([
+            ['Where', 'Out at night.'],
+            ['Needs', 'A weapon that reaches.Bombs'],
+            ['Reward', '10 · A bigger wallet20 · Stone of Agony'],
+        ]);
+    });
+
+    it('puts the remaining notes below the lines', () => {
+        const body = openRef(SKULLS);
+        expect(body.querySelector('.facts ~ .mm-song-effect')?.textContent).toBe(
+            'Each one leaves a token.',
+        );
+    });
+
+    it('draws no line, and no placeholder, for a fact the pack leaves out', () => {
+        const body = openRef({
+            ...SKULLS,
+            where: undefined,
+            needs: undefined,
+            needsText: undefined,
+        });
+        expect(lines(body).map(([l]) => l)).toEqual(['Reward']);
+        const bare = openRef({
+            id: 'b',
+            title: 'Bare',
+            summary: 'Nothing else.',
+            notes: ['A note.'],
+        });
+        expect(bare.querySelector('.facts')).toBeNull();
+    });
+});
+
+describe('ITEMS-35: a reward in tiers', () => {
+    it('is one line a tier, the count first', () => {
+        const body = openRef(SKULLS);
+        expect(tiers(body)).toEqual(['10 · A bigger wallet', '20 · Stone of Agony']);
+        expect([...body.querySelectorAll('.fact-tier-count')].map(c => c.textContent)).toEqual([
+            '10',
+            '20',
+        ]);
+    });
+
+    it('is a sentence on the Reward line when the pack gives one', () => {
+        const body = openRef({ ...SKULLS, reward: 'A bigger quiver' });
+        expect(lines(body)[2]).toEqual(['Reward', 'A bigger quiver']);
+        expect(body.querySelector('.fact-tiers')).toBeNull();
+    });
+});
+
+describe("ITEMS-34: an item's details lead with labelled lines, then what it's for", () => {
+    const HOOK = {
+        id: 'g_hook',
+        title: 'Hook',
+        uses: ['Swing across gaps'],
+        needs: ['bombs'],
+        where: 'Dragon Roost Cavern.',
+    };
+
+    it('draws Where and Needs on their lines, then the uses as bullets', () => {
+        const detail = openItem(HOOK);
+        expect(lines(detail)).toEqual([
+            ['Where', 'Dragon Roost Cavern.'],
+            ['Needs', 'Bombs'],
+        ]);
+        expect(detail.querySelector('.facts ~ .entry-uses li')?.textContent).toBe(
+            'Swing across gaps',
+        );
+        /* Needs is labelled once, by the line, never again by its items */
+        expect(detail.querySelector('.guide-needs-lbl')).toBeNull();
+    });
+
+    it('draws a pack still on the older fields, a where sentence alone, as a labelled Where line', () => {
+        const detail = openItem({
+            id: 'g_hook',
+            title: 'Hook',
+            where: 'In a chest.',
+            uses: ['Swing'],
+        });
+        expect(lines(detail)).toEqual([['Where', 'In a chest.']]);
+    });
+});
+
+describe('design rule 7: a checklist row, an item and a Ref entry draw their facts alike', () => {
+    it('gives the same lines for the same facts on all three', () => {
+        const facts = {
+            where: 'Out at night.',
+            reward: [{ count: 10, text: 'A bigger wallet' }],
+        };
+        const row: CollectibleEntry = { id: 'r', name: 'Row', ...facts };
+        const sheet = render(
+            <ChecklistSheet
+                set={{ id: 's', title: 'S', noun: 's' }}
+                entries={[row]}
+                state={state({ flags: {} })}
+                locationName={() => 'Here'}
+                currentLocationName={undefined}
+                findWayfind={() => null}
+                hideNotFound={false}
+                hideFound={false}
+                onAsk={noop}
+                onClose={noop}
+                iconUrl={() => null}
+                needItems={() => null}
+            />,
+        );
+        sheet.click(sheet.button('All'));
+        sheet.click(sheet.button(/^Row/));
+        const html = (el: Element | null) => el?.querySelector('.facts')?.outerHTML;
+        const drawn = html(sheet.container);
+        expect(drawn).toBeDefined();
+        expect(html(openItem({ id: 'i', title: 'I', ...facts }))).toBe(drawn);
+        expect(html(openRef({ id: 'e', title: 'E', summary: 'S.', ...facts }))).toBe(drawn);
+    });
+});

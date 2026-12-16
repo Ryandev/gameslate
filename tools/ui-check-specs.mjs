@@ -7,10 +7,11 @@
 import { checkNoAiNote } from './ui-check-chat.mjs';
 import { luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
-import { forEachSubtab, openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
+import { forEachSubtab, openPanel, panelTabs } from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
 import { checkLayout } from './ui-check-layout.mjs';
 import { checkMarks } from './ui-check-marks.mjs';
+import { checkWhereLines } from './ui-check-facts.mjs';
 
 /* everything tappable answers a touch this big in both directions (THEME-05) */
 const TOUCH_PX = 44;
@@ -371,59 +372,6 @@ export async function checkSpecs(page, game, expect) {
     await checkBar(page, game, expect);
     await checkLayout(page, game, expect, await panelTabs(page));
     await checkWhereLines(page, game, expect);
-}
-
-/*
- * ITEMS-05, QUEST-05: a tapped slot's details lead with where to get it, bold, in the body
- * colour. Every slot on Items and Ref is tapped until one has a where line; a game whose
- * entries all have one (WHERE_GAMES) must show it.
- */
-const WHERE_GAMES = new Set(['ship-of-harkinian', 'wind-waker']);
-
-async function checkWhereLines(page, game, expect) {
-    /* the pages this game has: Doom has no Ref */
-    const shown = new Set(await panelTabs(page));
-    for (const label of [PANEL_LABEL.inventory, PANEL_LABEL.reference].filter(l => shown.has(l))) {
-        await openPanel(page, label);
-        await openAllSections(page);
-        const slots = page.locator('.mm-mask-slot:visible');
-        let line = null;
-        /* past the first where line, on until a detail shows a Needs label too (ITEMS-32) */
-        for (let i = 0, n = await slots.count(); i < n && !line?.needsColor; i++) {
-            await slots.nth(i).click();
-            const seen = await page.evaluate(() => {
-                const el = document.querySelector('.entry-where');
-                if (!el || !el.getClientRects().length) return null;
-                const s = window.getComputedStyle(el);
-                const probe = document.createElement('i');
-                probe.style.color = 'var(--ink)';
-                el.parentElement.append(probe);
-                const ink = window.getComputedStyle(probe).color;
-                probe.style.color = 'var(--muted)';
-                const muted = window.getComputedStyle(probe).color;
-                probe.remove();
-                const lbl = document.querySelector('.guide-needs-lbl');
-                const needsColor = lbl?.getClientRects().length
-                    ? window.getComputedStyle(lbl).color
-                    : null;
-                return { weight: Number(s.fontWeight), color: s.color, ink, muted, needsColor };
-            });
-            if (seen) line = { ...seen, needsColor: seen.needsColor ?? line?.needsColor ?? null };
-        }
-        if (!line) {
-            expect(game, !WHERE_GAMES.has(game), `${label}: no tapped slot shows where to get it`);
-            continue;
-        }
-        expect(game, line.weight >= 600, `${label}: the where line isn't bold (${line.weight})`);
-        expect(
-            game,
-            line.color === line.ink,
-            `${label}: the where line isn't in the body colour (${line.color}, body ${line.ink})`,
-        );
-        /* ITEMS-32: Needs is labelled in the quiet ink here too, as a checklist row labels it */
-        const needsInk = `the Needs label isn't in the quiet ink (${line.needsColor}, quiet ${line.muted})`;
-        if (line.needsColor) expect(game, line.needsColor === line.muted, `${label}: ${needsInk}`);
-    }
 }
 
 /** THEME-01: dark whatever the game, and a game without a theme gets the default page. */

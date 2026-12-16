@@ -1,7 +1,8 @@
 import type { EvaluationContext, GameState, ReferenceEntry } from '@gameslate/sdk';
 import type { GuideContext } from '../guide-context.js';
 import { IconNoteBadge } from '../icons.js';
-import { NeedsLine } from './GuideBits.js';
+import { FactLines } from './FactLines.js';
+import { NeedItems } from './GuideBits.js';
 
 /* What a guide entry says once opened, wherever it opens: a Ref row, a Ref slot, an item's slot. */
 
@@ -36,11 +37,25 @@ interface EntryDetailsProps {
     guide: GuideContext;
 }
 
-/** An entry's notes, rows and needs: what a tap opens, in Ref and on an inventory slot. */
+/**
+ * What a tap opens, in Ref and on an inventory slot: the labelled Where, Needs and Reward lines,
+ * then what it's for and the rest of its notes (ITEMS-34, QUEST-07, design rule 10). A pack on
+ * the older fields (a `where` sentence, `needs` items) is drawn by the same lines.
+ */
 export function EntryDetails({ entry, state, ctx, guide }: EntryDetailsProps) {
+    const needs = entry.needs ?? [];
     return (
         <>
-            {entry.where && <p className="entry-where">{entry.where}</p>}
+            <FactLines
+                where={entry.where}
+                needsText={entry.needsText}
+                needItems={
+                    needs.length > 0 && (
+                        <NeedItems guide={guide} needs={needs} state={state} ctx={ctx} />
+                    )
+                }
+                reward={entry.reward}
+            />
             {entry.uses && (
                 <ul className="entry-uses">
                     {entry.uses.map(u => (
@@ -63,7 +78,6 @@ export function EntryDetails({ entry, state, ctx, guide }: EntryDetailsProps) {
                     ))}
                 </div>
             )}
-            {entry.needs && <NeedsLine guide={guide} needs={entry.needs} state={state} ctx={ctx} />}
         </>
     );
 }

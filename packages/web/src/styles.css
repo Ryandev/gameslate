@@ -3714,16 +3714,17 @@ select {
     gap: 10px;
 }
 
-/* A row's facts, each on its own labelled line: Where, Needs, Reward (ITEMS-32, design rule 10).
- * The labels sit in a narrow column of their own so the facts line up on a phone. */
-.collect-facts {
+/* An entry's facts, each on its own labelled line: Where, Needs, Reward (design rule 10), in a
+ * checklist row, an item's details and a Ref entry alike (ITEMS-32, ITEMS-34, QUEST-07). The
+ * labels sit in a narrow column of their own so the facts line up on a phone. */
+.facts {
     margin: 0;
     display: grid;
     grid-template-columns: max-content 1fr;
     gap: 6px 10px;
     align-items: baseline;
 }
-.collect-fact-lbl {
+.fact-lbl {
     font-family: var(--font-kicker);
     font-size: 10.5px;
     font-weight: 600;
@@ -3731,7 +3732,7 @@ select {
     letter-spacing: 0.04em;
     color: var(--muted);
 }
-.collect-fact {
+.fact {
     margin: 0;
     display: flex;
     flex-wrap: wrap;
@@ -3742,8 +3743,21 @@ select {
     line-height: 1.45;
     color: var(--ink);
 }
-.collect-needs {
+.fact-needs-text {
     flex-basis: 100%;
+}
+/* ITEMS-35: a reward in tiers, one a line, the count first */
+.fact-tiers {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.fact-tier-count {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
 /* A pin's links on its card: "Opened by: Door Switch [Show] [route]". */
@@ -3994,13 +4008,6 @@ select {
     cursor: pointer;
 }
 
-.entry-where {
-    margin: 2px 0 0;
-    font-weight: 700;
-    font-size: 13px;
-    line-height: 1.4;
-    color: var(--ink);
-}
 .entry-uses {
     margin: 2px 0 0;
     padding-left: 18px;

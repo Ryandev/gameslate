@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CatalogueIdSchema as Id } from './catalogue-id.js';
 import type { Condition, EvaluationContext } from './condition.js';
 import { ConditionSchema, evaluate } from './condition.js';
+import { entryFactProblems, RewardSchema } from './facts.js';
 import type { GameState } from './types.js';
 
 /*
@@ -25,12 +26,18 @@ export const ReferenceEntrySchema = z
         /** e.g. ocarina note glyphs: up/down/left/right/a */
         sequence: z.array(z.string()).optional(),
         notes: z.array(z.string()).optional(),
-        /** where to get it: a detail's subheading */
+        /** where to get it: the detail's labelled Where line (ITEMS-34, QUEST-07) */
         where: z.string().min(1).optional(),
-        /** what it's for, one use a bullet, under `where` */
+        /** what it takes besides the items in `needs`, a sentence: on the Needs line before them
+         * ("Bombs, the Boomerang or the Hookshot for some") (sdk 0.5.16) */
+        needsText: z.string().min(1).optional(),
+        /** what getting it gives beyond the thing itself, a sentence or tiers: the Reward line
+         * (ITEMS-35, sdk 0.5.16) */
+        reward: RewardSchema.optional(),
+        /** what it's for, one use a bullet, under the Where, Needs and Reward lines */
         uses: z.array(z.string().min(1)).min(1).optional(),
         rows: z.array(z.object({ label: z.string(), detail: z.string() }).strict()).optional(),
-        /** items needed first, shown with their icons and owned state */
+        /** items needed first, shown on the Needs line with their icons and owned state */
         needs: z.array(Id).optional(),
         /** the map pin to show (on the map of `locationId`) */
         pinId: z.string().min(1).optional(),
@@ -249,6 +256,13 @@ export function guideItemReferences(
         }
     }
     return refs;
+}
+
+/** Every guide entry's blank facts and reward tiers out of order (ITEMS-34, ITEMS-35, QUEST-07). */
+export function guideFactProblems(reference: ReferenceSection[]): string[] {
+    return reference.flatMap(sec =>
+        sec.entries.flatMap(e => entryFactProblems(`reference ${sec.id}/${e.id}`, e)),
+    );
 }
 
 /** Ids that must be unique: walkthrough chapters, and steps across the whole walkthrough. */

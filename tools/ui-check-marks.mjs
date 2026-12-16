@@ -5,6 +5,7 @@
  */
 
 import { contrast } from './css-colour.mjs';
+import { checkFactLines } from './ui-check-facts.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 
 /** The done tick, the to-do ring and checklist pictures, as drawn. */
@@ -93,43 +94,12 @@ async function toggleInventoryOption(page, label) {
     await page.waitForTimeout(200);
 }
 
-const FACT_ORDER = ['Where', 'Needs', 'Reward'];
-
-/*
- * ITEMS-32: an opened row's facts each on a line of their own, under a label in one column, in
- * the order Where, Needs, Reward. Opens the list's first row; returns 1 when it had facts to
- * measure, so the run can fail when no game's row had any.
- */
+/* ITEMS-32: an opened row's facts, measured; its first row opened */
 async function checkRowFacts(page, { game, list, expect }) {
     await page.locator('.collect-row-head').first().click();
     await page.waitForTimeout(150);
-    const lines = await page.$$eval('.collect-row.is-open .collect-facts > dt', dts =>
-        dts.map(dt => {
-            const label = dt.getBoundingClientRect();
-            const fact = dt.nextElementSibling?.getBoundingClientRect();
-            return { text: dt.textContent, top: label.top, left: label.left, factTop: fact?.top };
-        }),
-    );
-    if (lines.length === 0) return 0;
-    const order = lines.map(l => l.text);
-    expect(
-        game,
-        order.every((t, i) => FACT_ORDER.indexOf(t) > (i ? FACT_ORDER.indexOf(order[i - 1]) : -1)),
-        `Inventory (${list}): a row's facts read ${order.join(', ')}, not Where, Needs, Reward`,
-    ); /* ITEMS-32 */
-    lines.forEach((l, i) => {
-        expect(
-            game,
-            i === 0 || l.top > lines[i - 1].factTop,
-            `Inventory (${list}): ${l.text} isn't on a line of its own`,
-        ); /* ITEMS-32 */
-        expect(
-            game,
-            Math.abs(l.left - lines[0].left) < 1 && Math.abs(l.top - l.factTop) < 12,
-            `Inventory (${list}): ${l.text}'s label isn't in the label column beside its fact`,
-        ); /* ITEMS-32 */
-    });
-    return 1;
+    const scope = '.collect-row.is-open';
+    return checkFactLines(page, { game, at: `Inventory (${list}):`, scope, expect });
 }
 
 /* Every checklist Inventory offers, opened in turn with all its rows listed. */

@@ -180,14 +180,21 @@ SETTINGS-63.
    that (?) tappable & instead we should put something under settings describing how to read the
    UI"; "we just need to express them in a single place". A new mark is added to that card in
    the same change.
-10. **A row's facts are labelled and apart: Where, Needs, Reward, in that order; never one
-    sentence holding all three.** An opened checklist row gives where the thing is, what it
-    takes and what it gives each on its own line under a small label in the quiet ink, and
-    leaves out a line it has nothing for, never a placeholder. A pack fills `where`,
-    `needItems` and `reward` separately rather than writing the reward into the where sentence.
+10. **An entry's facts are labelled and apart: Where, Needs, Reward, in that order; never one
+    sentence holding all three.** Wherever an entry opens (a checklist row, an item's details, a
+    Ref entry) it gives where the thing is, what it takes and what it gives each on its own line
+    under a small label in the quiet ink, drawn by the one component in all three places, and
+    leaves out a line it has nothing for, never a placeholder. What else it says (an item's uses
+    as bullets, a Ref entry's other notes) comes after the lines. A reward given in tiers is one
+    line a tier under the Reward label, the count first, with the middle dot the app uses
+    between a count and what it counts: "10 · A bigger wallet". A pack fills `where`, its needs
+    and `reward` separately rather than writing the reward into the where sentence.
     Why (the maintainer, 2026-12-16): "I think the great fairies text needs a split between
     Where: & Reward: & I think this split applies to alot, like tingle statues, treasure charts.
-    I'm sure theres others, perhaps we need a design rule here." Spec: ITEMS-32.
+    I'm sure theres others, perhaps we need a design rule here." Then, on the same lines for item
+    details and Ref: "Looks better, but I'd split per reward line and lead with count under gold
+    skulltulas '20 - stone of agony\n30 - bigger wallet' or something like that otherwise sounds
+    good go for it". Specs: ITEMS-32, ITEMS-34, ITEMS-35, QUEST-07.
 
 A pack's part: every slot item and every checklist set (and entry, where the game draws one) names
 a picture its asset code builds (the plugin build skill's "Pictures" line), so the core has a

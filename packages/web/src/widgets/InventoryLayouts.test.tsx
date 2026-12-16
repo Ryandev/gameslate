@@ -6,6 +6,11 @@ import { packData, state } from '../testing/fixtures.js';
 import { InventoryLayouts } from './InventoryLayouts.js';
 
 const noop = () => undefined;
+const factLines = (el: Element | null | undefined) =>
+    [...(el?.querySelectorAll('.facts > dt') ?? [])].map(dt => [
+        dt.textContent,
+        dt.nextElementSibling?.textContent,
+    ]);
 
 function renderLayouts(
     catalogue: Parameters<typeof packData>[0],
@@ -307,7 +312,7 @@ describe('InventoryLayouts', () => {
             }
         });
 
-        it('ITEMS-05: heads a detail with where to get it and lists its uses, without the summary', () => {
+        it('ITEMS-05, ITEMS-34: heads a detail with its labelled Where line, then its uses, without the summary', () => {
             const guided = {
                 ...pouch,
                 itemGuide: [
@@ -324,7 +329,9 @@ describe('InventoryLayouts', () => {
             const r = renderLayouts(guided, {}, ['sword']);
             r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
             const detail = r.container.querySelector('.mm-mask-detail');
-            expect(detail?.querySelector('.entry-where')?.textContent).toBe('The shop');
+            /* a pack on the older fields, a where sentence and uses, gets the labelled line */
+            expect(factLines(detail)).toEqual([['Where', 'The shop']]);
+            expect(detail?.querySelector('.facts ~ .entry-uses')).not.toBeNull();
             expect(
                 [...(detail?.querySelectorAll('.entry-uses li') ?? [])].map(li => li.textContent),
             ).toEqual(['Blocks arrows', 'Bounces nuts']);

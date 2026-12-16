@@ -17,8 +17,9 @@
   grids, not like a to-do list. _(the maintainer, 2026-12-09; the checklist's struck rows found in
   review, 2026-12-12; "keep it like the item grid, as its on the item page itself", 2026-12-12)_
 - **ITEMS-05** Tapping an item opens its details in the page, scrolled into view: where to get
-  it as a bold line in the body colour, then what it's for as bullets.
-  _(the maintainer, 2026-12-09)_
+  it, then what it's for as bullets. _(the maintainer, 2026-12-09)_ Amended 2026-12-16: where to
+  get it is no longer a bold sentence but the labelled lines of ITEMS-34. _(the maintainer, on
+  the design call's item details: "Looks better, but I'd split per reward line and lead with count under gold skulltulas '20 - stone of agony\n30 - bigger wallet' or something like that otherwise sounds good go for it")_
 - **ITEMS-06** Item and quest slots are round (wide ones rounded cards) and don't overlap, in
   Chrome and in Safari at iPad size, with the icon inset inside the slot.
   _(the maintainer, 2026-12-09)_
@@ -153,6 +154,18 @@
   same upgrade but can't say which one gave it counts one, while both rows stay not tracked.
   With the counter unread, the header counts the rows (ITEMS-21). _(the maintainer, 2026-12-16:
   The Wind Waker's Great Fairies "shows 6/7 on inventory, on the popup shows 5/5 collected")_
+- **ITEMS-34** An item's details give its facts as an opened checklist row does (ITEMS-32), by
+  the same lines: **Where**, **Needs** (the pack's needs text, then the items, each held or not)
+  and **Reward**, each under its small label, in that order, then what it's for as bullets. A
+  fact the pack doesn't give has no line, and there is no placeholder. A pack still on the older
+  fields (a where sentence alone) shows it as the labelled Where line. A where or needs text with
+  no words fails the pack contract. _(the maintainer, 2026-12-16, design call 1: "otherwise
+  sounds good go for it")_
+- **ITEMS-35** A reward given in tiers is drawn as one line a tier under the Reward label, the
+  count first: "10 · A bigger wallet", then "20 · Stone of Agony", in rising count. It is drawn
+  so wherever a reward is: a checklist row, an item's details, a Ref entry. A tier with no words,
+  counts that don't rise or a count given twice fail the pack contract. _(the maintainer,
+  2026-12-16: "Looks better, but I'd split per reward line and lead with count under gold skulltulas '20 - stone of agony\n30 - bigger wallet' or something like that otherwise sounds good go for it")_
 - **ITEMS-26** A count the Inventory tab would show twice (in the counter row and a section, in
   two sections, or health or magic in a section as well as the vitals bar) is a warning in the
   plugin's `validate`, never a failure: existing packs are flagged, not broken (the maintainer,

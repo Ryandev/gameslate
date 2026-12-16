@@ -63,7 +63,7 @@ describe('ITEMS-32: a row’s needed items under the row’s own Needs label', (
         const r = render(sheetElement(false, false, undefined, entries));
         r.click(r.button('All'));
         r.click(r.button('Needy'));
-        const facts = r.container.querySelector('.collect-facts');
+        const facts = r.container.querySelector('.facts');
         expect(facts?.querySelectorAll('dt')).toHaveLength(1);
         expect(facts?.querySelector('dt')?.textContent).toBe('Needs');
         expect(facts?.querySelector('.guide-needs-lbl')).toBeNull();

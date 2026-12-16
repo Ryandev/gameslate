@@ -32,7 +32,7 @@ export async function checkWindWaker(page, game, expect) {
     await page.waitForTimeout(300);
     await page.locator("div:has(> .sec-kicker:has-text('Items')) .mm-mask-slot").first().click();
     await page.waitForTimeout(200);
-    const where = page.locator('.entry-where');
+    const where = page.locator('.mm-mask-detail .fact.is-where');
     const whereText = (await where.count()) ? await where.first().innerText() : '';
     expect(
         game,

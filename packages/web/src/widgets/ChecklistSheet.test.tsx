@@ -367,7 +367,7 @@ describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
         const bodies = [...v.container.querySelectorAll('.collect-body')];
         expect(bodies).toHaveLength(3);
         /* ITEMS-32: a row with no fact shows none, and no "no data" line in their place */
-        expect(bodies[2]?.querySelector('.collect-facts')).toBeNull();
+        expect(bodies[2]?.querySelector('.facts')).toBeNull();
         expect(text).not.toContain('No requirement data');
     });
 });
@@ -392,7 +392,7 @@ describe('ITEMS-32: a row’s facts each on a labelled line, Where, Needs, Rewar
         );
         v.click(v.button('All'));
         v.click(v.button(/^Fairy/));
-        return [...v.container.querySelectorAll('.collect-facts > dt')].map(dt => [
+        return [...v.container.querySelectorAll('.facts > dt')].map(dt => [
             dt.textContent,
             dt.nextElementSibling?.textContent,
         ]);

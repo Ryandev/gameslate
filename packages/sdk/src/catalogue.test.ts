@@ -67,12 +67,89 @@ const valid: Catalogue = {
                     sequence: ['left', 'up', 'right'],
                     revealWhen: { has: 'song_lullaby' },
                 },
+                {
+                    /* ITEMS-35, QUEST-07: facts with words and tiers rising pass the checks */
+                    id: 'skulltulas',
+                    title: 'Gold Skulltulas',
+                    where: 'Out at night.',
+                    needsText: 'A weapon.',
+                    reward: [
+                        { count: 10, text: 'A bigger wallet' },
+                        { count: 20, text: 'Stone of Agony' },
+                    ],
+                },
             ],
         },
     ],
     chips: [{ id: 'next', label: 'Where next?', prompt: 'Where should I go next?' }],
     pinRules: [],
 };
+
+const guideEntry = (over: Record<string, unknown>) => ({ id: 'e', title: 'E', ...over });
+const TIERS_FALL = [
+    { count: 20, text: 'Stone of Agony' },
+    { count: 10, text: 'A bigger wallet' },
+];
+
+describe('ITEMS-34, ITEMS-35, QUEST-07: the pack contract checks every entry’s facts', () => {
+    it.each<[string, Record<string, unknown>, string]>([
+        [
+            'a Ref entry whose where has no words',
+            { reference: [{ id: 's', title: 'S', entries: [guideEntry({ where: ' ' })] }] },
+            'reference s/e: where is blank',
+        ],
+        [
+            'a Ref entry whose needs text has no words',
+            { reference: [{ id: 's', title: 'S', entries: [guideEntry({ needsText: ' ' })] }] },
+            'reference s/e: needsText is blank',
+        ],
+        [
+            'an item guide entry whose reward has no words',
+            {
+                items: [...valid.items, { id: 'x', label: 'X' }],
+                itemGuide: [guideEntry({ item: 'x', reward: ' ' })],
+            },
+            'reference itemGuide/e: reward is blank',
+        ],
+        [
+            'a Ref entry whose tiers fall',
+            { reference: [{ id: 's', title: 'S', entries: [guideEntry({ reward: TIERS_FALL })] }] },
+            "reference s/e: reward counts don't rise (10 after 20)",
+        ],
+        [
+            'a checklist entry whose tiers fall',
+            {
+                collectibles: [
+                    {
+                        id: 'y',
+                        title: 'Y',
+                        noun: 'Y',
+                        entries: [{ id: 'e', name: 'E', reward: TIERS_FALL }],
+                    },
+                ],
+            },
+            "collectibles y/e: reward counts don't rise (10 after 20)",
+        ],
+    ])('refuses %s', (_name, over, problem) => {
+        expect(checkCatalogue({ ...valid, ...over })).toEqual([problem]);
+    });
+
+    it.each<[string, unknown]>([
+        ['a tier with no count', [{ text: 'A wallet' }]],
+        ['a tier at 0', [{ count: 0, text: 'A wallet' }]],
+        ['a tier with no text', [{ count: 10, text: '' }]],
+        ['no tiers', []],
+        ['an empty sentence', ''],
+    ])('refuses a reward of %s by its schema', (_name, reward) => {
+        const cat = {
+            ...valid,
+            reference: [{ id: 's', title: 'S', entries: [guideEntry({ reward })] }],
+        };
+        expect(checkCatalogue(cat)).toEqual([
+            expect.stringMatching(/^schema: reference\.0\.entries\.0\.reward/),
+        ]);
+    });
+});
 
 describe('checkCatalogue', () => {
     it('accepts a consistent catalogue', () => {

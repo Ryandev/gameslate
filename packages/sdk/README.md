@@ -97,6 +97,17 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.16**: an entry's facts on labelled lines wherever it opens, and rewards in tiers. A
+  Reference entry, and so an `itemGuide` entry, gains `needsText` (a requirement in words, drawn
+  before its `needs` items) and `reward`; an item's details and an opened Ref entry draw `where`,
+  needs and `reward` as the labelled lines Where, Needs, Reward, then `uses` and `notes`
+  (ITEMS-34, QUEST-07). `reward`, here and on a checklist entry, is a sentence or tiers,
+  `[{ count, text }]`, drawn one a line, count first: "10 · A bigger wallet" (ITEMS-35).
+  `checkCatalogue` refuses a blank `where`, `needsText`, reward or tier, and tiers whose counts
+  don't rise or repeat. A Ref entry's `where` that a pack already gives is drawn as the Where
+  line, with nothing to change. **A plugin using `needsText`, a Ref `reward` or tiers requires
+  `@gameslate/sdk` ^0.5.16**: an older core refuses the unknown key or shape, and so all its
+  packs.
 - **0.5.15**: an optional `reward` on a checklist entry: what getting it gives beyond the thing
   itself. An opened row draws its facts as labelled lines, Where, Needs, Reward, in that order,
   and leaves out a line it has nothing for (ITEMS-32, design rule 10); `checkCatalogue` refuses a

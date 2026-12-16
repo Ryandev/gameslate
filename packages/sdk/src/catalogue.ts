@@ -7,6 +7,7 @@ import { checkMissionSections, MissionSchema, MissionSectionSchema } from './cat
 import { collectibleProblems } from './catalogue-collectibles.js';
 import {
     guideConditionSites,
+    guideFactProblems,
     guideIdGroups,
     guideItemReferences,
     guideSections,
@@ -14,6 +15,7 @@ import {
     ReferenceSectionSchema,
     WalkthroughSchema,
 } from './guide.js';
+import { RewardSchema } from './facts.js';
 
 /*
  * A pack's catalogue: the static, declarative half of the game contract
@@ -186,8 +188,8 @@ export const CollectibleEntrySchema = z
         /** where it is and how to get it, in a sentence (sdk 0.5.14); what it gives goes in `reward` */
         where: z.string().min(1).optional(),
         /** what getting it gives beyond the thing itself ("A larger ammo pouch"), its own labelled line
-         * after Where and Needs (ITEMS-32, sdk 0.5.15) */
-        reward: z.string().min(1).optional(),
+         * after Where and Needs (ITEMS-32, sdk 0.5.15); or tiers, one a line (ITEMS-35, sdk 0.5.16) */
+        reward: RewardSchema.optional(),
         /** items it takes, by catalogue id, each shown held or not as Ref's needs are (0.5.14) */
         needItems: z.array(z.string().min(1)).optional(),
         /** its picture, an icon the player's assets build: greyed until collected (0.5.14) */
@@ -480,6 +482,8 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
             problems.push(`itemGuide ${e.id}: names no item (a slot shows it by its item)`);
     }
     for (const p of collectibleProblems(cat, known.items)) problems.push(p);
+    for (const p of guideFactProblems(guideSections(cat.reference, cat.itemGuide)))
+        problems.push(p);
     for (const layout of cat.inventoryLayouts) {
         const [ids, pool, noun] =
             layout.kind === 'slotGrid'
