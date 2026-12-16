@@ -1,0 +1,51 @@
+import type { PluginLock } from './pin-plugin.mjs';
+
+export interface Release {
+    id: string;
+    note: string;
+}
+export interface ReleaseArgs {
+    releases: Release[];
+    summary: string;
+    trailers: string[];
+}
+export interface RunResult {
+    status: number | null;
+    stdout: string;
+    stderr: string;
+}
+export interface ReleaseDeps {
+    run(cmd: string, args: string[], opts: { cwd: string }): RunResult;
+    readFile(file: string): string;
+    writeFile(file: string, text: string): void;
+    sleep(ms: number): Promise<void>;
+    now(): number;
+    log(line: string): void;
+    coreDir: string;
+    lock: PluginLock;
+}
+export const RELEASE_WAIT_MS: number;
+export const POLL_MS: number;
+export function parseArgs(argv: readonly string[]): ReleaseArgs;
+export function nextPatch(version: string): string;
+export function withVersion(text: string, from: string, to: string, file: string): string;
+export function commitMessage(subject: string, trailers: readonly string[]): string;
+export function findRepo(
+    lock: PluginLock,
+    id: string,
+    coreDir: string,
+): { slug: string; dir: string };
+export function releasePlugins(
+    args: ReleaseArgs,
+    deps: ReleaseDeps,
+): Promise<{ id: string; version: string }[]>;
+export function waitForRelease(
+    slug: string,
+    tag: string,
+    dir: string,
+    deps: {
+        must(what: string, cmd: string, args: string[], cwd?: string): string;
+        sleep(ms: number): Promise<void>;
+        now(): number;
+    },
+): Promise<string>;

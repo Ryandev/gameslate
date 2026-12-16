@@ -638,6 +638,14 @@ the start straight, so holding A long enough fetches an item to check the held-i
   "What a PC run would settle" list: each unchecked feature, how to make it show, and what to
   compare. The maintainer asked for these, 2026-12-08: all verification is manual, so the table
   is where a reader sees what was really checked.
+- **A hand test of a save flag reads the state after the game's event sets it.** Find in the
+  decomp *when* the flag is set (on the pickup, when a message closes, when the scene ends), and
+  give the tester the exact moment to report: "close the message, wait two seconds, then say
+  done". Watch it with a watcher that logs each change with its time (a read-only poll of the
+  daemon's live state, writing `time flag old -> new`), not single reads, so the log shows when
+  the bit moved against when the tester acted. Why: on 2026-12-16 a Wind Waker salvage looked
+  unrecorded because the state was read while the item-get message was still up; the decomp's
+  `end_salvage` sets the bit only when the salvage scene ends.
 - A failure is a finding about the offsets, never about the expectation. Don't loosen
   `expect` to make it pass. Find which read is wrong; the `memory` checks usually say which.
 - An emulator that disagrees with the plugin on a value the screen confirms means the

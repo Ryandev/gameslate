@@ -100,6 +100,11 @@ Health, as a number, with its heart icon from the player's files. The AI is told
 |---|---|---|
 | Health | the Vitals strip | read live |
 
+<!-- Optional, before Limitations: `## Caveats`, a line or two per thing that ships with a known
+     gap, each linking to Limitations for the detail. What ships on with no screen check behind it
+     is marked "(untested)", with a test requiring the line, until a screen check recorded in
+     Verification takes it off (memory-offsets.md, 2026-12-16). -->
+
 ## Limitations
 
 <!-- Written for the player. Each top-level bullet starts with one of these labels, in this

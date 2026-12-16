@@ -36,6 +36,10 @@ Before writing code, decide how it will be tested. If a function is hard to test
   holding several paths stays one word, so `yarn vitest run $files` ran "No test files found" and
   looked like a pass (2026-12-08; the same split gave `check-and-commit` one bogus path). Pass
   paths literally or through `xargs -a <file>`.
+- **Plugin releases and pins** (in the core) take no shell loop, so no word to split:
+  `yarn release-plugins` and `node tools/pin-plugin.mjs <id>@<version>...` take every plugin in
+  one call. Why: on 2026-12-16 a pin loop over "id version" pairs still passed a pair as one word,
+  and the release chain was typed by hand about eight times.
 
 ## Acceptance criteria
 

@@ -5,7 +5,11 @@
  * no zip or more than one, and a .sha256 that disagrees. Why: on 2026-12-12 a hand-run check
  * matched two zips in a folder, compared two empty strings, "passed", and wrote an empty sha256.
  *
- *   node tools/pin-plugin.mjs <id> <version>      e.g. node tools/pin-plugin.mjs n64 0.158.1
+ * Several pins go in one call as `<id>@<version>` words, so a shell loop over "id version"
+ * pairs isn't needed: on 2026-12-16 such a loop under zsh passed a pair as one word.
+ *
+ *   node tools/pin-plugin.mjs <id> <version>          e.g. node tools/pin-plugin.mjs n64 0.158.1
+ *   node tools/pin-plugin.mjs <id>@<version>...       e.g. node tools/pin-plugin.mjs n64@0.158.1 ps1@0.4.2
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -18,6 +22,26 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK = path.join(ROOT, 'plugins.lock.json');
 const MANIFEST_COPIES = path.join(ROOT, 'tests', 'fixtures', 'plugin-manifests');
 const SHA256_HEX = /^[0-9a-f]{64}$/;
+const PLUGIN_ID = /^[a-z0-9][a-z0-9-]*$/;
+const VERSION = /^\d+\.\d+\.\d+$/;
+const USAGE = 'usage: node tools/pin-plugin.mjs <id> <version> | <id>@<version>...';
+
+/** The pins named on the command line, each checked; throws naming a malformed one. */
+export function parsePins(argv) {
+    if (!argv.length) throw new Error(USAGE);
+    const words =
+        argv.length === 2 && !argv.some(a => a.includes('@')) ? [`${argv[0]}@${argv[1]}`] : argv;
+    const pins = words.map(word => {
+        const [id = '', version = '', ...rest] = word.split('@');
+        if (!PLUGIN_ID.test(id) || !VERSION.test(version) || rest.length)
+            throw new Error(`"${word}" is not <id>@<version> (e.g. n64@0.158.1). ${USAGE}`);
+        return { id, version };
+    });
+    const ids = pins.map(p => p.id);
+    const twice = ids.find((id, i) => ids.indexOf(id) !== i);
+    if (twice) throw new Error(`"${twice}" is named twice`);
+    return pins;
+}
 
 /** The one zip among a release's asset names, or a thrown reason. */
 export function releaseZip(assetNames, id, version) {
@@ -68,8 +92,7 @@ export function manifestCopy(manifestText, { id, version }) {
     return `${JSON.stringify(manifest, null, 4)}\n`;
 }
 
-function main([id, version]) {
-    if (!id || !version) throw new Error('usage: node tools/pin-plugin.mjs <id> <version>');
+function pinOne({ id, version }) {
     const lock = JSON.parse(fs.readFileSync(LOCK, 'utf8'));
     const entry = lock.plugins.find(p => p.id === id);
     if (!entry) throw new Error(`plugins.lock.json has no plugin "${id}"`);
@@ -133,6 +156,11 @@ function main([id, version]) {
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }
+}
+
+function main(argv) {
+    /* every pin is parsed before any is written, so a typo in the last stops them all */
+    for (const pin of parsePins(argv)) pinOne(pin);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

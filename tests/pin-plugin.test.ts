@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { manifestCopy, pinnedLock, releaseZip, statedSha256 } from '../tools/pin-plugin.mjs';
+import {
+    manifestCopy,
+    parsePins,
+    pinnedLock,
+    releaseZip,
+    statedSha256,
+} from '../tools/pin-plugin.mjs';
 
 const zipBytes = Buffer.from('a release zip');
 const sha = createHash('sha256').update(zipBytes).digest('hex');
@@ -75,5 +81,36 @@ describe('pin-plugin', () => {
         expect(() => manifestCopy(text, { id: 'idtech1', version: '1.1.0' })).toThrow(
             /not idtech1/,
         );
+    });
+
+    it('takes the old <id> <version> form', () => {
+        expect(parsePins(['n64', '0.158.1'])).toEqual([{ id: 'n64', version: '0.158.1' }]);
+    });
+
+    it('takes several <id>@<version> pins in one call, in order', () => {
+        expect(parsePins(['gamecube@0.8.18', 'shipofharkinian@0.8.5', 'ps1@0.4.2'])).toEqual([
+            { id: 'gamecube', version: '0.8.18' },
+            { id: 'shipofharkinian', version: '0.8.5' },
+            { id: 'ps1', version: '0.4.2' },
+        ]);
+        expect(parsePins(['n64@1.0.0', 'ps1@2.0.0'])).toHaveLength(2);
+    });
+
+    it.each([
+        /* zsh passing an "id version" pair as one word (2026-12-16) */
+        [['gamecube 0.8.18'], 'gamecube 0.8.18'],
+        [['gamecube@0.8.18', 'ps1'], 'ps1'],
+        [['gamecube@v0.8.18'], 'gamecube@v0.8.18'],
+        [['gamecube@0.8'], 'gamecube@0.8'],
+        [['@0.8.18'], '@0.8.18'],
+        [['n64@1.0.0@2'], 'n64@1.0.0@2'],
+        [['n64', '0.158.1', 'ps1'], 'n64'],
+    ])('refuses a malformed pin, naming it: %j', (argv, named) => {
+        expect(() => parsePins(argv)).toThrow(`"${named}" is not <id>@<version>`);
+    });
+
+    it('refuses no pins and a plugin named twice', () => {
+        expect(() => parsePins([])).toThrow(/usage/);
+        expect(() => parsePins(['n64@1.0.0', 'n64@1.0.1'])).toThrow(/"n64" is named twice/);
     });
 });

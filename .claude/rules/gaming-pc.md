@@ -64,7 +64,8 @@ template, release it, and pin it in the core, without asking. Its tickets and th
 
 The maintainer allowed it (2026-12-01): release a plugin version when it has new work, without asking. Bump
 `package.json` and `plugin/manifest.json`, commit through the check, push the `vX.Y.Z` tag, check
-the release asset's sha256, then pin it in `plugins.lock.json`.
+the release asset's sha256, then pin it in `plugins.lock.json`. `yarn release-plugins` does that
+chain for several repos in one command (`tools/release-plugins.mjs`); verify and deploy stay separate.
 
 A release from a repo this session doesn't review (another agent's or tool's) gets the lenses before `tools/pin-plugin.mjs`: clone it read-only into
 the scratchpad and run `/review v<last pinned>..v<new>` there. Pin it only with no high
@@ -105,3 +106,14 @@ redirect on GitHub). No plugin repo is another agent's today.
   before the deploy.
 - "Homefront launched by itself" means a home-automation "launch last game" action (TS2 runs inside
   Homefront's install). It isn't GameSlate. Check `journalctl | grep "Accepted publickey"`.
+- **Dolphin GPU hangs on the PC's AMD card.** RetroArch's Dolphin core under OpenGL (`glcore`:
+  `retroarch.cfg`, and ChimeraOS's `/usr/share/chimera/config/ngc.cfg`, a system file: don't
+  edit it) hung the GPU (amdgpu "ring gfx timeout", then a failed reset). The fix in place, with
+  the maintainer's yes: a per-game override `~/.config/retroarch/config/dolphin-emu/<content
+  name>.cfg` with `video_driver = "vulkan"`, and a per-game `.opt` beside it setting EFB scale x2
+  and async shaders (the lighter settings alone didn't stop the hangs). No hang since in one
+  session's play: a "try first", not proven. Undo: delete the per-game files. Remap files
+  (`config/remaps/...`) hold no video settings, even when one carries a `video_driver` line.
+  Before blaming a plugin for a GameCube game that froze, read `journalctl -k | grep amdgpu`.
+  Why: on 2026-12-16 three hangs (11:53, 16:41, 16:52) were all in the Dolphin core; heat was
+  ruled out (GPU 45 °C, no thermal events).

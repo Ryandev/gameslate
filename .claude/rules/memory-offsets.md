@@ -154,6 +154,20 @@ Likewise a game whose runs are shared saves stays at `shared_save` until a live 
 `live_route`. Why: until 2026-12-14 no label named shared-save runs, and The Wind Waker's v0.1.0
 borrowed `attract_only` for runs that pressed buttons.
 
+**Decided (the maintainer, 2026-12-16): ship untested with a caveat.** A read the decomp names
+unambiguously (a symbol, an `offsetof` probe that passed, the code that sets it) but that no
+screen has shown yet may ship on, marked "(untested)" in the game README's `## Caveats` (before
+`## Limitations`, linking to it), with a test that requires each such line. It is never called
+verified, and doesn't lift the build's label. The caveat comes off only after a screen check,
+recorded in `## Verification`, in the same change. Everything else, a lead (a RAM map, a cheat
+code, a guess at a width) or a read the decomp leaves ambiguous, stays in an evidence group, off,
+until its run (the build skill, §4, "evidence groups"). gameslate-gamecube's
+`plugin/wind-waker/README.md` and its `source.test.ts` (TWW-46) are the worked example. Why: the maintainer, keeping The Wind Waker's
+capacities, Tingle Island's payment, two approximate sea pins and sea salvage off for want of a
+screen: "why can we not do tingle island statue payment & just in caveat say its untested? same
+with great fairies missing?", then "could we switch this on and manually test?" Three of the four
+were checked on screen that evening.
+
 ## Each console's row
 
 The emulator is only the container: the core finds the console's RAM by the game's own code

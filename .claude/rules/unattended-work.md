@@ -113,6 +113,14 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 - Stop a process by the PID its own script recorded, never by pattern (`pkill -f`): agents
   run the same commands in their worktrees. Why: on 2026-12-06 a `pkill -f "vitest.*gameslate/"`
   meant for one check could have killed every agent's test run.
+  `pgrep -f`/`pkill -f <pattern>` also matches the shell whose own command line holds the
+  pattern, so it kills the command that ran it. Why: on 2026-12-16
+  `kill $(pgrep -f salv-watch.mjs)` killed the lead's own shell (exit 144) mid-command, and a
+  log line was lost. Start a helper with `… & echo $! > <name>.pid` and kill that PID.
+- In the scratchpad, give every file a name unique to your task (a prefix of your topic) and
+  never overwrite a file already there: check first (`[ -e <file> ]`), and redirect under
+  `set -o noclobber`. Agents share the folder. Why: on 2026-12-16 an agent's mutation check `cp`'d over
+  another agent's `bak1` backup, and that backup is lost.
 - A watchdog times out its own child (`subprocess.run(..., timeout=)`, `timeout 600 cmd`) and
   never scans `ps`; every background helper is stopped (TaskStop, or its recorded PID) before
   an agent hands back. Why: from 2026-12-06 05:00 to 2026-12-07 22:36 a mutation-testing

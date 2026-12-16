@@ -27,6 +27,7 @@
     "check-and-commit": "node tools/check-and-commit.mjs",
     "audit:deps": "node tools/audit-deps.mjs",
     "plugins:claude": "node tools/plugin-claude-sync.mjs",
+    "release-plugins": "node tools/release-plugins.mjs",
     "verify": "node tools/verify.mjs",
     "postinstall": "git config core.hooksPath .githooks || true"
   },

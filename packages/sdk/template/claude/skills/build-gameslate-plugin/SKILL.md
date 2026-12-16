@@ -697,6 +697,14 @@ README, in one change. gameslate-ps1 is the worked example.
   group still off.
 - **The README says so**: a `### Untracked` table, one `| \`group\` |` row per group still off with
   why and what run lifts it, and a `**Not tracked:**` bullet in `## Limitations`.
+- **Ship untested with a caveat** (decided by the maintainer, 2026-12-16; `memory-offsets.md`):
+  a group whose reads the decomp names unambiguously (a symbol, a passing `offsetof` probe, the
+  code that sets the value) may ship on before any screen has shown it, when the maintainer would
+  rather have it with a caveat than wait. Each such thing gets a line marked "(untested)" in the
+  game README's `## Caveats` (before `## Limitations`, one line each, linking to it) and a test
+  that requires the line; it is never called verified. The line comes off after a screen check,
+  recorded in `## Verification`, in the same change. A lead or an ambiguous read stays off.
+  gameslate-gamecube's Wind Waker (`source.test.ts`, TWW-46) is the worked example.
 
 Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found Chrono Trigger, Xenogears and Final Fantasy
 Tactics shipping values read from a decomp or a guess with no run behind them.
@@ -3051,3 +3059,9 @@ the plugin repos) in the same change as the fix. The next game should not have t
   world map: leave its pin out, name it in the gated disc test and the README's Limitations,
   never pin it at a guessed spot
   (gameslate-gamecube, 2026-12-16).
+- **A gated test pairs things the way the core does.** A disc test that paired each
+  `render.<place>` with a `map.<place>` asset by name failed once a shared sea asset built the
+  sectors' layers ("A layer several locations share is built by one asset", above): the core
+  pairs layers by id across every asset's places, so the test failed for no real fault in the
+  maps. Find the partner where the core finds it (by layer id, in whichever asset builds it),
+  not by a naming habit (gameslate-gamecube `9ed7514`, 2026-12-16).

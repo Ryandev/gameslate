@@ -1,0 +1,249 @@
+#!/usr/bin/env node
+/*
+ * Releases plugin repos and pins them in the core, in one command. For each named plugin, in
+ * the order given, in its repo beside the core (`../<repo name>` from plugins.lock.json, as
+ * `plugins:claude` finds them): pulls, installs, bumps the patch version in `package.json` and
+ * `plugin/manifest.json`, commits them through `check-and-commit`, tags `vX.Y.Z`, pushes, and
+ * waits for the tag's `release.yml` run to succeed. Then it pins every release with
+ * `pin-plugin.mjs` and commits the pins through `check-and-commit`. It stops at the first step
+ * that fails, saying what was released and how to pin it. It doesn't push the core, verify or
+ * deploy: `yarn verify && yarn deploy:chimeraos` stay separate, the deploy with its own guard.
+ *
+ * Why: on 2026-12-16 the chain was typed by hand about eight times, and a pin loop over
+ * "id version" pairs under zsh passed a pair as one word (testing.md).
+ *
+ *   yarn release-plugins --summary "<what the pins bring>" [--trailer "<line>"]... <id>="<note>"...
+ *   e.g. yarn release-plugins --summary "rewards on their own line" \
+ *            --trailer "Co-Authored-By: …" gamecube="the guide's amounts" ps1="tiers"
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+const PLUGIN_ID = /^[a-z0-9][a-z0-9-]*$/;
+const VERSIONED_FILES = ['package.json', 'plugin/manifest.json'];
+/* the release workflow builds, audits and uploads in about 3 minutes; 30 leaves room for a queue */
+export const RELEASE_WAIT_MS = 30 * 60 * 1000;
+export const POLL_MS = 15 * 1000;
+/*
+ * Push with gh's login, as pin-plugin's `gh` calls use: the global helper here is Windows'
+ * credential manager, which waits on a dialog no one sees from an agent's shell.
+ */
+const PUSH_AUTH = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'];
+const USAGE =
+    'usage: release-plugins --summary "<text>" [--trailer "<line>"]... <id>="<release note>"...';
+
+/** `{ releases: [{ id, note }], summary, trailers }` from the command line; throws on a bad one. */
+export function parseArgs(argv) {
+    const releases = [];
+    const trailers = [];
+    let summary;
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if (arg === '--summary' || arg === '--trailer') {
+            const value = argv[++i];
+            if (!value) throw new Error(`${arg} needs a value. ${USAGE}`);
+            if (arg === '--summary') summary = value;
+            else trailers.push(value);
+            continue;
+        }
+        const eq = arg.indexOf('=');
+        const id = eq < 0 ? arg : arg.slice(0, eq);
+        const note = eq < 0 ? '' : arg.slice(eq + 1).trim();
+        if (!PLUGIN_ID.test(id) || !note)
+            throw new Error(`"${arg}" is not <id>="<release note>". ${USAGE}`);
+        if (releases.some(r => r.id === id)) throw new Error(`"${id}" is named twice`);
+        releases.push({ id, note });
+    }
+    if (!releases.length) throw new Error(`name at least one plugin. ${USAGE}`);
+    if (!summary) throw new Error(`--summary is required (the pin commit's note). ${USAGE}`);
+    return { releases, summary, trailers };
+}
+
+/** The next patch version: 0.8.18 → 0.8.19. */
+export function nextPatch(version) {
+    const m = VERSION.exec(version);
+    if (!m) throw new Error(`"${version}" is not a X.Y.Z version`);
+    return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`;
+}
+
+/** `text` with its one `"version": "<from>"` set to `to`, formatting kept; throws otherwise. */
+export function withVersion(text, from, to, file) {
+    const field = `"version": "${from}"`;
+    const count = text.split(field).length - 1;
+    if (count !== 1) throw new Error(`${file} has ${count} ${field} lines, not one`);
+    return text.replace(field, `"version": "${to}"`);
+}
+
+/** A commit message: subject, then the trailers after a blank line. */
+export const commitMessage = (subject, trailers) =>
+    trailers.length ? `${subject}\n\n${trailers.join('\n')}` : subject;
+
+/** The plugin's lock entry, and its repo's folder beside the core. */
+export function findRepo(lock, id, coreDir) {
+    const entry = lock.plugins.find(p => p.id === id);
+    if (!entry) throw new Error(`plugins.lock.json has no plugin "${id}"`);
+    const name = entry.repo.split('/')[1];
+    if (!name) throw new Error(`plugins.lock.json's repo for "${id}" is not owner/name`);
+    return { slug: entry.repo, dir: path.join(path.dirname(coreDir), name) };
+}
+
+/** Output safe to print: gh's credential helper can echo a `token=` line. */
+const printable = text =>
+    (text ?? '')
+        .split('\n')
+        .filter(l => !l.includes('token='))
+        .join('\n');
+
+/**
+ * Runs every step; `deps` gives `run(cmd, args, { cwd })` → `{ status, stdout, stderr }`,
+ * `readFile`, `writeFile`, `sleep(ms)`, `now()`, `log(line)`, and `coreDir`, `lock`.
+ */
+export async function releasePlugins({ releases, summary, trailers }, deps) {
+    const { run, readFile, writeFile, sleep, now, log, coreDir, lock } = deps;
+    const must = (what, cmd, args, cwd) => {
+        const result = run(cmd, args, { cwd });
+        if (result.status !== 0) {
+            const tail = printable(`${result.stdout}\n${result.stderr}`).trim().split('\n');
+            throw new Error(`${what} failed (exit ${result.status}): ${tail.slice(-5).join('\n')}`);
+        }
+        return result.stdout ?? '';
+    };
+    const repos = releases.map(r => ({ ...r, ...findRepo(lock, r.id, coreDir) }));
+    const released = [];
+    try {
+        for (const repo of repos) {
+            released.push(
+                await releaseOne(repo, { must, readFile, writeFile, sleep, now, log, trailers }),
+            );
+        }
+    } catch (err) {
+        const done = released.map(p => `${p.id}@${p.version}`).join(' ');
+        if (done) log(`released before the failure, not pinned: node tools/pin-plugin.mjs ${done}`);
+        throw err;
+    }
+    const pins = released.map(p => `${p.id}@${p.version}`);
+    must('pinning', 'node', ['tools/pin-plugin.mjs', ...pins], coreDir);
+    const paths = [
+        'plugins.lock.json',
+        ...released.map(p => `tests/fixtures/plugin-manifests/${p.id}.json`),
+    ];
+    const subject = `chore(plugins): pin ${released.map(p => `${p.id} ${p.version}`).join(', ')} (${summary})`;
+    must(
+        'the pin commit',
+        'yarn',
+        ['check-and-commit', '-m', commitMessage(subject, trailers), ...paths],
+        coreDir,
+    );
+    log(`pinned and committed ${pins.join(' ')}; push the core when ready`);
+    return released;
+}
+
+async function releaseOne(
+    { id, note, slug, dir },
+    { must, readFile, writeFile, sleep, now, log, trailers },
+) {
+    must(`${id}: git pull`, 'git', [...PUSH_AUTH, 'pull', '-q', '--ff-only'], dir);
+    const dirty = must(
+        `${id}: git status`,
+        'git',
+        ['status', '--porcelain', '--', ...VERSIONED_FILES],
+        dir,
+    );
+    if (dirty.trim())
+        throw new Error(`${id}: ${VERSIONED_FILES.join(' or ')} has uncommitted changes`);
+    must(`${id}: yarn install`, 'yarn', ['install'], dir);
+    const texts = VERSIONED_FILES.map(f => readFile(path.join(dir, f)));
+    const from = JSON.parse(texts[0]).version;
+    const manifestVersion = JSON.parse(texts[1]).version;
+    if (manifestVersion !== from)
+        throw new Error(
+            `${id}: package.json says ${from}, plugin/manifest.json ${manifestVersion}`,
+        );
+    const version = nextPatch(from);
+    VERSIONED_FILES.forEach((f, i) =>
+        writeFile(path.join(dir, f), withVersion(texts[i], from, version, `${id}'s ${f}`)),
+    );
+    const message = commitMessage(`chore(release): ${version}: ${note}`, trailers);
+    must(
+        `${id}: the release commit`,
+        'yarn',
+        ['run', 'check-and-commit', '-m', message, ...VERSIONED_FILES],
+        dir,
+    );
+    must(`${id}: git tag`, 'git', ['tag', `v${version}`], dir);
+    must(
+        `${id}: git push`,
+        'git',
+        [...PUSH_AUTH, 'push', '-q', 'origin', 'main', `v${version}`],
+        dir,
+    );
+    log(`${id} ${version}: pushed, waiting for its release run`);
+    const conclusion = await waitForRelease(slug, `v${version}`, dir, { must, sleep, now });
+    if (conclusion !== 'success')
+        throw new Error(
+            `${id} ${version}: the release run ended ${conclusion} (gh run list --repo ${slug})`,
+        );
+    log(`${id} ${version}: released`);
+    return { id, version };
+}
+
+/** The conclusion of the tag's release.yml run, once it completes; throws past RELEASE_WAIT_MS. */
+export async function waitForRelease(slug, tag, dir, { must, sleep, now }) {
+    const deadline = now() + RELEASE_WAIT_MS;
+    for (;;) {
+        const runs = JSON.parse(
+            must(
+                `${tag}: gh run list`,
+                'gh',
+                [
+                    'run',
+                    'list',
+                    '--repo',
+                    slug,
+                    '--workflow',
+                    'release.yml',
+                    '--limit',
+                    '10',
+                    '--json',
+                    'headBranch,status,conclusion',
+                ],
+                dir,
+            ),
+        );
+        const mine = runs.find(r => r.headBranch === tag);
+        if (mine?.status === 'completed') return mine.conclusion;
+        if (now() >= deadline)
+            throw new Error(
+                `${slug} ${tag}: no completed release run after ${RELEASE_WAIT_MS / 60000} min`,
+            );
+        await sleep(POLL_MS);
+    }
+}
+
+async function main(argv) {
+    const args = parseArgs(argv);
+    const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8'));
+    await releasePlugins(args, {
+        /* no stdin: a background shell's SIGHUP reaches a check through it (check-and-commit.mjs) */
+        run: (cmd, cmdArgs, { cwd }) =>
+            spawnSync(cmd, cmdArgs, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+        readFile: f => fs.readFileSync(f, 'utf8'),
+        writeFile: (f, text) => fs.writeFileSync(f, text),
+        sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
+        now: () => Date.now(),
+        log: line => console.log(line),
+        coreDir: ROOT,
+        lock,
+    });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    main(process.argv.slice(2)).catch(err => {
+        console.error(err instanceof Error ? err.message : err);
+        process.exit(1);
+    });
+}

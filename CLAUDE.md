@@ -23,6 +23,8 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 | Build | `yarn build` |
 | Use unreleased plugin builds (ui:demo, deploy) | set `GAMESLATE_LOCAL_PLUGINS` to their `dist/<id>` folders, then `yarn build` (see `.env.local.example`) |
 | Publish the sdk (bump `packages/sdk/package.json` first) | `set -a && . ./.env.agent && set +a && cd packages/sdk && YARN_NPM_AUTH_TOKEN="$NPMJS_ACCESS_TOKEN" yarn npm publish --access public`, then tag `sdk-vX.Y.Z` (the git-ignored `.env.agent` holds the maintainer's npm token; never print it) |
+| Release plugin repos and pin them (patch bump, check, tag, push, wait for the release run, pin, commit the pins; no push of the core, no deploy) | `yarn release-plugins --summary "<pin note>" --trailer "<co-author line>" <id>="<release note>"...` |
+| Pin released plugins | `node tools/pin-plugin.mjs <id>@<version>...` (one call for all; never a shell loop) |
 | Deploy to the gaming PC | `yarn verify && yarn deploy:chimeraos` (refuses an unverified tree; the PC is `GAMESLATE_PC` in `.env.local`) |
 
 ## Before implementing
@@ -62,6 +64,11 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
   `docs/` and `.claude/rules/` for a recorded decision (`grep -rn "Decided" docs/`) and quote it.
   Why: on 2026-12-05 the registry was called "needed", against the recorded 2026-11-28 decision
   to retire it (`docs/plugin-architecture.md`).
+- A changed decision sweeps what enforced the old one: in the same change, grep the core's and
+  the plugin repos' tests, lint rules and skills for the old rule and fix them. Why: on
+  2026-12-16 the "numbers are fine" ruling (`data-licensing.md`) left gameslate-gamecube's
+  "names no amount" test blocking digits, and an agent wrote vaguer text around it ("a second
+  batch" for 40 Joy Pendants) until `71ea43c`.
 - Commits: `type(scope): description`, straight to `main` (no remotes yet), with the
   co-author line from the session.
 

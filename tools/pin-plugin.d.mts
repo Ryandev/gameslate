@@ -18,3 +18,4 @@ export function manifestCopy(
     manifestText: string,
     release: { id: string; version: string },
 ): string;
+export function parsePins(argv: readonly string[]): { id: string; version: string }[];

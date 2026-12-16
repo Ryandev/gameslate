@@ -15,6 +15,11 @@ A design call is a question the maintainer answers about how something looks or 
   maintainer answered nine unnumbered calls as "A–I" and asked for numbers in future.
 - **Comes as one picture**: a PNG of the whole sheet, not an HTML page beside it (the maintainer,
   2026-12-12). Build it from a temporary page if that's easiest, and keep only the PNG.
+- **Uses the pack's own text in a mockup**: labels, places and hints read from the plugin's
+  catalogue, never game facts written for the picture. Why: on 2026-12-16 a mockup's Grappling
+  Hook placeholder ("the chest past the miniboss") contradicted the pack ("Medli gives it"),
+  which four sources and the decomp bore out, and the call needed a fact-check before it could
+  be answered.
 - **Leaves out the internals**: no class names, criterion ids, ratios or hex values in the
   question. They go in the commit.
 
