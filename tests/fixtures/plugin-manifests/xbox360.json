@@ -1,7 +1,7 @@
 {
     "id": "xbox360",
     "name": "Xbox 360",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "sdkApi": 5,
     "credits": [
         {
