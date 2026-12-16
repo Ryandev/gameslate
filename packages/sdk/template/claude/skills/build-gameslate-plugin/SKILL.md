@@ -208,6 +208,14 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   the test expects to stay unmatched, rather than guess a pairing. A quest item's slot (each
   Triforce Shard) gets an item-guide entry too: `where`, `rows` for the steps (its chart, who
   reads it) and `needs`, so a tap answers where it is without a trip to Ref (2026-12-15).
+- A row the save keeps only as a total shared by several givers (The Wind Waker's Great Fairies:
+  two give the wallet's steps in either order, and the save holds only the size) streams a flag
+  per giver only where the total decides it: none of the steps taken (all false) or all of them
+  (all true). With some taken, leave every giver's flag out, so the rows read not tracked, never
+  one guessed. Test a row a branch: none, one, all (gameslate-gamecube `great-fairies.ts`,
+  2026-12-16). And before calling a thing unrecorded, look for the container it comes in: a
+  Tingle Statue has no bit of its own, but its chest does, so the chest's opened bit is the row's
+  `collectedBy`, checked against the disc's chest in a gated test.
 - **Pictures:** give every slot item an `icon` and every checklist set an `icon` (a
   piece-of-heart for Pieces of Heart), built by the asset code from the player's files. The core
   shows pictures over words, greys or colours them by state, and writes an item's `short` label
