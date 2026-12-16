@@ -212,6 +212,12 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `needsText` and `reward`, drawn before its `detail` (MISSIONS-22): never `detail: "${reward}.
   ${summary}"` (the Bombers' Notebook until sdk 0.5.17); a plugin using them requires
   `@gameslate/sdk` ^0.5.17.
+  A catalogue mission takes them too (MISSIONS-23, sdk 0.5.18): its place goes in `where`
+  (the older `location` is drawn as Where only when `where` is absent, and was drawn nowhere
+  before 0.5.18, so a mission naming both is refused), its reward in `reward`, never run into
+  `detail`. A Ref entry that isn't a catalogue item (Gold Skulltulas, Pieces of Heart) names
+  its picture as `icon` (QUEST-08); an `item`'s picture wins over it. A plugin using either
+  requires `@gameslate/sdk` ^0.5.18: the schemas are strict, so an older core refuses its packs.
   A row with none of them shows nothing when opened, which the maintainer called
   unhelpful (The Wind Waker's figurines, 2026-12-15), so give every row its where. Pieces of Heart and other "where is it" sets follow Ocarina of Time:
   a checklist opened from their counter, each entry with its place, needs and map pin.

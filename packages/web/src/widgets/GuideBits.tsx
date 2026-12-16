@@ -1,6 +1,7 @@
-import type { EvaluationContext, GameState, GuideStatus } from '@gameslate/sdk';
+import type { EvaluationContext, GameState, GuideStatus, ReferenceEntry } from '@gameslate/sdk';
 import { evaluate } from '@gameslate/sdk';
 import type { GuideContext } from '../guide-context.js';
+import { entryIconSrc } from '../guide-context.js';
 import { IconChat, IconRoute, IconUnknown } from '../icons.js';
 
 /* Small pieces the Reference rows and the Walkthrough share. */
@@ -15,7 +16,19 @@ export function ItemIcon({
     itemId: string;
     size?: number;
 }) {
-    const src = guide.iconFor(itemId);
+    return <IconImg src={guide.iconFor(itemId)} size={size} />;
+}
+
+/** A Ref entry's picture, its item's or its own icon (QUEST-08), or nothing. */
+export function EntryIcon(props: {
+    guide: GuideContext;
+    entry: Pick<ReferenceEntry, 'item' | 'icon'>;
+    size?: number;
+}) {
+    return <IconImg src={entryIconSrc(props.guide, props.entry)} size={props.size ?? 28} />;
+}
+
+function IconImg({ src, size }: { src: string | null; size: number }) {
     if (!src) return null;
     return (
         <img

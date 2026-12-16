@@ -36,6 +36,7 @@ const songs: ReferenceSection = {
 
 const guide: GuideContext = {
     iconFor: id => (id === 'slingshot' ? `/icons/${id}.webp` : null),
+    iconSrc: icon => (icon === 'gs_token' ? `/icons/${icon}.webp` : null),
     itemLabel: id => (id === 'sword' ? 'Kokiri Sword' : id),
     pinHere: () => null,
     routeTo: () => undefined,
@@ -120,5 +121,41 @@ describe('ReferenceSections: guide rows', () => {
 
     it('leaves rows without a summary as they were: details shown, no tap needed', () => {
         expect(renderSections([songs], player).text()).toContain('Opens crests.');
+    });
+});
+
+describe("QUEST-08: a Ref entry's own icon", () => {
+    const pictures = (r: { container: HTMLElement }) =>
+        [...r.container.querySelectorAll('.guide-icon')].map(i => i.getAttribute('src'));
+
+    it('draws it on a row with a summary and on a card, where an item picture is drawn', () => {
+        const section: ReferenceSection = {
+            id: 'tokens',
+            title: 'Tokens',
+            entries: [
+                { id: 'gs', title: 'Gold Skulltulas', icon: 'gs_token', summary: 'Spiders.' },
+                { id: 'gs_card', title: 'Gold Skulltula card', icon: 'gs_token' },
+            ],
+        };
+        const r = renderSections([section], player);
+        expect(pictures(r)).toEqual(['/icons/gs_token.webp', '/icons/gs_token.webp']);
+        expect(
+            r.container.querySelector('.guide-entry-head > .guide-icon + .guide-entry-text'),
+        ).not.toBeNull();
+        expect(
+            r.container.querySelector('.mm-song-title > .guide-icon + .mm-song-name'),
+        ).not.toBeNull();
+    });
+
+    it("draws the item's picture when an entry names both, and nothing when the item has none", () => {
+        const section: ReferenceSection = {
+            id: 'both',
+            title: 'Both',
+            entries: [
+                { id: 'a', title: 'A', item: 'slingshot', icon: 'gs_token', summary: 'A.' },
+                { id: 'b', title: 'B', item: 'boomerang', icon: 'gs_token', summary: 'B.' },
+            ],
+        };
+        expect(pictures(renderSections([section], player))).toEqual(['/icons/slingshot.webp']);
     });
 });

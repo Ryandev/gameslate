@@ -1,6 +1,7 @@
 import type { EvaluationContext, GameState, GuideStatus, ReferenceEntry } from '@gameslate/sdk';
 import { getReferenceEntryStatus } from '@gameslate/sdk';
 import type { GuideContext } from '../guide-context.js';
+import { entryIconSrc } from '../guide-context.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
 import { PinAction, StatusMark } from './GuideBits.js';
@@ -8,7 +9,7 @@ import { EntryDetails, Sequence } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
 
 /*
- * A Ref section drawn as a game's quest screen: its entries' item icons in a grid, greyed until
+ * A Ref section drawn as a game's quest screen: its entries' pictures in a grid, greyed until
  * held, a tap opening the entry below with the cursor on its slot. A slot whose entry isn't
  * revealed yet stays in its place, blank, so the grid keeps the game's shape and gives nothing
  * away.
@@ -51,7 +52,7 @@ function EntrySlot(props: {
                 <span className="mm-mask-slot is-blank" aria-label="Missing" />
             </div>
         );
-    const icon = entry.item ? props.guide.iconFor(entry.item) : null;
+    const icon = entryIconSrc(props.guide, entry);
     /* named under its icon: songs share one note, so the icon alone doesn't say which */
     return (
         <div className="slot-cell" role="listitem">

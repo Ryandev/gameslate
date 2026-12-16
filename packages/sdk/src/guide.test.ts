@@ -69,7 +69,22 @@ describe('ReferenceSectionSchema: slots', () => {
         const s = ReferenceSectionSchema.parse(section([{ id: 'a', title: 'A', item: 'a' }]));
         expect(s.slots).toEqual({ columns: 3 });
     });
-    it('refuses a slot without an item, naming the entry', () => {
+    it('QUEST-08: takes a slot with its own icon in place of an item', () => {
+        const r = ReferenceSectionSchema.safeParse(
+            section([
+                { id: 'a', title: 'A', item: 'a' },
+                { id: 'gs', title: 'Gold Skulltulas', icon: 'gs_token' },
+            ]),
+        );
+        expect(r.success).toBe(true);
+        expect(r.data?.entries[1]?.icon).toBe('gs_token');
+    });
+    it('QUEST-08: refuses an empty icon', () => {
+        expect(ReferenceEntrySchema.safeParse({ id: 'a', title: 'A', icon: '' }).success).toBe(
+            false,
+        );
+    });
+    it('refuses a slot without an item or an icon, naming the entry', () => {
         const r = ReferenceSectionSchema.safeParse(
             section([
                 { id: 'a', title: 'A', item: 'a' },

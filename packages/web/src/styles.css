@@ -2127,6 +2127,14 @@ select {
     gap: 6px;
 }
 
+/* a card's picture and title: the title wraps beside the picture (QUEST-08) */
+.mm-song-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
 .mm-song-note-icon {
     width: 18px;
     height: 18px;
@@ -2351,8 +2359,8 @@ select {
     margin: -6px 0 0;
 }
 
-/* a timeline entry's facts, then its detail, full width (MISSIONS-22) */
-.timeline-facts {
+/* a timeline entry's or a mission's facts, then its detail, full width (MISSIONS-22, MISSIONS-23) */
+.goal-facts {
     display: flex;
     flex-direction: column;
     gap: 6px;

@@ -9,6 +9,9 @@ export interface IconUse {
     counters: Record<string, string>;
     /** item id → icon (slot grids, the guide's and Reference's item pictures) */
     items: Record<string, string>;
+    /** `<section id>/<entry id>` → icon, for a Ref entry with no `item` (QUEST-08): its row's,
+     * card's or slot's picture. An entry with an `item` shows the item's, counted in `items` */
+    referenceEntries: Record<string, string>;
     /** counter-row `held` cell id → icon (the Items tab's counter row) */
     heldCells: Record<string, string>;
     /** pin rule id → icon (a map pin's token) */
@@ -35,6 +38,15 @@ export function iconUse(pack: PackData): IconUse {
         tabs: { ...pack.theme?.tabIcons },
         counters: byId(pack.catalogue.counters),
         items: byId(pack.catalogue.items),
+        referenceEntries: Object.fromEntries(
+            pack.catalogue.reference.flatMap(sec =>
+                sec.entries.flatMap(e =>
+                    e.icon === undefined || e.item !== undefined
+                        ? []
+                        : [[`${sec.id}/${e.id}`, e.icon]],
+                ),
+            ),
+        ),
         heldCells: byId(
             (pack.catalogue.counterRow ?? []).flatMap(c => (c.kind === 'held' ? [c] : [])),
         ),

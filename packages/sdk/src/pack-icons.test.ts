@@ -38,6 +38,7 @@ describe('iconUse', () => {
             tabs: { map: 'map_tab' },
             counters: { hp: 'heart' },
             items: { sword: 'sword_icon' },
+            referenceEntries: {},
             heldCells: {},
             pins: {},
         });
@@ -120,8 +121,48 @@ describe('iconUse', () => {
             },
             false,
         ],
+        [
+            "QUEST-08: a Ref entry's own icon",
+            {
+                ...bare,
+                catalogue: {
+                    ...bare.catalogue,
+                    reference: [
+                        {
+                            id: 'sec',
+                            title: 'Sec',
+                            entries: [{ id: 'gs', title: 'Gold Skulltulas', icon: 'gs_token' }],
+                        },
+                    ],
+                },
+            },
+            true,
+        ],
         ['only theme colours', { ...bare, theme: { colors: { accent: '#ffd23f' } } }, false],
     ])("a pack with %s: shows the game's pictures (case %#)", (_, pack, shows) => {
         expect(showsGamePictures(pack)).toBe(shows);
+    });
+});
+
+describe("QUEST-08: a Ref entry's icon", () => {
+    it("counts an entry's own icon, and not one its item's picture wins over", () => {
+        const pack: PackData = {
+            ...bare,
+            catalogue: {
+                ...bare.catalogue,
+                reference: [
+                    {
+                        id: 'sec',
+                        title: 'Sec',
+                        entries: [
+                            { id: 'gs', title: 'Gold Skulltulas', icon: 'gs_token' },
+                            { id: 'sw', title: 'Sword', item: 'sword', icon: 'unused' },
+                            { id: 'plain', title: 'Plain' },
+                        ],
+                    },
+                ],
+            },
+        };
+        expect(iconUse(pack).referenceEntries).toEqual({ 'sec/gs': 'gs_token' });
     });
 });

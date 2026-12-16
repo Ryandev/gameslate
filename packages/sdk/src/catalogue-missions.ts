@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { duplicates } from './arrays.js';
 import { CatalogueIdSchema } from './catalogue-id.js';
 import { ConditionSchema } from './condition.js';
+import { entryFactProblems, RewardSchema } from './facts.js';
 
 /* A catalogue's missions (catalogue.ts re-exports them): split out to keep that file readable. */
 
@@ -18,7 +19,14 @@ export const MissionSchema = z
         group: z.enum(['main', 'side']),
         /** heading this mission is shown under (e.g. "Spiritual Stones", "House of Skulltula") */
         section: z.string().optional(),
+        /** the older name of `where`, drawn as the Where line when `where` is absent (sdk
+         * 0.5.18; drawn nowhere before it). A mission names one or the other, never both */
         location: z.string().optional(),
+        /** where it happens, what it takes and what it gives, drawn as the labelled lines Where,
+         * Needs, Reward before `detail` (design rule 10, MISSIONS-23, sdk 0.5.18) */
+        where: z.string().min(1).optional(),
+        needsText: z.string().min(1).optional(),
+        reward: RewardSchema.optional(),
         detail: z.string().optional(),
         done: ConditionSchema,
         /** the mission reads Failed while this holds and `done` doesn't (a done mission stays
@@ -61,4 +69,27 @@ export function checkMissionSections(cat: {
             .map(s => `missionSections: no mission is in section "${s}"`),
         ...duplicates(sections).map(s => `missionSections: section "${s}" has two notes`),
     ];
+}
+
+/** The place a mission's Where line gives: `where`, else the older `location` (MISSIONS-23). */
+export function findMissionWhere(m: CatalogueMission): string | undefined {
+    return m.where ?? m.location;
+}
+
+/** A blank fact, tiers out of order, and a place given twice, as `where` and `location`. */
+export function checkMissionFacts(cat: { missions: readonly CatalogueMission[] }): string[] {
+    return cat.missions.flatMap(m => [
+        ...entryFactProblems(`mission ${m.id}`, m),
+        ...(m.where !== undefined && m.location !== undefined
+            ? [`mission ${m.id}: gives both where and location (location is where's older name)`]
+            : []),
+    ]);
+}
+
+/** What checkCatalogue checks of a catalogue's missions: section notes and every mission's facts. */
+export function checkMissions(cat: {
+    missions: readonly CatalogueMission[];
+    missionSections?: readonly MissionSection[];
+}): string[] {
+    return [...checkMissionSections(cat), ...checkMissionFacts(cat)];
 }

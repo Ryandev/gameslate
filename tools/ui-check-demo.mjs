@@ -51,7 +51,8 @@ const PORT = await demoPort();
 
 const failures = [];
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
-const REACHED = ['checklists', 'rowFacts', 'blankSlots', 'itemFacts', 'refFacts', 'timelineFacts'];
+const FACTS_REACHED = ['itemFacts', 'refFacts', 'refIcons', 'missionFacts', 'timelineFacts'];
+const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
 const marksReached = Object.fromEntries(REACHED.map(what => [what, 0]));
 const expect = (game, cond, msg) => {
     if (!cond) failures.push(`[${game}] ${msg}`);

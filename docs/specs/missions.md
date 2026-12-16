@@ -96,3 +96,12 @@
   2026-12-16, approving the labelled lines: "otherwise sounds good go for it", and asking for
   them everywhere that fits; the Bombers' Notebook ran each reward into its detail as
   "Reward. Summary")_
+- **MISSIONS-23** A mission (Missions → Main Quests or Side Quests) gives its facts on the same
+  labelled lines as a timeline entry (MISSIONS-22, design rule 10): **Where**, **Needs** and
+  **Reward**, in that order, a reward in tiers one line a tier (ITEMS-35), across the row's width
+  under its title and status and before its detail. A mission's older `location` is its Where
+  line (it was drawn nowhere before); a mission naming both is refused. A fact the pack doesn't
+  give has no line, and a mission with none shows its detail as before. A blank where, needs
+  text, reward or tier, or tiers whose counts fall or repeat, are refused. _(the design audit,
+  2026-12-16: missions ran place and reward into their detail, and The Wind Waker's places in
+  `location` showed nowhere; the maintainer: "just go address all comments")_

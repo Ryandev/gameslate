@@ -29,6 +29,7 @@ const stones: ReferenceSection = {
 
 const guide: GuideContext = {
     iconFor: id => (id === 'emerald' ? `/icons/${id}.webp` : null),
+    iconSrc: icon => (icon === 'gs_token' ? `/icons/${icon}.webp` : null),
     itemLabel: id => id,
     pinHere: () => null,
     routeTo: () => undefined,
@@ -146,5 +147,31 @@ describe('ReferenceSections: a section drawn as slots', () => {
         const r = renderStones(['emerald']);
         expect(r.container.querySelector('.ref-acc-badge')?.textContent).toBe('1/3');
         expect(r.text()).not.toMatch(/of 3 unlocked/);
+    });
+});
+
+describe("QUEST-08: a slot's picture from the entry's own icon", () => {
+    it("draws an entry's icon where no item names one, and the item's when it has both", () => {
+        const section: ReferenceSection = {
+            ...stones,
+            entries: [
+                { id: 'gs', title: 'Gold Skulltulas', icon: 'gs_token' },
+                { id: 'emerald', title: 'Emerald', item: 'emerald', icon: 'gs_token' },
+            ],
+        };
+        const r = render(
+            <ReferenceSections
+                sections={[section]}
+                state={state({ inventory: [] })}
+                ctx={{}}
+                isOpen={() => true}
+                onToggle={() => undefined}
+                guide={guide}
+            />,
+        );
+        expect(slots(r).map(s => s.querySelector('img')?.getAttribute('src'))).toEqual([
+            '/icons/gs_token.webp',
+            '/icons/emerald.webp',
+        ]);
     });
 });

@@ -46,6 +46,18 @@ describe('guideContext', () => {
         expect(guideContext(deps(over)).iconFor(itemId)).toBe(want);
     });
 
+    it.each<[string, Partial<GuideContextDeps>, string | null]>([
+        [
+            'an icon the player has',
+            { localIcons: new Set(['gs_token']) },
+            '/local-assets/oot/icons/gs_token.webp',
+        ],
+        ['an icon not extracted', {}, null],
+        ['no game', { gameId: null, localIcons: new Set(['gs_token']) }, null],
+    ])('QUEST-08: iconSrc: %s', (_, over, want) => {
+        expect(guideContext(deps(over)).iconSrc('gs_token')).toBe(want);
+    });
+
     it('itemLabel falls back to the id for an item the catalogue lacks', () => {
         const g = guideContext(deps());
         expect([g.itemLabel('slingshot'), g.itemLabel('bow')]).toEqual(['Fairy Slingshot', 'bow']);

@@ -10,6 +10,7 @@ import type {
 } from '@gameslate/sdk';
 import {
     evaluate,
+    findMissionWhere,
     getMissionProgress,
     getMissionReach,
     getMissionStatus,
@@ -90,8 +91,7 @@ function MissionRow({
                     </button>
                 )}
             </div>
-            {/* the whole row's width, not squeezed beside the status (MISSIONS-18) */}
-            {mission.detail && <p className="sq-fairy-reward goal-item-detail">{mission.detail}</p>}
+            <MissionFacts mission={mission} />
             {progress && status === 'active' && progress.current > 0 && (
                 <div className="goal-prog-bar" aria-hidden="true">
                     <div className="goal-prog-fill" style={{ width: `${pct}%` }} />
@@ -109,6 +109,24 @@ function MissionRow({
                     ))}
                 </ol>
             )}
+        </div>
+    );
+}
+
+/*
+ * The whole row's width, not squeezed beside the status (MISSIONS-18): a mission's Where, Needs
+ * and Reward lines, then its detail (MISSIONS-23), as a timeline entry draws them. `location`,
+ * the older name of `where`, is its Where line: until sdk 0.5.18 it was drawn nowhere.
+ */
+function MissionFacts({ mission }: { mission: CatalogueMission }) {
+    const where = findMissionWhere(mission);
+    const { needsText, reward, detail } = mission;
+    if (!where && !needsText && !reward)
+        return detail ? <p className="sq-fairy-reward goal-item-detail">{detail}</p> : null;
+    return (
+        <div className="goal-item-detail goal-facts">
+            <FactLines where={where} needsText={needsText} reward={reward} />
+            {detail && <p className="sq-fairy-reward">{detail}</p>}
         </div>
     );
 }
@@ -212,7 +230,7 @@ function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
                 )}
             </div>
             {hasFacts && (
-                <div className="goal-item-detail timeline-facts">
+                <div className="goal-item-detail goal-facts">
                     <FactLines where={e.where} needsText={e.needsText} reward={e.reward} />
                     {detail}
                 </div>
@@ -229,7 +247,7 @@ export function TimelineList({ timeline, onAsk }: { timeline: TimelineView; onAs
                 <span>{timeline.title}</span>
                 {timeline.subtitle && <span>{timeline.subtitle}</span>}
             </div>
-            <div className="goal-list">
+            <div className="goal-list timeline-list">
                 {timeline.entries.map(e => (
                     <TimelineEntryRow key={e.id} e={e} onAsk={onAsk} />
                 ))}

@@ -19,6 +19,11 @@ export const ReferenceEntrySchema = z
         badge: z.string().optional(),
         /** a catalogue item: the row shows its icon, and owning it is the row's done state */
         item: Id.optional(),
+        /** a picture for an entry that isn't a catalogue item (Gold Skulltulas, Pieces of Heart):
+         * an icon id the player's assets build, the kind an item's or counter's `icon` names,
+         * drawn where an `item`'s picture is. With `item` too, the item's picture wins (QUEST-08,
+         * sdk 0.5.18) */
+        icon: z.string().min(1).optional(),
         /** crosses the row off (a secret found); overrides owning `item` */
         done: ConditionSchema.optional(),
         /** one line always shown; with it, `notes`, `rows` and `needs` open only on tap */
@@ -56,8 +61,8 @@ export const ReferenceSectionSchema = z
         defaultOpen: z.boolean().optional(),
         /** a line under the heading: how the section works, what to look for */
         intro: z.string().optional(),
-        /** drawn as a grid of its entries' item icons, as a game's quest screen draws them, a tap
-         * opening the entry; every entry then names its `item` */
+        /** drawn as a grid of its entries' pictures, as a game's quest screen draws them, a tap
+         * opening the entry; every entry then names its `item` or its `icon` */
         slots: z
             .object({ columns: z.number().int().min(1).max(12) })
             .strict()
@@ -68,11 +73,11 @@ export const ReferenceSectionSchema = z
     .superRefine((section, ctx) => {
         if (!section.slots) return;
         section.entries.forEach((e, i) => {
-            if (e.item === undefined)
+            if (e.item === undefined && e.icon === undefined)
                 ctx.addIssue({
                     code: 'custom',
                     path: ['entries', i, 'item'],
-                    message: `a slot section's entry needs an item for its icon (${e.id})`,
+                    message: `a slot section's entry needs an item or an icon for its picture (${e.id})`,
                 });
         });
     });

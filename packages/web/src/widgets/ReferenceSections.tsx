@@ -8,7 +8,7 @@ import { getReferenceEntryStatus, getReferenceVisibility } from '@gameslate/sdk'
 import { useState } from 'react';
 import type { GuideContext } from '../guide-context.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
-import { AskAction, ItemIcon, PinAction, StatusMark } from './GuideBits.js';
+import { AskAction, EntryIcon, PinAction, StatusMark } from './GuideBits.js';
 import { ReferenceSlotGrid } from './ReferenceSlots.js';
 
 export interface ReferenceSectionsProps {
@@ -42,7 +42,7 @@ function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
             >
-                {entry.item && <ItemIcon guide={guide} itemId={entry.item} />}
+                <EntryIcon guide={guide} entry={entry} />
                 <span className="guide-entry-text">
                     <span className="guide-entry-title">{entry.title}</span>
                     <span className="guide-entry-summary">{entry.summary}</span>
@@ -76,8 +76,11 @@ function EntryCard(props: EntryProps) {
         <div className={`mm-song-card ${hidden ? 'is-unlearned' : ''}`}>
             <div className="mm-song-top">
                 <div className="mm-song-title-wrap">
-                    {entry.item && <ItemIcon guide={props.guide} itemId={entry.item} size={22} />}
-                    <span className="mm-song-name">{entry.title}</span>
+                    {/* one piece, so a long title wraps beside its picture, not under it */}
+                    <span className="mm-song-title">
+                        <EntryIcon guide={props.guide} entry={entry} size={22} />
+                        <span className="mm-song-name">{entry.title}</span>
+                    </span>
                     {hidden && <span className="bomber-badge is-muted-pill">Not yet</span>}
                     {entry.badge && (
                         <span className="bomber-badge is-soon-pill">{entry.badge}</span>

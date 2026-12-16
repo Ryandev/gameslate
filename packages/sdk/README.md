@@ -97,6 +97,15 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` speaks plugin contract (`sdkApi`) 5: new 0.5 versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.5.18**: a catalogue mission gains `where`, `needsText` and `reward` (a sentence or
+  tiers), drawn as the labelled lines Where, Needs, Reward across its row and before its
+  `detail` (MISSIONS-23). A mission's older `location` is now drawn, as its Where line (it was
+  drawn nowhere before); `checkCatalogue` refuses a mission naming both, and blank facts or
+  tiers out of order as elsewhere. A Reference entry gains `icon`, an icon id the player's
+  assets build, drawn where an `item`'s picture is (its row, its card, its slot; a slot section
+  takes it in place of an item) for an entry that isn't a catalogue item; with `item` too, the
+  item's picture wins (QUEST-08). **A plugin using any of them requires `@gameslate/sdk`
+  ^0.5.18**: both schemas are strict, so an older core refuses all of the plugin's packs.
 - **0.5.17**: a timeline entry (`ui.timelines`) gains `where`, `needsText` and `reward` (a
   sentence or tiers, as on a checklist entry), drawn as the labelled lines Where, Needs, Reward
   under its `when` and before its `detail` (MISSIONS-22). The views schema refuses a blank one,

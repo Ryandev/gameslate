@@ -3,7 +3,7 @@ import type { Condition } from './condition.js';
 import { collectReferences, ConditionSchema } from './condition.js';
 import { append, duplicates } from './arrays.js';
 import { CatalogueIdSchema } from './catalogue-id.js';
-import { checkMissionSections, MissionSchema, MissionSectionSchema } from './catalogue-missions.js';
+import { checkMissions, MissionSchema, MissionSectionSchema } from './catalogue-missions.js';
 import { collectibleProblems } from './catalogue-collectibles.js';
 import {
     guideConditionSites,
@@ -524,6 +524,6 @@ export function checkCatalogue(input: unknown): string[] {
             checkConditionReferences(where, cond, known),
         ),
         ...checkStructure(cat, known),
-        ...checkMissionSections(cat),
+        ...checkMissions(cat),
     ];
 }

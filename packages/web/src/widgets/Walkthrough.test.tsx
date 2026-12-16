@@ -41,6 +41,7 @@ const walkthrough: WalkthroughData = {
 function guide(over: Partial<GuideContext> = {}, routed: MapLandmark[] = [], asked: string[] = []) {
     const g: GuideContext = {
         iconFor: () => null,
+        iconSrc: () => null,
         itemLabel: id => id,
         pinHere: () => null,
         routeTo: lm => routed.push(lm),

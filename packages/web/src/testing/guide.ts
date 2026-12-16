@@ -4,6 +4,7 @@ import type { GuideContext } from '../guide-context.js';
 export function stubGuide(overrides: Partial<GuideContext> = {}): GuideContext {
     return {
         iconFor: () => null,
+        iconSrc: () => null,
         itemLabel: id => id,
         pinHere: () => null,
         routeTo: () => undefined,

@@ -17,3 +17,9 @@
   order, a reward in tiers one line a tier (ITEMS-35); then the rest of its notes. A fact the
   pack doesn't give has no line, and there is no placeholder. _(the maintainer, 2026-12-16,
   design call 2, Ocarina of Time's Gold Skulltulas: "Looks better, but I'd split per reward line and lead with count under gold skulltulas '20 - stone of agony\n30 - bigger wallet' or something like that otherwise sounds good go for it")_
+- **QUEST-08** A Ref entry that isn't a catalogue item (Gold Skulltulas, Pieces of Heart) can
+  still show the game's picture for it, where an item's picture is drawn: before its title on
+  its row or card, and in its slot in a slot section (which then takes it in place of an item).
+  An entry naming an item shows the item's picture, even if it names its own too. _(the design
+  audit, 2026-12-16: such entries were the only Ref rows with no picture; the maintainer: "just
+  go address all comments")_

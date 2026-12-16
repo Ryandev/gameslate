@@ -237,6 +237,38 @@ describe('checkCatalogue', () => {
         expect(checkCatalogue({ ...valid, missions, missionSections })).toEqual(problems);
     });
 
+    /* MISSIONS-23: a mission's facts are checked as an entry's are, and its place is given once */
+    it.each<[string, Record<string, unknown>, string[]]>([
+        [
+            'where, needs and tiers',
+            {
+                where: 'The inn.',
+                needsText: 'A key.',
+                reward: [
+                    { count: 1, text: 'A' },
+                    { count: 2, text: 'B' },
+                ],
+            },
+            [],
+        ],
+        ['the older location alone', { location: 'The inn.' }, []],
+        ['a blank where', { where: ' ' }, ['mission deku_tree: where is blank']],
+        ['a blank needs text', { needsText: ' ' }, ['mission deku_tree: needsText is blank']],
+        [
+            'tiers that fall',
+            { reward: TIERS_FALL },
+            ["mission deku_tree: reward counts don't rise (10 after 20)"],
+        ],
+        [
+            'both where and location',
+            { where: 'The inn.', location: 'The inn.' },
+            ["mission deku_tree: gives both where and location (location is where's older name)"],
+        ],
+    ])('MISSIONS-23: a mission with %s', (_name, facts, problems) => {
+        const missions = valid.missions.map(m => (m.id === 'deku_tree' ? { ...m, ...facts } : m));
+        expect(checkCatalogue({ ...valid, missions })).toEqual(problems);
+    });
+
     it('allows any variant name when the pack declares no variants', () => {
         const cat = {
             ...valid,

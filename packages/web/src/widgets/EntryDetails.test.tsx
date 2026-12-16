@@ -1,16 +1,18 @@
 import type {
+    CatalogueMission,
     CollectibleEntry,
     ReferenceEntry,
     ReferenceSection,
     TimelineEntry,
 } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import { createEvaluationContext } from '@gameslate/sdk';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { ChecklistSheet } from './ChecklistSheet.js';
 import { InventoryLayouts } from './InventoryLayouts.js';
-import { TimelineList } from './MissionList.js';
+import { MissionList, TimelineList } from './MissionList.js';
 import { ReferenceSections } from './ReferenceSections.js';
 
 const noop = () => undefined;
@@ -95,6 +97,27 @@ function timelineEntry(entry: Omit<TimelineEntry, 'status' | 'when'>) {
     );
     const row = r.container.querySelector('.goal-item');
     if (!row) throw new Error('no timeline entry drawn');
+    return row;
+}
+
+/* Missions → Main: a pack's one mission, open */
+function missionRow(mission: Omit<CatalogueMission, 'group' | 'done'>) {
+    const s = state({ flags: {} });
+    const catalogue = packData({
+        missions: [{ group: 'main', done: { flag: 'm_done' }, ...mission }],
+    }).catalogue;
+    const r = render(
+        <MissionList
+            missions={catalogue.missions}
+            group="main"
+            state={s}
+            ctx={createEvaluationContext(catalogue, s)}
+            hideDone={false}
+            onAsk={noop}
+        />,
+    );
+    const row = r.container.querySelector('.goal-item');
+    if (!row) throw new Error('no mission drawn');
     return row;
 }
 
@@ -237,8 +260,55 @@ describe("MISSIONS-22: a timeline entry's labelled Where, Needs and Reward lines
     });
 });
 
-describe('design rule 7: a checklist row, an item, a Ref entry and a timeline entry draw their facts alike', () => {
-    it('gives the same lines for the same facts on all four', () => {
+describe("MISSIONS-23: a mission's labelled Where, Needs and Reward lines, before its detail", () => {
+    const MISSION = {
+        id: 'deliver',
+        title: 'Deliver the letter',
+        detail: 'Post it before midnight.',
+        where: 'The post office.',
+        needsText: 'The letter.',
+        reward: [
+            { count: 1, text: 'A wallet' },
+            { count: 5, text: 'A heart piece' },
+        ],
+    };
+
+    it('labels each fact, in the one order, tiers one a line', () => {
+        const row = missionRow(MISSION);
+        expect(lines(row)).toEqual([
+            ['Where', 'The post office.'],
+            ['Needs', 'The letter.'],
+            ['Reward', '1 · A wallet5 · A heart piece'],
+        ]);
+        expect(tiers(row)).toEqual(['1 · A wallet', '5 · A heart piece']);
+    });
+
+    it('puts the detail after the lines, both under the title and status, not beside them', () => {
+        const row = missionRow({ ...MISSION, reward: 'A wallet' });
+        const block = row.querySelector(':scope > .goal-item-detail');
+        expect([...(block?.children ?? [])].map(el => el.className)).toEqual([
+            'facts',
+            'sq-fairy-reward',
+        ]);
+        expect(block?.lastElementChild?.textContent).toBe(MISSION.detail);
+        expect(row.querySelector('.goal-item-main')?.textContent).toBe('Deliver the letter');
+    });
+
+    it("draws an older pack's location as its Where line", () => {
+        const row = missionRow({ id: 'old', title: 'Old', location: 'Windfall', detail: 'D.' });
+        expect(lines(row)).toEqual([['Where', 'Windfall']]);
+        expect(row.querySelector('.facts ~ .sq-fairy-reward')?.textContent).toBe('D.');
+    });
+
+    it('draws a mission without facts as before: its detail alone, no lines', () => {
+        const row = missionRow({ id: 'plain', title: 'Plain', detail: 'Just go.' });
+        expect(row.querySelector('.facts')).toBeNull();
+        expect(row.querySelector(':scope > p.goal-item-detail')?.textContent).toBe('Just go.');
+    });
+});
+
+describe('design rule 7: a checklist row, an item, a Ref entry, a timeline entry and a mission draw their facts alike', () => {
+    it('gives the same lines for the same facts on all five', () => {
         const facts = {
             where: 'Out at night.',
             reward: [{ count: 10, text: 'A bigger wallet' }],
@@ -268,5 +338,6 @@ describe('design rule 7: a checklist row, an item, a Ref entry and a timeline en
         expect(html(openItem({ id: 'i', title: 'I', ...facts }))).toBe(drawn);
         expect(html(openRef({ id: 'e', title: 'E', summary: 'S.', ...facts }))).toBe(drawn);
         expect(html(timelineEntry({ id: 't', title: 'T', ...facts }))).toBe(drawn);
+        expect(html(missionRow({ id: 'm', title: 'M', ...facts }))).toBe(drawn);
     });
 });

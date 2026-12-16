@@ -1,4 +1,4 @@
-import type { Catalogue, GameState, MapLandmark } from '@gameslate/sdk';
+import type { Catalogue, GameState, MapLandmark, ReferenceEntry } from '@gameslate/sdk';
 import type { LocationMap } from './nudge.js';
 import { findPinOnMap } from './nudge.js';
 
@@ -6,6 +6,8 @@ import { findPinOnMap } from './nudge.js';
 export interface GuideContext {
     /** the in-game icon for a catalogue item, when the player's extracted assets have it */
     iconFor: (itemId: string) => string | null;
+    /** a picture by its icon id (a Ref entry's own `icon`), when the player's assets have it */
+    iconSrc: (icon: string) => string | null;
     itemLabel: (itemId: string) => string;
     /** the pin on the map the player is on now; null when it's elsewhere or not built */
     pinHere: (pinId: string, locationId: string | undefined) => MapLandmark | null;
@@ -31,12 +33,13 @@ export interface GuideContextDeps {
 
 export function guideContext(deps: GuideContextDeps): GuideContext {
     const items = new Map((deps.catalogue?.items ?? []).map(i => [i.id, i]));
+    const iconSrc = (icon: string | undefined) => {
+        if (!icon || !deps.gameId || !deps.localIcons.has(icon)) return null;
+        return `/local-assets/${deps.gameId}/icons/${icon}.webp`;
+    };
     return {
-        iconFor: itemId => {
-            const icon = items.get(itemId)?.icon;
-            if (!icon || !deps.gameId || !deps.localIcons.has(icon)) return null;
-            return `/local-assets/${deps.gameId}/icons/${icon}.webp`;
-        },
+        iconFor: itemId => iconSrc(items.get(itemId)?.icon),
+        iconSrc,
         itemLabel: itemId => items.get(itemId)?.label ?? itemId,
         pinHere: (pinId, locationId) => {
             const here = deps.gameState?.locationId;
@@ -49,4 +52,14 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         ask: deps.ask,
         keyNames: (deps.catalogue?.items ?? []).map(i => i.label),
     };
+}
+
+/** A Ref entry's picture: its item's, else its own `icon`; an item's wins even when the player's
+ * assets lack it, as the schema says (QUEST-08). */
+export function entryIconSrc(
+    guide: GuideContext,
+    entry: Pick<ReferenceEntry, 'item' | 'icon'>,
+): string | null {
+    if (entry.item !== undefined) return guide.iconFor(entry.item);
+    return entry.icon === undefined ? null : guide.iconSrc(entry.icon);
 }

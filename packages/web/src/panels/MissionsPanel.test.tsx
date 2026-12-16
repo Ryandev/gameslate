@@ -55,6 +55,7 @@ function panel(over: Partial<PanelProps>) {
         onPlotRouteToLandmark: () => undefined,
         guide: {
             iconFor: () => null,
+            iconSrc: () => null,
             itemLabel: id => id,
             pinHere: () => null,
             routeTo: () => undefined,
