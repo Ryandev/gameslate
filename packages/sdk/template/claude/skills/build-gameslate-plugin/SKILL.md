@@ -825,6 +825,15 @@ In the sandbox:
   setting the baker doesn't evaluate instead of treating it as an add: on the US disc two
   places' materials used comparison stages (Jabun's Cave, Mother and Child Isles), found only by
   a whole-disc run. Run the gated disc test over every listed asset on the PC before landing.
+- **A textured map is one still picture, lit at one clear light.** Don't build scrolling water
+  and lava or per-hour lighting into it: the map is for finding things, so it keeps the light
+  that shows the ground and pins best. Every hour drawn is another full build under the asset
+  time limit, plus a clock read to verify. Moving textures would make the map redraw every
+  frame on a phone, where it otherwise draws only when something changes. Ocarina of Time's and
+  Majora's Mask's maps, which have a day clock too, are drawn the same way (design rule 7,
+  consistency). Say so in the README's Limitations, and put what the hour changes (a night-only
+  spot) in pins or conditions instead. Why: The Wind Waker's map polish ticket
+  (gameslate-gamecube#11, 2026-12-16) was closed on these grounds.
 - **Actor tokens from a game's own models** (OoT's `zelda/tools/token.ts` in
   gameslate-shipofharkinian, The Wind Waker's `wind-waker/tools/token.ts` in gameslate-gamecube):
   an image asset with `purpose: 'actor'` and the id the app makes from the pin's label
