@@ -104,8 +104,25 @@ had no network pad, so its presses went nowhere). Instead:
    only when its own edit shows its subject (recognisably that one, as the game names it) and
    the other shows its stand empty: in Wind Waker's galleries the back rows crowd each other from
    the door, neighbouring stands of one parity can't be told apart, and visitors walk through
-   the hall, so 73 of 134 passed (gameslate-gamecube#2) and the rest stay not tracked. Check
-   the state log read each edit's pattern in every run before reading a frame.
+   the hall, so 73 of 134 passed from the door, and walking in and looking from the door with
+   sparse sets passed the other 61 (gameslate-gamecube#2). Check the state log read each edit's
+   pattern in every run before reading a frame.
+   For the stands the door can't see, set sparse groups (no two neighbouring stands in one save: a
+   back-row figure then shows above the empty stands before it) and walk in. A room with one spawn
+   point can't take a return place deeper in, so the recipe walks: a timed `Stick Up` from the
+   spawn, then the same first-person sweep. Walk and door runs see different stands: the walk
+   passes beside the front ones, so also look from the door, no step, on the same saves, and give a
+   stand whose column the save fills behind it a save of its own. The stop lands differently each
+   run (Link's start and the walk-in vary by tens of units), so read each frame's position as well
+   as its heading from the state log, and pick the frames per stand afterwards, not per recipe
+   step. In Wind Waker `L` is Z-targeting: pressed near a visitor it locks on and turns Link round,
+   so press it once at the spawn, before anyone is near, and never mid-walk. The menus' timestamps
+   lag the presses by about a second, so align a recipe's shots to its log on the first move after
+   the spawn, not on the file select: the first change after Link has stood still three seconds or
+   more (the game walks him in first, and its turn into the first-person view may not change the
+   heading the state reads). Give each verified spot a committed sighting (run and shot, filled and
+   empty) and a test, gated on the runs' state logs, that each run's save held the bit set or clear
+   in every state it logged.
    A pickup made blind: from a spawn with the thing ahead, `L` puts the camera behind Link, a held
    `Stick Up` runs about 510 units a second (Wind Waker), so time the leg from the distance and
    end with a short sideways step across the spot; the state log's bit going 0 to 1 with the
