@@ -701,6 +701,11 @@ Anything with a place to move through, a track or a board still gets one.
   own read (a predicate sharing the walk that throws), not a copy, and keep the build throwing.
   Why: on 2026-12-15 The Wind Waker listed a cave's textured map whose light runs past its stage
   file's end; every Build failed on it and the notice never cleared.
+  Decide it per room, not per place: where only some rooms run off (Bird's Peak Rock Cave's 3 to
+  6), list the place, draw the rest textured, give those rooms' ground the vector floor colour
+  and name them in a note. Before calling bytes past a file's end unknowable, find what the game
+  has loaded there: JKRMemArchive holds a whole archive, so past one file lies the archive's next;
+  only past its last file is it the heap (2026-12-16).
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
   (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
@@ -836,12 +841,30 @@ In the sandbox:
     loads a model by resource id (`dComIfG_getObjectIDRes`), read the name from the decomp's
     generated resource headers (`assets/<build>/res/Object/<arc>.h`, the `dRes_ID_` enum): the
     ids aren't in file order. Read every picture in a contact sheet at full size and at 32 px. The
-    tokens' shoulders-up framing crops a figure with a tall prop (a staff, a pole, a puppet's
-    strings) to the prop alone, so leave those out by name, with why, and pin the names in a test.
+    tokens' shoulders-up framing crops a figure whose prop stands over its head (a staff, a pot)
+    to the prop alone: frame those whole, by name, pinned in a test (`TWW_FIGURINES_FRAMED_WHOLE`).
+    Trimming the bounds by drawn area didn't help: a staff's head and a puppet's strings cover
+    real area. Leave out by name what reads neither way (a puppet under its strings).
+  - A creature whose own model the code doesn't name (an unmatched actor file) or doesn't read
+    alone may have a whole, posed model elsewhere in the game: The Wind Waker's Nintendo Gallery
+    figurines are one file each. Draw its token from that, framed as the figurine's own picture,
+    and say so in the README; a label for one kind takes one of its kind's (a Korok), a label for
+    two people only a figurine of both. Keep every label drawn or in a left-out table with why,
+    and test that the two cover the pack's labels (`TWW_TOKENS_NOT_DRAWN`). A REL's string table
+    names the archives an unmatched actor loads (scan `RELS.arc` and `rels/*.rel` for the
+    NUL-terminated name): evidence of the archive, not of which model in it.
+  - A part of a map with neither model nor collision may be another stage, not an actor's work
+    (Outset's hilltop is the Fairy Woods, `A_mori`): check the room's actors and its distant
+    (LOD) model before writing that an actor draws it.
   - Time a batch of renders in the asset sandbox (`AssetSandbox` from `@gameslate/sdk/host`, on
     the PC), not in vitest: QuickJS ran 134 figurines in 179 s against V8's 6 s. An asset gets 600 s
     (`ASSET_LIMITS.callMs`; read the constant, not a doc), so a batch that long is legal, but split
-    a slow one (an asset a hall) so a Build shows progress and one failure costs little. A gated test's
+    a slow one (an asset a hall) so a Build shows progress and one failure costs little. For a
+    look on the PC, bundle a scratch script with esbuild into one `.mjs` and run it with the
+    deployed node (`~/.local/share/gameslate/node/bin/node`), no `node_modules` copied; gate each
+    batch inside its own ssh command (`pgrep -f "gamescope --backend headless|dolphin-emu" &&
+    exit`), as a check only printed let an 11 s render run beside another agent's headless game
+    (2026-12-16). A gated test's
     "lit" floor that suits creatures fails a subject dark in the game itself (Ganondorf's robes):
     name those few with a lower floor rather than lowering it for all.
 - **Data licensing:** ship the extractor, never its output. Textures, models and renders are
