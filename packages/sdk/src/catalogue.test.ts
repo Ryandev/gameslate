@@ -49,6 +49,9 @@ const valid: Catalogue = {
                     id: 'kf_1',
                     name: 'Bean Patch',
                     collectedBy: { bit: { set: 'gs', index: 12, mask: 1 } },
+                    /* ITEMS-32: facts with words pass the blank check */
+                    where: 'In the bean patch.',
+                    reward: 'A token.',
                 },
             ],
         },
@@ -433,6 +436,36 @@ describe('checkCatalogue', () => {
                 ],
             },
             'collectibles y/e: needItems: unknown item "nope"',
+        ],
+        [
+            'ITEMS-32: a checklist entry whose where has no words',
+            {
+                ...valid,
+                collectibles: [
+                    {
+                        id: 'y',
+                        title: 'Y',
+                        noun: 'Y',
+                        entries: [{ id: 'e', name: 'E', where: '  ' }],
+                    },
+                ],
+            },
+            'collectibles y/e: where is blank',
+        ],
+        [
+            'ITEMS-32: a checklist entry whose reward has no words',
+            {
+                ...valid,
+                collectibles: [
+                    {
+                        id: 'y',
+                        title: 'Y',
+                        noun: 'Y',
+                        entries: [{ id: 'e', name: 'E', reward: '  ' }],
+                    },
+                ],
+            },
+            'collectibles y/e: reward is blank',
         ],
         [
             'failed condition referencing an unknown item',

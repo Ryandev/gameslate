@@ -3714,11 +3714,36 @@ select {
     gap: 10px;
 }
 
-.collect-needs {
+/* A row's facts, each on its own labelled line: Where, Needs, Reward (ITEMS-32, design rule 10).
+ * The labels sit in a narrow column of their own so the facts line up on a phone. */
+.collect-facts {
     margin: 0;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 10px;
+    align-items: baseline;
+}
+.collect-fact-lbl {
+    font-family: var(--font-kicker);
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+}
+.collect-fact {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
     font-size: 13px;
     line-height: 1.45;
     color: var(--ink);
+}
+.collect-needs {
+    flex-basis: 100%;
 }
 
 /* A pin's links on its card: "Opened by: Door Switch [Show] [route]". */

@@ -196,9 +196,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   Yes / No (sdk 0.3.38; a dash before). Nothing shows there unless the pack declares it.
 - A checklist row tells the player how to get it: give each entry a `where` sentence, its
   `needItems` (catalogue ids, shown held or not) and, where the player's assets can build one, an
-  `icon` (greyed until collected) (sdk 0.5.14, ITEMS-27/28). A row with none of them reads "No
-  requirement data for this one", which the maintainer called unhelpful (The Wind Waker's
-  figurines, 2026-12-15). Pieces of Heart and other "where is it" sets follow Ocarina of Time:
+  `icon` (greyed until collected) (sdk 0.5.14, ITEMS-27/28). Fill `where`, `needItems` and
+  `reward` separately (sdk 0.5.15, ITEMS-32, design rule 10): the row draws them as labelled
+  lines, Where, Needs, Reward. `where` says only where it is and how to get in; what it gives
+  beyond the thing itself (a fairy's bigger quiver, a chart's sunken treasure, a payment) is
+  `reward`, never the where sentence's last clause; leave `reward` out where the thing is its
+  own prize. A row with none of them shows nothing when opened, which the maintainer called
+  unhelpful (The Wind Waker's figurines, 2026-12-15), so give every row its where. Pieces of Heart and other "where is it" sets follow Ocarina of Time:
   a checklist opened from their counter, each entry with its place, needs and map pin.
   A row's `pinId` and `collectedBy` come from the same function the map's pin builder uses
   (gameslate-gamecube's `pin-ids.ts`), and a gated test on the player's files checks each row's

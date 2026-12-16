@@ -138,6 +138,14 @@
   written only while the item has no picture or it isn't built yet. _(the maintainer,
   2026-12-15: "the bottle graphic icons under inventory just show 'Btl' again use an icon when
   you have one")_
+- **ITEMS-32** An opened checklist row gives each of its facts on a line of its own, under a
+  small label: **Where** (where it is and how to get in), **Needs** (the items it takes, each
+  held or not, and any other requirement) and **Reward** (what getting it gives beyond the thing
+  itself), always in that order. A fact the pack doesn't give has no line, and a row with none
+  of them shows no facts and no "no data" line in their place. A pack's `where` or `reward` with
+  no words in it fails the pack contract. _(the maintainer, 2026-12-16: "I think the great
+  fairies text needs a split between Where: & Reward: & I think this split applies to alot,
+  like tingle statues, treasure charts")_
 - **ITEMS-26** A count the Inventory tab would show twice (in the counter row and a section, in
   two sections, or health or magic in a section as well as the vitals bar) is a warning in the
   plugin's `validate`, never a failure: existing packs are flagged, not broken (the maintainer,

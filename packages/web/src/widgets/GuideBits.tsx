@@ -104,28 +104,30 @@ function itemStatus(itemId: string, state: GameState | null, ctx: EvaluationCont
     return r === 'unmet' ? 'not_done' : 'untracked';
 }
 
-/** "Needs:" with each item's icon, greyed until the player has it and ticked once they do. */
-export function NeedsLine({
-    guide,
-    needs,
-    state,
-    ctx,
-}: {
+interface NeedsProps {
     guide: GuideContext;
     needs: readonly string[];
     state: GameState | null;
     ctx: EvaluationContext;
-}) {
-    if (needs.length === 0) return null;
+}
+
+/** Each needed item's icon and name, greyed until the player has it and ticked once they do. */
+export function NeedItems({ guide, needs, state, ctx }: NeedsProps) {
+    return needs.map(id => (
+        <span key={id} className={`guide-need is-${itemStatus(id, state, ctx)}`}>
+            <ItemIcon guide={guide} itemId={id} size={18} />
+            {guide.itemLabel(id)}
+        </span>
+    ));
+}
+
+/** "Needs:" and the items it names. */
+export function NeedsLine(props: NeedsProps) {
+    if (props.needs.length === 0) return null;
     return (
         <p className="guide-needs">
             <span className="guide-needs-lbl">Needs</span>
-            {needs.map(id => (
-                <span key={id} className={`guide-need is-${itemStatus(id, state, ctx)}`}>
-                    <ItemIcon guide={guide} itemId={id} size={18} />
-                    {guide.itemLabel(id)}
-                </span>
-            ))}
+            <NeedItems {...props} />
         </p>
     );
 }

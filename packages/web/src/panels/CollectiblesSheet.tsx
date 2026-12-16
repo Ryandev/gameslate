@@ -10,7 +10,7 @@ import type { AskCompanion, WaypointAction } from '../appConfig.js';
 import { createEvaluationContext } from '@gameslate/sdk';
 import type { GuideContext } from '../guide-context.js';
 import { ChecklistSheet } from '../widgets/ChecklistSheet.js';
-import { NeedsLine } from '../widgets/GuideBits.js';
+import { NeedItems } from '../widgets/GuideBits.js';
 import type { IconUrl } from '../widgets/common.js';
 
 interface CollectiblesSheetProps {
@@ -51,7 +51,7 @@ export function CollectiblesSheet(props: CollectiblesSheetProps) {
             hideFound={props.hideFound}
             iconUrl={props.iconUrl}
             needItems={ids => (
-                <NeedsLine
+                <NeedItems
                     guide={props.guide}
                     needs={ids}
                     state={gameState}

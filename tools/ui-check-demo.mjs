@@ -51,7 +51,7 @@ const PORT = await demoPort();
 const failures = [];
 /* what ui-check-marks reached on Inventory: the run fails if no game offered a checklist, or
  * an item not found to hide */
-const marksReached = { checklists: 0, blankSlots: 0 };
+const marksReached = { checklists: 0, rowFacts: 0, blankSlots: 0 };
 const expect = (game, cond, msg) => {
     if (!cond) failures.push(`[${game}] ${msg}`);
 };
@@ -136,6 +136,7 @@ async function checkGame(browser, game, demo) {
     await checkSpecs(page, game, expect);
     const reached = await checkChecklistMarks(page, { game, expect });
     marksReached.checklists += reached.checklists;
+    marksReached.rowFacts += reached.rowFacts;
     marksReached.blankSlots += reached.blankSlots;
     await checkAiUsageBars(page, game, expect, OUT_DIR);
     await checkVitals(page, game, expect);

@@ -180,6 +180,14 @@ SETTINGS-63.
    that (?) tappable & instead we should put something under settings describing how to read the
    UI"; "we just need to express them in a single place". A new mark is added to that card in
    the same change.
+10. **A row's facts are labelled and apart: Where, Needs, Reward, in that order; never one
+    sentence holding all three.** An opened checklist row gives where the thing is, what it
+    takes and what it gives each on its own line under a small label in the quiet ink, and
+    leaves out a line it has nothing for, never a placeholder. A pack fills `where`,
+    `needItems` and `reward` separately rather than writing the reward into the where sentence.
+    Why (the maintainer, 2026-12-16): "I think the great fairies text needs a split between
+    Where: & Reward: & I think this split applies to alot, like tingle statues, treasure charts.
+    I'm sure theres others, perhaps we need a design rule here." Spec: ITEMS-32.
 
 A pack's part: every slot item and every checklist set (and entry, where the game draws one) names
 a picture its asset code builds (the plugin build skill's "Pictures" line), so the core has a

@@ -23,7 +23,10 @@ is next to it, green used for something that isn't on or done, a word or abbrevi
 picture exists, the words "Not tracked" anywhere, and not tracked drawn like missing. For
 consistency (design rules 7 to 9): one thing drawn two ways on different screens, a row in a list
 shaped unlike its neighbours (a round dot among square pictures), a dashed outline that doesn't
-mean "not tracked", and a new mark missing from Settings → "How to read GameSlate".
+mean "not tracked", and a new mark missing from Settings → "How to read GameSlate". For design
+rule 10: a row's where, needs and reward drawn as one paragraph or out of the Where, Needs,
+Reward order, a fact line without its label, a placeholder where a fact is missing, and (in a
+plugin's data) a reward written into a `where` sentence instead of the entry's `reward`.
 
 ## Output
 

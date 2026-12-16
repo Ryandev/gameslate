@@ -15,11 +15,12 @@ function sheetElement(
     hideNotFound: boolean,
     hideFound: boolean,
     askCompanion: () => Promise<void> = () => Promise.resolve(),
+    entries: CollectibleEntry[] = ENTRIES,
 ) {
     return (
         <CollectiblesSheet
             set={SET}
-            entries={ENTRIES}
+            entries={entries}
             gameState={state({ flags: { got: true, gone: false } })}
             manifest={null}
             locationTitle="Here"
@@ -51,6 +52,22 @@ describe('CollectiblesSheet', () => {
     it("ITEMS-21, ITEMS-22: hands Items' two hiding options to the checklist, each to its own", () => {
         expect(sheet(true, false)).toEqual({ names: ['Got it'], note: '1 more not found yet' });
         expect(sheet(false, true)).toEqual({ names: ['Not yet'], note: undefined });
+    });
+});
+
+describe('ITEMS-32: a row’s needed items under the row’s own Needs label', () => {
+    it('says Needs once, the items beside it with no second label', () => {
+        const entries: CollectibleEntry[] = [
+            { id: 'n', name: 'Needy', collectedBy: { flag: 'gone' }, needItems: ['bow'] },
+        ];
+        const r = render(sheetElement(false, false, undefined, entries));
+        r.click(r.button('All'));
+        r.click(r.button('Needy'));
+        const facts = r.container.querySelector('.collect-facts');
+        expect(facts?.querySelectorAll('dt')).toHaveLength(1);
+        expect(facts?.querySelector('dt')?.textContent).toBe('Needs');
+        expect(facts?.querySelector('.guide-needs-lbl')).toBeNull();
+        expect(facts?.querySelector('dd .guide-need')).not.toBeNull();
     });
 });
 

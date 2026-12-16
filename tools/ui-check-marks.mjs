@@ -93,10 +93,50 @@ async function toggleInventoryOption(page, label) {
     await page.waitForTimeout(200);
 }
 
+const FACT_ORDER = ['Where', 'Needs', 'Reward'];
+
+/*
+ * ITEMS-32: an opened row's facts each on a line of their own, under a label in one column, in
+ * the order Where, Needs, Reward. Opens the list's first row; returns 1 when it had facts to
+ * measure, so the run can fail when no game's row had any.
+ */
+async function checkRowFacts(page, { game, list, expect }) {
+    await page.locator('.collect-row-head').first().click();
+    await page.waitForTimeout(150);
+    const lines = await page.$$eval('.collect-row.is-open .collect-facts > dt', dts =>
+        dts.map(dt => {
+            const label = dt.getBoundingClientRect();
+            const fact = dt.nextElementSibling?.getBoundingClientRect();
+            return { text: dt.textContent, top: label.top, left: label.left, factTop: fact?.top };
+        }),
+    );
+    if (lines.length === 0) return 0;
+    const order = lines.map(l => l.text);
+    expect(
+        game,
+        order.every((t, i) => FACT_ORDER.indexOf(t) > (i ? FACT_ORDER.indexOf(order[i - 1]) : -1)),
+        `Inventory (${list}): a row's facts read ${order.join(', ')}, not Where, Needs, Reward`,
+    ); /* ITEMS-32 */
+    lines.forEach((l, i) => {
+        expect(
+            game,
+            i === 0 || l.top > lines[i - 1].factTop,
+            `Inventory (${list}): ${l.text} isn't on a line of its own`,
+        ); /* ITEMS-32 */
+        expect(
+            game,
+            Math.abs(l.left - lines[0].left) < 1 && Math.abs(l.top - l.factTop) < 12,
+            `Inventory (${list}): ${l.text}'s label isn't in the label column beside its fact`,
+        ); /* ITEMS-32 */
+    });
+    return 1;
+}
+
 /* Every checklist Inventory offers, opened in turn with all its rows listed. */
 async function checkEachChecklist(page, { game, expect }) {
     const buttons = page.locator('button[aria-label$=" checklist"]:visible');
     const count = await buttons.count();
+    let facts = 0;
     for (let i = 0; i < count; i++) {
         const list = await buttons.nth(i).getAttribute('aria-label');
         await buttons.nth(i).click();
@@ -106,10 +146,11 @@ async function checkEachChecklist(page, { game, expect }) {
         const rows = await page.locator('.collect-row').count();
         expect(game, rows > 0, `Inventory: the ${list} lists no rows`);
         await checkMarks(page, { game, at: `Inventory (${list}):`, expect });
+        facts += await checkRowFacts(page, { game, list, expect });
         await page.click('button[aria-label="Close checklist"]');
         await page.waitForTimeout(200);
     }
-    return count;
+    return { count, facts };
 }
 
 /* ITEMS-12: a slot not found yet, hidden, is an empty place with a solid edge, sunk in the page */
@@ -144,8 +185,8 @@ async function checkBlankSlots(page, { game, expect }) {
 export async function checkChecklistMarks(page, { game, expect }) {
     await openPanel(page, 'Inventory');
     await page.waitForTimeout(300);
-    const checklists = await checkEachChecklist(page, { game, expect });
+    const { count: checklists, facts } = await checkEachChecklist(page, { game, expect });
     const missing = await page.locator('.mm-mask-slot.is-missing').count();
     if (missing > 0) await checkBlankSlots(page, { game, expect });
-    return { checklists, blankSlots: missing > 0 ? 1 : 0 };
+    return { checklists, rowFacts: facts, blankSlots: missing > 0 ? 1 : 0 };
 }

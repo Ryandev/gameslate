@@ -183,8 +183,11 @@ export const CollectibleEntrySchema = z
         needs: z.array(z.array(z.string())).optional(),
         /** map pin to wayfind to, when one exists */
         pinId: z.string().optional(),
-        /** where it is and how to get it, in a sentence (sdk 0.5.14) */
+        /** where it is and how to get it, in a sentence (sdk 0.5.14); what it gives goes in `reward` */
         where: z.string().min(1).optional(),
+        /** what getting it gives beyond the thing itself ("A larger ammo pouch"), its own labelled line
+         * after Where and Needs (ITEMS-32, sdk 0.5.15) */
+        reward: z.string().min(1).optional(),
         /** items it takes, by catalogue id, each shown held or not as Ref's needs are (0.5.14) */
         needItems: z.array(z.string().min(1)).optional(),
         /** its picture, an icon the player's assets build: greyed until collected (0.5.14) */

@@ -48,6 +48,46 @@ function groupRows(rows: Row[], name: (e: CollectibleEntry) => string, here: str
     return [...groups.entries()].sort(([a], [b]) => (a === here ? -1 : b === here ? 1 : 0));
 }
 
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <>
+            <dt className="collect-fact-lbl">{label}</dt>
+            <dd className="collect-fact">{children}</dd>
+        </>
+    );
+}
+
+/*
+ * What a row says once opened, each fact on its own labelled line and always in this order:
+ * where it is, what it takes, what it gives (ITEMS-32, design rule 10). A fact the pack didn't
+ * give is left out, and a row with none says nothing rather than a placeholder.
+ */
+function RowFacts({
+    entry,
+    needsText,
+    props,
+}: {
+    entry: CollectibleEntry;
+    needsText: string | null;
+    props: ChecklistSheetProps;
+}) {
+    const needItems = entry.needItems ?? [];
+    const hasNeeds = needsText !== null || needItems.length > 0;
+    if (!entry.where && !hasNeeds && !entry.reward) return null;
+    return (
+        <dl className="collect-facts">
+            {entry.where && <Fact label="Where">{entry.where}</Fact>}
+            {hasNeeds && (
+                <Fact label="Needs">
+                    {needsText && <span className="collect-needs">{needsText}</span>}
+                    {needItems.length > 0 && props.needItems(needItems)}
+                </Fact>
+            )}
+            {entry.reward && <Fact label="Reward">{entry.reward}</Fact>}
+        </dl>
+    );
+}
+
 function ChecklistRowBody({
     entry,
     props,
@@ -57,13 +97,9 @@ function ChecklistRowBody({
 }) {
     const needs = formatNeeds(entry.needs);
     const wayfind = props.findWayfind(entry);
-    const told = Boolean(entry.where || needs || entry.needItems?.length);
     return (
         <div className="collect-body">
-            {entry.where && <p className="entry-where">{entry.where}</p>}
-            {needs && <p className="collect-needs">{`Needs: ${needs}`}</p>}
-            {entry.needItems?.length ? props.needItems(entry.needItems) : null}
-            {!told && <p className="collect-needs">No requirement data for this one.</p>}
+            <RowFacts entry={entry} needsText={needs} props={props} />
             <div className="bomber-actions">
                 {wayfind && (
                     <button type="button" className="tool-btn" onClick={wayfind}>

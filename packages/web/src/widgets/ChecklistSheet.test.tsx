@@ -318,14 +318,80 @@ describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
         ]);
     });
 
-    it('opens to its where line and its items, and says there is no data only when it has none', () => {
+    it('opens to its where line and its items, and to no facts and no placeholder when it has none', () => {
         const v = r();
         for (const name of [/Got it/, /Not yet/, /^Bare/]) v.click(v.button(name));
         const text = v.text();
         expect(text).toContain('On the hill.');
         expect(v.container.querySelector('.test-needs')?.textContent).toBe('bow');
-        expect(v.container.querySelectorAll('.collect-needs')).toHaveLength(1);
-        expect(text).toContain('No requirement data for this one.');
+        const bodies = [...v.container.querySelectorAll('.collect-body')];
+        expect(bodies).toHaveLength(3);
+        /* ITEMS-32: a row with no fact shows none, and no "no data" line in their place */
+        expect(bodies[2]?.querySelector('.collect-facts')).toBeNull();
+        expect(text).not.toContain('No requirement data');
+    });
+});
+
+describe('ITEMS-32: a row’s facts each on a labelled line, Where, Needs, Reward', () => {
+    const facts = (entry: CollectibleEntry) => {
+        const v = render(
+            <ChecklistSheet
+                set={SET}
+                entries={[entry]}
+                state={state({ flags: {} })}
+                locationName={e => e.name}
+                currentLocationName={undefined}
+                findWayfind={() => null}
+                hideNotFound={false}
+                hideFound={false}
+                onAsk={() => undefined}
+                onClose={() => undefined}
+                iconUrl={() => null}
+                needItems={ids => <span className="test-needs">{ids.join('+')}</span>}
+            />,
+        );
+        v.click(v.button('All'));
+        v.click(v.button(/^Fairy/));
+        return [...v.container.querySelectorAll('.collect-facts > dt')].map(dt => [
+            dt.textContent,
+            dt.nextElementSibling?.textContent,
+        ]);
+    };
+    /* given out of order, so a sheet drawing fields as the entry lists them fails */
+    const ALL: CollectibleEntry = {
+        id: 'f',
+        name: 'Fairy',
+        reward: 'A bigger quiver',
+        needItems: ['hammer'],
+        needs: [['Adult']],
+        where: 'In the shell.',
+        collectedBy: { flag: 'f' },
+    };
+
+    it('labels each fact and draws them in the one order', () => {
+        expect(facts(ALL)).toEqual([
+            ['Where', 'In the shell.'],
+            ['Needs', 'Adulthammer'],
+            ['Reward', 'A bigger quiver'],
+        ]);
+    });
+
+    it.each([
+        ['the where', { where: undefined }, ['Needs', 'Reward']],
+        ['the needs', { needItems: undefined, needs: undefined }, ['Where', 'Reward']],
+        ['the reward', { reward: undefined }, ['Where', 'Needs']],
+        [
+            'every fact',
+            { where: undefined, needItems: undefined, needs: undefined, reward: undefined },
+            [],
+        ],
+    ])('leaves out a line without %s, no placeholder in its place', (_c, over, labels) => {
+        expect(facts({ ...ALL, ...over }).map(([l]) => l)).toEqual(labels);
+    });
+
+    it('takes needs from either the items or the text alone', () => {
+        expect(facts({ ...ALL, needs: undefined })[1]).toEqual(['Needs', 'hammer']);
+        expect(facts({ ...ALL, needItems: undefined })[1]).toEqual(['Needs', 'Adult']);
     });
 });
 
