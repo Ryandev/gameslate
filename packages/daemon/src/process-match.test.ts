@@ -526,7 +526,9 @@ describe('matchConsole', () => {
 
 /* Review fix: a relative ROM path was opened against the daemon's working directory, so an
  * emulator started from the ROM's folder was never matched. */
-describe('matchPluginForPid', () => {
+/* the stand-in emulator is node itself, whose ~100 MB executable is read to identify it: seconds
+ * under a loaded full check, past vitest's 5 s. Room, not a budget (testing.md, "Time under load"). */
+describe('matchPluginForPid', { timeout: 30_000 }, () => {
     it("finds a relative ROM path in the emulator's own working directory", async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-roms-'));
         fs.writeFileSync(path.join(dir, 'game.z64'), romHead());

@@ -144,7 +144,9 @@ function inspectChanged(change: (dir: string) => void): string | null {
     return null;
 }
 
-describe('a plugin with WebAssembly', () => {
+/* each test inspects a copy of the built plugin in QuickJS, compiling its module: seconds under a
+ * loaded full check, past vitest's 5 s. Room, not a budget (testing.md, "Time under load"). */
+describe('a plugin with WebAssembly', { timeout: 30_000 }, () => {
     it("is built under the loader's limits", () => {
         expect([MAX_WASM_MODULES, MAX_WASM_BYTES]).toEqual([
             SCHEMA_MAX_WASM_MODULES,
