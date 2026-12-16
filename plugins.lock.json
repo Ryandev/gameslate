@@ -11,9 +11,9 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.16",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.16/gamecube-0.8.16.zip",
-      "sha256": "af6ad8b99c97a43a5a67789d20e5a6181e903b1d132d9becb3c88f0d19100eba"
+      "version": "0.8.17",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.17/gamecube-0.8.17.zip",
+      "sha256": "f557ced8a8741739bb53169f76f098a42cd99e6f785bab164a2c8b240de5f885"
     },
     {
       "id": "idtech1",
@@ -39,9 +39,9 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.1",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.1/ps1-0.4.1.zip",
-      "sha256": "cdd882da1cb4a114aaf2cb25e93ed33b6ee5ce81e2456c44454908b7c4711ad5"
+      "version": "0.4.2",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.2/ps1-0.4.2.zip",
+      "sha256": "3cbe940fe6c3a92aa592416808c942133cc1afe28da79e8a9f5402f4112314c7"
     },
     {
       "id": "ps3",
@@ -53,9 +53,9 @@
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.3",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.3/shipofharkinian-0.8.3.zip",
-      "sha256": "74e4eb5883ed565a5211eae6bbb8186c5e7a24a2fda5132cb1ea9bef6bc1672c"
+      "version": "0.8.4",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.4/shipofharkinian-0.8.4.zip",
+      "sha256": "0c21db4f892ed2bf1fbea33d314623fd77a3cfa9c49b75ca02eca36bebd7fb43"
     },
     {
       "id": "timesplitters-2",
