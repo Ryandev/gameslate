@@ -70,7 +70,10 @@ function MissionRow({
 }) {
     const status = getMissionStatus(mission, state, ctx);
     const progress = getMissionProgress(mission, state);
-    const pct = progress ? Math.round((progress.current / progress.target) * 100) : 0;
+    /* the count is the game's own (a hacked 53/10); only the bar stops at full */
+    const pct = progress
+        ? Math.min(100, Math.round((progress.current / progress.target) * 100))
+        : 0;
     return (
         <div className={`goal-item ${status === 'done' ? 'is-done' : ''}`}>
             <div className="goal-item-main">

@@ -121,11 +121,11 @@ describe('missions', () => {
         expect(getMissionStatus(mission('loop_a'), base, ctx)).toBe('unknown');
     });
 
-    it('reports progress clamped to the target', () => {
+    it('ITEMS-40: reports progress as the game holds it, past the target too', () => {
         expect(getMissionProgress(mission('gs10'), base)).toEqual({ current: 4, target: 10 });
         expect(
             getMissionProgress(mission('gs10'), { ...base, counters: { skulltulas: 53 } }),
-        ).toEqual({ current: 10, target: 10 });
+        ).toEqual({ current: 53, target: 10 });
         expect(getMissionProgress(mission('emerald'), base)).toBeNull();
     });
 });
@@ -369,11 +369,14 @@ describe('durations', () => {
         [999, `0'00"999`],
         [83_456, `1'23"456`],
         [600_000, `10'00"000`],
+        /* ITEMS-40: a hacked clock below zero, as the game holds it */
+        [-1000, `-0'01"000`],
+        [-83_456, `-1'23"456`],
     ])('shows %i ms as %s', (ms, text) => {
         expect(formatDuration(ms)).toBe(text);
     });
 
-    it.each([-1, 1.5, Number.NaN])('refuses %d ms', ms => {
+    it.each([1.5, -0.5, Number.NaN, Number.POSITIVE_INFINITY])('refuses %d ms', ms => {
         expect(() => formatDuration(ms)).toThrow(/isn't a duration/);
     });
 
@@ -387,7 +390,12 @@ describe('durations', () => {
         expect(getCounterView(record, { ...base, counters: {} })).toBeNull();
         /* not whole milliseconds: no view, rather than throwing mid-render */
         expect(getCounterView(record, { ...base, counters: { record: 16.5 } })).toBeNull();
-        expect(getCounterView(record, { ...base, counters: { record: -1 } })).toBeNull();
+        /* ITEMS-40: a hacked clock below zero is the game's own value, shown signed */
+        expect(getCounterView(record, { ...base, counters: { record: -1 } })).toEqual({
+            value: -1,
+            text: `-0'00"001`,
+            max: null,
+        });
     });
 
     /* review fix: an unshowable value read as "not tracked", as if the pack streamed nothing */
@@ -402,10 +410,10 @@ describe('durations', () => {
             'malformed',
         ],
         [
-            'a duration of -1 ms',
+            'ITEMS-40: a duration of -1 ms (a hacked clock)',
             { id: 'n', label: 'N', format: 'duration' },
             { n: -1 },
-            'malformed',
+            'shown',
         ],
         [
             'a percent whose max is unread',

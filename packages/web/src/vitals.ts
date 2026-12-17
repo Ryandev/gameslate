@@ -4,9 +4,12 @@ import type { GameState, PackData } from '@gameslate/sdk';
 export interface Vital {
     role: 'health' | 'magic';
     label: string;
-    /** 0–100 */
+    /** as the game holds it: past 100 or below 0 for a hacked save (ITEMS-40) */
     pct: number;
 }
+
+/** How far the bar is filled: the track holds 0–100% whatever the value says. */
+export const vitalFillPct = (pct: number) => Math.max(0, Math.min(100, pct));
 
 const VITAL_ROLES = ['health', 'magic'] as const;
 type VitalRole = (typeof VITAL_ROLES)[number];
@@ -25,7 +28,7 @@ export function vitalsFor(pack: PackData | undefined, state: GameState | null): 
         const value = counters[c.id];
         const max = typeof c.max === 'string' ? counters[c.max] : c.max;
         if (value === undefined || max === undefined || max <= 0) return [];
-        const pct = Math.max(0, Math.min(100, Math.round((value / max) * 100)));
+        const pct = Math.round((value / max) * 100);
         return [{ role, label: c.label, pct }];
     });
 }

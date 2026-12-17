@@ -97,6 +97,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x`, `0.6.x` and `0.7.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.7.5**: a `duration` counter below zero is a hacked clock and shows signed
+  (`formatDuration(-1000)` is `-0'01"000`), no longer a malformed value, and
+  `getMissionProgress` reports a count past its target as held (53 of 10), no longer cut to the
+  target (ITEMS-40: a value the game holds is shown as it holds it).
 - **0.7.4**: name matching (`namesMatcher`, `unseenNames`, `spoilerProblems`) takes a leading
   "The", "A" or "An" as optional, so "Tower of the Gods" names the chapter "The Tower of the Gods"
   (SPOILERS-28), where two words or more follow it ("The Key" stays whole). A bare article

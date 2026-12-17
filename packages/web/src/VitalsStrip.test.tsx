@@ -22,4 +22,21 @@ describe('VitalsStrip', () => {
         const fill = container.querySelector<HTMLElement>('.vital-magic .vital-fill');
         expect(fill?.style.width).toBe('25%');
     });
+
+    it('ITEMS-40: a hacked 250% shows its number, with the bar full; -25% shows its number, the bar empty', () => {
+        const { container } = render(
+            <VitalsStrip
+                vitals={[
+                    { role: 'health', label: 'Health', pct: 250 },
+                    { role: 'magic', label: 'Magic', pct: -25 },
+                ]}
+            />,
+        );
+        const texts = [...container.querySelectorAll('.vital-pct')].map(e => e.textContent);
+        expect(texts).toEqual(['250%', '-25%']);
+        const widths = [...container.querySelectorAll<HTMLElement>('.vital-fill')].map(
+            e => e.style.width,
+        );
+        expect(widths).toEqual(['100%', '0%']);
+    });
 });

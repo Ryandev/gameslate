@@ -114,9 +114,7 @@ export function getMissionProgress(
 ): { current: number; target: number } | null {
     if (!mission.progress) return null;
     const current = readCounter(state, mission.progress.counter);
-    return current === undefined
-        ? null
-        : { current: Math.min(current, mission.progress.target), target: mission.progress.target };
+    return current === undefined ? null : { current, target: mission.progress.target };
 }
 
 export type Visibility = 'revealed' | 'hidden' | 'unknown';
@@ -204,15 +202,18 @@ export function getCounterView(counter: CatalogueCounter, state: GameState): Cou
 const MS_PER_MINUTE = 60_000;
 const MS_PER_SECOND = 1000;
 
-const isDuration = (ms: number) => Number.isInteger(ms) && ms >= 0;
+/* a hacked clock below zero is the game's own value, shown signed (ITEMS-40) */
+const isDuration = (ms: number) => Number.isInteger(ms);
 
-/** Milliseconds as a race time: 83456 → 1'23"456. */
-export function formatDuration(ms: number): string {
-    if (!Number.isInteger(ms) || ms < 0)
-        throw new Error(`${ms} isn't a duration in whole milliseconds`);
+/** Milliseconds as a race time: 83456 → 1'23"456, -1000 → -0'01"000. */
+export function formatDuration(signedMs: number): string {
+    if (!Number.isInteger(signedMs))
+        throw new Error(`${signedMs} isn't a duration in whole milliseconds`);
+    const sign = signedMs < 0 ? '-' : '';
+    const ms = Math.abs(signedMs);
     const minutes = Math.floor(ms / MS_PER_MINUTE);
     const seconds = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);
-    return `${minutes}'${String(seconds).padStart(2, '0')}"${String(ms % MS_PER_SECOND).padStart(3, '0')}`;
+    return `${sign}${minutes}'${String(seconds).padStart(2, '0')}"${String(ms % MS_PER_SECOND).padStart(3, '0')}`;
 }
 
 /** The counters a `counters` layout shows now: all of them, or with `hideMissing` those the state has. */

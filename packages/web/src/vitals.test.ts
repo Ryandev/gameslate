@@ -44,11 +44,11 @@ describe('vitalsFor', () => {
             [{ role: 'health', label: 'Health', pct: 80 }],
         ],
         [
-            'values out of range are clamped',
+            'ITEMS-40: a hacked save past full or below empty is shown as the game holds it',
             { healthPct: 140, magicPct: -5 },
             [
-                { role: 'health', label: 'Health', pct: 100 },
-                { role: 'magic', label: 'Magic', pct: 0 },
+                { role: 'health', label: 'Health', pct: 140 },
+                { role: 'magic', label: 'Magic', pct: -5 },
             ],
         ],
     ])('%s', (_, counters, expected) => {

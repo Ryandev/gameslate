@@ -189,3 +189,8 @@
   (which counter, which value) on hover.
   _(the lead's follow-up to ITEMS-38, 2026-12-17: the row's "Pack error" was in the count's own
   ink)_
+- **ITEMS-40** A hacked save's health, magic and times are shown as the game holds them: the
+  vitals card says "250%" (its bar full) or "-25%" (its bar empty), and a time below zero reads
+  -0'01"000, never "Pack error"; a mission's count past its target reads as held (53/10), its bar
+  full. _(the maintainer, 2026-12-17: "if they have stats above 999 show
+  it"; `.claude/rules/fail-loud.md`, "The game's own value")_
