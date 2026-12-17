@@ -92,8 +92,10 @@ allows:
   as the console's row says), the frames or snapshots checked and what the screen showed. Struct
   layouts found this way (a stride, a field offset) need the same evidence for at least two
   instances.
-- **Fail loud** still: bound every value by what the game can hold, so a wrong address throws
-  instead of showing nonsense.
+- **Fail loud** still, on what a field can't hold at all (an index past its table, a NaN), so a
+  wrong address throws instead of showing nonsense. A player's value past what normal play allows
+  (a hacked save's stats over 999) is the game's own and is shown: `fail-loud.md`, "The game's
+  own value" (decided 2026-12-17).
 
 Why: about half the cutoff (wrestling, racing, Pilotwings 64, the FPS ports) has no decomp, and
 a TAS replay plays the whole game deterministically, so every value can be watched against the

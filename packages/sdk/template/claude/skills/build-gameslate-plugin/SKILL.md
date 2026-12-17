@@ -1535,6 +1535,17 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Show a hacked save's numbers; never blank the state over one.** Decided (the maintainer,
+  2026-12-17): "If someone has hacked the game, we should be as authentic to the game memory data
+  as we can, if they have stats above 999 show it, if they have explored 9000 rooms, just show
+  it." A stat, count, sum of money, room total, time or percent is shown as the game holds it,
+  past normal play's limits too (a percent past 100%, or SotN's 200.6%). A range check on it
+  never throws or returns `null` for the state: the pinned build id is what rules out wrong
+  memory. A value used as an index, pointer or table key can't render past its table: show the
+  raw value for that one field ("item #312") and keep the rest. Test it with a hand-made state
+  holding the hacked values, proved to fail with the old check. Why: gameslate-ps1's SotN
+  refused all state past 1,890 rooms (SOTN-06), so a shared hacked save (stats over 999, 1,960
+  rooms, 208%) showed nothing (`fail-loud.md`, "The game's own value").
 - **A GameCube decomp's probe is C++ and its symbols are dtk's.** `gameslate-plugin addresses`
   reads ld maps and splat files, not dtk's `symbols.txt` (`name = .bss:0x…; // size:0x…`), so
   The Wind Waker got its own runner (gameslate-gamecube's `tools/probes/tww-probe.mjs`, 2026-12-14):
@@ -1779,10 +1790,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Write a different value at each address in a poll test.** Bomberman Hero's poll test wrote 3
   to both bombs and fire, so a swap of the two in `readRaw` still passed. Take a snapshot where
   the fields differ (frame 15000 had bombs 4 and fire 3 on the HUD).
-- **Bound what makes cleared memory impossible.** With no title byte found, Bomberman Hero's
-  all-zero RAM read as play with health 0 of 0, and the "one hit left" chip fired. The bar starts
-  at 4 segments and only grows, so a bar under 4 now throws; and a chip for "one left" says
-  `gte: 1, lte: 1`, since 0 is not one left.
+- **Tell cleared memory from play by the game's mode, not a player's value.** With no title byte
+  found, Bomberman Hero's all-zero RAM read as play with health 0 of 0, and the "one hit left"
+  chip fired. Find the byte the game itself tests for play; a bound on a player's value (a bar
+  under 4) also refuses a hacked save, which is shown as it is (decided 2026-12-17). A chip for
+  "one left" says `gte: 1, lte: 1`, since 0 is not one left.
 - **Check each RE address note against a snapshot before using it.** DOOM64-RE's notes were right
   for `gamemap` and `players[]`, but its `totalkills`/`totalitems`/`totalsecret` addresses read 0
   all through MAP01, a level full of monsters. One note being right says nothing about the next.
@@ -2430,7 +2442,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Read the game's own lookup tables live, don't copy them.** A per-map table in `.data` (Donkey
   Kong 64's map → world `gMapHubWorldIndex`, 221 bytes) is in RAM from boot: read the one byte
   for the current map each poll instead of committing a copy (it is game data, and a copy can
-  drift). Bound the index first, and refuse a value past the table's range.
+  drift). Bound the index first: a value past the table's range leaves that one field out or raw, never
+  the whole state.
 - **"No player" is not always "a menu".** Super Mario 64's cake ending spawns no Mario, so a
   phase that tested "Mario exists" first sent the ending to the title screen; the unit test fed
   the ending with Mario present, a state the game never makes. Read the level script of every

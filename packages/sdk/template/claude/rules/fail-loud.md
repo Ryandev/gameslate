@@ -30,6 +30,7 @@ If either leg fails, **throw**.
 | A flag set isn't streamed yet, so status is unknown | yes | status `untracked`, **not** "missing" | soft, and say so in the UI |
 | Registry JSON fails the schema | no | none | **throw** |
 | Unknown build id for a memory read | no | offsets would be guesses | **throw / refuse to attach** |
+| A player's value past what normal play allows (stats over 999, 1,960 rooms explored, 208%) | yes (a hacked or modded save) | the game's own memory, on a pinned build | **show it as the game holds it** |
 | Missing required config (port, token file) | no | none | **throw** |
 
 ## Two traps
@@ -47,8 +48,29 @@ A value the game didn't give you is left out, never made up to fill the shape.
   place, no `enemies: []` when the list wasn't read (leave it out), no label filled from a guess.
   A lookup that may miss is `find…` and returns `undefined`; one that must hit is `get…` and
   throws.
-- **No clamps.** A value outside what its field can hold throws (a bounded read naming the field
-  and its range), never `Math.max(1, v)`: a clamp turns a wrong address into a plausible number.
+- **No clamps.** A value is shown as read, never `Math.max(1, v)`: a clamp turns a wrong address
+  into a plausible number. Only a value its field can't hold at all (an index past its table, a
+  NaN position) is refused, and then for that field alone (below).
 
 Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found decoders inventing a leader, a position
 and an empty enemy list, and clamping counts a wrong read would have exposed.
+
+## The game's own value
+
+**Decided (the maintainer, 2026-12-17):** "If someone has hacked the game, we should be as
+authentic to the game memory data as we can, if they have stats above 999 show it, if they have
+explored 9000 rooms, just show it."
+
+- A value the game holds is shown as the game holds it, even past what normal play allows:
+  stats, counts, money, rooms, times, a percent past 100% (or past SotN's 200.6%). A range check
+  on a player's value never throws, returns `null` or blanks the state.
+- Wrong memory is the build id's job: the build is pinned and checked before any read, so an
+  odd number on it is the game's number.
+- **The exception: a value used as an index, pointer or table key** can't render past its table.
+  Show the raw value for that one field ("item #312") and keep the rest of the state. Never
+  blank the whole state for one field.
+- Telling a menu or a load from play is the game's own phase or mode byte's job, never a range
+  on a player's value.
+
+Why: gameslate-ps1's SotN pack refused the whole state past 1,890 rooms (SOTN-06), so a shared
+hacked save (stats over 999, 1,960 rooms, 208%) showed nothing at all.
