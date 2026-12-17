@@ -10,8 +10,11 @@ import { isValidAssetOutput, type AssetOutput, type AssetOutputWire } from './as
 /** The file a floorplan output is written to: what a location's map layer names as its `svg`. */
 export const floorplanFile = (id: string): string => `maps/${id}.svg`;
 
-/** The floorplan files one asset's location layers draw that the asset doesn't build itself, in
- * the order they're named. The core's writer refuses an asset with any. */
+/**
+ * The floorplan files one asset's location layers draw that the asset doesn't build itself, in
+ * the order they're named. Another asset of the same game builds each (MAP-21): the core writes
+ * the asset once that one has, and fails it when the run ends without it.
+ */
 export function floorplansFromOtherAssets(
     outputs: readonly (AssetOutput | AssetOutputWire)[],
 ): string[] {
@@ -31,19 +34,24 @@ export interface AssetBuild {
 }
 
 /**
- * For plugin tests: what the core would refuse in a game's assets, one line a problem: an output
- * it doesn't take (`isValidAssetOutput`), and a location layer drawing a floorplan its own asset
- * doesn't build. Run it over every asset the plugin lists for a real input and assert it's
- * empty: a check of one output at a time can't see the second, and gameslate-ps1 0.4.3 passed
- * one and built 4 of Symphony of the Night's 34 assets.
+ * For plugin tests: what the core would refuse in a game's assets built in full, one line a
+ * problem: an output it doesn't take (`isValidAssetOutput`), and a location layer drawing a
+ * floorplan no asset of the game builds (MAP-21). Run it over every asset the plugin lists for a
+ * real input and assert it's empty: a check of one output at a time can't see the second, and
+ * gameslate-ps1 0.4.3 passed one and built 4 of Symphony of the Night's 34 assets.
  */
 export function builtAssetProblems(assets: readonly AssetBuild[]): string[] {
+    const built = new Set(
+        assets.flatMap(a =>
+            a.outputs.flatMap(o => (o.kind === 'floorplan' ? [floorplanFile(o.id)] : [])),
+        ),
+    );
     return assets.flatMap(({ id, outputs }) => [
         ...outputs.flatMap(o =>
             isValidAssetOutput(o) ? [] : [`${id}: its ${o.kind} ${o.id} isn't one the core takes`],
         ),
-        ...floorplansFromOtherAssets(outputs).map(
-            svg => `${id}: a map layer draws ${svg}, which this asset doesn't build`,
+        ...floorplansFromOtherAssets(outputs).flatMap(svg =>
+            built.has(svg) ? [] : [`${id}: a map layer draws ${svg}, which no asset builds`],
         ),
     ]);
 }

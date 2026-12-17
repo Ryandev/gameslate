@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
     LocalManifestSchema,
+    floorplanFile,
     floorplanToSvg,
     floorplansFromOtherAssets,
     meshProblem,
@@ -159,19 +160,6 @@ const WRITE_ORDER: Record<AssetOutputWire['kind'], number> = {
     labels: 0,
 };
 
-/* every layer of a location must name a floorplan the same asset builds */
-function checkLayersBuilt(
-    location: Extract<AssetOutputWire, { kind: 'location' }>,
-    all: readonly AssetOutputWire[],
-): void {
-    const floorplans = all.filter(x => x.kind === 'floorplan');
-    const missing = floorplansFromOtherAssets([location, ...floorplans]);
-    if (missing.length)
-        throw new Error(
-            `${location.id}: its layers name ${missing.join(', ')}, which this asset didn't build`,
-        );
-}
-
 export class AssetWriter {
     private readonly locations: LocalManifest['locations'] = {};
     /** locations of assets this run kept rather than wrote (their data is in the earlier manifest) */
@@ -197,6 +185,8 @@ export class AssetWriter {
      * merely on disk may be stale (its asset is being rebuilt, or failed, or is gone).
      */
     private readonly atlases = new Set<string>();
+    /** Floorplan files a layer may draw from another asset (MAP-21), on the same terms as atlases. */
+    private readonly floorplans = new Set<string>();
 
     constructor(
         private readonly outDir: string,
@@ -252,11 +242,21 @@ export class AssetWriter {
     }
 
     /**
-     * An up-to-date asset's files: its atlases stand, so meshes built this run may link them. A
-     * kept atlas also gives the game's image format when the asset index that records it is gone.
+     * The floorplans one asset's layers draw that this run hasn't written or kept: another asset
+     * builds each (MAP-21), so the job holds this asset until they're written, as for atlases.
+     */
+    missingFloorplans(outputs: readonly AssetOutputWire[]): string[] {
+        return floorplansFromOtherAssets(outputs).filter(f => !this.floorplans.has(f));
+    }
+
+    /**
+     * An up-to-date asset's files: its atlases and floorplans stand, so meshes and layers built
+     * this run may use them. A kept atlas also gives the game's image format when the asset index
+     * that records it is gone.
      */
     keepFiles(files: readonly string[]): void {
         for (const f of files) {
+            if (f.startsWith('maps/') && f.endsWith('.svg')) this.floorplans.add(f);
             if (!f.startsWith(`${IMAGE_FOLDERS.atlas}/`)) continue;
             this.atlases.add(f);
             const ext = path.extname(f).slice(1);
@@ -324,6 +324,21 @@ export class AssetWriter {
         return manifest;
     }
 
+    /* each layer's floorplan is built by this asset, or written or kept this run (MAP-21) */
+    private checkLayersBuilt(
+        location: Extract<AssetOutputWire, { kind: 'location' }>,
+        all: readonly AssetOutputWire[],
+    ): void {
+        const missing = this.missingFloorplans([
+            location,
+            ...all.filter(x => x.kind === 'floorplan'),
+        ]);
+        if (missing.length)
+            throw new Error(
+                `${location.id}: its layers draw ${missing.join(', ')}, which isn't built`,
+            );
+    }
+
     /* Every image of a game in one format: the web app reads a single extension per game. */
     private encode(o: ImageOutput, pixels: Uint8Array): Uint8Array {
         const img = { width: o.width, height: o.height, pixels };
@@ -352,12 +367,13 @@ export class AssetWriter {
             case 'floorplan': {
                 const svg = floorplanToSvg(o.drawing);
                 return () => {
-                    fs.writeFileSync(at('maps', `${o.id}.svg`), svg);
-                    return [`maps/${o.id}.svg`];
+                    fs.writeFileSync(at(floorplanFile(o.id)), svg);
+                    this.floorplans.add(floorplanFile(o.id));
+                    return [floorplanFile(o.id)];
                 };
             }
             case 'location': {
-                checkLayersBuilt(o, all);
+                this.checkLayersBuilt(o, all);
                 return () => {
                     this.locations[o.id] = o.location;
                     return [MANIFEST];

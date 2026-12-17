@@ -156,10 +156,10 @@ describe('AssetWriter', () => {
             /2×2/,
         ],
         [
-            'a location naming a floorplan it did not build',
+            'a location naming a floorplan no asset of the run has built (MAP-21)',
             [location('maps/other.svg')],
             [],
-            /didn't build/,
+            /its layers draw maps\/other.svg, which isn't built/,
         ],
         [
             'output referring to data that was never handed over',
@@ -514,6 +514,34 @@ describe('AssetWriter images by purpose and format', () => {
             w.write([image('c', 'atlas', 88)], pixels());
             expect(w.missingAtlases([meshOn('c')])).toEqual([]);
             expect(w.missingAtlases([meshOn('d')])).toEqual(['d']);
+        });
+    });
+
+    /* MAP-21: which floorplans a layer must wait for, on the terms an atlas is waited for */
+    describe('missingFloorplans', () => {
+        const castle: AssetOutputWire = { ...floorplan, id: 'castle' };
+
+        it('none for a floorplan in the same asset', () => {
+            const w = new AssetWriter(tmp(), 'game');
+            expect(w.missingFloorplans([location('maps/castle.svg'), castle])).toEqual([]);
+        });
+
+        it('the floorplan when nothing wrote it, even with a file left on disk by an earlier run', () => {
+            const dir = tmp();
+            const w = new AssetWriter(dir, 'game');
+            fs.writeFileSync(path.join(dir, 'maps', 'castle.svg'), 'old');
+            expect(w.missingFloorplans([location('maps/castle.svg')])).toEqual(['maps/castle.svg']);
+        });
+
+        it('none once another asset wrote it, or an up-to-date asset keeps it', () => {
+            const built = new AssetWriter(tmp(), 'game');
+            built.write([castle], []);
+            expect(built.missingFloorplans([location('maps/castle.svg')])).toEqual([]);
+            expect(built.write([location('maps/castle.svg')], []).files).toEqual(['manifest.json']);
+            const kept = new AssetWriter(tmp(), 'game');
+            kept.keepFiles(['maps/castle.svg', 'atlases/castle.png']);
+            expect(kept.missingFloorplans([location('maps/castle.svg')])).toEqual([]);
+            expect(kept.missingFloorplans([location('maps/keep.svg')])).toEqual(['maps/keep.svg']);
         });
     });
 });

@@ -648,6 +648,154 @@ globalThis.__gsAssets = {
             );
         });
 
+        /* MAP-21: Symphony of the Night rebuilt one whole-castle drawing in each of 30 zone
+         * assets, because a layer had to draw a floorplan its own asset built */
+        describe('a layer drawing a floorplan another asset builds', () => {
+            const drawingOf = (id: string): AssetOutputWire => ({
+                kind: 'floorplan',
+                id,
+                drawing: {
+                    width: 10,
+                    height: 10,
+                    background: '#000000',
+                    layers: [{ fill: '#112233', fillRule: 'evenodd', paths: ['M0 0L1 1Z'] }],
+                },
+            });
+            const placeOn = (id: string, svg: string): AssetOutputWire => ({
+                kind: 'location',
+                id,
+                location: {
+                    name: id,
+                    map: {
+                        viewBox: [10, 10],
+                        hysteresisMs: 500,
+                        layers: [
+                            {
+                                id,
+                                name: id,
+                                priority: 1,
+                                rooms: [],
+                                svg,
+                                affine: [1, 0, 0, 0, 1, 0],
+                                headingOffsetDeg: 0,
+                                headingSign: 1,
+                                landmarks: ['x', 'y', 'z'].map(l => ({
+                                    id: l,
+                                    label: l,
+                                    world: [0, 0, 0] as [number, number, number],
+                                })),
+                            },
+                        ],
+                    },
+                },
+            });
+            /* a zone: its place on the castle's drawing, and a file of its own (its walk data) */
+            const zone = (id: string, svg = 'maps/castle.svg'): Built => ({
+                outputs: [
+                    placeOn(id, svg),
+                    { kind: 'nav', id, graph: { schemaVersion: 1, areas: [], links: [] } },
+                ],
+                binaries: [],
+            });
+            const overview: Built = { outputs: [drawingOf('castle')], binaries: [] };
+            const ZONES = { 'zone.a': zone('a'), 'zone.b': zone('b') };
+            const manifestOf = (out: string) =>
+                LocalManifestSchema.parse(
+                    JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')),
+                );
+
+            it('MAP-21: writes each zone once the drawing is, whichever thread finishes first', async () => {
+                const { result, events, out } = await runOrdered(
+                    { ...ZONES, overview },
+                    { last: 'overview' },
+                );
+                expect(result).toEqual({
+                    built: 3,
+                    upToDate: 0,
+                    failed: 0,
+                    cancelled: false,
+                    undeclaredPinCategories: [],
+                });
+                expect(events.filter(e => e.kind === 'built').map(e => e.id)).toEqual([
+                    'overview',
+                    'zone.a',
+                    'zone.b',
+                ]);
+                const layers = Object.values(manifestOf(out).locations).flatMap(
+                    l => l.map?.layers.map(x => x.svg) ?? [],
+                );
+                expect(layers).toEqual(['maps/castle.svg', 'maps/castle.svg']);
+                expect(fs.existsSync(path.join(out, 'maps', 'castle.svg'))).toBe(true);
+            });
+
+            it("MAP-21: fails a zone, naming the run's failed assets, when the drawing's asset failed", async () => {
+                const { result, failure } = await runOrdered(
+                    { ...ZONES, overview: 'fails' },
+                    { last: 'overview' },
+                );
+                expect(result.failed).toBe(3);
+                expect(failure('zone.a')).toBe(
+                    'zone.a: its floorplan maps/castle.svg was never written (assets that failed this run: overview)',
+                );
+            });
+
+            it('MAP-21: fails a zone whose drawing no asset of the run builds', async () => {
+                const { result, failure } = await runOrdered({ 'zone.a': zone('a') });
+                expect(result.failed).toBe(1);
+                expect(failure('zone.a')).toBe(
+                    'zone.a: its floorplan maps/castle.svg was never written (no asset of this run wrote it)',
+                );
+            });
+
+            it("MAP-21: fails two assets that each draw the other's floorplan, saying so", async () => {
+                const a: Built = {
+                    outputs: [drawingOf('fa'), placeOn('a', 'maps/fb.svg')],
+                    binaries: [],
+                };
+                const b: Built = {
+                    outputs: [drawingOf('fb'), placeOn('b', 'maps/fa.svg')],
+                    binaries: [],
+                };
+                const { result, failure } = await runOrdered({ a, b });
+                expect(result.failed).toBe(2);
+                expect(failure('a')).toBe(
+                    'a: its floorplan maps/fb.svg was never written (built by b, which waits too)',
+                );
+            });
+
+            it('MAP-21: a partial rebuild draws on the drawing an up-to-date asset keeps', async () => {
+                const plan = { ...ZONES, overview };
+                const { dir, out } = await runOrdered(plan, { last: 'overview' });
+                fs.rmSync(path.join(out, 'navs', 'a.json'));
+                const rerun = await runOrdered(plan, { dir, last: 'overview' });
+                expect(rerun.result).toEqual({
+                    built: 1,
+                    upToDate: 2,
+                    failed: 0,
+                    cancelled: false,
+                    undeclaredPinCategories: [],
+                });
+                expect(Object.keys(manifestOf(out).locations)).toEqual(['a', 'b']);
+            });
+
+            it('MAP-21: never draws on a drawing left on disk by a run whose asset now fails', async () => {
+                const { dir, out } = await runOrdered(
+                    { ...ZONES, overview },
+                    { last: 'overview', coreVersion: 'v1' },
+                );
+                const rerun = await runOrdered(
+                    { ...ZONES, overview: 'fails' },
+                    { dir, last: 'overview', coreVersion: 'v2' },
+                );
+                expect(rerun.result.failed).toBe(3);
+                expect(rerun.failure('zone.b')).toMatch(
+                    /its floorplan maps\/castle.svg was never written/,
+                );
+                /* the last good build stays listed */
+                expect(Object.keys(manifestOf(out).locations)).toEqual(['a', 'b']);
+            });
+        });
+
         it('links an atlas an up-to-date asset keeps', async () => {
             const plan = { ...MAPS_AND_ATLAS, 'atlas.c': atlas() };
             const { dir, out } = await runOrdered(plan);

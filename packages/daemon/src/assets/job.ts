@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
+    floorplanFile,
     undeclaredPinCategories,
     type AssetDescriptor,
     type DeclaredPinCategories,
@@ -27,7 +28,8 @@ import { ASSETS_MANIFEST, AssetWriter, MANIFEST } from './writer.js';
  * builder threads) and store it.
  * A malformed asset fails on its own and the run carries on; cancelling stops between assets; the
  * index files are written at the end with whatever was built. An asset whose mesh links to an
- * atlas another asset builds is written once that atlas is (threads finish in any order). An asset an earlier run already
+ * atlas another asset builds, or whose map layer draws a floorplan another asset builds (MAP-21),
+ * is written once that one is (threads finish in any order). An asset an earlier run already
  * built from the same code and inputs is skipped (stamps.ts).
  */
 
@@ -113,7 +115,7 @@ interface Run {
     stamps: AssetStamps;
     result: JobResult;
     total: number;
-    /** built, waiting for an atlas another asset builds (store) */
+    /** built, waiting for an atlas or a floorplan another asset builds (store) */
     held: Held[];
     failedIds: string[];
     /** assets written this run (the others counted were up to date) */
@@ -122,12 +124,26 @@ interface Run {
     current: Set<string>;
 }
 
+/** What a held asset waits for: an atlas by its image's id, a floorplan by its file. */
+interface Part {
+    kind: 'atlas' | 'floorplan';
+    name: string;
+}
+
 interface Held {
     asset: AssetDescriptor;
     built: BuiltAsset;
-    /** the atlases it was missing when it was held */
-    atlases: string[];
+    /** what it was missing when it was held */
+    waitsFor: Part[];
 }
+
+/* whether a held asset's own outputs would build the part */
+const builds = (h: Held, part: Part) =>
+    h.built.outputs.some(o =>
+        part.kind === 'atlas'
+            ? o.kind === 'image' && o.id === part.name
+            : o.kind === 'floorplan' && floorplanFile(o.id) === part.name,
+    );
 
 function openSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string) => void) {
     const inputs = new InputSet(job.inputs, job.inputRoot, job.namedInputs, job.checkedDirs);
@@ -166,13 +182,21 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
     }
 }
 
-/* Writes a built asset unless a mesh of it links to an atlas another asset hasn't written yet
- * (builder threads finish in any order); then it's held, and false. */
+/* Writes a built asset unless a mesh of it links to an atlas, or a layer of it draws a floorplan,
+ * another asset hasn't written yet (builder threads finish in any order); then it's held, and
+ * false. */
 function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
     try {
-        const atlases = run.writer.missingAtlases(built.outputs);
-        if (atlases.length) {
-            run.held.push({ asset, built, atlases });
+        const waitsFor: Part[] = [
+            ...run.writer
+                .missingAtlases(built.outputs)
+                .map(name => ({ kind: 'atlas' as const, name })),
+            ...run.writer
+                .missingFloorplans(built.outputs)
+                .map(name => ({ kind: 'floorplan' as const, name })),
+        ];
+        if (waitsFor.length) {
+            run.held.push({ asset, built, waitsFor });
             return false;
         }
         const written = run.writer.write(built.outputs, built.binaries);
@@ -197,8 +221,9 @@ function storeHeld(run: Run): void {
     }
 }
 
-/* held assets whose atlas the run never wrote: its asset failed, or isn't listed, or the run was
- * cancelled first. Each fails, keeping its last good build listed, so every started asset ends. */
+/* Held assets whose atlas or floorplan the run never wrote: its asset failed, or isn't listed, or
+ * waits itself (two assets each drawing the other's floorplan), or the run was cancelled first.
+ * Each fails, keeping its last good build listed, so every started asset ends. */
 function failHeld(run: Run): void {
     const reasons = [
         ...(run.result.cancelled ? ['the run was cancelled first'] : []),
@@ -206,9 +231,20 @@ function failHeld(run: Run): void {
             ? [`assets that failed this run: ${run.failedIds.join(', ')}`]
             : []),
     ];
-    const why = reasons.length ? reasons.join('; ') : 'no asset of this run wrote it';
-    for (const { asset, atlases } of run.held.splice(0))
-        fail(run, asset, `${asset.id}: its atlas ${atlases.join(', ')} was never written (${why})`);
+    const held = run.held.splice(0);
+    for (const { asset, waitsFor } of held) {
+        const waiting = held
+            .filter(h => h.asset.id !== asset.id && waitsFor.some(part => builds(h, part)))
+            .map(h => h.asset.id);
+        const all = [
+            ...reasons,
+            ...(waiting.length ? [`built by ${waiting.join(', ')}, which waits too`] : []),
+        ];
+        const why = all.length ? all.join('; ') : 'no asset of this run wrote it';
+        const parts = waitsFor.map(p => `its ${p.kind} ${p.name}`).join(' and ');
+        const verb = waitsFor.length > 1 ? 'were' : 'was';
+        fail(run, asset, `${asset.id}: ${parts} ${verb} never written (${why})`);
+    }
 }
 
 function fail(run: Run, asset: AssetDescriptor, error: string): void {

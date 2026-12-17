@@ -116,3 +116,11 @@
   pack gave nothing for is left out. Below level 3 a drop naming something unseen is its chance,
   a "?" and a Reveal. None of it goes to the chat. A file that can't be read is the banner's
   "rebuild in the cog". _(gameslate-ps1's Castlevania: Symphony of the Night, 2026-12-16)_
+- **MAP-21** A map layer may draw a floorplan another asset of the same game builds, so a drawing
+  several places share (a whole castle under each of its zones) is built once. A build writes the
+  place once that drawing is written in the same build, or kept with an asset that was up to date;
+  one left on disk by an earlier build doesn't count. When the build ends without it, the place's
+  asset fails, naming the drawing and why (its asset failed, the build was cancelled, the asset
+  building it waits too, or no asset built it), and the place's last good build stays.
+  _(the lead's follow-up, 2026-12-17: Symphony of the Night rebuilt its whole-castle drawing in
+  each of 30 zone assets because a layer had to draw its own asset's floorplan)_

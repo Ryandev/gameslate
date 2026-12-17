@@ -55,13 +55,22 @@ describe('floorplansFromOtherAssets', () => {
 });
 
 describe('builtAssetProblems', () => {
-    it("names a layer drawing a floorplan its own asset doesn't build", () => {
+    it('MAP-21: passes a layer drawing a floorplan another asset builds', () => {
         expect(
             builtAssetProblems([
                 { id: 'overview', outputs: [floorplan('castle')] },
                 { id: 'zone.a', outputs: [location('a', 'maps/castle.svg')] },
             ]),
-        ).toEqual(["zone.a: a map layer draws maps/castle.svg, which this asset doesn't build"]);
+        ).toEqual([]);
+    });
+
+    it('MAP-21: names a layer drawing a floorplan no asset builds', () => {
+        expect(
+            builtAssetProblems([
+                { id: 'overview', outputs: [floorplan('castle')] },
+                { id: 'zone.a', outputs: [location('a', 'maps/castle.svg', 'maps/keep.svg')] },
+            ]),
+        ).toEqual(['zone.a: a map layer draws maps/keep.svg, which no asset builds']);
     });
 
     it("names an output the core doesn't take", () => {

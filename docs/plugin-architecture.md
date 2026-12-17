@@ -198,7 +198,10 @@ interface AssetExtractor {
   (`~/.local/share/gameslate/local-assets/<plugin>/<game>/`), so there are no paths to gate.
 - **Plugins return data, not file formats.**
   - A floorplan is geometry (layers, room polygons, affine), and the core writes the SVG. A plugin
-    can't smuggle markup.
+    can't smuggle markup. A location's layer names its floorplan's file, which the same asset or
+    another asset of the game builds: the core writes the location once that floorplan is
+    written or kept this run, and fails its asset when the run ends without it (MAP-21), as it
+    does a mesh whose atlas another asset builds.
   - An image is raw RGBA pixels plus size, and the core encodes the WebP.
   - A mesh is vertex and atlas data in the GS3D layout, checked by the core.
   - Notes are the text of one JSON object, written as `notes/<id>.json` for a pack's

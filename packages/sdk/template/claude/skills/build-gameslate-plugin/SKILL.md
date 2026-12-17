@@ -3138,18 +3138,21 @@ the plugin repos) in the same change as the fix. The next game should not have t
   minute, and wrote stale screenshots; its snapshots landed in the movie's folder and would have
   changed counts a gated test pins. Snapshot every 30+ frames, about 20 at a time, and move a
   window's snapshots to their own folder.
-- **A layer several locations share is built by one asset.** The core's writer takes a layer's
-  drawing only from a floorplan the same asset built, so a whole-world layer every sector opens on
-  (The Wind Waker's Great Sea, priority 1 in each sector's room beside its island at 2) makes the
-  world and all its sectors one asset, with one location per sector and the shared drawing once.
-  Measure it in the sandbox on the real files before shipping: the 49 sectors built in under a
-  second there (gameslate-gamecube, 2026-12-16). Where one asset a location is the better split,
-  each asset builds the shared drawing again under the same id (Symphony of the Night's
-  whole-castle layer, in each of its 30 zones' assets). Either way, test the rule: the gated disc
-  test runs every listed asset and asserts `builtAssetProblems(assets)` is empty (sdk 0.7.3: the
-  core's writer's own rule, never a copy of it). `isValidAssetOutput` checks one output at a time
-  and can't see a layer's floorplan: ps1 0.4.3 passed it and built 4 of Symphony of the Night's
-  34 assets, on Linux and Windows alike.
+- **A drawing several locations share is built once, by one asset.** A layer may draw a
+  floorplan another asset of the same game builds (MAP-21, a core with sdk 0.7.3): the core
+  writes the location once that floorplan is written this run (or kept with an up-to-date asset),
+  and fails its asset, naming the floorplan, when the run ends without it. So a whole-castle
+  layer under each of 30 zones is one `castle` asset's floorplan, named by every zone's layer as
+  `maps/castle.svg`, not rebuilt in each zone (Symphony of the Night did that before 0.7.3). Keep
+  the drawing's asset free of layers naming the zones' drawings: two assets each waiting on the
+  other's floorplan both fail. A core older than this fails every asset whose layer names
+  another's floorplan, so require `@gameslate/sdk` ^0.7.3 once you rely on it. One asset holding
+  the world and all its sectors is fine too (The Wind Waker's Great Sea, 49 sectors built in under
+  a second in the sandbox, gameslate-gamecube, 2026-12-16). Either way, test the rule: the gated
+  disc test runs every listed asset and asserts `builtAssetProblems(assets)` is empty (sdk 0.7.3:
+  the core's writer's own rule, never a copy of it). `isValidAssetOutput` checks one output at a
+  time and can't see a layer's floorplan: ps1 0.4.3 passed it and built 4 of Symphony of the
+  Night's 34 assets, on Linux and Windows alike.
 - **Tell an actor's kind by what its own files do, not by its name.** Five ship names share
   `daObj_Ikada_c`, which picks its collision by a params field; the submarines are the kind whose
   collision on the disc carries the exit the decomp sends into the submarine stage
