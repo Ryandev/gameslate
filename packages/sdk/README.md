@@ -97,12 +97,18 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x`, `0.6.x` and `0.7.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
-- **Next (unreleased)**: `counterRowViews` draws a `percent` or `duration` counter as its card
+- **0.7.2**: `counterRowViews` draws a `percent` or `duration` counter as its card
   does ("200.6%"), not as a two-digit count (ITEMS-38). The core draws its own row, so a deployed
   core shows it whatever sdk the plugin was built with. `inspectPlugin`, `validatePlugin` and
   `checkPluginSupport` take an optional `now`, the clock the sandboxes' budgets are kept by: a
   plugin's own test can give its sandbox room on a loaded machine (the core's tests slow it
   tenfold).
+  The sandbox records each failure of a plugin's live code as a problem record with no text in
+  it (`PluginProblemSchema`, `ProblemRecordSchema`; `docs/specs/reports.md` in the core): its
+  kind (threw, over time, over memory, stack overflow, over its read budget, a refused hook call,
+  an invalid state or views, output that isn't JSON or is too big), the hook, the shape of an
+  invalid path, and the line of `live.js` it threw from. `inspectPlugin` takes `onProblem` to
+  receive them. Nothing changes for a plugin: what the tester sends in a report is the core's.
 - **0.7.1**: asset code reads each input at most 3 times its size plus 64 MB per sandbox
   (`ASSET_LIMITS.inputReadPasses`, the core's SETTINGS-64): past that the asset fails, naming the
   file, and the sandbox is switched off even if the code caught the error. Keep what you parse

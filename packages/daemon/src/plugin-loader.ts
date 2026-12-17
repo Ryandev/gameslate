@@ -78,6 +78,8 @@ export interface LoadedPlugins {
 export interface LoadOptions {
     coreVersion: string;
     log: (line: string) => void;
+    /** each failure of a plugin's live code, as a problem record (docs/specs/reports.md) */
+    onProblem?: InspectOptions['onProblem'];
     /** a plugin the player hid (a preset): found, listed as hidden, not loaded */
     isHidden?: (candidate: { manifest: PluginManifest; dir: string }) => boolean;
     /** the last load: a plugin whose folder and manifest are unchanged keeps its loaded code, so

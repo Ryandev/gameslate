@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { ReaderReason } from '@gameslate/sdk';
 import {
     findMappedPeExecutables,
     parseElfFile,
@@ -38,7 +39,20 @@ export interface PluginMatch<I extends ConsoleImage = ConsoleImage> {
      * reads the console's memory) */
     console?: I;
     unsupportedDetail?: string;
+    /** why it isn't read, beside the detail: the code a problem record takes, never the text
+     * (`checking` while an image is hashed is passing, and records nothing) */
+    unsupportedReason?: UnsupportedReason;
+    /** the platform that recognised the game, when one did */
+    platformId?: string;
 }
+
+/** why a game found can't be read: a reader reason (REPORTS-19), or still `checking` its image */
+export type UnsupportedReason =
+    | Extract<
+          ReaderReason,
+          'unreadable-file' | 'unverified-build' | 'image-refused' | 'memory-not-found'
+      >
+    | 'checking';
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -75,17 +89,25 @@ function matchOn<I extends ConsoleImage>(
 ): PluginMatch<I> | null {
     const found = identify(platform, emulator);
     if (!found) return null;
-    if (found.kind === 'unreadable') return { unsupportedDetail: found.detail };
+    const platformId = platform.id;
+    if (found.kind === 'unreadable')
+        return {
+            unsupportedDetail: found.detail,
+            unsupportedReason: 'unreadable-file',
+            platformId,
+        };
     const { image } = found;
     const candidates = plugins.filter(p => p.supportedBuildIds.has(image.buildId));
     if (candidates.length === 0) {
         const detail = image.unverifiedRevision(
             plugins.flatMap(p => [...p.supportedBuildIds.keys()]),
         );
-        return detail === null ? null : { unsupportedDetail: detail };
+        return detail === null
+            ? null
+            : { unsupportedDetail: detail, unsupportedReason: 'unverified-build', platformId };
     }
     const picked = pinnedPlugin(candidates, image, hashes);
-    if ('unsupportedDetail' in picked) return picked;
+    if ('unsupportedDetail' in picked) return { ...picked, platformId };
     const { plugin } = picked;
     const anchor = plugin.supportedBuildIds.get(image.buildId)?.ramAnchor;
     if (!anchor) return { plugin, console: image };
@@ -93,7 +115,11 @@ function matchOn<I extends ConsoleImage>(
     try {
         return { plugin, console: image.withRamAnchor(anchor) };
     } catch (e) {
-        return { unsupportedDetail: `${plugin.gameId}: ${messageOf(e)}` };
+        return {
+            unsupportedDetail: `${plugin.gameId}: ${messageOf(e)}`,
+            unsupportedReason: 'memory-not-found',
+            platformId,
+        };
     }
 }
 
@@ -104,7 +130,9 @@ function pinnedPlugin(
     candidates: readonly PinnedSource[],
     image: ConsoleImage,
     hashes: ImageHashes,
-): { plugin: PinnedSource } | { unsupportedDetail: string } {
+):
+    | { plugin: PinnedSource }
+    | { unsupportedDetail: string; unsupportedReason: 'checking' | 'image-refused' } {
     const refusals: string[] = [];
     let hashing: PinnedSource | null = null;
     for (const plugin of candidates) {
@@ -116,8 +144,9 @@ function pinnedPlugin(
     if (hashing)
         return {
             unsupportedDetail: `${hashing.gameId}: checking that ${path.basename(image.path)} is the image its plugin reads…`,
+            unsupportedReason: 'checking',
         };
-    return { unsupportedDetail: refusals.join('; ') };
+    return { unsupportedDetail: refusals.join('; '), unsupportedReason: 'image-refused' };
 }
 
 /* Whether `image` is the one its plugin's manifest pins (SETTINGS-49): `read` it, wait while its

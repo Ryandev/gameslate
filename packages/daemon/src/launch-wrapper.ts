@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
-import type { GameState } from '@gameslate/sdk';
+import type { GameState, ProblemRecord } from '@gameslate/sdk';
 import {
     LinuxProcMemoryReader,
     openPluginSession,
@@ -75,6 +75,38 @@ function readChildrenMap(): Map<number, number[]> {
     return children;
 }
 
+/* distinct problems a wrapper sends in its life: a plugin failing every tick is one */
+const MAX_SENT_PROBLEMS = 100;
+
+/**
+ * A plugin's failures in the wrapper, for the daemon's problem log (REPORTS-16): each distinct
+ * record once, queued while the daemon isn't connected (the plugins load, and may fail, before
+ * the link exists).
+ */
+export class WrapperProblems {
+    private readonly seen = new Set<string>();
+    private readonly pending: ProblemRecord[] = [];
+    private send: ((record: ProblemRecord) => boolean) | null = null;
+
+    add(record: ProblemRecord): void {
+        const signature = JSON.stringify(record);
+        if (this.seen.has(signature) || this.seen.size >= MAX_SENT_PROBLEMS) return;
+        this.seen.add(signature);
+        this.pending.push(record);
+        this.flush();
+    }
+
+    /** Where records go: true once one is written to the daemon's socket. */
+    attach(send: (record: ProblemRecord) => boolean): void {
+        this.send = send;
+        this.flush();
+    }
+
+    flush(): void {
+        while (this.send && this.pending[0] && this.send(this.pending[0])) this.pending.shift();
+    }
+}
+
 /**
  * The wrapper's connection to the daemon. It introduces itself on every connection (the daemon
  * reads only its descendants), and reconnects on the next tick after a daemon restart.
@@ -83,7 +115,10 @@ class DaemonLink {
     private sock: net.Socket | null = null;
     private connecting = false;
 
-    constructor(private readonly socketPath: string) {
+    constructor(
+        private readonly socketPath: string,
+        private readonly onConnect: () => void = () => undefined,
+    ) {
         this.connect();
     }
 
@@ -92,13 +127,16 @@ class DaemonLink {
         if (!this.sock) this.connect();
     }
 
-    send(msg: IpcMessage): void {
+    /** Whether the message was written: not while the daemon is away. */
+    send(msg: IpcMessage): boolean {
         if (!this.sock) this.connect();
-        if (!this.sock || this.sock.destroyed) return;
+        if (!this.sock || this.sock.destroyed) return false;
         try {
             this.sock.write(JSON.stringify(msg) + '\n');
+            return true;
         } catch {
             /* Daemon restarting: the socket's 'close' handler reconnects and state resends. */
+            return false;
         }
     }
 
@@ -114,6 +152,7 @@ class DaemonLink {
             this.connecting = false;
             this.sock = sock;
             this.send({ type: 'bridge:hello', pid: process.pid });
+            this.onConnect();
         });
         sock.on('error', () => {
             sock.destroy();
@@ -222,9 +261,11 @@ export async function runLaunchWrapper(
         providers: ReadonlyMap<string, PackProvider>;
         /** the sha1s of the game images emulators run, checked against their pins */
         hashes: ImageHashes;
+        /** the plugins' failures, sent on to the daemon */
+        problems: WrapperProblems;
     },
 ): Promise<number> {
-    const { plugins, providers, hashes } = reading;
+    const { plugins, providers, hashes, problems } = reading;
     const [command, ...rest] = cmdArgs;
     if (command === undefined) {
         console.error('Usage: gameslate run -- <executable> [args...]');
@@ -245,7 +286,8 @@ export async function runLaunchWrapper(
     process.on('SIGTERM', () => forwardSig('SIGTERM'));
     process.on('SIGINT', () => forwardSig('SIGINT'));
 
-    const link = new DaemonLink(socketPath);
+    const link = new DaemonLink(socketPath, () => problems.flush());
+    problems.attach(record => link.send({ type: 'bridge:problem', record }));
     const game = new WrappedGame(plugins, providers, link, hashes);
     const timer = setInterval(() => {
         link.keepConnected();

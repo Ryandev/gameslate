@@ -16,7 +16,10 @@ import { hiddenPresets } from './install/install-files.js';
 import { PluginInstaller } from './install/installer.js';
 import { publicOnlyFetch } from './install/public-host.js';
 import { runDrive } from '@gameslate/drive';
-import { runLaunchWrapper } from './launch-wrapper.js';
+import { runLaunchWrapper, type WrapperProblems } from './launch-wrapper.js';
+import { recordCrash } from './crash-record.js';
+import { attachProblems, DAEMON_BUNDLE, daemonProblems, problemsFor } from './daemon-problems.js';
+import type { ProblemLog } from './problem-log.js';
 import { ImageHashes } from './image-hashes.js';
 import { localMissionLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
@@ -107,6 +110,7 @@ function newDirectAttach(
 function newNetcmdAttach(
     daemon: GameSlateDaemon,
     hashes: ImageHashes,
+    problems: ProblemLog,
 ): { setPlugins: NetcmdAttach['setPlugins']; stop: () => void } | null {
     const settings = netcmdSettings(process.env);
     if (!settings) return null;
@@ -114,6 +118,7 @@ function newNetcmdAttach(
         settings,
         hashes,
         log: line => console.log(line),
+        onProblem: record => problems.add(record),
     });
     daemon.onWrapperMessage(() => attach.wrapperConnected());
     const stop = runNetcmdAttach(attach);
@@ -240,6 +245,7 @@ async function pluginInstaller(
     paths: Paths,
     daemon: GameSlateDaemon,
     control: () => PluginControl,
+    problems: ProblemLog,
 ): Promise<{ installer: PluginInstaller; routes: InstallRoutes }> {
     const quickJs = await loadQuickJs();
     const log = (line: string) => console.error(line);
@@ -263,6 +269,7 @@ async function pluginInstaller(
             const loaded = await loadPlugins(paths.pluginDirs, {
                 coreVersion: CORE_VERSION,
                 log,
+                onProblem: record => problems.add(record),
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
                 previous,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
@@ -292,7 +299,12 @@ function scheduleUpdates(installer: PluginInstaller): NodeJS.Timeout[] {
 }
 
 /** `gameslate run -- <game>`: the game's exit code. */
-async function runWrapped(args: string[], paths: Paths, plugins: LoadedPlugins): Promise<number> {
+async function runWrapped(
+    args: string[],
+    paths: Paths,
+    plugins: LoadedPlugins,
+    problems: WrapperProblems,
+): Promise<number> {
     const sep = args.indexOf('--');
     const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
     const control = pluginControl(paths, plugins, {
@@ -305,6 +317,7 @@ async function runWrapped(args: string[], paths: Paths, plugins: LoadedPlugins):
         plugins: sources,
         providers,
         hashes: imageHashes(paths),
+        problems,
     });
 }
 
@@ -341,14 +354,18 @@ async function main() {
         process.exit(sub.exit);
     }
     if (sub === 'drive') process.exit(await runDrive(args.slice(1)));
+    /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
+     * other commands keep none (docs/specs/reports.md) */
+    const problems = problemsFor(sub, paths, CORE_VERSION);
     const plugins = await loadPlugins(paths.pluginDirs, {
         coreVersion: CORE_VERSION,
         log: line => console.error(line),
+        onProblem: problems.add,
         isHidden: hiddenPresets(paths.installedRoot, savedHidden(paths)),
         gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
     });
 
-    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins));
+    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, problems.wrapper));
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
@@ -366,6 +383,7 @@ async function main() {
     }
 
     const daemon = new GameSlateDaemon(daemonOptions);
+    const problemLog = attachProblems(daemon, problems.log, paths.webDistDir, CORE_VERSION);
     if (ipChangedFrom) {
         console.warn(
             `[WARN] Host LAN IP changed from ${ipChangedFrom} to ${config.lastKnownIp}! ` +
@@ -381,8 +399,8 @@ async function main() {
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
-    const netcmd = newNetcmdAttach(daemon, hashes);
-    const install = await pluginInstaller(paths, daemon, () => control);
+    const netcmd = newNetcmdAttach(daemon, hashes, problemLog);
+    const install = await pluginInstaller(paths, daemon, () => control, problemLog);
     const control = pluginControl(paths, plugins, {
         onLiveSources: sources => [direct, netcmd].forEach(r => r?.setPlugins(sources)),
         onAssetsUpdated: gameId => daemon.announceAssetsUpdated(gameId),
@@ -422,6 +440,8 @@ if (isAssetJobWorker(job)) {
     void runAssetBuilderWorker(job);
 } else {
     main().catch(err => {
+        if (daemonProblems.log)
+            recordCrash(daemonProblems.log, err, 'uncaught-exception', DAEMON_BUNDLE);
         console.error('Fatal GameSlate error:', err);
         process.exit(1);
     });

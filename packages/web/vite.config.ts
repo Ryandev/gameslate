@@ -29,5 +29,11 @@ export default defineConfig({
         outDir: 'dist',
         emptyOutDir: true,
         target: 'es2022',
+        /* the page's errors are named through these on the PC (docs/specs/reports.md, REPORTS-18,
+         * 22): not linked from the scripts */
+        sourcemap: 'hidden',
+        /* positions only: the sources' text (ours, and the packages' without their licences beside
+         * it) stays out of the maps */
+        rollupOptions: { output: { sourcemapExcludeSources: true } },
     },
 });

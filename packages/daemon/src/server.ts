@@ -35,6 +35,8 @@ import {
 } from './views.js';
 import { broadcastTo, countOpenClients, handleWsConnection, type WsHost } from './ws-session.js';
 import { wallClockMs } from '@gameslate/sources';
+import type { ProblemLog } from './problem-log.js';
+import type { ProblemRoutes } from './problem-routes.js';
 
 export type { DaemonConfigFile } from './boundaries.js';
 export { loadOrCreateDaemonConfig } from './daemon-config.js';
@@ -87,6 +89,7 @@ export class GameSlateDaemon {
         gameId => this.packs.findCatalogue(gameId),
     );
     private pluginControl: PluginControl | null = null;
+    private problems: { routes: ProblemRoutes; log: ProblemLog } | null = null;
     private readonly viewsSchedule: ViewsSchedule = unsentViewsSchedule();
     private stopMdns: (() => void) | null = null;
     private heartbeatTimer: NodeJS.Timeout | null = null;
@@ -124,6 +127,12 @@ export class GameSlateDaemon {
     /** The cog's plugin switches and extraction jobs (/api/plugins, /api/jobs). */
     setPluginControl(control: PluginControl): void {
         this.pluginControl = control;
+    }
+
+    /** The problem records and their routes (docs/specs/reports.md); a wrapper's
+     * `bridge:problem` goes in the log. */
+    setProblems(problems: { routes: ProblemRoutes; log: ProblemLog }): void {
+        this.problems = problems;
     }
 
     /** Tells every screen to reload a game's local assets (an extraction job wrote new ones). */
@@ -262,6 +271,7 @@ export class GameSlateDaemon {
             packs: this.packs,
             registry: this.registry,
             pluginControl: this.pluginControl,
+            problems: this.problems?.routes ?? null,
             activeGameId: this.live.activeGameId,
             seq: this.live.seq,
         };
@@ -445,6 +455,8 @@ export class GameSlateDaemon {
             );
         } else if (msg.type === 'bridge:unsupported') {
             this.reportUnsupported(msg.detail);
+        } else if (msg.type === 'bridge:problem') {
+            this.problems?.log.add(msg.record);
         } else {
             this.ingestGameStopped(msg.gameId);
         }

@@ -1,0 +1,441 @@
+import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { Bytes, type GameState } from '../index.js';
+import type { GameMemory } from '../plugin/index.js';
+import {
+    GameStateSchema,
+    HOST_HOOKS,
+    ProblemRecordSchema,
+    schemaPathShape,
+    type PluginProblem,
+} from '../index.js';
+import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+
+/*
+ * Problem records from the live sandbox (docs/specs/reports.md): the core classifies a plugin's
+ * failure itself, and keeps nothing of the plugin's text. Each guest here is hostile: its error
+ * text, stack and keys carry a fake secret and a home path, and none may reach a record.
+ */
+
+let quickJs: QuickJSWASMModule;
+beforeAll(async () => {
+    quickJs = await loadQuickJs();
+});
+
+const SECRET = 'SteamTicket-c2VjcmV0';
+const HOME = '/home/alice/.steam/config';
+
+const state: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'here',
+    position: null,
+    inventory: [],
+    objectives: {},
+    flags: {},
+};
+
+const description = {
+    id: 'demo',
+    packs: [],
+    sources: [
+        {
+            gameId: 'g',
+            stateSchemaVersion: 2,
+            capabilities: ['location'],
+            supportedBuildIds: [['abc', { region: 'any' }]],
+            executableHints: ['game'],
+        },
+    ],
+};
+
+/* A guest whose poll runs `pollBody`, after `lines` blank lines so its frames have room. */
+function guest(pollBody: string, viewsBody = 'return "{}";'): string {
+    return `${'\n'.repeat(50)}
+        const sessions = {};
+        globalThis.__gs = {
+            describe: () => ${JSON.stringify(JSON.stringify(description))},
+            createSession: (gameId, h, info) => { sessions[h] = JSON.parse(info); return true; },
+            poll: h => { const mem = sessions[h]; ${pollBody} },
+            closeSession: h => { delete sessions[h]; },
+            views: () => { ${viewsBody} },
+        };
+    `;
+}
+
+const memory = (): GameMemory => ({
+    buildId: 'abc',
+    commandLine: ['game'],
+    moduleBase: 0x400000n,
+    read: (_address, length) => new Bytes(new Uint8Array(length)),
+    isValidRange: () => true,
+    resolveSymbol: () => null,
+    refreshMappings: () => undefined,
+    scan: () => null,
+});
+
+const okState = `return JSON.stringify(${JSON.stringify(state)});`;
+
+/* Polls the guest `times` times; the problems it recorded and whether it was switched off. */
+function run(code: string, times = 1, now?: () => number) {
+    const problems: PluginProblem[] = [];
+    const lines: string[] = [];
+    const sandbox = new PluginSandbox(quickJs, code, 'demo', {
+        log: l => lines.push(l),
+        onProblem: p => problems.push(p),
+        ...(now ? { now } : {}),
+    });
+    const [source] = sandbox.module(sandbox.describe()).sources;
+    const session = source?.createSession(memory());
+    const states = Array.from({ length: times }, () => session?.poll());
+    return { problems, lines, states, sandbox };
+}
+
+/* the problems a pack's views recorded when they return what `viewsBody` returns */
+function viewsProblems(viewsBody: string): PluginProblem[] {
+    const pack = {
+        id: 'g',
+        title: 'G',
+        world: { unitsPerMeter: 1 },
+        catalogue: {
+            items: [],
+            counters: [],
+            flagSets: [],
+            inventoryLayouts: [],
+            missions: [],
+            collectibles: [],
+            reference: [],
+            chips: [],
+            pinRules: [],
+        },
+    };
+    const problems: PluginProblem[] = [];
+    const code = guest(okState, viewsBody).replace(
+        JSON.stringify(JSON.stringify(description)),
+        JSON.stringify(JSON.stringify({ ...description, packs: [pack] })),
+    );
+    const sandbox = new PluginSandbox(quickJs, code, 'demo', {
+        log: () => undefined,
+        onProblem: p => problems.push(p),
+    });
+    const [p] = sandbox.module(sandbox.describe()).packs;
+    expect(() =>
+        p?.describeState?.(state, { missionLabels: {}, missionTitle: id => id }),
+    ).toThrow();
+    return problems;
+}
+
+/* everything a record could carry out, as one string to search */
+const asText = (problems: readonly PluginProblem[]) => JSON.stringify(problems);
+
+describe('problem records from the live sandbox', () => {
+    it('REPORTS-09: keeps neither the message nor the stack of a hostile thrown object, and one line at most', () => {
+        const forged = Array.from(
+            { length: 500 },
+            (_, i) => `    at ${SECRET} (demo/live.js:${i + 2})`,
+        ).join('\n');
+        const { problems } = run(
+            guest(
+                `throw { message: ${JSON.stringify(`${SECRET} ${HOME}`)}, stack: ${JSON.stringify(`    at ${SECRET} (demo/live.js:7)\n${forged}`)} };`,
+            ),
+        );
+        expect(problems).toEqual([{ kind: 'threw', gameId: 'g', buildId: 'abc', line: 7 }]);
+        expect(asText(problems)).not.toContain(SECRET);
+        expect(asText(problems)).not.toContain('/home/');
+    });
+
+    it("REPORTS-08: keeps the top frame's line only when it is in the plugin's own file and within it", () => {
+        const frame = (at: string) =>
+            run(guest(`const e = new Error('x'); e.stack = ${JSON.stringify(at)}; throw e;`))
+                .problems[0];
+        expect(frame('    at f (other/live.js:7)')).not.toHaveProperty('line');
+        expect(frame('    at f (demo/live.js:999999)')).not.toHaveProperty('line');
+        expect(frame('    at f (demo/live.js:0)')).not.toHaveProperty('line');
+        expect(frame('    at f (demo/live.js)')).not.toHaveProperty('line');
+        expect(frame('Error: x (demo/live.js:7)')).not.toHaveProperty('line');
+        expect(frame('    at f (demo/live.js:7)')).toMatchObject({ line: 7 });
+        /* within a padded bundle, but past what a record may carry */
+        const padded = guest(
+            `const e = new Error('x'); e.stack = '    at f (demo/live.js:70000)'; throw e;`,
+        ).replace('\n', '\n'.repeat(70_001));
+        expect(run(padded).problems[0]).not.toHaveProperty('line');
+        /* a real throw in a named function: the engine's frame, its line in the bundle (QuickJS
+         * gives an anonymous function's frame no line) */
+        const real = run(guest('function decodeIt() {\n return null.x;\n}\n return decodeIt();'))
+            .problems[0];
+        expect(real?.line).toBeGreaterThan(50);
+    });
+
+    it('REPORTS-08: a plugin record has no field for a time or a count', () => {
+        const record = {
+            source: 'plugin',
+            plugin: { id: 'demo', version: '1.0.0', sdkApi: 5 },
+            problem: { kind: 'threw' },
+        };
+        expect(ProblemRecordSchema.safeParse(record).success).toBe(true);
+        for (const extra of [{ count: 2 }, { at: 1765900000000 }, { message: SECRET }]) {
+            expect(ProblemRecordSchema.safeParse({ ...record, ...extra }).success).toBe(false);
+            expect(
+                ProblemRecordSchema.safeParse({ ...record, problem: { kind: 'threw', ...extra } })
+                    .success,
+            ).toBe(false);
+        }
+    });
+
+    it('REPORTS-07: a record has no field for text: kinds, hooks and ids are closed or patterned', () => {
+        const plugin = { id: 'demo', version: '1.0.0', sdkApi: 5 };
+        const bad = [
+            { kind: 'out of memory' },
+            { kind: 'threw', hook: `__gsHost.${SECRET}` },
+            { kind: 'threw', gameId: `${SECRET} ${HOME}` },
+            { kind: 'threw', buildId: HOME },
+            { kind: 'invalid-state', path: `counters.${HOME}` },
+            { kind: 'threw', line: 1.5 },
+        ];
+        for (const problem of bad) {
+            expect(
+                ProblemRecordSchema.safeParse({ source: 'plugin', plugin, problem }).success,
+            ).toBe(false);
+        }
+        expect(
+            ProblemRecordSchema.safeParse({
+                source: 'page',
+                kind: 'uncaught-error',
+                script: '../x.js',
+            }).success,
+        ).toBe(false);
+        expect(
+            ProblemRecordSchema.safeParse({
+                source: 'reader',
+                kind: 'game-not-identified',
+                reason: 'no-plugin',
+                console: 'C:\\Users\\tester',
+            }).success,
+        ).toBe(false);
+    });
+
+    it('REPORTS-07: every hook the live sandbox installs is one a record can name', () => {
+        const names = run(
+            guest(
+                `return JSON.stringify({ ...${JSON.stringify(state)}, locationId: [...Object.keys(__gsHost).map(k => '__gsHost.' + k), ...Object.keys(__gsWasm).map(k => '__gsWasm.' + k)].join(',') });`,
+            ),
+        ).states[0]?.locationId.split(',');
+        expect(names?.sort()).toEqual([...HOST_HOOKS].sort());
+    });
+
+    it.each([
+        ['an Error saying "out of memory"', 'throw new Error("out of memory");'],
+        ['an Error saying "interrupted"', 'throw new Error("interrupted");'],
+        [
+            'a plain object named like the engine',
+            'throw { name: "InternalError", message: "out of memory" };',
+        ],
+    ])('REPORTS-10: takes %s as a throw, and leaves the plugin on', (_what, body) => {
+        const { problems, states } = run(
+            guest(`if (!mem.once) { mem.once = 1; ${body} } ${okState}`),
+            2,
+        );
+        expect(problems.map(p => p.kind)).toEqual(['threw']);
+        expect(states[1]?.locationId).toBe('here');
+    });
+
+    it('REPORTS-10: an endless loop is over time, by the interrupt it fired', () => {
+        let clock = 0;
+        const { problems, states } = run(guest('for (;;) {}'), 2, () => ++clock);
+        expect(problems).toEqual([{ kind: 'over-time', gameId: 'g', buildId: 'abc' }]);
+        /* switched off: the second poll records nothing new */
+        expect(states).toEqual([null, null]);
+    });
+
+    it('REPORTS-10: a call that returns but ran past twice its budget is over time', () => {
+        /* the clock jumps only during the poll, so the call ends past twice its budget */
+        let clock = 0;
+        let slow = false;
+        const problems: PluginProblem[] = [];
+        const sandbox = new PluginSandbox(quickJs, guest(okState), 'demo', {
+            log: () => undefined,
+            onProblem: p => problems.push(p),
+            now: () => (slow ? (clock += 2 * SANDBOX_LIMITS.callMs) : clock),
+        });
+        const session = sandbox.module(sandbox.describe()).sources[0]?.createSession(memory());
+        slow = true;
+        session?.poll();
+        expect(problems).toEqual([{ kind: 'over-time', gameId: 'g', buildId: 'abc' }]);
+    });
+
+    it('REPORTS-10: a call that throws after running past twice its budget is one over-time record', () => {
+        let clock = 0;
+        let slow = false;
+        const problems: PluginProblem[] = [];
+        const sandbox = new PluginSandbox(quickJs, guest('throw new Error("x");'), 'demo', {
+            log: () => undefined,
+            onProblem: p => problems.push(p),
+            now: () => (slow ? (clock += 2 * SANDBOX_LIMITS.callMs) : clock),
+        });
+        const session = sandbox.module(sandbox.describe()).sources[0]?.createSession(memory());
+        slow = true;
+        session?.poll();
+        expect(problems.map(p => p.kind)).toEqual(['over-time']);
+    });
+
+    it('REPORTS-10: a read budget broken before an endless loop is over the read budget', () => {
+        let clock = 0;
+        const big = SANDBOX_LIMITS.maxReadBytes;
+        const { problems } = run(
+            guest(
+                `try { for (let i = 0; i < 10; i++) __gsHost.read(h, "0", ${big}); } catch (e) {} for (;;) {}`,
+            ),
+            1,
+            () => ++clock,
+        );
+        expect(problems.map(p => p.kind)).toEqual(['over-read-budget']);
+    });
+
+    it("REPORTS-10: the engine's error with a message the table doesn't hold is a throw, and recorded", () => {
+        for (const message of ['toString', 'constructor', '__proto__']) {
+            const { problems } = run(guest(`throw new InternalError(${JSON.stringify(message)});`));
+            expect(problems.map(p => p.kind)).toEqual(['threw']);
+        }
+    });
+
+    it("REPORTS-10: the host's stack running out inside a hook is a stack overflow, and switches the plugin off", () => {
+        const problems: PluginProblem[] = [];
+        const sandbox = new PluginSandbox(
+            quickJs,
+            guest(`try { __gsHost.refreshMappings(h); } catch (e) {} ${okState}`),
+            'demo',
+            {
+                log: () => undefined,
+                onProblem: p => problems.push(p),
+            },
+        );
+        const session = sandbox.module(sandbox.describe()).sources[0]?.createSession({
+            ...memory(),
+            refreshMappings: () => {
+                throw new RangeError('Maximum call stack size exceeded');
+            },
+        });
+        session?.poll();
+        /* switched off: the next poll reads nothing and records nothing new */
+        expect(session?.poll()).toBeNull();
+        expect(problems.map(p => p.kind)).toEqual(['stack-overflow']);
+    });
+
+    const OOM_TIMEOUT_MS = 60_000;
+    it(
+        "REPORTS-10: running out of memory is the engine's own error, and switches the plugin off",
+        () => {
+            const { problems } = run(guest('let s = "x"; for (;;) s += s;'), 2);
+            expect(problems.map(p => p.kind)).toEqual(['over-memory']);
+        },
+        OOM_TIMEOUT_MS,
+    );
+
+    it('REPORTS-10: recursion past the stack limit is a stack overflow', () => {
+        const { problems } = run(guest('const r = n => r(n + 1) + 1; return r(0);'), 2);
+        expect(problems.map(p => p.kind)).toEqual(['stack-overflow']);
+    });
+
+    it('REPORTS-10: reading past the read budget is over the read budget, even when caught', () => {
+        const big = SANDBOX_LIMITS.maxReadBytes;
+        const { problems } = run(
+            guest(
+                `try { for (let i = 0; i < 10; i++) __gsHost.read(h, "0", ${big}); } catch (e) {} ${okState}`,
+            ),
+            2,
+        );
+        expect(problems.map(p => p.kind)).toEqual(['over-read-budget']);
+    });
+
+    it.each([
+        ['no text', 'return 5;', 'unparseable-output'],
+        ['text that is not JSON', `return ${JSON.stringify(`{${SECRET}`)};`, 'unparseable-output'],
+        ['too much text', `return " ".repeat(${8 * 1024 * 1024});`, 'oversized-output'],
+        ['a whole state the schema refuses', 'return "42";', 'invalid-state'],
+        [
+            'a state the schema refuses',
+            `return JSON.stringify({ ...${JSON.stringify(state)}, phase: 7 });`,
+            'invalid-state',
+        ],
+    ])('REPORTS-10: a poll returning %s is %s', (_what, body, kind) => {
+        const { problems } = run(guest(body));
+        expect(problems.map(p => p.kind)).toEqual([kind]);
+        expect(asText(problems)).not.toContain(SECRET);
+    });
+
+    it.each([
+        [
+            'a value the schema refuses',
+            'return JSON.stringify({ facts: 5 });',
+            [{ kind: 'invalid-views', gameId: 'g', path: 'facts' }],
+        ],
+        ['no text', 'return 5;', [{ kind: 'unparseable-output', gameId: 'g' }]],
+        [
+            'text that is not JSON',
+            `return ${JSON.stringify(`{${SECRET}`)};`,
+            [{ kind: 'unparseable-output', gameId: 'g' }],
+        ],
+        [
+            'too much text',
+            `return " ".repeat(${8 * 1024 * 1024});`,
+            [{ kind: 'oversized-output', gameId: 'g' }],
+        ],
+        [
+            'a whole value the schema refuses',
+            'return "42";',
+            [{ kind: 'invalid-views', gameId: 'g' }],
+        ],
+    ])('REPORTS-10: views returning %s, with the game', (_what, body, expected) => {
+        expect(viewsProblems(body)).toEqual(expected);
+    });
+
+    it("REPORTS-11: a hook that throws on the plugin's argument is the plugin's refused hook call, with neither the argument nor a path", () => {
+        const { problems } = run(
+            guest(
+                `try { __gsHost.scan(h, ${JSON.stringify(`${SECRET} ${HOME}`)}); } catch (e) { throw new Error(e.message + ${JSON.stringify(HOME)}); }`,
+            ),
+        );
+        expect(problems).toEqual([
+            {
+                kind: 'refused-hook-call',
+                hook: '__gsHost.scan',
+                gameId: 'g',
+                buildId: 'abc',
+            },
+        ]);
+        expect(asText(problems)).not.toContain(SECRET);
+        expect(asText(problems)).not.toContain('/home/');
+    });
+
+    it("REPORTS-12: a key the plugin chose in an invalid state's path is a star", () => {
+        const { problems } = run(
+            guest(
+                `return JSON.stringify({ ...${JSON.stringify(state)}, counters: { ${JSON.stringify(SECRET)}: "x" } });`,
+            ),
+        );
+        expect(problems).toEqual([
+            { kind: 'invalid-state', gameId: 'g', buildId: 'abc', path: 'counters.*' },
+        ]);
+    });
+
+    it('REPORTS-12: keeps only the keys the schema names, an index as []', () => {
+        expect(schemaPathShape(GameStateSchema, ['flags', SECRET, 3])).toBe('flags.*.[]');
+        expect(schemaPathShape(GameStateSchema, ['inventory', 2, 'count'])).toMatch(
+            /^inventory\.\[\]\./,
+        );
+        expect(schemaPathShape(GameStateSchema, [SECRET])).toBe('*');
+        expect(schemaPathShape(GameStateSchema, ['phase'])).toBe('phase');
+        /* past a union the walk can't follow, every key is a star */
+        const union = z.object({ a: z.union([z.object({ b: z.number() }), z.string()]) });
+        expect(schemaPathShape(union, ['a', 'b'])).toBe('a.*');
+        /* a key a schema names but a report's path can't hold is `*` too */
+        expect(schemaPathShape(z.object({ snake_key: z.number() }), ['snake_key'])).toBe('*');
+    });
+
+    it('REPORTS-16: a call refused because the plugin is off records nothing new', () => {
+        let clock = 0;
+        const { problems } = run(guest('for (;;) {}'), 5, () => ++clock);
+        expect(problems).toHaveLength(1);
+    });
+});

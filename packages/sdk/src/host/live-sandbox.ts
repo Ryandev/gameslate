@@ -7,6 +7,9 @@ import {
     PackViewsSchema,
     SandboxDescriptionSchema,
     STATE_LIMITS,
+    schemaPathShape,
+    type PluginFaultKind,
+    type PluginProblem,
     type GamePack,
     type GameState,
     type MissionLabels,
@@ -23,8 +26,15 @@ import {
     type PluginModule,
     type PluginSession,
 } from '../plugin/index.js';
-import { errorText, monotonicMs, QuickJsGuest, type HostFunction } from './quickjs-guest.js';
+import {
+    errorText,
+    monotonicMs,
+    PluginFault,
+    QuickJsGuest,
+    type HostFunction,
+} from './quickjs-guest.js';
 import { ReadBudget } from './read-budget.js';
+import { parseOutput, problemOf, type ProblemContext } from './sandbox-problems.js';
 import type { WasmFile } from './wasm-host.js';
 
 export { loadQuickJs } from './quickjs-guest.js';
@@ -121,7 +131,11 @@ export class PluginSandbox {
     private readonly now: () => number;
     private readonly wasm: readonly WasmFile[];
     private readonly memories = new Map<number, GameMemory>();
-    private readonly sessionGames = new Map<number, { gameId: string; lastLog: string | null }>();
+    private readonly sessionGames = new Map<
+        number,
+        { gameId: string; buildId: string | null; lastLog: string | null }
+    >();
+    private readonly onProblem: (problem: PluginProblem) => void;
     private nextHandle = 1;
     private readBudget = PluginSandbox.newReadBudget();
     /* each state's views, so a pack's three view accessors cost one call */
@@ -131,9 +145,16 @@ export class PluginSandbox {
         private readonly quickJs: QuickJSWASMModule,
         private readonly code: string,
         private readonly name: string,
-        opts: { log: (line: string) => void; now?: () => number; wasm?: readonly WasmFile[] },
+        opts: {
+            log: (line: string) => void;
+            now?: () => number;
+            wasm?: readonly WasmFile[];
+            /** each failure of the plugin's code, as a problem record (docs/specs/reports.md) */
+            onProblem?: (problem: PluginProblem) => void;
+        },
     ) {
         this.log = opts.log;
+        this.onProblem = opts.onProblem ?? (() => undefined);
         this.now = opts.now ?? monotonicMs;
         this.wasm = opts.wasm ?? [];
         this.guest = this.newGuest();
@@ -195,12 +216,43 @@ export class PluginSandbox {
         this.guest.dispose();
     }
 
-    private call(fn: string, args: ReadonlyArray<string | number>): unknown {
-        const result = this.guest.call(fn, args);
+    /* A guest call; a failure, or a limit it broke on the way, is recorded once here (a call
+     * refused because the guest is already off records nothing: SwitchedOffError). */
+    private call(
+        fn: string,
+        args: ReadonlyArray<string | number>,
+        at: ProblemContext = {},
+    ): unknown {
+        let result: unknown;
+        try {
+            result = this.guest.call(fn, args);
+        } catch (e) {
+            if (e instanceof PluginFault) this.record(e, at);
+            throw e;
+        } finally {
+            const late = this.guest.takeLateFault();
+            if (late) this.record(late, at);
+        }
         /* a host-enforced limit broken during the call voids its result, though the guest caught
          * the error (a call that merely ran slow keeps its result: QuickJsGuest.call) */
         if (this.guest.hostLimitBroken) throw new Error(`${this.name} broke a sandbox limit`);
         return result;
+    }
+
+    /* A failure the host found in what the guest returned: recorded, and the error to throw. */
+    private fault(
+        kind: PluginFaultKind,
+        message: string,
+        at: ProblemContext,
+        path?: string,
+    ): PluginFault {
+        const fault = new PluginFault(message, kind);
+        this.record(fault, at, path);
+        return fault;
+    }
+
+    private record(fault: PluginFault, at: ProblemContext, path?: string): void {
+        this.onProblem(problemOf(fault, at, path));
     }
 
     private source(s: SandboxSource): GamePlugin {
@@ -235,7 +287,7 @@ export class PluginSandbox {
         this.restartIfSwitchedOff();
         const handle = this.nextHandle++;
         this.memories.set(handle, memory);
-        this.sessionGames.set(handle, { gameId, lastLog: null });
+        this.sessionGames.set(handle, { gameId, buildId: memory.buildId, lastLog: null });
         const info: SandboxMemoryInfo = {
             buildId: memory.buildId,
             commandLine: commandLineForGuest(memory.commandLine),
@@ -243,7 +295,11 @@ export class PluginSandbox {
         };
         let started = false;
         try {
-            started = this.call('createSession', [gameId, handle, JSON.stringify(info)]) === true;
+            started =
+                this.call('createSession', [gameId, handle, JSON.stringify(info)], {
+                    gameId,
+                    buildId: memory.buildId,
+                }) === true;
         } catch (e) {
             this.log(`[plugins] ${this.name}: ${gameId} session failed to start: ${errorText(e)}`);
         }
@@ -270,7 +326,7 @@ export class PluginSandbox {
             },
             close: () => {
                 try {
-                    this.call('closeSession', [handle]);
+                    this.call('closeSession', [handle], { gameId, buildId: memory.buildId });
                 } catch (e) {
                     report(`close failed: ${errorText(e)}`);
                 } finally {
@@ -283,24 +339,38 @@ export class PluginSandbox {
 
     /** One poll's state, checked against the schema (a plugin can't hand the UI anything else). */
     private poll(handle: number): GameState | null {
-        const raw = this.call('poll', [handle]);
+        const meta = this.sessionGames.get(handle);
+        const at: ProblemContext = meta ? { gameId: meta.gameId, buildId: meta.buildId } : {};
+        const raw = this.call('poll', [handle], at);
         if (raw === null) return null;
-        if (typeof raw !== 'string') throw new Error('poll returned no state text');
+        if (typeof raw !== 'string')
+            throw this.fault('unparseable-output', 'poll returned no state text', at);
         if (raw.length > STATE_LIMITS.stateJsonChars) {
-            throw new Error(
+            throw this.fault(
+                'oversized-output',
                 `invalid state (${raw.length} characters of JSON, over the limit of ${STATE_LIMITS.stateJsonChars})`,
+                at,
             );
         }
-        const { state, unread } = nullPositionToNone(JSON.parse(raw));
+        const json = parseOutput(raw);
+        if (!json.ok)
+            throw this.fault('unparseable-output', 'poll returned text that is not JSON', at);
+        const { state, unread } = nullPositionToNone(json.value);
         /* through the plugin's log and its dedupe, as the guest says it */
         if (unread) this.sessionLog(handle, UNREAD_POSITION_LOG);
         const parsed = GameStateSchema.safeParse(state);
         if (!parsed.success) {
             const issue = parsed.error.issues[0];
-            throw new Error(`invalid state (${issue?.path.join('.')}: ${issue?.message})`);
+            throw this.fault(
+                'invalid-state',
+                `invalid state (${issue?.path.join('.')}: ${issue?.message})`,
+                at,
+                issue ? schemaPathShape(GameStateSchema, issue.path) : undefined,
+            );
         }
         const contradiction = findInventoryContradiction(parsed.data);
-        if (contradiction) throw new Error(`invalid state (${contradiction})`);
+        if (contradiction)
+            throw this.fault('invalid-state', `invalid state (${contradiction})`, at);
         return parsed.data;
     }
 
@@ -317,14 +387,31 @@ export class PluginSandbox {
         const labels = JSON.stringify(missionLabels);
         const cached = this.viewsCache.get(state);
         if (cached?.labels === labels) return cached.views;
-        const raw = this.call('views', [gameId, JSON.stringify(state), labels]);
-        if (typeof raw !== 'string') throw new Error(`${this.name}: views returned no text`);
+        const at: ProblemContext = { gameId };
+        const raw = this.call('views', [gameId, JSON.stringify(state), labels], at);
+        if (typeof raw !== 'string')
+            throw this.fault('unparseable-output', `${this.name}: views returned no text`, at);
         if (raw.length > STATE_LIMITS.viewsJsonChars) {
-            throw new Error(
+            throw this.fault(
+                'oversized-output',
                 `${this.name}: views of ${raw.length} characters of JSON, over the limit of ${STATE_LIMITS.viewsJsonChars}`,
+                at,
             );
         }
-        const views = PackViewsSchema.parse(JSON.parse(raw));
+        const json = parseOutput(raw);
+        if (!json.ok)
+            throw this.fault('unparseable-output', `${this.name}: views that are not JSON`, at);
+        const parsed = PackViewsSchema.safeParse(json.value);
+        if (!parsed.success) {
+            const issue = parsed.error.issues[0];
+            throw this.fault(
+                'invalid-views',
+                `${this.name}: invalid views (${issue?.path.join('.')}: ${issue?.message})`,
+                at,
+                issue ? schemaPathShape(PackViewsSchema, issue.path) : undefined,
+            );
+        }
+        const views = parsed.data;
         this.viewsCache.set(state, { labels, views });
         return views;
     }

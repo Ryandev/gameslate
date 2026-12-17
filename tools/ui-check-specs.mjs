@@ -4,6 +4,7 @@
  * size on the offline demo (ui-check-demo.mjs); `expect(game, ok, message)` records a failure.
  */
 
+import { checkReportSheet } from './ui-check-reports.mjs';
 import { checkNoAiNote } from './ui-check-chat.mjs';
 import { luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
@@ -368,6 +369,7 @@ export async function checkSpecs(page, game, expect) {
     await page.locator('[data-panel-tab="settings"]').first().click();
     await checkPage(page, { game, label: 'Settings', expect });
     await checkSettingsLevels(page, game, expect);
+    await checkReportSheet(page, game, expect);
     await checkDark(page, game, expect);
     await checkBar(page, game, expect);
     await checkLayout(page, game, expect, await panelTabs(page));

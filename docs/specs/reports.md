@@ -1,0 +1,225 @@
+# Problem reports: what the PC records, and what the tester sends
+
+The first outside tester (#21: Windows, RetroArch, a phone as the second screen) sends the
+maintainer a useful problem report from the page with one tap, and the report can't be used to
+get anything else off their PC. This is the reports half of #37, with what it builds on: #27's
+plugin failure records. Its design is the revised one after the security reviews (#27's comment
+of 2026-12-13, #37's of 2026-12-16); the updater half of #37 waits for the maintainer's
+signing-key decision.
+
+**The rule (`.claude/rules/security-design.md`):** a plugin's text is hostile, and the receiver
+may be the plugin's author (a core issue is public). A report holds only what the core made:
+versions, ids, kinds from a closed list, positions in code. Never a message.
+
+## What goes out
+
+A report leaves the PC only when the tester taps **Open on GitHub (sends this text to GitHub)**
+(the browser opens GitHub's new-issue page with the text in the link) or **Copy** (the
+clipboard). Before either, the PC sends the page the records over the home network.
+
+| Field | Controlled by | Goes to |
+|---|---|---|
+| The issue's title: "Problem report from GameSlate <version>" | the core | GitHub, in the link the tester opens; the clipboard |
+| The tester's note | the player | same |
+| GameSlate's version (the PC's and the page's; the sdk is the one built into that version) and the OS as `process.platform` and arch | the core | same |
+| Each record's `fault` (plugin or core) and kind, from a closed list | the core, from where it caught the failure (a plugin can provoke a kind by really doing it: about 4 bits) | same |
+| A plugin record's plugin id, version and contract (`sdkApi`) | the plugin's pinned manifest, fixed at install | same |
+| A plugin record's game id | the plugin's description at load, checked against its manifest's games, before any game is read | same |
+| A plugin record's build id | the core (the hash or serial it matched against the manifest) | same |
+| A refused hook's name | the core (the names of its own host functions) | same |
+| An invalid state's schema path | the core, from the schema's shape: a key the plugin chose is `*`, an index `[]` | same |
+| A plugin frame: the line in the plugin's `live.js` | the plugin can choose it (it can throw any `stack`), within its bundle's line count and at most 65,535 (16 bits) | same |
+| A daemon frame: source file and line | the core: a frame of its own bundle, read after the error's own header line (so a message can't forge one), named through the source map shipped with it when the record is written; one that doesn't resolve is dropped | same |
+| A page error's script file, line and column | the browser's own record of the throw (an error event's file, line and column), or a rejected Error's stack after its header line; the page sends only the file name and the numbers | the PC (a POST on the home network), which keeps only a source file and line its current web build's map resolves them to, then GitHub |
+| A core record's day and count ("once" or "several") | the core; a plugin can provoke some core records (a page error from state it emits), so their day and count carry a few bits too | GitHub, in the link; the clipboard |
+| A "couldn't identify the game" record's console and reason | the core | same |
+| The records, as listed in Settings | the core | the page, over the home network (`GET /api/problems`) |
+
+**Never in a record, a report, the link or the clipboard:** error messages (a plugin's, the
+core's or the page's), stack strings as a runtime gave them, log or stderr lines, function names
+a runtime gave, paths, user names, host names, IP addresses, page URLs, game memory, hook
+arguments or results, state values, RetroArch's replies, disc or file names, and for a plugin
+record any time or count.
+
+**Accepted residual** (also in `docs/plugin-architecture.md`, "Residual risks"): a plugin can
+choose its kind (4 bits), whether a record names a game and which of its manifest's (a few bits),
+its hook (3 bits), an invalid state's path among the schema's shapes (about 10 bits) and its top
+line (16 bits): under 40 bits a record, times 3 records per plugin per core version
+(REPORTS-13), plus the few bits of page errors its state can provoke. A plugin can also forge
+the engine's own InternalError (QuickJS exposes it), which only labels it `over-memory` or
+`stack-overflow` and switches it off, as really running out would. All of it is shown in full
+before any of it leaves. The cap is per plugin id, not per version, because a plugin installed
+by URL updates itself and could mint versions; the version in each record still tells which
+release was installed when it failed, a few bits more for a plugin that updates itself often.
+
+## Criteria
+
+### The tester's report (`packages/web/src/panels/ProblemReport*.tsx`, `problem-report.ts`)
+
+- **REPORTS-01** Settings → About has a "Report a problem" button. It opens a sheet showing the
+  report's exact text, read-only, and a box for the tester's own note; the text shown changes with
+  the note. Nothing leaves the PC or the page until the tester taps a button on the sheet.
+  _(the maintainer, 2026-12-16, #37)_
+- **REPORTS-02** The sheet's **Open on GitHub (sends this text to GitHub)** opens GameSlate's
+  new-issue page on GitHub (`https://github.com/Ryandev/gameslate/issues/new`, a constant in the
+  core, never a plugin's link), with the core-made title and, as the issue's body, the text the
+  sheet shows, byte for byte. The link is opened with no referrer (`rel="noreferrer noopener"`,
+  besides the daemon's `Referrer-Policy: no-referrer`), so the page's address doesn't go to
+  GitHub, and its query is built by `URLSearchParams`, so the tester's note can't add GitHub
+  parameters. _(#37 review, finding 14; spec review 2026-12-17, finding 10)_
+- **REPORTS-03** A report whose link would be over 8,000 characters isn't offered as a link: the
+  sheet offers Copy only, says why, and the text is never cut short. _(#37 review, finding 14)_
+- **REPORTS-04** **Copy** puts the shown text on the clipboard and nothing else, within the tap:
+  the clipboard API where the browser offers it, else (a page on plain http, the usual case) the
+  selected text through the browser's copy command; where both are refused the text is left
+  selected for the tester to copy, and the sheet says so. The records are marked reported only
+  once the text is on the clipboard (or the link opened), and the sheet's text stays as it
+  opened while they are marked. _(review 2026-12-17, correctness 1;
+  #27 revised design: "Copy anywhere copies the report text, byte-identical
+  to the report sheet")_
+- **REPORTS-05** No daemon route returns, opens or sends an issue link, and the daemon never sends
+  a report anywhere: the link is built in the page, from the tester's tap. _(#37 review,
+  finding 15)_
+- **REPORTS-06** Settings → About lists the problems the PC recorded, newest first, each with its
+  kind in words, where it happened in short (the plugin and its game, or the console; the
+  places in code are the report's), and whether it goes in the next report, was reported, or is
+  left out ("left out: enough of these went in already", past the cap). Before the PC answers,
+  or when it can't be reached, the list says so, never "None recorded". _(#27 UI plan,
+  2026-12-13; review 2026-12-17, UI and fail-loud)_
+- **REPORTS-21** A report lists its records in an order fixed by their content (source, plugin,
+  kind, game, place), never by when they happened, and holds no record id: two PCs that recorded
+  the same problems in different orders give byte-identical reports. _(spec review 2026-12-17,
+  finding 5)_
+
+### What a record holds (`packages/sdk/src/problems.ts`, `packages/daemon/src/problem-log.ts`)
+
+- **REPORTS-07** Records are made by the core at the point of failure, never read from a log or
+  stderr, and their schema has no field for text: kinds and reasons are enums, ids match the id
+  patterns, numbers are bounded integers. _(#37 review, findings 10, 12)_
+- **REPORTS-08** A plugin record holds: the plugin's id, version and contract, the game id and
+  build id where the failure was in a game's session, the kind, the hook or schema path where the
+  kind has one, and the top frame's line in the plugin's `live.js` only when the stack's first
+  line is a frame of that file with a line within its line count and at most 65,535 (QuickJS
+  gives a line only for a named function's frame). It holds no time and no count,
+  and neither does what the PC sends the page about it. _(#27 revised design; #37 review,
+  finding 8)_
+- **REPORTS-09** A plugin that throws an object whose message and stack hold a fake secret, a home
+  path and 500 forged frames gives a record, and a report, with neither the secret nor the path,
+  and at most one line number. _(#27 revised design, its first test)_
+- **REPORTS-10** A plugin's kind is decided by the core from what the host saw, never from the
+  error's text, in this order: a limit the call broke and the host enforces (`over-read-budget`;
+  `over-time` for a WebAssembly call stopped by its watchdog or a call that ran past twice its
+  budget, even one that returned or caught the error, unless it broke a limit named here first); `over-time` when the budget's interrupt
+  fired; `stack-overflow` for the host's own stack running out (V8's `RangeError`);
+  `over-memory` and `stack-overflow` for an error whose prototype is the engine's InternalError's
+  with the engine's message (forgeable: see the residual); `refused-hook-call` when a hook threw
+  during the call (with the hook's name, even if the plugin caught it and threw its own);
+  otherwise `threw`. The host's checks of the output add `invalid-state` (with its schema path,
+  or none for an inventory contradiction), `invalid-views`, `unparseable-output` and
+  `oversized-output`. The guest is switched off by the kind, so `throw new Error("out of
+  memory")` is `threw` and leaves the plugin on. A switch-off is recorded once, where it
+  happened, whether the call threw or returned. _(#27 review, finding 5; spec review
+  2026-12-17, correctness 2-4)_
+- **REPORTS-11** A hook that throws while serving the plugin's call makes the failure the
+  plugin's (`refused-hook-call`, the hook's name), whatever the hook's error said: a plugin
+  passing a fake secret to a hook that throws gives a record with neither the secret nor
+  `/home/`. Only a failure outside any plugin call is the core's. A hook failing on the core's
+  own I/O (a memory map it can't parse) is counted as the plugin's too, and accepted: it takes one
+  of the plugin's places, never more. _(#27 revised design, "Fault")_
+- **REPORTS-12** An invalid state's schema path keeps only the keys the schema names: a record
+  key the plugin chose is `*` and an array index `[]`, so a state whose `counters` holds a key
+  named with a fake secret gives `counters.*`. The path is made by walking the schema beside the
+  issue's path; where the walk can't follow (a union), every later key is `*`. _(#27 review,
+  finding 3)_
+- **REPORTS-13** Only the first 3 distinct records of a source can ever go into a report, decided
+  by the PC when it writes them, not when the tester taps: a source is a plugin (by id, whatever
+  its version), the page, the daemon or the game reader, under one core version; the same record
+  written under a later core version is that version's, and takes a place under it. Later records of
+  that source are past the cap from the start: listed in Settings, never in a report. A
+  reportable record goes in every report until one is opened or copied; then it is marked
+  reported and left out of later reports. Marking only changes what Settings shows, so a lost
+  mark or two screens at once can't let more out. The choice is kept on the PC across restarts.
+  10 distinct failures of one plugin, with two reports and the mark lost between them, put the
+  same 3 records in both. _(#37 review, finding 13; spec review 2026-12-17, security 2-3,
+  correctness 5)_
+- **REPORTS-14** A core record (the daemon, the page, the game reader) carries the day it last
+  happened and its count as "once" or "several"; a plugin record carries neither. _(#37 revised
+  design, Reports)_
+- **REPORTS-15** The record log on the PC is size-capped: at most 10 distinct records per source
+  and 100 in all; past that records past the cap are dropped first, then reported ones, oldest
+  first; a source never holds more than 3 still to report, and only past 100 in all (sources
+  left unreported over several core versions) is the oldest one still to report dropped, so the
+  list never outgrows what the page takes. The places under the cap are kept apart from the
+  records, so dropping a record never frees one. A log file this core can't read is kept as it
+  is: nothing is recorded or written, the journal says so, and Settings says to delete it.
+  A failed write is said in the journal as the core's, never as the plugin's whose call made
+  the record. The log's file is written only
+  when what it holds changes (a new record, a new day, "once" becoming "several"), never once a
+  poll, and written whole (a temporary file, then a rename). _(#37: "a local, size-capped log";
+  spec review 2026-12-17, correctness 11)_
+
+### Where records come from
+
+- **REPORTS-16** A plugin's failure in its live code (its load's calls, starting a session, a
+  poll, closing, its views) is recorded wherever the code runs: in the daemon (RetroArch's network
+  commands, direct attach, views) and in a launch wrapper, which passes it to the daemon as a
+  `bridge:problem` message holding only the record, which the wrapper's core made from its own
+  loaded manifest and the daemon checks against the record schema (a plugin record, no text).
+  The wrapper sends each distinct record once, queued until it is connected (an older wrapper sends none until the game is relaunched).
+  A call refused because the plugin is already switched off records nothing new; a description
+  the core refuses at load is shown in the cog, as today, and an install's check records
+  nothing. _(#27 review, findings 8, 11; spec review 2026-12-17, correctness 9-10)_
+- **REPORTS-17** An uncaught exception or unhandled rejection in the daemon (`gameslate serve`
+  only: not a launch wrapper or a worker), or a failure of its start, writes a record before the
+  daemon exits with 1: the kind (`uncaught-exception`, `unhandled-rejection`) and up to 3 frames
+  of the daemon's own bundle, read from the error's stack after its own header line (the exact
+  `name: message`, so the message can't forge a frame) and named, as the record is written,
+  through the source map shipped beside the bundle as a repo-relative source file and line; a
+  frame that doesn't resolve is dropped, and a thrown non-Error gives the kind only. No message.
+  A crash whose message holds `C:\Users\tester\` and a forged frame gives a report with no
+  `Users`, no message and not the forged frame. _(#37 review, finding 10; spec review 2026-12-17,
+  security 1, correctness 6-8)_
+- **REPORTS-18** The page's uncaught errors and unhandled rejections send the PC only the kind,
+  the file name of the app's own script under `/assets/` on the page's own origin, and a line and
+  column in it, never the message or the page's address. An uncaught error's position is the
+  error event's own file, line and column; a rejection's is the first frame of its Error's stack
+  after the header line (Chrome's `at f (url:l:c)` and WebKit's `f@url:l:c`); a rejection that
+  isn't an Error has none. The PC keeps the position only as the source file and line that the
+  script's map in its current web build resolves it to, when the record is written; otherwise the
+  record has no position. A page error whose message holds a plugin label, a forged frame and
+  the LAN address gives a report with none of them. _(#37 review, finding 9; spec review
+  2026-12-17, security 1, 4, correctness 6, 16)_
+- **REPORTS-19** A game named for RetroArch's network commands (the Windows tester's way of
+  reading) that can't be read records the console, when one was recognised, and the reason, one
+  of: no plugin reads it, its build isn't one a plugin verified, the console isn't read through
+  network commands, its memory wasn't found (RetroArch answers but holds none of the console's
+  RAM), reading it through RetroArch failed (any other failure of the attach). The reason is the branch of the reader's code that
+  gave up, never read from a message or a detail text. RetroArch not answering, or running
+  another game or its BIOS, is expected and records nothing. No file, disc or process name and no
+  RetroArch reply. _(#37 review, finding 11; spec review 2026-12-17, security 8, correctness 14)_
+- **REPORTS-22** The daemon bundle's source map (`dist/gameslate.mjs.map`) and the web build's
+  (`dist/web/assets/*.js.map`, not linked from the scripts), positions only with none of the
+  sources' text, are built, deployed to the PC and packed in the tester's zip. The web maps are
+  served on the home network like the rest of the app, which is open source.
+  _(spec review 2026-12-17, correctness 7)_
+
+### The routes (`packages/daemon/src/problem-routes.ts`)
+
+- **REPORTS-20** `GET /api/problems`, `POST /api/problems/page` and
+  `POST /api/problems/reported` refuse another site's page (`fromOwnPage`) and a Host that isn't
+  this machine (`allowsHost`), and take only bodies under 2,000 characters that a zod schema of
+  enums, patterns and bounded integers accepts. _(#37 review, findings 9, 15)_
+
+### Not built yet
+
+- _REPORTS-23 (not built: needs the manifest's `issues` field, an `SDK_API` bump) A plugin's
+  record can be reported to its author's tracker on an allow-listed forge. Today every report
+  goes to GameSlate's tracker, with each record's `fault`._
+- _REPORTS-24 (not built: needs a pinned source map in the plugin's manifest, an `SDK_API` bump)
+  A plugin frame is named through the plugin's own pinned source map. Today it's the line in the
+  released `live.js`, which the author has at the release's tag._
+- _REPORTS-25 (not built: a design call, #27's UI plan) The panel of a game whose plugin stopped
+  says so in one line with a Details link, and Settings has an "Offer to report problems"
+  switch._
+- _REPORTS-26 (not built: #27's UI plan) The plugin's own error message is shown on the PC's
+  screens (never in a report); today it is in the PC's log only._

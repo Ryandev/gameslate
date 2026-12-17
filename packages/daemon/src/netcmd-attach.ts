@@ -3,6 +3,7 @@ import {
     monotonicMs,
     NETCMD_DEFAULT_PORT,
     NetcmdGameGoneError,
+    NetcmdNoRamError,
     type NetcmdSession,
     NetcmdUnansweredError,
     openNetcmdSession,
@@ -11,10 +12,11 @@ import {
     type Platform,
     PLATFORMS,
 } from '@gameslate/sources';
+import type { ProblemRecord } from '@gameslate/sdk';
 import type { PinnedSource } from './build-pins.js';
 import type { ImageHashes } from './image-hashes.js';
 import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
-import { matchConsole } from './process-match.js';
+import { matchConsole, type PluginMatch } from './process-match.js';
 import type { GameSlateDaemon } from './server.js';
 
 /*
@@ -85,6 +87,8 @@ export class NetcmdAttach {
             open?: OpenTry;
             platforms?: readonly Platform[];
             exposure?: (port: number) => Promise<PortExposure>;
+            /** a game that couldn't be read, as a problem record (REPORTS-19) */
+            onProblem?: (record: ProblemRecord) => void;
         },
     ) {
         this.open = host.open ?? openTryOn(host.settings.port);
@@ -131,8 +135,12 @@ export class NetcmdAttach {
             this.host.hashes,
         );
         const image = match?.console;
-        if (!match?.plugin || !image) return this.say(match?.unsupportedDetail ?? null);
+        if (!match?.plugin || !image) {
+            this.recordUnread(match);
+            return this.say(match?.unsupportedDetail ?? null);
+        }
         if (!image.attachOverNetcmd) {
+            this.record('not-over-netcmd', image.platform.id);
             return this.say(
                 `${image.platform.label} games aren't read through RetroArch's network commands`,
             );
@@ -144,6 +152,11 @@ export class NetcmdAttach {
         } catch (e) {
             /* RetroArch not running, or its port off: expected, and said nowhere */
             if (e instanceof NetcmdUnansweredError) return this.say(null);
+            /* the console's RAM not found is its own branch; anything else, reading failed */
+            this.record(
+                e instanceof NetcmdNoRamError ? 'memory-not-found' : 'attach-failed',
+                image.platform.id,
+            );
             return this.say(`${plugin.gameId}: ${messageOf(e)}`);
         }
         /* RetroArch on its BIOS screen, or running another game */
@@ -156,6 +169,27 @@ export class NetcmdAttach {
         this.streaming = { plugin, session, failures: 0 };
         this.host.log(`Reading ${plugin.gameId} through RetroArch's network commands`);
         await this.warnIfExposed();
+    }
+
+    /* REPORTS-19: the reason is the branch that gave up, never the detail text; an image still
+     * being hashed is passing, and records nothing */
+    private recordUnread(match: PluginMatch | null): void {
+        if (match === null) return this.record('no-plugin', undefined);
+        const reason = match.unsupportedReason;
+        if (reason === undefined || reason === 'checking') return;
+        this.record(reason, match.platformId);
+    }
+
+    private record(
+        reason: Extract<ProblemRecord, { source: 'reader' }>['reason'],
+        consoleId: string | undefined,
+    ): void {
+        this.host.onProblem?.({
+            source: 'reader',
+            kind: 'game-not-identified',
+            reason,
+            ...(consoleId === undefined ? {} : { console: consoleId }),
+        });
     }
 
     /* NETCMD-18 */

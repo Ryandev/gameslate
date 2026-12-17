@@ -15,6 +15,7 @@ import { PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
 import { wasmImportNames, wasmModuleProblem, type WasmFile } from './wasm-host.js';
 import { inspectPluginRegistry } from './plugin-registry.js';
 import type { GameManifest } from '../registry.js';
+import type { ProblemRecord } from '../problems.js';
 
 /*
  * Checks a built plugin folder exactly as the GameSlate core does before running it: the manifest
@@ -146,19 +147,30 @@ export interface InspectOptions {
     /** the clock the sandboxes' budgets are kept by (milliseconds, monotonic by default); a test
      * passes its own */
     now?: () => number;
+    /** each failure of the plugin's live code, as a record (docs/specs/reports.md) */
+    onProblem?: (record: ProblemRecord) => void;
 }
 
 function loadLive(
     quickJs: QuickJSWASMModule,
     dir: string,
     manifest: PluginManifest,
-    { wasm, log, now }: { wasm: readonly WasmFile[] } & Pick<InspectOptions, 'log' | 'now'>,
+    {
+        wasm,
+        log,
+        now,
+        onProblem,
+    }: { wasm: readonly WasmFile[] } & Pick<InspectOptions, 'log' | 'now' | 'onProblem'>,
 ) {
     const code = fs.readFileSync(path.join(dir, manifest.code.file), 'utf8');
+    const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
     const sandbox = new PluginSandbox(quickJs, code, manifest.id, {
         log,
         wasm,
         ...(now ? { now } : {}),
+        ...(onProblem
+            ? { onProblem: problem => onProblem({ source: 'plugin', plugin, problem }) }
+            : {}),
     });
     try {
         const description = sandbox.describe();
@@ -226,7 +238,12 @@ export function inspectPlugin(
               `${manifest.id} ${manifest.version} wasn't tested with core ${opts.coreVersion} (tested: ${manifest.testedWith.join(', ') || 'none'}); it may not work`,
           ];
     const clock = opts.now ? { now: opts.now } : {};
-    const live = loadLive(quickJs, dir, manifest, { wasm, log: opts.log, ...clock });
+    const live = loadLive(quickJs, dir, manifest, {
+        wasm,
+        log: opts.log,
+        ...clock,
+        ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),
+    });
     if (typeof live === 'string') return live;
     let assets: ReturnType<typeof loadAssets>;
     try {

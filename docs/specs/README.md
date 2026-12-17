@@ -43,3 +43,4 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands |
 | [windows.md](windows.md) | `WINDOWS-`: game folders on Windows, and the tester's zip |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |
+| [reports.md](reports.md) | `REPORTS-`: the problems the PC records, and the report the tester sends |

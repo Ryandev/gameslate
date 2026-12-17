@@ -18,6 +18,10 @@ const { metafile } = await esbuild.build({
     platform: 'node',
     target: 'node20',
     format: 'esm',
+    /* a crash's frames are named through this map (docs/specs/reports.md, REPORTS-17, 22): not
+     * linked from the bundle, and without the sources' text */
+    sourcemap: 'external',
+    sourcesContent: false,
     alias: {
         '@gameslate/sdk/host': path.join(root, 'packages/sdk/src/host/index.ts'),
         '@gameslate/sdk/plugin': path.join(root, 'packages/sdk/src/plugin/index.ts'),

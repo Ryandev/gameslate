@@ -16,6 +16,8 @@ import zlib from 'node:zlib';
 /** What goes in the zip: repo-relative source → path inside `GameSlate-<version>/`. */
 export const TESTER_FILES = [
     ['dist/gameslate.mjs', 'gameslate.mjs'],
+    /* names a crash's frames (docs/specs/reports.md, REPORTS-22) */
+    ['dist/gameslate.mjs.map', 'gameslate.mjs.map'],
     ['dist/quickjs.wasm', 'quickjs.wasm'],
     ['dist/webp_enc.wasm', 'webp_enc.wasm'],
     ['dist/webp_enc.LICENSE', 'webp_enc.LICENSE'],

@@ -7,6 +7,7 @@ import { hostNamesFor, hostRoutes } from './host-names.js';
 import { packRoutes } from './pack-routes.js';
 import type { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
+import type { ProblemRoutes } from './problem-routes.js';
 import { findRoute, type Route } from './routes.js';
 
 /** What an HTTP request is answered from: read afresh per request, since packs, the registry
@@ -18,6 +19,8 @@ export interface HttpContext {
     packs: PackCatalog;
     registry: ReadonlyMap<string, string>;
     pluginControl: PluginControl | null;
+    /** the problem records' routes (docs/specs/reports.md) */
+    problems: ProblemRoutes | null;
     activeGameId: string | null;
     seq: number;
 }
@@ -80,6 +83,7 @@ export function routesFor(ctx: HttpContext): Route[] {
     return [
         ...packRoutes(ctx.packs),
         ...(ctx.pluginControl?.routes() ?? []),
+        ...(ctx.problems?.routes() ?? []),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', handle: (_req, res) => serveHealth(ctx, res) },
         ...fileRoutes(ctx.localAssetsDir, ctx.registry),

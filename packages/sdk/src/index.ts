@@ -36,3 +36,4 @@ export * from './game-support.js';
 export * from './theme-colours.js';
 export * from './pack-icons.js';
 export * from './spoilers.js';
+export * from './problems.js';

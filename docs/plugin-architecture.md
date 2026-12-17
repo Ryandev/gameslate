@@ -537,6 +537,11 @@ emulator offers (RetroArch's command interface, #20, or a port's own state outpu
 - **RetroArch's command port**, which the netcmd route needs on, listens on every network in
   RetroArch 1.22.2 with no authentication (`docs/adversarial-review.md` M11): the player's setup
   must block it in the firewall.
+- **A problem report can carry a few chosen bits** (`docs/specs/reports.md`, #27, #37). A report
+  holds only core-made fields, but a plugin chooses how it fails: its kind, its game among its
+  manifest's, the hook it trips, an invalid state's shape and the line it throws from, under 40
+  bits a record, at most 3 records per plugin per core version, plus a few bits through page
+  errors its state provokes and, for a plugin that updates itself, which release failed. Each report is shown in full and sent only by the tester's tap.
 - **The core's validators and capabilities are now the security boundary.** Bugs there matter, so
   they need tests and review like any other boundary code.
 

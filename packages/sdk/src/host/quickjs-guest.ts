@@ -12,6 +12,12 @@ import {
     type QuickJSWASMModule,
 } from 'quickjs-emscripten-core';
 import type { SandboxWasmHostApi } from '../sandbox-protocol.js';
+import {
+    HostHookSchema,
+    MAX_PLUGIN_LINE,
+    type HostHook,
+    type PluginFaultKind,
+} from '../problems.js';
 import { WasmInstances, type WasmSetup } from './wasm-host.js';
 
 /*
@@ -59,6 +65,47 @@ export const errorText = (e: unknown): string => (e instanceof Error ? e.message
 
 const CORRUPTED_GUESTS: QuickJsGuest[] = [];
 
+/**
+ * A guest call that failed, as the core classified it (docs/specs/reports.md, REPORTS-10): the
+ * kind comes from what the host saw (its interrupt, a hook it refused, the engine's own error
+ * object), never from the error's text. The message is kept for the PC's log only; a problem
+ * record takes the kind, the hook and the line.
+ */
+export class PluginFault extends Error {
+    constructor(
+        message: string,
+        readonly kind: PluginFaultKind,
+        readonly detail: { hook?: HostHook; line?: number } = {},
+    ) {
+        super(message);
+    }
+}
+
+/** A call refused because the guest broke a limit earlier: that failure was already recorded. */
+export class SwitchedOffError extends Error {}
+
+/* the kinds that leave a runtime unsafe to call again */
+const DISABLING_KINDS: ReadonlySet<PluginFaultKind> = new Set([
+    'over-time',
+    'over-memory',
+    'stack-overflow',
+]);
+
+/* QuickJS's own InternalError messages for its limits */
+const ENGINE_LIMITS: Readonly<Record<string, PluginFaultKind>> = {
+    'out of memory': 'over-memory',
+    'stack overflow': 'stack-overflow',
+};
+
+/* the kind an engine message names; only the table's own keys (a guest can make the engine's
+ * error with any message, `toString` included) */
+const engineLimit = (message: string | null): PluginFaultKind | undefined =>
+    message !== null && Object.hasOwn(ENGINE_LIMITS, message) ? ENGINE_LIMITS[message] : undefined;
+
+/* a QuickJS frame: `    at decode (gameslate-n64/live.js:142)`; the file and line in the last
+ * parentheses, which the function name (the guest's to choose) can't close */
+const FRAME_AT_END = /\(([^()\n]*)\)\s*$/;
+
 export class QuickJsGuest {
     readonly vm: QuickJSContext;
     private readonly runtime: QuickJSRuntime;
@@ -69,6 +116,15 @@ export class QuickJsGuest {
     /* when the guest call running now must end, by `now` */
     private deadline = 0;
     private readonly now: () => number;
+    /* what this call saw: the interrupt fired, a hook threw, the guest was switched off */
+    private interruptFired = false;
+    private refusedHook: string | null = null;
+    private disabledKind: PluginFaultKind | null = null;
+    private lateFault: PluginFault | null = null;
+    /* the engine's InternalError.prototype and Object.getPrototypeOf, taken before guest code
+     * runs, so a thrown error is told to be the engine's by identity, not by its name */
+    private readonly engineError: { proto: QuickJSHandle; getPrototypeOf: QuickJSHandle };
+    private readonly codeLines: number;
     /* runaway guest recursion exhausts the host's stack mid-call and leaves the runtime holding
      * objects it can't account for: freeing it then aborts the whole QuickJS module */
     private corrupted = false;
@@ -96,6 +152,11 @@ export class QuickJsGuest {
         this.runtime.setMemoryLimit(opts.limits.memoryBytes);
         this.runtime.setMaxStackSize(opts.limits.stackBytes);
         this.vm = this.runtime.newContext();
+        this.codeLines = opts.code.split('\n').length;
+        this.engineError = {
+            proto: this.vm.unwrapResult(this.vm.evalCode('InternalError.prototype')),
+            getPrototypeOf: this.vm.unwrapResult(this.vm.evalCode('Object.getPrototypeOf')),
+        };
         try {
             for (const [global, fns] of Object.entries(opts.host)) this.install(global, fns);
             if (opts.wasm) this.install('__gsWasm', this.wasmFunctions(opts.wasm));
@@ -105,6 +166,7 @@ export class QuickJsGuest {
                 loaded.value.dispose();
             });
         } catch (e) {
+            this.disposeEngineError();
             this.vm.dispose();
             this.runtime.dispose();
             throw e;
@@ -116,25 +178,58 @@ export class QuickJsGuest {
         }
     }
 
-    /** Calls a guest function within the budget; its JSON-able result, dumped to the host. */
+    /** Calls a guest function within the budget; its JSON-able result, dumped to the host. A
+     * failure throws a `PluginFault`; a call after the guest was switched off, `SwitchedOffError`. */
     call(fn: string, args: ReadonlyArray<string | number>): unknown {
-        if (this.disabled) throw new Error(`${this.opts.name} is switched off: ${this.disabled}`);
-        const started = this.now();
-        try {
-            return this.withBudget(this.opts.limits.callMs, () => this.callGuest(fn, args));
-        } catch (e) {
-            const message = errorText(e);
-            if (/maximum call stack/i.test(message)) this.corrupted = true;
-            if (/interrupted|out of memory|stack overflow|maximum call stack/i.test(message))
-                this.disable(message);
-            throw e;
-        } finally {
-            const ms = this.now() - started;
-            const budget = this.opts.limits.callMs;
-            if (!this.disabled && ms > budget * 2) {
-                this.disable(`${fn} took ${ms} ms (budget ${budget} ms)`);
-            }
+        if (this.disabled) {
+            throw new SwitchedOffError(`${this.opts.name} is switched off: ${this.disabled}`);
         }
+        this.interruptFired = false;
+        this.refusedHook = null;
+        this.disabledKind = null;
+        this.lateFault = null;
+        const started = this.now();
+        let result: unknown;
+        try {
+            result = this.withBudget(this.opts.limits.callMs, () => this.callGuest(fn, args));
+        } catch (e) {
+            const caught = e instanceof PluginFault ? e : this.hostFault(e);
+            const slow = this.slowCall(fn, started);
+            /* a call that ran past twice its budget is over time however it ended, unless it
+             * broke another limit the host saw first (REPORTS-10) */
+            const fault =
+                slow !== null &&
+                !DISABLING_KINDS.has(caught.kind) &&
+                caught.kind !== 'over-read-budget'
+                    ? new PluginFault(`${caught.message}; ${slow}`, 'over-time', caught.detail)
+                    : caught;
+            if (DISABLING_KINDS.has(fault.kind) && !this.disabled)
+                this.disable(fault.message, fault.kind);
+            /* the thrown fault is this call's: what switched the guest off is in it */
+            this.lateFault = null;
+            throw fault;
+        }
+        const slow = this.slowCall(fn, started);
+        if (slow !== null && !this.disabled) this.disable(slow, 'over-time');
+        return result;
+    }
+
+    /* why a call that took over twice its budget was slow, or null */
+    private slowCall(fn: string, started: number): string | null {
+        const ms = this.now() - started;
+        const budget = this.opts.limits.callMs;
+        return ms > budget * 2 ? `${fn} took ${ms} ms (budget ${budget} ms)` : null;
+    }
+
+    /**
+     * The fault of the last call when it returned but switched the guest off on the way (it ran
+     * slow, its WebAssembly was stopped, it broke a hook's limit and caught the error): taken
+     * once, so the caller records it once.
+     */
+    takeLateFault(): PluginFault | null {
+        const late = this.lateFault;
+        this.lateFault = null;
+        return late;
     }
 
     /** whether it broke a limit and refuses every call from now on */
@@ -150,6 +245,7 @@ export class QuickJsGuest {
             return;
         }
         if (this.api.alive) this.api.dispose();
+        this.disposeEngineError();
         this.vm.dispose();
         this.runtime.dispose();
     }
@@ -157,7 +253,7 @@ export class QuickJsGuest {
     /** Switches the guest off for a limit a host function enforces; the error to throw at it. */
     breakLimit(reason: string): Error {
         this.hostLimit ??= reason;
-        if (!this.disabled) this.disable(reason);
+        if (!this.disabled) this.disable(reason, 'over-read-budget');
         return new Error(reason);
     }
 
@@ -166,8 +262,10 @@ export class QuickJsGuest {
         return this.hostLimit !== null;
     }
 
-    private disable(reason: string): void {
+    private disable(reason: string, kind: PluginFaultKind): void {
         this.disabled = reason;
+        this.disabledKind = kind;
+        this.lateFault = new PluginFault(reason, kind);
         this.opts.log(
             `[plugins] ${this.opts.name} broke a sandbox limit and is off until restart: ${reason}`,
         );
@@ -193,7 +291,7 @@ export class QuickJsGuest {
      * the guest catches the error. */
     private wasmFunctions(setup: WasmSetup): Record<string, HostFunction> {
         const vm = this.vm;
-        const wasm = new WasmInstances(setup, reason => this.disable(reason));
+        const wasm = new WasmInstances(setup, reason => this.disable(reason, 'over-time'));
         const left = () => this.deadline - this.now();
         const text = (h: QuickJSHandle) => {
             if (vm.typeof(h) !== 'string')
@@ -234,7 +332,11 @@ export class QuickJsGuest {
     private withBudget<T>(ms: number, run: () => T): T {
         const deadline = this.now() + ms;
         this.deadline = deadline;
-        this.runtime.setInterruptHandler(() => this.now() > deadline);
+        this.runtime.setInterruptHandler(() => {
+            if (this.now() <= deadline) return false;
+            this.interruptFired = true;
+            return true;
+        });
         try {
             return run();
         } finally {
@@ -242,21 +344,108 @@ export class QuickJsGuest {
         }
     }
 
-    private guestError(what: string, error: QuickJSHandle): Error {
+    private guestError(what: string, error: QuickJSHandle): PluginFault {
+        const engineMessage = this.engineErrorMessage(error);
         const dumped: unknown = this.vm.dump(error);
         error.dispose();
         const message =
             typeof dumped === 'object' && dumped !== null && 'message' in dumped
                 ? String(dumped.message)
                 : String(dumped);
-        return new Error(`${this.opts.name}: ${what}: ${message}`);
+        const stack =
+            typeof dumped === 'object' && dumped !== null && 'stack' in dumped
+                ? dumped.stack
+                : undefined;
+        const line = this.topFrameLine(stack);
+        const text = `${this.opts.name}: ${what}: ${message}`;
+        /* a limit the host enforced first, then its interrupt (REPORTS-10) */
+        const kind: PluginFaultKind =
+            this.disabledKind ??
+            (this.interruptFired ? 'over-time' : undefined) ??
+            engineLimit(engineMessage) ??
+            (this.refusedHook === null ? 'threw' : 'refused-hook-call');
+        return new PluginFault(text, kind, {
+            /* the hook's name is the core's own (install's global and key), so a name outside
+             * the list is a core bug, said loud */
+            ...(kind === 'refused-hook-call'
+                ? { hook: HostHookSchema.parse(this.refusedHook) }
+                : {}),
+            ...(line === undefined ? {} : { line }),
+        });
+    }
+
+    /* The message of an error the engine made (its prototype is the engine's InternalError's),
+     * else null. A guest can forge one, and gets itself labelled and switched off, as it could by
+     * really running out of memory. */
+    private engineErrorMessage(error: QuickJSHandle): string | null {
+        const vm = this.vm;
+        if (vm.typeof(error) !== 'object') return null;
+        const proto = vm.callFunction(this.engineError.getPrototypeOf, vm.undefined, error);
+        if (proto.error) {
+            proto.error.dispose();
+            return null;
+        }
+        const engine = vm.sameValue(proto.value, this.engineError.proto);
+        proto.value.dispose();
+        if (!engine) return null;
+        const message = vm.getProp(error, 'message');
+        const text = vm.typeof(message) === 'string' ? vm.getString(message) : null;
+        message.dispose();
+        return text;
+    }
+
+    /* The line of the stack's first frame, only when that frame is in this guest's own file and
+     * the line is within it (REPORTS-08); nothing else of the stack is kept. */
+    private topFrameLine(stack: unknown): number | undefined {
+        if (typeof stack !== 'string') return undefined;
+        const first = stack.split('\n', 1)[0] ?? '';
+        const at = FRAME_AT_END.exec(first)?.[1];
+        const prefix = `${this.opts.name}/${this.opts.file}:`;
+        if (!/^\s*at /.test(first) || !at?.startsWith(prefix)) return undefined;
+        const digits = at.slice(prefix.length);
+        if (!/^[1-9]\d{0,8}$/.test(digits)) return undefined;
+        const line = Number(digits);
+        return line <= this.codeLines && line <= MAX_PLUGIN_LINE ? line : undefined;
+    }
+
+    /* An exception the host raised during a guest call (not the guest's own): runaway recursion
+     * exhausting the host's stack, or the engine failing. It happened serving the plugin's call,
+     * so it is the plugin's fault (REPORTS-11). */
+    private hostFault(e: unknown): PluginFault {
+        const message = `${this.opts.name}: ${errorText(e)}`;
+        const hostStack = e instanceof RangeError && /maximum call stack/i.test(e.message);
+        if (hostStack) this.corrupted = true;
+        if (this.disabledKind) return new PluginFault(message, this.disabledKind);
+        if (this.interruptFired) return new PluginFault(message, 'over-time');
+        return new PluginFault(message, hostStack ? 'stack-overflow' : 'threw');
+    }
+
+    private disposeEngineError(): void {
+        if (this.engineError.proto.alive) this.engineError.proto.dispose();
+        if (this.engineError.getPrototypeOf.alive) this.engineError.getPrototypeOf.dispose();
     }
 
     private install(global: string, fns: Record<string, HostFunction>): void {
         const vm = this.vm;
         const host = vm.newObject();
         for (const [name, impl] of Object.entries(fns)) {
-            const fn = vm.newFunction(name, impl);
+            /* a hook that throws marks the call's failure as a refused hook call, whatever its
+             * error says (REPORTS-11) */
+            const fn = vm.newFunction(name, (...args) => {
+                try {
+                    return impl(...args);
+                } catch (e) {
+                    /* the host's own stack ran out serving it: the guest recursed through the
+                     * hook, so the runtime is unsafe and the fault is its stack (REPORTS-10) */
+                    if (e instanceof RangeError && /maximum call stack/i.test(e.message)) {
+                        this.corrupted = true;
+                        if (!this.disabled)
+                            this.disable(`${this.opts.name}: ${e.message}`, 'stack-overflow');
+                    }
+                    this.refusedHook ??= `${global}.${name}`;
+                    throw e;
+                }
+            });
             vm.setProp(host, name, fn);
             fn.dispose();
         }

@@ -124,6 +124,7 @@ beforeAll(async () => {
         packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
         registry: new Map([['g', path.join(tmp, 'plugin/registry')]]),
         pluginControl: pluginControl(),
+        problems: null,
         activeGameId: 'g',
         seq: 7,
     };

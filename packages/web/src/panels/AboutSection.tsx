@@ -1,10 +1,10 @@
 /* Settings → About (SETTINGS-20): what GameSlate is, its version, licence, source and credits,
  * each plugin's under its name (SETTINGS-53). */
 import type { PluginView } from '@gameslate/sdk';
-import { CORE_VERSION } from '../version.js';
+import { CORE_VERSION, SOURCE_URL } from '../version.js';
 import { hasCredits, PluginCreditList } from './PluginCredits.js';
+import { ProblemsBlock, useProblems } from './ProblemReport.js';
 
-export const SOURCE_URL = 'https://github.com/Ryandev/gameslate';
 /* the fonts' licence, shipped with them (packages/web/public/fonts/) */
 const FONTS_LICENCE_URL = '/fonts/OFL.txt';
 /* the licences of the npm packages bundled into the app, written by the build (vite.config.ts) */
@@ -12,6 +12,7 @@ const APP_LICENCES_URL = '/THIRD_PARTY_LICENSES.txt';
 
 export function AboutSection(props: { plugins: readonly PluginView[] | undefined }) {
     const credited = (props.plugins ?? []).filter(hasCredits);
+    const problems = useProblems();
     return (
         <div className="settings-section about-section">
             {/* one block of text, not a card per fact (the maintainer, 2026-12-12) */}
@@ -56,6 +57,7 @@ export function AboutSection(props: { plugins: readonly PluginView[] | undefined
                         </div>
                     ))}
                 </div>
+                <ProblemsBlock {...problems} />
             </div>
         </div>
     );

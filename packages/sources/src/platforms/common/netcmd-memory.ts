@@ -39,6 +39,9 @@ export const openTryOn =
 /** RAM no longer holds the game: its mark changed, or the core has no memory there now. */
 export class NetcmdGameGoneError extends Error {}
 
+/** RetroArch answers, but none of the console's RAM places does (NETCMD-09). */
+export class NetcmdNoRamError extends Error {}
+
 /* One read through its own try: its bytes, or null when the core has no memory there. */
 async function readOnce(open: OpenTry, ram: NetcmdRam, offset: number, length: number) {
     const link = await open();
@@ -78,7 +81,7 @@ export async function findNetcmdRam(open: OpenTry, console_: NetcmdConsole): Pro
         }
         if (answered) return ram;
     }
-    throw new Error(`RetroArch's core gives GameSlate no ${console_.label} RAM`);
+    throw new NetcmdNoRamError(`RetroArch's core gives GameSlate no ${console_.label} RAM`);
 }
 
 /** The first of `marks` RAM holds, or undefined when it holds none (NETCMD-10). */

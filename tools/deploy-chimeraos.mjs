@@ -25,6 +25,8 @@ execFileSync(
     [
         '-az',
         path.join(repoRoot, 'dist/gameslate.mjs'),
+        /* names a crash's frames (docs/specs/reports.md, REPORTS-22) */
+        path.join(repoRoot, 'dist/gameslate.mjs.map'),
         path.join(repoRoot, 'dist/quickjs.wasm'),
         path.join(repoRoot, 'dist/webp_enc.wasm'),
         path.join(repoRoot, 'dist/webp_enc.LICENSE'),

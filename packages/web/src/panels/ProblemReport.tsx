@@ -1,0 +1,272 @@
+/* Settings → About: the problems the PC recorded, and "Report a problem" (docs/specs/reports.md,
+ * REPORTS-01..06). Nothing leaves the PC or this page until the tester taps Open or Copy. */
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { ProblemsResponseSchema, type ProblemsResponse } from '@gameslate/sdk';
+import { IconClose, IconCopy } from '../icons.js';
+import {
+    buildReport,
+    issueLink,
+    ISSUE_URL,
+    MAX_NOTE_CHARS,
+    problemWhere,
+    problemWords,
+    type Report,
+} from '../problem-report.js';
+import { CORE_VERSION } from '../version.js';
+
+const STATUS_WORDS = {
+    new: 'goes in the next report',
+    reported: 'reported',
+    'over-cap': 'left out: enough of these went in already',
+} as const;
+
+/* what the page says when the PC's records can't be had: a fixed sentence, the detail to the
+ * console (an HTTP status or a schema dump means nothing to a tester) */
+const UNREACHED = "The PC's problem list couldn't be read.";
+const LOG_UNREADABLE =
+    "The PC's problem log can't be read: delete problems.json in GameSlate's settings folder on the PC.";
+
+/* the error sentence for a failed answer, its detail kept for the console */
+async function failure(r: Response): Promise<Error> {
+    const body: unknown = await r.json().catch(() => null);
+    const unreadable =
+        typeof body === 'object' &&
+        body !== null &&
+        'error' in body &&
+        body.error === 'PROBLEM_LOG_UNREADABLE';
+    return new Error(unreadable ? LOG_UNREADABLE : UNREACHED, { cause: `HTTP ${r.status}` });
+}
+
+const sentence = (e: unknown): string => {
+    console.warn('[problems]', e);
+    return e instanceof Error && e.message === LOG_UNREADABLE ? LOG_UNREADABLE : UNREACHED;
+};
+
+/** The PC's records; null until they come (or when the PC can't be reached). */
+export function useProblems(): {
+    data: ProblemsResponse | null;
+    error: string | null;
+    markReported: (ids: readonly number[]) => void;
+} {
+    const [data, setData] = useState<ProblemsResponse | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    useEffect(() => {
+        let stopped = false;
+        fetch('/api/problems', { cache: 'no-store' })
+            .then(async r => {
+                if (!r.ok) throw await failure(r);
+                const parsed = ProblemsResponseSchema.parse(await r.json());
+                if (!stopped) setData(parsed);
+            })
+            .catch((e: unknown) => {
+                if (!stopped) setError(sentence(e));
+            });
+        return () => {
+            stopped = true;
+        };
+    }, []);
+    /* sent as the link opens: keepalive, so leaving for GitHub doesn't cancel it. A lost mark
+     * lets nothing more out: the PC chose what can be reported when it wrote it (REPORTS-13) */
+    const markReported = useCallback((ids: readonly number[]) => {
+        if (ids.length === 0) return;
+        void fetch('/api/problems/reported', {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids }),
+        })
+            .then(async r => {
+                if (!r.ok) throw await failure(r);
+                setData(ProblemsResponseSchema.parse(await r.json()));
+            })
+            .catch((e: unknown) => setError(sentence(e)));
+    }, []);
+    return { data, error, markReported };
+}
+
+/** The list (REPORTS-06) and the button that opens the report sheet. */
+export function ProblemsBlock(props: {
+    data: ProblemsResponse | null;
+    error: string | null;
+    markReported: (ids: readonly number[]) => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const problems = props.data?.problems ?? [];
+    return (
+        <div className="about-problems">
+            <span>Problems</span>
+            {props.error && <p className="problem-help">{props.error}</p>}
+            {/* not read yet, or not read at all, is never "none" */}
+            {props.data === null ? (
+                !props.error && <p className="problem-help">Reading the PC's list…</p>
+            ) : problems.length === 0 ? (
+                <p className="problem-help">None recorded.</p>
+            ) : (
+                <ul>
+                    {problems.map(p => (
+                        <li key={p.id}>
+                            <span className="problem-what">{problemWords(p.record)}</span>
+                            {problemWhere(p.record) !== null && (
+                                <span className="problem-where">{problemWhere(p.record)}</span>
+                            )}
+                            <span className="problem-status">{STATUS_WORDS[p.status]}</span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <button type="button" className="tool-btn" onClick={() => setOpen(true)}>
+                Report a problem
+            </button>
+            {open && (
+                <ReportSheet
+                    data={props.data}
+                    onClose={() => setOpen(false)}
+                    onSent={props.markReported}
+                />
+            )}
+        </div>
+    );
+}
+
+type CopyResult = 'copied' | 'select';
+
+/* the clipboard API where there is one; on plain http (the usual case) the selected text through
+ * the browser's copy command, within the tap (REPORTS-04) */
+function copyReport(text: string, box: HTMLTextAreaElement | null): Promise<CopyResult> {
+    const fallback = (): CopyResult => {
+        if (!box) return 'select';
+        box.focus();
+        box.select();
+        return document.execCommand('copy') ? 'copied' : 'select';
+    };
+    if (window.isSecureContext && typeof navigator.clipboard?.writeText === 'function') {
+        return navigator.clipboard.writeText(text).then(
+            () => 'copied',
+            () => fallback(),
+        );
+    }
+    return Promise.resolve(fallback());
+}
+
+/** The report's exact text, the tester's note, and the two ways to send it (REPORTS-01..04). */
+export function ReportSheet(props: {
+    data: ProblemsResponse | null;
+    onClose: () => void;
+    onSent: (ids: readonly number[]) => void;
+}) {
+    const [note, setNote] = useState('');
+    /* the records as the sheet opened: marking them reported mustn't rewrite the text the tester
+     * is copying or has just opened */
+    const [data] = useState(props.data);
+    const box = useRef<HTMLTextAreaElement>(null);
+    const report: Report = buildReport(data, note, CORE_VERSION);
+    const { onClose, onSent } = props;
+    useEffect(() => {
+        const onKey = (ev: KeyboardEvent) => {
+            if (ev.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose]);
+    return (
+        <div className="settings-backdrop" onClick={onClose}>
+            <section
+                className="settings-modal problem-sheet"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Report a problem"
+                onClick={e => e.stopPropagation()}
+            >
+                <div className="modal-header">
+                    <h2>Report a problem</h2>
+                    <button
+                        type="button"
+                        className="tool-btn icon-only"
+                        aria-label="Close"
+                        onClick={onClose}
+                    >
+                        <IconClose />
+                    </button>
+                </div>
+                <label className="problem-note">
+                    <span>What happened? (optional)</span>
+                    <textarea
+                        value={note}
+                        maxLength={MAX_NOTE_CHARS}
+                        rows={3}
+                        autoFocus
+                        onChange={e => setNote(e.target.value)}
+                    />
+                </label>
+                <p className="problem-help">
+                    This is the whole report. It holds versions, ids and places in GameSlate's code;
+                    no error text, attachments, personal names or game data. Nothing is sent until
+                    you tap a button below.
+                </p>
+                <textarea
+                    ref={box}
+                    className="problem-text"
+                    aria-label="The report"
+                    readOnly
+                    value={report.text}
+                    rows={10}
+                />
+                <SheetActions report={report} box={box} onSent={onSent} />
+            </section>
+        </div>
+    );
+}
+
+/* Open (a link to GitHub with the text) or Copy: the only ways a report leaves (REPORTS-02..04) */
+function SheetActions(props: {
+    report: Report;
+    box: RefObject<HTMLTextAreaElement | null>;
+    onSent: (ids: readonly number[]) => void;
+}) {
+    const { report, box, onSent } = props;
+    const [copy, setCopy] = useState<CopyResult | null>(null);
+    const link = issueLink(report);
+    return (
+        <>
+            <div className="qr-actions-row">
+                {link ? (
+                    <a
+                        className="tool-btn"
+                        href={link}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        onClick={() => onSent(report.ids)}
+                    >
+                        Open on GitHub (sends this text to GitHub)
+                    </a>
+                ) : (
+                    <p className="problem-help">
+                        This report is too long to open on GitHub as a link: copy it, then paste it
+                        into a new issue at {ISSUE_URL}.
+                    </p>
+                )}
+                <button
+                    type="button"
+                    className="tool-btn"
+                    onClick={() => {
+                        /* marked only once it's on the clipboard: selected for the tester to
+                         * copy isn't sent yet */
+                        void copyReport(report.text, box.current).then(result => {
+                            if (result === 'copied') onSent(report.ids);
+                            setCopy(result);
+                        });
+                    }}
+                >
+                    <IconCopy />
+                    <span>{copy === 'copied' ? 'Copied' : 'Copy'}</span>
+                </button>
+            </div>
+            {copy === 'select' && (
+                <p className="problem-help">
+                    This browser won't copy from here: the report is selected above, copy it
+                    yourself.
+                </p>
+            )}
+        </>
+    );
+}

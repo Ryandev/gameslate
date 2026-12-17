@@ -8,7 +8,12 @@ import { IpcMessageSchema } from './boundaries.js';
 import { LaunchWrapperIpc } from './ipc-server.js';
 import { ImageHashes } from './image-hashes.js';
 import { readProcStat } from './launch-descent.js';
-import { bridgeStateMessage, descendantPids, runLaunchWrapper } from './launch-wrapper.js';
+import {
+    bridgeStateMessage,
+    descendantPids,
+    runLaunchWrapper,
+    WrapperProblems,
+} from './launch-wrapper.js';
 
 describe('descendantPids', () => {
     it('walks the whole tree breadth first (Proton: steam → reaper → wine → game)', () => {
@@ -86,6 +91,7 @@ describe('runLaunchWrapper', () => {
             plugins: [],
             providers: new Map(),
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            problems: new WrapperProblems(),
         });
         try {
             await until('the hello', () => ipc.wrappers().length > 0);

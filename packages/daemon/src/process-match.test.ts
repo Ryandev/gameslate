@@ -139,6 +139,8 @@ describe('matchN64Rom with a RAM anchor', () => {
             () => null,
         );
         expect(match).toEqual({
+            platformId: 'n64',
+            unsupportedReason: 'memory-not-found',
             unsupportedDetail: expect.stringMatching(
                 /^g: \/roms\/game.z64 has no 64 bytes at 0x1300/,
             ),
@@ -161,6 +163,8 @@ describe('matchConsole with an image pinned by its sha1', () => {
     const n64 = [createN64Platform()];
     const pinned = (sha1: string) => plugin(undefined, ['NTST.2'], { kind: 'image', sha1 });
     const checking = (name: string) => ({
+        platformId: 'n64',
+        unsupportedReason: 'checking',
         unsupportedDetail: `g: checking that ${name} is the image its plugin reads…`,
     });
     /* asks until the hash is done, as each scan does (a loaded machine's room, not a budget) */
@@ -201,6 +205,8 @@ describe('matchConsole with an image pinned by its sha1', () => {
         const file = write('patched.z64', patched);
         const other = createHash('sha1').update(patched).digest('hex');
         expect(await settled(['emu', file], [pinned(z64Sha1)], memoryHashes())).toEqual({
+            platformId: 'n64',
+            unsupportedReason: 'image-refused',
             unsupportedDetail: `g: patched.z64 has NTST.2's header but isn't the image its plugin reads (sha1 ${other}, the plugin pins ${z64Sha1})`,
         });
     });
@@ -209,6 +215,8 @@ describe('matchConsole with an image pinned by its sha1', () => {
         /* a header, then a ragged last word: identified, but not a whole ROM */
         const file = write('ragged.z64', new Uint8Array([...rom, 0]));
         expect(await settled(['emu', file], [pinned(z64Sha1)], memoryHashes())).toEqual({
+            platformId: 'n64',
+            unsupportedReason: 'image-refused',
             unsupportedDetail: expect.stringMatching(
                 /^g: ragged\.z64 couldn't be hashed: ragged\.z64 couldn't be hashed: it isn't a whole number of 4-byte words, so it isn't read by its header alone$/,
             ),
@@ -224,6 +232,8 @@ describe('matchConsole with an image pinned by its sha1', () => {
         expect((await settled(['emu', file], [other, mine], memoryHashes()))?.plugin).toBe(mine);
         const third = { ...pinned('1'.repeat(40)), gameId: 'third' };
         expect(await settled(['emu', file], [other, third], memoryHashes())).toEqual({
+            platformId: 'n64',
+            unsupportedReason: 'image-refused',
             unsupportedDetail: expect.stringMatching(
                 /^other: shared\.z64 has NTST\.2's header but .*; third: shared\.z64 has NTST\.2's header but /,
             ),
@@ -239,7 +249,11 @@ describe('matchConsole with an image pinned by its sha1', () => {
                 n64,
                 memoryHashes(),
             ),
-        ).toEqual({ unsupportedDetail: "g: NTST.2 isn't a build its plugin's manifest lists" });
+        ).toEqual({
+            platformId: 'n64',
+            unsupportedReason: 'image-refused',
+            unsupportedDetail: "g: NTST.2 isn't a build its plugin's manifest lists",
+        });
     });
 
     it("SETTINGS-50: reads a contract-4 build by header only when its platform owns the id's form", () => {
@@ -257,6 +271,8 @@ describe('matchConsole with an image pinned by its sha1', () => {
         const unowned = [disowning];
         const source = plugin(undefined, ['NTST.2'], { kind: 'unsaid' });
         expect(matchConsole({ args: ['emu', file] }, [source], unowned, memoryHashes())).toEqual({
+            platformId: 'n64',
+            unsupportedReason: 'image-refused',
             unsupportedDetail: "g: NTST.2 doesn't say it is a game image an emulator runs",
         });
     });
@@ -265,6 +281,8 @@ describe('matchConsole with an image pinned by its sha1', () => {
         const file = write('program.z64', rom);
         const source = plugin(undefined, ['NTST.2'], { kind: 'program' });
         expect(matchConsole({ args: ['emu', file] }, [source], n64, memoryHashes())).toEqual({
+            platformId: 'n64',
+            unsupportedReason: 'image-refused',
             unsupportedDetail:
                 'g: NTST.2 is listed as a program, not a game image an emulator runs',
         });
@@ -361,6 +379,8 @@ describe('matchPsxDisc', () => {
     it('reports an unverified executable CRC for a known serial, and stays quiet for unknown games', () => {
         const otherRev = plugin(undefined, ['SLUS-01041.00000000']);
         expect(matchPsxDisc(['retroarch', '/roms/cc.cue'], [otherRev], discFs)).toEqual({
+            platformId: 'psx',
+            unsupportedReason: 'unverified-build',
             unsupportedDetail: `SLUS-01041 (buildId ${buildId} not in verified offset table)`,
         });
         const otherGame = plugin(undefined, ['SCUS-94163.12345678']);
@@ -377,6 +397,8 @@ describe('matchPsxDisc', () => {
             },
         };
         expect(matchPsxDisc(['retroarch', '/roms/cc.cue'], [plugin()], denied)).toEqual({
+            platformId: 'psx',
+            unsupportedReason: 'unreadable-file',
             unsupportedDetail:
                 "a PlayStation disc on the command line couldn't be read: EACCES: permission denied, stat '/roms/cc.bin'",
         });
@@ -413,6 +435,8 @@ describe('matchPsxDisc', () => {
                 () => null,
             );
             expect(match).toEqual({
+                platformId: 'psx',
+                unsupportedReason: 'memory-not-found',
                 unsupportedDetail: expect.stringMatching(
                     /^g: \/roms\/cc.bin has no 64 bytes at 0x840/,
                 ),
@@ -500,6 +524,8 @@ describe('matchConsole', () => {
         expect(
             matchConsole({ args: args }, [plugin()], [unreadable, ...platforms], memoryHashes()),
         ).toEqual({
+            platformId: 'broken',
+            unsupportedReason: 'unreadable-file',
             unsupportedDetail: "a disc couldn't be read: EIO",
         });
     });

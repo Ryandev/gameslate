@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { CustomMapPin, GameState } from '@gameslate/sdk';
-import { CustomMapPinSchema, GameCapabilitySchema, GameStateSchema } from '@gameslate/sdk';
+import {
+    CustomMapPinSchema,
+    GameCapabilitySchema,
+    GameStateSchema,
+    ProblemRecordSchema,
+} from '@gameslate/sdk';
 import type WebSocket from 'ws';
 import { z } from 'zod';
 import { MAX_COMPLETED_PINS_PER_GAME, MAX_CUSTOM_PINS_PER_GAME } from './pin-store.js';
@@ -194,6 +199,12 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
     }),
     z.object({ type: z.literal('bridge:unsupported'), detail: z.string().min(1) }),
     z.object({ type: z.literal('bridge:stopped'), gameId: z.string().min(1) }),
+    /* a plugin's failure in the wrapper, as the wrapper's core recorded it: a plugin record only,
+     * no text (docs/specs/reports.md, REPORTS-16) */
+    z.object({
+        type: z.literal('bridge:problem'),
+        record: ProblemRecordSchema.refine(r => r.source === 'plugin', 'a plugin record'),
+    }),
     /* a wrapper's first message on each connection: the daemon reads only its descendants */
     z.object({ type: z.literal('bridge:hello'), pid: z.number().int().gt(1) }),
 ]);
