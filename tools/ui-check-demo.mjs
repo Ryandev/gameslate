@@ -361,7 +361,7 @@ async function checkZeldaInventory(page, game) {
     else {
         /* on Inventory's own grids, or (packs from 0.5.2) on Quest's slot sections */
         const inv = t => page.locator(`div:has(> .sec-kicker:has-text('${t}')) .mm-mask-slot`);
-        let got = `${await inv('Spiritual Stones').count()}+${await inv('Sage Medallions').count()}`;
+        let got = `${await inv('Spiritual Stones').count()}+${await inv('Medallions').count()}`;
         if (got === '0+0') got = await countQuestStones(page);
         expect(game, got === '3+6', `expected 3 stone + 6 medallion slots, got ${got}`);
     }
