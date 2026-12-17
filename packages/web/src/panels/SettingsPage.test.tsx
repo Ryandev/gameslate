@@ -75,11 +75,19 @@ describe('SettingsPage', () => {
         const r = settings();
         r.click(r.button('How to read GameSlate'));
         const marks = [...r.container.querySelectorAll('#settings-reading .reading-key-mark')];
-        expect(marks.slice(11).map(m => m.querySelector('rect')?.getAttribute('class'))).toEqual([
-            'map-cell-left',
-            'map-cell-unread',
-            'map-cell-picked',
-        ]);
+        expect(
+            marks.slice(11, 14).map(m => m.querySelector('rect')?.getAttribute('class')),
+        ).toEqual(['map-cell-left', 'map-cell-unread', 'map-cell-picked']);
+    });
+
+    it('MAP-19: explains the map’s fog over places not explored, by the map’s own class', () => {
+        const r = settings();
+        r.click(r.button('How to read GameSlate'));
+        const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
+        expect(rows[14]?.querySelector('.reading-key-mark g.map-unexplored rect')).not.toBeNull();
+        expect(rows[14]?.textContent).toBe(
+            'A grey shadow on the map: a place you haven’t been to yet.',
+        );
     });
 
     it('SETTINGS-63: explains each mark beside the mark itself, drawn by the screens’ own code', () => {
@@ -93,7 +101,7 @@ describe('SettingsPage', () => {
             return m ? spokenText(m) : '';
         });
         /* Missions' count is two lines: its parts are checked below */
-        expect(said).toHaveLength(14);
+        expect(said).toHaveLength(15);
         /* SPOILERS-08: the "?" a level keeps a thing back with, said by its name */
         expect(said[10]).toBe('[Not seen yet]');
         expect(said.slice(0, 9)).toEqual([

@@ -95,15 +95,23 @@ export function baseMapKind(o: {
     return o.hasVector ? 'vector' : 'raw';
 }
 
-/* MAP-19: a cell not explored, at level 2, is its outline alone in the plan's quiet line */
-const UNEXPLORED_PAINT = { fill: 'none', stroke: 'var(--plan-line-muted)' };
-const UNEXPLORED_ATTRS = { strokeWidth: '1', vectorEffect: 'non-scaling-stroke' };
+/*
+ * MAP-19: a cell not explored, at level 2, is its shape in one flat fog: what's left, never what
+ * it is. Every unexplored shape is inked in the fog colour, fill where it had a fill and line where
+ * it had a line, and they're drawn together in one group (`.map-unexplored`) that is faded as a
+ * whole, so shapes that overlap don't darken and its rooms' lines don't read as rooms.
+ */
+const FOG_INK = 'var(--plan-line-muted)';
+
+function fogPaint(paint: VectorShape['paint']): VectorShape['paint'] {
+    const ink = (v: string | undefined) => (v === undefined || v === 'none' ? 'none' : FOG_INK);
+    return { fill: ink(paint.fill), stroke: ink(paint.stroke) };
+}
 
 function VectorShapeEl({ shape: s, unexplored }: { shape: VectorShape; unexplored: boolean }) {
-    const attrs = unexplored ? { ...s.attrs, ...UNEXPLORED_ATTRS } : s.attrs;
     const props = {
-        ...attrs,
-        style: unexplored ? UNEXPLORED_PAINT : s.paint,
+        ...s.attrs,
+        style: unexplored ? fogPaint(s.paint) : s.paint,
         ...(s.cell !== undefined ? { 'data-cell': s.cell } : {}),
         ...(unexplored ? { className: 'is-unexplored' } : {}),
     };
@@ -121,6 +129,18 @@ function VectorShapeEl({ shape: s, unexplored }: { shape: VectorShape; unexplore
         case 'path':
             return <path {...props} />;
     }
+}
+
+/** The cells not explored, as one fog (MAP-19); nothing when there are none. */
+function UnexploredFog({ shapes }: { shapes: readonly VectorShape[] }) {
+    if (shapes.length === 0) return null;
+    return (
+        <g className="map-unexplored">
+            {shapes.map((s, idx) => (
+                <VectorShapeEl key={idx} shape={s} unexplored />
+            ))}
+        </g>
+    );
 }
 
 function VectorFloorplan({
@@ -142,11 +162,13 @@ function VectorFloorplan({
             shape-rendering="geometricPrecision"
             style={rotate ? { transform: rotate } : undefined}
         >
-            {plan.shapes.map((s, idx) => {
-                const shown = cellView(s.cell);
-                if (shown === 'withheld') return null;
-                return <VectorShapeEl key={idx} shape={s} unexplored={shown === 'masked'} />;
-            })}
+            {plan.shapes.map((s, idx) =>
+                cellView(s.cell) === 'shown' ? (
+                    <VectorShapeEl key={idx} shape={s} unexplored={false} />
+                ) : null,
+            )}
+            {/* last, as one: a backdrop drawn after it would cover it */}
+            <UnexploredFog shapes={plan.shapes.filter(s => cellView(s.cell) === 'masked')} />
         </svg>
     );
 }
@@ -155,9 +177,8 @@ function VectorFloorplan({
 const CLIP_KINDS = new Set<VectorShape['kind']>(['rect', 'polygon', 'path', 'circle']);
 
 /**
- * MAP-27: the render, cut to the shapes of the cells the level draws whole; a cell drawn as its
- * outline (level 2) is its outline over the cut picture, as on the vector plan; a withheld cell
- * is nothing. A shape naming no cell is drawn as the plan draws it and cuts nothing: it claims no
+ * MAP-27: the render, cut to the shapes of the cells the level draws whole; a cell not explored
+ * at level 2 is the fog the vector plan draws it as (MAP-19); a withheld cell is nothing. A shape naming no cell is drawn as the plan draws it and cuts nothing: it claims no
  * room, so it can't uncover the picture of one.
  */
 function RenderedCells({
@@ -176,7 +197,7 @@ function RenderedCells({
         s => s.cell !== undefined && CLIP_KINDS.has(s.kind) && cellView(s.cell) === 'shown',
     );
     const untagged = plan.shapes.filter(s => s.cell === undefined);
-    const outlines = plan.shapes.filter(s => cellView(s.cell) === 'masked');
+    const fog = plan.shapes.filter(s => cellView(s.cell) === 'masked');
     return (
         <svg
             className="map-vector-svg map-rendered-cells"
@@ -202,9 +223,7 @@ function RenderedCells({
                 preserveAspectRatio="none"
                 clipPath={`url(#${clipId})`}
             />
-            {outlines.map((s, idx) => (
-                <VectorShapeEl key={idx} shape={s} unexplored />
-            ))}
+            <UnexploredFog shapes={fog} />
         </svg>
     );
 }

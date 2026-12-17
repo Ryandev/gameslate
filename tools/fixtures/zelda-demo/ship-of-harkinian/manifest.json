@@ -78,6 +78,34 @@
                 ],
                 "kind": "exit"
               }
+            ],
+            "placeNames": [
+              {
+                "label": "Great Hall",
+                "world": [
+                  0,
+                  460,
+                  -200
+                ],
+                "area": "water_temple"
+              },
+              {
+                "label": "Cellar",
+                "world": [
+                  -200,
+                  460,
+                  200
+                ],
+                "area": "demo_cellar"
+              },
+              {
+                "label": "West Room",
+                "world": [
+                  -440,
+                  460,
+                  0
+                ]
+              }
             ]
           }
         ]

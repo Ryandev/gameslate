@@ -74,6 +74,29 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
         mark: <MapCellKey className="map-cell-picked" />,
         text: 'Edged in gold on the map: the place a list opened.',
     },
+    {
+        /* MAP-19: the map's own fog, by its CSS */
+        mark: (
+            <svg
+                className="reading-key-cell"
+                viewBox="0 0 24 24"
+                width="24"
+                height="24"
+                aria-hidden
+            >
+                <g className="map-unexplored">
+                    <rect
+                        x="3"
+                        y="3"
+                        width="18"
+                        height="18"
+                        style={{ fill: 'var(--plan-line-muted)' }}
+                    />
+                </g>
+            </svg>
+        ),
+        text: 'A grey shadow on the map: a place you haven’t been to yet.',
+    },
 ];
 
 function MapCellKey({ className }: { className: string }) {

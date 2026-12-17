@@ -1,6 +1,9 @@
 /* Map pins sit where they point (yarn ui:demo; tools/ui-check-demo.mjs). */
 
 import { openPanel } from './ui-check-nav.mjs';
+import { checkPlaceNames } from './ui-check-place-names.mjs';
+
+export { placeNamesUnreached } from './ui-check-place-names.mjs';
 
 /* Each pin's marker sits on its point, label shown or not: the label once took part in centring
  * the pin and moved the marker left by half its width (Mario Kart's item boxes, 2026-12-01). */
@@ -24,6 +27,8 @@ export async function checkPinAnchors(page, game, expect) {
     const worst = Math.max(...offsets);
     expect(game, worst < 3, `a pin's marker is ${worst.toFixed(1)}px off its point`);
     await checkPinHitAreas(page.locator('.map-landmark'), game, expect);
+    /* MAP-31: the place names over the same map, which keep off these pins */
+    await checkPlaceNames(page, game, expect);
 }
 
 /* No shown pin label covers another, or the player's arrow (the label collision pass,

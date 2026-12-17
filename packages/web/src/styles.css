@@ -1047,6 +1047,13 @@ select {
     pointer-events: none;
 }
 
+/* MAP-19: the cells not explored at "What's left, not what it is", one flat fog faded as a
+ * whole (MapLayers.tsx): the explored rooms stand out drawn, as on the game's own map, and the
+ * rest of the place is a shadow of where they'll be */
+.map-unexplored {
+    opacity: 0.24;
+}
+
 .map-cell-left {
     fill: rgba(226, 230, 245, 0.3);
     stroke: rgba(226, 230, 245, 0.75);
@@ -1556,6 +1563,39 @@ select {
 /* no free side: the label waits for a closer zoom, a tap or a hover */
 .map-landmark[data-label-side='hidden']:not(:hover):not(.is-spotlight) .landmark-tag {
     visibility: hidden;
+}
+
+/* MAP-31: a place's name over its part of the map. The element is its point; the text sits on
+ * it or at the offset the label pass chose (map-labels.ts), on a solid plate (design rule 3), in
+ * the titles' font (rule 6), at a fixed size whatever the zoom. Under the pins and the player,
+ * and never a tap target: taps reach the map and the pins beneath. */
+.map-place-name {
+    position: absolute;
+    width: 0;
+    height: 0;
+    /* under every pin (a done one is at 2) and the player */
+    z-index: 1;
+    pointer-events: none;
+}
+
+.map-place-name-text {
+    position: absolute;
+    left: 0;
+    top: 0;
+    /* centred on its point, moved by the offset the label pass chose */
+    transform: translate(calc(-50% + var(--name-dx, 0px)), calc(-50% + var(--name-dy, 0px)));
+    padding: 1px 7px 2px;
+    border-radius: 4px;
+    background: var(--app-bg);
+    color: var(--ink-strong);
+    font: 600 12.5px/1.25 var(--font-heading);
+    white-space: nowrap;
+    transition: opacity 0.2s ease;
+}
+
+/* no free spot: it fades out until a closer zoom makes room */
+.map-place-name[data-spot='hidden'] .map-place-name-text {
+    opacity: 0;
 }
 
 /* A group of nearby pins at overview zoom (#12): its count; a tap zooms in on it */

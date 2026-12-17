@@ -50,6 +50,32 @@ describe('MAP-19: the base map draws only the cells the level allows', () => {
     ])('at level %s', (level, cells) => {
         expect(drawn(level)).toEqual(cells);
     });
+
+    /* the maintainer, 2026-12-17: "it wasnt clear the unseen areas": a room's lines in grey
+     * read as a room, so a cell not explored is its shape in one flat fog, faded as a whole */
+    it('draws a cell not explored at level 2 as a filled fog shape, in the one fog group', () => {
+        const { container } = render(
+            <BaseMap
+                kind="vector"
+                view={{ layer, vbW: 10, vbH: 10, angles: { yawDeg: 0, pitchDeg: 90 } }}
+                gameId="game"
+                assetRev=""
+                imageExt="webp"
+                tilted={false}
+                renderedUrl={null}
+                rawSvgUrl="maps/castle.svg"
+                plan={plan}
+                cellView={cellViewFor(layer, gameState, 'left')}
+                onCenterYLoaded={() => {}}
+            />,
+        );
+        const fog = container.querySelectorAll('g.map-unexplored');
+        expect(fog).toHaveLength(1);
+        const tower = fog[0]?.querySelector<SVGElement>('[data-cell="tower"]');
+        expect(tower?.style.fill).toBe('var(--plan-line-muted)');
+        expect(tower?.style.stroke).toBe('none');
+        expect(container.querySelector('g.map-unexplored [data-cell="hall"]')).toBeNull();
+    });
 });
 
 /* MAP-27: the rendered picture, cut to the cells the level draws whole */

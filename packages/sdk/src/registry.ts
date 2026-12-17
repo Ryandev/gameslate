@@ -80,6 +80,19 @@ export type MapLandmark = z.infer<typeof LandmarkSchema>;
 /** A map cell's id, as a drawing tags its shapes and a map layer's `exploredWhen` names it. */
 export const MapCellIdSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,64}$/, 'a cell id');
 
+/**
+ * A place's name, drawn as text over its part of the map rather than as a pin (MAP-31, sdk
+ * 0.12.0): never grouped, never tapped. With an `area` (a location id) it waits, below spoiler
+ * level 3, for the player to reach that area; without one it is drawn unless it names something
+ * unseen.
+ */
+export const PlaceNameSchema = z.object({
+    label: z.string().min(1),
+    world: z.tuple([z.number(), z.number(), z.number()]),
+    area: z.string().min(1).optional(),
+});
+export type PlaceName = z.infer<typeof PlaceNameSchema>;
+
 export const MapLayerSchema = z.object({
     id: z.string(),
     name: z.string(),
@@ -92,9 +105,11 @@ export const MapLayerSchema = z.object({
     headingSign: z.union([z.literal(1), z.literal(-1)]),
     landmarks: z.array(LandmarkSchema).min(3),
     /** when each cell of its drawing (a shape's `data-cell`, `FloorplanLayer.cells`) is explored:
-     * below spoiler level 3 a cell not explored is an outline (level 2) or not drawn (level 1); a
+     * below spoiler level 3 a cell not explored is a fog (level 2) or not drawn (level 1); a
      * cell it doesn't name, or whose condition isn't read, is drawn (MAP-19, sdk 0.7.0) */
     exploredWhen: z.record(MapCellIdSchema, ConditionSchema).optional(),
+    /** the names of the places it draws, as text over each (MAP-31, sdk 0.12.0) */
+    placeNames: z.array(PlaceNameSchema).optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 

@@ -7,7 +7,7 @@ import type { GameState } from './types.js';
 
 /*
  * MAP-19: which cells of a map layer's drawing the spoiler level draws. A cell its layer's
- * `exploredWhen` says is explored is drawn; one not explored is an outline at level 2 and left
+ * `exploredWhen` says is explored is drawn; one not explored is a flat fog at level 2 and left
  * out at level 1, drawn at level 3; a cell it doesn't name, or whose condition isn't read, is
  * drawn (unknown is never "not explored", fail-loud.md).
  *

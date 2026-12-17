@@ -20,7 +20,7 @@ import { ViewportCellMarks } from './MapCellMarks.js';
 import { cellListOptions } from './map-cell-lists.js';
 import { MapMarkers, type PinGrouping } from './MapMarkers.js';
 import { groupTapZoom } from './map-clusters.js';
-import { arrangePinLabels } from './map-labels.js';
+import { arrangeMapLabels } from './map-labels.js';
 import { CameraTools, MapOptionsPopover, MapTopBar, RouteBanner } from './MapChrome.js';
 import type { MapPanelProps } from './map-types.js';
 import { NoteEditor } from './NoteEditor.js';
@@ -299,7 +299,7 @@ export function MapViewport({
     useLayoutEffect(() => {
         const viewport = el.viewport.current;
         if (!viewport) throw new Error('map viewport not mounted after its own render');
-        arrangePinLabels(viewport);
+        arrangeMapLabels(viewport);
     });
     return (
         <div ref={el.viewport} className="map-viewport">

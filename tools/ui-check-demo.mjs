@@ -28,7 +28,7 @@ import {
     checkPinGroups,
     shownPinCount,
 } from './ui-check-gestures.mjs';
-import { checkLabelCollisions, checkPinAnchors } from './ui-check-pins.mjs';
+import { checkLabelCollisions, checkPinAnchors, placeNamesUnreached } from './ui-check-pins.mjs';
 import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
@@ -465,7 +465,8 @@ try {
     await safari.close();
 }
 
-failures.push(...unmeasured(), ...counterRowUnreached(process.env.GAMESLATE_DEMO_GAMES));
+const only = process.env.GAMESLATE_DEMO_GAMES;
+failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);

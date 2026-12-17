@@ -1,10 +1,13 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it } from 'vitest';
 import {
-    arrangePinLabels,
+    arrangeMapLabels,
     labelBox,
+    nameBox,
+    nameSpots,
     overlaps,
     placeLabels,
+    placeNames,
     type Box,
     type LabelSide,
 } from './map-labels.js';
@@ -112,7 +115,93 @@ describe('placeLabels', () => {
     });
 });
 
-describe('arrangePinLabels', () => {
+/* MAP-31: a place name sits on its point, steps aside off what it would cover, and fades out
+ * when nothing is free; never merged with another */
+describe('nameSpots and nameBox', () => {
+    it('tries its point first, then a step each way, the corners, then a second line', () => {
+        /* a 40×16 name: a step up or down is 15 + 8, sideways 15 + 20, a second line 23 + 18 */
+        expect(nameSpots({ width: 40, height: 16 })).toEqual([
+            { dx: 0, dy: 0 },
+            { dx: 0, dy: -23 },
+            { dx: 0, dy: 23 },
+            { dx: -35, dy: 0 },
+            { dx: 35, dy: 0 },
+            { dx: -35, dy: -23 },
+            { dx: 35, dy: -23 },
+            { dx: -35, dy: 23 },
+            { dx: 35, dy: 23 },
+            { dx: 0, dy: -41 },
+            { dx: 0, dy: 41 },
+        ]);
+    });
+
+    it('puts the box at the offset, as the CSS moves the text', () => {
+        expect(nameBox({ x: 100, y: 100 }, { width: 40, height: 16 }, { dx: 0, dy: -23 })).toEqual(
+            box(80, 69, 40, 16),
+        );
+    });
+});
+
+describe('placeNames', () => {
+    const nameAt = (id: string, x: number, y: number) => ({
+        id,
+        at: { x, y },
+        width: 60,
+        height: 16,
+    });
+    const spots = (names: ReturnType<typeof nameAt>[], obstacles: Box[] = [], soft: Box[] = []) =>
+        Object.fromEntries(
+            placeNames(names, obstacles, MAP, soft).map(p => [
+                p.name.id,
+                p.spot === 'hidden' ? 'hidden' : `${p.spot.dx},${p.spot.dy}`,
+            ]),
+        );
+
+    /* [names, obstacles, soft obstacles (the player), each name's spot] */
+    type Row = [ReturnType<typeof nameAt>[], Box[], Box[], Record<string, string>];
+    it.each<[string, Row]>([
+        ['a lone name sits on its point', [[nameAt('a', 100, 100)], [], [], { a: '0,0' }]],
+        [
+            'a pin on the point moves it above',
+            [[nameAt('a', 100, 100)], [box(90, 90, 20, 20)], [], { a: '0,-23' }],
+        ],
+        [
+            'two names at one point: the second steps aside, neither merged',
+            [[nameAt('a', 100, 100), nameAt('b', 100, 100)], [], [], { a: '0,0', b: '0,-23' }],
+        ],
+        [
+            'it keeps off the player where it can',
+            [[nameAt('a', 100, 100)], [], [box(90, 90, 20, 20)], { a: '0,-23' }],
+        ],
+        [
+            'and lies under the player where nothing else is free',
+            [
+                [nameAt('a', 100, 100)],
+                /* free only where the name sits on its point */
+                [
+                    box(0, 0, 400, 92),
+                    box(0, 108, 400, 292),
+                    box(0, 0, 70, 400),
+                    box(130, 0, 270, 400),
+                ],
+                [box(90, 90, 20, 20)],
+                { a: '0,0' },
+            ],
+        ],
+        [
+            'no free spot: it fades out',
+            [[nameAt('a', 100, 100)], [box(0, 0, 400, 400)], [], { a: 'hidden' }],
+        ],
+    ])('%s', (_name, [names, obstacles, soft, expected]) => {
+        expect(spots(names, obstacles, soft)).toEqual(expected);
+    });
+
+    it('never places a name outside the map', () => {
+        expect(spots([nameAt('a', 395, 200)])).toEqual({ a: '-45,0' });
+    });
+});
+
+describe('arrangeMapLabels', () => {
     /* jsdom lays nothing out: each element gets the box a browser would measure */
     const placeAt = (el: Element, b: Box) => {
         const rect = {
@@ -148,7 +237,7 @@ describe('arrangePinLabels', () => {
         player.style.opacity = playerOpacity;
         placeAt(player, box(112, 90, 26, 26));
         viewport.append(plain, spotlit, player);
-        arrangePinLabels(viewport);
+        arrangeMapLabels(viewport);
         return { plain: plain.dataset.labelSide, spotlit: spotlit.dataset.labelSide };
     };
 
@@ -158,5 +247,37 @@ describe('arrangePinLabels', () => {
 
     it('keeps labels off a drawn player', () => {
         expect(scene('1')).toEqual({ spotlit: 'left', plain: 'above' });
+    });
+
+    it('MAP-31: places names first, off the pins, and keeps pin labels off them', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const pin = pinEl(false);
+        const name = document.createElement('div');
+        name.className = 'map-place-name';
+        const text = document.createElement('span');
+        name.append(text);
+        /* its point is the pin's: centred it would cover the pin, so it goes above; the pin's
+         * label then can't go above too */
+        placeAt(name, box(100, 100, 0, 0));
+        placeAt(text, box(0, 0, 60, 16));
+        viewport.append(name, pin);
+        arrangeMapLabels(viewport);
+        expect([name.dataset.spot, name.style.getPropertyValue('--name-dy')]).toEqual([
+            'shown',
+            '-23.0px',
+        ]);
+        expect(pin.dataset.labelSide).toBe('right');
+        /* a name where the pin's label would go right takes that side away */
+        const wide = document.createElement('div');
+        wide.className = 'map-place-name';
+        const wideText = document.createElement('span');
+        wide.append(wideText);
+        placeAt(wide, box(140, 100, 0, 0));
+        placeAt(wideText, box(0, 0, 40, 16));
+        viewport.append(wide);
+        arrangeMapLabels(viewport);
+        expect(wide.style.getPropertyValue('--name-dx')).toBe('0.0px');
+        expect(pin.dataset.labelSide).toBe('left');
     });
 });

@@ -102,8 +102,10 @@
 - **MAP-19** A pack can hide a map's unexplored cells: its drawing tags each shape with a cell
   (`FloorplanLayer.cells`, one id a path, drawn as `data-cell`), and the map layer says when each
   cell is explored (`exploredWhen`, a condition per cell id, such as a bit of the game's own map
-  memory). Below level 3 a cell not explored is drawn as its outline alone at "What's left, not
-  what it is" and not drawn at "Only what I've found"; at "Everything" every cell is drawn. A cell
+  memory). Below level 3 a cell not explored is drawn as its shape in one flat grey fog, no
+  room's lines inside it, at "What's left, not what it is" (corrected by the maintainer's "it
+  wasnt clear the unseen areas", 2026-12-17: an outline alone drew every room's lines in grey and
+  read as rooms), and not drawn at "Only what I've found"; at "Everything" every cell is drawn. A cell
   the layer names no condition for, or whose condition isn't read, is drawn (unknown is never
   "not explored"). While a layer hides cells it's drawn by its vector drawing, or by its rendered
   picture cut to those cells (MAP-27), never by a 3D mesh, which can't leave a cell out; and by
@@ -127,7 +129,7 @@
   each of 30 zone assets because a layer had to draw its own asset's floorplan)_
 - **MAP-27** A layer that hides cells (MAP-19) and has a rendered picture shows the picture when
   the map's switch is on it: only inside the shapes of the cells the level draws whole, a cell not
-  explored as its outline over it at "What's left, not what it is" and not at all at "Only what
+  explored as the fog MAP-19 draws at "What's left, not what it is" and not at all at "Only what
   I've found". A shape naming no cell is drawn as the vector drawing draws it and uncovers none of
   the picture. Turned or tilted, or before the vector drawing has loaded, it's the vector drawing
   or nothing, never the raw drawing of every cell. _(the maintainer, 2026-12-17, live
@@ -156,3 +158,17 @@
   not bringing it back; tapping a place's heading does the same for that place's
   cells left. A cell no layer of the place draws opens the map where it was, nothing outlined.
   _(the maintainer, 2026-12-17, as MAP-29)_
+- **MAP-31** A pack can name the places a map layer draws (`placeNames`: each a name, the point it's
+  drawn at and, optionally, the `area` it names, a location id), and the map draws each as text over
+  its place, on a solid plate in the titles' font at one size whatever the zoom: above the drawing,
+  under the pins and the player, never grouped into a count and never a tap target (a tap reaches
+  the map or the pin beneath). A name sits on its point, or steps aside (above, below, left, right,
+  a corner, a second line out) off pins, group bubbles and other names, and off the player where any
+  spot is (else it lies under the player); it fades out while no spot is free, coming back as a zoom
+  makes room; pin labels keep off the names. At "Everything" every name is drawn; below it a name
+  with an area is drawn once the player has reached that area (SPOILERS-12's areas visited) and not
+  at all before, at "What's left, not what it is" too (the fog of MAP-19 already shows what's left;
+  a name is what it is); a name with no area is drawn unless it names something unseen
+  (SPOILERS-07). The player's own area's name is placed first. _(the maintainer, 2026-12-17, testing
+  Castlevania: Symphony of the Night's Whole map live: "under the Whole map I didnt see the area
+  names": its zone names were pins, grouped into count bubbles at the overview zoom)_

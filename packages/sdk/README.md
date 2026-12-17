@@ -95,8 +95,15 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x`, `0.10.x` and `0.11.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x`, `0.10.x`, `0.11.x` and `0.12.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.12.0**: a map layer's `placeNames` (`PlaceNameSchema`: a `label`, the `world` point it's
+  drawn at, an optional `area` location id) are drawn as text over the map, never as pins: never
+  grouped into a count, never tapped, moved aside or faded where they'd cover a pin, and below
+  spoiler level 3 one with an area waits for the player to reach it (MAP-31). Below level 3 a
+  cell not explored (MAP-19) is now one flat grey fog rather than its outline. A plugin using
+  `placeNames` requires `@gameslate/sdk` ^0.12.0: an older core drops the field, so its names
+  show nowhere.
 - **0.11.0**: an actor note's drop may carry `hadWhen`, the game's own record that the player
   has had it (a rare-drop bit): the card, on a pin or in Ref, ticks the drop once it holds and
   draws nothing while it's unmet or unread (QUEST-12). A plugin using it requires

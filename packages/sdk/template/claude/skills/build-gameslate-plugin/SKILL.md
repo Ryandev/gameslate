@@ -910,10 +910,20 @@ Anything with a place to move through, a track or a board still gets one.
   every row of the name agrees on, and never pick a row. Leave out a drop the game names nowhere
   (a heart, gold) and a `chance` the game works out at each kill from the player's luck: an
   invented one is worse than none (gameslate-ps1 `enemies.ts`, SOTN-16).
+- **Name a map's places as text, not pins (sdk 0.12.0):** a place's name over a map that spans
+  several (a castle's zones, a sea's squares, a world's regions) goes in the map layer's
+  `placeNames` (`{ label, world, area }`, the area its location id), never as a `poi` pin. A pin
+  is a thing to tap: at the overview zoom the core groups pins into count bubbles, and a name
+  inside one is never read (MAP-31; the maintainer on Symphony of the Night's Whole map,
+  2026-12-17: "I didnt see the area names"). The core draws each name on its own plate, moves it
+  off pins and fades it while nothing is free, and below level 3 waits for the player to reach
+  its `area`. Put the point at the middle of the place's own rooms (the cell nearest their mean:
+  a mean can fall outside an L-shaped zone), and leave out a place scattered across the map (warp
+  rooms): one name at their middle would sit in another place.
 - **Hide what the player hasn't explored (sdk 0.7.0):** a floorplan layer's `cells` names the cell
   each path draws (one id a path), and the map layer's `exploredWhen` gives each cell id its
   explored condition, a bit of the game's own map memory where it keeps one (Symphony of the
-  Night's `g_CastleMap`). Below spoiler level 3 an unexplored cell is an outline or not drawn;
+  Night's `g_CastleMap`). Below spoiler level 3 an unexplored cell is a flat grey fog or not drawn;
   an unread one is drawn. A cell with no condition is always drawn. Tag every shape of a cell,
   outlines and floors too, or the hidden cell's walls still draw it. Explored is the player's
   visit, not what a bought map shows: Symphony of the Night keeps both in one pair of bits a cell,

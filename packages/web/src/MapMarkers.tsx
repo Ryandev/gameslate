@@ -15,10 +15,12 @@ import { LiveActorPin, MapPinButton, NotePin, noteLandmark } from './MapPins.js'
 import type { NoteDraft } from './note-draft.js';
 import { glyphFor } from './map-glyphs.js';
 import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
+import { MapPlaceNames } from './MapPlaceNames.js';
 
 /*
- * Everything placed on the map viewport above the base map: live actors, registry pins, the
- * player's notes (and the one being written), and the player marker (moved by the animation loop).
+ * Everything placed on the map viewport above the base map: the layer's place names, live actors,
+ * registry pins, the player's notes (and the one being written), and the player marker (moved by
+ * the animation loop).
  */
 
 /** Locally extracted art for the map, by kind; absent until `extract-assets` has run. */
@@ -241,6 +243,7 @@ export function MapMarkers(props: {
         pinTokenUrl(art, { id, kind, label });
     return (
         <>
+            <MapPlaceNames view={view} state={art.gameState} />
             <LiveActors
                 npcs={props.npcs}
                 enemies={props.enemies}

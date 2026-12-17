@@ -1,6 +1,7 @@
 /*
- * Pin label collisions: where each shown label goes so it covers no other label, no pin, no
- * group bubble and not the player. Pure: boxes are screen pixels, measured by the caller.
+ * Label collisions: where each place name (MAP-31) and each shown pin label goes so it covers no
+ * other label, no pin, no group bubble and, where it can, not the player. Pure: boxes are screen pixels,
+ * measured by the caller.
  */
 
 export interface Box {
@@ -84,6 +85,88 @@ export function placeLabels<T extends PinLabel>(
     });
 }
 
+/* A place name's gap from its point when it steps aside: clear of a pin token (28 px) on it. */
+const NAME_GAP_PX = 15;
+/* between two lines of names stacked above or below a point */
+const NAME_LINE_GAP_PX = 2;
+
+/** Where a name's centre sits from its point, in screen pixels; `hidden` when nothing is free. */
+export type NameSpot = { dx: number; dy: number } | 'hidden';
+
+export interface PlaceNameLabel {
+    /** the point the name is for, on screen */
+    at: { x: number; y: number };
+    width: number;
+    height: number;
+}
+
+/**
+ * The spots a name of this size tries, nearest first: on its point; a step above, below, left,
+ * right; the four corners; then a second line above and below. Near enough to read as the place's
+ * name, far enough to clear a pin on the point.
+ */
+export function nameSpots(size: {
+    width: number;
+    height: number;
+}): Array<{ dx: number; dy: number }> {
+    const dy = NAME_GAP_PX + size.height / 2;
+    const dx = NAME_GAP_PX + size.width / 2;
+    const dy2 = dy + size.height + NAME_LINE_GAP_PX;
+    return [
+        { dx: 0, dy: 0 },
+        { dx: 0, dy: -dy },
+        { dx: 0, dy },
+        { dx: -dx, dy: 0 },
+        { dx, dy: 0 },
+        { dx: -dx, dy: -dy },
+        { dx, dy: -dy },
+        { dx: -dx, dy },
+        { dx, dy },
+        { dx: 0, dy: -dy2 },
+        { dx: 0, dy: dy2 },
+    ];
+}
+
+/** The box a name of this size takes with its centre at `spot` from its point. */
+export function nameBox(
+    at: { x: number; y: number },
+    size: { width: number; height: number },
+    spot: { dx: number; dy: number },
+): Box {
+    return {
+        width: size.width,
+        height: size.height,
+        left: at.x + spot.dx - size.width / 2,
+        top: at.y + spot.dy - size.height / 2,
+    };
+}
+
+/**
+ * Greedy, first name first: each takes the nearest spot (`nameSpots`) inside `bounds` clear of the
+ * names already placed and every obstacle (pin markers, group bubbles), and clear of the `soft`
+ * ones too (the player) where any spot is; with none free it fades out until a zoom makes room
+ * (MAP-31). Never merged: a name is one name.
+ */
+export function placeNames<T extends PlaceNameLabel>(
+    names: readonly T[],
+    obstacles: readonly Box[],
+    bounds: Box,
+    soft: readonly Box[] = [],
+): Array<{ name: T; spot: NameSpot; box: Box | null }> {
+    const placed: Box[] = [];
+    const free = (box: Box, avoid: readonly Box[]) =>
+        inside(box, bounds) && !avoid.some(o => overlaps(box, o));
+    return names.map(name => {
+        const spots = nameSpots(name).map(spot => ({ spot, box: nameBox(name.at, name, spot) }));
+        const hard = [...placed, ...obstacles];
+        const found =
+            spots.find(s => free(s.box, [...hard, ...soft])) ?? spots.find(s => free(s.box, hard));
+        if (!found) return { name, spot: 'hidden', box: null };
+        placed.push(found.box);
+        return { name, ...found };
+    });
+}
+
 const boxOf = (el: Element): Box => {
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, width: r.width, height: r.height };
@@ -93,22 +176,55 @@ const isShown = (el: Element) => el.getClientRects().length > 0;
 
 const spotRank = (pin: HTMLElement) => (pin.classList.contains('is-spotlight') ? 0 : 1);
 
-/**
- * Runs `placeLabels` over the pins drawn in `viewport` and marks each pin's side
- * (`data-label-side`, which the CSS follows). Measures everything first, then writes: a side only
- * moves the absolutely placed tag, so no write changes what was measured.
- */
-export function arrangePinLabels(viewport: HTMLElement): void {
-    const pins = [...viewport.querySelectorAll<HTMLElement>('.map-landmark')];
+/** What every label keeps clear of: pin markers and group bubbles. */
+function markerBoxes(pins: readonly HTMLElement[], viewport: HTMLElement): Box[] {
     const markers = pins.flatMap(pin => (pin.firstElementChild ? [pin.firstElementChild] : []));
+    return [...markers, ...viewport.querySelectorAll('.map-cluster')].filter(isShown).map(boxOf);
+}
+
+/* The player as drawn: pin labels keep clear of it, and place names where they can (they lie
+ * under it, MAP-31). */
+function playerBoxes(viewport: HTMLElement): Box[] {
     const player = viewport.querySelector<HTMLElement>('.player-pin');
-    const obstacles = [
-        ...markers,
-        ...viewport.querySelectorAll('.map-cluster'),
-        ...(player && player.style.opacity !== '0' ? [player] : []),
-    ]
-        .filter(isShown)
-        .map(boxOf);
+    return player && player.style.opacity !== '0' && isShown(player) ? [boxOf(player)] : [];
+}
+
+/* Places the names (`.map-place-name`, a point holding its text) in the order drawn: each one's
+ * offset in `--name-dx` and `--name-dy`, which the CSS moves its text by, and `data-spot`
+ * `hidden` when it has none. Returns the boxes they took. */
+function arrangePlaceNames(
+    viewport: HTMLElement,
+    obstacles: readonly Box[],
+    player: readonly Box[],
+): Box[] {
+    const names = [...viewport.querySelectorAll<HTMLElement>('.map-place-name')].flatMap(el => {
+        const text = el.firstElementChild;
+        if (!text) return [];
+        const point = boxOf(el);
+        const { width, height } = boxOf(text);
+        return [{ at: { x: point.left, y: point.top }, width, height, el }];
+    });
+    const placed = placeNames(names, obstacles, boxOf(viewport), player);
+    for (const { name, spot } of placed) {
+        name.el.dataset.spot = spot === 'hidden' ? 'hidden' : 'shown';
+        if (spot === 'hidden') continue;
+        name.el.style.setProperty('--name-dx', `${spot.dx.toFixed(1)}px`);
+        name.el.style.setProperty('--name-dy', `${spot.dy.toFixed(1)}px`);
+    }
+    return placed.flatMap(p => (p.box ? [p.box] : []));
+}
+
+/**
+ * Runs `placeNames` over the place names drawn in `viewport`, then `placeLabels` over its pins,
+ * the names placed counting as obstacles, and marks each pin's side (`data-label-side`, which the
+ * CSS follows). Measures before it writes: a spot or side only moves an absolutely placed text,
+ * so no write changes what was measured.
+ */
+export function arrangeMapLabels(viewport: HTMLElement): void {
+    const pins = [...viewport.querySelectorAll<HTMLElement>('.map-landmark')];
+    const markers = markerBoxes(pins, viewport);
+    const player = playerBoxes(viewport);
+    const names = arrangePlaceNames(viewport, markers, player);
     /* spotlit pins first, then the rest top-most first (priority pins are drawn last) */
     const ordered = [...pins].reverse().sort((a, b) => spotRank(a) - spotRank(b));
     const labels = ordered.flatMap(pin => {
@@ -117,6 +233,7 @@ export function arrangePinLabels(viewport: HTMLElement): void {
         const { width, height } = boxOf(tag);
         return [{ anchor: boxOf(pin), width, height, pin }];
     });
+    const obstacles = [...markers, ...player, ...names];
     for (const { label, side } of placeLabels(labels, obstacles, boxOf(viewport))) {
         label.pin.dataset.labelSide = side;
     }

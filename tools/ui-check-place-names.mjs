@@ -1,0 +1,132 @@
+/*
+ * MAP-31 in the running app (yarn ui:demo; tools/ui-check-demo.mjs): a map's place names are
+ * readable text over the map, never pins. Each shown name is on a solid plate in the titles' font
+ * at 12 px or more, the same size zoomed in, under the pins and the player, covers no pin, group
+ * bubble, pin label or other name, and takes no tap: the point under its text is the map's or a pin's.
+ */
+
+import { openPanel } from './ui-check-nav.mjs';
+
+const MIN_NAME_PX = 12;
+/* names checked over the run's games: a full run that checked none fails */
+let namesReached = 0;
+
+/** The run's failure when no game drew a place name (a run over some games is excused). */
+export function placeNamesUnreached(onlyGames) {
+    return onlyGames || namesReached > 0
+        ? []
+        : ['ui-check-place-names reached no place name in any demo game'];
+}
+
+/* every shown name's text: its box, size, plate, what a tap there reaches, and what it covers */
+const readNames = page =>
+    page.$eval('.map-viewport', vp => {
+        const shown = el =>
+            el.getClientRects().length > 0 &&
+            window.getComputedStyle(el).visibility !== 'hidden' &&
+            window.getComputedStyle(el).opacity !== '0';
+        const hit = (a, b) =>
+            a.left < b.right - 0.5 &&
+            b.left < a.right - 0.5 &&
+            a.top < b.bottom - 0.5 &&
+            b.top < a.bottom - 0.5;
+        const others = [
+            ...[...vp.querySelectorAll('.map-landmark')].map(p => [p.firstElementChild, 'a pin']),
+            ...[...vp.querySelectorAll('.map-cluster')].map(c => [c, 'a group bubble']),
+            ...[...vp.querySelectorAll('.landmark-tag')].map(t => [
+                t,
+                `pin label "${t.textContent}"`,
+            ]),
+        ].filter(([el]) => el && shown(el));
+        const texts = [...vp.querySelectorAll('.map-place-name-text')].filter(shown);
+        /* under the pins and the player, who are drawn over a name */
+        const zs = sel =>
+            [...vp.querySelectorAll(sel)].map(
+                el => Number(window.getComputedStyle(el).zIndex) || 0,
+            );
+        const nameZ = Math.max(...zs('.map-place-name'));
+        const belowPins = nameZ < Math.min(...zs('.map-landmark'), ...zs('.player-pin'));
+        return texts.map((t, i) => {
+            const box = t.getBoundingClientRect();
+            const s = window.getComputedStyle(t);
+            const tapped = document.elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2,
+            );
+            const covers = [
+                ...others.filter(([el]) => hit(box, el.getBoundingClientRect())).map(([, w]) => w),
+                ...texts
+                    .slice(i + 1)
+                    .filter(u => hit(box, u.getBoundingClientRect()))
+                    .map(u => `the name "${u.textContent}"`),
+            ];
+            return {
+                name: t.textContent,
+                height: box.height,
+                fontPx: parseFloat(s.fontSize),
+                font: s.fontFamily,
+                plate: s.backgroundColor,
+                tapsIt: tapped !== null && t.parentElement.contains(tapped),
+                inPin: t.closest('.map-landmark, .map-cluster, button') !== null,
+                covers,
+                belowPins,
+            };
+        });
+    });
+
+/* the first family named, without quotes, as the computed style and the variable spell it */
+const firstFamily = css =>
+    css
+        .split(',')[0]
+        .trim()
+        .replace(/^['"]|['"]$/g, '');
+
+const titleFont = page =>
+    page.evaluate(() =>
+        window.getComputedStyle(document.documentElement).getPropertyValue('--font-heading'),
+    );
+
+function judge(names, { game, at, expect, heading }) {
+    for (const n of names) {
+        const what = `${at} the place name "${n.name}"`;
+        expect(game, n.fontPx >= MIN_NAME_PX, `${what} is ${n.fontPx}px, under ${MIN_NAME_PX}px`);
+        expect(
+            game,
+            firstFamily(heading) === firstFamily(n.font),
+            `${what} isn't in the titles' font`,
+        );
+        /* a see-through colour is reported as rgba() or with a "/ alpha" */
+        const solid = !/^rgba\(|\/\s*[\d.]+\)$/.test(n.plate);
+        expect(game, solid, `${what} has no solid plate (${n.plate})`);
+        expect(game, !n.tapsIt, `${what} takes a tap: the map or a pin should`);
+        expect(game, n.belowPins, `${what} isn't drawn under the pins and the player`);
+        expect(game, !n.inPin, `${what} is drawn as or inside a pin or a button`);
+        expect(game, n.covers.length === 0, `${what} covers ${n.covers.join(', ')}`);
+    }
+}
+
+/** Checks the Map's place names, at the overview and zoomed in. */
+export async function checkPlaceNames(page, game, expect) {
+    await openPanel(page, 'Map');
+    await page.waitForTimeout(400);
+    const heading = await titleFont(page);
+    const overview = await readNames(page);
+    judge(overview, { game, at: 'overview:', expect, heading });
+    namesReached += overview.length;
+    if (overview.length === 0) return;
+    for (let i = 0; i < 2; i++) await page.click('button[aria-label="Zoom in"]');
+    await page.waitForTimeout(400);
+    const zoomed = await readNames(page);
+    judge(zoomed, { game, at: 'zoomed in:', expect, heading });
+    for (const z of zoomed) {
+        const before = overview.find(o => o.name === z.name);
+        if (before)
+            expect(
+                game,
+                Math.abs(before.height - z.height) < 1,
+                `the place name "${z.name}" changed size with the zoom (${before.height} -> ${z.height}px)`,
+            );
+    }
+    for (let i = 0; i < 2; i++) await page.click('button[aria-label="Zoom out"]');
+    await page.waitForTimeout(200);
+}

@@ -11,3 +11,7 @@ Woodfall Temple lists seven made-up floors, each named "Woodfall Temple - <part>
 same hall, so `yarn ui:demo` sees a place with more floors than a phone's bar has room for:
 buttons on an iPad held sideways, a dropdown on a phone, and no button repeating the place's name
 (`tools/ui-check-floors.mjs`, MAP-15 and MAP-16). The demo walks on the first.
+
+The Water Temple's layer names three made-up places as text over the hall ("Great Hall" in the
+demo's own location, "Cellar" in an area the demo never visits, "West Room" with no area), so
+`yarn ui:demo` sees place names drawn over a map (`tools/ui-check-place-names.mjs`, MAP-31).

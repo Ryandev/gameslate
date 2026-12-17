@@ -308,3 +308,32 @@ describe('a map layer’s explored cells', () => {
         expect(local({ 'a"b': { flag: 'x' } }).success).toBe(false);
     });
 });
+
+describe('MAP-31: a map layer’s place names', () => {
+    const local = (placeNames: unknown) =>
+        LocalManifestSchema.safeParse({
+            schemaVersion: 1,
+            locations: {
+                e1m1: {
+                    name: 'Hangar',
+                    map: { viewBox: [10, 10], layers: [{ ...layer, placeNames }] },
+                },
+            },
+        });
+
+    it('takes a name, where it is drawn and the area it waits for', () => {
+        const names = [
+            { label: 'Hangar', world: [1, 0, 1], area: 'e1m1' },
+            { label: 'Courtyard', world: [4, 0, 4] },
+        ];
+        const parsed = local(names);
+        expect(parsed.success && parsed.data.locations.e1m1?.map?.layers[0]?.placeNames).toEqual(
+            names,
+        );
+    });
+
+    it('refuses a name with no text, or an empty area', () => {
+        expect(local([{ label: '', world: [1, 0, 1] }]).success).toBe(false);
+        expect(local([{ label: 'Hangar', world: [1, 0, 1], area: '' }]).success).toBe(false);
+    });
+});
