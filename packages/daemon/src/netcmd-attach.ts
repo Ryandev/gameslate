@@ -1,11 +1,16 @@
 import path from 'node:path';
 import {
+    GDB_DEFAULT_PORT,
+    GdbClient,
+    type ConsoleImage,
     monotonicMs,
+    type NetcmdMemory,
     NETCMD_DEFAULT_PORT,
     NetcmdGameGoneError,
     NetcmdNoRamError,
     type NetcmdSession,
     NetcmdUnansweredError,
+    GdbBackoffError,
     openNetcmdSession,
     type OpenTry,
     openTryOn,
@@ -15,14 +20,21 @@ import {
 import type { ProblemRecord } from '@gameslate/sdk';
 import type { PinnedSource } from './build-pins.js';
 import type { ImageHashes } from './image-hashes.js';
-import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
+import {
+    exposedPortWarning,
+    portExposure,
+    type PortExposure,
+    type EmulatorId,
+    type PortProtocol,
+} from './netcmd-exposure.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
 import type { GameSlateDaemon } from './server.js';
 
 /*
- * The daemon's own reader for a game in RetroArch, through its network commands on this machine
- * (docs/specs/netcmd.md): no launch wrapper and no /proc, so it works on Windows too. On only
- * when the player names the disc RetroArch runs (NETCMD-11).
+ * The daemon's own reader for a game in an emulator that serves its RAM on this machine:
+ * RetroArch through its network commands (docs/specs/netcmd.md), DuckStation through its GDB
+ * server (docs/specs/duckstation.md). No launch wrapper and no /proc, so it works on Windows too.
+ * On only when the player names the disc the emulator runs (NETCMD-11, DUCK-09).
  */
 
 /** The gap between one sample's end and the next's start: the launch wrapper's rate
@@ -33,23 +45,82 @@ export const LOOK_INTERVAL_MS = 1200;
 /* samples in a row that may fail before the game is taken as stopped (NETCMD-14) */
 const FAILED_SAMPLES = 3;
 
-/** What the daemon is told to read: the disc and RetroArch's command port. */
+/** An emulator the daemon reads this way, and how. */
+export interface LinkedEmulator {
+    readonly id: EmulatorId;
+    /** for messages: "RetroArch's network commands" */
+    readonly via: string;
+    readonly defaultPort: number;
+    readonly protocol: PortProtocol;
+    /** The console's RAM in this emulator, or undefined when its platform isn't read this way. */
+    attachOf(image: ConsoleImage): ((open: OpenTry) => Promise<NetcmdMemory | null>) | undefined;
+    /** How a link to it is opened on `port`, and closed when the reader stops. */
+    linkOn(port: number): { open: OpenTry; close: () => void };
+}
+
+export const RETROARCH: LinkedEmulator = {
+    id: 'retroarch',
+    via: "RetroArch's network commands",
+    defaultPort: NETCMD_DEFAULT_PORT,
+    protocol: 'udp',
+    attachOf: image => image.attachOverNetcmd?.bind(image),
+    linkOn: port => ({ open: openTryOn(port), close: () => undefined }),
+};
+
+/* DuckStation emulates only the PlayStation, so its GDB client keeps to the PlayStation's RAM
+ * (psx-gdb.ts); a console another GDB-serving emulator brings would move the framing to
+ * platforms/common/ and take its RAM window from its platform. */
+export const DUCKSTATION: LinkedEmulator = {
+    id: 'duckstation',
+    via: "DuckStation's GDB server",
+    defaultPort: GDB_DEFAULT_PORT,
+    protocol: 'tcp',
+    attachOf: image => image.attachOverGdb?.bind(image),
+    linkOn: port => {
+        const client = new GdbClient(port);
+        return { open: () => client.open(), close: () => client.close() };
+    },
+};
+
+const EMULATORS: Readonly<Record<EmulatorId, LinkedEmulator>> = {
+    retroarch: RETROARCH,
+    duckstation: DUCKSTATION,
+};
+
+const isEmulatorId = (text: string): text is EmulatorId => Object.hasOwn(EMULATORS, text);
+
+/** What the daemon is told to read: the disc, the emulator and its port. */
 export interface NetcmdSettings {
     disc: string;
+    emulator: LinkedEmulator;
     port: number;
 }
 
-/** The player's settings (`GAMESLATE_NETCMD_DISC`, `GAMESLATE_NETCMD_PORT`); null when no disc is
- * named. A port that isn't one throws: a reader that silently isn't there helps nobody. */
+/** The player's settings (`GAMESLATE_NETCMD_DISC`, `GAMESLATE_NETCMD_EMULATOR`,
+ * `GAMESLATE_NETCMD_PORT`); null when no disc is named. An emulator GameSlate doesn't read this
+ * way, or a port that isn't one, throws: a reader that silently isn't there helps nobody. */
 export function netcmdSettings(env: NodeJS.ProcessEnv): NetcmdSettings | null {
     const disc = env.GAMESLATE_NETCMD_DISC;
     if (!disc) return null;
+    const emulatorText = env.GAMESLATE_NETCMD_EMULATOR;
+    const emulator =
+        emulatorText === undefined || emulatorText === ''
+            ? RETROARCH
+            : isEmulatorId(emulatorText)
+              ? EMULATORS[emulatorText]
+              : undefined;
+    if (!emulator) {
+        throw new Error(
+            `GAMESLATE_NETCMD_EMULATOR=${emulatorText} isn't one GameSlate reads (${Object.keys(EMULATORS).join(', ')})`,
+        );
+    }
     const portText = env.GAMESLATE_NETCMD_PORT;
-    const port = portText === undefined || portText === '' ? NETCMD_DEFAULT_PORT : Number(portText);
+    const port =
+        portText === undefined || portText === '' ? emulator.defaultPort : Number(portText);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
         throw new Error(`GAMESLATE_NETCMD_PORT=${portText} isn't a port`);
     }
-    return { disc: path.resolve(disc), port };
+    return { disc: path.resolve(disc), emulator, port };
 }
 
 type Daemon = Pick<
@@ -75,6 +146,7 @@ export class NetcmdAttach {
     private notice: string | null = null;
     private lastLogged: string | null = null;
     private readonly open: OpenTry;
+    private readonly closeLink: () => void;
 
     constructor(
         private readonly daemon: Daemon,
@@ -86,12 +158,21 @@ export class NetcmdAttach {
             now?: () => number;
             open?: OpenTry;
             platforms?: readonly Platform[];
-            exposure?: (port: number) => Promise<PortExposure>;
+            exposure?: (port: number, protocol: PortProtocol) => Promise<PortExposure>;
             /** a game that couldn't be read, as a problem record (REPORTS-19) */
             onProblem?: (record: ProblemRecord) => void;
         },
     ) {
-        this.open = host.open ?? openTryOn(host.settings.port);
+        const link = host.open
+            ? { open: host.open, close: () => undefined }
+            : host.settings.emulator.linkOn(host.settings.port);
+        this.open = link.open;
+        this.closeLink = link.close;
+    }
+
+    /** for messages: "RetroArch's network commands" */
+    get via(): string {
+        return this.host.settings.emulator.via;
     }
 
     /** The sources it may read with (the cog's switches); stops one switched off. */
@@ -118,7 +199,11 @@ export class NetcmdAttach {
     }
 
     close(): void {
-        this.stop('stopped');
+        try {
+            this.stop('stopped');
+        } finally {
+            this.closeLink();
+        }
         this.say(null);
     }
 
@@ -139,25 +224,18 @@ export class NetcmdAttach {
             this.recordUnread(match);
             return this.say(match?.unsupportedDetail ?? null);
         }
-        if (!image.attachOverNetcmd) {
+        const { emulator } = this.host.settings;
+        const attachOver = emulator.attachOf(image);
+        if (!attachOver) {
             this.record('not-over-netcmd', image.platform.id);
-            return this.say(
-                `${image.platform.label} games aren't read through RetroArch's network commands`,
-            );
+            return this.say(`${image.platform.label} games aren't read through ${emulator.via}`);
         }
         const plugin = match.plugin;
-        let memory: Awaited<ReturnType<NonNullable<typeof image.attachOverNetcmd>>>;
+        let memory: NetcmdMemory | null;
         try {
-            memory = await image.attachOverNetcmd(this.open);
+            memory = await attachOver(this.open);
         } catch (e) {
-            /* RetroArch not running, or its port off: expected, and said nowhere */
-            if (e instanceof NetcmdUnansweredError) return this.say(null);
-            /* the console's RAM not found is its own branch; anything else, reading failed */
-            this.record(
-                e instanceof NetcmdNoRamError ? 'memory-not-found' : 'attach-failed',
-                image.platform.id,
-            );
-            return this.say(`${plugin.gameId}: ${messageOf(e)}`);
+            return this.attachFailed(e, plugin.gameId, image.platform.id);
         }
         /* RetroArch on its BIOS screen, or running another game */
         if (!memory) return this.say(null);
@@ -167,8 +245,21 @@ export class NetcmdAttach {
         if (!session) return;
         this.say(null);
         this.streaming = { plugin, session, failures: 0 };
-        this.host.log(`Reading ${plugin.gameId} through RetroArch's network commands`);
+        this.host.log(`Reading ${plugin.gameId} through ${emulator.via}`);
         await this.warnIfExposed();
+    }
+
+    private attachFailed(e: unknown, gameId: string, consoleId: string): void {
+        /* the emulator not running, or its port off: expected, and said nowhere */
+        if (e instanceof NetcmdUnansweredError) return this.say(null);
+        /* a wait the reader chose after the emulator sent what it didn't ask for: said */
+        if (e instanceof GdbBackoffError) return this.say(messageOf(e));
+        /* the console's RAM not found is its own branch; anything else, reading failed */
+        this.record(
+            e instanceof NetcmdNoRamError ? 'memory-not-found' : 'attach-failed',
+            consoleId,
+        );
+        return this.say(`${gameId}: ${messageOf(e)}`);
     }
 
     /* REPORTS-19: the reason is the branch that gave up, never the detail text; an image still
@@ -192,15 +283,18 @@ export class NetcmdAttach {
         });
     }
 
-    /* NETCMD-18 */
+    /* NETCMD-18, DUCK-11 */
     private async warnIfExposed(): Promise<void> {
-        const { port } = this.host.settings;
+        const { port, emulator } = this.host.settings;
         try {
-            if ((await (this.host.exposure ?? portExposure)(port)) === 'network') {
-                this.host.log(`[WARN] ${exposedPortWarning(port)}`);
+            const exposure = await (this.host.exposure ?? portExposure)(port, emulator.protocol);
+            if (exposure === 'network') {
+                this.host.log(`[WARN] ${exposedPortWarning(emulator.id, port)}`);
             }
         } catch (e) {
-            this.host.log(`Couldn't check where RetroArch's command port listens: ${messageOf(e)}`);
+            this.host.log(
+                `Couldn't check where ${emulator.protocol.toUpperCase()} ${port} listens: ${messageOf(e)}`,
+            );
         }
     }
 
@@ -214,8 +308,10 @@ export class NetcmdAttach {
                 this.host.log(`${s.plugin.gameId}: ${e.message}`);
                 return this.stop('stopped');
             }
-            this.logOnce(`Reading ${s.plugin.gameId} through RetroArch failed: ${messageOf(e)}`);
-            /* RetroArch closed, or its replies stopped making sense */
+            this.logOnce(
+                `Reading ${s.plugin.gameId} through ${this.host.settings.emulator.via} failed: ${messageOf(e)}`,
+            );
+            /* the emulator closed, or its replies stopped making sense */
             if (++s.failures >= FAILED_SAMPLES) this.stop('stopped');
             return;
         }
@@ -266,7 +362,7 @@ export function runNetcmdAttach(attach: NetcmdAttach): () => void {
         if (stopped) return;
         timer = setTimeout(() => {
             attach.tick().then(next, e => {
-                console.error(`RetroArch reading: ${messageOf(e)}`);
+                console.error(`Reading through ${attach.via}: ${messageOf(e)}`);
                 next();
             });
         }, NETCMD_POLL_MS);

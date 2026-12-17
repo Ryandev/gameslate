@@ -7,7 +7,7 @@ import { deadlineIn } from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
 import { gameFolderRoots } from '../packages/daemon/src/game-folders.js';
 import { ImageHashes } from '../packages/daemon/src/image-hashes.js';
-import { NetcmdAttach } from '../packages/daemon/src/netcmd-attach.js';
+import { NetcmdAttach, RETROARCH } from '../packages/daemon/src/netcmd-attach.js';
 import { loadPlugins } from '../packages/daemon/src/plugin-loader.js';
 
 /*
@@ -93,7 +93,7 @@ describe.runIf(LIVE)('reading RetroArch over its network commands, live', () => 
                 },
                 loaded.sources,
                 {
-                    settings: { disc, port: PORT },
+                    settings: { disc, emulator: RETROARCH, port: PORT },
                     hashes: new ImageHashes({ file: null, log: () => {} }),
                     log: () => {},
                 },

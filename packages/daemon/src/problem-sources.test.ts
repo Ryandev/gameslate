@@ -13,7 +13,7 @@ import { IpcMessageSchema } from './boundaries.js';
 import type { PinnedSource } from './build-pins.js';
 import { ImageHashes } from './image-hashes.js';
 import { WrapperProblems } from './launch-wrapper.js';
-import { NetcmdAttach } from './netcmd-attach.js';
+import { NetcmdAttach, RETROARCH } from './netcmd-attach.js';
 
 /* Where problem records come from besides the sandbox (docs/specs/reports.md): the RetroArch
  * reader, and a launch wrapper's link to the daemon. */
@@ -73,7 +73,7 @@ async function readerProblems(platform: Platform, plugins = [plugin]): Promise<P
         },
         plugins,
         {
-            settings: { disc: DISC, port: 55355 },
+            settings: { disc: DISC, emulator: RETROARCH, port: 55355 },
             hashes: new ImageHashes({ file: null, log: () => {} }),
             log: () => {},
             open: () => Promise.reject(new Error('faked')),

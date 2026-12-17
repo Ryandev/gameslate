@@ -49,6 +49,10 @@ export interface ConsoleImage {
      * (docs/specs/netcmd.md), or null while RAM doesn't hold this game. Throws when RetroArch's
      * core gives no RAM. Absent for a console not read that way. */
     attachOverNetcmd?(open: OpenTry): Promise<NetcmdMemory | null>;
+    /** The console's RAM through DuckStation's GDB server on this machine
+     * (docs/specs/duckstation.md), as `attachOverNetcmd`. Absent for a console DuckStation
+     * doesn't emulate. */
+    attachOverGdb?(open: OpenTry): Promise<NetcmdMemory | null>;
 }
 
 /** A shared-memory object an emulator keeps a console's RAM in, at its start. */

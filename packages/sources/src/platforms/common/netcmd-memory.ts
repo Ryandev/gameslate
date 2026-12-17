@@ -1,7 +1,7 @@
 import { Bytes, type GameState } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sdk/plugin';
 import type { ConsoleMemory } from './console-memory.js';
-import { NetcmdTry, NetcmdUnansweredError, type NetcmdRam } from './netcmd-link.js';
+import { NetcmdTry, NetcmdUnansweredError, type NetcmdRam, type RamLink } from './netcmd-link.js';
 import { NetcmdSnapshot, type RamMark } from './netcmd-snapshot.js';
 import { monotonicMs } from '../../clock.js';
 
@@ -19,6 +19,8 @@ export interface NetcmdConsole {
     readonly byteOrder: 'big' | 'little';
     /** for messages: "PlayStation" */
     readonly label: string;
+    /** what serves its RAM, for messages: "RetroArch's core", "DuckStation" */
+    readonly via: string;
     /** a console address as an offset into RAM, or null outside it */
     ramOffset(address: bigint, byteLength: number): number | null;
 }
@@ -28,8 +30,9 @@ export const NETCMD_ROUNDS = 4;
 /** How long a sample may take, all rounds and tries, before it gives up. */
 export const NETCMD_SAMPLE_BUDGET_MS = 1000;
 
-/** Opens one try's socket to RetroArch on this machine (replaced in tests). */
-export type OpenTry = () => Promise<NetcmdTry>;
+/** Opens a link to the emulator's RAM on this machine: a try's own socket to RetroArch, or a
+ * view of the connection to DuckStation's GDB server (replaced in tests). */
+export type OpenTry = () => Promise<RamLink>;
 
 export const openTryOn =
     (port: number): OpenTry =>
@@ -81,7 +84,7 @@ export async function findNetcmdRam(open: OpenTry, console_: NetcmdConsole): Pro
         }
         if (answered) return ram;
     }
-    throw new NetcmdNoRamError(`RetroArch's core gives GameSlate no ${console_.label} RAM`);
+    throw new NetcmdNoRamError(`${console_.via} gives GameSlate no ${console_.label} RAM`);
 }
 
 /** The first of `marks` RAM holds, or undefined when it holds none (NETCMD-10). */
@@ -164,7 +167,9 @@ export class NetcmdConsoleMemory implements NetcmdMemory {
             if (round > 0 && this.now() - startedAt >= NETCMD_SAMPLE_BUDGET_MS) return null;
             const fetched = await this.snapshot.fetch(this.open);
             if (fetched === 'gone') {
-                throw new NetcmdGameGoneError("RetroArch's RAM no longer holds the game's code");
+                throw new NetcmdGameGoneError(
+                    `${this.console_.via} no longer holds the game's code in RAM`,
+                );
             }
             if (fetched === 'torn') continue;
             this.snapshot.beginPoll();

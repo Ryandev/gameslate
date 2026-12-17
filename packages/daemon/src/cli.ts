@@ -105,8 +105,8 @@ function newDirectAttach(
     });
 }
 
-/** The daemon's reader through RetroArch's network commands, when the player names a disc
- * (docs/specs/netcmd.md); null otherwise. */
+/** The daemon's reader through RetroArch's network commands or DuckStation's GDB server, when
+ * the player names a disc (docs/specs/netcmd.md, duckstation.md); null otherwise. */
 function newNetcmdAttach(
     daemon: GameSlateDaemon,
     hashes: ImageHashes,
@@ -123,7 +123,7 @@ function newNetcmdAttach(
     daemon.onWrapperMessage(() => attach.wrapperConnected());
     const stop = runNetcmdAttach(attach);
     console.log(
-        `  Reading ${path.basename(settings.disc)} through RetroArch's network commands (UDP ${settings.port})`,
+        `  Reading ${path.basename(settings.disc)} through ${settings.emulator.via} (${settings.emulator.protocol.toUpperCase()} ${settings.port})`,
     );
     return { setPlugins: sources => attach.setPlugins(sources), stop };
 }

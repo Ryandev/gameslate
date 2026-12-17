@@ -5,6 +5,7 @@ import {
     type NetcmdConsole,
     type OpenTry,
 } from '../common/netcmd-memory.js';
+import { PSX_KSEG0_RAM } from './psx-gdb.js';
 import type { RamMark } from '../common/netcmd-snapshot.js';
 import { psxBuildId, PSX_RAM_BYTES, type PsxDisc } from './psx-disc.js';
 import { psxBootAnchors, psxRamOffset } from './psx.js';
@@ -21,10 +22,21 @@ const RCHEEVOS_KERNEL_SEAM = 0x10000;
 
 export const PSX_NETCMD: NetcmdConsole = {
     label: 'PlayStation',
+    via: "RetroArch's core",
     rams: [
         { command: 'READ_CORE_MEMORY', base: 0, bytes: PSX_RAM_BYTES },
         { command: 'READ_CORE_RAM', base: 0, bytes: PSX_RAM_BYTES, seams: [RCHEEVOS_KERNEL_SEAM] },
     ],
+    byteOrder: 'little',
+    ramOffset: psxRamOffset,
+};
+
+/** The PlayStation in DuckStation, through its GDB server (docs/specs/duckstation.md): `m`
+ * reaches main RAM at its KSEG0 address, and only there (DUCK-03). */
+export const PSX_GDB: NetcmdConsole = {
+    label: 'PlayStation',
+    via: 'DuckStation',
+    rams: [{ command: 'gdb-m', base: PSX_KSEG0_RAM, bytes: PSX_RAM_BYTES }],
     byteOrder: 'little',
     ramOffset: psxRamOffset,
 };
@@ -36,21 +48,30 @@ export function psxRamMarks(disc: PsxDisc): RamMark[] {
 }
 
 /**
- * The disc's game in RetroArch's RAM over network commands, or null while RAM doesn't hold its
- * code (the BIOS screen, another game). Throws when the core gives no RAM (NETCMD-09).
+ * The disc's game in the emulator's RAM, read as `console_` says (RetroArch's network commands,
+ * DuckStation's GDB server), or null while RAM doesn't hold its code (the BIOS screen, another
+ * game). Throws when the emulator gives no RAM (NETCMD-09).
  */
-export async function psxNetcmdMemory(
+export async function psxLinkedMemory(
     open: OpenTry,
     disc: PsxDisc,
+    console_: NetcmdConsole,
 ): Promise<NetcmdConsoleMemory | null> {
-    const ram = await findNetcmdRam(open, PSX_NETCMD);
+    const ram = await findNetcmdRam(open, console_);
     const mark = await findHeldMark(open, ram, psxRamMarks(disc));
     if (!mark) return null;
     return new NetcmdConsoleMemory({
         open,
         ram,
-        console: PSX_NETCMD,
+        console: console_,
         buildId: psxBuildId(disc),
         mark,
     });
 }
+
+/** The disc's game in RetroArch's RAM over network commands (NETCMD-08..10). */
+export const psxNetcmdMemory = (open: OpenTry, disc: PsxDisc) =>
+    psxLinkedMemory(open, disc, PSX_NETCMD);
+
+/** The disc's game in DuckStation's RAM through its GDB server (DUCK-08). */
+export const psxGdbMemory = (open: OpenTry, disc: PsxDisc) => psxLinkedMemory(open, disc, PSX_GDB);
