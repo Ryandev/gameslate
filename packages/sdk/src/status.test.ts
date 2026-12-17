@@ -532,6 +532,35 @@ describe('counter row', () => {
         expect(counterRowViews(catalogue, base)).toEqual([]);
     });
 
+    it('ITEMS-38: draws a percent or a time as its card does, not as a raw count', () => {
+        const formatted: Catalogue = {
+            ...catalogue,
+            counters: [
+                { id: 'map', label: 'Map', format: 'percent', max: 1000, decimals: 1 },
+                { id: 'magic', label: 'Magic', format: 'percent', max: 'magicMax' },
+                { id: 'magicMax', label: 'Magic max' },
+                { id: 'best', label: 'Best', format: 'duration' },
+            ],
+            counterRow: [
+                { kind: 'count', counter: 'map' },
+                { kind: 'count', counter: 'magic' },
+                { kind: 'count', counter: 'best' },
+            ],
+        };
+        const row = (counters: Record<string, number>) =>
+            counterRowViews(formatted, { ...base, counters }).map(c => [c.label, c.value, c.muted]);
+        expect(row({ map: 2006, magic: 24, magicMax: 48, best: 83_456 })).toEqual([
+            ['Map', '200.6%', false],
+            ['Magic', '50%', false],
+            ['Best', '1\'23"456', false],
+        ]);
+        expect(row({ map: 0 })).toEqual([['Map', '0.0%', true]]);
+        /* a percent whose maximum isn't read is left out, as an unread count is */
+        expect(row({ magic: 24 })).toEqual([]);
+        /* a value its format can't show is the pack's fault, said as Items says it */
+        expect(row({ best: 1.5 })).toEqual([['Best', 'Pack error', false]]);
+    });
+
     it('throws on a counter the catalogue lacks (checkCatalogue refuses it first)', () => {
         const broken: Catalogue = {
             ...catalogue,

@@ -116,7 +116,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   reads a collectible set's and a layout's title as drawn under its own `revealWhen`, and a chip
   under its `when`; a chip takes `revealWhen` too, offered below level 3 only once it holds
   (SPOILERS-26). Name matching (`namesMatcher`, `unseenNames`) folds look-alike apostrophes and
-  quotes, so "Kokiri’s Emerald" names "Kokiri's Emerald" (SPOILERS-27). The core also fixes
+  quotes, so "Kokiri’s Emerald" names "Kokiri's Emerald" (SPOILERS-27). `counterRowViews` draws a
+  `percent` or `duration` counter as its card does ("200.6%"), not as a two-digit count
+  (ITEMS-38). The core also fixes
   0.6.0's gaps: Items' key and token row honours a counter's `revealWhen`, a count of what's kept
   back never counts what isn't read, a pin's held-back context has its own Reveal, and the
   buttons under an AI reply name nothing unseen (SPOILERS-21 to 25). **A plugin using any of the

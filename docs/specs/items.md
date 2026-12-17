@@ -178,3 +178,8 @@
   (`decimals`, 0 to 3; none by default): Symphony of the Night's 200.6% is a value of 2006 and a
   max of 1000 with `decimals: 1`. `decimals` on a counter that isn't a percent fails the pack
   contract. _(gameslate-ps1's Castlevania: Symphony of the Night, 2026-12-16: it showed "200")_
+- **ITEMS-38** The counter row draws a `percent` or `duration` counter as its Items card does
+  ("200.6%", 1'23"456), not as a two-digit count; one its card can't show yet (a percent whose
+  maximum isn't read) is left out, and one its format can't show says "Pack error". _(gameslate-ps1's
+  Symphony of the Night, 2026-12-17: its Map % cell, moved to a percent of tenths, would have read
+  "2006")_

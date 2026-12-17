@@ -194,7 +194,10 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
 - Use `format: 'percent'` with a `max` for meters. A chip's `{counter:id}` fills it as the card
   shows it (`25%`, sdk >= 0.3.35), so don't write the raw value or your own `%` around it. A
   percentage the game shows with a decimal takes `decimals` (sdk 0.7.0): Symphony of the Night's
-  200.6% is a value of 2006, a `max` of 1000 and `decimals: 1`.
+  200.6% is a value of 2006, a `max` of 1000 and `decimals: 1`. The value is the game's own count
+  of tenths, cut as the game cuts it (30 rooms are 31 tenths, 3.1%; `toFixed` on 3.18 says 3.2), and
+  your strip and AI facts draw it through `getCounterView`, never their own `toFixed`. The counter
+  row draws it as its card does from ITEMS-38 (a core before then shows the raw 2006 there).
 - Use `format: 'duration'` for times kept in milliseconds (shown as 1'23"456), give an item
   `count` (a counter id) when the player holds several, and set `hideMissing` on a `counters`
   layout whose counters exist only in some modes (Dr. Mario's other bottles). Needs sdk 0.3.13.
@@ -818,12 +821,22 @@ Anything with a place to move through, a track or a board still gets one.
   `actorLabelToSlug(label)` of the label its live dot or pin carries, the same key as its
   `actors/<key>` picture: import it from the sdk, never spell your own. The core draws the facts
   on the pin's card and sends none to the chat; read them from the player's files at extraction,
-  never commit them (`data-licensing.md`).
+  never commit them (`data-licensing.md`). A game's enemy table often gives one name to several
+  rows (a boss's parts, a recoloured kind with other numbers): key by name, keep only the facts
+  every row of the name agrees on, and never pick a row. Leave out a drop the game names nowhere
+  (a heart, gold) and a `chance` the game works out at each kill from the player's luck: an
+  invented one is worse than none (gameslate-ps1 `enemies.ts`, SOTN-16).
 - **Hide what the player hasn't explored (sdk 0.7.0):** a floorplan layer's `cells` names the cell
   each path draws (one id a path), and the map layer's `exploredWhen` gives each cell id its
   explored condition, a bit of the game's own map memory where it keeps one (Symphony of the
   Night's `g_CastleMap`). Below spoiler level 3 an unexplored cell is an outline or not drawn;
-  an unread one is drawn. A cell with no condition is always drawn.
+  an unread one is drawn. A cell with no condition is always drawn. Tag every shape of a cell,
+  outlines and floors too, or the hidden cell's walls still draw it. Explored is the player's
+  visit, not what a bought map shows: Symphony of the Night keeps both in one pair of bits a cell,
+  and only the low one counts the rooms explored. A room bigger than a cell is one id explored by
+  `any` of its cells; a passage the game's map never counts gets no condition, or it never shows.
+  Test it at levels 1 to 3 with `spoilerView` and `evaluate` on hand-made map bytes, the bought
+  map's bit alone and an unread map among the rows (gameslate-ps1 `map.test.ts`, SOTN-15).
 - **A nav graph is one map floor's** (`{ kind: 'nav', id: <layerId>, graph }`, written as
   `navs/<layerId>.json`). Stairs or a door to another floor is a link with `toLayer: <layerId>`:
   `to` is then an area of that floor's graph and `dest` where the player arrives there (the top
@@ -3129,7 +3142,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   (The Wind Waker's Great Sea, priority 1 in each sector's room beside its island at 2) makes the
   world and all its sectors one asset, with one location per sector and the shared drawing once.
   Measure it in the sandbox on the real files before shipping: the 49 sectors built in under a
-  second there (gameslate-gamecube, 2026-12-16).
+  second there (gameslate-gamecube, 2026-12-16). Where one asset a location is the better split,
+  each asset builds the shared drawing again under the same id (Symphony of the Night's
+  whole-castle layer, in each of its 30 zones' assets). Either way, test the rule: the gated disc
+  test runs every listed asset and asserts no location layer names a floorplan outside its own
+  outputs (gameslate-ps1's `assetProblems`, `plugin/valid-output.ts`). `isValidAssetOutput` checks
+  one output at a time and can't see it: ps1 0.4.3 passed it and built 4 of Symphony of the
+  Night's 34 assets, on Linux and Windows alike.
 - **Tell an actor's kind by what its own files do, not by its name.** Five ship names share
   `daObj_Ikada_c`, which picks its collision by a params field; the submarines are the kind whose
   collision on the disc carries the exit the decomp sends into the submarine stage

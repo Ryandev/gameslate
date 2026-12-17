@@ -300,6 +300,25 @@ export interface CounterRowView {
     counter: string | undefined;
 }
 
+/* a percent or a time as its card draws it ("200.6%"), a count as two digits; undefined when its
+ * card can't show it yet (a percent whose maximum isn't read) (ITEMS-38) */
+function countText(counter: CatalogueCounter, state: GameState, value: number): string | undefined {
+    if (counter.format === undefined || counter.format === 'number')
+        return String(value).padStart(COUNT_DIGITS, '0');
+    const reading = readCounterView(counter, state);
+    switch (reading.kind) {
+        case 'shown':
+            return reading.view.text;
+        case 'unread':
+            return undefined;
+        case 'malformed':
+            /* the pack's fault, said as the Items card says it */
+            return PACK_ERROR_TEXT;
+    }
+}
+
+const PACK_ERROR_TEXT = 'Pack error';
+
 /* a bare dash reads as "not read": a known not-held says so */
 const HELD_TEXT = { met: 'Yes', unmet: 'No' } as const;
 const COUNT_DIGITS = 2;
@@ -315,9 +334,11 @@ function counterRowView(
             if (!counter) throw new Error(`counter row: unknown counter "${cell.counter}"`);
             const value = readCounter(state, cell.counter);
             if (value === undefined) return null;
+            const text = countText(counter, state, value);
+            if (text === undefined) return null;
             return {
                 label: cell.label ?? counter.label,
-                value: String(value).padStart(COUNT_DIGITS, '0'),
+                value: text,
                 muted: value === 0,
                 icon: counter.icon,
                 counter: counter.id,
