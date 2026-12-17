@@ -58,3 +58,14 @@ describe('QUEST-09, QUEST-10: an actor named for the Ref list, with the record o
         expect(problems).toEqual(['duplicate reference section id "enemies"']);
     });
 });
+
+describe("QUEST-11: an actor's picture", () => {
+    it.each([
+        ['a picture id', 'enemy-list-001', true],
+        ['a path out of its folder', '../icons/x', false],
+        ['upper case', 'Bat', false],
+        ['empty', '', false],
+    ])('%s', (_what, picture, ok) => {
+        expect(ActorNotesFileSchema.safeParse({ actors: { bat: { picture } } }).success).toBe(ok);
+    });
+});

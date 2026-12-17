@@ -4,7 +4,7 @@ import { packHasReference } from '../widgets/common.js';
 import { ReferenceSections } from '../widgets/ReferenceSections.js';
 import type { GuideContext } from '../guide-context.js';
 import type { PanelChromeProps } from './PanelChrome.js';
-import type { ActorNotes } from '../actorNotes.js';
+import type { ActorNotes, ActorPictureSrc } from '../actorNotes.js';
 import { ActorSection } from '../widgets/ActorSection.js';
 
 interface ReferencePanelProps extends PanelChromeProps {
@@ -16,6 +16,8 @@ interface ReferencePanelProps extends PanelChromeProps {
     guide: GuideContext;
     /** the pack's actor facts, once built: its Ref list of them (QUEST-09) */
     actorNotes: ActorNotes | null;
+    /** each actor's picture, once built (QUEST-11) */
+    actorPictureSrc: ActorPictureSrc;
 }
 
 /** Quick Reference: the pack's catalogue reference sections, as accordions. */
@@ -43,6 +45,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
                         state={gameState}
                         open={refOpen[`${pack.id}:${actorRef.id}`] ?? false}
                         onToggle={open => props.onToggleSection(`${pack.id}:${actorRef.id}`, open)}
+                        pictureSrc={props.actorPictureSrc}
                     />
                 )}
             </div>

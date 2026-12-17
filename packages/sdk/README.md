@@ -95,8 +95,13 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x`, `0.6.x`, `0.7.x` and `0.8.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x`, `0.6.x`, `0.7.x`, `0.8.x` and `0.9.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.9.0**: an actor note may name its `picture`: the id of an `image` output of `purpose:
+  'actor'` the same game's assets build. Ref's list of actors shows it before each name, and the
+  card (the row's and the map's) above the facts (QUEST-11). Several notes may name one picture. A
+  plugin using it requires `@gameslate/sdk` ^0.9.0: the notes schema is strict, so an older core
+  refuses the file.
 - **0.8.1**: the README support check counts the actor-notes Ref section (`actorNotes.reference`) after the catalogue's own sections, as Ref draws it, so a README listing it under `panels.reference` passes.
 - **0.8.0**: design rule 12, every progress count opens what's left. A counter may name the
   checklist it opens (`opens: { checklist }`, ITEMS-41) or say it's a quantity held (`amount:

@@ -4891,6 +4891,31 @@ select {
     gap: 8px;
 }
 
+/* QUEST-11: an actor's own art on the map's dark plate, as games draw it on theirs, scaled up
+ * without smoothing so its pixels stay sharp; the row's is small, the card's fills its width */
+.actor-thumb,
+.actor-picture {
+    display: block;
+    background: var(--map-bg);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+    object-fit: contain;
+    image-rendering: pixelated;
+    flex-shrink: 0;
+}
+.actor-thumb {
+    width: 40px;
+    height: 40px;
+    padding: 2px;
+}
+.actor-picture {
+    width: 100%;
+    max-width: 224px;
+    height: 160px;
+    margin: 8px auto 0;
+    padding: 8px;
+}
+
 /* Settings → About → Problems, and the report sheet (docs/specs/reports.md). Both sit on
  * About's dark plate, so their help lines are their own class, not the gold page's qr-help. */
 .about-problems > span {

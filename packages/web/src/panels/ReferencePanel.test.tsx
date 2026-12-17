@@ -24,6 +24,7 @@ function panel(actorNotes: ActorNotes | null, toggled: string[] = []) {
                 onToggleSection={key => toggled.push(key)}
                 guide={stubGuide()}
                 actorNotes={actorNotes}
+                actorPictureSrc={() => null}
             />,
             scopeAt('all'),
         ),

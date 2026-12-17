@@ -8,7 +8,7 @@ import {
     type MapLayer,
     type NavLink,
 } from '@gameslate/sdk';
-import { findActorFacts, type ActorNotes } from './actorNotes.js';
+import { findActorFacts, makeActorPictureSrc } from './actorNotes.js';
 import { IconClose } from './icons.js';
 import { RevealButton, useSpoilers } from './widgets/Spoilers.js';
 import type { FloorChange, NavMap } from './nav/navMap.js';
@@ -163,11 +163,14 @@ function heldContextFor(
         : null;
 }
 
-/* MAP-20: an enemy's or actor's facts, for the card of its live dot or its pin */
-function actorFor(spotCard: NonNullable<MapPopovers['spotCard']>, notes: ActorNotes | null) {
+/* MAP-20: an enemy's or actor's facts, for the card of its live dot or its pin; QUEST-11 its picture */
+function actorFor(spotCard: NonNullable<MapPopovers['spotCard']>, p: MapPartProps['p']) {
     const lm = spotCard.payload.landmark;
-    const facts = findActorFacts(notes, lm);
-    return lm && facts ? { key: actorLabelToSlug(lm.label), facts } : null;
+    const facts = findActorFacts(p.actorNotes ?? null, lm);
+    const pictureSrc = makeActorPictureSrc(p.gameId, p.localActors, p.localImageExt ?? 'webp');
+    return lm && facts
+        ? { key: actorLabelToSlug(lm.label), facts, picture: pictureSrc(facts.picture) }
+        : null;
 }
 
 /** The nudge card, the note editor, or a pin's spot card: at most one shows. */
@@ -218,7 +221,7 @@ export function MapPopoverLayer({
                 <SpotPopover
                     spotCard={spotCard}
                     heldContext={heldContextFor(spotCard, p.locationId, pins, pop)}
-                    actor={actorFor(spotCard, p.actorNotes ?? null)}
+                    actor={actorFor(spotCard, p)}
                     setSpotCard={pop.setSpotCard}
                     setNoteDraft={pop.setNoteDraft}
                     noteTitleInputRef={pop.noteTitleInputRef}

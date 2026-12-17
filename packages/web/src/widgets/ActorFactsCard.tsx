@@ -48,8 +48,25 @@ const WORD_LINES = [
     ['absorbs', 'Absorbs'],
 ] as const;
 
-/** `actor` is its actor key, for a drop's Reveal. */
-export function ActorFactsCard({ actor, facts }: { actor: string; facts: ActorFacts }) {
+/** `actor` is its actor key, for a drop's Reveal; `picture` its picture's URL, once built (QUEST-11). */
+export function ActorFactsCard({
+    actor,
+    facts,
+    picture = null,
+}: {
+    actor: string;
+    facts: ActorFacts;
+    picture?: string | null;
+}) {
+    return (
+        <>
+            {picture && <img className="actor-picture" src={picture} alt="" decoding="async" />}
+            <ActorFactLines actor={actor} facts={facts} />
+        </>
+    );
+}
+
+function ActorFactLines({ actor, facts }: { actor: string; facts: ActorFacts }) {
     return (
         <dl className="facts actor-facts">
             {facts.hp !== undefined && <Line label="HP">{facts.hp}</Line>}

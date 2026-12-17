@@ -38,3 +38,10 @@
   "More not met yet" with no number, and the heading counts only the met (level 2 counts the met
   over those whose record is read, as QUEST-09). _(the lead, 2026-12-17, for QUEST-09:
   design rule 11, and ITEMS-44's one count for a list of hundreds)_
+- **QUEST-11** An actor note may name its picture (`picture`, an image of the game's own art its
+  asset code builds on the player's PC). Ref's list of actors shows it small before each name it
+  shows, and the actor's card, opened from that row or from a pin or live dot on the map, shows it
+  above the facts, scaled up without smoothing so its pixels stay sharp. An actor the list keeps
+  back (QUEST-10) shows no picture, as it shows no name; a picture not built yet is left out, never
+  a broken image. _(the maintainer, 2026-12-17, testing Symphony of the Night's Enemy List: "we
+  could of had rendered images for the enemy list?")_

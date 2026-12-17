@@ -7,7 +7,7 @@ import type {
 } from '@gameslate/sdk';
 import { evaluate, spoilerKey } from '@gameslate/sdk';
 import { useState } from 'react';
-import type { ActorNotes } from '../actorNotes.js';
+import type { ActorNotes, ActorPictureSrc } from '../actorNotes.js';
 import { ActorFactsCard } from './ActorFactsCard.js';
 import { StatusMark } from './GuideBits.js';
 import { useSpoilers } from './Spoilers.js';
@@ -27,6 +27,8 @@ export interface ActorSectionProps {
     state: GameState | null;
     open: boolean;
     onToggle: (open: boolean) => void;
+    /** each actor's picture, once built (QUEST-11) */
+    pictureSrc: ActorPictureSrc;
 }
 
 interface ActorRow {
@@ -65,8 +67,9 @@ function useActorRows(notes: ActorNotes, state: GameState | null): ActorRow[] {
 /* met is the tick, not met the ring, and no record read the unknown mark, never the ring */
 const MARK = { met: 'done', unmet: 'not_done', unknown: 'untracked' } as const;
 
-function ActorEntry({ row }: { row: ActorRow }) {
+function ActorEntry({ row, pictureSrc }: { row: ActorRow; pictureSrc: ActorPictureSrc }) {
     const [open, setOpen] = useState(false);
+    const picture = pictureSrc(row.facts.picture);
     return (
         <div className={`guide-entry actor-entry ${open ? 'is-open' : ''}`}>
             <button
@@ -75,6 +78,15 @@ function ActorEntry({ row }: { row: ActorRow }) {
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
             >
+                {picture && (
+                    <img
+                        className="actor-thumb"
+                        src={picture}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                    />
+                )}
                 <span className="guide-entry-text">
                     <span className="guide-entry-title">{row.name}</span>
                 </span>
@@ -82,7 +94,7 @@ function ActorEntry({ row }: { row: ActorRow }) {
             </button>
             {open && (
                 <div className="guide-entry-body">
-                    <ActorFactsCard actor={row.key} facts={row.facts} />
+                    <ActorFactsCard actor={row.key} facts={row.facts} picture={picture} />
                 </div>
             )}
         </div>
@@ -107,7 +119,14 @@ function KeptCount({ label, count }: { label: string; count: number }) {
     );
 }
 
-export function ActorSection({ section, notes, state, open, onToggle }: ActorSectionProps) {
+export function ActorSection({
+    section,
+    notes,
+    state,
+    open,
+    onToggle,
+    pictureSrc,
+}: ActorSectionProps) {
     const { scope } = useSpoilers();
     const rows = useActorRows(notes, state);
     if (rows.length === 0) return null;
@@ -134,7 +153,7 @@ export function ActorSection({ section, notes, state, open, onToggle }: ActorSec
                 <div id={`ref-acc-${section.id}`} className="ref-acc-body">
                     {section.intro && <p className="guide-intro">{section.intro}</p>}
                     {shown.map(r => (
-                        <ActorEntry key={r.key} row={r} />
+                        <ActorEntry key={r.key} row={r} pictureSrc={pictureSrc} />
                     ))}
                     <KeptCount label="Not met yet" count={notMet} />
                     <KeptCount label="Not tracked" count={notTracked} />

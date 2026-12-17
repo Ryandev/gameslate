@@ -27,6 +27,7 @@ import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
 import { makeIconUrl } from './widgets/common.js';
+import { makeActorPictureSrc } from './actorNotes.js';
 import { useApplyTheme } from './theme.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai-settings.js';
@@ -179,6 +180,11 @@ function ReferenceSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             onToggleSection={prefs.toggleRefSection}
             guide={guideFor(m)}
             actorNotes={m.actorNotes}
+            actorPictureSrc={makeActorPictureSrc(
+                m.gameId,
+                m.localAssets.actors,
+                m.localAssets.imageExt,
+            )}
         />
     );
 }

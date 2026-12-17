@@ -23,7 +23,10 @@ const notes: ActorNotes = {
     },
 };
 
-function cardAt(level: SpoilerLevel, over: { reveals?: string[]; tapped?: string } = {}) {
+function cardAt(
+    level: SpoilerLevel,
+    over: { reveals?: string[]; tapped?: string; built?: string[]; notes?: ActorNotes } = {},
+) {
     const onReveal = vi.fn<(key: string) => void>();
     const r = render(
         underSpoilers(
@@ -32,7 +35,9 @@ function cardAt(level: SpoilerLevel, over: { reveals?: string[]; tapped?: string
                     gameState: here,
                     mapConfig: oneLayerMap([knight, door]),
                     getSpotHint: lm => (lm ? { title: lm.label, tier1: '', landmark: lm } : null),
-                    actorNotes: notes,
+                    actorNotes: over.notes ?? notes,
+                    gameId: 'g',
+                    localActors: new Set(over.built ?? []),
                     mapOptions: { ...props({}).mapOptions, showEnemies: true },
                 })}
             />,
@@ -112,5 +117,31 @@ describe('MAP-20: an enemy’s card', () => {
         [1, '100%'],
     ])('writes a chance of %f as %s', (chance, text) => {
         expect(chanceText(chance)).toBe(text);
+    });
+});
+
+describe("QUEST-11: an enemy's picture on its map card", () => {
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+    const pictured: ActorNotes = { axe_knight: { ...notes.axe_knight, picture: 'knight-art' } };
+    const picture = (r: ReturnType<typeof cardAt>['r']) =>
+        r.container.querySelector('.spot-popover .actor-picture')?.getAttribute('src');
+
+    it('draws the picture the note names, once built', () => {
+        const { r } = cardAt('all', { notes: pictured, built: ['knight-art'] });
+        expect(picture(r)).toBe('/local-assets/g/actors/knight-art.webp');
+    });
+
+    it('draws none before it is built, or when the note names none', () => {
+        expect(picture(cardAt('all', { notes: pictured }).r)).toBeUndefined();
+        expect(picture(cardAt('all', { built: ['knight-art'] }).r)).toBeUndefined();
     });
 });

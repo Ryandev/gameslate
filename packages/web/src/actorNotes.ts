@@ -39,6 +39,21 @@ export function useActorNotes(
     return useLocalNotes(gameId, file, refreshKey, fetchActorNotes);
 }
 
+/** An actor note's picture (QUEST-11), by the `picture` it names. */
+export type ActorPictureSrc = (picture: string | undefined) => string | null;
+
+/** A picture the player's assets haven't built (yet) is none, never a broken image. */
+export function makeActorPictureSrc(
+    gameId: string | null | undefined,
+    built: ReadonlySet<string> | undefined,
+    ext: 'webp' | 'png',
+): ActorPictureSrc {
+    return picture =>
+        gameId && picture && built?.has(picture)
+            ? `/local-assets/${gameId}/actors/${picture}.${ext}`
+            : null;
+}
+
 /** A live actor's or an actor pin's facts, by its label's actor key; only an enemy or NPC has any. */
 export function findActorFacts(
     notes: ActorNotes | null,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AssetIdSchema } from './assets.js';
 import { ConditionSchema } from './condition.js';
 
 /*
@@ -30,6 +31,10 @@ export const ActorFactsSchema = z
         /** the game's own record that the player has met it (a bestiary or enemy-list
          * bit): below spoiler level 3 the Ref list names it once this holds (QUEST-10, sdk 0.8.0) */
         seenWhen: ConditionSchema.optional(),
+        /** its picture: the id of an `image` output of `purpose: 'actor'` the game's asset code
+         * builds, drawn on its Ref row and its card once built (QUEST-11, sdk 0.9.0). Several
+         * actors may name one picture: a list entry and the live dot of its name */
+        picture: AssetIdSchema.optional(),
         hp: z.number().int().nonnegative().optional(),
         /** other numbers the game keeps (Attack, Defence, EXP), in the game's own words */
         stats: z

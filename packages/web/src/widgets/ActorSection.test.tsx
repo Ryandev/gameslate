@@ -1,14 +1,14 @@
-import type { SpoilerLevel } from '@gameslate/sdk';
+import { spoilerKey, type SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import type { ActorNotes } from '../actorNotes.js';
+import { makeActorPictureSrc, type ActorNotes } from '../actorNotes.js';
 import { state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { ActorSection } from './ActorSection.js';
 
 const NOTES: ActorNotes = {
-    zombie: { name: 'Zombie', hp: 10, seenWhen: { flag: 'zombie' } },
-    bat: { name: 'Bat', hp: 2, seenWhen: { flag: 'bat' } },
+    zombie: { name: 'Zombie', hp: 10, seenWhen: { flag: 'zombie' }, picture: 'zombie-art' },
+    bat: { name: 'Bat', hp: 2, seenWhen: { flag: 'bat' }, picture: 'bat-art' },
     ghost: { name: 'Ghost', hp: 5, seenWhen: { flag: 'ghost' } },
     /* the game keeps no record of meeting it */
     boss_part: { name: 'Claw', hp: 99 },
@@ -29,11 +29,15 @@ function section(
                 state={flags ? state({ flags }) : null}
                 open
                 onToggle={() => undefined}
+                pictureSrc={makeActorPictureSrc('g', BUILT, 'webp')}
             />,
             scopeAt(level, { reveals }),
         ),
     );
 }
+
+/* the ghost names no picture; the bat's is built, the zombie's isn't built yet */
+const BUILT = new Set(['bat-art', 'ghost-art']);
 
 const names = (r: ReturnType<typeof section>) =>
     [...r.container.querySelectorAll('.guide-entry-title')].map(e => e.textContent);
@@ -87,5 +91,40 @@ describe('ActorSection (QUEST-09, QUEST-10)', () => {
     it('QUEST-10: the unmet and the untracked wait for level 3', () => {
         expect(names(section('all', met))).toContain('Claw');
         expect(names(section('left', met))).not.toContain('Claw');
+    });
+});
+
+describe("QUEST-11: an actor's picture", () => {
+    const thumbs = (r: ReturnType<typeof section>) =>
+        [...r.container.querySelectorAll<HTMLImageElement>('.actor-thumb')].map(i =>
+            i.getAttribute('src'),
+        );
+
+    it('shows a built picture small before its name, and none for one not built or named', () => {
+        const r = section('all', met);
+        expect(thumbs(r)).toEqual(['/local-assets/g/actors/bat-art.webp']);
+        expect(r.container.querySelector('img:not([src])')).toBeNull();
+    });
+
+    it('draws it on the card the row opens, and a card without one draws none', () => {
+        const r = section('all', met);
+        r.click(r.button(/^Bat/));
+        const card = r.container.querySelector('.actor-picture');
+        expect(card?.getAttribute('src')).toBe('/local-assets/g/actors/bat-art.webp');
+        r.click(r.button(/^Bat/));
+        r.click(r.button(/^Zombie/));
+        expect(r.container.querySelector('.actor-picture')).toBeNull();
+    });
+
+    it('shows no picture for an actor the list keeps back below level 3', () => {
+        /* the bat is unmet at level 2: counted, never drawn */
+        const r = section('left', met);
+        expect(thumbs(r)).toEqual([]);
+        expect(r.container.innerHTML).not.toContain('bat-art');
+    });
+
+    it('shows the picture of one revealed', () => {
+        const r = section('left', met, [spoilerKey.actor('bat')]);
+        expect(thumbs(r)).toEqual(['/local-assets/g/actors/bat-art.webp']);
     });
 });
