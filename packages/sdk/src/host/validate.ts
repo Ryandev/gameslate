@@ -21,7 +21,7 @@ export interface Validation {
 
 export async function validatePlugin(
     builtDir: string,
-    opts: { coreVersion?: string; log: (line: string) => void },
+    opts: { coreVersion?: string; log: (line: string) => void; now?: () => number },
 ): Promise<Validation> {
     const read = readPluginManifest(builtDir);
     if ('problem' in read) return { report: [], problems: [`refused: ${read.problem}`] };
@@ -30,6 +30,7 @@ export async function validatePlugin(
     const result = inspectPlugin(await loadQuickJs(), builtDir, manifest, {
         coreVersion,
         log: opts.log,
+        ...(opts.now ? { now: opts.now } : {}),
     });
     if (typeof result === 'string') return { report: [], problems: [`refused: ${result}`] };
     try {

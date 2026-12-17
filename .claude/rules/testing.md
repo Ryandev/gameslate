@@ -146,6 +146,17 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   finishes late fails. A slow synchronous test (a sandbox filling its heap, a search over a whole
   run's snapshots) names its timeout, with room, and says it isn't a budget. Why: vitest 2 timed
   only async tests, so two 6-8 s tests failed on the move to vitest 5 (2026-12-13).
+- Room is tens of seconds, not twice the time: a loaded check here also swaps, and a 150 ms
+  test took 7 s (2026-12-17). A budget in code keeps time on the monotonic clock
+  (`performance.now()`), never `Date.now()`: WSL steps the wall clock about 3.6 s every 36 s
+  (measured 2026-12-17), which spent a 1 s budget in a sample that had run 63 ms (NETCMD-07,
+  2026-12-16 and 17). Its test steps `Date.now` and checks the budget held.
+- A test waits for a process it started to be running (the exec done, the child there),
+  polled with room, never for a fixed time: `gs-shortcuts.test.ts`'s 0.5 s ran out in a loaded
+  check (2026-12-16, "nothing runs under the headless gamescope").
+- A tool that acts machine-wide (gs-game counts and closes every RetroArch) is told, in a test,
+  a name only the test's fakes have. Why: on 2026-12-16 another agent's RetroArch on the dev
+  machine failed two checks, and the test's `gs-game quit` would have closed it.
 
 - Test files run in parallel. A daemon a test starts takes port 0 and connects to the port it
   was given (`daemon.port`); `tests/test-ports.test.ts` fails on a random port draw. Why: on

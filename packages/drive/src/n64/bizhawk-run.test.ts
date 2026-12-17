@@ -127,7 +127,12 @@ const header = new Map([
     ['Core', 'Mupen64Plus'],
 ]);
 
-describe('drive tas --emulator bizhawk', () => {
+/* a run files a snapshot per frame, writing and reading 8 MB of RDRAM and drawing its screen:
+ * about 100 ms a test here, past vitest's 5 s in a loaded full check (2026-12-16, 17). The run's
+ * own clock is the fake host's; this is room, not a budget (testing.md, "Time under load") */
+const ROOM = { timeout: 30_000 };
+
+describe('drive tas --emulator bizhawk', ROOM, () => {
     it('files a boot frame with no video context yet, without a screen drawn from RDRAM', async () => {
         /* Mario Party's TAS (6114S): a watch fired at frame 23, and the whole run failed there */
         const { host } = fakeHost({ finish: true, frames: [23, 1640], bootFrames: [23] });
@@ -811,7 +816,7 @@ describe('the frames a BizHawk run snapshotted', () => {
 
 /* 2026-12-07, under load on WSL: a read of the run's log.txt over /mnt/c failed with EIO, and a
  * lost interop call ended the command; both stopped a BizHawk that was playing fine */
-describe('a BizHawk run on a loaded WSL host', () => {
+describe('a BizHawk run on a loaded WSL host', ROOM, () => {
     const errno = (code: string) => Object.assign(new Error(`${code}: i/o error`), { code });
 
     /**
@@ -1028,7 +1033,7 @@ describe('a BizHawk run on a loaded WSL host', () => {
     });
 });
 
-describe('collecting a run the command stopped watching', () => {
+describe('collecting a run the command stopped watching', ROOM, () => {
     /** A run folder as BizHawk leaves it: a snapshot of frame 5500, its log, the ROM copy. */
     function madeRun(o: { resumeFrom?: number; done: boolean }) {
         root = fs.mkdtempSync(path.join(os.tmpdir(), 'bizhawk-collect-'));

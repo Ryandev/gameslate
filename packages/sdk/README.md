@@ -99,7 +99,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 - **Next (unreleased)**: `counterRowViews` draws a `percent` or `duration` counter as its card
   does ("200.6%"), not as a two-digit count (ITEMS-38). The core draws its own row, so a deployed
-  core shows it whatever sdk the plugin was built with.
+  core shows it whatever sdk the plugin was built with. `inspectPlugin`, `validatePlugin` and
+  `checkPluginSupport` take an optional `now`, the clock the sandboxes' budgets are kept by: a
+  plugin's own test can give its sandbox room on a loaded machine (the core's tests slow it
+  tenfold).
 - **0.7.1**: asset code reads each input at most 3 times its size plus 64 MB per sandbox
   (`ASSET_LIMITS.inputReadPasses`, the core's SETTINGS-64): past that the asset fails, naming the
   file, and the sandbox is switched off even if the code caught the error. Keep what you parse

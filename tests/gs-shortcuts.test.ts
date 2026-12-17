@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -241,59 +241,63 @@ describe('gs-game stop', () => {
     }
     const alive = (pid: number) => fs.existsSync(`/proc/${pid}`);
 
-    /* A fake RetroArch gs-game knows by its executable: a copy of the system shell named
-     * retroarch, run through a link named `as` (the name the process gets, as the Dolphin core's
-     * "Video thread"), returned as the command that runs it for 60 s. Not a copy of sleep: CI's
-     * coreutils (uutils, Ubuntu 26.04) is one binary that picks its tool by name, and a copy
-     * named retroarch exited at once. The loop keeps the shell itself alive, not a child.
-     * gs-game counts and closes RetroArch machine-wide, so a test running one holds a lock
-     * across processes: two checks at once each saw the other's and gs-game shot refused. */
-    function fakeRetroarch(as = 'retroarch'): string {
+    /* A fake RetroArch gs-game knows by its executable: a copy of the system shell under this
+     * run's RetroArch name, run through a link named `as` (the name the process gets, as the
+     * Dolphin core's "Video thread"), returned as the command that runs it for 60 s. Not a copy
+     * of sleep: CI's coreutils (uutils, Ubuntu 26.04) is one binary that picks its tool by name,
+     * and a copy named retroarch exited at once. The loop keeps the shell itself alive, not a
+     * child. gs-game counts and closes RetroArch machine-wide, so it is told this run's name
+     * (GS_GAME_RETROARCH_EXE): a real RetroArch on the machine (another agent's PS1 run,
+     * 2026-12-16) or another check's fakes are never counted, nor closed by `quit`. */
+    const RETROARCH_EXE = `retroarch-test-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+    const ENV = { GS_GAME_RETROARCH_EXE: RETROARCH_EXE };
+    function fakeRetroarch(as = RETROARCH_EXE): string {
         const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-ra-'));
-        fs.copyFileSync(fs.realpathSync('/bin/sh'), path.join(bin, 'retroarch'));
-        fs.chmodSync(path.join(bin, 'retroarch'), 0o755);
-        if (as !== 'retroarch') fs.symlinkSync('retroarch', path.join(bin, as));
+        fs.copyFileSync(fs.realpathSync('/bin/sh'), path.join(bin, RETROARCH_EXE));
+        fs.chmodSync(path.join(bin, RETROARCH_EXE), 0o755);
+        if (as !== RETROARCH_EXE) fs.symlinkSync(RETROARCH_EXE, path.join(bin, as));
         return `"${path.join(bin, as)}" -c 'i=0; while [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done'`;
     }
-    const RETROARCH_LOCK = path.join(os.tmpdir(), 'gameslate-test-fake-retroarch.lock');
-    async function withRetroarchLock(body: () => void): Promise<void> {
-        /* flock holds the lock while it waits on cat, which waits on our stdin, so the lock goes
-         * when we die. -o keeps it out of cat: we release it by killing flock, a syscall made
-         * now, where closing stdin waits for an event loop the next test's spawnSync blocks
-         * (a check held the lock through a 30 s test and the other run timed out) */
-        const holder = spawn(
-            'flock',
-            ['-o', '-x', RETROARCH_LOCK, 'sh', '-c', 'echo locked; exec cat'],
-            { stdio: ['pipe', 'pipe', 'inherit'] },
-        );
-        await new Promise<void>((resolve, reject) => {
-            holder.stdout.once('data', () => resolve());
-            holder.once('exit', code => reject(new Error(`flock exited ${code}`)));
-        });
+    const isFakeRetroarch = (pid: number | string) => {
         try {
-            body();
-        } finally {
-            holder.kill('SIGKILL');
-            holder.stdin.end();
+            return path.basename(fs.readlinkSync(`/proc/${pid}/exe`)) === RETROARCH_EXE;
+        } catch {
+            return false;
+        }
+    };
+    const commOf = (pid: number | string) => {
+        try {
+            return fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim();
+        } catch {
+            return '';
+        }
+    };
+    const childrenOf = (pid: number) =>
+        spawnSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' })
+            .stdout.split('\n')
+            .filter(Boolean);
+    /* Waits for what a started process runs to be running: a fork is no exec, and a fixed 0.5 s
+     * wasn't enough in a loaded full check (2026-12-16: "nothing runs under the headless
+     * gamescope"). Room, not a budget. */
+    const STARTED_WITHIN_MS = 20_000;
+    function waitUntil(what: string, holds: () => boolean): void {
+        const deadline = performance.now() + STARTED_WITHIN_MS;
+        while (!holds()) {
+            if (performance.now() > deadline) throw new Error(`${what}: not after 20 s`);
+            spawnSync('sleep', ['0.05']);
         }
     }
-    /* every process whose executable is called retroarch, as gs-game finds them */
+    /* every process whose executable has this run's RetroArch name, as gs-game finds them */
     const retroarchPids = () =>
         fs
             .readdirSync('/proc')
             .filter(d => /^\d+$/.test(d))
-            .filter(d => {
-                try {
-                    return path.basename(fs.readlinkSync(`/proc/${d}/exe`)) === 'retroarch';
-                } catch {
-                    return false;
-                }
-            })
+            .filter(isFakeRetroarch)
             .map(Number);
     const stop = (h: string, name: string) =>
         spawnSync('bash', [gsGame, 'stop', name], {
             encoding: 'utf8',
-            env: { ...process.env, HOME: h },
+            env: { ...process.env, ...ENV, HOME: h },
         });
 
     it(
@@ -348,33 +352,35 @@ describe('gs-game stop', () => {
      * with no message */
     it(
         "says it found no screenshot when RetroArch's folder doesn't exist yet",
-        () =>
-            withRetroarchLock(() => {
-                const h = home();
-                const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
-                fs.writeFileSync(
-                    path.join(bin, 'gamescope'),
-                    `#!/bin/sh\n${fakeRetroarch()} &\nwait\n`,
-                    { mode: 0o755 },
+        () => {
+            const h = home();
+            const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
+            fs.writeFileSync(
+                path.join(bin, 'gamescope'),
+                `#!/bin/sh\n${fakeRetroarch()} &\nwait\n`,
+                {
+                    mode: 0o755,
+                },
+            );
+            const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
+            const headless = path.join(h, '.cache/gameslate/headless');
+            fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
+            fs.writeFileSync(path.join(headless, '12345.display'), ':99');
+            fs.writeFileSync(path.join(h, 'emulator'), 'retroarch:dolphin 1\n');
+            try {
+                waitUntil('RetroArch runs under the headless gamescope', () =>
+                    childrenOf(scope).some(isFakeRetroarch),
                 );
-                const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
-                const headless = path.join(h, '.cache/gameslate/headless');
-                fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
-                fs.writeFileSync(path.join(headless, '12345.display'), ':99');
-                fs.writeFileSync(path.join(h, 'emulator'), 'retroarch:dolphin 1\n');
-                try {
-                    spawnSync('sleep', ['0.5']);
-                    const run = spawnSync(
-                        'bash',
-                        [gsGame, 'shot', 'Perfect', path.join(h, 's.png')],
-                        { encoding: 'utf8', env: { ...process.env, HOME: h } },
-                    );
-                    expect(run.stderr).toContain('no new screenshot under');
-                    expect(run.status).toBe(1);
-                } finally {
-                    stop(h, 'Perfect');
-                }
-            }),
+                const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', path.join(h, 's.png')], {
+                    encoding: 'utf8',
+                    env: { ...process.env, ...ENV, HOME: h },
+                });
+                expect(run.stderr).toContain('no new screenshot under');
+                expect(run.status).toBe(1);
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
         STOP_TIMEOUT_MS * 2,
     );
 
@@ -389,13 +395,15 @@ describe('gs-game stop', () => {
         const headless = path.join(h, '.cache/gameslate/headless');
         fs.writeFileSync(path.join(headless, `${appid}.pid`), String(scope));
         fs.writeFileSync(path.join(headless, `${appid}.display`), ':99');
-        spawnSync('sleep', ['0.5']);
+        waitUntil('the game runs under the headless gamescope', () =>
+            childrenOf(scope).some(c => commOf(c) === 'sleep'),
+        );
         return scope;
     }
     const gs = (h: string, ...args: string[]) =>
         spawnSync('bash', [gsGame, ...args], {
             encoding: 'utf8',
-            env: { ...process.env, HOME: h },
+            env: { ...process.env, ...ENV, HOME: h },
         });
 
     it(
@@ -504,7 +512,12 @@ describe('gs-game stop', () => {
                 const out = path.join(h, 'shot.png');
                 const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', out], {
                     encoding: 'utf8',
-                    env: { ...process.env, HOME: h, PATH: `${bin}:${process.env.PATH ?? ''}` },
+                    env: {
+                        ...process.env,
+                        ...ENV,
+                        HOME: h,
+                        PATH: `${bin}:${process.env.PATH ?? ''}`,
+                    },
                 });
                 expect(run.status, run.stderr).toBe(0);
                 expect(fs.readFileSync(out)).toEqual(fs.readFileSync(whole));
@@ -553,7 +566,7 @@ describe('gs-game stop', () => {
                 const out = path.join(h, 'shot.png');
                 const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', out], {
                     encoding: 'utf8',
-                    env: { ...process.env, HOME: h, PATH: tools.path },
+                    env: { ...process.env, ...ENV, HOME: h, PATH: tools.path },
                 });
                 expect(run.status, run.stderr).toBe(0);
                 expect(fs.readFileSync(out)).toEqual(WHOLE_PNG);
@@ -583,7 +596,7 @@ describe('gs-game stop', () => {
                 const out = path.join(h, 'shot.png');
                 const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', out], {
                     encoding: 'utf8',
-                    env: { ...process.env, HOME: h, PATH: tools.path },
+                    env: { ...process.env, ...ENV, HOME: h, PATH: tools.path },
                 });
                 expect(run.status, run.stderr).toBe(0);
                 expect(run.stderr).toContain("gamescope's screenshot failed");
@@ -601,39 +614,38 @@ describe('gs-game stop', () => {
      * thread" (2026-12-14) */
     it(
         'quit with no name closes RetroArch by its executable, and leaves a headless one to stop',
-        () =>
-            withRetroarchLock(() => {
-                expect(retroarchPids(), 'close RetroArch before running this test').toEqual([]);
-                const h = home();
-                const launched = startOrphan(fakeRetroarch('Video thread'));
-                const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
-                fs.writeFileSync(
-                    path.join(bin, 'gamescope'),
-                    `#!/bin/sh\n${fakeRetroarch()} &\nwait\n`,
-                    { mode: 0o755 },
+        () => {
+            expect(retroarchPids(), "another test's RetroArch is still running").toEqual([]);
+            const h = home();
+            const launched = startOrphan(fakeRetroarch('Video thread'));
+            const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
+            fs.writeFileSync(
+                path.join(bin, 'gamescope'),
+                `#!/bin/sh\n${fakeRetroarch()} &\nwait\n`,
+                {
+                    mode: 0o755,
+                },
+            );
+            const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
+            fs.writeFileSync(path.join(h, '.cache/gameslate/headless/12345.pid'), String(scope));
+            try {
+                waitUntil(
+                    'both RetroArchs run',
+                    () => [launched, ...childrenOf(scope)].filter(isFakeRetroarch).length === 2,
                 );
-                const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
-                fs.writeFileSync(
-                    path.join(h, '.cache/gameslate/headless/12345.pid'),
-                    String(scope),
-                );
-                try {
-                    spawnSync('sleep', ['0.5']);
-                    expect(fs.readFileSync(`/proc/${launched}/comm`, 'utf8').trim()).toBe(
-                        'Video thread',
-                    );
-                    const headlessRa = retroarchPids().filter(p => p !== launched);
-                    expect(headlessRa).toHaveLength(1);
-                    const run = gs(h, 'quit');
-                    expect(run.status, run.stderr).toBe(0);
-                    expect(run.stdout).toContain('closed RetroArch');
-                    expect(alive(launched)).toBe(false);
-                    expect(headlessRa.every(alive)).toBe(true);
-                } finally {
-                    if (alive(launched)) process.kill(launched);
-                    stop(h, 'Perfect');
-                }
-            }),
+                expect(commOf(launched)).toBe('Video thread');
+                const headlessRa = retroarchPids().filter(p => p !== launched);
+                expect(headlessRa).toHaveLength(1);
+                const run = gs(h, 'quit');
+                expect(run.status, run.stderr).toBe(0);
+                expect(run.stdout).toContain('closed RetroArch');
+                expect(alive(launched)).toBe(false);
+                expect(headlessRa.every(alive)).toBe(true);
+            } finally {
+                if (alive(launched)) process.kill(launched);
+                stop(h, 'Perfect');
+            }
+        },
         STOP_TIMEOUT_MS * 2,
     );
 
@@ -736,7 +748,7 @@ describe('gs-game stop', () => {
             try {
                 const run = spawnSync('bash', [gsGame, 'save-import', '/home/user/saves/a.gci'], {
                     encoding: 'utf8',
-                    env: { ...process.env, HOME: h, PATH: agingPs() },
+                    env: { ...process.env, ...ENV, HOME: h, PATH: agingPs() },
                 });
                 expect(run.status, run.stderr).toBe(0);
                 expect(imports(h)).toHaveLength(1);

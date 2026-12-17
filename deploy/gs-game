@@ -32,6 +32,10 @@ HEADLESS="$HOME/.cache/gameslate/headless"
 HEADLESS_SIZE=(-W 1280 -H 720)
 # a user-level podman image with xdotool, xwd and ImageMagick (deploy/gs-xtools.Containerfile)
 XTOOLS=gs-xtools
+# the executable RetroArch is known by. Tests name their fakes apart, so a real RetroArch on the
+# machine running them is never counted or closed (another agent's run on the dev machine failed
+# two checks, 2026-12-16)
+RETROARCH_EXE="${GS_GAME_RETROARCH_EXE:-retroarch}"
 
 shortcuts() { "$NODE" "$HERE/gs-shortcuts.mjs" "$@"; }
 
@@ -128,7 +132,7 @@ retroarch_pids() {
   for d in /proc/[0-9]*; do
     exe=$(readlink "$d/exe" 2>/dev/null) || continue
     exe=${exe% (deleted)}
-    [ "${exe##*/}" = retroarch ] && echo "${d#/proc/}"
+    [ "${exe##*/}" = "$RETROARCH_EXE" ] && echo "${d#/proc/}"
   done
   return 0
 }

@@ -177,6 +177,8 @@ export async function checkPluginSupport(opts: {
     coreVersion?: string;
     write?: boolean;
     log: (line: string) => void;
+    /** the clock the sandboxes' budgets are kept by (monotonic by default); a test passes its own */
+    now?: () => number;
 }): Promise<{ entries: LoadedSupportEntry[]; problems: string[] }> {
     const docs = { gamesDir: opts.gamesDir, topReadmePath: opts.topReadmePath, write: opts.write };
     if (opts.builtDir === undefined) return verifyOrWriteSupportDocs(docs);
@@ -185,6 +187,7 @@ export async function checkPluginSupport(opts: {
     const inspected = inspectPlugin(await loadQuickJs(), opts.builtDir, read.manifest, {
         coreVersion: opts.coreVersion ?? read.manifest.testedWith[0] ?? '0.0.0',
         log: opts.log,
+        ...(opts.now ? { now: opts.now } : {}),
     });
     if (typeof inspected === 'string') return { entries: [], problems: [inspected] };
     try {

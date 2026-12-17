@@ -143,16 +143,23 @@ export interface InspectOptions {
     /** the core version it will run in; others it was tested with become a warning */
     coreVersion: string;
     log: (line: string) => void;
+    /** the clock the sandboxes' budgets are kept by (milliseconds, monotonic by default); a test
+     * passes its own */
+    now?: () => number;
 }
 
 function loadLive(
     quickJs: QuickJSWASMModule,
     dir: string,
     manifest: PluginManifest,
-    { wasm, log }: { wasm: readonly WasmFile[]; log: InspectOptions['log'] },
+    { wasm, log, now }: { wasm: readonly WasmFile[] } & Pick<InspectOptions, 'log' | 'now'>,
 ) {
     const code = fs.readFileSync(path.join(dir, manifest.code.file), 'utf8');
-    const sandbox = new PluginSandbox(quickJs, code, manifest.id, { log, wasm });
+    const sandbox = new PluginSandbox(quickJs, code, manifest.id, {
+        log,
+        wasm,
+        ...(now ? { now } : {}),
+    });
     try {
         const description = sandbox.describe();
         const problem = describedProblem(manifest, description);
@@ -169,12 +176,19 @@ function loadAssets(
     quickJs: QuickJSWASMModule,
     dir: string,
     manifest: PluginManifest,
-    { wasm, log }: { wasm: WasmFile[]; log: InspectOptions['log'] },
+    { wasm, log, now }: { wasm: WasmFile[] } & Pick<InspectOptions, 'log' | 'now'>,
 ) {
     if (!manifest.assets) return null;
     const code = fs.readFileSync(path.join(dir, manifest.assets.file), 'utf8');
     const inputs = new InputSet([]);
-    const sandbox = new AssetSandbox(quickJs, { name: manifest.id, code, inputs, log, wasm });
+    const sandbox = new AssetSandbox(quickJs, {
+        name: manifest.id,
+        code,
+        inputs,
+        log,
+        wasm,
+        ...(now ? { now } : {}),
+    });
     try {
         const games = sandbox.games();
         const listed = new Set(manifest.games.map(g => g.id));
@@ -211,11 +225,12 @@ export function inspectPlugin(
         : [
               `${manifest.id} ${manifest.version} wasn't tested with core ${opts.coreVersion} (tested: ${manifest.testedWith.join(', ') || 'none'}); it may not work`,
           ];
-    const live = loadLive(quickJs, dir, manifest, { wasm, log: opts.log });
+    const clock = opts.now ? { now: opts.now } : {};
+    const live = loadLive(quickJs, dir, manifest, { wasm, log: opts.log, ...clock });
     if (typeof live === 'string') return live;
     let assets: ReturnType<typeof loadAssets>;
     try {
-        assets = loadAssets(quickJs, dir, manifest, { wasm, log: opts.log });
+        assets = loadAssets(quickJs, dir, manifest, { wasm, log: opts.log, ...clock });
     } catch (e) {
         live.sandbox.dispose();
         throw e;

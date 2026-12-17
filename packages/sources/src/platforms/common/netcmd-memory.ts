@@ -118,12 +118,16 @@ export class NetcmdConsoleMemory implements NetcmdMemory {
         buildId: string;
         /** the game's code RAM was found holding */
         mark: RamMark;
+        /** the clock the sample budget is kept by (milliseconds, monotonic by default); a test
+         * passes its own */
         now?: () => number;
     }) {
         this.open = opts.open;
         this.console_ = opts.console;
         this.buildId = opts.buildId;
-        this.now = opts.now ?? Date.now;
+        /* never Date.now: WSL steps the wall clock seconds at a time, which spent the whole
+         * budget of a sample that had run for 63 ms (2026-12-17) */
+        this.now = opts.now ?? (() => performance.now());
         this.byteOrder = opts.console.byteOrder;
         this.snapshot = new NetcmdSnapshot(opts.ram, opts.mark);
     }

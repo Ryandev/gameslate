@@ -16,6 +16,7 @@ import {
     readPluginManifest,
     validatePlugin,
 } from './index.js';
+import { roomyClock } from './testing/roomy-clock.js';
 
 /* `gameslate-plugin init`'s template must build and pass the core's checks as it stands. */
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -25,7 +26,9 @@ const alias = {
     zod: path.join(ROOT, 'node_modules/zod'),
 };
 
-describe('the plugin template', () => {
+/* each test scaffolds a plugin, writing its whole template: about 150 ms here, 7 s in a loaded
+ * full check (2026-12-17), past vitest's 5 s. Room, not a budget (testing.md, "Time under load") */
+describe('the plugin template', { timeout: 30_000 }, () => {
     it('scaffolds a plugin that builds, passes the checks, and reads in the sandbox', async () => {
         const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'my-plugin');
         initPlugin({
@@ -97,9 +100,12 @@ describe('the plugin template', () => {
             );
         const read = readPluginManifest(out);
         if ('problem' in read) throw new Error(read.problem);
+        /* the plugin loads in its sandbox with room: its 3 s load budget ran out in a loaded
+         * full check (2026-12-17, "loading: interrupted") */
         const plugin = inspectPlugin(await loadQuickJs(), out, read.manifest, {
             coreVersion: '2.3.0',
             log: () => {},
+            now: roomyClock,
         });
         if (typeof plugin === 'string') throw new Error(plugin);
         expect(plugin.warnings).toEqual([]);
@@ -125,12 +131,15 @@ describe('the plugin template', () => {
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
         /* the author's checks too: `yarn validate` and `yarn support`, as the scaffold's check runs
          * them (its README's table, its game's support README against the built code) */
-        expect((await validatePlugin(out, { log: () => {} })).problems).toEqual([]);
+        expect((await validatePlugin(out, { log: () => {}, now: roomyClock })).problems).toEqual(
+            [],
+        );
         const support = await checkPluginSupport({
             gamesDir: path.join(dir, 'plugin'),
             topReadmePath: path.join(dir, 'README.md'),
             builtDir: out,
             log: () => {},
+            now: roomyClock,
         });
         expect(support.problems).toEqual([]);
         expect(support.entries.map(e => e.readmeRelPath)).toEqual(['plugin/README.md']);

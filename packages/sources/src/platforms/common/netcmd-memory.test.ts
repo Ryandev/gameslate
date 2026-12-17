@@ -1,6 +1,6 @@
 import type { GameState } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NetcmdTry, NETCMD_READ_MAX_BYTES, type NetcmdRam } from './netcmd-link.js';
 import {
     findHeldMark,
@@ -57,14 +57,21 @@ async function started(ram: Uint8Array, opts: FakeRetroArchOptions = {}) {
     return { fake, open };
 }
 
-function memoryOn(open: OpenTry, now?: () => number): NetcmdConsoleMemory {
+/* a clock at a tenth of real speed: ten seconds of room for a sample on a loaded machine. Not
+ * a budget: the budget's own tests run on a clock they move ("stops at its budget") */
+const roomyClock = () => performance.now() / 10;
+
+function memoryOn(
+    open: OpenTry,
+    now: (() => number) | 'default' = roomyClock,
+): NetcmdConsoleMemory {
     const m = new NetcmdConsoleMemory({
         open,
         ram: MEMORY,
         console: CONSOLE,
         buildId: 'TEST.1',
         mark: MARK,
-        ...(now ? { now } : {}),
+        ...(now === 'default' ? {} : { now }),
     });
     memories.push(m);
     return m;
@@ -211,6 +218,27 @@ describe('a sample', () => {
         });
         expect(state).toBeNull();
         expect(polls).toBe(1);
+    });
+
+    /* NETCMD-07 failed twice in loaded full checks (2026-12-16, 17), the sample null after
+     * 63 ms: its budget was kept by Date.now, and WSL steps the wall clock about 3.6 s every
+     * 36 s. The monotonic clock here moves a millisecond a reading, the wall clock 10 s. */
+    it('keeps its budget on a clock the wall clock stepping does not move', async () => {
+        const { open } = await started(gameRam());
+        const memory = memoryOn(open, 'default');
+        let wall = Date.now();
+        let monotonic = 0;
+        const steps = vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
+        const ticks = vi.spyOn(performance, 'now').mockImplementation(() => ++monotonic);
+        try {
+            const state = await memory.sample(() => readName(memory));
+            expect(state?.locationId).toBe('ALUCARD');
+            /* the budget was kept by the monotonic clock */
+            expect(monotonic).toBeGreaterThan(0);
+        } finally {
+            steps.mockRestore();
+            ticks.mockRestore();
+        }
     });
 
     it('a session polls through the copy', async () => {

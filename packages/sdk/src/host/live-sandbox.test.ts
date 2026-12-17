@@ -239,6 +239,20 @@ describe('PluginSandbox', () => {
         expect(lines.join('\n')).toMatch(/off until restart: .*interrupted/i);
     });
 
+    /* Tests about other things load plugins on a slowed clock (testing/roomy-clock.ts); the
+     * load budget itself is held here, on a clock that moves a millisecond a reading. */
+    it('stops a plugin whose loading runs past its load budget', () => {
+        let clock = 0;
+        const load = () =>
+            new PluginSandbox(quickJs, 'for (;;) {}', 'demo', {
+                log: () => {},
+                now: () => ++clock,
+            });
+        expect(load).toThrow(/^demo: loading: interrupted$/);
+        expect(clock).toBeGreaterThan(SANDBOX_LIMITS.loadMs);
+        expect(clock).toBeLessThan(SANDBOX_LIMITS.loadMs + 10);
+    });
+
     /* A load "interrupted" in a full check whose test took 1049 ms against a 3000 ms budget
      * (2026-12-06): WSL had stepped the wall clock. The daemon's budgets must not see that. */
     it('keeps its budgets on a clock the wall clock stepping does not move', () => {

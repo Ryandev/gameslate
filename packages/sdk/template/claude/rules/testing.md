@@ -116,6 +116,11 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   finishes late fails. A slow synchronous test (a sandbox filling its heap, a search over a whole
   run's snapshots) names its timeout, with room, and says it isn't a budget. Why: vitest 2 timed
   only async tests, so two 6-8 s tests failed on the move to vitest 5 (2026-12-13).
+- Room is tens of seconds, not twice the time: a loaded check here also swaps, and a 150 ms
+  test took 7 s (2026-12-17). A budget in code keeps time on the monotonic clock
+  (`performance.now()`), never `Date.now()`: WSL steps the wall clock about 3.6 s every 36 s
+  (measured 2026-12-17), which spent a 1 s budget in a sample that had run 63 ms (NETCMD-07,
+  2026-12-16 and 17). Its test steps `Date.now` and checks the budget held.
 
 Why: on 2026-12-05 and 06 the endless-loop test (1963 ms against a 1000 ms bound), the builder
 deadline (2 s) and the WebAssembly reach test (300 ms, first call compiling) failed in loaded

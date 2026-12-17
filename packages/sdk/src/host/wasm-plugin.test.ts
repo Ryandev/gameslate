@@ -8,6 +8,7 @@ import { buildPlugin, MAX_WASM_BYTES, MAX_WASM_MODULES } from '../../build/build
 import { MAX_WASM_MODULES as SCHEMA_MAX_WASM_MODULES, SDK_API } from '../index.js';
 import { AssetSandbox, InputSet } from './asset-sandbox.js';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from './index.js';
+import { roomyClock } from './testing/roomy-clock.js';
 import { importingModule, paletteModule } from './testing/wasm-modules.js';
 import { WASM_MAX_MODULE_BYTES } from './wasm-host.js';
 
@@ -128,7 +129,9 @@ beforeAll(async () => {
     fs.writeFileSync(path.join(inputsDir, 'palette.bin'), palette);
 }, 60_000);
 
-/** A copy of the built plugin with `change` applied, and the core's verdict on it. */
+/** A copy of the built plugin with `change` applied, and the core's verdict on it. It loads in
+ * the sandbox with room: its 3 s load budget ran out in a loaded full check (2026-12-16,
+ * "loading: interrupted"). */
 function inspectChanged(change: (dir: string) => void): string | null {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-wasm-changed-'));
     fs.cpSync(built, dir, { recursive: true });
@@ -138,6 +141,7 @@ function inspectChanged(change: (dir: string) => void): string | null {
     const inspected = inspectPlugin(quickJs, dir, read.manifest, {
         coreVersion: '2.3.0',
         log: () => {},
+        now: roomyClock,
     });
     if (typeof inspected === 'string') return inspected;
     inspected.dispose();
@@ -152,6 +156,20 @@ describe('a plugin with WebAssembly', { timeout: 30_000 }, () => {
             SCHEMA_MAX_WASM_MODULES,
             WASM_MAX_MODULE_BYTES,
         ]);
+    });
+
+    it("keeps its sandboxes' budgets on the clock the inspection is given", () => {
+        const read = readPluginManifest(built);
+        if ('problem' in read) throw new Error(read.problem);
+        let clockReads = 0;
+        const inspected = inspectPlugin(quickJs, built, read.manifest, {
+            coreVersion: '2.3.0',
+            log: () => {},
+            now: () => ++clockReads,
+        });
+        if (typeof inspected === 'string') throw new Error(inspected);
+        inspected.dispose();
+        expect(clockReads).toBeGreaterThan(0);
     });
 
     it('is built with its module copied and pinned in the manifest', () => {
@@ -239,6 +257,7 @@ describe('a plugin with WebAssembly', { timeout: 30_000 }, () => {
         const inspected = inspectPlugin(quickJs, built, read.manifest, {
             coreVersion: '2.3.0',
             log: () => {},
+            now: roomyClock,
         });
         if (typeof inspected === 'string') throw new Error(inspected);
         if (!inspected.assets) throw new Error('the asset code was not loaded');

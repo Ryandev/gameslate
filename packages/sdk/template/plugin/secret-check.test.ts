@@ -98,7 +98,12 @@ function ciTokenStep(): string {
     return body.join('\n');
 }
 
-describe('the token check', () => {
+/* every test makes a scratch repo and runs git and the check through the shell, synchronously:
+ * about 100 ms each here, past vitest's 5 s in a loaded full check (2026-12-16). Room, not a
+ * budget (testing.md, "Time under load") */
+const ROOM = { timeout: 30_000 };
+
+describe('the token check', ROOM, () => {
     const { dir, hook } = scratchRepo();
     const staged = (text: string) => {
         fs.writeFileSync(path.join(dir, 'notes.ts'), `${text}\n`);
@@ -155,7 +160,7 @@ describe('the token check', () => {
     });
 });
 
-describe("the token check whatever the user's git config or the file's type", () => {
+describe("the token check whatever the user's git config or the file's type", ROOM, () => {
     const key = KEYS[0]?.[1] ?? '';
 
     it.each([
@@ -190,7 +195,7 @@ describe("the token check whatever the user's git config or the file's type", ()
     });
 });
 
-describe('the token check over a push', () => {
+describe('the token check over a push', ROOM, () => {
     /* base, then a key added and taken out again: the tree ends clean */
     function pushed() {
         const { dir } = scratchRepo();
