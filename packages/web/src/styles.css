@@ -1869,6 +1869,19 @@ select {
     font-size: 13px;
 }
 
+/* why a counter says "Pack error" (ITEMS-46): quiet, at the card's foot, wrapping on a phone;
+ * a hairline sets it apart from the label above, drawn in the same muted ink (review-ui) */
+.counter-pack-reason {
+    display: block;
+    margin-top: 6px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
 .counter-lbl {
     font-size: 11.5px;
     color: var(--muted);

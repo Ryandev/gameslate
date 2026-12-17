@@ -204,6 +204,32 @@ describe('InventoryLayouts', () => {
         expect(value?.getAttribute('title')).toBe("record: 16.5 isn't whole milliseconds");
     });
 
+    it('ITEMS-46: says why a value is a pack error on a line at the foot of its card, not only on hover', () => {
+        const { container } = renderLayouts(
+            {
+                counters: [
+                    { id: 'record', label: 'Record', format: 'duration' },
+                    { id: 'laps', label: 'Laps' },
+                ],
+                inventoryLayouts: [
+                    { kind: 'counters', id: 'r', title: 'Records', counters: ['record', 'laps'] },
+                ],
+            },
+            { record: 16.5, laps: 3 },
+        );
+        const cards = [...container.querySelectorAll('.sq-upgrade-card')].map(card => [
+            [...card.children].map(c => c.className),
+            card.querySelector('.counter-pack-reason')?.textContent ?? null,
+        ]);
+        expect(cards).toEqual([
+            [
+                ['counter-top-row', 'counter-bottom-row', 'counter-pack-reason'],
+                "record: 16.5 isn't whole milliseconds",
+            ],
+            [['counter-top-row', 'counter-bottom-row'], null],
+        ]);
+    });
+
     it('leaves out counters the state lacks when the layout hides missing ones, and the layout once none is left', () => {
         const layout = {
             kind: 'counters' as const,

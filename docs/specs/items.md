@@ -186,7 +186,7 @@
   "2006")_
 - **ITEMS-39** The counter row's "Pack error" is drawn as the Items card draws it: in the error
   colour, readable on the game's own surface (4.5:1), smaller than a count, with the pack's fault
-  (which counter, which value) on hover.
+  (which counter, which value) on hover and on a line under it (ITEMS-46).
   _(the lead's follow-up to ITEMS-38, 2026-12-17: the row's "Pack error" was in the count's own
   ink)_
 - **ITEMS-40** A hacked save's health, magic and times are shown as the game holds them: the
@@ -229,3 +229,10 @@
   the mark alone), at "Only what I've found" a place with rows kept back says "More left", no
   number, and a place with nothing to show keeps the plain heading. _(the maintainer, 2026-12-17: "the unexplored rooms, column 48, row 18 isnt that
   helpful")_
+- **ITEMS-46** A "Pack error", on an Items card (a counters section) and in the counter row
+  alike, says why on a line of its own at the foot of the card, under the value and its label (so
+  the label stays beside its value), always shown: small, in the muted ink, readable on the card
+  (4.5:1), wrapping inside the card on a phone however long the reason; the hover title stays. The reason is the plugin's text, so it is shown on the page only: nothing a
+  problem report or a page problem is built from can reach it (REPORTS-01, REPORTS-18).
+  _(the maintainer, 2026-12-17, asked whether a Pack error should explain itself on a phone, a
+  line underneath or tap to see: "1, a line underneath")_

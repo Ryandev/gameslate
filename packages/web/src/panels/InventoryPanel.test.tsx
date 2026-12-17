@@ -328,6 +328,38 @@ it("ITEMS-39: draws a Pack error as Items' cards do, in the error class with its
     ]);
 });
 
+it('ITEMS-46: says why a Pack error is one on a line at the foot of its card, and only on that card', () => {
+    const pack = packData({
+        counters: [
+            { id: 'best', label: 'Best', format: 'duration' },
+            { id: 'keys', label: 'Keys' },
+        ],
+        counterRow: [
+            { kind: 'count', counter: 'best' },
+            { kind: 'count', counter: 'keys' },
+        ],
+    });
+    const container = mountCounterRow(
+        pack,
+        state({ inventory: [], counters: { best: 1.5, keys: 0 } }),
+        new Set(),
+        EVERYTHING_SCOPE,
+    );
+    const cells = [...container.querySelectorAll('.counters-grid .counter-cell')].map(cell => [
+        cell.querySelector('.counter-lbl')?.textContent,
+        [...cell.children].map(c => c.className),
+        cell.querySelector('.counter-pack-reason')?.textContent ?? null,
+    ]);
+    expect(cells).toEqual([
+        [
+            'Best',
+            ['counter-top-row', 'counter-bottom-row', 'counter-pack-reason'],
+            "best: 1.5 isn't whole milliseconds",
+        ],
+        ['Keys', ['counter-top-row', 'counter-bottom-row'], null],
+    ]);
+});
+
 it("opens the checklist of the set its counter totals, whatever the set's icon", () => {
     const pack = packData({
         counters: [{ id: 'coins', label: 'Coins', icon: 'coin' }],

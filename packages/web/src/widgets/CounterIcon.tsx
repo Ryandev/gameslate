@@ -27,3 +27,12 @@ export function CounterLabelRow(props: { label: string; opens: boolean }) {
         </div>
     );
 }
+
+/**
+ * Why a counter says "Pack error", on a line of its own at the foot of the card, so the value
+ * keeps its label beside it: a phone has no hover to show the value's title (ITEMS-46). Plugin
+ * text, shown on the page only. A span: the card may be a button.
+ */
+export function CounterPackReason(props: { reason: string }) {
+    return <span className="counter-pack-reason">{props.reason}</span>;
+}

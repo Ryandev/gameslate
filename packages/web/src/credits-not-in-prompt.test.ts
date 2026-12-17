@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { localImports, reachedModules } from './testing/import-walk.js';
 
 /*
  * SETTINGS-53 (#32's security review, item 7): a plugin's credits never go into the AI prompt.
@@ -16,29 +17,8 @@ const ROOTS = ['completion.ts', 'system-prompt.ts'];
 const PLUGIN_NAMES =
     /\b(?:PluginView|PluginCredits?|PluginCreditSchema|PluginsResponse|usePlugins|creditHost|hasCredits)\b|\/api\/plugins|\.credits\b|\.author\b/;
 
-/** The app's own modules `text` imports (relative imports, resolved to their .ts or .tsx). */
-function localImports(file: string, text = fs.readFileSync(file, 'utf8')): string[] {
-    /* `from '…'`, a side-effect `import '…'` and a dynamic `import('…')` */
-    const specs = [...text.matchAll(/(?:from\s+|import\s*\(?\s*)'(\.[^']+)'/g)].map(
-        m => m[1] ?? '',
-    );
-    return specs.map(spec => {
-        const base = path.resolve(path.dirname(file), spec.replace(/\.js$/, ''));
-        const found = ['.ts', '.tsx'].map(ext => base + ext).find(f => fs.existsSync(f));
-        if (!found) throw new Error(`${file} imports ${spec}, which isn't a .ts or .tsx file`);
-        return found;
-    });
-}
-
 function promptModules(): string[] {
-    const seen = new Set<string>();
-    const todo = ROOTS.map(r => path.join(SRC, r));
-    for (let file = todo.pop(); file !== undefined; file = todo.pop()) {
-        if (seen.has(file)) continue;
-        seen.add(file);
-        todo.push(...localImports(file));
-    }
-    return [...seen];
+    return reachedModules(ROOTS.map(r => path.join(SRC, r)));
 }
 
 describe('the AI prompt', () => {

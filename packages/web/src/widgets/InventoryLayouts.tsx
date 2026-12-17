@@ -35,7 +35,7 @@ import type { AskGuide, IconUrl } from './common.js';
 import { DoneMark, InlineUnknownCount, PinAction, UnknownMark } from './GuideBits.js';
 import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
-import { CounterIcon, CounterLabelRow } from './CounterIcon.js';
+import { CounterIcon, CounterLabelRow, CounterPackReason } from './CounterIcon.js';
 import { Slot, slotCount, slotsHeld } from './SlotTile.js';
 
 export interface InventoryLayoutsProps {
@@ -121,6 +121,9 @@ function CounterCards({
                                 <CounterIcon src={icon} muted={reading.kind !== 'shown'} />
                             </div>
                             <CounterLabelRow label={counter.label} opens={tappable} />
+                            {reading.kind === 'malformed' && (
+                                <CounterPackReason reason={reading.reason} />
+                            )}
                         </>
                     );
                     return tappable ? (

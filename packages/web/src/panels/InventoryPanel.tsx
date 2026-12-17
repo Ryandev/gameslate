@@ -15,7 +15,7 @@ import { VitalsStrip } from '../widgets/VitalsStrip.js';
 import type { Vital } from '../vitals.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
-import { CounterIcon, CounterLabelRow } from '../widgets/CounterIcon.js';
+import { CounterIcon, CounterLabelRow, CounterPackReason } from '../widgets/CounterIcon.js';
 import { UnknownMark } from '../widgets/GuideBits.js';
 import { counterSpoilerView } from '../widgets/inventory-spoilers.js';
 import { RevealButton, UnseenMark, useSpoilers } from '../widgets/Spoilers.js';
@@ -73,8 +73,8 @@ function optionRows(pack: PackData | undefined): Array<readonly [InventoryOption
     ];
 }
 
-/* ITEMS-39: a pack's fault in the error colour, its reason on hover, as Items' cards draw it
- * (widgets/InventoryLayouts.tsx) */
+/* ITEMS-39: a pack's fault in the error colour, its reason on hover and on a line under it
+ * (ITEMS-46), as Items' cards draw it (widgets/InventoryLayouts.tsx) */
 function CounterValue({ counter: c }: { counter: InventoryCounter }) {
     if (c.packError !== undefined)
         return (
@@ -100,6 +100,7 @@ function CounterCell(props: {
                 <CounterIcon src={iconSrc} muted={c.muted} />
             </div>
             <CounterLabelRow label={c.label} opens={Boolean(sheetSet)} />
+            {c.packError !== undefined && <CounterPackReason reason={c.packError} />}
         </>
     );
     if (!sheetSet) return <div className={className}>{body}</div>;
