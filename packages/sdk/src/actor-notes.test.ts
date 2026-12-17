@@ -11,7 +11,15 @@ describe('actor notes', () => {
                     stats: [{ label: 'EXP', value: '12' }],
                     weakTo: ['Holy'],
                     resists: ['Cut'],
-                    drops: [{ item: 'Potion', chance: 0.03125 }, { item: 'Heart' }],
+                    /* QUEST-12: the game's record of a drop had */
+                    drops: [
+                        {
+                            item: 'Potion',
+                            chance: 0.03125,
+                            hadWhen: { bit: { set: 'rare', index: 0, mask: 1 } },
+                        },
+                        { item: 'Heart' },
+                    ],
                 },
             },
         };
@@ -24,6 +32,10 @@ describe('actor notes', () => {
         ['a drop chance of nothing', { drops: [{ item: 'Potion', chance: 0 }] }],
         ['an empty weakness list', { weakTo: [] }],
         ['negative HP', { hp: -1 }],
+        [
+            'a drop whose hadWhen is no condition',
+            { drops: [{ item: 'Potion', hadWhen: { flag: '' } }] },
+        ],
     ])('MAP-20: refuse %s', (_what, facts) => {
         expect(ActorNotesFileSchema.safeParse({ actors: { x: facts } }).success).toBe(false);
     });

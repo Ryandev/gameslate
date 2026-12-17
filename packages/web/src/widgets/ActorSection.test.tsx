@@ -7,7 +7,14 @@ import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { ActorSection } from './ActorSection.js';
 
 const NOTES: ActorNotes = {
-    zombie: { name: 'Zombie', hp: 10, seenWhen: { flag: 'zombie' }, picture: 'zombie-art' },
+    zombie: {
+        name: 'Zombie',
+        hp: 10,
+        seenWhen: { flag: 'zombie' },
+        picture: 'zombie-art',
+        /* QUEST-12: the game's record of the rare one had; the common one has none */
+        drops: [{ item: 'Bandage' }, { item: 'Ring', hadWhen: { flag: 'zombie_ring' } }],
+    },
     bat: { name: 'Bat', hp: 2, seenWhen: { flag: 'bat' }, picture: 'bat-art' },
     ghost: { name: 'Ghost', hp: 5, seenWhen: { flag: 'ghost' } },
     /* the game keeps no record of meeting it */
@@ -60,6 +67,26 @@ describe('ActorSection (QUEST-09, QUEST-10)', () => {
         r.click(r.button(/^Zombie/));
         expect(r.container.querySelector('.actor-facts')?.textContent).toContain('10');
     });
+
+    it.each<[string, Record<string, boolean> | null, number]>([
+        ['had', { ...met, zombie_ring: true }, 1],
+        ['not had', { ...met, zombie_ring: false }, 0],
+        /* unread is never "not had", and never a tick */
+        ['its record unread', met, 0],
+        ['before the game state arrives', null, 0],
+    ])(
+        'QUEST-12: a drop the game records had is ticked on the card Ref opens: %s',
+        (_name, flags, ticks) => {
+            const r = section('all', flags);
+            r.click(r.button(/^Zombie/));
+            const drops = [...r.container.querySelectorAll('.actor-drop')];
+            expect(drops.map(d => d.textContent?.replace('✓', ''))).toEqual(['Bandage', 'Ring']);
+            expect(r.container.querySelectorAll('.actor-drop [aria-label="Had"]')).toHaveLength(
+                ticks,
+            );
+            if (ticks) expect(drops[1]?.querySelector('[aria-label="Had"]')).not.toBeNull();
+        },
+    );
 
     it('QUEST-10: at level 2, names the met and the unread, and counts the unmet apart from the untracked', () => {
         const r = section('left', met);

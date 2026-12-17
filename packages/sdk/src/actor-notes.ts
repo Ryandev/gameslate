@@ -19,6 +19,9 @@ export const ActorDropSchema = z
         item: Text,
         /** the chance a defeat drops it, 0 < chance <= 1; absent when the game gives none */
         chance: z.number().gt(0).max(1).optional(),
+        /** the game's own record that the player has had this drop (a rare-drop bit): ticked on
+         * the card once it holds; absent when the game keeps none (QUEST-12, sdk 0.11.0) */
+        hadWhen: ConditionSchema.optional(),
     })
     .strict();
 export type ActorDrop = z.infer<typeof ActorDropSchema>;

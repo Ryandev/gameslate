@@ -45,3 +45,9 @@
   back (QUEST-10) shows no picture, as it shows no name; a picture not built yet is left out, never
   a broken image. _(the maintainer, 2026-12-17, testing Symphony of the Night's Enemy List: "we
   could of had rendered images for the enemy list?")_
+- **QUEST-12** An actor note's drop may carry the game's own record that the player has had it
+  (`hadWhen`, a rare-drop bit). The card, on a pin or opened from Ref's list, ticks that drop once
+  the record holds, spoken "Had"; while it's unmet, unread, or before the game's state arrives,
+  the drop has no mark (never "not had"). A drop with no record has none. _(the lead's brief,
+  2026-12-17, from Symphony of the Night's completionist audit: "rare drops on each enemy card
+  with a tick once had, only if the game records it")_

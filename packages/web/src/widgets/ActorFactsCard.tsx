@@ -1,5 +1,12 @@
-import { spoilerKey, type ActorDrop, type ActorFacts } from '@gameslate/sdk';
+import {
+    evaluate,
+    spoilerKey,
+    type ActorDrop,
+    type ActorFacts,
+    type GameState,
+} from '@gameslate/sdk';
 import type { ReactNode } from 'react';
+import { DoneMark } from './GuideBits.js';
 import { RevealButton, UnseenMark, useSpoilers } from './Spoilers.js';
 
 /*
@@ -26,7 +33,13 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-function Drop({ actor, drop }: { actor: string; drop: ActorDrop }) {
+/* QUEST-12: a tick once the game records the drop had; unmet or unread, nothing (never "not had") */
+function HadMark({ drop, state }: { drop: ActorDrop; state: GameState | null }) {
+    if (!drop.hadWhen || !state || evaluate(drop.hadWhen, state) !== 'met') return null;
+    return <DoneMark label="Had" />;
+}
+
+function Drop({ actor, drop, state }: { actor: string; drop: ActorDrop; state: GameState | null }) {
     const { scope } = useSpoilers();
     const key = spoilerKey.actorDrop(actor, drop.item);
     const rate = drop.chance === undefined ? '' : `${chanceText(drop.chance)} · `;
@@ -38,7 +51,12 @@ function Drop({ actor, drop }: { actor: string; drop: ActorDrop }) {
                 <RevealButton revealKey={key} />
             </li>
         );
-    return <li className="actor-drop">{`${rate}${drop.item}`}</li>;
+    return (
+        <li className="actor-drop">
+            {`${rate}${drop.item}`}
+            <HadMark drop={drop} state={state} />
+        </li>
+    );
 }
 
 const WORD_LINES = [
@@ -48,25 +66,38 @@ const WORD_LINES = [
     ['absorbs', 'Absorbs'],
 ] as const;
 
-/** `actor` is its actor key, for a drop's Reveal; `picture` its picture's URL, once built (QUEST-11). */
+/**
+ * `actor` is its actor key, for a drop's Reveal; `picture` its picture's URL, once built
+ * (QUEST-11); `state` the game's, for a drop's record of being had (QUEST-12).
+ */
 export function ActorFactsCard({
     actor,
     facts,
     picture = null,
+    state,
 }: {
     actor: string;
     facts: ActorFacts;
     picture?: string | null;
+    state: GameState | null;
 }) {
     return (
         <>
             {picture && <img className="actor-picture" src={picture} alt="" decoding="async" />}
-            <ActorFactLines actor={actor} facts={facts} />
+            <ActorFactLines actor={actor} facts={facts} state={state} />
         </>
     );
 }
 
-function ActorFactLines({ actor, facts }: { actor: string; facts: ActorFacts }) {
+function ActorFactLines({
+    actor,
+    facts,
+    state,
+}: {
+    actor: string;
+    facts: ActorFacts;
+    state: GameState | null;
+}) {
     return (
         <dl className="facts actor-facts">
             {facts.hp !== undefined && <Line label="HP">{facts.hp}</Line>}
@@ -87,7 +118,7 @@ function ActorFactLines({ actor, facts }: { actor: string; facts: ActorFacts }) 
                 <Line label="Drops">
                     <ul className="fact-tiers">
                         {facts.drops.map(d => (
-                            <Drop key={d.item} actor={actor} drop={d} />
+                            <Drop key={d.item} actor={actor} drop={d} state={state} />
                         ))}
                     </ul>
                 </Line>

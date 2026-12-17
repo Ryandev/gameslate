@@ -67,7 +67,15 @@ function useActorRows(notes: ActorNotes, state: GameState | null): ActorRow[] {
 /* met is the tick, not met the ring, and no record read the unknown mark, never the ring */
 const MARK = { met: 'done', unmet: 'not_done', unknown: 'untracked' } as const;
 
-function ActorEntry({ row, pictureSrc }: { row: ActorRow; pictureSrc: ActorPictureSrc }) {
+function ActorEntry({
+    row,
+    pictureSrc,
+    state,
+}: {
+    row: ActorRow;
+    pictureSrc: ActorPictureSrc;
+    state: GameState | null;
+}) {
     const [open, setOpen] = useState(false);
     const picture = pictureSrc(row.facts.picture);
     return (
@@ -95,7 +103,12 @@ function ActorEntry({ row, pictureSrc }: { row: ActorRow; pictureSrc: ActorPictu
             </button>
             {open && (
                 <div className="guide-entry-body">
-                    <ActorFactsCard actor={row.key} facts={row.facts} picture={picture} />
+                    <ActorFactsCard
+                        actor={row.key}
+                        facts={row.facts}
+                        picture={picture}
+                        state={state}
+                    />
                 </div>
             )}
         </div>
@@ -154,7 +167,7 @@ export function ActorSection({
                 <div id={`ref-acc-${section.id}`} className="ref-acc-body">
                     {section.intro && <p className="guide-intro">{section.intro}</p>}
                     {shown.map(r => (
-                        <ActorEntry key={r.key} row={r} pictureSrc={pictureSrc} />
+                        <ActorEntry key={r.key} row={r} pictureSrc={pictureSrc} state={state} />
                     ))}
                     <KeptCount label="Not met yet" count={notMet} />
                     <KeptCount label="Not tracked" count={notTracked} />

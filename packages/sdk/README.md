@@ -95,8 +95,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x` and `0.10.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x`, `0.10.x` and `0.11.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.11.0**: an actor note's drop may carry `hadWhen`, the game's own record that the player
+  has had it (a rare-drop bit): the card, on a pin or in Ref, ticks the drop once it holds and
+  draws nothing while it's unmet or unread (QUEST-12). A plugin using it requires
+  `@gameslate/sdk` ^0.11.0: the notes schema is strict, so an older core refuses the file.
 - **0.10.0**: a checklist's rows can be places on the map: an entry's `mapCell` names the cell its
   place's drawings tag (`data-cell`). Map Options then has "<list title> left", which veils every
   cell of the list not yet found and edges, dashed, each one not read, by `mapCellMarks(rows,

@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SpoilerLevel } from '@gameslate/sdk';
+import type { GameState, SpoilerLevel } from '@gameslate/sdk';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render, spokenText } from './testing/render.js';
@@ -19,20 +19,29 @@ const notes: ActorNotes = {
         hp: 32,
         stats: [{ label: 'EXP', value: '12' }],
         weakTo: ['Holy', 'Fire'],
-        drops: [{ item: 'Axe Lord Armor', chance: 0.03125 }, { item: 'Gold Ring' }],
+        drops: [
+            { item: 'Axe Lord Armor', chance: 0.03125 },
+            { item: 'Gold Ring', hadWhen: { flag: 'had_ring' } },
+        ],
     },
 };
 
 function cardAt(
     level: SpoilerLevel,
-    over: { reveals?: string[]; tapped?: string; built?: string[]; notes?: ActorNotes } = {},
+    over: {
+        reveals?: string[];
+        tapped?: string;
+        built?: string[];
+        notes?: ActorNotes;
+        state?: GameState;
+    } = {},
 ) {
     const onReveal = vi.fn<(key: string) => void>();
     const r = render(
         underSpoilers(
             <MapPanel
                 {...props({
-                    gameState: here,
+                    gameState: over.state ?? here,
                     mapConfig: oneLayerMap([knight, door]),
                     getSpotHint: lm => (lm ? { title: lm.label, tier1: '', landmark: lm } : null),
                     actorNotes: over.notes ?? notes,
@@ -92,6 +101,25 @@ describe('MAP-20: an enemy’s card', () => {
             ['Weak to', 'Holy, Fire'],
             ['Drops', '3.1% · Axe Lord ArmorGold Ring'],
         ]);
+    });
+
+    it("QUEST-12: a drop the game records had is ticked on the pin's card", () => {
+        const tick = (flags: Record<string, boolean>) =>
+            cardAt('all', {
+                state: state({ position: null, locationId: 'temple', inventory: [], flags }),
+            }).facts?.querySelectorAll('.actor-drop [aria-label="Had"]').length;
+        expect(tick({ had_ring: true })).toBe(1);
+        const had = cardAt('all', {
+            state: state({
+                position: null,
+                locationId: 'temple',
+                inventory: [],
+                flags: { had_ring: true },
+            }),
+        }).facts?.querySelector('.actor-drop [aria-label="Had"]');
+        expect(had?.closest('li')?.textContent).toContain('Gold Ring');
+        expect(tick({ had_ring: false })).toBe(0);
+        expect(tick({})).toBe(0);
     });
 
     it('draws none on a pin that is no actor', () => {

@@ -189,6 +189,7 @@ function SpotBody(props: SpotPopoverProps) {
                     actor={props.actor.key}
                     facts={props.actor.facts}
                     picture={props.actor.picture}
+                    state={props.gameState}
                 />
             )}
             {!spotCard.aiReply && <PinLinks {...props} />}
