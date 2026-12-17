@@ -1413,6 +1413,13 @@ bundles; a package without a licence file fails the build) and copies the repo's
    games apart at a glance) over every pack. A dim page with light lettering can't lift the plate
    by its top alone (lighter, and the lettering drops under 4.5:1): set `panelBg` to the base, so
    the bar sits flush, as idtech1's Doom does (0.7.1).
+   **Give the header its logo** (`theme.logo`, an icon id the icons asset builds): the game's own
+   title-screen logo, cut from the file the title stage loads. Find the title code's draw calls
+   (their texture page, clut and size), read those pages with that clut, clear the colour the
+   console draws as nothing, crop to what's drawn, and test that the theme's id is one the
+   icons build. A game left without one is noticed: SotN shipped with tab icons and no logo until
+   the maintainer asked (2026-12-17; gameslate-ps1 SOTN-35, `BIN/F_TITLE0.BIN`, four 8-bit pages
+   `title.c` draws at tpages 0x8C..0x8F).
    **Look at the pictures on their slots.** Slots are the theme's `surface`, as dark as the base,
    so a game whose pictures are dark (Doom 64's sprites average a luminance of 0.022, 1.1:1 on
    it) loses them. Measure the pictures' mean luminance over their opaque pixels from the built
