@@ -26,6 +26,8 @@ export const TESTER_FILES = [
     ['packages/web/dist', 'web'],
     ['deploy/windows/GameSlate.cmd', 'GameSlate.cmd'],
     ['deploy/windows/Setup-GameSlate.ps1', 'Setup-GameSlate.ps1'],
+    /* runs the setup past PowerShell's policy for unsigned, downloaded scripts (WINDOWS-21) */
+    ['deploy/windows/Setup-GameSlate.cmd', 'Setup-GameSlate.cmd'],
     /* kept as .md: a tracked .txt reads as someone else's guide (tests/tracked-documents.test.ts) */
     ['deploy/windows/README-tester.md', 'README-tester.txt'],
     ['LICENSE', 'LICENSE'],

@@ -94,7 +94,7 @@ describe('zipEntries and readZip', () => {
 });
 
 describe('testerEntries', () => {
-    it('WINDOWS-12: the bundle, web app, plugins, launcher, setup, README, licences and Node, in one folder', () => {
+    it('WINDOWS-12, WINDOWS-21: the bundle, web app, plugins, launcher, setup and its .cmd, README, licences and Node, in one folder', () => {
         const entries = testerEntries(builtTree(), 'GameSlate-9.9.9', nodeZip(), PIN);
         const names = entries.map(e => e.name);
         for (const n of [
@@ -106,6 +106,7 @@ describe('testerEntries', () => {
             'web/sub/index.txt',
             'GameSlate.cmd',
             'Setup-GameSlate.ps1',
+            'Setup-GameSlate.cmd',
             'README-tester.txt',
             'LICENSE',
             'node/node.exe',
@@ -118,6 +119,9 @@ describe('testerEntries', () => {
             entries.find(e => e.name === `GameSlate-9.9.9/${n}`)?.data.toString();
         /* Windows' own tools get Windows line endings; the bundle's files go as built */
         expect(text('GameSlate.cmd')).toBe('deploy/windows/GameSlate.cmd\r\nline two\r\n');
+        expect(text('Setup-GameSlate.cmd')).toBe(
+            'deploy/windows/Setup-GameSlate.cmd\r\nline two\r\n',
+        );
         expect(text('README-tester.txt')).toBe('deploy/windows/README-tester.md\r\nline two\r\n');
         expect(text('web/sub/index.txt')).toBe('packages/web/dist\nline two\n');
     });

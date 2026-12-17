@@ -74,9 +74,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   nothing is written.
 - **WINDOWS-12** The zip carries the daemon bundle and its WebAssembly, the web app, the plugins
   `yarn build` fetched as `plugins.lock.json` pins them, the licences (Node's included), the
-  launcher, the setup script and `README-tester.txt`, under one `GameSlate-<version>/` folder,
-  with its sha256 written beside it (sent to the tester apart from the zip); a missing piece
-  stops the build naming it.
+  launcher, the setup script and its `.cmd` (WINDOWS-21) and `README-tester.txt`, under one
+  `GameSlate-<version>/` folder, with its sha256 written beside it (sent to the tester apart
+  from the zip); a missing piece stops the build naming it.
 - **WINDOWS-13** `GameSlate.cmd` starts GameSlate with the zip's own Node, web app and plugins,
   in its own window (closing it stops GameSlate), with the disc the setup picked even in a window
   opened before the setup; once GameSlate listens, GameSlate itself opens its phone link in the
@@ -121,6 +121,44 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   the zip isn't signed (Windows may warn) and doesn't update itself, and that a log sent back
   may hold folder paths with their user name.
 
+### Found on the first Windows 11 run (2026-12-17, #21)
+
+- **WINDOWS-21** The zip carries `Setup-GameSlate.cmd`, which runs `Setup-GameSlate.ps1` beside
+  it in Windows PowerShell with `-ExecutionPolicy Bypass` for that run only, passing on its
+  arguments (`Setup-GameSlate.cmd -Undo`), and keeps its window open when the script fails. Why:
+  Explorer's Extract All marks every file unpacked from a downloaded zip as from the Internet
+  (measured: each file gets the zip's `Zone.Identifier`, ZoneId=3), and PowerShell's policies
+  (Restricted, the client default; RemoteSigned; AllSigned) all refuse the unsigned, marked
+  script; on Windows 11 build 26300 "Run with PowerShell" runs `powershell.exe -file` with no
+  bypass, so its window closes on the refusal. The README says to double-click
+  `Setup-GameSlate.cmd`, that Windows may ask "Open File - Security Warning … The publisher could
+  not be verified" (it does for a marked `.cmd`, measured) and to choose Run, and that the `.cmd`
+  turns PowerShell's signed-script check off for that one run. A Group Policy execution policy
+  still wins over it. The zip's `node.exe` runs from a marked folder (measured: `GameSlate.cmd`
+  starts it, not Explorer, so no prompt; Smart App Control off).
+- **WINDOWS-22** A RetroArch never started has no `retroarch.cfg` (it writes one beside its exe
+  on its first run: measured on 1.22.2, within a second). When the setup finds no
+  `retroarch.cfg` but finds a `retroarch.exe` in the places it looks (WINDOWS-16) with none
+  beside it, owned by the player, the administrators or Windows (not another account: anyone may
+  make a folder at `C:\`), it says so and, with a yes, starts that RetroArch once, waits for its
+  window and the file (30 s), and closes it by the process it started: its window closed as the
+  close button would, stopped by its id only if it hasn't gone in 10 s (then its file, maybe cut
+  short mid-save, isn't used), never a RetroArch by name. Then step 2 carries on with that file.
+  While a RetroArch is running it starts nothing and says to close it. With no RetroArch found,
+  or none written, it says to start RetroArch once and close it, or to pass `-RetroArchCfg`.
+- **WINDOWS-23** When a network the laptop is on is Public, the setup names it, says the phone
+  can't reach GameSlate there, and says how to make it Private ("Settings > Network & internet >
+  Wi-Fi (Ethernet for a cable) > the network > Network profile type: Private"). It never changes
+  a network's type itself. When Windows names no network (the read failed), it says it can't
+  tell, and how to check. The README says the same.
+- **WINDOWS-24** CI runs a `windows-latest` job on every push: the daemon's Windows folder tests
+  (`windows-folders`, `game-folders`) and the setup script's tests in Windows PowerShell
+  (`GAMESLATE_WINDOWS_LIVE=1`), then `yarn build && yarn package:windows`, then the zip unpacked
+  with `Expand-Archive` and started with its own `node.exe` on a port the system gives, with a
+  home folder of its own (`tools/windows-smoke.mjs`): GET `/` answers 200 with the page, and it's
+  stopped. `windows-latest` is a server edition of Windows, not Windows 10: it is the cover for
+  the tester's Windows 10 until the tester runs the zip there.
+
 ## Security design (`.claude/rules/security-design.md`)
 
 Nothing new leaves the laptop. What crosses a boundary in this slice:
@@ -135,6 +173,8 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 | RetroArch's command port (55355) | RetroArch (1.22.2 binds every network) | nobody beyond the laptop while the block rules stand (WINDOWS-15); the port is turned on only once they do (WINDOWS-16), and they're removed only once it's off (WINDOWS-19) |
 | A log the tester sends back | the daemon's log: plugin text, folder paths with the user name | whoever they send it to, by hand; the README says what it may hold |
 | `retroarch.cfg` lines | the setup script (three fixed keys) | the player's file, backed up first |
+| RetroArch's first run (WINDOWS-22) | the setup script (a `retroarch.exe` in the fixed places it looks) | started once with a yes, no arguments, closed by its own process id; its network commands are off by default, so no port opens |
+| PowerShell's execution policy (WINDOWS-21) | the player's machine | lifted for the setup's own run only (`-ExecutionPolicy Bypass` in `Setup-GameSlate.cmd`, as the elevated firewall steps already did); the machine's policy is unchanged, and Group Policy still wins |
 | Firewall rules | the setup script (fixed names, group, ports, profiles; the program paths are the zip's `node.exe` and the RetroArch the player picked) | Windows Firewall, through an elevated PowerShell the player approves, given only a step name and a path as separate arguments |
 | `GAMESLATE_NETCMD_DISC` | the player (the file they pick) | their account's environment; the daemon reads the disc to identify it (NETCMD-11, 12) |
 | The zip | the maintainer's build (pinned Node by sha256, pinned plugins by sha256) | the tester, by hand; its sha256 beside it |
@@ -178,6 +218,6 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 ## Not in this slice
 
 Signing, the updater and problem reports (#37); an installer, tray app and start at login (#23);
-Windows CI (`windows-latest`, spike step 7); identification without the disc (a RAM fingerprint,
+a run on Windows 10 itself (CI's `windows-latest` stands in, WINDOWS-24); identification without the disc (a RAM fingerprint,
 spike step 3); DuckStation and native Windows ports (`ReadProcessMemory`, #21); NETCMD-19's
 Settings warning.

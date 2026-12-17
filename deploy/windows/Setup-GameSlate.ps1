@@ -14,8 +14,9 @@
     Only the firewall commands run as administrator: Windows asks for each.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\Setup-GameSlate.ps1
-    powershell -ExecutionPolicy Bypass -File .\Setup-GameSlate.ps1 -Undo
+    Setup-GameSlate.cmd
+    Setup-GameSlate.cmd -Undo
+    (the .cmd runs this script with -ExecutionPolicy Bypass: it isn't signed, WINDOWS-21)
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
@@ -108,21 +109,105 @@ function Test-RuleReaches([string]$Protocol, [string]$LocalPort, [string]$Progra
     return [bool](($named -or $anyProgram) -and $udpPort)
 }
 
-# The retroarch.cfg files worth offering: beside a running or installed RetroArch, and in
-# %APPDATA%\RetroArch. Each once.
-function Find-RetroArchCfgs([string[]]$ExeFolders) {
+# The folders a RetroArch may run from or be installed in: a running one's, %APPDATA%\RetroArch
+# and the usual installs. Each once.
+function Get-RetroArchFolders([string[]]$ExeFolders) {
     $places = @()
     $places += $ExeFolders
     $places += (Join-Path $env:APPDATA 'RetroArch')
     $places += 'C:\RetroArch-Win64', 'C:\RetroArch'
     if (${env:ProgramFiles(x86)}) { $places += Join-Path ${env:ProgramFiles(x86)} 'Steam\steamapps\common\RetroArch' }
+    $folders = @()
+    foreach ($p in $places) { if ($p -and -not ($folders -contains $p)) { $folders += $p } }
+    return , $folders
+}
+
+# The retroarch.cfg files worth offering, in those folders.
+function Find-RetroArchCfgs([string[]]$Folders) {
     $found = @()
-    foreach ($p in $places) {
-        if (-not $p) { continue }
+    foreach ($p in $Folders) {
         $cfg = Join-Path $p 'retroarch.cfg'
-        if ((Test-Path -LiteralPath $cfg -PathType Leaf) -and -not ($found -contains $cfg)) { $found += $cfg }
+        if (Test-Path -LiteralPath $cfg -PathType Leaf) { $found += $cfg }
     }
     return , $found
+}
+
+# The retroarch.exe in those folders with no retroarch.cfg beside it: a RetroArch never started
+# yet, which writes its settings there on its first run (measured on 1.22.2, within a second).
+function Find-RetroArchesWithoutCfg([string[]]$Folders) {
+    $found = @()
+    foreach ($p in $Folders) {
+        $exe = Join-Path $p 'retroarch.exe'
+        if ((Test-Path -LiteralPath $exe -PathType Leaf) -and -not (Test-Path -LiteralPath (Join-Path $p 'retroarch.cfg'))) { $found += $exe }
+    }
+    return , $found
+}
+
+# Starts a RetroArch once so it writes its default retroarch.cfg beside it, then closes that one
+# process (by the id it started with), as its own window's close button would; stopped outright
+# only if it hasn't closed in $CloseSec. Returns the cfg's path, or $null when none was written
+# or it had to be stopped.
+function Invoke-RetroArchFirstRun([string]$Exe, [int]$WaitSec = 30, [int]$CloseSec = 10) {
+    $cfg = Join-Path (Split-Path -Parent $Exe) 'retroarch.cfg'
+    $p = Start-Process -FilePath $Exe -WorkingDirectory (Split-Path -Parent $Exe) -PassThru
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $p.HasExited -and $clock.Elapsed.TotalSeconds -lt $WaitSec) {
+        $p.Refresh()
+        if ($p.MainWindowHandle -ne 0 -and (Test-Path -LiteralPath $cfg -PathType Leaf)) { break }
+        Start-Sleep -Milliseconds 250
+    }
+    if (-not $p.HasExited) {
+        [void]$p.CloseMainWindow()
+        if (-not $p.WaitForExit($CloseSec * 1000)) {
+            # stopped mid-save, its file may be cut short: not one to change
+            Stop-Process -Id $p.Id -Force
+            [void]$p.WaitForExit($CloseSec * 1000)
+            return $null
+        }
+    }
+    if (Test-Path -LiteralPath $cfg -PathType Leaf) { return $cfg }
+    return $null
+}
+
+# What to tell the player about each Public network they're on: their phone can't reach
+# GameSlate there (the phone rule is for Private networks), and how to make it Private. Nothing
+# here changes it.
+function Get-PublicNetworkNotes($Profiles) {
+    $notes = @()
+    foreach ($n in @($Profiles | Where-Object { "$($_.NetworkCategory)" -eq 'Public' })) {
+        $kind = 'Wi-Fi'
+        if ("$($n.InterfaceAlias)" -notmatch 'Wi-?Fi|WLAN|Wireless') { $kind = 'Ethernet' }
+        $notes += "  Your network '$($n.Name)' is set to Public, so your phone can't reach GameSlate on it."
+        $notes += "  If it's your home network, make it Private: Settings > Network & internet > $kind > '$($n.Name)' > Network profile type: Private. This setup doesn't change it for you."
+    }
+    return , $notes
+}
+
+# Whether a program belongs to the player or to the administrators (an installer's), and not to
+# another account: anyone may make a folder at C:\, so a retroarch.exe another account left in
+# C:\RetroArch is never started.
+function Test-OwnedByYouOrAdmins([string]$Path) {
+    $owner = (Get-Acl -LiteralPath $Path).GetOwner([Security.Principal.SecurityIdentifier])
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    $trusted = @($me.Value, 'S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+    return $trusted -contains $owner.Value
+}
+
+# A fresh RetroArch has no retroarch.cfg until it first runs: with a yes, start it once to
+# write one.
+function New-RetroArchCfg([string[]]$Folders) {
+    if ((Get-RetroArchProcesses).Count -gt 0) {
+        Say '  RetroArch is open: close it, so the setup can look for its settings file, and run this again.'
+        return $null
+    }
+    $exes = @(Find-RetroArchesWithoutCfg $Folders | Where-Object { Test-OwnedByYouOrAdmins $_ })
+    if ($exes.Count -eq 0) { return $null }
+    $exe = $exes[0]
+    Say "  RetroArch is installed at $exe but hasn't been started yet, so it has no settings file (retroarch.cfg) to change."
+    if (-not (Approve 'Start RetroArch once, and close it again, so it writes its settings file?' $exe 'start once and close')) { return $null }
+    $cfg = Invoke-RetroArchFirstRun $exe
+    if (-not $cfg) { Say '  RetroArch wrote no settings file. Start RetroArch yourself once, close it, and run this again.' }
+    return $cfg
 }
 
 if ($FunctionsOnly) { return }
@@ -239,9 +324,15 @@ function Get-RulesReaching([string]$Action, [string]$ProgramLike, [int]$Port) {
 function Pick-RetroArchCfg {
     if ($RetroArchCfg) { return $RetroArchCfg }
     $exeFolders = @(Get-RetroArchProcesses | ForEach-Object { Split-Path -Parent $_.Path })
-    $found = Find-RetroArchCfgs $exeFolders
+    $folders = Get-RetroArchFolders $exeFolders
+    $found = Find-RetroArchCfgs $folders
     if ($found.Count -eq 0) {
-        Say "No retroarch.cfg was found. Run again with -RetroArchCfg <path to retroarch.cfg>."
+        $made = New-RetroArchCfg $folders
+        if ($made) { $found = @($made) }
+    }
+    if ($found.Count -eq 0) {
+        Say '  No retroarch.cfg was found. Start RetroArch once and close it (it writes the file then), and run this again;'
+        Say '  or run this again with -RetroArchCfg <path to retroarch.cfg>.'
         return $null
     }
     for ($i = 0; $i -lt $found.Count; $i++) { Say "  $($i + 1). $($found[$i])" }
@@ -303,8 +394,12 @@ function Step-Phone {
     Say 'Step 3 of 4: let your phone reach GameSlate on this laptop, on private (home) networks only.'
     foreach ($r in (Get-RulesReaching 'Allow' $NodeExe 0)) { Say "  An earlier rule lets this GameSlate in: '$($r.DisplayName)'." }
     foreach ($r in (Get-RulesReaching 'Block' $NodeExe 0)) { Say "  An earlier rule blocks this GameSlate: '$($r.DisplayName)' (Windows makes one when its own question is answered Cancel). Remove it in 'Windows Defender Firewall with Advanced Security' if your phone can't connect." }
-    $public = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.NetworkCategory -eq 'Public' })
-    foreach ($n in $public) { Say "  Your network '$($n.Name)' is set to Public: your phone can't reach GameSlate on it. In Settings > Network, set it to Private." }
+    $profiles = @()
+    try { $profiles = @(Get-NetConnectionProfile -ErrorAction Stop) } catch { $profiles = @() }
+    if ($profiles.Count -eq 0) {
+        Say "  Windows didn't say which network this laptop is on, so the setup can't tell whether it's Public. If your phone can't connect, check Settings > Network & internet > Wi-Fi (or Ethernet) > your network > Network profile type: Private."
+    }
+    foreach ($line in (Get-PublicNetworkNotes $profiles)) { Say $line }
     if (-not (Approve "Allow devices on your home network to reach GameSlate (TCP $GameSlatePort), and keep public networks out?" 'Windows Firewall' "allow inbound TCP $GameSlatePort for $NodeExe on Private")) { return }
     Start-Elevated 'AddPhone'
     Say '  Done.'

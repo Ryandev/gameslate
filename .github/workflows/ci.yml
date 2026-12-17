@@ -76,3 +76,59 @@ jobs:
       - name: Run Vitest suite
         working-directory: gameslate
         run: yarn test
+
+  # The Windows tester's path on Windows itself (docs/specs/windows.md, WINDOWS-24): the daemon's
+  # Windows folder rules and the setup script in Windows PowerShell, then the zip built and started.
+  # A server edition of Windows, the cover for the tester's Windows 10 until one runs it.
+  windows:
+    runs-on: windows-latest
+    # bash (Git's) stops at a failing command; pwsh's steps say so themselves
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # the tests read the scripts' own lines: no checkout turning LF into CRLF under them
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - name: Checkout gameslate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the job's token stays out of .git/config, where any install script could read it
+          persist-credentials: false
+
+      - name: Setup Node.js 24 & Corepack (Yarn 4)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Windows version
+        shell: pwsh
+        run: Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, BuildNumber
+
+      - name: Windows folder rules and the setup script, on Windows
+        env:
+          GAMESLATE_WINDOWS_LIVE: '1'
+        run: yarn vitest run packages/daemon/src/windows-folders.test.ts packages/daemon/src/game-folders.test.ts tests/windows-setup.test.ts
+
+      - name: Build and pack the tester's zip
+        run: |
+          yarn build
+          yarn package:windows
+
+      # unpacked as the tester does, started with the zip's own node.exe, GET / answers 200
+      - name: Smoke test the zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $zip = Get-ChildItem release -Filter 'GameSlate-*-windows.zip' | Select-Object -First 1
+          $out = Join-Path $env:RUNNER_TEMP 'gameslate-zip'
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $out
+          $dir = Get-ChildItem $out -Directory | Select-Object -First 1
+          node tools/windows-smoke.mjs $dir.FullName

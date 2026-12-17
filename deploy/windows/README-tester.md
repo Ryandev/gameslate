@@ -26,8 +26,12 @@ Setting it up (once, before you first start GameSlate)
 -------------------------------------------------------
 1. Unpack the zip to a folder of your own, for example C:\Games\GameSlate.
 2. Close RetroArch.
-3. Right-click Setup-GameSlate.ps1 and choose "Run with PowerShell". It asks before each
-   change, and you can say no to any of them:
+3. Double-click Setup-GameSlate.cmd. Windows may first say "Open File - Security Warning: The
+   publisher could not be verified": choose Run (it says so for any unsigned file from a
+   download). Setup-GameSlate.cmd runs Setup-GameSlate.ps1 in PowerShell with PowerShell's
+   check for signed scripts turned off for that one run: the script isn't signed, and
+   PowerShell won't run an unsigned script from a downloaded zip otherwise ("Run with
+   PowerShell" closes at once). It asks before each change, and you can say no to any of them:
 
    a. Firewall: block RetroArch's command port (UDP 55355) from your network.
       GameSlate reads the game through this port. RetroArch 1.22 opens it to every device on
@@ -35,17 +39,20 @@ Setting it up (once, before you first start GameSlate)
       to this laptop. Windows asks you to allow the change (administrator).
    b. RetroArch: turn on its network commands in retroarch.cfg. Your old file is copied first,
       beside it, as retroarch.cfg.gameslate-<date>.bak. This step only happens once step (a)
-      is in place and Windows Firewall is on.
+      is in place and Windows Firewall is on. RetroArch writes retroarch.cfg the first time it
+      starts: if you've only just installed it, the setup offers to start it once and close it
+      again, so the file is there.
    c. Firewall: let devices on your home (private) network reach GameSlate (port 4310), and keep
       public networks (a cafe's Wi-Fi) out. Windows asks you to allow the change.
    d. The disc: pick your Symphony of the Night .cue (or .bin) file.
 
-   If your network shows as "Public" in Windows' settings, set it to "Private", or your phone
-   can't reach the laptop.
+   If your home network is set to "Public" in Windows, your phone can't reach the laptop. The
+   setup tells you when it is. To change it: Settings > Network & internet > Wi-Fi (or
+   Ethernet) > your network > Network profile type: Private. The setup doesn't change it.
 
 Playing
 -------
-1. Double-click GameSlate.cmd. A window opens (keep it open while you play) and your browser
+1. Double-click GameSlate.cmd (choose Run if Windows asks, as for the setup). A window opens (keep it open while you play) and your browser
    opens GameSlate.
 2. In the browser, open Settings (the cog), then "Share with another device", then
    "Show QR code". Scan it with your phone's camera.
@@ -58,9 +65,10 @@ networks" only.
 
 What the setup changed, and how to undo it
 ------------------------------------------
-Run Setup-GameSlate.ps1 with -Undo (in PowerShell, in this folder):
+Run the setup with -Undo: open a Command Prompt in this folder (in Explorer, type cmd in the
+address bar and press Enter) and type
 
-    powershell -ExecutionPolicy Bypass -File .\Setup-GameSlate.ps1 -Undo
+    Setup-GameSlate.cmd -Undo
 
 It asks before undoing each change. By hand:
 - RetroArch: in RetroArch, Settings > Network > Network Commands: off. Or copy your backup

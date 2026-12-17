@@ -1,0 +1,102 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { smokeTest } from '../tools/windows-smoke.mjs';
+
+/*
+ * The Windows CI job's smoke test of the tester's zip (docs/specs/windows.md, WINDOWS-24), run
+ * here on a stand-in GameSlate: this machine's node in place of the zip's node.exe.
+ */
+
+/* an unpacked folder whose gameslate.mjs is `script` */
+function unpacked(script: string): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-smoke-'));
+    fs.writeFileSync(path.join(dir, 'gameslate.mjs'), script);
+    return dir;
+}
+
+const serving = (status: number, body: string) => `
+import http from 'node:http';
+import fs from 'node:fs';
+const home = process.env.HOME;
+http.createServer((req, res) => {
+    /* what the daemon would see as its home folder: the smoke test's own, not the account's */
+    fs.writeFileSync(${JSON.stringify('HOME_FILE')}, home);
+    res.writeHead(${status}, { 'content-type': 'text/html' });
+    res.end(${JSON.stringify(body)});
+}).listen(Number(process.env.GAMESLATE_PORT), '127.0.0.1');
+`;
+
+describe('smokeTest', () => {
+    it('WINDOWS-24: passes when GameSlate answers GET / with a page, in a home folder of its own, and stops it', async () => {
+        const dir = unpacked(
+            serving(200, '<!doctype html><html></html>').replace(
+                '"HOME_FILE"',
+                JSON.stringify(path.join(os.tmpdir(), `gs-smoke-home-seen-${process.pid}`)),
+            ),
+        );
+        const seen = path.join(os.tmpdir(), `gs-smoke-home-seen-${process.pid}`);
+        const { port } = await smokeTest(dir, { node: process.execPath });
+        const home = fs.readFileSync(seen, 'utf8');
+        expect(home).toMatch(/gs-smoke-home-/);
+        expect(home).not.toBe(os.homedir());
+        /* removed after, and the daemon stopped */
+        expect(fs.existsSync(home)).toBe(false);
+        await expect(fetch(`http://127.0.0.1:${port}/`)).rejects.toThrow();
+        fs.rmSync(seen);
+    }, 60_000);
+
+    it('WINDOWS-24: fails on another status, or a 200 with no page', async () => {
+        const failing = unpacked(serving(500, 'no').replace('"HOME_FILE"', '"/dev/null"'));
+        await expect(smokeTest(failing, { node: process.execPath })).rejects.toThrow(
+            /GET \/ answered 500/,
+        );
+        const empty = unpacked(serving(200, '{}').replace('"HOME_FILE"', '"/dev/null"'));
+        await expect(smokeTest(empty, { node: process.execPath })).rejects.toThrow(
+            /200 with no page/,
+        );
+    }, 60_000);
+
+    it('WINDOWS-24: fails when GameSlate exits, with its output', async () => {
+        const dir = unpacked("console.error('cannot load plugins'); process.exit(3);");
+        await expect(smokeTest(dir, { node: process.execPath })).rejects.toThrow(
+            /GameSlate exited \(3\)[\s\S]*cannot load plugins/,
+        );
+    }, 60_000);
+});
+
+describe('smokeTest, a GameSlate that never listens', () => {
+    it('WINDOWS-24: fails once its budget is spent, and stops it', async () => {
+        const dir = unpacked('setInterval(() => {}, 1000);');
+        await expect(smokeTest(dir, { node: process.execPath, budgetMs: 1_000 })).rejects.toThrow(
+            /didn't answer on \d+ in 1 s/,
+        );
+    }, 60_000);
+});
+
+describe('the Windows CI job', () => {
+    it('WINDOWS-24: runs the Windows folder and setup tests live, builds the zip and smoke-tests it unpacked', () => {
+        const ci = fs.readFileSync(
+            path.resolve(import.meta.dirname, '..', '.github/workflows/ci.yml'),
+            'utf8',
+        );
+        const job = ci.slice(ci.indexOf('\n  windows:\n'));
+        expect(job).toMatch(/runs-on: windows-latest/);
+        expect(job).toMatch(/GAMESLATE_WINDOWS_LIVE: '1'/);
+        for (const test of [
+            'packages/daemon/src/windows-folders.test.ts',
+            'packages/daemon/src/game-folders.test.ts',
+            'tests/windows-setup.test.ts',
+        ])
+            expect(job).toContain(test);
+        const order = [
+            'yarn build',
+            'yarn package:windows',
+            'Expand-Archive',
+            'node tools/windows-smoke.mjs',
+        ].map(s => job.indexOf(s));
+        expect(order.every(i => i > 0)).toBe(true);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
+    });
+});

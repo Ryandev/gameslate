@@ -1,18 +1,22 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { crlf } from '../tools/package-windows-tester.mjs';
 
 /*
- * The tester's Windows setup, launcher and README (docs/specs/windows.md, WINDOWS-13..20). The
+ * The tester's Windows setup, launcher and README (docs/specs/windows.md, WINDOWS-13..23). The
  * script's text is checked everywhere; its functions and a -WhatIf dry run run in Windows
- * PowerShell only when asked (GAMESLATE_WINDOWS_LIVE=1, on a machine with powershell.exe, as
- * WSL has), never adding a firewall rule.
+ * PowerShell only when asked (GAMESLATE_WINDOWS_LIVE=1, on Windows or on WSL, which has
+ * powershell.exe; the Windows CI job asks), never adding a firewall rule, never in a real
+ * RetroArch's folder.
  */
 
 const DIR = path.resolve(import.meta.dirname, '..', 'deploy', 'windows');
 const SETUP = fs.readFileSync(path.join(DIR, 'Setup-GameSlate.ps1'), 'utf8');
 const LAUNCHER = fs.readFileSync(path.join(DIR, 'GameSlate.cmd'), 'utf8');
+const SETUP_CMD = fs.readFileSync(path.join(DIR, 'Setup-GameSlate.cmd'), 'utf8');
 const README = fs.readFileSync(path.join(DIR, 'README-tester.md'), 'utf8');
 
 /* one function's body in the script, to its closing brace at the start of a line */
@@ -40,6 +44,7 @@ describe('the setup script, as written', () => {
             'Step-RetroArchCfg',
             'Step-Phone',
             'Step-Disc',
+            'New-RetroArchCfg',
             'Undo-Cfg',
             'Undo-Block',
             'Undo-Phone',
@@ -48,7 +53,7 @@ describe('the setup script, as written', () => {
             const body = fn(step);
             const approve = body.indexOf('Approve ');
             const change = body.search(
-                /Start-Elevated '|WriteAllText\(|SetEnvironmentVariable\('GAMESLATE_NETCMD_DISC', \$(path|null)|Copy-Item/,
+                /Start-Elevated '|WriteAllText\(|SetEnvironmentVariable\('GAMESLATE_NETCMD_DISC', \$(path|null)|Copy-Item|Invoke-RetroArchFirstRun /,
             );
             expect(change, step).toBeGreaterThan(0);
             expect(approve, step).toBeGreaterThan(0);
@@ -126,7 +131,49 @@ describe('the setup script, as written', () => {
         const step = fn('Step-Phone');
         expect(step).toMatch(/Get-RulesReaching 'Allow' \$NodeExe 0/);
         expect(step).toMatch(/Get-RulesReaching 'Block' \$NodeExe 0/);
-        expect(step).toMatch(/NetworkCategory -eq 'Public'/);
+        expect(step).toMatch(/Get-PublicNetworkNotes/);
+    });
+
+    it('WINDOWS-22: a RetroArch with no retroarch.cfg is started once, with a yes, and closed by the process it started', () => {
+        const pick = fn('Pick-RetroArchCfg');
+        expect(pick.indexOf('New-RetroArchCfg')).toBeGreaterThan(
+            pick.indexOf('Find-RetroArchCfgs'),
+        );
+        const make = fn('New-RetroArchCfg');
+        /* never beside a running RetroArch (the player's game) */
+        const guard = make.search(
+            /if \(\(Get-RetroArchProcesses\)\.Count -gt 0\) \{[^}]*return \$null\s*\}/,
+        );
+        expect(guard).toBeGreaterThanOrEqual(0);
+        expect(guard).toBeLessThan(make.indexOf('Approve'));
+        /* another account's retroarch.exe (anyone may make C:\RetroArch) is never started */
+        expect(make.indexOf('Test-OwnedByYouOrAdmins')).toBeGreaterThanOrEqual(0);
+        expect(make.indexOf('Test-OwnedByYouOrAdmins')).toBeLessThan(make.indexOf('Approve'));
+        /* the cfg the first run made is the one step 2 offers */
+        expect(pick).toMatch(
+            /\$made = New-RetroArchCfg \$folders\s+if \(\$made\) \{ \$found = @\(\$made\) \}/,
+        );
+        const run = fn('Invoke-RetroArchFirstRun');
+        expect(run).toMatch(/\$p = Start-Process -FilePath \$Exe [^\n]*-PassThru/);
+        expect(run).toMatch(/\$p\.CloseMainWindow\(\)/);
+        expect(run).toMatch(
+            /Stop-Process -Id \$p\.Id -Force\s+\[void\]\$p\.WaitForExit\(\$CloseSec \* 1000\)\s+return \$null/,
+        );
+        /* never by name: that would close the player's own RetroArch too */
+        expect(SETUP).not.toMatch(/Stop-Process -Name|Stop-Process[^\n]*retroarch/i);
+        expect(pick).toMatch(/Start RetroArch once and close it/);
+    });
+
+    it('WINDOWS-23: a Public network is named with how to make it Private, and left as it is', () => {
+        const phone = fn('Step-Phone');
+        expect(phone).toMatch(/@\(Get-NetConnectionProfile -ErrorAction Stop\)/);
+        expect(phone).toMatch(/Get-PublicNetworkNotes \$profiles/);
+        /* a read that failed or found no network says it can't tell, never nothing */
+        expect(phone).toMatch(/if \(\$profiles\.Count -eq 0\) \{\s+Say " {2}Windows didn't say/);
+        expect(fn('Get-PublicNetworkNotes')).toMatch(
+            /Settings > Network & internet > \$kind > '\$\(\$n\.Name\)' > Network profile type: Private/,
+        );
+        expect(SETUP).not.toMatch(/Set-NetConnectionProfile|NetworkCategory\s*=/);
     });
 
     it("WINDOWS-18: the disc picked is set for the player's own account", () => {
@@ -162,10 +209,29 @@ describe('the launcher and the README', () => {
         expect(LAUNCHER).toMatch(/reg query HKCU\\Environment \/v GAMESLATE_NETCMD_DISC/);
     });
 
+    it('WINDOWS-21: Setup-GameSlate.cmd runs the setup past PowerShell\u2019s policy for unsigned scripts, for that run only', () => {
+        expect(SETUP_CMD).toMatch(
+            /^powershell\.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Setup-GameSlate\.ps1" %\*$/m,
+        );
+        /* a failure stays on screen */
+        expect(SETUP_CMD).toMatch(/^if errorlevel 1 \($/m);
+        expect(README).toMatch(/Double-click Setup-GameSlate\.cmd/);
+        expect(README).toMatch(/The\s+publisher could not be verified": choose Run/);
+        expect(README).toMatch(/signed scripts turned off for that one run/);
+        expect(README).not.toMatch(/Run with PowerShell"\. It asks/);
+    });
+
+    it('WINDOWS-22, WINDOWS-23: the README covers a RetroArch never started and a Public network', () => {
+        expect(README).toMatch(/offers to start it once and close it/);
+        expect(README).toMatch(
+            /Settings > Network & internet > Wi-Fi \(or\s+Ethernet\) > your network > Network profile type: Private/,
+        );
+    });
+
     it('WINDOWS-20: the README says what it does, each change and its undo, the disc, no BIOS, unsigned, no updates, logs', () => {
         for (const said of [
             /second screen/,
-            /Setup-GameSlate\.ps1 -Undo/,
+            /Setup-GameSlate\.cmd -Undo/,
             /block RetroArch's command port \(UDP 55355\)/,
             /retroarch\.cfg\.gameslate-<date>\.bak/,
             /port 4310/,
@@ -182,10 +248,15 @@ describe('the launcher and the README', () => {
     });
 });
 
-/* Windows PowerShell through WSL's interop, from a copy in Windows' own temp folder */
+/* Windows PowerShell, on Windows or through WSL's interop, from a copy in Windows' own temp folder */
 const LIVE = process.env.GAMESLATE_WINDOWS_LIVE === '1';
+const ON_WINDOWS = process.platform === 'win32';
 
 function windowsTemp(): { linux: string; windows: string } {
+    if (ON_WINDOWS) {
+        const temp = `${fs.realpathSync.native(os.tmpdir())}\\`;
+        return { linux: temp, windows: temp };
+    }
     const windows = execFileSync(
         'powershell.exe',
         ['-NoProfile', '-Command', '[IO.Path]::GetTempPath()'],
@@ -208,6 +279,44 @@ function powershell(args: string[], cwd: string): string {
             timeout: 500_000,
         },
     ).replace(/\r\n/g, '\n');
+}
+
+/*
+ * The environment for a Windows program run as on a machine whose execution policy is `policy`:
+ * PowerShell takes a process's policy from PSExecutionPolicyPreference, as `-ExecutionPolicy`
+ * sets it, and Windows' default (Restricted) is simulated without touching the machine's. WSL
+ * passes a variable to Windows only when WSLENV names it.
+ */
+function policyEnv(policy: string): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = { ...process.env, PSExecutionPolicyPreference: policy };
+    if (!ON_WINDOWS)
+        env.WSLENV = [process.env.WSLENV, 'PSExecutionPolicyPreference'].filter(Boolean).join(':');
+    return env;
+}
+
+/* a program's output and exit code, refused or not */
+function runWindows(
+    file: string,
+    args: string[],
+    cwd: string,
+    env: NodeJS.ProcessEnv,
+): { out: string; code: number } {
+    try {
+        const out = execFileSync(file, args, {
+            encoding: 'utf8',
+            cwd,
+            env,
+            input: '',
+            timeout: 500_000,
+            stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        return { out: out.replace(/\r\n/g, '\n'), code: 0 };
+    } catch (e) {
+        if (!(e instanceof Error) || !('status' in e) || typeof e.status !== 'number') throw e;
+        const out = 'stdout' in e ? String(e.stdout) : '';
+        const err = 'stderr' in e ? String(e.stderr) : '';
+        return { out: `${out}${err}`.replace(/\r\n/g, '\n'), code: e.status };
+    }
 }
 
 describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_LIVE=1)', () => {
@@ -284,22 +393,221 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
         },
     );
 
+    /*
+     * A RetroArch stand-in: a window that writes retroarch.cfg beside itself when it opens (as
+     * RetroArch 1.22.2 does on its first run, measured), unless mode.txt says `nocfg`, and won't
+     * close when mode.txt says `stubborn`. It records a clean close in closed.txt.
+     */
+    const FAKE_RETROARCH = `
+using System; using System.IO; using System.Windows.Forms;
+public static class FakeRetroArch {
+    [STAThread] public static void Main() {
+        string dir = AppDomain.CurrentDomain.BaseDirectory;
+        string modeFile = Path.Combine(dir, "mode.txt");
+        string mode = File.Exists(modeFile) ? File.ReadAllText(modeFile).Trim() : "";
+        Form f = new Form();
+        f.Text = "fake retroarch";
+        f.Load += (s, e) => { if (mode != "nocfg") File.WriteAllText(Path.Combine(dir, "retroarch.cfg"), "video_driver = \\"gl\\"\\n"); };
+        if (mode == "stubborn") f.FormClosing += (s, e) => { e.Cancel = true; };
+        f.FormClosed += (s, e) => File.WriteAllText(Path.Combine(dir, "closed.txt"), "closed");
+        Application.Run(f);
+    }
+}`;
+
+    /* a folder holding the stand-in as retroarch.exe, in the given mode */
+    function fakeRetroArch(name: string, mode: string): { linux: string; windows: string } {
+        const linux = path.join(linuxDir, name);
+        fs.mkdirSync(linux, { recursive: true });
+        fs.copyFileSync(
+            path.join(linuxDir, 'fake', 'retroarch.exe'),
+            path.join(linux, 'retroarch.exe'),
+        );
+        fs.writeFileSync(path.join(linux, 'mode.txt'), mode);
+        return { linux, windows: `${winDir}\\${name}` };
+    }
+
+    beforeAll(() => {
+        const fake = path.join(linuxDir, 'fake');
+        fs.mkdirSync(fake, { recursive: true });
+        fs.writeFileSync(path.join(fake, 'fake.cs'), FAKE_RETROARCH);
+        /* from a file: compiled through -Command, csc's start timed out WSL's interop */
+        fs.writeFileSync(
+            path.join(fake, 'compile.ps1'),
+            `Add-Type -TypeDefinition ([IO.File]::ReadAllText('${winDir}\\fake\\fake.cs')) ` +
+                `-ReferencedAssemblies System.Windows.Forms -OutputType WindowsApplication ` +
+                `-OutputAssembly '${winDir}\\fake\\retroarch.exe'`,
+        );
+        powershell(['-File', `${winDir}\\fake\\compile.ps1`], linuxDir);
+        if (!fs.existsSync(path.join(fake, 'retroarch.exe')))
+            throw new Error('fake RetroArch not built');
+    }, 120_000);
+
     it(
-        'WINDOWS-14: a -WhatIf run says what it would do and changes nothing',
+        'WINDOWS-22: finds a RetroArch with no retroarch.cfg beside it, and not one with',
+        { timeout: 60_000 },
+        () => {
+            const fresh = fakeRetroArch('fresh', '');
+            const used = fakeRetroArch('used', '');
+            fs.writeFileSync(path.join(used.linux, 'retroarch.cfg'), 'a = "1"\n');
+            const out = call(
+                `$f = Get-RetroArchFolders @('${fresh.windows}', '${used.windows}', '${fresh.windows}'); ` +
+                    `'folders ' + $f.Count; Find-RetroArchesWithoutCfg $f; Find-RetroArchCfgs $f`,
+            );
+            const lines = out.trim().split('\n');
+            expect(lines[0]).toMatch(/^folders \d+$/);
+            expect(lines.slice(1).filter(l => l.includes(run))).toEqual([
+                `${fresh.windows}\\retroarch.exe`,
+                `${used.windows}\\retroarch.cfg`,
+            ]);
+        },
+    );
+
+    it(
+        'WINDOWS-22: a first run writes retroarch.cfg, and the RetroArch it started is closed by its window',
+        { timeout: 120_000 },
+        () => {
+            const ra = fakeRetroArch('first', '');
+            const out = call(`Invoke-RetroArchFirstRun '${ra.windows}\\retroarch.exe' 30 10`);
+            expect(out.trim()).toBe(`${ra.windows}\\retroarch.cfg`);
+            expect(fs.readFileSync(path.join(ra.linux, 'retroarch.cfg'), 'utf8')).toMatch(
+                /video_driver/,
+            );
+            expect(fs.existsSync(path.join(ra.linux, 'closed.txt'))).toBe(true);
+        },
+    );
+
+    it(
+        'WINDOWS-22: one that writes no cfg gives nothing; one that won’t close is stopped by its id',
+        { timeout: 120_000 },
+        () => {
+            const none = fakeRetroArch('nocfg', 'nocfg');
+            const stuck = fakeRetroArch('stubborn', 'stubborn');
+            const out = call(
+                `$a = Invoke-RetroArchFirstRun '${none.windows}\\retroarch.exe' 3 10; '[' + $a + ']'; ` +
+                    `$b = Invoke-RetroArchFirstRun '${stuck.windows}\\retroarch.exe' 30 2; '[' + $b + ']'; ` +
+                    `@(Get-Process -Name retroarch -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${winDir}\\*' }).Count`,
+            );
+            /* a stopped one may have been cut off mid-save: its file isn't offered */
+            expect(out.trim().split('\n')).toEqual(['[]', '[]', '0']);
+            /* stopped, not closed: its close was refused */
+            expect(fs.existsSync(path.join(stuck.linux, 'closed.txt'))).toBe(false);
+        },
+    );
+
+    /* New-RetroArchCfg with the player's answer and RetroArch's state stubbed */
+    const newCfg = (folder: string, answer: string, running: string) =>
+        call(
+            `function Say($t) { Write-Host $t }; function Approve { ${answer} }; ` +
+                `function Get-RetroArchProcesses { ${running} }; ` +
+                `$r = New-RetroArchCfg @('${folder}'); '[' + $r + ']'`,
+        )
+            .trim()
+            .split('\n');
+
+    it(
+        'WINDOWS-22: with a yes, the fresh RetroArch writes its cfg and that cfg is given back; with a no, nothing starts',
+        { timeout: 120_000 },
+        () => {
+            const yes = fakeRetroArch('yes', '');
+            expect(newCfg(yes.windows, '$true', '@()').at(-1)).toBe(
+                `[${yes.windows}\\retroarch.cfg]`,
+            );
+            expect(fs.existsSync(path.join(yes.linux, 'closed.txt'))).toBe(true);
+            const no = fakeRetroArch('no', '');
+            expect(newCfg(no.windows, '$false', '@()').at(-1)).toBe('[]');
+            expect(fs.existsSync(path.join(no.linux, 'retroarch.cfg'))).toBe(false);
+        },
+    );
+
+    it(
+        'WINDOWS-22: while a RetroArch is open, nothing is started and the player is told to close it',
+        { timeout: 60_000 },
+        () => {
+            const open = fakeRetroArch('open', '');
+            const out = newCfg(open.windows, '$true', "@('running')");
+            expect(out.join('\n')).toMatch(/RetroArch is open: close it/);
+            expect(out.at(-1)).toBe('[]');
+            expect(fs.existsSync(path.join(open.linux, 'retroarch.cfg'))).toBe(false);
+        },
+    );
+
+    it(
+        'WINDOWS-23: names each Public network and how to make it Private; says nothing for Private ones',
+        { timeout: 60_000 },
+        () => {
+            const out = call(
+                [
+                    "$n = @([pscustomobject]@{ Name = 'Home'; InterfaceAlias = 'Wi-Fi'; NetworkCategory = 'Public' },",
+                    "[pscustomobject]@{ Name = 'Cable'; InterfaceAlias = 'Ethernet 2'; NetworkCategory = 'Public' },",
+                    "[pscustomobject]@{ Name = 'Work'; InterfaceAlias = 'Wi-Fi'; NetworkCategory = 'Private' });",
+                    'Get-PublicNetworkNotes $n; "none: " + (Get-PublicNetworkNotes @($n[2])).Count',
+                ].join(' '),
+            );
+            expect(out.trimEnd().split('\n')).toEqual([
+                "  Your network 'Home' is set to Public, so your phone can't reach GameSlate on it.",
+                "  If it's your home network, make it Private: Settings > Network & internet > Wi-Fi > 'Home' > Network profile type: Private. This setup doesn't change it for you.",
+                "  Your network 'Cable' is set to Public, so your phone can't reach GameSlate on it.",
+                "  If it's your home network, make it Private: Settings > Network & internet > Ethernet > 'Cable' > Network profile type: Private. This setup doesn't change it for you.",
+                'none: 0',
+            ]);
+        },
+    );
+
+    it(
+        'WINDOWS-21, WINDOWS-14: from a downloaded zip (Mark of the Web) under the default policy, Setup-GameSlate.cmd runs the setup, and -WhatIf changes nothing',
         { timeout: 600_000 },
         () => {
+            /* unpacked as Explorer does: every file marked from the Internet zone (measured on
+             * Windows 11: Explorer's Extract All copies the zip's mark to each file), with
+             * Windows' line endings, as the zip has them */
+            const marked = path.join(linuxDir, 'marked');
+            fs.mkdirSync(marked);
+            for (const f of ['Setup-GameSlate.ps1', 'Setup-GameSlate.cmd'])
+                fs.writeFileSync(
+                    path.join(marked, f),
+                    crlf(fs.readFileSync(path.join(DIR, f), 'utf8')),
+                );
+            powershell(
+                [
+                    '-Command',
+                    `Get-ChildItem -LiteralPath '${winDir}\\marked' | ForEach-Object { ` +
+                        `Set-Content -LiteralPath $_.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]\`r\`nZoneId=3" }`,
+                ],
+                linuxDir,
+            );
             const cfg = 'network_cmd_enable = "false"\n';
             fs.writeFileSync(path.join(linuxDir, 'retroarch.cfg'), cfg);
             fs.writeFileSync(path.join(linuxDir, 'disc.cue'), 'FILE "disc.bin" BINARY\n');
-            const before = execFileSync('powershell.exe', [
+            const discBefore = execFileSync('powershell.exe', [
                 '-NoProfile',
                 '-Command',
                 "[Environment]::GetEnvironmentVariable('GAMESLATE_NETCMD_DISC', 'User')",
             ]).toString();
-            const out = powershell(
+
+            /* the script itself is refused, as "Run with PowerShell" would be: the mark holds */
+            for (const policy of ['Restricted', 'RemoteSigned']) {
+                const refused = runWindows(
+                    'powershell.exe',
+                    [
+                        '-NoProfile',
+                        '-NonInteractive',
+                        '-File',
+                        `${winDir}\\marked\\Setup-GameSlate.ps1`,
+                        '-WhatIf',
+                    ],
+                    linuxDir,
+                    policyEnv(policy),
+                );
+                expect(refused.code, policy).not.toBe(0);
+                expect(refused.out, policy).toMatch(/cannot be loaded/);
+            }
+
+            const { out, code } = runWindows(
+                'cmd.exe',
                 [
-                    '-File',
-                    script,
+                    '/d',
+                    '/c',
+                    `${winDir}\\marked\\Setup-GameSlate.cmd`,
                     '-WhatIf',
                     '-RetroArchCfg',
                     `${winDir}\\retroarch.cfg`,
@@ -307,7 +615,9 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
                     `${winDir}\\disc.cue`,
                 ],
                 linuxDir,
+                policyEnv('Restricted'),
             );
+            expect(code, out).toBe(0);
             expect(out).toMatch(
                 /What if: Performing the operation "block inbound UDP 55355" on target "Windows Firewall"/,
             );
@@ -316,12 +626,12 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
             expect(out).toMatch(/What if: .*GAMESLATE_NETCMD_DISC/);
             expect(fs.readFileSync(path.join(linuxDir, 'retroarch.cfg'), 'utf8')).toBe(cfg);
             expect(fs.readdirSync(linuxDir).filter(f => f.includes('.bak'))).toEqual([]);
-            const after = execFileSync('powershell.exe', [
+            const discAfter = execFileSync('powershell.exe', [
                 '-NoProfile',
                 '-Command',
                 "[Environment]::GetEnvironmentVariable('GAMESLATE_NETCMD_DISC', 'User')",
             ]).toString();
-            expect(after).toBe(before);
+            expect(discAfter).toBe(discBefore);
         },
     );
 });

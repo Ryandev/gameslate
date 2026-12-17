@@ -1,0 +1,84 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { fileURLToPath } from 'node:url';
+import { demoPort } from './demo-daemon.mjs';
+
+/*
+ * The tester's zip, unpacked, starts and serves its page (docs/specs/windows.md, WINDOWS-24): its
+ * own node.exe runs gameslate.mjs as GameSlate.cmd does, on a port the system says is free, with
+ * a home folder of its own (nothing of the machine's account read or written), and GET / answers
+ * 200. Run by the Windows CI job on the zip `yarn package:windows` made:
+ *   node tools/windows-smoke.mjs <unpacked GameSlate-<version> folder>
+ */
+
+/* room for a loaded runner: a cold start loads every plugin into its sandbox */
+const START_BUDGET_MS = 90_000;
+const POLL_MS = 250;
+
+/** Starts the unpacked folder's GameSlate, checks GET / is 200 with a page, and stops it. Throws
+ * naming what went wrong, with the daemon's output. */
+export async function smokeTest(
+    dir,
+    { node = path.join(dir, 'node', 'node.exe'), port, budgetMs = START_BUDGET_MS } = {},
+) {
+    const listenOn = port ?? (await demoPort());
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-smoke-home-'));
+    const child = spawn(node, [path.join(dir, 'gameslate.mjs')], {
+        cwd: dir,
+        env: {
+            ...process.env,
+            GAMESLATE_PORT: String(listenOn),
+            GAMESLATE_WEB_DIR: path.join(dir, 'web'),
+            GAMESLATE_APP_DIR: dir,
+            USERPROFILE: home,
+            HOME: home,
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let output = '';
+    child.stdout.on('data', d => (output += d));
+    child.stderr.on('data', d => (output += d));
+    /* 'close', not 'exit': its last output is read by then */
+    const exited = new Promise(resolve => child.once('close', code => resolve(code)));
+    try {
+        const started = performance.now();
+        while (performance.now() - started < budgetMs) {
+            if (child.exitCode !== null) {
+                await exited;
+                throw new Error(`GameSlate exited (${child.exitCode})`);
+            }
+            const left = Math.max(1, Math.ceil(budgetMs - (performance.now() - started)));
+            const res = await fetch(`http://127.0.0.1:${listenOn}/`, {
+                signal: globalThis.AbortSignal.timeout(left),
+            }).catch(() => null);
+            if (res) {
+                const body = await res.text();
+                if (res.status !== 200) throw new Error(`GET / answered ${res.status}`);
+                if (!/<html/i.test(body)) throw new Error('GET / answered 200 with no page');
+                return { port: listenOn };
+            }
+            await new Promise(r => setTimeout(r, POLL_MS));
+        }
+        throw new Error(`GameSlate didn't answer on ${listenOn} in ${budgetMs / 1000} s`);
+    } catch (e) {
+        throw new Error(
+            `${e instanceof Error ? e.message : String(e)}\n--- its output ---\n${output}`,
+        );
+    } finally {
+        if (child.exitCode === null) child.kill();
+        await exited;
+        fs.rmSync(home, { recursive: true, force: true });
+    }
+}
+
+async function main() {
+    const dir = process.argv[2];
+    if (!dir) throw new Error('usage: node tools/windows-smoke.mjs <unpacked GameSlate folder>');
+    const { port } = await smokeTest(path.resolve(dir));
+    console.log(`GameSlate answered GET / with 200 on ${port}, and stopped`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
