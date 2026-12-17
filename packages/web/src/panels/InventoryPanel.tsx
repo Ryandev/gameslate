@@ -27,6 +27,8 @@ export interface InventoryCounter {
     iconId?: string;
     /** the catalogue counter it shows: opens the collectible set that counter totals */
     counterId?: string;
+    /** why `value` says "Pack error" (ITEMS-39) */
+    packError?: string;
 }
 
 interface InventoryPanelProps extends PanelChromeProps {
@@ -70,6 +72,18 @@ function optionRows(pack: PackData | undefined): Array<readonly [InventoryOption
     ];
 }
 
+/* ITEMS-39: a pack's fault in the error colour, its reason on hover, as Items' cards draw it
+ * (widgets/InventoryLayouts.tsx) */
+function CounterValue({ counter: c }: { counter: InventoryCounter }) {
+    if (c.packError !== undefined)
+        return (
+            <div className="counter-val is-pack-error" title={c.packError}>
+                {c.value}
+            </div>
+        );
+    return <div className={`counter-val ${c.muted ? 'is-muted' : ''}`}>{c.value}</div>;
+}
+
 function CounterCell(props: {
     counter: InventoryCounter;
     iconSrc: string | null;
@@ -81,7 +95,7 @@ function CounterCell(props: {
     const body = (
         <>
             <div className="counter-top-row">
-                <div className={`counter-val ${c.muted ? 'is-muted' : ''}`}>{c.value}</div>
+                <CounterValue counter={c} />
                 <CounterIcon src={iconSrc} muted={c.muted} />
             </div>
             <CounterLabelRow label={c.label} opens={Boolean(sheetSet)} />

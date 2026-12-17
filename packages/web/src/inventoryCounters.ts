@@ -14,6 +14,7 @@ export function inventoryCountersFor(
         muted: view.muted,
         ...(view.icon !== undefined ? { iconId: view.icon } : {}),
         ...(view.counter !== undefined ? { counterId: view.counter } : {}),
+        ...(view.packError !== undefined ? { packError: view.packError } : {}),
     }));
 }
 

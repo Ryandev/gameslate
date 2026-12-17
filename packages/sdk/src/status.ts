@@ -298,22 +298,29 @@ export interface CounterRowView {
     icon: string | undefined;
     /** the counter it shows, for a `count` cell (opens the collectible set it totals) */
     counter: string | undefined;
+    /** why the pack's value can't be shown, when `value` says "Pack error": drawn as the Items
+     * card draws it, in the error colour with this as its title (ITEMS-39) */
+    packError?: string;
 }
 
 /* a percent or a time as its card draws it ("200.6%"), a count as two digits; undefined when its
  * card can't show it yet (a percent whose maximum isn't read) (ITEMS-38) */
-function countText(counter: CatalogueCounter, state: GameState, value: number): string | undefined {
+function countText(
+    counter: CatalogueCounter,
+    state: GameState,
+    value: number,
+): { text: string; packError?: string } | undefined {
     if (counter.format === undefined || counter.format === 'number')
-        return String(value).padStart(COUNT_DIGITS, '0');
+        return { text: String(value).padStart(COUNT_DIGITS, '0') };
     const reading = readCounterView(counter, state);
     switch (reading.kind) {
         case 'shown':
-            return reading.view.text;
+            return { text: reading.view.text };
         case 'unread':
             return undefined;
         case 'malformed':
             /* the pack's fault, in the Items card's words */
-            return PACK_ERROR_TEXT;
+            return { text: PACK_ERROR_TEXT, packError: reading.reason };
     }
 }
 
@@ -334,15 +341,16 @@ function counterRowView(
             if (!counter) throw new Error(`counter row: unknown counter "${cell.counter}"`);
             const value = readCounter(state, cell.counter);
             if (value === undefined) return null;
-            const text = countText(counter, state, value);
-            if (text === undefined) return null;
+            const shown = countText(counter, state, value);
+            if (shown === undefined) return null;
             return {
                 label: cell.label ?? counter.label,
-                value: text,
+                value: shown.text,
                 /* a pack's fault is never drawn as an empty count */
-                muted: value === 0 && text !== PACK_ERROR_TEXT,
+                muted: value === 0 && shown.packError === undefined,
                 icon: counter.icon,
                 counter: counter.id,
+                ...(shown.packError === undefined ? {} : { packError: shown.packError }),
             };
         }
         case 'held': {

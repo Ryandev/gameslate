@@ -102,7 +102,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   spoiler level (MAP-19), with `layerHidesCells`; and `builtAssetProblems(assets)`, what the
   core's asset writer would refuse across a game's assets built in full (an output it doesn't
   take, a layer drawing a floorplan its own asset doesn't build), with
-  `floorplansFromOtherAssets` and `floorplanFile`.
+  `floorplansFromOtherAssets` and `floorplanFile`. A counter row cell saying "Pack error" carries
+  the reason in `packError`, which the core draws as the Items card draws it (ITEMS-39).
 - **0.7.2**: `counterRowViews` draws a `percent` or `duration` counter as its card
   does ("200.6%"), not as a two-digit count (ITEMS-38). The core draws its own row, so a deployed
   core shows it whatever sdk the plugin was built with. `inspectPlugin`, `validatePlugin` and

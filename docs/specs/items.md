@@ -184,3 +184,7 @@
   greyed as an empty count. _(gameslate-ps1's
   Symphony of the Night, 2026-12-17: its Map % cell, moved to a percent of tenths, would have read
   "2006")_
+- **ITEMS-39** The counter row's "Pack error" is drawn as the Items card draws it: in the error
+  colour, smaller than a count, with the pack's fault (which counter, which value) on hover.
+  _(the lead's follow-up to ITEMS-38, 2026-12-17: the row's "Pack error" was in the count's own
+  ink)_

@@ -571,6 +571,27 @@ describe('counter row', () => {
         expect(row({ broken: 0 })).toEqual([['Broken', 'Pack error', false]]);
     });
 
+    it("ITEMS-39: a Pack error carries the reason, as Items' card does; nothing else does", () => {
+        const formatted: Catalogue = {
+            ...catalogue,
+            counters: [
+                { id: 'best', label: 'Best', format: 'duration' },
+                { id: 'keys', label: 'Keys' },
+            ],
+            counterRow: [
+                { kind: 'count', counter: 'best' },
+                { kind: 'count', counter: 'keys' },
+            ],
+        };
+        const problems = (counters: Record<string, number>) =>
+            counterRowViews(formatted, { ...base, counters }).map(c => c.packError);
+        expect(problems({ best: 1.5, keys: 0 })).toEqual([
+            "best: 1.5 isn't whole milliseconds",
+            undefined,
+        ]);
+        expect(problems({ best: 1500 })).toEqual([undefined]);
+    });
+
     it('throws on a counter the catalogue lacks (checkCatalogue refuses it first)', () => {
         const broken: Catalogue = {
             ...catalogue,

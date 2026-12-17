@@ -180,13 +180,13 @@ const twoTokenPack = packData({
     ],
 });
 
-function renderCounterRow(
+function mountCounterRow(
     pack: PackData,
     gameState: GameState,
-    loaded: ReadonlySet<string> = new Set(pack.catalogue.collectibles.map(c => c.id)),
-    scope: SpoilerScope = EVERYTHING_SCOPE,
+    loaded: ReadonlySet<string>,
+    scope: SpoilerScope,
 ) {
-    const { container } = render(
+    return render(
         underSpoilers(
             <InventoryPanel
                 titleStrip={null}
@@ -215,7 +215,16 @@ function renderCounterRow(
             />,
             scope,
         ),
-    );
+    ).container;
+}
+
+function renderCounterRow(
+    pack: PackData,
+    gameState: GameState,
+    loaded: ReadonlySet<string> = new Set(pack.catalogue.collectibles.map(c => c.id)),
+    scope: SpoilerScope = EVERYTHING_SCOPE,
+) {
+    const container = mountCounterRow(pack, gameState, loaded, scope);
     return [...container.querySelectorAll('.counters-grid .counter-cell')].map(cell => [
         cell.querySelector('.counter-val')?.textContent,
         cell.querySelector('.counter-lbl')?.textContent,
@@ -289,6 +298,34 @@ describe('InventoryPanel key and token row', () => {
     ])('%s', (_name, pack, gameState, cells) => {
         expect(renderCounterRow(pack, gameState)).toEqual(cells);
     });
+});
+
+it("ITEMS-39: draws a Pack error as Items' cards do, in the error class with its reason", () => {
+    const pack = packData({
+        counters: [
+            { id: 'best', label: 'Best', format: 'duration' },
+            { id: 'keys', label: 'Keys' },
+        ],
+        counterRow: [
+            { kind: 'count', counter: 'best' },
+            { kind: 'count', counter: 'keys' },
+        ],
+    });
+    const container = mountCounterRow(
+        pack,
+        state({ inventory: [], counters: { best: 1.5, keys: 0 } }),
+        new Set(),
+        EVERYTHING_SCOPE,
+    );
+    const values = [...container.querySelectorAll('.counters-grid .counter-val')].map(v => [
+        v.textContent,
+        v.className,
+        v.getAttribute('title'),
+    ]);
+    expect(values).toEqual([
+        ['Pack error', 'counter-val is-pack-error', "best: 1.5 isn't whole milliseconds"],
+        ['00', 'counter-val is-muted', null],
+    ]);
 });
 
 it("opens the checklist of the set its counter totals, whatever the set's icon", () => {
