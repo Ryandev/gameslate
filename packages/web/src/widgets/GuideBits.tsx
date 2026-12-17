@@ -43,8 +43,12 @@ function IconImg({ src, size }: { src: string | null; size: number }) {
     );
 }
 
-const STATUS_TEXT: Record<'item' | 'secret' | 'step', Record<'done' | 'not_done', string>> = {
+const STATUS_TEXT: Record<
+    'item' | 'secret' | 'step' | 'actor',
+    Record<'done' | 'not_done', string>
+> = {
     item: { done: 'Have', not_done: 'Not yet' },
+    actor: { done: 'Met', not_done: 'Not met yet' },
     secret: { done: 'Found', not_done: 'Missing' },
     step: { done: 'Done', not_done: 'To do' },
 };
@@ -59,7 +63,7 @@ export function StatusMark({
     kind,
 }: {
     status: GuideStatus;
-    kind: 'item' | 'secret' | 'step';
+    kind: 'item' | 'secret' | 'step' | 'actor';
 }) {
     if (status === 'untracked') return <UnknownMark />;
     return (

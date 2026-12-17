@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Bytes, checkCatalogue, spoilerProblems } from '@gameslate/sdk';
+import { Bytes, checkCatalogue, progressCountProblems, spoilerProblems } from '@gameslate/sdk';
 import { buildPlugin } from '@gameslate/sdk/build';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from '@gameslate/sdk/host';
 import type { GameMemory } from '@gameslate/sdk/plugin';
@@ -48,6 +48,9 @@ it(
         /* always-drawn text (a chip, a title) names nothing the pack gates with revealWhen: the
          * core's spoiler level would hold the gated thing back and the text would give it away */
         for (const pack of plugin.live.packs) expect(spoilerProblems(pack.catalogue)).toEqual([]);
+        /* design rule 12: a count toward a whole opens the checklist of what's left */
+        for (const pack of plugin.live.packs)
+            expect(progressCountProblems(pack.catalogue)).toEqual([]);
     },
     BUILD_AND_SANDBOX_TIMEOUT_MS,
 );

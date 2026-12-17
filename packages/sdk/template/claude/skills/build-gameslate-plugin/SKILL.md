@@ -231,6 +231,16 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   A row with none of them shows nothing when opened, which the maintainer called
   unhelpful (The Wind Waker's figurines, 2026-12-15), so give every row its where. Pieces of Heart and other "where is it" sets follow Ocarina of Time:
   a checklist opened from their counter, each entry with its place, needs and map pin.
+  **Every progress count opens what's left** (design rule 12, sdk 0.8.0): a counter Items draws
+  with a maximum (rooms, relics, enemies, spells) opens a checklist, by a set's `counter` or its
+  own `opens: { checklist }` (several counts may open one list); a quantity held (hearts, ammo,
+  money, a level) says `amount: true`. `progressCountProblems` lists the rest: a warning in
+  `validate`, and the pack test asserts none. A list of hundreds (a castle's rooms) sets
+  `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
+  a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
+  Rows built from the player's files go in a `localSource` file the asset code writes. An enemy
+  list is the `actorNotes` file with each actor's `name` and the game's own record of meeting it
+  (`seenWhen`), drawn as a Ref section by `actorNotes.reference` (QUEST-09, QUEST-10).
   A row's `pinId` and `collectedBy` come from the same function the map's pin builder uses
   (gameslate-gamecube's `pin-ids.ts`), and a gated test on the player's files checks each row's
   pin exists with the same condition and every pin of that kind has a row. Where the files can't

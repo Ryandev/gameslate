@@ -6,6 +6,7 @@ import {
     createEvaluationContext,
     findItemCount,
     formatDuration,
+    collectibleRowStatus,
     getCollectibleStatus,
     getCounterView,
     readCounterView,
@@ -825,5 +826,26 @@ describe('layoutSlotViews: a chain', () => {
         expect(one(at([]))).toEqual([
             { id: 'picto', applies: 'yes', status: 'missing', held: 'unmet' },
         ]);
+    });
+});
+
+describe('collectibleRowStatus (ITEMS-43)', () => {
+    const flags = { open: true, shut: false, got: true, lost: false };
+    const st: GameState = { ...base, flags };
+    it.each([
+        ['no when: its own status', undefined, { flag: 'got' }, 'collected'],
+        ['when met, not collected', { flag: 'open' }, { flag: 'lost' }, 'missing'],
+        ['when met, collected', { flag: 'open' }, { flag: 'got' }, 'collected'],
+        ['when met, collection unread', { flag: 'open' }, { flag: 'unread' }, 'untracked'],
+        ['when unmet: not in the list', { flag: 'shut' }, { flag: 'got' }, null],
+        [
+            'when unknown: not tracked, never missing',
+            { flag: 'unread' },
+            { flag: 'lost' },
+            'untracked',
+        ],
+    ] as const)('%s', (_, when, collectedBy, expected) => {
+        const entry = { id: 'e', name: 'E', collectedBy, ...(when ? { when } : {}) };
+        expect(collectibleRowStatus(entry, st)).toBe(expected);
     });
 });

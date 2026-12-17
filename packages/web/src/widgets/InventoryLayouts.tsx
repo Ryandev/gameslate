@@ -10,6 +10,7 @@ import type {
 } from '@gameslate/sdk';
 import {
     createEvaluationContext,
+    findCounterChecklist,
     evaluate,
     layoutCounterIds,
     readCounterView,
@@ -80,9 +81,11 @@ function CounterCards({
     InventoryLayoutsProps,
     'onAsk'
 >) {
-    const opensChecklist = new Set(
-        catalogue.collectibles.filter(c => checklistSets.has(c.id)).map(c => c.counter),
-    );
+    /* ITEMS-41: a counter opens the checklist it names, or the set it totals, once loaded */
+    const opensChecklist = (id: string) => {
+        const set = findCounterChecklist(catalogue, id);
+        return set !== undefined && checklistSets.has(set.id);
+    };
     const { scope } = useSpoilers();
     const whole = counterLayoutSpoilerView(scope, layout, catalogue, state);
     if (whole === 'withheld') return null;
@@ -108,7 +111,7 @@ function CounterCards({
                     if (views.get(id) === 'masked') return <UnseenCounterCard key={id} id={id} />;
                     const reading = readCounterView(counter, state);
                     const icon = iconUrl(counter.icon);
-                    const tappable = opensChecklist.has(id);
+                    const tappable = opensChecklist(id);
                     const body = (
                         <>
                             <div className="counter-top-row">

@@ -1,5 +1,6 @@
 import type { GuideContext } from '../guide-context.js';
 import {
+    findCounterChecklist,
     spoilerKey,
     type CollectibleSet,
     type GameManifest,
@@ -173,9 +174,16 @@ function cellView(props: InventoryPanelProps, scope: SpoilerScope, c: InventoryC
     return counterSpoilerView(scope, pack.catalogue, gameState, c.counterId);
 }
 
-/* Counter cells; a counter opens the checklist of the pack collectible set it totals. */
+/* ITEMS-41: the loaded checklist a counter opens, the one it names or the set it totals */
+function sheetSetOf(props: InventoryPanelProps, counterId: string | undefined) {
+    if (counterId === undefined || !props.pack) return undefined;
+    const set = findCounterChecklist(props.pack.catalogue, counterId);
+    return set && props.checklistSets.has(set.id) ? set : undefined;
+}
+
+/* Counter cells; a counter opens the checklist it names or the set it totals. */
 function CountersGrid(props: InventoryPanelProps) {
-    const { pack, gameId, localIcons } = props;
+    const { gameId, localIcons } = props;
     const { scope } = useSpoilers();
     const cells = props.counters.flatMap(c => {
         const view = cellView(props, scope, c);
@@ -196,15 +204,7 @@ function CountersGrid(props: InventoryPanelProps) {
                                 ? `/local-assets/${gameId}/icons/${c.iconId}.webp`
                                 : null
                         }
-                        sheetSet={
-                            c.counterId !== undefined
-                                ? pack?.catalogue.collectibles.find(
-                                      set =>
-                                          set.counter === c.counterId &&
-                                          props.checklistSets.has(set.id),
-                                  )
-                                : undefined
-                        }
+                        sheetSet={sheetSetOf(props, c.counterId)}
                         onOpenSheet={props.onOpenSheet}
                     />
                 ),
@@ -271,8 +271,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         onAsk={props.onAsk}
                         onOpenCounter={counterId =>
                             props.onOpenSheet(
-                                pack.catalogue.collectibles.find(c => c.counter === counterId)
-                                    ?.id ?? null,
+                                findCounterChecklist(pack.catalogue, counterId)?.id ?? null,
                             )
                         }
                     />

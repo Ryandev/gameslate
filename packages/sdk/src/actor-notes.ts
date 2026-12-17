@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ConditionSchema } from './condition.js';
 
 /*
  * The file a catalogue names as its `actorNotes` (sdk 0.7.0, MAP-20): what the player's own game
@@ -23,6 +24,12 @@ export type ActorDrop = z.infer<typeof ActorDropSchema>;
 
 export const ActorFactsSchema = z
     .object({
+        /** its name as the game gives it, for the Ref list of them (QUEST-09, sdk 0.8.0); a pin's
+         * card is titled by the pin */
+        name: Text.optional(),
+        /** the game's own record that the player has met it (a bestiary or enemy-list
+         * bit): below spoiler level 3 the Ref list names it once this holds (QUEST-10, sdk 0.8.0) */
+        seenWhen: ConditionSchema.optional(),
         hp: z.number().int().nonnegative().optional(),
         /** other numbers the game keeps (Attack, Defence, EXP), in the game's own words */
         stats: z

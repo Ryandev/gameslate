@@ -10,13 +10,16 @@ import { packOffersPanel } from '../widgets/common.js';
  * offers (Reference without sections, or the map in a single-screen puzzle, is left out); the page
  * in front is saved per device.
  */
-export function usePanelNav(pack: PackData | undefined) {
+export function usePanelNav(pack: PackData | undefined, actorNotesBuilt: boolean) {
     const [activePanel, setActivePanelState] = useState<PanelId>(() =>
         activePanelFromSaved(localStorage.getItem(STORAGE_KEYS.activePanel)),
     );
     const [openPanelOptions, setOpenPanelOptions] = useState<PanelId | null>(null);
 
-    const enabledPanels = useMemo(() => PANEL_ORDER.filter(p => packOffersPanel(pack, p)), [pack]);
+    const enabledPanels = useMemo(
+        () => PANEL_ORDER.filter(p => packOffersPanel(pack, p, actorNotesBuilt)),
+        [pack, actorNotesBuilt],
+    );
 
     const setActivePanel = (next: PanelId) => {
         setActivePanelState(next);

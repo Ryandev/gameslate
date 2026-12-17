@@ -194,3 +194,30 @@
   -0'01"000, never "Pack error"; a mission's count past its target reads as held (53/10), its bar
   full. _(the maintainer, 2026-12-17: "if they have stats above 999 show
   it"; `.claude/rules/fail-loud.md`, "The game's own value")_
+- **ITEMS-41** A counter card on Items, and a cell of its counter row, opens a checklist when its
+  pack says which (design rule 12): the one the counter names (`opens: { checklist }`), else the
+  set that names it as its `counter`, once that set's entries have loaded (ITEMS-08). Several
+  counters may open one list: Rooms Explored, Rooms Explored Here and the map's percentage all
+  open the rooms. An `opens` naming no set fails the pack contract. _(the maintainer,
+  2026-12-17: "The 'Rooms Explored' would be handy if you could tap this & it tell you what rooms
+  have not been explored?")_
+- **ITEMS-42** A count toward a whole that opens nothing is flagged: a counter Items draws (a
+  card or a counter row cell) with a maximum, that isn't a vital (`role`), a time
+  (`duration`) or a quantity held (`amount: true`: hearts, ammo, money, a level), and opens no
+  checklist, is a warning in the plugin's `validate` (`progressCountProblems`), never a refusal;
+  a new plugin's pack test asserts there are none. An `amount` naming `opens` fails the pack
+  contract. _(the maintainer, 2026-12-17, as ITEMS-41; existing packs flagged, not broken, as
+  ITEMS-26: on 2026-12-17, 37 packs of the pinned plugins had some, Symphony of the Night's
+  seven among them before its own change)_
+- **ITEMS-43** A checklist row may belong to its list only while a condition holds (`when`): unmet,
+  it is left out of the list and every count; unknown, it is drawn not tracked and counted aside
+  (ITEMS-21). Symphony of the Night's second castle's rooms join the rooms list once it opens, so
+  the list never counts rooms the game doesn't. _(the lead, 2026-12-17, for ITEMS-41: SOTN-04
+  counts rooms against the first castle until the second opens)_
+- **ITEMS-44** A set of hundreds (`rows: 'left'`, a castle's rooms) lists only what's left: its
+  found rows aren't named, each place's heading still counts them ("12/40"), and it offers no
+  Missing / All filter, only the "N still to find" line. At spoiler level 2, what it keeps back
+  is a count under "Not found yet", not a "?" row each with its own Reveal, and a kept row not
+  read is counted under "Not tracked", never as not found; at level 1 it is "More not found yet"
+  with no number, as any list's is. _(the lead, 2026-12-17, for ITEMS-41: 900 "?"
+  rows, or 900 ticked rooms, would bury the rooms still to explore)_

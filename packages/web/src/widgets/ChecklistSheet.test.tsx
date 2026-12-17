@@ -619,3 +619,99 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
         expect(got.map(r => r.words)).not.toContainEqual(expect.stringMatching(/not tracked/i));
     });
 });
+
+describe('ITEMS-43, ITEMS-44: a list of hundreds, and rows that belong only while their when holds', () => {
+    const ROOMS: CollectibleSet = { id: 'rooms', title: 'Rooms', noun: 'room', rows: 'left' };
+    const ROOM_ROWS: CollectibleEntry[] = [
+        { id: 'a', name: 'Hall', locationName: 'Keep', collectedBy: { flag: 'a' } },
+        {
+            id: 'b',
+            name: 'Stair',
+            locationName: 'Keep',
+            collectedBy: { flag: 'b' },
+            revealWhen: { flag: 'keep' },
+        },
+        { id: 'c', name: 'Vault', locationName: 'Crypt', collectedBy: { flag: 'c' } },
+        {
+            id: 'd',
+            name: 'Far',
+            locationName: 'Other',
+            collectedBy: { flag: 'd' },
+            when: { flag: 'open' },
+        },
+    ];
+    const rooms = (
+        level: SpoilerLevel,
+        flags: Record<string, boolean>,
+        set: CollectibleSet = ROOMS,
+    ) =>
+        render(
+            underSpoilers(
+                <ChecklistSheet
+                    set={set}
+                    entries={ROOM_ROWS}
+                    state={state({ flags })}
+                    locationName={e => e.locationName ?? e.name}
+                    currentLocationName={undefined}
+                    findWayfind={() => null}
+                    {...NO_EXTRAS}
+                    hideFound={false}
+                    onAsk={() => undefined}
+                    onClose={() => undefined}
+                />,
+                scopeAt(level),
+            ),
+        );
+    const shut = { a: true, b: false, c: false, d: false, keep: true, open: false };
+
+    it("ITEMS-43: a row whose when is unmet isn't listed or counted; unknown, it's not tracked", () => {
+        const r = rooms('all', shut, { ...ROOMS, rows: 'all' });
+        expect(names(r)).not.toContain('Far');
+        expect(spoken(r, '.collect-sub')).toBe('1/3 collected');
+        const unknownWhen = rooms(
+            'all',
+            { a: true, b: false, c: false, d: false, keep: true },
+            {
+                ...ROOMS,
+                rows: 'all',
+            },
+        );
+        expect(names(unknownWhen)).toContain('Far');
+        expect(spoken(unknownWhen, '.collect-sub')).toBe('1/3 collected · 1 [Not tracked]');
+    });
+
+    it('ITEMS-44: lists only what is left, at every level, with no Missing/All filter', () => {
+        const r = rooms('all', shut);
+        expect(names(r)).toEqual(['Stair', 'Vault']);
+        expect(r.button('All')).toBeUndefined();
+        /* the found are counted in their place's heading, and what's left in words */
+        expect(r.text()).toContain('1/2');
+        expect(r.text()).toContain('2 still to find');
+    });
+
+    it('ITEMS-44: at level 1, names only the safe and says there are more, with no number', () => {
+        const r = rooms('found', shut);
+        expect(names(r)).toEqual(['Stair']);
+        expect(r.container.querySelectorAll('.unseen-row')).toHaveLength(0);
+        expect(r.container.querySelectorAll('.collect-group.is-unseen')).toHaveLength(0);
+        expect(r.text()).toContain('More not found yet');
+    });
+
+    it('ITEMS-44: a kept-back row not read is counted as not tracked, never as not found', () => {
+        /* the Stair's bit unread and its place not reached; the Vault unfound */
+        const r = rooms('left', { a: true, c: false, d: false, keep: false, open: false });
+        const kept = [...r.container.querySelectorAll('.collect-group.is-unseen')].map(
+            e => e.textContent,
+        );
+        expect(kept).toEqual(['Not found yet1', 'Not tracked1']);
+    });
+
+    it('ITEMS-44: at level 2, what it keeps back is one count, not a "?" row each', () => {
+        const r = rooms('left', shut);
+        /* the Stair is safe (its place reached); the Vault isn't */
+        expect(names(r)).toEqual(['Stair']);
+        expect(r.container.querySelectorAll('.unseen-row')).toHaveLength(0);
+        const kept = r.container.querySelector('.collect-group.is-unseen');
+        expect(kept?.textContent).toBe('Not found yet1');
+    });
+});

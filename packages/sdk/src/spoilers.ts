@@ -72,6 +72,8 @@ export const spoilerKey = {
     layout: (id: string) => `layout:${id}`,
     set: (id: string) => `set:${id}`,
     counter: (id: string) => `counter:${id}`,
+    /** an enemy in Ref's list of them (QUEST-10) */
+    actor: (key: string) => `actor:${key}`,
     /** what an enemy drops, on its card (MAP-20) */
     actorDrop: (actor: string, item: string) => `drop:${actor}/${item}`,
 };

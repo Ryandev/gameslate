@@ -5,7 +5,7 @@ import type {
     GameState,
     CounterView,
 } from '@gameslate/sdk';
-import { evaluate, getCollectibleStatus, spoilerKey, type SpoilerView } from '@gameslate/sdk';
+import { collectibleRowStatus, evaluate, spoilerKey, type SpoilerView } from '@gameslate/sdk';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { IconChat, IconClose, IconRoute } from '../icons.js';
@@ -212,28 +212,32 @@ function ChecklistFilterBar(p: {
     total: number;
     missing: number;
     onShowAll: (showAll: boolean) => void;
+    /* a list of what's left has nothing for All to add: its count stays, its pills go (ITEMS-44) */
+    pills: boolean;
 }) {
     return (
         <div className="quickref-filter-bar">
             <span className="quickref-count-label">
                 {p.showAll ? `All ${p.total}` : `${p.missing} still to find`}
             </span>
-            <div className="depth-pills" role="tablist" aria-label="Filter">
-                <button
-                    type="button"
-                    className={`d-pill ${!p.showAll ? 'active' : ''}`}
-                    onClick={() => p.onShowAll(false)}
-                >
-                    Missing
-                </button>
-                <button
-                    type="button"
-                    className={`d-pill ${p.showAll ? 'active' : ''}`}
-                    onClick={() => p.onShowAll(true)}
-                >
-                    All
-                </button>
-            </div>
+            {p.pills && (
+                <div className="depth-pills" role="tablist" aria-label="Filter">
+                    <button
+                        type="button"
+                        className={`d-pill ${!p.showAll ? 'active' : ''}`}
+                        onClick={() => p.onShowAll(false)}
+                    >
+                        Missing
+                    </button>
+                    <button
+                        type="button"
+                        className={`d-pill ${p.showAll ? 'active' : ''}`}
+                        onClick={() => p.onShowAll(true)}
+                    >
+                        All
+                    </button>
+                </div>
+            )}
         </div>
     );
 }
@@ -245,8 +249,9 @@ const hasPictures = ({ set, entries, iconUrl }: ChecklistSheetProps) =>
 /* SPOILERS-09: a row is drawn, a "?" or kept back by the game's spoiler level */
 function useRows(props: ChecklistSheetProps): Row[] {
     const { scope } = useSpoilers();
-    return props.entries.map(entry => {
-        const status = getCollectibleStatus(entry, props.state);
+    return props.entries.flatMap(entry => {
+        const status = collectibleRowStatus(entry, props.state);
+        if (status === null) return [];
         const view = scope.view(
             spoilerKey.row(props.set.id, entry.id),
             {
@@ -257,13 +262,44 @@ function useRows(props: ChecklistSheetProps): Row[] {
             /* its place heads its group: an area not visited keeps the row back (SPOILERS-07) */
             [entry.name, props.locationName(entry)],
         );
-        return { entry, status, view };
+        return [{ entry, status, view }];
     });
 }
 
-/* SPOILERS-09: level 2's "?" rows, no name and no place, each with Reveal */
-function UnseenGroup({ setId, rows }: { setId: string; rows: readonly Row[] }) {
+/* SPOILERS-09: level 2's "?" rows, no name and no place, each with Reveal; a set of hundreds
+ * says them as one count instead (ITEMS-44) */
+function KeptCount({ label, count }: { label: string; count: number }) {
+    if (count === 0) return null;
+    return (
+        <div className="collect-group is-unseen">
+            <div className="sec-kicker">
+                <span>{label}</span>
+                <span>{count}</span>
+            </div>
+        </div>
+    );
+}
+
+function UnseenGroup({
+    setId,
+    rows,
+    counted,
+}: {
+    setId: string;
+    rows: readonly Row[];
+    counted: boolean;
+}) {
     if (rows.length === 0) return null;
+    if (counted) {
+        /* a row not read isn't known to be missing: counted apart, never as not found (SPOILERS-22) */
+        const missing = rows.filter(r => r.status === 'missing').length;
+        return (
+            <>
+                <KeptCount label="Not found yet" count={missing} />
+                <KeptCount label="Not tracked" count={rows.length - missing} />
+            </>
+        );
+    }
     return (
         <div className="collect-group is-unseen">
             <div className="sec-kicker">
@@ -289,10 +325,12 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
     const pictured = hasPictures(props);
     const { hideFound } = props;
     const foundOnly = scope.level === 'found';
+    const leftOnly = props.set.rows === 'left';
     const { shown, unseen, notFoundHidden } = checklistRowsShown(rows, {
         showAll,
         level: scope.level,
         hideFound,
+        leftOnly,
     });
     /* over all the place's rows, hidden ones too: a count names nothing (ITEMS-21, ITEMS-22) */
     const placeCount = (place: string) => (
@@ -321,6 +359,7 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                 {/* below level 3, or with an Items option on, they decide (SPOILERS-09, ITEMS-22) */}
                 {scope.level === 'all' && !hideFound && (
                     <ChecklistFilterBar
+                        pills={!leftOnly}
                         showAll={showAll}
                         total={rows.length}
                         missing={missing}
@@ -352,7 +391,7 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                             </div>
                         ),
                     )}
-                    <UnseenGroup setId={props.set.id} rows={unseen} />
+                    <UnseenGroup setId={props.set.id} rows={unseen} counted={leftOnly} />
                     {notFoundHidden > 0 && (
                         <p className="empty-note collect-hidden-note">More not found yet</p>
                     )}

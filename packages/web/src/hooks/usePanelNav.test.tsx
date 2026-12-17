@@ -28,7 +28,7 @@ describe('usePanelNav with a pack that leaves out the map', () => {
     it('drops the map from the panels shown and moves the front panel off it', () => {
         localStorage.setItem(STORAGE_KEYS.activePanel, 'map');
         let pack: PackData | undefined = undefined;
-        const hook = renderHook(() => usePanelNav(pack));
+        const hook = renderHook(() => usePanelNav(pack, false));
         expect(hook.result.current.enabledPanels).toContain('map');
         expect(hook.result.current.activePanel).toBe('map');
 

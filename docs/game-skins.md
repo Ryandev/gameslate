@@ -212,6 +212,17 @@ SETTINGS-63.
     found yet", Missions' "Hide quests not reached yet", Ref's "Unlocked" / "All"). The default
     level was the lead's choice, not the maintainer's: one constant, `DEFAULT_SPOILER_LEVEL`.
     Specs: `docs/specs/spoilers.md` (SPOILERS-01 to SPOILERS-20).
+12. **Every progress count opens what's left.** A count or percentage a completionist chases
+    (rooms, relics, items, enemies, bosses, spells) is tappable, and lists what's still missing,
+    in the pack's own names, under the spoiler level's rules (rule 11: at levels 1 and 2, what's
+    missing is a count, an area or a "?", never a name the player hasn't seen). A pack says which
+    checklist a counter opens (`opens`, or a set's `counter`); a quantity held (hearts, ammo,
+    money, a level) is an `amount` and opens nothing. `progressCountProblems` lists a count
+    toward a whole that opens nothing: a warning in `gameslate-plugin validate`, and a new
+    plugin's pack test asserts none. Why (the maintainer, 2026-12-17, in a live review of
+    Symphony of the Night): "The 'Rooms Explored' would be handy if you could tap this & it tell
+    you what rooms have not been explored? (Last one, goes toward that 100% completionist gamer,
+    you could have caught that, maybe an audit?)". Specs: ITEMS-41 to ITEMS-44.
 
 A pack's part: every slot item and every checklist set (and entry, where the game draws one) names
 a picture its asset code builds (the plugin build skill's "Pictures" line), so the core has a

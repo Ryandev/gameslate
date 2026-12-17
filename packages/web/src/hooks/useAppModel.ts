@@ -93,7 +93,8 @@ function useCore() {
         () => categoryOfferedFor({ gameId, mapOptions, pack }),
         [gameId, mapOptions, pack],
     );
-    const nav = usePanelNav(pack);
+    const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
+    const nav = usePanelNav(pack, actorLoad.notes !== null);
     const { setActivePanel } = nav;
     const { stayAwakeOn, toggleStayAwake } = useStayAwake(nav.enabledPanels);
 
@@ -106,7 +107,6 @@ function useCore() {
 
     const localNotesFile = pack?.catalogue.pinNotes?.file;
     const notesLoad = useCheckNotes(gameId, localNotesFile, registrySyncTick);
-    const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
     const collectibleLoad = useCollectibleEntries(pack, registrySyncTick);
     /* a checklist sheet belongs to the entries it was opened on: the collectible sets' files */
     const sheetSources = pack?.catalogue.collectibles.map(c => c.localSource?.file).join('\n');

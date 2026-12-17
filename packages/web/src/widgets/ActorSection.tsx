@@ -1,0 +1,146 @@
+import type {
+    ActorFacts,
+    ActorNotesReference,
+    ConditionResult,
+    GameState,
+    SpoilerView,
+} from '@gameslate/sdk';
+import { evaluate, spoilerKey } from '@gameslate/sdk';
+import { useState } from 'react';
+import type { ActorNotes } from '../actorNotes.js';
+import { ActorFactsCard } from './ActorFactsCard.js';
+import { StatusMark } from './GuideBits.js';
+import { useSpoilers } from './Spoilers.js';
+
+/*
+ * QUEST-09, QUEST-10: a Ref section listing every enemy or actor the pack's actor notes name, in
+ * the file's order (the game's own list), each opening its facts. Below spoiler level 3 one is
+ * named once the game records the player has met it (`seenWhen`); one the game keeps no record
+ * of, or any before the game's state arrives, waits for level 3. What's kept back is a count, as
+ * a list of hundreds is (ITEMS-44): the unmet as "not met", the unread as "not tracked", never
+ * one as the other.
+ */
+
+export interface ActorSectionProps {
+    section: ActorNotesReference;
+    notes: ActorNotes;
+    state: GameState | null;
+    open: boolean;
+    onToggle: (open: boolean) => void;
+}
+
+interface ActorRow {
+    key: string;
+    name: string;
+    facts: ActorFacts;
+    met: ConditionResult;
+    view: SpoilerView;
+}
+
+function metOf(facts: ActorFacts, state: GameState | null): ConditionResult {
+    if (!facts.seenWhen || !state) return 'unknown';
+    return evaluate(facts.seenWhen, state);
+}
+
+function useActorRows(notes: ActorNotes, state: GameState | null): ActorRow[] {
+    const { scope } = useSpoilers();
+    return Object.entries(notes).flatMap(([key, facts]) => {
+        if (facts.name === undefined) return [];
+        const met = metOf(facts, state);
+        const view = scope.view(
+            spoilerKey.actor(key),
+            {
+                found: met,
+                /* no record of meeting it, or none read yet: nothing says it's been seen, so it
+                   waits for level 3 rather than being named on an unknown */
+                ...(facts.seenWhen && state ? {} : { safe: 'unknown' as const }),
+                kind: 'find',
+            },
+            [facts.name],
+        );
+        return [{ key, name: facts.name, facts, met, view }];
+    });
+}
+
+/* met is the tick, not met the ring, and no record read the unknown mark, never the ring */
+const MARK = { met: 'done', unmet: 'not_done', unknown: 'untracked' } as const;
+
+function ActorEntry({ row }: { row: ActorRow }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <div className={`guide-entry actor-entry ${open ? 'is-open' : ''}`}>
+            <button
+                type="button"
+                className="guide-entry-head"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+            >
+                <span className="guide-entry-text">
+                    <span className="guide-entry-title">{row.name}</span>
+                </span>
+                <StatusMark status={MARK[row.met]} kind="actor" />
+            </button>
+            {open && (
+                <div className="guide-entry-body">
+                    <ActorFactsCard actor={row.key} facts={row.facts} />
+                </div>
+            )}
+        </div>
+    );
+}
+
+/* "met/listed" over the rows whose record is read; level 1 counts the met alone (SPOILERS-09) */
+function badgeText(rows: readonly ActorRow[], foundOnly: boolean): string | null {
+    const read = rows.filter(r => r.met !== 'unknown');
+    if (read.length === 0) return null;
+    const met = read.filter(r => r.met === 'met').length;
+    return foundOnly ? `${met}` : `${met}/${read.length}`;
+}
+
+/* on the Ref page's own plate, as its other notes are: a bare kicker sits on the page's colour */
+function KeptCount({ label, count }: { label: string; count: number }) {
+    if (count === 0) return null;
+    return (
+        <p className="empty-note actor-kept">
+            {label}: {count}
+        </p>
+    );
+}
+
+export function ActorSection({ section, notes, state, open, onToggle }: ActorSectionProps) {
+    const { scope } = useSpoilers();
+    const rows = useActorRows(notes, state);
+    if (rows.length === 0) return null;
+    const shown = rows.filter(r => r.view === 'shown');
+    const masked = rows.filter(r => r.view === 'masked');
+    const notMet = masked.filter(r => r.met === 'unmet').length;
+    const notTracked = masked.length - notMet;
+    const withheld = rows.some(r => r.view === 'withheld' && r.met === 'unmet');
+    const badge = badgeText(rows, scope.level === 'found');
+    return (
+        <section className={`ref-acc ${open ? 'is-open' : ''}`}>
+            <button
+                type="button"
+                className="ref-acc-head"
+                aria-expanded={open}
+                aria-controls={`ref-acc-${section.id}`}
+                onClick={() => onToggle(open)}
+            >
+                <span className="ref-acc-title">{section.title}</span>
+                {badge && <span className="ref-acc-badge">{badge}</span>}
+                <span className="ref-acc-chev" aria-hidden="true" />
+            </button>
+            {open && (
+                <div id={`ref-acc-${section.id}`} className="ref-acc-body">
+                    {section.intro && <p className="guide-intro">{section.intro}</p>}
+                    {shown.map(r => (
+                        <ActorEntry key={r.key} row={r} />
+                    ))}
+                    <KeptCount label="Not met yet" count={notMet} />
+                    <KeptCount label="Not tracked" count={notTracked} />
+                    {withheld && <p className="empty-note">More not met yet</p>}
+                </div>
+            )}
+        </section>
+    );
+}

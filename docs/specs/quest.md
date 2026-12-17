@@ -23,3 +23,18 @@
   An entry naming an item shows the item's picture, even if it names its own too. _(the design
   audit, 2026-12-16: such entries were the only Ref rows with no picture; the maintainer: "just
   go address all comments")_
+- **QUEST-09** A pack's actor notes (MAP-20) may also be a Ref section (`actorNotes.reference`):
+  every enemy or actor the file names (`name`), in the file's order, which is the game's own list
+  where it has one, each opening the same facts its pin's card shows (HP, the game's numbers,
+  what hurts it, what it drops). The section is offered once the file is built; an actor with no
+  name is on pin cards only. Its heading counts those met over those whose record is read.
+  _(the maintainer, 2026-12-17, in a live review of Symphony of the Night: "can we add an enemies
+  section under Ref?")_
+- **QUEST-10** Below spoiler level 3, Ref's list of enemies names one once the game records the
+  player has met it (`seenWhen`, a game's own bestiary or enemy-list bit) or once its record
+  isn't read (unknown is never "not met"); one the game keeps no record of, and every one before
+  the game's state arrives, waits for level 3. At level 2 the unmet are one count under "Not met
+  yet" and the rest one under "Not tracked", never counted as not met; at level 1 the unmet are
+  "More not met yet" with no number, and the heading counts only the met (level 2 counts the met
+  over those whose record is read, as QUEST-09). _(the lead, 2026-12-17, for QUEST-09:
+  design rule 11, and ITEMS-44's one count for a list of hundreds)_

@@ -178,6 +178,7 @@ function ReferenceSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             refOpen={prefs.refOpen}
             onToggleSection={prefs.toggleRefSection}
             guide={guideFor(m)}
+            actorNotes={m.actorNotes}
         />
     );
 }

@@ -7,6 +7,8 @@ export interface ChecklistFilter {
     level: SpoilerLevel;
     /** ITEMS-22: the found leave the list */
     hideFound: boolean;
+    /** ITEMS-44: a set listing only what's left (`rows: 'left'`): the found are never named */
+    leftOnly?: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export function checklistRowsShown<R extends { status: CollectibleStatus; view: 
             case 'missing':
                 return true;
             case 'collected':
+                if (filter.leftOnly === true) return false;
                 return optionOn ? !filter.hideFound : filter.showAll;
         }
     };

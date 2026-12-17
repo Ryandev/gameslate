@@ -22,16 +22,25 @@ export function formatNeeds(needs: string[][] | undefined): string | null {
 /** Ask-the-AI callback shared by widgets (prompt goes to Chat). */
 export type AskGuide = (prompt: string) => void;
 
-export function packHasReference(pack: PackData | undefined): boolean {
-    return Boolean(pack && pack.catalogue.reference.length > 0);
+/** Sections to draw: the pack's own, or its actor list once its notes are built (QUEST-09). */
+export function packHasReference(pack: PackData | undefined, actorNotesBuilt: boolean): boolean {
+    return Boolean(
+        pack &&
+        (pack.catalogue.reference.length > 0 ||
+            (pack.catalogue.actorNotes?.reference && actorNotesBuilt)),
+    );
 }
 
 /**
  * Whether a game's pack offers a panel: Reference only when it has sections, the map unless the
  * pack leaves it out. With no pack yet (no game), the map stays: it shows the waiting state.
  */
-export function packOffersPanel(pack: PackData | undefined, panel: PanelId): boolean {
-    if (panel === 'reference') return packHasReference(pack);
+export function packOffersPanel(
+    pack: PackData | undefined,
+    panel: PanelId,
+    actorNotesBuilt: boolean,
+): boolean {
+    if (panel === 'reference') return packHasReference(pack, actorNotesBuilt);
     if (panel === 'map') return pack?.panels?.map !== false;
     return true;
 }

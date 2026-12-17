@@ -781,3 +781,63 @@ describe('InventoryLayouts', () => {
         });
     });
 });
+
+describe('ITEMS-41: a counter card opens the checklist it names', () => {
+    it('opens the set it names, and the set it totals, by their loaded checklist', () => {
+        const opened: string[] = [];
+        const { container } = render(
+            underSpoilers(
+                <InventoryLayouts
+                    catalogue={
+                        packData({
+                            counters: [
+                                { id: 'explored', label: 'Rooms', max: 9 },
+                                {
+                                    id: 'here',
+                                    label: 'Rooms here',
+                                    max: 3,
+                                    opens: { checklist: 'rooms' },
+                                },
+                                { id: 'gold', label: 'Gold' },
+                            ],
+                            collectibles: [
+                                {
+                                    id: 'rooms',
+                                    title: 'Rooms',
+                                    noun: 'Room',
+                                    counter: 'explored',
+                                    entries: [],
+                                },
+                            ],
+                            inventoryLayouts: [
+                                {
+                                    kind: 'counters',
+                                    id: 'c',
+                                    title: 'Castle',
+                                    counters: ['explored', 'here', 'gold'],
+                                },
+                            ],
+                        }).catalogue
+                    }
+                    state={state({ counters: { explored: 3, here: 1, gold: 5 } })}
+                    iconUrl={() => null}
+                    onAsk={noop}
+                    onOpenCounter={id => opened.push(id)}
+                    guide={stubGuide()}
+                    checklistSets={new Set(['rooms'])}
+                    hideFound={false}
+                />,
+                scopeAt('all'),
+            ),
+        );
+        const buttons = [
+            ...container.querySelectorAll<HTMLButtonElement>('button.sq-upgrade-card'),
+        ];
+        expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual([
+            'Rooms checklist',
+            'Rooms here checklist',
+        ]);
+        buttons.forEach(b => b.click());
+        expect(opened).toEqual(['explored', 'here']);
+    });
+});

@@ -39,7 +39,20 @@ describe('packOffersPanel', () => {
         ['inventory, map left out', pack({ panels: { map: false } }), 'inventory', true],
         ['chat, no pack', undefined, 'chat', true],
     ] as const)('%s', (_, p, panel, offered) => {
-        expect(packOffersPanel(p, panel)).toBe(offered);
+        expect(packOffersPanel(p, panel, false)).toBe(offered);
+    });
+
+    /* QUEST-09: a pack whose only Ref is its actor list offers Ref once the notes are built */
+    const actorsOnly = pack();
+    actorsOnly.catalogue.actorNotes = {
+        file: 'notes/enemies.json',
+        reference: { id: 'enemies', title: 'Enemies' },
+    };
+    it.each([
+        ['QUEST-09: actor list, notes built', true, true],
+        ['QUEST-09: actor list, notes not built', false, false],
+    ])('%s', (_, built, offered) => {
+        expect(packOffersPanel(actorsOnly, 'reference', built)).toBe(offered);
     });
 });
 

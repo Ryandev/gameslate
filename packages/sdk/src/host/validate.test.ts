@@ -99,6 +99,22 @@ describe('validatePlugin', () => {
         );
     });
 
+    it('ITEMS-42: warns on a count toward a whole that opens nothing, and still passes', async () => {
+        const v = await validatePlugin(
+            builtPlugin(['keys', 'secrets'], undefined, {
+                counters: [{ id: 'rooms', label: 'Rooms', max: 40 }],
+                counterRow: [{ kind: 'count', counter: 'rooms' }],
+            }),
+            { log: () => {} },
+        );
+        expect(v.problems).toEqual([]);
+        expect(v.report).toContainEqual(
+            expect.stringMatching(
+                /^ {2}warning: g: counter "rooms" .* opens nothing.*\(design rule 12\)$/,
+            ),
+        );
+    });
+
     it('passes a plugin whose registry pins name only declared categories', async () => {
         const v = await validatePlugin(builtPlugin(['keys', 'secrets']), { log: () => {} });
         expect(v.problems).toEqual([]);

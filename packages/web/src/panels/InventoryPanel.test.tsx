@@ -341,6 +341,26 @@ it("opens the checklist of the set its counter totals, whatever the set's icon",
     ]);
 });
 
+it('ITEMS-41: a counter opens the checklist it names, so several counts open one list', () => {
+    const pack = packData({
+        counters: [
+            { id: 'explored', label: 'Rooms', max: 9 },
+            { id: 'here', label: 'Rooms here', max: 3, opens: { checklist: 'rooms' } },
+            { id: 'gold', label: 'Gold' },
+        ],
+        collectibles: [
+            { id: 'rooms', title: 'Rooms', noun: 'Room', counter: 'explored', entries: [] },
+        ],
+        counterRow: [
+            { kind: 'count', counter: 'explored' },
+            { kind: 'count', counter: 'here' },
+            { kind: 'count', counter: 'gold' },
+        ],
+    });
+    const cells = renderCounterRow(pack, state({ counters: { explored: 3, here: 1, gold: 5 } }));
+    expect(cells.map(c => c[4])).toEqual(['Room checklist', 'Room checklist', null]);
+});
+
 /* regression: once any set had entries, every counter opened a checklist, an unbuilt one as 0/0 */
 it("ITEMS-08: doesn't open a set's checklist until that set's entries have loaded", () => {
     const pack = packData({
@@ -452,4 +472,51 @@ describe('SPOILERS-21: the key and token row at each spoiler level', () => {
         reveal?.click();
         expect(revealed).toEqual(['counter:secondRelics']);
     });
+});
+
+it("ITEMS-41: a counters card opens the sheet of the checklist it names, not only its set's counter", () => {
+    const pack = packData({
+        counters: [
+            { id: 'explored', label: 'Rooms', max: 9 },
+            { id: 'here', label: 'Rooms here', max: 3, opens: { checklist: 'rooms' } },
+        ],
+        collectibles: [
+            { id: 'rooms', title: 'Rooms', noun: 'Room', counter: 'explored', entries: [] },
+        ],
+        inventoryLayouts: [{ kind: 'counters', id: 'c', title: 'Castle', counters: ['here'] }],
+    });
+    const st = state({ counters: { explored: 3, here: 1 } });
+    const opened: (string | null)[] = [];
+    const { container } = render(
+        underSpoilers(
+            <InventoryPanel
+                titleStrip={null}
+                openPanelOptions={null}
+                setOpenPanelOptions={noop}
+                pack={pack}
+                gameId="game"
+                gameState={st}
+                manifest={null}
+                localIcons={new Set()}
+                guide={stubGuide()}
+                checklistSets={new Set(['rooms'])}
+                options={{
+                    showCounters: true,
+                    showEquipment: false,
+                    equippedFirst: false,
+                    hideFound: false,
+                }}
+                onChangeOptions={noop}
+                contextLabel=""
+                vitals={[]}
+                counters={inventoryCountersFor(pack.catalogue, st)}
+                sortedItems={st.inventory}
+                onOpenSheet={id => opened.push(id)}
+                onAsk={noop}
+            />,
+            scopeAt('all'),
+        ),
+    );
+    container.querySelector<HTMLButtonElement>('button.sq-upgrade-card')?.click();
+    expect(opened).toEqual(['rooms']);
 });

@@ -95,8 +95,17 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x`, `0.6.x` and `0.7.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x`, `0.6.x`, `0.7.x` and `0.8.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.8.0**: design rule 12, every progress count opens what's left. A counter may name the
+  checklist it opens (`opens: { checklist }`, ITEMS-41) or say it's a quantity held (`amount:
+  true`); `progressCountProblems(catalogue)` lists a count toward a whole that opens nothing
+  (ITEMS-42: a `validate` warning; the template's pack test asserts none). A checklist row may
+  join its list only while `when` holds (ITEMS-43), and a set of hundreds lists only what's left
+  (`rows: 'left'`, ITEMS-44). Actor notes take each actor's `name` and the game's record of
+  meeting it (`seenWhen`), and `actorNotes.reference` draws them as a Ref section (QUEST-09,
+  QUEST-10). A plugin using any of them requires `@gameslate/sdk` ^0.8.0: the schemas are strict,
+  so an older core refuses its packs.
 - **0.7.6**: a Missions section can carry a `revealWhen` (`missionSections: [{ section,
   revealWhen }]`, its `note` now optional beside it). Below spoiler level 3 the whole section,
   heading, note, quests and counts, is left out while it doesn't hold, and its heading and quest

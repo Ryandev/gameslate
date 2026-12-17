@@ -139,6 +139,19 @@ export function getCollectibleStatus(entry: CollectibleEntry, state: GameState):
     return result === 'unmet' ? 'missing' : 'untracked';
 }
 
+/**
+ * A checklist row's status, or null when the entry isn't in the list now: its `when` is unmet
+ * (ITEMS-43). An unknown `when` is not tracked, never missing.
+ */
+export function collectibleRowStatus(
+    entry: CollectibleEntry,
+    state: GameState,
+): CollectibleStatus | null {
+    const belongs = entry.when ? evaluate(entry.when, state) : 'met';
+    if (belongs === 'unmet') return null;
+    return belongs === 'met' ? getCollectibleStatus(entry, state) : 'untracked';
+}
+
 export interface CounterView {
     value: number;
     text: string;

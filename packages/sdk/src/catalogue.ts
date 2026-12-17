@@ -16,6 +16,7 @@ import {
     WalkthroughSchema,
 } from './guide.js';
 import { RewardSchema } from './facts.js';
+import { counterProblems } from './counter-opens.js';
 
 /*
  * A pack's catalogue: the static, declarative half of the game contract
@@ -68,6 +69,13 @@ export const CounterSchema = z
         /** its card is safe to show at spoiler levels 1 and 2 once this holds, or once its value
          * is above nought (SPOILERS-18, sdk 0.6.0) */
         revealWhen: ConditionSchema.optional(),
+        /** the checklist a tap on its card opens, besides the set naming it as its `counter`:
+         * several counts may open one list (rooms explored, rooms here and the map's percentage
+         * all open the rooms; ITEMS-41, design rule 12, sdk 0.8.0) */
+        opens: z.object({ checklist: Id }).strict().optional(),
+        /** a quantity held (hearts, ammo, money, a level), not progress toward a whole: it opens
+         * nothing, and `progressCountProblems` doesn't ask it to (ITEMS-42, sdk 0.8.0) */
+        amount: z.literal(true).optional(),
     })
     .strict();
 export type CatalogueCounter = z.infer<typeof CounterSchema>;
@@ -213,6 +221,10 @@ export const CollectibleEntrySchema = z
         icon: z.string().min(1).optional(),
         /** safe to name before it's collected once this holds (SPOILERS-06, sdk 0.6.0) */
         revealWhen: ConditionSchema.optional(),
+        /** the row belongs to the list only while this holds (a second castle's rooms once it
+         * opens): unmet, it is left out and not counted; unknown, it is drawn not tracked
+         * (ITEMS-43, sdk 0.8.0) */
+        when: ConditionSchema.optional(),
     })
     .strict();
 export type CollectibleEntry = z.infer<typeof CollectibleEntrySchema>;
@@ -233,6 +245,10 @@ export const CollectibleSetSchema = z
         /** the set (its counter card, its checklist) is safe to show once this holds, or once one
          * of it is collected (SPOILERS-18, sdk 0.6.0) */
         revealWhen: ConditionSchema.optional(),
+        /** `left`: a list of hundreds (a castle's rooms) lists only what's left, each place's
+         * found counted in its heading, and below spoiler level 3 what it keeps back is one count,
+         * not a "?" each (ITEMS-44, sdk 0.8.0). `all`, the default: every row */
+        rows: z.enum(['all', 'left']).optional(),
     })
     .strict();
 export type CollectibleSet = z.infer<typeof CollectibleSetSchema>;
@@ -384,12 +400,27 @@ export const CatalogueSchema = z
          * (MAP-20, sdk 0.7.0).
          */
         actorNotes: z
-            .object({ file: z.string().min(1) })
+            .object({
+                file: z.string().min(1),
+                /** also drawn as a Ref section listing every actor the file names (`name`), in
+                 * the file's order, each opening its facts (QUEST-09, sdk 0.8.0) */
+                reference: z
+                    .object({
+                        id: Id,
+                        title: z.string().min(1),
+                        /** a line under the heading */
+                        intro: z.string().min(1).optional(),
+                    })
+                    .strict()
+                    .optional(),
+            })
             .strict()
             .optional(),
     })
     .strict();
 export type Catalogue = z.infer<typeof CatalogueSchema>;
+/** the Ref section an actor-notes file is drawn as (QUEST-09) */
+export type ActorNotesReference = NonNullable<NonNullable<Catalogue['actorNotes']>['reference']>;
 
 interface KnownIds {
     items: Set<string>;
@@ -427,7 +458,13 @@ function checkDuplicateIds(cat: Catalogue): string[] {
         ['counter', cat.counters.map(c => c.id)],
         ['mission', cat.missions.map(m => m.id)],
         ['collectible set', cat.collectibles.map(c => c.id)],
-        ['reference section', cat.reference.map(r => r.id)],
+        [
+            'reference section',
+            [
+                ...cat.reference.map(r => r.id),
+                ...(cat.actorNotes?.reference ? [cat.actorNotes.reference.id] : []),
+            ],
+        ],
         ['item guide item', (cat.itemGuide ?? []).flatMap(e => (e.item ? [e.item] : []))],
         ['chip', cat.chips.map(c => c.id)],
         ['pin rule', cat.pinRules.map(r => r.id)],
@@ -478,10 +515,7 @@ function checkStructure(cat: Catalogue, known: KnownIds): string[] {
         if (!e.item)
             problems.push(`itemGuide ${e.id}: names no item (a slot shows it by its item)`);
     }
-    for (const c of cat.counters) {
-        if (c.decimals !== undefined && c.format !== 'percent')
-            problems.push(`counter ${c.id}: decimals apply only to a percent`);
-    }
+    for (const p of counterProblems(cat)) problems.push(p);
     for (const p of collectibleProblems(cat, known.items)) problems.push(p);
     for (const p of guideFactProblems(guideSections(cat.reference, cat.itemGuide)))
         problems.push(p);

@@ -4,6 +4,8 @@ import { packHasReference } from '../widgets/common.js';
 import { ReferenceSections } from '../widgets/ReferenceSections.js';
 import type { GuideContext } from '../guide-context.js';
 import type { PanelChromeProps } from './PanelChrome.js';
+import type { ActorNotes } from '../actorNotes.js';
+import { ActorSection } from '../widgets/ActorSection.js';
 
 interface ReferencePanelProps extends PanelChromeProps {
     pack: PackData | undefined;
@@ -12,13 +14,16 @@ interface ReferencePanelProps extends PanelChromeProps {
     refOpen: Record<string, boolean>;
     onToggleSection: (key: string, current: boolean) => void;
     guide: GuideContext;
+    /** the pack's actor facts, once built: its Ref list of them (QUEST-09) */
+    actorNotes: ActorNotes | null;
 }
 
 /** Quick Reference: the pack's catalogue reference sections, as accordions. */
 export function ReferencePanel(props: ReferencePanelProps) {
     const { pack, gameState, refOpen } = props;
-    if (!pack || !packHasReference(pack)) return null;
+    if (!pack || !packHasReference(pack, props.actorNotes !== null)) return null;
     const ctx = gameState ? createEvaluationContext(pack.catalogue, gameState) : {};
+    const actorRef = pack.catalogue.actorNotes?.reference;
     return (
         <section className="standalone-panel inv-panel quickref-panel">
             <div className="p-body">
@@ -31,6 +36,15 @@ export function ReferencePanel(props: ReferencePanelProps) {
                     onToggle={(sec, open) => props.onToggleSection(`${pack.id}:${sec.id}`, open)}
                     guide={props.guide}
                 />
+                {actorRef && props.actorNotes && (
+                    <ActorSection
+                        section={actorRef}
+                        notes={props.actorNotes}
+                        state={gameState}
+                        open={refOpen[`${pack.id}:${actorRef.id}`] ?? false}
+                        onToggle={open => props.onToggleSection(`${pack.id}:${actorRef.id}`, open)}
+                    />
+                )}
             </div>
         </section>
     );

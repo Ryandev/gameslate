@@ -53,6 +53,7 @@ function collectibleSites(cat: Catalogue): Site[] {
         ...(set.entries ?? []).flatMap((e): Site[] => [
             ...siteIf(`collectibles ${set.id}/${e.id}`, e.collectedBy),
             ...siteIf(`collectibles ${set.id}/${e.id}.revealWhen`, e.revealWhen),
+            ...siteIf(`collectibles ${set.id}/${e.id}.when`, e.when),
         ]),
     ]);
 }

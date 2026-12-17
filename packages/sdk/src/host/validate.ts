@@ -1,6 +1,7 @@
 import type { PluginManifest } from '../plugin-manifest.js';
 import type { GamePlugin } from '../plugin/contract.js';
 import { repeatedCountWarnings } from '../count-repeats.js';
+import { progressCountProblems } from '../counter-opens.js';
 import { inspectPlugin, readPluginManifest } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { registryPinCategoryProblems } from './plugin-registry.js';
@@ -54,6 +55,11 @@ export async function validatePlugin(
                 ...live.packs.flatMap(p =>
                     repeatedCountWarnings(p.catalogue).map(
                         w => `  warning: ${p.id}: ${w} (shown twice)`,
+                    ),
+                ),
+                ...live.packs.flatMap(p =>
+                    progressCountProblems(p.catalogue).map(
+                        w => `  warning: ${p.id}: ${w} (design rule 12)`,
                     ),
                 ),
             ],
