@@ -170,6 +170,12 @@ the app would otherwise draw.
   “ ” „ « » as "): a Ref title "Kokiri’s Emerald" names the item "Kokiri's Emerald", so it is held
   back with it. _(gameslate-shipofharkinian `eb54174`, 2026-12-16: Ocarina's Ref titles with ’
   were drawn at levels 1 and 2)_
+- **SPOILERS-28** A leading article ("The", "A", "An", any case) is optional in a name: the heading
+  "Tower of the Gods" names the chapter "The Tower of the Gods", and the other way round, so it is
+  held back with it and `spoilerProblems` names it. Only where two words or more follow the article:
+  "The Key" and "The Village" keep theirs, so they don't name "Key Items" or "Kakariko Village".
+  A bare article names nothing. _(gameslate-gamecube, 2026-12-17: Wind
+  Waker's held-back chapter "The Tower of the Gods" against its "Tower of the Gods" heading)_
 
 ## Security design (`.claude/rules/security-design.md`)
 

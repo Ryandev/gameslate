@@ -484,6 +484,67 @@ describe('SPOILERS-27: names match across look-alike quotes', () => {
     });
 });
 
+describe('SPOILERS-28: a leading article is optional in a name', () => {
+    it.each([
+        ['The Tower of the Gods', 'Tower of the Gods'],
+        ['Tower of the Gods', 'Enter the Tower of the Gods'],
+        ['the tower of the gods', 'TOWER OF THE GODS'],
+        ['A Link to the Past', 'Link to the Past'],
+        ['An Ice Arrow', 'Ice Arrow'],
+        ['The\tTower of the Gods', 'Tower of the Gods'],
+        ['The Kokiri\u2019s Emerald', "Kokiri's Emerald"],
+    ])('%s is named in %s', (name, text) => {
+        expect(namesMatcher([name])(text)).toBe(true);
+    });
+    it.each([
+        ['a bare article names nothing', ['The', 'THE '], 'The tower, a bow and an arrow'],
+        ['the rest keeps its word boundaries', ['A Bow'], 'Beat Bowser'],
+        ['an article is a word of its own', ['Theater'], 'ater'],
+        ['a one-word rest keeps its article', ['The Village'], 'Kakariko Village'],
+        ['a short one-word rest keeps its article', ['The Key'], 'Key Items'],
+        ['a two-letter rest keeps its article', ['The Up'], 'Look up'],
+        ['only one article is optional', ['The A Team'], 'Team'],
+    ])('%s', (_c, names, text) => {
+        expect(namesMatcher(names)(text)).toBe(false);
+    });
+    it.each([
+        ['The Up', 'Go the up way'],
+        ['The Village', 'Back to the village'],
+        ['The The', 'the the band'],
+    ])('a name whose rest is one word still names itself whole: %s in %s', (name, text) => {
+        expect(namesMatcher([name])(text)).toBe(true);
+    });
+    /* Wind Waker, 2026-12-17: the gated chapter "The Tower of the Gods" against an always-drawn
+     * heading "Tower of the Gods" */
+    it('spoilerProblems names a heading that gives a gated chapter away without its article', () => {
+        const cat: Catalogue = {
+            ...empty,
+            missions: [
+                MissionSchema.parse({
+                    id: 'm',
+                    title: 'Go',
+                    group: 'main',
+                    done: UNMET,
+                    section: 'Tower of the Gods',
+                }),
+            ],
+            walkthrough: {
+                chapters: [
+                    WalkthroughChapterSchema.parse({
+                        id: 'tower',
+                        title: 'The Tower of the Gods',
+                        revealWhen: UNMET,
+                        steps: [{ id: 's', title: 'Go', text: 'x' }],
+                    }),
+                ],
+            },
+        };
+        expect(spoilerProblems(cat).join('\n')).toContain(
+            'mission section Tower of the Gods: "Tower of the Gods" names chapter tower',
+        );
+    });
+});
+
 describe('spoilerProblems (SPOILERS-17)', () => {
     const boss = MissionSchema.parse({
         id: 'boss',

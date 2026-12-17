@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x`, `0.6.x` and `0.7.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.7.4**: name matching (`namesMatcher`, `unseenNames`, `spoilerProblems`) takes a leading
+  "The", "A" or "An" as optional, so "Tower of the Gods" names the chapter "The Tower of the Gods"
+  (SPOILERS-28), where two words or more follow it ("The Key" stays whole). A bare article
+  names nothing. A pack whose always-drawn text names a gated thing without its article now gets
+  a `spoilerProblems` entry for it.
 - **0.7.3**: two of the core's rules are exported, so a plugin's test asks them
   rather than a copy: `cellViewFor(layer, state, level)(cell)`, what the map draws of a cell at a
   spoiler level (MAP-19), with `layerHidesCells`; and `builtAssetProblems(assets)`, what the

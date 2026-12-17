@@ -334,7 +334,10 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     only once it holds), or a `when` equal to it. Keep a
     reveal-word test beside the guide as well, listing the boss and twist words that must not
     appear in always-shown text before their reveal (gameslate-gamecube's TWW-48 in
-    `plugin/wind-waker/guide.test.ts` is the worked example).
+    `plugin/wind-waker/guide.test.ts` is the worked example). Names match whatever their
+    leading "The", "A" or "An" (sdk 0.7.4, SPOILERS-28): a heading "Tower of the Gods" names
+    the gated chapter "The Tower of the Gods", so dropping the article doesn't hide a name of
+    two words or more.
   - **A step that repeats its quest's title is flagged unless it carries the same reveal.**
     `spoilerProblems` reads a walkthrough step as drawn under its chapter's and its own
     `revealWhen`, so "Beat Volvagia" under an ungated chapter names the gated "Beat Volvagia"

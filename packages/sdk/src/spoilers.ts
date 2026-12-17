@@ -85,13 +85,24 @@ const APOSTROPHES = /[\u2018\u2019\u201A\u201B\u02BC\u02B9\u2032\u0060\u00B4\uFF
 const DOUBLE_QUOTES = /[\u201C\u201D\u201E\u201F\u2033\u00AB\u00BB\uFF02]/g;
 const foldQuotes = (text: string) => text.replace(APOSTROPHES, "'").replace(DOUBLE_QUOTES, '"');
 
+/* SPOILERS-28: a leading article is optional: "Tower of the Gods" names the chapter "The Tower
+ * of the Gods". Only where two words or more follow it: "The Key" as "Key" would name every
+ * "Key Items", and "The Village" every "Kakariko Village". A bare article names nothing. */
+const LEADING_ARTICLE = /^(?:the|an?)\s+/iu;
+/* "A" and "An" are under MIN_NAME_CHARS already */
+const BARE_ARTICLE = /^the$/iu;
+const withoutArticle = (name: string) => {
+    const rest = name.replace(LEADING_ARTICLE, '');
+    return /\s/u.test(rest) ? rest : name;
+};
+
 /**
  * Whether a text names one of `names`: a whole-word match, any case, so "Bow" names "the Fairy
  * Bow" but not "Bowser" (SPOILERS-07). Built once per set of names.
  */
 export function namesMatcher(names: Iterable<string>): (text: string) => boolean {
-    const usable = [...new Set([...names].map(n => foldQuotes(n.trim())))]
-        .filter(n => n.length >= MIN_NAME_CHARS)
+    const usable = [...new Set([...names].map(n => withoutArticle(foldQuotes(n.trim()))))]
+        .filter(n => n.length >= MIN_NAME_CHARS && !BARE_ARTICLE.test(n))
         /* longest first, so a longer name wins where one holds another */
         .sort((a, b) => b.length - a.length)
         .map(escapeRegExp);
