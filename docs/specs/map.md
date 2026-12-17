@@ -133,3 +133,8 @@
   or nothing, never the raw drawing of every cell. _(the maintainer, 2026-12-17, live
   review of Castlevania: Symphony of the Night: "Can we have the map actually rendered (or an
   option in the map UI, like Windwaker from line to render or whatever it was)")_
+- **MAP-28** The map's switch between a place's rendered picture and its line plan reads
+  "Drawn" and "Outline", in every game, and the Map Options row that picks the picture by default
+  reads "Drawn map": a rendered picture isn't always 3D. _(the maintainer, 2026-12-17, after
+  testing Symphony of the Night's drawn rooms: "we need a better name than Line/3D, here its not
+  3D, maybe Line/Render ? or Outline/Drawn (to apply across all games)")_

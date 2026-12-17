@@ -92,7 +92,7 @@ type CameraToolsProps = {
     onResetView: () => void;
 };
 
-/* Tilt (with a 3D mesh) or back to North (after a twist), and the 3D render / line plan switch. */
+/* Tilt (with a 3D mesh) or back to North (after a twist), and the Drawn / Outline switch. */
 function ViewModeButtons(props: CameraToolsProps) {
     const { angles } = props;
     const tilted = angles.pitchDeg < 85;
@@ -124,18 +124,18 @@ function ViewModeButtons(props: CameraToolsProps) {
                 <button
                     type="button"
                     className={`tool-btn ${props.showRendered3d ? 'active' : ''}`}
-                    title="Switch between local top-down 3D render and schematic line floorplan"
+                    title="Switch between the drawn map and the outline"
                     onClick={props.onToggleRendered}
                 >
                     <IconLayers />
-                    <span>{props.showRendered3d ? '3D' : 'Line'}</span>
+                    <span>{props.showRendered3d ? 'Drawn' : 'Outline'}</span>
                 </button>
             )}
         </>
     );
 }
 
-/** Tilt / North, 3D render vs line plan, follow the player, zoom in/out and reset. */
+/** Tilt / North, drawn map vs outline, follow the player, zoom in/out and reset. */
 export function CameraTools(props: CameraToolsProps) {
     return (
         <div className="panel-tools">
@@ -247,7 +247,7 @@ export function MapOptionsPopover(props: {
 }) {
     const { options } = props;
     const rows: ReadonlyArray<readonly [MapOptionKey, string]> = props.hasLocalMaps
-        ? [['preferRenderedMaps', 'Illustrated 3D map'], ...OPTION_ROWS]
+        ? [['preferRenderedMaps', 'Drawn map'], ...OPTION_ROWS]
         : OPTION_ROWS;
     return (
         <div className="panel-config-pop" onClick={e => e.stopPropagation()}>
