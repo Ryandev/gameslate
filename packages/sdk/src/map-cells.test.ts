@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellViewFor, layerHidesCells } from './map-cells.js';
+import { cellViewFor, layerHidesCells, mapCellMarks, type MapCellRow } from './map-cells.js';
 import type { SpoilerLevel } from './spoilers.js';
 import type { GameState } from './types.js';
 
@@ -42,5 +42,39 @@ describe('cellViewFor', () => {
         expect(layerHidesCells({}, 'found')).toBe(false);
         expect(layerHidesCells(layer, 'left')).toBe(true);
         expect(layerHidesCells(layer, 'all')).toBe(false);
+    });
+});
+
+/* MAP-29: which cells Map Options' "<list> left" marks, by the row's state and the level */
+describe('mapCellMarks', () => {
+    const row = (
+        status: MapCellRow['status'],
+        view: MapCellRow['view'],
+        cell = true,
+    ): MapCellRow => ({
+        entry: cell ? { mapCell: 'c' } : {},
+        status,
+        view,
+    });
+    it.each<[string, MapCellRow, SpoilerLevel, 'left' | 'untracked' | 'kept back' | 'none']>([
+        ['a missing row named', row('missing', 'shown'), 'found', 'left'],
+        ['a missing row kept back at level 1', row('missing', 'withheld'), 'found', 'kept back'],
+        ['a missing row as a "?" at level 2', row('missing', 'masked'), 'left', 'left'],
+        ['a missing row at level 3', row('missing', 'shown'), 'all', 'left'],
+        ['a found row', row('collected', 'shown'), 'all', 'none'],
+        ['a row not read', row('untracked', 'shown'), 'all', 'untracked'],
+        ['a row not read, kept back at level 1', row('untracked', 'withheld'), 'found', 'none'],
+        ['a row out of the list', row(null, 'shown'), 'all', 'none'],
+        ['a row naming no cell', row('missing', 'shown', false), 'all', 'none'],
+    ])('MAP-29: %s at %s', (_what, r, level, mark) => {
+        const m = mapCellMarks([r], level);
+        const got = m.left.has('c')
+            ? 'left'
+            : m.untracked.has('c')
+              ? 'untracked'
+              : m.keptBack > 0
+                ? 'kept back'
+                : 'none';
+        expect(got).toBe(mark);
     });
 });

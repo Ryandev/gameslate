@@ -31,7 +31,26 @@ export interface MapOptions {
     groupPinsBelowZoom: number;
     /** The player's choice per pin category, keyed `<gameId>:<categoryId>` (absent: the pack's default). */
     pinCategories?: Record<string, boolean>;
+    /** Map Options' "<list> left" switches, keyed `<gameId>:<setId>` (MAP-29; absent: off) */
+    cellsLeft?: Record<string, boolean>;
 }
+
+/** A checklist whose rows are map cells: a Map Options switch named for it (MAP-29). */
+export interface CellList {
+    id: string;
+    title: string;
+}
+
+/** The cells a tap on such a list opened the map on (MAP-30): centred on once, then outlined. */
+export interface CellFocus {
+    cells: readonly string[];
+    seq: number;
+    /** the map has centred on them (or found no floor that draws them) */
+    applied: boolean;
+}
+
+export const cellListKey = (gameId: string | null | undefined, setId: string) =>
+    `${gameId ?? ''}:${setId}`;
 
 export interface SpotHintPayload {
     title: string;
@@ -106,6 +125,15 @@ export interface MapPanelProps {
     onPlotRouteThrough: (pins: MapLandmark[], label: string) => void;
     onTriggerWayfind: (action: Extract<ReplyAction, { kind: 'waypoint' }>) => void;
     onContinueNudgeInChat: (followUpPrompt?: string, tierOverride?: 1 | 2 | 3) => void;
+    /** the lists whose rows are map cells, each a switch in Map Options (MAP-29) */
+    cellLists: readonly CellList[];
+    /** the cells to veil: the rows left of the lists switched on (MAP-29) */
+    cellsLeft: ReadonlySet<string>;
+    /** MAP-29: the cells of a list switched on whose state isn't read */
+    cellsUnread: ReadonlySet<string>;
+    /** the cells a list's tap opened the map on, at this place (MAP-30) */
+    cellFocus: CellFocus | null;
+    onCellFocusApplied: (seq: number) => void;
     getSpotHint: (
         lm: MapLandmark | null,
         svgPoint?: { u: number; v: number },

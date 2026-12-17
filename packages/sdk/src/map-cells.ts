@@ -1,6 +1,8 @@
 import { evaluate } from './condition.js';
 import type { MapLayer } from './registry.js';
 import { spoilerView, type SpoilerLevel, type SpoilerView } from './spoilers.js';
+import type { CollectibleEntry } from './catalogue.js';
+import type { CollectibleStatus } from './status.js';
 import type { GameState } from './types.js';
 
 /*
@@ -37,4 +39,42 @@ export function cellViewFor(
 /** Whether the layer hides cells now: then only the vector drawing, which can, may draw it. */
 export function layerHidesCells(layer: Pick<MapLayer, 'exploredWhen'>, level: SpoilerLevel) {
     return layer.exploredWhen !== undefined && level !== 'all';
+}
+
+/** A row of a list whose rows are map cells, as its checklist reads it. */
+export interface MapCellRow {
+    entry: Pick<CollectibleEntry, 'mapCell'>;
+    /** `collectibleRowStatus`: null while the row is out of the list */
+    status: CollectibleStatus | null;
+    /** what the spoiler level draws of the row in its list (SPOILERS-09) */
+    view: SpoilerView;
+}
+
+/** What a list's rows mark on the map (MAP-29). */
+export interface MapCellMarks {
+    /** cells left to find: veiled */
+    left: Set<string>;
+    /** cells whose state isn't read: edged as not tracked, never drawn as found (fail-loud.md) */
+    untracked: Set<string>;
+    /** rows left that the level keeps back unmarked (level 1): a count can't name a number */
+    keptBack: number;
+}
+
+/**
+ * MAP-29: what Map Options' "<list> left" marks: each row's cell while it's missing, and apart
+ * from them each row's cell whose state isn't read. A mark is a shape with no name, so at levels
+ * 3 and 2 every row is marked; at level 1 only a row its list names, the rest counted as kept
+ * back.
+ */
+export function mapCellMarks(rows: Iterable<MapCellRow>, level: SpoilerLevel): MapCellMarks {
+    const marks: MapCellMarks = { left: new Set(), untracked: new Set(), keptBack: 0 };
+    for (const { entry, status, view } of rows) {
+        if (entry.mapCell === undefined || status === null || status === 'collected') continue;
+        if (level === 'found' && view !== 'shown') {
+            if (status === 'missing') marks.keptBack++;
+            continue;
+        }
+        (status === 'missing' ? marks.left : marks.untracked).add(entry.mapCell);
+    }
+    return marks;
 }

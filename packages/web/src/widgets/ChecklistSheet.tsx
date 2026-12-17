@@ -5,16 +5,17 @@ import type {
     GameState,
     CounterView,
 } from '@gameslate/sdk';
-import { collectibleRowStatus, evaluate, spoilerKey, type SpoilerView } from '@gameslate/sdk';
+import { spoilerKey, type SpoilerLevel } from '@gameslate/sdk';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { IconChat, IconClose, IconRoute } from '../icons.js';
-import { checklistRowsShown } from './checklist-rows.js';
+import { IconChat, IconClose, IconMap, IconRoute } from '../icons.js';
+import { hasFacts, MapGo, PlaceLeftHeading } from './ChecklistMapParts.js';
+import { checklistRows, checklistRowsShown, type ChecklistRow as Row } from './checklist-rows.js';
 import { formatNeeds } from './common.js';
 import { CollectDot, CollectPicture } from './CollectMark.js';
 import { FactLines } from './FactLines.js';
 import { DoneMark, InlineUnknownCount, UnknownMark } from './GuideBits.js';
-import { foundOf, UnseenRow, useSpoilers } from './Spoilers.js';
+import { UnseenRow, useSpoilers } from './Spoilers.js';
 
 export interface ChecklistSheetProps {
     set: CollectibleSet;
@@ -35,13 +36,8 @@ export interface ChecklistSheetProps {
     iconUrl: (iconId: string | undefined) => string | null;
     /** the items an entry takes, each shown held or not (Ref's needs line) */
     needItems: (ids: readonly string[]) => ReactNode;
-}
-
-interface Row {
-    entry: CollectibleEntry;
-    status: CollectibleStatus;
-    /** what the game's spoiler level draws of it (SPOILERS-09) */
-    view: SpoilerView;
+    /** opens the map on these cells, in a list whose rows are map cells (MAP-30, ITEMS-45) */
+    onShowCells: (cells: readonly string[]) => void;
 }
 
 function groupRows(rows: Row[], name: (e: CollectibleEntry) => string, here: string | undefined) {
@@ -71,6 +67,16 @@ function ChecklistRowBody({
                 reward={entry.reward}
             />
             <div className="bomber-actions">
+                {entry.mapCell !== undefined && (
+                    <button
+                        type="button"
+                        className="tool-btn"
+                        onClick={() => props.onShowCells(entry.mapCell ? [entry.mapCell] : [])}
+                    >
+                        <IconMap size={13} />
+                        <span>Map</span>
+                    </button>
+                )}
                 {wayfind && (
                     <button type="button" className="tool-btn" onClick={wayfind}>
                         <IconRoute size={13} />
@@ -131,6 +137,24 @@ function ChecklistRow({
 }) {
     const [open, setOpen] = useState(false);
     const { entry, status } = row;
+    const cell = entry.mapCell;
+    /* ITEMS-45: a row that is a place on the map, with nothing more to say, opens the map on it;
+     * one with facts opens them, the map among its actions */
+    if (cell !== undefined && !hasFacts(entry))
+        return (
+            <div className={`collect-row ${rowClass(status)}`}>
+                <button
+                    type="button"
+                    className="collect-row-head"
+                    onClick={() => props.onShowCells([cell])}
+                >
+                    <RowMarker row={row} props={props} pictured={pictured} />
+                    <span className="collect-name">{entry.name}</span>
+                    <MapGo label="Show on map" />
+                    <RowState status={status} />
+                </button>
+            </div>
+        );
     return (
         <div className={`collect-row ${rowClass(status)} ${open ? 'is-open' : ''}`}>
             <button
@@ -249,20 +273,12 @@ const hasPictures = ({ set, entries, iconUrl }: ChecklistSheetProps) =>
 /* SPOILERS-09: a row is drawn, a "?" or kept back by the game's spoiler level */
 function useRows(props: ChecklistSheetProps): Row[] {
     const { scope } = useSpoilers();
-    return props.entries.flatMap(entry => {
-        const status = collectibleRowStatus(entry, props.state);
-        if (status === null) return [];
-        const view = scope.view(
-            spoilerKey.row(props.set.id, entry.id),
-            {
-                found: foundOf(status),
-                safe: entry.revealWhen ? evaluate(entry.revealWhen, props.state) : undefined,
-                kind: 'find',
-            },
-            /* its place heads its group: an area not visited keeps the row back (SPOILERS-07) */
-            [entry.name, props.locationName(entry)],
-        );
-        return [{ entry, status, view }];
+    return checklistRows({
+        scope,
+        setId: props.set.id,
+        entries: props.entries,
+        state: props.state,
+        placeName: props.locationName,
     });
 }
 
@@ -318,6 +334,39 @@ function UnseenGroup({
 }
 
 /** Checklist for any collectible set: grouped by area (current first), collected vs missing. */
+/* a place's heading: in a list of map cells, what's left there and the map (ITEMS-45); else its
+ * count, over all the place's rows, hidden ones too: a count names nothing (ITEMS-21, ITEMS-22) */
+function PlaceHeading(p: {
+    place: string;
+    props: ChecklistSheetProps;
+    rows: readonly Row[];
+    mapped: boolean;
+    level: SpoilerLevel;
+}) {
+    const here = p.place === p.props.currentLocationName;
+    const rows = p.rows.filter(r => p.props.locationName(r.entry) === p.place);
+    const plain = (
+        <div className="sec-kicker">
+            <span>{p.place}</span>
+            <span>
+                {here && 'You are here · '}
+                <RowsCount rows={rows} foundOnly={p.level === 'found'} />
+            </span>
+        </div>
+    );
+    if (!p.mapped) return plain;
+    return (
+        <PlaceLeftHeading
+            place={p.place}
+            here={here}
+            rows={rows}
+            level={p.level}
+            onShowCells={p.props.onShowCells}
+            plain={plain}
+        />
+    );
+}
+
 export function ChecklistSheet(props: ChecklistSheetProps) {
     const [showAll, setShowAll] = useState(false);
     const { scope } = useSpoilers();
@@ -326,19 +375,14 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
     const { hideFound } = props;
     const foundOnly = scope.level === 'found';
     const leftOnly = props.set.rows === 'left';
+    /* a list whose rows are places on the map: its rows and headings open the map (ITEMS-45) */
+    const mapped = props.entries.some(e => e.mapCell !== undefined);
     const { shown, unseen, notFoundHidden } = checklistRowsShown(rows, {
         showAll,
         level: scope.level,
         hideFound,
         leftOnly,
     });
-    /* over all the place's rows, hidden ones too: a count names nothing (ITEMS-21, ITEMS-22) */
-    const placeCount = (place: string) => (
-        <RowsCount
-            rows={rows.filter(r => props.locationName(r.entry) === place)}
-            foundOnly={foundOnly}
-        />
-    );
     /* an untracked row isn't known to be missing (fail-loud.md): it's counted aside in the header */
     const missing = rows.filter(r => r.status === 'missing').length;
     return (
@@ -373,13 +417,13 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                     {groupRows(shown, props.locationName, props.currentLocationName).map(
                         ([group, list]) => (
                             <div key={group} className="collect-group">
-                                <div className="sec-kicker">
-                                    <span>{group}</span>
-                                    <span>
-                                        {group === props.currentLocationName && 'You are here · '}
-                                        {placeCount(group)}
-                                    </span>
-                                </div>
+                                <PlaceHeading
+                                    place={group}
+                                    props={props}
+                                    rows={rows}
+                                    mapped={mapped}
+                                    level={scope.level}
+                                />
                                 {list.map(r => (
                                     <ChecklistRow
                                         key={r.entry.id}

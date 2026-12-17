@@ -6,6 +6,7 @@ import { useMapLayer } from './hooks/useMapLayer.js';
 import { useMapPopovers, type MapPopovers } from './hooks/useMapPopovers.js';
 import { useMapRouting, type MapElements } from './hooks/useMapRouting.js';
 import { useFocusOnArrival, useMapView } from './hooks/useMapView.js';
+import { useMapCellFocus } from './hooks/useCellFocus.js';
 import { useVisiblePins } from './hooks/useVisiblePins.js';
 import { MapBottomBar, MapChromeLayer, MapPopoverLayer, MapViewport } from './MapPanelParts.js';
 import type { MapPanelProps } from './map-types.js';
@@ -87,6 +88,7 @@ export function MapPanel(p: MapPanelProps) {
     });
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });
     useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: mapConfig.layers });
+    useMapCellFocus(p, layer, v);
     const pins = useVisiblePins(p, activeLayer, v);
     const pop = useMapPopovers({
         ...p,

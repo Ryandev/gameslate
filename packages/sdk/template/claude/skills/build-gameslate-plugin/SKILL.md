@@ -238,6 +238,11 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `validate`, and the pack test asserts none. A list of hundreds (a castle's rooms) sets
   `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
   a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
+  A list whose rows are places on the map (rooms, map squares) gives each entry its `mapCell`,
+  the cell id its drawings tag (sdk 0.10.0): the row then opens the map on it, and Map Options'
+  "<title> left" veils the cells left (MAP-29, MAP-30). Tag the cell on every layer that shows
+  it: a drawing that draws rooms of several cells adds a `cellAreas: true` layer, one path a
+  cell, so the Local map marks the very cell the game counts (gameslate-ps1's SotN rooms).
   Rows built from the player's files go in a `localSource` file the asset code writes. An enemy
   list is the `actorNotes` file with each actor's `name` and the game's own record of meeting it
   (`seenWhen`), drawn as a Ref section by `actorNotes.reference` (QUEST-09, QUEST-10).
@@ -869,6 +874,8 @@ Anything with a place to move through, a track or a board still gets one.
   visit, not what a bought map shows: Symphony of the Night keeps both in one pair of bits a cell,
   and only the low one counts the rooms explored. A room bigger than a cell is one id explored by
   `any` of its cells; a passage the game's map never counts gets no condition, or it never shows.
+  Use the same id for a cell on every layer (the whole map's cell and the cell-area path on a
+  zone's map): a list's `mapCell` then finds it wherever the player is.
   Test it at levels 1 to 3 with the core's own rule, `cellViewFor(layer, state, level)(cell)`
   (sdk 0.7.3; never a copy of it), on hand-made map bytes, the bought map's bit alone and an
   unread map among the rows (gameslate-ps1 `map.test.ts`, SOTN-15).

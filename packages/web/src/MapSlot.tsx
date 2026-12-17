@@ -1,6 +1,7 @@
 import type { Place } from './app-props.js';
 import { REGISTRY_URL } from './appConfig.js';
 import type { AppModel } from './hooks/useAppModel.js';
+import { useMapCellMarks } from './hooks/useMapCellMarks.js';
 import { MapPanel } from './MapPanel.js';
 import { MapPlaceholder, mapBuildFor } from './panels/ShellChrome.js';
 
@@ -34,6 +35,7 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
         way,
         spot,
     } = m;
+    const cells = useMapCellMarks(m);
     return locMap ? (
         <MapPanel
             registryBaseUrl={REGISTRY_URL}
@@ -77,6 +79,7 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             onPlotRouteThrough={way.plotRouteThrough}
             onTriggerWayfind={act => way.setWaypointFromAction(act, true)}
             onContinueNudgeInChat={nudge.continueNudgeInChat}
+            {...cells}
             getSpotHint={spot.getSpotHint}
             onAskAiAboutSpot={spot.askAiAboutSpot}
         />

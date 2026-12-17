@@ -4,6 +4,7 @@ import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 import type { PanelId } from './appConfig.js';
 
 import { MapSlot } from './MapSlot.js';
+import { showCellsOnMap } from './map-cell-lists.js';
 import { collectiblePinOnMap } from './nudge.js';
 import {
     contextNotInStrip,
@@ -282,6 +283,19 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
             askCompanion={chat.askCompanion}
             hideFound={prefs.inventoryOptions.hideFound}
             onClose={() => setCollectSheet(null)}
+            onShowCells={cells =>
+                showCellsOnMap({
+                    cells,
+                    setId: sheetSet.id,
+                    gameId: m.gameId,
+                    locationId: gameState.locationId,
+                    options: prefs.mapOptions,
+                    setMapOptions: prefs.setMapOptions,
+                    focusCells: shell.focusCells,
+                    closeSheet: () => setCollectSheet(null),
+                    showMap: () => setActivePanel('map'),
+                })
+            }
             catalogue={pack.catalogue}
             guide={guideFor(m)}
             iconUrl={makeIconUrl(m.gameId, m.localAssets.icons)}

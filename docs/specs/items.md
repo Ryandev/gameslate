@@ -221,3 +221,11 @@
   read is counted under "Not tracked", never as not found; at level 1 it is "More not found yet"
   with no number, as any list's is. _(the lead, 2026-12-17, for ITEMS-41: 900 "?"
   rows, or 900 ticked rooms, would bury the rooms still to explore)_
+- **ITEMS-45** In a list whose rows are places on the map (MAP-29), a row's main action is the
+  map: the whole row opens it on that place (MAP-30), the map's glyph before its state mark
+  (the tick stays last); a row with facts (Where, Needs, Reward) opens them as any row does,
+  "Map" among its actions. Each place's heading says how many are left there ("27 left · Map")
+  and opens the map on them; rows not read are counted aside with the unknown mark (all of them,
+  the mark alone), at "Only what I've found" a place with rows kept back says "More left", no
+  number, and a place with nothing to show keeps the plain heading. _(the maintainer, 2026-12-17: "the unexplored rooms, column 48, row 18 isnt that
+  helpful")_

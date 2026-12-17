@@ -492,6 +492,7 @@ select {
 
 .opt-row-btn {
     width: 100%;
+    min-height: 44px;
     background: transparent;
     border: none;
     border-top: 1px solid var(--border-subtle);
@@ -1034,6 +1035,42 @@ select {
 
 .mm-moonfall-strip.is-final-day .mm-moonfall-fill {
     background: var(--accent);
+}
+
+/* MAP-29, MAP-30: a cell left to find is veiled, pale over the drawn picture and the outline
+ * alike; the cells a list's tap opened the map on are edged in the theme's gold (selected) */
+.map-cell-marks {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.map-cell-left {
+    fill: rgba(226, 230, 245, 0.3);
+    stroke: rgba(226, 230, 245, 0.75);
+    stroke-width: 1;
+}
+
+.map-cell-picked {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 3;
+}
+
+.map-cell-picked-under {
+    fill: none;
+    stroke: var(--app-bg);
+    stroke-width: 6;
+}
+
+/* dashed means not tracked (game-skins.md rule 8): the game isn't reporting this cell */
+.map-cell-unread {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 3;
 }
 
 .map-trail-overlay {
@@ -3720,6 +3757,36 @@ select {
     min-width: 0;
     font-size: 14px;
     font-weight: 500;
+}
+
+/* ITEMS-45: a row or a place's heading that opens the map on its cells: the action on the right,
+ * in the theme's text gold, the place's heading a full-width 44 px button */
+.collect-map-go {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 10px;
+    color: var(--accent-text);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.collect-place-go {
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.collect-place-go > span:last-child {
+    display: inline-flex;
+    align-items: center;
 }
 
 .collect-body {

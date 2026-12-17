@@ -326,6 +326,7 @@ describe('design rule 7: a checklist row, an item, a Ref entry, a timeline entry
                 onClose={noop}
                 iconUrl={() => null}
                 needItems={() => null}
+                onShowCells={() => undefined}
             />,
         );
         sheet.click(sheet.button('All'));

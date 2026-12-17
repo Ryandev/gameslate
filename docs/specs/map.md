@@ -138,3 +138,21 @@
   reads "Drawn map": a rendered picture isn't always 3D. _(the maintainer, 2026-12-17, after
   testing Symphony of the Night's drawn rooms: "we need a better name than Line/3D, here its not
   3D, maybe Line/Render ? or Outline/Drawn (to apply across all games)")_
+- **MAP-29** A checklist whose rows are places on the map (each entry's `mapCell`, a cell id its
+  drawings tag) gets a Map Options switch named for it, "<the list's title> left" ("Rooms left"),
+  off until turned on. On, every cell of the list's rows not yet found is marked with a pale veil
+  and a thin light edge, on the Drawn picture and the Outline alike, on every layer whose drawing
+  has the cell (a drawing names cells it doesn't draw in a `cellAreas` layer, so a layer drawn
+  room by room can still mark a room's cells one by one). A row found or out of the list (its
+  `when` unmet) isn't marked; a row not read gets a dashed edge, no veil, as every not-tracked
+  mark is dashed, so it never reads as found. At "Everything" and at "What's left, not what it is"
+  every row left is marked (a mark is a shape, no name); at "Only what I've found" only the rows
+  the list names. Turned or tilted, nothing is marked. _(the maintainer, 2026-12-17, testing
+  Symphony of the Night's rooms list: "a togglable overlay that slightly dimmed that square ... so
+  the user can see what parts of the map are counted (like the hud/mini-map)")_
+- **MAP-30** Tapping a row of such a list opens the map with its switch on, on the first layer of
+  the player's place whose drawing has the cell (the shown one first), centred on it and the cell
+  outlined in gold (over a dark line, to read on gold art) until the next place, coming back
+  not bringing it back; tapping a place's heading does the same for that place's
+  cells left. A cell no layer of the place draws opens the map where it was, nothing outlined.
+  _(the maintainer, 2026-12-17, as MAP-29)_

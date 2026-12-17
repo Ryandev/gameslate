@@ -59,7 +59,30 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
         ),
         text: 'A “?” you can reveal: not seen yet. Tap it, then Reveal, to see it.',
     },
+    {
+        /* MAP-29: the map's own veil, by its CSS */
+        mark: <MapCellKey className="map-cell-left" />,
+        text: 'A pale veil on the map: a place a list counts as still left.',
+    },
+    {
+        /* MAP-29: a cell the game isn't reporting, dashed as every not-tracked mark is */
+        mark: <MapCellKey className="map-cell-unread" />,
+        text: 'A dashed edge on the map: a place the game isn’t reporting.',
+    },
+    {
+        /* MAP-30 */
+        mark: <MapCellKey className="map-cell-picked" />,
+        text: 'Edged in gold on the map: the place a list opened.',
+    },
 ];
+
+function MapCellKey({ className }: { className: string }) {
+    return (
+        <svg className="reading-key-cell" viewBox="0 0 24 24" width="24" height="24" aria-hidden>
+            <rect x="3" y="3" width="18" height="18" className={className} />
+        </svg>
+    );
+}
 
 export function ReadingKeySection() {
     return (

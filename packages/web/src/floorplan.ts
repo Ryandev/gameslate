@@ -2,6 +2,7 @@
  * Registry floorplans: the C1-safe SVG-to-vector-shapes parser the map draws with, re-inked for
  * the printed field manual look, and the room polygons a tap or a nudge highlight is matched to.
  */
+import { CELL_AREAS_ATTR } from '@gameslate/sdk';
 
 /* The registry floorplans' inks, as the map's own CSS variables (styles.css, --plan-*), so the
  * app's palette and a game's theme recolour a floorplan without touching its shapes. */
@@ -35,6 +36,9 @@ export interface VectorShape {
 
 export interface ParsedVectorFloorplan {
     shapes: VectorShape[];
+    /** shapes never drawn: each its cell's area, for marking cells (MAP-29, the sdk's
+     * `cellAreas` layer) */
+    cellAreas: VectorShape[];
     activePolys: ParsedPolygon[];
 }
 
@@ -146,20 +150,26 @@ const cellOf = (el: Element, inherited: string | undefined) => {
 function walkShapes(
     el: Element,
     inherited: InheritedStyle,
-    into: VectorShape[],
-    inheritedCell?: string,
+    into: { shapes: VectorShape[]; cellAreas: VectorShape[] },
+    /** the cell a group tags, and whether it's a cell-areas group (MAP-29) */
+    within: { cell?: string; areas: boolean } = { areas: false },
 ): void {
     const tag = el.tagName.toLowerCase();
     const style = styleOf(el, inherited);
-    const cell = cellOf(el, inheritedCell);
+    const cell = cellOf(el, within.cell);
+    const inAreas = within.areas;
     if (tag === 'g' || tag === 'svg') {
-        for (const child of Array.from(el.children)) walkShapes(child, style, into, cell);
+        const areas = inAreas || el.hasAttribute(CELL_AREAS_ATTR);
+        for (const child of Array.from(el.children))
+            walkShapes(child, style, into, { ...(cell !== undefined ? { cell } : {}), areas });
         return;
     }
     if (!isShapeKind(tag)) return;
     const geometry = geometryOf(el, tag);
+    /* an area with no cell marks nothing */
+    if (inAreas && cell === undefined) return;
     if (geometry)
-        into.push({
+        (inAreas ? into.cellAreas : into.shapes).push({
             kind: tag,
             attrs: { ...presentationAttrs(style), ...geometry },
             paint: paintOf(style),
@@ -179,7 +189,7 @@ export function parseVectorFloorplan(rawSvg: string): ParsedVectorFloorplan | nu
     }
     const activePolys = parseActivePolygons(rawSvg);
     if (typeof DOMParser === 'undefined') {
-        return { shapes: [], activePolys };
+        return { shapes: [], cellAreas: [], activePolys };
     }
     const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
     const svgRoot = doc.querySelector('svg');
@@ -187,9 +197,9 @@ export function parseVectorFloorplan(rawSvg: string): ParsedVectorFloorplan | nu
         return null;
     }
 
-    const shapes: VectorShape[] = [];
-    walkShapes(svgRoot, {}, shapes);
-    return { shapes, activePolys };
+    const into: { shapes: VectorShape[]; cellAreas: VectorShape[] } = { shapes: [], cellAreas: [] };
+    walkShapes(svgRoot, {}, into);
+    return { ...into, activePolys };
 }
 
 function parseActivePolygons(svgText: string): ParsedPolygon[] {

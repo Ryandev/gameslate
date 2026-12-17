@@ -232,6 +232,15 @@ function ResetMarkedPinsRow(props: { count: number; onReset: () => void }) {
     );
 }
 
+function OptionSwitch(props: { label: string; on: boolean; onToggle: () => void }) {
+    return (
+        <button type="button" className="opt-row-btn" onClick={props.onToggle}>
+            <span>{props.label}</span>
+            <span className={`chk ${props.on ? 'on' : ''}`}>{props.on ? <IconCheck /> : null}</span>
+        </button>
+    );
+}
+
 /** Which pins and overlays the map shows; also resets the pins marked done by hand. */
 export function MapOptionsPopover(props: {
     options: MapOptions;
@@ -244,6 +253,9 @@ export function MapOptionsPopover(props: {
     /** the pack's pin categories with whether each is shown now */
     categories: ReadonlyArray<{ id: string; label: string; shown: boolean }>;
     onToggleCategory: (id: string, shown: boolean) => void;
+    /** each list whose rows are map cells, as "<title> left", and whether it's on (MAP-29) */
+    cellLists: ReadonlyArray<{ id: string; title: string; shown: boolean }>;
+    onToggleCellList: (id: string, shown: boolean) => void;
 }) {
     const { options } = props;
     const rows: ReadonlyArray<readonly [MapOptionKey, string]> = props.hasLocalMaps
@@ -267,36 +279,34 @@ export function MapOptionsPopover(props: {
                     ? options[key] !== false
                     : Boolean(options[key]);
                 return (
-                    <button
+                    <OptionSwitch
                         key={key}
-                        type="button"
-                        className="opt-row-btn"
-                        onClick={() => props.onChange({ ...options, [key]: !checked })}
-                    >
-                        <span>{label}</span>
-                        <span className={`chk ${checked ? 'on' : ''}`}>
-                            {checked ? <IconCheck /> : null}
-                        </span>
-                    </button>
+                        label={label}
+                        on={checked}
+                        onToggle={() => props.onChange({ ...options, [key]: !checked })}
+                    />
                 );
             })}
+            {props.cellLists.map(l => (
+                <OptionSwitch
+                    key={l.id}
+                    label={`${l.title} left`}
+                    on={l.shown}
+                    onToggle={() => props.onToggleCellList(l.id, !l.shown)}
+                />
+            ))}
             <PinGroupingSlider
                 belowZoom={options.groupPinsBelowZoom}
                 onChange={groupPinsBelowZoom => props.onChange({ ...options, groupPinsBelowZoom })}
             />
             {props.categories.length > 0 && <div className="pop-subtitle">Show on map</div>}
             {props.categories.map(c => (
-                <button
+                <OptionSwitch
                     key={c.id}
-                    type="button"
-                    className="opt-row-btn"
-                    onClick={() => props.onToggleCategory(c.id, !c.shown)}
-                >
-                    <span>{c.label}</span>
-                    <span className={`chk ${c.shown ? 'on' : ''}`}>
-                        {c.shown ? <IconCheck /> : null}
-                    </span>
-                </button>
+                    label={c.label}
+                    on={c.shown}
+                    onToggle={() => props.onToggleCategory(c.id, !c.shown)}
+                />
             ))}
             {props.markedPinCount > 0 && (
                 <ResetMarkedPinsRow

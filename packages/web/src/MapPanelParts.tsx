@@ -16,6 +16,8 @@ import { FloorChangeTags } from './MapFloorTags.js';
 import { floorsNamedAsButtons } from './floor-names.js';
 import { getLandmarkDoneState } from './llm.js';
 import { BaseMap, baseMapKind, MapOverlay, RouteWaypoints } from './MapLayers.js';
+import { ViewportCellMarks } from './MapCellMarks.js';
+import { cellListOptions } from './map-cell-lists.js';
 import { MapMarkers, type PinGrouping } from './MapMarkers.js';
 import { groupTapZoom } from './map-clusters.js';
 import { arrangePinLabels } from './map-labels.js';
@@ -110,6 +112,7 @@ export function MapChromeLayer({
                         shown: pins.categoryShown(c.id),
                     }))}
                     onToggleCategory={setCategory}
+                    {...cellListOptions(p.cellLists, mapOptions, gameId, p.onChangeMapOptions)}
                     onResetMarkedPins={p.onResetManualPins}
                     onClose={p.onToggleOptions}
                 />
@@ -313,6 +316,7 @@ export function MapViewport({
                 cellView={cellView}
                 onCenterYLoaded={v.setMeshCenterY}
             />
+            <ViewportCellMarks plan={v.vectorFloorplan} view={v.view3d} tilted={tilted} marks={p} />
             <MapOverlay
                 view={v.view3d}
                 landmarks={pins.landmarks}

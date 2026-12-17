@@ -40,9 +40,11 @@ describe('useVectorFloorplan', () => {
         expect(hook.result.current.plan).not.toBeNull();
         url = '/b.svg';
         hook.rerender();
-        expect(hook.result.current).toEqual({ plan: null, roomPolygons: [] });
+        /* still loading: a search for a cell waits (MAP-30) */
+        expect(hook.result.current).toEqual({ plan: null, roomPolygons: [], settled: false });
         await settle();
-        expect(hook.result.current).toEqual({ plan: null, roomPolygons: [] });
+        /* failed: settled, with nothing to find a cell in */
+        expect(hook.result.current).toEqual({ plan: null, roomPolygons: [], settled: true });
         hook.unmount();
     });
 });

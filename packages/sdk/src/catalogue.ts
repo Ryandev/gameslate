@@ -17,6 +17,7 @@ import {
 } from './guide.js';
 import { RewardSchema } from './facts.js';
 import { counterProblems } from './counter-opens.js';
+import { MapCellIdSchema } from './registry.js';
 
 /*
  * A pack's catalogue: the static, declarative half of the game contract
@@ -225,6 +226,10 @@ export const CollectibleEntrySchema = z
          * opens): unmet, it is left out and not counted; unknown, it is drawn not tracked
          * (ITEMS-43, sdk 0.8.0) */
         when: ConditionSchema.optional(),
+        /** the map cell it is (a cell id its place's drawings tag, `data-cell`): a list of places
+         * on the map. Map Options' "<title> left" marks it while it's left, and its row opens the
+         * map on it (MAP-29, MAP-30, sdk 0.10.0) */
+        mapCell: MapCellIdSchema.optional(),
     })
     .strict();
 export type CollectibleEntry = z.infer<typeof CollectibleEntrySchema>;

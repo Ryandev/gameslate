@@ -116,6 +116,35 @@ describe('floorplanToSvg', () => {
             false,
         );
     });
+
+    it('MAP-29: writes a cell-areas layer as an unpainted group the map reads and never draws', () => {
+        const svg = floorplanToSvg(
+            FloorplanDrawingSchema.parse({
+                ...drawing,
+                layers: [
+                    {
+                        fill: '#112233',
+                        cellAreas: true,
+                        paths: ['M0 0L1 0L1 1Z', 'M1 1L2 1L2 2Z'],
+                        cells: ['n1_2', 'n2_2'],
+                    },
+                ],
+            }),
+        );
+        expect(svg).toContain('<g data-cell-areas="" fill="none" stroke="none">');
+        expect(svg).toContain('<path data-cell="n1_2" d="M0 0L1 0L1 1Z"/>');
+        expect(svg).toContain('<path data-cell="n2_2" d="M1 1L2 1L2 2Z"/>');
+        expect(svg).not.toContain('#112233');
+    });
+
+    it('MAP-29: refuses a cell-areas layer naming no cells', () => {
+        expect(
+            FloorplanDrawingSchema.safeParse({
+                ...drawing,
+                layers: [{ cellAreas: true, paths: ['M0 0Z'] }],
+            }).success,
+        ).toBe(false);
+    });
 });
 
 describe('isValidAssetOutput', () => {

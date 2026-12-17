@@ -10,19 +10,22 @@ export interface VectorFloorplanResult {
     plan: ParsedVectorFloorplan | null;
     /** The floor's room outlines (for nudge highlights); empty until loaded. */
     roomPolygons: ParsedPolygon[];
+    /** whether this floor's fetch has finished, loaded or not (MAP-30 waits for it) */
+    settled: boolean;
 }
 
-const NONE: VectorFloorplanResult = { plan: null, roomPolygons: [] };
+const LOADING: VectorFloorplanResult = { plan: null, roomPolygons: [], settled: false };
+const UNAVAILABLE: VectorFloorplanResult = { plan: null, roomPolygons: [], settled: true };
 
 async function fetchFloorplan(url: string): Promise<VectorFloorplanResult> {
     try {
         const resp = await fetch(url);
-        if (!resp.ok) return NONE;
+        if (!resp.ok) return UNAVAILABLE;
         const plan = parseVectorFloorplan(await resp.text());
-        return plan ? { plan, roomPolygons: plan.activePolys } : NONE;
+        return plan ? { plan, roomPolygons: plan.activePolys, settled: true } : UNAVAILABLE;
     } catch {
         /* offline or blocked: the image fallback loads (or fails) the same URL visibly */
-        return NONE;
+        return UNAVAILABLE;
     }
 }
 
@@ -44,5 +47,5 @@ export function useVectorFloorplan(url: string): VectorFloorplanResult {
             cancelled = true;
         };
     }, [url]);
-    return loaded?.url === url ? loaded.result : NONE;
+    return loaded?.url === url ? loaded.result : LOADING;
 }

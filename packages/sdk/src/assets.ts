@@ -48,9 +48,16 @@ export const FloorplanLayerSchema = z
         /** the cell each path draws, one per path: the map hides a cell its layer's `exploredWhen`
          * says isn't explored (MAP-19, sdk 0.7.0) */
         cells: z.array(MapCellIdSchema).optional(),
+        /** not drawn: each path is the area of its cell, for marking a cell the drawing draws
+         * only as part of a bigger shape (a room of several cells) when a list's rows are map
+         * cells (MAP-29, sdk 0.10.0). Needs `cells`; its paint is ignored */
+        cellAreas: z.literal(true).optional(),
     })
     .refine(l => l.cells === undefined || l.cells.length === l.paths.length, {
         message: 'cells names one cell for each path',
+    })
+    .refine(l => l.cellAreas === undefined || l.cells !== undefined, {
+        message: 'a cellAreas layer names the cell of each path',
     });
 export type FloorplanLayer = z.infer<typeof FloorplanLayerSchema>;
 
@@ -80,7 +87,16 @@ function strokeRuns(layer: FloorplanLayer): Array<{ cell: string | undefined; d:
     return [...byCell].map(([cell, ds]) => ({ cell, d: ds.join('') }));
 }
 
+/* the web's map reads this group's shapes as cell areas and never draws them (MAP-29) */
+export const CELL_AREAS_ATTR = 'data-cell-areas';
+
 function layerToSvg(layer: FloorplanLayer): string[] {
+    if (layer.cellAreas)
+        return [
+            `  <g ${CELL_AREAS_ATTR}="" fill="none" stroke="none">`,
+            ...layer.paths.map((d, i) => `    <path${cellAttr(layer.cells?.[i])} d="${d}"/>`),
+            '  </g>',
+        ];
     if (layer.fill) {
         const rule = layer.fillRule ? ` fill-rule="${layer.fillRule}"` : '';
         return [

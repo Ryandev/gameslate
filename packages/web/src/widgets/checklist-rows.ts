@@ -1,4 +1,16 @@
-import type { CollectibleStatus, SpoilerLevel, SpoilerView } from '@gameslate/sdk';
+import {
+    collectibleRowStatus,
+    evaluate,
+    spoilerKey,
+    type CollectibleEntry,
+    type CollectibleStatus,
+    type GameManifest,
+    type GameState,
+    type SpoilerLevel,
+    type SpoilerView,
+} from '@gameslate/sdk';
+import type { SpoilerScope } from '../spoiler-scope.js';
+import { foundOf } from './Spoilers.js';
 
 export interface ChecklistFilter {
     /** the sheet's own All filter, against its default Missing */
@@ -40,3 +52,46 @@ export function checklistRowsShown<R extends { status: CollectibleStatus; view: 
         notFoundHidden: rows.filter(r => r.view === 'withheld' && r.status !== 'untracked').length,
     };
 }
+
+export interface ChecklistRow {
+    entry: CollectibleEntry;
+    status: CollectibleStatus;
+    /** what the game's spoiler level draws of it (SPOILERS-09) */
+    view: SpoilerView;
+}
+
+/**
+ * Each entry in the list now, with its state and what the spoiler level draws of it
+ * (SPOILERS-09); an entry out of the list (its `when` unmet, ITEMS-43) is left out. The sheet and
+ * the map's marks (MAP-29) both read the rows by this.
+ */
+export function checklistRows(o: {
+    scope: SpoilerScope;
+    setId: string;
+    entries: readonly CollectibleEntry[];
+    state: GameState;
+    /** the name of the place heading the row's group */
+    placeName: (entry: CollectibleEntry) => string;
+}): ChecklistRow[] {
+    return o.entries.flatMap(entry => {
+        const status = collectibleRowStatus(entry, o.state);
+        if (status === null) return [];
+        const view = o.scope.view(
+            spoilerKey.row(o.setId, entry.id),
+            {
+                found: foundOf(status),
+                safe: entry.revealWhen ? evaluate(entry.revealWhen, o.state) : undefined,
+                kind: 'find',
+            },
+            /* its place heads its group: an area not visited keeps the row back (SPOILERS-07) */
+            [entry.name, o.placeName(entry)],
+        );
+        return [{ entry, status, view }];
+    });
+}
+
+/** A row's place as its group heading names it: the registry's name, else the entry's own. */
+export const entryPlaceName =
+    (manifest: GameManifest | null) =>
+    (e: CollectibleEntry): string =>
+        (e.locationId && manifest?.locations?.[e.locationId]?.name) || e.locationName || e.name;

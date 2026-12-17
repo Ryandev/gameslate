@@ -95,8 +95,17 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x`, `0.6.x`, `0.7.x`, `0.8.x` and `0.9.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x` and `0.10.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.10.0**: a checklist's rows can be places on the map: an entry's `mapCell` names the cell its
+  place's drawings tag (`data-cell`). Map Options then has "<list title> left", which veils every
+  cell of the list not yet found and edges, dashed, each one not read, by `mapCellMarks(rows,
+  level)` (every row at levels 3 and 2, a mark naming nothing; at level 1 only the rows the list
+  names), and a row or a place's heading opens the map on its cells (MAP-29, MAP-30, ITEMS-45). A drawing that draws cells only as part
+  of bigger shapes (a room of several cells) adds a `cellAreas: true` floorplan layer, one path
+  a cell with its `cells`, which the map never draws and reads only for the marks. A plugin
+  using either requires `@gameslate/sdk` ^0.10.0: the schemas are strict, so an older core
+  refuses its packs.
 - **0.9.0**: an actor note may name its `picture`: the id of an `image` output of `purpose:
   'actor'` the same game's assets build. Ref's list of actors shows it before each name, and the
   card (the row's and the map's) above the facts (QUEST-11). Several notes may name one picture. A

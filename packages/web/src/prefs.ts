@@ -31,6 +31,7 @@ const SavedMapOptionsSchema = z
             .optional()
             .catch(undefined),
         pinCategories: z.record(z.string(), z.boolean()).optional(),
+        cellsLeft: z.record(z.string(), z.boolean()).optional().catch(undefined),
     })
     .catch({});
 const SavedInventoryOptionsSchema = z
@@ -79,6 +80,7 @@ export function mapOptionsFromSaved(raw: unknown): MapOptions {
         showWalkedTrail: saved.showWalkedTrail ?? true,
         groupPinsBelowZoom: saved.groupPinsBelowZoom ?? GROUP_BELOW_ZOOM.default,
         ...(saved.pinCategories ? { pinCategories: saved.pinCategories } : {}),
+        ...(saved.cellsLeft ? { cellsLeft: saved.cellsLeft } : {}),
     };
 }
 

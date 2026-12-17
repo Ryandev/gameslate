@@ -9,7 +9,7 @@ import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { ChecklistSheet } from './ChecklistSheet.js';
 
 const SET: CollectibleSet = { id: 'jars', title: 'Jars', noun: 'jar' };
-const NO_EXTRAS = { iconUrl: () => null, needItems: () => null };
+const NO_EXTRAS = { iconUrl: () => null, needItems: () => null, onShowCells: () => undefined };
 const ENTRIES: CollectibleEntry[] = [
     { id: 'got', name: 'Got it', collectedBy: { flag: 'got' } },
     { id: 'gone', name: 'Not yet', collectedBy: { flag: 'gone' } },
@@ -173,7 +173,7 @@ describe('ChecklistSheet', () => {
                 <ChecklistSheet
                     set={SET}
                     entries={entries}
-                    state={state({ flags: { a: true } })}
+                    state={state({ flags: { a: true, keep: true } })}
                     total={total}
                     locationName={e => e.locationName ?? e.name}
                     currentLocationName={undefined}
@@ -381,6 +381,7 @@ describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
                 onClose={() => undefined}
                 iconUrl={id => (id ? `/pics/${id}.webp` : null)}
                 needItems={ids => <span className="test-needs">{ids.join('+')}</span>}
+                onShowCells={() => undefined}
             />,
         );
         v.click(v.button('All'));
@@ -426,6 +427,7 @@ describe('ITEMS-32: a row’s facts each on a labelled line, Where, Needs, Rewar
                 onClose={() => undefined}
                 iconUrl={() => null}
                 needItems={ids => <span className="test-needs">{ids.join('+')}</span>}
+                onShowCells={() => undefined}
             />,
         );
         v.click(v.button('All'));
@@ -488,6 +490,7 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
                 onClose={() => undefined}
                 iconUrl={id => (id ? `/pics/${id}.webp` : null)}
                 needItems={() => null}
+                onShowCells={() => undefined}
             />,
         );
     /* one row of each state, with an entry picture, with only the set's, or with none */
@@ -551,6 +554,7 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
                 onClose={() => undefined}
                 iconUrl={id => (id && id !== 'unbuilt' ? `/pics/${id}.webp` : null)}
                 needItems={() => null}
+                onShowCells={() => undefined}
             />,
         );
         v.click(v.button('All'));
@@ -713,5 +717,206 @@ describe('ITEMS-43, ITEMS-44: a list of hundreds, and rows that belong only whil
         expect(r.container.querySelectorAll('.unseen-row')).toHaveLength(0);
         const kept = r.container.querySelector('.collect-group.is-unseen');
         expect(kept?.textContent).toBe('Not found yet1');
+    });
+});
+
+describe('ITEMS-45: a list whose rows are places on the map opens the map', () => {
+    const ROOMS: CollectibleSet = { id: 'rooms', title: 'Rooms', noun: 'room', rows: 'left' };
+    const CELL_ROWS: CollectibleEntry[] = [
+        {
+            id: 'a',
+            name: 'Column 1, row 1',
+            locationName: 'Keep',
+            collectedBy: { flag: 'a' },
+            revealWhen: { flag: 'keep' },
+            mapCell: 'n1_1',
+        },
+        {
+            id: 'b',
+            name: 'Column 2, row 1',
+            locationName: 'Keep',
+            collectedBy: { flag: 'b' },
+            revealWhen: { flag: 'keep' },
+            mapCell: 'n2_1',
+        },
+        {
+            id: 'c',
+            name: 'Column 3, row 1',
+            locationName: 'Keep',
+            collectedBy: { flag: 'c' },
+            revealWhen: { flag: 'keep' },
+            mapCell: 'n3_1',
+        },
+        {
+            id: 'd',
+            name: 'Column 9, row 9',
+            locationName: 'Crypt',
+            collectedBy: { flag: 'd' },
+            revealWhen: { flag: 'crypt' },
+            mapCell: 'n9_9',
+        },
+    ];
+    const opened: Array<readonly string[]> = [];
+    const sheet = (level: SpoilerLevel) =>
+        render(
+            underSpoilers(
+                <ChecklistSheet
+                    set={ROOMS}
+                    entries={CELL_ROWS}
+                    state={state({
+                        flags: { a: true, b: false, c: false, d: false, crypt: false, keep: true },
+                    })}
+                    locationName={e => e.locationName ?? e.name}
+                    currentLocationName="Keep"
+                    findWayfind={() => null}
+                    {...NO_EXTRAS}
+                    onShowCells={cells => opened.push(cells)}
+                    hideFound={false}
+                    onAsk={() => undefined}
+                    onClose={() => undefined}
+                />,
+                scopeAt(level),
+            ),
+        );
+
+    it('ITEMS-45, MAP-30: tapping a row opens the map on its cell, with no details to open first', () => {
+        opened.length = 0;
+        const r = sheet('all');
+        const row = [...r.container.querySelectorAll<HTMLButtonElement>('.collect-row-head')].find(
+            b => b.textContent?.includes('Column 2, row 1'),
+        );
+        expect(row?.querySelector('[aria-label="Show on map"]')).not.toBeNull();
+        row?.click();
+        expect(opened).toEqual([['n2_1']]);
+        expect(row?.getAttribute('aria-expanded')).toBeNull();
+    });
+
+    it('ITEMS-45, MAP-30: a place’s heading says how many are left there and opens the map on them', () => {
+        opened.length = 0;
+        const r = sheet('all');
+        const heads = [...r.container.querySelectorAll<HTMLButtonElement>('.collect-place-go')];
+        expect(heads.map(h => h.textContent)).toEqual([
+            'KeepYou are here · 2 left · Map',
+            'Crypt1 left · Map',
+        ]);
+        heads[0]?.click();
+        expect(opened).toEqual([['n2_1', 'n3_1']]);
+    });
+
+    it('ITEMS-45: at level 1 a place’s count leaves out what the list keeps back', () => {
+        const r = sheet('found');
+        const heads = [...r.container.querySelectorAll('.collect-place-go')].map(
+            h => h.textContent,
+        );
+        expect(heads).toEqual(['KeepYou are here · 2 left · Map']);
+    });
+
+    const sheetOf = (
+        entries: CollectibleEntry[],
+        flags: Record<string, boolean>,
+        level: SpoilerLevel,
+    ) =>
+        render(
+            underSpoilers(
+                <ChecklistSheet
+                    set={{ ...ROOMS, rows: undefined }}
+                    entries={entries}
+                    state={state({ flags })}
+                    locationName={e => e.locationName ?? e.name}
+                    currentLocationName={undefined}
+                    findWayfind={() => null}
+                    {...NO_EXTRAS}
+                    onShowCells={cells => opened.push(cells)}
+                    hideFound={false}
+                    onAsk={() => undefined}
+                    onClose={() => undefined}
+                />,
+                scopeAt(level),
+            ),
+        );
+    const headsOf = (r: ReturnType<typeof render>) =>
+        [...r.container.querySelectorAll('.collect-group > :first-child')].map(h => [
+            h.tagName.toLowerCase(),
+            h.textContent,
+        ]);
+
+    it('ITEMS-45: a place with nothing left keeps the plain heading: no map to open on nothing', () => {
+        const r = sheetOf(
+            CELL_ROWS,
+            { a: true, b: true, c: true, d: true, keep: true, crypt: true },
+            'all',
+        );
+        r.click(r.button('All'));
+        expect(headsOf(r)).toEqual([
+            ['div', 'Keep3/3'],
+            ['div', 'Crypt1/1'],
+        ]);
+    });
+
+    it('ITEMS-45: rows not read are counted aside, never as found; all of them, the unknown mark alone', () => {
+        opened.length = 0;
+        /* b and c unread in the Keep; the Crypt's only row unread */
+        const r = sheetOf(CELL_ROWS, { a: false, keep: true, crypt: true }, 'all');
+        const heads = [...r.container.querySelectorAll<HTMLButtonElement>('.collect-place-go')];
+        expect(heads.map(h => h.textContent)).toEqual(['Keep1 left · 2  · Map', 'Crypt · Map']);
+        expect(heads[1]?.querySelector('[aria-label="Not tracked"]')).not.toBeNull();
+        heads[1]?.click();
+        expect(opened).toEqual([['n9_9']]);
+    });
+
+    it('ITEMS-45: at level 1 a place with rows kept back says more are left, no number', () => {
+        /* the Crypt isn't reached: its row is kept back */
+        const r = sheetOf(
+            [...CELL_ROWS, { ...CELL_ROWS[3], id: 'e', locationName: 'Keep', mapCell: 'n4_1' }],
+            { a: false, b: false, c: false, d: false, keep: true, crypt: false },
+            'found',
+        );
+        expect(headsOf(r)[0]?.[1]).toContain('More left');
+    });
+
+    it('ITEMS-45: a mapped row with facts opens them, the map among its actions', () => {
+        opened.length = 0;
+        const r = sheetOf(
+            [{ ...CELL_ROWS[0], where: 'Behind the clock' }],
+            { a: false, keep: true },
+            'all',
+        );
+        const head = r.container.querySelector<HTMLButtonElement>('.collect-row-head');
+        if (!head) throw new Error('no row');
+        r.click(head);
+        expect(head?.getAttribute('aria-expanded')).toBe('true');
+        expect(r.container.textContent).toContain('Behind the clock');
+        [...r.container.querySelectorAll<HTMLButtonElement>('.tool-btn')]
+            .find(b => b.textContent === 'Map')
+            ?.click();
+        expect(opened).toEqual([['n1_1']]);
+    });
+
+    it('ITEMS-45: a list of things, not places, keeps its rows that open and its counts', () => {
+        const plain = render(
+            underSpoilers(
+                <ChecklistSheet
+                    set={ROOMS}
+                    entries={CELL_ROWS.map(({ mapCell: _cell, ...e }) => e)}
+                    state={state({ flags: { a: true, keep: true } })}
+                    locationName={e => e.locationName ?? e.name}
+                    currentLocationName={undefined}
+                    findWayfind={() => null}
+                    {...NO_EXTRAS}
+                    hideFound={false}
+                    onAsk={() => undefined}
+                    onClose={() => undefined}
+                />,
+                scopeAt('all'),
+            ),
+        );
+        expect(plain.container.querySelector('.collect-place-go')).toBeNull();
+        expect(plain.container.querySelector('.collect-map-go')).toBeNull();
+        /* two rows not read, counted aside */
+        expect(headsOf(plain)[0]).toEqual(['div', 'Keep1/1 · 2 ']);
+        const row = plain.container.querySelector<HTMLButtonElement>('.collect-row-head');
+        if (!row) throw new Error('no row');
+        plain.click(row);
+        expect(row?.getAttribute('aria-expanded')).toBe('true');
     });
 });

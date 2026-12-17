@@ -102,7 +102,11 @@ export function useMapView(o: MapViewOptions) {
     const pivotY = pivotYFor(meshCenterY, activeLayer);
     const pivotYRef = useRef(pivotY);
     pivotYRef.current = pivotY;
-    const { plan: vectorFloorplan, roomPolygons } = useVectorFloorplan(base.rawSvgUrl);
+    const {
+        plan: vectorFloorplan,
+        roomPolygons,
+        settled: floorplanSettled,
+    } = useVectorFloorplan(base.rawSvgUrl);
 
     const view3d = useMemo(
         () => ({ layer: activeLayer, vbW, vbH, angles: angles3d, pivotY }),
@@ -140,6 +144,7 @@ export function useMapView(o: MapViewOptions) {
         isTiltedOrRotated,
         base,
         vectorFloorplan,
+        floorplanSettled,
         roomPolygons,
         centerCameraOnWorld,
         resetForNewPlace,

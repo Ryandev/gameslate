@@ -68,6 +68,8 @@ describe('Map Options grouping slider', () => {
                 onClose={() => {}}
                 categories={[]}
                 onToggleCategory={() => {}}
+                cellLists={[]}
+                onToggleCellList={() => {}}
             />,
         );
         const slider = ui.container.querySelector<HTMLInputElement>('input[type="range"]');

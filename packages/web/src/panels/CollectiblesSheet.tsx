@@ -10,6 +10,7 @@ import type { AskCompanion, WaypointAction } from '../appConfig.js';
 import { createEvaluationContext, getCounterView } from '@gameslate/sdk';
 import type { GuideContext } from '../guide-context.js';
 import { ChecklistSheet } from '../widgets/ChecklistSheet.js';
+import { entryPlaceName } from '../widgets/checklist-rows.js';
 import { NeedItems } from '../widgets/GuideBits.js';
 import type { IconUrl } from '../widgets/common.js';
 
@@ -32,6 +33,8 @@ interface CollectiblesSheetProps {
     catalogue: Catalogue;
     guide: GuideContext;
     iconUrl: IconUrl;
+    /** opens the map on these cells (MAP-30) */
+    onShowCells: (cells: readonly string[]) => void;
 }
 
 /** The set's total from the counter that totals it, as Inventory shows it (ITEMS-33). */
@@ -43,8 +46,7 @@ function setTotal(catalogue: Catalogue, set: CollectibleSet, state: GameState) {
 /** The checklist for one collectible set, with wayfind and ask-the-guide actions per entry. */
 export function CollectiblesSheet(props: CollectiblesSheetProps) {
     const { set, gameState, manifest, locationTitle, collectiblePin } = props;
-    const locName = (e: CollectibleEntry) =>
-        (e.locationId && manifest?.locations?.[e.locationId]?.name) || e.locationName || e.name;
+    const locName = entryPlaceName(manifest);
     return (
         <ChecklistSheet
             set={set}
@@ -94,6 +96,7 @@ export function CollectiblesSheet(props: CollectiblesSheetProps) {
                 );
             }}
             onClose={props.onClose}
+            onShowCells={props.onShowCells}
         />
     );
 }

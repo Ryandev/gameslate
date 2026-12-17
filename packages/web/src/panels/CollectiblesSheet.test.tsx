@@ -36,6 +36,7 @@ function sheetElement(
             catalogue={packData().catalogue}
             guide={stubGuide()}
             iconUrl={() => null}
+            onShowCells={() => undefined}
         />,
         scopeAt(level),
     );
