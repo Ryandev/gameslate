@@ -312,7 +312,7 @@ function countText(counter: CatalogueCounter, state: GameState, value: number): 
         case 'unread':
             return undefined;
         case 'malformed':
-            /* the pack's fault, said as the Items card says it */
+            /* the pack's fault, in the Items card's words */
             return PACK_ERROR_TEXT;
     }
 }
@@ -339,7 +339,8 @@ function counterRowView(
             return {
                 label: cell.label ?? counter.label,
                 value: text,
-                muted: value === 0,
+                /* a pack's fault is never drawn as an empty count */
+                muted: value === 0 && text !== PACK_ERROR_TEXT,
                 icon: counter.icon,
                 counter: counter.id,
             };

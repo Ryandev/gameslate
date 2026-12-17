@@ -540,11 +540,15 @@ describe('counter row', () => {
                 { id: 'magic', label: 'Magic', format: 'percent', max: 'magicMax' },
                 { id: 'magicMax', label: 'Magic max' },
                 { id: 'best', label: 'Best', format: 'duration' },
+                { id: 'coins', label: 'Coins', format: 'number', max: 'magicMax' },
+                { id: 'broken', label: 'Broken', format: 'percent', max: -5 },
             ],
             counterRow: [
                 { kind: 'count', counter: 'map' },
                 { kind: 'count', counter: 'magic' },
                 { kind: 'count', counter: 'best' },
+                { kind: 'count', counter: 'coins' },
+                { kind: 'count', counter: 'broken' },
             ],
         };
         const row = (counters: Record<string, number>) =>
@@ -559,6 +563,12 @@ describe('counter row', () => {
         expect(row({ magic: 24 })).toEqual([]);
         /* a value its format can't show is the pack's fault, said as Items says it */
         expect(row({ best: 1.5 })).toEqual([['Best', 'Pack error', false]]);
+        /* a plain number stays a two-digit count, its max or not */
+        expect(row({ coins: 3, magicMax: 48 })).toEqual([['Coins', '03', false]]);
+        /* a maximum of 0 is a real state (no meter yet): left out, not 0% */
+        expect(row({ magic: 24, magicMax: 0 })).toEqual([]);
+        /* a negative maximum is the pack's fault, never greyed as an empty count */
+        expect(row({ broken: 0 })).toEqual([['Broken', 'Pack error', false]]);
     });
 
     it('throws on a counter the catalogue lacks (checkCatalogue refuses it first)', () => {

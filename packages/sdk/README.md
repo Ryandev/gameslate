@@ -97,6 +97,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x`, `0.6.x` and `0.7.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Next (unreleased)**: `counterRowViews` draws a `percent` or `duration` counter as its card
+  does ("200.6%"), not as a two-digit count (ITEMS-38). The core draws its own row, so a deployed
+  core shows it whatever sdk the plugin was built with.
 - **0.7.1**: asset code reads each input at most 3 times its size plus 64 MB per sandbox
   (`ASSET_LIMITS.inputReadPasses`, the core's SETTINGS-64): past that the asset fails, naming the
   file, and the sandbox is switched off even if the code caught the error. Keep what you parse
@@ -116,9 +119,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   reads a collectible set's and a layout's title as drawn under its own `revealWhen`, and a chip
   under its `when`; a chip takes `revealWhen` too, offered below level 3 only once it holds
   (SPOILERS-26). Name matching (`namesMatcher`, `unseenNames`) folds look-alike apostrophes and
-  quotes, so "Kokiri’s Emerald" names "Kokiri's Emerald" (SPOILERS-27). `counterRowViews` draws a
-  `percent` or `duration` counter as its card does ("200.6%"), not as a two-digit count
-  (ITEMS-38). The core also fixes
+  quotes, so "Kokiri’s Emerald" names "Kokiri's Emerald" (SPOILERS-27). The core also fixes
   0.6.0's gaps: Items' key and token row honours a counter's `revealWhen`, a count of what's kept
   back never counts what isn't read, a pin's held-back context has its own Reveal, and the
   buttons under an AI reply name nothing unseen (SPOILERS-21 to 25). **A plugin using any of the
