@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.4.12",
+    "version": "0.4.13",
     "sdkApi": 5,
     "games": [
         {
@@ -314,10 +314,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "0dd981fc9a6299e9ac4ff6fefe908b93f255ff9fdae63cdd2d0e0cf09721b698"
+        "sha256": "79a315843c4c66f55a62cd648c1c793aad50bedef15991ed339075117d9c1d25"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "6cb92be34ea1af86af196a26fa9240afb0406afc81f6bac588ebda5c827d14fb"
+        "sha256": "6d708ab3b729568ac70ba4b78f582d6c4125f2b34191661a3cb47aa87499fee0"
     }
 }
