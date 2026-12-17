@@ -11,23 +11,23 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.19",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.19/gamecube-0.8.19.zip",
-      "sha256": "01f42dc789e31c2e3121624efdbbe85f73dcea8b59bbceaa9cb050bdb39dd163"
+      "version": "0.8.20",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.20/gamecube-0.8.20.zip",
+      "sha256": "014180f859f0a290866cb3d3c81f4da2577853b964ee1001d9be1eda007b06f5"
     },
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.8.4",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.8.4/idtech1-0.8.4.zip",
-      "sha256": "f2ca3c879c1b396055d8c342da2a23165a0e94da6d4339713e86be97cb2df14d"
+      "version": "0.8.5",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.8.5/idtech1-0.8.5.zip",
+      "sha256": "c40072d8df1e63588cb79a52bf78712825bb58a72cfe09665762227f6e8f1f36"
     },
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.159.3",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.3/n64-0.159.3.zip",
-      "sha256": "9f60809f6d73857807e0d0ef7ff600532952aa4c04585a8d5490ff6083085591"
+      "version": "0.159.4",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.4/n64-0.159.4.zip",
+      "sha256": "e08eb5054e6c7445fd628274c4a87d2a3d78e62636be90c6073febeedefd2e74"
     },
     {
       "id": "perfect-dark",
@@ -53,9 +53,9 @@
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.6",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.6/shipofharkinian-0.8.6.zip",
-      "sha256": "e8314ae7dde0f532505817031ad068c9c505289e9fab68b835acbb21ca637b60"
+      "version": "0.8.7",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.7/shipofharkinian-0.8.7.zip",
+      "sha256": "ff48e93418f738333b738646f2f296ab031b7c7f3f23f647bd140a29298edf7d"
     },
     {
       "id": "timesplitters-2",

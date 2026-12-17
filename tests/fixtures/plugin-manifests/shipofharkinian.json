@@ -2,7 +2,7 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.6",
+    "version": "0.8.7",
     "sdkApi": 5,
     "games": [
         {
@@ -16,6 +16,11 @@
                     ],
                     "subfolders": [
                         "mods"
+                    ],
+                    "extensions": [
+                        ".o2r",
+                        ".otr",
+                        ".json"
                     ]
                 },
                 {
@@ -27,7 +32,12 @@
                         "~/retrodeck/roms/n64",
                         "~/.local/share/chimera/content/n64"
                     ],
-                    "partial": true
+                    "partial": true,
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
                 }
             ],
             "downloads": [
@@ -65,6 +75,11 @@
                     ],
                     "subfolders": [
                         "mods"
+                    ],
+                    "extensions": [
+                        ".o2r",
+                        ".otr",
+                        ".json"
                     ]
                 },
                 {
@@ -76,7 +91,12 @@
                         "~/retrodeck/roms/n64",
                         "~/.local/share/chimera/content/n64"
                     ],
-                    "partial": true
+                    "partial": true,
+                    "extensions": [
+                        ".z64",
+                        ".v64",
+                        ".n64"
+                    ]
                 }
             ],
             "downloads": [
@@ -165,10 +185,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "778eb66ffe271cba1ff4a42f5981c05a3f1853b7806349b303e9ddbdced56d39"
+        "sha256": "d81aa271102e941e2300849fe1846822e2220d6bc8b1853af3f7d49a47767d79"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "00bb0513d057740c4ea6c220b2e26cb9c75a2a77f84bb9006f6c983089acfb21"
+        "sha256": "17f3c1435050947b88c49c8d1b8167c95305d4d5fdf99ab9ad66c2198e3af3c1"
     }
 }
