@@ -184,7 +184,7 @@ describe('records from a plugin the daemon loads', () => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-load-'));
         const dir = path.join(root, 'broken');
         fs.mkdirSync(dir);
-        const code = `globalThis.__gs = { describe: () => { throw new Error('C:/Users/tester secret'); } };\n`;
+        const code = `globalThis.__gs = { describe: () => { throw new Error('C:/Users/user secret'); } };\n`;
         fs.writeFileSync(path.join(dir, 'live.js'), code);
         const { SDK_API } = await import('@gameslate/sdk');
         fs.writeFileSync(

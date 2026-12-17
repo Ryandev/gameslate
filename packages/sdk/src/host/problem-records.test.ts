@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 
 const SECRET = 'SteamTicket-c2VjcmV0';
-const HOME = '/home/alice/.steam/config';
+const HOME = '/home/user/.steam/config';
 
 const state: GameState = {
     phase: 'in_stage',

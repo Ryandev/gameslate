@@ -87,7 +87,11 @@ describe('a daemon crash record', () => {
     });
 
     it('REPORTS-17: a map source that leaves the repo or is absolute is never named', () => {
-        for (const source of ['/home/alice/src/cli.ts', '../../../etc/passwd', 'C:/Users/x/a.ts']) {
+        for (const source of [
+            '/home/user/src/cli.ts',
+            '../../../etc/passwd',
+            'C:/Users/user/a.ts',
+        ]) {
             const bundle = bundleWithMap([source]);
             expect(
                 resolvePosition(
