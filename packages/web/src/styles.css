@@ -476,6 +476,19 @@ select {
     margin: 10px 0 4px;
 }
 
+/* MAP-33: Map Options' groups ("Map view", "POIs"), each set off by a rule from what's above */
+.pop-group-head {
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    margin-top: 6px;
+    color: var(--ink);
+}
+
+/* an abbreviation's plural in a capitals heading ("POIs") */
+.pop-subtitle-lower {
+    text-transform: none;
+}
+
 .pop-title {
     font-family: var(--font-body);
     font-variant-numeric: tabular-nums;

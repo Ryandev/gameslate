@@ -2,7 +2,6 @@ import type { RefObject } from 'react';
 import type { MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import {
-    IconCheck,
     IconClose,
     IconCompass,
     IconLayers,
@@ -12,8 +11,6 @@ import {
     IconPlus,
     IconSliders,
 } from './icons.js';
-import { GROUP_BELOW_ZOOM } from './map-clusters.js';
-import type { MapOptions } from './map-types.js';
 import { MapFloorPicker } from './MapFloorPicker.js';
 import { PlaceCaption } from './panels/PlaceCaption.js';
 import type { Place } from './app-props.js';
@@ -174,148 +171,6 @@ export function CameraTools(props: CameraToolsProps) {
                 >
                     {Math.round(props.zoomPct / 10) / 10}×
                 </button>
-            )}
-        </div>
-    );
-}
-
-type MapOptionKey = keyof MapOptions;
-/* On unless switched off: these default to on for devices that never saved them. */
-const DEFAULT_ON = new Set<MapOptionKey>(['preferRenderedMaps', 'enable3dGestures']);
-const OPTION_ROWS: ReadonlyArray<readonly [MapOptionKey, string]> = [
-    ['enable3dGestures', 'Two-finger rotate & 3D tilt'],
-    ['showUncollected', 'Objective & item chests'],
-    ['showSecrets', 'Points of interest'],
-    ['showCustomNotes', 'Personal notes'],
-    ['showNpcs', 'NPCs'],
-    ['showEnemies', 'Enemies'],
-    ['showEntryExits', 'Entrances & warps'],
-    ['hideCompleted', 'Hide completed markers'],
-    ['showWalkedTrail', 'Walked trail'],
-];
-
-const groupingLabel = (belowZoom: number) =>
-    belowZoom <= GROUP_BELOW_ZOOM.min ? 'Off' : `below ${belowZoom}×`;
-
-/** How far zoomed out nearby pins merge into count bubbles (all the way left: never). */
-function PinGroupingSlider(props: { belowZoom: number; onChange: (belowZoom: number) => void }) {
-    return (
-        <label className="opt-slider-row">
-            <span className="opt-slider-head">
-                <span>Group nearby pins</span>
-                <span className="opt-slider-value">{groupingLabel(props.belowZoom)}</span>
-            </span>
-            <input
-                type="range"
-                min={GROUP_BELOW_ZOOM.min}
-                max={GROUP_BELOW_ZOOM.max}
-                step={GROUP_BELOW_ZOOM.step}
-                value={props.belowZoom}
-                onChange={e => props.onChange(Number(e.target.value))}
-            />
-        </label>
-    );
-}
-
-function ResetMarkedPinsRow(props: { count: number; onReset: () => void }) {
-    return (
-        <div className="opt-footer-row">
-            <button
-                type="button"
-                className="tool-btn"
-                style={{ width: '100%', justifyContent: 'center' }}
-                onClick={props.onReset}
-            >
-                <span>Reset marked pins ({props.count})</span>
-            </button>
-        </div>
-    );
-}
-
-function OptionSwitch(props: { label: string; on: boolean; onToggle: () => void }) {
-    return (
-        <button type="button" className="opt-row-btn" onClick={props.onToggle}>
-            <span>{props.label}</span>
-            <span className={`chk ${props.on ? 'on' : ''}`}>{props.on ? <IconCheck /> : null}</span>
-        </button>
-    );
-}
-
-/** Which pins and overlays the map shows; also resets the pins marked done by hand. */
-export function MapOptionsPopover(props: {
-    options: MapOptions;
-    onChange: (next: MapOptions) => void;
-    /** The illustrated 3D render is only offered when this device has local map renders. */
-    hasLocalMaps: boolean;
-    markedPinCount: number;
-    onResetMarkedPins: () => void;
-    onClose: () => void;
-    /** the pack's pin categories with whether each is shown now */
-    categories: ReadonlyArray<{ id: string; label: string; shown: boolean }>;
-    onToggleCategory: (id: string, shown: boolean) => void;
-    /** each list whose rows are map cells, as "<title> left", and whether it's on (MAP-29) */
-    cellLists: ReadonlyArray<{ id: string; title: string; shown: boolean }>;
-    onToggleCellList: (id: string, shown: boolean) => void;
-}) {
-    const { options } = props;
-    const rows: ReadonlyArray<readonly [MapOptionKey, string]> = props.hasLocalMaps
-        ? [['preferRenderedMaps', 'Drawn map'], ...OPTION_ROWS]
-        : OPTION_ROWS;
-    return (
-        <div className="panel-config-pop" onClick={e => e.stopPropagation()}>
-            <div className="pop-title">
-                <span>Map Options</span>
-                <button
-                    type="button"
-                    className="plain-icon-btn"
-                    aria-label="Close"
-                    onClick={props.onClose}
-                >
-                    <IconClose />
-                </button>
-            </div>
-            {rows.map(([key, label]) => {
-                const checked = DEFAULT_ON.has(key)
-                    ? options[key] !== false
-                    : Boolean(options[key]);
-                return (
-                    <OptionSwitch
-                        key={key}
-                        label={label}
-                        on={checked}
-                        onToggle={() => props.onChange({ ...options, [key]: !checked })}
-                    />
-                );
-            })}
-            {props.cellLists.map(l => (
-                <OptionSwitch
-                    key={l.id}
-                    label={`${l.title} left`}
-                    on={l.shown}
-                    onToggle={() => props.onToggleCellList(l.id, !l.shown)}
-                />
-            ))}
-            <PinGroupingSlider
-                belowZoom={options.groupPinsBelowZoom}
-                onChange={groupPinsBelowZoom => props.onChange({ ...options, groupPinsBelowZoom })}
-            />
-            {props.categories.length > 0 && <div className="pop-subtitle">Show on map</div>}
-            {props.categories.map(c => (
-                <OptionSwitch
-                    key={c.id}
-                    label={c.label}
-                    on={c.shown}
-                    onToggle={() => props.onToggleCategory(c.id, !c.shown)}
-                />
-            ))}
-            {props.markedPinCount > 0 && (
-                <ResetMarkedPinsRow
-                    count={props.markedPinCount}
-                    onReset={() => {
-                        props.onResetMarkedPins();
-                        props.onClose();
-                    }}
-                />
             )}
         </div>
     );

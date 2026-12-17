@@ -29,10 +29,14 @@ async function fetchFloorplan(url: string): Promise<VectorFloorplanResult> {
     }
 }
 
+/* the URL without its revision (`?r=`): the same drawing, perhaps rebuilt */
+const drawingOf = (url: string) => url.split('?')[0];
+
 /**
  * A layer's floorplan SVG, fetched and parsed into vector shapes for sharp zooming. Results are
  * tagged with their URL: while another floor's SVG loads (or after it failed), the previous
- * floor's shapes and rooms are never returned for this one.
+ * floor's shapes and rooms are never returned for this one. While a new revision of the same
+ * drawing loads (MAP-32), the one before stays drawn, unsettled, so a rebuild doesn't blank the map.
  */
 export function useVectorFloorplan(url: string): VectorFloorplanResult {
     const [loaded, setLoaded] = useState<{ url: string; result: VectorFloorplanResult } | null>(
@@ -47,5 +51,9 @@ export function useVectorFloorplan(url: string): VectorFloorplanResult {
             cancelled = true;
         };
     }, [url]);
-    return loaded?.url === url ? loaded.result : LOADING;
+    if (loaded?.url === url) return loaded.result;
+    /* drawn, but not settled: a search for a cell the rebuild adds waits for it (MAP-30) */
+    return loaded && drawingOf(loaded.url) === drawingOf(url)
+        ? { ...loaded.result, settled: false }
+        : LOADING;
 }

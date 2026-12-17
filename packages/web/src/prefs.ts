@@ -24,6 +24,7 @@ const SavedMapOptionsSchema = z
         showEntryExits: optBool,
         hideCompleted: optBool,
         showWalkedTrail: optBool,
+        showPlaceNames: optBool,
         groupPinsBelowZoom: z
             .number()
             .min(GROUP_BELOW_ZOOM.min)
@@ -78,6 +79,7 @@ export function mapOptionsFromSaved(raw: unknown): MapOptions {
         showEntryExits: saved.showEntryExits ?? true,
         hideCompleted: saved.hideCompleted ?? false,
         showWalkedTrail: saved.showWalkedTrail ?? true,
+        showPlaceNames: saved.showPlaceNames ?? true,
         groupPinsBelowZoom: saved.groupPinsBelowZoom ?? GROUP_BELOW_ZOOM.default,
         ...(saved.pinCategories ? { pinCategories: saved.pinCategories } : {}),
         ...(saved.cellsLeft ? { cellsLeft: saved.cellsLeft } : {}),

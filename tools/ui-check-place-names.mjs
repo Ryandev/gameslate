@@ -130,4 +130,62 @@ export async function checkPlaceNames(page, game, expect) {
     }
     for (let i = 0; i < 2; i++) await page.click('button[aria-label="Zoom out"]');
     await page.waitForTimeout(200);
+    await checkAreaNamesSwitch(page, game, expect);
+}
+
+const shownNames = page =>
+    page.$$eval(
+        '.map-viewport .map-place-name-text',
+        els => els.filter(el => el.getClientRects().length > 0).length,
+    );
+
+/* Map Options' headings and the rows under each, as the popover lists them (MapChrome.test.tsx's
+ * rowsByHeading reads the same in jsdom) */
+const optionGroups = page =>
+    page.$eval('.panel-config-pop', pop => {
+        const groups = { '': [] };
+        let heading = '';
+        for (const el of pop.querySelectorAll('.pop-subtitle, .opt-row-btn, .opt-slider-head')) {
+            if (el.classList.contains('pop-subtitle')) {
+                heading = el.textContent;
+                groups[heading] = [];
+            } else groups[heading]?.push(el.firstElementChild?.textContent ?? '');
+        }
+        return groups;
+    });
+
+/*
+ * MAP-33 on a map with place names: Map Options' "Area names" sits under "Map view", apart from
+ * the pin switches under "POIs"; off, no name is drawn; on again, they're back.
+ */
+async function checkAreaNamesSwitch(page, game, expect) {
+    const at = 'MAP-33:';
+    await page.click('button[aria-label="Map panel options"]');
+    const groups = await optionGroups(page);
+    expect(
+        game,
+        groups['Map view']?.includes('Area names') === true,
+        `${at} "Area names" isn't under "Map view" (${JSON.stringify(groups)})`,
+    );
+    expect(
+        game,
+        groups.POIs?.includes('Secrets & collectibles') === true &&
+            !groups.POIs.includes('Area names') &&
+            !groups['Map view']?.includes('Secrets & collectibles'),
+        `${at} the pin switches aren't apart under "POIs" (${JSON.stringify(groups)})`,
+    );
+    /* as drawn, capitals and all: the plural stays lower case */
+    const heads = await page.$$eval('.panel-config-pop .pop-group-head', els =>
+        els.map(el => el.innerText),
+    );
+    expect(game, heads.includes('POIs'), `${at} the POI heading reads ${JSON.stringify(heads)}`);
+    expect(game, groups[''].length === 0, `${at} switches above "Map view": ${groups['']}`);
+    const row = page.locator('.panel-config-pop .opt-row-btn', { hasText: 'Area names' });
+    await row.click();
+    await page.waitForTimeout(200);
+    expect(game, (await shownNames(page)) === 0, `${at} names are drawn with "Area names" off`);
+    await row.click();
+    await page.waitForTimeout(200);
+    expect(game, (await shownNames(page)) > 0, `${at} no name came back with "Area names" on`);
+    await page.click('.panel-config-pop button[aria-label="Close"]');
 }

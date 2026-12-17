@@ -47,4 +47,22 @@ describe('useVectorFloorplan', () => {
         expect(hook.result.current).toEqual({ plan: null, roomPolygons: [], settled: true });
         hook.unmount();
     });
+
+    it('MAP-32: keeps the drawing shown while its rebuilt revision loads, then shows the new one', async () => {
+        const NEW = SVG.replace('data-room="3"', 'data-room="3" data-cell="new"');
+        stubFetch({ '/m/a.svg?r=1': SVG, '/m/a.svg?r=2': NEW });
+        let url = '/m/a.svg?r=1';
+        const hook = renderHook(() => useVectorFloorplan(url));
+        await settle();
+        const before = hook.result.current.plan;
+        expect(before).not.toBeNull();
+        url = '/m/a.svg?r=2';
+        hook.rerender();
+        /* the same drawing, rebuilt: no blank map while it loads */
+        expect(hook.result.current.plan).toBe(before);
+        expect(hook.result.current.settled).toBe(false);
+        await settle();
+        expect(hook.result.current.plan?.shapes.some(s => s.cell === 'new')).toBe(true);
+        hook.unmount();
+    });
 });

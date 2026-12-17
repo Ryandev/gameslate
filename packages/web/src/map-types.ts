@@ -27,11 +27,13 @@ export interface MapOptions {
     showEntryExits: boolean;
     hideCompleted?: boolean;
     showWalkedTrail: boolean;
+    /** the layer's place names drawn over the map (MAP-31, MAP-33; absent: on) */
+    showPlaceNames?: boolean;
     /** Pins group into count bubbles below this zoom (1: never). */
     groupPinsBelowZoom: number;
     /** The player's choice per pin category, keyed `<gameId>:<categoryId>` (absent: the pack's default). */
     pinCategories?: Record<string, boolean>;
-    /** Map Options' "<list> left" switches, keyed `<gameId>:<setId>` (MAP-29; absent: off) */
+    /** Map Options' "Areas not explored" switches, one a list of map cells, keyed `<gameId>:<setId>` (MAP-29; absent: off) */
     cellsLeft?: Record<string, boolean>;
 }
 

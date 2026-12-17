@@ -19,9 +19,11 @@ import { BaseMap, baseMapKind, MapOverlay, RouteWaypoints } from './MapLayers.js
 import { ViewportCellMarks } from './MapCellMarks.js';
 import { cellListOptions } from './map-cell-lists.js';
 import { MapMarkers, type PinGrouping } from './MapMarkers.js';
+import { usePlaceNamesDrawn } from './MapPlaceNames.js';
 import { groupTapZoom } from './map-clusters.js';
 import { arrangeMapLabels } from './map-labels.js';
-import { CameraTools, MapOptionsPopover, MapTopBar, RouteBanner } from './MapChrome.js';
+import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
+import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
 import { NoteEditor } from './NoteEditor.js';
 import { NudgeCard } from './NudgeCard.js';
@@ -79,11 +81,7 @@ export function MapChromeLayer({
     setManualLayerId: (id: string | null) => void;
 }) {
     const { mapOptions, gameId } = p;
-    const setCategory = (id: string, shown: boolean) =>
-        p.onChangeMapOptions({
-            ...mapOptions,
-            pinCategories: { ...mapOptions.pinCategories, [`${gameId ?? ''}:${id}`]: shown },
-        });
+    const namesDrawn = usePlaceNamesDrawn(activeLayer, p.gameState).length > 0;
     return (
         <>
             <MapTopBar
@@ -106,12 +104,9 @@ export function MapChromeLayer({
                     options={mapOptions}
                     onChange={p.onChangeMapOptions}
                     hasLocalMaps={(p.localMapLayers?.size ?? 0) > 0}
+                    hasPlaceNames={namesDrawn}
                     markedPinCount={p.manualDoneForGame.size}
-                    categories={p.pinCategories.map(c => ({
-                        ...c,
-                        shown: pins.categoryShown(c.id),
-                    }))}
-                    onToggleCategory={setCategory}
+                    {...pinCategoryOptions(p, pins.categoryShown)}
                     {...cellListOptions(p.cellLists, mapOptions, gameId, p.onChangeMapOptions)}
                     onResetMarkedPins={p.onResetManualPins}
                     onClose={p.onToggleOptions}
@@ -350,6 +345,7 @@ export function MapViewport({
                 }
                 playerPinRef={el.playerPin}
                 grouping={pinGrouping(v, p.mapOptions.groupPinsBelowZoom)}
+                placeNames={p.mapOptions.showPlaceNames !== false}
                 unseen={pins.unseen.ids}
             />
         </div>

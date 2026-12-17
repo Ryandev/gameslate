@@ -17,7 +17,7 @@ const NAMES: PlaceName[] = [
     { label: 'Rampart', world: [80, 0, 20] },
 ];
 
-function mountAt(level: SpoilerLevel, visited: string[] = []) {
+function mountAt(level: SpoilerLevel, visited: string[] = [], showPlaceNames?: boolean) {
     const config = oneLayerMap([]);
     const [layer] = config.layers;
     if (!layer) throw new Error('no layer');
@@ -27,6 +27,7 @@ function mountAt(level: SpoilerLevel, visited: string[] = []) {
                 {...props({
                     gameState: here,
                     mapConfig: { ...config, layers: [{ ...layer, placeNames: NAMES }] },
+                    mapOptions: { ...props().mapOptions, showPlaceNames },
                 })}
             />,
             scopeAt(level, { state: here, visited }),
@@ -71,5 +72,41 @@ describe('MAP-31: place names on the map', () => {
         expect(placeNamesToDraw(NAMES, scope, null).map(n => n.label)).toEqual([]);
         const all = scopeAt('all', { state: null, manifest });
         expect(placeNamesToDraw(NAMES, all, null)).toHaveLength(4);
+    });
+});
+
+describe('MAP-33: Map Options\' "Area names"', () => {
+    it.each<[boolean | undefined, number]>([
+        [undefined, 4],
+        [true, 4],
+        [false, 0],
+    ])('with the switch %s, draws %i names', (showPlaceNames, count) => {
+        const drawn = mountAt('all', [], showPlaceNames).querySelectorAll('.map-place-name');
+        expect(drawn).toHaveLength(count);
+    });
+});
+
+describe('MAP-33: "Area names" is offered where names are drawn', () => {
+    it.each<[string, PlaceName[], SpoilerLevel, boolean]>([
+        ['a floor naming its places', NAMES, 'all', true],
+        ['a floor with no names', [], 'all', false],
+        ['a floor whose names the level keeps back', NAMES.slice(0, 1), 'found', false],
+    ])('MAP-33: on %s, offered: %s', (_, names, level, offered) => {
+        const config = oneLayerMap([]);
+        const [layer] = config.layers;
+        if (!layer) throw new Error('no layer');
+        const r = render(
+            underSpoilers(
+                <MapPanel
+                    {...props({
+                        gameState: here,
+                        optionsOpen: true,
+                        mapConfig: { ...config, layers: [{ ...layer, placeNames: names }] },
+                    })}
+                />,
+                scopeAt(level, { state: here }),
+            ),
+        );
+        expect(r.button('Area names') !== undefined).toBe(offered);
     });
 });

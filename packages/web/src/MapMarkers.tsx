@@ -236,6 +236,8 @@ export function MapMarkers(props: {
     grouping: PinGrouping | null;
     /** the "?" pins' ids (SPOILERS-12) */
     unseen: ReadonlySet<string>;
+    /** whether the layer's place names are drawn: Map Options' "Area names" (MAP-33) */
+    placeNames: boolean;
 }) {
     const { view, art, onOpen, noteDraft, grouping } = props;
     const { singles, clusters } = layoutLandmarks({ ...props, view });
@@ -243,7 +245,7 @@ export function MapMarkers(props: {
         pinTokenUrl(art, { id, kind, label });
     return (
         <>
-            <MapPlaceNames view={view} state={art.gameState} />
+            {props.placeNames && <MapPlaceNames view={view} state={art.gameState} />}
             <LiveActors
                 npcs={props.npcs}
                 enemies={props.enemies}

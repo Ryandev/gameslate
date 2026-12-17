@@ -38,8 +38,12 @@ export function baseLayerFor(o: MapViewOptions) {
     /* A textured view: a pre-rendered image, or a mesh drawn from above */
     const hasTexturedView = hasRenderedLayer || hasMeshLayer;
     const rev = o.localAssetsRev ? `?r=${o.localAssetsRev}` : '';
+    const svgUrl = resolveLayerSvgUrl(o.registryBaseUrl, layer.svg);
     return {
-        rawSvgUrl: resolveLayerSvgUrl(o.registryBaseUrl, layer.svg),
+        /* MAP-32: a drawing the PC built carries the build's revision, as its render does, so a
+         * rebuild while the Map is open is fetched again rather than kept from before */
+        rawSvgUrl:
+            gameId && svgUrl.startsWith(`/local-assets/${gameId}/`) ? `${svgUrl}${rev}` : svgUrl,
         renderedMapUrl: hasRenderedLayer
             ? `/local-assets/${gameId}/maps/${layer.id}.${o.localImageExt}${rev}`
             : null,

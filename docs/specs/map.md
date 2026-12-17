@@ -141,8 +141,9 @@
   testing Symphony of the Night's drawn rooms: "we need a better name than Line/3D, here its not
   3D, maybe Line/Render ? or Outline/Drawn (to apply across all games)")_
 - **MAP-29** A checklist whose rows are places on the map (each entry's `mapCell`, a cell id its
-  drawings tag) gets a Map Options switch named for it, "<the list's title> left" ("Rooms left"),
-  off until turned on. On, every cell of the list's rows not yet found is marked with a pale veil
+  drawings tag) gets a Map Options switch, "Areas not explored" (with several such lists, each
+  names its list: "Areas not explored: Rooms"; renamed from "Rooms left" by the maintainer,
+  2026-12-17: "the slightly obscure name 'Rooms left'"), off until turned on. On, every cell of the list's rows not yet found is marked with a pale veil
   and a thin light edge, on the Drawn picture and the Outline alike, on every layer whose drawing
   has the cell (a drawing names cells it doesn't draw in a `cellAreas` layer, so a layer drawn
   room by room can still mark a room's cells one by one). A row found or out of the list (its
@@ -172,3 +173,20 @@
   (SPOILERS-07). The player's own area's name is placed first. _(the maintainer, 2026-12-17, testing
   Castlevania: Symphony of the Night's Whole map live: "under the Whole map I didnt see the area
   names": its zone names were pins, grouped into count bubbles at the overview zoom)_
+- **MAP-32** A map drawing built on the player's PC that is rebuilt while the Map is open is
+  redrawn from the new build (its cells, fog and names) without leaving the Map, and the drawing
+  before stays shown while the new one loads. _(the maintainer, 2026-12-17, testing Symphony of the
+  Night live: the unexplored fog showed only after "going via the inventory to go back to the map";
+  the PC rebuilt its maps a minute after the deploy, and the open Map kept the drawing it had
+  fetched, whose address never changed)_
+- **MAP-33** Map Options has two groups, each under its heading and set off by a rule, read out
+  as a group. "Map view", how the map is drawn: "Drawn map" (with a rendered picture), "Area
+  names" (on a floor where the spoiler level draws place names, MAP-31), "Areas not explored"
+  (MAP-29), "Walked trail", "Two-finger rotate & 3D tilt" and "Group nearby pins". "POIs", which
+  pins show: the kinds of pin, "Hide completed markers" and the pack's pin categories; the kind
+  once called "Points of interest" is "Secrets & collectibles", so no row repeats the heading.
+  A switch is offered only where the map has what it turns. "Area names" is on until turned off, saved on
+  the device like the others; off, the shown floor's place names aren't drawn. _(the maintainer,
+  2026-12-17: "Do we not want these area names as a toggle item?", and "perhaps we change 'SHOW ON
+  MAP' header to 'POIs' to differentiate between 'Rooms Not Explored' being a POI on screen &
+  'Areas not explored' affecting the presentation")_

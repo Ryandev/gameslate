@@ -57,6 +57,28 @@ describe('baseLayerFor', () => {
     });
 });
 
+describe('MAP-32: a drawing the PC built carries the assets revision', () => {
+    const layerAt = (svg: string) => ({ id: 'f1', svg }) as MapLayer;
+    const opts = (svg: string, gameId: string | null) =>
+        ({
+            activeLayer: layerAt(svg),
+            gameId,
+            registryBaseUrl: 'https://reg',
+            localAssetsRev: '7',
+            localImageExt: 'png',
+            mapOptions: {},
+        }) as MapViewOptions;
+
+    it.each<[string, string, string | null, string]>([
+        ['built on the PC', '/local-assets/g/maps/f1.svg', 'g', '/local-assets/g/maps/f1.svg?r=7'],
+        ["the registry's", 'maps/f1.svg', 'g', 'https://reg/maps/f1.svg'],
+        ["another game's", '/local-assets/h/maps/f1.svg', 'g', '/local-assets/h/maps/f1.svg'],
+        ['with no game', '/local-assets/g/maps/f1.svg', null, '/local-assets/g/maps/f1.svg'],
+    ])('MAP-32: a drawing %s', (_, svg, gameId, url) => {
+        expect(baseLayerFor(opts(svg, gameId)).rawSvgUrl).toBe(url);
+    });
+});
+
 describe('isTurnedOrTilted', () => {
     it.each([
         [{ yawDeg: 0, pitchDeg: 90 }, false],

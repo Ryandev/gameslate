@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { MapOptionsPopover } from './MapChrome.js';
+import { MapOptionsPopover } from './MapOptions.js';
 import { GROUP_BELOW_ZOOM, groupTapZoom } from './map-clusters.js';
 import { pinGrouping } from './MapPanelParts.js';
 import type { MapOptions } from './map-types.js';
@@ -63,6 +63,7 @@ describe('Map Options grouping slider', () => {
                 options={{ ...mapOptionsFromSaved({}), groupPinsBelowZoom }}
                 onChange={onChange}
                 hasLocalMaps={false}
+                hasPlaceNames={false}
                 markedPinCount={0}
                 onResetMarkedPins={() => {}}
                 onClose={() => {}}
