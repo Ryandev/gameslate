@@ -79,19 +79,25 @@ export const spoilerKey = {
 const MIN_NAME_CHARS = 3;
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/* SPOILERS-27: look-alike apostrophes and quotes are one character to a name: "Kokiri’s Emerald"
+ * in a Ref title names the item "Kokiri's Emerald" */
+const APOSTROPHES = /[\u2018\u2019\u201A\u201B\u02BC\u02B9\u2032\u0060\u00B4\uFF07]/g;
+const DOUBLE_QUOTES = /[\u201C\u201D\u201E\u201F\u2033\u00AB\u00BB\uFF02]/g;
+const foldQuotes = (text: string) => text.replace(APOSTROPHES, "'").replace(DOUBLE_QUOTES, '"');
+
 /**
  * Whether a text names one of `names`: a whole-word match, any case, so "Bow" names "the Fairy
  * Bow" but not "Bowser" (SPOILERS-07). Built once per set of names.
  */
 export function namesMatcher(names: Iterable<string>): (text: string) => boolean {
-    const usable = [...new Set([...names].map(n => n.trim()))]
+    const usable = [...new Set([...names].map(n => foldQuotes(n.trim())))]
         .filter(n => n.length >= MIN_NAME_CHARS)
         /* longest first, so a longer name wins where one holds another */
         .sort((a, b) => b.length - a.length)
         .map(escapeRegExp);
     if (usable.length === 0) return () => false;
     const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${usable.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
-    return text => re.test(text);
+    return text => re.test(foldQuotes(text));
 }
 
 /** A Ref entry's found state: its `done` or its item; `none` for an entry nobody finds. */

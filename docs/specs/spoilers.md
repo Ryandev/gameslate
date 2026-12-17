@@ -166,6 +166,10 @@ the app would otherwise draw.
   once that holds (at level 3 always, while its `when` holds), so a chip can name what that reveal
   keeps back. _(gameslate-n64 `d527f9b`, 2026-12-16: Donkey Kong 64's level chips counted as
   always drawn)_
+- **SPOILERS-27** A name is matched across look-alike apostrophes and quotes (’ ‘ ʼ ′ ` ´ as ',
+  “ ” „ « » as "): a Ref title "Kokiri’s Emerald" names the item "Kokiri's Emerald", so it is held
+  back with it. _(gameslate-shipofharkinian `eb54174`, 2026-12-16: Ocarina's Ref titles with ’
+  were drawn at levels 1 and 2)_
 
 ## Security design (`.claude/rules/security-design.md`)
 

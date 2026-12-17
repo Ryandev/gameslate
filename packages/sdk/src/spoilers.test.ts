@@ -470,6 +470,20 @@ describe('the rest of the contract (SPOILERS-18, SPOILERS-19, SPOILERS-20)', () 
     });
 });
 
+describe('SPOILERS-27: names match across look-alike quotes', () => {
+    it.each([
+        ["Kokiri's Emerald", 'The Kokiri\u2019s Emerald sits in the Deku Tree'],
+        ['Kokiri\u2019s Emerald', "Where is Kokiri's Emerald?"],
+        ["Din's Fire", 'Din\u02BCs Fire'],
+        ['"Big" Poe', '\u201CBig\u201D Poe hunting'],
+    ])('%s is named in %s', (name, text) => {
+        expect(namesMatcher([name])(text)).toBe(true);
+    });
+    it('still tells names apart', () => {
+        expect(namesMatcher(["Kokiri's Emerald"])('Kokiri Emerald')).toBe(false);
+    });
+});
+
 describe('spoilerProblems (SPOILERS-17)', () => {
     const boss = MissionSchema.parse({
         id: 'boss',
