@@ -241,6 +241,15 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   Rows built from the player's files go in a `localSource` file the asset code writes. An enemy
   list is the `actorNotes` file with each actor's `name` and the game's own record of meeting it
   (`seenWhen`), drawn as a Ref section by `actorNotes.reference` (QUEST-09, QUEST-10).
+  Give each actor its `picture` (sdk 0.9.0, QUEST-11): an `image` output of `purpose: 'actor'`
+  the same asset builds, which its Ref row and its card show; a live dot's name note can name the
+  first list entry's picture. **Before rebuilding an enemy from its sprite and animation tables,
+  read how the game's own bestiary screen draws it:** Symphony of the Night's Librarian loads a
+  ready-made 96 x 112 page per list entry (`LoadMonsterLibrarianPreview`, `BIN/MONSTER.BIN`, 15-bit
+  colour), so 146 pictures, bosses and palette swaps included, came from one file with no sprite
+  assembly (gameslate-ps1 SOTN-24). Clear only the black joined to the page's edge, never every
+  black pixel (outlines are black too), and crop to what's left so a 40 px row thumbnail shows
+  the enemy, not its frame.
   A row's `pinId` and `collectedBy` come from the same function the map's pin builder uses
   (gameslate-gamecube's `pin-ids.ts`), and a gated test on the player's files checks each row's
   pin exists with the same condition and every pin of that kind has a row. Where the files can't
