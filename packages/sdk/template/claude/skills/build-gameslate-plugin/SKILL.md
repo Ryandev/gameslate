@@ -1657,6 +1657,16 @@ the plugin repos) in the same change as the fix. The next game should not have t
   holding the hacked values, proved to fail with the old check. Why: gameslate-ps1's SotN
   refused all state past 1,890 rooms (SOTN-06), so a shared hacked save (stats over 999, 1,960
   rooms, 208%) showed nothing (`fail-loud.md`, "The game's own value").
+  A slot holding another container's item (a hacked save's Father's Letter among the spoils)
+  lists that item as unread, unless its own container holds it: dropped, it reads as not held.
+  A number no item has names nothing and adds nothing (gameslate-gamecube `readBags`, 2026-12-17).
+- **Raise the sdk past several minors in one change, then read the build's warnings too.** A
+  raise brings checks the pack never met: The Wind Waker's move from 0.7 to 0.12 failed
+  `spoilerProblems` on a Missions heading and a chip naming a held-back chapter, and `validate`
+  printed design rule 12 warnings (`progressCountProblems`) on rupees, arrows and bombs while
+  the check still exited 0. Fix both in the same raise (a section `revealWhen`, `amount: true`)
+  and hold each with a pack test asserting the list empty. Copy the new template's `.claude/`
+  files in too: they carry the rules the new checks enforce.
 - **A GameCube decomp's probe is C++ and its symbols are dtk's.** `gameslate-plugin addresses`
   reads ld maps and splat files, not dtk's `symbols.txt` (`name = .bss:0x…; // size:0x…`), so
   The Wind Waker got its own runner (gameslate-gamecube's `tools/probes/tww-probe.mjs`, 2026-12-14):
