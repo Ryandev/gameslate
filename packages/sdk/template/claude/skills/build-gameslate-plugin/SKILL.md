@@ -401,6 +401,48 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     or `<site>-<page>.txt`): `gameslate-plugin overlap` fails with fewer. Why: on 2026-12-15
     The Wind Waker's guide was written from 113 pages of one wiki, and a fact the review
     doubted had nothing to be checked against.
+  - **Fetch sources that serve plain pages, and never work around a bot wall.** GameFAQs,
+    StrategyWiki, the Fandom and wiki.gg wikis, IGN, Neoseeker and SuperCheats answer a script
+    with a challenge page (403); fetching their archived copies instead was refused as getting
+    around them. Look for guides that serve plain HTML: for Symphony of the Night, Gamer Corner
+    (`guides.gamercorner.net`, whose area pages list every found item with how to reach it and
+    its map cell), LevelWinner, Ludo.guide and old fan sites. Save each page with its URL and
+    the date at the top. A list of links read in zsh goes through `while read`, never an
+    unquoted `$var` (one word: every page fetched as one bad name, 2026-12-17).
+  - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
+    with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
+    plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
+    wiring stays the game's and the test says when it's finished. Give the brief the facts the
+    decomp or disc already settled, marked as overriding any source (gameslate-ps1 SOTN-30).
+  - **Before writing a Where line, ask the disc where the thing is.** A probe of each stage's
+    layout (Symphony of the Night's relic orbs, entity 0x0B) gave the zone of 20 relics, where
+    the pack's old Where lines, written from memory, had never been checked against anything,
+    and the guides then gave the room. A test that every Where line starts with its zone's name
+    keeps the line honest when the room detail changes.
+  - **Where guides disagree on a number the game computes, read the comparison in the code,
+    not its comment.** One guide gave 185% for Symphony of the Night's best ending, others
+    "about 196%"; `boss/rbo6/e_conclude_fight.c` compares `g_RoomCount > 1846`, which the map
+    shows as 196.0%, while `include/game.h`'s comment beside the ending names reads the other
+    way. Derive the text's figure from the constant in code (`roomsToTenthsOfPercent(1847)`), so
+    a test holds it.
+  - **A walkthrough step's title is a name `spoilerProblems` guards.** A boss step titled with
+    the bare boss name ("Olrox") makes its own zone's name ("Olrox’s Quarters") in a chapter
+    title or chip read as a leak; title the step by the act or the room ("Olrox’s arena").
+  - **A chapter's chip is offered while the chapter is open:** `when` = in one of its zones, the
+    story chapter before it done (begun) and its own last tracked step not done, with the
+    chapter's own `revealWhen`, built from the walkthrough so the two can't drift (gameslate-ps1
+    `guide/chips.ts`). Without the "begun" half, a zone shared by several chapters offers all
+    their chips on the first visit, each prompt claiming relics the player doesn't hold. Test
+    a new game's first zones offer none of the later chapters' chips.
+  - **The sdk counts a chapter behind once its last tracked step is done.** A chapter the player
+    takes in any order (five guardians, a castle's optional finds) ends on a closing step whose
+    `done` is the `all` of the steps above it, or the next-step card moves on when the last
+    *listed* step falls first. Put a step the route can skip (a ring before or after a boss)
+    after the step it is often skipped for. Test it with `findNextStep` on "everything done but
+    these" states. (gameslate-ps1 SotN, 2026-12-17's correctness review.)
+  - **A time-attack or event flag's place comes from the code that sets it**, not the step it
+    sounds like: SotN's "final save point" record is set on one cell of the Black Marble
+    Gallery, not in the last chamber, so a step on it would tick during the relic hunt.
   - Draft the text with the `guide-writer` agent (`.claude/agents/guide-writer.md`, on
     Sonnet): it writes the master and the catalogue's titles, texts and summaries, passes the
     overlap check, and hands back the steps that need wiring and the facts to check. Then wire
