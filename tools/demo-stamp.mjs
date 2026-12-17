@@ -21,14 +21,38 @@ export const LOCK = 'plugins.lock.json';
 
 const sha256 = text => createHash('sha256').update(text).digest('hex');
 
-/** The pins the built plugins don't match, as "<id> <pinned> (built: <version> | not built)". */
+/* What `yarn build` installed into dist/plugins (scripts/fetch-presets.mjs): each pin's sha256,
+ * and the ids a GAMESLATE_LOCAL_PLUGINS build replaced. Outside dist, which the deploy copies. */
+export const INSTALLED = '.cache/presets-installed.json';
+
+/** Called as a build starts installing plugins: until it ends, nothing it installed is known. */
+export function clearInstalled(repoRoot) {
+    fs.rmSync(path.join(repoRoot, INSTALLED), { force: true });
+}
+
+/** Called once a build has installed every pin, then the local builds over them. */
+export function recordInstalled(repoRoot, lock, localIds) {
+    const file = path.join(repoRoot, INSTALLED);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const pins = lock.plugins.map(({ id, sha256 }) => ({ id, sha256 }));
+    fs.writeFileSync(file, `${JSON.stringify({ pins, local: localIds })}\n`);
+}
+
+/**
+ * The pins the built plugins aren't, as "<id> <version> (why)": a pin whose release the last build
+ * didn't install (pinned since), or one a local build replaced. The version a manifest carries
+ * can't tell: a local checkout often carries the version just released.
+ */
 export function unbuiltPins(repoRoot) {
     const lock = JSON.parse(fs.readFileSync(path.join(repoRoot, LOCK), 'utf8'));
-    return lock.plugins.flatMap(({ id, version }) => {
-        const file = path.join(repoRoot, 'dist', 'plugins', id, 'manifest.json');
-        if (!fs.existsSync(file)) return [`${id} ${version} (not built)`];
-        const built = JSON.parse(fs.readFileSync(file, 'utf8')).version;
-        return built === version ? [] : [`${id} ${version} (built: ${built})`];
+    const file = path.join(repoRoot, INSTALLED);
+    const installed = fs.existsSync(file)
+        ? JSON.parse(fs.readFileSync(file, 'utf8'))
+        : { pins: [], local: [] };
+    return lock.plugins.flatMap(({ id, version, sha256 }) => {
+        if (installed.local.includes(id)) return [`${id} ${version} (a local build)`];
+        const built = installed.pins.find(p => p.id === id);
+        return built?.sha256 === sha256 ? [] : [`${id} ${version} (not built from its release)`];
     });
 }
 
@@ -73,22 +97,30 @@ export function undemoedReason(repoRoot, lockText) {
 }
 
 /** The pre-commit hook's check: a staged plugins.lock.json the demo passed on, or a refusal. */
-export function checkStaged(repoRoot) {
-    const git = args => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
+export function checkStaged(repoRoot, env = process.env) {
+    const git = args => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', env });
     const staged = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '--', LOCK]);
     if (!staged.trim()) return null;
     const reason = undemoedReason(repoRoot, git(['show', `:${LOCK}`]));
     return reason && `${LOCK} is staged, but ${reason}: run \`yarn build && yarn ui:demo\` first`;
 }
 
+/* check-staged: the hook's; check-lock: release-plugins', on the lock as it is on disk */
+const COMMANDS = {
+    'check-staged': root => checkStaged(root),
+    'check-lock': root => undemoedReason(root, fs.readFileSync(path.join(root, LOCK), 'utf8')),
+};
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    if (process.argv[2] !== 'check-staged') {
-        console.error('usage: node tools/demo-stamp.mjs check-staged');
+    const command = COMMANDS[process.argv[2] ?? ''];
+    if (!command) {
+        console.error('usage: node tools/demo-stamp.mjs check-staged | check-lock');
         process.exit(2);
     }
-    const refused = checkStaged(process.cwd());
+    const refused = command(process.cwd());
     if (refused) {
-        console.error(`pre-commit: ${refused}`);
+        const by = process.argv[2] === 'check-staged' ? 'pre-commit' : 'demo-stamp';
+        console.error(`${by}: ${refused}`);
         process.exit(1);
     }
 }

@@ -138,6 +138,9 @@ export async function releasePlugins({ releases, summary, trailers }, deps) {
     try {
         must('building the core on the pins', 'yarn', ['build'], coreDir);
         must('yarn ui:demo on the pins', 'yarn', ['ui:demo'], coreDir);
+        /* a demo that passed on other builds (a local plugin) records nothing: say so now, not
+         * after the check, when the hook would refuse the commit */
+        must('the demo stamp of the pins', 'node', ['tools/demo-stamp.mjs', 'check-lock'], coreDir);
     } catch (err) {
         log(
             `pinned, not committed: once yarn build && yarn ui:demo pass, yarn check-and-commit -m "<message>" ${paths.join(' ')}`,

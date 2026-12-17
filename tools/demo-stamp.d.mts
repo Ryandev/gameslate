@@ -1,4 +1,11 @@
 export const LOCK: string;
+export const INSTALLED: string;
+export function clearInstalled(repoRoot: string): void;
+export function recordInstalled(
+    repoRoot: string,
+    lock: { plugins: { id: string; sha256: string }[] },
+    localIds: string[],
+): void;
 export function unbuiltPins(repoRoot: string): string[];
 export function endDemo(o: {
     root: string;
@@ -8,4 +15,4 @@ export function endDemo(o: {
 }): void;
 export function writeDemoStamp(repoRoot: string): string | null;
 export function undemoedReason(repoRoot: string, lockText: string): string | null;
-export function checkStaged(repoRoot: string): string | null;
+export function checkStaged(repoRoot: string, env?: NodeJS.ProcessEnv): string | null;

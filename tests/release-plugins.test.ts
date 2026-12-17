@@ -158,6 +158,7 @@ describe('release-plugins', () => {
             'gameslate: node tools/pin-plugin.mjs gamecube@0.8.19 ps1@0.4.3',
             'gameslate: yarn build',
             'gameslate: yarn ui:demo',
+            'gameslate: node tools/demo-stamp.mjs check-lock',
             `gameslate: yarn check-and-commit -m ${message('chore(plugins): pin gamecube 0.8.19, ps1 0.4.3 (rewards apart)')} plugins.lock.json tests/fixtures/plugin-manifests/gamecube.json tests/fixtures/plugin-manifests/ps1.json`,
         ]);
         expect(w.files.get('/home/user/src/gameslate-gamecube/package.json')).toBe(pkg('0.8.19'));
@@ -201,6 +202,18 @@ describe('release-plugins', () => {
         expect(w.logs).toContain(
             'pinned, not committed: once yarn build && yarn ui:demo pass, yarn check-and-commit -m "<message>" plugins.lock.json tests/fixtures/plugin-manifests/gamecube.json tests/fixtures/plugin-manifests/ps1.json',
         );
+    });
+
+    it.each([
+        ['the build', (c: Call) => c.args[0] === 'build'],
+        ['a demo that passed on other builds', (c: Call) => c.args.includes('check-lock')],
+    ])('commits no pins when %s fails', async (_what, failing) => {
+        const w = world(c => (failing(c) ? { status: 1 } : undefined));
+        await expect(releasePlugins(args, w.deps)).rejects.toThrow(/failed \(exit 1\)/);
+        expect(w.calls.some(c => c.args.includes('check-and-commit') && c.cwd === CORE)).toBe(
+            false,
+        );
+        expect(w.logs.some(l => l.startsWith('pinned, not committed'))).toBe(true);
     });
 
     it('stops when the release run fails, and pins nothing', async () => {

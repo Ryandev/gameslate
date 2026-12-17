@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findLocalEnv } from '../tools/local-env.mjs';
+import { clearInstalled, recordInstalled } from '../tools/demo-stamp.mjs';
 import { installLocalPlugins, localPluginDirs } from '../tools/local-plugins.mjs';
 import { unpackPreset } from '../tools/unpack-preset.mjs';
 
@@ -11,7 +12,8 @@ import { unpackPreset } from '../tools/unpack-preset.mjs';
  * release once into .cache/presets/, refuses it unless its sha256 matches the lock, and unpacks it
  * into dist/plugins/<id>/ with the daemon's zip reader (tools/unpack-preset.mjs). Then the plugins
  * built from local checkouts that GAMESLATE_LOCAL_PLUGINS names go over them
- * (tools/local-plugins.mjs).
+ * (tools/local-plugins.mjs). What it installed is recorded for the demo stamp
+ * (tools/demo-stamp.mjs), which takes only a demo run on the pins' own releases.
  */
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,6 +21,7 @@ const lock = JSON.parse(fs.readFileSync(path.join(root, 'plugins.lock.json'), 'u
 const cache = path.join(root, '.cache/presets');
 const outRoot = path.join(root, 'dist/plugins');
 fs.mkdirSync(cache, { recursive: true });
+clearInstalled(root);
 
 const sha256 = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
@@ -48,6 +51,9 @@ for (const preset of lock.plugins) {
     );
 }
 
-installLocalPlugins(localPluginDirs(findLocalEnv('GAMESLATE_LOCAL_PLUGINS')), outRoot, line =>
-    console.log(line),
+const localIds = installLocalPlugins(
+    localPluginDirs(findLocalEnv('GAMESLATE_LOCAL_PLUGINS')),
+    outRoot,
+    line => console.log(line),
 );
+recordInstalled(root, lock, localIds);
