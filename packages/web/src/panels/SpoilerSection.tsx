@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
     SPOILER_LEVEL_LABELS,
     SPOILER_LEVELS,
@@ -7,8 +6,8 @@ import {
 } from '@gameslate/sdk';
 
 /*
- * The game's spoiler level (SPOILERS-01): a dropdown in Settings, and the same dropdown on the
- * card that asks the first time a game is opened (SPOILERS-03).
+ * The game's spoiler level in Settings (SPOILERS-01): a dropdown, with the level's sentence under
+ * it. The first-open pop-up (SpoilerFirstOpen.tsx) asks with radio buttons instead.
  */
 
 export interface SpoilerSettings {
@@ -21,8 +20,8 @@ export interface SpoilerSettings {
     onHideRevealed: () => void;
 }
 
-/** One sentence per level, under the dropdown: what the pages draw at it. */
-const LEVEL_HELP: Record<SpoilerLevel, string> = {
+/** One sentence per level: what the pages draw at it (SPOILERS-01, SPOILERS-03). */
+export const SPOILER_LEVEL_HELP: Record<SpoilerLevel, string> = {
     found: 'Only what you’ve found or reached is named. The rest stays out of sight.',
     left: 'What’s left shows as “?” and counts, never what it is. Tap Reveal under one to see it.',
     all: 'Everything the guide knows, ahead or not.',
@@ -49,7 +48,7 @@ export function SpoilerLevelPicker(props: {
                     </option>
                 ))}
             </select>
-            <span className="spoiler-level-help">{LEVEL_HELP[props.level]}</span>
+            <span className="spoiler-level-help">{SPOILER_LEVEL_HELP[props.level]}</span>
         </label>
     );
 }
@@ -76,41 +75,5 @@ export function SpoilerSection(props: SpoilerSettings) {
                 )}
             </div>
         </div>
-    );
-}
-
-/** The first time a game is opened here, asked once before its pages (SPOILERS-03). */
-export function SpoilerFirstOpen(props: {
-    gameTitle: string;
-    level: SpoilerLevel;
-    onDone: (level: SpoilerLevel) => void;
-}) {
-    const [level, setLevel] = useState(props.level);
-    return (
-        <section className="spoiler-ask settings-page" aria-label="Spoilers">
-            <div className="ref-acc settings-card is-open">
-                <div className="ref-acc-head">
-                    <span className="ref-acc-title">{`Spoilers in ${props.gameTitle}`}</span>
-                </div>
-                <div className="settings-card-body">
-                    <div className="settings-section">
-                        <p className="qr-help">
-                            How much should GameSlate show of what you haven’t seen yet? You can
-                            change it later in Settings.
-                        </p>
-                        <div className="settings-plate ai-fields">
-                            <SpoilerLevelPicker level={level} onChange={setLevel} />
-                            <button
-                                type="button"
-                                className="tool-btn active"
-                                onClick={() => props.onDone(level)}
-                            >
-                                Done
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
     );
 }

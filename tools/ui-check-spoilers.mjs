@@ -1,7 +1,8 @@
 /*
  * The spoiler level on the demo's pages (docs/specs/spoilers.md), in fresh browsers:
- *   - SPOILERS-03: a browser with nothing saved asks first, with the level dropdown, then shows
- *     the game's pages once answered
+ *   - SPOILERS-03: a browser with nothing saved asks first, in a pop-up centred over the whole
+ *     app (an iPhone in Chromium, an iPad in WebKit), with a radio button per level, then shows
+ *     the game's pages once Continue saves the answer
  *   - SPOILERS-08: Items at each level: level 1 draws the found and one "?", level 2 a "?" per
  *     slot not found, level 3 every slot by its picture or name
  *   - SPOILERS-13: a "?" slot's Reveal draws that one thing, and only that
@@ -10,7 +11,7 @@
  */
 
 import path from 'node:path';
-import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
+import { SPOILERS_KEY, seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 
 /* the demo games whose Items page draws slot grids with something not found */
@@ -18,9 +19,9 @@ export const SPOILER_GAMES = new Set(['ship-of-harkinian']);
 
 const LEVELS = ['found', 'left', 'all'];
 
-async function openGame(browser, { game, port }, prefs) {
+async function openGame(browser, { game, port }, prefs, viewport = { width: 360, height: 780 }) {
     const ctx = await browser.newContext({
-        viewport: { width: 360, height: 780 },
+        viewport,
         deviceScaleFactor: 2,
     });
     if (prefs) await seedSpoilers(ctx, prefs);
@@ -42,49 +43,157 @@ const slotCounts = page =>
         named: slots.filter(s => s.getAttribute('title')).length,
     }));
 
-/* SPOILERS-03: nothing saved: the card asks, and Done shows the pages */
-async function checkFirstOpen(browser, opts) {
+/* SPOILERS-03: the pop-up's place and shape on one screen: centred over the whole app, inside
+ * the screen, dimming what's behind, its rows and button 44 px or more */
+async function popupLayout(page) {
+    return page.evaluate(() => {
+        const dialog = document.querySelector('[role="dialog"].spoiler-ask');
+        const backdrop = dialog?.parentElement;
+        if (!dialog || !backdrop) return null;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const box = dialog.getBoundingClientRect();
+        const cover = backdrop.getBoundingClientRect();
+        const bar = document.querySelector('.fm-topbar')?.getBoundingClientRect();
+        const hit =
+            bar && document.elementFromPoint(bar.left + bar.width / 2, bar.top + bar.height / 2);
+        const tall = el => el.getBoundingClientRect().height;
+        return {
+            offCentreX: Math.abs(box.left + box.width / 2 - vw / 2),
+            offCentreY: Math.abs(box.top + box.height / 2 - vh / 2),
+            inside: box.left >= 0 && box.top >= 0 && box.right <= vw && box.bottom <= vh,
+            covers: cover.left <= 0 && cover.top <= 0 && cover.right >= vw && cover.bottom >= vh,
+            /* the backdrop is what a tap on the bar reaches: the app is under it */
+            barCovered: hit === backdrop,
+            dim: window.getComputedStyle(backdrop).backgroundColor,
+            inShell: dialog.closest('.fm-shell') !== null,
+            rows: [...dialog.querySelectorAll('.spoiler-level-row')].map(tall),
+            /* NaN with no Continue button: it fails the 44 px check */
+            button: (b => (b ? tall(b) : NaN))(
+                [...dialog.querySelectorAll('button')].find(x => x.textContent === 'Continue'),
+            ),
+            radios: [...dialog.querySelectorAll('input[type="radio"]')].map(r => [
+                r.value,
+                r.checked,
+            ]),
+            selects: dialog.querySelectorAll('select').length,
+            focused: dialog.contains(document.activeElement),
+        };
+    });
+}
+
+const MIN_TAP_PX = 44;
+/* rounding of a centred box's half-pixel */
+const CENTRE_SLACK_PX = 2;
+
+function expectPopupLayout(expect, game, where, n) {
+    const say = what => `SPOILERS-03 (${where}): ${what}`;
+    expect(
+        game,
+        n.offCentreX <= CENTRE_SLACK_PX && n.offCentreY <= CENTRE_SLACK_PX,
+        say(`the pop-up is ${n.offCentreX}px, ${n.offCentreY}px off the screen's centre`),
+    );
+    expect(game, n.inside, say('the pop-up runs off the screen'));
+    expect(game, n.covers && n.barCovered, say("the backdrop doesn't cover the whole app"));
+    expect(
+        game,
+        !/rgba\(0, 0, 0, 0\)|transparent/.test(n.dim) && /rgba/.test(n.dim),
+        say(`the backdrop doesn't dim the app (${n.dim})`),
+    );
+    expect(game, !n.inShell, say('the pop-up is drawn inside the app, not over it'));
+    expect(
+        game,
+        n.selects === 0 && n.radios.length === 3,
+        say(`${n.radios.length} radio buttons, ${n.selects} dropdowns`),
+    );
+    expect(
+        game,
+        JSON.stringify(n.radios.filter(([, on]) => on)) === '[["left",true]]',
+        say('level 2 is not the one chosen'),
+    );
+    expect(
+        game,
+        n.rows.length === 3 && n.rows.every(h => h >= MIN_TAP_PX) && n.button >= MIN_TAP_PX,
+        say(
+            `rows ${n.rows.map(Math.round).join(', ')}px, Continue ${Math.round(n.button)}px: under ${MIN_TAP_PX}`,
+        ),
+    );
+    expect(game, n.focused, say("the focus isn't in the pop-up"));
+}
+
+/* SPOILERS-03 on one screen: nothing saved, the pop-up asks over the app; a tap outside and
+ * Escape leave it; a row's line picks its level; Continue saves it and shows the pages */
+async function checkFirstOpenOn(browser, opts, screen) {
     const { game, expect, outDir } = opts;
-    const { ctx, page } = await openGame(browser, opts, null);
+    const { ctx, page } = await openGame(browser, opts, null, screen.viewport);
     try {
-        const card = page.locator('.spoiler-ask');
-        await card.waitFor({ timeout: 5000 }).catch(() => undefined);
-        expect(game, (await card.count()) === 1, 'SPOILERS-03: no first-open spoiler question');
-        if ((await card.count()) === 0) return;
-        const options = await card.locator('select option').allTextContents();
+        const dialog = page.locator('[role="dialog"].spoiler-ask');
+        await dialog.waitFor({ timeout: 5000 }).catch(() => undefined);
         expect(
             game,
-            options.length === 3,
-            `SPOILERS-03: the question offers ${options.length} levels`,
+            (await dialog.count()) === 1,
+            `SPOILERS-03 (${screen.name}): no first-open pop-up`,
         );
-        expect(
-            game,
-            (await card.locator('select').inputValue()) === 'left',
-            'SPOILERS-02: the question starts somewhere other than level 2',
-        );
-        /* asked before the page under it is drawn: no panel names anything behind the card */
+        if ((await dialog.count()) === 0) return;
+        /* asked before the page under it is drawn: no panel names anything behind it */
         expect(
             game,
             (await page.locator('.inv-panel, .map-viewport').count()) === 0,
-            'SPOILERS-03: a page is drawn behind the question',
+            `SPOILERS-03 (${screen.name}): a page is drawn behind the pop-up`,
         );
-        await page.screenshot({ path: path.join(outDir, `demo-${game}-spoilers-ask.png`) });
-        await card.locator('button', { hasText: 'Done' }).click();
+        const layout = await popupLayout(page);
+        expect(game, layout !== null, `SPOILERS-03 (${screen.name}): no pop-up to measure`);
+        if (layout) expectPopupLayout(expect, game, screen.name, layout);
+        await page.screenshot({
+            path: path.join(outDir, `demo-${game}-spoilers-ask-${screen.name}.png`),
+        });
+        /* it needs an answer */
+        await page.mouse.click(4, 4);
+        await page.keyboard.press('Escape');
         await page.waitForTimeout(200);
         expect(
             game,
-            (await page.locator('.spoiler-ask').count()) === 0,
-            'SPOILERS-03: Done left the question up',
+            (await dialog.count()) === 1,
+            `SPOILERS-03 (${screen.name}): a tap outside or Escape closed the pop-up`,
         );
+        await dialog.locator('.spoiler-level-row .spoiler-level-desc').nth(2).click();
+        expect(
+            game,
+            await dialog.locator('input[value="all"]').isChecked(),
+            `SPOILERS-03 (${screen.name}): tapping a row's line didn't choose its level`,
+        );
+        await dialog.getByRole('button', { name: 'Continue' }).click();
+        await page.waitForTimeout(200);
+        expect(
+            game,
+            (await dialog.count()) === 0,
+            `SPOILERS-03 (${screen.name}): Continue left the pop-up up`,
+        );
+        const saved = await page.evaluate(
+            ([key, gid]) => JSON.parse(localStorage.getItem(key) ?? '{}').games?.[gid]?.level,
+            [SPOILERS_KEY, game],
+        );
+        expect(game, saved === 'all', `SPOILERS-03 (${screen.name}): Continue saved ${saved}`);
         await openPanel(page, 'Inventory');
         expect(
             game,
             (await page.locator('.inv-panel').count()) === 1,
-            'SPOILERS-03: no pages after Done',
+            `SPOILERS-03 (${screen.name}): no pages after Continue`,
         );
     } finally {
         await ctx.close();
     }
+}
+
+/* an iPhone in Chromium; an iPad in WebKit, Safari's engine */
+const FIRST_OPEN_SCREENS = [
+    { name: 'iphone', viewport: { width: 390, height: 844 }, engine: 'chromium' },
+    { name: 'ipad', viewport: { width: 820, height: 1180 }, engine: 'webkit' },
+];
+
+async function checkFirstOpen(browsers, opts) {
+    for (const screen of FIRST_OPEN_SCREENS)
+        await checkFirstOpenOn(browsers[screen.engine], opts, screen);
 }
 
 /* SPOILERS-08: what Items draws at one level */
@@ -143,10 +252,11 @@ async function checkReveal(browser, opts) {
     }
 }
 
-/** Runs the spoiler checks for a game that has slot grids; `browser` is the unseeded one. */
+/** Runs the spoiler checks for a game that has slot grids; `browser` and `safari` are the
+ * unseeded Chromium and WebKit. */
 export async function checkSpoilers(browser, opts) {
     if (!SPOILER_GAMES.has(opts.game)) return;
-    await checkFirstOpen(browser, opts);
+    await checkFirstOpen({ chromium: browser, webkit: opts.safari }, opts);
     const counts = {};
     for (const level of LEVELS) counts[level] = await checkLevel(browser, opts, level);
     opts.expect(

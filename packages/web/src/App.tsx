@@ -35,7 +35,8 @@ import { NoGameBanner, useStreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 import { SpoilersProvider } from './widgets/Spoilers.js';
-import { SpoilerFirstOpen, type SpoilerSettings } from './panels/SpoilerSection.js';
+import { type SpoilerSettings } from './panels/SpoilerSection.js';
+import { SpoilerQuestion } from './panels/SpoilerFirstOpen.js';
 import {
     levelFor,
     revealsFor,
@@ -64,16 +65,16 @@ function spoilerSettingsOf(m: AppModel): SpoilerSettings {
 const spoilerQuestionFor = ({ gameId, pack, prefs }: AppModel): string | null =>
     gameToAskAbout(prefs.spoilers, gameId, pack !== undefined);
 
-function SpoilerQuestion({ m, gameId }: { m: AppModel; gameId: string }) {
-    const { prefs } = m;
+/** The first-open pop-up, over the whole app (SPOILERS-03). */
+function SpoilerQuestionSlot({ m }: { m: AppModel }) {
     return (
-        <main className="fm-main">
-            <SpoilerFirstOpen
-                gameTitle={m.manifest?.title ?? m.pack?.title ?? gameId}
-                level={levelFor(prefs.spoilers, gameId)}
-                onDone={level => prefs.updateSpoilers(prev => withLevel(prev, gameId, level))}
-            />
-        </main>
+        <SpoilerQuestion
+            spoilers={m.prefs.spoilers}
+            gameId={m.gameId}
+            packLoaded={m.pack !== undefined}
+            titleOf={gameId => m.manifest?.title ?? m.pack?.title ?? gameId}
+            onUpdate={m.prefs.updateSpoilers}
+        />
     );
 }
 
@@ -289,7 +290,8 @@ function pageShown(enabled: readonly PanelId[], active: PanelId, settingsOpen: b
 }
 
 /** The page under the bar, every part of it reading the game's spoiler level (SPOILERS-05);
- * a game opened here for the first time asks for its level first (SPOILERS-03). */
+ * while a game opened here for the first time asks for its level, no page of it is drawn behind
+ * the pop-up (SPOILERS-03). */
 function PageBody(props: {
     m: AppModel;
     page: Page;
@@ -304,7 +306,7 @@ function PageBody(props: {
             {page === 'settings' ? (
                 <SettingsSlot m={m} titleStrip={chrome.titleStrip} />
             ) : askSpoilersFor ? (
-                <SpoilerQuestion key={askSpoilersFor} m={m} gameId={askSpoilersFor} />
+                <main className="fm-main" />
             ) : (
                 <CurrentPanel
                     m={m}
@@ -397,6 +399,7 @@ export function App() {
 
             <PageBody m={m} page={page} currentPanel={currentPanel} chrome={chrome} place={place} />
             {toast}
+            <SpoilerQuestionSlot m={m} />
         </div>
     );
 }

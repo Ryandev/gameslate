@@ -451,7 +451,8 @@ try {
                 outDir: OUT_DIR,
             });
             await checkCredits(browser, { game, port: PORT, expect, outDir: OUT_DIR });
-            await checkSpoilers(browser.raw, { game, port: PORT, expect, outDir: OUT_DIR });
+            const spoilerOpts = { game, port: PORT, expect, outDir: OUT_DIR, safari: safari.raw };
+            await checkSpoilers(browser.raw, spoilerOpts);
             await checkGame(browser, game, demo);
         } catch (err) {
             failures.push(`[${game}] ${err.message}`);

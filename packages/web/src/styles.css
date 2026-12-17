@@ -4783,9 +4783,92 @@ select {
     color: var(--muted);
 }
 /* the dropdown's buttons keep their own width on the plate's column */
-.spoiler-ask .ai-fields > .tool-btn,
 .spoiler-section .ai-fields > .tool-btn {
     align-self: flex-start;
+}
+/* SPOILERS-03: the first-open pop-up, centred over the whole app (above the toasts, z 50 and
+ * 60); a row per level, the whole row the radio button's tap target */
+.spoiler-ask-backdrop {
+    z-index: 70;
+}
+.spoiler-ask {
+    max-width: 440px;
+    gap: 12px;
+}
+/* focused as it opens, to hold the focus; the rows show where a key press is */
+.spoiler-ask:focus {
+    outline: none;
+}
+.spoiler-ask-title {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--ink-strong);
+}
+.spoiler-ask-question {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--ink);
+}
+.spoiler-levels {
+    margin: 0;
+    padding: 0;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.spoiler-level-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+.spoiler-level-row.is-chosen {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.spoiler-level-row input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 1px 0 0;
+    accent-color: var(--accent);
+}
+.spoiler-level-row input:focus-visible {
+    outline: none;
+}
+.spoiler-level-row:has(input:focus-visible) {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+}
+.spoiler-level-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.spoiler-level-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-strong);
+}
+.spoiler-level-desc {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+.spoiler-ask .spoiler-continue {
+    min-height: 44px;
+    justify-content: center;
+    font-size: 14px;
 }
 
 /* ITEMS-36, design rules 2 and 8: on the page, an item not held is the empty well a slot not

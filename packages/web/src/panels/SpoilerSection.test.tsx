@@ -2,7 +2,7 @@ import { act } from 'react';
 import type { SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
-import { SpoilerFirstOpen, SpoilerSection, type SpoilerSettings } from './SpoilerSection.js';
+import { SpoilerSection, type SpoilerSettings } from './SpoilerSection.js';
 
 const choose = (select: HTMLSelectElement | null, value: string) => {
     if (!select) throw new Error('no dropdown');
@@ -40,8 +40,24 @@ describe('Settings → Spoilers', () => {
         ]);
         const select = r.container.querySelector('select');
         expect(select?.value).toBe('left');
+        expect(r.container.querySelector('.spoiler-level-help')?.textContent).toBe(
+            'What’s left shows as “?” and counts, never what it is. Tap Reveal under one to see it.',
+        );
         choose(select, 'found');
         expect(heard).toEqual(['found']);
+        r.rerender(
+            <SpoilerSection
+                gameTitle="Game"
+                level="found"
+                revealed={0}
+                onLevel={() => undefined}
+                onHideRevealed={() => undefined}
+            />,
+        );
+        /* the chosen level's line under the dropdown (SPOILERS-03 keeps it in Settings) */
+        expect(r.container.querySelector('.spoiler-level-help')?.textContent).toBe(
+            'Only what you’ve found or reached is named. The rest stays out of sight.',
+        );
         /* the old switches are gone */
         expect(r.text()).not.toMatch(/Hide (items|quests) not/);
     });
@@ -57,21 +73,5 @@ describe('Settings → Spoilers', () => {
         const { r, heard } = section({ revealed: 3 });
         r.click(r.button('Hide revealed again (3)'));
         expect(heard).toEqual(['hide']);
-    });
-});
-
-describe('SPOILERS-03: the first-open card', () => {
-    it('asks with the same dropdown, starting at the default, and answers with Done', () => {
-        const heard: SpoilerLevel[] = [];
-        const r = render(
-            <SpoilerFirstOpen gameTitle="Game" level="left" onDone={l => heard.push(l)} />,
-        );
-        expect(r.text()).toContain('Spoilers in Game');
-        expect(options(r.container).map(([v]) => v)).toEqual(['found', 'left', 'all']);
-        expect(r.container.querySelector('select')?.value).toBe('left');
-        choose(r.container.querySelector('select'), 'all');
-        expect(heard).toEqual([]);
-        r.click(r.button('Done'));
-        expect(heard).toEqual(['all']);
     });
 });

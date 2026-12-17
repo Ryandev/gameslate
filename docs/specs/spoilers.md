@@ -34,14 +34,32 @@ the app would otherwise draw.
   quests not reached yet" (MISSIONS-21) and Ref's "Unlocked" / "All" tabs (QUEST-03).
 - **SPOILERS-02** A game with no level chosen on this device is drawn at "What's left, not what it
   is" (the default above).
-- **SPOILERS-03** The first time a game is opened on a device, a card asks once, with the same
-  dropdown, how much to show, before the page under it is drawn; "Done" saves the choice for that
-  game and the card never comes back for it. Changing the level later is Settings' job.
+- **SPOILERS-03** The first time a game is opened on a device, a pop-up asks once how much to
+  show, before any page of the game is drawn behind it. It is centred over the whole app, not in
+  the Map tab or any page, and dims the app behind it; it reads on an iPhone-width screen and an
+  iPad. It is a dialog titled "Spoilers in <game>": the focus moves into it and is held there
+  (Tab goes round its own controls; the app behind can't be reached). It asks with one radio
+  button per level, in order, each row the level's name and one line under it, and the whole row
+  its tap target, 44 px or more:
+  - "Only what I've found": "Only what you've found or reached is named. The rest stays out of
+    sight."
+  - "What's left, not what it is": "What's left shows as "?" and counts, never what it is. Tap
+    Reveal under one to see it."
+  - "Everything": "Everything the guide knows, ahead or not."
+
+  The level it starts at is chosen (the default, SPOILERS-02, or SPOILERS-04's). It needs an
+  answer: a tap outside it and Escape do nothing. "Continue" saves the choice for that game and
+  the pop-up never comes back for it. Changing the level later is Settings' job, where it stays a
+  dropdown (SPOILERS-01) with the chosen level's line under it. Decided (the maintainer,
+  2026-12-17, after trying it live): _"For the spoilers selection on load. I want it as a popup
+  centralized not within the map tab. Secondly I want radio box selection not drop down. The
+  button should read as 'Ok' or 'Continue' not 'Done'"_. Escape does nothing rather than keep the
+  level chosen, so the only answer is one the player tapped.
 - **SPOILERS-04** A device that saved the old switches starts every game at the nearest level:
   either "Hide items not found yet" or "Hide quests not reached yet" saved on → "What's left, not
   what it is"; both saved off → "Everything"; otherwise (neither saved, or one saved off alone,
   which saving any other Items option did) → the default. The walkthrough's older "Hide chapters
-  still ahead" counts for nothing. The first-open card
+  still ahead" counts for nothing. The first-open pop-up
   still asks, set to that level.
 
 ## What a level draws
