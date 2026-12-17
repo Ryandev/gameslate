@@ -5,7 +5,9 @@
  * `plugins:claude` finds them): pulls, installs, bumps the patch version in `package.json` and
  * `plugin/manifest.json`, commits them through `check-and-commit`, tags `vX.Y.Z`, pushes, and
  * waits for the tag's `release.yml` run to succeed. Then it pins every release with
- * `pin-plugin.mjs` and commits the pins through `check-and-commit`. It stops at the first step
+ * `pin-plugin.mjs`, builds the core and runs `yarn ui:demo` on the pins (the hook refuses pins
+ * the demo hasn't passed on, demo-stamp.mjs), and commits the pins through `check-and-commit`.
+ * It stops at the first step
  * that fails, saying what was released and how to pin it. It doesn't push the core, verify or
  * deploy: `yarn verify && yarn deploy:chimeraos` stay separate, the deploy with its own guard.
  *
@@ -132,12 +134,17 @@ export async function releasePlugins({ releases, summary, trailers }, deps) {
         ...released.map(p => `tests/fixtures/plugin-manifests/${p.id}.json`),
     ];
     const subject = `chore(plugins): pin ${released.map(p => `${p.id} ${p.version}`).join(', ')} (${summary})`;
-    must(
-        'the pin commit',
-        'yarn',
-        ['check-and-commit', '-m', commitMessage(subject, trailers), ...paths],
-        coreDir,
-    );
+    const commit = ['check-and-commit', '-m', commitMessage(subject, trailers), ...paths];
+    try {
+        must('building the core on the pins', 'yarn', ['build'], coreDir);
+        must('yarn ui:demo on the pins', 'yarn', ['ui:demo'], coreDir);
+    } catch (err) {
+        log(
+            `pinned, not committed: once yarn build && yarn ui:demo pass, yarn check-and-commit -m "<message>" ${paths.join(' ')}`,
+        );
+        throw err;
+    }
+    must('the pin commit', 'yarn', commit, coreDir);
     log(`pinned and committed ${pins.join(' ')}; push the core when ready`);
     return released;
 }

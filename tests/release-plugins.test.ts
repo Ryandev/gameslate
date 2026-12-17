@@ -156,6 +156,8 @@ describe('release-plugins', () => {
             gh('ps1'),
             gh('ps1'),
             'gameslate: node tools/pin-plugin.mjs gamecube@0.8.19 ps1@0.4.3',
+            'gameslate: yarn build',
+            'gameslate: yarn ui:demo',
             `gameslate: yarn check-and-commit -m ${message('chore(plugins): pin gamecube 0.8.19, ps1 0.4.3 (rewards apart)')} plugins.lock.json tests/fixtures/plugin-manifests/gamecube.json tests/fixtures/plugin-manifests/ps1.json`,
         ]);
         expect(w.files.get('/home/user/src/gameslate-gamecube/package.json')).toBe(pkg('0.8.19'));
@@ -181,6 +183,23 @@ describe('release-plugins', () => {
         expect(w.calls.some(c => c.cwd === CORE)).toBe(false);
         expect(w.logs).toContain(
             'released before the failure, not pinned: node tools/pin-plugin.mjs gamecube@0.8.19',
+        );
+    });
+
+    /* 2026-12-17: shipofharkinian 0.8.7 renamed a Quest heading a core check read, and the pins
+     * went in with yarn ui:demo failing on them (fixed in 75918c9) */
+    it('commits no pins the demo fails on, and says how to commit them once it passes', async () => {
+        const w = world(c =>
+            c.args[0] === 'ui:demo' ? { status: 1, stdout: 'UI demo check FAILED' } : undefined,
+        );
+        await expect(releasePlugins(args, w.deps)).rejects.toThrow(
+            /yarn ui:demo on the pins failed \(exit 1\): UI demo check FAILED/,
+        );
+        expect(w.calls.some(c => c.args.includes('check-and-commit') && c.cwd === CORE)).toBe(
+            false,
+        );
+        expect(w.logs).toContain(
+            'pinned, not committed: once yarn build && yarn ui:demo pass, yarn check-and-commit -m "<message>" plugins.lock.json tests/fixtures/plugin-manifests/gamecube.json tests/fixtures/plugin-manifests/ps1.json',
         );
     });
 

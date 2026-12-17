@@ -23,8 +23,8 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 | Build | `yarn build` |
 | Use unreleased plugin builds (ui:demo, deploy) | set `GAMESLATE_LOCAL_PLUGINS` to their `dist/<id>` folders, then `yarn build` (see `.env.local.example`) |
 | Publish the sdk (bump `packages/sdk/package.json` first) | `set -a && . ./.env.agent && set +a && cd packages/sdk && YARN_NPM_AUTH_TOKEN="$NPMJS_ACCESS_TOKEN" yarn npm publish --access public`, then tag `sdk-vX.Y.Z` (the git-ignored `.env.agent` holds the maintainer's npm token; never print it) |
-| Release plugin repos and pin them (patch bump, check, tag, push, wait for the release run, pin, commit the pins; no push of the core, no deploy) | `yarn release-plugins --summary "<pin note>" --trailer "<co-author line>" <id>="<release note>"...` |
-| Pin released plugins | `node tools/pin-plugin.mjs <id>@<version>...` (one call for all; never a shell loop) |
+| Release plugin repos and pin them (patch bump, check, tag, push, wait for the release run, pin, build and `ui:demo` on the pins, commit the pins; no push of the core, no deploy) | `yarn release-plugins --summary "<pin note>" --trailer "<co-author line>" <id>="<release note>"...` |
+| Pin released plugins | `node tools/pin-plugin.mjs <id>@<version>...` (one call for all; never a shell loop), then `yarn build && yarn ui:demo` before committing: the hook refuses pins the demo hasn't passed on |
 | The Windows tester's zip (after `yarn build`; unsigned, no updater: #37) | `yarn package:windows` → `release/GameSlate-<version>-windows.zip` and its `.sha256` (send the sha256 apart from the zip) |
 | Deploy to the gaming PC | `yarn verify && yarn deploy:chimeraos` (refuses an unverified tree; the PC is `GAMESLATE_PC` in `.env.local`) |
 

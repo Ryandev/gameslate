@@ -46,6 +46,7 @@ import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
 import { checkWindWaker } from './ui-check-wind-waker.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
+import { endDemo } from './demo-stamp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -467,8 +468,4 @@ if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
 
-if (failures.length) {
-    console.error('UI demo check FAILED:\n  ' + failures.join('\n  '));
-    process.exit(1);
-}
-console.log(`UI demo check passed (screenshots in ${path.relative(ROOT, OUT_DIR)}/demo-*.png)`);
+endDemo({ root: ROOT, outDir: OUT_DIR, failures, onlyGames: process.env.GAMESLATE_DEMO_GAMES });

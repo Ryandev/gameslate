@@ -40,6 +40,16 @@ Before writing code, decide how it will be tested. If a function is hard to test
   `yarn release-plugins` and `node tools/pin-plugin.mjs <id>@<version>...` take every plugin in
   one call. Why: on 2026-12-16 a pin loop over "id version" pairs still passed a pair as one word,
   and the release chain was typed by hand about eight times.
+- **A pin is committed only after `yarn build && yarn ui:demo` pass on it.** The core's checks
+  open the plugins' pages and read what they draw, so a plugin's change can break a core check
+  that the plugin's own check never runs. `yarn release-plugins` builds and runs the demo
+  between pinning and committing; by hand, pin, then `yarn build && yarn ui:demo`, then commit.
+  The pre-commit hook refuses a staged `plugins.lock.json` the demo hasn't passed on
+  (`tools/demo-stamp.mjs`: a passing full demo records the pins it ran on, built). A failing
+  demo after a pin is fixed in the same change as the pin. Why: on 2026-12-17
+  shipofharkinian 0.8.7 renamed Quest's "Sage Medallions" to "Medallions" (the word names the
+  twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
+  failed on main until `75918c9`.
 
 ## Acceptance criteria
 

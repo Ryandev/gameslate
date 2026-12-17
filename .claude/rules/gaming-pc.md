@@ -64,7 +64,8 @@ template, release it, and pin it in the core, without asking. Its tickets and th
 
 The maintainer allowed it (2026-12-01): release a plugin version when it has new work, without asking. Bump
 `package.json` and `plugin/manifest.json`, commit through the check, push the `vX.Y.Z` tag, check
-the release asset's sha256, then pin it in `plugins.lock.json`. `yarn release-plugins` does that
+the release asset's sha256, then pin it in `plugins.lock.json` and commit the pin once
+`yarn build && yarn ui:demo` pass on it (`testing.md`). `yarn release-plugins` does that
 chain for several repos in one command (`tools/release-plugins.mjs`); verify and deploy stay separate.
 
 A release from a repo this session doesn't review (another agent's or tool's) gets the lenses before `tools/pin-plugin.mjs`: clone it read-only into
