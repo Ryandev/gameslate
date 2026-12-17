@@ -143,7 +143,12 @@ Each manifest game has:
   `plugin/manifest.test.ts` walks `assets.extractors` and catches it.
   Give an input the file types it takes (`extensions`, sdk 0.4.3; a core older than that refuses
   the key): a folder holding none of them (an emulator front-end's placeholder folder) isn't
-  offered while another folder holds some. Per console:
+  offered while another folder holds some, and only a location that declares them gets files
+  over 4 GiB (up to 64 GiB: a port's HD texture pack; a 22.6 GiB pack refused a whole Majora's
+  Mask build, 2026-12-16). List every type the extractor reads, its settings file too
+  (`.json`): an undeclared type never reaches it. Read each file once per sandbox and keep what
+  you parse: a sandbox reads a file at most 3 times its size plus 64 MB (SETTINGS-64). Per
+  console:
 
   | Console | Folders | `extensions` |
   |---|---|---|

@@ -49,6 +49,8 @@ async function run(
         cancelAfter?: number;
         dir?: string;
         input?: number[];
+        /* the input's size, its bytes past `input` zero */
+        inputBytes?: number;
         coreVersion?: string;
         wasm?: WasmFile[];
         pinCategories?: DeclaredPinCategories;
@@ -59,6 +61,7 @@ async function run(
     const dir = opts.dir ?? tmp();
     const input = path.join(dir, 'input.bin');
     fs.writeFileSync(input, Uint8Array.from(opts.input ?? [42, 1, 2]));
+    if (opts.inputBytes !== undefined) fs.truncateSync(input, opts.inputBytes);
     const out = path.join(dir, 'out');
     const events: JobEvent[] = [];
     const result = await runAssetJob(
@@ -133,6 +136,26 @@ describe('runAssetJob', () => {
         expect(
             JSON.parse(fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8')).navs,
         ).toEqual(['a', 'c']);
+    });
+
+    /* review of 6387e83 (2026-12-16): only callMs bounded how often a plugin swept a file */
+    it('SETTINGS-64: fails an asset that reads a file past its budget, though it caught the refusal', async () => {
+        const code = GUEST.replace("'bad'", "'sweep'")
+            .replace(
+                "if (id === 'bad') throw new Error('malformed');",
+                `if (id === 'sweep') {
+                const f = JSON.parse(inputs)[0];
+                try { for (;;) __gsAssetsHost.inputRead(f.handle, 0, f.size); } catch (e) {}
+            }`,
+            )
+            .replace('buildAsset: (gameId, id) =>', 'buildAsset: (gameId, id, inputs) =>');
+        const { result, events } = await run({ code, inputBytes: 8 * 1024 * 1024 });
+        expect(events.find(e => e.kind === 'failed')).toMatchObject({
+            id: 'sweep',
+            error: expect.stringMatching(/input\.bin was read more than 3 times over/),
+        });
+        /* the next asset gets a fresh sandbox, and builds */
+        expect(result).toMatchObject({ built: 2, failed: 1 });
     });
 
     it("hands the plugin the core's named inputs (the game's registry data) under their names", async () => {

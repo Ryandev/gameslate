@@ -281,13 +281,18 @@
   `~/Downloads`, `~/Desktop` or `~/Pictures` (none is a game folder, SETTINGS-40, 41); from a
   folder it may read, a location that names its file types (`.z64`) gets only files of those
   types, from the folder and its named subfolders; a link is never handed over, wherever it leads;
-  and a folder holding more than 4,096 such files, or one over 64 GiB, isn't built from: the cog
-  says which file or how many, and nothing is cut down to fit (the folder stays offered, so
-  picking it says why; `extract-assets --input-dir` says it in one line). The type filter only
-  narrows a plugin that declares its types: against a hostile plugin the boundary is the folder
-  rule (SETTINGS-40..43). A hard link or bind mount the player's own account makes into a game
-  folder is beyond any path check. _(security audit 2026-12-12, M1; review 2026-12-13; 64 GiB, not
-  4, since 2026-12-16: a port's 22.6 GiB 4K texture pack refused a whole Majora's Mask build)_
+  and a folder holding more than 4,096 such files, or a file over 4 GiB (64 GiB from a location
+  that names its file types: a port's HD texture pack), isn't built from: the cog says which file
+  or how many, and a file over 4 GiB from a location naming no types says naming them would raise
+  the limit; nothing is cut down to fit (the folder stays offered, so picking it says why;
+  `extract-assets --input-dir` says it in one line, and takes the game's named types when every
+  location names some). The size limit stops only a file over it, never how much a plugin reads
+  (SETTINGS-64). The type filter only narrows a plugin that declares its types: against a hostile
+  plugin the boundary is the folder rule (SETTINGS-40..43). A hard link or bind mount the
+  player's own account makes into a game folder is beyond any path check. _(security audit
+  2026-12-12, M1; review 2026-12-13; 64 GiB for a location naming its types since 2026-12-16: a
+  port's 22.6 GiB 4K texture pack refused a whole Majora's Mask build, and the review of that fix
+  kept 4 GiB for the rest)_
 - **SETTINGS-53** A plugin says who made what it's built on. Its card in Settings → Plugins has a
   Credits dropdown (closed until tapped) listing its author, each credit's name and what it's
   credited for, and its third-party notices link; About lists the same under the plugin's name.
@@ -364,3 +369,11 @@
   tappable "?" is added beside a mark elsewhere. _(the maintainer, 2026-12-15: "I'd drop that (?) tappable & instead
   we should put something under settings describing how to read the UI"; "we just need to
   express them in a single place")_
+- **SETTINGS-64** A map build reads each of the player's files at most 3 times over, plus one
+  largest read (64 MB), in each sandbox it runs (one per builder thread; one replaced after it
+  broke a limit gets a fresh budget): past that the read is refused, and the asset fails
+  naming the file, its sandbox switched off even if its code caught the refusal. A plugin can't
+  sweep a file again and again, asset after asset, until only the time limit stops it.
+  _(review of 6387e83, 2026-12-16: with 64 GiB inputs only the 600 s per asset bounded the reads;
+  measured per builder, Ocarina of Time's build reads at most 0.24 of oot.o2r and 0.07 of its
+  3.8 GiB HD pack, The Wind Waker's 0.12 of its disc)_

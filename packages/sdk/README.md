@@ -97,6 +97,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x`, `0.6.x` and `0.7.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.7.1**: asset code reads each input at most 3 times its size plus 64 MB per sandbox
+  (`ASSET_LIMITS.inputReadPasses`, the core's SETTINGS-64): past that the asset fails, naming the
+  file, and the sandbox is switched off even if the code caught the error. Keep what you parse
+  across assets (gameslate-n64's extractors keep the ROM) rather than reading a file again for
+  each. The core takes a file over 4 GiB only from a location that declares its `extensions`
+  (up to 64 GiB, SETTINGS-52).
 - **0.7.0**: a `percent` counter takes `decimals` (0 to 3), so 2006 of 1000 shows "200.6%"
   (ITEMS-37). A map can hide unexplored cells: a floorplan layer's `cells` names the cell each
   path draws (written as `data-cell`), and a map layer's `exploredWhen` gives each cell id the

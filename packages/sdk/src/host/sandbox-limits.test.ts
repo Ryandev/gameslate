@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { ASSET_LIMITS, InputSet, realpathAsChecked } from './asset-sandbox.js';
+import { ASSET_LIMITS, InputSet, inputReadBudget, realpathAsChecked } from './asset-sandbox.js';
 import { SANDBOX_LIMITS } from './live-sandbox.js';
 
 /*
@@ -145,5 +145,44 @@ describe('InputSet', () => {
         }
         expect(thrown).toBe("mods can't be read since it was checked (ENOENT)");
         expect(thrown).not.toContain(dir);
+    });
+});
+
+/* review of 6387e83 (2026-12-16): only callMs bounded how often a plugin swept a file, so with
+ * 64 GiB inputs one build could read one again and again, asset after asset */
+describe('SETTINGS-64: each input has a read budget', () => {
+    it('reads a file up to its budget, then refuses it by name', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+        const sizeBytes = 8 * 1024 * 1024;
+        const file = path.join(dir, 'pack.o2r');
+        fs.writeFileSync(file, '');
+        fs.truncateSync(file, sizeBytes);
+        const other = path.join(dir, 'other.o2r');
+        fs.writeFileSync(other, 'x');
+        const inputs = new InputSet([file, other], dir);
+        try {
+            const budget = inputReadBudget(sizeBytes);
+            expect(budget).toBe(
+                ASSET_LIMITS.inputReadPasses * sizeBytes + ASSET_LIMITS.maxReadBytes,
+            );
+            const whole = new Uint8Array(sizeBytes);
+            let readBytes = 0;
+            while (readBytes + sizeBytes <= budget) {
+                inputs.readInto(1, 0, whole);
+                readBytes += sizeBytes;
+            }
+            const left = budget - readBytes;
+            inputs.readInto(1, 0, whole.subarray(0, left));
+            expect(inputs.budgetBroken).toBeNull();
+            expect(() => inputs.read(1, 0, 1)).toThrow(
+                /^pack\.o2r was read more than 3 times over/,
+            );
+            expect(inputs.budgetBroken).toMatch(/^pack\.o2r /);
+            /* each file has its own */
+            expect(inputs.read(2, 0, 1)).toEqual(Uint8Array.from([120]));
+        } finally {
+            inputs.close();
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 });

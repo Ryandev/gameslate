@@ -33,6 +33,14 @@ export const ASSET_LIMITS = {
     callMs: 600_000,
     /** the largest single input read */
     maxReadBytes: 64 * 1024 * 1024,
+    /**
+     * How many times over one sandbox may read each input, plus one largest read (SETTINGS-64),
+     * so a plugin can't sweep a file again and again until `callMs` runs out, asset after asset.
+     * Measured per builder (2026-12-16): Ocarina of Time reads at most 0.24 of oot.o2r and 0.07 of
+     * its 3.8 GiB HD pack, The Wind Waker 0.12 of its disc. By their code, Donkey Kong 64, Diddy Kong Racing and Banjo-Kazooie read their ROM
+     * twice (the map reader keeps it; the icons asset reads it again). A third pass is headroom.
+     */
+    inputReadPasses: 3,
     /** all output bytes of one asset */
     maxOutputBytes: 256 * 1024 * 1024,
     /** each WebAssembly module's memory, beside the interpreter's */
@@ -127,8 +135,14 @@ function checkOpened(fd: number, file: string, was: FileId): void {
         throw new Error(`${path.basename(file)} changed while it was opened`);
 }
 
+/** What one sandbox may read of an input of `size` bytes over its life (SETTINGS-64). */
+export const inputReadBudget = (size: number): number =>
+    ASSET_LIMITS.inputReadPasses * size + ASSET_LIMITS.maxReadBytes;
+
 export class InputSet {
-    private readonly files: Array<{ fd: number; name: string; size: number }> = [];
+    private readonly files: Array<{ fd: number; name: string; size: number; readBytes: number }> =
+        [];
+    private overBudget: string | null = null;
 
     /** `named`: files from outside the picked folder, under the name the plugin sees (the core's
      * registry data for the game, `registry/manifest.json`, and its `downloads/<id>`); a picked
@@ -160,7 +174,7 @@ export class InputSet {
         try {
             for (const { path: p, name, flags: how } of all) {
                 const fd = openInput(p, name, how);
-                this.files.push({ fd, name, size: fs.fstatSync(fd).size });
+                this.files.push({ fd, name, size: fs.fstatSync(fd).size, readBytes: 0 });
                 const was = checkedAt.get(p);
                 if (was !== undefined) checkOpened(fd, p, was);
             }
@@ -199,7 +213,17 @@ export class InputSet {
             throw new Error(`an input read of ${length} bytes is over the limit`);
         }
         if (offset + length > file.size) throw new Error(`a read past the end of ${file.name}`);
+        if (file.readBytes + length > inputReadBudget(file.size)) {
+            this.overBudget ??= `${file.name} was read more than ${ASSET_LIMITS.inputReadPasses} times over (its read budget is ${inputReadBudget(file.size)} bytes)`;
+            throw new Error(this.overBudget);
+        }
+        file.readBytes += length;
         return file;
+    }
+
+    /** Why a read was refused for going over its file's read budget, once one was; else null. */
+    get budgetBroken(): string | null {
+        return this.overBudget;
     }
 
     close(): void {
@@ -270,11 +294,7 @@ export class AssetSandbox {
     }
 
     list(gameId: string, pick: InputPick): AssetList {
-        const raw = this.guest.call('listAssets', [
-            gameId,
-            JSON.stringify(this.inputs.describe()),
-            pick,
-        ]);
+        const raw = this.call('listAssets', [gameId, JSON.stringify(this.inputs.describe()), pick]);
         if (typeof raw !== 'string') throw new Error(`${this.name}: listAssets returned no text`);
         return AssetListSchema.parse(JSON.parse(raw));
     }
@@ -282,11 +302,7 @@ export class AssetSandbox {
     build(gameId: string, id: string): BuiltAsset {
         this.binaries = [];
         this.binaryBytes = 0;
-        const raw = this.guest.call('buildAsset', [
-            gameId,
-            id,
-            JSON.stringify(this.inputs.describe()),
-        ]);
+        const raw = this.call('buildAsset', [gameId, id, JSON.stringify(this.inputs.describe())]);
         if (typeof raw !== 'string') throw new Error(`${this.name}: buildAsset returned no text`);
         const parsed: unknown = JSON.parse(raw);
         const { outputs } = AssetResultSchema.parse({ outputs: parsed });
@@ -295,6 +311,25 @@ export class AssetSandbox {
 
     dispose(): void {
         this.guest.dispose();
+    }
+
+    /* A read over its file's budget fails the call and switches the sandbox off, even if the
+     * guest caught the error: a result built from refused reads isn't the plugin's whole build. */
+    private call(fn: string, args: ReadonlyArray<string | number>): unknown {
+        let result: unknown;
+        try {
+            result = this.guest.call(fn, args);
+        } catch (e) {
+            this.throwIfOverBudget();
+            throw e;
+        }
+        this.throwIfOverBudget();
+        return result;
+    }
+
+    private throwIfOverBudget(): void {
+        const over = this.inputs.budgetBroken;
+        if (over !== null) throw this.guest.breakLimit(over);
     }
 
     private capabilities(): Record<string, HostFunction> {

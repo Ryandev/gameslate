@@ -37,12 +37,17 @@ function isPrefixRoot(names: readonly string[]): boolean {
  * for the whole job. A ROM folder here holds 319 (an N64 set with hacks); a full No-Intro N64 set
  * is about 1,100, a PS1 collection a few thousand tracks. */
 export const MAX_INPUT_FILES = 4096;
-/** The largest file a build hands a plugin's asset code (SETTINGS-52). The biggest input a pinned
- * plugin takes is a port's HD texture pack in `mods/`: 2 Ship 2 Harkinian's 4K pack is 22.6 GiB
- * on the PC (4 GiB refused its whole build, 2026-12-16), Ship of Harkinian's 3.8 GiB. Files go
- * to the sandbox as open handles, each read capped (maxReadBytes), so a file's size costs nothing
- * until it's read; the cap keeps a whole-disk image out. */
-export const MAX_INPUT_FILE_BYTES = 64 * 1024 ** 3;
+/** The largest file a build hands a plugin's asset code from a location that names no file
+ * types (SETTINGS-52): a game file, never a whole-disk image. It stops only a file over it, not
+ * how much a plugin reads (SETTINGS-64 bounds that); what a plugin may read at all is the folder
+ * rule (SETTINGS-40..43). */
+export const MAX_INPUT_FILE_BYTES = 4 * 1024 ** 3;
+/** The largest file from a location that names its file types (SETTINGS-52): a port's HD texture
+ * pack in `mods/` (2 Ship 2 Harkinian's 4K pack is 22.6 GiB on the PC, refused at 4 GiB on
+ * 2026-12-16). Only a plugin that says which files it wants gets files this big. */
+export const MAX_TYPED_INPUT_FILE_BYTES = 64 * 1024 ** 3;
+
+const gib = (bytes: number) => `${bytes / 1024 ** 3} GiB`;
 
 /** A folder over a limit: the message names only the file, so it can go on a screen. */
 export class InputLimitError extends Error {}
@@ -76,22 +81,25 @@ function filesIn(d: string, extensions: readonly string[] | undefined): string[]
 
 /* Over a limit the build is refused, never cut down to fit: a build from part of a folder
  * would wipe the maps the rest made. */
-function checkLimits(files: readonly string[]): void {
+function checkLimits(files: readonly string[], typed: boolean): void {
     if (files.length > MAX_INPUT_FILES)
         throw new InputLimitError(
             `holds ${files.length} files to build from, more than ${MAX_INPUT_FILES}`,
         );
+    const limit = typed ? MAX_TYPED_INPUT_FILE_BYTES : MAX_INPUT_FILE_BYTES;
     for (const f of files) {
-        if (fs.statSync(f).size > MAX_INPUT_FILE_BYTES)
-            throw new InputLimitError(
-                `${path.basename(f)} is over ${MAX_INPUT_FILE_BYTES / 1024 ** 3} GiB, too big for a game file`,
-            );
+        if (fs.statSync(f).size <= limit) continue;
+        throw new InputLimitError(
+            typed
+                ? `${path.basename(f)} is over ${gib(limit)}, too big for a game file`
+                : `${path.basename(f)} is over ${gib(limit)}, too big for a plugin that declares no file types (declaring them in its manifest raises the limit to ${gib(MAX_TYPED_INPUT_FILE_BYTES)})`,
+        );
     }
 }
 
 /** A picked folder's files, and those of the subfolders its plugin names (missing ones
  * skipped): only those of the types in `extensions` when given. Throws an InputLimitError over
- * MAX_INPUT_FILES or MAX_INPUT_FILE_BYTES. */
+ * MAX_INPUT_FILES, or over MAX_INPUT_FILE_BYTES (MAX_TYPED_INPUT_FILE_BYTES with `extensions`). */
 export function folderInputs(
     dir: string,
     subfolders: readonly string[],
@@ -100,7 +108,7 @@ export function folderInputs(
     const files = [dir, ...subfolders.map(s => path.join(dir, s))]
         .flatMap(d => filesIn(d, extensions))
         .sort();
-    checkLimits(files);
+    checkLimits(files, extensions !== undefined);
     return files;
 }
 

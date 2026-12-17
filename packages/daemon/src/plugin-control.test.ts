@@ -16,6 +16,7 @@ import { gameFolderRoots } from './game-folders.js';
 import {
     folderInputs,
     MAX_INPUT_FILE_BYTES,
+    MAX_TYPED_INPUT_FILE_BYTES,
     MAX_INPUT_FILES,
     offeredFolders,
     offeredInputs,
@@ -925,17 +926,48 @@ describe('folderInputs', () => {
 
     /* 2026-12-16: 2 Ship 2 Harkinian's 4K texture pack in mods/ is 22.6 GiB on the PC, and the old
      * 4 GiB limit refused the player's whole Majora's Mask build over it */
-    it("SETTINGS-52: builds from a port's folder whose texture pack is tens of GiB", () => {
+    it("SETTINGS-52: builds from a port's folder whose texture pack is tens of GiB, when the location names its types", () => {
         const dir = path.join(home, 'Games', 'port');
         fs.mkdirSync(path.join(dir, 'mods'), { recursive: true });
         fs.writeFileSync(path.join(dir, 'mm.o2r'), 'zip');
         /* sparse: no disk used */
         fs.writeFileSync(path.join(dir, 'mods', 'hd.o2r'), '');
         fs.truncateSync(path.join(dir, 'mods', 'hd.o2r'), 23 * 1024 ** 3);
-        expect(folderInputs(dir, ['mods'])).toEqual([
+        expect(folderInputs(dir, ['mods'], ['.o2r', '.otr'])).toEqual([
             path.join(dir, 'mm.o2r'),
             path.join(dir, 'mods', 'hd.o2r'),
         ]);
+    });
+
+    /* review of 6387e83 (2026-12-16): 64 GiB for every plugin was more than one that never said
+     * which files it reads needs */
+    it('SETTINGS-52: refuses a file over 4 GiB from a location that names no types, saying naming them raises it', () => {
+        const dir = path.join(home, 'Games', 'port');
+        fs.mkdirSync(path.join(dir, 'mods'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'mods', 'hd.o2r'), '');
+        fs.truncateSync(path.join(dir, 'mods', 'hd.o2r'), MAX_INPUT_FILE_BYTES);
+        expect(folderInputs(dir, ['mods'])).toHaveLength(1);
+        fs.truncateSync(path.join(dir, 'mods', 'hd.o2r'), MAX_INPUT_FILE_BYTES + 1);
+        const read = readableInputs(
+            '~/Games/port',
+            { label: 'Port', folders: ['~/Games/port'], subfolders: ['mods'] },
+            pcFolders(),
+        );
+        expect(read).toBe(
+            '~/Games/port: hd.o2r is over 4 GiB, too big for a plugin that declares no file types (declaring them in its manifest raises the limit to 64 GiB)',
+        );
+        expect(
+            readableInputs(
+                '~/Games/port',
+                {
+                    label: 'Port',
+                    folders: ['~/Games/port'],
+                    subfolders: ['mods'],
+                    extensions: ['.o2r'],
+                },
+                pcFolders(),
+            ),
+        ).toMatchObject({ inputs: [path.join(dir, 'mods', 'hd.o2r')] });
     });
 
     it('SETTINGS-52: refuses a file over the size limit, saying which on the cog', () => {
@@ -943,14 +975,14 @@ describe('folderInputs', () => {
         fs.mkdirSync(dir, { recursive: true });
         /* sparse: no disk used */
         fs.writeFileSync(path.join(dir, 'data.pak'), '');
-        fs.truncateSync(path.join(dir, 'data.pak'), MAX_INPUT_FILE_BYTES);
-        expect(folderInputs(dir, [])).toHaveLength(1);
+        fs.truncateSync(path.join(dir, 'data.pak'), MAX_TYPED_INPUT_FILE_BYTES);
+        expect(folderInputs(dir, [], ['.pak', '.img'])).toHaveLength(1);
         fs.writeFileSync(path.join(dir, 'disk.img'), '');
-        fs.truncateSync(path.join(dir, 'disk.img'), MAX_INPUT_FILE_BYTES + 1);
-        expect(() => folderInputs(dir, [])).toThrow(/disk\.img is over 64 GiB/);
+        fs.truncateSync(path.join(dir, 'disk.img'), MAX_TYPED_INPUT_FILE_BYTES + 1);
+        expect(() => folderInputs(dir, [], ['.pak', '.img'])).toThrow(/disk\.img is over 64 GiB/);
         const read = readableInputs(
             '~/Games/g',
-            { label: 'Files', folders: ['~/Games/g'] },
+            { label: 'Files', folders: ['~/Games/g'], extensions: ['.pak', '.img'] },
             pcFolders(),
         );
         expect(read).toBe('~/Games/g: disk.img is over 64 GiB, too big for a game file');

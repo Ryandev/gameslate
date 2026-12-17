@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { exitCodeOf, parseExtractArgs } from './extract-cli.js';
+import { declaredExtensions, exitCodeOf, parseExtractArgs } from './extract-cli.js';
 import { MAX_INPUT_FILE_BYTES } from '../input-folders.js';
 
 describe('parseExtractArgs', () => {
@@ -25,11 +25,30 @@ describe('parseExtractArgs', () => {
             fs.writeFileSync(path.join(dir, 'disk.img'), '');
             fs.truncateSync(path.join(dir, 'disk.img'), MAX_INPUT_FILE_BYTES + 1);
             expect(parseExtractArgs(['--input-dir', dir])).toBe(
-                `${dir} disk.img is over 64 GiB, too big for a game file`,
+                `${dir} disk.img is over 4 GiB, too big for a plugin that declares no file types (declaring them in its manifest raises the limit to 64 GiB)`,
             );
+            /* the game's declared types: only those, up to 64 GiB */
+            expect(parseExtractArgs(['--input-dir', dir], [], ['.img'])).toMatchObject({
+                inputs: [path.join(dir, 'disk.img')],
+            });
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
+    });
+
+    it('SETTINGS-52: takes the types the game declares only when every location declares some', () => {
+        const at = (extensions?: string[]) => ({
+            label: 'L',
+            folders: ['~/g'],
+            ...(extensions ? { extensions } : {}),
+        });
+        expect(declaredExtensions([at(['.o2r', '.json']), at(['.z64', '.o2r'])])).toEqual([
+            '.o2r',
+            '.json',
+            '.z64',
+        ]);
+        expect(declaredExtensions([at(['.o2r']), at()])).toBeUndefined();
+        expect(declaredExtensions([])).toBeUndefined();
     });
 
     it('takes an output folder on its own, leaving the inputs to the offered folder', () => {

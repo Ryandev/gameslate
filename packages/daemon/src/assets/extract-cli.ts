@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import type { InputPick } from '@gameslate/sdk';
+import type { InputPick, PluginManifest } from '@gameslate/sdk';
 import { runOutcome, type AssetJob, type JobEvent, type JobResult } from './job.js';
 import { folderInputs, InputLimitError } from '../input-folders.js';
 import { startAssetJob } from './job-worker.js';
@@ -18,10 +18,22 @@ export interface ExtractRequest {
     outDir: string | undefined;
 }
 
-/** `subfolders`: the game's (its plugin's manifest), whose files a folder's inputs include. */
+/** The file types a folder given on the command line takes: it's none of the manifest's
+ * locations, so it takes their declared types only when every location declares some (one that
+ * declares none takes any file, SETTINGS-52). */
+export function declaredExtensions(
+    locations: PluginManifest['games'][number]['inputs'],
+): string[] | undefined {
+    if (locations.length === 0 || !locations.every(l => l.extensions)) return undefined;
+    return [...new Set(locations.flatMap(l => l.extensions ?? []))];
+}
+
+/** `subfolders`: the game's (its plugin's manifest), whose files a folder's inputs include;
+ * `extensions`: the file types it declares, when every location declares them (SETTINGS-52). */
 export function parseExtractArgs(
     args: readonly string[],
     subfolders: readonly string[] = [],
+    extensions?: readonly string[],
 ): ExtractRequest | string {
     const { values } = parseArgs({
         args: args.filter(a => a !== '--'),
@@ -41,7 +53,7 @@ export function parseExtractArgs(
         /* never fall back to another folder: a typo would quietly build from somewhere else */
         let inputs: string[];
         try {
-            inputs = folderInputs(dir, subfolders);
+            inputs = folderInputs(dir, subfolders, extensions);
         } catch (e) {
             if (e instanceof InputLimitError) return `${dir} ${e.message}`;
             throw e;
