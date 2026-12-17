@@ -3204,6 +3204,23 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and a save room's walls come from `F_GAME.BIN` (gameslate-ps1, 2026-12-17). Lay a room's
   layout at its own rect (SotN's `LayerDef.rect`, which the game takes as the room's), for the
   line plan's walls and the picture alike: a review found the two reading one room differently.
+- **One picture for a layer many places show: give their layers one id.** A layer's picture is
+  `maps/<layer id>.<ext>`, so a whole-castle layer with an id per zone would need a copy of the
+  picture per zone (30 for SotN, 0.7 MB each). Give every place's copy of the shared layer the
+  shared id (layer ids need only be unique within a location), and have the asset that draws the
+  shared floorplan write the picture too. A picture framed as a whole game's map must cut what
+  reaches past that map (SotN's Outer Wall outside, the road up to the entrance), where a single
+  place's picture fails such a room (gameslate-ps1 SOTN-18, 2026-12-17).
+- **People from the stage's own entity layout, not from a guide's screenshot.** A PS1 stage
+  overlay lists each room's entities (`LayoutEntity`: x, y, id, slot, params); the id is the
+  `EntityUpdates` table index plus one, and sotn-decomp's `e_init.c` comments count from 0 in
+  some stages and from 1 in others, so compute the index, don't read the comment. A header
+  without a layout pointer (SotN's Castle Center) has its table where the build's splat config
+  names it; a boss overlay's room header gives a scene's room. Expect the count the game has,
+  inside the zone's rooms, and fail the asset otherwise: a params filter left out found the
+  Ferryman twice as often. Name a person once the game's own met flag is set (gameslate-ps1
+  SOTN-19, 2026-12-17). Names over a whole map are `poi` pins with the area as `area`, so they
+  wait for the area like its pins (as Wind Waker's sea sectors).
 - **Tell an actor's kind by what its own files do, not by its name.** Five ship names share
   `daObj_Ikada_c`, which picks its collision by a params field; the submarines are the kind whose
   collision on the disc carries the exit the decomp sends into the submarine stage
