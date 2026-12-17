@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
     LocalManifestSchema,
     floorplanToSvg,
+    floorplansFromOtherAssets,
     meshProblem,
     usesRetiredPinFields,
     type AssetOutputWire,
@@ -160,15 +161,15 @@ const WRITE_ORDER: Record<AssetOutputWire['kind'], number> = {
 
 /* every layer of a location must name a floorplan the same asset builds */
 function checkLayersBuilt(
-    id: string,
-    location: Extract<AssetOutputWire, { kind: 'location' }>['location'],
+    location: Extract<AssetOutputWire, { kind: 'location' }>,
     all: readonly AssetOutputWire[],
 ): void {
-    for (const layer of location.map?.layers ?? []) {
-        const ok = all.some(x => x.kind === 'floorplan' && layer.svg === `maps/${x.id}.svg`);
-        if (!ok)
-            throw new Error(`${id}: layer ${layer.id} names a floorplan this asset didn't build`);
-    }
+    const floorplans = all.filter(x => x.kind === 'floorplan');
+    const missing = floorplansFromOtherAssets([location, ...floorplans]);
+    if (missing.length)
+        throw new Error(
+            `${location.id}: its layers name ${missing.join(', ')}, which this asset didn't build`,
+        );
 }
 
 export class AssetWriter {
@@ -356,7 +357,7 @@ export class AssetWriter {
                 };
             }
             case 'location': {
-                checkLayersBuilt(o.id, o.location, all);
+                checkLayersBuilt(o, all);
                 return () => {
                     this.locations[o.id] = o.location;
                     return [MANIFEST];

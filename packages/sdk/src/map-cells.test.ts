@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { SpoilerLevel } from '@gameslate/sdk';
-import { cellViewFor, layerHidesCells } from './mapCells.js';
-import { state } from './testing/fixtures.js';
+import { cellViewFor, layerHidesCells } from './map-cells.js';
+import type { SpoilerLevel } from './spoilers.js';
+import type { GameState } from './types.js';
+
+const unread: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'castle',
+    position: null,
+    inventory: [],
+    objectives: {},
+    flags: {},
+};
 
 /* MAP-19: a map layer's cells at each spoiler level, by its `exploredWhen` */
 describe('cellViewFor', () => {
@@ -11,8 +21,7 @@ describe('cellViewFor', () => {
             tower: { bit: { set: 'castleMap', index: 1, mask: 0b11 } },
         },
     };
-    const read = state({ flagSets: { castleMap: [0b01, 0] } });
-    const { flagSets: _unread, ...unread } = read;
+    const read: GameState = { ...unread, flagSets: { castleMap: [0b01, 0] } };
 
     it.each<[SpoilerLevel, string | undefined, 'read' | 'unread', string]>([
         ['found', 'hall', 'read', 'shown'],

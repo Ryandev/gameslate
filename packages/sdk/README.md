@@ -97,6 +97,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x`, `0.6.x` and `0.7.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Next (unreleased)**: two of the core's rules are exported, so a plugin's test asks them
+  rather than a copy: `cellViewFor(layer, state, level)(cell)`, what the map draws of a cell at a
+  spoiler level (MAP-19), with `layerHidesCells`; and `builtAssetProblems(assets)`, what the
+  core's asset writer would refuse across a game's assets built in full (an output it doesn't
+  take, a layer drawing a floorplan its own asset doesn't build), with
+  `floorplansFromOtherAssets` and `floorplanFile`.
 - **0.7.2**: `counterRowViews` draws a `percent` or `duration` counter as its card
   does ("200.6%"), not as a two-digit count (ITEMS-38). The core draws its own row, so a deployed
   core shows it whatever sdk the plugin was built with. `inspectPlugin`, `validatePlugin` and

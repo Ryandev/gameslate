@@ -835,8 +835,9 @@ Anything with a place to move through, a track or a board still gets one.
   visit, not what a bought map shows: Symphony of the Night keeps both in one pair of bits a cell,
   and only the low one counts the rooms explored. A room bigger than a cell is one id explored by
   `any` of its cells; a passage the game's map never counts gets no condition, or it never shows.
-  Test it at levels 1 to 3 with `spoilerView` and `evaluate` on hand-made map bytes, the bought
-  map's bit alone and an unread map among the rows (gameslate-ps1 `map.test.ts`, SOTN-15).
+  Test it at levels 1 to 3 with the core's own rule, `cellViewFor(layer, state, level)(cell)`
+  (sdk 0.7.3; never a copy of it), on hand-made map bytes, the bought map's bit alone and an
+  unread map among the rows (gameslate-ps1 `map.test.ts`, SOTN-15).
 - **A nav graph is one map floor's** (`{ kind: 'nav', id: <layerId>, graph }`, written as
   `navs/<layerId>.json`). Stairs or a door to another floor is a link with `toLayer: <layerId>`:
   `to` is then an area of that floor's graph and `dest` where the player arrives there (the top
@@ -3145,10 +3146,10 @@ the plugin repos) in the same change as the fix. The next game should not have t
   second there (gameslate-gamecube, 2026-12-16). Where one asset a location is the better split,
   each asset builds the shared drawing again under the same id (Symphony of the Night's
   whole-castle layer, in each of its 30 zones' assets). Either way, test the rule: the gated disc
-  test runs every listed asset and asserts no location layer names a floorplan outside its own
-  outputs (gameslate-ps1's `assetProblems`, `plugin/valid-output.ts`). `isValidAssetOutput` checks
-  one output at a time and can't see it: ps1 0.4.3 passed it and built 4 of Symphony of the
-  Night's 34 assets, on Linux and Windows alike.
+  test runs every listed asset and asserts `builtAssetProblems(assets)` is empty (sdk 0.7.3: the
+  core's writer's own rule, never a copy of it). `isValidAssetOutput` checks one output at a time
+  and can't see a layer's floorplan: ps1 0.4.3 passed it and built 4 of Symphony of the Night's
+  34 assets, on Linux and Windows alike.
 - **Tell an actor's kind by what its own files do, not by its name.** Five ship names share
   `daObj_Ikada_c`, which picks its collision by a params field; the submarines are the kind whose
   collision on the disc carries the exit the decomp sends into the submarine stage

@@ -1,0 +1,49 @@
+import { isValidAssetOutput, type AssetOutput, type AssetOutputWire } from './assets.js';
+
+/*
+ * The rules the core's asset writer (packages/daemon/src/assets/writer.ts) holds a game's assets
+ * to beyond each output's own shape, exported so a plugin's test asks the core's rule rather than
+ * a copy of it (gameslate-ps1 copied the writer's layer rule into `plugin/valid-output.ts` until
+ * sdk 0.7.3).
+ */
+
+/** The file a floorplan output is written to: what a location's map layer names as its `svg`. */
+export const floorplanFile = (id: string): string => `maps/${id}.svg`;
+
+/** The floorplan files one asset's location layers draw that the asset doesn't build itself, in
+ * the order they're named. The core's writer refuses an asset with any. */
+export function floorplansFromOtherAssets(
+    outputs: readonly (AssetOutput | AssetOutputWire)[],
+): string[] {
+    const own = new Set(
+        outputs.flatMap(o => (o.kind === 'floorplan' ? [floorplanFile(o.id)] : [])),
+    );
+    const named = outputs.flatMap(o =>
+        o.kind === 'location' ? (o.location.map?.layers ?? []).map(layer => layer.svg) : [],
+    );
+    return [...new Set(named.filter(svg => !own.has(svg)))];
+}
+
+/** One asset's outputs, as its asset code built them. */
+export interface AssetBuild {
+    id: string;
+    outputs: readonly AssetOutput[];
+}
+
+/**
+ * For plugin tests: what the core would refuse in a game's assets, one line a problem: an output
+ * it doesn't take (`isValidAssetOutput`), and a location layer drawing a floorplan its own asset
+ * doesn't build. Run it over every asset the plugin lists for a real input and assert it's
+ * empty: a check of one output at a time can't see the second, and gameslate-ps1 0.4.3 passed
+ * one and built 4 of Symphony of the Night's 34 assets.
+ */
+export function builtAssetProblems(assets: readonly AssetBuild[]): string[] {
+    return assets.flatMap(({ id, outputs }) => [
+        ...outputs.flatMap(o =>
+            isValidAssetOutput(o) ? [] : [`${id}: its ${o.kind} ${o.id} isn't one the core takes`],
+        ),
+        ...floorplansFromOtherAssets(outputs).map(
+            svg => `${id}: a map layer draws ${svg}, which this asset doesn't build`,
+        ),
+    ]);
+}

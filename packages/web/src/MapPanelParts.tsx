@@ -1,6 +1,8 @@
 import { useLayoutEffect } from 'react';
 import {
     actorLabelToSlug,
+    cellViewFor,
+    layerHidesCells,
     spoilerKey,
     type GameState,
     type MapLayer,
@@ -9,7 +11,6 @@ import {
 import { findActorFacts, type ActorNotes } from './actorNotes.js';
 import { IconClose } from './icons.js';
 import { RevealButton, useSpoilers } from './widgets/Spoilers.js';
-import { cellViewFor, layerHidesCells } from './mapCells.js';
 import type { FloorChange, NavMap } from './nav/navMap.js';
 import { FloorChangeTags } from './MapFloorTags.js';
 import { floorsNamedAsButtons } from './floor-names.js';

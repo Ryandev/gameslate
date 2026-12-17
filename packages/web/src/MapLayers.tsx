@@ -1,12 +1,11 @@
 import type { RefObject } from 'react';
-import type { MapLandmark, MapTrail } from '@gameslate/sdk';
+import type { CellView, MapLandmark, MapTrail } from '@gameslate/sdk';
 import {
     findContainingOrNearestPolygon,
     type ParsedPolygon,
     type ParsedVectorFloorplan,
     type VectorShape,
 } from './floorplan.js';
-import type { CellView } from './mapCells.js';
 import { Map3DCanvas } from './Map3DCanvas.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
