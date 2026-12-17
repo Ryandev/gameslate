@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -42,15 +43,18 @@ export function overlaps(ranges: readonly Range[]): string[] {
     return out;
 }
 
-function testFiles(): Map<string, string> {
-    const names = execFileSync('git', ['ls-files', '*.test.ts', '*.test.tsx'], {
-        cwd: ROOT,
-        encoding: 'utf8',
-    })
+/* tracked and new test files: a file is tracked only once it's committed (testing.md, "Policy
+ * scans"), and a tracked one deleted on disk has nothing to read */
+function testFiles(root: string): Map<string, string> {
+    const names = execFileSync(
+        'git',
+        ['ls-files', '--cached', '--others', '--exclude-standard', '*.test.ts', '*.test.tsx'],
+        { cwd: root, encoding: 'utf8' },
+    )
         .split('\n')
-        .filter(Boolean)
-        .filter(f => f !== 'tests/test-ports.test.ts');
-    return new Map(names.map(f => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
+        .filter(f => f !== '' && f !== 'tests/test-ports.test.ts')
+        .filter(f => fs.existsSync(path.join(root, f)));
+    return new Map(names.map(f => [f, fs.readFileSync(path.join(root, f), 'utf8')]));
 }
 
 describe('test port ranges', () => {
@@ -66,8 +70,23 @@ describe('test port ranges', () => {
         expect(overlaps(ranges)).toEqual(['a.test.ts 17300-17699 overlaps b.test.ts 17310-18809']);
     });
 
+    it('reads the new test files git does not ignore, as well as the tracked ones', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-test-ports-'));
+        try {
+            execFileSync('git', ['init', '-q'], { cwd: dir });
+            const draw = 'const port = 20000 + Math.floor(Math.random() * 100);\n';
+            for (const name of ['tracked.test.ts', 'new.test.ts', 'ignored.test.ts'])
+                fs.writeFileSync(path.join(dir, name), draw);
+            fs.writeFileSync(path.join(dir, '.gitignore'), 'ignored.test.ts\n');
+            execFileSync('git', ['add', 'tracked.test.ts'], { cwd: dir });
+            expect([...testFiles(dir).keys()].sort()).toEqual(['new.test.ts', 'tracked.test.ts']);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     /* since 2026-12-10 every test daemon takes port 0 and reads the one it got (`daemon.port`) */
     it('draws no random port in any test file', () => {
-        expect(portRanges(testFiles()).map(r => `${r.file} ${r.from}-${r.to}`)).toEqual([]);
+        expect(portRanges(testFiles(ROOT)).map(r => `${r.file} ${r.from}-${r.to}`)).toEqual([]);
     });
 });

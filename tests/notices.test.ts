@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMMIT_PATHS_ENV } from '../tools/check-and-commit.mjs';
@@ -23,6 +24,25 @@ function unlistedDerivedFiles(
         .map(f => f.path);
 }
 
+/*
+ * The code files to check: tracked, new and not ignored (a file is tracked only once it's
+ * committed: testing.md, "Policy scans"), and the paths check-and-commit is committing
+ * (gameslate-gamecube, 2026-12-15: a new derived file went in unnamed). The plugin template's own
+ * files are another repo's, with its own notices.
+ */
+function codeFiles(root: string, committing: string | undefined): string[] {
+    const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+        cwd: root,
+        encoding: 'utf8',
+    });
+    return [...new Set(`${listed}\n${committing ?? ''}`.split('\n'))].filter(
+        f =>
+            /\.(ts|tsx|mts|mjs|js)$/.test(f) &&
+            !f.startsWith('packages/sdk/template/') &&
+            fs.existsSync(path.join(root, f)),
+    );
+}
+
 describe('third-party notices', () => {
     it('finds a derived file the notices leave out', () => {
         const files = [
@@ -35,19 +55,29 @@ describe('third-party notices', () => {
         ]);
     });
 
-    it('names every tracked derived file', () => {
-        /* and the paths check-and-commit is committing, which may be new (gameslate-gamecube,
-         * 2026-12-15: a new derived file went in unnamed); the plugin template's filesToCheck tests it */
-        const listed = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' });
-        const committing = process.env[COMMIT_PATHS_ENV] ?? '';
-        const tracked = [...new Set(`${listed}\n${committing}`.split('\n'))]
-            /* the plugin template's own files are another repo's, with its own notices */
-            .filter(
-                f => /\.(ts|tsx|mts|mjs|js)$/.test(f) && !f.startsWith('packages/sdk/template/'),
-            );
-        const files = tracked
-            .filter(f => fs.existsSync(path.join(ROOT, f)))
-            .map(f => ({ path: f, text: fs.readFileSync(path.join(ROOT, f), 'utf8') }));
+    it('checks the new files git does not ignore and those being committed, as well as the tracked ones', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-notices-'));
+        try {
+            execFileSync('git', ['init', '-q'], { cwd: dir });
+            for (const name of ['tracked.ts', 'new.ts', 'ignored.ts', 'committing.ts', 'new.md'])
+                fs.writeFileSync(path.join(dir, name), '');
+            fs.writeFileSync(path.join(dir, '.gitignore'), 'ignored.ts\ncommitting.ts\n');
+            execFileSync('git', ['add', 'tracked.ts'], { cwd: dir });
+            expect(codeFiles(dir, 'committing.ts\ngone.ts').sort()).toEqual([
+                'committing.ts',
+                'new.ts',
+                'tracked.ts',
+            ]);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('names every tracked or new derived file', () => {
+        const files = codeFiles(ROOT, process.env[COMMIT_PATHS_ENV]).map(f => ({
+            path: f,
+            text: fs.readFileSync(path.join(ROOT, f), 'utf8'),
+        }));
         const notices = fs.readFileSync(path.join(ROOT, 'THIRD_PARTY_NOTICES.md'), 'utf8');
         expect(unlistedDerivedFiles(files, notices)).toEqual([]);
     });

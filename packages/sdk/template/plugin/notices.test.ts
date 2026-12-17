@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMMIT_PATHS_ENV } from '../tools/check-and-commit.mjs';
@@ -39,6 +40,15 @@ export function filesToCheck(
     return [...new Set(named)].filter(f => CODE.test(f) && exists(f));
 }
 
+/* tracked paths and new ones git doesn't ignore: a file is tracked only once it's committed, so the
+ * core's `git ls-files` checks passed two commits CI then failed (2026-12-16) */
+function listedFiles(root: string): string {
+    return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+        cwd: root,
+        encoding: 'utf8',
+    });
+}
+
 describe('third-party notices', () => {
     it('checks the files being committed as well as the tracked ones', () => {
         const onDisk = new Set(['plugin/old.ts', 'plugin/new.ts', 'plugin/new.md']);
@@ -50,6 +60,24 @@ describe('third-party notices', () => {
         expect(filesToCheck('plugin/old.ts\n', undefined, f => onDisk.has(f))).toEqual([
             'plugin/old.ts',
         ]);
+    });
+
+    it('lists the new files git does not ignore, as well as the tracked ones', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-notices-'));
+        try {
+            execFileSync('git', ['init', '-q'], { cwd: dir });
+            for (const name of ['tracked.ts', 'new.ts', 'ignored.ts'])
+                fs.writeFileSync(path.join(dir, name), '');
+            fs.writeFileSync(path.join(dir, '.gitignore'), 'ignored.ts\n');
+            execFileSync('git', ['add', 'tracked.ts'], { cwd: dir });
+            expect(
+                filesToCheck(listedFiles(dir), undefined, f =>
+                    fs.existsSync(path.join(dir, f)),
+                ).sort(),
+            ).toEqual(['new.ts', 'tracked.ts']);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     it('finds a derived file the notices leave out', () => {
@@ -64,10 +92,8 @@ describe('third-party notices', () => {
     });
 
     it('names every tracked derived file', () => {
-        const tracked = filesToCheck(
-            execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }),
-            process.env[COMMIT_PATHS_ENV],
-            f => fs.existsSync(path.join(ROOT, f)),
+        const tracked = filesToCheck(listedFiles(ROOT), process.env[COMMIT_PATHS_ENV], f =>
+            fs.existsSync(path.join(ROOT, f)),
         );
         const files = tracked.map(f => ({
             path: f,

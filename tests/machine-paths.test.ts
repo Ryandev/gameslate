@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findLocalEnv, sshTargetHost } from '../tools/local-env.mjs';
@@ -7,18 +9,23 @@ import { findLocalEnv, sshTargetHost } from '../tools/local-env.mjs';
  * Tracked code and config hold no one machine's paths: a user's home folder belongs in the
  * environment or the git-ignored `.env.local` (tools/local-env.mjs). Tests use `/home/user/`.
  * Docs (`docs/`, Markdown) are left to review.
+ *
+ * Both searches take the new files git doesn't ignore too (`--untracked`): a file is tracked only
+ * once it's committed, so a search of tracked files alone passed the core's `c6cbe34`, whose new
+ * tests named a home folder (2026-12-16), and CI failed it.
  */
 const ROOT = path.resolve(import.meta.dirname, '..');
 const HOME_DIR = String.raw`(/home/|/Users/|\\Users\\)(?!user\b)[a-z][a-z0-9_-]*`;
 const homeDirs = new RegExp(HOME_DIR);
 
-/** `file:line:text` for each tracked non-doc line naming a user's home folder. */
-function trackedHomePaths(): string[] {
+/** `file:line:text` for each tracked or new non-doc line naming a user's home folder. */
+function homePathsIn(root: string): string[] {
     try {
         return execFileSync(
             'git',
             [
                 'grep',
+                '--untracked',
                 '-n',
                 '-I',
                 '-P',
@@ -33,7 +40,7 @@ function trackedHomePaths(): string[] {
                 ':(top,exclude)plugin/machine-paths.test.ts',
                 ':(top,exclude)packages/sdk/template/plugin/machine-paths.test.ts',
             ],
-            { cwd: ROOT, encoding: 'utf8' },
+            { cwd: root, encoding: 'utf8' },
         )
             .split('\n')
             .filter(Boolean);
@@ -51,13 +58,17 @@ function trackedHomePaths(): string[] {
  */
 const pcTarget = findLocalEnv('GAMESLATE_PC', process.env, path.join(ROOT, '.env.local'));
 
-/** Tracked files (docs included) naming `host`, as `file:line`, without the matching text. */
-function trackedMentions(host: string): string[] {
+/** Tracked and new files (docs included) naming `host`, as `file:line`, without the matching text. */
+function mentionsIn(root: string, host: string): string[] {
     try {
-        return execFileSync('git', ['grep', '-n', '-I', '-F', '-e', host, '--', '.'], {
-            cwd: ROOT,
-            encoding: 'utf8',
-        })
+        return execFileSync(
+            'git',
+            ['grep', '--untracked', '-n', '-I', '-F', '-e', host, '--', '.'],
+            {
+                cwd: root,
+                encoding: 'utf8',
+            },
+        )
             .split('\n')
             .filter(Boolean)
             .map(line => line.split(':').slice(0, 2).join(':'));
@@ -71,7 +82,7 @@ function trackedMentions(host: string): string[] {
 describe.skipIf(pcTarget === undefined)("the gaming PC's address", () => {
     it('no tracked file names it', () => {
         if (pcTarget === undefined) return;
-        expect(trackedMentions(sshTargetHost(pcTarget))).toEqual([]);
+        expect(mentionsIn(ROOT, sshTargetHost(pcTarget))).toEqual([]);
     });
 });
 
@@ -83,7 +94,22 @@ describe('machine paths', () => {
         expect(homeDirs.test('/home/user/ROMS/x.z64')).toBe(false);
         expect(homeDirs.test('/mnt/c/Users/user/AppData')).toBe(false);
     });
-    it('no tracked code or config names a home folder', () => {
-        expect(trackedHomePaths()).toEqual([]);
+    it('searches the new files git does not ignore, as well as the tracked ones', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-machine-paths-'));
+        try {
+            execFileSync('git', ['init', '-q'], { cwd: dir });
+            const line = "const rom = '/home/alice/x.z64'; // pc.example";
+            for (const name of ['tracked.ts', 'new.ts', 'ignored.ts'])
+                fs.writeFileSync(path.join(dir, name), `${line}\n`);
+            fs.writeFileSync(path.join(dir, '.gitignore'), 'ignored.ts\n');
+            execFileSync('git', ['add', 'tracked.ts'], { cwd: dir });
+            expect(homePathsIn(dir).sort()).toEqual([`new.ts:1:${line}`, `tracked.ts:1:${line}`]);
+            expect(mentionsIn(dir, 'pc.example').sort()).toEqual(['new.ts:1', 'tracked.ts:1']);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+    it('no tracked or new code or config names a home folder', () => {
+        expect(homePathsIn(ROOT)).toEqual([]);
     });
 });
