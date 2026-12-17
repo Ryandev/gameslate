@@ -77,14 +77,26 @@ const memory = (): GameMemory => ({
 
 const okState = `return JSON.stringify(${JSON.stringify(state)});`;
 
+/*
+ * A clock that never moves, for the tests not about time: on the real clock a heavy call (an
+ * 8 MB string, ten 16 MB reads) ran past twice the 250 ms budget in a loaded check and was
+ * recorded over time as well, and the read budget's window could pass mid-test (2026-12-16 and
+ * 17). Over time has its own tests below, each on a clock it steps. On this clock the interrupt
+ * never fires: a guest here must end by itself.
+ */
+const stillClock = () => 0;
+/* the ten 16 MB reads took up to 9 s in a loaded check, and an 8 MB answer up to 4 s: room, not
+ * a budget */
+const HEAVY_CALL_TIMEOUT_MS = 60_000;
+
 /* Polls the guest `times` times; the problems it recorded and whether it was switched off. */
-function run(code: string, times = 1, now?: () => number) {
+function run(code: string, times = 1, now: () => number = stillClock) {
     const problems: PluginProblem[] = [];
     const lines: string[] = [];
     const sandbox = new PluginSandbox(quickJs, code, 'demo', {
         log: l => lines.push(l),
         onProblem: p => problems.push(p),
-        ...(now ? { now } : {}),
+        now,
     });
     const [source] = sandbox.module(sandbox.describe()).sources;
     const session = source?.createSession(memory());
@@ -118,6 +130,7 @@ function viewsProblems(viewsBody: string): PluginProblem[] {
     const sandbox = new PluginSandbox(quickJs, code, 'demo', {
         log: () => undefined,
         onProblem: p => problems.push(p),
+        now: stillClock,
     });
     const [p] = sandbox.module(sandbox.describe()).packs;
     expect(() =>
@@ -279,18 +292,22 @@ describe('problem records from the live sandbox', () => {
         expect(problems.map(p => p.kind)).toEqual(['over-time']);
     });
 
-    it('REPORTS-10: a read budget broken before an endless loop is over the read budget', () => {
-        let clock = 0;
-        const big = SANDBOX_LIMITS.maxReadBytes;
-        const { problems } = run(
-            guest(
-                `try { for (let i = 0; i < 10; i++) __gsHost.read(h, "0", ${big}); } catch (e) {} for (;;) {}`,
-            ),
-            1,
-            () => ++clock,
-        );
-        expect(problems.map(p => p.kind)).toEqual(['over-read-budget']);
-    });
+    it(
+        'REPORTS-10: a read budget broken before an endless loop is over the read budget',
+        () => {
+            let clock = 0;
+            const big = SANDBOX_LIMITS.maxReadBytes;
+            const { problems } = run(
+                guest(
+                    `try { for (let i = 0; i < 10; i++) __gsHost.read(h, "0", ${big}); } catch (e) {} for (;;) {}`,
+                ),
+                1,
+                () => ++clock,
+            );
+            expect(problems.map(p => p.kind)).toEqual(['over-read-budget']);
+        },
+        HEAVY_CALL_TIMEOUT_MS,
+    );
 
     it("REPORTS-10: the engine's error with a message the table doesn't hold is a throw, and recorded", () => {
         for (const message of ['toString', 'constructor', '__proto__']) {
@@ -308,6 +325,7 @@ describe('problem records from the live sandbox', () => {
             {
                 log: () => undefined,
                 onProblem: p => problems.push(p),
+                now: stillClock,
             },
         );
         const session = sandbox.module(sandbox.describe()).sources[0]?.createSession({
@@ -337,16 +355,20 @@ describe('problem records from the live sandbox', () => {
         expect(problems.map(p => p.kind)).toEqual(['stack-overflow']);
     });
 
-    it('REPORTS-10: reading past the read budget is over the read budget, even when caught', () => {
-        const big = SANDBOX_LIMITS.maxReadBytes;
-        const { problems } = run(
-            guest(
-                `try { for (let i = 0; i < 10; i++) __gsHost.read(h, "0", ${big}); } catch (e) {} ${okState}`,
-            ),
-            2,
-        );
-        expect(problems.map(p => p.kind)).toEqual(['over-read-budget']);
-    });
+    it(
+        'REPORTS-10: reading past the read budget is over the read budget, even when caught',
+        () => {
+            const big = SANDBOX_LIMITS.maxReadBytes;
+            const { problems } = run(
+                guest(
+                    `try { for (let i = 0; i < 10; i++) __gsHost.read(h, "0", ${big}); } catch (e) {} ${okState}`,
+                ),
+                2,
+            );
+            expect(problems.map(p => p.kind)).toEqual(['over-read-budget']);
+        },
+        HEAVY_CALL_TIMEOUT_MS,
+    );
 
     it.each([
         ['no text', 'return 5;', 'unparseable-output'],
@@ -358,11 +380,15 @@ describe('problem records from the live sandbox', () => {
             `return JSON.stringify({ ...${JSON.stringify(state)}, phase: 7 });`,
             'invalid-state',
         ],
-    ])('REPORTS-10: a poll returning %s is %s', (_what, body, kind) => {
-        const { problems } = run(guest(body));
-        expect(problems.map(p => p.kind)).toEqual([kind]);
-        expect(asText(problems)).not.toContain(SECRET);
-    });
+    ])(
+        'REPORTS-10: a poll returning %s is %s',
+        (_what, body, kind) => {
+            const { problems } = run(guest(body));
+            expect(problems.map(p => p.kind)).toEqual([kind]);
+            expect(asText(problems)).not.toContain(SECRET);
+        },
+        HEAVY_CALL_TIMEOUT_MS,
+    );
 
     it.each([
         [
@@ -386,9 +412,13 @@ describe('problem records from the live sandbox', () => {
             'return "42";',
             [{ kind: 'invalid-views', gameId: 'g' }],
         ],
-    ])('REPORTS-10: views returning %s, with the game', (_what, body, expected) => {
-        expect(viewsProblems(body)).toEqual(expected);
-    });
+    ])(
+        'REPORTS-10: views returning %s, with the game',
+        (_what, body, expected) => {
+            expect(viewsProblems(body)).toEqual(expected);
+        },
+        HEAVY_CALL_TIMEOUT_MS,
+    );
 
     it("REPORTS-11: a hook that throws on the plugin's argument is the plugin's refused hook call, with neither the argument nor a path", () => {
         const { problems } = run(
