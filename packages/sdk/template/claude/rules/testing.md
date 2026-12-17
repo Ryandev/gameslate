@@ -102,6 +102,23 @@ see if the code were wrong.
 Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found tests that passed with the read they
 checked removed, a `null` state or an empty tracked set.
 
+## Policy scans
+
+A test or tool that scans the repo's files for a rule (no documents, no home folders, notices,
+port draws, env reads) scans the tracked files **and the new ones git doesn't ignore**:
+`git ls-files --cached --others --exclude-standard`, or `git grep --untracked`. A file is tracked
+only once it's committed, so a scan of `git ls-files` or plain `git grep` never sees the file a
+commit adds, and passes it. Each scanner takes the repo's root and has a test that runs it on a
+temporary repo with a new file breaking the rule; that repo's git calls drop every `GIT_*`
+variable (`outsideGit`), which a pre-commit hook sets to the outer repo. A new folder that is its
+own git repo (a clone left in the tree) is listed as `name/` and not searched: ignore it.
+Why: on 2026-12-16 `602cbf8` added `deploy/windows/README-tester.txt` (`tracked-documents`) and
+`c6cbe34` added tests naming a home folder (`machine-paths`); both passed `check-and-commit` and
+failed on CI. New files rather than `GAMESLATE_COMMIT_PATHS` alone, so a plain `yarn check` sees
+them too (`spec-trace` already did). The cost: another agent's new file in a shared tree can fail
+your check; commit from a worktree then (`unattended-work.md`). `lint:caps` still lints only the
+tracked files and the commit's paths, as it says.
+
 ## Time under load
 
 A full check runs while emulators, builds and other agents load the machine, so a test can't
