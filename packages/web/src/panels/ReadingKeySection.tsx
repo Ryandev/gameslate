@@ -6,6 +6,7 @@ import { CollectPicture } from '../widgets/CollectMark.js';
 import { UntrackedCount } from '../widgets/MissionList.js';
 import { DoneMark, InlineUnknownCount, StatusMark, UnknownMark } from '../widgets/GuideBits.js';
 import { UnseenMark } from '../widgets/Spoilers.js';
+import { FOG_INK } from '../MapLayers.js';
 
 /* a neutral picture, no game's: a gem in two colours, so dimmed and greyed read against it */
 const KEY_PICTURE = `data:image/svg+xml,${encodeURIComponent(
@@ -75,7 +76,7 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
         text: 'Edged in gold on the map: the place a list opened.',
     },
     {
-        /* MAP-19: the map's own fog, by its CSS */
+        /* MAP-19: the map's own fog, by its ink and CSS */
         mark: (
             <svg
                 className="reading-key-cell"
@@ -85,13 +86,7 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
                 aria-hidden
             >
                 <g className="map-unexplored">
-                    <rect
-                        x="3"
-                        y="3"
-                        width="18"
-                        height="18"
-                        style={{ fill: 'var(--plan-line-muted)' }}
-                    />
+                    <rect x="3" y="3" width="18" height="18" style={{ fill: FOG_INK }} />
                 </g>
             </svg>
         ),

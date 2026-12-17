@@ -5,7 +5,7 @@ import { BaseMap } from './MapLayers.js';
 import { render } from './testing/render.js';
 import { state } from './testing/fixtures.js';
 
-/* MAP-19, drawn: a cell not explored is an outline at level 2 and left out at level 1 */
+/* MAP-19, drawn: a cell not explored is fog at level 2 and left out at level 1 */
 describe('MAP-19: the base map draws only the cells the level allows', () => {
     const plan = parseVectorFloorplan(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
@@ -76,6 +76,42 @@ describe('MAP-19: the base map draws only the cells the level allows', () => {
         expect(tower?.style.stroke).toBe('none');
         expect(container.querySelector('g.map-unexplored [data-cell="hall"]')).toBeNull();
     });
+
+    /* fill where the shape is filled (SVG fills one that names no fill), line where it has one */
+    it.each<[string, string, { fill: string; stroke: string }]>([
+        [
+            'a line',
+            'fill="none" stroke="#ffffff"',
+            { fill: 'none', stroke: 'var(--plan-line-muted)' },
+        ],
+        ['a shape naming no fill', '', { fill: 'var(--plan-line-muted)', stroke: 'none' }],
+        [
+            'a filled shape with a line',
+            'fill="#13263e" stroke="#ffffff"',
+            { fill: 'var(--plan-line-muted)', stroke: 'var(--plan-line-muted)' },
+        ],
+    ])('draws %s not explored in the fog as the plan drew it', (_, paint, fogged) => {
+        const own = parseVectorFloorplan(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path data-cell="tower" ${paint} d="M5 5L6 5L6 6Z"/></svg>`,
+        );
+        const { container } = render(
+            <BaseMap
+                kind="vector"
+                view={{ layer, vbW: 10, vbH: 10, angles: { yawDeg: 0, pitchDeg: 90 } }}
+                gameId="game"
+                assetRev=""
+                imageExt="webp"
+                tilted={false}
+                renderedUrl={null}
+                rawSvgUrl="maps/castle.svg"
+                plan={own}
+                cellView={cellViewFor(layer, gameState, 'left')}
+                onCenterYLoaded={() => {}}
+            />,
+        );
+        const tower = container.querySelector<SVGElement>('g.map-unexplored [data-cell="tower"]');
+        expect({ fill: tower?.style.fill, stroke: tower?.style.stroke }).toEqual(fogged);
+    });
 });
 
 /* MAP-27: the rendered picture, cut to the cells the level draws whole */
@@ -114,9 +150,10 @@ describe('MAP-27: a rendered picture shows only the cells the level allows', () 
             cut: [...(clip?.querySelectorAll('[data-cell]') ?? [])].map(e =>
                 e.getAttribute('data-cell'),
             ),
-            outlines: [...container.querySelectorAll('.is-unexplored')].map(e =>
-                e.getAttribute('data-cell'),
-            ),
+            /* the fog MAP-19 draws, in its one group */
+            outlines: [
+                ...container.querySelectorAll<SVGElement>('g.map-unexplored [data-cell]'),
+            ].map(e => `${e.getAttribute('data-cell') ?? ''} ${e.style.fill}`),
             clipped: image?.getAttribute('clip-path') === `url(#${clip?.getAttribute('id') ?? ''})`,
             href: image?.getAttribute('href'),
         };
@@ -124,7 +161,7 @@ describe('MAP-27: a rendered picture shows only the cells the level allows', () 
 
     it.each<[SpoilerLevel, string[], string[]]>([
         ['found', ['hall', 'hall'], []],
-        ['left', ['hall', 'hall'], ['tower']],
+        ['left', ['hall', 'hall'], ['tower var(--plan-line-muted)']],
         ['all', ['hall', 'tower', 'hall'], []],
     ])('at level %s', (level, cut, outlines) => {
         const d = drawn(level);

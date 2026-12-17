@@ -6,6 +6,7 @@
  *   - SPOILERS-08: Items at each level: level 1 draws the found and one "?", level 2 a "?" per
  *     slot not found, level 3 every slot by its picture or name
  *   - SPOILERS-13: a "?" slot's Reveal draws that one thing, and only that
+ *   - MAP-19: the map's unexplored cell at each level (ui-check-fog.mjs)
  * Screenshots of each level land in the out folder as demo-<game>-spoilers-*.png, for the
  * design-call sheet.
  */
@@ -13,6 +14,7 @@
 import path from 'node:path';
 import { SPOILERS_KEY, seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { openPanel } from './ui-check-nav.mjs';
+import { checkFog } from './ui-check-fog.mjs';
 
 /* the demo games whose Items page draws slot grids with something not found */
 export const SPOILER_GAMES = new Set(['ship-of-harkinian']);
@@ -217,6 +219,7 @@ async function checkLevel(browser, opts, level) {
         } else {
             expect(game, n.unseen + n.more === 0, 'SPOILERS-08: level 3 draws a "?"');
         }
+        await checkFog(page, game, expect, level);
         return n;
     } finally {
         await ctx.close();

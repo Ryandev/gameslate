@@ -103,7 +103,7 @@
   (`FloorplanLayer.cells`, one id a path, drawn as `data-cell`), and the map layer says when each
   cell is explored (`exploredWhen`, a condition per cell id, such as a bit of the game's own map
   memory). Below level 3 a cell not explored is drawn as its shape in one flat grey fog, no
-  room's lines inside it, at "What's left, not what it is" (corrected by the maintainer's "it
+  room's lines inside it, standing 3:1 or more against the map's background, at "What's left, not what it is" (corrected by the maintainer's "it
   wasnt clear the unseen areas", 2026-12-17: an outline alone drew every room's lines in grey and
   read as rooms), and not drawn at "Only what I've found"; at "Everything" every cell is drawn. A cell
   the layer names no condition for, or whose condition isn't read, is drawn (unknown is never

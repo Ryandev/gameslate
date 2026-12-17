@@ -40,12 +40,13 @@ const readNames = page =>
         ].filter(([el]) => el && shown(el));
         const texts = [...vp.querySelectorAll('.map-place-name-text')].filter(shown);
         /* under the pins and the player, who are drawn over a name */
+        /* a z-index of auto is no order at all: NaN fails the comparison */
         const zs = sel =>
-            [...vp.querySelectorAll(sel)].map(
-                el => Number(window.getComputedStyle(el).zIndex) || 0,
-            );
+            [...vp.querySelectorAll(sel)].map(el => Number(window.getComputedStyle(el).zIndex));
         const nameZ = Math.max(...zs('.map-place-name'));
-        const belowPins = nameZ < Math.min(...zs('.map-landmark'), ...zs('.player-pin'));
+        const over = [...zs('.map-landmark'), ...zs('.player-pin')];
+        /* with no pin or player drawn there is nothing to be under: the check fails, not passes */
+        const belowPins = over.length > 0 && over.every(z => nameZ < z);
         return texts.map((t, i) => {
             const box = t.getBoundingClientRect();
             const s = window.getComputedStyle(t);

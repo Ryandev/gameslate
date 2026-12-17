@@ -101,11 +101,14 @@ export function baseMapKind(o: {
  * it had a line, and they're drawn together in one group (`.map-unexplored`) that is faded as a
  * whole, so shapes that overlap don't darken and its rooms' lines don't read as rooms.
  */
-const FOG_INK = 'var(--plan-line-muted)';
+export const FOG_INK = 'var(--plan-line-muted)';
 
+/* a shape with no fill is filled (SVG's default black); one with no stroke has no line */
 function fogPaint(paint: VectorShape['paint']): VectorShape['paint'] {
-    const ink = (v: string | undefined) => (v === undefined || v === 'none' ? 'none' : FOG_INK);
-    return { fill: ink(paint.fill), stroke: ink(paint.stroke) };
+    return {
+        fill: paint.fill === 'none' ? 'none' : FOG_INK,
+        stroke: paint.stroke === undefined || paint.stroke === 'none' ? 'none' : FOG_INK,
+    };
 }
 
 function VectorShapeEl({ shape: s, unexplored }: { shape: VectorShape; unexplored: boolean }) {

@@ -15,3 +15,6 @@ buttons on an iPad held sideways, a dropdown on a phone, and no button repeating
 The Water Temple's layer names three made-up places as text over the hall ("Great Hall" in the
 demo's own location, "Cellar" in an area the demo never visits, "West Room" with no area), so
 `yarn ui:demo` sees place names drawn over a map (`tools/ui-check-place-names.mjs`, MAP-31).
+Its east room is a cell explored only away from the Water Temple, so never in the demo: the
+spoiler check sees it left out at level 1, in the grey fog at level 2 and drawn at level 3
+(`tools/ui-check-fog.mjs`, MAP-19).

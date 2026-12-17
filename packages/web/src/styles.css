@@ -1049,9 +1049,10 @@ select {
 
 /* MAP-19: the cells not explored at "What's left, not what it is", one flat fog faded as a
  * whole (MapLayers.tsx): the explored rooms stand out drawn, as on the game's own map, and the
- * rest of the place is a shadow of where they'll be */
+ * rest of the place is a shadow of where they'll be; strong enough to stand 3:1 against the map
+ * (ui-check-fog.mjs) */
 .map-unexplored {
-    opacity: 0.24;
+    opacity: 0.6;
 }
 
 .map-cell-left {

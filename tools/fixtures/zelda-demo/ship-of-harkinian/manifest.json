@@ -79,6 +79,13 @@
                 "kind": "exit"
               }
             ],
+            "exploredWhen": {
+              "east_room": {
+                "not": {
+                  "at": "water_temple"
+                }
+              }
+            },
             "placeNames": [
               {
                 "label": "Great Hall",
