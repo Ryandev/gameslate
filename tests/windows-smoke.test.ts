@@ -86,10 +86,11 @@ describe('the Windows CI job', () => {
         expect(job).toMatch(/GAMESLATE_WINDOWS_LIVE: '1'/);
         for (const test of [
             'packages/daemon/src/windows-folders.test.ts',
-            'packages/daemon/src/game-folders.test.ts',
             'tests/windows-setup.test.ts',
         ])
             expect(job).toContain(test);
+        /* the Linux rule's own suite (POSIX links, a ChimeraOS home) isn't Windows' */
+        expect(job).not.toMatch(/vitest run[^\n]*game-folders\.test\.ts/);
         const order = [
             'yarn build',
             'yarn package:windows',

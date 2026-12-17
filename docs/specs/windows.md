@@ -152,7 +152,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   a network's type itself. When Windows names no network (the read failed), it says it can't
   tell, and how to check. The README says the same.
 - **WINDOWS-24** CI runs a `windows-latest` job on every push: the daemon's Windows folder tests
-  (`windows-folders`, `game-folders`) and the setup script's tests in Windows PowerShell
+  (`windows-folders.test.ts`, which judges through `game-folders.ts` with the Windows host;
+  `game-folders.test.ts` is the Linux rule on a Linux disk, and fails on Windows by design,
+  measured on the first run) and the setup script's tests in Windows PowerShell
   (`GAMESLATE_WINDOWS_LIVE=1`), then `yarn build && yarn package:windows`, then the zip unpacked
   with `Expand-Archive` and started with its own `node.exe` on a port the system gives, with a
   home folder of its own (`tools/windows-smoke.mjs`): GET `/` answers 200 with the page, and it's

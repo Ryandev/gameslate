@@ -111,10 +111,12 @@ jobs:
         shell: pwsh
         run: Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, BuildNumber
 
+      # game-folders.ts on Windows is tested by windows-folders.test.ts (it judges through the
+      # Windows host); game-folders.test.ts is the Linux rule on a Linux disk, and runs above
       - name: Windows folder rules and the setup script, on Windows
         env:
           GAMESLATE_WINDOWS_LIVE: '1'
-        run: yarn vitest run packages/daemon/src/windows-folders.test.ts packages/daemon/src/game-folders.test.ts tests/windows-setup.test.ts
+        run: yarn vitest run packages/daemon/src/windows-folders.test.ts tests/windows-setup.test.ts
 
       - name: Build and pack the tester's zip
         run: |
