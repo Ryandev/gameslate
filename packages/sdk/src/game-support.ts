@@ -256,7 +256,9 @@ function checkPanelsAgainstCode(
             `panels.missions.collectibles (${support.panels.missions.collectibles}) disagrees with catalogue.collectibles (${catalogue.collectibles.length})`,
         );
     }
-    const actualRef = catalogue.reference.map(r => r.id);
+    /* Ref draws the actor-notes section after the catalogue's own (QUEST-09) */
+    const actorRef = catalogue.actorNotes?.reference;
+    const actualRef = [...catalogue.reference.map(r => r.id), ...(actorRef ? [actorRef.id] : [])];
     if (support.panels.reference.join(',') !== actualRef.join(',')) {
         problems.push(
             `panels.reference [${support.panels.reference.join(', ')}] != catalogue.reference [${actualRef.join(', ')}]`,

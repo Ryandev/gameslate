@@ -97,6 +97,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x`, `0.6.x`, `0.7.x` and `0.8.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.8.1**: the README support check counts the actor-notes Ref section (`actorNotes.reference`) after the catalogue's own sections, as Ref draws it, so a README listing it under `panels.reference` passes.
 - **0.8.0**: design rule 12, every progress count opens what's left. A counter may name the
   checklist it opens (`opens: { checklist }`, ITEMS-41) or say it's a quantity held (`amount:
   true`); `progressCountProblems(catalogue)` lists a count toward a whole that opens nothing

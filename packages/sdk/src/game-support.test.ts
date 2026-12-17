@@ -105,6 +105,38 @@ const SAMPLE_PACK: GamePack = {
     },
 };
 
+describe("Ref's sections include the actor-notes section (QUEST-09)", () => {
+    const withActors: GamePack = {
+        ...SAMPLE_PACK,
+        catalogue: {
+            ...SAMPLE_PACK.catalogue,
+            actorNotes: {
+                file: 'notes/actors.json',
+                reference: { id: 'enemies', title: 'Enemies' },
+            },
+        },
+    };
+    const refProblems = (readmeRef: string, pack: GamePack): string[] => {
+        const { support } = parseGameSupportReadme(
+            SAMPLE_README.replace('  reference: [guide]', `  reference: [${readmeRef}]`),
+        );
+        return checkSupportAgainstCode(support, {
+            pack,
+            sources: [],
+            hasAssetExtractor: false,
+        }).filter(p => p.startsWith('panels.reference'));
+    };
+
+    it('counts it after the catalogue sections, as Ref draws it', () => {
+        expect(refProblems('guide, enemies', withActors)).toEqual([]);
+    });
+
+    it('still refuses a README that leaves it out, or a section the pack lacks', () => {
+        expect(refProblems('guide', withActors)).toHaveLength(1);
+        expect(refProblems('guide, enemies', SAMPLE_PACK)).toHaveLength(1);
+    });
+});
+
 const withLimitations = (section: string): string =>
     SAMPLE_README.replace(
         /## Limitations\n[\s\S]*?\n## Verification/,
