@@ -47,6 +47,7 @@ import { checkWindWaker } from './ui-check-wind-waker.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { endDemo } from './demo-stamp.mjs';
+import { counterRowUnreached } from './ui-check-counters.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -463,7 +464,7 @@ try {
     await safari.close();
 }
 
-failures.push(...unmeasured());
+failures.push(...unmeasured(), ...counterRowUnreached(process.env.GAMESLATE_DEMO_GAMES));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);

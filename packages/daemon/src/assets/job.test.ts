@@ -747,6 +747,17 @@ globalThis.__gsAssets = {
                 );
             });
 
+            it('MAP-21: names every part a held asset waited for', async () => {
+                const both: Built = {
+                    outputs: [...zone('a').outputs, ...map('m').outputs],
+                    binaries: map('m').binaries,
+                };
+                const { failure } = await runOrdered({ both });
+                expect(failure('both')).toBe(
+                    'both: its atlas c and its floorplan maps/castle.svg were never written (no asset of this run wrote it)',
+                );
+            });
+
             it("MAP-21: fails two assets that each draw the other's floorplan, saying so", async () => {
                 const a: Built = {
                     outputs: [drawingOf('fa'), placeOn('a', 'maps/fb.svg')],

@@ -37,12 +37,16 @@ const location = (id: string, ...svgs: string[]): AssetOutput => ({
     },
 });
 
+/* a place with no map draws nothing */
+const noMap: AssetOutput = { kind: 'location', id: 'c', location: { name: 'c' } };
+
 describe('floorplansFromOtherAssets', () => {
     it('names the floorplans a layer draws that the asset does not build, once each', () => {
         const outputs = [
             floorplan('zone'),
             location('a', floorplanFile('zone'), 'maps/castle.svg'),
             location('b', 'maps/castle.svg'),
+            noMap,
         ];
         expect(floorplansFromOtherAssets(outputs)).toEqual(['maps/castle.svg']);
     });
