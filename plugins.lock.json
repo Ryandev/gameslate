@@ -11,9 +11,9 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.20",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.20/gamecube-0.8.20.zip",
-      "sha256": "014180f859f0a290866cb3d3c81f4da2577853b964ee1001d9be1eda007b06f5"
+      "version": "0.8.21",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.21/gamecube-0.8.21.zip",
+      "sha256": "6a2f96c2070cb480045de0949f6c176a930eeb707b53c20537db32ce4892e859"
     },
     {
       "id": "idtech1",
@@ -25,9 +25,9 @@
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.159.4",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.4/n64-0.159.4.zip",
-      "sha256": "e08eb5054e6c7445fd628274c4a87d2a3d78e62636be90c6073febeedefd2e74"
+      "version": "0.159.5",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.5/n64-0.159.5.zip",
+      "sha256": "7f8e528ebe18f32019782422f263e421a9143154902eaf2d6cba1274f81a6f81"
     },
     {
       "id": "perfect-dark",
