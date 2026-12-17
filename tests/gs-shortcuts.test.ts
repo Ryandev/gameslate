@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
+import dgram from 'node:dgram';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     parseBinaryVdf,
     readShortcuts,
@@ -348,12 +349,24 @@ describe('gs-game stop', () => {
         STOP_TIMEOUT_MS,
     );
 
+    /* RetroArch's network commands, as the fake headless RetroArch takes them: on a port of its
+     * own (GS_GAME_RETROARCH_PORT), so a real RetroArch on the machine, listening on 55355, is
+     * never sent this test's SCREENSHOT */
+    async function commandPort(): Promise<{ port: number; heard: string[]; close: () => void }> {
+        const socket = dgram.createSocket('udp4');
+        const heard: string[] = [];
+        socket.on('message', msg => heard.push(msg.toString()));
+        await new Promise<void>(resolve => socket.bind(0, '127.0.0.1', resolve));
+        return { port: socket.address().port, heard, close: () => socket.close() };
+    }
+
     /* review fix: under set -e, find's exit on a folder RetroArch hasn't made yet ended the script
      * with no message */
     it(
         "says it found no screenshot when RetroArch's folder doesn't exist yet",
-        () => {
+        async () => {
             const h = home();
+            const commands = await commandPort();
             const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
             fs.writeFileSync(
                 path.join(bin, 'gamescope'),
@@ -373,11 +386,19 @@ describe('gs-game stop', () => {
                 );
                 const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', path.join(h, 's.png')], {
                     encoding: 'utf8',
-                    env: { ...process.env, ...ENV, HOME: h },
+                    env: {
+                        ...process.env,
+                        ...ENV,
+                        GS_GAME_RETROARCH_PORT: String(commands.port),
+                        HOME: h,
+                    },
                 });
                 expect(run.stderr).toContain('no new screenshot under');
                 expect(run.status).toBe(1);
+                /* sent while the test was blocked in spawnSync: the datagram waits in the socket */
+                await vi.waitFor(() => expect(commands.heard).toEqual(['SCREENSHOT']));
             } finally {
+                commands.close();
                 stop(h, 'Perfect');
             }
         },
@@ -579,6 +600,40 @@ describe('gs-game stop', () => {
                 /* nothing else was asked: no X grab */
                 expect(more).toEqual([]);
                 expect(fs.readdirSync(h).filter(n => n.startsWith('.gs-game-shot'))).toEqual([]);
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    /* A process under gamescope that exits while gamescope_socket reads the environments made
+     * bash print "No such file or directory": its 2> /dev/null came after the < it was meant to
+     * quiet. A pgrep that lists a pid already gone, first, stands in for the race. */
+    it(
+        'says nothing of a process that exits while it looks for the gamescope socket',
+        () => {
+            const h = home();
+            const scope = headlessGame(h, 'GAMESCOPE_WAYLAND_DISPLAY=gamescope-7');
+            fs.writeFileSync(path.join(h, 'emulator'), 'xenia 4242\n');
+            const tools = fakeTools('cp "$(dirname "$0")/grab.png" "$2"\n');
+            const realPgrep = spawnSync('sh', ['-c', 'command -v pgrep'], {
+                encoding: 'utf8',
+            }).stdout.trim();
+            /* a pid past the kernel's pid_max (2^22) is never running */
+            const gone = 4_194_305;
+            fs.writeFileSync(
+                path.join(tools.path.split(':')[0] ?? '', 'pgrep'),
+                `#!/bin/sh\n[ "$1 $2" = "-P ${scope}" ] && echo ${gone}\nexec "${realPgrep}" "$@"\n`,
+                { mode: 0o755 },
+            );
+            try {
+                const run = spawnSync('bash', [gsGame, 'shot', 'Perfect', path.join(h, 's.png')], {
+                    encoding: 'utf8',
+                    env: { ...process.env, ...ENV, HOME: h, PATH: tools.path },
+                });
+                expect(run.status, run.stderr).toBe(0);
+                expect(run.stderr).toBe('');
             } finally {
                 stop(h, 'Perfect');
             }

@@ -36,6 +36,10 @@ XTOOLS=gs-xtools
 # machine running them is never counted or closed (another agent's run on the dev machine failed
 # two checks, 2026-12-16)
 RETROARCH_EXE="${GS_GAME_RETROARCH_EXE:-retroarch}"
+# the UDP port RetroArch takes network commands on, as the headless profile sets it
+# (RETROARCH_CMD_PORT, packages/drive/src/common/headless-retroarch.ts); tests give their fake its
+# own, so a real RetroArch on the machine running them is never sent a command
+RETROARCH_PORT="${GS_GAME_RETROARCH_PORT:-55355}"
 
 shortcuts() { "$NODE" "$HERE/gs-shortcuts.mjs" "$@"; }
 
@@ -179,7 +183,9 @@ whole_png() {
 gamescope_socket() {
   local c sock
   for c in $(descendants "$1"); do
-    sock=$(tr '\0' '\n' < "/proc/$c/environ" 2> /dev/null | sed -n 's/^GAMESCOPE_WAYLAND_DISPLAY=//p' | tail -n1)
+    # 2> before <: a process that exits mid-scan fails the < redirect, whose error goes to the
+    # stderr in force when it is made
+    sock=$(tr '\0' '\n' 2> /dev/null < "/proc/$c/environ" | sed -n 's/^GAMESCOPE_WAYLAND_DISPLAY=//p' | tail -n1)
     case "$sock" in gamescope-[0-9]*) echo "$sock"; return 0 ;; esac
   done
   return 0
@@ -300,7 +306,7 @@ case "${1:-}" in
     case "$found" in
       retroarch:*)
         one_retroarch
-        printf 'SCREENSHOT' > /dev/udp/127.0.0.1/55355
+        printf 'SCREENSHOT' > "/dev/udp/127.0.0.1/$RETROARCH_PORT"
         # the headless RetroArch takes them into its profile (packages/drive/src/common/headless-retroarch.ts)
         shots=$(sed -n 's/^screenshot_directory = "\(.*\)"$/\1/p' "$(dirname "$("$GAMESLATE" drive headless profile retroarch)")/run.cfg")
         [ -n "$shots" ] || { echo "the headless RetroArch profile names no screenshot folder" >&2; exit 1; }
