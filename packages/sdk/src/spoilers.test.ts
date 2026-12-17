@@ -20,6 +20,7 @@ import {
 import type { SpoilerFacts, SpoilerLevel, SpoilerView } from './spoilers.js';
 import {
     DEFAULT_SPOILER_LEVEL,
+    isMissionSectionWithheld,
     namesMatcher,
     spoilerKey,
     spoilerProblems,
@@ -657,5 +658,115 @@ describe('spoilerProblems (SPOILERS-17)', () => {
         expect(
             spoilerProblems({ ...empty, missions: [{ ...boss, revealWhen: undefined }] }),
         ).toEqual([]);
+    });
+});
+
+/* the maintainer, 2026-12-17 ("1, hide both until the pearls"): Wind Waker's "Tower of the Gods"
+ * heading is drawn only once the pearls are held */
+describe('SPOILERS-29: a Missions section kept back by its own reveal', () => {
+    const quest = (id: string, section: string) =>
+        MissionSchema.parse({ id, title: `Quest ${id}`, group: 'main', section, done: UNMET });
+    const tower = (revealWhen: Condition | undefined): Catalogue => ({
+        ...empty,
+        missions: [quest('sword', 'Tower of the Gods'), quest('pearl', 'Pearls')],
+        missionSections: [{ section: 'Tower of the Gods', note: 'Ring the bell', revealWhen }],
+        walkthrough: {
+            chapters: [
+                WalkthroughChapterSchema.parse({
+                    id: 'tower',
+                    title: 'The Tower of the Gods',
+                    revealWhen: UNMET,
+                    steps: [{ id: 's', title: 'Go', text: 'x' }],
+                }),
+            ],
+        },
+        items: [{ id: 'bell', label: 'Ring the Bell', revealWhen: UNMET }],
+    });
+
+    type Row = [SpoilerLevel, Condition | undefined, string | undefined];
+    it.each<[string, Row, boolean]>([
+        ['its reveal unmet, level 1', ['found', UNMET, 'Tower of the Gods'], true],
+        ['its reveal unmet, level 2', ['left', UNMET, 'Tower of the Gods'], true],
+        ['its reveal not read, level 2', ['left', UNKNOWN, 'Tower of the Gods'], true],
+        ['its reveal met, level 2', ['left', MET, 'Tower of the Gods'], false],
+        ['its reveal unmet, level 3', ['all', UNMET, 'Tower of the Gods'], false],
+        ['a section with no reveal', ['found', UNMET, 'Pearls'], false],
+        ['a quest in no section', ['found', UNMET, undefined], false],
+    ])('%s', (_n, [level, reveal, section], withheld) => {
+        const { missionSections: sections } = tower(reveal);
+        expect(isMissionSectionWithheld(level, { section, sections }, state, {})).toBe(withheld);
+    });
+
+    it("keeps the section's heading and its quests back from the chat while it is left out", () => {
+        const names = (reveal: Condition, level: SpoilerLevel) =>
+            unseenNames({
+                catalogue: tower(reveal),
+                state,
+                ctx: {},
+                level,
+                isRevealed: () => false,
+                unvisitedAreas: [],
+            });
+        expect(names(UNMET, 'left')).toEqual(
+            expect.arrayContaining(['Tower of the Gods', 'Quest sword']),
+        );
+        expect(names(UNMET, 'found')).toContain('Tower of the Gods');
+        /* not read is not "holds" */
+        expect(names(UNKNOWN, 'left')).toContain('Tower of the Gods');
+        expect(names(MET, 'left')).not.toContain('Tower of the Gods');
+        expect(names(MET, 'left')).not.toContain('Quest sword');
+        expect(names(UNMET, 'all')).toEqual([]);
+    });
+
+    it('spoilerProblems passes a heading, note and quest drawn under the reveal of what they name', () => {
+        expect(spoilerProblems(tower(UNMET))).toEqual([]);
+        const open = spoilerProblems(tower(undefined)).join('\n');
+        expect(open).toContain(
+            'mission section Tower of the Gods: "Tower of the Gods" names chapter tower',
+        );
+        expect(open).toContain(
+            'mission section Tower of the Gods: "Ring the bell" names item bell',
+        );
+    });
+
+    it('spoilerProblems names other always-drawn text that gives a kept-back section or its quest away', () => {
+        const cat: Catalogue = {
+            ...empty,
+            missions: [quest('sword', 'Tower of the Gods')],
+            missionSections: [{ section: 'Tower of the Gods', revealWhen: UNMET }],
+            reference: [
+                { id: 'towers', title: 'Tower of the Gods', entries: [] },
+                { id: 'quests', title: 'Quest sword', entries: [] },
+            ],
+        };
+        const problems = spoilerProblems(cat).join('\n');
+        expect(problems).toContain('names mission section Tower of the Gods');
+        expect(problems).toContain('names mission sword');
+        expect(spoilerProblems({ ...cat, reference: [] })).toEqual([]);
+    });
+
+    it("draws a quest's title under its section's reveal", () => {
+        const cat = tower(UNMET);
+        const named = { ...cat, missions: [{ ...cat.missions[0]!, title: 'Ring the Bell' }] };
+        expect(spoilerProblems(named)).toEqual([]);
+        const open = { ...named, missionSections: [{ section: 'Tower of the Gods', note: 'x' }] };
+        expect(spoilerProblems(open).join('\n')).toContain('mission sword: "Ring the Bell"');
+    });
+
+    it.each<[string, unknown, boolean]>([
+        ['a reveal alone', [{ section: 'Tower of the Gods', revealWhen: MET }], true],
+        ['a note alone', [{ section: 'Tower of the Gods', note: 'x' }], true],
+        ['neither', [{ section: 'Tower of the Gods' }], false],
+    ])('the contract takes %s', (_n, missionSections, ok) => {
+        const missions = [quest('sword', 'Tower of the Gods')];
+        expect(CatalogueSchema.safeParse({ ...empty, missions, missionSections }).success).toBe(ok);
+    });
+
+    it("checks the ids a section's reveal names", () => {
+        const missions = [quest('sword', 'Tower of the Gods')];
+        const missionSections = [{ section: 'Tower of the Gods', revealWhen: { has: 'nope' } }];
+        expect(checkCatalogue({ ...empty, missions, missionSections }).join('\n')).toContain(
+            'mission section Tower of the Gods.revealWhen',
+        );
     });
 });

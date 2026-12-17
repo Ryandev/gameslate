@@ -116,7 +116,9 @@ the app would otherwise draw.
   `spoilerProblems(catalogue)` in `@gameslate/sdk` lists every title or chip of a pack that names
   an item, mission, chapter, step, Ref entry or checklist entry carrying a `revealWhen`, where the
   text isn't gated the same way; the plugin template's pack test asserts the list is empty. A
-  mission section's heading and its note are always drawn, so they are checked too; a collectible
+  mission section's heading and its note are drawn whatever its quests gate, under the section's
+  own `revealWhen` when it has one (SPOILERS-29), so they are checked too, and a quest's title is
+  drawn under its section's reveal as well as its own; a collectible
   set's title is drawn under the set's own `revealWhen`, a layout's title under the layout's,
   and a chip under its `when` and its `revealWhen` (SPOILERS-26). _(gameslate-gamecube
   `2318b9d` and gameslate-n64 `d527f9b`, 2026-12-16: section headings weren't checked, and gated
@@ -177,6 +179,15 @@ the app would otherwise draw.
   "The Key" and "The Village" keep theirs, so they don't name "Key Items" or "Kakariko Village".
   A bare article names nothing. _(gameslate-gamecube, 2026-12-17: Wind
   Waker's held-back chapter "The Tower of the Gods" against its "Tower of the Gods" heading)_
+- **SPOILERS-29** A Missions section can carry a `revealWhen` (`missionSections: [{ section,
+  revealWhen }]`, a note now optional beside it). At levels 1 and 2, while it doesn't hold (unmet
+  or not read), the whole section is left out: its heading, note, quests and counts, and no "N more
+  not reached yet" in its place, so nothing hints at it; the chat keeps its heading and its quests'
+  titles back as unseen names. Level 3 draws it by the usual rules. `spoilerProblems` reads the
+  heading, the note and its quests' titles as drawn under that reveal, and names other
+  always-drawn text that names the heading, or a quest of the section with no reveal of its own. _(the maintainer,
+  2026-12-17, "1, hide both until the pearls": Wind Waker's "Tower of the Gods" heading and its
+  "call it up" chip wait for the three pearls; until sdk 0.7.6 a heading was always drawn)_
 
 ## Security design (`.claude/rules/security-design.md`)
 

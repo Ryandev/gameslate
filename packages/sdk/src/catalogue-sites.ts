@@ -11,13 +11,19 @@ const siteIf = (where: string, cond: Condition | undefined): Site[] =>
     cond ? [[where, cond]] : [];
 
 function missionSites(cat: Catalogue): Site[] {
-    return cat.missions.flatMap((m): Site[] => [
-        [`mission ${m.id}.done`, m.done],
-        ...siteIf(`mission ${m.id}.failed`, m.failed),
-        ...siteIf(`mission ${m.id}.availableWhen`, m.availableWhen),
-        ...siteIf(`mission ${m.id}.revealWhen`, m.revealWhen),
-        ...(m.steps ?? []).map((st): Site => [`mission ${m.id} step ${st.id}`, st.done]),
-    ]);
+    return cat.missions
+        .flatMap((m): Site[] => [
+            [`mission ${m.id}.done`, m.done],
+            ...siteIf(`mission ${m.id}.failed`, m.failed),
+            ...siteIf(`mission ${m.id}.availableWhen`, m.availableWhen),
+            ...siteIf(`mission ${m.id}.revealWhen`, m.revealWhen),
+            ...(m.steps ?? []).map((st): Site => [`mission ${m.id} step ${st.id}`, st.done]),
+        ])
+        .concat(
+            (cat.missionSections ?? []).flatMap(s =>
+                siteIf(`mission section ${s.section}.revealWhen`, s.revealWhen),
+            ),
+        );
 }
 
 function pinRuleSites(cat: Catalogue): Site[] {

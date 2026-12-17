@@ -352,7 +352,8 @@ export const CatalogueSchema = z
         /** the Inventory panel's top row of key and token counts, in order (sdk 0.3.36) */
         counterRow: z.array(CounterRowCellSchema).optional(),
         missions: z.array(MissionSchema),
-        /** a note per mission section, shown once under the section's title (sdk 0.4.5) */
+        /** a note per mission section, shown once under the section's title (sdk 0.4.5), and the
+         * section's reveal (SPOILERS-29, sdk 0.7.5) */
         missionSections: z.array(MissionSectionSchema).optional(),
         collectibles: z.array(CollectibleSetSchema),
         reference: z.array(ReferenceSectionSchema),

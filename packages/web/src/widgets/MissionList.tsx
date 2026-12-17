@@ -15,6 +15,7 @@ import {
     getMissionReach,
     getMissionStatus,
     isMissionAvailable,
+    isMissionSectionWithheld,
     spoilerKey,
     type ConditionResult,
     type SpoilerView,
@@ -186,9 +187,18 @@ export function MissionList(props: MissionListProps) {
     const { missions, group, state, ctx, onAsk } = props;
     const notes = new Map((props.sections ?? []).map(s => [s.section, s.note]));
     const { scope } = useSpoilers();
+    /* SPOILERS-29: a section whose reveal doesn't hold isn't hinted at, not even by a count */
+    const withheld = (section: string) =>
+        isMissionSectionWithheld(
+            scope.level,
+            { section: section || undefined, sections: props.sections },
+            state,
+            ctx,
+        );
     return (
         <>
             {groupBySection(missions.filter(m => m.group === group)).map(([section, list]) => {
+                if (withheld(section)) return null;
                 const { statuses, rows, kept } = sectionView(list, props, scope);
                 if (rows.length === 0 && kept.notFound === 0 && kept.unread === 0) return null;
                 return (
@@ -199,7 +209,7 @@ export function MissionList(props: MissionListProps) {
                                 {statuses.length > 0 && <SectionCount statuses={statuses} />}
                             </div>
                         )}
-                        {section && notes.has(section) && (
+                        {section && notes.get(section) !== undefined && (
                             <p className="guide-intro goal-section-note">{notes.get(section)}</p>
                         )}
                         {rows.length > 0 && (

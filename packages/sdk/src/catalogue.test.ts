@@ -223,7 +223,7 @@ describe('checkCatalogue', () => {
                 { section: 'Spiritual Stones', note: 'Three.' },
                 { section: 'Spiritual Stones', note: 'Again.' },
             ],
-            ['missionSections: section "Spiritual Stones" has two notes'],
+            ['missionSections: section "Spiritual Stones" is listed twice'],
         ],
         [
             'an empty note',

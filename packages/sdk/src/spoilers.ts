@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Catalogue } from './catalogue.js';
+import type { MissionSection } from './catalogue-missions.js';
 import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate } from './condition.js';
 import type { ReferenceEntry, Walkthrough } from './guide.js';
@@ -163,6 +164,22 @@ export function walkthroughReach(
     return { chapter, step };
 }
 
+/**
+ * Whether a level leaves out a whole Missions section, heading, note, quests and counts, because
+ * the section's `revealWhen` doesn't hold (SPOILERS-29). Unknown is not "holds": it stays out.
+ */
+export function isMissionSectionWithheld(
+    level: SpoilerLevel,
+    of: { section: string | undefined; sections: readonly MissionSection[] | undefined },
+    state: GameState,
+    ctx: EvaluationContext,
+): boolean {
+    const { section, sections } = of;
+    if (level === 'all' || section === undefined) return false;
+    const reveal = sections?.find(s => s.section === section)?.revealWhen;
+    return reveal !== undefined && evaluate(reveal, state, ctx) !== 'met';
+}
+
 export interface UnseenInput {
     catalogue: Catalogue;
     state: GameState;
@@ -200,12 +217,19 @@ export function unseenNames(p: UnseenInput): string[] {
             )
             .map(i => i.label),
         ...cat.missions
-            .filter(m =>
-                unseen(spoilerKey.mission(m.id), {
-                    found: reachOf(getMissionReach(m, state, ctx)),
-                    safe: safeOf(m.revealWhen, state, ctx),
-                    kind: 'title',
-                }),
+            .filter(
+                m =>
+                    isMissionSectionWithheld(
+                        level,
+                        { section: m.section, sections: cat.missionSections },
+                        state,
+                        ctx,
+                    ) ||
+                    unseen(spoilerKey.mission(m.id), {
+                        found: reachOf(getMissionReach(m, state, ctx)),
+                        safe: safeOf(m.revealWhen, state, ctx),
+                        kind: 'title',
+                    }),
             )
             .map(m => m.title),
         ...(cat.walkthrough?.chapters ?? [])
@@ -227,6 +251,15 @@ export function unseenNames(p: UnseenInput): string[] {
                     }),
                 )
                 .map(e => e.title),
+        ),
+        /* SPOILERS-29: a section left out keeps its heading back too */
+        ...[...new Set(cat.missions.flatMap(m => (m.section ? [m.section] : [])))].filter(s =>
+            isMissionSectionWithheld(
+                level,
+                { section: s, sections: cat.missionSections },
+                state,
+                ctx,
+            ),
         ),
         ...p.unvisitedAreas,
     ];
@@ -250,9 +283,21 @@ function gatedNames(cat: Catalogue): Gated[] {
     const of = (key: string, name: string, gate: Condition | undefined): Gated[] =>
         gate ? [{ key, name, gate }] : [];
     const chapters = cat.walkthrough?.chapters ?? [];
+    /* SPOILERS-29: a section's reveal gates its heading, and a quest in it that has none of its own */
+    const sectionReveal = new Map((cat.missionSections ?? []).map(s => [s.section, s.revealWhen]));
     return [
         ...cat.items.flatMap(i => of(`item ${i.id}`, i.label, i.revealWhen)),
-        ...cat.missions.flatMap(m => of(`mission ${m.id}`, m.title, m.revealWhen)),
+        ...(cat.missionSections ?? []).flatMap(s =>
+            of(`mission section ${s.section}`, s.section, s.revealWhen),
+        ),
+        ...cat.missions.flatMap(m =>
+            of(
+                `mission ${m.id}`,
+                m.title,
+                m.revealWhen ??
+                    (m.section === undefined ? undefined : sectionReveal.get(m.section)),
+            ),
+        ),
         ...chapters.flatMap(c => [
             ...of(`chapter ${c.id}`, c.title, c.revealWhen),
             ...c.steps.flatMap(s => of(`step ${s.id}`, s.title, s.revealWhen)),
@@ -272,23 +317,25 @@ function gatedNames(cat: Catalogue): Gated[] {
 function drawnTexts(cat: Catalogue): Drawn[] {
     const gate = (c: Condition | undefined) => (c ? [c] : []);
     const chapters = cat.walkthrough?.chapters ?? [];
-    /* a section's heading and note are drawn over its quests whatever they gate */
+    /* a section's heading and note are drawn over its quests whatever they gate, under the
+     * section's own reveal (SPOILERS-29) */
     const sections = [...new Set(cat.missions.flatMap(m => (m.section ? [m.section] : [])))];
+    const entries = new Map((cat.missionSections ?? []).map(s => [s.section, s]));
+    const sectionGates = (section: string | undefined) =>
+        section === undefined ? [] : gate(entries.get(section)?.revealWhen);
+    const noteTexts = (note: string | undefined) => (note === undefined ? [] : [note]);
     return [
-        ...sections.map(section => ({
-            key: `mission section ${section}`,
-            text: section,
-            gates: [],
-        })),
-        ...(cat.missionSections ?? []).map(n => ({
-            key: `mission section ${n.section}`,
-            text: n.note,
-            gates: [],
-        })),
+        ...sections.flatMap(section =>
+            [section, ...noteTexts(entries.get(section)?.note)].map(text => ({
+                key: `mission section ${section}`,
+                text,
+                gates: sectionGates(section),
+            })),
+        ),
         ...cat.missions.map(m => ({
             key: `mission ${m.id}`,
             text: m.title,
-            gates: gate(m.revealWhen),
+            gates: [...sectionGates(m.section), ...gate(m.revealWhen)],
         })),
         ...chapters.flatMap(c => [
             { key: `chapter ${c.id}`, text: c.title, gates: gate(c.revealWhen) },

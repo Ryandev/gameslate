@@ -428,3 +428,104 @@ describe('SPOILERS-10: quests not reached yet', () => {
         expect(shown.unseen).toEqual([]);
     });
 });
+
+/* the maintainer, 2026-12-17 ("1, hide both until the pearls"): Wind Waker's "Tower of the Gods"
+ * heading waits for the pearls, at levels 1 and 2 with nothing counted in its place */
+describe('SPOILERS-29: a section kept back by its own reveal', () => {
+    const quest = (id: string, section: string, extra: Partial<CatalogueMission> = {}) => ({
+        id,
+        title: `Quest ${id}`,
+        group: 'main' as const,
+        section,
+        done: { flag: id },
+        steps: [{ id: 's', label: 'Step', done: { flag: `${id}_s` } }],
+        ...extra,
+    });
+    /* the tower's quest is reached and one ahead, so either would draw a row or a count */
+    const missions = [
+        quest('sword', 'Tower of the Gods'),
+        quest('bell', 'Tower of the Gods'),
+        quest('pearl', 'Pearls'),
+    ];
+    const show = (
+        level: SpoilerLevel,
+        pearls: boolean | undefined,
+        /* null: the section gives no note */
+        note: string | null = 'Ring the bell.',
+    ) => {
+        const s = state({
+            flags: {
+                sword: false,
+                sword_s: true,
+                bell: false,
+                bell_s: false,
+                pearl: false,
+                pearl_s: true,
+                ...(pearls === undefined ? {} : { pearls }),
+            },
+        });
+        const sections = [
+            {
+                section: 'Tower of the Gods',
+                ...(note === null ? {} : { note }),
+                revealWhen: { flag: 'pearls' },
+            },
+        ];
+        const catalogue = packData({ missions, missionSections: sections }).catalogue;
+        const { container } = render(
+            underSpoilers(
+                <MissionList
+                    missions={catalogue.missions}
+                    group="main"
+                    state={s}
+                    ctx={createEvaluationContext(catalogue, s)}
+                    hideDone={false}
+                    onAsk={noop}
+                    sections={catalogue.missionSections}
+                />,
+                scopeAt(level, { catalogue, state: s }),
+            ),
+        );
+        return {
+            sections: [
+                ...container.querySelectorAll('.goal-section .sec-kicker > span:first-child'),
+            ].map(k => k.textContent),
+            text: container.textContent ?? '',
+            notes: container.querySelectorAll('.goal-section-note').length,
+        };
+    };
+
+    it.each<[SpoilerLevel, boolean | undefined]>([
+        ['found', false],
+        ['left', false],
+        /* not read is not "holds" */
+        ['left', undefined],
+    ])('level %s, pearls %s: no heading, note, quest or count of it', (level, pearls) => {
+        const r = show(level, pearls);
+        expect(r.sections).toEqual(['Pearls']);
+        expect(r.text).not.toContain('Tower of the Gods');
+        expect(r.text).not.toContain('Ring the bell');
+        expect(r.text).not.toContain('Quest sword');
+        /* the Pearls section's quest is reached: nothing is kept back there to count */
+        expect(r.text).not.toContain('not reached yet');
+    });
+
+    it.each<SpoilerLevel>(['found', 'left'])('level %s, pearls held: drawn by its rules', level => {
+        const r = show(level, true);
+        expect(r.sections).toEqual(['Tower of the Gods', 'Pearls']);
+        expect(r.text).toContain('Ring the bell.');
+        expect(r.text).toContain('Quest sword');
+    });
+
+    it('a section with a reveal and no note draws no empty note once shown', () => {
+        const r = show('left', true, null);
+        expect(r.sections).toEqual(['Tower of the Gods', 'Pearls']);
+        expect(r.notes).toBe(0);
+    });
+
+    it('level 3 draws it before the pearls', () => {
+        const r = show('all', false);
+        expect(r.sections).toEqual(['Tower of the Gods', 'Pearls']);
+        expect(r.text).toContain('Quest bell');
+    });
+});

@@ -48,17 +48,23 @@ export const MissionSchema = z
 export type CatalogueMission = z.infer<typeof MissionSchema>;
 
 /** What a whole section of missions shares, said once under its title rather than on every
- * mission (MISSIONS-20, sdk 0.4.5) */
+ * mission (MISSIONS-20, sdk 0.4.5), and when it may be drawn at all (SPOILERS-29) */
 export const MissionSectionSchema = z
     .object({
         /** a mission `section` this describes */
         section: z.string().min(1),
-        note: z.string().min(1),
+        note: z.string().min(1).optional(),
+        /** below spoiler level 3 the section, its heading and note and its quests (counts
+         * included), is left out until this holds (SPOILERS-29, sdk 0.7.5) */
+        revealWhen: ConditionSchema.optional(),
     })
-    .strict();
+    .strict()
+    .refine(s => s.note !== undefined || s.revealWhen !== undefined, {
+        message: 'a section gives a note, a revealWhen or both',
+    });
 export type MissionSection = z.infer<typeof MissionSectionSchema>;
 
-/* a section note names a section some mission is shown under, once */
+/* a section entry names a section some mission is shown under, once */
 export function checkMissionSections(cat: {
     missions: readonly CatalogueMission[];
     missionSections?: readonly MissionSection[];
@@ -69,7 +75,7 @@ export function checkMissionSections(cat: {
         ...sections
             .filter(s => !named.has(s))
             .map(s => `missionSections: no mission is in section "${s}"`),
-        ...duplicates(sections).map(s => `missionSections: section "${s}" has two notes`),
+        ...duplicates(sections).map(s => `missionSections: section "${s}" is listed twice`),
     ];
 }
 

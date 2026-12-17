@@ -328,7 +328,8 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     back with it, so a title that gives a boss away hides itself at levels 1 and 2.
   - The template's pack test asserts `spoilerProblems(catalogue)` is empty: it lists always-drawn
     text naming a gated item, mission, chapter, step, Ref entry or checklist entry. Since sdk
-    0.7.0 it reads mission section headings and section notes (always drawn), a set's and a
+    0.7.0 it reads mission section headings and section notes (drawn under the section's
+    `revealWhen` when it has one, sdk 0.7.6), a set's and a
     layout's title as drawn under its own `revealWhen`, and a chip under its `when`. A chip that
     names a gated thing takes that thing's condition as its `revealWhen` (offered below level 3
     only once it holds), or a `when` equal to it. Keep a
@@ -348,6 +349,17 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     `revealWhen`. A counter that fills before the quest starts (Wind Waker's pearls, before the
     Master Sword quest) shows it early: give the quest its real start as `availableWhen`, which
     keeps it out until it holds (SPOILERS-23; gameslate-gamecube `2318b9d`, 2026-12-16).
+  - **A heading that is itself the spoiler gets the section's own reveal.** A Missions section's
+    heading is drawn whatever its quests gate, so a heading naming a late place or twist ("Tower
+    of the Gods") takes `missionSections: [{ section, revealWhen }]` (sdk 0.7.6, SPOILERS-29; the
+    note is optional beside it). Below level 3 the whole section, counts included, stays out
+    until it holds, and `spoilerProblems` reads the heading, note and the section's quest titles
+    as drawn under it. Give the section the condition of the thing its heading names (the gated
+    chapter's), and its quests the same as `availableWhen` where their progress would read them
+    reached early (gameslate-gamecube, 2026-12-17). The held-back heading and its quests' titles
+    become unseen names, so other text naming them hides too and `spoilerProblems` names any
+    always-drawn text that gives them away: gate only a heading that is a specific name ("Tower
+    of the Gods"), never a generic one ("Dungeons") that would hide every text holding the word.
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
 - **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
