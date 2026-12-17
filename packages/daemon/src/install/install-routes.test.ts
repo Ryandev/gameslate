@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PluginPreviewSchema } from '@gameslate/sdk';
 import { readPluginManifest } from '@gameslate/sdk/host';
 import { fakeFetch, makeRelease, serve, type FakeRoute } from '../testing/plugin-release.js';
@@ -23,7 +23,7 @@ afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function start() {
+async function start(opts: { clock?: 'default' } = {}) {
     const routes = new Map<string, FakeRoute>();
     serve(routes, BASE, makeRelease());
     const net = fakeFetch(routes);
@@ -46,7 +46,10 @@ async function start() {
         reload: async () => {},
     });
     const clock = { now: 0 };
-    const handler = new InstallRoutes(installer, () => clock.now);
+    const handler =
+        opts.clock === 'default'
+            ? new InstallRoutes(installer)
+            : new InstallRoutes(installer, () => clock.now);
     /* the page a request comes from: GameSlate's own (no Origin, as a tool sends) or another site */
     const from = { origin: '' };
     server = routeServer(handler.routes());
@@ -154,5 +157,27 @@ describe('InstallRoutes', () => {
         clock.now = 60_000;
         await post('/api/plugins/check', {});
         expect(net.requests).toEqual([url, url]);
+    });
+
+    /* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): kept by Date.now, the
+     * minute could pass between two checks a moment apart. Here the wall clock moves a minute
+     * a reading while the checks run, and the monotonic clock is left alone. */
+    it('keeps its minute on a clock the wall clock stepping does not move', async () => {
+        const { post, net } = await start({ clock: 'default' });
+        const url = `${BASE}/manifest.json`;
+        const preview = PluginPreviewSchema.parse(
+            (await post('/api/plugins/preview', { url })).body.preview,
+        );
+        await post('/api/plugins/install', { url, sha256: preview.sha256 });
+        net.requests.length = 0;
+        let wall = Date.now();
+        const steps = vi.spyOn(Date, 'now').mockImplementation(() => (wall += 60_000));
+        try {
+            await post('/api/plugins/check', {});
+            await post('/api/plugins/check', {});
+        } finally {
+            steps.mockRestore();
+        }
+        expect(net.requests).toEqual([url]);
     });
 });

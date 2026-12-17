@@ -1,9 +1,7 @@
 import releaseSync from '@jitl/quickjs-wasmfile-release-sync';
+import { performance } from 'node:perf_hooks';
 import * as esbuild from 'esbuild';
-import {
-    newQuickJSWASMModuleFromVariant,
-    shouldInterruptAfterDeadline,
-} from 'quickjs-emscripten-core';
+import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core';
 
 /*
  * For tests: runs `code` (TypeScript, importing relative to `dir`) in QuickJS as the core's
@@ -24,7 +22,10 @@ export async function runInSandbox(code, dir, budgetMs) {
     if (!file) throw new Error('esbuild wrote no bundle');
     const quickJs = await newQuickJSWASMModuleFromVariant(releaseSync);
     const runtime = quickJs.newRuntime();
-    runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + budgetMs));
+    /* not shouldInterruptAfterDeadline: it reads Date.now, and WSL steps the wall clock
+     * seconds at a time, which ran a budget out early (2026-12-17) */
+    const deadline = performance.now() + budgetMs;
+    runtime.setInterruptHandler(() => performance.now() > deadline);
     const vm = runtime.newContext();
     try {
         vm.unwrapResult(vm.evalCode(file.text)).dispose();

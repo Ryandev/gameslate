@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { monotonicMs } from '@gameslate/sources';
 import type { BizhawkHost } from './bizhawk-run.js';
 import type { RemoteRunFolder } from './remote-run.js';
 import { windowsBizhawkHost } from './windows-bizhawk-host.js';
@@ -360,7 +361,7 @@ export function pcBizhawkHost(
         },
         running: () => parsePids(ssh(PC_RUNNING_SCRIPT)),
         sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
-        now: () => Date.now(),
+        now: monotonicMs,
         files: nodeRunFiles,
         remote: pcRunFolder(pc),
     };

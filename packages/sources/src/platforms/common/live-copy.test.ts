@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LiveCopyPicker, SAMPLE_GAP_MS } from './live-copy.js';
 import type { ProcessMemory } from './console-memory.js';
 
@@ -80,5 +80,27 @@ describe('LiveCopyPicker', () => {
         now += SAMPLE_GAP_MS;
         run(A, 8000, 1);
         expect(picker.pick('k', mem, [B, A], COPY_BYTES)).toBe('pending');
+    });
+
+    /* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): a gap kept by Date.now
+     * compared two samples taken a moment apart, before the game had run. Here the wall clock
+     * moves 10 s a reading and the monotonic one a millisecond. */
+    it('keeps its gap on a clock the wall clock stepping does not move', () => {
+        const { mem, run } = twoCopies();
+        let wall = Date.now();
+        let monotonic = 0;
+        const steps = vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
+        const ticks = vi.spyOn(performance, 'now').mockImplementation(() => ++monotonic);
+        try {
+            const picker = new LiveCopyPicker();
+            expect(picker.pick('k', mem, [A, B], COPY_BYTES)).toBe('pending');
+            run(A, 8000, 1);
+            expect(picker.pick('k', mem, [A, B], COPY_BYTES)).toBe('pending');
+            monotonic += SAMPLE_GAP_MS;
+            expect(picker.pick('k', mem, [A, B], COPY_BYTES)).toBe(A);
+        } finally {
+            steps.mockRestore();
+            ticks.mockRestore();
+        }
     });
 });

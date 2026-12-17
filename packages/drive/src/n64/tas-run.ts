@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { encodePng } from '@gameslate/sources';
+import { deadlineIn, encodePng } from '@gameslate/sources';
 import { findViCurrIfSet, readScreen } from '@gameslate/sources/consoles/n64';
 import type { MovieFrame } from './bk2.js';
 import { retroArchCommand } from '../common/retroarch-command.js';
@@ -153,11 +153,11 @@ export function nearestSnapshot(
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 async function waitFor<T>(what: string, timeoutMs: number, probe: () => T | null): Promise<T> {
-    const deadline = Date.now() + timeoutMs;
+    const passed = deadlineIn(timeoutMs);
     for (;;) {
         const value = probe();
         if (value !== null) return value;
-        if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+        if (passed()) throw new Error(`timed out waiting for ${what}`);
         await sleep(POLL_MS);
     }
 }

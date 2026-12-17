@@ -39,6 +39,8 @@ vi.mock('./process-match.js', () => ({
 const actual = await vi.importActual<typeof Consoles>('@gameslate/sources/consoles');
 const { n64Platform, psxPlatform } = actual;
 vi.mock('@gameslate/sources', () => ({
+    /* the clock the scans are spaced by, as the module has it; the fake timers move it */
+    monotonicMs: () => performance.now(),
     readCommandLine: (pid: number) =>
         pid === 103
             ? ['node', process.argv[1], 'run', '--', 'emu', 'game.z64']

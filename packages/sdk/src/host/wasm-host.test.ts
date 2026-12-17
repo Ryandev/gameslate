@@ -170,7 +170,7 @@ describe('the memory cap', () => {
 });
 
 describe('the time budget', () => {
-    /* asset code's path: no clock given, so the budget is kept by Date.now. No time bound: load
+    /* asset code's path: no clock given, so the budget is kept by the monotonic clock. No time bound: load
      * can stretch the stop, not prevent it. The loop grows an array slowly, so a guest the clock
      * fails to stop ends at the memory cap seconds later and fails here, not hanging the run
      * (vitest can't time out a synchronous test). */

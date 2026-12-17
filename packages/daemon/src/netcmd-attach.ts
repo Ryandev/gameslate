@@ -1,14 +1,15 @@
 import path from 'node:path';
 import {
+    monotonicMs,
     NETCMD_DEFAULT_PORT,
     NetcmdGameGoneError,
+    type NetcmdSession,
     NetcmdUnansweredError,
     openNetcmdSession,
-    openTryOn,
-    PLATFORMS,
-    type NetcmdSession,
     type OpenTry,
+    openTryOn,
     type Platform,
+    PLATFORMS,
 } from '@gameslate/sources';
 import type { PinnedSource } from './build-pins.js';
 import type { ImageHashes } from './image-hashes.js';
@@ -25,8 +26,8 @@ import type { GameSlateDaemon } from './server.js';
 /** The gap between one sample's end and the next's start: the launch wrapper's rate
  * (NETCMD-13). Samples never overlap. */
 export const NETCMD_POLL_MS = 200;
-/* how often RetroArch is looked for while nothing streams */
-const LOOK_INTERVAL_MS = 1200;
+/** how often RetroArch is looked for while nothing streams */
+export const LOOK_INTERVAL_MS = 1200;
 /* samples in a row that may fail before the game is taken as stopped (NETCMD-14) */
 const FAILED_SAMPLES = 3;
 
@@ -118,7 +119,7 @@ export class NetcmdAttach {
     }
 
     private now(): number {
-        return (this.host.now ?? Date.now)();
+        return (this.host.now ?? monotonicMs)();
     }
 
     /* Identifies the named disc and, when RetroArch holds its game, starts streaming. */

@@ -90,6 +90,7 @@ export interface RecipeActions {
     press(key: string, holdMs: number): Promise<void>;
     shot(file: string): Promise<void>;
     sleep(ms: number): Promise<void>;
+    /** milliseconds on the monotonic clock (`monotonicMs`) */
     now(): number;
     log(line: string): void;
 }

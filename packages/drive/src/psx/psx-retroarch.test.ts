@@ -3,12 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Bytes } from '@gameslate/sdk';
 import { encodePng, type ConsoleMemory } from '@gameslate/sources';
 import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';
 import {
     commandPortFromLog,
+    coreStart,
     isWholePng,
     PSX_CORE_OPTIONS,
     psxReads,
@@ -192,5 +193,22 @@ describe("RetroArch's command port", () => {
             await new Promise<void>(resolve => other.close(() => resolve()));
         }
         await expect(refuseTakenPort(port)).resolves.toBeUndefined();
+    });
+});
+
+/* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): the run's frame numbers are
+ * counted from the core's start on the host's monotonic clock, and its folder is named by the
+ * time of day. The two clocks are set far apart here, so a mix-up shows. */
+describe("the core's start", () => {
+    it('is kept on the monotonic clock, and dated by the wall clock', () => {
+        vi.useFakeTimers({ now: 1_765_000_000_000, toFake: ['Date'] });
+        const ticks = vi.spyOn(performance, 'now').mockReturnValue(42);
+        try {
+            const started = coreStart(60);
+            expect(started).toEqual({ fps: 60, at: 42, date: new Date(1_765_000_000_000) });
+        } finally {
+            ticks.mockRestore();
+            vi.useRealTimers();
+        }
     });
 });

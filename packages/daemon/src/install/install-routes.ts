@@ -5,6 +5,7 @@ import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
 import { readRequestBody } from '../boundaries.js';
 import type { Route } from '../routes.js';
 import type { PluginInstaller } from './installer.js';
+import { monotonicMs } from '@gameslate/sources';
 
 /*
  * The cog's routes for plugins added by URL, all POST from GameSlate's own page (access.ts):
@@ -66,7 +67,7 @@ export class InstallRoutes {
 
     constructor(
         private readonly installer: PluginInstaller,
-        private readonly now: () => number,
+        private readonly now: () => number = monotonicMs,
     ) {}
 
     /** Re-reads the manifest URLs unless that was done within the last minute. */

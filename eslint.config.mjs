@@ -395,6 +395,25 @@ export default tseslint.config(
         },
     },
     {
+        /* Durations, deadlines and budgets keep time on the monotonic clock: WSL steps the wall
+         * clock about 3.6 s every 36 s, and a Date.now budget ran out after 63 ms (NETCMD-07,
+         * 2026-12-17). clock.ts is the one door to the wall clock, for a time of day. An error from
+         * the start: no file broke it when it came in (lint-caps.md). */
+        files: ['packages/sources/src/**', 'packages/daemon/src/**', 'packages/drive/src/**'],
+        ignores: ['**/*.test.ts', 'packages/sources/src/clock.ts'],
+        rules: {
+            'no-restricted-properties': [
+                'error',
+                {
+                    object: 'Date',
+                    property: 'now',
+                    message:
+                        "Time a duration, deadline or budget with monotonicMs or deadlineIn; a time of day (a timestamp shown or stored) with wallClockMs (@gameslate/sources' clock.ts).",
+                },
+            ],
+        },
+    },
+    {
         /* Tests may name a game. */
         files: ['tests/**', '**/*.test.ts', '**/*.test.tsx', 'tools/**'],
         rules: { 'no-restricted-syntax': 'off' },

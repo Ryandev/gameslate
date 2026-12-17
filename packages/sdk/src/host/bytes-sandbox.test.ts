@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runInSandbox } from '../../build/build-plugin.mjs';
 
 /* Bytes#toString as plugins run it, in QuickJS: a string built a byte at a time with `+=` is
@@ -30,4 +30,23 @@ globalThis.result = [latin1.length, latin1.charCodeAt(${TEXT_BYTES} - 1), ascii.
     it('fails a guest that runs past its budget', async () => {
         await expect(runInSandbox('for (;;) {}', SRC, 200)).rejects.toThrow(/interrupted/);
     });
+});
+
+describe("runInSandbox's budget", () => {
+    /* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): a budget kept by Date.now
+     * interrupted a guest that had run for a moment. Here the wall clock moves 10 s a reading
+     * and the monotonic one a millisecond. */
+    it('is kept on a clock the wall clock stepping does not move', async () => {
+        const code = 'let n = 0; for (let i = 0; i < 20000; i++) n += i; globalThis.result = n;';
+        let wall = Date.now();
+        let monotonic = 0;
+        const steps = vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
+        const ticks = vi.spyOn(performance, 'now').mockImplementation(() => ++monotonic);
+        try {
+            expect(await runInSandbox(code, SRC, 5_000)).toBe(199_990_000);
+        } finally {
+            steps.mockRestore();
+            ticks.mockRestore();
+        }
+    }, 30_000);
 });

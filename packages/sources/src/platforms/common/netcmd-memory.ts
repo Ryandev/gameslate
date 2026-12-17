@@ -3,6 +3,7 @@ import type { GamePlugin } from '@gameslate/sdk/plugin';
 import type { ConsoleMemory } from './console-memory.js';
 import { NetcmdTry, NetcmdUnansweredError, type NetcmdRam } from './netcmd-link.js';
 import { NetcmdSnapshot, type RamMark } from './netcmd-snapshot.js';
+import { monotonicMs } from '../../clock.js';
 
 /*
  * A console's RAM read through RetroArch's network commands, as a plugin reads it: synchronous
@@ -125,9 +126,7 @@ export class NetcmdConsoleMemory implements NetcmdMemory {
         this.open = opts.open;
         this.console_ = opts.console;
         this.buildId = opts.buildId;
-        /* never Date.now: WSL steps the wall clock seconds at a time, which spent the whole
-         * budget of a sample that had run for 63 ms (2026-12-17) */
-        this.now = opts.now ?? (() => performance.now());
+        this.now = opts.now ?? monotonicMs;
         this.byteOrder = opts.console.byteOrder;
         this.snapshot = new NetcmdSnapshot(opts.ram, opts.mark);
     }

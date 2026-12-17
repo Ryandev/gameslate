@@ -263,9 +263,15 @@ describe('drive m64', () => {
             },
             kill: pid => kills.push(pid),
         };
-        await expect(pass(lost, rom)).rejects.toThrow(
-            /couldn't ask Windows whether BizHawk is running: UtilAcceptVsock.*\n.*Windows PID 4242\) writes to W:.*runs\/m64-0 and was left running: to stop it, Stop-Process -Id 4242/,
-        );
+        /* the folder is named by the time of day, not by the host's clock (monotonic, at 0 here) */
+        const wall = vi.spyOn(Date, 'now').mockReturnValue(1_765_000_000_000);
+        try {
+            await expect(pass(lost, rom)).rejects.toThrow(
+                /couldn't ask Windows whether BizHawk is running: UtilAcceptVsock.*\n.*Windows PID 4242\) writes to W:.*runs\/m64-1765000000000 and was left running: to stop it, Stop-Process -Id 4242/,
+            );
+        } finally {
+            wall.mockRestore();
+        }
         expect(kills).toEqual([]);
     });
 

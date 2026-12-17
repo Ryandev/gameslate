@@ -4,6 +4,7 @@ import dgram from 'node:dgram';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { deadlineIn, monotonicMs } from '@gameslate/sources';
 import type { ConsoleMemory } from '@gameslate/sources';
 import { PSX_RAM_BYTES, psxPlatform } from '@gameslate/sources/consoles/psx';
 import { openConsole } from '../common/console-attach.js';
@@ -228,16 +229,17 @@ class PsxRetroArch {
         if (exited(this.child)) throw new Error(`RetroArch exited (see ${this.logFile})`);
     }
 
-    /** The core's frame rate once it has started, and when (Date.now()); by then its network
-     * commands listen on our port, as its log says. */
-    async coreStarted(): Promise<{ fps: number; at: number }> {
-        const deadline = Date.now() + STARTUP_TIMEOUT_MS;
-        while (Date.now() < deadline) {
+    /** The core's frame rate once it has started, and when: `at` on the monotonic clock, the
+     * host's, and `date` the time of day; by then its network commands listen on our port, as
+     * its log says. */
+    async coreStarted(): Promise<{ fps: number; at: number; date: Date }> {
+        const passed = deadlineIn(STARTUP_TIMEOUT_MS);
+        while (!passed()) {
             this.checkAlive();
             const log = fs.readFileSync(this.logFile, 'utf8');
             const fps = coreFpsFromLog(log);
             const port = commandPortFromLog(log, this.port);
-            if (fps !== null && port === 'up') return { fps, at: Date.now() };
+            if (fps !== null && port === 'up') return coreStart(fps);
             await sleep(FILE_POLL_MS);
         }
         throw new Error(
@@ -254,8 +256,8 @@ class PsxRetroArch {
         for (const old of fs.readdirSync(SHOTS_DIR)) fs.rmSync(path.join(SHOTS_DIR, old));
         await this.command('SCREENSHOT');
         let lastSize = -1;
-        const deadline = Date.now() + SCREENSHOT_TIMEOUT_MS;
-        while (Date.now() < deadline) {
+        const passed = deadlineIn(SCREENSHOT_TIMEOUT_MS);
+        while (!passed()) {
             await sleep(FILE_POLL_MS);
             const [png] = fs.readdirSync(SHOTS_DIR).filter(f => f.endsWith('.png'));
             const file = png && path.join(SHOTS_DIR, png);
@@ -274,10 +276,16 @@ class PsxRetroArch {
         const pid = this.child.pid;
         if (pid === undefined || exited(this.child)) return;
         if (!signalUnlessGone(-pid, 'SIGCONT') || !signalUnlessGone(-pid, 'SIGTERM')) return;
-        const deadline = Date.now() + EXIT_TIMEOUT_MS;
-        while (!exited(this.child) && Date.now() < deadline) await sleep(FILE_POLL_MS);
+        const passed = deadlineIn(EXIT_TIMEOUT_MS);
+        while (!exited(this.child) && !passed()) await sleep(FILE_POLL_MS);
         if (!exited(this.child)) signalUnlessGone(-pid, 'SIGKILL');
     }
+}
+
+/** A core started now at `fps`: `at` on the monotonic clock, as the run's host keeps time (a
+ * wall clock's step would skip frames), and `date` the time of day its snapshot folder is named by. */
+export function coreStart(fps: number): { fps: number; at: number; date: Date } {
+    return { fps, at: monotonicMs(), date: new Date() };
 }
 
 function hostFor(ra: PsxRetroArch, memory: ConsoleMemory): PsxHost {
@@ -294,7 +302,7 @@ function hostFor(ra: PsxRetroArch, memory: ConsoleMemory): PsxHost {
             }
         };
     return {
-        now: () => Date.now(),
+        now: monotonicMs,
         sleep,
         command: text => ra.command(text),
         readRam: alive(reads.readRam),
@@ -340,7 +348,7 @@ export async function runPsxAttract(run: {
         closeConsole = opened.close;
         if (opened.memory.buildId !== image.buildId)
             throw new Error(`RetroArch runs ${opened.memory.buildId}, not ${image.buildId}`);
-        const root = psxSnapshotRoot(image.buildId, plan.core, new Date(started.at));
+        const root = psxSnapshotRoot(image.buildId, plan.core, started.date);
         writePsxRunRecord(root, {
             buildId: image.buildId,
             dataTrackSha1: sha1OfFile(image.path),

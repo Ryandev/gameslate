@@ -2,6 +2,7 @@
  * emulators (only through the Platform interface and PLATFORMS; each console's own modules are
  * `@gameslate/sources/consoles/<id>`, for drive and tests), PNG encoding, and the GamePlugin contract.
  * Game-specific sources live in the plugin repos, each listed in its plugin's live.ts. */
+export * from './clock.js';
 export * from './elf.js';
 export * from './pe.js';
 export * from './memory.js';

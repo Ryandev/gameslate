@@ -63,6 +63,52 @@ describe('DirectAttach.enrich', () => {
         expect(procScans()).toBeGreaterThan(5);
     });
 
+    /* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): kept by Date.now, /proc
+     * was scanned again a moment after the last scan. Here the wall clock moves 10 s a reading
+     * and the monotonic one a millisecond. */
+    it('spaces its scans on a clock the wall clock stepping does not move', () => {
+        const scans = vi.spyOn(fs, 'readdirSync').mockReturnValue([]);
+        let wall = Date.now();
+        let monotonic = 0;
+        vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
+        vi.spyOn(performance, 'now').mockImplementation(() => ++monotonic);
+        const daemon = {
+            activeGame: () => null,
+            hasUnintroducedWrapper: () => false,
+            hasIpcBridge: () => false,
+            launchWrappers: () => [],
+            reportUnsupported: () => {},
+        };
+        const direct = new DirectAttach(daemon, [plugin], host);
+        const procScans = () => scans.mock.calls.filter(([p]) => p === '/proc').length;
+        direct.pollTick();
+        direct.pollTick();
+        expect(procScans()).toBe(1);
+        monotonic += 1500;
+        direct.pollTick();
+        expect(procScans()).toBe(2);
+    });
+
+    it('spaces its enrich scans on a clock the wall clock stepping does not move', () => {
+        const scans = vi.spyOn(fs, 'readdirSync').mockReturnValue([]);
+        let wall = Date.now();
+        let monotonic = 0;
+        vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
+        vi.spyOn(performance, 'now').mockImplementation(() => ++monotonic);
+        const daemon = {
+            activeGame: () => 'g',
+            hasUnintroducedWrapper: () => false,
+            hasIpcBridge: () => true,
+            launchWrappers: () => [],
+            reportUnsupported: () => {},
+        };
+        const direct = new DirectAttach(daemon, [plugin], host);
+        const procScans = () => scans.mock.calls.filter(([p]) => p === '/proc').length;
+        direct.enrich('g', state);
+        direct.enrich('g', state);
+        expect(procScans()).toBe(1);
+    });
+
     /* the plugin's own list decides it: a wrapper state with its actors but no owls still needs
      * the direct read (enrich-bridge-state.test.ts covers the filling) */
     it.each([

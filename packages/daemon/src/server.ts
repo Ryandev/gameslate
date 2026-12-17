@@ -28,11 +28,13 @@ import {
     emitDiscreteEvents,
     noProgress,
     SampleGate,
+    unsentViewsSchedule,
     type CommittedProgress,
     type ViewsSchedule,
     type ViewsTarget,
 } from './views.js';
 import { broadcastTo, countOpenClients, handleWsConnection, type WsHost } from './ws-session.js';
+import { wallClockMs } from '@gameslate/sources';
 
 export type { DaemonConfigFile } from './boundaries.js';
 export { loadOrCreateDaemonConfig } from './daemon-config.js';
@@ -85,7 +87,7 @@ export class GameSlateDaemon {
         gameId => this.packs.findCatalogue(gameId),
     );
     private pluginControl: PluginControl | null = null;
-    private readonly viewsSchedule: ViewsSchedule = { at: 0, timer: null };
+    private readonly viewsSchedule: ViewsSchedule = unsentViewsSchedule();
     private stopMdns: (() => void) | null = null;
     private heartbeatTimer: NodeJS.Timeout | null = null;
     private clients = new Set<WebSocket>();
@@ -225,7 +227,7 @@ export class GameSlateDaemon {
                 type: 'heartbeat',
                 sessionId: this.live.sessionId,
                 seq: this.live.seq,
-                timestamp: Date.now(),
+                timestamp: wallClockMs(),
                 connectedClients: countOpenClients(this.clients),
             });
         }, 2000);
@@ -234,7 +236,7 @@ export class GameSlateDaemon {
     async stop(): Promise<void> {
         if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
         if (this.viewsSchedule.timer) clearTimeout(this.viewsSchedule.timer);
-        this.broadcast({ type: 'daemon:shutdown', timestamp: Date.now() });
+        this.broadcast({ type: 'daemon:shutdown', timestamp: wallClockMs() });
         for (const ws of this.clients) {
             try {
                 ws.close();
@@ -283,7 +285,7 @@ export class GameSlateDaemon {
         capabilities: GameCapability[],
         nextState: GameState,
     ): void {
-        const now = Date.now();
+        const now = wallClockMs();
         const live = this.live;
         const prev = live.activeGameId === gameId ? live.currentState : null;
         const isNewGame = prev === null;
@@ -414,7 +416,7 @@ export class GameSlateDaemon {
             type: 'game:stopped',
             sessionId: live.sessionId,
             seq: live.seq,
-            timestamp: Date.now(),
+            timestamp: wallClockMs(),
             gameId,
         });
     }

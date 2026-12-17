@@ -9,15 +9,21 @@ import {
     type VariantShuffling,
 } from '@gameslate/sdk';
 import type { PackCatalog } from './pack-views.js';
+import { monotonicMs } from '@gameslate/sources';
 
 /** live-only state recomputes pack views (in the sandbox) at most this often */
 const VIEWS_LIVE_MS = 500;
 
 /** When views were last sent, and the pending send for live-only changes. */
 export interface ViewsSchedule {
+    /** by the monotonic clock (`monotonicMs`); -Infinity before the first send */
     at: number;
     timer: NodeJS.Timeout | null;
 }
+
+/** A schedule with nothing sent yet: the first change sends at once, however soon after the
+ * daemon starts (the monotonic clock starts near 0). */
+export const unsentViewsSchedule = (): ViewsSchedule => ({ at: -Infinity, timer: null });
 
 /** Where views are computed from and sent to; read at send time, since a deferred send must use
  * the packs and state current when it fires. */
@@ -39,7 +45,7 @@ export function broadcastChangedViews(
     change: { gameId: string; state: GameState; discrete: boolean },
 ): void {
     const { gameId, state, discrete } = change;
-    const wait = VIEWS_LIVE_MS - (Date.now() - schedule.at);
+    const wait = VIEWS_LIVE_MS - (monotonicMs() - schedule.at);
     if (discrete || wait <= 0) {
         sendChangedViews(schedule, target, gameId, state);
         return;
@@ -59,7 +65,7 @@ function sendChangedViews(
 ): void {
     if (schedule.timer) clearTimeout(schedule.timer);
     schedule.timer = null;
-    schedule.at = Date.now();
+    schedule.at = monotonicMs();
     const views = target.packs().changedViewsMessage(gameId, state);
     if (views) target.broadcast(views);
 }

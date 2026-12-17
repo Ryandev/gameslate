@@ -16,6 +16,7 @@ import type { PsxAttractPlan, PsxSample, PsxWatch, SampleReason } from './psx-at
 
 /** What the loop needs from the emulator, all of it replaceable in tests. */
 export interface PsxHost {
+    /** milliseconds on the monotonic clock (`monotonicMs`): a wall clock's step skips frames */
     now(): number;
     sleep(ms: number): Promise<void>;
     /** a RetroArch network command (no answer) */

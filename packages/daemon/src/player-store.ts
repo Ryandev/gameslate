@@ -11,6 +11,7 @@ import {
 } from './boundaries.js';
 import type { PackCatalog, PackProvider } from './pack-views.js';
 import type { CompletedPins, CustomPins } from './pin-store.js';
+import { monotonicMs, wallClockMs } from '@gameslate/sources';
 
 /* Live samples arrive many times a second; the last session is a resume snapshot, not a log. */
 const SESSION_WRITE_INTERVAL_MS = 3000;
@@ -45,7 +46,7 @@ export class PlayerStore {
     completedPins: CompletedPins;
     customPins: CustomPins;
     lastSession: PersistedLastSession | null;
-    private lastSessionWriteAt = 0;
+    private lastSessionWriteAt = -Infinity;
     private staleReported: string | null = null;
     private notKeptReported: string | null = null;
     private readonly files: { session: string; completed: string; custom: string };
@@ -75,9 +76,9 @@ export class PlayerStore {
     /** Remembers the latest state and the plugin build that read it; written at once when
      * `force`, else at most every 3 s. */
     recordSession(gameId: string, plugin: PackProvider, state: GameState, force = false): void {
-        const now = Date.now();
         this.notKeptReported = null;
-        this.lastSession = { gameId, plugin: { ...plugin }, state, updatedAt: now };
+        this.lastSession = { gameId, plugin: { ...plugin }, state, updatedAt: wallClockMs() };
+        const now = monotonicMs();
         if (!force && now - this.lastSessionWriteAt < SESSION_WRITE_INTERVAL_MS) return;
         this.lastSessionWriteAt = now;
         writePrivateFile(this.dir, this.files.session, JSON.stringify(this.lastSession) + '\n');

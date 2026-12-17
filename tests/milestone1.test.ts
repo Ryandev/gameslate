@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
+import { deadlineIn } from '@gameslate/sources';
 import {
     GameManifestSchema,
     mapPointToWorld,
@@ -45,9 +46,9 @@ async function framesArrived(
     type: WsMsg['type'],
     count: number,
 ): Promise<void> {
-    const deadline = Date.now() + FRAME_TIMEOUT_MS;
+    const passed = deadlineIn(FRAME_TIMEOUT_MS);
     while (framesOf(msgs, type).length < count) {
-        if (Date.now() > deadline) throw new Error(`no ${type} frame received`);
+        if (passed()) throw new Error(`no ${type} frame received`);
         await new Promise(r => setTimeout(r, 5));
     }
 }

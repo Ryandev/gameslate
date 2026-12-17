@@ -43,6 +43,7 @@ import {
 import { NetcmdAttach, netcmdSettings, runNetcmdAttach } from './netcmd-attach.js';
 import { extraAllowedHosts } from './host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
+import { wallClockMs } from '@gameslate/sources';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
 /* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
@@ -245,7 +246,7 @@ async function pluginInstaller(
     const installer: PluginInstaller = new PluginInstaller({
         root: paths.installedRoot,
         fetch: publicFetch(),
-        now: () => Date.now(),
+        now: wallClockMs,
         inspect: (dir, manifest) =>
             inspectForInstall(quickJs, dir, manifest, {
                 coreVersion: CORE_VERSION,
@@ -275,7 +276,7 @@ async function pluginInstaller(
             );
         },
     });
-    return { installer, routes: new InstallRoutes(installer, () => Date.now()) };
+    return { installer, routes: new InstallRoutes(installer) };
 }
 
 /** The update checks: soon after start, then hourly; pending automatic updates every minute. */

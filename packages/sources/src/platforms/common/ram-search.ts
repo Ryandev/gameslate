@@ -2,6 +2,7 @@ import { Worker } from 'node:worker_threads';
 import createDebug from 'debug';
 import { z } from 'zod';
 import type { BootCodeHit, MemoryRegion } from './console-memory.js';
+import { monotonicMs } from '../../clock.js';
 
 /*
  * Searching an emulator's memory for the game's code without stalling the daemon: an emulator
@@ -106,7 +107,7 @@ export class MemorySearches {
     /* when each key's searches were first found empty; cleared once its RAM is found */
     private readonly emptySince = new Map<string, number>();
 
-    constructor(private readonly now: () => number = Date.now) {}
+    constructor(private readonly now: () => number = monotonicMs) {}
 
     /**
      * The hits of the search for `key`, or 'pending' while it runs (one is started if none is

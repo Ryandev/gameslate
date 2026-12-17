@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { monotonicMs } from '@gameslate/sources';
 import { rpcs3ConfigDir, rpcs3Hdd0 } from '@gameslate/sources/consoles/ps3';
 import { findHeadlessEmulator, findProcessInfo } from './headless-emulator.js';
 import {
@@ -96,7 +97,7 @@ function actions(shot: RecipeActions['shot']): RecipeActions {
         press: pressKey,
         shot,
         sleep,
-        now: () => Date.now(),
+        now: monotonicMs,
         log: line => process.stdout.write(`${line}\n`),
     };
 }

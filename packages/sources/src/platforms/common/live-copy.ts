@@ -1,4 +1,5 @@
 import type { ProcessMemory } from './console-memory.js';
+import { monotonicMs } from '../../clock.js';
 
 /*
  * Some emulators keep a second, full copy of the console's RAM that passes every static check
@@ -43,7 +44,7 @@ const sameBases = (a: readonly bigint[], b: readonly bigint[]) =>
 export class LiveCopyPicker {
     private readonly samples = new Map<string, Sample>();
 
-    constructor(private readonly now: () => number = () => Date.now()) {}
+    constructor(private readonly now: () => number = monotonicMs) {}
 
     /** The live copy's base, 'pending' until the second sample, or throws when it isn't clear. */
     pick(

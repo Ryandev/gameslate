@@ -23,6 +23,7 @@ import {
     pullOrLost,
     stopHintFor,
 } from './remote-run.js';
+import { wallClockMs } from '@gameslate/sources';
 
 /*
  * `drive tas --emulator bizhawk` for any console: one BizHawk run plays the movie and leaves its
@@ -48,6 +49,7 @@ export interface BizhawkHost {
     /** the PIDs of every EmuHawk running on Windows */
     running: () => number[];
     sleep: (ms: number) => Promise<void>;
+    /** milliseconds on the monotonic clock (`monotonicMs`), for the run's deadlines */
     now: () => number;
     /** reads the run's folder while BizHawk writes it */
     files: RunFiles;
@@ -372,7 +374,7 @@ function startRun(
 ): { run: StartedRun; inputs: string[] } {
     const { host } = opts;
     const bizhawk = ensureBizhawk(host, version, opts.console.config);
-    const id = `${Date.now()}`;
+    const id = `${wallClockMs()}`;
     const outDir = path.join(host.gameslateDir(), 'runs', id);
     fs.mkdirSync(outDir, { recursive: true });
     const resume = kept && copyKept(kept, outDir);

@@ -26,6 +26,7 @@ const fresh = () => {
 describe('PlayerStore', () => {
     afterEach(() => {
         vi.useRealTimers();
+        vi.restoreAllMocks();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
@@ -51,6 +52,28 @@ describe('PlayerStore', () => {
         vi.advanceTimersByTime(3001);
         store.recordSession('g', plugin, { ...state, locationId: 'woods' });
         expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('woods');
+    });
+
+    /* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): kept by Date.now, the
+     * throttle let a write through a moment after the last. Here the wall clock moves 10 s a
+     * reading and the monotonic one a millisecond. */
+    it('throttles on a clock the wall clock stepping does not move', () => {
+        let wall = Date.now();
+        let monotonic = 0;
+        vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
+        vi.spyOn(performance, 'now').mockImplementation(() => ++monotonic);
+        const store = fresh();
+        store.recordSession('g', plugin, state, true);
+        store.recordSession('g', plugin, { ...state, locationId: 'woods' });
+        expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('town');
+    });
+
+    /* the monotonic clock is near 0 as the daemon starts: the first record isn't throttled */
+    it('writes the first session unforced, just after start', () => {
+        vi.spyOn(performance, 'now').mockReturnValue(1);
+        const store = fresh();
+        store.recordSession('g', plugin, state);
+        expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('town');
     });
 
     it('a corrupt file starts that data empty (and says so)', () => {

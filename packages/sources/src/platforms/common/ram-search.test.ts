@@ -80,4 +80,23 @@ describe('MemorySearches', () => {
             fs.rmSync(dir, { recursive: true });
         }
     });
+
+    /* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): kept by Date.now, a game's
+     * RAM searched for a moment looked unfound for seconds. Here the wall clock moves 10 s a
+     * reading and the monotonic one a millisecond. */
+    it('ages its searches on a clock the wall clock stepping does not move', () => {
+        let wall = Date.now();
+        let monotonic = 0;
+        const steps = vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
+        const ticks = vi.spyOn(performance, 'now').mockImplementation(() => ++monotonic);
+        try {
+            const searches = new MemorySearches();
+            searches.emptyFor('k');
+            /* a few readings later: a few milliseconds, not tens of seconds */
+            expect(searches.emptyFor('k')).toBeLessThan(10);
+        } finally {
+            steps.mockRestore();
+            ticks.mockRestore();
+        }
+    });
 });

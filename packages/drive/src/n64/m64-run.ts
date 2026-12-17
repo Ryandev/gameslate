@@ -22,6 +22,7 @@ import {
     type PassReport,
 } from './m64-bk2.js';
 import { sha1 } from './tas-run.js';
+import { wallClockMs } from '@gameslate/sources';
 
 /* `gameslate drive m64`: one BizHawk pass turns a `.m64` into a `.bk2` (m64-bk2.ts says how) */
 
@@ -150,7 +151,8 @@ export async function runM64Pass(
     const { host, movie } = opts;
     refuseBesideEmuHawk(host);
     const bizhawk = ensureBizhawk(host, opts.bizhawkVersion);
-    const outDir = path.join(host.gameslateDir(), 'runs', `m64-${host.now()}`);
+    /* named by the time of day: the host's clock is monotonic, for durations */
+    const outDir = path.join(host.gameslateDir(), 'runs', `m64-${wallClockMs()}`);
     fs.mkdirSync(outDir, { recursive: true });
     /* the ROM is copied for the run and deleted after, as for a replay (bizhawk-run.ts) */
     const rom = path.join(outDir, `rom${path.extname(opts.rom)}`);

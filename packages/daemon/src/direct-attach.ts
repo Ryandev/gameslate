@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import type { GameState } from '@gameslate/sdk';
 import {
     LinuxProcMemoryReader,
+    monotonicMs,
     openPluginSession,
-    readCommandLine,
     type PluginSession,
+    readCommandLine,
 } from '@gameslate/sources';
 import type { PinnedSource } from './build-pins.js';
 import type { ImageHashes } from './image-hashes.js';
@@ -75,7 +76,7 @@ export class DirectAttach {
     private attached: { pid: number; startTime: string } | null = null;
     private plugin: PinnedSource | null = null;
     private session: PluginSession | null = null;
-    private lastScanAt = 0;
+    private lastScanAt = -Infinity;
     private lastAttachError: string | null = null;
     /* whether the notice up now is this scan's "Launch <game> through GameSlate" */
     private launchNoticeShown = false;
@@ -133,7 +134,7 @@ export class DirectAttach {
         /* its wrapper disconnected: nothing of it may be read any more */
         if (!bridge && this.session) this.close();
         if (this.daemon.activeGame() !== null) return;
-        const now = Date.now();
+        const now = monotonicMs();
         if (now - this.lastScanAt < SCAN_INTERVAL_MS) return;
         this.lastScanAt = now;
         let found: UnreadGame | null;
@@ -223,7 +224,7 @@ export class DirectAttach {
         if (this.enrichInterval.gameId !== gameId) {
             this.enrichInterval = { gameId, ms: ENRICH_SCAN_INTERVAL_MS };
         }
-        const now = Date.now();
+        const now = monotonicMs();
         if (now - this.lastScanAt < this.enrichInterval.ms) return;
         this.lastScanAt = now;
         if (this.session) this.close();

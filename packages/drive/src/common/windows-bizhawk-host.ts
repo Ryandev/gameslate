@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
+import { monotonicMs } from '@gameslate/sources';
 import { windowsPath } from './bizhawk.js';
 import { installPinnedZip } from './bizhawk-install.js';
 import type { BizhawkHost } from './bizhawk-run.js';
@@ -36,6 +37,6 @@ export const windowsBizhawkHost: BizhawkHost = {
     kill: killWindowsProcess,
     running: () => windowsProcessesNamed('EmuHawk'),
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
-    now: () => Date.now(),
+    now: monotonicMs,
     files: nodeRunFiles,
 };

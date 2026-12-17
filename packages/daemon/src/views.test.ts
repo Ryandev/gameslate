@@ -8,8 +8,8 @@ import {
     emitDiscreteEvents,
     SampleGate,
     STATE_ONLY,
+    unsentViewsSchedule,
     type ObjectiveRules,
-    type ViewsSchedule,
     type ViewsTarget,
 } from './views.js';
 
@@ -432,7 +432,7 @@ function viewsHarness(active: { gameId: string; state: GameState } | null) {
         stateOf: gameId => (active?.gameId === gameId ? active.state : null),
         broadcast: msg => broadcasts.push(msg),
     };
-    const schedule: ViewsSchedule = { at: 0, timer: null };
+    const schedule = unsentViewsSchedule();
     return { sent, broadcasts, target, schedule, setActive: (a: typeof active) => (active = a) };
 }
 
@@ -440,16 +440,51 @@ const hearts = (n: number): GameState => ({ ...base, counters: { hearts: n } });
 const NOW = 1_000_000;
 
 describe('broadcastChangedViews', () => {
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    /* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): kept by Date.now, a live
+     * change just after a send recomputed the views at once. Here the wall clock moves 10 s a
+     * reading and the monotonic one a millisecond. */
+    it('spaces live sends on a clock the wall clock stepping does not move', () => {
+        let wall = Date.now();
+        let monotonic = 0;
+        vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
+        vi.spyOn(performance, 'now').mockImplementation(() => ++monotonic);
+        const h = viewsHarness({ gameId: 'g', state: hearts(9) });
+        const change = (n: number, discrete: boolean) =>
+            broadcastChangedViews(h.schedule, h.target, {
+                gameId: 'g',
+                state: hearts(n),
+                discrete,
+            });
+        try {
+            change(1, true);
+            change(2, false);
+            expect(h.sent.map(s => s.hearts)).toEqual([1]);
+        } finally {
+            if (h.schedule.timer) clearTimeout(h.schedule.timer);
+        }
+    });
 
     it.each<{
         name: string;
-        lastSentAgoMs: number;
+        /** undefined: nothing sent yet (the schedule as the daemon starts it) */
+        lastSentAgoMs?: number;
         changes: { hearts: number; discrete: boolean }[];
         gameChanges?: boolean;
         sentAtOnce: number[];
         sentAfterWait: number[];
     }>([
+        {
+            /* the monotonic clock is near 0 as the daemon starts: a first send isn't held */
+            name: 'a live change before any send sends at once',
+            changes: [{ hearts: 1, discrete: false }],
+            sentAtOnce: [1],
+            sentAfterWait: [1],
+        },
         {
             name: 'a discrete change sends at once, even just after a send',
             lastSentAgoMs: 100,
@@ -502,7 +537,7 @@ describe('broadcastChangedViews', () => {
     ])('$name', ({ lastSentAgoMs, changes, gameChanges, sentAtOnce, sentAfterWait }) => {
         vi.useFakeTimers({ now: NOW });
         const h = viewsHarness({ gameId: 'g', state: hearts(9) });
-        h.schedule.at = NOW - lastSentAgoMs;
+        if (lastSentAgoMs !== undefined) h.schedule.at = performance.now() - lastSentAgoMs;
         for (const c of changes) {
             broadcastChangedViews(h.schedule, h.target, {
                 gameId: 'g',

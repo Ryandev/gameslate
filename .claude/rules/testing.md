@@ -151,12 +151,17 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   (`performance.now()`), never `Date.now()`: WSL steps the wall clock about 3.6 s every 36 s
   (measured 2026-12-17), which spent a 1 s budget in a sample that had run 63 ms (NETCMD-07,
   2026-12-16 and 17). Its test steps `Date.now` and checks the budget held.
+- In the core's sources, daemon and drive, time goes through `@gameslate/sources`' `clock.ts`:
+  `monotonicMs` and `deadlineIn` for a duration, `wallClockMs` for a time of day (a timestamp
+  shown or stored). ESLint refuses `Date.now` anywhere else there.
 - A test waits for a process it started to be running (the exec done, the child there),
   polled with room, never for a fixed time: `gs-shortcuts.test.ts`'s 0.5 s ran out in a loaded
   check (2026-12-16, "nothing runs under the headless gamescope").
 - A tool that acts machine-wide (gs-game counts and closes every RetroArch) is told, in a test,
-  a name only the test's fakes have. Why: on 2026-12-16 another agent's RetroArch on the dev
-  machine failed two checks, and the test's `gs-game quit` would have closed it.
+  a name only the test's fakes have, and a fake it sends commands to listens on a port of its
+  own (`GS_GAME_RETROARCH_PORT`), never RetroArch's 55355. Why: on 2026-12-16 another agent's
+  RetroArch on the dev machine failed two checks, and the test's `gs-game quit` would have
+  closed it.
 
 - Test files run in parallel. A daemon a test starts takes port 0 and connects to the port it
   was given (`daemon.port`); `tests/test-ports.test.ts` fails on a random port draw. Why: on

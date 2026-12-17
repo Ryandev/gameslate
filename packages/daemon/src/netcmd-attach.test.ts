@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from './build-pins.js';
 import { directAttachOn } from './cli-commands.js';
 import { ImageHashes } from './image-hashes.js';
-import { NetcmdAttach, netcmdSettings } from './netcmd-attach.js';
+import { LOOK_INTERVAL_MS, NetcmdAttach, netcmdSettings } from './netcmd-attach.js';
 import { exposedPortWarning, linuxPortExposure, windowsPortExposure } from './netcmd-exposure.js';
 
 const BUILD = 'SLUS-00001.0badf00d';
@@ -90,7 +90,7 @@ function fakeDaemon() {
 
 function attachWith(
     platform: Platform,
-    opts: { exposure?: 'network' | 'loopback' | 'unbound' } = {},
+    opts: { exposure?: 'network' | 'loopback' | 'unbound'; clock?: 'default' } = {},
 ) {
     const daemon = fakeDaemon();
     let clock = 0;
@@ -99,7 +99,7 @@ function attachWith(
         settings: { disc: DISC, port: 55355 },
         hashes: new ImageHashes({ file: null, log: () => {} }),
         log,
-        now: () => clock,
+        ...(opts.clock === 'default' ? {} : { now: () => clock }),
         open: () => Promise.reject(new Error('not used: the platform is faked')),
         platforms: [platform],
         exposure: () => Promise.resolve(opts.exposure ?? 'loopback'),
@@ -228,6 +228,29 @@ describe('the attach loop', () => {
         expect(daemon.ingestGameStopped).toHaveBeenCalledWith('g');
         await tick();
         expect(attachOverNetcmd).toHaveBeenCalledTimes(2);
+    });
+
+    /* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): kept by Date.now, the look
+     * interval ran out between two ticks a moment apart. Here the wall clock moves 10 s a
+     * reading and the monotonic one a millisecond. */
+    it('keeps its look interval on a clock the wall clock stepping does not move', async () => {
+        const attachOverNetcmd = vi.fn(() => Promise.resolve(null));
+        const { attach } = attachWith(platformFor(attachOverNetcmd), { clock: 'default' });
+        let wall = Date.now();
+        let monotonic = 0;
+        const steps = vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
+        const ticks = vi.spyOn(performance, 'now').mockImplementation(() => ++monotonic);
+        try {
+            await attach.tick();
+            await attach.tick();
+            expect(attachOverNetcmd).toHaveBeenCalledTimes(1);
+            monotonic += LOOK_INTERVAL_MS;
+            await attach.tick();
+            expect(attachOverNetcmd).toHaveBeenCalledTimes(2);
+        } finally {
+            steps.mockRestore();
+            ticks.mockRestore();
+        }
     });
 
     it('NETCMD-15: stays off while a launch wrapper is connected', async () => {

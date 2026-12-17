@@ -18,6 +18,7 @@ import {
     type CustomPins,
 } from './pin-store.js';
 import { usableLastSession, type PlayerStore } from './player-store.js';
+import { wallClockMs } from '@gameslate/sources';
 
 export type ScreenMessage = Exclude<ClientWsMessage, { type: 'auth' }>;
 
@@ -73,7 +74,7 @@ function heartbeat(live: LiveSession, connectedClients: number): ServerWsMessage
         type: 'heartbeat',
         sessionId: live.sessionId,
         seq: live.seq,
-        timestamp: Date.now(),
+        timestamp: wallClockMs(),
         connectedClients,
     };
 }
@@ -127,13 +128,13 @@ function handleClientMessage(host: WsHost, ws: WebSocket, msg: ScreenMessage): v
                       };
             host.broadcast({
                 type: 'ui:spotlight',
-                timestamp: Date.now(),
+                timestamp: wallClockMs(),
                 target: live.activeSpotlight,
             });
             return;
         case 'trail':
             live.activeTrail = msg.trail && msg.trail.waypoints.length > 0 ? msg.trail : null;
-            host.broadcast({ type: 'ui:trail', timestamp: Date.now(), trail: live.activeTrail });
+            host.broadcast({ type: 'ui:trail', timestamp: wallClockMs(), trail: live.activeTrail });
             return;
         case 'pin:done':
             commitCompletedPins(
@@ -168,7 +169,7 @@ function sendFullState(host: WsHost, ws: WebSocket): void {
         type: 'state:full',
         sessionId: live.sessionId,
         seq: live.seq,
-        timestamp: Date.now(),
+        timestamp: wallClockMs(),
         gameId: live.activeGameId,
         stateSchemaVersion: live.activeSchemaVersion,
         capabilities: live.activeCapabilities,
@@ -181,13 +182,13 @@ function sendFullState(host: WsHost, ws: WebSocket): void {
 function commitCompletedPins(host: WsHost, next: CompletedPins | null): void {
     if (!next) return;
     host.store.setCompletedPins(next);
-    host.broadcast({ type: 'ui:completedPins', timestamp: Date.now(), completedPins: next });
+    host.broadcast({ type: 'ui:completedPins', timestamp: wallClockMs(), completedPins: next });
 }
 
 function commitCustomPins(host: WsHost, next: CustomPins | null): void {
     if (!next) return;
     host.store.setCustomPins(next);
-    host.broadcast({ type: 'ui:customPins', timestamp: Date.now(), customPins: next });
+    host.broadcast({ type: 'ui:customPins', timestamp: wallClockMs(), customPins: next });
 }
 
 /** One screen's socket, from its welcome to its close. Its Origin was checked at the upgrade

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { GameStateSchema, type GameState } from '@gameslate/sdk';
+import { deadlineIn } from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
 import { gameFolderRoots } from '../packages/daemon/src/game-folders.js';
 import { ImageHashes } from '../packages/daemon/src/image-hashes.js';
@@ -98,8 +99,8 @@ describe.runIf(LIVE)('reading RetroArch over its network commands, live', () => 
                 },
             );
             try {
-                const deadline = Date.now() + LIVE_TIMEOUT_MS - 10_000;
-                while (states.length < 5 && Date.now() < deadline) {
+                const passed = deadlineIn(LIVE_TIMEOUT_MS - 10_000);
+                while (states.length < 5 && !passed()) {
                     await attach.tick();
                     await new Promise(r => setTimeout(r, 200));
                 }

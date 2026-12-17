@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
+import { deadlineIn } from '@gameslate/sources';
 import {
     ServerWsMessageSchema,
     type GamePack,
@@ -248,9 +249,9 @@ function idleDaemon(packs: PackCatalog): GameSlateDaemon {
 
 /* waits for the condition itself; the deadline only bounds one that never comes */
 async function until(done: () => boolean): Promise<void> {
-    const deadline = Date.now() + 5000;
+    const passed = deadlineIn(5000);
     while (!done()) {
-        if (Date.now() > deadline) throw new Error('condition never held');
+        if (passed()) throw new Error('condition never held');
         await new Promise(r => setTimeout(r, 5));
     }
 }
