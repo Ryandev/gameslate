@@ -973,6 +973,63 @@ MP 53/53, Risk 41 at 60000, 104/250, 61/61, 83 at 90000, 50/250, 2/75, 62 at 180
 60000,90000,180000,285000` names that HP (0x8011FA58) alone. Open: the opening's cutscenes
 (frames 1800 to 18000) were shot black, though the game time ran and the movie held sync after them.
 
+### A shared memory-card save (PS1)
+
+There is no `--save` for the PS1 yet; a save loads through a movie made by hand (gameslate-ps1's
+`verify/<game>-load-save.steps` header says how). The movie is an idle `.bk2`: a copy of a TAS's
+header for that disc (Nymashock, its `SHA1`, its BIOS) with every input line neutral, and
+`StartsFromSaveRam True`. Its `MovieSaveRam.bin` is the 128 KiB card (a raw `.mcr`; a `.gme`
+loses its 0xF40-byte header first) compressed with zstd, as Nymashock keeps it: Node 24's
+`zlib.zstdCompressSync`. The boot recipe's presses are then the run's only input
+(`--steps-file <recipe> --steps-at 1`).
+
+- **The SaveRAM is port 1's card only**, unless the movie turns port 2's on: Nymashock defaults
+  `psx.input.port2.memcard` to `0`. With `"MednafenValues": {"psx.input.port2.memcard": "1"}` in
+  `SyncSettings.json` the SaveRAM is both cards, port 1's first (256 KiB). A second card changes
+  the boot: Castlevania: SotN's FMV and title came 71 frames later.
+- **Castlevania: SotN's Equip and System menus open on the cursors saved in the file**, so a
+  recipe written for one save lands on other rows in another. Read the screen after each menu
+  press before trusting a recipe across saves.
+- **SotN reads every save on both cards** at the file select (`HydrateSaveSummaryEntry`), and one
+  cleared save anywhere sets `g_GameClearFlag`, which lets Start skip the opening crawl
+  (`HandleVideoPlayback`). The file select's cursor starts on card 1, slot 0; a save's slot is
+  the last two digits of its file name (`BASLUS-00067DRAX00`), not its block.
+
+### Porting a PSXjin movie (tried 2026-12-17: didn't sync)
+
+TASVideos' US-disc Alucard runs of Castlevania: SotN are PSXjin movies (2661M, PSXjin 2.0.2),
+so a port to BizHawk was tried, as 9786S adapted PSXjin inputs to BizHawk 2.10 by hand
+("differing load times, lag, and RNG seeds to take into account").
+
+- **The `.pjm` format** is PCSX-rr's `.pxm` header (TASVideos' PXM page) with a text input log
+  when flag 0x40 is set: a line a frame, `<port 1>|<port 2>|<control>|`. A standard pad is
+  `#XO^1234LDRUSs`: Square Cross Circle Triangle **R1 L1 R2 L2** Left Down Right Up Start
+  Select (PSXjin's `movie.cpp`, `MOV_WriteJoy`: character i is bit 15-i, Select bit 0). A line is
+  one vsync, as a `.bk2` line is. Embedded cards follow the savestate field, each a u32 size and
+  gzip data.
+- **Frame for frame it can't work**: PSXjin boots, plays FMV and loads from CD in other times.
+  Mapping it in segments, each anchored where the game's state says it is ready
+  (`--watch` on `g_GameState` and `g_GameStep`, then reading the screens), put the FMV skip, the
+  title, the file select and the name entry (the luck-mode name) right, and reached the
+  prologue.
+- **The movie's cards are part of it.** 2661M's port 2 card holds a cleared save, so its Start
+  skips the opening crawl; on port 1's card alone that Start does nothing and the movie falls
+  behind by the crawl, about 450 frames.
+- **Where it stopped**: the prologue's first stairs. With Richter's first controllable frame
+  found (`--press <frame>:Left:600` and a `--watch` on his x) and the movie's first move put
+  there, and on the two frames beside it, each run reached the same spot: on the second
+  staircase when the movie presses Start to skip Dracula's dialogue, so that Start pauses the
+  game. BizHawk drops no frames there (`g_Timer` gains 30 in every 30), so the play itself
+  differs from PSXjin's, and every later segment would need re-timing by hand, as 9786S did.
+- **A PSXjin runner** is the way to replay these movies as they are. PSXjin 2.0.2 is a Win32
+  program with what drive needs: `-runcd <cue> -play <pjm> -readonly -lua <script>` on its
+  command line (`Win32/WndMain.cpp`), and Lua's `readbyterange`, `gdscreenshot`,
+  `frameadvance` and `exitemulator` (`LuaEngine.cpp`). It would take a pinned download (sha256,
+  as `bizhawkZipSha256`), a snapshot script in its Lua dialect filing `ram.bin` and `screen.png`
+  as the BizHawk one does, the movie's CD-ROM id (`SLUS00067` in 2661M) checked against the
+  disc's `SYSTEM.CNF`, and a BIOS: the `.pjm` doesn't record which one the movie was made on, so
+  a run proves its sync from its own screens, as `--other-bios allow` does.
+
 ## BizHawk on the gaming PC
 
 A spike on 2026-12-14 (ChimeraOS, read-only root, user-level installs only: nothing from pacman
