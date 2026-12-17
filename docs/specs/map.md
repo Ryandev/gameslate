@@ -105,8 +105,9 @@
   memory). Below level 3 a cell not explored is drawn as its outline alone at "What's left, not
   what it is" and not drawn at "Only what I've found"; at "Everything" every cell is drawn. A cell
   the layer names no condition for, or whose condition isn't read, is drawn (unknown is never
-  "not explored"). While a layer hides cells only its vector drawing is shown (never a rendered
-  image or a 3D mesh, which can't leave a cell out), and nothing until it has loaded. _(gameslate-ps1's
+  "not explored"). While a layer hides cells it's drawn by its vector drawing, or by its rendered
+  picture cut to those cells (MAP-27), never by a 3D mesh, which can't leave a cell out; and by
+  nothing until the vector drawing has loaded. _(gameslate-ps1's
   Castlevania: Symphony of the Night, which streams `g_CastleMap`, 2026-12-16)_
 - **MAP-20** A pack can file what its game's data says of each kind of enemy or actor (`actorNotes`,
   a file its asset code builds on the player's PC, keyed by `actorLabelToSlug` of the label):
@@ -124,3 +125,11 @@
   building it waits too, or no asset built it), and the place's last good build stays.
   _(the lead's follow-up, 2026-12-17: Symphony of the Night rebuilt its whole-castle drawing in
   each of 30 zone assets because a layer had to draw its own asset's floorplan)_
+- **MAP-27** A layer that hides cells (MAP-19) and has a rendered picture shows the picture when
+  the map's switch is on it: only inside the shapes of the cells the level draws whole, a cell not
+  explored as its outline over it at "What's left, not what it is" and not at all at "Only what
+  I've found". A shape naming no cell is drawn as the vector drawing draws it and uncovers none of
+  the picture. Turned or tilted, or before the vector drawing has loaded, it's the vector drawing
+  or nothing, never the raw drawing of every cell. _(the maintainer, 2026-12-17, live
+  review of Castlevania: Symphony of the Night: "Can we have the map actually rendered (or an
+  option in the map UI, like Windwaker from line to render or whatever it was)")_

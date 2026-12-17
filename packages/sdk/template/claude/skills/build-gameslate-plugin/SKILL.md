@@ -3181,6 +3181,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   the core's writer's own rule, never a copy of it). `isValidAssetOutput` checks one output at a
   time and can't see a layer's floorplan: ps1 0.4.3 passed it and built 4 of Symphony of the
   Night's 34 assets, on Linux and Windows alike.
+- **A layer that hides cells can still have a rendered picture.** A `map` image with the layer's
+  id is shown, when the map's switch is on the picture, cut to the shapes of the cells the spoiler
+  level draws whole (MAP-27). A shape with no `data-cell` uncovers nothing (it's drawn as on the
+  line plan), and lines and open polylines cut nothing out, so give every cell a
+  filled or closed shape covering its whole area (Symphony of the Night: each room's rectangle),
+  or its part of the picture never shows. Frame the picture as the layer's floorplan (the same
+  viewBox square), so pins and the player line up; draw a 2D game's tiles at no more than one
+  picture pixel a game pixel, averaged down to a size a phone decodes whole (gameslate-ps1 caps
+  at 3072 px). Read the tiles where the game puts them in video memory (its loader's strip table),
+  not where a file seems to hold them: SotN's colour tables sit among the stage's tile strips,
+  and a save room's walls come from `F_GAME.BIN` (gameslate-ps1, 2026-12-17). Lay a room's
+  layout at its own rect (SotN's `LayerDef.rect`, which the game takes as the room's), for the
+  line plan's walls and the picture alike: a review found the two reading one room differently.
 - **Tell an actor's kind by what its own files do, not by its name.** Five ship names share
   `daObj_Ikada_c`, which picks its collision by a params field; the submarines are the kind whose
   collision on the disc carries the exit the decomp sends into the submarine stage

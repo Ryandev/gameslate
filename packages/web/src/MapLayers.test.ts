@@ -97,8 +97,29 @@ describe('baseMapKind', () => {
         ['vector plan', { hasVector: true }, 'vector'],
         ['plain SVG', {}, 'raw'],
         [
-            'MAP-19: a layer hiding cells, rendered image on: the vector plan',
+            'MAP-27: a layer hiding cells, rendered image on: the render cut to its cells',
             { hidesCells: true, showRendered: true, hasRenderedUrl: true, hasVector: true },
+            'rendered-cells',
+        ],
+        [
+            'MAP-27: a layer hiding cells, rendered image on, its plan not loaded: nothing',
+            { hidesCells: true, showRendered: true, hasRenderedUrl: true },
+            'none',
+        ],
+        [
+            'MAP-27: a layer hiding cells, rendered image off: the vector plan',
+            { hidesCells: true, hasRenderedUrl: true, hasVector: true },
+            'vector',
+        ],
+        [
+            'MAP-27: a layer hiding cells, turned, rendered image on: the vector plan',
+            {
+                hidesCells: true,
+                tilted: true,
+                showRendered: true,
+                hasRenderedUrl: true,
+                hasVector: true,
+            },
             'vector',
         ],
         [

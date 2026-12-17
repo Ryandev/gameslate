@@ -51,3 +51,107 @@ describe('MAP-19: the base map draws only the cells the level allows', () => {
         expect(drawn(level)).toEqual(cells);
     });
 });
+
+/* MAP-27: the rendered picture, cut to the cells the level draws whole */
+describe('MAP-27: a rendered picture shows only the cells the level allows', () => {
+    const plan = parseVectorFloorplan(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
+            '<g fill="#13263e"><path data-cell="hall" d="M0 0L1 0L1 1Z"/>' +
+            '<path data-cell="tower" d="M5 5L6 5L6 6Z"/></g>' +
+            '<path data-cell="hall" stroke="#ffffff" fill="none" d="M0 0L2 0"/></svg>',
+    );
+    const layer = {
+        id: 'castle',
+        name: 'Castle',
+        exploredWhen: { hall: { flag: 'hall' }, tower: { flag: 'tower' } },
+    } as unknown as MapLayer;
+    const gameState = state({ flags: { hall: true, tower: false } });
+    const drawn = (level: SpoilerLevel) => {
+        const { container } = render(
+            <BaseMap
+                kind="rendered-cells"
+                view={{ layer, vbW: 10, vbH: 10, angles: { yawDeg: 0, pitchDeg: 90 } }}
+                gameId="game"
+                assetRev=""
+                imageExt="webp"
+                tilted={false}
+                renderedUrl="/local-assets/game/maps/castle.webp"
+                rawSvgUrl="maps/castle.svg"
+                plan={plan}
+                cellView={cellViewFor(layer, gameState, level)}
+                onCenterYLoaded={() => {}}
+            />,
+        );
+        const clip = container.querySelector('clipPath');
+        const image = container.querySelector('image');
+        return {
+            cut: [...(clip?.querySelectorAll('[data-cell]') ?? [])].map(e =>
+                e.getAttribute('data-cell'),
+            ),
+            outlines: [...container.querySelectorAll('.is-unexplored')].map(e =>
+                e.getAttribute('data-cell'),
+            ),
+            clipped: image?.getAttribute('clip-path') === `url(#${clip?.getAttribute('id') ?? ''})`,
+            href: image?.getAttribute('href'),
+        };
+    };
+
+    it.each<[SpoilerLevel, string[], string[]]>([
+        ['found', ['hall', 'hall'], []],
+        ['left', ['hall', 'hall'], ['tower']],
+        ['all', ['hall', 'tower', 'hall'], []],
+    ])('at level %s', (level, cut, outlines) => {
+        const d = drawn(level);
+        expect(d.cut).toEqual(cut);
+        expect(d.outlines).toEqual(outlines);
+        expect(d.clipped).toBe(true);
+        expect(d.href).toBe('/local-assets/game/maps/castle.webp');
+    });
+
+    it('draws a shape naming no cell as the plan does, and cuts no picture to it', () => {
+        const backdrop = parseVectorFloorplan(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
+                '<rect class="backdrop" x="0" y="0" width="10" height="10" fill="#000000"/>' +
+                '<path data-cell="hall" fill="#13263e" d="M0 0L1 0L1 1Z"/></svg>',
+        );
+        const { container } = render(
+            <BaseMap
+                kind="rendered-cells"
+                view={{ layer, vbW: 10, vbH: 10, angles: { yawDeg: 0, pitchDeg: 90 } }}
+                gameId="game"
+                assetRev=""
+                imageExt="webp"
+                tilted={false}
+                renderedUrl="/local-assets/game/maps/castle.webp"
+                rawSvgUrl="maps/castle.svg"
+                plan={backdrop}
+                cellView={cellViewFor(layer, gameState, 'found')}
+                onCenterYLoaded={() => {}}
+            />,
+        );
+        const clip = container.querySelector('clipPath');
+        expect(clip?.children.length).toBe(1);
+        expect(clip?.querySelector('rect')).toBeNull();
+        expect(container.querySelectorAll('svg > rect')).toHaveLength(1);
+    });
+
+    it('draws nothing, not the raw drawing of every cell, before the plan has loaded', () => {
+        const { container } = render(
+            <BaseMap
+                kind="rendered-cells"
+                view={{ layer, vbW: 10, vbH: 10, angles: { yawDeg: 0, pitchDeg: 90 } }}
+                gameId="game"
+                assetRev=""
+                imageExt="webp"
+                tilted={false}
+                renderedUrl="/local-assets/game/maps/castle.webp"
+                rawSvgUrl="maps/castle.svg"
+                plan={null}
+                cellView={cellViewFor(layer, gameState, 'found')}
+                onCenterYLoaded={() => {}}
+            />,
+        );
+        expect(container.querySelector('img')).toBeNull();
+        expect(container.innerHTML).toBe('');
+    });
+});

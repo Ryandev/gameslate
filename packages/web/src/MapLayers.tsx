@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useId, type RefObject } from 'react';
 import type { CellView, MapLandmark, MapTrail } from '@gameslate/sdk';
 import {
     findContainingOrNearestPolygon,
@@ -67,12 +67,13 @@ export function routeWaypointsFor(trail: MapTrail | null, view: MapView3D): Rout
     });
 }
 
-export type BaseMapKind = 'mesh' | 'rendered' | 'vector' | 'raw' | 'none';
+export type BaseMapKind = 'mesh' | 'rendered' | 'rendered-cells' | 'vector' | 'raw' | 'none';
 
 /**
  * The 3D mesh while tilted/rotated (or for the 3D view), else the render, the vector plan, the SVG.
- * A layer hiding cells (MAP-19) is drawn only by the vector plan, the one drawing that can leave a
- * cell out, and by nothing until it has loaded.
+ * A layer hiding cells (MAP-19) is drawn by the vector plan, the one drawing that knows its cells,
+ * or by the render cut to the plan's drawn cells (MAP-27), and by nothing until the plan has
+ * loaded; never by the mesh, which can't leave a cell out.
  */
 export function baseMapKind(o: {
     hasMesh: boolean;
@@ -83,7 +84,10 @@ export function baseMapKind(o: {
     hasVector: boolean;
     hidesCells?: boolean;
 }): BaseMapKind {
-    if (o.hidesCells) return o.hasVector ? 'vector' : 'none';
+    if (o.hidesCells) {
+        if (!o.hasVector) return 'none';
+        return o.showRendered && o.hasRenderedUrl && !o.tilted ? 'rendered-cells' : 'vector';
+    }
     if (o.hasMesh && (o.tilted || (o.showRendered && o.pitchDeg < 89.2))) return 'mesh';
     if (o.showRendered && o.hasRenderedUrl) return 'rendered';
     /* A mesh but no pre-rendered image (Doom): the mesh, seen from above, is the textured view */
@@ -147,6 +151,81 @@ function VectorFloorplan({
     );
 }
 
+/* shapes with an area: a line or an open polyline cuts nothing out of a picture */
+const CLIP_KINDS = new Set<VectorShape['kind']>(['rect', 'polygon', 'path', 'circle']);
+
+/**
+ * MAP-27: the render, cut to the shapes of the cells the level draws whole; a cell drawn as its
+ * outline (level 2) is its outline over the cut picture, as on the vector plan; a withheld cell
+ * is nothing. A shape naming no cell is drawn as the plan draws it and cuts nothing: it claims no
+ * room, so it can't uncover the picture of one.
+ */
+function RenderedCells({
+    url,
+    plan,
+    view,
+    cellView,
+}: {
+    url: string;
+    plan: ParsedVectorFloorplan;
+    view: MapView3D;
+    cellView: CellView;
+}) {
+    const clipId = `map-cells-${useId().replace(/:/g, '')}`;
+    const shown = plan.shapes.filter(
+        s => s.cell !== undefined && CLIP_KINDS.has(s.kind) && cellView(s.cell) === 'shown',
+    );
+    const untagged = plan.shapes.filter(s => s.cell === undefined);
+    const outlines = plan.shapes.filter(s => cellView(s.cell) === 'masked');
+    return (
+        <svg
+            className="map-vector-svg map-rendered-cells"
+            viewBox={`0 0 ${view.vbW} ${view.vbH}`}
+            preserveAspectRatio="none"
+        >
+            {untagged.map((s, idx) => (
+                <VectorShapeEl key={`u${idx}`} shape={s} unexplored={false} />
+            ))}
+            <defs>
+                <clipPath id={clipId}>
+                    {shown.map((s, idx) => (
+                        <ClipShape key={idx} shape={s} />
+                    ))}
+                </clipPath>
+            </defs>
+            <image
+                href={url}
+                x="0"
+                y="0"
+                width={view.vbW}
+                height={view.vbH}
+                preserveAspectRatio="none"
+                clipPath={`url(#${clipId})`}
+            />
+            {outlines.map((s, idx) => (
+                <VectorShapeEl key={idx} shape={s} unexplored />
+            ))}
+        </svg>
+    );
+}
+
+function ClipShape({ shape: s }: { shape: VectorShape }) {
+    const props = { ...s.attrs, ...(s.cell !== undefined ? { 'data-cell': s.cell } : {}) };
+    switch (s.kind) {
+        case 'rect':
+            return <rect {...props} />;
+        case 'polygon':
+            return <polygon {...props} />;
+        case 'circle':
+            return <circle {...props} />;
+        case 'path':
+            return <path {...props} />;
+        case 'line':
+        case 'polyline':
+            return null;
+    }
+}
+
 export function BaseMap(props: {
     kind: BaseMapKind;
     view: MapView3D;
@@ -190,6 +269,16 @@ export function BaseMap(props: {
             />
         );
     }
+    /* never the raw SVG in its place: it draws every cell */
+    if (kind === 'rendered-cells')
+        return props.renderedUrl && props.plan ? (
+            <RenderedCells
+                url={props.renderedUrl}
+                plan={props.plan}
+                view={view}
+                cellView={props.cellView}
+            />
+        ) : null;
     if (kind === 'vector' && props.plan)
         return (
             <VectorFloorplan
