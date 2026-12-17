@@ -1,0 +1,81 @@
+GameSlate for Windows: a test build
+====================================
+
+What it is
+----------
+GameSlate turns your phone into a second screen for a game you play on this laptop. While you
+play Castlevania: Symphony of the Night in RetroArch, it reads the game as it runs and shows a
+map, your items and more on your phone, over your home Wi-Fi.
+
+Nothing leaves your home network. GameSlate runs on this laptop; your phone opens it like a web
+page.
+
+This is a test build:
+- It isn't signed, so Windows may warn that it's from an unknown publisher. Check the zip's
+  sha256 against the one you were sent separately before you unpack it.
+- It doesn't update itself. A new build comes as a new zip.
+
+What you need
+-------------
+- RetroArch with the PCSX-ReARMed core (PlayStation). PCSX-ReARMed needs no BIOS file.
+- Your own dump of Castlevania: Symphony of the Night (a .cue and .bin), made from your disc.
+  GameSlate doesn't come with the game and can't get it for you.
+- Your phone on the same Wi-Fi as the laptop.
+
+Setting it up (once, before you first start GameSlate)
+-------------------------------------------------------
+1. Unpack the zip to a folder of your own, for example C:\Games\GameSlate.
+2. Close RetroArch.
+3. Right-click Setup-GameSlate.ps1 and choose "Run with PowerShell". It asks before each
+   change, and you can say no to any of them:
+
+   a. Firewall: block RetroArch's command port (UDP 55355) from your network.
+      GameSlate reads the game through this port. RetroArch 1.22 opens it to every device on
+      your Wi-Fi, and anyone there could then control RetroArch through it. The rule keeps it
+      to this laptop. Windows asks you to allow the change (administrator).
+   b. RetroArch: turn on its network commands in retroarch.cfg. Your old file is copied first,
+      beside it, as retroarch.cfg.gameslate-<date>.bak. This step only happens once step (a)
+      is in place and Windows Firewall is on.
+   c. Firewall: let devices on your home (private) network reach GameSlate (port 4310), and keep
+      public networks (a cafe's Wi-Fi) out. Windows asks you to allow the change.
+   d. The disc: pick your Symphony of the Night .cue (or .bin) file.
+
+   If your network shows as "Public" in Windows' settings, set it to "Private", or your phone
+   can't reach the laptop.
+
+Playing
+-------
+1. Double-click GameSlate.cmd. A window opens (keep it open while you play) and your browser
+   opens GameSlate.
+2. In the browser, open Settings (the cog), then "Share with another device", then
+   "Show QR code". Scan it with your phone's camera.
+3. Start RetroArch, load the PCSX-ReARMed core and your Symphony of the Night disc, and play.
+   Your phone follows the game.
+4. To stop GameSlate, close its window.
+
+If Windows asks whether to let node.exe use the network the first time, choose "Private
+networks" only.
+
+What the setup changed, and how to undo it
+------------------------------------------
+Run Setup-GameSlate.ps1 with -Undo (in PowerShell, in this folder):
+
+    powershell -ExecutionPolicy Bypass -File .\Setup-GameSlate.ps1 -Undo
+
+It asks before undoing each change. By hand:
+- RetroArch: in RetroArch, Settings > Network > Network Commands: off. Or copy your backup
+  (retroarch.cfg.gameslate-<date>.bak) back over retroarch.cfg.
+- Firewall: open "Windows Defender Firewall with Advanced Security", Inbound Rules, and delete
+  the rules whose group is "GameSlate". Remove the RetroArch block rule only after RetroArch's
+  network commands are off.
+- The disc: in "Edit environment variables for your account", delete GAMESLATE_NETCMD_DISC.
+- GameSlate's own settings live in %USERPROFILE%\.config\gameslate and
+  %USERPROFILE%\.local\share\gameslate. Delete them, and this folder, to remove GameSlate.
+
+If you moved or replaced this folder, run the setup again: the phone rule names the node.exe in
+this folder.
+
+If something goes wrong
+-----------------------
+Tell us what you did and what you saw. If you send the text from GameSlate's window, look it
+over first: it may show folder paths with your Windows user name in them.

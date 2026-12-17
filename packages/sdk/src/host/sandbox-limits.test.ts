@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { ASSET_LIMITS, InputSet } from './asset-sandbox.js';
+import { ASSET_LIMITS, InputSet, realpathAsChecked } from './asset-sandbox.js';
 import { SANDBOX_LIMITS } from './live-sandbox.js';
 
 /*
@@ -84,6 +84,23 @@ describe('InputSet', () => {
         expect(() => new InputSet([path.join(dir, 'secret', 'hd.o2r')], game, [], checked)).toThrow(
             /isn't in a folder the core checked/,
         );
+    });
+
+    it("WINDOWS-09: on Windows a folder is checked again by Windows' own resolution, as it was judged", () => {
+        const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-')));
+        /* Windows' resolution gives the long name in the folder's own case; the JS walk doesn't */
+        const native = vi
+            .spyOn(fs.realpathSync, 'native')
+            .mockImplementation(() => 'C:\\Users\\Bob\\Games');
+        try {
+            expect(realpathAsChecked('c:\\users\\bob\\games', 'win32')).toBe(
+                'C:\\Users\\Bob\\Games',
+            );
+            expect(realpathAsChecked(dir, 'linux')).toBe(dir);
+            expect(native).toHaveBeenCalledTimes(1);
+        } finally {
+            native.mockRestore();
+        }
     });
 
     /* final review 2026-12-12: a parent swapped between the check and the open, and full paths

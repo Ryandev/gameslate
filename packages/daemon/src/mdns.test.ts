@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { decodeQName, mdnsAnswerFor, screenUrls } from './mdns.js';
+import { decodeQName, mdnsAnswerFor, primaryLanIp, screenUrls } from './mdns.js';
 
 const NAME = 'gameslate-chimera.local';
 const label = (s: string) => [s.length, ...Buffer.from(s)];
@@ -71,5 +71,35 @@ describe('screenUrls', () => {
             mdnsUrl: 'http://gameslate-pc.local:4310/',
             lanUrl: null,
         });
+    });
+});
+
+describe('primaryLanIp', () => {
+    const v4 = (address: string, internal = false) => ({ address, family: 'IPv4', internal });
+    /* as os.networkInterfaces() lists a Windows laptop with WSL, a VPN and Wi-Fi */
+    const windowsNets = {
+        'vEthernet (WSL (Hyper-V firewall))': [v4('172.24.80.1')],
+        'Ethernet 3': [v4('169.254.10.2')],
+        NordLynx: [v4('10.5.0.2')],
+        'Wi-Fi': [v4('192.168.1.23')],
+        'Loopback Pseudo-Interface 1': [v4('127.0.0.1', true)],
+    };
+
+    it("WINDOWS-13: on Windows, the Wi-Fi's address, never a virtual, VPN or link-local one", () => {
+        expect(primaryLanIp(windowsNets, 'win32')).toBe('192.168.1.23');
+    });
+
+    it('WINDOWS-10: on Linux the first outside address, as before', () => {
+        expect(
+            primaryLanIp(
+                {
+                    lo: [v4('127.0.0.1', true)],
+                    docker0: [v4('172.17.0.1')],
+                    wlan0: [v4('192.168.1.9')],
+                },
+                'linux',
+            ),
+        ).toBe('192.168.1.9');
+        expect(primaryLanIp({ 'vEthernet (x)': [v4('172.24.80.1')] }, 'linux')).toBe('172.24.80.1');
     });
 });

@@ -15,6 +15,7 @@ import { PluginInstaller } from './install/installer.js';
 
 type PluginControlOptions = ConstructorParameters<typeof PluginControl>[0];
 import { PluginSettings } from './plugin-settings.js';
+import { posixHost } from './folder-host.js';
 
 /* What each route answers, method and headers included, through the whole request handler: the
  * host check, the route table and the web app behind it. */
@@ -67,7 +68,15 @@ function write(rel: string, text: string): void {
 function pluginControl(install?: PluginControlOptions['install']): PluginControl {
     return new PluginControl({
         install,
-        gameFolders: () => ({ home: tmp, folders: [], steamLibraries: [], never: [], dropped: [] }),
+        gameFolders: () => ({
+            home: tmp,
+            folders: [],
+            steamLibraries: [],
+            never: [],
+            dropped: [],
+            homePath: tmp,
+            host: posixHost,
+        }),
         loaded: {
             plugins: [],
             packs: [],

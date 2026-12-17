@@ -5,7 +5,6 @@ import type { PluginManifest } from '@gameslate/sdk';
 import {
     expandHome,
     judgeInputFolder,
-    realFolder,
     shown,
     UnreadablePath,
     unreadableText,
@@ -108,7 +107,7 @@ export function folderInputs(
 /* the location's folders that exist here, each with its verdict */
 function judgedFolders(location: InputLocation, pc: PcGameFolders) {
     return location.folders
-        .filter(f => fs.existsSync(expandHome(f, pc.home)))
+        .filter(f => fs.existsSync(expandHome(f, pc.homePath)))
         .map(folder => ({
             folder,
             judged: judgeInputFolder(folder, location.subfolders ?? [], pc),
@@ -174,12 +173,12 @@ export function readableInputs(
         return {
             dir: judged.dir,
             inputs: folderInputs(judged.dir, subfolders, location.extensions),
-            checkedDirs: Object.fromEntries(listed.map(d => [d, realFolder(d)])),
+            checkedDirs: Object.fromEntries(listed.map(d => [d, pc.host.realFolder(d)])),
         };
     } catch (e) {
         /* changed since it was judged (a permission taken away): said, not thrown at the route */
         debug('%s: %s', judged.dir, e instanceof Error ? e.message : String(e));
-        return `${shown(judged.dir, pc.home)}: ${unreadableText(e, pc.home)}`;
+        return `${shown(judged.dir, pc.homePath)}: ${unreadableText(e, pc.homePath)}`;
     }
 }
 

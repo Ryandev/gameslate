@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { UNSECURED_NOTICE } from './access.js';
-import { commandOf, linkLines, startupNotices, USAGE } from './cli-commands.js';
+import { commandOf, linkLines, pageToOpen, startupNotices, USAGE } from './cli-commands.js';
 
 describe('gameslate <command>', () => {
     it.each([
@@ -49,5 +49,24 @@ describe('the links printed by status and at start', () => {
             expect.stringMatching(/GAMESLATE_REQUIRE_TOKEN has no effect/),
         ]);
         expect(startupNotices({})).toEqual([]);
+    });
+});
+
+describe('pageToOpen', () => {
+    const urls = {
+        lanUrl: 'http://192.168.1.23:4310/',
+        mdnsUrl: 'http://gameslate-laptop.local:4310/',
+    };
+
+    it("WINDOWS-13: the launcher's ask opens the daemon's own network link, by Windows' own opener", () => {
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, urls, 'win32')).toEqual({
+            program: 'explorer.exe',
+            url: 'http://192.168.1.23:4310/',
+        });
+        expect(
+            pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, { ...urls, lanUrl: null }, 'win32')?.url,
+        ).toBe('http://gameslate-laptop.local:4310/');
+        expect(pageToOpen({}, urls, 'win32')).toBe(null);
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '0' }, urls, 'linux')).toBe(null);
     });
 });

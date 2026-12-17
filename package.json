@@ -13,6 +13,7 @@
     "build": "yarn build:web && yarn build:daemon",
     "demo": "node tools/demo-session.mjs",
     "deploy:chimeraos": "node tools/deploy-chimeraos.mjs",
+    "package:windows": "node tools/package-windows-tester.mjs",
     "extract-assets": "node dist/gameslate.mjs extract-assets",
     "pc": "node tools/pc.mjs",
     "test": "vitest run",

@@ -1,0 +1,183 @@
+# GameSlate on a Windows laptop: game folders and the tester's zip
+
+The first Windows target is a tester's Windows 10 laptop: Castlevania: Symphony of the Night in
+RetroArch, their phone as the second screen, on their own home network (**Decided** by the
+maintainer, 2026-12-16, #21). The game is read over RetroArch's network commands
+(`docs/specs/netcmd.md`, steps 1 and 2 of the spike's build order). This spec is steps 4 and 5:
+the daemon judges Windows folders, and a zip the tester unpacks and runs. GameSlate ships its own
+Node (**Decided**, 2026-12-13, #23). Signing and automatic updates wait for the maintainer's
+signing-key decision (#37) and aren't in this slice.
+
+Why step 4: under Windows Node the daemon refused the PlayStation plugin ("asks to read …/ps1:
+not a resolved path"), because the folder checks took `C:\…` for an unresolved path, and the
+never-readable list named only Linux places (the spike, 2026-12-16).
+
+## Criteria
+
+### Game folders on Windows (`packages/daemon/src/windows-folders.ts`, `game-folders.ts`)
+
+- **WINDOWS-01** On Windows a plugin's folders are judged by the same rule as on Linux
+  (SETTINGS-40..43) over Windows paths: `~/Games/PSX` in a manifest is `C:\Users\<you>\Games\PSX`,
+  a drive-letter path with either slash is a resolved path, and the PlayStation plugin loads.
+- **WINDOWS-02** Windows paths are judged in any letter case: `C:\USERS\<you>\.SSH` is `~/.ssh`,
+  and `c:\users\<you>\games` is a game folder.
+- **WINDOWS-03** A folder is judged where Windows says it leads: symbolic links and junctions
+  followed (one to a folder not made yet, to where it would lead), short names (`PROGRA~1`) made
+  long, `..` taken as Windows takes it, all by Windows' own resolution (the final path of an
+  opened handle); the parts not made yet are kept as written. A part that is there but that
+  Windows gives no drive path (a volume mounted with no letter, a shadow copy) can't be read,
+  never taken as not made yet. A game folder that is a junction to `.ssh` is `.ssh`.
+- **WINDOWS-04** A network folder is never read: a UNC path (`\\server\share`), a device or
+  long-path form (`\\?\`, `\\.\`), a drive-relative path (`C:Games`), a name with a stream
+  (`file:stream`) or a device's name (`NUL`, `COM1.txt`), or a folder that leads to a share (a
+  link to one, a drive mapped to one: measured, Windows resolves a mapped `Z:\` to
+  `\\host\share`) can't be read, so a plugin asking for one is refused as for any folder that
+  can't be read (SETTINGS-43), saying "on a network share" or "not a plain folder path". A
+  manifest's folder or subfolder written with a backslash, a stream or wildcard character, a
+  name ending in a dot or a space, or a device's name is refused the same way on Windows, so
+  `~/Games/a\..\.hidden` never reaches the rule as a path the manifest check didn't see.
+- **WINDOWS-05** Never readable on Windows, nor any folder holding one, in any letter case and
+  wherever a link puts it: the home folder (`%USERPROFILE%`) itself; `AppData` whole (`Roaming`,
+  `Local`, `LocalLow`, and wherever `%APPDATA%` and `%LOCALAPPDATA%` point when moved, the
+  defaults kept too), named more closely where it's a web browser's profile (Chrome, Edge,
+  Brave, Chromium, Vivaldi, Opera, Firefox) or Windows' saved logins and keys
+  (`Microsoft\Credentials`, `Protect`, `Vault`, `Crypto`, `SystemCertificates`, under either);
+  and any account's `AppData` or `.ssh` under a `Users` folder.
+- **WINDOWS-06** Never readable on Windows: Steam's `config` and `userdata` in Steam's own folder
+  (`%ProgramFiles(x86)%\Steam`, `%ProgramFiles%\Steam`) and in any folder named `Steam`
+  anywhere, and a folder named Steam itself (its `ssfn` login files sit at its top), as the Wine
+  rule holds inside `drive_c` (SETTINGS-41); a game in Steam's own library
+  (`Steam\steamapps\common\<game>`) stays a game folder.
+- **WINDOWS-07** Never readable on Windows: `~/.ssh`, `~/.gnupg`, GameSlate's own config, data
+  and cache (`~/.config/gameslate`, `~/.local/share/gameslate`, `~/.cache/gameslate`) and the
+  folder the tester's zip was unpacked to (`GAMESLATE_APP_DIR`, set by its launcher); the
+  player's own files (`~/Documents`, `Desktop`, `Downloads`, `Pictures`, `OneDrive`, and
+  `%OneDrive%`); Windows' own folders (`%SystemRoot%`, `%ProgramData%\Microsoft`, every
+  drive's `$Recycle.Bin` and `System Volume Information`); and a drive's root (it holds the
+  recycle bin), so a game folder led to a whole drive is left out.
+- **WINDOWS-08** Screens name a Windows folder as on Linux: `~/Games/PSX` (forward slashes, the
+  folder's own letter case) inside the home folder, else only its last part; the full path goes
+  to the log.
+- **WINDOWS-09** A map build checks its folder again where Windows says it leads now, the same
+  way it was judged, so a folder checked on Windows isn't refused as "leads elsewhere" for a
+  letter-case or short-name difference, and one swapped for a link since is. A file's identity
+  (device and file id) is compared whole, as 64-bit numbers: Windows has no no-follow open, so
+  on Windows that comparison is the guard against a swap.
+- **WINDOWS-10** On Linux nothing changes: the same folders, the same verdicts and the same
+  words (the SETTINGS-40..43 and 52 tests, unchanged), and the same phone address.
+
+### The tester's zip (`tools/package-windows-tester.mjs`, `deploy/windows/`)
+
+- **WINDOWS-11** The zip carries Node for Windows at the version pinned in
+  `deploy/windows/node.json` (the project's major, 24), from nodejs.org's release zip, checked
+  against the pinned sha256 when the zip is built: a download that differs stops the build and
+  nothing is written.
+- **WINDOWS-12** The zip carries the daemon bundle and its WebAssembly, the web app, the plugins
+  `yarn build` fetched as `plugins.lock.json` pins them, the licences (Node's included), the
+  launcher, the setup script and `README-tester.txt`, under one `GameSlate-<version>/` folder,
+  with its sha256 written beside it (sent to the tester apart from the zip); a missing piece
+  stops the build naming it.
+- **WINDOWS-13** `GameSlate.cmd` starts GameSlate with the zip's own Node, web app and plugins,
+  in its own window (closing it stops GameSlate), with the disc the setup picked even in a window
+  opened before the setup; once GameSlate listens, GameSlate itself opens its phone link in the
+  laptop's browser (the same address its QR code and log give), so Settings → Share with another
+  device → Show QR code draws an address the phone can reach. On Windows that address is the
+  Wi-Fi's or Ethernet's, never a virtual adapter's (`vEthernet`, VirtualBox, VMware), a VPN's
+  (Tailscale, ZeroTier, WireGuard, NordLynx) or a link-local `169.254` one.
+- **WINDOWS-14** The setup script (`Setup-GameSlate.ps1`) asks the player before each change, in
+  plain words, and makes no change they say no to; with `-WhatIf` it says what it would do and
+  changes nothing. Only the firewall commands run elevated (Windows asks), with no path or text
+  of the player's built into a command.
+- **WINDOWS-15** The firewall first: with a yes, inbound rules (group "GameSlate") block UDP 55355
+  on every network profile, and every inbound UDP port for the RetroArch program the player
+  uses. Before them, the script lists any enabled inbound allow rule for RetroArch's program or
+  for that port, and says the block rules win over them.
+- **WINDOWS-16** RetroArch's settings: only when the block rule is there and Windows Firewall is
+  on for every profile (else it says why and leaves the file alone), with a yes, and only while
+  RetroArch is closed (checked again just before writing), the `retroarch.cfg` the player picks
+  (from those found beside a running or installed RetroArch and in `%APPDATA%\RetroArch`) is
+  copied to a dated backup beside it, the three settings' values before the first change are
+  recorded once, and `network_cmd_enable = "true"`, `network_cmd_port = "55355"` and
+  `network_cmd_bind_address = "127.0.0.1"` are set (each replacing its line, duplicates
+  removed, added once if missing); every other line, the line endings and the file's encoding
+  (UTF-8 without a byte-order mark) are kept. The script says the bind line does nothing on
+  RetroArch 1.22.2 (it binds every network): the block rules are what protect the port.
+- **WINDOWS-17** With a yes, an inbound rule allows TCP on GameSlate's port (4310) for the zip's
+  own `node.exe`, on Private networks only, from the local subnet only, and another blocks that
+  `node.exe` on Public and Domain networks (it wins over an "Allow" clicked on Windows' own
+  prompt). The script lists any earlier allow or block rule for that `node.exe` (Windows makes
+  one when its prompt is answered) and says when the current network is Public. Run again, it
+  replaces its own rules by name, never adding a second copy.
+- **WINDOWS-18** The disc: with a yes, the player picks their SotN disc (`.cue` or `.bin`) and
+  it is set as `GAMESLATE_NETCMD_DISC` for their own account.
+- **WINDOWS-19** `Setup-GameSlate.ps1 -Undo` reverses each change, each with a yes, in this order:
+  RetroArch's three settings put back to the values recorded before the first change (a setting
+  that wasn't there is removed), leaving the rest of the file as the player has it now; the
+  RetroArch block rules removed only once `network_cmd_enable` is no longer `"true"`; GameSlate's
+  phone rules removed; `GAMESLATE_NETCMD_DISC` cleared.
+- **WINDOWS-20** `README-tester.txt` says in plain words what GameSlate does, what the setup
+  changes and how to undo each change (by `-Undo` and by hand), to run the setup before the
+  first start, that the player needs their own disc dump, that PCSX-ReARMed needs no BIOS, that
+  the zip isn't signed (Windows may warn) and doesn't update itself, and that a log sent back
+  may hold folder paths with their user name.
+
+## Security design (`.claude/rules/security-design.md`)
+
+Nothing new leaves the laptop. What crosses a boundary in this slice:
+
+| What | Controlled by | Goes to, through |
+|---|---|---|
+| A folder a plugin asks for (`~/…` in its manifest) | the plugin (hostile) | judged by the core (WINDOWS-01..09); a refused one only names itself in Settings, as on Linux |
+| Where a folder leads (links, junctions, short names) | the player's own disk, and anything else running as the player | Windows' own resolution; the judged path is what's read |
+| `%APPDATA%`, `%LOCALAPPDATA%`, `%ProgramFiles%`, `%SystemRoot%`, `%ProgramData%` | the player's environment | more never-readable places, never fewer: the home-folder defaults stay listed whatever they say |
+| The phone link the laptop's browser opens | the core (the daemon's own LAN address, the same as its QR code) | the laptop's browser, through `explorer.exe`, only when the launcher asks (`GAMESLATE_OPEN_PAGE=1`); never a URL from a plugin or the network |
+| GameSlate's port (4310) | the core | devices on a Private network's local subnet (WINDOWS-17); a laptop moves between networks, so Public and Domain are blocked for its `node.exe` |
+| RetroArch's command port (55355) | RetroArch (1.22.2 binds every network) | nobody beyond the laptop while the block rules stand (WINDOWS-15); the port is turned on only once they do (WINDOWS-16), and they're removed only once it's off (WINDOWS-19) |
+| A log the tester sends back | the daemon's log: plugin text, folder paths with the user name | whoever they send it to, by hand; the README says what it may hold |
+| `retroarch.cfg` lines | the setup script (three fixed keys) | the player's file, backed up first |
+| Firewall rules | the setup script (fixed names, group, ports, profiles; the program paths are the zip's `node.exe` and the RetroArch the player picked) | Windows Firewall, through an elevated PowerShell the player approves, given only a step name and a path as separate arguments |
+| `GAMESLATE_NETCMD_DISC` | the player (the file they pick) | their account's environment; the daemon reads the disc to identify it (NETCMD-11, 12) |
+| The zip | the maintainer's build (pinned Node by sha256, pinned plugins by sha256) | the tester, by hand; its sha256 beside it |
+
+- **Anything a plugin controls is hostile.** A plugin names folders (`~/…`); the core decides.
+  On Windows its asset code can't name a share, a device or a stream (WINDOWS-04), can't reach
+  AppData, Windows' saved logins, browser profiles, Steam's logins, `.ssh` or Windows' own folders
+  (WINDOWS-05..07), and a junction or link leading there is followed first (WINDOWS-03). Plugins
+  can't create links: their code runs sandboxed with no file access.
+- **Reach, compared with Linux.** No systemd unit hides the never-readable places on Windows
+  (`InaccessiblePaths` on Linux), so the path rule is the only boundary for asset code; recorded
+  in `docs/plugin-architecture.md` as the Windows daemon's residual risk. A hard link the player's
+  own account makes into a game folder is beyond any path check, as on Linux (SETTINGS-52).
+- **Letter case.** Windows matches names in any case; the rule folds case one character at a
+  time as NTFS compares names (through upper case), never changing a name's length, so a
+  never-readable place can't be dodged by spelling. A folder set case-sensitive (WSL's
+  per-folder flag) is judged as if it weren't: `GAMES` beside `Games` is a game folder too. Both
+  are under the same home folder, so nothing outside the rule becomes readable.
+- **The setup script** changes only what it names, each with a yes, and keeps a backup of the
+  one file it edits. RetroArch's port is turned on only behind the block rules, with Windows
+  Firewall on for every profile, and the rules come off only after the port does (M11: on 1.22.2
+  the port binds every network, and `LOAD_CORE` with a `\\host\share` path would load code
+  from the network; loopback isn't filtered, so GameSlate still reads it). The allow rule opens
+  GameSlate's port to the local subnet of Private networks only, for the zip's `node.exe` only
+  (M12). It never turns off Windows Firewall, never adds an allow rule for RetroArch, and runs
+  elevated only for the rule commands.
+- **Files a game folder holds.** A portable emulator on Windows keeps its settings beside its exe
+  (RetroArch's `retroarch.cfg` holds a RetroAchievements token), and a game folder may hold one:
+  the rule judges folders, not file names, on Linux and Windows alike. Not in this slice: a
+  core list of file names no plugin is handed, on both systems (filed as a follow-up).
+- **The laptop's browser keeps the page's storage under the network address** it opened (the
+  AI key among it), as a phone does; on another network the same address may be another
+  machine's. Accepted for this slice: the QR code is drawn from the page's own address, and
+  telling them apart is the share sheet's change, not the launcher's.
+- **The zip is unsigned and doesn't update** (#37 waits on the signing key). The tester gets it
+  from the maintainer by hand, and its sha256 by another way (a message), so the two don't
+  travel together. Node inside is the exact build pinned by
+  sha256 (WINDOWS-11).
+- **The receiver may be the plugin's author:** no report or link leaves in this slice.
+
+## Not in this slice
+
+Signing, the updater and problem reports (#37); an installer, tray app and start at login (#23);
+Windows CI (`windows-latest`, spike step 7); identification without the disc (a RAM fingerprint,
+spike step 3); DuckStation and native Windows ports (`ReadProcessMemory`, #21); NETCMD-19's
+Settings warning.

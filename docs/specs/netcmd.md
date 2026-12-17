@@ -145,8 +145,7 @@ Nothing new leaves the PC. The table lists what crosses each new boundary.
 
 ## Not in this slice
 
-The Windows game folders (until then a Windows daemon refuses the PS1 plugin: its folder
-checks take `C:\` for an unresolved path; that step gets its own security review), the tester zip
-and its setup script (spike steps 4 and 5);
+The Windows game folders and the tester zip with its setup script (spike steps 4 and 5: since
+built, `docs/specs/windows.md`);
 identification without a disc (a RAM fingerprint, step 3); other consoles (the client is shared,
 `platforms/common/`, and a console opts in by giving its RAM's layout).

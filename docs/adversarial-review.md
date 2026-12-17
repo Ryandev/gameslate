@@ -1027,6 +1027,11 @@ tester's build isn't handed over without the rule's command
 UDP -LocalPort 55355 -Action Block -Profile Any`), and Settings doesn't show the warning yet
 (NETCMD-19). On Linux the route is for development only.
 
+**Built (2026-12-16, `docs/specs/windows.md`):** the tester's setup script adds, with the
+player's yes, inbound block rules for UDP 55355 on every profile and for RetroArch's program,
+and turns the port on only behind them with Windows Firewall on for every profile; its undo
+removes them only once the port is off (WINDOWS-15, 16, 19).
+
 ---
 
 ### M12. Windows inbound firewall and network profile
@@ -1037,6 +1042,11 @@ checkbox. The phone gets a silent timeout, and the user blames the app.
 
 **Fix:** The installer adds a scoped firewall rule (Private profile, TCP 4310). `gameslate doctor`
 checks the network profile and reachability, and prints a specific fix.
+
+**Built for the tester (2026-12-16, WINDOWS-17):** the setup script allows TCP 4310 for the zip's
+own `node.exe` on Private networks from the local subnet only, blocks that `node.exe` on Public
+and Domain networks, lists earlier rules Windows' own prompt made for it, and says when the
+network is Public. `gameslate doctor` isn't built.
 
 ---
 

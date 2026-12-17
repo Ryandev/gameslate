@@ -529,7 +529,11 @@ emulator offers (RetroArch's command interface, #20, or a port's own state outpu
   with AI enabled, the LLM provider. Bounded strings and no network keep this small, but not zero.
 - **On Windows the daemon has no systemd hardening** (`ProtectHome`, `InaccessiblePaths`, the
   system-call filter): a sandbox escape there has the player's files and network. Accepted for
-  the first tester (#21); a Windows sandbox for the daemon is later work.
+  the first tester (#21); a Windows sandbox for the daemon is later work. There the folder rule
+  (`docs/specs/windows.md`, WINDOWS-01..09: Windows' own resolution, case folded, a Windows
+  never-readable list) is the only boundary for asset code, and a game folder holding a portable
+  emulator's settings (`retroarch.cfg` with a RetroAchievements token) is handed over whole, on
+  Linux as on Windows: the rule judges folders, not file names.
 - **RetroArch's command port**, which the netcmd route needs on, listens on every network in
   RetroArch 1.22.2 with no authentication (`docs/adversarial-review.md` M11): the player's setup
   must block it in the firewall.

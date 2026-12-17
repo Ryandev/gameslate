@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import dns from 'node:dns/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -32,7 +33,13 @@ import {
 } from './plugin-loader.js';
 import { loadQuickJs } from '@gameslate/sdk/host';
 import { GameSlateDaemon, loadOrCreateDaemonConfig } from './server.js';
-import { commandOf, directAttachOn, linkLines, startupNotices } from './cli-commands.js';
+import {
+    commandOf,
+    directAttachOn,
+    linkLines,
+    pageToOpen,
+    startupNotices,
+} from './cli-commands.js';
 import { NetcmdAttach, netcmdSettings, runNetcmdAttach } from './netcmd-attach.js';
 import { extraAllowedHosts } from './host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
@@ -298,6 +305,25 @@ async function runWrapped(args: string[], paths: Paths, plugins: LoadedPlugins):
     });
 }
 
+/* the start lines in the console, and the page opened when the launcher asks (WINDOWS-13) */
+function announceStart(
+    port: number,
+    urls: Parameters<typeof pageToOpen>[1],
+    plugins: LoadedPlugins,
+): void {
+    console.log(`GameSlate daemon listening on port ${port}`);
+    for (const line of [...linkLines(urls), ...startupNotices(process.env)]) console.log(line);
+    console.log(
+        `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
+    );
+    const page = pageToOpen(process.env, urls, process.platform);
+    /* explorer.exe answers 1 even when it opened the page: only a failure to start it is said */
+    if (page)
+        execFile(page.program, [page.url], () => {}).on('error', e =>
+            console.error(`[open] ${e.message}`),
+        );
+}
+
 async function main() {
     const paths = daemonPaths({
         env: process.env,
@@ -348,11 +374,7 @@ async function main() {
     daemon.setRegistry(plugins.registry, plugins.registryManifests);
     await daemon.start();
     const urls = daemon.getScreenUrls();
-    console.log(`GameSlate daemon listening on port ${paths.port}`);
-    for (const line of [...linkLines(urls), ...startupNotices(process.env)]) console.log(line);
-    console.log(
-        `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
-    );
+    announceStart(paths.port, urls, plugins);
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);

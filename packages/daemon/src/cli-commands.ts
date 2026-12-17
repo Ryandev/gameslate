@@ -54,3 +54,19 @@ export function directAttachOn(
 ): boolean {
     return env.GAMESLATE_DIRECT_ATTACH !== '0' && platform === 'linux';
 }
+
+/** The page the tester's launcher (GameSlate.cmd) asks the daemon to open on the laptop once
+ * it listens, and the program that opens it, or null when it isn't asked (WINDOWS-13): the
+ * daemon's own network link, so the QR code the page draws is one a phone can reach, and the
+ * launcher and the QR never disagree. Never a URL from a plugin or the network. */
+export function pageToOpen(
+    env: Readonly<Record<string, string | undefined>>,
+    urls: ScreenUrls,
+    platform: NodeJS.Platform,
+): { program: string; url: string } | null {
+    if (env.GAMESLATE_OPEN_PAGE !== '1') return null;
+    return {
+        program: platform === 'win32' ? 'explorer.exe' : 'xdg-open',
+        url: urls.lanUrl ?? urls.mdnsUrl,
+    };
+}

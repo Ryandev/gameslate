@@ -77,20 +77,32 @@ function openInput(file: string, name: string, flags: number): number {
     }
 }
 
+/* Where a folder leads, as the core resolved it when it checked it: on Windows by Windows' own
+ * resolution (the daemon's windows-folders.ts), whose letter case and long names the JS walk
+ * doesn't give, so a folder checked there isn't taken to lead elsewhere (WINDOWS-09). */
+export const realpathAsChecked = (
+    dir: string,
+    platform: NodeJS.Platform = process.platform,
+): string => (platform === 'win32' ? fs.realpathSync.native(dir) : fs.realpathSync(dir));
+
+/* A file's device and file id, whole: an NTFS file id is 64 bits, more than a number holds, and
+ * on Windows (no O_NOFOLLOW) this check is the only guard against a swap (WINDOWS-09). */
+interface FileId {
+    dev: bigint;
+    ino: bigint;
+}
+
 /* The folder `file` was listed from must still lead where the core checked it (a folder
  * swapped for a link since would lead out of it); returns the file's device and inode there.
  * Messages name only the last part: they reach the screens as the job's error. */
-function checkStillLeads(
-    file: string,
-    checkedDirs: Readonly<Record<string, string>>,
-): { dev: number; ino: number } {
+function checkStillLeads(file: string, checkedDirs: Readonly<Record<string, string>>): FileId {
     const dir = path.dirname(file);
     const checked = Object.hasOwn(checkedDirs, dir) ? checkedDirs[dir] : undefined;
     if (checked === undefined)
         throw new Error(`${path.basename(file)} isn't in a folder the core checked`);
     let real: string;
     try {
-        real = fs.realpathSync(dir);
+        real = realpathAsChecked(dir);
     } catch (e) {
         const code = e instanceof Error && 'code' in e ? String(e.code) : 'unreadable';
         throw new Error(`${path.basename(dir)} can't be read since it was checked (${code})`, {
@@ -99,15 +111,18 @@ function checkStillLeads(
     }
     if (real !== checked)
         throw new Error(`${path.basename(dir)} leads elsewhere since it was checked`);
-    const there = fs.lstatSync(path.join(real, path.basename(file)), { throwIfNoEntry: false });
+    const there = fs.lstatSync(path.join(real, path.basename(file)), {
+        throwIfNoEntry: false,
+        bigint: true,
+    });
     if (!there) throw new Error(`${path.basename(file)} is gone since it was checked`);
     return { dev: there.dev, ino: there.ino };
 }
 
 /* The opened file must be the one found in the checked folder: a parent swapped between that
  * check and the open gives another file, whose device and inode differ. */
-function checkOpened(fd: number, file: string, was: { dev: number; ino: number }): void {
-    const opened = fs.fstatSync(fd);
+function checkOpened(fd: number, file: string, was: FileId): void {
+    const opened = fs.fstatSync(fd, { bigint: true });
     if (opened.dev !== was.dev || opened.ino !== was.ino)
         throw new Error(`${path.basename(file)} changed while it was opened`);
 }

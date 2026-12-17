@@ -8,6 +8,7 @@ import { CROSS_ORIGIN } from './access.js';
 import { PluginControl } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
 import { GameSlateDaemon, MAX_CLIENT_FRAME_BYTES } from './server.js';
+import { posixHost } from './folder-host.js';
 
 /* Who may do what (decided 2026-12-12, docs/architecture.md "Security"): any screen on the home
  * network views and changes, with no pairing token; a page from another site may change nothing,
@@ -130,6 +131,8 @@ function startDaemon() {
                 steamLibraries: [],
                 never: [],
                 dropped: [],
+                homePath: tmp,
+                host: posixHost,
             }),
             loaded: {
                 plugins: [],

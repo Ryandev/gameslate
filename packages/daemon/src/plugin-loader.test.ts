@@ -13,6 +13,7 @@ import {
     loadPlugins,
     packProvidersOf,
 } from './plugin-loader.js';
+import { posixHost } from './folder-host.js';
 
 /* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
  * one thing about it. */
@@ -151,6 +152,8 @@ const GAME_FOLDERS = {
     steamLibraries: [],
     never: [],
     dropped: [],
+    homePath: '/home/user',
+    host: posixHost,
 };
 
 describe('loadPlugins', () => {

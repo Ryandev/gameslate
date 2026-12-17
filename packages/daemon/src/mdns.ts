@@ -1,25 +1,43 @@
 import dgram from 'node:dgram';
 import os from 'node:os';
 
-export function getPrimaryLanIp(): string | null {
-    const nets = os.networkInterfaces();
+type Nets = Readonly<
+    Record<
+        string,
+        ReadonlyArray<{ address: string; family: string; internal: boolean }> | undefined
+    >
+>;
+
+/* Windows names its virtual and tunnel adapters, which a phone on the Wi-Fi can't reach: Hyper-V
+ * and WSL (vEthernet), VirtualBox, VMware, VPNs */
+const WINDOWS_VIRTUAL =
+    /^(vEthernet|VirtualBox|VMware|Hyper-V|Tailscale|ZeroTier|WireGuard|NordLynx|OpenVPN|Loopback|Bluetooth)/i;
+
+/** The address a phone on the same network opens: the first outside address of a real adapter;
+ * on Windows not a virtual or VPN adapter's, nor a link-local 169.254 one (WINDOWS-13). */
+export function primaryLanIp(nets: Nets, platform: NodeJS.Platform): string | null {
     for (const [name, addrs] of Object.entries(nets)) {
         if (
             !addrs ||
             name === 'lo' ||
             name.startsWith('docker') ||
             name.startsWith('podman') ||
-            name.startsWith('tailscale')
+            name.startsWith('tailscale') ||
+            (platform === 'win32' && WINDOWS_VIRTUAL.test(name))
         ) {
             continue;
         }
         for (const addr of addrs) {
-            if (addr.family === 'IPv4' && !addr.internal) {
-                return addr.address;
-            }
+            if (addr.family !== 'IPv4' || addr.internal) continue;
+            if (platform === 'win32' && addr.address.startsWith('169.254.')) continue;
+            return addr.address;
         }
     }
     return null;
+}
+
+export function getPrimaryLanIp(): string | null {
+    return primaryLanIp(os.networkInterfaces(), process.platform);
 }
 
 const MDNS_GROUP = '224.0.0.251';
