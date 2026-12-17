@@ -910,6 +910,17 @@ Anything with a place to move through, a track or a board still gets one.
   every row of the name agrees on, and never pick a row. Leave out a drop the game names nowhere
   (a heart, gold) and a `chance` the game works out at each kill from the player's luck: an
   invented one is worse than none (gameslate-ps1 `enemies.ts`, SOTN-16).
+- **An actor's picture is its map token too:** the map draws a live dot or an actor pin as
+  `actors/<actorLabelToSlug(label)>` when that `purpose: 'actor'` image is built, no contract
+  needed. A bestiary that keys its pictures by entry (`enemy-list-001`) draws none on the map:
+  file the first entry of each name under the name's key, and let a later entry of the name keep
+  its own id (gameslate-ps1 `sotnEnemyPictureIds`, SOTN-38). A token is 28 px, so a tall, thin
+  bestiary page reads small: show the maintainer a before and after first.
+- **Check a gap's proposed cause against the disc before building it.** A ticket's "the game
+  skips cells flagged X" is a guess until the files bear it out: SotN's 942-of-945 rooms was put
+  down to the hidden-on-map layer flag, and every room with that flag lies off the drawn map, so
+  the fix would have dropped nothing. Hold the finding in a disc-gated test (gameslate-ps1
+  `rooms.test.ts`) and say what is still unknown, rather than tune a filter to hit the number.
 - **Name a map's places as text, not pins (sdk 0.12.0):** a place's name over a map that spans
   several (a castle's zones, a sea's squares, a world's regions) goes in the map layer's
   `placeNames` (`{ label, world, area }`, the area its location id), never as a `poi` pin. A pin
