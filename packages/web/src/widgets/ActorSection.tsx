@@ -71,14 +71,15 @@ function ActorEntry({ row, pictureSrc }: { row: ActorRow; pictureSrc: ActorPictu
     const [open, setOpen] = useState(false);
     const picture = pictureSrc(row.facts.picture);
     return (
-        <div className={`guide-entry actor-entry ${open ? 'is-open' : ''}`}>
+        <div className={`guide-entry actor-entry is-${MARK[row.met]} ${open ? 'is-open' : ''}`}>
             <button
                 type="button"
                 className="guide-entry-head"
                 aria-expanded={open}
                 onClick={() => setOpen(!open)}
             >
-                {picture && (
+                {/* open, the card below shows it large: once is enough */}
+                {picture && !open && (
                     <img
                         className="actor-thumb"
                         src={picture}

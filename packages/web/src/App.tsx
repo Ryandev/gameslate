@@ -184,6 +184,7 @@ function ReferenceSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
                 m.gameId,
                 m.localAssets.actors,
                 m.localAssets.imageExt,
+                m.localAssets.rev,
             )}
         />
     );

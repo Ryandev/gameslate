@@ -167,7 +167,12 @@ function heldContextFor(
 function actorFor(spotCard: NonNullable<MapPopovers['spotCard']>, p: MapPartProps['p']) {
     const lm = spotCard.payload.landmark;
     const facts = findActorFacts(p.actorNotes ?? null, lm);
-    const pictureSrc = makeActorPictureSrc(p.gameId, p.localActors, p.localImageExt ?? 'webp');
+    const pictureSrc = makeActorPictureSrc(
+        p.gameId,
+        p.localActors,
+        p.localImageExt ?? 'webp',
+        p.localAssetsRev,
+    );
     return lm && facts
         ? { key: actorLabelToSlug(lm.label), facts, picture: pictureSrc(facts.picture) }
         : null;

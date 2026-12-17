@@ -42,15 +42,18 @@ export function useActorNotes(
 /** An actor note's picture (QUEST-11), by the `picture` it names. */
 export type ActorPictureSrc = (picture: string | undefined) => string | null;
 
-/** A picture the player's assets haven't built (yet) is none, never a broken image. */
+/** A picture the player's assets haven't built (yet) is none, never a broken image. `rev` is
+ * the build's, so a rebuilt picture under the same id isn't the phone's cached one. */
 export function makeActorPictureSrc(
     gameId: string | null | undefined,
     built: ReadonlySet<string> | undefined,
     ext: 'webp' | 'png',
+    rev: string | undefined,
 ): ActorPictureSrc {
+    const query = rev ? `?r=${rev}` : '';
     return picture =>
         gameId && picture && built?.has(picture)
-            ? `/local-assets/${gameId}/actors/${picture}.${ext}`
+            ? `/local-assets/${gameId}/actors/${picture}.${ext}${query}`
             : null;
 }
 

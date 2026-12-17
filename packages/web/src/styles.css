@@ -4907,6 +4907,14 @@ select {
     width: 40px;
     height: 40px;
     padding: 2px;
+    /* most sprites shrink to fit here: dropping whole rows of pixels reads as broken */
+    image-rendering: auto;
+}
+/* one not met (level 3 shows it) or not read is greyed, as an item not held is (design rule 2) */
+.actor-entry.is-not_done .actor-thumb,
+.actor-entry.is-untracked .actor-thumb {
+    filter: grayscale(1);
+    opacity: 0.45;
 }
 .actor-picture {
     width: 100%;
@@ -4914,6 +4922,10 @@ select {
     height: 160px;
     margin: 8px auto 0;
     padding: 8px;
+}
+/* the map card is short on a phone held sideways: the facts come into view under it */
+.spot-popover .actor-picture {
+    height: 96px;
 }
 
 /* Settings → About → Problems, and the report sheet (docs/specs/reports.md). Both sit on

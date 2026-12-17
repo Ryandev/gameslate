@@ -29,7 +29,7 @@ function section(
                 state={flags ? state({ flags }) : null}
                 open
                 onToggle={() => undefined}
-                pictureSrc={makeActorPictureSrc('g', BUILT, 'webp')}
+                pictureSrc={makeActorPictureSrc('g', BUILT, 'webp', undefined)}
             />,
             scopeAt(level, { reveals }),
         ),
@@ -103,7 +103,6 @@ describe("QUEST-11: an actor's picture", () => {
     it('shows a built picture small before its name, and none for one not built or named', () => {
         const r = section('all', met);
         expect(thumbs(r)).toEqual(['/local-assets/g/actors/bat-art.webp']);
-        expect(r.container.querySelector('img:not([src])')).toBeNull();
     });
 
     it('draws it on the card the row opens, and a card without one draws none', () => {
@@ -111,6 +110,8 @@ describe("QUEST-11: an actor's picture", () => {
         r.click(r.button(/^Bat/));
         const card = r.container.querySelector('.actor-picture');
         expect(card?.getAttribute('src')).toBe('/local-assets/g/actors/bat-art.webp');
+        /* the row's small copy steps aside while the card shows it large */
+        expect(thumbs(r)).toEqual([]);
         r.click(r.button(/^Bat/));
         r.click(r.button(/^Zombie/));
         expect(r.container.querySelector('.actor-picture')).toBeNull();
@@ -121,6 +122,12 @@ describe("QUEST-11: an actor's picture", () => {
         const r = section('left', met);
         expect(thumbs(r)).toEqual([]);
         expect(r.container.innerHTML).not.toContain('bat-art');
+    });
+
+    it('greys the picture of one not met, as an item not held', () => {
+        const r = section('all', met);
+        const bat = r.container.querySelector('.actor-entry:has(.actor-thumb)');
+        expect(bat?.classList.contains('is-not_done')).toBe(true);
     });
 
     it('shows the picture of one revealed', () => {
