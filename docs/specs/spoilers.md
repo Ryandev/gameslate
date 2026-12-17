@@ -15,9 +15,10 @@ tap to reveal, never a name, picture or place, unless the level allows it.
 | 2. What's left, not what it is | "?" slots and rows, counted | titles shown unless they name something unseen | a pin naming an unvisited area or an unseen thing is a "?" pin | locked entries are "?" | may say how many are left, not what |
 | 3. Everything | as before 2026-12-16 | as before | as before | as before | anything |
 
-**Default: level 2, "What's left, not what it is".** The maintainer didn't pick one: the lead chose
-the middle level, the nearest to what the old switches did when turned on. Changing it is one
-constant, `DEFAULT_SPOILER_LEVEL` in `packages/sdk/src/spoilers.ts`.
+**Default: level 2, "What's left, not what it is".** Decided (the maintainer, 2026-12-17): level 2,
+and the three screens as drawn on the 2026-12-16 sheet (the first-open question, the levels on
+Items, after Reveal). Changing it is one constant, `DEFAULT_SPOILER_LEVEL` in
+`packages/sdk/src/spoilers.ts`.
 
 Words used below: a thing is **found** when its pack's condition for it holds (an item held, a row
 collected, a quest reached, a step done or reached, a pin collected, a Ref entry done). It is

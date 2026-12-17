@@ -59,6 +59,19 @@ Why: on 2026-12-15 the lead relayed "should a Hero's Shield byte of 0 count as n
 an agent's report. The decomp named the bit (`item_func_shield`), and the GameCube rule already
 said how to confirm it on screen. The maintainer asked "why did you ask me then?"
 
+## One question at a time, with its context
+
+A message to the maintainer carries at most one question, written so it can be answered cold: what
+it's about, in the UI's or the game's own words, what happens now, what each answer would change,
+and your pick. The rest wait for the next message. A report (morning, end of a task) says what
+landed in a few plain lines, then gives that one question. No numbered lists of open calls, no
+ticket or criterion ids in place of a description. Design calls still come as one numbered picture
+(`design-calls.md`).
+
+Why: on 2026-12-17 the morning report and its follow-up listed seven numbered questions, several
+only as ticket references ("#38 D1-D4"). The maintainer: "I cannot read this, any of it, so little
+context & so many questions ... setup to fail & overloaded."
+
 ## Report a blocker the minute you hit it
 
 When something blocks a task the maintainer is waiting on (a permission denial, a step only they can do), tell
