@@ -13,7 +13,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 const DIR = path.resolve(import.meta.dirname, '..', 'deploy', 'windows');
 const SETUP = fs.readFileSync(path.join(DIR, 'Setup-GameSlate.ps1'), 'utf8');
 const LAUNCHER = fs.readFileSync(path.join(DIR, 'GameSlate.cmd'), 'utf8');
-const README = fs.readFileSync(path.join(DIR, 'README-tester.txt'), 'utf8');
+const README = fs.readFileSync(path.join(DIR, 'README-tester.md'), 'utf8');
 
 /* one function's body in the script, to its closing brace at the start of a line */
 function fn(name: string): string {

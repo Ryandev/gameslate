@@ -118,18 +118,19 @@ describe('testerEntries', () => {
             entries.find(e => e.name === `GameSlate-9.9.9/${n}`)?.data.toString();
         /* Windows' own tools get Windows line endings; the bundle's files go as built */
         expect(text('GameSlate.cmd')).toBe('deploy/windows/GameSlate.cmd\r\nline two\r\n');
+        expect(text('README-tester.txt')).toBe('deploy/windows/README-tester.md\r\nline two\r\n');
         expect(text('web/sub/index.txt')).toBe('packages/web/dist\nline two\n');
     });
 
     it('WINDOWS-12: a missing piece stops the build, naming it', () => {
         expect(() =>
             testerEntries(
-                builtTree(['dist/plugins', 'deploy/windows/README-tester.txt']),
+                builtTree(['dist/plugins', 'deploy/windows/README-tester.md']),
                 'G',
                 nodeZip(),
                 PIN,
             ),
-        ).toThrow(/^not built: dist\/plugins, deploy\/windows\/README-tester\.txt/);
+        ).toThrow(/^not built: dist\/plugins, deploy\/windows\/README-tester\.md/);
         expect(() => testerEntries(builtTree(), 'G', nodeZip(PIN, ['node.exe']), PIN)).toThrow(
             /has no node-v24.*\/node\.exe/,
         );

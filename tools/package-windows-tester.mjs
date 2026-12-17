@@ -24,7 +24,8 @@ export const TESTER_FILES = [
     ['packages/web/dist', 'web'],
     ['deploy/windows/GameSlate.cmd', 'GameSlate.cmd'],
     ['deploy/windows/Setup-GameSlate.ps1', 'Setup-GameSlate.ps1'],
-    ['deploy/windows/README-tester.txt', 'README-tester.txt'],
+    /* kept as .md: a tracked .txt reads as someone else's guide (tests/tracked-documents.test.ts) */
+    ['deploy/windows/README-tester.md', 'README-tester.txt'],
     ['LICENSE', 'LICENSE'],
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
 ];
@@ -182,7 +183,7 @@ export function testerEntries(repoRoot, root, nodeZip, pin) {
             entries.push({
                 name: `${root}/${name}`,
                 data:
-                    from.startsWith('deploy/windows/') && WINDOWS_TEXT.test(name)
+                    from.startsWith('deploy/windows/') && WINDOWS_TEXT.test(to)
                         ? Buffer.from(crlf(data.toString('utf8')), 'utf8')
                         : data,
             });

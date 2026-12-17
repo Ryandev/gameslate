@@ -115,7 +115,7 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   that wasn't there is removed), leaving the rest of the file as the player has it now; the
   RetroArch block rules removed only once `network_cmd_enable` is no longer `"true"`; GameSlate's
   phone rules removed; `GAMESLATE_NETCMD_DISC` cleared.
-- **WINDOWS-20** `README-tester.txt` says in plain words what GameSlate does, what the setup
+- **WINDOWS-20** `README-tester.txt` (`deploy/windows/README-tester.md` in the repo) says in plain words what GameSlate does, what the setup
   changes and how to undo each change (by `-Undo` and by hand), to run the setup before the
   first start, that the player needs their own disc dump, that PCSX-ReARMed needs no BIOS, that
   the zip isn't signed (Windows may warn) and doesn't update itself, and that a log sent back
