@@ -19,7 +19,7 @@ const HOME_DIR = String.raw`(/home/|/Users/|\\Users\\)(?!user\b)[a-z][a-z0-9_-]*
 const homeDirs = new RegExp(HOME_DIR);
 
 /** `file:line:text` for each tracked or new non-doc line naming a user's home folder. */
-function homePathsIn(root: string): string[] {
+function homePathsIn(root: string, env: NodeJS.ProcessEnv = process.env): string[] {
     try {
         return execFileSync(
             'git',
@@ -40,7 +40,7 @@ function homePathsIn(root: string): string[] {
                 ':(top,exclude)plugin/machine-paths.test.ts',
                 ':(top,exclude)packages/sdk/template/plugin/machine-paths.test.ts',
             ],
-            { cwd: root, encoding: 'utf8' },
+            { cwd: root, encoding: 'utf8', env },
         )
             .split('\n')
             .filter(Boolean);
@@ -59,15 +59,12 @@ function homePathsIn(root: string): string[] {
 const pcTarget = findLocalEnv('GAMESLATE_PC', process.env, path.join(ROOT, '.env.local'));
 
 /** Tracked and new files (docs included) naming `host`, as `file:line`, without the matching text. */
-function mentionsIn(root: string, host: string): string[] {
+function mentionsIn(root: string, host: string, env: NodeJS.ProcessEnv = process.env): string[] {
     try {
         return execFileSync(
             'git',
             ['grep', '--untracked', '-n', '-I', '-F', '-e', host, '--', '.'],
-            {
-                cwd: root,
-                encoding: 'utf8',
-            },
+            { cwd: root, encoding: 'utf8', env },
         )
             .split('\n')
             .filter(Boolean)
@@ -79,8 +76,14 @@ function mentionsIn(root: string, host: string): string[] {
     }
 }
 
+/* a temporary repo's git calls take none of the GIT_* a pre-commit hook sets, which name the outer
+ * repo (secret-check.test.ts: on 2026-12-14 a check run inside a commit's hook failed on them) */
+const outsideGit = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+);
+
 describe.skipIf(pcTarget === undefined)("the gaming PC's address", () => {
-    it('no tracked file names it', () => {
+    it('no tracked or new file names it', () => {
         if (pcTarget === undefined) return;
         expect(mentionsIn(ROOT, sshTargetHost(pcTarget))).toEqual([]);
     });
@@ -97,14 +100,20 @@ describe('machine paths', () => {
     it('searches the new files git does not ignore, as well as the tracked ones', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-machine-paths-'));
         try {
-            execFileSync('git', ['init', '-q'], { cwd: dir });
+            execFileSync('git', ['init', '-q'], { cwd: dir, env: outsideGit });
             const line = "const rom = '/home/alice/x.z64'; // pc.example";
             for (const name of ['tracked.ts', 'new.ts', 'ignored.ts'])
                 fs.writeFileSync(path.join(dir, name), `${line}\n`);
             fs.writeFileSync(path.join(dir, '.gitignore'), 'ignored.ts\n');
-            execFileSync('git', ['add', 'tracked.ts'], { cwd: dir });
-            expect(homePathsIn(dir).sort()).toEqual([`new.ts:1:${line}`, `tracked.ts:1:${line}`]);
-            expect(mentionsIn(dir, 'pc.example').sort()).toEqual(['new.ts:1', 'tracked.ts:1']);
+            execFileSync('git', ['add', 'tracked.ts'], { cwd: dir, env: outsideGit });
+            expect(homePathsIn(dir, outsideGit).sort()).toEqual([
+                `new.ts:1:${line}`,
+                `tracked.ts:1:${line}`,
+            ]);
+            expect(mentionsIn(dir, 'pc.example', outsideGit).sort()).toEqual([
+                'new.ts:1',
+                'tracked.ts:1',
+            ]);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }

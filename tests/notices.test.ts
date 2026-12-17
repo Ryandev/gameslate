@@ -24,18 +24,29 @@ function unlistedDerivedFiles(
         .map(f => f.path);
 }
 
+/* a temporary repo's git calls take none of the GIT_* a pre-commit hook sets, which name the outer
+ * repo (secret-check.test.ts: on 2026-12-14 a check run inside a commit's hook failed on them) */
+const outsideGit = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+);
+
 /*
  * The code files to check: tracked, new and not ignored (a file is tracked only once it's
  * committed: testing.md, "Policy scans"), and the paths check-and-commit is committing
  * (gameslate-gamecube, 2026-12-15: a new derived file went in unnamed). The plugin template's own
  * files are another repo's, with its own notices.
  */
-function codeFiles(root: string, committing: string | undefined): string[] {
-    const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
-        cwd: root,
-        encoding: 'utf8',
-    });
-    return [...new Set(`${listed}\n${committing ?? ''}`.split('\n'))].filter(
+function codeFiles(
+    root: string,
+    committing: string | undefined,
+    env: NodeJS.ProcessEnv = process.env,
+): string[] {
+    const listed = execFileSync(
+        'git',
+        ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+        { cwd: root, encoding: 'utf8', env },
+    ).split('\0');
+    return [...new Set([...listed, ...(committing ?? '').split('\n')])].filter(
         f =>
             /\.(ts|tsx|mts|mjs|js)$/.test(f) &&
             !f.startsWith('packages/sdk/template/') &&
@@ -58,12 +69,12 @@ describe('third-party notices', () => {
     it('checks the new files git does not ignore and those being committed, as well as the tracked ones', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-notices-'));
         try {
-            execFileSync('git', ['init', '-q'], { cwd: dir });
+            execFileSync('git', ['init', '-q'], { cwd: dir, env: outsideGit });
             for (const name of ['tracked.ts', 'new.ts', 'ignored.ts', 'committing.ts', 'new.md'])
                 fs.writeFileSync(path.join(dir, name), '');
             fs.writeFileSync(path.join(dir, '.gitignore'), 'ignored.ts\ncommitting.ts\n');
-            execFileSync('git', ['add', 'tracked.ts'], { cwd: dir });
-            expect(codeFiles(dir, 'committing.ts\ngone.ts').sort()).toEqual([
+            execFileSync('git', ['add', 'tracked.ts'], { cwd: dir, env: outsideGit });
+            expect(codeFiles(dir, 'committing.ts\ngone.ts', outsideGit).sort()).toEqual([
                 'committing.ts',
                 'new.ts',
                 'tracked.ts',

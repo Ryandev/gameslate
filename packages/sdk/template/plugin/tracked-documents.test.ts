@@ -38,10 +38,11 @@ export function findDocuments(paths: string[]): string[] {
  * committed, so a check of `git ls-files` alone passed the core's `602cbf8`, which added a .txt
  * (2026-12-16), and CI failed it. Anything a commit could add is checked.
  */
-function repoPaths(root: string): string[] {
+function repoPaths(root: string, env: NodeJS.ProcessEnv = process.env): string[] {
     return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
         cwd: root,
         encoding: 'utf8',
+        env,
     })
         .split('\0')
         .filter(Boolean);
@@ -51,6 +52,12 @@ const ROOT = execFileSync('git', ['rev-parse', '--show-toplevel'], {
     cwd: import.meta.dirname,
     encoding: 'utf8',
 }).trim();
+
+/* a temporary repo's git calls take none of the GIT_* a pre-commit hook sets, which name the outer
+ * repo (secret-check.test.ts: on 2026-12-14 a check run inside a commit's hook failed on them) */
+const outsideGit = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+);
 
 describe('tracked documents', () => {
     it('flags anything tracked under private/, whatever its type', () => {
@@ -93,14 +100,17 @@ describe('tracked documents', () => {
     it('lists the new files git does not ignore, as well as the tracked ones', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-tracked-documents-'));
         try {
-            execFileSync('git', ['init', '-q'], { cwd: dir });
+            execFileSync('git', ['init', '-q'], { cwd: dir, env: outsideGit });
             for (const name of ['.gitignore', 'tracked.pdf', 'guide.txt', 'ignored.txt'])
                 fs.writeFileSync(
                     path.join(dir, name),
                     name === '.gitignore' ? 'ignored.txt\n' : '',
                 );
-            execFileSync('git', ['add', 'tracked.pdf'], { cwd: dir });
-            expect(findDocuments(repoPaths(dir)).sort()).toEqual(['guide.txt', 'tracked.pdf']);
+            execFileSync('git', ['add', 'tracked.pdf'], { cwd: dir, env: outsideGit });
+            expect(findDocuments(repoPaths(dir, outsideGit)).sort()).toEqual([
+                'guide.txt',
+                'tracked.pdf',
+            ]);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }

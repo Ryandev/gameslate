@@ -45,17 +45,23 @@ export function overlaps(ranges: readonly Range[]): string[] {
 
 /* tracked and new test files: a file is tracked only once it's committed (testing.md, "Policy
  * scans"), and a tracked one deleted on disk has nothing to read */
-function testFiles(root: string): Map<string, string> {
+function testFiles(root: string, env: NodeJS.ProcessEnv = process.env): Map<string, string> {
     const names = execFileSync(
         'git',
-        ['ls-files', '--cached', '--others', '--exclude-standard', '*.test.ts', '*.test.tsx'],
-        { cwd: root, encoding: 'utf8' },
+        ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '*.test.ts', '*.test.tsx'],
+        { cwd: root, encoding: 'utf8', env },
     )
-        .split('\n')
+        .split('\0')
         .filter(f => f !== '' && f !== 'tests/test-ports.test.ts')
         .filter(f => fs.existsSync(path.join(root, f)));
     return new Map(names.map(f => [f, fs.readFileSync(path.join(root, f), 'utf8')]));
 }
+
+/* a temporary repo's git calls take none of the GIT_* a pre-commit hook sets, which name the outer
+ * repo (secret-check.test.ts: on 2026-12-14 a check run inside a commit's hook failed on them) */
+const outsideGit = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+);
 
 describe('test port ranges', () => {
     it('finds draws and the overlaps between files', () => {
@@ -73,13 +79,16 @@ describe('test port ranges', () => {
     it('reads the new test files git does not ignore, as well as the tracked ones', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-test-ports-'));
         try {
-            execFileSync('git', ['init', '-q'], { cwd: dir });
+            execFileSync('git', ['init', '-q'], { cwd: dir, env: outsideGit });
             const draw = 'const port = 20000 + Math.floor(Math.random() * 100);\n';
             for (const name of ['tracked.test.ts', 'new.test.ts', 'ignored.test.ts'])
                 fs.writeFileSync(path.join(dir, name), draw);
             fs.writeFileSync(path.join(dir, '.gitignore'), 'ignored.test.ts\n');
-            execFileSync('git', ['add', 'tracked.test.ts'], { cwd: dir });
-            expect([...testFiles(dir).keys()].sort()).toEqual(['new.test.ts', 'tracked.test.ts']);
+            execFileSync('git', ['add', 'tracked.test.ts'], { cwd: dir, env: outsideGit });
+            expect([...testFiles(dir, outsideGit).keys()].sort()).toEqual([
+                'new.test.ts',
+                'tracked.test.ts',
+            ]);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
