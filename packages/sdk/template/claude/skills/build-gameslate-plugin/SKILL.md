@@ -898,7 +898,10 @@ Anything with a place to move through, a track or a board still gets one.
 - **Enemy and actor facts (sdk 0.7.0):** a notes file the catalogue names as
   `actorNotes: { file }` is what the game's own data says of each kind of enemy or actor:
   `{ actors: { <key>: { hp?, stats?, weakTo?, resists?, immuneTo?, absorbs?, drops? } } }`
-  (`ActorNotesFileSchema`; a drop is `{ item, chance? }`, the chance a share of one). The key is
+  (`ActorNotesFileSchema`; a drop is `{ item, chance?, hadWhen? }`, the chance a share of one,
+  `hadWhen` the game's own record that the player has had it, ticked on the card, sdk 0.11.0:
+  look for one beside the bestiary's own, as SotN's Librarian hides a rare drop's name until its
+  bit at `g_CastleFlags[0x1B0 + id/8]` is set; no record, no `hadWhen`). The key is
   `actorLabelToSlug(label)` of the label its live dot or pin carries, the same key as its
   `actors/<key>` picture: import it from the sdk, never spell your own. The core draws the facts
   on the pin's card and sends none to the chat; read them from the player's files at extraction,
@@ -3286,6 +3289,12 @@ the plugin repos) in the same change as the fix. The next game should not have t
   Ferryman twice as often. Name a person once the game's own met flag is set (gameslate-ps1
   SOTN-19, 2026-12-17). Names over a whole map are `poi` pins with the area as `area`, so they
   wait for the area like its pins (as Wind Waker's sea sectors).
+  Every reader of that layout (people, relics, pickups) takes the same table lookup: SotN's relic
+  pins read only the header's pointer and skipped eleven stages silently, so five relics had no
+  pin while the people reader found those stages' tables; a room that lists entities and has no
+  table found throws. An item can sit inside another entity (SotN's Alchemy Laboratory glass
+  cases: params index a relic table in the overlay), so a gated disc test lists what in play has
+  no placement, and names why each (bought, a boss's reward) (gameslate-ps1 SOTN-36).
 - **Tell an actor's kind by what its own files do, not by its name.** Five ship names share
   `daObj_Ikada_c`, which picks its collision by a params field; the submarines are the kind whose
   collision on the disc carries the exit the decomp sends into the submarine stage
