@@ -5,12 +5,12 @@ PC makes its own certificate authority, GameSlate's certificate, and a server ce
 signs; each device installs and trusts GameSlate's certificate from the http landing page (an
 iPhone or iPad must; elsewhere it's offered). Any device may view. Only a **paired** device may
 change what the PC runs or reads: installing, updating or removing plugins, building maps, and
-updates. The **primary** device pairs the others. A loopback page (the PC's own browser) is the
-PC itself: it always may. Issue #17.
+updates. The **primary** is the PC's own browser (a loopback page): it pairs the others, and
+always may. No device on the network manages devices. Issue #17.
 
 Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page
 (PAIRING-01..03, 05, 30, 32..34), and the Origin rule on TLS (PAIRING-25). Pairing itself
-(claiming, devices, keys, what needs a paired device) is not. Every other criterion is in
+(devices, keys, what needs a paired device) is not. Every other criterion is in
 italics until it is built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
@@ -35,17 +35,21 @@ italics until it is built with its test (`README.md`).
   _Settled on 2026-12-18 (below): shown on the PC's own page, as an optional check._
 - **The first device claims the PC** and pairs as the **primary**, with its own key in its
   browser. Claiming is open only for the first 10 minutes after GameSlate starts on the PC.
-  After that, claiming again needs a restart.
+  After that, claiming again needs a restart. _Replaced on 2026-12-18 (below): the primary is
+  the PC's own browser, and nothing is claimed over the network._
 - **Only the primary adds devices.** "Add a device" shows a QR code with a one-time pairing code
   in the https link. The code is valid for 5 minutes and works once. Each device gets its own
-  key.
+  key. _Stands, with the primary now the PC's own browser._
 - **The primary manages devices:** a Devices list (name, last seen) with Remove, which cuts the
   device off at once and closes its connection. Pending codes are listed too, and can be
-  cancelled.
+  cancelled. _Stands, on the PC's own page._
 - **Reset on the primary** removes every device and pending code, clears the primary's own key,
-  and returns the PC to unclaimed.
+  and returns the PC to unclaimed. _Replaced on 2026-12-18: a reset removes every paired device
+  and pending code; the PC's own browser stays the primary, with no key to clear and nothing to
+  claim._
 - **Reset on the PC itself**, for when the primary is lost: an SSH command and a Steam shortcut
-  now. On Windows it is also an item in the tray.
+  now. On Windows it is also an item in the tray. _The primary can't be lost since 2026-12-18:
+  these stay as the ways to reset from the PC (PAIRING-18, 19)._
 - **The address is `<hostname>.local` (mDNS), not the IP.** The device keys and the certificate
   are tied to that name, so a router handing out a new IP doesn't unpair every device. Where a
   browser can't resolve `.local`, fall back to the IP with a note. _The 2026-12-18 spike found
@@ -54,6 +58,26 @@ italics until it is built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-18)
 
+- **The primary is the PC's own browser.** The maintainer: "I think the primary device is the
+  PC itself via the default browser." On every system the primary is the PC's own page, on
+  loopback (PAIRING-10). There is no network claim: no claim window, no "Claim this PC", and no
+  device on the network adds, removes or resets devices (PAIRING-27). This replaces the
+  2026-12-12 "the first device claims the PC" and settles the "tap or first open" question this
+  spec asked. On the gaming PC (ChimeraOS), adding a phone means opening GameSlate in the PC's
+  browser on the TV (its default is GNOME Web; whether that runs under gamescope from a Steam
+  shortcut is unchecked), or `gameslate pairing` over SSH as the fallback (#17, 2026-12-18).
+- **Self-hosted AI on http is not a requirement.** The maintainer: "I don't run any
+  self-hosted AI server, I wouldn't put that as a requirement (not yet anyway)." GameSlate
+  doesn't require a self-hosted server to serve https, and doesn't relay. Once the app is on
+  https, a phone or tablet can't reach a plain-http self-hosted server; the PC's own browser,
+  on loopback http, still can. Chat's setup says so (PAIRING-38). This closes the open question
+  on self-hosted AI.
+- **Uninstalling deletes GameSlate's certificate's key.** The maintainer: "your suggestion
+  sounds good". The Windows installer's uninstall and the gaming PC's removal steps delete the
+  certificate authority's key, and the last page says: "On each iPhone or iPad you set up,
+  remove the GameSlate profile: Settings → General → VPN & Device Management → GameSlate →
+  Remove." Specified in `uninstall.md` (UNINSTALL-, INSTALLER-13). This closes the open question
+  on uninstalling.
 - **The tray gets "Reset pairing…"** (TRAY-13, `windows-tray.md`).
 - **On Windows the first run opens the laptop's own browser**, and under pairing that browser
   is the primary (`windows-tray.md`).
@@ -86,13 +110,14 @@ italics until it is built with its test (`README.md`).
   off stays allowed from any device that can connect, paired or not, and it cuts every network
   connection (NETWORK-04).
 - **How a PC with no screen approves a device.** That comment left this "to settle when #17 is
-  designed". This design's answer: the primary adds devices with Add a device, and the PC
-  itself, through loopback, can do everything the primary can (below).
-- **A loopback page is the PC, and it can do everything the primary does.** It adds and removes
-  devices, resets, and installs and builds, with no key. It stays on plain http: loopback never
+  designed". Settled by the maintainer on 2026-12-18 (above): the PC's own browser is the
+  primary; on the gaming PC that is its browser on the TV, or `gameslate pairing` over SSH.
+- **A loopback page is the PC, and the PC is the primary.** It adds and removes devices,
+  resets, and installs and builds, with no key. It stays on plain http: loopback never
   crosses the network, and browsers already count it as a secure context. This is how the
   Windows laptop's browser is the primary (2026-12-18), and it gives the gaming PC's "approve on
-  the PC" to anything that reaches its loopback: SSH, or `gameslate pairing`.
+  the PC" to anything that reaches its loopback: its browser on the TV, SSH, or
+  `gameslate pairing`.
 
   "The PC" takes all three of these:
   - the connection's socket is loopback (`127.0.0.0/8`, `::1`, or either as IPv4-mapped IPv6);
@@ -116,19 +141,9 @@ italics until it is built with its test (`README.md`).
   `Forwarded`, `Via`, `Tailscale-*`). A forwarder that says nothing (a TCP forward such as
   `ssh -L`, an nginx `proxy_pass` that rewrites Host to loopback) still looks like the PC to a
   tool with no Origin: the same "any program on the PC is the PC" boundary as above.
-- **The 10-minute claim is only for a PC with no screen of its own**, the one whose service sets
-  `GAMESLATE_NETWORK_ACCESS=always`. Anywhere else, the PC's own browser is already the primary
-  (above), so another device joins only through Add a device. A network claim there would only
-  open a 10-minute race with no benefit. The rule follows that setting, not the operating
-  system.
-- **Claiming is a tap ("Claim this PC"), not a side effect of opening the page.** The
-  2026-12-12 design says the first device to open GameSlate claims it. A tool's page load
-  (`tools/ui-check.mjs`), or a guest's phone opening the link in the first ten minutes, would
-  take the PC silently. So the PC must be claimed on purpose, and `gameslate status` says by
-  which device.
-- **A reset from the primary doesn't reopen claiming.** Claiming needs a restart, or a reset on
-  the PC itself, which opens a fresh 10 minutes as a restart would. Otherwise a reset on the
-  primary would start a race on the Wi-Fi.
+- _Replaced on 2026-12-18 by the maintainer's "the primary is the PC's own browser": the
+  10-minute claim for a PC with no screen, claiming by a tap, and a reset from the primary not
+  reopening claiming. Nothing is claimed._
 - **The device key is a cookie named `__Host-gameslate-device`** (`Secure`, `HttpOnly`,
   `SameSite=Strict`, `Path=/`, no `Domain`). The `__Host-` prefix makes browsers refuse it
   unless it is set over https with those attributes. A cookie doesn't keep scheme or port apart:
@@ -146,8 +161,7 @@ italics until it is built with its test (`README.md`).
   - pairing codes and device secrets are at least 128 bits from `crypto.randomBytes`;
   - they are compared in constant time;
   - wrong code spends are slowed;
-  - claiming or pairing always issues a new secret and never adopts a cookie the browser
-    already sent.
+  - pairing always issues a new secret and never adopts a cookie the browser already sent.
 - **On TLS, the Origin must be the https page itself.** A change or a `wss` upgrade over TLS is
   taken only with no Origin, or an Origin exactly `https://<host>[:port]` (the full origin,
   scheme included). Today's `fromOwnPage` compares only the host. With the shared port, the
@@ -210,7 +224,7 @@ italics until it is built with its test (`README.md`).
     hide, auto-update, feature and check;
   - `/api/jobs/start` and `/api/jobs/cancel` (map builds);
   - every POST under `/api/updates/`;
-  - the pairing routes.
+  - the pairing routes, which only the PC may use, except spending a code.
 
 ## Decided here (2026-12-18, building https and the landing page, for review)
 
@@ -271,7 +285,8 @@ paragraph go too. Sweep:
     PAIRING ids, so an old link is still read.
   - SETTINGS-04 stays withdrawn, and its id unused.
   - SETTINGS-08's Share and its http note, and SETTINGS-29's "http stays open for a server of the
-    player's own" (see the open question on self-hosted AI).
+    player's own": it stays open on the PC's own (loopback) page only, and Chat's setup says so
+    on https (PAIRING-38, decided 2026-12-18).
 - `docs/specs/network-access.md`:
   - NETWORK-09 and NETWORK-14 (what Share shows).
   - NETWORK-10 (the link today is the IP first; under pairing it is the http landing link on the
@@ -279,7 +294,7 @@ paragraph go too. Sweep:
   - The "Pairing (#17) is the switch's next step" paragraph.
 - `docs/specs/windows-tray.md`:
   - TRAY-13 is built (PAIRING-18). Its text becomes "removes every paired device and pending
-    code"; "returns the PC to unclaimed" doesn't apply on Windows, which never claims.
+    code"; nothing is claimed (2026-12-18).
   - TRAY-02's "the same address its QR code gives" and the security table's "the daemon's own
     LAN address" become `http://localhost:<port>/`, which the code already opens (NETWORK-11).
   - The table's "the three menu ids" row gains the fourth, Reset pairing, with its message box.
@@ -319,30 +334,15 @@ The spike served test certificates from the gaming PC to the maintainer's device
 1. **Does Android Chrome resolve `.local`?** Firefox for Android doesn't, and Chrome didn't while
    the Pixel's Tailscale VPN was on (`DNS_PROBE_FINISHED_NXDOMAIN`). With Tailscale off it's
    untested. Either way the IP path (PAIRING-36) serves it; the answer only says how often.
-2. **A self-hosted AI server on http** (Ollama, LM Studio, LiteLLM or Other on the LAN) can't be
-   reached from an https page: browsers block http requests from https pages (mixed content).
-   - The player's server serves https: SETTINGS-29's https refusal for those types is lifted.
-   - Or chat with a self-hosted server works only on the PC's own (loopback) page.
+2. _Closed by the maintainer on 2026-12-18: self-hosted AI on http is not a requirement (see
+   "Decided (the maintainer, 2026-12-18)")._
+3. _Closed by the maintainer on 2026-12-18: uninstalling deletes GameSlate's certificate's key
+   and reminds the player to remove the profile (`uninstall.md`)._
+4. **Does GNOME Web open GameSlate on the gaming PC's TV?** It is the PC's default browser; whether
+   a Steam shortcut can run it under gamescope is unchecked. If not, `gameslate pairing` over
+   SSH adds a device from the gaming PC.
 
-   My pick is the first, with Chat AI's setup saying the server needs https. It is listed
-   because it changes SETTINGS-29, a decided rule, and a working setup today.
-3. **Uninstalling GameSlate and its certificate.** A 20-year key left on the PC stays trusted by
-   every device that installed it. The Windows installer (`windows-installer.md`) and the
-   ChimeraOS install script would delete GameSlate's certificate's key on uninstall, and tell
-   the player to remove the profile from each device. My pick: yes, in those specs, when this
-   is wired.
-
-## Question for the maintainer (this design reverses a 2026-12-12 decision)
-
-1. **Claiming GameSlate on the gaming PC.** Your 2026-12-12 design says the first device to open
-   GameSlate in the 10 minutes after it starts becomes the primary, the one that adds the
-   others. This spec instead shows "Claim this PC" and claims only when tapped. The reason: a
-   guest's phone opening the link, or our own check tools loading the page, in those first
-   minutes would otherwise take the PC without anyone choosing to. Answer "tap" (this spec) or
-   "first open" (as decided).
-
-(The second question, where the fingerprint shows, was settled on 2026-12-18: the PC's own
-page, as an optional check.)
+(The questions on claiming by a tap and where the fingerprint shows were settled on 2026-12-18.)
 
 ## Making the certificates (on Linux and on Windows)
 
@@ -420,9 +420,9 @@ past its warning, and nothing in this design serves one.
 | The server certificate: its names, the IP, public key and dates, and GameSlate's certificate's name and key identifier as its issuer | the core; the names hold the hostname | every device that opens https, in the TLS handshake |
 | The landing page's check of the https address (PAIRING-33): a GET for a small image every 2 seconds | the core | the PC over TLS; the device cookie goes with it, as with any request to that host, and the request changes nothing |
 | The device cookie `__Host-gameslate-device` (a random secret) | the core | that device's browser, set only over TLS. The browser sends it to any page on that host name, the http landing page included; the PC takes it only over TLS, with an `https://` Origin or none (PAIRING-25) |
-| An Add a device code, in the QR code's https link (its fragment) | the core (random, 5 minutes, once) | whoever reads the primary's or PC's screen (the camera), then the PC over TLS |
-| The Devices list: each device's name, last seen, which one is this device, pending codes' expiry (never the codes) | the core; a **name** is made by the core from the device's own `User-Agent`, which that device controls | the primary and the PC's own page, over TLS or loopback, as text |
-| Claimed or not, claiming's minutes left, the claiming device's name | the core (the name as above) | any device that can connect (claiming), `gameslate status` on the PC |
+| An Add a device code, in the QR code's https link (its fragment) | the core (random, 5 minutes, once) | whoever reads the PC's screen (the camera), or the PC's own terminal (`gameslate pairing`), then the PC over TLS |
+| The Devices list: each device's name, last seen, pending codes' expiry (never the codes) | the core; a **name** is made by the core from the device's own `User-Agent`, which that device controls | the PC's own page, over loopback, as text; `gameslate pairing` and `gameslate status` on the PC |
+| Paired or not, for the device asking | the core | that device, over TLS |
 | GameSlate's certificate's fingerprint | the core | the PC's own page, `gameslate status`, `GameSlate.log` |
 | Settings carried from the landing page's http address to the https app (the URL fragment, as `hostSwitch.ts` does between names) | the player; the http page carrying them can be rewritten by anyone in the middle | the https app on the same device; the AI key never travels, and a carried self-hosted address starts from its default (SETTINGS-27), so a rewritten carry can't choose where the key goes. Once carried, the http address's AI settings are deleted (PAIRING-24) |
 | An error's text | the core's own words | the device that asked |
@@ -477,9 +477,9 @@ PAIRING-21):
   spends it at the real PC first, pairing them. Installing GameSlate's certificate (offered
   there, and asked for before Add a device, PAIRING-11) closes this for that device, within
   risk (b).
-- **Uninstalling.** Nothing yet deletes GameSlate's certificate's key when GameSlate is
-  removed from the PC (open question 3), and each device keeps trusting it until its profile is
-  removed.
+- **Uninstalling.** Uninstalling deletes GameSlate's certificate's key (decided 2026-12-18,
+  `uninstall.md`), and the last page reminds the player to remove the profile; each device
+  keeps trusting it until its profile is removed.
 - **The cookie on http.** The cookie can't be kept off the http landing page's requests (cookies
   ignore scheme and port). What stops a rewritten landing page using it is the PC's Origin rule
   on TLS (PAIRING-25). A browser that sent no Origin on a cross-scheme request would get past
@@ -628,23 +628,16 @@ PAIRING-21):
   left on an address any page in the middle can read. A test seeds the http address with AI
   settings and a key, runs the carry, and finds them gone there and the rest arrived on https._
 
-### Claiming and the primary (`packages/daemon/src/pairing*.ts`)
+### The PC is the primary (`packages/daemon/src/pairing*.ts`)
 
-- _PAIRING-07 (not built: #17) On a PC whose service sets `GAMESLATE_NETWORK_ACCESS=always`,
-  unclaimed, for the first 10 minutes after GameSlate starts, the https app shows "Claim this PC"
-  with "The device that claims this PC decides which other devices may install plugins and build
-  maps. Open for N more minutes." Tapping it pairs that device as the primary. Claiming closes for
-  every other device at once._
-- _PAIRING-08 (not built: #17) After those 10 minutes, an unclaimed PC offers no claim. The app
-  says "Claiming closed 10 minutes after GameSlate started. Restart the PC to claim it." The claim
-  route refuses a claim that comes late, over http, or while the PC is claimed. A clock step
-  doesn't move the window: it is timed on the monotonic clock, as testing.md requires._
-- _PAIRING-09 (not built: #17) On any other PC, nothing offers a claim: the PC's own browser is
-  its primary (PAIRING-10), and another device joins only through Add a device._
-- _PAIRING-10 (not built: #17) A page whose connection's socket is this computer's loopback can do
-  all of the following, with no key:
+- _PAIRING-07, PAIRING-08 and PAIRING-09 (claiming the PC from the network, its 10-minute
+  window, and the PCs that never claim) are withdrawn and their ids stay unused: the PC's own
+  browser is the primary on every system (the maintainer, 2026-12-18)._
+- _PAIRING-10 (not built: #17) A page whose connection is the PC itself can do all of the
+  following, with no key:
   - everything a paired device can;
-  - everything the primary can: Add a device, the Devices list, Remove, Reset pairing.
+  - everything the primary can, which only the PC can: Add a device, the Devices list, Remove,
+    Cancel, Reset pairing.
 
   "The PC" means all three:
   - the connection's socket is loopback;
@@ -664,16 +657,16 @@ PAIRING-21):
   with `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` and no `Domain` (moved here from
   PAIRING-25 on 2026-12-18, with the rest of pairing's secrets). Pairing codes and device secrets are at least 128 bits from
   `crypto.randomBytes`, and are checked in constant time against the stored hash. Wrong code
-  spends from one address are slowed after a few tries. Claiming or spending a code always sets
-  a new secret, and never adopts a cookie the browser already sent._
+  spends from one address are slowed after a few tries. Spending a code always sets a new
+  secret, and never adopts a cookie the browser already sent._
 - _PAIRING-27 (not built: #17) Add a device, the Devices list, Remove, Cancel and Reset are
-  refused unless the request carries the primary's cookie or comes from the PC (PAIRING-10). A
-  test has one row each for an unpaired device, a paired device that isn't the primary, the
-  primary, and the PC, against each route._
+  refused unless the request comes from the PC's own page (PAIRING-10): no device on the
+  network manages devices, paired or not (the maintainer, 2026-12-18). A test has one row each
+  for an unpaired device, a paired device, and the PC, against each route._
 
 ### Adding and removing devices
 
-- _PAIRING-11 (not built: #17) The primary and the PC's own page show "Add a device" in
+- _PAIRING-11 (not built: #17) The PC's own page shows "Add a device" in
   Settings → Share with another device. It shows a QR code of the https link with a new pairing
   code, valid 5 minutes, and says: "Set up the new device first: open <landing link> on it and
   follow the steps, installing GameSlate's certificate, even where it's offered rather than
@@ -681,21 +674,17 @@ PAIRING-21):
   middle: see Risks.) The landing link is the one Share gives (PAIRING-05),
   never carrying the code. Opening the link pairs that device with its own key, and the code is spent. A
   spent, cancelled or expired code pairs nothing, and the page says "This pairing code has expired
-  or was used. Ask for a new one on the primary device."_
+  or was used. Ask for a new one on the PC."_
 - _PAIRING-12 (not built: #17) The pairing code never reaches the PC over http. It is in the https
   link's fragment, and the app sends it to the PC over https, then takes it out of the address
   bar._
-- _PAIRING-13 (not built: #17) The Devices list on the primary and the PC's own page lists each
-  paired device:
+- _PAIRING-13 (not built: #17) The Devices list on the PC's own page lists each paired device:
   - its name (the core's summary of its browser, such as "iPad · Safari");
-  - "Last seen" (a time, or "Connected now");
-  - "This device" on the one showing it;
-  - "Primary" on the primary.
+  - "Last seen" (a time, or "Connected now").
 
   Below them, each pending code with its minutes left and Cancel._
 - _PAIRING-14 (not built: #17) Remove cuts the device off at once. Its open connections close,
-  and its next change is refused. Its next visit finds it unpaired, viewing only. The primary
-  can't remove itself (Reset pairing does that)._
+  and its next change is refused. Its next visit finds it unpaired, viewing only._
 - _PAIRING-15 (not built: #17) A paired device's key renews on each visit. One that hasn't
   connected in 400 days, a browser limit, is unpaired, and the Devices list drops it._
 
@@ -709,24 +698,21 @@ PAIRING-21):
   - every POST under `/api/plugins/`;
   - `/api/jobs/start` and `/api/jobs/cancel`;
   - every POST under `/api/updates/`;
-  - the pairing routes except claiming and spending a code (which of those only the primary
-    may use: PAIRING-27).
+  - the pairing routes except spending a code (the rest only the PC may use: PAIRING-27).
 
   The landing page's "why it matters" (PAIRING-04) then adds "or install plugins"._
 - _PAIRING-17 (not built: #17) On an unpaired device, Settings shows plugin installs, updates,
   switches and map builds unavailable, under "Only a paired device can change plugins or build
-  maps. The primary device can add this one." It offers no button that would be refused._
+  maps. Add this device from GameSlate on the PC: Settings → Share with another device → Add a
+  device." It offers no button that would be refused._
 
 ### Reset
 
-- _PAIRING-18 (not built: #17) "Reset pairing…" on the primary, on the PC's own page, in the tray
-  (TRAY-13) and as `gameslate pairing reset` (on the PC, through loopback) asks first. Then it
-  removes every device and pending code, the primary's key included, and closes their
-  connections. On a PC that claims (`GAMESLATE_NETWORK_ACCESS=always`), a reset on the PC
-  itself opens a fresh 10 minutes of claiming (PAIRING-07), and a reset from the primary
-  doesn't. Elsewhere, a reset only removes every paired device and pending code: the PC's own
-  browser stays the primary (PAIRING-09). The tray's item asks in a Windows message box. The command asks
-  "y/N" unless given `--yes`._
+- _PAIRING-18 (not built: #17) "Reset pairing…" on the PC's own page, in the tray (TRAY-13) and
+  as `gameslate pairing reset` (on the PC, through loopback) asks first. Then it removes every
+  paired device and pending code and closes their connections. The PC's own browser stays the
+  primary. The tray's item asks in a Windows message box. The command asks "y/N" unless given
+  `--yes`._
 - _PAIRING-19 (not built: a shortcut has no window to ask in or answer from, under gamescope; the
   maintainer's 2026-12-12 "Steam shortcut … now" waits on a way to confirm with the controller)
   A Steam shortcut "Reset GameSlate pairing", added by `install-chimeraos.sh`, resets as
@@ -739,10 +725,8 @@ PAIRING-21):
   - the https link;
   - GameSlate's certificate's fingerprint, as SHA-256 in groups of four, and the date it
     ends;
-  - "Claimed by `<device name>`", "Unclaimed: claiming open for N minutes", "Unclaimed:
-    restart to claim", or, on a PC that never claims (PAIRING-09), "This PC's own browser
-    manages devices";
-  - the number of paired devices.
+  - "This PC's own browser manages devices";
+  - the number of paired devices and pending codes.
 
   The fingerprint shows on the PC's own Share page too, beside "Optional: compare this with
   the installed certificate's details on your device". It is a check, not a step: the landing
@@ -762,6 +746,13 @@ PAIRING-21):
 - _PAIRING-23 (not built: #17) An old link's `#token=` is still stripped and a saved token
   dropped, and an old app's `{type:'auth', token}` is still taken and ignored (from SETTINGS-23,
   retired). Neither pairs anything._
+
+### Chat on https
+
+- _PAIRING-38 (not built: #17) On an https page, Chat AI's setup for LiteLLM, Ollama / LM Studio
+  or Other at an `http://` address says, in plain words, that this device can't reach a
+  plain-http server from the secure app, and that the PC's own browser still can. It doesn't
+  require the server to serve https, and nothing relays (the maintainer, 2026-12-18)._
 
 ## Not in this slice
 
