@@ -240,6 +240,7 @@ function useLinkStatus() {
     const [isGameRunning, setIsGameRunning] = useState(false);
     const [unsupportedGame, setUnsupportedGame] = useState<string | null>(null);
     const [registrySyncTick, setRegistrySyncTick] = useState(0);
+    const [pageIsStale, setPageIsStale] = useState(false);
     /* one object for the life of the screen: the socket effect depends on it */
     const setters = useMemo(
         () => ({
@@ -248,11 +249,19 @@ function useLinkStatus() {
             setIsGameRunning,
             setUnsupportedGame,
             setRegistrySyncTick,
+            setPageIsStale,
         }),
         [],
     );
     return {
-        status: { connStatus, connectedClients, isGameRunning, unsupportedGame, registrySyncTick },
+        status: {
+            connStatus,
+            connectedClients,
+            isGameRunning,
+            unsupportedGame,
+            registrySyncTick,
+            pageIsStale,
+        },
         setters,
     };
 }
@@ -291,6 +300,7 @@ export function useLiveSession() {
             sink,
             onSocket: ws => (wsRef.current = ws),
             onDisconnected: () => link.setters.setConnStatus('offline'),
+            onIncompatible: () => link.setters.setPageIsStale(true),
         });
         /* every dependency is a stable setter or ref: the socket opens once */
     }, [

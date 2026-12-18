@@ -52,3 +52,10 @@
   drawn from `icon.svg` by `tools/make-app-icons.mjs`, never by hand; the SVG stays the favicon
   and the manifest's icon. _(the maintainer, 2026-12-18: iOS ignores an SVG there, so the
   shortcut showed a generated placeholder)_
+- **SHELL-19** A live message from the PC that this page can't take (not JSON, or failing its
+  schema) is never dropped silently: it is logged through `debug` (`gameslate:live`) with its type
+  and the first schema issue's path, never its payload, and counted. _(#30, 2026-12-18)_
+- **SHELL-20** When a `hello` or `state:full` is rejected, or the third rejected message of the
+  page's life arrives, the page says "This page doesn't understand the PC's GameSlate (updated?).
+  Reload the page." until it is reloaded. It never reloads itself (`gaming-pc.md`: no reload bar,
+  decided 2026-12-12), and one stray message (a patch) alone shows nothing. _(#30, 2026-12-18)_

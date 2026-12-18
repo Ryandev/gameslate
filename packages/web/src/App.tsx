@@ -33,6 +33,7 @@ import { useApplyTheme } from './theme.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai-settings.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
+import { StalePageBanner } from './StalePageBanner.js';
 import { NoGameBanner, useStreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
@@ -411,6 +412,7 @@ export function App() {
                 titles={tabTitlesOf(m)}
             />
 
+            <StalePageBanner stale={m.live.pageIsStale} />
             <UnreadGameBanner detail={m.live.unsupportedGame} gameRunning={m.live.isGameRunning} />
             <NoGameBanner
                 stream={stream}

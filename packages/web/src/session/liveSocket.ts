@@ -1,6 +1,7 @@
-import { ServerWsMessageSchema } from '@gameslate/sdk';
+import { ServerWsMessageSchema, type ServerWsMessage } from '@gameslate/sdk';
 import type { ConnCursor, LiveSink } from './liveMessages.js';
 import { handleServerMessage, INITIAL_BACKOFF_MS } from './liveMessages.js';
+import { createRejectTracker, typeOf } from './liveRejects.js';
 
 const MAX_BACKOFF_MS = 8000;
 const BACKOFF_GROWTH = 1.6;
@@ -15,6 +16,8 @@ export interface LiveSocketOptions {
     onSocket: (ws: WebSocket | null) => void;
     /** The connection dropped. */
     onDisconnected: () => void;
+    /** The daemon sent messages this page can't take: it's older than the PC's GameSlate. */
+    onIncompatible: () => void;
 }
 
 function socketUrl(): string {
@@ -22,14 +25,23 @@ function socketUrl(): string {
     return `${proto}//${window.location.host}/ws`;
 }
 
-function parseMessage(data: unknown): ReturnType<typeof ServerWsMessageSchema.safeParse> | null {
+type Parsed =
+    { ok: true; message: ServerWsMessage } | { ok: false; type: string | null; path: string };
+
+function parseMessage(data: unknown): Parsed {
     let raw: unknown;
     try {
         raw = JSON.parse(String(data));
     } catch {
-        return null; /* not JSON: not a message from our daemon */
+        return { ok: false, type: null, path: 'not JSON' };
     }
-    return ServerWsMessageSchema.safeParse(raw);
+    const parsed = ServerWsMessageSchema.safeParse(raw);
+    if (parsed.success) return { ok: true, message: parsed.data };
+    return {
+        ok: false,
+        type: typeOf(raw),
+        path: parsed.error.issues[0]?.path.join('.') || '(root)',
+    };
 }
 
 /**
@@ -39,6 +51,7 @@ function parseMessage(data: unknown): ReturnType<typeof ServerWsMessageSchema.sa
  */
 export function openLiveSocket(opts: LiveSocketOptions): () => void {
     const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: INITIAL_BACKOFF_MS };
+    const rejects = createRejectTracker(opts.onIncompatible);
     let ws: WebSocket | null = null;
     let disposed = false;
     let reconnectTimer: number | null = null;
@@ -57,7 +70,8 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
         socket.onmessage = ev => {
             lastMessageAt = Date.now();
             const parsed = parseMessage(ev.data);
-            if (parsed?.success) handleServerMessage(parsed.data, cursor, sink);
+            if (parsed.ok) handleServerMessage(parsed.message, cursor, sink);
+            else rejects.reject(parsed.type, parsed.path);
         };
         socket.onclose = () => {
             if (disposed) return;
