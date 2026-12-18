@@ -1664,6 +1664,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   A slot holding another container's item (a hacked save's Father's Letter among the spoils)
   lists that item as unread, unless its own container holds it: dropped, it reads as not held.
   A number no item has names nothing and adds nothing (gameslate-gamecube `readBags`, 2026-12-17).
+  "Raw" means shown, not dropped: a key past its table streams as its number (an inventory id
+  like `driver-8` that no slot lights, or the counter itself, whose `display` falls back to the
+  number) and the AI is told "driver #8"; leaving the field out hides the hacked value as surely
+  as a throw (gameslate-n64 issue #1: ten packs dropped it). Work a value out as the game does:
+  a flag the game tests as C truth (`if (player->cards[i])`) is held at any non-zero, and maths
+  the game does in u32 wraps as it wraps (Mario Golf's wind). A completion the game tests with
+  `==` (a puzzle's pieces) isn't done past it. Before calling one of these a guess, read the code
+  that consumes it.
 - **Raise the sdk past several minors in one change, then read the build's warnings too.** A
   raise brings checks the pack never met: The Wind Waker's move from 0.7 to 0.12 failed
   `spoilerProblems` on a Missions heading and a chip naming a held-back chapter, and `validate`
