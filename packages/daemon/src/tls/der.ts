@@ -1,6 +1,6 @@
 /*
  * The few DER types one X.509 certificate needs (X.690), written by hand so GameSlate makes its
- * certificate with no dependency (docs/specs/pairing.md, "Making the certificate"). Only what
+ * certificate with no dependency (docs/specs/pairing.md, "Making the certificates"). Only what
  * certificate.ts writes is here: no parser, no other types.
  */
 import { isIPv4, isIPv6 } from 'node:net';

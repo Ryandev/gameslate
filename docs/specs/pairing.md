@@ -1,28 +1,36 @@
 # Pairing: https, and the devices that may change the PC
 
-Once other devices may connect (`network-access.md`), GameSlate talks to them over https, with
-a certificate it makes on the PC. Any of them may view. Only a **paired** device may change
-what the PC runs or reads: installing, updating or removing plugins, building maps, and updates.
-The **primary** device pairs the others. A loopback page (the PC's own browser) is the PC
-itself: it always may. Issue #17.
+Once other devices may connect (`network-access.md`), GameSlate talks to them over https. The
+PC makes its own certificate authority, GameSlate's certificate, and a server certificate it
+signs; each device installs and trusts GameSlate's certificate from the http landing page (an
+iPhone or iPad must; elsewhere it's offered). Any device may view. Only a **paired** device may
+change what the PC runs or reads: installing, updating or removing plugins, building maps, and
+updates. The **primary** device pairs the others. A loopback page (the PC's own browser) is the
+PC itself: it always may. Issue #17.
 
-Nothing here is built yet. Every criterion is in italics until it is built with its test
-(`README.md`).
+Only the certificate maker is built (PAIRING-28 and PAIRING-29, not yet wired). Every other
+criterion is in italics until it is built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
 
 - **Step A only:** a self-signed certificate made on the PC. A certificate authority installed
-  on each device (option B) gets its own ticket later, once A has proven itself.
+  on each device (option B) gets its own ticket later, once A has proven itself. _Replaced on
+  2026-12-18 (below): the PC makes a certificate authority, and the landing page installs it._
 - **http stays only for a landing page.** The QR code and link use the http address, which
   always opens, and show a short "Before you continue" page: why the browser will warn about the
   certificate, how to accept it (Safari and Chrome, with pictures), why it matters (other
   devices on the Wi-Fi can't read the traffic or install plugins), and a "Continue to the secure
-  app" button. Once a device has been through it, the page goes straight on to https.
+  app" button. Once a device has been through it, the page goes straight on to https. _The
+  "how to accept it" part is replaced on 2026-12-18 (below): the page gives the steps to install
+  and trust GameSlate's certificate._
 - **The whole app is on https**, with pairing (a key for each device, a Devices list with
   Remove). Plugin installs and map builds need a paired device.
 - **An honest notice:** the connection is encrypted, but the certificate isn't verified. That
-  keeps out casual users on the network, not a determined attacker, until option B.
+  keeps out casual users on the network, not a determined attacker, until option B. _Since
+  2026-12-18 this holds only for a device that continued past the warning; the notice says both
+  (PAIRING-21)._
 - **Optional:** a short fingerprint code to compare with the browser's certificate details.
+  _Settled on 2026-12-18 (below): shown on the PC's own page, as an optional check._
 - **The first device claims the PC** and pairs as the **primary**, with its own key in its
   browser. Claiming is open only for the first 10 minutes after GameSlate starts on the PC.
   After that, claiming again needs a restart.
@@ -38,13 +46,34 @@ Nothing here is built yet. Every criterion is in italics until it is built with 
   now. On Windows it is also an item in the tray.
 - **The address is `<hostname>.local` (mDNS), not the IP.** The device keys and the certificate
   are tied to that name, so a router handing out a new IP doesn't unpair every device. Where a
-  browser can't resolve `.local`, fall back to the IP with a note.
+  browser can't resolve `.local`, fall back to the IP with a note. _The 2026-12-18 spike found
+  that an iPad can't use https by IP at all, so the IP fallback serves Android and computers
+  only (PAIRING-36)._
 
 ## Decided (the maintainer, 2026-12-18)
 
 - **The tray gets "Reset pairing…"** (TRAY-13, `windows-tray.md`).
 - **On Windows the first run opens the laptop's own browser**, and under pairing that browser
   is the primary (`windows-tray.md`).
+- **The landing page is the steps to install GameSlate's certificate.** The maintainer asked:
+  "Can the http link read like instructions prompting the user to install and trust the
+  certificate before clicking the redirect link?" So the http landing page gives, for the device
+  it's opened on, the steps to download GameSlate's certificate (the PC's own certificate
+  authority), install it, trust it, and then Continue. This replaces the 2026-12-12 "self-signed
+  only, a certificate authority is option B later". Why: on the maintainer's iPad (iPadOS 16.6,
+  Safari), the self-signed certificates the spike tried, our own maker's included, didn't get
+  past the warning ("visit this website" does nothing; one with no usage limits loaded once,
+  after a reopen), while a server certificate signed by a trusted local authority
+  loaded by the `.local` name (#17, the 2026-12-18 spike).
+- **"Accept both risks, document but accept."** The two risks of a local certificate
+  authority, written under "Risks" below:
+  - (a) its private key lives on the PC, and a device that trusts it would trust any site that
+    key signs. No name constraints are required on it;
+  - (b) GameSlate's certificate is downloaded over plain http, so someone on the Wi-Fi could
+    swap it before it's installed.
+- **The fingerprint is an optional check, not a step.** It shows on the PC's own page (and in
+  `gameslate status` and the log), to compare with the certificate's details on the device. The
+  landing page's steps don't ask for it.
 
 ## Decided here (2026-12-18, for review)
 
@@ -124,23 +153,43 @@ Nothing here is built yet. Every criterion is in italics until it is built with 
   from it, since both count as one site.
 - **One https name per system.** It is avahi's published name on Linux and
   `gameslate-<pc>.local` on Windows. The landing page, Share and Add a device all use it. https
-  opened on any other of the PC's names (the IP, the other `.local` name) redirects to it, so a
-  device's cookie and settings live in one place.
+  opened on the PC's other `.local` name redirects to it, so a device's cookie and settings live
+  in one place. https by IP is the one exception (PAIRING-36): it isn't redirected, because the
+  device using it is one that can't resolve the name.
 - **The fingerprint is shown only where an attacker can't rewrite it:** on the PC's own page
   (loopback), in `gameslate status`, and in `GameSlate.log`. It isn't shown on the http landing
   page. Whoever swaps the certificate in the middle can rewrite an http page as well, so a code
-  shown there proves nothing. The landing page's script carries the current fingerprint, unshown,
-  only to tell when the certificate has changed (PAIRING-04).
+  shown there proves nothing. It is GameSlate's certificate's fingerprint (the authority's),
+  which stays the same while the server certificate is remade, and which the device shows in the
+  installed certificate's details.
+- **GameSlate's certificate lasts 20 years** (7300 days, as public roots run: ISRG Root X1 is
+  2015 to 2035). Every new one makes every iPhone and iPad install and trust a profile again, so
+  it is made once and kept. Apple's 825-day limit is for server certificates only. Its private
+  key never signs anything but GameSlate's own server certificates, and its path length is 0, so
+  nothing it signs can sign in turn.
+- **On Android and computers, Continue comes first and the certificate is offered.** The spike
+  proved Chrome on Android and on a Mac go past the warning (Android by IP too), while installing
+  a certificate authority there is buried in system settings whose names differ by maker and
+  system, and Firefox ignores one the system trusts unless a hidden setting is on. On iPhone and
+  iPad the certificate is required: Safari on iPadOS 16 can't go past the warning.
+- **The steps follow the device the page is opened on**, with a way to pick another. iPadOS
+  Safari reports itself as a Mac, so a "Mac" with a touch screen is taken as an iPad.
+- **Add a device's pairing code stays off http.** A device that hasn't installed GameSlate's
+  certificate can't open the code's https link, so Add a device also gives the landing link, to
+  open first. The code never goes through the http page, whose script anyone in the middle could
+  rewrite to read it (PAIRING-12).
 - **https and http share GameSlate's port** (4310 by default). The first byte of a connection
   tells TLS (`0x16`) from http. The landing link and the app's link then differ only in scheme,
   the NETWORK listeners stay as they are, and there is no second port for a firewall to ask
   about.
-- **The names in the certificate:** the `.local` name avahi actually publishes (`chimeraos.local`
-  today, `chimeraos-2.local` when a second ChimeraOS PC took the name first), GameSlate's own
-  mDNS name (`gameslate-<pc>.local`, NETWORK-07), and the PC's IP when the certificate is made.
-  The certificate is remade when the avahi name changes, never just for a new IP. A new
-  certificate makes every device accept the warning again, and the `.local` link keeps working
-  across new IPs. The Android question below may change the IP rule.
+- **The names in the server certificate:** the `.local` name avahi actually publishes
+  (`chimeraos.local` today, `chimeraos-2.local` when a second ChimeraOS PC took the name first),
+  GameSlate's own mDNS name (`gameslate-<pc>.local`, NETWORK-07), and the PC's IP when the
+  certificate is made. The IP doesn't help an iPad (nothing works by IP there, not even a
+  trusted authority's certificate), but it does Android and computers that can't resolve
+  `.local`. The server certificate is remade when the avahi name or the IP changes: a device
+  that trusts GameSlate's certificate notices nothing, and one that went past the warning sees
+  it once more.
 - **Windows has no avahi.** There the https name is `gameslate-<pc>.local`, which GameSlate
   answers itself while the switch is on. Windows resolves `.local` (the 2026-12-18 spike).
   Whether Windows publishes its own `<pc>.local` isn't something GameSlate controls, so it isn't
@@ -203,37 +252,45 @@ paragraph go too. Sweep:
   2026-12-12"): it opens `localhost`, which stays open. Reword it and sync it with
   `yarn plugins:claude --write`.
 
-## Open questions (the 2026-12-18 spike; the maintainer's iPad and phone haven't opened it yet)
+## What the spike answered (2026-12-18, #17)
 
-1. **Does iOS keep a `wss` connection after the certificate warning is accepted?**
-   - Yes: step A works on iOS as written.
-   - No: an iPhone or iPad can't stream the live game after accepting. A fallback over https
-     (server-sent events, if Safari allows those where it refuses `wss`) needs its own design,
-     or iOS goes straight to option B (a certificate authority installed as a profile). The
-     https page, Add a device and the landing page's Safari pictures wait on the answer.
-2. **Does Android Chrome resolve `.local`?**
-   - Yes: the QR code carries the name everywhere.
-   - No: on Android the QR code carries the IP, with a note (the 2026-12-12 fallback). The
-     certificate must then cover the current IP and be remade when the IP changes, so every
-     device accepts the warning again after the router hands out a new address. A router
-     reservation (the README's step) becomes the advice.
-3. **After the warning is accepted, is the page a secure context, and is WebGPU offered?**
-   - Secure, with WebGPU: #16 (on-device AI) can build on step A, and so can the wake lock and
-     `crypto.randomUUID` the app polyfills today.
-   - Secure, without WebGPU: #16 waits for option B. The rest still gains.
-   - Not secure: step A brings encryption and pairing only, and #16 waits for B.
+The spike served test certificates from the gaming PC to the maintainer's devices.
 
-   Either way, Chrome registers no service worker on a page with a certificate error, so the
-   offline shell (`architecture.md`, C3) waits for B.
-4. **A self-hosted AI server on http** (Ollama, LM Studio, LiteLLM or Other on the LAN) can't be
+- **iPad (iPadOS 16.6, Safari):**
+  - No self-signed certificate got past the warning, our maker's included: "visit this
+    website" did nothing. One with no usage extensions loaded once, after the tap and a reopen.
+  - A server certificate signed by a local authority, installed as a profile and trusted, loaded
+    by the `.local` name.
+  - **Nothing loaded by IP**, not even that one, whose SAN held the IP.
+  - Once loaded: a secure context, and `wss` works. iPadOS 16 has no WebGPU.
+- **Pixel (Android), Chrome:** by IP, the warning, then Advanced and Proceed, and the page
+  loads: a secure context, `wss` works, WebGPU is offered.
+- **MacBook, Chrome:** past the warning by `.local`: a secure context, `wss` and WebGPU.
+- So #16 (on-device AI) can build on https wherever the browser offers WebGPU, and the wake
+  lock and `crypto.randomUUID` the app polyfills today work on it. A device that trusts
+  GameSlate's certificate has no certificate error, so it can also register the offline shell's
+  service worker (`architecture.md`, C3); one that went past the warning can't (Chrome
+  registers none on a page with a certificate error).
+
+## Open questions
+
+1. **Does Android Chrome resolve `.local`?** Firefox for Android doesn't, and Chrome didn't while
+   the Pixel's Tailscale VPN was on (`DNS_PROBE_FINISHED_NXDOMAIN`). With Tailscale off it's
+   untested. Either way the IP path (PAIRING-36) serves it; the answer only says how often.
+2. **A self-hosted AI server on http** (Ollama, LM Studio, LiteLLM or Other on the LAN) can't be
    reached from an https page: browsers block http requests from https pages (mixed content).
    - The player's server serves https: SETTINGS-29's https refusal for those types is lifted.
    - Or chat with a self-hosted server works only on the PC's own (loopback) page.
 
    My pick is the first, with Chat AI's setup saying the server needs https. It is listed
    because it changes SETTINGS-29, a decided rule, and a working setup today.
+3. **Uninstalling GameSlate and its certificate.** A 20-year key left on the PC stays trusted by
+   every device that installed it. The Windows installer (`windows-installer.md`) and the
+   ChimeraOS install script would delete GameSlate's certificate's key on uninstall, and tell
+   the player to remove the profile from each device. My pick: yes, in those specs, when this
+   is wired.
 
-## Questions for the maintainer (this design reverses two 2026-12-12 decisions)
+## Question for the maintainer (this design reverses a 2026-12-12 decision)
 
 1. **Claiming GameSlate on the gaming PC.** Your 2026-12-12 design says the first device to open
    GameSlate in the 10 minutes after it starts becomes the primary, the one that adds the
@@ -241,14 +298,11 @@ paragraph go too. Sweep:
    guest's phone opening the link, or our own check tools loading the page, in those first
    minutes would otherwise take the PC without anyone choosing to. Answer "tap" (this spec) or
    "first open" (as decided).
-2. **The certificate code on the "Before you continue" page.** On 2026-12-12 you listed, as
-   optional, a short code on that page to compare with the browser's certificate details. This
-   spec shows it only on the PC's own GameSlate page, in `gameslate status` and in the log. The
-   reason: that page is plain http, so whoever fakes the certificate can change the code on it
-   too, and a matching code would prove nothing. Answer "PC only" (this spec) or "on the page
-   too".
 
-## Making the certificate (on Linux and on Windows)
+(The second question, where the fingerprint shows, was settled on 2026-12-18: the PC's own
+page, as an optional check.)
+
+## Making the certificates (on Linux and on Windows)
 
 Node 24 makes key pairs, signs, and parses certificates (`crypto.X509Certificate`), but it can't
 write one. Windows has no openssl.
@@ -263,25 +317,35 @@ write one. Windows has no openssl.
 
 Figures come from `yarn npm info`, the registry, and `api.npmjs.org` for the week to 2026-12-17.
 
-**Pick: write the DER ourselves.** The job is one fixed shape:
+**Pick: write the DER ourselves.** The job is two fixed shapes, GameSlate's certificate (the
+authority, PAIRING-28) and the server certificate it signs (PAIRING-29). Both have:
 
 - version 3, a random 16-byte serial;
-- `sha256WithRSAEncryption`;
-- a subject equal to the issuer;
-- `notBefore` and `notAfter`;
+- `sha256WithRSAEncryption`, an RSA 2048 key;
+- a common name as the only part of the subject;
+- `notBefore` and `notAfter`, from an hour before the clock;
 - the SPKI exactly as `KeyObject.export({ type: 'spki', format: 'der' })` gives it;
-- the SAN (`dNSName`, `iPAddress`), EKU `serverAuth`, `basicConstraints` CA false, and
-  `keyUsage` digitalSignature and keyEncipherment.
+- a subject key identifier, the first 160 bits of the SHA-256 of that SPKI (RFC 7093's
+  method 4, which needs no parsing of the key).
+
+The authority adds `basicConstraints` CA true with path length 0 and `keyUsage` keyCertSign,
+both critical, and is its own issuer. The server certificate adds the SAN (`dNSName`,
+`iPAddress`), EKU `serverAuth`, `basicConstraints` CA false, `keyUsage` digitalSignature and
+keyEncipherment, and an authority key identifier equal to the authority's subject key
+identifier; its issuer is the authority's name.
 
 That is a handful of DER types (SEQUENCE, INTEGER, OID, UTCTime, UTF8String, BIT STRING,
-OCTET STRING, context tags), which is `code-quality.md`'s "a few lines we could write". It runs
-the same on both systems with no dependency to vet, update or audit. Node checks it:
+OCTET STRING, BOOLEAN, context tags), which is `code-quality.md`'s "a few lines we could write".
+It runs the same on both systems with no dependency to vet, update or audit. Node checks it:
 
-- `new X509Certificate(der)` must parse it, `checkHost` and `checkIP` must match every name,
-  `verify(publicKey)` must pass, and the dates must read back;
-- a real TLS handshake in a test (`tls.connect` with the certificate as its only CA and the
-  `.local` name as `servername`) must succeed;
-- CI's Linux job reads it with `openssl x509 -text` as a second parser.
+- `new X509Certificate(der)` must parse both, the server certificate's `checkHost` and
+  `checkIP` must match every name, `verify(authority.publicKey)` and `checkIssued(authority)`
+  must pass, and the dates must read back;
+- a real TLS handshake in a test (`tls.connect` trusting only the authority, by each `.local`
+  name and by the address) must succeed, and fail for a name it doesn't hold or a client that
+  trusts another authority;
+- where openssl is installed (CI's Linux job), `openssl verify -x509_strict -purpose sslserver
+  -CAfile` must pass, and `openssl x509 -text` reads the extensions as a second parser.
 
 If the lead or the maintainer would rather have a library, take **`@peculiar/x509`**: it is MIT,
 has no install scripts, and is a third the size of `selfsigned`, which wraps it. Of its three
@@ -290,17 +354,19 @@ doesn't need. `node-forge` is one package, but it carries its own RSA and ASN.1 
 which have had advisories before, and it is dual-licensed with GPL. No dependency is added by
 this spec: that is the maintainer's yes.
 
-The certificate's fixed parts follow the spike, which matched Apple's rules for TLS server
-certificates on iOS: RSA 2048, SHA-256, valid 825 days, the names in the SAN (iOS ignores the
-CN), and EKU `serverAuth`.
+The server certificate's fixed parts follow Apple's rules for TLS server certificates on iOS:
+RSA 2048, SHA-256, at most 825 days, the names in the SAN (iOS ignores the CN), and EKU
+`serverAuth`. The authority's follow the shape mkcert installs on iPhones: CA true with no
+intermediates, keyCertSign only, and no EKU, which would narrow what it may sign.
 
-The maker is built, not yet wired (2026-12-18): `packages/daemon/src/tls/certificate.ts` takes
-the `.local` names, the addresses, the lifetime and a clock (it starts an hour before the clock,
-for a device whose clock runs behind), and gives the certificate, its PKCS #8 key
-and the fingerprint in groups of four. Its tests parse it with Node and openssl and make a TLS
-handshake with it. Like the spike's, its keyUsage has no `keyCertSign`, so OpenSSL doesn't
-count it as its own issuer (`checkIssued` is false); trusted as itself (a browser's accepted
-exception, or `ca:` in a test), it still connects.
+The maker is built, not yet wired (2026-12-18): `packages/daemon/src/tls/certificate.ts`'s
+`makeAuthority` takes the authority's name and a clock; `signServerCertificate` takes the
+authority's certificate and key, the `.local` names, the addresses, the lifetime and a clock.
+Each gives the certificate, its PKCS #8 key and its fingerprint in groups of four. Signing
+refuses a certificate that isn't a CA, a key that isn't the authority's, a public address, and a
+lifetime that would outlast the authority's; it checks the result chains to the authority before handing it
+back. The self-signed server certificate of 744d5a44 is gone: the spike found the iPad can't get
+past its warning, and nothing in this design serves one.
 
 ## What leaves the PC (`security-design.md`)
 
@@ -308,19 +374,20 @@ exception, or `ca:` in a test), it still connects.
 |---|---|---|
 | The landing page (its text, pictures and script) | the core (static, in the build) | any device on the network, and anyone watching the Wi-Fi: plain http |
 | The landing page's https link (the system's one https name, the port) | the core: avahi's published name on Linux, `gameslate-<pc>.local` on Windows; the name holds the PC's hostname, which the player set | the same; the name is already on the network through mDNS |
-| The certificate's current fingerprint, in the landing page's script, never shown (only to tell a changed certificate, PAIRING-04) | the core | the same; it is the hash of what every TLS handshake sends anyway |
-| The certificate: its names, public key and dates | the core; the names hold the hostname | every device that opens https, in the TLS handshake |
+| GameSlate's certificate (the authority's certificate: its name `GameSlate on <pc> <date>`, public key and dates; never its key), downloaded from the landing page (PAIRING-30) | the core; the name holds the PC's hostname | the same: plain http. Anyone in the middle can swap it before it's installed, a risk the maintainer accepted (risk b below) |
+| The server certificate: its names, the IP, public key and dates, and GameSlate's certificate's name and key identifier as its issuer | the core; the names hold the hostname | every device that opens https, in the TLS handshake |
+| The landing page's check of the https address (PAIRING-33): a GET for a small image every 2 seconds | the core | the PC over TLS; the device cookie goes with it, as with any request to that host, and the request changes nothing |
 | The device cookie `__Host-gameslate-device` (a random secret) | the core | that device's browser, set only over TLS. The browser sends it to any page on that host name, the http landing page included; the PC takes it only over TLS, with an `https://` Origin or none (PAIRING-25) |
 | An Add a device code, in the QR code's https link (its fragment) | the core (random, 5 minutes, once) | whoever reads the primary's or PC's screen (the camera), then the PC over TLS |
 | The Devices list: each device's name, last seen, which one is this device, pending codes' expiry (never the codes) | the core; a **name** is made by the core from the device's own `User-Agent`, which that device controls | the primary and the PC's own page, over TLS or loopback, as text |
 | Claimed or not, claiming's minutes left, the claiming device's name | the core (the name as above) | any device that can connect (claiming), `gameslate status` on the PC |
-| The certificate's fingerprint | the core | the PC's own page, `gameslate status`, `GameSlate.log` |
+| GameSlate's certificate's fingerprint | the core | the PC's own page, `gameslate status`, `GameSlate.log` |
 | Settings carried from the landing page's http address to the https app (the URL fragment, as `hostSwitch.ts` does between names) | the player; the http page carrying them can be rewritten by anyone in the middle | the https app on the same device; the AI key never travels, and a carried self-hosted address starts from its default (SETTINGS-27), so a rewritten carry can't choose where the key goes. Once carried, the http address's AI settings are deleted (PAIRING-24) |
 | An error's text | the core's own words | the device that asked |
 
 **Anything a plugin controls is hostile.** No field above holds plugin text. Plugins never see a
-request's cookies or the pairing state: they get no request at all. The certificate's private
-key and the device list live in GameSlate's settings folder, which no plugin may be offered
+request's cookies or the pairing state: they get no request at all. Both certificates' private
+keys and the device list live in GameSlate's settings folder, which no plugin may be offered
 (SETTINGS-40..43). The landing page shows no game name, notice or plugin text.
 
 **The receiver may be the plugin's author.** No pairing field goes to a plugin, its URLs, or a
@@ -330,13 +397,47 @@ report (REPORTS-) about it.
 the core's summary ("iPhone · Safari"), from a fixed list of words, shown as text. Anything not
 on that list reads "Device".
 
-**What step A doesn't stop** (said in the notice, PAIRING-21):
+**Risks: what the maintainer accepted, and what this doesn't stop** (said in the notice,
+PAIRING-21):
 
-- **Someone in the middle.** Someone on the network can answer for the PC's `.local` name with
-  their own certificate, or rewrite the http landing page to send the player to their own https
-  page. If the player accepts that second warning too, the attacker's page receives the
-  device's cookie, and they can use it on the real PC until the device is removed. The
-  fingerprint on the PC's own screen is the check. Option B closes this.
+- **(a) GameSlate's certificate can vouch for any site. Accepted by the maintainer on
+  2026-12-18** ("Accept both risks, document but accept"). Its private key lives on the PC, and
+  a device that trusts it would trust a certificate that key signed for any name, a bank's
+  included. Whoever gets the key (malware on the PC, a backup of the settings folder, another
+  account that can read it) can then read that device's https traffic to any site, while it's on
+  a network they can reach. Name constraints (only `.local` names and private addresses) would
+  narrow this; the maintainer chose not to require them. What stands in the way of getting the
+  key: it is readable only by the player's account (PAIRING-02), never logged or sent
+  (PAIRING-22), and offered to no plugin. Against someone who has it, nothing on the PC helps:
+  only removing the profile from each device ends that device's trust (PAIRING-35 says where).
+  GameSlate itself signs nothing with it but its own server certificates, and its path length of
+  0 stops a certificate it signs from signing in turn; neither stops a thief signing a server
+  certificate for any name.
+- **(b) GameSlate's certificate is downloaded over plain http. Accepted by the maintainer on
+  2026-12-18.** Someone on the Wi-Fi can swap it for their own before it's installed. The
+  device would then trust theirs, with risk (a)'s reach, and they could answer for the PC's
+  `.local` name with no warning at all. On an iPhone or iPad the swap can be a whole
+  configuration profile under the same name (a VPN, a proxy, device management), which the
+  steps' Allow, Install and passcode would install too; PAIRING-31 has the player check the
+  install screen lists only a certificate. On a computer it can be any file the steps then say
+  to open. The fingerprint on the PC's own page (PAIRING-20) is the
+  check, and it is optional: the steps don't ask for it.
+- **An old certificate after a reset.** Remaking GameSlate's certificate (PAIRING-35) deletes the
+  old key from the PC, but each device keeps trusting the old certificate until its profile or
+  entry is removed there. Risk (a) then holds for a copy of the old key taken before the reset.
+- **Someone in the middle, on a device that continued past the warning.** Someone on the
+  network can answer for the PC's `.local` name with their own certificate, or rewrite the http
+  landing page to send the player to their own https page. If the player accepts that second
+  warning too, the attacker's page receives the device's cookie, and they can use it on the real
+  PC until the device is removed. They need no second warning to get a pairing code: if the
+  warning the player went past on the first visit was already theirs, Add a device's https
+  link opens their page with no warning, and its script reads the code from the fragment and
+  spends it at the real PC first, pairing them. Installing GameSlate's certificate (offered
+  there, and asked for before Add a device, PAIRING-11) closes this for that device, within
+  risk (b).
+- **Uninstalling.** Nothing yet deletes GameSlate's certificate's key when GameSlate is
+  removed from the PC (open question 3), and each device keeps trusting it until its profile is
+  removed.
 - **The cookie on http.** The cookie can't be kept off the http landing page's requests (cookies
   ignore scheme and port). What stops a rewritten landing page using it is the PC's Origin rule
   on TLS (PAIRING-25). A browser that sent no Origin on a cross-scheme request would get past
@@ -346,52 +447,137 @@ on that list reads "Device".
 - **Other accounts on the PC.** Anyone signed in to the PC reaches loopback, and loopback is the
   PC (PAIRING-10).
 
-## Criteria (not built: #17, waiting on the open questions above)
+## Criteria (#17: the certificate maker is built; the rest waits on wiring)
+
+### The certificates (`packages/daemon/src/tls/`)
+
+- **PAIRING-28** GameSlate's certificate, the certificate authority the PC makes: a new RSA 2048
+  key, SHA-256, a random positive 16-byte serial, self-signed under the name it's given as its
+  only common name. `basicConstraints` CA true with path length 0 and `keyUsage` keyCertSign
+  alone, both critical, no EKU, and a subject key identifier (the first 20 bytes of the SHA-256
+  of its public key). Valid 7300 days from an hour before the clock, to the second. Its SHA-256
+  fingerprint comes in groups of four. A name a device couldn't list plainly (empty, over 64
+  characters, or holding anything but letters, digits, spaces, dots and hyphens, or starting
+  with a space, a dot or a hyphen, or ending with a space) is refused. (Decided 2026-12-18, #17.)
+- **PAIRING-29** The server certificate GameSlate's certificate signs: a new RSA 2048 key each
+  time, SHA-256, a random positive 16-byte serial, its first `.local` name as its common name,
+  and GameSlate's certificate's name as its issuer. `basicConstraints` CA false and `keyUsage`
+  digitalSignature and keyEncipherment, both critical; EKU serverAuth; a SAN of every `.local`
+  name and address it's given; its own subject key identifier, and an authority key identifier
+  equal to GameSlate's certificate's. Valid 1 to 825 whole days from an hour before the clock,
+  and never past GameSlate's certificate's end. It refuses a name outside `.local`, a bad
+  address or lifetime, a "GameSlate's certificate" that isn't a CA, and a key that isn't its
+  own, and an address outside a home network's ranges (RFC 1918, link-local, loopback, IPv6
+  unique local). Node verifies it against GameSlate's certificate, a TLS client trusting only GameSlate's
+  certificate connects by each name and the address and is refused by any other name or when it
+  trusts another authority, and `openssl verify -CAfile` passes where openssl is installed.
+  (Decided 2026-12-18, #17.)
 
 ### https and the landing page (`packages/daemon/src/tls/`, `landing/`)
 
 - _PAIRING-01 (not built: #17) While other devices may connect, GameSlate answers https on its
-  port, with a certificate made on the PC the first time it is needed:
-  - RSA 2048, SHA-256, valid 825 days;
-  - the SAN names the PC's published `.local` name, `gameslate-<pc>.local` and the PC's IP;
-  - EKU serverAuth.
+  port, with a server certificate (PAIRING-29) signed by GameSlate's certificate (PAIRING-28),
+  both made on the PC the first time they're needed:
+  - GameSlate's certificate is named `GameSlate on <pc> <date made>` (`GameSlate on chimeraos
+    2026-12-18`), so an old one left on a device after a reset reads differently in its list
+    (two made on one day, or a swapped one, read the same: the fingerprint is what tells them
+    apart). `<pc>` is the hostname with any character PAIRING-28 refuses turned into a hyphen,
+    cut so the whole name fits 64 characters;
+  - the server certificate is valid 825 days, and its SAN names the PC's published `.local`
+    name, `gameslate-<pc>.local` and the PC's IP.
 
-  The server takes TLS 1.2 or later, and on 1.2 only ECDHE key exchange, so a recorded session
-  can't be read later with the key (the certificate's keyEncipherment would otherwise allow
-  plain RSA key exchange). Node parses the certificate and matches each name, a TLS handshake to
-  the `.local` name succeeds, and a TLS 1.1 or an RSA-key-exchange-only client is refused._
-- _PAIRING-02 (not built: #17) The certificate's private key is kept in GameSlate's settings
-  folder, readable only by the player's account (`0600` on Linux). It never appears in a log, a
-  report or an answer. It is remade when its published `.local` name changes (avahi's rename to
-  `chimeraos-2.local` is noticed within a minute), and 30 days before it expires. It is not
-  remade for a new IP._
+  The server sends the server certificate only, never GameSlate's certificate with it: a device
+  trusts GameSlate's certificate from its own install, not from the handshake. The server takes
+  TLS 1.2 or later, and on 1.2 only ECDHE key exchange, so a recorded session can't be read
+  later with the key (the server certificate's keyEncipherment would otherwise allow plain RSA
+  key exchange). A TLS handshake trusting only GameSlate's certificate succeeds to the `.local`
+  name, and a TLS 1.1 or an RSA-key-exchange-only client is refused._
+- _PAIRING-02 (not built: #17) Both private keys are kept in GameSlate's settings folder,
+  readable only by the player's account (`0600` on Linux). Neither appears in a log, a report
+  or an answer. The server certificate is remade, with a new key, when its published `.local`
+  name changes (avahi's rename to `chimeraos-2.local` is noticed within a minute), when the PC's
+  IP changes (noticed within a minute), and 30 days before it expires. Remaking it never
+  changes GameSlate's certificate, so no device installs anything again._
 - _PAIRING-03 (not built: #17) Over the network, http answers only the landing page, its own
-  files, and `POST /api/network` with `{ "lan": false }` (turning the switch off, NETWORK-04).
-  Any other path redirects to the landing page, and `/ws` is refused. On loopback, http
-  answers the whole app as today (NETWORK-11)._
-- _PAIRING-04 (not built: #17) The landing page, titled "Before you continue", says:
-  - why the browser will warn about the certificate;
-  - how to accept it in Safari and in Chrome, each with a picture;
-  - why it matters: other devices on the Wi-Fi can't read what GameSlate sends or install
-    plugins.
+  files, GameSlate's certificate (PAIRING-30), and `POST /api/network` with `{ "lan": false }`
+  (turning the switch off, NETWORK-04). Any other path redirects to the landing page, and `/ws`
+  is refused. On loopback, http answers the whole app as today (NETWORK-11)._
+- _PAIRING-04 (not built: #17) The landing page, titled "Set up this device", says why it
+  matters (other devices on the Wi-Fi can't read what GameSlate sends or install plugins) and
+  gives the steps for this device (PAIRING-31, PAIRING-32, PAIRING-34). It ends with a
+  "Continue to the secure app" button to the https link. On a device that already trusts
+  GameSlate's certificate, or went past the warning before, the page goes straight on to https
+  (PAIRING-33)._
+- _PAIRING-30 (not built: #17) "Download GameSlate's certificate" on the landing page serves
+  GameSlate's certificate, and only it (never a key, never the server certificate), as DER with
+  `Content-Type: application/x-x509-ca-cert`, `Content-Disposition: attachment;
+  filename="gameslate-<pc>.crt"` and `Cache-Control: no-store`, over http and https alike. A
+  test reads it back with `X509Certificate` and finds it equal to the one that signed the server
+  certificate, and finds no `PRIVATE KEY` in the answer._
+- _PAIRING-31 (not built: #17) On an iPhone or iPad the certificate is required, and the
+  landing page shows these steps, numbered, with a picture each:
+  1. Tap "Download GameSlate's certificate". When Safari asks to allow a configuration profile
+     download, tap Allow, then Close.
+  2. Open Settings and tap Profile Downloaded, near the top. Check it is "GameSlate on `<pc>`
+     `<date>`" and that Contains lists only a certificate; if it lists anything else, tap
+     Cancel. Tap Install, enter your passcode, tap Install again, then Done.
+  3. Go to Settings → General → About → Certificate Trust Settings and turn on "GameSlate on
+     `<pc>` `<date>`", then tap Continue.
+  4. Come back here. The page goes on by itself (PAIRING-33), or tap "Continue to the secure
+     app".
 
-  It ends with a "Continue to the secure app" button to the https link. On a device that has
-  continued before, the page goes straight on to https, unless the certificate has changed since.
-  Then the page shows again. To tell, the page's script carries the current fingerprint; the page
-  never shows it (PAIRING-20)._
+  It offers no "continue past the warning" on these devices, since "visit this website" does
+  nothing on iPadOS 16 (#17's spike). It says "If Safari warns about the certificate, step 3
+  isn't done yet." Opened by IP, it shows PAIRING-36's note instead of the steps._
+- _PAIRING-32 (not built: #17) On Android and on a computer, the landing page leads with
+  "Continue to the secure app", and says the browser will warn once: in Chrome, "Your
+  connection is not private", then Advanced, then "Proceed to `<name>` (unsafe)". Below that,
+  under "Stop the warning coming back", it offers "Download GameSlate's certificate" with the
+  steps to install and trust it on Android, Windows and macOS, and says Firefox needs its own
+  setting to use it. (Picked over requiring it, as on iPhone: see "Decided here".)_
+- _PAIRING-33 (not built: #17) While it shows, the landing page tries to load a small image
+  from the https address every 2 seconds. When one loads (the device trusts GameSlate's
+  certificate, or keeps an exception from going past the warning), the page goes on to the
+  https app by itself, as Continue does. It says "If nothing happens after 'visit this website',
+  come back here: this page goes on as soon as the secure address works." A test serves the
+  image only once a flag is set and finds the page waiting before and gone on after._
+- _PAIRING-34 (not built: #17) The landing page picks the steps from the device it's opened on:
+  iPhone and iPad (an iPad that reports itself as a Mac, with a touch screen, included),
+  Android, or a computer. "Not this device? Show the steps for: iPhone or iPad · Android ·
+  Computer" switches them._
+- _PAIRING-35 (not built: #17) GameSlate's certificate is remade only by `gameslate certificate
+  reset` on the PC (through loopback; it asks "y/N" unless given `--yes`). That makes a new
+  GameSlate's certificate and server certificate, deletes the old key, and says: every device
+  will warn until it installs the new certificate, and should remove the old one (on iPhone and
+  iPad: Settings → General → VPN & Device Management, the old "GameSlate on `<pc>` `<date>`",
+  Remove Profile). Reset pairing (PAIRING-18) doesn't touch the certificates. When GameSlate's
+  certificate has less time left than a new server certificate needs, `gameslate status` and the
+  start-up lines say so and name this command, and the server certificate isn't remade past it._
 - _PAIRING-05 (not built: #17) Share's QR code and Copy link carry the landing link on the
   system's one https name (`http://<name>:<port>/`): avahi's published name on Linux,
   `gameslate-<pc>.local` on Windows. Add a device's QR code uses the same name. On the PC's own
-  page they still give the network link, never `localhost` (as NETWORK-10). https opened on any
-  other of the PC's names (its IP, its other `.local` name) redirects to the same path on that
-  name._
+  page they still give the network link, never `localhost` (as NETWORK-10). https opened on the
+  PC's other `.local` name redirects to the same path on the one name; https by IP isn't
+  redirected (PAIRING-36)._
+- _PAIRING-36 (not built: #17) Under the QR code, Share says "If that doesn't open, use
+  http://`<ip>`:`<port>`/" (192.168.1.250 in an example). The landing page opened by IP:
+  - on an iPhone or iPad, says "On iPhone and iPad, GameSlate works only by its name" with the
+    landing link on the name, since https by IP fails on iPadOS even with the certificate
+    trusted (#17's spike);
+  - elsewhere, tries the name's https first (PAIRING-33) and continues there when it loads,
+    and otherwise continues to https by IP. Android didn't resolve `.local` while a Tailscale
+    VPN was on, and Firefox for Android doesn't at all.
+
+  A device on https by IP keeps its cookie and settings on that address, and pairs again if the
+  IP changes._
 - _PAIRING-06 (not built: #17) The landing page, on `http://<name>:<port>/`, reads that address's
   stored settings and carries them to the https app in the link's fragment, as moving between
   names does today. This is the address the app's name switch already moved most devices to.
   The AI key isn't among them, and the https app says it needs typing again (SETTINGS-27).
   Settings stored on any other http address (the IP, the other `.local` name) aren't reachable
   from that page. They are set again once on the https app, as NETWORK's move to `localhost`
-  already accepts._
+  already accepts. The landing page opened by IP (PAIRING-36) carries the IP address's settings
+  the same way, to whichever https address it continues to._
 - _PAIRING-24 (not built: #17) Once the landing page has carried the settings to the https app,
   it deletes that http address's stored AI settings, its AI key included, so nothing secret is
   left on an address any page in the middle can read. A test seeds the http address with AI
@@ -444,8 +630,11 @@ on that list reads "Device".
 
 - _PAIRING-11 (not built: #17) The primary and the PC's own page show "Add a device" in
   Settings → Share with another device. It shows a QR code of the https link with a new pairing
-  code, valid 5 minutes, and says the new device's browser will warn about the certificate and how
-  to accept it. Opening the link pairs that device with its own key, and the code is spent. A
+  code, valid 5 minutes, and says: "Set up the new device first: open <landing link> on it and
+  follow the steps, installing GameSlate's certificate, even where it's offered rather than
+  asked. Then scan this code." (Without the certificate, the code can reach a page in the
+  middle: see Risks.) The landing link is the one Share gives (PAIRING-05),
+  never carrying the code. Opening the link pairs that device with its own key, and the code is spent. A
   spent, cancelled or expired code pairs nothing, and the page says "This pairing code has expired
   or was used. Ask for a new one on the primary device."_
 - _PAIRING-12 (not built: #17) The pairing code never reaches the PC over http. It is in the https
@@ -501,23 +690,27 @@ on that list reads "Device".
 - _PAIRING-20 (not built: #17) `gameslate status` and the daemon's start-up lines give:
   - the landing link;
   - the https link;
-  - the certificate's fingerprint, as SHA-256 in groups of four;
+  - GameSlate's certificate's fingerprint, as SHA-256 in groups of four, and the date it
+    ends;
   - "Claimed by `<device name>`", "Unclaimed: claiming open for N minutes", "Unclaimed:
     restart to claim", or, on a PC that never claims (PAIRING-09), "This PC's own browser
     manages devices";
   - the number of paired devices.
 
-  The fingerprint shows on the PC's own Share page too, beside "Compare with your browser's
-  certificate details". It never shows on the landing page._
+  The fingerprint shows on the PC's own Share page too, beside "Optional: compare this with
+  the installed certificate's details on your device". It is a check, not a step: the landing
+  page's steps don't ask for it, and it never shows there._
 - _PAIRING-21 (not built: #17) Under the link and the QR code, and in the start-up lines, the
-  app says: "The connection is encrypted, but your browser can't confirm it's really your PC.
-  That keeps out other people on your Wi-Fi who are only looking, not someone set on getting
-  in. Any device on your Wi-Fi can see what GameSlate shows and change pins and notes; only
+  app says: "The connection is encrypted. On a device that installed GameSlate's certificate,
+  your browser checks it's really your PC. On one that went past the warning instead, it
+  can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on
+  getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a
+  device that trusts it would trust any site the PC signs for. Any device on your Wi-Fi can see what GameSlate shows and change pins and notes; only
   devices you pair can install plugins or build maps. If your browser warns about the
   certificate again when you didn't change anything, don't continue. Your AI key is never sent
   to the PC." This replaces SETTINGS-22._
-- _PAIRING-22 (not built: #17) The device secret, pairing codes and the certificate's private key
-  never appear in the journal, `GameSlate.log`, a problem report or any answer but the one that
+- _PAIRING-22 (not built: #17) The device secret, pairing codes and both certificates' private
+  keys never appear in the journal, `GameSlate.log`, a problem report or any answer but the one that
   sets the cookie._
 - _PAIRING-23 (not built: #17) An old link's `#token=` is still stripped and a saved token
   dropped, and an old app's `{type:'auth', token}` is still taken and ignored (from SETTINGS-23,
@@ -525,8 +718,9 @@ on that list reads "Device".
 
 ## Not in this slice
 
-- Option B (a certificate authority installed on each device): its own ticket.
+- Name constraints on GameSlate's certificate (the maintainer accepted their absence,
+  2026-12-18: risk a).
 - Renaming a device.
 - A code typed on a phone instead of a QR code.
 - Pairing over the Tailscale tier.
-- On-device AI (#16), which waits on open question 3.
+- On-device AI (#16), which can build on https where the browser offers WebGPU (the spike).

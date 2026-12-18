@@ -199,7 +199,10 @@ Workers are missing but underestimates what that costs, and doesn't list the oth
    - **Bring your own domain:** DNS-01 ACME cert for `slate.example.com` pointing at the LAN IP.
      Power users only.
    - Reject self-signed certs. They need certificate installation on the phone, and iOS needs a
-     profile plus a separate trust toggle. That's a support nightmare.
+     profile plus a separate trust toggle. That's a support nightmare. _Overtaken (the
+     maintainer, 2026-12-18, #17): the PC makes its own certificate authority, and the http
+     landing page walks each device through installing and trusting it, iOS's profile and trust
+     toggle included (`docs/specs/pairing.md`)._
 4. **Don't build on `crypto.subtle` or `randomUUID`** in the HTTP tier. Polyfill IDs from
    `crypto.getRandomValues`, which *is* available in insecure contexts.
 5. **Say plainly** that "encrypting the key in localStorage" is pointless in this threat model
