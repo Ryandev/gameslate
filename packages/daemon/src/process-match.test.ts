@@ -21,6 +21,7 @@ import {
     isUnreadableProgram,
     knownUnsupported,
     matchConsole,
+    matchElfProgram,
     matchPeImages,
     matchPluginForPid,
     programMatch,
@@ -602,24 +603,24 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
 /* #35: a plugin's `program` pin never takes Wine's own programs or an emulator. Each case is a
  * fake process tree (its mapped PE images), so it runs on any system. */
 describe('programs a plugin never reads', () => {
-    const WINE_PE = '/home/u/.steam/compatdata/1/pfx/drive_c/windows/system32/steam.exe';
-    const GAME_PE = '/home/u/games/Game/game.exe';
+    const WINE_PE = '/home/user/.steam/compatdata/1/pfx/drive_c/windows/system32/steam.exe';
+    const GAME_PE = '/home/user/.steam/compatdata/1/pfx/drive_c/Program Files/Game/game.exe';
     const pinned = (buildId: string) => plugin(undefined, [buildId], { kind: 'program' });
     const image = (exePath: string, buildId: string) => ({ exePath, pe: { buildId } });
 
     it.each([
         ['Proton steam.exe', WINE_PE],
-        ['explorer.exe', '/home/u/pfx/drive_c/windows/explorer.exe'],
+        ['explorer.exe', '/home/user/pfx/drive_c/windows/explorer.exe'],
         ["a Wine build's own program", '/usr/lib/wine/x86_64-windows/winedevice.exe'],
-        ['Xenia', '/home/u/emu/xenia_canary.exe'],
-        ['Xenia (no suffix)', '/home/u/emu/xenia.exe'],
-        ['RPCS3 under Wine', '/home/u/emu/rpcs3.exe'],
+        ['Xenia', '/home/user/emu/xenia_canary.exe'],
+        ['Xenia (no suffix)', '/home/user/emu/xenia.exe'],
+        ['RPCS3 under Wine', '/home/user/emu/rpcs3.exe'],
     ])('SETTINGS-70: a plugin pinning %s as its program does not match it', (_, exePath) => {
         const p = pinned('PE-BUILD');
         expect(matchPeImages([image(exePath, 'PE-BUILD')], [p])).toEqual({});
     });
 
-    it('SETTINGS-70: still matches the game beside them, whatever order they are mapped in', () => {
+    it('SETTINGS-70: still matches the game, in the same prefix as a Wine program mapped before it', () => {
         const p = pinned('GAME-BUILD');
         const match = matchPeImages(
             [image(WINE_PE, 'GAME-BUILD'), image(GAME_PE, 'GAME-BUILD')],
@@ -653,9 +654,61 @@ describe('programs a plugin never reads', () => {
         expect(isUnreadableProgram(`/opt/x/${name}`, PLATFORMS)).toBe(never);
     });
 
-    it('SETTINGS-70: every platform that names an emulator names one a plugin never reads', () => {
-        for (const platform of PLATFORMS) {
-            expect(platform.emulatorPrograms?.length ?? 0, platform.id).toBeGreaterThan(0);
-        }
+    it.each([
+        ['n64', 'gopher64'],
+        ['psx', 'retroarch'],
+        ['ps3', 'rpcs3'],
+        ['gamecube', 'Dolphin.exe'],
+        ['dreamcast', 'flycast'],
+        ['xbox360', 'xenia_canary.exe'],
+    ])('SETTINGS-70: the %s platform names its emulator %s', (id, name) => {
+        const platform = PLATFORMS.find(p => p.id === id);
+        expect(platform?.emulatorPrograms?.some(re => re.test(name))).toBe(true);
+        expect(isUnreadableProgram(`/opt/x/${name}`, [platform as Platform])).toBe(true);
+    });
+
+    it('SETTINGS-70: every platform names an emulator', () => {
+        expect(PLATFORMS.map(p => p.id).sort()).toEqual(
+            ['dreamcast', 'gamecube', 'n64', 'ps3', 'psx', 'xbox360'].sort(),
+        );
+        for (const platform of PLATFORMS)
+            expect(platform.emulatorPrograms?.length, platform.id).toBeGreaterThan(0);
+    });
+
+    it.each([
+        '/home/user/.steam/compatdata/1/pfx/drive_c/Program Files/Game/game.exe',
+        '/home/user/.steam/compatdata/1/pfx/drive_c/games/windows-edition/game.exe',
+        '/home/user/Games/windows/game.exe',
+    ])("SETTINGS-70: a game at %s is not Wine's own", exePath => {
+        expect(isUnreadableProgram(exePath, PLATFORMS)).toBe(false);
+    });
+
+    /* a native emulator (the ChimeraOS case): its own ELF, pinned as a program by a plugin */
+    describe('a native program', () => {
+        const p = pinned('ELF-BUILD');
+        const match = (name: string, platforms: readonly Platform[]) =>
+            matchElfProgram(name, () => 'ELF-BUILD', [p], platforms);
+        const emulator: Platform = {
+            id: 'e',
+            label: 'E',
+            ownsBuildId: () => false,
+            identify: () => null,
+            emulatorPrograms: [/^myemu$/],
+        };
+
+        it("SETTINGS-70: a plugin pinning a platform emulator's own ELF does not match it", () => {
+            expect(match('myemu', [emulator])).toBeNull();
+        });
+
+        it('SETTINGS-70: the same program matches when no platform names it', () => {
+            expect(match('myemu', [])?.plugin).toBe(p);
+        });
+
+        it.each(['wineserver', 'wine64-preloader'])(
+            "SETTINGS-70: Wine's own %s is never matched",
+            name => {
+                expect(match(name, [])).toBeNull();
+            },
+        );
     });
 });

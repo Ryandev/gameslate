@@ -84,7 +84,7 @@ export function createGameCubePlatform(files: GameCubeFiles = {}): Platform<Game
     const platform: Platform<GameCubeImage> = {
         id: 'gamecube',
         label: 'GameCube',
-        emulatorPrograms: [RETROARCH_PROGRAM, /^dolphin-emu(?:-nogui)?$/i],
+        emulatorPrograms: [RETROARCH_PROGRAM, /^dolphin(?:-emu)?(?:-nogui)?(?:\.exe)?$/i],
         launcherHint: "for ChimeraOS's GameCube launcher, use ~/.local/bin/ngc-gameslate",
         identify: args => {
             for (const arg of args) {

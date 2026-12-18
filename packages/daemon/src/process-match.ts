@@ -250,18 +250,33 @@ function matchNative(
     platforms: readonly Platform[],
 ): PluginMatch | null {
     const procExe = `/proc/${pid}/exe`;
-    const baseName = path.basename(fs.readlinkSync(procExe));
+    return matchElfProgram(
+        path.basename(fs.readlinkSync(procExe)),
+        () => parseElfFile(procExe)?.buildId ?? null,
+        plugins,
+        platforms,
+    );
+}
+
+/** The plugin that verified a native program, from its file name and (read only when needed) its
+ * build id. Wine's own programs and a platform's emulator are never matched (#35). */
+export function matchElfProgram(
+    baseName: string,
+    readBuildId: () => string | null,
+    plugins: readonly PinnedSource[],
+    platforms: readonly Platform[] = PLATFORMS,
+): PluginMatch | null {
     /* a Wine process's own program is wine-preloader: its game is the PE mapped into it */
     if (isUnreadableProgram(baseName, platforms)) return null;
     const reason = knownUnsupported(plugins, baseName);
     if (reason) return { unsupportedDetail: reason };
-    const elf = parseElfFile(procExe);
-    if (!elf?.buildId) return null;
+    const buildId = readBuildId();
+    if (!buildId) return null;
     for (const plugin of plugins) {
-        if (plugin.supportedBuildIds.has(elf.buildId)) return programMatch(plugin, elf.buildId);
+        if (plugin.supportedBuildIds.has(buildId)) return programMatch(plugin, buildId);
         if (plugin.executableHints.includes(baseName)) {
             return {
-                unsupportedDetail: `${baseName} (buildId ${elf.buildId} not in verified offset table)`,
+                unsupportedDetail: `${baseName} (buildId ${buildId} not in verified offset table)`,
             };
         }
     }
