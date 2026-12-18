@@ -105,10 +105,12 @@
   text, reward or tier, or tiers whose counts fall or repeat, are refused. _(the design audit,
   2026-12-16: missions ran place and reward into their detail, and The Wind Waker's places in
   `location` showed nowhere; the maintainer: "just go address all comments")_
-- **MISSIONS-24** A difficulty the game's manifest doesn't list (a raw `difficulty_7`) is unknown,
-  not the lowest: an objective gated by `minDifficulty` is left out until the difficulty is known,
-  in Missions, the map's objective pins, the chat chips and the AI prompt, never shown as the
-  lowest difficulty's. An objective with no difficulty gate, or one that names the difficulty in
-  its own `difficulties`, shows as before. _(#40: Perfect Dark's `difficulty_7` showed Agent's
-  objectives. The maintainer asked how such an objective is shown; this leaves it out, the
+- **MISSIONS-24** A difficulty the game's manifest doesn't list (a raw `difficulty_7`), or none
+  read yet from a game whose manifest lists some, is unknown, not the lowest: an objective gated
+  by `minDifficulty` or by `difficulties` is left out until the difficulty is known, in Missions,
+  the map's objective pins, the chat chips and the AI prompt, never shown as the lowest
+  difficulty's. An objective with no gate, or one that names the difficulty in its own
+  `difficulties`, shows as before, and a game whose manifest lists no difficulties is unchanged.
+  _(#40: Perfect Dark's `difficulty_7` showed Agent's objectives. How such an objective shows was
+  left open on the ticket; decided in this change, not by the maintainer: leave it out, the
   smallest change that stops saying what isn't known.)_

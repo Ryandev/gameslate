@@ -246,6 +246,17 @@ describe('getActiveObjectivesForDifficulty', () => {
         expect(ids('difficulty_7')).toEqual(['always']);
     });
 
+    it('MISSIONS-24: no difficulty read yet, from a game that lists some, is unknown too', () => {
+        expect(ids(undefined)).toEqual(['always']);
+    });
+
+    it('MISSIONS-24: a game that lists no difficulties is unchanged without one', () => {
+        const { difficulties: _listed, ...unlisted } = manifest;
+        expect(
+            getActiveObjectivesForDifficulty(unlisted, 'cave', undefined).map(o => o.id),
+        ).toEqual(['always', 'agent_up', 'agent_only']);
+    });
+
     it('MISSIONS-24: an unlisted difficulty an objective names outright still matches it', () => {
         const named: GameManifest = {
             ...manifest,

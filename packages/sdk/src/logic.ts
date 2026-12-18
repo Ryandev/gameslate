@@ -277,8 +277,9 @@ export function signedTriangleArea2D(
 
 /**
  * Filters manifest objectives down to those active for the current difficulty. A difficulty the
- * game doesn't list (a raw `difficulty_7`) is unknown, not the lowest: an objective that depends
- * on difficulty is left out, since showing the lowest one's would say what isn't known (#40).
+ * game doesn't list (a raw `difficulty_7`), or none yet read from a game that lists some, is
+ * unknown, not the lowest: an objective that depends on difficulty is left out, since showing the
+ * lowest one's would say what isn't known (MISSIONS-24, #40).
  */
 export function getActiveObjectivesForDifficulty(
     manifest: GameManifest,
@@ -290,13 +291,12 @@ export function getActiveObjectivesForDifficulty(
     const diffRanks = manifest.difficulties
         ? Object.fromEntries(Object.entries(manifest.difficulties).map(([k, v]) => [k, v.rank]))
         : DIFFICULTY_RANK;
+    const unknown = difficulty ? diffRanks[difficulty] === undefined : !!manifest.difficulties;
     const currentRank = difficulty ? (diffRanks[difficulty] ?? 0) : 0;
     return loc.objectives.filter(o => {
-        if (o.difficulties && difficulty) {
-            return o.difficulties.includes(difficulty);
-        }
+        if (o.difficulties && difficulty) return o.difficulties.includes(difficulty);
+        if (unknown && (o.difficulties || o.minDifficulty)) return false;
         if (!o.minDifficulty) return true;
-        if (difficulty && diffRanks[difficulty] === undefined) return false;
         const reqRank = diffRanks[o.minDifficulty] ?? 0;
         return currentRank >= reqRank;
     });
