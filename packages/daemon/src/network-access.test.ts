@@ -11,7 +11,7 @@ import { serveOn } from './http-routes.js';
 import { isLoopbackAddress, isNoIpv6, listenAddresses } from './listeners.js';
 import { newLiveSession } from './live-session.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
-import { fixedOnByEnv, NETWORK_ACCESS_ENV, NetworkAccess } from './network-access.js';
+import { addressLink, fixedOnByEnv, NETWORK_ACCESS_ENV, NetworkAccess } from './network-access.js';
 import { PackCatalog } from './pack-views.js';
 import { PlayerStore } from './player-store.js';
 import { GameSlateDaemon } from './server.js';
@@ -502,6 +502,7 @@ async function switchWith(o: {
     fixed?: boolean;
     /** https's start: resolves unless a test makes it fail */
     httpsStart?: () => Promise<void>;
+    addressLink?: string | null;
 }) {
     const listened: Array<readonly string[]> = [];
     const saved: boolean[] = [];
@@ -533,6 +534,7 @@ async function switchWith(o: {
         },
         startMdns: () => () => undefined,
         link: () => 'http://192.168.1.20:4310/',
+        addressLink: () => o.addressLink ?? null,
         platform: 'linux',
         log: () => undefined,
     });
@@ -680,5 +682,26 @@ describe('admits', () => {
         server.emit('upgrade', { socket }, socket, Buffer.alloc(0));
         expect(socket.destroy).toHaveBeenCalledTimes(2);
         expect(context).not.toHaveBeenCalled();
+    });
+});
+
+describe('addressLink', () => {
+    it("PAIRING-36: the switch's answer carries the address link while on, and none while off", async () => {
+        const link = 'http://192.168.1.250:4310/';
+        const asked = { socket: { remoteAddress: '127.0.0.1' }, headers: { host: 'localhost' } };
+        const on = await switchWith({ lan: true, addressLink: link });
+        on.server.close();
+        expect(on.access.view(asked)).toMatchObject({ lan: true, addressLink: link });
+        const off = await switchWith({ lan: false, addressLink: link });
+        off.server.close();
+        expect(off.access.view(asked)).not.toHaveProperty('addressLink');
+    });
+
+    it.each([
+        ['192.168.1.250', 'http://192.168.1.250:4310/'],
+        ['fd00::5', 'http://[fd00::5]:4310/'],
+        [null, null],
+    ])('PAIRING-36: the landing page by %s is %s', (address, link) => {
+        expect(addressLink(address, 4310)).toBe(link);
     });
 });

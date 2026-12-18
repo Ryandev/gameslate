@@ -1,7 +1,7 @@
 import https from 'node:https';
 import type { SecureContextOptions } from 'node:tls';
 import createDebug from 'debug';
-import type { CertificateStore, ServerCredentials } from './certificate-store.js';
+import type { CertificateStore, ServerCredentials, ServerIdentity } from './certificate-store.js';
 import { serverIdentity } from './https-name.js';
 import type { HttpsFacts } from './landing-routes.js';
 
@@ -56,6 +56,7 @@ export class HttpsService {
     private server: https.Server | null = null;
     private timer: NodeJS.Timeout | null = null;
     private current: PcNames | null = null;
+    private identity: ServerIdentity | null = null;
 
     constructor(private readonly opts: HttpsServiceOptions) {}
 
@@ -67,6 +68,12 @@ export class HttpsService {
     /** The one https name (PAIRING-05), or null before `start`. */
     get httpsName(): string | null {
         return this.current?.httpsName ?? null;
+    }
+
+    /** The PC's address as the server certificate holds it (a home network's), or null: none,
+     * or before `start` (PAIRING-36). */
+    get address(): string | null {
+        return this.identity?.ipAddresses[0] ?? null;
     }
 
     /** What the routes need (tls/landing-routes.ts): the https name and GameSlate's
@@ -108,10 +115,10 @@ export class HttpsService {
      * is near its end. */
     async refresh(): Promise<void> {
         const names = await this.opts.names();
-        const outcome = this.opts.store.prepare(
-            serverIdentity(names.httpsName, this.opts.mdnsFqdn, names.ip),
-        );
+        const identity = serverIdentity(names.httpsName, this.opts.mdnsFqdn, names.ip);
+        const outcome = this.opts.store.prepare(identity);
         this.current = names;
+        this.identity = identity;
         const credentials = this.opts.store.serverCredentials();
         if (this.server === null) {
             this.server = makeServer(credentials);

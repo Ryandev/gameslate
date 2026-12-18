@@ -17,7 +17,9 @@ export const PROBE_EVERY_MS = 2000;
 
 /* Picks the steps for the device (PAIRING-34): iPadOS Safari reports itself as a Mac, so a Mac
  * with a touch screen is an iPad. Then tries the https address every PROBE_EVERY_MS, and goes on
- * once it loads (PAIRING-33). Plain ES5: it runs on any browser the steps are for. */
+ * once it loads (PAIRING-33). Opened by address (PAIRING-36), each try asks the name's https
+ * first and goes there when it loads, else the address's. Plain ES5: it runs on any browser the
+ * steps are for. */
 const SCRIPT = `(function () {
   'use strict';
   function deviceKindOf(ua, touchPoints) {
@@ -33,7 +35,8 @@ const SCRIPT = `(function () {
       parts[i].hidden = parts[i].getAttribute('data-for').split(' ').indexOf(kind) < 0;
     }
   }
-  show(deviceKindOf(navigator.userAgent, navigator.maxTouchPoints || 0));
+  var kind = deviceKindOf(navigator.userAgent, navigator.maxTouchPoints || 0);
+  show(kind);
   var picks = document.querySelectorAll('[data-pick]');
   for (var i = 0; i < picks.length; i++) {
     picks[i].addEventListener('click', function (event) {
@@ -41,18 +44,29 @@ const SCRIPT = `(function () {
     });
   }
   var secure = document.body.getAttribute('data-secure');
+  var named = document.body.getAttribute('data-named');
   var tries = 0;
-  function probe() {
+  function attempt(address, failed) {
     var image = new Image();
     image.onload = function () {
-      document.body.setAttribute('data-state', 'continuing to ' + secure);
-      location.replace(secure);
+      document.body.setAttribute('data-state', 'continuing to ' + address);
+      location.replace(address);
     };
-    image.onerror = function () {
+    image.onerror = failed;
+    image.src = address + '${PROBE_PATH.slice(1)}?try=' + tries;
+  }
+  function probe() {
+    tries += 1;
+    var wait = function () {
       setTimeout(probe, ${PROBE_EVERY_MS});
     };
-    tries += 1;
-    image.src = secure + '${PROBE_PATH.slice(1)}?try=' + tries;
+    if (named === null) attempt(secure, wait);
+    /* https by address never opens on iPadOS (#17's spike): only the name */
+    else if (kind === 'apple') attempt(named, wait);
+    else
+      attempt(named, function () {
+        attempt(secure, wait);
+      });
   }
   probe();
 })();`;
@@ -88,6 +102,28 @@ export const LANDING_CSP = [
     "frame-ancestors 'none'",
 ].join('; ');
 
+/* iPhone and iPad: GameSlate's certificate is required (PAIRING-31) */
+const appleSteps = (name: string, download: string, goOn: string) => `<section data-for="apple">
+<p>On iPhone and iPad, install GameSlate's certificate first: Safari won't open the secure app without it.</p>
+<ol>
+<li>Tap ${download}. When Safari asks to allow a configuration profile download, tap Allow, then Close.</li>
+<li>Open Settings and tap Profile Downloaded, near the top. Check it is "${name}" and that Contains lists only a certificate; if it lists anything else, tap Cancel. Tap Install, enter your passcode, tap Install again, then Done.</li>
+<li>Go to Settings → General → About → Certificate Trust Settings and turn on "${name}", then tap Continue.</li>
+<li>Come back here. The page goes on by itself, or tap "Continue to the secure app".</li>
+</ol>
+<p>If Safari warns about the certificate, step 3 isn't done yet.</p>
+${goOn}
+</section>`;
+
+/* Opened by address on an iPhone or iPad (PAIRING-36): https by address fails on iPadOS even
+ * with the certificate trusted (#17's spike), so the steps would lead nowhere. */
+const appleByName = (namedHost: string) => {
+    const landing = escapeHtml(`http://${namedHost}/`);
+    return `<section data-for="apple">
+<p>On iPhone and iPad, GameSlate works only by its name: open <a class="continue" href="${landing}">${landing}</a></p>
+</section>`;
+};
+
 const ESCAPES: Readonly<Record<string, string>> = {
     '&': '&amp;',
     '<': '&lt;',
@@ -104,12 +140,17 @@ export interface LandingPageFacts {
     host: string;
     /** its host alone, as Chrome's warning names it */
     hostname: string;
+    /** opened by address (PAIRING-36): the one https name's host and port, tried first; else
+     * null */
+    namedHost: string | null;
 }
 
 /** The landing page for one request. */
-export function landingPage({ authorityName, host, hostname }: LandingPageFacts): string {
+export function landingPage(facts: LandingPageFacts): string {
+    const { authorityName, host, hostname, namedHost } = facts;
     const name = escapeHtml(authorityName);
     const secure = escapeHtml(`https://${host}/`);
+    const named = namedHost === null ? '' : ` data-named="${escapeHtml(`https://${namedHost}/`)}"`;
     const download = `<a class="download" href="${CERTIFICATE_PATH}">Download GameSlate's certificate</a>`;
     const goOn = `<a class="continue" href="${secure}">Continue to the secure app</a>`;
     return `<!doctype html>
@@ -120,22 +161,12 @@ export function landingPage({ authorityName, host, hostname }: LandingPageFacts)
 <title>Set up this device · GameSlate</title>
 <style>${STYLE}</style>
 </head>
-<body data-secure="${secure}" data-state="waiting">
+<body data-secure="${secure}"${named} data-state="waiting">
 <main>
 <h1>Set up this device</h1>
 <p>GameSlate talks to your devices over a secure connection, so other devices on your Wi-Fi can't read what it sends.</p>
 
-<section data-for="apple">
-<p>On iPhone and iPad, install GameSlate's certificate first: Safari won't open the secure app without it.</p>
-<ol>
-<li>Tap ${download}. When Safari asks to allow a configuration profile download, tap Allow, then Close.</li>
-<li>Open Settings and tap Profile Downloaded, near the top. Check it is "${name}" and that Contains lists only a certificate; if it lists anything else, tap Cancel. Tap Install, enter your passcode, tap Install again, then Done.</li>
-<li>Go to Settings → General → About → Certificate Trust Settings and turn on "${name}", then tap Continue.</li>
-<li>Come back here. The page goes on by itself, or tap "Continue to the secure app".</li>
-</ol>
-<p>If Safari warns about the certificate, step 3 isn't done yet.</p>
-${goOn}
-</section>
+${namedHost === null ? appleSteps(name, download, goOn) : appleByName(namedHost)}
 
 <section data-for="android computer">
 ${goOn}

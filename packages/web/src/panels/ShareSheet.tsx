@@ -38,6 +38,17 @@ export function UnsecuredNote() {
     );
 }
 
+/** The landing page by address, under the link (PAIRING-36): for a device that can't resolve
+ * the PC's `.local` name. An iPhone or iPad opening it is sent back to the name. */
+export function AddressFallback(props: { link: string | null }) {
+    if (props.link === null) return null;
+    return (
+        <p className="qr-help share-address">
+            If that doesn't open, use <span className="share-address-url">{props.link}</span>
+        </p>
+    );
+}
+
 function QrCode(props: { url: string; modules: boolean[][] }) {
     const { modules } = props;
     const size = modules.length + 6;
@@ -62,7 +73,12 @@ function QrCode(props: { url: string; modules: boolean[][] }) {
 }
 
 /** A pop-up with a large QR code of the share link, for another device to scan. */
-export function ShareSheet(props: { url: string; onClose: () => void }) {
+export function ShareSheet(props: {
+    url: string;
+    /** `shareAddressLink` */
+    addressLink: string | null;
+    onClose: () => void;
+}) {
     const { url } = props;
     /* a URL too long for a QR code can't be drawn as one; the link is still there to copy */
     const modules = useMemo(() => {
@@ -101,6 +117,7 @@ export function ShareSheet(props: { url: string; onClose: () => void }) {
                 </div>
                 {modules && <QrCode url={url} modules={modules} />}
                 <p className="share-url">{url}</p>
+                <AddressFallback link={props.addressLink} />
                 <UnsecuredNote />
                 <CopyLinkButton url={url} />
             </section>

@@ -2,7 +2,13 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NetworkAccessResponse } from '@gameslate/sdk';
 import { render } from '../testing/render.js';
-import { NETWORK_SWITCH_LABEL, shareLink, useNetwork, type NetworkRead } from './NetworkSwitch.js';
+import {
+    NETWORK_SWITCH_LABEL,
+    shareAddressLink,
+    shareLink,
+    useNetwork,
+    type NetworkRead,
+} from './NetworkSwitch.js';
 import { ShareSection } from './SettingsSections.js';
 
 const OFF: NetworkAccessResponse = {
@@ -17,6 +23,7 @@ const ON: NetworkAccessResponse = {
     lan: true,
     fixed: false,
     link: 'http://chimeraos.local:4310/',
+    addressLink: 'http://192.168.1.250:4310/',
     pcOs: 'windows',
     here: true,
     problem: null,
@@ -37,6 +44,7 @@ function share(network: NetworkRead, local: boolean, set = vi.fn()) {
             network={{ ...network, view }}
             setNetwork={set}
             link={link}
+            addressLink={shareAddressLink(view)}
         />,
     );
     return { ...r, set, link };
@@ -84,6 +92,16 @@ describe('Share with another device, while other devices may connect', () => {
 
     it("NETWORK-10, PAIRING-05: on another device, the PC's link too, not the page's own https address", () => {
         expect(share(read(ON), false).link).toBe(ON.link);
+    });
+
+    it('PAIRING-36: gives the landing page by address under the link, and nothing when the PC has no home address', () => {
+        expect(said(share(read(ON), true))).toContain(
+            'If that doesn’t open, use http://192.168.1.250:4310/',
+        );
+        expect(said(share(read({ ...ON, addressLink: null }), true))).not.toContain(
+            'If that doesn’t open',
+        );
+        expect(shareAddressLink(OFF)).toBeNull();
     });
 
     it('NETWORK-13: keeps the note under the switch, and the Windows line only on Windows', () => {

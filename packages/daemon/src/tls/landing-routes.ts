@@ -102,17 +102,18 @@ function serveLanding(
 }
 
 /** Where the landing page continues to: the one https name (PAIRING-05), whatever name it was
- * opened on, since the server certificate holds no other; by address, the same address
- * (PAIRING-36). The port is the one the page was opened on. */
+ * opened on, since the server certificate holds no other; by address, the same address, with
+ * the name's host to try first (PAIRING-36). The port is the one the page was opened on. */
 export function secureAddressFor(
     httpsName: string | null,
     hostHeader: string | undefined,
-): { host: string; hostname: string } | null {
+): { host: string; hostname: string; namedHost: string | null } | null {
     const opened = hostOf(hostHeader);
     if (httpsName === null || hostHeader === undefined || opened === null) return null;
-    if (isIP(opened) !== 0) return { host: hostHeader, hostname: opened };
     const port = /:(\d+)$/.exec(hostHeader)?.[1];
-    return { host: port === undefined ? httpsName : `${httpsName}:${port}`, hostname: httpsName };
+    const named = port === undefined ? httpsName : `${httpsName}:${port}`;
+    if (isIP(opened) !== 0) return { host: hostHeader, hostname: opened, namedHost: named };
+    return { host: named, hostname: httpsName, namedHost: null };
 }
 
 /** Any other page over network http goes to the landing page; anything but a GET is refused,

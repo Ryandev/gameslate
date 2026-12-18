@@ -23,7 +23,16 @@ const SwitchShape = {
  * may connect (`lan`), and while they may, the address a phone opens (`link`: the PC's network
  * address or its .local name). */
 export const NetworkAccessResponseSchema = z.discriminatedUnion('lan', [
-    z.object({ lan: z.literal(true), link: z.string(), ...SwitchShape }).strict(),
+    z
+        .object({
+            lan: z.literal(true),
+            link: z.string(),
+            /** the landing page by the PC's address, for a device that can't resolve `.local`
+             * (PAIRING-36), or null when the PC has no home network address */
+            addressLink: z.string().nullable(),
+            ...SwitchShape,
+        })
+        .strict(),
     z.object({ lan: z.literal(false), link: z.null(), ...SwitchShape }).strict(),
 ]);
 export type NetworkAccessResponse = z.infer<typeof NetworkAccessResponseSchema>;

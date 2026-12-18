@@ -59,6 +59,13 @@ export function landingLink(httpsName: string | null, port: number): string {
     return `http://${httpsName}:${port}/`;
 }
 
+/** The landing page by address (PAIRING-36), for a device that can't resolve `.local` names
+ * (Android behind a VPN, Firefox for Android), or null when the PC has no home address. */
+export function addressLink(address: string | null, port: number): string | null {
+    if (address === null) return null;
+    return `http://${address.includes(':') ? `[${address}]` : address}:${port}/`;
+}
+
 /** The daemon's https (PAIRING-01): its certificates in `opts.configDir`, its name avahi's or
  * GameSlate's own (https-name.ts), each request given to `serve`. */
 export function daemonHttps(
@@ -104,6 +111,7 @@ export function daemonNetwork(
         save: lan => saveLanAccess(opts.configDir, lan),
         startMdns: () => startMdns(daemon.mdnsFqdn, getPrimaryLanIp),
         link: () => landingLink(https.httpsName, access.port),
+        addressLink: () => addressLink(https.address, access.port),
         platform: process.platform,
         log,
     });
@@ -131,6 +139,8 @@ export interface NetworkAccessOptions {
     startMdns: () => () => void;
     /** the address a phone opens (`landingLink`) */
     link: () => string;
+    /** the same by the PC's address (`addressLink`), or null */
+    addressLink: () => string | null;
     platform: NodeJS.Platform;
     log: (line: string) => void;
 }
@@ -217,7 +227,7 @@ export class NetworkAccess {
             problem: this.problem,
         };
         return this.lan
-            ? { lan: true, link: this.opts.link(), ...shape }
+            ? { lan: true, link: this.opts.link(), addressLink: this.opts.addressLink(), ...shape }
             : { lan: false, link: null, ...shape };
     }
 

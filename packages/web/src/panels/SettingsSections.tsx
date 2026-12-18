@@ -5,7 +5,7 @@ import { IconQr } from '../icons.js';
 import type { LlmSettings } from '../ai-settings.js';
 import type { UsageRecord } from '../llm-usage.js';
 import { DiscLine, type DiscRead } from './DiscLine.js';
-import { CopyLinkButton, UnsecuredNote } from './ShareSheet.js';
+import { AddressFallback, CopyLinkButton, UnsecuredNote } from './ShareSheet.js';
 import { NetworkSwitch, type NetworkRead } from './NetworkSwitch.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
@@ -66,6 +66,8 @@ export function ShareSection(props: {
     setNetwork: (lan: boolean) => void;
     /** the link another device opens (`shareLink`), or null while none can */
     link: string | null;
+    /** the same by the PC's address (`shareAddressLink`) */
+    addressLink: string | null;
 }) {
     const { link } = props;
     return (
@@ -84,6 +86,7 @@ export function ShareSection(props: {
                         </button>
                         <CopyLinkButton url={link} />
                     </div>
+                    <AddressFallback link={props.addressLink} />
                     <UnsecuredNote />
                 </>
             )}

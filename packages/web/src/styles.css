@@ -3427,6 +3427,10 @@ select {
     color: var(--muted);
     overflow-wrap: anywhere;
 }
+.share-address-url {
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+}
 
 .ai-fields {
     display: flex;

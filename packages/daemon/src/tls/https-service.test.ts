@@ -177,4 +177,19 @@ describe('the https service', () => {
         },
         KEYGEN_TIMEOUT_MS,
     );
+
+    it.each([
+        ['a home network address', '192.168.1.250', '192.168.1.250'],
+        ['a public address, which the certificate leaves out', '203.0.113.5', null],
+        ['no address', null, null],
+    ])(
+        "PAIRING-36: the PC's address for Share is %s's as the certificate holds it",
+        async (_, ip, address) => {
+            const { service } = serviceWith({ now: { httpsName: 'chimeraos.local', ip } });
+            expect(service.address).toBeNull();
+            await service.refresh();
+            expect(service.address).toBe(address);
+        },
+        KEYGEN_TIMEOUT_MS,
+    );
 });

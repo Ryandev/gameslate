@@ -56,7 +56,8 @@ async function sharing() {
     const on: NetworkAccessResponse = {
         lan: true,
         fixed: false,
-        link: 'http://192.168.1.20:4310/',
+        link: 'http://chimeraos.local:4310/',
+        addressLink: 'http://192.168.1.250:4310/',
         pcOs: 'other',
         here: true,
         problem: null,
@@ -335,6 +336,22 @@ describe('SettingsPage', () => {
             shown.indexOf('share-url'),
         );
         expect(sheet?.textContent?.replace(/\s+/g, ' ')).toContain(words);
+    });
+
+    it("PAIRING-36: says under the link, and under the QR code, the PC's address for a device that can't open its name", async () => {
+        const words = "If that doesn't open, use http://192.168.1.250:4310/";
+        const r = await sharing();
+        r.click(r.button(/^Share/));
+        const share = r.container.querySelector('#settings-share .share-section');
+        expect(share?.textContent).toContain(words);
+        const parts = [...(share?.children ?? [])].map(c => c.className);
+        /* right under the QR code and Copy link buttons */
+        expect(parts.indexOf('qr-help share-address')).toBe(parts.indexOf('qr-actions-row') + 1);
+        r.click(r.button('Show QR code'));
+        const sheet = r.container.querySelector('[role="dialog"]');
+        expect(sheet?.textContent).toContain(words);
+        const shown = [...(sheet?.children ?? [])].map(c => c.className);
+        expect(shown.indexOf('qr-help share-address')).toBe(shown.indexOf('share-url') + 1);
     });
 
     it('SETTINGS-07: keeps the screen awake from its own section, and says so on its card', () => {

@@ -9,7 +9,8 @@ updates. The **primary** is the PC's own browser (a loopback page): it pairs the
 always may. No device on the network manages devices. Issue #17.
 
 Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page
-(PAIRING-01..03, 05, 30, 32..34), and the Origin rule on TLS (PAIRING-25). Pairing itself
+(PAIRING-01..03, 05, 30, 32..34), the address fallback (PAIRING-36), and the Origin rule on TLS
+(PAIRING-25). Pairing itself
 (devices, keys, what needs a paired device) is not. Every other criterion is in
 italics until it is built with its test (`README.md`).
 
@@ -263,8 +264,14 @@ Where the criteria left a choice open, the simplest was taken:
   only a GET is sent on to the landing page; anything else is refused there.
 - **The Share link is the PC's on every device** (PAIRING-05): a device on https by the name
   shares the landing link too, not its own https address, which a new device can't open yet.
-  Until PAIRING-36's "If that doesn't open" line, a device that can't resolve `.local` (Android
-  with a VPN on, Firefox for Android) needs the IP typed by hand.
+  A device that can't resolve `.local` (Android with a VPN on, Firefox for Android) takes
+  PAIRING-36's "If that doesn't open" line instead.
+- **The address in that line is the one the server certificate holds**: the PC's address on a
+  home network (PAIRING-29's ranges). With none, Share gives no such line, since https by that
+  address would warn about a name the certificate doesn't hold. Opened by address, the landing
+  page asks the name's https first on each try, then the address's, and goes to whichever loads
+  first in that order (an iPhone or iPad asks only the name); its Continue button goes to the
+  address.
 
 ## What this replaces (sweep it in the same change that builds it)
 
@@ -570,8 +577,7 @@ PAIRING-21):
 
   It offers no "continue past the warning" on these devices, since "visit this website" does
   nothing on iPadOS 16 (#17's spike). It says "If Safari warns about the certificate, step 3
-  isn't done yet." (Opened by IP, it shows PAIRING-36's note instead of the steps, when that
-  is built.)
+  isn't done yet." (Opened by IP, it shows PAIRING-36's note instead of the steps.)
 - _PAIRING-37 (not built: they need screenshots from a real iPhone and iPad) Each of
   PAIRING-31's steps has a picture of the screen it names._
 - **PAIRING-32** On Android and on a computer, the landing page leads with
@@ -604,7 +610,7 @@ PAIRING-21):
   page they still give the network link, never `localhost` (as NETWORK-10). https opened on the
   PC's other `.local` name redirects to the same path on the one name; https by IP isn't
   redirected (PAIRING-36). (Add a device's QR code uses the same name: PAIRING-11.)
-- _PAIRING-36 (not built: #17) Under the QR code, Share says "If that doesn't open, use
+- **PAIRING-36** Under the QR code and the link, Share says "If that doesn't open, use
   http://`<ip>`:`<port>`/" (192.168.1.250 in an example). The landing page opened by IP:
   - on an iPhone or iPad, says "On iPhone and iPad, GameSlate works only by its name" with the
     landing link on the name, since https by IP fails on iPadOS even with the certificate
@@ -612,9 +618,6 @@ PAIRING-21):
   - elsewhere, tries the name's https first (PAIRING-33) and continues there when it loads,
     and otherwise continues to https by IP. Android didn't resolve `.local` while a Tailscale
     VPN was on, and Firefox for Android doesn't at all.
-
-  A device on https by IP keeps its cookie and settings on that address, and pairs again if the
-  IP changes._
 - _PAIRING-06 (not built: #17) The landing page, on `http://<name>:<port>/`, reads that address's
   stored settings and carries them to the https app in the link's fragment, as moving between
   names does today. This is the address the app's name switch already moved most devices to.
@@ -657,7 +660,8 @@ PAIRING-21):
   with `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` and no `Domain` (moved here from
   PAIRING-25 on 2026-12-18, with the rest of pairing's secrets). Pairing codes and device secrets are at least 128 bits from
   `crypto.randomBytes`, and are checked in constant time against the stored hash. Wrong code
-  spends from one address are slowed after a few tries. Spending a code always sets a new
+  spends from one address are slowed after a few tries. A device on https by IP (PAIRING-36)
+  keeps its cookie and settings on that address, and pairs again if the IP changes. Spending a code always sets a new
   secret, and never adopts a cookie the browser already sent._
 - _PAIRING-27 (not built: #17) Add a device, the Devices list, Remove, Cancel and Reset are
   refused unless the request comes from the PC's own page (PAIRING-10): no device on the

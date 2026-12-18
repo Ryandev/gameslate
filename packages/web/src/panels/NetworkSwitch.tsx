@@ -23,6 +23,13 @@ export function shareLink(view: NetworkAccessResponse | undefined): string | nul
     return view.link;
 }
 
+/** The landing page by the PC's address, for a device that can't open the `.local` link
+ * (PAIRING-36), or null while none can or the PC has no home network address. */
+export function shareAddressLink(view: NetworkAccessResponse | undefined): string | null {
+    if (view === undefined || !view.lan) return null;
+    return view.addressLink;
+}
+
 /** The switch, asked of the PC when Settings opens; `set` sends a change and takes the answer
  * (a refusal's reason is the PC's own words). */
 export function useNetwork(): { network: NetworkRead; set: (lan: boolean) => void } {

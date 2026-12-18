@@ -6,7 +6,7 @@ import { PluginsSection } from './PluginsSection.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
-import { shareLink, useNetwork } from './NetworkSwitch.js';
+import { shareAddressLink, shareLink, useNetwork } from './NetworkSwitch.js';
 import { SpoilerSection } from './SpoilerSection.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
@@ -101,19 +101,27 @@ const CONN_BADGE: Record<ConnStatus, string> = {
     offline: 'Offline',
 };
 
+/** Share with another device's state: the switch, the links another device opens, and whether
+ * the QR code's pop-up is open. */
+function useShare() {
+    const [showQr, setShowQr] = useState(false);
+    const { network, set: setNetwork } = useNetwork();
+    const link = shareLink(network.view);
+    const addressLink = shareAddressLink(network.view);
+    /* a sheet closed by the switch going off doesn't open again by itself when it's back on */
+    useEffect(() => {
+        if (link === null) setShowQr(false);
+    }, [link]);
+    return { network, setNetwork, link, addressLink, showQr, setShowQr };
+}
+
 /** Settings, behind the bar's cog: connection, plugins, sharing, this screen, spoilers, the AI, how to read
  * the marks and About, each a section that opens in place (docs/game-skins.md); the QR code opens
  * in a pop-up. */
 export function SettingsPage(props: SettingsPageProps) {
     const aiNeedsLimit = limitNeeded(props.llmSettings);
     const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning, aiNeedsLimit);
-    const [showQr, setShowQr] = useState(false);
-    const { network, set: setNetwork } = useNetwork();
-    const shareTo = shareLink(network.view);
-    /* a sheet closed by the switch going off doesn't open again by itself when it's back on */
-    useEffect(() => {
-        if (shareTo === null) setShowQr(false);
-    }, [shareTo]);
+    const share = useShare();
     const disc = useDisc(props.connStatus === 'live');
     const plugins = props.plugins.data?.plugins.length;
     /* only the tester's build has an updater (UPDATES-08) */
@@ -132,8 +140,12 @@ export function SettingsPage(props: SettingsPageProps) {
     return (
         <div className="settings-page">
             {props.titleStrip}
-            {showQr && shareTo !== null && (
-                <ShareSheet url={shareTo} onClose={() => setShowQr(false)} />
+            {share.showQr && share.link !== null && (
+                <ShareSheet
+                    url={share.link}
+                    addressLink={share.addressLink}
+                    onClose={() => share.setShowQr(false)}
+                />
             )}
             {card(
                 'connection',
@@ -155,11 +167,12 @@ export function SettingsPage(props: SettingsPageProps) {
                 'Share with another device',
                 undefined,
                 <ShareSection
-                    onShowQr={() => setShowQr(true)}
+                    onShowQr={() => share.setShowQr(true)}
                     disc={disc}
-                    network={network}
-                    setNetwork={setNetwork}
-                    link={shareTo}
+                    network={share.network}
+                    setNetwork={share.setNetwork}
+                    link={share.link}
+                    addressLink={share.addressLink}
                 />,
             )}
             {card(

@@ -42,8 +42,11 @@ function scriptOf(html: string): string {
     return found;
 }
 
-/** Opens the page as a device with this user agent and touch screen would. */
-function openAs(userAgent: string, maxTouchPoints: number): void {
+const ADDRESS_HOST = '192.168.1.250:4310';
+
+/** Opens the page as a device with this user agent and touch screen would; `byAddress`, as
+ * opened at the PC's address (PAIRING-36). */
+function openAs(userAgent: string, maxTouchPoints: number, byAddress = false): void {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
     Object.defineProperty(navigator, 'maxTouchPoints', {
         value: maxTouchPoints,
@@ -51,7 +54,21 @@ function openAs(userAgent: string, maxTouchPoints: number): void {
     });
     vi.stubGlobal('Image', FakeImage);
     probes = [];
-    const html = landingPage({ authorityName: AUTHORITY, host: HOST, hostname: 'chimeraos.local' });
+    const html = landingPage(
+        byAddress
+            ? {
+                  authorityName: AUTHORITY,
+                  host: ADDRESS_HOST,
+                  hostname: '192.168.1.250',
+                  namedHost: HOST,
+              }
+            : {
+                  authorityName: AUTHORITY,
+                  host: HOST,
+                  hostname: 'chimeraos.local',
+                  namedHost: null,
+              },
+    );
     const page = new DOMParser().parseFromString(html, 'text/html');
     document.body.innerHTML = page.body.innerHTML;
     for (const attr of Array.from(page.body.attributes))
@@ -179,11 +196,70 @@ describe('the landing page', () => {
             authorityName: AUTHORITY,
             host: HOST,
             hostname: 'chimeraos.local',
+            namedHost: null,
         });
         const hash = (text: string) =>
             `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
         expect(LANDING_CSP).toContain(`script-src ${hash(scriptOf(html))}`);
         const style = /<style>([\s\S]*)<\/style>/.exec(html)?.[1] ?? '';
         expect(LANDING_CSP).toContain(`style-src ${hash(style)}`);
+    });
+
+    it('PAIRING-36: opened by address on an iPhone or iPad, sends it to the name instead of the steps', () => {
+        openAs(UA.ipadAsMac, 5, true);
+        const text = shown();
+        expect(text).toContain(
+            `On iPhone and iPad, GameSlate works only by its name: open http://${HOST}/`,
+        );
+        expect(document.querySelector('[data-for="apple"] a.continue')?.getAttribute('href')).toBe(
+            `http://${HOST}/`,
+        );
+        expect(text).not.toContain('Profile Downloaded');
+    });
+
+    it('PAIRING-36: opened by address elsewhere, continues to the address, and says the warning names it', () => {
+        openAs(UA.android, 5, true);
+        const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('a.continue'))
+            .filter(a => !a.closest('[data-for="apple"]'))
+            .map(a => a.getAttribute('href'));
+        expect(links).toEqual([`https://${ADDRESS_HOST}/`]);
+        expect(shown()).toContain('"Proceed to 192.168.1.250 (unsafe)"');
+    });
+
+    it("PAIRING-36: opened by address, each try asks the name's https first, then the address's", async () => {
+        vi.useFakeTimers();
+        openAs(UA.android, 5, true);
+        expect(probes.map(p => p.src)).toEqual([`https://${HOST}/tls-probe.png?try=1`]);
+        probes[0]?.onerror?.();
+        expect(probes.map(p => p.src)).toEqual([
+            `https://${HOST}/tls-probe.png?try=1`,
+            `https://${ADDRESS_HOST}/tls-probe.png?try=1`,
+        ]);
+        probes[1]?.onerror?.();
+        await vi.advanceTimersByTimeAsync(PROBE_EVERY_MS);
+        expect(probes[2]?.src).toBe(`https://${HOST}/tls-probe.png?try=2`);
+        /* the name loads: it goes there, not to the address */
+        probes[2]?.onload?.();
+        expect(document.body.getAttribute('data-state')).toBe(`continuing to https://${HOST}/`);
+    });
+
+    it('PAIRING-36: opened by address on an iPhone or iPad, tries only the name', async () => {
+        vi.useFakeTimers();
+        openAs(UA.ipadAsMac, 5, true);
+        probes[0]?.onerror?.();
+        await vi.advanceTimersByTimeAsync(PROBE_EVERY_MS);
+        expect(probes.map(p => p.src)).toEqual([
+            `https://${HOST}/tls-probe.png?try=1`,
+            `https://${HOST}/tls-probe.png?try=2`,
+        ]);
+    });
+
+    it("PAIRING-36: opened by address where the name doesn't resolve, goes on to the address once it loads", () => {
+        openAs(UA.android, 5, true);
+        probes[0]?.onerror?.();
+        probes[1]?.onload?.();
+        expect(document.body.getAttribute('data-state')).toBe(
+            `continuing to https://${ADDRESS_HOST}/`,
+        );
     });
 });

@@ -10,6 +10,7 @@ import WebSocket from 'ws';
 import { CROSS_ORIGIN } from '../access.js';
 import { hostIdentity } from '../host-names.js';
 import { GameSlateDaemon } from '../server.js';
+import { isHomeAddress } from './certificate.js';
 import { oneNameLocation, secureAddressFor } from './landing-routes.js';
 
 /*
@@ -228,6 +229,18 @@ describe('plain http from the network', () => {
         },
     );
 
+    it('PAIRING-36: opened by address, tries the one name first and tells an iPhone or iPad to use it', async () => {
+        const byAddress = (await plain(LAN, { path: '/' })).body.toString();
+        expect(byAddress).toContain(`data-named="https://${HTTPS_NAME}:${port}/"`);
+        expect(byAddress).toContain('On iPhone and iPad, GameSlate works only by its name');
+        expect(byAddress).toContain(`href="http://${HTTPS_NAME}:${port}/"`);
+        const byName = (
+            await plain(LAN, { path: '/', headers: { host: `${HTTPS_NAME}:${port}` } })
+        ).body.toString();
+        expect(byName).not.toContain('data-named="');
+        expect(byName).not.toContain('works only by its name');
+    });
+
     it.each([
         ['/healthz'],
         ['/index.html'],
@@ -416,27 +429,39 @@ describe('where the landing page and TLS send a device', () => {
         [
             'the one name',
             'chimeraos.local:4310',
-            { host: 'chimeraos.local:4310', hostname: 'chimeraos.local' },
+            { host: 'chimeraos.local:4310', hostname: 'chimeraos.local', namedHost: null },
         ],
         [
             'another .local name',
             'chimeraos-old.local:4310',
-            { host: 'chimeraos.local:4310', hostname: 'chimeraos.local' },
+            { host: 'chimeraos.local:4310', hostname: 'chimeraos.local', namedHost: null },
         ],
         [
             'a name the player added',
             'pc.lan:4310',
-            { host: 'chimeraos.local:4310', hostname: 'chimeraos.local' },
+            { host: 'chimeraos.local:4310', hostname: 'chimeraos.local', namedHost: null },
         ],
         [
             'an address',
             '192.168.1.250:4310',
-            { host: '192.168.1.250:4310', hostname: '192.168.1.250' },
+            {
+                host: '192.168.1.250:4310',
+                hostname: '192.168.1.250',
+                namedHost: 'chimeraos.local:4310',
+            },
+        ],
+        [
+            'an IPv6 address',
+            '[fd00::5]:4310',
+            { host: '[fd00::5]:4310', hostname: 'fd00::5', namedHost: 'chimeraos.local:4310' },
         ],
         ['no Host', undefined, null],
-    ])('PAIRING-05: the landing page opened on %s continues to %j', (_, host, secureAt) => {
-        expect(secureAddressFor('chimeraos.local', host)).toEqual(secureAt);
-    });
+    ])(
+        'PAIRING-05, PAIRING-36: the landing page opened on %s continues to %j',
+        (_, host, secureAt) => {
+            expect(secureAddressFor('chimeraos.local', host)).toEqual(secureAt);
+        },
+    );
 });
 
 describe('the one https name', () => {
@@ -466,6 +491,14 @@ describe('the one https name', () => {
             (await secure(HTTPS_NAME, { path: '/api/network' })).body.toString(),
         );
         expect(onPhone).toMatchObject({ lan: true, here: false, link: landing });
+    });
+
+    it("PAIRING-36: Share's link by address is the landing page on the PC's home address", async () => {
+        const view = JSON.parse(
+            (await plain('127.0.0.1', { path: '/api/network' })).body.toString(),
+        );
+        /* the certificate holds the address only on a home network (PAIRING-29) */
+        expect(view.addressLink).toBe(isHomeAddress(LAN) ? `http://${LAN}:${port}/` : null);
     });
 
     it('PAIRING-05: https by address stays where it is', async () => {
