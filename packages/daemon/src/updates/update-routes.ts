@@ -99,9 +99,10 @@ export class UpdateRoutes {
                 try {
                     started = action.run(updater, checked.data);
                 } catch (e) {
-                    /* the switch's record couldn't be written: said in the window */
+                    /* the switch's record, or the staged build it removes, couldn't be written:
+                     * said in the window */
                     console.error('[updates]', e);
-                    return reply(500, { error: "the update record couldn't be written" });
+                    return reply(500, { error: "the switch couldn't be saved" });
                 }
                 if (started) started.catch((e: unknown) => console.error('[updates]', e));
                 reply(200, this.view());

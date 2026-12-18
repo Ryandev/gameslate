@@ -192,7 +192,7 @@ describe('UpdateRoutes', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         expect(await call('POST', '/api/updates/switch', '{"on":true}')).toEqual({
             status: 500,
-            body: { error: "the update record couldn't be written" },
+            body: { error: "the switch couldn't be saved" },
         });
         error.mockRestore();
     });

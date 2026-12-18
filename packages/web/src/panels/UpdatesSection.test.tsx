@@ -70,6 +70,16 @@ describe('UpdatesSection', () => {
         expect(later.text()).toContain('What changed in 2.5.0Better maps.');
     });
 
+    it('UPDATES-23: after the switch went off with a build staged, says plainly it was discarded', () => {
+        const s = section(view({ kind: 'discarded', version: '2.5.0' }, false));
+        expect(s.text()).toContain(
+            'Updates are off, so the downloaded GameSlate 2.5.0 was discarded. Nothing will install.',
+        );
+        expect(s.text()).not.toContain('is ready');
+        expect(s.container.querySelector('.update-warning')).toBeNull();
+        expect(updateBadge({ kind: 'discarded', version: '2.5.0' })).toBeUndefined();
+    });
+
     it('UPDATES-08: a button greyed while a check runs keeps its dark plate, in the quiet ink, never faded', () => {
         const css = fs
             .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')

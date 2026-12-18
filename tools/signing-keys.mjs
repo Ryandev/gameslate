@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import {
     keyId,
     notAfterDate,
+    parseStatement,
     privateKeyFrom,
     publicKeyText,
     readRootKey,
@@ -103,6 +104,13 @@ export async function run(repoRoot, args, io) {
         case 'statement': {
             const f = flags(rest, ['root', 'release', 'serial'], ['days']);
             const serial = whole(f.serial, '--serial');
+            /* laptops refuse a serial at or below one they've seen (UPDATES-13): the tool
+             * refuses it first, rather than publish a statement every laptop turns away */
+            const last = lastSerial(keysDir);
+            if (last !== null && serial <= last)
+                throw new Error(
+                    `--serial ${serial} isn't above the last statement's (${last}, in ${KEYS_DIR}/release-key.json)`,
+                );
             const notAfter = notAfterDate(io.now(), whole(f.days ?? `${DEFAULT_DAYS}`, '--days'));
             const root = privateKeyFrom(fs.readFileSync(f.root, 'utf8'), await passphrase(false));
             if (readRootKey(fs.readFileSync(rootFile, 'utf8')) !== publicKeyText(root))
@@ -125,6 +133,14 @@ export async function run(repoRoot, args, io) {
         default:
             throw new Error(USAGE);
     }
+}
+
+/* the serial of the statement already in the repo, or null before the first; one that can't be
+ * read is refused, since the next serial can't be known without it */
+function lastSerial(keysDir) {
+    const file = path.join(keysDir, 'release-key.json');
+    if (!fs.existsSync(file)) return null;
+    return parseStatement(fs.readFileSync(file, 'utf8')).serial;
 }
 
 /* asks at the terminal without echoing what is typed: stty stops the terminal's echo, and

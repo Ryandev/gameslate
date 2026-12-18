@@ -43,6 +43,8 @@ export function statusWords(status: UpdateStatus): string {
             return `GameSlate ${status.version} is ready. It installs when no game is being read, or now with Install now.`;
         case 'needs-yes':
             return `GameSlate ${status.version} needs your yes: these plugins ask for more.`;
+        case 'discarded':
+            return `Updates are off, so the downloaded GameSlate ${status.version} was discarded. Nothing will install.`;
         case 'install-failed':
             return `GameSlate ${status.version} didn't install, so this PC still runs the version before it. Close any window open in GameSlate's folder, then tap Install now.`;
         case 'refused':
@@ -77,6 +79,7 @@ export function updateBadge(status: UpdateStatus): string | undefined {
             return 'Refused';
         case 'available':
         case 'checking':
+        case 'discarded':
         case 'no-key':
         case 'not-checked':
         case 'state-unreadable':

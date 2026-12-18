@@ -49,6 +49,8 @@ function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
     const restarts: number[] = [];
     /* what went through the zip's fetch, which has the long timeout */
     const zipFetches: string[] = [];
+    /* runs as the zip's download starts */
+    const onZip = { run: () => {} };
     const make = () =>
         new Updater({
             updateDir,
@@ -58,6 +60,7 @@ function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
             fetch: net.fetch,
             fetchZip: url => {
                 zipFetches.push(url);
+                onZip.run();
                 return net.fetch(url);
             },
             now: () => clock.now,
@@ -86,6 +89,7 @@ function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
         game,
         restarts,
         zipFetches,
+        onZip,
         make,
         publish,
         staged,
@@ -605,6 +609,176 @@ describe('Updater: permissions', () => {
 });
 
 describe('Updater: installing', () => {
+    it('UPDATES-23: turning the switch off removes a staged build and its record, and says so', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        expect(s.staged()).toBe(true);
+        updater.setOn(false);
+        expect(s.staged()).toBe(false);
+        expect(fs.existsSync(path.join(s.updateDir, 'next'))).toBe(false);
+        const discarded = { kind: 'discarded', version: '2.4.0' };
+        expect(updater.view()).toMatchObject({ on: false, status: discarded, staged: null });
+        /* the next start finds nothing to install, and still says why */
+        const again = s.make();
+        expect(again.view()).toMatchObject({ on: false, status: discarded, staged: null });
+        expect(fs.readdirSync(s.updateDir)).toEqual(['state.json']);
+    });
+
+    it('UPDATES-23: a build in update/next the record doesn’t name goes too', () => {
+        const s = setup();
+        const updater = s.make();
+        updater.setOn(true);
+        fs.mkdirSync(path.join(s.updateDir, 'next'), { recursive: true });
+        fs.writeFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), '/* 2.4.0 */\n');
+        updater.setOn(false);
+        expect(s.staged()).toBe(false);
+        expect(updater.view()).toMatchObject({ on: false, status: { kind: 'not-checked' } });
+    });
+
+    it('UPDATES-23, 20: a record the disk won’t write after the build went leaves nothing to hand over', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        /* the record's new file can't be made; update/next can still be renamed */
+        fs.mkdirSync(path.join(s.updateDir, 'state.json.new'));
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            expect(() => updater.setOn(false)).toThrow(/EISDIR/);
+        } finally {
+            error.mockRestore();
+        }
+        expect(s.staged()).toBe(false);
+        expect(updater.view()).toMatchObject({
+            staged: null,
+            status: { kind: 'failed', reason: 'internal' },
+        });
+        s.game.read = false;
+        await updater.tick();
+        expect(s.restarts).toEqual([]);
+    });
+
+    it('UPDATES-23: a check running when the switch went off downloads no zip and stages nothing', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        const check = updater.checkNow();
+        updater.setOn(false);
+        await check;
+        expect(s.zipFetches).toEqual([]);
+        expect(s.staged()).toBe(false);
+        expect(updater.view()).toMatchObject({
+            on: false,
+            status: { kind: 'available', version: '2.4.0' },
+            staged: null,
+        });
+    });
+
+    it('UPDATES-23: a zip downloading when the switch went off is staged nothing', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        s.onZip.run = () => updater.setOn(false);
+        await updater.checkNow();
+        expect(s.zipFetches).not.toEqual([]);
+        expect(s.staged()).toBe(false);
+        expect(updater.view()).toMatchObject({ on: false, staged: null });
+    });
+
+    it('UPDATES-23: a check the switch stopped doesn’t hide that a staged build was discarded', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        s.publish(testerRelease('2.5.0'));
+        /* the daily check finds 2.5.0, and the switch goes off while its zip downloads */
+        s.zipFetches.length = 0;
+        s.onZip.run = () => updater.setOn(false);
+        await updater.checkNow();
+        expect(s.zipFetches.some(u => u.includes('2.5.0'))).toBe(true);
+        expect(s.staged()).toBe(false);
+        expect(updater.view().status).toEqual({ kind: 'discarded', version: '2.4.0' });
+    });
+
+    it('UPDATES-23: a staged build the disk won’t let go of leaves the switch on, and throws', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        /* only update/next is held (a file open in it); the record can still be written */
+        const rename = fs.renameSync;
+        const held = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+            if (String(from).endsWith(`${path.sep}next`))
+                throw Object.assign(new Error('EBUSY: held'), { code: 'EBUSY' });
+            rename(from, to);
+        });
+        try {
+            expect(() => updater.setOn(false)).toThrow(/EBUSY/);
+        } finally {
+            held.mockRestore();
+        }
+        expect(updater.view()).toMatchObject({ on: true, staged: { version: '2.4.0' } });
+        expect(s.staged()).toBe(true);
+        expect(s.make().view()).toMatchObject({ on: true, staged: { version: '2.4.0' } });
+    });
+
+    it('UPDATES-23: a discarded build the disk won’t delete yet is out of the launcher’s reach, and goes at the next start', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        const locked = path.join(s.updateDir, 'next', 'locked');
+        fs.mkdirSync(locked);
+        fs.writeFileSync(path.join(locked, 'held.txt'), 'x');
+        fs.chmodSync(locked, 0o500);
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            updater.setOn(false);
+            expect(error).toHaveBeenCalled();
+        } finally {
+            error.mockRestore();
+            for (const e of fs.readdirSync(s.updateDir))
+                if (fs.existsSync(path.join(s.updateDir, e, 'locked')))
+                    fs.chmodSync(path.join(s.updateDir, e, 'locked'), 0o700);
+        }
+        expect(fs.existsSync(path.join(s.updateDir, 'next'))).toBe(false);
+        expect(updater.view()).toMatchObject({ on: false, status: { kind: 'discarded' } });
+        expect(fs.readdirSync(s.updateDir).filter(e => e !== 'state.json')).toHaveLength(1);
+        s.make();
+        expect(fs.readdirSync(s.updateDir)).toEqual(['state.json']);
+    });
+
+    it('UPDATES-23: a discarded build still held at the next start doesn’t stop that start', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        const locked = path.join(s.updateDir, 'next', 'locked');
+        fs.mkdirSync(locked);
+        fs.writeFileSync(path.join(locked, 'held.txt'), 'x');
+        fs.chmodSync(locked, 0o500);
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const leftover = () => fs.readdirSync(s.updateDir).find(e => e.startsWith('incoming-'));
+        try {
+            updater.setOn(false);
+            const again = s.make();
+            expect(again.view()).toMatchObject({
+                on: false,
+                status: { kind: 'discarded', version: '2.4.0' },
+                staged: null,
+            });
+            expect(leftover()).toBeDefined();
+        } finally {
+            error.mockRestore();
+            const held = leftover();
+            if (held) fs.chmodSync(path.join(s.updateDir, held, 'locked'), 0o700);
+        }
+        s.make();
+        expect(leftover()).toBeUndefined();
+    });
+
     it('UPDATES-15: a staged build installs once no game is being read, and only once by itself', async () => {
         const s = setup();
         const updater = switchedOn(s);

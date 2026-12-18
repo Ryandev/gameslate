@@ -88,6 +88,8 @@ export const UpdateStatusSchema = z.discriminatedUnion('kind', [
             plugins: z.array(PluginAskSchema).max(ASKING_PLUGINS_MAX),
         })
         .strict(),
+    /* the switch went off with a build staged: it was removed, so nothing installs (UPDATES-23) */
+    z.object({ kind: z.literal('discarded'), version: PluginVersionSchema }).strict(),
     /* a staged build was handed to the launcher but this build is still the one running */
     z.object({ kind: z.literal('install-failed'), version: PluginVersionSchema }).strict(),
     z.object({ kind: z.literal('refused'), reason: UpdateRefusalSchema }).strict(),

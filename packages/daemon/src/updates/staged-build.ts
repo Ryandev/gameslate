@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
@@ -199,9 +200,20 @@ export function removeLeftovers(updateDir: string): void {
             fs.rmSync(path.join(updateDir, entry.name), { recursive: true, force: true });
 }
 
+/** Takes the staged build out of the launcher's reach in one rename, to a leftover's name that
+ * the next `removeLeftovers` deletes: a removal stopped half-way (a file the disk won't let go
+ * of) would leave a part of a build in update/next for the launcher to swap in. Throws, with
+ * update/next as it was, when the rename is refused. */
+export function unstage(updateDir: string): void {
+    const next = path.join(updateDir, NEXT_DIR);
+    if (!fs.existsSync(next)) return;
+    fs.renameSync(next, path.join(updateDir, `${INCOMING_PREFIX}gone-${randomUUID()}`));
+}
+
 /** Removes the staged build. */
 export function removeStaged(updateDir: string): void {
-    fs.rmSync(path.join(updateDir, NEXT_DIR), { recursive: true, force: true });
+    unstage(updateDir);
+    removeLeftovers(updateDir);
 }
 
 /** Whether a staged build is there. */

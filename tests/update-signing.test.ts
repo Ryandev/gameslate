@@ -21,6 +21,7 @@ import {
     keyId,
     manifestText,
     notAfterDate,
+    parseStatement,
     privateKeyFrom,
     publicKeyText,
     readRootKey,
@@ -197,6 +198,53 @@ describe('signing-keys.mjs', () => {
                 terminal(),
             ),
         ).rejects.toThrow(/isn't the root key/);
+    });
+
+    it('UPDATES-13: a statement’s serial must be above the last one’s, which stays as it was', async () => {
+        await maintainerKeys({ serial: '3' });
+        const before = read('deploy/update-keys/release-key.json');
+        const beforeSig = read('deploy/update-keys/release-key.json.sig');
+        const sign = (serial: string) =>
+            run(
+                repo,
+                [
+                    'statement',
+                    '--root',
+                    keyFile('root.key'),
+                    '--release',
+                    'none',
+                    '--serial',
+                    serial,
+                ],
+                terminal(),
+            );
+        await expect(sign('3')).rejects.toThrow(/--serial 3 isn't above the last statement's \(3/);
+        await expect(sign('2')).rejects.toThrow(/isn't above the last statement's \(3/);
+        /* refused before the passphrase is asked for */
+        const asked: string[] = [];
+        await expect(
+            run(
+                repo,
+                ['statement', '--root', keyFile('root.key'), '--release', 'none', '--serial', '3'],
+                {
+                    passphrase: (prompt: string) => {
+                        asked.push(prompt);
+                        return Promise.resolve(PASSPHRASE);
+                    },
+                    now: () => NOW,
+                },
+            ),
+        ).rejects.toThrow(/isn't above/);
+        expect(asked).toEqual([]);
+        expect(read('deploy/update-keys/release-key.json')).toEqual(before);
+        expect(read('deploy/update-keys/release-key.json.sig')).toEqual(beforeSig);
+        await sign('4');
+        expect(parseStatement(read('deploy/update-keys/release-key.json').toString()).serial).toBe(
+            4,
+        );
+        /* a statement in the repo that can't be read: the next serial isn't known */
+        fs.writeFileSync(path.join(repo, 'deploy/update-keys/release-key.json'), '{}');
+        await expect(sign('5')).rejects.toThrow(/not a release-key statement/);
     });
 });
 

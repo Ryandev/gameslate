@@ -24,6 +24,7 @@ import {
     removeLeftovers,
     removeStaged,
     stageBuild,
+    unstage,
 } from './staged-build.js';
 import {
     FIRST_STATE,
@@ -107,7 +108,12 @@ export class Updater {
 
     /* the state after a start: a build the launcher swapped in, or one it couldn't */
     private reconcile(): void {
-        removeLeftovers(this.opts.updateDir);
+        try {
+            removeLeftovers(this.opts.updateDir);
+        } catch (e) {
+            /* out of the launcher's reach (it swaps in only update/next): tried again next start */
+            console.error('[updates] a leftover under update/ not removed yet:', e);
+        }
         const s = { ...this.state };
         const installed = this.opts.installed;
         if (s.newestRun !== null && compareVersions(s.newestRun, installed) > 0)
@@ -171,9 +177,35 @@ export class Updater {
     setOn(on: boolean): void {
         const why = this.refusedWhy();
         if (why) throw new Error(`updates are off: ${why}`);
-        this.save({ ...this.state, on });
-        /* turned on: the next tick checks, whenever the last check was */
-        if (on) this.checkedThisRun = false;
+        if (on) {
+            this.save({ ...this.state, on });
+            /* the next tick checks, whenever the last check was */
+            this.checkedThisRun = false;
+            return;
+        }
+        /* off means nothing installs: the launcher swaps in whatever waits in update/next, so it
+         * goes before the record stops naming it, and goes even when the record names nothing
+         * (a check whose record write failed after staging) (UPDATES-23) */
+        unstage(this.opts.updateDir);
+        const staged = this.state.staged;
+        const off = { ...this.state, on, staged: null, handedOver: null };
+        try {
+            this.save(
+                staged ? { ...off, outcome: { kind: 'discarded', version: staged.version } } : off,
+            );
+        } catch (e) {
+            /* the build is gone though the switch wasn't saved: never "ready" for a build that
+             * isn't there, nor handed to the launcher (the next start drops it from the record) */
+            this.state = { ...this.state, staged: null, handedOver: null, outcome: outcomeOf(e) };
+            throw e;
+        }
+        try {
+            removeLeftovers(this.opts.updateDir);
+        } catch (e) {
+            /* already out of the launcher's reach and off the record: the next start removes
+             * it (`reconcile`), so the switch did go off */
+            console.error('[updates] a discarded build not removed yet:', e);
+        }
     }
 
     /** Check now (UPDATES-09): stages only while the switch is on. */
@@ -296,6 +328,16 @@ export class Updater {
         });
     }
 
+    private switchedOff(mode: CheckMode): boolean {
+        return mode === 'auto' && !this.state.on;
+    }
+
+    /* what a check the switch stopped says: "discarded" stays, if turning it off discarded one */
+    private offOutcome(version: string, notes: string): UpdateStatus {
+        const now = this.state.outcome;
+        return now.kind === 'discarded' ? now : { kind: 'available', version, notes };
+    }
+
     private async findUpdate(mode: CheckMode, accepted: string | undefined): Promise<UpdateStatus> {
         const rootKey = this.opts.rootKey;
         if (rootKey === null) return { kind: 'no-key' };
@@ -315,6 +357,8 @@ export class Updater {
             compareVersions(version, this.state.holdThrough) <= 0;
         if (mode === 'look' || (mode === 'auto' && held))
             return { kind: 'available', version, notes };
+        /* the switch went off while this check ran: it downloads and stages nothing (UPDATES-23) */
+        if (this.switchedOff(mode)) return this.offOutcome(version, notes);
         const zip = await fetchReleaseFile(this.opts.fetchZip, zipUrl(version), manifest.zip.size);
         const files = checkZip(zip, manifest);
         const plugins = pluginsAsking(
@@ -323,6 +367,7 @@ export class Updater {
         );
         if (plugins.length > 0 && accepted !== sha256)
             return { kind: 'needs-yes', version, notes, manifestSha256: sha256, plugins };
+        if (this.switchedOff(mode)) return this.offOutcome(version, notes);
         stageBuild(this.opts.updateDir, files);
         this.save({
             ...this.state,

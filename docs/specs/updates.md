@@ -306,6 +306,11 @@ From then on, only builds that the root key's chain signs are installed.
   - one that names no key (`"releaseKey": null`) refuses every update until a statement with a
     higher serial names one.
 
+  `signing-keys statement` refuses a serial at or below the one in
+  `deploy/update-keys/release-key.json` (and a statement there it can't read), before asking for
+  the passphrase, so the maintainer can't sign a statement every laptop would turn away.
+  _(code review 2026-12-18, low)_
+
   So the root key can rotate or revoke the release key without a reinstall. A revocation is
   published by uploading the new statement onto the latest release by hand (docs/signing.md),
   because the signer refuses to sign a release under a statement that names no key.
@@ -378,6 +383,22 @@ From then on, only builds that the root key's chain signs are installed.
   "couldn't be written to this PC's disk", and nothing is restarted. _(code review 2026-12-17 of
   the rebase, fail-loud 1, 2; correctness 1)_ It is written to a new file and renamed over the old, so a power cut leaves
   the old or the new. _(spec review 2026-12-17, correctness 10)_
+
+- **UPDATES-23** Turning the switch off means nothing installs. A build staged in `update/next`
+  is removed, and the record stops naming it, so the launcher has nothing to swap in at the next
+  start. Settings then says "Updates are off, so the downloaded GameSlate <version> was
+  discarded. Nothing will install." Whatever is in `update/next` goes, even a build the record
+  doesn't name (a check whose record write failed after staging). A daily check running when
+  the switch goes off downloads and stages nothing more, and leaves "discarded" in place.
+
+  The build is taken out of `update/next` in one rename, so a removal stopped half-way never
+  leaves part of a build there. If that rename is refused (a file held open), nothing changes:
+  the switch stays on and Settings shows the error. If the record can't be written after the
+  rename, the build is gone and the error is shown; nothing is handed to the launcher. A
+  discarded build the disk won't delete at once is removed at a later start, without stopping
+  that start. Install now and a yes are the tester's own taps, so they still stage and install
+  with the switch off. _(code review 2026-12-18, low; its review, fail-loud 1, 2, correctness
+  1-3)_
 
 ### Not built yet
 
