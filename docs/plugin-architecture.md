@@ -476,6 +476,14 @@ ruled out.** No macOS build, installer, reader or startup fix is planned (#22 an
 Why: a Mac can't read a game as it stands (above), and the route left (RetroArch's network
 commands, #20) brings an unauthenticated port and a setup step for too few players.
 
+Why a launcher doesn't help: being a game's parent gives no access on macOS. `task_for_pid` ignores
+parentage and wants root, the debugger entitlement on the reader, or `get-task-allow` on the
+target, and a hardened-runtime (notarized) game refuses even an entitled caller. Parentage still
+finds the game (the PID from the spawn, children from `proc_listchildpids`), which is the smaller
+half. The routes round the access were a re-signed copy (ruled out above) and the game handing over
+its own task port (`DYLD_INSERT_LIBRARIES` is stripped from hardened apps, so it reaches only
+self-built or ad-hoc-signed binaries).
+
 ## Tooling for plugin authors
 
 - **Decided (the maintainer, 2026-12-12): the plugin template stays in the core**, in
