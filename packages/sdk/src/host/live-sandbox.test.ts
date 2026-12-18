@@ -81,7 +81,9 @@ function countingMemory() {
     return { mem, count: () => reads };
 }
 
-function poll(code: string, mem = memory(), now?: () => number) {
+/* `now` is the still clock unless a test gives its own; null leaves the sandbox its own (real)
+ * clock, for a test of that clock or a guest that only a limit ends (still-clock.ts) */
+function poll(code: string, mem = memory(), now: (() => number) | null = stillClock) {
     const lines: string[] = [];
     const sandbox = new PluginSandbox(quickJs, code, 'demo', {
         log: l => lines.push(l),
@@ -161,8 +163,7 @@ describe('PluginSandbox', () => {
                 '[new Uint8Array(__gsHost.read(h, "4096", 2)).join(","), __gsHost.resolveSymbol(h, "players"), mem.moduleBase, mem.commandLine.length].join("|")',
             ),
         );
-        /* the file's first call, slow in a loaded check: not a test of time */
-        const { state: got, sandbox } = poll(code, memory(), stillClock);
+        const { state: got, sandbox } = poll(code);
         expect(got?.locationId).toBe('0,1|4660|4194304|2');
         const [source] = sandbox.module(sandbox.describe()).sources;
         expect(source?.supportedBuildIds.get('abc')).toEqual({ region: 'any' });
@@ -235,7 +236,7 @@ describe('PluginSandbox', () => {
         const code = guest(
             `if (mem.loop) { const a = []; for (;;) { for (let i = 0; i < 20; i++) {} a.push(0); } } mem.loop = true; ${stateWith('"ok"')}`,
         );
-        const { state: first, session, lines } = poll(code);
+        const { state: first, session, lines } = poll(code, memory(), null);
         expect(first?.locationId).toBe('ok');
         expect(session?.poll()).toBeNull();
         expect(lines.join('\n')).toMatch(/off until restart: .*interrupted/i);
@@ -261,7 +262,7 @@ describe('PluginSandbox', () => {
         let wall = Date.now();
         const step = vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
         try {
-            const { state: got, session, lines } = poll(guest(stateWith('"ok"')));
+            const { state: got, session, lines } = poll(guest(stateWith('"ok"')), memory(), null);
             expect(got?.locationId).toBe('ok');
             expect(session?.poll()?.locationId).toBe('ok');
             expect(lines.join('\n')).not.toMatch(/interrupted|took/i);
@@ -338,7 +339,7 @@ describe('PluginSandbox', () => {
                 state: got,
                 lines,
                 session,
-            } = poll(guest(`__gsHost.read(h, "0", 1); ${body}`), reads.mem);
+            } = poll(guest(`__gsHost.read(h, "0", 1); ${body}`), reads.mem, null);
             expect(got).toBeNull();
             expect(lines.join('\n')).toMatch(/out of memory|interrupted/i);
             expect(reads.count()).toBe(1);

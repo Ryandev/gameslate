@@ -92,7 +92,8 @@ function open(
     const lines: string[] = [];
     const sandbox = new PluginSandbox(quickJs, code, 'demo', {
         log: l => lines.push(l),
-        /* the size limits aren't about time: a heavy call isn't also over time on a loaded machine */
+        /* the size limits aren't about time: a heavy call isn't also over time on a loaded
+         * machine. A guest that might not end gives its own clock (roomy-clock.ts) */
         now: opts.now ?? stillClock,
     });
     const plugin = sandbox.module(sandbox.describe());
