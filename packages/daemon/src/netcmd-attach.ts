@@ -39,10 +39,10 @@ export interface NetcmdSettings {
     port: number;
 }
 
-/** The player's settings (`GAMESLATE_NETCMD_DISC`, `GAMESLATE_NETCMD_PORT`); null when no disc is
+/** The player's settings (`GAMESLATE_DISC`, `GAMESLATE_NETCMD_PORT`); null when no disc is
  * named. A port that isn't one throws: a reader that silently isn't there helps nobody. */
 export function netcmdSettings(env: NodeJS.ProcessEnv): NetcmdSettings | null {
-    const disc = namedDisc(env);
+    const disc = namedDisc(env)?.path;
     if (!disc) return null;
     const portText = env.GAMESLATE_NETCMD_PORT;
     const port = portText === undefined || portText === '' ? NETCMD_DEFAULT_PORT : Number(portText);
@@ -52,11 +52,19 @@ export function netcmdSettings(env: NodeJS.ProcessEnv): NetcmdSettings | null {
     return { disc, port };
 }
 
-/** The disc the player named (`GAMESLATE_NETCMD_DISC`), resolved; null when none is. Windows'
- * process reader reads only this (WINMEM-12); the name is the network-command route's. */
-export function namedDisc(env: NodeJS.ProcessEnv): string | null {
-    const disc = env.GAMESLATE_NETCMD_DISC;
-    return disc ? path.resolve(disc) : null;
+/** The disc setting's name (DISC-04), and the one it had until 2026-12-18, still read when the
+ * new one isn't set, so a tester whose setup wrote the old one keeps working. */
+export const DISC_SETTING = 'GAMESLATE_DISC';
+export const OLD_DISC_SETTING = 'GAMESLATE_NETCMD_DISC';
+
+/** The disc the player named, resolved, with the setting that named it; null when none does. */
+export function namedDisc(
+    env: NodeJS.ProcessEnv,
+): { path: string; setting: typeof DISC_SETTING | typeof OLD_DISC_SETTING } | null {
+    const disc = env[DISC_SETTING];
+    if (disc) return { path: path.resolve(disc), setting: DISC_SETTING };
+    const old = env[OLD_DISC_SETTING];
+    return old ? { path: path.resolve(old), setting: OLD_DISC_SETTING } : null;
 }
 
 type Daemon = Pick<

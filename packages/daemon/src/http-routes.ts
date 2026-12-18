@@ -1,6 +1,7 @@
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { WebSocket, WebSocketServer } from 'ws';
+import type { DiscResponse, DiscStatus } from '@gameslate/sdk';
 import { allowsHost, fromOwnPage, type AccessPolicy } from './access.js';
 import { fileRoutes, serveWebApp } from './file-routes.js';
 import { hostNamesFor, hostRoutes } from './host-names.js';
@@ -26,6 +27,8 @@ export interface HttpContext {
     updates: UpdateRoutes;
     activeGameId: string | null;
     seq: number;
+    /** the game disc the PC reads on Windows, or null elsewhere (DISC-02..05) */
+    disc: () => DiscStatus | null;
 }
 
 /** The request's path as the URL parser normalizes it, or null when it can't parse (`//[`, a
@@ -90,6 +93,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...ctx.updates.routes(),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', handle: (_req, res) => serveHealth(ctx, res) },
+        { method: 'GET', path: '/api/disc', handle: (_req, res) => serveDisc(ctx, res) },
         ...fileRoutes(ctx.localAssetsDir, ctx.registry),
     ];
 }
@@ -129,6 +133,13 @@ function answerFailedRoute(req: http.IncomingMessage, res: http.ServerResponse, 
     }
     res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Internal Server Error');
+}
+
+/* names and `~/…` folders only (DISC-05): every screen on the network may read it */
+function serveDisc(ctx: HttpContext, res: http.ServerResponse): void {
+    const body: DiscResponse = { disc: ctx.disc() };
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(body));
 }
 
 function serveHealth(ctx: HttpContext, res: http.ServerResponse): void {

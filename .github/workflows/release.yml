@@ -1,7 +1,8 @@
 name: Release
 
 # Tag vX.Y.Z (annotated, matching the root package.json) to publish gameslate-X.Y.Z.tar.gz, the
-# Windows tester's zip and its signed update manifest (docs/specs/updates.md, UPDATES-03..06).
+# Windows tester's zip and its signed update manifest (docs/specs/updates.md, UPDATES-03..06), and
+# the Windows installer built from that zip (docs/specs/windows-installer.md, INSTALLER-11).
 on:
   push:
     tags: ['v*']
@@ -48,6 +49,35 @@ jobs:
             release/GameSlate-*-windows.zip
             release/GameSlate-*-windows.zip.sha256
             release/update-manifest.json
+          if-no-files-found: error
+
+  # The installer, from the build's zip, on Windows (Inno Setup is a Windows program): the repo's
+  # own tool and the pinned Inno Setup only, no install, a read-only token. Not covered by the
+  # update manifest's signature: updates install the zip.
+  installer:
+    needs: build
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - run: node tools/package-windows-installer.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: |
+            release/GameSlate-*-Setup.exe
+            release/GameSlate-*-Setup.exe.sha256
           if-no-files-found: error
 
   # The hashes the maintainer compares with a local yarn package:windows before approving the sign
@@ -106,7 +136,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [build, sign]
+    needs: [build, installer, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -119,11 +149,16 @@ jobs:
         with:
           name: signed
           path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: release
       - name: Every release file is there
         run: |
           v="${GITHUB_REF_NAME#v}"
           for f in "gameslate-$v.tar.gz" "gameslate-$v.tar.gz.sha256" \
             "GameSlate-$v-windows.zip" "GameSlate-$v-windows.zip.sha256" \
+            "GameSlate-$v-Setup.exe" "GameSlate-$v-Setup.exe.sha256" \
             update-manifest.json update-manifest.json.sig release-key.json release-key.json.sig; do
             test -f "release/$f" || { echo "missing release/$f"; exit 1; }
           done

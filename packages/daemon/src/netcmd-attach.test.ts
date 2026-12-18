@@ -139,6 +139,20 @@ describe('settings', () => {
         }
     });
 
+    it('NETCMD-11, DISC-04: GAMESLATE_DISC names the disc too, and wins over the old name', () => {
+        const other = '/home/user/Games/PSX/other.cue';
+        expect(netcmdSettings({ GAMESLATE_DISC: DISC })).toEqual({ disc: DISC, port: 55355 });
+        expect(netcmdSettings({ GAMESLATE_DISC: DISC, GAMESLATE_NETCMD_DISC: other })).toEqual({
+            disc: DISC,
+            port: 55355,
+        });
+        expect(netcmdSettings({ GAMESLATE_DISC: '', GAMESLATE_NETCMD_DISC: other })).toEqual({
+            disc: other,
+            port: 55355,
+        });
+        expect(netcmdSettings({ GAMESLATE_DISC: '' })).toBeNull();
+    });
+
     it('NETCMD-16: /proc is scanned only on Linux, and not when switched off', () => {
         expect(directAttachOn({}, 'linux')).toBe(true);
         expect(directAttachOn({}, 'win32')).toBe(false);

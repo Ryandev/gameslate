@@ -83,7 +83,8 @@ describe('release.yml', () => {
 
     it('UPDATES-06: the release carries the zip, the manifest, the statement, their signatures and the tarball', () => {
         const publish = job('publish');
-        expect(publish).toMatch(/needs: \[build, sign\]/);
+        /* and the installer, from the zip (INSTALLER-11) */
+        expect(publish).toMatch(/needs: \[build, installer, sign\]/);
         for (const file of [
             '"gameslate-$v.tar.gz"',
             '"gameslate-$v.tar.gz.sha256"',

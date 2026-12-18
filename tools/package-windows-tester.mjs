@@ -256,7 +256,7 @@ export function testerEntries(repoRoot, root, node, koffi) {
 }
 
 /* A pinned download: from the cache when it's there and matches the pin, else from `url` */
-async function pinnedDownload(pin, url, cacheDir) {
+export async function pinnedDownload(pin, url, cacheDir) {
     const cached = path.join(cacheDir, pin.file);
     if (fs.existsSync(cached)) {
         const bytes = fs.readFileSync(cached);

@@ -84,8 +84,7 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   from the zip); a missing piece stops the build naming it.
 - **WINDOWS-13** `GameSlate.cmd` starts GameSlate with the zip's own Node, web app and plugins,
   with no window (it lives in the tray: `windows-tray.md`, replacing "in its own window, closing
-  it stops GameSlate" on 2026-12-18), with the disc the setup picked even when started before
-  the setup; once GameSlate listens on its first start (TRAY-07), and whenever the tray's Open is
+  it stops GameSlate" on 2026-12-18); once GameSlate listens on its first start (TRAY-07), and whenever the tray's Open is
   chosen, GameSlate itself opens its phone link in the laptop's browser (the same address its QR
   code and log give), so Settings → Share with another
   device → Show QR code draws an address the phone can reach. On Windows that address is the
@@ -107,16 +106,17 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   prompt). The script lists any earlier allow or block rule for that `node.exe` (Windows makes
   one when its prompt is answered) and says when the current network is Public. Run again, it
   replaces its own rules by name, never adding a second copy.
-- **WINDOWS-18** The disc: with a yes, the player picks their SotN disc (`.cue` or `.bin`) and
-  it is set as `GAMESLATE_NETCMD_DISC` for their own account.
+- _WINDOWS-18 (the setup's disc step, which set `GAMESLATE_NETCMD_DISC`) is withdrawn and its id
+  stays unused: GameSlate finds the disc by itself (`windows-installer.md`, DISC-01..06, decided
+  2026-12-18)._
 - **WINDOWS-19** `Setup-GameSlate.ps1 -Undo` reverses each change, each with a yes, in this order:
   an earlier setup's RetroArch changes, as WINDOWS-25 takes them back; GameSlate's phone rules
-  removed; `GAMESLATE_NETCMD_DISC` cleared.
-- **WINDOWS-20** `README-tester.txt` (`deploy/windows/README-tester.md` in the repo) says in plain words what GameSlate does, what the setup
-  changes (nothing of RetroArch's, and what it offers to put back from an earlier setup) and how
+  removed; the disc setting cleared, under its old name or its new one (`GAMESLATE_NETCMD_DISC`,
+  `GAMESLATE_DISC`).
+- **WINDOWS-20** `README-tester.txt` (`deploy/windows/README-tester.md` in the repo) says in plain words what GameSlate does, what the zip's setup
+  changed (nothing of RetroArch's, and what it offers to put back from an earlier setup) and how
   to undo each change (by `-Undo` and by hand), that a RetroArch run as administrator can't be
-  read and what to do about it (WINMEM-07's words), to run the setup before the
-  first start, that the player needs their own disc dump, that PCSX-ReARMed needs no BIOS, that
+  read and what to do about it (WINMEM-07's words), that the player needs their own disc dump, that PCSX-ReARMed needs no BIOS, that
   the zip isn't signed (Windows may warn), that updates are off until turned on and each check
   tells GitHub the laptop's address, how to put the build before an update back, and that a log sent back
   may hold folder paths with their user name.
@@ -131,7 +131,8 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   (Restricted, the client default; RemoteSigned; AllSigned) all refuse the unsigned, marked
   script; on Windows 11 build 26300 "Run with PowerShell" runs `powershell.exe -file` with no
   bypass, so its window closes on the refusal. The README says to double-click
-  `Setup-GameSlate.cmd`, that Windows may ask "Open File - Security Warning … The publisher could
+  `Setup-GameSlate.cmd` (since 2026-12-18, the installer's README says it only to undo an earlier
+  setup, `windows-installer.md`), that Windows may ask "Open File - Security Warning … The publisher could
   not be verified" (it does for a marked `.cmd`, measured) and to choose Run, and that the `.cmd`
   turns PowerShell's signed-script check off for that one run. A Group Policy execution policy
   still wins over it. The zip's `node.exe` runs from a marked folder (measured: `GameSlate.cmd`
@@ -216,7 +217,7 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 | `retroarch.cfg` lines | the earlier setup's record (three fixed keys, the values it found before its first change; the file's path it changed) | that file, only to put the three keys back (WINDOWS-25); the record is the player's own file under `~/.config/gameslate` |
 | PowerShell's execution policy (WINDOWS-21) | the player's machine | lifted for the setup's own run only (`-ExecutionPolicy Bypass` in `Setup-GameSlate.cmd`, as the elevated firewall steps already did); the machine's policy is unchanged, and Group Policy still wins |
 | Firewall rules | the setup script (fixed names, group, ports, profiles; the program path is the zip's `node.exe`) | Windows Firewall, through an elevated PowerShell the player approves, given only a step's name |
-| `GAMESLATE_NETCMD_DISC` | the player (the file they pick) | their account's environment; the daemon reads the disc to identify it, and looks for its game in RetroArch's and DuckStation's memory (WINMEM-05). The name is the network-command route's; it stays until the game is worked out from the running emulator |
+| `GAMESLATE_DISC` (`GAMESLATE_NETCMD_DISC` before 2026-12-18) | the player | their account's environment; the setup no longer sets it (the disc is found by itself, DISC-01), its `-Undo` clears either name; the daemon reads the disc to identify it, and looks for its game in RetroArch's and DuckStation's memory (WINMEM-05) |
 | `koffi.node` beside the bundle | koffi's source, built by this repository's CI (WINMEM-09) | the zip, checked by sha256 when it's packed (WINMEM-10) |
 | The zip | the maintainer's build (pinned Node by sha256, pinned plugins by sha256) | the tester, by hand; its sha256 beside it |
 
@@ -259,9 +260,8 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 
 ## Not in this slice
 
-An installer and start at login (#23; the tray app is `windows-tray.md`);
+The installer is `windows-installer.md`; start at login waits for #23 (the tray app is `windows-tray.md`);
 a run on Windows 10 itself (CI's `windows-latest` and `windows-2022` stand in, WINDOWS-24, 26); identification without the disc (a RAM fingerprint,
-spike step 3), which is next: the game worked out from the running emulator replaces
-`GAMESLATE_NETCMD_DISC` and the setup's disc step, so the variable keeps its network-command name
-until then; native Windows ports; a RetroArch run as administrator (WINMEM-07 says so on the
+spike step 3), which is next: the game worked out from the running emulator replaces the disc
+setting and the search (`windows-installer.md`); native Windows ports; a RetroArch run as administrator (WINMEM-07 says so on the
 screens).

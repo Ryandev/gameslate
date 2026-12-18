@@ -3,6 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type {
+    DiscStatus,
     GameCapability,
     GameManifest,
     GameState,
@@ -92,6 +93,7 @@ export class GameSlateDaemon {
     );
     private pluginControl: PluginControl | null = null;
     private problems: { routes: ProblemRoutes; log: ProblemLog } | null = null;
+    private discStatus: () => DiscStatus | null = () => null;
     /** Settings → Updates' routes (docs/specs/updates.md); the tester's build gives its updater. */
     updates = new UpdateRoutes(null);
     private readonly viewsSchedule: ViewsSchedule = unsentViewsSchedule();
@@ -131,6 +133,11 @@ export class GameSlateDaemon {
     /** The cog's plugin switches and extraction jobs (/api/plugins, /api/jobs). */
     setPluginControl(control: PluginControl): void {
         this.pluginControl = control;
+    }
+
+    /** Where /api/disc reads the game disc's status (DISC-02..05). */
+    setDiscStatus(read: () => DiscStatus | null): void {
+        this.discStatus = read;
     }
 
     /** The problem records and their routes (docs/specs/reports.md); a wrapper's
@@ -271,6 +278,7 @@ export class GameSlateDaemon {
             updates: this.updates,
             activeGameId: this.live.activeGameId,
             seq: this.live.seq,
+            disc: this.discStatus,
         };
     }
 

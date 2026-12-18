@@ -3,6 +3,7 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { DiscResponseSchema, type DiscStatus } from '@gameslate/sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccessPolicy } from './access.js';
 import { handleHttp, handleUpgrade, routesFor, type HttpContext } from './http-routes.js';
@@ -129,6 +130,7 @@ beforeAll(async () => {
         updates: new UpdateRoutes(null),
         activeGameId: 'g',
         seq: 7,
+        disc: () => null,
     };
     server = http.createServer((req, res) => handleHttp(ctx, req, res));
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));
@@ -520,5 +522,34 @@ describe('a route that throws', () => {
     it('a NUL in the path is a 404, and the daemon answers the next request', async () => {
         expect((await request('/%00')).status).toBe(404);
         expect((await request('/healthz')).status).toBe(200);
+    });
+});
+
+describe('the disc (/api/disc)', () => {
+    it('DISC-05: GET answers the status the search gave, names only, never cached; nothing sets it', async () => {
+        const status: DiscStatus = {
+            kind: 'found',
+            game: 'Game A',
+            file: 'game.cue',
+            folder: '~/Games/PSX',
+        };
+        const before = ctx.disc;
+        ctx.disc = () => status;
+        try {
+            const res = await request('/api/disc');
+            expect(res.status).toBe(200);
+            expect(res.headers['cache-control']).toBe('no-store');
+            expect(DiscResponseSchema.parse(JSON.parse(res.body))).toEqual({ disc: status });
+            for (const method of ['POST', 'PUT', 'DELETE']) {
+                const set = await request('/api/disc', {
+                    method,
+                    headers: { 'content-type': 'application/json' },
+                    body: '{"path":"/home/user/x.cue"}',
+                });
+                expect(set.status, method).not.toBe(200);
+            }
+        } finally {
+            ctx.disc = before;
+        }
     });
 });

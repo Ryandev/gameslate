@@ -35,3 +35,8 @@ export function testerEntries(
     node: { zip: Buffer; pin: NodePin },
     koffi: KoffiFiles,
 ): ZipEntry[];
+export function pinnedDownload(
+    pin: { file: string; sha256: string },
+    url: string,
+    cacheDir: string,
+): Promise<Buffer>;

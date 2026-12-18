@@ -3374,7 +3374,8 @@ select {
     gap: 6px;
 }
 
-.qr-help {
+.qr-help,
+.disc-line {
     margin: 0;
     font-size: 12px;
     line-height: 1.42;
@@ -3396,9 +3397,14 @@ select {
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
 }
-[data-frame='page'] .settings-card .qr-help {
+[data-frame='page'] .settings-card .qr-help,
+[data-frame='page'] .settings-card .disc-line {
     color: var(--page-ink);
     font-weight: 500;
+}
+/* no disc read: said in full weight, as the game's other notices are (DISC-03) */
+.settings-card .disc-line-problem {
+    font-weight: 700;
 }
 /* the share pop-up: a QR code large enough to scan across a room */
 .share-sheet {

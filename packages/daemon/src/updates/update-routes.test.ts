@@ -55,6 +55,7 @@ async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
         updates: new UpdateRoutes(updater),
         activeGameId: null,
         seq: 0,
+        disc: () => null,
     };
     server = http.createServer((req, res) => handleHttp(ctx, req, res));
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));

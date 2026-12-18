@@ -125,13 +125,14 @@ function attachWith(
     platform: Platform,
     emulators: EmulatorAccess,
     plugin = pluginPolling([state('a'), state('b')]),
+    disc: () => { path: string } | { notice: string } = () => ({ path: DISC }),
 ) {
     const daemon = fakeDaemon();
     let clock = 0;
     const log = vi.fn();
     const onProblem = vi.fn();
     const attach = new ProcessAttach(daemon, [plugin], {
-        disc: DISC,
+        disc,
         hashes: new ImageHashes({ file: null, log: () => {} }),
         emulators,
         log,
@@ -150,6 +151,33 @@ const RETROARCH: ProcessEntry = { pid: 40, exeName: 'retroarch.exe' };
 const DUCKSTATION: ProcessEntry = { pid: 41, exeName: 'duckstation-qt-x64-ReleaseLTCG.exe' };
 
 describe('the process reader', () => {
+    it("DISC-02, 03: reads the disc found when there is one; with none, says the search's notice and opens nothing", () => {
+        const { platform, calls } = platformFor(new Map([[40, [consoleMemory]]]));
+        const { access, opened } = emulatorsOf([RETROARCH]);
+        let found: { path: string } | { notice: string } = {
+            notice: "GameSlate didn't find a game disc.",
+        };
+        const { daemon, tick } = attachWith(platform, access, undefined, () => found);
+        tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
+            "GameSlate didn't find a game disc.",
+        );
+        expect(opened).toEqual([]);
+        expect(calls).toEqual([]);
+        found = { path: DISC };
+        tick();
+        expect(calls.map(c => c.pid)).toEqual([40]);
+        tick();
+        expect(daemon.ingestGameState).toHaveBeenCalled();
+        /* a disc taken away, or a second one copied in, while the game runs doesn't cut it off:
+         * the emulator still holds the game; the search's answer counts at the next look */
+        const streamed = vi.mocked(daemon.ingestGameState).mock.calls.length;
+        found = { notice: 'GameSlate found more than one game disc: a.cue, b.cue.' };
+        tick();
+        expect(opened.map(e => [e.pid, e.closed])).toEqual([[40, false]]);
+        expect(vi.mocked(daemon.ingestGameState).mock.calls.length).toBeGreaterThan(streamed);
+    });
+
     it("WINMEM-05, 06: streams the named disc's game from the emulator that holds it", () => {
         const { platform, calls } = platformFor(
             new Map([
@@ -228,7 +256,8 @@ describe('the process reader', () => {
         tick();
         expect(calls).toEqual([]);
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
-            "g: retroarch.exe runs as administrator, so GameSlate can't read it. Start it as yourself, or start GameSlate as administrator too.",
+            /* never "start GameSlate as administrator": it and its plugins would get those rights */
+            `g: retroarch.exe runs as administrator, so GameSlate can't read it. Start it as yourself (not "Run as administrator").`,
         );
     });
 
@@ -317,7 +346,7 @@ describe('the process reader', () => {
         const { access, opened } = emulatorsOf([RETROARCH]);
         const daemon = fakeDaemon();
         const attach = new ProcessAttach(daemon, [], {
-            disc: DISC,
+            disc: () => ({ path: DISC }),
             hashes: new ImageHashes({ file: null, log: () => {} }),
             emulators: access,
             log: () => {},

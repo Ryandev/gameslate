@@ -19,7 +19,8 @@ const DIR = path.resolve(import.meta.dirname, '..', 'deploy', 'windows');
 const SETUP = fs.readFileSync(path.join(DIR, 'Setup-GameSlate.ps1'), 'utf8');
 const LAUNCHER = fs.readFileSync(path.join(DIR, 'GameSlate.cmd'), 'utf8');
 const SETUP_CMD = fs.readFileSync(path.join(DIR, 'Setup-GameSlate.cmd'), 'utf8');
-const README = fs.readFileSync(path.join(DIR, 'README-tester.md'), 'utf8');
+/* its words with each run of spaces and line breaks as one space: wrapping isn't wording */
+const README = fs.readFileSync(path.join(DIR, 'README-tester.md'), 'utf8').replace(/\s+/g, ' ');
 
 /* one function's body in the script, to its closing brace at the start of a line */
 function fn(name: string): string {
@@ -41,18 +42,11 @@ function ruleCommand(rule: string): string {
 
 describe('the setup script, as written', () => {
     it('WINDOWS-14: every change waits for a yes (Approve), and only firewall steps run elevated', () => {
-        for (const step of [
-            'Step-Phone',
-            'Step-Disc',
-            'Undo-Cfg',
-            'Undo-Block',
-            'Undo-Phone',
-            'Undo-Disc',
-        ]) {
+        for (const step of ['Step-Phone', 'Undo-Cfg', 'Undo-Block', 'Undo-Phone', 'Undo-Disc']) {
             const body = fn(step);
             const approve = body.indexOf('Approve ');
             const change = body.search(
-                /Start-Elevated '|WriteAllText\(|SetEnvironmentVariable\('GAMESLATE_NETCMD_DISC', \$(path|null)/,
+                /Start-Elevated '|WriteAllText\(|SetEnvironmentVariable\(\$name, \$null/,
             );
             expect(change, step).toBeGreaterThan(0);
             expect(approve, step).toBeGreaterThan(0);
@@ -144,10 +138,9 @@ describe('the setup script, as written', () => {
         expect(SETUP).not.toMatch(/Set-NetConnectionProfile|NetworkCategory\s*=/);
     });
 
-    it("WINDOWS-18: the disc picked is set for the player's own account", () => {
-        expect(fn('Step-Disc')).toMatch(
-            /SetEnvironmentVariable\('GAMESLATE_NETCMD_DISC', \$path, 'User'\)/,
-        );
+    it('DISC-04: the setup no longer asks for the disc; its undo forgets either name, each with a yes', () => {
+        expect(SETUP).not.toMatch(/Step-Disc|OpenFileDialog|\$Disc\b/);
+        expect(fn('Undo-Disc')).toMatch(/@\('GAMESLATE_NETCMD_DISC', 'GAMESLATE_DISC'\)/);
     });
 
     it("WINDOWS-19: undo takes an earlier setup's RetroArch changes back first, the block rule only once the port is off", () => {
@@ -158,28 +151,39 @@ describe('the setup script, as written', () => {
         expect(order.every(i => i > 0)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
         expect(fn('Undo-Cfg')).toMatch(/Set-CfgValue \$text \$k \$state\.before\.\$k/);
-        expect(fn('Undo-Disc')).toMatch(
-            /SetEnvironmentVariable\('GAMESLATE_NETCMD_DISC', \$null, 'User'\)/,
-        );
+        expect(fn('Undo-Disc')).toMatch(/SetEnvironmentVariable\(\$name, \$null, 'User'\)/);
     });
 });
 
 describe('the launcher and the README', () => {
-    it("WINDOWS-13, TRAY-07: GameSlate.cmd runs the zip's own Node, asks GameSlate to open its page on its first start, reads the disc", () => {
+    it("WINDOWS-13, TRAY-07: GameSlate.cmd runs the zip's own Node, asks GameSlate to open its page on its first start", () => {
         expect(LAUNCHER).toMatch(/^"%HERE%app\\node\\node\.exe" "%HERE%app\\gameslate\.mjs"$/m);
         expect(LAUNCHER).toMatch(
             /^if not defined GAMESLATE_OPEN_PAGE set "GAMESLATE_OPEN_PAGE=first-run"$/m,
         );
         expect(LAUNCHER).toMatch(/^set "GAMESLATE_WEB_DIR=%HERE%app\\web"$/m);
         expect(LAUNCHER).toMatch(/^set "GAMESLATE_APP_DIR=%HERE:~0,-1%"$/m);
-        expect(LAUNCHER).toMatch(/reg query HKCU\\Environment \/v GAMESLATE_NETCMD_DISC/);
+        /* the disc is found by itself, or named in the environment Explorer hands it (DISC-01, 04) */
+        expect(LAUNCHER).not.toMatch(/reg query/);
     });
 
     it('TRAY-01: double-clicked, GameSlate.cmd starts itself again in a console host with no window, and returns', () => {
         const lines = LAUNCHER.split(/\r?\n/);
         const start = lines.findIndex(l => /^start /i.test(l));
         expect(lines[start]).toBe(
-            'start "" "%SystemRoot%\\System32\\conhost.exe" --headless "%SystemRoot%\\System32\\cmd.exe" /d /c ""%~f0" --hidden"',
+            'start "" "%CONHOST%" --headless "%SystemRoot%\\System32\\cmd.exe" /d /c ""%~f0" %HIDDEN%"',
+        );
+        /* the real System32's console host, from a 32-bit cmd too (the installer's 32-bit Setup.exe
+         * starts one for "Run GameSlate now", and there System32 is SysWOW64, with no conhost.exe;
+         * INSTALLER-05, found on the laptop 2026-12-18) */
+        const conhost = lines.indexOf('set "CONHOST=%SystemRoot%\\System32\\conhost.exe"');
+        expect(conhost).toBeGreaterThan(-1);
+        expect(conhost).toBeLessThan(start);
+        expect(lines[conhost + 1]).toBe(
+            'if defined PROCESSOR_ARCHITEW6432 set "CONHOST=%SystemRoot%\\Sysnative\\conhost.exe"',
+        );
+        expect(lines.slice(lines.indexOf('set "HIDDEN=--hidden"'), start)[0]).toBe(
+            'set "HIDDEN=--hidden"',
         );
         /* a refused start is said in the window, which then waits for a key */
         expect(lines.slice(start + 1, start + 3)).toEqual([
@@ -233,15 +237,14 @@ describe('the launcher and the README', () => {
         expect(lines.slice(failed + 1, failed + 5).join('\n')).toMatch(
             /^echo GameSlate couldn't check whether it's already running, or open it \(exit code %OPEN%\)[\s\S]*\npause\nexit \/b 1$/,
         );
-        expect(README).toMatch(
-            /Double-clicking GameSlate\.cmd again while GameSlate runs opens it in your browser/,
-        );
+        expect(README).toMatch(/Starting GameSlate again while it runs\s+opens it in your browser/);
     });
 
     it('TRAY-11: the hidden copy writes everything to GameSlate.log, keeping the start before, and never waits on a key', () => {
         const lines = LAUNCHER.split(/\r?\n/);
-        const hidden = lines.indexOf(':hidden');
-        expect(lines.slice(hidden + 1, hidden + 5)).toEqual([
+        const hidden = lines.indexOf(':hiddenopen');
+        expect(lines.slice(hidden + 1, hidden + 3)).toEqual(['set "OPEN_NOW=yes"', ':hidden']);
+        expect(lines.slice(hidden + 3, hidden + 7)).toEqual([
             'set "KEPT=yes"',
             'if exist "%HERE%GameSlate.log" move /y "%HERE%GameSlate.log" "%HERE%GameSlate.previous.log" >nul 2>nul || set "KEPT=no"',
             'call :run >> "%HERE%GameSlate.log" 2>&1',
@@ -273,7 +276,6 @@ describe('the launcher and the README', () => {
         );
         /* a failure stays on screen */
         expect(SETUP_CMD).toMatch(/^if errorlevel 1 \($/m);
-        expect(README).toMatch(/Double-click Setup-GameSlate\.cmd/);
         expect(README).toMatch(/The\s+publisher could not be verified": choose Run/);
         expect(README).toMatch(/signed scripts turned off for that one run/);
         expect(README).not.toMatch(/Run with PowerShell"\. It asks/);
@@ -295,13 +297,13 @@ describe('the launcher and the README', () => {
             /no longer changes RetroArch's settings/,
             /port 4310/,
             /GAMESLATE_NETCMD_DISC/,
+            /GAMESLATE_DISC/,
             /Your own dump of Castlevania: Symphony of the Night/,
             /PCSX-ReARMed needs no BIOS/,
             /isn't signed/,
             /Updates are off until you turn them on/,
             /tells GitHub this laptop's internet address/,
             /rename app to app-broken and update\\previous to app/,
-            /before you first start GameSlate/,
             /user name/,
             /group is "GameSlate"/,
         ])
@@ -314,7 +316,7 @@ describe('the README and the tray', () => {
         for (const said of [
             /It lives in the tray, by the clock/,
             /under the \^ arrow/,
-            /The first time, your browser opens GameSlate by itself/,
+            /Then your browser opens GameSlate\. Starting GameSlate again while it runs opens it in your browser\./,
             /Open GameSlate, Restart GameSlate \(if your phone stops following the game\) and Quit\s+GameSlate/,
             /send GameSlate\.log from GameSlate's folder/,
             /GameSlate\.previous\.log/,
@@ -718,7 +720,6 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
                 ],
                 linuxDir,
             );
-            fs.writeFileSync(path.join(linuxDir, 'disc.cue'), 'FILE "disc.bin" BINARY\n');
             const discBefore = execFileSync('powershell.exe', [
                 '-NoProfile',
                 '-Command',
@@ -745,14 +746,7 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
 
             const { out, code } = runWindows(
                 'cmd.exe',
-                [
-                    '/d',
-                    '/c',
-                    `${winDir}\\marked\\Setup-GameSlate.cmd`,
-                    '-WhatIf',
-                    '-Disc',
-                    `${winDir}\\disc.cue`,
-                ],
+                ['/d', '/c', `${winDir}\\marked\\Setup-GameSlate.cmd`, '-WhatIf'],
                 linuxDir,
                 policyEnv('Restricted'),
             );
@@ -760,7 +754,8 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
             /* nothing for RetroArch's network commands is offered any more (WINDOWS-25) */
             expect(out).not.toMatch(/UDP 55355|set network_cmd_enable|start once/);
             expect(out).toMatch(/What if: .*allow inbound TCP 4310/);
-            expect(out).toMatch(/What if: .*GAMESLATE_NETCMD_DISC/);
+            /* the disc is found by itself: the setup asks nothing about it (DISC-04) */
+            expect(out).not.toMatch(/GAMESLATE_(NETCMD_)?DISC|the disc/);
             const discAfter = execFileSync('powershell.exe', [
                 '-NoProfile',
                 '-Command',

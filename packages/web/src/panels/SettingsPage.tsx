@@ -7,6 +7,7 @@ import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
 import { SpoilerSection } from './SpoilerSection.js';
+import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
 import { updateBadge } from '../updates.js';
 import {
@@ -106,6 +107,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const aiNeedsLimit = limitNeeded(props.llmSettings);
     const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning, aiNeedsLimit);
     const [showQr, setShowQr] = useState(false);
+    const disc = useDisc(props.connStatus === 'live');
     const plugins = props.plugins.data?.plugins.length;
     /* only the tester's build has an updater (UPDATES-08) */
     const updates = useUpdates();
@@ -128,7 +130,10 @@ export function SettingsPage(props: SettingsPageProps) {
                 'connection',
                 'Connection',
                 CONN_BADGE[props.connStatus],
-                <StatusSummary {...props} />,
+                <>
+                    <StatusSummary {...props} />
+                    <DiscLine disc={disc} show="read" live={props.connStatus === 'live'} />
+                </>,
             )}
             {card(
                 'plugins',
@@ -140,7 +145,7 @@ export function SettingsPage(props: SettingsPageProps) {
                 'share',
                 'Share with another device',
                 undefined,
-                <ShareSection onShowQr={() => setShowQr(true)} />,
+                <ShareSection onShowQr={() => setShowQr(true)} disc={disc} />,
             )}
             {card(
                 'screen',

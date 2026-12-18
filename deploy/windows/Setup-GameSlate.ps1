@@ -1,16 +1,18 @@
 <#
 .SYNOPSIS
-    GameSlate's setup on a Windows laptop: the firewall for your phone, and the disc. It asks
-    before each change and changes nothing you say no to.
+    GameSlate's setup for the tester's zip: the firewall for your phone. It asks before each
+    change and changes nothing you say no to. The installer (GameSlate-<version>-Setup.exe)
+    replaces it for new testers (docs/specs/windows-installer.md); its -Undo stays for those who
+    ran it.
 
 .DESCRIPTION
-    docs/specs/windows.md, WINDOWS-14, 17..19, 25. In order:
+    docs/specs/windows.md, WINDOWS-14, 17, 19, 25. In order:
       0. Only when an earlier setup turned on RetroArch's network commands: put retroarch.cfg's
          three settings back and remove the firewall rules that blocked RetroArch's command port.
          GameSlate reads RetroArch's memory directly now and uses neither.
       1. Firewall: let your phone reach GameSlate (TCP 4310) on private networks only.
-      2. The disc: which Castlevania: Symphony of the Night disc GameSlate reads.
-    -Undo reverses each, with a yes for each. -WhatIf says what it would do and changes nothing.
+    GameSlate finds the disc by itself now (DISC-01): the setup no longer asks for it.
+    -Undo reverses each, and forgets the disc an earlier setup named, with a yes for each. -WhatIf says what it would do and changes nothing.
     Only the firewall commands run as administrator: Windows asks for each.
 
 .EXAMPLE
@@ -21,8 +23,6 @@
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [switch]$Undo,
-    # the disc, instead of choosing it in a window
-    [string]$Disc,
     # internal: the one firewall step this run makes, as administrator
     [ValidateSet('', 'RemoveBlock', 'AddPhone', 'RemovePhone')]
     [string]$Elevated = '',
@@ -281,7 +281,7 @@ function Get-RulesReaching([string]$Action, [string]$ProgramLike) {
 # ---- the steps ----
 
 function Step-Phone {
-    Say 'Step 1 of 2: let your phone reach GameSlate on this laptop, on private (home) networks only.'
+    Say 'Let your phone reach GameSlate on this laptop, on private (home) networks only.'
     foreach ($r in (Get-RulesReaching 'Allow' $NodeExe)) { Say "  An earlier rule lets this GameSlate in: '$($r.DisplayName)'." }
     foreach ($r in (Get-RulesReaching 'Block' $NodeExe)) { Say "  An earlier rule blocks this GameSlate: '$($r.DisplayName)' (Windows makes one when its own question is answered Cancel). Remove it in 'Windows Defender Firewall with Advanced Security' if your phone can't connect." }
     $profiles = @()
@@ -295,24 +295,6 @@ function Step-Phone {
     Say '  Done.'
 }
 
-function Step-Disc {
-    Say ''
-    Say 'Step 2 of 2: the Castlevania: Symphony of the Night disc GameSlate reads (your own dump, .cue or .bin).'
-    if (-not (Approve 'Choose the disc now?' 'GAMESLATE_NETCMD_DISC' 'set for your account')) { return }
-    $path = $Disc
-    if (-not $path) {
-        Add-Type -AssemblyName System.Windows.Forms
-        $dialog = New-Object System.Windows.Forms.OpenFileDialog
-        $dialog.Filter = 'Disc image (*.cue;*.bin)|*.cue;*.bin'
-        $dialog.Title = 'Your Castlevania: Symphony of the Night disc'
-        if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { Say '  No disc chosen.'; return }
-        $path = $dialog.FileName
-    }
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Say "  There's no file at $path."; return }
-    [Environment]::SetEnvironmentVariable('GAMESLATE_NETCMD_DISC', $path, 'User')
-    Say '  Done.'
-}
-
 # ---- undo ----
 
 function Undo-Phone {
@@ -322,11 +304,14 @@ function Undo-Phone {
     Say '  Done.'
 }
 
+# The disc an earlier setup named, under the setting's old name or its new one (DISC-04).
 function Undo-Disc {
-    if ($null -eq [Environment]::GetEnvironmentVariable('GAMESLATE_NETCMD_DISC', 'User')) { return }
-    if (-not (Approve 'Forget the disc GameSlate reads?' 'GAMESLATE_NETCMD_DISC' 'clear for your account')) { return }
-    [Environment]::SetEnvironmentVariable('GAMESLATE_NETCMD_DISC', $null, 'User')
-    Say '  Done.'
+    foreach ($name in @('GAMESLATE_NETCMD_DISC', 'GAMESLATE_DISC')) {
+        if ($null -eq [Environment]::GetEnvironmentVariable($name, 'User')) { continue }
+        if (-not (Approve "Forget the disc GameSlate reads ($name)?" $name 'clear for your account')) { continue }
+        [Environment]::SetEnvironmentVariable($name, $null, 'User')
+        Say '  Done.'
+    }
 }
 
 if ($Undo) {
@@ -336,7 +321,6 @@ if ($Undo) {
 } else {
     Step-EarlierRetroArch
     Step-Phone
-    Step-Disc
     Say ''
     Say 'Setup is over. Start GameSlate with GameSlate.cmd.'
 }

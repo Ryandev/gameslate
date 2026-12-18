@@ -69,7 +69,9 @@ and 0.2 ms for 2 MB, none failed in 400.
   finds what the Linux search finds: word-aligned hits, at most 256, a hit across a slice's edge
   found once. A region freed while it searches is skipped; one still there that can't be read
   fails the search, as skipping it could make a second copy look unique.
-- **WINMEM-05** The game is the disc the player named (`GAMESLATE_NETCMD_DISC`), identified and
+- **WINMEM-05** The game is the disc the player named (`GAMESLATE_DISC`, or its old name
+  `GAMESLATE_NETCMD_DISC`), or the one GameSlate found by itself (`windows-installer.md`,
+  DISC-01..06), identified and
   checked against its plugin's pins as for RetroArch's commands (NETCMD-11, 12); a disc no plugin
   reads opens no emulator. An emulator whose memory holds none of the disc's code (its menu,
   another game) is quiet, even after the 60 s search that, on Linux, says the game's code wasn't
@@ -83,7 +85,8 @@ and 0.2 ms for 2 MB, none failed in 400.
   takes the game over without a stop, and a source switched off in the cog stops it.
 - **WINMEM-07** An emulator Windows won't open for GameSlate (it runs as administrator) is said
   on the screens: "`<game>`: `<exe>` runs as administrator, so GameSlate can't read it. Start it as
-  yourself, or start GameSlate as administrator too." An emulator that exited between the list
+  yourself (not "Run as administrator")." It never offers starting GameSlate as administrator
+  (the maintainer, 2026-12-18: GameSlate and its plugins would run with administrator rights). An emulator that exited between the list
   and the open (error 87) is quiet; any other refusal is said with Windows' code. Any other
   failure of the search is said with the game and the emulator's executable, and recorded as
   `attach-failed` (REPORTS-19). A failure of the loop itself (no process list) is logged once,
@@ -126,7 +129,7 @@ Nothing leaves the PC. What crosses a boundary:
 | The addresses read during the search | the core (the regions Windows lists) | the emulator's process, `ReadProcessMemory` |
 | The addresses read while streaming | the plugin chooses them; the platform bounds them to the console's RAM (`PsxMemory`: 2 MB from the base the search found) | same |
 | The bytes read | the emulator's memory: the game, and whatever runs in the emulator, so untrusted | the plugin's sandbox, as console RAM |
-| The disc's path | the player (`GAMESLATE_NETCMD_DISC`, named for the network-command route; it stays until the game is worked out from the running emulator) | the daemon reads the disc to identify it; screens see only its file name |
+| The disc's path | the player (`GAMESLATE_DISC`), or the search of the plugins' game folders (DISC-01, 06) | the daemon reads the disc to identify it; screens see only its file name |
 | `koffi.node` | koffi's source at the version `yarn.lock` pins (its checksum), built by this repository's CI | the zip, checked by sha256 (WINMEM-10); loaded by the daemon from its own folder |
 
 - **Anything a plugin controls is hostile.** A plugin reads through `PsxMemory`, which turns a
@@ -168,5 +171,5 @@ each console's names behind its `Platform`. Native
 Windows ports (their own locators, as on Linux); consoles whose RAM is found through a
 shared-memory file on Linux (GameCube, Dreamcast, PS3, Xbox 360), which have no Windows path; an
 emulator run elevated (WINMEM-07 says so; no other way in on Windows since WINMEM-12); Windows on
-ARM. Next: the game worked out from the running emulator, which replaces `GAMESLATE_NETCMD_DISC`
-(not renamed until then).
+ARM. Next: the game worked out from the running emulator, which replaces the disc setting and
+the search.

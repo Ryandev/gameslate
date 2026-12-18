@@ -87,8 +87,9 @@ export class ProcessAttach {
         private readonly daemon: Daemon,
         private plugins: readonly PinnedSource[],
         private readonly host: {
-            /** the disc the player named (GAMESLATE_NETCMD_DISC) */
-            disc: string;
+            /** the disc to read: the player's (GAMESLATE_DISC), or the one found by itself; else
+             * why there's none, for the screens (DISC-02, 03) */
+            disc: () => { path: string } | { notice: string };
             hashes: ImageHashes;
             emulators: EmulatorAccess;
             log: (line: string) => void;
@@ -137,10 +138,15 @@ export class ProcessAttach {
         return (this.host.now ?? monotonicMs)();
     }
 
-    /* Identifies the named disc, then looks for its game in each running emulator. */
+    /* Identifies the disc, then looks for its game in each running emulator. */
     private look(): void {
+        const disc = this.host.disc();
+        if ('notice' in disc) {
+            this.closeOpened(new Set());
+            return this.say(disc.notice);
+        }
         const match = matchConsole(
-            { args: [this.host.disc] },
+            { args: [disc.path] },
             this.plugins,
             this.host.platforms ?? PLATFORMS,
             this.host.hashes,
@@ -156,7 +162,7 @@ export class ProcessAttach {
         this.closeOpened(new Set(running.map(e => e.pid)));
         let detail: string | null = null;
         for (const entry of running) {
-            const found = this.lookIn(entry, image, plugin);
+            const found = this.lookIn(entry, image, plugin, disc.path);
             if (found === 'streaming') return;
             if (found) detail ??= found.notice;
         }
@@ -169,13 +175,14 @@ export class ProcessAttach {
         entry: ProcessEntry,
         image: ConsoleImage,
         plugin: PinnedSource,
+        disc: string,
     ): 'streaming' | { notice: string } | null {
         const emulator = this.openOrRefuse(entry, plugin.gameId);
         if (emulator === null) return null;
         if (typeof emulator === 'string') return { notice: emulator };
         let memory: ConsoleMemory | null;
         try {
-            memory = image.attach(emulator, [this.host.disc], {
+            memory = image.attach(emulator, [disc], {
                 memPath: `win32:${entry.pid}`,
                 readThroughMemory: true,
             });
@@ -206,7 +213,7 @@ export class ProcessAttach {
             /* gone between the list and the open: nothing to say */
             if (opened.refused === ERROR_INVALID_PARAMETER) return null;
             if (opened.refused === ERROR_ACCESS_DENIED) {
-                return `${gameId}: ${entry.exeName} runs as administrator, so GameSlate can't read it. Start it as yourself, or start GameSlate as administrator too.`;
+                return `${gameId}: ${entry.exeName} runs as administrator, so GameSlate can't read it. Start it as yourself (not "Run as administrator").`;
             }
             this.record('attach-failed', undefined);
             return `${gameId}: Windows wouldn't open ${entry.exeName} for reading (error ${opened.refused})`;

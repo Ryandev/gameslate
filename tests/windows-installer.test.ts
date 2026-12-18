@@ -1,0 +1,513 @@
+import { execFileSync, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+import {
+    folderFiles,
+    installerName,
+    isccArgs,
+    readInnoPin,
+} from '../tools/package-windows-installer.mjs';
+import { MENU_IDS } from '../packages/daemon/src/tray-menu.js';
+import { TRAY_CLASS } from '../packages/daemon/src/tray-worker.js';
+import { pinnedDownload, sha256Of, zipEntries } from '../tools/package-windows-tester.mjs';
+
+/*
+ * The Windows installer (docs/specs/windows-installer.md, INSTALLER-01..12). The script, the
+ * build tool and the workflows are checked everywhere; the built installer is installed, run and
+ * uninstalled on Windows only when asked (GAMESLATE_WINDOWS_LIVE=1 and GAMESLATE_INSTALLER, its
+ * path: CI's Windows job), in folders of its own, with a home folder and port of its own.
+ */
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const ISS = fs.readFileSync(path.join(ROOT, 'deploy/windows/GameSlate.iss'), 'utf8');
+const LAUNCHER = fs.readFileSync(path.join(ROOT, 'deploy/windows/GameSlate.cmd'), 'utf8');
+const CI = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+const RELEASE = fs.readFileSync(path.join(ROOT, '.github/workflows/release.yml'), 'utf8');
+const README = fs
+    .readFileSync(path.join(ROOT, 'deploy/windows/README-tester.md'), 'utf8')
+    .replace(/\s+/g, ' ');
+
+/* one [Section] of the script, its lines without comments */
+function section(name: string): string[] {
+    const start = ISS.indexOf(`\n[${name}]`);
+    if (start < 0) throw new Error(`no [${name}]`);
+    const end = ISS.indexOf('\n[', start + 1);
+    return ISS.slice(start, end < 0 ? undefined : end)
+        .split(/\r?\n/)
+        .slice(2)
+        .filter(l => l.trim() !== '' && !l.startsWith(';'));
+}
+
+/* one Pascal routine, from its header to its closing `end;` at the start of a line */
+function routine(header: string): string {
+    const start = ISS.indexOf(header);
+    if (start < 0) throw new Error(`no ${header}`);
+    return ISS.slice(start, ISS.indexOf('\nend;', start));
+}
+
+const setup = section('Setup');
+
+describe('the installer script', () => {
+    it('INSTALLER-02: per user, no administrator prompt, into the programs folder, with the welcome page', () => {
+        for (const line of [
+            'PrivilegesRequired=lowest',
+            'DefaultDirName={localappdata}\\Programs\\GameSlate',
+            'DisableWelcomePage=no',
+            'DisableReadyPage=yes',
+            'DisableProgramGroupPage=yes',
+        ])
+            expect(setup).toContain(line);
+        /* no dialog offering to install for all users, which would ask for administrator rights */
+        expect(ISS).not.toMatch(/PrivilegesRequiredOverridesAllowed/);
+        expect(section('Icons')[0]).toMatch(/^Name: "\{autoprograms\}\\GameSlate"/);
+    });
+
+    it('INSTALLER-02, INSTALLER-03: the welcome page has Install and Advanced install, and only Advanced shows the folder and the tickbox', () => {
+        expect(routine('procedure CurPageChanged')).toMatch(
+            /if CurPageID = wpWelcome then[\s\S]*NextButton\.Caption := 'Install'/,
+        );
+        expect(routine('procedure InitializeWizard')).toMatch(
+            /AdvancedButton\.Caption := 'Advanced install\.\.\.'/,
+        );
+        /* Inno's own "Click Next to continue" under the welcome text: there is no Next there */
+        expect(section('Messages')).toContain(
+            'ClickNext=Click Install, or Advanced install... to choose the folder, or Cancel to exit Setup.',
+        );
+        expect(routine('function ShouldSkipPage')).toMatch(
+            /Result := \(not AdvancedInstall\) and \(\(PageID = wpSelectDir\) or \(PageID = wpSelectTasks\)\)/,
+        );
+        /* the tickbox starts unticked, and only it makes the desktop icon */
+        expect(section('Tasks')).toEqual([
+            'Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked',
+        ]);
+        expect(section('Icons')[1]).toMatch(
+            /^Name: "\{autodesktop\}\\GameSlate".*; Tasks: desktopicon$/,
+        );
+    });
+
+    it('INSTALLER-04, INSTALLER-05: both icons and Finish run GameSlate.cmd --open; Finish is ticked, as the player, and a silent install runs nothing', () => {
+        for (const line of [...section('Icons'), ...section('Run')])
+            expect(line).toMatch(
+                /Filename: "\{app\}\\GameSlate\.cmd"; Parameters: "--open"; WorkingDir: "\{app\}"/,
+            );
+        const [run] = section('Run');
+        expect(run).toMatch(/Description: "Run GameSlate now"/);
+        expect(run).toMatch(/Flags: postinstall nowait skipifsilent shellexec runasoriginaluser$/);
+        expect(run).not.toMatch(/unchecked/);
+    });
+
+    it('INSTALLER-04: --open opens the page on that start, and a Restart (exit 75) goes back to the first-run rule', () => {
+        const lines = LAUNCHER.split(/\r?\n/);
+        expect(lines).toContain('if "%~1"=="--open" set "HIDDEN=--hidden-open"');
+        expect(lines).toContain('if "%~1"=="--hidden-open" goto hiddenopen');
+        const set = lines.indexOf('if "%OPEN_NOW%"=="yes" set "GAMESLATE_OPEN_PAGE=1"');
+        expect(lines[set - 1]).toBe('set "OPEN_LATER=%GAMESLATE_OPEN_PAGE%"');
+        const node = lines.indexOf('"%HERE%app\\node\\node.exe" "%HERE%app\\gameslate.mjs"');
+        expect(node).toBeGreaterThan(set);
+        expect(lines.slice(node + 1, node + 3)).toEqual([
+            'set "CODE=%ERRORLEVEL%"',
+            'set "GAMESLATE_OPEN_PAGE=%OPEN_LATER%"',
+        ]);
+        /* the start loop is below both: a restart runs node again without passing --open's line */
+        expect(lines.indexOf(':start')).toBeGreaterThan(set);
+    });
+
+    it('INSTALLER-06: an Apps list entry, with name, version, publisher and icon', () => {
+        for (const line of [
+            'AppName=GameSlate',
+            'AppVersion={#AppVersion}',
+            'AppPublisher=GameSlate',
+            'UninstallDisplayIcon={app}\\gameslate.ico',
+        ])
+            expect(setup).toContain(line);
+        /* an upgrade finds the install by it */
+        expect(setup).toContain('AppId={{D2D3C5E2-4180-4A75-84D4-E2C3676AC77C}');
+    });
+
+    it("INSTALLER-07, INSTALLER-09: stops only the folder's own node.exe, by its exact path, through the tray's Quit first", () => {
+        const find = routine('function FolderProcesses');
+        expect(find).toMatch(
+            /Node := AnsiLowercase\(AddBackslash\(Dir\) \+ 'app\\node\\node\.exe'\)/,
+        );
+        expect(find).toMatch(/if AnsiLowercase\(Item\.ExecutablePath\) = Node then/);
+        expect(find).not.toMatch(/CommandLine|Pos\(/);
+        /* the tray's own window class and Quit id */
+        expect(ISS).toContain(`TRAY_CLASS = '${TRAY_CLASS}';`);
+        expect(ISS).toContain(`TRAY_QUIT = ${MENU_IDS.quit};`);
+        expect(routine('procedure QuitTrays')).toMatch(
+            /if HasPid\(Pids, Owner\) then[\s\S]*PostMessage\(Wnd, WM_COMMAND, TRAY_QUIT, 0\)/,
+        );
+        const stop = routine('function StopGameSlate');
+        expect(stop.indexOf('QuitTrays')).toBeLessThan(stop.indexOf('EndProcesses'));
+        expect(stop).toMatch(/WaitForFolder\(Dir, STOP_WAIT_MS\)/);
+        expect(ISS).toContain('STOP_WAIT_MS = 20000;');
+        /* an upgrade stops it too, and a GameSlate that won't stop stops the uninstall */
+        expect(routine('function PrepareToInstall')).toMatch(/StopGameSlate\(WizardDirValue\)/);
+        expect(routine('procedure CurUninstallStepChanged')).toMatch(
+            /if CurUninstallStep = usUninstall then[\s\S]*StopGameSlate[\s\S]*RaiseException\(Problem\)/,
+        );
+        expect(ISS).toMatch(/CloseApplications=no/);
+    });
+
+    it("INSTALLER-07, INSTALLER-09: an update's build is removed on uninstall and replaced on upgrade", () => {
+        for (const s of ['UninstallDelete', 'InstallDelete'])
+            expect(section(s)).toEqual([
+                'Type: filesandordirs; Name: "{app}\\app"',
+                'Type: filesandordirs; Name: "{app}\\update"',
+            ]);
+    });
+
+    it('INSTALLER-08: asks whether to keep the data, keeps it when silent, and deletes it only on a No or /REMOVEDATA', () => {
+        const steps = routine('procedure CurUninstallStepChanged');
+        expect(steps).toMatch(
+            /SuppressibleMsgBox\(\s*'Keep your GameSlate data\?'[\s\S]*mbConfirmation, MB_YESNO, IDYES\) = IDYES/,
+        );
+        expect(steps).toMatch(/Another copy of GameSlate on this account/);
+        expect(steps).toMatch(/if RemoveDataAsked\(\) then\s+KeepData := False/);
+        const deletes = steps.slice(steps.indexOf('if not KeepData then'));
+        for (const dir of ['.config\\gameslate', '.local\\share\\gameslate', '.cache\\gameslate'])
+            expect(deletes).toContain(
+                `DelTree(ExpandConstant('{%USERPROFILE}\\${dir}'), True, True, True)`,
+            );
+        expect(deletes).toContain("DeleteFile(ExpandConstant('{app}\\GameSlate.log'))");
+    });
+
+    it('INSTALLER-10: asks nothing about the game, no setup script, no firewall, no environment, and an interactive elevated run refuses', () => {
+        expect(section('Files')[0]).toMatch(
+            /Excludes: "Setup-GameSlate\.ps1,Setup-GameSlate\.cmd"/,
+        );
+        expect(ISS).not.toMatch(
+            /\[Registry\]|netsh|NetFirewall|SetEnvironmentVariable|HKCU\\Environment|RegWrite/i,
+        );
+        expect(routine('function InitializeSetup')).toMatch(
+            /if IsAdmin and not WizardSilent then[\s\S]*Result := False/,
+        );
+    });
+
+    it('INSTALLER-12: the README gives the installer, SmartScreen, the firewall prompt, the disc, uninstalling and the zip undo', () => {
+        for (const said of [
+            /Windows protected your PC/,
+            /Click "More info", check the app's name is GameSlate-<version>-Setup\.exe, then click "Run anyway"/,
+            /Install: no questions and no administrator password/,
+            /Advanced install\.\.\.: choose the folder, and tick "Create a desktop icon"/,
+            /"Run GameSlate now", ticked/,
+            /It names "Node\.js JavaScript Runtime", not GameSlate/,
+            /"Do you want to allow public and private networks to access this app\?", with two buttons\. Click "Allow"/,
+            /Leave "Private networks" ticked and "Public networks" unticked, and click "Allow"/,
+            /GameSlate finds your disc by itself: put your Symphony of the Night \.cue and \.bin together in your Games\\PSX folder/,
+            /"Keep your GameSlate data\?"/,
+            /Setup-GameSlate\.cmd -Undo/,
+        ])
+            expect(README).toMatch(said);
+    });
+});
+
+it("INSTALLER-12: the folders the README says to put the disc in are ones the PS1 plugin declares for the README's game", () => {
+    const manifest = z
+        .object({
+            games: z.array(
+                z.object({
+                    title: z.string(),
+                    inputs: z.array(z.object({ folders: z.array(z.string()) })),
+                }),
+            ),
+        })
+        .parse(
+            JSON.parse(
+                fs.readFileSync(
+                    path.join(ROOT, 'tests/fixtures/plugin-manifests/ps1.json'),
+                    'utf8',
+                ),
+            ),
+        );
+    const said =
+        /put your (.+?) \.cue and \.bin together in your (\S+) folder \(.*?\) or (\S+?)\./.exec(
+            README,
+        );
+    expect(said).not.toBeNull();
+    const [, title = '', ...named] = said ?? [];
+    const game = manifest.games.find(g => g.title.includes(title));
+    expect(game, title).toBeDefined();
+    const declared = (game?.inputs ?? []).flatMap(i => i.folders);
+    for (const folder of named) expect(declared).toContain(`~/${folder.replaceAll('\\', '/')}`);
+});
+
+describe('the build tool', () => {
+    it('INSTALLER-01: the Inno Setup pin is its own release, by version and sha256', () => {
+        const pin = readInnoPin(
+            fs.readFileSync(path.join(ROOT, 'deploy/windows/innosetup.json'), 'utf8'),
+        );
+        expect(pin.url).toBe(
+            `https://github.com/jrsoftware/issrc/releases/download/is-${pin.version.replaceAll('.', '_')}/innosetup-${pin.version}-x64.exe`,
+        );
+        const good = {
+            version: '7.1.1',
+            file: 'innosetup-7.1.1-x64.exe',
+            url: pin.url,
+            sha256: 'a'.repeat(64),
+        };
+        expect(() => readInnoPin(JSON.stringify({ ...good, url: pin.url }))).not.toThrow();
+        expect(() =>
+            readInnoPin(
+                JSON.stringify({ ...good, url: 'https://example.com/innosetup-7.1.1-x64.exe' }),
+            ),
+        ).toThrow(/url must be/);
+        expect(() => readInnoPin(JSON.stringify({ ...good, sha256: 'A'.repeat(64) }))).toThrow(
+            /sha256/,
+        );
+        expect(() => readInnoPin(JSON.stringify({ ...good, file: 'other.exe' }))).toThrow(
+            /file must be/,
+        );
+        expect(installerName('2.4.0')).toBe('GameSlate-2.4.0-Setup.exe');
+        expect(setup).toContain('OutputBaseFilename=GameSlate-{#AppVersion}-Setup');
+    });
+
+    it('INSTALLER-01: a download, or a cached copy, whose sha256 differs from the pin stops the build', async () => {
+        const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inno-pin-'));
+        try {
+            const pin = {
+                file: 'innosetup-7.1.1-x64.exe',
+                sha256: sha256Of(Buffer.from('pinned')),
+            };
+            fs.writeFileSync(path.join(cache, pin.file), 'not the pinned bytes');
+            await expect(pinnedDownload(pin, 'http://127.0.0.1:9/never', cache)).rejects.toThrow(
+                /sha256/,
+            );
+            fs.rmSync(path.join(cache, pin.file));
+            const served = vi
+                .spyOn(globalThis, 'fetch')
+                .mockResolvedValue(new Response('other bytes'));
+            try {
+                await expect(
+                    pinnedDownload(pin, 'https://example.invalid/x', cache),
+                ).rejects.toThrow(/sha256/);
+                expect(fs.existsSync(path.join(cache, pin.file))).toBe(false);
+            } finally {
+                served.mockRestore();
+            }
+            fs.writeFileSync(path.join(cache, pin.file), 'pinned');
+            expect((await pinnedDownload(pin, 'http://127.0.0.1:9/never', cache)).toString()).toBe(
+                'pinned',
+            );
+        } finally {
+            fs.rmSync(cache, { recursive: true, force: true });
+        }
+    });
+
+    it("INSTALLER-01: the installer's files are the zip's folder, refused when a name would leave it", () => {
+        const zip = (names: string[]) =>
+            zipEntries(names.map(name => ({ name, data: Buffer.from(name) })));
+        const files = folderFiles(
+            zip(['GameSlate-2.4.0/GameSlate.cmd', 'GameSlate-2.4.0/app/node/node.exe']),
+            '2.4.0',
+        );
+        expect([...files.keys()]).toEqual(['GameSlate.cmd', 'app/node/node.exe']);
+        expect(() => folderFiles(zip(['GameSlate-2.4.0/../evil.cmd']), '2.4.0')).toThrow(
+            /not a plain path/,
+        );
+        expect(() => folderFiles(zip(['Other/x']), '2.4.0')).toThrow(/outside GameSlate-2\.4\.0\//);
+        expect(
+            isccArgs({ version: '2.4.0', sourceDir: 'S', outDir: 'O', script: 'G.iss' }),
+        ).toEqual(['/Q', '/DAppVersion=2.4.0', '/DSourceDir=S', '/OO', 'G.iss']);
+    });
+
+    it('INSTALLER-11: CI builds, installs, runs and uninstalls it on both images, and uploads it from main; the release attaches it', () => {
+        const job = CI.slice(CI.indexOf('\n  windows:\n'), CI.indexOf('\n  windows-launcher:\n'));
+        expect(job).toMatch(/node tools\/package-windows-installer\.mjs/);
+        expect(job).toMatch(/GAMESLATE_INSTALLER: .*GameSlate-\*-Setup\.exe|GAMESLATE_INSTALLER=/);
+        expect(job).toMatch(/yarn vitest run tests\/windows-installer\.test\.ts/);
+        expect(job).toMatch(
+            /- name: Upload the installer\n {8}if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\n/,
+        );
+        expect(job).toMatch(/name: GameSlate-Setup-\$\{\{ matrix\.os \}\}/);
+        const installer = RELEASE.slice(
+            RELEASE.indexOf('\n  installer:\n'),
+            RELEASE.indexOf('\n  vouch:\n'),
+        );
+        expect(installer).toMatch(/runs-on: windows-latest/);
+        expect(installer).toMatch(/node tools\/package-windows-installer\.mjs/);
+        expect(installer).not.toMatch(/yarn install|secrets\.|contents: write/);
+        const publish = RELEASE.slice(RELEASE.indexOf('\n  publish:\n'));
+        expect(publish).toMatch(/needs: \[build, installer, sign\]/);
+        expect(publish).toMatch(/"GameSlate-\$v-Setup\.exe" "GameSlate-\$v-Setup\.exe\.sha256"/);
+    });
+});
+
+/* ---- on Windows: the built installer, installed, run and uninstalled ---- */
+
+const INSTALLER = process.env.GAMESLATE_INSTALLER;
+const LIVE =
+    process.platform === 'win32' && process.env.GAMESLATE_WINDOWS_LIVE === '1' && !!INSTALLER;
+/* room for a loaded runner: a cold start loads every plugin into its sandbox */
+const START_BUDGET_MS = 90_000;
+const UNINSTALL_KEY =
+    'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{D2D3C5E2-4180-4A75-84D4-E2C3676AC77C}_is1';
+
+function run(file: string, args: string[], env: NodeJS.ProcessEnv = process.env): number {
+    try {
+        execFileSync(file, args, { env, stdio: 'ignore', timeout: 300_000 });
+        return 0;
+    } catch (e) {
+        return typeof e === 'object' && e !== null && 'status' in e && typeof e.status === 'number'
+            ? e.status
+            : -1;
+    }
+}
+
+const keyThere = () => run('reg.exe', ['query', UNINSTALL_KEY]) === 0;
+
+/* the folder's own node.exe processes, by their exact path (as the uninstaller finds them) */
+function nodesOf(dir: string): string {
+    return execFileSync('powershell.exe', [
+        '-NoProfile',
+        '-Command',
+        `@(Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${path.join(dir, 'app', 'node', 'node.exe')}' }).Count`,
+    ])
+        .toString()
+        .trim();
+}
+
+/* a port the system says is free (tests/test-ports.test.ts: never a random draw) */
+function freePort(): Promise<number> {
+    return new Promise((resolve, reject) => {
+        const server = net.createServer();
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', () => {
+            const address = server.address();
+            const port = typeof address === 'object' && address ? address.port : 0;
+            server.close(() => resolve(port));
+        });
+    });
+}
+
+/* the uninstaller's second phase runs from a copy of itself: waited for, with room */
+async function waitFor(done: () => boolean, budgetMs = 60_000): Promise<boolean> {
+    const started = performance.now();
+    while (performance.now() - started < budgetMs) {
+        if (done()) return true;
+        await new Promise(r => setTimeout(r, 500));
+    }
+    return done();
+}
+
+async function answers(port: number, budgetMs: number): Promise<boolean> {
+    const started = performance.now();
+    while (performance.now() - started < budgetMs) {
+        const res = await fetch(`http://127.0.0.1:${port}/api/disc`).catch(() => null);
+        if (res?.ok) return true;
+        await new Promise(r => setTimeout(r, 500));
+    }
+    return false;
+}
+
+describe.runIf(LIVE)(
+    'the installer on Windows (GAMESLATE_WINDOWS_LIVE=1, GAMESLATE_INSTALLER)',
+    () => {
+        it(
+            'INSTALLER-11, INSTALLER-06, INSTALLER-07, INSTALLER-08, INSTALLER-10: installs silently, runs, and uninstalls leaving nothing; the data kept, then removed only with /REMOVEDATA, a linked data folder never followed',
+            { timeout: 600_000 },
+            async () => {
+                const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-installer-'));
+                const dir = path.join(work, 'GameSlate');
+                const home = path.join(work, 'home');
+                fs.mkdirSync(home);
+                const port = await freePort();
+                const env = {
+                    ...process.env,
+                    USERPROFILE: home,
+                    GAMESLATE_PORT: String(port),
+                    GAMESLATE_OPEN_PAGE: '0',
+                    GAMESLATE_DISC: '',
+                    GAMESLATE_NETCMD_DISC: '',
+                };
+                const install = () =>
+                    run(
+                        INSTALLER ?? '',
+                        ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', `/DIR=${dir}`],
+                        env,
+                    );
+                const uninstall = (...extra: string[]) =>
+                    run(
+                        path.join(dir, 'unins000.exe'),
+                        ['/VERYSILENT', '/SUPPRESSMSGBOXES', ...extra],
+                        env,
+                    );
+
+                expect(install()).toBe(0);
+                for (const f of [
+                    'GameSlate.cmd',
+                    'gameslate.ico',
+                    'unins000.exe',
+                    'app\\node\\node.exe',
+                    'app\\gameslate.mjs',
+                ])
+                    expect(fs.existsSync(path.join(dir, f)), f).toBe(true);
+                expect(fs.existsSync(path.join(dir, 'Setup-GameSlate.ps1'))).toBe(false);
+                expect(keyThere()).toBe(true);
+
+                /* started as Finish's "Run GameSlate now" starts it: by the 32-bit Setup.exe, so in the
+                 * 32-bit cmd, where System32 has no conhost.exe (INSTALLER-05; the launcher's start
+                 * failed there until 2026-12-18). It answers, and the search says where a disc goes. */
+                const windows = process.env.SystemRoot;
+                if (!windows) throw new Error('no SystemRoot in the environment');
+                const cmd32 = path.join(windows, 'SysWOW64', 'cmd.exe');
+                spawn(cmd32, ['/d', '/c', path.join(dir, 'GameSlate.cmd'), '--open'], {
+                    env,
+                    cwd: dir,
+                    stdio: 'ignore',
+                    detached: true,
+                }).unref();
+                expect(await answers(port, START_BUDGET_MS)).toBe(true);
+                expect(nodesOf(dir)).toBe('1');
+                const disc: unknown = await (
+                    await fetch(`http://127.0.0.1:${port}/api/disc`)
+                ).json();
+                expect(disc).toMatchObject({ disc: { kind: 'none' } });
+
+                /* a GameSlate from another folder (a zip's) is left running: only this folder's
+                 * node.exe is stopped (INSTALLER-07) */
+                const otherNode = path.join(work, 'other', 'app', 'node', 'node.exe');
+                fs.mkdirSync(path.dirname(otherNode), { recursive: true });
+                fs.copyFileSync(process.execPath, otherNode);
+                const other = spawn(otherNode, ['-e', 'setInterval(() => {}, 1000)'], {
+                    stdio: 'ignore',
+                });
+                const otherAlive = () => other.exitCode === null && other.signalCode === null;
+
+                /* uninstalled while it runs: it is stopped, the data kept (silent: Yes) */
+                expect(uninstall()).toBe(0);
+                expect(await waitFor(() => !keyThere())).toBe(true);
+                expect(nodesOf(dir)).toBe('0');
+                expect(otherAlive()).toBe(true);
+                other.kill();
+                expect(fs.existsSync(path.join(dir, 'app'))).toBe(false);
+                expect(fs.existsSync(path.join(dir, 'unins000.exe'))).toBe(false);
+                expect(keyThere()).toBe(false);
+                expect(fs.existsSync(path.join(home, '.config', 'gameslate'))).toBe(true);
+
+                /* again, with /REMOVEDATA: the data goes, and a linked folder is removed as a link */
+                const outside = path.join(work, 'outside');
+                fs.mkdirSync(outside);
+                fs.writeFileSync(path.join(outside, 'keep.txt'), 'not GameSlate');
+                fs.rmSync(path.join(home, '.cache', 'gameslate'), { recursive: true, force: true });
+                fs.mkdirSync(path.join(home, '.cache'), { recursive: true });
+                fs.symlinkSync(outside, path.join(home, '.cache', 'gameslate'), 'junction');
+                expect(install()).toBe(0);
+                expect(uninstall('/REMOVEDATA')).toBe(0);
+                expect(await waitFor(() => !fs.existsSync(dir))).toBe(true);
+                expect(fs.existsSync(path.join(home, '.config', 'gameslate'))).toBe(false);
+                expect(fs.existsSync(path.join(home, '.cache', 'gameslate'))).toBe(false);
+                expect(fs.readFileSync(path.join(outside, 'keep.txt'), 'utf8')).toBe(
+                    'not GameSlate',
+                );
+                expect(fs.existsSync(dir)).toBe(false);
+                fs.rmSync(work, { recursive: true, force: true });
+            },
+        );
+    },
+);

@@ -189,3 +189,66 @@ export const MapsBuiltResponseSchema = z.object({
     maps: MapsBuiltSchema,
 });
 export type MapsBuiltResponse = z.infer<typeof MapsBuiltResponseSchema>;
+
+/** The game disc the PC reads on Windows (docs/specs/windows-installer.md, DISC-02..05): found
+ * by itself, named by the player's setting, or why none is read. File names and folders only, as
+ * screens name them (`~/…`): never a full path. */
+export const DiscStatusSchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('found'), game: z.string(), file: z.string(), folder: z.string() }),
+    z.object({
+        kind: z.literal('named'),
+        file: z.string(),
+        setting: z.enum(['GAMESLATE_DISC', 'GAMESLATE_NETCMD_DISC']),
+        /** whether the named file is there: a typo or a moved disc is said, not read as named */
+        there: z.boolean(),
+    }),
+    z.object({
+        kind: z.literal('none'),
+        folders: z.array(z.string()),
+        /** files and folders found but not read, by name */
+        unreadable: z.array(z.string()),
+        /** discs of a version of a game a plugin reads, that it doesn't read */
+        otherVersions: z.array(z.string()),
+    }),
+    z.object({ kind: z.literal('several'), files: z.array(z.string()) }),
+]);
+export type DiscStatus = z.infer<typeof DiscStatusSchema>;
+
+/** GET /api/disc: null where the PC doesn't look for a disc (anywhere but Windows). */
+export const DiscResponseSchema = z.object({ disc: DiscStatusSchema.nullable() });
+export type DiscResponse = z.infer<typeof DiscResponseSchema>;
+
+function noDiscMessage(folders: readonly string[]): string {
+    return folders.length > 0
+        ? `GameSlate didn't find a game disc. Put your disc's files in ${folders.join(', or ')}, and it finds it by itself.`
+        : 'GameSlate has no game folder to look for a disc in: no loaded plugin names one it may read.';
+}
+
+function notReadMessages(status: { unreadable: string[]; otherVersions: string[] }): string[] {
+    return [
+        ...(status.otherVersions.length > 0
+            ? [
+                  `It found ${status.otherVersions.join(', ')}: a version of the game its plugin doesn't read yet.`,
+              ]
+            : []),
+        ...(status.unreadable.length > 0
+            ? [`It couldn't read ${status.unreadable.join(', ')}: GameSlate.log says why.`]
+            : []),
+    ];
+}
+
+/** The disc's status in the player's words, for Settings and the screens' notice. */
+export function discMessage(status: DiscStatus): string {
+    switch (status.kind) {
+        case 'found':
+            return `Game disc: ${status.game} (${status.file} in ${status.folder})`;
+        case 'named':
+            return status.there
+                ? `Game disc: ${status.file} (named by ${status.setting})`
+                : `${status.setting} names ${status.file}, which isn't there: GameSlate reads no disc.`;
+        case 'none':
+            return [noDiscMessage(status.folders), ...notReadMessages(status)].join(' ');
+        case 'several':
+            return `GameSlate found more than one game disc: ${status.files.join(', ')}. Keep one in the game folders.`;
+    }
+}

@@ -82,7 +82,7 @@ What the spike measured (RetroArch 1.22.2, the 2025-11 cores, SotN US) and this 
 ### The daemon (`packages/daemon/src/netcmd-attach.ts`)
 
 - **NETCMD-11** The daemon reads over network commands only when the player names the disc
-  RetroArch runs (`GAMESLATE_NETCMD_DISC`), and never on Windows (WINMEM-12); without it nothing
+  RetroArch runs (`GAMESLATE_DISC`; the old name `GAMESLATE_NETCMD_DISC` is still read, DISC-04), and never on Windows (WINMEM-12); without it nothing
   is sent to RetroArch's port. The
   port is `GAMESLATE_NETCMD_PORT`, RetroArch's 55355 by default; a value that isn't a port stops
   the daemon with its name.
@@ -118,7 +118,7 @@ Nothing new leaves the PC. The table lists what crosses each new boundary.
 | RetroArch's read replies | whatever holds `127.0.0.1:<port>` (RetroArch, or another program or account on this machine), so untrusted | the plugin, as RAM bytes, after NETCMD-04's checks; never into a message |
 | RetroArch's `VERSION` reply (the client can ask; the daemon doesn't today) | the same | taken only in a version's form (`1.22.2`), never shown |
 | A bad reply | the same | a local log line naming the read and the byte counts, never the reply's text; never in a report |
-| The disc's path | the player (`GAMESLATE_NETCMD_DISC`) | the daemon reads the disc to identify it; the screens see only its file name in a notice, as today |
+| The disc's path | the player (`GAMESLATE_DISC`, or its old name) | the daemon reads the disc to identify it; the screens see only its file name in a notice, as today |
 | The port | the player (`GAMESLATE_NETCMD_PORT`) | nowhere |
 
 - **Anything a plugin controls is hostile.** The plugin chooses which RAM addresses are asked

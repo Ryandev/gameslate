@@ -42,7 +42,7 @@ import {
     pageToOpen,
     startupNotices,
 } from './cli-commands.js';
-import { startOwnReaders } from './own-readers.js';
+import { ownReaderDeps, startOwnReaders } from './own-readers.js';
 import { extraAllowedHosts } from './host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
 import { wallClockMs } from '@gameslate/sources';
@@ -385,8 +385,9 @@ async function main() {
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
-    const readerDeps = { hashes, problems: problemLog, log: (line: string) => console.log(line) };
-    const own = startOwnReaders(daemon, readerDeps, process.platform);
+    const log = (line: string) => console.log(line);
+    const deps = ownReaderDeps({ hashes, problems: problemLog, log, control: () => control });
+    const own = startOwnReaders(daemon, deps, process.platform);
     const install = await pluginInstaller(paths, daemon, () => control, problemLog);
     const control = pluginControl(paths, plugins, {
         onLiveSources: sources => [direct, ...own].forEach(r => r.setPlugins(sources)),

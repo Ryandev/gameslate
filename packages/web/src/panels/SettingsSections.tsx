@@ -4,6 +4,7 @@ import type { ChatOptions } from '../appConfig.js';
 import { IconQr } from '../icons.js';
 import type { LlmSettings } from '../ai-settings.js';
 import type { UsageRecord } from '../llm-usage.js';
+import { DiscLine, type DiscRead } from './DiscLine.js';
 import { CopyLinkButton, UnsecuredNote } from './ShareSheet.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
@@ -55,9 +56,10 @@ export function StatusSummary(props: SettingsPageProps) {
     );
 }
 
-export function ShareSection(props: { onShowQr: () => void }) {
+export function ShareSection(props: { onShowQr: () => void; disc: DiscRead }) {
     return (
         <div className="settings-section">
+            <DiscLine disc={props.disc} show="problems" />
             <p className="qr-help">Open GameSlate on a phone or tablet by scanning a code.</p>
             <div className="qr-actions-row">
                 <button type="button" className="tool-btn" onClick={props.onShowQr}>
