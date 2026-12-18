@@ -92,15 +92,21 @@ function gitEarlierOf(file) {
 
 /* The plugin repos in `parent`: gameslate-<name> folders with a plugin manifest, each once.
  * A link to another (gameslate-psx -> gameslate-ps1, an old name) is the same repo: synced
- * twice, a `--skip` of one name didn't hold for the other. */
+ * twice, a `--skip` of one name didn't hold for the other. Only a repo's main checkout counts:
+ * a git worktree left beside it (gameslate-ps1-comp5-wt) has a `.git` file, not a folder, and
+ * `--write` wrote into its branch too (2026-12-18). */
 export function pluginReposIn(parent) {
     return fs
         .readdirSync(parent)
         .filter(n => n.startsWith('gameslate-'))
         .map(n => path.join(parent, n))
         .filter(d => !fs.lstatSync(d).isSymbolicLink())
-        .filter(d => fs.existsSync(path.join(d, 'plugin/manifest.json')));
+        .filter(d => fs.existsSync(path.join(d, 'plugin/manifest.json')))
+        .filter(isMainCheckout);
 }
+
+const isMainCheckout = dir =>
+    fs.statSync(path.join(dir, '.git'), { throwIfNoEntry: false })?.isDirectory() === true;
 
 const pluginRepos = () => pluginReposIn(path.dirname(ROOT));
 

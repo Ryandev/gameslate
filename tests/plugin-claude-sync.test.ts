@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,11 +18,25 @@ const write = (dir: string, file: string, text: string) => {
     fs.writeFileSync(path.join(dir, file), text);
 };
 
+/* a temporary repo's git calls take none of the GIT_* a pre-commit hook sets, which name the outer
+ * repo (secret-check.test.ts) */
+const outsideGit = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+);
+const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+        cwd,
+        env: outsideGit,
+        stdio: 'ignore',
+    });
+
 describe('plugin-claude-sync', () => {
     it('visits each plugin repo once, not again through a link under an old name', () => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-repos-'));
         write(root, 'gameslate-ps1/plugin/manifest.json', '{}');
         write(root, 'gameslate-n64/plugin/manifest.json', '{}');
+        for (const repo of ['gameslate-ps1', 'gameslate-n64'])
+            git(path.join(root, repo), 'init', '-q');
         write(root, 'gameslate-notes/readme.md', 'not a plugin');
         fs.symlinkSync(path.join(root, 'gameslate-ps1'), path.join(root, 'gameslate-psx'));
         expect(
@@ -29,6 +44,29 @@ describe('plugin-claude-sync', () => {
                 .map(d => path.basename(d))
                 .sort(),
         ).toEqual(['gameslate-n64', 'gameslate-ps1']);
+    });
+
+    it("visits a repo's main checkout, not a worktree of it left beside it", () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-repos-'));
+        const repo = path.join(root, 'gameslate-ps1');
+        write(repo, 'plugin/manifest.json', '{}');
+        git(repo, 'init', '-q');
+        git(repo, 'add', '.');
+        git(repo, 'commit', '-q', '-m', 'manifest');
+        git(
+            repo,
+            'worktree',
+            'add',
+            '-q',
+            '-b',
+            'comp5',
+            path.join(root, 'gameslate-ps1-comp5-wt'),
+        );
+        /* the worktree is a whole checkout, manifest and all: only its `.git` file tells it apart */
+        expect(fs.existsSync(path.join(root, 'gameslate-ps1-comp5-wt/plugin/manifest.json'))).toBe(
+            true,
+        );
+        expect(pluginReposIn(root).map(d => path.basename(d))).toEqual(['gameslate-ps1']);
     });
 
     it.each([
