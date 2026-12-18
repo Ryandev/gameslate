@@ -23,6 +23,7 @@ function fakeSink(currentGameId: string | null = 'g') {
     const sink = {
         setConnStatus: vi.fn(),
         bumpRegistrySync: vi.fn(),
+        bumpGuides: vi.fn(),
         setGameRunning: vi.fn(),
         setUnsupportedGame: vi.fn(),
         setConnectedClients: vi.fn(),
@@ -127,6 +128,24 @@ describe('pushTrailPoint', () => {
 });
 
 describe('handleServerMessage', () => {
+    it('GUIDES-18: guides:changed makes the page read the guide list again, and nothing else', () => {
+        const sink = fakeSink();
+        handleServerMessage({ type: 'guides:changed' }, cursor(), sink);
+        expect(sink.bumpGuides).toHaveBeenCalledTimes(1);
+        expect(sink.bumpRegistrySync).not.toHaveBeenCalled();
+        expect(sink.setConnStatus).not.toHaveBeenCalled();
+    });
+
+    it('GUIDES-18: a hello makes the page read the guide list again: a screen that was away missed the nudge', () => {
+        const sink = fakeSink(null);
+        handleServerMessage(
+            { type: 'hello', sessionId: 's', seq: 1, activeGameId: null, gameTypes: [] } as never,
+            cursor(),
+            sink,
+        );
+        expect(sink.bumpGuides).toHaveBeenCalledTimes(1);
+    });
+
     it('hello resets backoff, resumes the cursor and shows the last session when no game runs', () => {
         const sink = fakeSink(null);
         const cur = cursor();

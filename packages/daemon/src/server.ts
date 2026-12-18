@@ -203,7 +203,9 @@ export class GameSlateDaemon {
         this.opts = opts;
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
-        this.guides = new GuideRoutes(this.store, opts.guideFetch);
+        this.guides = new GuideRoutes(this.store, opts.guideFetch, undefined, () =>
+            this.broadcast({ type: 'guides:changed' }),
+        );
         this.uninstall = daemonUninstall(opts);
         this.ipc = new LaunchWrapperIpc(opts.ipcSocketPath, {
             onMessage: msg => this.handleIpcMessage(msg),

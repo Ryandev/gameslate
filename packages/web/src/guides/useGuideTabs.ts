@@ -12,8 +12,8 @@ export interface GuideTabs extends GuidesApi {
 }
 
 /** The game's guides with what the shell tracks of them: the one in front and the add box. */
-export function useGuideTabs(gameId: string | null): GuideTabs {
-    const api = useGuides(gameId);
+export function useGuideTabs(gameId: string | null, readAgain: number): GuideTabs {
+    const api = useGuides(gameId, readAgain);
     const [openId, setOpenId] = useState<string | null>(null);
     const [adding, setAdding] = useState(false);
     return {

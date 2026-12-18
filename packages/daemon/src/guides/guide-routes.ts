@@ -50,6 +50,8 @@ export class GuideRoutes {
         /** how the PC asks a site about framing; absent, a guide is saved with `unknown` */
         private readonly checkFetch: FetchFn | undefined = undefined,
         private readonly makeId: () => string = randomUUID,
+        /** told after a save or a removal, so every open screen reads the list again (GUIDES-18) */
+        private readonly onChange: () => void = () => undefined,
     ) {}
 
     /** The origins the page's `frame-src` allows: those of the saved guides (GUIDES-06). */
@@ -134,6 +136,7 @@ export class GuideRoutes {
                 this.store.removeGuideIcon(id);
                 throw e;
             }
+            this.onChange();
             reply(res, 200, { guide: added.guide, ...this.listing() });
         });
     }
@@ -144,6 +147,7 @@ export class GuideRoutes {
             if (next === null) return reply(res, 404, { error: 'no such guide' });
             this.store.setGuides(next);
             this.store.removeGuideIcon(body.id);
+            this.onChange();
             reply(res, 200, this.listing());
         });
     }

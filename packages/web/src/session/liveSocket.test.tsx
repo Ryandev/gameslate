@@ -37,6 +37,7 @@ function open(log: (...args: unknown[]) => void = vi.fn()) {
     const sink = {
         setConnStatus: vi.fn(),
         bumpRegistrySync: vi.fn(),
+        bumpGuides: vi.fn(),
         setGameRunning: vi.fn(),
         setUnsupportedGame: vi.fn(),
         setConnectedClients: vi.fn(),

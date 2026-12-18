@@ -51,8 +51,9 @@ async function ask(url: string, body?: object): Promise<unknown> {
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** The guides saved for `gameId` (null: no game, so none), read from the PC (GUIDES-10). */
-export function useGuides(gameId: string | null): GuidesApi {
+/** The guides saved for `gameId` (null: no game, so none), read from the PC (GUIDES-10), and
+ * again whenever `readAgain` changes: the PC says another screen saved or removed one (GUIDES-18). */
+export function useGuides(gameId: string | null, readAgain = 0): GuidesApi {
     const [all, setAll] = useState<Record<string, Guide[]>>({});
     const [listError, setListError] = useState<string | null>(null);
     const [addError, setAddError] = useState<string | null>(null);
@@ -68,6 +69,7 @@ export function useGuides(gameId: string | null): GuidesApi {
                 const reply = GuidesReplySchema.parse(json);
                 served.current ??= reply.frameOrigins;
                 setAll(reply.guides);
+                setListError(null);
             })
             .catch((e: unknown) => {
                 if (live) setListError(messageOf(e));
@@ -75,7 +77,7 @@ export function useGuides(gameId: string | null): GuidesApi {
         return () => {
             live = false;
         };
-    }, []);
+    }, [readAgain]);
 
     const clearErrors = useCallback(() => {
         setAddError(null);

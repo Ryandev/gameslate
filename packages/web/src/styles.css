@@ -5443,3 +5443,20 @@ select {
 .fm-panel-tabs::-webkit-scrollbar {
     display: none;
 }
+/* the logo keeps a little room, so many guides squeeze the tab row and never the logo away */
+.fm-topbar-logo {
+    flex: 1 1 0;
+    min-width: 44px;
+}
+/* on a phone the row scrolls: its edges fade to say there is more */
+@media (max-width: 600px) {
+    .fm-panel-tabs {
+        mask-image: linear-gradient(
+            to right,
+            transparent 0,
+            #000 10px,
+            #000 calc(100% - 10px),
+            transparent 100%
+        );
+    }
+}

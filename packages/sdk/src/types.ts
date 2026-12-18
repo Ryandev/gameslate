@@ -263,6 +263,9 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
     }),
     /** An extraction job wrote new local assets for this game: reload them. */
     z.object({ type: z.literal('assets:updated'), gameId: z.string() }),
+    /** A guide was saved or removed on the PC: read the list again (the message names none: the
+     * list comes from the PC's own page, never over the live socket). */
+    z.object({ type: z.literal('guides:changed') }).strict(),
     /** The running (or last) game's computed views, sent whenever they change. */
     z.object({
         type: z.literal('pack:views'),

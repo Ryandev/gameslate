@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import { useEffect, useRef, type ComponentType } from 'react';
 import {
     isGuidePage,
     guideLetter,
@@ -105,6 +105,13 @@ function TabIcon(props: { panel: PanelId; gameIconSrc: string | null }) {
  */
 export function TopBar(props: TopBarProps) {
     const { current } = props;
+    const tabs = useRef<HTMLElement>(null);
+    /* the tab in front stays in view when the row scrolls (jsdom has no scrollIntoView) */
+    useEffect(() => {
+        tabs.current
+            ?.querySelector('[aria-current="page"]')
+            ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+    }, [current]);
     return (
         <header className="fm-topbar">
             <div className="fm-topbar-logo">
@@ -112,7 +119,7 @@ export function TopBar(props: TopBarProps) {
                     <img className="fm-logo" src={props.logo.src} alt={props.logo.alt} />
                 )}
             </div>
-            <nav className="fm-panel-tabs" aria-label="Active Panel">
+            <nav ref={tabs} className="fm-panel-tabs" aria-label="Active Panel">
                 {props.enabledPanels.map(pid => {
                     const name = pageTitle(pid, props.titles);
                     return (
