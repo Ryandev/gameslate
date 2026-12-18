@@ -128,6 +128,8 @@ const lookupAll = async (host: string) =>
     (await dns.lookup(host, { all: true })).map(a => a.address);
 const publicFetchFor = (timeoutMs: number) => publicOnlyFetch(lookupAll, fetch, timeoutMs);
 const publicFetch = () => publicFetchFor(FETCH_TIMEOUT_MS);
+/* asking a guide's site whether it can be framed (GUIDES-07): a slow site is `unknown` */
+const GUIDE_CHECK_TIMEOUT_MS = 10_000;
 
 const downloadCache = (paths: Paths) =>
     publicDownloadCache(paths.downloadsDir, lookupAll, line => console.error(line));
@@ -365,11 +367,11 @@ async function main() {
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
     const { config, ipChangedFrom, firstRun } = loadOrCreateDaemonConfig(paths.configDir);
-    const network = { saved: config.lanAccess ?? false, fixed: fixedOnByEnv(process.env) };
     const daemonOptions = {
         ...paths,
         extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
-        network,
+        network: { saved: config.lanAccess ?? false, fixed: fixedOnByEnv(process.env) },
+        guideFetch: publicFetchFor(GUIDE_CHECK_TIMEOUT_MS),
     };
 
     const daemon = new GameSlateDaemon(daemonOptions);

@@ -37,9 +37,11 @@ import {
     type ViewsSchedule,
     type ViewsTarget,
 } from './views.js';
-import { broadcastTo, closeAllClients, countOpenClients, type WsHost } from './ws-session.js';
+import { broadcastTo, closeAllClients, startHeartbeat, type WsHost } from './ws-session.js';
 import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problem-log.js';
+import { GuideRoutes } from './guides/guide-routes.js';
+import type { FetchFn } from './install/fetch-plugin.js';
 import type { ProblemRoutes } from './problem-routes.js';
 import { UpdateRoutes } from './updates/update-routes.js';
 import { daemonUninstall, type UninstallRoutes } from './uninstall.js';
@@ -61,6 +63,9 @@ export interface DaemonOptions {
     startMdns?: (fqdn: string, getIp: () => string | null) => () => void;
     /** the PC's https name and address (a test's stand-in for `daemonHttps`'s) */
     pcNames?: () => Promise<PcNames>;
+    /** how the PC asks a guide's site whether it can be framed: the public-only fetch (a test's
+     * stand-in answers); absent, a saved guide's check is `unknown` */
+    guideFetch?: FetchFn;
 }
 
 /*
@@ -74,6 +79,7 @@ export class GameSlateDaemon {
     private readonly opts: DaemonOptions;
     private readonly policy: AccessPolicy;
     private readonly store: PlayerStore;
+    private readonly guides: GuideRoutes;
     private readonly live = newLiveSession();
 
     private readonly gate = new SampleGate();
@@ -197,6 +203,7 @@ export class GameSlateDaemon {
         this.opts = opts;
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
+        this.guides = new GuideRoutes(this.store, opts.guideFetch);
         this.uninstall = daemonUninstall(opts);
         this.ipc = new LaunchWrapperIpc(opts.ipcSocketPath, {
             onMessage: msg => this.handleIpcMessage(msg),
@@ -248,16 +255,7 @@ export class GameSlateDaemon {
         const llmNotice = retiredLlmConfigNotice(this.opts.configDir);
         if (llmNotice) console.warn(llmNotice);
 
-        // 2s app-level heartbeat (H7)
-        this.heartbeatTimer = setInterval(() => {
-            this.broadcast({
-                type: 'heartbeat',
-                sessionId: this.live.sessionId,
-                seq: this.live.seq,
-                timestamp: wallClockMs(),
-                connectedClients: countOpenClients(this.clients),
-            });
-        }, 2000);
+        this.heartbeatTimer = startHeartbeat(this.wsHost);
     }
 
     async stop(): Promise<void> {
@@ -279,6 +277,7 @@ export class GameSlateDaemon {
             registry: this.registry,
             pluginControl: this.pluginControl,
             problems: this.problems?.routes ?? null,
+            guides: this.guides,
             updates: this.updates,
             uninstall: this.uninstall,
             activeGameId: this.live.activeGameId,

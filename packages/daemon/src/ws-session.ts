@@ -99,6 +99,19 @@ export function countOpenClients(clients: ReadonlySet<WebSocket>): number {
     return n;
 }
 
+/** The app-level heartbeat every two seconds: it tells a screen the PC is alive (H7). */
+export function startHeartbeat(host: WsHost): NodeJS.Timeout {
+    return setInterval(() => {
+        host.broadcast({
+            type: 'heartbeat',
+            sessionId: host.live.sessionId,
+            seq: host.live.seq,
+            timestamp: wallClockMs(),
+            connectedClients: countOpenClients(host.clients),
+        });
+    }, 2000);
+}
+
 /** The current views for one client (it may have missed earlier ones). */
 function sendViews(packs: PackCatalog, ws: WebSocket, gameId: string, state: GameState): void {
     const views = packs.viewsMessage(gameId, state);

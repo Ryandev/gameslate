@@ -4,11 +4,13 @@ import type { GameState } from '@gameslate/sdk';
 import {
     CompletedPinsFileSchema,
     CustomPinsFileSchema,
+    GuidesFileSchema,
     PersistedLastSessionSchema,
     readPersistedJson,
     writePrivateFile,
     type PersistedLastSession,
 } from './boundaries.js';
+import type { Guides } from './guides/guide-store.js';
 import type { PackCatalog, PackProvider } from './pack-views.js';
 import type { CompletedPins, CustomPins } from './pin-store.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
@@ -45,22 +47,25 @@ export function sessionReader(gameId: string, reader: StateReader, packs: PackCa
 export class PlayerStore {
     completedPins: CompletedPins;
     customPins: CustomPins;
+    guides: Guides;
     lastSession: PersistedLastSession | null;
     private lastSessionWriteAt = -Infinity;
     private staleReported: string | null = null;
     private notKeptReported: string | null = null;
-    private readonly files: { session: string; completed: string; custom: string };
+    private readonly files: { session: string; completed: string; custom: string; guides: string };
 
     constructor(private readonly dir: string) {
         this.files = {
             session: path.join(dir, 'last-session.json'),
             completed: path.join(dir, 'completed-pins.json'),
             custom: path.join(dir, 'custom-pins.json'),
+            guides: path.join(dir, 'guides.json'),
         };
         this.lastSession =
             readPersistedJson(this.files.session, PersistedLastSessionSchema) ?? null;
         this.completedPins = readPersistedJson(this.files.completed, CompletedPinsFileSchema) ?? {};
         this.customPins = readPersistedJson(this.files.custom, CustomPinsFileSchema) ?? {};
+        this.guides = readPersistedJson(this.files.guides, GuidesFileSchema) ?? {};
     }
 
     setCompletedPins(next: CompletedPins): void {
@@ -71,6 +76,11 @@ export class PlayerStore {
     setCustomPins(next: CustomPins): void {
         this.customPins = next;
         writePrivateFile(this.dir, this.files.custom, JSON.stringify(next, null, 2) + '\n');
+    }
+
+    setGuides(next: Guides): void {
+        this.guides = next;
+        writePrivateFile(this.dir, this.files.guides, JSON.stringify(next, null, 2) + '\n');
     }
 
     /** Remembers the latest state and the plugin build that read it; written at once when

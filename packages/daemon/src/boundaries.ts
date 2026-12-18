@@ -11,6 +11,7 @@ import {
 } from '@gameslate/sdk';
 import type WebSocket from 'ws';
 import { z } from 'zod';
+import { GuideSchema, MAX_GUIDES_PER_GAME, type Guides } from './guides/guide-store.js';
 import { MAX_COMPLETED_PINS_PER_GAME, MAX_CUSTOM_PINS_PER_GAME } from './pin-store.js';
 
 /*
@@ -73,6 +74,26 @@ export const CustomPinsFileSchema = z.record(z.string(), z.unknown()).transform(
             return r.success ? [r.data] : [];
         });
         if (valid.length > 0) out[gid] = valid.slice(-MAX_CUSTOM_PINS_PER_GAME);
+    }
+    return out;
+});
+
+/** The guides file: each guide is checked again as a new one is (a file edited by hand, or by an
+ * older build, can't put a plain-http or home-network address in a frame), and one that fails is
+ * dropped with a line saying so, never kept as it was. */
+export const GuidesFileSchema = z.record(z.string(), z.unknown()).transform(byGame => {
+    const out: Guides = {};
+    for (const [gid, list] of Object.entries(byGame)) {
+        if (!Array.isArray(list)) continue;
+        const valid = list.flatMap((g: unknown) => {
+            const r = GuideSchema.safeParse(g);
+            if (r.success) return [r.data];
+            console.warn(
+                `[gameslate] Dropping a saved guide of ${gid}: ${r.error.issues[0]?.message ?? 'invalid'}`,
+            );
+            return [];
+        });
+        if (valid.length > 0) out[gid] = valid.slice(0, MAX_GUIDES_PER_GAME);
     }
     return out;
 });

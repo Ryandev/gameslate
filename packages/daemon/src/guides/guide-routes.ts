@@ -1,0 +1,147 @@
+import { randomUUID } from 'node:crypto';
+import type http from 'node:http';
+import { z } from 'zod';
+import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
+import { readRequestBody } from '../boundaries.js';
+import type { FetchFn } from '../install/fetch-plugin.js';
+import type { Route } from '../routes.js';
+import { checkFraming, type FrameVerdict } from './frame-check.js';
+import { GUIDE_URL_MAX_CHARS, parseGuideUrl } from './guide-url.js';
+import { addGuide, guideFrameOrigins, removeGuide, type Guides } from './guide-store.js';
+
+/*
+ * The guide routes (docs/specs/guides.md, GUIDES-10), from GameSlate's own page only:
+ *   GET  /api/guides          every saved guide, by game
+ *   POST /api/guides          { gameId, url, name? }: checks the address, asks the site once
+ *                             whether it can be framed, saves; answers the guide and the list
+ *   POST /api/guides/remove   { gameId, id }
+ * The one request that leaves the PC is the frame check, to the address the player gave, through
+ * the fetch it was handed (the public-only one): never from a saved value the player didn't type.
+ */
+
+const MAX_BODY_CHARS = GUIDE_URL_MAX_CHARS + 600;
+
+const AddBodySchema = z
+    .object({
+        gameId: z.string().min(1).max(80),
+        url: z.string().max(GUIDE_URL_MAX_CHARS + 200),
+        name: z.string().max(200).optional(),
+    })
+    .strict();
+const RemoveBodySchema = z
+    .object({ gameId: z.string().min(1).max(80), id: z.string().min(1).max(80) })
+    .strict();
+
+export interface GuideStore {
+    guides: Guides;
+    setGuides(next: Guides): void;
+}
+
+export class GuideRoutes {
+    constructor(
+        private readonly store: GuideStore,
+        /** how the PC asks a site about framing; absent, a guide is saved with `unknown` */
+        private readonly checkFetch: FetchFn | undefined = undefined,
+        private readonly makeId: () => string = randomUUID,
+    ) {}
+
+    /** The origins the page's `frame-src` allows: those of the saved guides (GUIDES-06). */
+    frameOrigins(): string[] {
+        return guideFrameOrigins(this.store.guides);
+    }
+
+    routes(): Route[] {
+        return [
+            {
+                method: 'GET',
+                path: '/api/guides',
+                who: 'anyone',
+                handle: (req, res) => this.list(req, res),
+            },
+            {
+                method: 'POST',
+                path: '/api/guides',
+                who: 'paired',
+                handle: (req, res) => this.add(req, res),
+            },
+            {
+                method: 'POST',
+                path: '/api/guides/remove',
+                who: 'paired',
+                handle: (req, res) => this.remove(req, res),
+            },
+        ];
+    }
+
+    private list(req: http.IncomingMessage, res: http.ServerResponse): void {
+        if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
+        reply(res, 200, { guides: this.store.guides });
+    }
+
+    private add(req: http.IncomingMessage, res: http.ServerResponse): void {
+        this.withBody(req, res, AddBodySchema, async body => {
+            const parsed = parseGuideUrl(body.url);
+            if (!parsed.ok) return reply(res, 400, { error: parsed.problem });
+            const frame = await this.frameOf(parsed.url);
+            /* the list as it is now: another save may have landed while the site was asked */
+            const added = addGuide(
+                this.store.guides,
+                body.gameId,
+                { url: parsed.url, frame, ...(body.name ? { name: body.name } : {}) },
+                this.makeId(),
+            );
+            if (!added.ok) return reply(res, 400, { error: added.problem });
+            this.store.setGuides(added.guides);
+            reply(res, 200, { guide: added.guide, guides: this.store.guides });
+        });
+    }
+
+    private remove(req: http.IncomingMessage, res: http.ServerResponse): void {
+        this.withBody(req, res, RemoveBodySchema, body => {
+            const next = removeGuide(this.store.guides, body.gameId, body.id);
+            if (next === null) return reply(res, 404, { error: 'no such guide' });
+            this.store.setGuides(next);
+            reply(res, 200, { guides: this.store.guides });
+        });
+    }
+
+    private frameOf(url: string): Promise<FrameVerdict> {
+        return this.checkFetch ? checkFraming(this.checkFetch, url) : Promise.resolve('unknown');
+    }
+
+    /* a changing route: own page only, a small JSON body checked once at the boundary */
+    private withBody<T>(
+        req: http.IncomingMessage,
+        res: http.ServerResponse,
+        schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+        run: (body: T) => void | Promise<void>,
+    ): void {
+        if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
+        void readRequestBody(req, MAX_BODY_CHARS).then(
+            async body => {
+                if (body.kind === 'too-large') return reply(res, 413, { error: 'too large' });
+                let json: unknown;
+                try {
+                    json = JSON.parse(body.text);
+                } catch {
+                    return reply(res, 400, { error: 'the body is not JSON' });
+                }
+                const checked = schema.safeParse(json);
+                if (!checked.success) return reply(res, 400, { error: 'invalid body' });
+                try {
+                    await run(checked.data);
+                } catch (e) {
+                    /* a bug to see in the log, as a route's throw is (http-routes.ts) */
+                    console.error(`[gameslate] ${req.method} ${req.url} failed:`, e);
+                    if (!res.headersSent) reply(res, 500, { error: 'Internal Server Error' });
+                }
+            },
+            () => reply(res, 400, { error: 'the body could not be read' }),
+        );
+    }
+}
+
+function reply(res: http.ServerResponse, status: number, body: unknown): void {
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(body));
+}

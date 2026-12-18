@@ -829,11 +829,12 @@ PAIRING-21):
 
   | Route or message | Who |
   |---|---|
-  | Every GET but `/api/problems/messages`: packs, plugins, built maps, notices, problems, updates, uninstall (`here: false` to all but the PC), network (the fingerprint only to the PC), pairing (each asker its own answer), host names, ping, the disc, `/healthz`, the certificate, the probe, `/local-assets/`, `/registry/` | anyone |
+  | Every GET but `/api/problems/messages`: packs, plugins, built maps, notices, problems, guides and their icons, updates, uninstall (`here: false` to all but the PC), network (the fingerprint only to the PC), pairing (each asker its own answer), host names, ping, the disc, `/healthz`, the certificate, the probe, `/local-assets/`, `/registry/` | anyone |
   | `POST /api/problems/page`, `/api/problems/reported` | anyone |
   | `POST /api/network` (`{ lan: false }` from anyone; `{ lan: true }` only from the PC, by its body: NETWORK-10) | anyone |
   | `POST /api/pairing/pair` (over TLS only, PAIRING-12) | anyone |
   | WebSocket: `resync`, `spotlight`, `trail`, `pin:done`, `pin:resetGame`, `pin:custom:upsert`, `pin:custom:delete`, and an old app's `auth` (ignored, PAIRING-23) | anyone |
+  | `POST /api/guides`, `POST /api/guides/remove` (a guide saved makes the PC ask its site and changes the page's frame policy, GUIDES-10) | paired |
   | Every POST under `/api/plugins/` (preview, install, update, rollback, remove, auto-update, hide, check, feature, files), `/api/jobs/start`, `/api/jobs/cancel` | paired |
   | Every POST under `/api/updates/` (switch, check, install, accept) | paired |
   | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset` | PC |

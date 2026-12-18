@@ -1,4 +1,5 @@
-import { MAX_REDIRECTS } from './frame-check.js';
+import { z } from 'zod';
+import { MAX_REDIRECTS, type FrameVerdict } from './frame-check.js';
 import { isGuideOrigin, parseGuideUrl } from './guide-url.js';
 
 /*
@@ -6,19 +7,26 @@ import { isGuideOrigin, parseGuideUrl } from './guide-url.js';
  * operation returns the new records, or a reason, so the daemon persists only real changes.
  */
 
-export interface Guide {
-    id: string;
-    /** what the tab is called: the player's own words, or the site's name */
-    name: string;
-    url: string;
-    /** the other origins its frame passes through (redirects), for the page's `frame-src` */
-    via?: string[];
-}
-export type Guides = Record<string, Guide[]>;
-
 export const MAX_GUIDES_PER_GAME = 12;
 export const GUIDE_NAME_MAX_CHARS = 40;
 const MAX_GAME_ID_CHARS = 80;
+
+/* the name is drawn as text and read aloud as a label: no markup, no control characters */
+const NAME_CHARS = /^[^\p{Cc}<>]+$/u;
+
+/** A saved guide, as kept on disk and sent to the screens. */
+export const GuideSchema = z.object({
+    id: z.string().min(1).max(80),
+    /** what the tab is called: the player's own words, or the site's name */
+    name: z.string().min(1).max(GUIDE_NAME_MAX_CHARS).regex(NAME_CHARS),
+    url: z.string().refine(u => parseGuideUrl(u).ok, 'not a guide address'),
+    /** what the site said about being framed when the guide was saved (GUIDES-07, 08) */
+    frame: z.enum(['allowed', 'refused', 'unknown']).default('unknown'),
+    /** the other origins its frame passes through (redirects), for the page's `frame-src` */
+    via: z.array(z.string().refine(isGuideOrigin)).max(5).optional(),
+});
+export type Guide = z.infer<typeof GuideSchema>;
+export type Guides = Record<string, Guide[]>;
 
 export type GuideChange =
     { ok: true; guides: Guides; guide: Guide } | { ok: false; problem: string };
@@ -28,7 +36,7 @@ export type GuideChange =
 export function addGuide(
     guides: Guides,
     gameId: string,
-    input: { name?: string; url: string; via?: string[] },
+    input: { name?: string; url: string; frame?: FrameVerdict; via?: string[] },
     id: string,
 ): GuideChange {
     const gid = gameId.trim();
@@ -42,8 +50,7 @@ export function addGuide(
         new URL(parsed.url).hostname.replace(/^www\./, '').slice(0, GUIDE_NAME_MAX_CHARS);
     if (name.length > GUIDE_NAME_MAX_CHARS)
         return { ok: false, problem: `the name is longer than ${GUIDE_NAME_MAX_CHARS} characters` };
-    /* the name is drawn as text and read aloud as a label: no markup, no control characters */
-    if (/[\p{Cc}<>]/u.test(name))
+    if (!NAME_CHARS.test(name))
         return { ok: false, problem: 'the name has characters a name cannot' };
     const list = guides[gid] ?? [];
     if (list.some(g => g.url === parsed.url))
@@ -51,7 +58,13 @@ export function addGuide(
     if (list.length >= MAX_GUIDES_PER_GAME)
         return { ok: false, problem: `a game has at most ${MAX_GUIDES_PER_GAME} guides` };
     const via = (input.via ?? []).filter(isGuideOrigin).slice(0, MAX_REDIRECTS);
-    const guide: Guide = { id, name, url: parsed.url, ...(via.length > 0 ? { via } : {}) };
+    const guide: Guide = {
+        id,
+        name,
+        url: parsed.url,
+        frame: input.frame ?? 'unknown',
+        ...(via.length > 0 ? { via } : {}),
+    };
     return { ok: true, guides: { ...guides, [gid]: [...list, guide] }, guide };
 }
 

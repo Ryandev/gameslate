@@ -180,8 +180,9 @@ export function serveWebApp(
     req: http.IncomingMessage,
     res: http.ServerResponse,
     webDistDir: string,
-    pathname: string,
+    page: { pathname: string; csp?: string },
 ): void {
+    const { pathname, csp = STRICT_CSP } = page;
     const isIndex = pathname === '/' || pathname === '/index.html';
     const file = safeStaticFile(webDistDir, isIndex ? 'index.html' : pathname);
     const isHtml = file !== null && path.extname(file).toLowerCase() === '.html';
@@ -190,7 +191,7 @@ export function serveWebApp(
         res,
         file,
         isHtml
-            ? { 'Cache-Control': 'no-cache', 'Content-Security-Policy': STRICT_CSP }
+            ? { 'Cache-Control': 'no-cache', 'Content-Security-Policy': csp }
             : { 'Cache-Control': 'public, max-age=31536000, immutable' },
     );
 }
