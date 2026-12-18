@@ -5,8 +5,9 @@ RetroArch, their phone as the second screen, on their own home network (**Decide
 maintainer, 2026-12-16, #21). The game is read over RetroArch's network commands
 (`docs/specs/netcmd.md`, steps 1 and 2 of the spike's build order). This spec is steps 4 and 5:
 the daemon judges Windows folders, and a zip the tester unpacks and runs. GameSlate ships its own
-Node (**Decided**, 2026-12-13, #23). Signing and automatic updates wait for the maintainer's
-signing-key decision (#37) and aren't in this slice.
+Node (**Decided**, 2026-12-13, #23). Signed updates, off until the tester turns them on, are
+`docs/specs/updates.md` (**Decided**, the maintainer, 2026-12-17, #37: a root key and a release
+key).
 
 Why step 4: under Windows Node the daemon refused the PlayStation plugin ("asks to read …/ps1:
 not a resolved path"), because the folder checks took `C:\…` for an unresolved path, and the
@@ -118,7 +119,8 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 - **WINDOWS-20** `README-tester.txt` (`deploy/windows/README-tester.md` in the repo) says in plain words what GameSlate does, what the setup
   changes and how to undo each change (by `-Undo` and by hand), to run the setup before the
   first start, that the player needs their own disc dump, that PCSX-ReARMed needs no BIOS, that
-  the zip isn't signed (Windows may warn) and doesn't update itself, and that a log sent back
+  the zip isn't signed (Windows may warn), that updates are off until turned on and each check
+  tells GitHub the laptop's address, how to put the build before an update back, and that a log sent back
   may hold folder paths with their user name.
 
 ### Found on the first Windows 11 run (2026-12-17, #21)
@@ -211,7 +213,8 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
   AI key among it), as a phone does; on another network the same address may be another
   machine's. Accepted for this slice: the QR code is drawn from the page's own address, and
   telling them apart is the share sheet's change, not the launcher's.
-- **The zip is unsigned and doesn't update** (#37 waits on the signing key). The tester gets it
+- **The zip isn't Authenticode-signed.** Its updates are signed (`docs/specs/updates.md`); the
+  first zip still comes by hand. The tester gets it
   from the maintainer by hand, and its sha256 by another way (a message), so the two don't
   travel together. Node inside is the exact build pinned by
   sha256 (WINDOWS-11).
@@ -219,7 +222,7 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 
 ## Not in this slice
 
-Signing, the updater and problem reports (#37); an installer, tray app and start at login (#23);
+An installer, tray app and start at login (#23);
 a run on Windows 10 itself (CI's `windows-latest` stands in, WINDOWS-24); identification without the disc (a RAM fingerprint,
 spike step 3); DuckStation and native Windows ports (`ReadProcessMemory`, #21); NETCMD-19's
 Settings warning.

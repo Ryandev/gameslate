@@ -4,8 +4,9 @@
  * (`yarn build`): Node for Windows at the version pinned in deploy/windows/node.json (checked by
  * sha256), the daemon bundle and its WebAssembly, the web app, the pinned plugins, the licences,
  * the launcher, the setup script and the tester's README, in release/GameSlate-<version>-windows.zip
- * with its .sha256. Not signed and no updater yet (#37). The zip is written by hand (stored or
- * deflated entries, fixed times), so no zip tool is needed and the same tree gives the same zip.
+ * with its .sha256. The build sits in `app/`, which an update replaces whole; the release
+ * workflow signs a manifest of the zip (docs/specs/updates.md). The zip is written by hand (stored
+ * or deflated entries, fixed times), so no zip tool is needed and the same tree gives the same zip.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -15,15 +16,17 @@ import zlib from 'node:zlib';
 
 /** What goes in the zip: repo-relative source → path inside `GameSlate-<version>/`. */
 export const TESTER_FILES = [
-    ['dist/gameslate.mjs', 'gameslate.mjs'],
+    /* the build an update replaces whole (docs/specs/updates.md, UPDATES-16) */
+    ['dist/gameslate.mjs', 'app/gameslate.mjs'],
     /* names a crash's frames (docs/specs/reports.md, REPORTS-22) */
-    ['dist/gameslate.mjs.map', 'gameslate.mjs.map'],
-    ['dist/quickjs.wasm', 'quickjs.wasm'],
-    ['dist/webp_enc.wasm', 'webp_enc.wasm'],
-    ['dist/webp_enc.LICENSE', 'webp_enc.LICENSE'],
-    ['dist/THIRD_PARTY_LICENSES.txt', 'THIRD_PARTY_LICENSES.txt'],
-    ['dist/plugins', 'plugins'],
-    ['packages/web/dist', 'web'],
+    ['dist/gameslate.mjs.map', 'app/gameslate.mjs.map'],
+    ['dist/quickjs.wasm', 'app/quickjs.wasm'],
+    ['dist/webp_enc.wasm', 'app/webp_enc.wasm'],
+    ['dist/webp_enc.LICENSE', 'app/webp_enc.LICENSE'],
+    ['dist/THIRD_PARTY_LICENSES.txt', 'app/THIRD_PARTY_LICENSES.txt'],
+    ['dist/plugins', 'app/plugins'],
+    ['packages/web/dist', 'app/web'],
+    /* outside app: an update never rewrites the launcher that is running it */
     ['deploy/windows/GameSlate.cmd', 'GameSlate.cmd'],
     ['deploy/windows/Setup-GameSlate.ps1', 'Setup-GameSlate.ps1'],
     /* runs the setup past PowerShell's policy for unsigned, downloaded scripts (WINDOWS-21) */
@@ -36,8 +39,8 @@ export const TESTER_FILES = [
 
 /** The files taken from Node's own zip, and where they go. */
 export const NODE_FILES = [
-    ['node.exe', 'node/node.exe'],
-    ['LICENSE', 'node/LICENSE'],
+    ['node.exe', 'app/node/node.exe'],
+    ['LICENSE', 'app/node/LICENSE'],
 ];
 
 /* Windows' own tools read these as text: cmd.exe misreads a batch file with bare LF endings */

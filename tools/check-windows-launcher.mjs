@@ -1,0 +1,175 @@
+#!/usr/bin/env node
+/*
+ * Runs deploy/windows/GameSlate.cmd on Windows over a made-up tester folder (docs/specs/updates.md,
+ * UPDATES-16): the launcher swaps a staged build in before starting, starts again only on exit
+ * code 75, leaves the running build in place when it can't move it, and works in a folder whose
+ * name holds a space and parentheses. The "builds" are this Node with a script that logs which
+ * build ran and exits with the next code from codes.txt. CI's `windows-launcher` job runs it.
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/* a build that logs its name and exits with the next code in codes.txt (0 when none is left) */
+const buildScript = name => `import fs from 'node:fs';
+import path from 'node:path';
+const top = process.env.GAMESLATE_APP_DIR;
+fs.appendFileSync(path.join(top, 'log.txt'), '${name}\\n');
+const codes = fs.existsSync(path.join(top, 'codes.txt'))
+    ? fs.readFileSync(path.join(top, 'codes.txt'), 'utf8').split('\\n').filter(Boolean)
+    : [];
+fs.writeFileSync(path.join(top, 'codes.txt'), codes.slice(1).join('\\n'));
+process.exit(Number(codes[0] ?? 0));
+`;
+
+function makeBuild(dir, name) {
+    fs.mkdirSync(path.join(dir, 'node'), { recursive: true });
+    fs.copyFileSync(process.execPath, path.join(dir, 'node', 'node.exe'));
+    fs.writeFileSync(path.join(dir, 'gameslate.mjs'), buildScript(name));
+}
+
+/* a fresh tester folder: the launcher, app = "old", and update\next = "new" when `staged` */
+function testerFolder(staged) {
+    const top = path.join(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'gs-launcher-')),
+        'GameSlate-9.9.9 (1)',
+    );
+    fs.mkdirSync(top, { recursive: true });
+    fs.copyFileSync(
+        path.join(REPO, 'deploy/windows/GameSlate.cmd'),
+        path.join(top, 'GameSlate.cmd'),
+    );
+    makeBuild(path.join(top, 'app'), 'old');
+    if (staged) makeBuild(path.join(top, 'update', 'next'), 'new');
+    return top;
+}
+
+function launch(top, codes) {
+    fs.writeFileSync(path.join(top, 'codes.txt'), codes.join('\n'));
+    const r = spawnSync('cmd.exe', ['/d', '/s', '/c', `""${path.join(top, 'GameSlate.cmd')}""`], {
+        windowsVerbatimArguments: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        timeout: 120_000,
+    });
+    const log = fs.existsSync(path.join(top, 'log.txt'))
+        ? fs.readFileSync(path.join(top, 'log.txt'), 'utf8').trim().split('\n')
+        : [];
+    return { status: r.status, log, out: `${r.stdout}${r.stderr}` };
+}
+
+/* the launch, while a process whose folder is `held` keeps Windows from moving that folder */
+function launchHolding(top, held, codes) {
+    const holder = spawn('cmd.exe', ['/d', '/c', 'ping -n 60 127.0.0.1 >nul'], {
+        cwd: held,
+        stdio: 'ignore',
+    });
+    try {
+        return launch(top, codes);
+    } finally {
+        holder.kill();
+    }
+}
+
+const buildIn = (top, rel) =>
+    fs.readFileSync(path.join(top, rel, 'gameslate.mjs'), 'utf8').match(/'(\w+)\\n'/)?.[1];
+const previousIs = top => buildIn(top, path.join('update', 'previous'));
+const appIs = top =>
+    fs.readFileSync(path.join(top, 'app', 'gameslate.mjs'), 'utf8').match(/'(\w+)\\n'/)?.[1];
+
+const failures = [];
+function expect(what, got, want) {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}: ${JSON.stringify(got)}`);
+    if (!ok) failures.push(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+}
+
+function main() {
+    if (process.platform !== 'win32') throw new Error('runs on Windows only (cmd.exe)');
+    let top = testerFolder(false);
+    let r = launch(top, [0]);
+    expect('UPDATES-16: no update: the build runs once', r.log, ['old']);
+    expect('UPDATES-16: its exit code passes through', r.status, 0);
+
+    top = testerFolder(true);
+    r = launch(top, [0]);
+    expect(
+        'UPDATES-16: a staged build is swapped in before the start',
+        [r.log, appIs(top)],
+        [['new'], 'new'],
+    );
+    expect(
+        'UPDATES-16: the build before it is kept',
+        fs.existsSync(path.join(top, 'update', 'previous', 'gameslate.mjs')),
+        true,
+    );
+    expect(
+        'UPDATES-16: nothing is left staged',
+        fs.existsSync(path.join(top, 'update', 'next')),
+        false,
+    );
+
+    top = testerFolder(false);
+    makeBuild(path.join(top, 'stash'), 'new');
+    /* exit 75 from the old build after it staged the new one */
+    fs.writeFileSync(
+        path.join(top, 'app', 'gameslate.mjs'),
+        buildScript('old').replace(
+            'process.exit(',
+            "if (codes[0] === '75') fs.cpSync(path.join(top, 'stash'), path.join(top, 'update', 'next'), { recursive: true });\nprocess.exit(",
+        ),
+    );
+    r = launch(top, [75, 0]);
+    expect(
+        'UPDATES-16: exit code 75 swaps and starts again',
+        [r.log, appIs(top)],
+        [['old', 'new'], 'new'],
+    );
+
+    top = testerFolder(true);
+    makeBuild(path.join(top, 'update', 'previous'), 'stale');
+    r = launch(top, [0]);
+    expect(
+        'UPDATES-16: a build kept from the update before is replaced',
+        [r.log, appIs(top), previousIs(top)],
+        [['new'], 'new', 'old'],
+    );
+
+    top = testerFolder(true);
+    r = launchHolding(top, path.join(top, 'update', 'next', 'node'), [0]);
+    expect(
+        'UPDATES-16: a staged build that can’t be moved in puts the build before it back',
+        [r.log, appIs(top)],
+        [['old'], 'old'],
+    );
+    expect('UPDATES-16: and says so', /the build before it is back/.test(r.out), true);
+
+    top = testerFolder(false);
+    r = launch(top, [76]);
+    expect('UPDATES-16: any other code stops: 76 is not 75', [r.log, r.status], [['old'], 76]);
+
+    top = testerFolder(true);
+    r = launchHolding(top, path.join(top, 'app', 'node'), [0]);
+    expect(
+        'UPDATES-16: a build that can’t be moved aside keeps running, the update waiting',
+        [r.log, appIs(top)],
+        [['old'], 'old'],
+    );
+    expect('UPDATES-16: and says so', /The update waits/.test(r.out), true);
+    expect(
+        'UPDATES-16: the staged build is still there',
+        fs.existsSync(path.join(top, 'update', 'next', 'gameslate.mjs')),
+        true,
+    );
+
+    if (failures.length > 0) {
+        console.error(`\n${failures.length} failed:\n${failures.join('\n')}`);
+        process.exit(1);
+    }
+}
+
+main();

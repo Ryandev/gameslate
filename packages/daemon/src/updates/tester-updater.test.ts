@@ -1,0 +1,136 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GameSlateDaemon } from '../server.js';
+import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
+import {
+    newKey,
+    presetManifest,
+    publishRelease,
+    signed,
+    statementFile,
+    testerRelease,
+} from '../testing/tester-release.js';
+import {
+    RESTART_TO_UPDATE,
+    SMALL_FETCH_TIMEOUT_MS,
+    startTesterUpdates,
+    ZIP_FETCH_TIMEOUT_MS,
+} from './tester-updater.js';
+import { UpdateRoutes } from './update-routes.js';
+import { FIRST_STATE, writeUpdateState } from './update-state.js';
+import { FIRST_CHECK_AFTER_MS } from './updater.js';
+
+let tmp = '';
+beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-tester-updater-'));
+    fs.mkdirSync(path.join(tmp, 'app', 'plugins'), { recursive: true });
+});
+afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+/* the parts of the daemon the updater touches; `game` is what activeGame() answers */
+function fakeDaemon(game: { id: string | null } = { id: null }) {
+    const daemon = { updates: new UpdateRoutes(null), activeGame: () => game.id };
+    /* a test double: only these two members are read */
+    return daemon as unknown as GameSlateDaemon;
+}
+
+describe('startTesterUpdates', () => {
+    const timeouts: number[] = [];
+    const fetchFor = (ms: number) => {
+        timeouts.push(ms);
+        return fakeFetch(new Map()).fetch;
+    };
+    const shutdown = () => Promise.resolve();
+
+    it('UPDATES-08: no updater unless GameSlate.cmd named the folder', () => {
+        const daemon = fakeDaemon();
+        expect(
+            startTesterUpdates(
+                { appDir: undefined, installed: '2.3.0' },
+                daemon,
+                fetchFor,
+                shutdown,
+            ),
+        ).toEqual([]);
+        expect(daemon.updates.view()).toEqual({ updater: false });
+        expect(timeouts).toEqual([]);
+    });
+
+    it('UPDATES-08: the tester build’s updater gets the routes, a short timeout for the signed files and a long one for the zip', () => {
+        const daemon = fakeDaemon();
+        const timers = startTesterUpdates(
+            { appDir: tmp, installed: '2.3.0' },
+            daemon,
+            fetchFor,
+            shutdown,
+        );
+        expect(timers).toHaveLength(1);
+        for (const t of timers) clearInterval(t);
+        expect(timeouts).toEqual([SMALL_FETCH_TIMEOUT_MS, ZIP_FETCH_TIMEOUT_MS]);
+        expect(ZIP_FETCH_TIMEOUT_MS).toBeGreaterThanOrEqual(10 * 60 * 1000);
+        expect(fs.existsSync(path.join(tmp, 'update', 'state.json'))).toBe(true);
+    });
+
+    it('UPDATES-08: a folder that isn’t absolute, or a build with no release version, fails loud', () => {
+        expect(() =>
+            startTesterUpdates(
+                { appDir: '', installed: '2.3.0' },
+                fakeDaemon(),
+                fetchFor,
+                shutdown,
+            ),
+        ).toThrow(/GAMESLATE_APP_DIR must be/);
+        expect(() =>
+            startTesterUpdates({ appDir: tmp, installed: 'dev' }, fakeDaemon(), fetchFor, shutdown),
+        ).toThrow(/needs a release version, not "dev"/);
+    });
+});
+
+describe('startTesterUpdates, wired to the daemon and the launcher', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('UPDATES-15, UPDATES-16: the routes are the updater’s, it waits while the daemon reads a game, then exits with the launcher’s code', async () => {
+        vi.useFakeTimers({ now: Date.parse('2026-12-17T12:00:00Z') });
+        fs.mkdirSync(path.join(tmp, 'app', 'plugins', 'demo'));
+        fs.writeFileSync(
+            path.join(tmp, 'app', 'plugins', 'demo', 'manifest.json'),
+            JSON.stringify(presetManifest('demo', '1.0.0')),
+        );
+        writeUpdateState(path.join(tmp, 'update'), { ...FIRST_STATE, on: true });
+        const root = newKey();
+        const key = newKey();
+        const routes = new Map<string, FakeRoute>();
+        const release = testerRelease('2.4.0');
+        const statement = statementFile(1, key.publicKey);
+        publishRelease(routes, release, {
+            statement,
+            statementSig: signed('statement', statement, root),
+            manifestSig: signed('manifest', release.manifest, key),
+        });
+        const game = { id: 'a-game' as string | null };
+        const daemon = fakeDaemon(game);
+        const codes: number[] = [];
+        const timers = startTesterUpdates(
+            { appDir: tmp, installed: '2.3.0', rootKey: root.publicKey },
+            daemon,
+            () => fakeFetch(routes).fetch,
+            code => {
+                codes.push(code);
+                return Promise.resolve();
+            },
+        );
+        try {
+            expect(daemon.updates.view()).toMatchObject({ updater: true, installed: '2.3.0' });
+            await vi.advanceTimersByTimeAsync(FIRST_CHECK_AFTER_MS + 60 * 1000);
+            expect(daemon.updates.view()).toMatchObject({ status: { kind: 'ready' } });
+            expect(codes).toEqual([]);
+            game.id = null;
+            await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+            expect(codes).toEqual([RESTART_TO_UPDATE]);
+        } finally {
+            for (const t of timers) clearInterval(t);
+        }
+    });
+});

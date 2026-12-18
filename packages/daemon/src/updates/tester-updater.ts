@@ -1,0 +1,75 @@
+import path from 'node:path';
+import { PluginVersionSchema } from '@gameslate/sdk';
+import { wallClockMs } from '@gameslate/sources';
+import type { FetchFn } from '../install/fetch-plugin.js';
+import type { GameSlateDaemon } from '../server.js';
+import { rootKeyOf } from './signed-files.js';
+import { UpdateRoutes } from './update-routes.js';
+import { Updater } from './updater.js';
+
+declare const __GAMESLATE_UPDATE_ROOT_KEY__: string | null | undefined;
+/* the root public key the bundle was built with (docs/specs/updates.md, UPDATES-07); none in an
+ * unbundled run, or before the maintainer made one */
+const UPDATE_ROOT_KEY = rootKeyOf(
+    typeof __GAMESLATE_UPDATE_ROOT_KEY__ === 'string' ? __GAMESLATE_UPDATE_ROOT_KEY__ : null,
+);
+/** The exit code that asks GameSlate.cmd to swap in the staged build and start again. */
+export const RESTART_TO_UPDATE = 75;
+const UPDATE_TICK_MS = 60 * 1000;
+/* the route that asked for the restart answers first */
+const RESTART_DELAY_MS = 500;
+/** the signed files are kilobytes; the zip tens of megabytes, which a slow link takes minutes for */
+export const SMALL_FETCH_TIMEOUT_MS = 60 * 1000;
+export const ZIP_FETCH_TIMEOUT_MS = 30 * 60 * 1000;
+
+/** The tester build's updater over `<appDir>/update`, its tick every minute, and its routes
+ * (docs/specs/updates.md). `restart` stops the daemon for the launcher, a moment after it's asked. */
+export function testerUpdater(opts: {
+    appDir: string;
+    installed: string;
+    daemon: GameSlateDaemon;
+    fetch: (timeoutMs: number) => FetchFn;
+    restart: () => void;
+    rootKey: string | null;
+}): { updater: Updater; timer: NodeJS.Timeout } {
+    const { appDir, daemon } = opts;
+    const updater = new Updater({
+        updateDir: path.join(appDir, 'update'),
+        appPluginsDir: path.join(appDir, 'app', 'plugins'),
+        installed: opts.installed,
+        rootKey: opts.rootKey,
+        fetch: opts.fetch(SMALL_FETCH_TIMEOUT_MS),
+        fetchZip: opts.fetch(ZIP_FETCH_TIMEOUT_MS),
+        now: wallClockMs,
+        isGameRead: () => daemon.activeGame() !== null,
+        restart: () => void setTimeout(opts.restart, RESTART_DELAY_MS),
+    });
+    daemon.updates = new UpdateRoutes(updater);
+    const report = (e: unknown) =>
+        console.error(`[updates] ${e instanceof Error ? e.message : String(e)}`);
+    const timer = setInterval(() => void updater.tick().catch(report), UPDATE_TICK_MS);
+    return { updater, timer: timer.unref() };
+}
+
+/** The tester build's updater, when GameSlate.cmd started the daemon and named `appDir`; its
+ * restart exits with RESTART_TO_UPDATE for the launcher. */
+export function startTesterUpdates(
+    /* rootKey: the bundle's unless a test names its own */
+    build: { appDir: string | undefined; installed: string; rootKey?: string | null },
+    daemon: GameSlateDaemon,
+    fetch: (timeoutMs: number) => FetchFn,
+    shutdown: (code: number) => Promise<void>,
+): NodeJS.Timeout[] {
+    const { appDir, rootKey = UPDATE_ROOT_KEY } = build;
+    if (appDir === undefined) return [];
+    if (!path.isAbsolute(appDir))
+        throw new Error(
+            `GAMESLATE_APP_DIR must be GameSlate's folder, an absolute path: "${appDir}"`,
+        );
+    const installed = PluginVersionSchema.safeParse(build.installed);
+    if (!installed.success)
+        throw new Error(`a tester build needs a release version, not "${build.installed}"`);
+    const restart = () => void shutdown(RESTART_TO_UPDATE);
+    const opts = { appDir, installed: installed.data, daemon, fetch, restart, rootKey };
+    return [testerUpdater(opts).timer];
+}

@@ -97,24 +97,25 @@ describe('testerEntries', () => {
     it('WINDOWS-12, WINDOWS-21: the bundle, web app, plugins, launcher, setup and its .cmd, README, licences and Node, in one folder', () => {
         const entries = testerEntries(builtTree(), 'GameSlate-9.9.9', nodeZip(), PIN);
         const names = entries.map(e => e.name);
+        /* the build in app\, which an update replaces whole; the launcher beside it (UPDATES-16) */
         for (const n of [
-            'gameslate.mjs',
-            'quickjs.wasm',
-            'webp_enc.wasm',
-            'THIRD_PARTY_LICENSES.txt',
-            'plugins/sub/index.txt',
-            'web/sub/index.txt',
+            'app/gameslate.mjs',
+            'app/quickjs.wasm',
+            'app/webp_enc.wasm',
+            'app/THIRD_PARTY_LICENSES.txt',
+            'app/plugins/sub/index.txt',
+            'app/web/sub/index.txt',
             'GameSlate.cmd',
             'Setup-GameSlate.ps1',
             'Setup-GameSlate.cmd',
             'README-tester.txt',
             'LICENSE',
-            'node/node.exe',
-            'node/LICENSE',
+            'app/node/node.exe',
+            'app/node/LICENSE',
         ])
             expect(names).toContain(`GameSlate-9.9.9/${n}`);
         expect(names.every(n => n.startsWith('GameSlate-9.9.9/'))).toBe(true);
-        expect(names).not.toContain('GameSlate-9.9.9/node/npm.cmd');
+        expect(names).not.toContain('GameSlate-9.9.9/app/node/npm.cmd');
         const text = (n: string) =>
             entries.find(e => e.name === `GameSlate-9.9.9/${n}`)?.data.toString();
         /* Windows' own tools get Windows line endings; the bundle's files go as built */
@@ -123,7 +124,7 @@ describe('testerEntries', () => {
             'deploy/windows/Setup-GameSlate.cmd\r\nline two\r\n',
         );
         expect(text('README-tester.txt')).toBe('deploy/windows/README-tester.md\r\nline two\r\n');
-        expect(text('web/sub/index.txt')).toBe('packages/web/dist\nline two\n');
+        expect(text('app/web/sub/index.txt')).toBe('packages/web/dist\nline two\n');
     });
 
     it('WINDOWS-12: a missing piece stops the build, naming it', () => {

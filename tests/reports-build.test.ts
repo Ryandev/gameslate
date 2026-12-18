@@ -21,9 +21,9 @@ describe("the core's source maps", () => {
 
     it("REPORTS-22: the daemon's map goes to the PC and in the tester's zip, beside the bundle", () => {
         expect(read('tools/deploy-chimeraos.mjs')).toContain("'dist/gameslate.mjs.map'");
-        expect(TESTER_FILES).toContainEqual(['dist/gameslate.mjs.map', 'gameslate.mjs.map']);
+        expect(TESTER_FILES).toContainEqual(['dist/gameslate.mjs.map', 'app/gameslate.mjs.map']);
         /* the web maps travel with the web build, which both copy whole */
-        expect(TESTER_FILES).toContainEqual(['packages/web/dist', 'web']);
+        expect(TESTER_FILES).toContainEqual(['packages/web/dist', 'app/web']);
         expect(read('tools/deploy-chimeraos.mjs')).toContain("'packages/web/dist'");
     });
 });

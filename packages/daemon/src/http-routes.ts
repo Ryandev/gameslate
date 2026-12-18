@@ -9,6 +9,7 @@ import type { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
 import type { ProblemRoutes } from './problem-routes.js';
 import { findRoute, type Route } from './routes.js';
+import type { UpdateRoutes } from './updates/update-routes.js';
 
 /** What an HTTP request is answered from: read afresh per request, since packs, the registry
  * and the plugin control are swapped in while the daemon runs. */
@@ -21,6 +22,8 @@ export interface HttpContext {
     pluginControl: PluginControl | null;
     /** the problem records' routes (docs/specs/reports.md) */
     problems: ProblemRoutes | null;
+    /** Settings → Updates' routes (docs/specs/updates.md) */
+    updates: UpdateRoutes;
     activeGameId: string | null;
     seq: number;
 }
@@ -84,6 +87,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...packRoutes(ctx.packs),
         ...(ctx.pluginControl?.routes() ?? []),
         ...(ctx.problems?.routes() ?? []),
+        ...ctx.updates.routes(),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', handle: (_req, res) => serveHealth(ctx, res) },
         ...fileRoutes(ctx.localAssetsDir, ctx.registry),

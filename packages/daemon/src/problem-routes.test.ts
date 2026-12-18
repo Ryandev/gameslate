@@ -11,6 +11,7 @@ import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { ProblemLog } from './problem-log.js';
 import { pageRecord, PROBLEM_LOG_UNREADABLE, ProblemRoutes } from './problem-routes.js';
+import { UpdateRoutes } from './updates/update-routes.js';
 
 /* The problem routes through the whole request handler (REPORTS-20), and the page's record. */
 
@@ -84,6 +85,7 @@ beforeAll(async () => {
         registry: new Map(),
         pluginControl: null,
         problems: new ProblemRoutes({ log, coreVersion: '2.3.0', webDistDir, os: 'win32 x64' }),
+        updates: new UpdateRoutes(null),
         activeGameId: null,
         seq: 0,
     };

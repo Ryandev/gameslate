@@ -29,3 +29,11 @@ Why: on 2026-12-13 the first plugin crash-report design (#27) put the plugin's o
 and stack string into a report sent to the plugin's issue tracker, so a plugin could read
 something, write it into an error and crash to get it out. The maintainer caught it; no lens
 reviewed tickets.
+
+## Signing keys
+
+Agents never read, copy or make the update signing keys (`~/.gameslate-keys`, the
+`GAMESLATE_RELEASE_KEY` secret) and never set GitHub secrets: the maintainer makes them on their
+own machine (`docs/signing.md`). Tests make throwaway keys in a temp folder. Why: the root key is
+what every tester's laptop trusts (`docs/specs/updates.md`, decided by the maintainer on
+2026-12-17, #37); a copy in a transcript or a scratchpad is a copy outside their control.

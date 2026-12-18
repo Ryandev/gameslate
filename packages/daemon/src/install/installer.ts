@@ -66,6 +66,9 @@ export interface InstallerOptions {
     isRunning: (gameIds: readonly string[]) => boolean;
     /** reloads the plugin folders after a change */
     reload: () => Promise<void>;
+    /** false in the tester's build: no update installs itself, only the player's Update tap
+     * installs one (docs/specs/updates.md, UPDATES-17) */
+    selfUpdates: boolean;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -270,6 +273,7 @@ export class PluginInstaller {
     private installsItself(entry: InstalledPlugin): boolean {
         const pending = entry.pending;
         return (
+            this.opts.selfUpdates &&
             entry.autoUpdate &&
             pending !== null &&
             pending.wants.length === 0 &&

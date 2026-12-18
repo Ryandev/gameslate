@@ -13,7 +13,14 @@ page.
 This is a test build:
 - It isn't signed, so Windows may warn that it's from an unknown publisher. Check the zip's
   sha256 against the one you were sent separately before you unpack it.
-- It doesn't update itself. A new build comes as a new zip.
+- Updates are off until you turn them on: Settings, Updates. With them on, GameSlate checks
+  GameSlate's own releases on GitHub once a day and installs a new build only when its
+  signature checks out, never while a game is being read (or at once, when you tap Install
+  now). Each check tells GitHub this laptop's internet address. A plugin update that asks to
+  read more waits for your yes.
+- An update replaces the app folder only. The build before it is kept in update\previous: to go
+  back, turn Updates off, close GameSlate, rename app to app-broken and update\previous to app.
+- A change to GameSlate.cmd or the setup script comes as a new zip, said in the release notes.
 
 What you need
 -------------

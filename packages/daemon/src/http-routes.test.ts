@@ -16,6 +16,7 @@ import { PluginInstaller } from './install/installer.js';
 type PluginControlOptions = ConstructorParameters<typeof PluginControl>[0];
 import { PluginSettings } from './plugin-settings.js';
 import { posixHost } from './folder-host.js';
+import { UpdateRoutes } from './updates/update-routes.js';
 
 /* What each route answers, method and headers included, through the whole request handler: the
  * host check, the route table and the web app behind it. */
@@ -125,6 +126,7 @@ beforeAll(async () => {
         registry: new Map([['g', path.join(tmp, 'plugin/registry')]]),
         pluginControl: pluginControl(),
         problems: null,
+        updates: new UpdateRoutes(null),
         activeGameId: 'g',
         seq: 7,
     };
@@ -455,6 +457,7 @@ describe('every change route', () => {
             loaded: () => [],
             isRunning: () => false,
             reload: async () => {},
+            selfUpdates: true,
         });
         const withInstall: HttpContext = {
             ...ctx,

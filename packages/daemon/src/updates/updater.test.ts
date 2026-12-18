@@ -1,0 +1,797 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
+import {
+    manifestBytes,
+    newKey,
+    presetManifest,
+    publishRelease,
+    signed,
+    statementFile,
+    testerRelease,
+    type TestKey,
+    type TesterRelease,
+} from '../testing/tester-release.js';
+import { UNREADABLE_ASK } from './staged-build.js';
+import { CHECK_EVERY_MS, FIRST_CHECK_AFTER_MS, RETRY_FAILED_AFTER_MS, Updater } from './updater.js';
+
+let appDir = '';
+beforeEach(() => {
+    appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-updater-'));
+});
+afterEach(() => fs.rmSync(appDir, { recursive: true, force: true }));
+
+const START = Date.parse('2026-12-17T12:00:00Z');
+const MANIFEST =
+    'https://github.com/Ryandev/gameslate/releases/latest/download/update-manifest.json';
+const isZip = (url: string) => url.endsWith('-windows.zip?sig=x');
+
+/* The tester's folder with build 2.3.0 running (its plugin `demo` 1.0.0), a fake GitHub, and an
+ * updater over them; `publish` signs and serves a release with throwaway keys. */
+function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
+    const updateDir = path.join(appDir, 'update');
+    const appPluginsDir = path.join(appDir, 'app', 'plugins');
+    fs.mkdirSync(path.join(appPluginsDir, 'demo'), { recursive: true });
+    fs.writeFileSync(
+        path.join(appPluginsDir, 'demo', 'manifest.json'),
+        JSON.stringify(presetManifest('demo', '1.0.0')),
+    );
+    fs.writeFileSync(path.join(appDir, 'app', 'gameslate.mjs'), '/* 2.3.0 */\n');
+    const root = newKey();
+    const release = newKey();
+    const routes = new Map<string, FakeRoute>();
+    const net = fakeFetch(routes);
+    const clock = { now: START };
+    const game = { read: false };
+    const restarts: number[] = [];
+    /* what went through the zip's fetch, which has the long timeout */
+    const zipFetches: string[] = [];
+    const make = () =>
+        new Updater({
+            updateDir,
+            appPluginsDir,
+            installed: opts.installed ?? '2.3.0',
+            rootKey: opts.rootKey === 'none' ? null : root.publicKey,
+            fetch: net.fetch,
+            fetchZip: url => {
+                zipFetches.push(url);
+                return net.fetch(url);
+            },
+            now: () => clock.now,
+            isGameRead: () => game.read,
+            restart: () => restarts.push(clock.now),
+        });
+    const publish = (
+        r: TesterRelease,
+        o: { statement?: Buffer; statementKey?: TestKey; manifestKey?: TestKey } = {},
+    ) => {
+        const statement = o.statement ?? statementFile(1, release.publicKey);
+        publishRelease(routes, r, {
+            statement,
+            statementSig: signed('statement', statement, o.statementKey ?? root),
+            manifestSig: signed('manifest', r.manifest, o.manifestKey ?? release),
+        });
+    };
+    const staged = () => fs.existsSync(path.join(updateDir, 'next', 'gameslate.mjs'));
+    return {
+        updateDir,
+        root,
+        release,
+        routes,
+        net,
+        clock,
+        game,
+        restarts,
+        zipFetches,
+        make,
+        publish,
+        staged,
+    };
+}
+
+type World = ReturnType<typeof setup>;
+
+/* an updater with the switch on, a release of `version` published */
+function switchedOn(s: World, version = '2.4.0') {
+    s.publish(testerRelease(version));
+    const updater = s.make();
+    updater.setOn(true);
+    return updater;
+}
+
+async function checkAfterStart(s: World, updater: Updater) {
+    s.clock.now += FIRST_CHECK_AFTER_MS;
+    await updater.tick();
+}
+
+describe('Updater: the switch and when it checks', () => {
+    it('UPDATES-08: off by default, so nothing is fetched by itself', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'));
+        const updater = s.make();
+        expect(updater.view()).toEqual({
+            updater: true,
+            installed: '2.3.0',
+            on: false,
+            lastCheckAt: null,
+            status: { kind: 'not-checked' },
+            staged: null,
+        });
+        s.clock.now += CHECK_EVERY_MS * 3;
+        await updater.tick();
+        expect(s.net.requests).toEqual([]);
+    });
+
+    it('UPDATES-07: a build with no root key refuses every check before fetching, and says why', async () => {
+        const s = setup({ rootKey: 'none' });
+        s.publish(testerRelease('2.4.0'));
+        const updater = s.make();
+        expect(updater.view().status).toEqual({ kind: 'no-key' });
+        expect(() => updater.setOn(true)).toThrow(/no update key/);
+        await expect(updater.checkNow()).rejects.toThrow(/no update key/);
+        await expect(updater.installNow()).rejects.toThrow(/no update key/);
+        expect(s.net.requests).toEqual([]);
+    });
+
+    it('UPDATES-09: with the switch on, a check a minute after the start, then every 24 hours', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        s.clock.now += FIRST_CHECK_AFTER_MS - 1;
+        await updater.tick();
+        expect(s.net.requests).toEqual([]);
+        s.clock.now += 1;
+        await updater.tick();
+        expect(s.net.requests).toContain(MANIFEST);
+        expect(updater.view().lastCheckAt).toBe(s.clock.now);
+        s.net.requests.length = 0;
+        s.clock.now += CHECK_EVERY_MS - 1;
+        await updater.tick();
+        expect(s.net.requests).toEqual([]);
+        s.clock.now += 1;
+        await updater.tick();
+        expect(s.net.requests).toContain(MANIFEST);
+    });
+
+    it('UPDATES-09: Check now with the switch off says what is available and downloads or stages nothing', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'));
+        const updater = s.make();
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({
+            kind: 'available',
+            version: '2.4.0',
+            notes: 'What changed in 2.4.0.',
+        });
+        expect(s.net.requests.some(isZip)).toBe(false);
+        expect(s.staged()).toBe(false);
+    });
+
+    it('UPDATES-09: turned off and on again after this run’s check, it checks at the next tick', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        updater.setOn(false);
+        s.net.requests.length = 0;
+        s.clock.now += 60 * 60 * 1000;
+        updater.setOn(true);
+        await updater.tick();
+        expect(s.net.requests).toContain(MANIFEST);
+    });
+
+    it('UPDATES-09: each start checks a minute in, however recent the last check', async () => {
+        const s = setup();
+        const first = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, first);
+        s.net.requests.length = 0;
+        s.clock.now += 60 * 60 * 1000;
+        const again = s.make();
+        await again.tick();
+        expect(s.net.requests).toEqual([]);
+        s.clock.now += FIRST_CHECK_AFTER_MS;
+        await again.tick();
+        expect(s.net.requests).toContain(MANIFEST);
+    });
+
+    it('UPDATES-09: a check that couldn’t reach GitHub is tried again an hour later, not a day', async () => {
+        const s = setup();
+        const updater = s.make();
+        updater.setOn(true);
+        await checkAfterStart(s, updater);
+        expect(updater.view().status).toEqual({ kind: 'failed', reason: 'unreachable' });
+        s.publish(testerRelease('2.4.0'));
+        s.game.read = true;
+        s.clock.now += RETRY_FAILED_AFTER_MS - 1;
+        await updater.tick();
+        expect(updater.view().status.kind).toBe('failed');
+        s.clock.now += 1;
+        await updater.tick();
+        expect(updater.view().status).toMatchObject({ kind: 'ready', version: '2.4.0' });
+    });
+
+    it('UPDATES-09: two checks at once fetch once', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        await Promise.all([updater.checkNow(), updater.checkNow()]);
+        expect(s.net.requests.filter(u => u === MANIFEST)).toHaveLength(1);
+    });
+});
+
+describe('Updater: the checks, in order', () => {
+    it('UPDATES-11: a release that passes every check is staged in update/next, app/ untouched', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        expect(updater.view().status).toEqual({
+            kind: 'ready',
+            version: '2.4.0',
+            notes: 'What changed in 2.4.0.',
+        });
+        expect(fs.readFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), 'utf8')).toBe(
+            '/* GameSlate 2.4.0 */\n',
+        );
+        /* only the zip's app/ is staged; the launcher outside it is never replaced */
+        expect(fs.existsSync(path.join(s.updateDir, 'next', 'GameSlate.cmd'))).toBe(false);
+        /* UPDATES-16: the running build's files are never written */
+        expect(fs.readFileSync(path.join(appDir, 'app', 'gameslate.mjs'), 'utf8')).toBe(
+            '/* 2.3.0 */\n',
+        );
+        expect(fs.readdirSync(s.updateDir).sort()).toEqual(['next', 'state.json']);
+    });
+
+    it('UPDATES-11: a statement not signed by the root key is refused before the manifest is fetched', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'), { statementKey: newKey() });
+        const updater = s.make();
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-signature' });
+        expect(s.net.requests).not.toContain(MANIFEST);
+    });
+
+    it('UPDATES-02: a manifest signature never verifies as a statement, nor the other way round', async () => {
+        const s = setup();
+        const r = testerRelease('2.4.0');
+        const statement = statementFile(1, s.release.publicKey);
+        publishRelease(s.routes, r, {
+            statement,
+            statementSig: signed('manifest', statement, s.root),
+            manifestSig: signed('manifest', r.manifest, s.release),
+        });
+        const updater = s.make();
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-signature' });
+        publishRelease(s.routes, r, {
+            statement,
+            statementSig: signed('statement', statement, s.root),
+            manifestSig: signed('statement', r.manifest, s.release),
+        });
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'manifest-signature' });
+    });
+
+    it('UPDATES-11: a manifest signed by any key but the statement’s is refused, the zip never fetched', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'), { manifestKey: s.root });
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'manifest-signature' });
+        expect(s.net.requests.some(isZip)).toBe(false);
+        expect(s.staged()).toBe(false);
+    });
+
+    it('UPDATES-11: a manifest whose signature fails is fetched once more (a release published mid-check)', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'));
+        const sigUrl =
+            'https://release-assets.githubusercontent.com/github-production-release-asset/v2.4.0/update-manifest.json.sig?sig=x';
+        const good = s.routes.get(sigUrl);
+        s.routes.set(sigUrl, Buffer.from('{}'));
+        const realFetch = s.net.fetch;
+        let sigFetches = 0;
+        const counting = new Updater({
+            updateDir: s.updateDir,
+            appPluginsDir: path.join(appDir, 'app', 'plugins'),
+            installed: '2.3.0',
+            rootKey: s.root.publicKey,
+            fetch: url => {
+                if (url === sigUrl && ++sigFetches === 2 && good) s.routes.set(sigUrl, good);
+                return realFetch(url);
+            },
+            fetchZip: realFetch,
+            now: () => s.clock.now,
+            isGameRead: () => true,
+            restart: () => {},
+        });
+        counting.setOn(true);
+        await counting.checkNow();
+        expect(sigFetches).toBe(2);
+        expect(counting.view().status).toMatchObject({ kind: 'ready', version: '2.4.0' });
+    });
+
+    it('UPDATES-11: a zip that differs from the manifest by one byte is refused and nothing is staged', async () => {
+        const s = setup();
+        const r = testerRelease('2.4.0');
+        const bad = Buffer.from(r.zip);
+        bad[bad.length - 30] = (bad[bad.length - 30] ?? 0) ^ 1;
+        s.publish({ ...r, zip: bad });
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'zip-mismatch' });
+        expect(s.staged()).toBe(false);
+    });
+
+    it('UPDATES-10: the zip comes through the long-timeout fetch; one longer than its manifest says is refused', async () => {
+        const s = setup();
+        const r = testerRelease('2.4.0');
+        s.publish({ ...r, zip: Buffer.concat([r.zip, Buffer.from('x')]) });
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'too-large' });
+        /* the zip and its redirect hops, and nothing else */
+        const zipHops = s.net.requests.filter(u => u.includes('-windows.zip'));
+        expect(zipHops.length).toBeGreaterThan(0);
+        expect(s.zipFetches).toEqual(zipHops);
+    });
+
+    it('UPDATES-11: a manifest for another product is refused', async () => {
+        const s = setup();
+        const r = testerRelease('2.4.0');
+        s.publish({ ...r, manifest: manifestBytes({ ...r.fields, product: 'other' }) });
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'manifest-invalid' });
+        expect(s.zipFetches).toEqual([]);
+    });
+
+    it('UPDATES-11: a zip whose files aren’t the manifest’s (one missing, one changed) is refused', async () => {
+        const s = setup();
+        for (const change of [
+            (files: Array<{ path: string; sha256: string }>) => files.slice(1),
+            (files: Array<{ path: string; sha256: string }>) =>
+                files.map((f, i) => (i === 0 ? { ...f, sha256: 'd'.repeat(64) } : f)),
+        ]) {
+            const r = testerRelease('2.4.0');
+            const fields = { ...r.fields, files: change(r.fields.files as never) };
+            s.publish({ ...r, manifest: manifestBytes(fields) });
+            const updater = s.make();
+            updater.setOn(true);
+            await updater.checkNow();
+            expect(updater.view().status).toEqual({ kind: 'refused', reason: 'files-mismatch' });
+            expect(s.staged()).toBe(false);
+        }
+    });
+
+    it('UPDATES-11: a manifest path Windows would read elsewhere is refused before the zip is fetched', async () => {
+        const s = setup();
+        for (const bad of ['app/../x', 'app\\x', 'app/NUL.txt', 'app/x.', 'app/a:b', 'C:/x']) {
+            const r = testerRelease('2.4.0');
+            const files = [
+                ...(r.fields.files as Array<{ path: string }>),
+                { path: bad, size: 1, sha256: 'e'.repeat(64) },
+            ];
+            s.publish({ ...r, manifest: manifestBytes({ ...r.fields, files }) });
+            s.net.requests.length = 0;
+            const updater = s.make();
+            updater.setOn(true);
+            await updater.checkNow();
+            expect({ bad, status: updater.view().status }).toEqual({
+                bad,
+                status: { kind: 'refused', reason: 'manifest-invalid' },
+            });
+            expect(s.net.requests.some(isZip)).toBe(false);
+        }
+    });
+
+    it('UPDATES-11: two paths that differ only in letter case are refused', async () => {
+        const s = setup();
+        const r = testerRelease('2.4.0', { files: { 'app/a.txt': 'a', 'app/A.txt': 'b' } });
+        s.publish(r);
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'manifest-invalid' });
+    });
+
+    it('UPDATES-11: plugins that aren’t the manifest’s lock are refused', async () => {
+        const s = setup();
+        const r = testerRelease('2.4.0', { plugins: [presetManifest('demo', '1.0.1')] });
+        const fields = {
+            ...r.fields,
+            plugins: [{ id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64) }],
+        };
+        s.publish({ ...r, manifest: manifestBytes(fields) });
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'plugins-mismatch' });
+    });
+
+    it('UPDATES-11: a plugin the lock pins but the zip lacks is refused', async () => {
+        const s = setup();
+        const r = testerRelease('2.4.0');
+        const fields = {
+            ...r.fields,
+            plugins: [
+                { id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64) },
+                { id: 'gone', version: '1.0.0', sha256: 'c'.repeat(64) },
+            ],
+        };
+        s.publish({ ...r, manifest: manifestBytes(fields) });
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'plugins-mismatch' });
+    });
+
+    it('UPDATES-11: a staged build is replaced only by a newer one, and the same one isn’t downloaded again', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await updater.checkNow();
+        s.net.requests.length = 0;
+        await updater.checkNow();
+        expect(s.net.requests.some(isZip)).toBe(false);
+        s.publish(testerRelease('2.3.5'));
+        await updater.checkNow();
+        expect(updater.view().status).toMatchObject({ kind: 'ready', version: '2.4.0' });
+        s.publish(testerRelease('2.5.0'));
+        await updater.checkNow();
+        expect(updater.view().status).toMatchObject({ kind: 'ready', version: '2.5.0' });
+        expect(fs.readFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), 'utf8')).toBe(
+            '/* GameSlate 2.5.0 */\n',
+        );
+    });
+
+    it('UPDATES-11: a half-written folder left under update/ is removed at the start', () => {
+        const s = setup();
+        fs.mkdirSync(path.join(s.updateDir, 'incoming-abc'), { recursive: true });
+        s.make();
+        expect(fs.existsSync(path.join(s.updateDir, 'incoming-abc'))).toBe(false);
+    });
+});
+
+describe('Updater: versions and statements', () => {
+    it('UPDATES-12: the installed version is up to date; an older one is refused', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.3.0'));
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'up-to-date' });
+        s.publish(testerRelease('2.2.9'));
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'older-version' });
+        expect(s.staged()).toBe(false);
+    });
+
+    it('UPDATES-12: a staged build at or below the installed version is removed at the start', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await updater.checkNow();
+        expect(s.staged()).toBe(true);
+        const restarted = new Updater({
+            updateDir: s.updateDir,
+            appPluginsDir: path.join(appDir, 'app', 'plugins'),
+            installed: '2.4.0',
+            rootKey: s.root.publicKey,
+            fetch: s.net.fetch,
+            fetchZip: s.net.fetch,
+            now: () => s.clock.now,
+            isGameRead: () => false,
+            restart: () => {},
+        });
+        expect(s.staged()).toBe(false);
+        expect(restarted.view().status).toEqual({ kind: 'up-to-date' });
+    });
+
+    it('UPDATES-13: a lower serial, or another statement at the same serial, is refused', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'), { statement: statementFile(2, s.release.publicKey) });
+        const updater = s.make();
+        await updater.checkNow();
+        expect(updater.view().status.kind).toBe('available');
+        s.publish(testerRelease('2.4.0'), { statement: statementFile(1, s.release.publicKey) });
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+        s.publish(testerRelease('2.4.0'), {
+            statement: statementFile(2, s.release.publicKey, '2099-12-30'),
+        });
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+    });
+
+    it('UPDATES-13: an expired statement is refused', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'), {
+            statement: statementFile(1, s.release.publicKey, '2026-12-16'),
+        });
+        const updater = s.make();
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-expired' });
+        expect(s.net.requests).not.toContain(MANIFEST);
+    });
+
+    it('UPDATES-13: a statement naming no key refuses before the manifest; a higher serial with a new key works', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'), { statement: statementFile(2, null) });
+        const updater = s.make();
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'no-release-key' });
+        expect(s.net.requests).not.toContain(MANIFEST);
+        /* the old release key still signs, under the revoking serial's predecessor: refused */
+        s.publish(testerRelease('2.4.0'), { statement: statementFile(1, s.release.publicKey) });
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+        const rotated = newKey();
+        s.publish(testerRelease('2.4.0'), {
+            statement: statementFile(3, rotated.publicKey),
+            manifestKey: rotated,
+        });
+        await updater.checkNow();
+        expect(updater.view().status.kind).toBe('available');
+    });
+});
+
+describe('Updater: permissions', () => {
+    it('UPDATES-14: a plugin asking for more waits for a yes, lists what it asks, and stages nothing', async () => {
+        const s = setup();
+        s.publish(
+            testerRelease('2.4.0', {
+                plugins: [presetManifest('demo', '1.0.1', ['aaaa', 'bbbb'])],
+            }),
+        );
+        const updater = s.make();
+        updater.setOn(true);
+        await checkAfterStart(s, updater);
+        const status = updater.view().status;
+        expect(status).toMatchObject({
+            kind: 'needs-yes',
+            version: '2.4.0',
+            plugins: [
+                { id: 'demo', name: 'Plugin demo', wants: [expect.stringMatching(/build bbbb/)] },
+            ],
+        });
+        expect(s.staged()).toBe(false);
+        expect(s.restarts).toEqual([]);
+        await updater.accept('f'.repeat(64));
+        expect(s.staged()).toBe(false);
+        if (status.kind !== 'needs-yes') throw new Error('expected needs-yes');
+        await updater.accept(status.manifestSha256);
+        expect(s.staged()).toBe(true);
+        expect(s.restarts).toHaveLength(1);
+    });
+
+    it('UPDATES-14: a new plugin, or one whose manifest this GameSlate can’t read in full, asks', async () => {
+        const s = setup();
+        s.publish(
+            testerRelease('2.4.0', {
+                plugins: [
+                    { ...presetManifest('demo', '1.0.1'), newField: { reads: 'everything' } },
+                    presetManifest('extra', '0.1.0'),
+                ],
+            }),
+        );
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toMatchObject({
+            kind: 'needs-yes',
+            plugins: [
+                { id: 'demo', name: 'demo', wants: [UNREADABLE_ASK] },
+                { id: 'extra', wants: [expect.stringMatching(/Read the memory/)] },
+            ],
+        });
+    });
+
+    it('UPDATES-14: the same permissions in a new plugin version install without asking', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0', { plugins: [presetManifest('demo', '1.0.1')] }));
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toMatchObject({ kind: 'ready', version: '2.4.0' });
+    });
+});
+
+describe('Updater: installing', () => {
+    it('UPDATES-15: a staged build installs once no game is being read, and only once by itself', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        expect(s.restarts).toEqual([]);
+        s.game.read = false;
+        await updater.tick();
+        expect(s.restarts).toHaveLength(1);
+        /* the launcher couldn't swap: the same version starts again */
+        const again = s.make();
+        expect(again.view().status).toEqual({ kind: 'install-failed', version: '2.4.0' });
+        s.clock.now += CHECK_EVERY_MS;
+        await again.tick();
+        expect(s.restarts).toHaveLength(1);
+        await again.installNow();
+        expect(s.restarts).toHaveLength(2);
+    });
+
+    it('UPDATES-15: Install now installs while a game is read, checking and staging first', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'));
+        const updater = s.make();
+        s.game.read = true;
+        await updater.installNow();
+        expect(s.staged()).toBe(true);
+        expect(s.restarts).toHaveLength(1);
+    });
+
+    it('UPDATES-15: a version the tester went back from isn’t staged by itself again', async () => {
+        const s = setup({ installed: '2.4.0' });
+        s.make();
+        const back = new Updater({
+            updateDir: s.updateDir,
+            appPluginsDir: path.join(appDir, 'app', 'plugins'),
+            installed: '2.3.0',
+            rootKey: s.root.publicKey,
+            fetch: s.net.fetch,
+            fetchZip: s.net.fetch,
+            now: () => s.clock.now,
+            isGameRead: () => false,
+            restart: () => s.restarts.push(0),
+        });
+        back.setOn(true);
+        s.publish(testerRelease('2.4.0'));
+        s.clock.now += FIRST_CHECK_AFTER_MS;
+        await back.tick();
+        expect(back.view().status).toMatchObject({ kind: 'available', version: '2.4.0' });
+        expect(s.staged()).toBe(false);
+        s.publish(testerRelease('2.4.1'));
+        s.clock.now += CHECK_EVERY_MS;
+        await back.tick();
+        expect(back.view().status).toMatchObject({ kind: 'ready', version: '2.4.1' });
+    });
+});
+
+describe('Updater: going back, and checks that overlap', () => {
+    it('UPDATES-15: a build that was put in place but never ran, then went back from, isn’t staged by itself again', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        await checkAfterStart(s, updater);
+        expect(s.restarts).toHaveLength(1);
+        /* the launcher swapped it in; it crashed before it recorded itself; the tester went back */
+        fs.rmSync(path.join(s.updateDir, 'next'), { recursive: true });
+        const back = s.make();
+        expect(back.view().staged).toBeNull();
+        s.clock.now += FIRST_CHECK_AFTER_MS;
+        await back.tick();
+        expect(back.view().status).toMatchObject({ kind: 'available', version: '2.4.0' });
+        expect(s.staged()).toBe(false);
+        await back.installNow();
+        expect(s.staged()).toBe(true);
+    });
+
+    it('UPDATES-14: a yes given while the daily check runs is not lost to it', async () => {
+        const s = setup();
+        const r = testerRelease('2.4.0', {
+            plugins: [presetManifest('demo', '1.0.1', ['aaaa', 'bbbb'])],
+        });
+        s.publish(r);
+        const updater = s.make();
+        updater.setOn(true);
+        const sha = createHash('sha256').update(r.manifest).digest('hex');
+        await Promise.all([updater.checkNow(), updater.accept(sha)]);
+        expect(s.staged()).toBe(true);
+        expect(s.restarts).toHaveLength(1);
+    });
+
+    it('UPDATES-08: a staged build is still shown after a later check fails', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await updater.checkNow();
+        s.routes.clear();
+        await updater.checkNow();
+        expect(updater.view()).toMatchObject({
+            status: { kind: 'failed', reason: 'unreachable' },
+            staged: { version: '2.4.0', notes: 'What changed in 2.4.0.' },
+        });
+    });
+
+    it('UPDATES-19: a check that fails inside GameSlate says so, not "the disk"', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        fs.writeFileSync(path.join(appDir, 'app', 'plugins', 'demo', 'manifest.json'), '{');
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'failed', reason: 'internal' });
+    });
+
+    it('UPDATES-20: a disk that refuses the write still ends the check, as a disk failure', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        fs.chmodSync(s.updateDir, 0o500);
+        try {
+            await updater.checkNow();
+        } finally {
+            fs.chmodSync(s.updateDir, 0o700);
+        }
+        expect(updater?.view().status).toEqual({ kind: 'failed', reason: 'disk' });
+        expect(updater.view().lastCheckAt).toBe(s.clock.now);
+    });
+});
+
+describe('Updater: its saved state', () => {
+    it('UPDATES-20: a state file that can’t be read refuses everything and says so; none is the first start', async () => {
+        const s = setup();
+        expect(s.make().view().on).toBe(false);
+        fs.writeFileSync(path.join(s.updateDir, 'state.json'), '{"format":1,');
+        const updater = s.make();
+        expect(updater.view().status).toEqual({ kind: 'state-unreadable' });
+        expect(() => updater.setOn(true)).toThrow(/can't be read/);
+        await expect(updater.checkNow()).rejects.toThrow(/can't be read/);
+        expect(fs.readFileSync(path.join(s.updateDir, 'state.json'), 'utf8')).toBe('{"format":1,');
+        expect(s.net.requests).toEqual([]);
+    });
+
+    it('UPDATES-20: a record that can’t be read drops the build waiting in update/next, which the launcher would swap in', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        expect(s.staged()).toBe(true);
+        fs.writeFileSync(path.join(s.updateDir, 'state.json'), '{"format":1,');
+        const again = s.make();
+        expect(again.view()).toMatchObject({ status: { kind: 'state-unreadable' }, staged: null });
+        expect(s.staged()).toBe(false);
+    });
+
+    it('UPDATES-20: a hand-over whose record can’t be written restarts nothing and says so', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        expect(updater.view().status.kind).toBe('ready');
+        fs.chmodSync(s.updateDir, 0o500);
+        try {
+            await expect(updater.installNow()).rejects.toThrow();
+        } finally {
+            fs.chmodSync(s.updateDir, 0o700);
+        }
+        expect(s.restarts).toEqual([]);
+        expect(updater.view().status).toEqual({ kind: 'failed', reason: 'disk' });
+    });
+
+    it('UPDATES-20: a disk that refuses the record at the start leaves GameSlate starting, the failure said', () => {
+        const s = setup();
+        s.make();
+        fs.chmodSync(s.updateDir, 0o500);
+        let updater: Updater | undefined;
+        try {
+            updater = s.make();
+        } finally {
+            fs.chmodSync(s.updateDir, 0o700);
+        }
+        expect(updater?.view().status).toEqual({ kind: 'failed', reason: 'disk' });
+    });
+
+    it('UPDATES-20: the state is written whole, through a new file', () => {
+        const s = setup();
+        const rename = vi.spyOn(fs, 'renameSync');
+        s.make().setOn(true);
+        expect(rename).toHaveBeenCalledWith(
+            path.join(s.updateDir, 'state.json.new'),
+            path.join(s.updateDir, 'state.json'),
+        );
+        rename.mockRestore();
+        expect(fs.readdirSync(s.updateDir)).toEqual(['state.json']);
+        expect(s.make().view().on).toBe(true);
+    });
+});

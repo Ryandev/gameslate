@@ -1,5 +1,6 @@
 import { act } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { UpdatesResponse } from '@gameslate/sdk';
 import { STORAGE_KEYS } from '../appConfig.js';
 import { settingsForKind } from '../ai-settings.js';
 import { emptyUsage } from '../llm-usage.js';
@@ -57,6 +58,57 @@ const heads = (r: ReturnType<typeof render>) =>
 
 describe('SettingsPage', () => {
     beforeEach(() => localStorage.clear());
+    afterEach(() => vi.unstubAllGlobals());
+
+    /* the PC answers /api/updates with `body`, and every other request with a 404 */
+    async function withUpdates(body: UpdatesResponse) {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                Promise.resolve(
+                    url === '/api/updates'
+                        ? new Response(JSON.stringify(body))
+                        : new Response('{}', { status: 404 }),
+                ),
+            ),
+        );
+        const r = settings();
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        return r;
+    }
+
+    it('UPDATES-08: an Updates card, before About, only when the PC has an updater', async () => {
+        const none = await withUpdates({ updater: false });
+        expect(heads(none).map(h => h[0])).not.toContain('Updates');
+        none.unmount();
+        const tester = await withUpdates({
+            updater: true,
+            installed: '2.4.0',
+            on: false,
+            lastCheckAt: null,
+            status: { kind: 'not-checked' },
+            staged: null,
+        });
+        expect(heads(tester).slice(-2)).toEqual([
+            ['Updates', 'false'],
+            ['About', 'false'],
+        ]);
+        tester.unmount();
+        /* a PC that doesn't answer: the card says so, rather than vanish as if there were no updater */
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('{}', { status: 500 }))),
+        );
+        const unread = settings();
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(heads(unread).map(h => h[0])).toContain('Updates');
+        unread.click(unread.button(/^Updates/));
+        expect(unread.text()).toContain("The PC's update status couldn't be read.");
+    });
 
     it('SETTINGS-01: lists its sections in order, closed while connected', () => {
         expect(heads(settings())).toEqual([

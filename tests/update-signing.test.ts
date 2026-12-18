@@ -1,0 +1,492 @@
+import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+    checkManifest,
+    checkStatement,
+    UpdateRefused,
+} from '../packages/daemon/src/updates/signed-files.js';
+import { zipEntries } from '../tools/package-windows-tester.mjs';
+import {
+    buildManifest,
+    MAX_MANIFEST_BYTES,
+    signRelease,
+    tagNotes,
+} from '../tools/release-manifest.mjs';
+import { run } from '../tools/signing-keys.mjs';
+import {
+    keyId,
+    manifestText,
+    notAfterDate,
+    privateKeyFrom,
+    publicKeyText,
+    readRootKey,
+    signFile,
+    statementText,
+    verifyFile,
+} from '../tools/update-signing.mjs';
+
+/*
+ * The release tools (tools/signing-keys.mjs, release-manifest.mjs, update-signing.mjs) with
+ * throwaway keys, and the daemon's checks of what they make (packages/daemon/src/updates/
+ * signed-files.ts): the two copies of the format fail here together when they drift.
+ */
+
+const REPO = path.resolve(import.meta.dirname, '..');
+const NOW = Date.parse('2026-12-17T12:00:00Z');
+const PASSPHRASE = 'correct horse battery';
+
+let tmp = '';
+let repo = '';
+let keys = '';
+beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-signing-'));
+    repo = path.join(tmp, 'repo');
+    keys = path.join(tmp, 'keys');
+    fs.mkdirSync(path.join(repo, 'deploy/update-keys'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'deploy/update-keys/root.json'), '{ "publicKey": null }\n');
+});
+afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+/* a terminal that answers every passphrase prompt with `answer` */
+const terminal = (answer = PASSPHRASE) => ({
+    passphrase: () => Promise.resolve(answer),
+    now: () => NOW,
+});
+
+const keyFile = (name: string) => path.join(keys, name);
+
+/* the root key, a release key and a statement naming it, made with the maintainer's tool */
+async function maintainerKeys(o: { serial?: string; days?: string; release?: string } = {}) {
+    await run(repo, ['root-key', keyFile('root.key')], terminal());
+    const lines = await run(repo, ['release-key', keyFile('release.key')], terminal());
+    const releasePublic = /public key (\S+)/.exec(lines.join('\n'))?.[1] ?? '';
+    await run(
+        repo,
+        [
+            'statement',
+            '--root',
+            keyFile('root.key'),
+            '--release',
+            o.release ?? releasePublic,
+            '--serial',
+            o.serial ?? '1',
+            ...(o.days ? ['--days', o.days] : []),
+        ],
+        terminal(),
+    );
+    const rootPublic = readRootKey(
+        fs.readFileSync(path.join(repo, 'deploy/update-keys/root.json'), 'utf8'),
+    );
+    if (rootPublic === null) throw new Error('no root key written');
+    return {
+        rootPublic,
+        releasePublic,
+        releasePem: fs.readFileSync(keyFile('release.key'), 'utf8'),
+    };
+}
+
+const read = (rel: string) => fs.readFileSync(path.join(repo, rel));
+
+describe('signing-keys.mjs', () => {
+    it('UPDATES-01: makes the keys outside the repo, the root one encrypted, and prints only public keys', async () => {
+        const printed = [
+            ...(await run(repo, ['root-key', keyFile('root.key')], terminal())),
+            ...(await run(repo, ['release-key', keyFile('release.key')], terminal())),
+        ].join('\n');
+        const rootPem = fs.readFileSync(keyFile('root.key'), 'utf8');
+        expect(rootPem).toMatch(/BEGIN ENCRYPTED PRIVATE KEY/);
+        expect(() => privateKeyFrom(rootPem)).toThrow();
+        expect(() => privateKeyFrom(rootPem, 'wrong passphrase!')).toThrow(/wrong passphrase/);
+        const root = privateKeyFrom(rootPem, PASSPHRASE);
+        expect(root.asymmetricKeyType).toBe('ed25519');
+        for (const file of ['root.key', 'release.key'])
+            expect(fs.statSync(keyFile(file)).mode & 0o777).toBe(0o600);
+        expect(printed).not.toMatch(/PRIVATE KEY/);
+        expect(printed).toContain(publicKeyText(root));
+        expect(readRootKey(read('deploy/update-keys/root.json').toString())).toBe(
+            publicKeyText(root),
+        );
+    });
+
+    it('UPDATES-01: refuses a key inside the repo, over a file, a second root key, or the root key with no terminal', async () => {
+        await expect(
+            run(repo, ['release-key', path.join(repo, 'k.pem')], terminal()),
+        ).rejects.toThrow(/inside the repository/);
+        /* through a link into the checkout too */
+        fs.symlinkSync(path.join(repo, 'deploy'), path.join(tmp, 'link'));
+        await expect(
+            run(repo, ['release-key', path.join(tmp, 'link', 'k.pem')], terminal()),
+        ).rejects.toThrow(/inside the repository/);
+        fs.mkdirSync(keys);
+        fs.writeFileSync(keyFile('taken.key'), 'x');
+        await expect(run(repo, ['release-key', keyFile('taken.key')], terminal())).rejects.toThrow(
+            /EEXIST/,
+        );
+        expect(fs.readFileSync(keyFile('taken.key'), 'utf8')).toBe('x');
+        await expect(
+            run(repo, ['root-key', keyFile('r.key')], { passphrase: null, now: () => NOW }),
+        ).rejects.toThrow(/only at a terminal/);
+        await expect(run(repo, ['root-key', keyFile('r.key')], terminal('short'))).rejects.toThrow(
+            /at least 12/,
+        );
+        expect(fs.existsSync(keyFile('r.key'))).toBe(false);
+        await run(repo, ['root-key', keyFile('root.key')], terminal());
+        await expect(run(repo, ['root-key', keyFile('root2.key')], terminal())).rejects.toThrow(
+            /already names a root key/,
+        );
+    });
+
+    it('UPDATES-02, 13: the statement it signs passes the daemon’s check, with its expiry', async () => {
+        const { rootPublic, releasePublic } = await maintainerKeys({ days: '90' });
+        const statement = read('deploy/update-keys/release-key.json');
+        const sig = read('deploy/update-keys/release-key.json.sig');
+        expect(checkStatement({ bytes: statement, signature: sig }, rootPublic, null, NOW)).toEqual(
+            {
+                format: 1,
+                serial: 1,
+                releaseKey: releasePublic,
+                notAfter: '2027-03-17',
+            },
+        );
+        /* the same bytes signed as a manifest don't pass as a statement */
+        const asManifest = Buffer.from(
+            signFile(
+                'manifest',
+                statement,
+                privateKeyFrom(fs.readFileSync(keyFile('root.key'), 'utf8'), PASSPHRASE),
+            ),
+        );
+        expect(() =>
+            checkStatement({ bytes: statement, signature: asManifest }, rootPublic, null, NOW),
+        ).toThrow(UpdateRefused);
+        expect(() =>
+            checkStatement(
+                { bytes: statement, signature: sig },
+                rootPublic,
+                null,
+                Date.parse('2027-03-18T00:00:00Z'),
+            ),
+        ).toThrow(UpdateRefused);
+    });
+
+    it('UPDATES-01: a statement needs the root key in root.json and its passphrase', async () => {
+        await maintainerKeys();
+        await expect(
+            run(
+                repo,
+                ['statement', '--root', keyFile('root.key'), '--release', 'none', '--serial', '2'],
+                terminal('not the passphrase'),
+            ),
+        ).rejects.toThrow(/wrong passphrase/);
+        await expect(
+            run(
+                repo,
+                [
+                    'statement',
+                    '--root',
+                    keyFile('release.key'),
+                    '--release',
+                    'none',
+                    '--serial',
+                    '2',
+                ],
+                terminal(),
+            ),
+        ).rejects.toThrow(/isn't the root key/);
+    });
+});
+
+/* a tester zip of `version` with one plugin, laid out as package-windows-tester makes it */
+function testerZip(version: string, plugin = { id: 'demo', version: '1.0.0' }) {
+    const root = `GameSlate-${version}`;
+    const files = [
+        { name: `${root}/GameSlate.cmd`, data: Buffer.from('@echo off\r\n') },
+        { name: `${root}/app/gameslate.mjs`, data: Buffer.from('/* bundle */\n') },
+        {
+            name: `${root}/app/plugins/${plugin.id}/manifest.json`,
+            data: Buffer.from(JSON.stringify(plugin)),
+        },
+    ];
+    return zipEntries(files);
+}
+
+const LOCK = {
+    plugins: [{ id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64), repo: 'x', url: 'y' }],
+};
+const NODE_PIN = { version: 'v24.5.0', file: 'node-v24.5.0-win-x64.zip', sha256: 'c'.repeat(64) };
+
+/* the repo's files the build step reads, for `version` */
+function builtRepo(version: string, zip = testerZip(version)) {
+    fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ version }));
+    fs.writeFileSync(path.join(repo, 'plugins.lock.json'), JSON.stringify(LOCK));
+    fs.mkdirSync(path.join(repo, 'deploy/windows'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'deploy/windows/node.json'), JSON.stringify(NODE_PIN));
+    fs.mkdirSync(path.join(repo, 'release'), { recursive: true });
+    fs.writeFileSync(path.join(repo, `release/GameSlate-${version}-windows.zip`), zip);
+}
+
+describe('release-manifest.mjs build', () => {
+    it('UPDATES-05: the manifest holds the version, the zip, every file, the lock, Node and the notes', () => {
+        builtRepo('2.4.0');
+        const text = fs.readFileSync(buildManifest(repo, 'Fixes the map.\n'), 'utf8');
+        const zip = read('release/GameSlate-2.4.0-windows.zip');
+        const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
+        expect(JSON.parse(text)).toEqual({
+            format: 1,
+            product: 'gameslate-windows-tester',
+            version: '2.4.0',
+            zip: { name: 'GameSlate-2.4.0-windows.zip', size: zip.length, sha256: sha(zip) },
+            files: [
+                { path: 'GameSlate.cmd', size: 11, sha256: sha(Buffer.from('@echo off\r\n')) },
+                { path: 'app/gameslate.mjs', size: 13, sha256: sha(Buffer.from('/* bundle */\n')) },
+                {
+                    path: 'app/plugins/demo/manifest.json',
+                    size: 31,
+                    sha256: sha(Buffer.from(JSON.stringify({ id: 'demo', version: '1.0.0' }))),
+                },
+            ],
+            plugins: [{ id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64) }],
+            node: { version: 'v24.5.0', sha256: 'c'.repeat(64) },
+            notes: 'Fixes the map.',
+        });
+    });
+
+    it('UPDATES-05: refuses plugins that aren’t the lock’s, empty or long notes, and a misnamed zip', () => {
+        builtRepo('2.4.0', testerZip('2.4.0', { id: 'demo', version: '1.0.1' }));
+        expect(() => buildManifest(repo, 'notes')).toThrow(/demo 1\.0\.0 is 1\.0\.1/);
+        builtRepo('2.4.0');
+        expect(() => buildManifest(repo, '  \n')).toThrow(/no message/);
+        expect(() => buildManifest(repo, 'x'.repeat(4001))).toThrow(/over 4000/);
+        expect(() =>
+            manifestText({
+                version: '2.4.0',
+                zipName: 'GameSlate-2.4.1-windows.zip',
+                zip: testerZip('2.4.0'),
+                lock: LOCK,
+                nodePin: NODE_PIN,
+                notes: 'n',
+            }),
+        ).toThrow(/not GameSlate-2\.4\.0-windows\.zip/);
+    });
+
+    it('UPDATES-05: the notes are the annotated tag’s subject and body; a lightweight tag fails', () => {
+        const git = (...args: string[]) =>
+            execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+                cwd: repo,
+                stdio: 'pipe',
+            });
+        git('init', '-q');
+        git('commit', '-q', '--allow-empty', '-m', 'the commit message');
+        git('tag', '-a', 'v2.4.0', '-m', 'Fixes the map.\n\nAnd the items.');
+        git('tag', 'v2.4.1');
+        expect(tagNotes(repo, 'v2.4.0').trim()).toBe('Fixes the map.\n\nAnd the items.');
+        expect(() => tagNotes(repo, 'v2.4.1')).toThrow(/lightweight tag/);
+        /* a signed tag: its signature block isn't notes (made by hand: no gpg needed) */
+        const commit = git('rev-parse', 'HEAD').toString().trim();
+        const tagObject = [
+            `object ${commit}`,
+            'type commit',
+            'tag v2.4.2',
+            'tagger t <t@example.com> 1797000000 +0000',
+            '',
+            'Signed notes.',
+            '-----BEGIN PGP SIGNATURE-----',
+            'iQEzBAABCAAdFiEE',
+            '-----END PGP SIGNATURE-----',
+            '',
+        ].join('\n');
+        const id = execFileSync('git', ['mktag'], { cwd: repo, input: tagObject })
+            .toString()
+            .trim();
+        git('update-ref', 'refs/tags/v2.4.2', id);
+        expect(tagNotes(repo, 'v2.4.2').trim()).toBe('Signed notes.');
+    });
+});
+
+describe('release-manifest.mjs sign', () => {
+    const SECRET_MARK = 'MC4CAQAwBQYDK2Vw';
+
+    async function signedRepo(o: Parameters<typeof maintainerKeys>[0] = {}) {
+        const made = await maintainerKeys(o);
+        builtRepo('2.4.0');
+        buildManifest(repo, 'Fixes the map.');
+        const dir = path.join(tmp, 'artifact');
+        fs.mkdirSync(dir);
+        fs.copyFileSync(
+            path.join(repo, 'release/update-manifest.json'),
+            path.join(dir, 'update-manifest.json'),
+        );
+        return { ...made, dir };
+    }
+
+    /* the error, checked to quote none of the secret */
+    function failure(
+        dir: string,
+        env: Record<string, string | undefined>,
+        now = NOW,
+        tag = 'v2.4.0',
+    ): string {
+        try {
+            signRelease(repo, dir, { env, nowMs: now, tag });
+        } catch (e) {
+            const text = e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e);
+            for (const value of Object.values(env))
+                if (value)
+                    for (const line of value.split('\n').filter(l => l.length > 8))
+                        expect(text).not.toContain(line);
+            expect(text).not.toContain(SECRET_MARK);
+            return text;
+        }
+        throw new Error('expected the signer to fail');
+    }
+
+    it('UPDATES-04, 06: signs the manifest with the statement’s key, which the daemon accepts', async () => {
+        const { rootPublic, releasePublic, releasePem, dir } = await signedRepo();
+        signRelease(repo, dir, {
+            env: { GAMESLATE_RELEASE_KEY: releasePem },
+            nowMs: NOW,
+            tag: 'v2.4.0',
+        });
+        expect(fs.readdirSync(dir).sort()).toEqual([
+            'release-key.json',
+            'release-key.json.sig',
+            'update-manifest.json',
+            'update-manifest.json.sig',
+        ]);
+        const at = (f: string) => fs.readFileSync(path.join(dir, f));
+        const statement = checkStatement(
+            { bytes: at('release-key.json'), signature: at('release-key.json.sig') },
+            rootPublic,
+            null,
+            NOW,
+        );
+        expect(statement.releaseKey).toBe(releasePublic);
+        const manifest = checkManifest(
+            at('update-manifest.json'),
+            at('update-manifest.json.sig'),
+            releasePublic,
+        );
+        expect(manifest.version).toBe('2.4.0');
+        expect(() =>
+            verifyFile(
+                'statement',
+                at('update-manifest.json'),
+                at('update-manifest.json.sig').toString(),
+                releasePublic,
+            ),
+        ).toThrow(/does not verify/);
+        expect(JSON.parse(at('update-manifest.json.sig').toString()).keyId).toBe(
+            keyId(releasePublic),
+        );
+    });
+
+    it('UPDATES-04: fails loud, naming the secret but never quoting it', async () => {
+        const { releasePem, dir } = await signedRepo();
+        expect(failure(dir, {})).toMatch(/GAMESLATE_RELEASE_KEY is not set/);
+        expect(failure(dir, { GAMESLATE_RELEASE_KEY: '  \n' })).toMatch(/is not set/);
+        const rsa = crypto
+            .generateKeyPairSync('rsa', { modulusLength: 1024 })
+            .privateKey.export({ format: 'pem', type: 'pkcs8' })
+            .toString();
+        expect(failure(dir, { GAMESLATE_RELEASE_KEY: rsa })).toMatch(/not an ed25519 private key/);
+        expect(failure(dir, { GAMESLATE_RELEASE_KEY: 'garbage that is not a key' })).toMatch(
+            /not a private key/,
+        );
+        const other = crypto
+            .generateKeyPairSync('ed25519')
+            .privateKey.export({ format: 'pem', type: 'pkcs8' })
+            .toString();
+        expect(failure(dir, { GAMESLATE_RELEASE_KEY: other })).toMatch(/isn't the release key/);
+        /* a statement with under 30 days left */
+        expect(
+            failure(dir, { GAMESLATE_RELEASE_KEY: releasePem }, NOW + 160 * 24 * 3600 * 1000),
+        ).toMatch(/sign a new one first/);
+        fs.writeFileSync(
+            path.join(dir, 'update-manifest.json'),
+            Buffer.alloc(MAX_MANIFEST_BYTES + 1),
+        );
+        expect(failure(dir, { GAMESLATE_RELEASE_KEY: releasePem })).toMatch(/over 4194304 bytes/);
+        expect(fs.existsSync(path.join(dir, 'update-manifest.json.sig'))).toBe(false);
+    });
+
+    it('UPDATES-04: signs only this checkout’s release: the tag, product, version, plugin lock and Node', async () => {
+        const { releasePem, dir } = await signedRepo();
+        const env = { GAMESLATE_RELEASE_KEY: releasePem };
+        const file = path.join(dir, 'update-manifest.json');
+        const good = fs.readFileSync(file, 'utf8');
+        expect(failure(dir, env, NOW, 'v2.4.1')).toMatch(/isn't package\.json's v2\.4\.0/);
+        for (const [field, value] of [
+            ['product', 'another-product'],
+            ['version', '2.4.1'],
+            ['plugins', [{ id: 'demo', version: '1.0.0', sha256: 'd'.repeat(64) }]],
+            ['node', { version: 'v24.5.0', sha256: 'd'.repeat(64) }],
+        ] as const) {
+            fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(good), [field]: value }));
+            expect(failure(dir, env)).toContain(
+                `update-manifest.json's ${field} isn't this checkout's`,
+            );
+        }
+        fs.writeFileSync(file, 'not json');
+        expect(failure(dir, env)).toMatch(/isn't JSON/);
+        expect(fs.existsSync(`${file}.sig`)).toBe(false);
+    });
+
+    it('UPDATES-04: fails with no root key, a statement the root key didn’t sign, or one naming no key', async () => {
+        const { releasePem, dir } = await signedRepo();
+        const env = { GAMESLATE_RELEASE_KEY: releasePem };
+        const statementFile = path.join(repo, 'deploy/update-keys/release-key.json');
+        const original = fs.readFileSync(statementFile, 'utf8');
+        fs.writeFileSync(statementFile, original.replace('"serial": 1', '"serial": 5'));
+        expect(failure(dir, env)).toMatch(/isn't signed by the root key/);
+        fs.writeFileSync(statementFile, original);
+        await run(
+            repo,
+            ['statement', '--root', keyFile('root.key'), '--release', 'none', '--serial', '2'],
+            terminal(),
+        );
+        expect(failure(dir, env)).toMatch(/names no release key/);
+        fs.writeFileSync(
+            path.join(repo, 'deploy/update-keys/root.json'),
+            '{ "publicKey": null }\n',
+        );
+        expect(failure(dir, env)).toMatch(/names no root key/);
+    });
+});
+
+describe('the built-in root key', () => {
+    it('UPDATES-07: root.json holds null or a 32-byte key; anything else fails the build', () => {
+        expect(
+            readRootKey(fs.readFileSync(path.join(REPO, 'deploy/update-keys/root.json'), 'utf8')),
+        ).toSatisfy((k: string | null) => k === null || /^[A-Za-z0-9+/]{43}=$/.test(k));
+        expect(readRootKey('{"publicKey": null}')).toBeNull();
+        expect(() => readRootKey('{"publicKey": "abc"}')).toThrow(/32 bytes/);
+        expect(() => readRootKey('{"publicKey": null, "x": 1}')).toThrow(/only/);
+        const bundler = fs.readFileSync(path.join(REPO, 'scripts/bundle-daemon.mjs'), 'utf8');
+        expect(bundler).toMatch(
+            /readRootKey\(\s*fs\.readFileSync\(path\.join\(root, 'deploy\/update-keys\/root\.json'\)/,
+        );
+        expect(bundler).toMatch(/__GAMESLATE_UPDATE_ROOT_KEY__: JSON\.stringify\(updateRootKey\)/);
+    });
+
+    it('UPDATES-13: a statement lasts 1 to 400 days, never more', async () => {
+        expect(notAfterDate(NOW, 400)).toBe('2028-01-21');
+        expect(notAfterDate(NOW, 1)).toBe('2026-12-18');
+        for (const days of [0, 401, 1.5]) expect(() => notAfterDate(NOW, days)).toThrow(/1 to 400/);
+        await expect(maintainerKeys({ days: '401' })).rejects.toThrow(/1 to 400/);
+    });
+
+    it('UPDATES-13: statements made by the tool carry a serial, a key or null, and an end date', () => {
+        expect(() => statementText(0, null, '2027-01-01')).toThrow(/serial/);
+        expect(() => statementText(1, null, '1 Jan')).toThrow(/YYYY-MM-DD/);
+        expect(JSON.parse(statementText(2, null, '2027-01-01'))).toEqual({
+            format: 1,
+            serial: 2,
+            releaseKey: null,
+            notAfter: '2027-01-01',
+        });
+    });
+});

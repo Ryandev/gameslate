@@ -1,13 +1,14 @@
 name: Release
 
-# Tag vX.Y.Z (matching the root package.json) to publish gameslate-X.Y.Z.tar.gz and its sha256.
+# Tag vX.Y.Z (annotated, matching the root package.json) to publish gameslate-X.Y.Z.tar.gz, the
+# Windows tester's zip and its signed update manifest (docs/specs/updates.md, UPDATES-03..06).
 on:
   push:
     tags: ['v*']
 
-# Two jobs (security audit 2026-12-12, L8): `build` installs and runs every dependency with a
-# read-only token; only `publish`, which installs and runs nothing of the repo's, may write, and
-# it uploads exactly the files `build` made.
+# Four jobs (security audit 2026-12-12, L8; docs/specs/updates.md): `build` installs and runs every
+# dependency with a read-only token; `vouch` hashes what it made, apart from it; `sign` holds the release key and runs only the repo's own
+# signer, with no install; only `publish`, which installs and runs nothing of the repo's, may write.
 permissions:
   contents: read
 
@@ -19,27 +20,93 @@ jobs:
         with:
           # the job's token stays out of .git/config, where any install script could read it
           persist-credentials: false
+          fetch-depth: 0
+      # checkout writes the tag as a lightweight one: fetch the tag object for its annotation
+      - name: Fetch the tag itself
+        run: git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - run: corepack enable
       - run: yarn install --immutable
-      - name: Check the tag matches the version
-        run: test "$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME#v}"
+      - name: Check the tag is vX.Y.Z and matches the version
+        run: |
+          echo "$GITHUB_REF_NAME" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'
+          test "$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME#v}"
       # yarn verify's ui:demo drives the built app in a headless browser
       - run: yarn playwright install --with-deps chromium
       - run: yarn verify
       - run: node tools/package-release.mjs
+      - run: yarn package:windows
+      - run: node tools/release-manifest.mjs build --tag "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: |
             release/gameslate-*.tar.gz
             release/gameslate-*.tar.gz.sha256
+            release/GameSlate-*-windows.zip
+            release/GameSlate-*-windows.zip.sha256
+            release/update-manifest.json
+          if-no-files-found: error
+
+  # The hashes the maintainer compares with a local yarn package:windows before approving the sign
+  # job (docs/signing.md). Not the build job's own word: a dependency it ran could print an honest
+  # hash beside a changed zip. Here nothing is checked out, installed or run but the runner's tools.
+  vouch:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      - name: The manifest names this zip, and the hashes to compare
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          zip="GameSlate-${GITHUB_REF_NAME#v}-windows.zip"
+          test "$(jq -r .zip.name update-manifest.json)" = "$zip"
+          test "$(jq -r .zip.size update-manifest.json)" = "$(stat -c %s "$zip")"
+          test "$(jq -r .zip.sha256 update-manifest.json)" = "$(sha256sum "$zip" | cut -d ' ' -f 1)"
+          sha256sum "$zip" update-manifest.json >> "$GITHUB_STEP_SUMMARY"
+
+  sign:
+    needs: vouch
+    runs-on: ubuntu-latest
+    # the release key lives only in this environment's secrets; it asks the maintainer to approve
+    # each run (docs/signing.md)
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # a guard against tagging the wrong commit, not a security control: a tag runs the workflow
+      # file at the tagged commit, which could drop this step (the environment's approval is the
+      # control)
+      - name: The tagged commit is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      # the build job ran every dependency: its files are data, kept outside the checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+      # the only step that sees the key: the repo's own signer, Node built-ins only, no install
+      - name: Sign the update manifest
+        env:
+          GAMESLATE_RELEASE_KEY: ${{ secrets.GAMESLATE_RELEASE_KEY }}
+        run: node tools/release-manifest.mjs sign "$RUNNER_TEMP/release" --tag "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: |
+            ${{ runner.temp }}/release/update-manifest.json.sig
+            ${{ runner.temp }}/release/release-key.json
+            ${{ runner.temp }}/release/release-key.json.sig
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [build, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,11 +115,23 @@ jobs:
         with:
           name: release
           path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed
+          path: release
+      - name: Every release file is there
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          for f in "gameslate-$v.tar.gz" "gameslate-$v.tar.gz.sha256" \
+            "GameSlate-$v-windows.zip" "GameSlate-$v-windows.zip.sha256" \
+            update-manifest.json update-manifest.json.sig release-key.json release-key.json.sig; do
+            test -f "release/$f" || { echo "missing release/$f"; exit 1; }
+          done
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           # no checkout here: gh names the repository from this, not from a clone
           GH_REPO: ${{ github.repository }}
         run: >
-          gh release create "$GITHUB_REF_NAME" release/gameslate-*.tar.gz release/gameslate-*.tar.gz.sha256
+          gh release create "$GITHUB_REF_NAME" release/*
           --title "GameSlate $GITHUB_REF_NAME" --generate-notes

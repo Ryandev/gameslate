@@ -1,0 +1,57 @@
+# Signing tester builds
+
+The tester's build installs an update only when its files are signed by the release key, and the
+release key is named in a statement signed by the root key built into the tester's zip. The whole
+design, its criteria and what each check stops: `docs/specs/updates.md` (**Decided**, the
+maintainer, 2026-12-17, #37).
+
+Agents never make, read or copy these keys, and never set the secret
+(`.claude/rules/security-design.md`). Until the steps below are done, the build carries no root
+key: its Settings say "Updates are off: this build has no update key", and every `v*` release run
+fails at its signing step by design.
+
+## Once
+
+1. Make the root key on your own machine, outside the repo, at a terminal (it asks for a
+   passphrase twice, at least 12 characters):
+   `node tools/signing-keys.mjs root-key ~/.gameslate-keys/root.key`.
+   Commit the `deploy/update-keys/root.json` it writes (the public key). Back the key file up
+   offline, with its passphrase kept apart.
+2. Make the release key: `node tools/signing-keys.mjs release-key ~/.gameslate-keys/release.key`.
+   It prints the public key.
+3. Sign the statement naming it:
+   `node tools/signing-keys.mjs statement --root ~/.gameslate-keys/root.key --release <the printed public key> --serial 1`
+   (it asks for the passphrase; `--days` sets how long it lasts, 180 by default, 400 at most).
+   Commit `deploy/update-keys/release-key.json` and its `.sig`.
+4. In the repo's settings, create the `release` environment:
+   - a required reviewer: yourself, with "prevent self-review" off. This is the check a
+     rewritten workflow can't remove: don't skip it;
+   - deployment branches and tags: the tag rule `v*` only.
+
+   Then a tag ruleset (Settings → Rules → Rulesets → New tag ruleset) on `v*` that limits
+   creating, updating and deleting those tags to you.
+5. Set the secret in that environment, straight from the file so it never shows on screen:
+   `gh secret set GAMESLATE_RELEASE_KEY --env release < ~/.gameslate-keys/release.key`.
+   Then delete the release key file, or keep it offline.
+
+A release is then an annotated tag on `main` (`git tag -a v2.5.0 -m "<notes the tester sees>"`,
+pushed): the workflow builds, waits for your approval of the `release` environment, signs and
+publishes. The tag's message is the release notes. Before you approve, compare the zip's sha256
+in the vouch job's summary (not the build job's: a dependency it ran could print an honest hash beside a changed zip) with your own `yarn package:windows` of the same commit: the sign job
+vouches for whatever the build job wrote.
+
+## Before the statement expires
+
+A release fails when the statement has under 30 days left. Sign a new one with the next serial
+and the same release key (`statement ... --serial 2`), commit it, and release as usual.
+
+## If the release key leaks
+
+1. Sign a statement with the next serial naming a new release key, or `--release none` to stop
+   all updates until you have one. Commit it.
+2. Set the new key as the secret (step 5).
+3. Put the statement on the latest release at once, so laptops see it before the next tag:
+   `gh release upload <latest tag> deploy/update-keys/release-key.json deploy/update-keys/release-key.json.sig --clobber`.
+
+If the root key leaks or is lost, laptops can't be moved to a new one by an update: each tester
+unpacks a new zip by hand.

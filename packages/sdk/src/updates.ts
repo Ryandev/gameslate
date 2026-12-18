@@ -1,0 +1,125 @@
+import { z } from 'zod';
+import { PluginIdSchema, PluginVersionSchema, Sha256Schema } from './plugin-manifest.js';
+
+/*
+ * What the PC's updater tells Settings → Updates (docs/specs/updates.md). Every outcome is one of
+ * a closed list the page words itself (UPDATES-19): nothing a download said is shown but the
+ * signed manifest's release notes, as plain text.
+ */
+
+/** Why a check refused what it fetched: a check failed, so nothing was installed. */
+export const UPDATE_REFUSALS = [
+    'statement-signature',
+    'statement-invalid',
+    'statement-older',
+    'statement-expired',
+    'no-release-key',
+    'manifest-signature',
+    'manifest-invalid',
+    'older-version',
+    'zip-mismatch',
+    'files-mismatch',
+    'plugins-mismatch',
+    'wrong-host',
+    'too-large',
+] as const;
+export const UpdateRefusalSchema = z.enum(UPDATE_REFUSALS);
+export type UpdateRefusal = z.infer<typeof UpdateRefusalSchema>;
+
+/** Why a check couldn't finish, with nothing wrong in what it fetched: the network, writing to
+ * the disk, or anything else (`internal`, said in GameSlate's window). */
+export const UPDATE_FAILURES = ['unreachable', 'disk', 'internal'] as const;
+export const UpdateFailureSchema = z.enum(UPDATE_FAILURES);
+export type UpdateFailure = z.infer<typeof UpdateFailureSchema>;
+
+/** The release notes: plain text from the signed manifest. */
+export const MAX_RELEASE_NOTES_CHARS = 4000;
+export const ReleaseNotesSchema = z.string().max(MAX_RELEASE_NOTES_CHARS);
+
+/** A plugin in a new build that asks for more than the installed build's copy did
+ * (UPDATES-14): its permissions in the cog's words. */
+/** The bounds of one plugin's ask: the daemon clips a longer name or label and folds the rest
+ * of a longer list into "and N more", so a release it can read can always be shown. */
+export const ASK_NAME_MAX_CHARS = 200;
+export const ASK_WANT_MAX_CHARS = 500;
+export const ASK_WANTS_MAX = 200;
+/* the update manifest's own cap on plugins */
+export const ASKING_PLUGINS_MAX = 200;
+
+export const PluginAskSchema = z
+    .object({
+        id: PluginIdSchema,
+        name: z.string().max(ASK_NAME_MAX_CHARS),
+        wants: z.array(z.string().max(ASK_WANT_MAX_CHARS)).max(ASK_WANTS_MAX),
+    })
+    .strict();
+export type PluginAsk = z.infer<typeof PluginAskSchema>;
+
+export const UpdateStatusSchema = z.discriminatedUnion('kind', [
+    /* the build carries no root key (UPDATES-07) */
+    z.object({ kind: z.literal('no-key') }).strict(),
+    /* update/state.json can't be read (UPDATES-20) */
+    z.object({ kind: z.literal('state-unreadable') }).strict(),
+    z.object({ kind: z.literal('not-checked') }).strict(),
+    z.object({ kind: z.literal('checking') }).strict(),
+    z.object({ kind: z.literal('up-to-date') }).strict(),
+    /* found by Check now with the switch off: nothing downloaded or staged (UPDATES-09) */
+    z
+        .object({
+            kind: z.literal('available'),
+            version: PluginVersionSchema,
+            notes: ReleaseNotesSchema,
+        })
+        .strict(),
+    /* checked and staged in update/next: installs at the next start */
+    z
+        .object({
+            kind: z.literal('ready'),
+            version: PluginVersionSchema,
+            notes: ReleaseNotesSchema,
+        })
+        .strict(),
+    z
+        .object({
+            kind: z.literal('needs-yes'),
+            version: PluginVersionSchema,
+            notes: ReleaseNotesSchema,
+            manifestSha256: Sha256Schema,
+            plugins: z.array(PluginAskSchema).max(ASKING_PLUGINS_MAX),
+        })
+        .strict(),
+    /* a staged build was handed to the launcher but this build is still the one running */
+    z.object({ kind: z.literal('install-failed'), version: PluginVersionSchema }).strict(),
+    z.object({ kind: z.literal('refused'), reason: UpdateRefusalSchema }).strict(),
+    z.object({ kind: z.literal('failed'), reason: UpdateFailureSchema }).strict(),
+]);
+export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
+
+/** `GET /api/updates`: no updater outside the tester's build (UPDATES-08). */
+export const UpdatesResponseSchema = z.discriminatedUnion('updater', [
+    z.object({ updater: z.literal(false) }).strict(),
+    z
+        .object({
+            updater: z.literal(true),
+            /** the version the PC runs */
+            installed: PluginVersionSchema,
+            /** the Updates switch */
+            on: z.boolean(),
+            /** when the last check finished (ms since the epoch), or null */
+            lastCheckAt: z.number().int().nonnegative().nullable(),
+            status: UpdateStatusSchema,
+            /** the build waiting in update/next for the next start, whatever the last check said */
+            staged: z
+                .object({ version: PluginVersionSchema, notes: ReleaseNotesSchema })
+                .strict()
+                .nullable(),
+        })
+        .strict(),
+]);
+export type UpdatesResponse = z.infer<typeof UpdatesResponseSchema>;
+/** The PC's updater, as Settings → Updates shows it. */
+export type UpdaterView = Extract<UpdatesResponse, { updater: true }>;
+
+export const UpdateSwitchBodySchema = z.object({ on: z.boolean() }).strict();
+export const UpdateAcceptBodySchema = z.object({ manifestSha256: Sha256Schema }).strict();
+export const EmptyBodySchema = z.object({}).strict();

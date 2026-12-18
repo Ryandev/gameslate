@@ -3,9 +3,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderLicences } from '../tools/third-party-licences.mjs';
+import { readRootKey } from '../tools/update-signing.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+/* the updater's root key (docs/specs/updates.md, UPDATES-07): null until the maintainer makes it;
+ * anything else in the file fails the build */
+const updateRootKey = readRootKey(
+    fs.readFileSync(path.join(root, 'deploy/update-keys/root.json'), 'utf8'),
+);
 const outDir = path.join(root, 'dist');
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -65,7 +71,10 @@ const { metafile } = await esbuild.build({
         ),
     },
     /* the plugin loader warns about plugins not tested with this version */
-    define: { __GAMESLATE_VERSION__: JSON.stringify(version) },
+    define: {
+        __GAMESLATE_VERSION__: JSON.stringify(version),
+        __GAMESLATE_UPDATE_ROOT_KEY__: JSON.stringify(updateRootKey),
+    },
     banner: {
         js: [
             '#!/usr/bin/env node',

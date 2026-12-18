@@ -1,0 +1,422 @@
+# Updates: signed tester builds, and the updater on the tester's laptop
+
+The first outside tester (#21: Windows 10, RetroArch, a phone as the second screen) gets fixes
+without help. This is the updates half of #37. The reports half is `reports.md`.
+
+**Decided (the maintainer, 2026-12-17, #37 comment 7798784982): both keys.**
+
+- The **release key** is an ed25519 key. It lives only as a GitHub Actions secret, in a
+  protected environment, and signs each release's manifest.
+- The **root key** is an ed25519 key. It lives only on the maintainer's machine. It signs a short
+  statement that names the current release key, and any replacement or revocation of it.
+- **The tester's build trusts only the root public key,** which is built into it.
+
+**Accepted risk** (the same decision): anyone who controls the repo's Actions can ship a signed
+update that installs itself, until the root key revokes the release key. That includes a
+compromised workflow, a dependency in the release job, or a stolen GitHub login, and whoever
+holds the maintainer's GitHub token on the dev machine (agents included), who can also approve a
+deployment. What narrows the risk:
+
+- **the security controls**, set up by the maintainer in GitHub (docs/signing.md): the `release`
+  environment needs the maintainer's approval for every run and admits only `v*` tags, and a tag
+  ruleset lets only the maintainer create or move `v*` tags. A tag-triggered run uses the
+  workflow file at the tagged commit, so a check written in the workflow can't stop a run whose
+  author rewrote it;
+- the signing job's own check that the tagged commit is on `main`: a guard against mistakes,
+  not a security control, for the reason above;
+- pinned, first-party actions only in the signing job, and no install and no dependency there;
+- a statement that expires (UPDATES-13), so a release key the maintainer lost control of
+  stops working by itself even when the repo can't be won back to publish a revocation.
+
+The design follows #37's revised design after the security review (2026-12-16). Its "Updates" list
+is the source of each criterion below.
+
+## How it works
+
+1. **A release** (`.github/workflows/release.yml`). Pushing a `v*` tag from `main` does four things:
+   - `yarn verify`;
+   - it builds the Windows zip;
+   - it writes `update-manifest.json`, which lists the version, the zip and every file in it with
+     its sha256, the plugin lock, the Node pin and the release notes;
+   - a separate job, which holds the secret and runs nothing but the repo's own signer, signs
+     the manifest.
+
+   The release then carries the zip, the manifest and its signature, and the root-signed
+   `release-key.json` and its signature.
+2. **The check** (the daemon, in the tester's build only). The checks run in this order, and each
+   must pass before the next starts:
+   - the daemon fetches the key statement and checks it against the built-in root key;
+   - it fetches the manifest and checks it against the release key the statement names;
+   - it refuses a version at or below its own;
+   - it downloads the zip, then checks the zip and every file in it against the manifest;
+   - it compares what the new build's plugins ask for with what the installed build's plugins
+     asked for.
+
+   Only then does it write the new build, to `update/next/` beside the running `app/`.
+3. **The swap** (`GameSlate.cmd`). The daemon never overwrites its own files. When it is time to
+   install, the daemon stops with exit code 75. The launcher then moves `app` to
+   `update\previous` and `update\next` to `app`, and starts the new build. It does the same at
+   any start that finds `update\next` waiting.
+
+The tester's folder, unpacked from the zip by hand:
+
+```
+GameSlate-<first version>\
+  GameSlate.cmd  Setup-GameSlate.ps1  README-tester.txt  LICENSE  THIRD_PARTY_NOTICES.md
+  app\       node\node.exe, gameslate.mjs, web\, plugins\, …   the running build
+  update\    state.json, next\ (a verified build waiting), previous\ (the build before)
+```
+
+The launcher, the setup script and the README sit outside `app`, and an update never changes
+them. A batch file that rewrites itself while it runs breaks. The firewall rule for
+`app\node\node.exe` (WINDOWS-17) names a path that stays the same across updates.
+
+## Security design (`.claude/rules/security-design.md`)
+
+| What | Controlled by | Goes to, through |
+|---|---|---|
+| The update check (an HTTPS GET for each of 4 release assets, with no query): the laptop's IP address, Node's own User-Agent, the time | the core (fixed URLs on `github.com/Ryandev/gameslate`) | GitHub, about once a day while the switch is on, or when the tester taps Check now or Install now |
+| The zip download: the same, plus which version was fetched | the core (the URL is built from the signed manifest's version and fixed name) | GitHub's release asset hosts |
+| Redirect targets | GitHub (a `Location` header) | followed only to `github.com/Ryandev/gameslate/releases/…`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`, over https, at most 5 hops |
+| `release-key.json` and its signature | the maintainer (signed with the root key on their machine) | the updater, which checks it against the built-in root key |
+| `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key |
+| The release notes | whoever wrote the tag's message (the maintainer), carried in the signed manifest | Settings, as plain text: never Markdown, never a link |
+| The release's own body, title and tag on GitHub | anyone with write access to the repo (not signed) | never read |
+| The zip and every file in it | the release job's build, which the manifest pins by sha256 | `update\next`, after every check |
+| What the new build's plugins ask for | the plugin authors, through pins the maintainer chose | Settings, as the cog's permission labels, before the tester says yes |
+| The Updates switch, Check now, Install now, and the yes to new permissions | anyone on the home network who can open GameSlate's page (the trusted-network decision, 2026-12-12, as for plugin installs by URL) | the daemon, through POSTs from GameSlate's own page (`fromOwnPage`, `allowsHost`) |
+| The release key's private half | the maintainer (made on their machine) | the `GAMESLATE_RELEASE_KEY` secret in the `release` environment, used by one step |
+| The root key's private half | the maintainer | nowhere: it stays on their machine, encrypted with a passphrase only they type |
+| Plugins added by URL: their manifest URLs | the plugin's author | **never re-read on a timer in the tester's build** (UPDATES-17); re-read when someone opens the cog, as before, which tells the author's server the laptop's address |
+
+**Nothing leaves the laptop but the GETs above.** The check sends no version, no id, no cookie
+and no token. GitHub sees the laptop's address, the time, and which assets are fetched. The
+receiver is GitHub, not a plugin author: no plugin text or state goes into any request.
+
+**Assumptions** (`.claude/rules/security-design.md`):
+
+- **Anything a plugin controls is hostile.** A plugin can't reach the updater:
+  - the updater's folder lies under `GAMESLATE_APP_DIR`, which no plugin may read (WINDOWS-07);
+  - no plugin may run code outside its sandbox;
+  - a pinned plugin's new permissions wait for the tester (UPDATES-14).
+- **GitHub and the network are hostile too.** The updater trusts nothing it downloads until the
+  checks of UPDATES-11 pass. "Newer" comes only from the signed manifest, never from a tag
+  (UPDATES-12).
+
+**How the first build is trusted.** The tester's first zip comes from the maintainer by hand,
+with its sha256 sent by another way (WINDOWS-20). That zip's bundle carries the root public key.
+From then on, only builds that the root key's chain signs are installed.
+
+**Residual risks** (the accepted one above, and these):
+
+- **Statements can be held back.** A laptop that never saw a newer key statement accepts the
+  release key that the latest statement it saw names, until that statement expires. So after a
+  revocation, an attacker who holds the old release key (and controls the repo's latest
+  release) can still update a laptop that hasn't seen the revocation, for at most the
+  statement's remaining life (at most 400 days, 180 by default). The newest serial seen is kept
+  (UPDATES-13), and every release carries the current statement.
+- **A stolen root key** can name any release key, and nothing the laptop holds can revoke it:
+  recovery is a new zip, unpacked by hand on every laptop. So the root key is kept encrypted
+  with a passphrase that is only typed (UPDATES-01), and agents never read it
+  (`.claude/rules/security-design.md`).
+- **The release key in CI.** The signing job's first-party actions (checkout, download-artifact)
+  run on the same runner before the signing step; they are pinned and trusted. The build job's
+  artifact is downloaded outside the checkout and only the manifest is read from it,
+  size-capped. But the signer signs what the build job wrote, and the build job ran every
+  dependency: it refuses a manifest whose tag, product, version, plugin lock or Node isn't the
+  checkout's (UPDATES-04), yet the zip's hashes are the build's word. The vouch job, which
+  runs nothing of the build's, writes the zip's sha256 to its summary, for the maintainer to
+  compare with a local `yarn package:windows` before approving the sign job. _(code review 2026-12-17, security 1)_
+- **The check can be blocked.** A network that blocks GitHub stops updates; it can't install
+  anything.
+- **Any program running as the tester can change `app` and `update` directly**, as it can change
+  any file the tester owns. Signing guards the path from GitHub, not the laptop's own disk.
+
+## Criteria
+
+### Keys and the signing tool (`tools/signing-keys.mjs`, `tools/update-signing.mjs`)
+
+- **UPDATES-01** `tools/signing-keys.mjs` makes keys with Node's own `crypto` (ed25519), with
+  no new dependency:
+  - `root-key <file>` makes the root key pair;
+  - `release-key <file>` makes a release key pair;
+  - `statement --root <file> --release <public key> --serial <n>` signs a release-key statement
+    with the root key, into `deploy/update-keys/`;
+  - `public-key <file>` prints a key file's public key.
+
+  A private key is written only to a new file (never over one) outside the repository, readable
+  only by its owner. The root key is encrypted with a passphrase typed twice at a terminal; the
+  tool refuses to make or use the root key without a terminal, so no script or agent can sign a
+  statement. It never prints a private key, only public keys. `root-key` refuses when
+  `deploy/update-keys/root.json` already names a key. _(spec review 2026-12-17, security 2)_
+- **UPDATES-02** Every signature covers a label for its kind with the file's exact bytes:
+  `gameslate-release-key-v1` for a statement and `gameslate-update-manifest-v1` for a manifest.
+  So a manifest's signature never verifies as a statement's, nor the other way round. A
+  signature file names its key by id (the first 16 hex digits of the sha256 of the raw public
+  key). A signature by any other key is refused.
+
+### The release (`.github/workflows/release.yml`, `tools/release-manifest.mjs`)
+
+- **UPDATES-03** The release workflow runs on a `v*` tag of the form `vX.Y.Z` only, and its jobs
+  do these things:
+  - The build job reads the tag's annotation after fetching the tag object itself
+    (`actions/checkout` writes a lightweight tag) and the whole history.
+  - A vouch job, after the build and before the signing job, checks out, installs and runs
+    nothing but the runner's own tools on the build's files: it fails unless the manifest names
+    the zip by its name, size and sha256, then writes the zip's and the manifest's sha256 to its
+    summary. Those are the hashes the maintainer compares before approving; the build job
+    prints none, since a dependency it ran could print an honest hash beside a changed zip.
+    _(code review 2026-12-17 of the rebase, security 1)_
+  - The signing job:
+    - waits for the vouch job;
+    - fails unless the tagged commit is on `main` (a guard against mistakes: see the accepted
+      risk);
+    - runs in the `release` environment;
+    - is the only job that names the `GAMESLATE_RELEASE_KEY` secret;
+    - names it in exactly one step. That step has no `uses:` and runs only
+      `node tools/release-manifest.mjs sign` on the downloaded files;
+    - uses only first-party pinned actions (`actions/checkout`, `actions/download-artifact`),
+      downloads the build job's files outside the checkout, and installs nothing (no `yarn`, no
+      `npm`, no `setup-node`).
+  - No job that can write runs the repo's code.
+  - Every action is pinned by its commit (`tests/workflow-pins.test.ts`).
+  _(spec review 2026-12-17, correctness 3, 12; security 1, 4)_
+- **UPDATES-04** The signer fails loud, and never prints the secret's value, when:
+  - the secret is missing or empty (the message names the secret);
+  - the secret isn't an ed25519 private key;
+  - no root key is built in (`deploy/update-keys/root.json` holds `null`);
+  - the committed statement doesn't verify against that root key;
+  - the statement names no key, or names another key than the secret's;
+  - the statement expires within 30 days (so a release reminds the maintainer to sign a new one
+    while the laptops can still check);
+  - the downloaded manifest is over 4 MiB;
+  - the manifest isn't this checkout's release of the tag: its product, its version (the tag
+    must be `v` + `package.json`'s), its plugin lock (`plugins.lock.json`) or its Node
+    (`deploy/windows/node.json`) differ.
+- **UPDATES-05** `update-manifest.json` holds the following, and the builder refuses a zip
+  whose plugin folders aren't exactly the lock's ids at the lock's versions:
+  - the product (`gameslate-windows-tester`);
+  - the version: the root `package.json`'s, which the tag must match;
+  - the zip's name, size and sha256;
+  - every file in the zip, by path, with its size and sha256;
+  - `plugins.lock.json`'s plugins (id, version, sha256);
+  - the Node pin (version and sha256);
+  - the release notes as plain text of at most 4,000 characters, taken from the tag's
+    annotation (its subject and body, not a signature block). A lightweight tag, or an empty
+    message, fails the release.
+- **UPDATES-06** The release carries these, and the publish job fails when one is missing:
+  - the zip and its `.sha256`;
+  - `update-manifest.json` and `update-manifest.json.sig`;
+  - `release-key.json` and `release-key.json.sig`, the committed root-signed statement;
+  - the Linux tarball, as before.
+
+### The built-in root key (`deploy/update-keys/root.json`, `scripts/bundle-daemon.mjs`)
+
+- **UPDATES-07** The root public key is built into the daemon bundle from
+  `deploy/update-keys/root.json`. A file that isn't `{ "publicKey": null }` or a valid
+  32-byte ed25519 key in base64 fails the build.
+
+  With `null` (the state until the maintainer makes the key), the build packs and runs, but
+  every check is refused before anything is fetched. Settings → Updates says "Updates are off:
+  this build has no update key".
+
+  `yarn package:windows` allows a build with no key, so hand-made zips go on as they do today.
+  The release workflow refuses one (UPDATES-04): a signed release that could never check the
+  next one would strand the tester.
+
+### The updater (`packages/daemon/src/updates/`)
+
+- **UPDATES-08** The updater exists only in the tester's build: the daemon started by
+  `GameSlate.cmd`, with `GAMESLATE_APP_DIR` set to the top folder (holding `app\` and
+  `update\`, so no plugin may read either: WINDOWS-07). Elsewhere, Settings shows no Updates
+  section.
+  - Settings → Updates has a switch, "Check for updates and install them", **off by default**.
+    While it is off, nothing is fetched and nothing is staged unless the tester taps a button.
+  - The section shows:
+    - the version the PC runs, and the version the page runs;
+    - when the last check was, and what it found;
+    - a staged build's version and its notes, even after a later check failed.
+  - When the PC doesn't answer, or answers in a form this page doesn't know, the section is
+    there and says "The PC's update status couldn't be read." (a hidden section would read as
+    "no updater"). Its text sits on dark plates; a refusal or failure is in the warning colour.
+
+  _(#37: Settings shows "the version the page runs and the one the PC runs"; the off default is
+  the maintainer's brief for this build, 2026-12-17)_
+- **UPDATES-09** With the switch on, the PC checks a minute after each start (and after the
+  switch is turned on) and every 24 hours after that, and stages what it finds. A check that
+  couldn't finish (GitHub unreachable, the disk) is tried again an hour later. **Check now** checks once, whatever the switch: with
+  the switch on it stages too; with it off it fetches only the statement and the manifest and
+  shows "GameSlate <version> is available" with its notes, staging nothing (the launcher
+  installs whatever is staged, so staging is installing). Two checks never run at once.
+  _(spec review 2026-12-17, correctness 9)_
+- **UPDATES-10** The updater fetches only these URLs:
+  - `https://github.com/Ryandev/gameslate/releases/latest/download/` followed by
+    `release-key.json`, `release-key.json.sig`, `update-manifest.json` or
+    `update-manifest.json.sig`;
+  - `https://github.com/Ryandev/gameslate/releases/download/v<version>/GameSlate-<version>-windows.zip`
+    for the manifest's version.
+
+  It follows at most 5 redirects, each over https, and each only to `github.com` under
+  `/Ryandev/gameslate/releases/`, to `objects.githubusercontent.com` or to
+  `release-assets.githubusercontent.com`. Any other target is refused. It refuses:
+  - a statement or signature over 4 KiB;
+  - a manifest over 4 MiB;
+  - a zip larger than the manifest's size, or larger than 512 MiB.
+
+  _(#37 review, finding 7)_
+- **UPDATES-11** The checks run in this order. Nothing is used before the check before it
+  passes:
+  1. The statement is checked against the built-in root key (UPDATES-13). A statement that
+     names no key stops the check here, before the manifest is fetched.
+  2. The manifest is checked against the release key the statement names.
+  3. The manifest is parsed. Its product must be this one.
+  4. The zip is downloaded. Its size and sha256 must be the manifest's before it is opened.
+  5. The zip's files must be exactly the manifest's: the same paths, sizes and sha256s, and all
+     under `GameSlate-<version>/`. This is checked in memory, before anything is written. A
+     path is refused when it is absolute or holds `..`, a backslash, a colon, a name ending in
+     a dot or a space, or a device's name (`NUL`, `COM1.txt`), and when two paths differ only
+     in letter case.
+  6. The plugins' manifests (in the zip) must match the lock in the manifest. Their permissions
+     are compared (UPDATES-14).
+  7. `GameSlate-<version>/app/` is written into a new folder under `update/`. That folder is
+     renamed to `update/next` once it is whole, replacing a staged build only after the new one
+     is whole.
+
+  A failed check leaves `update/next` as it was. Settings says which check failed, in the
+  core's words. A manifest whose signature fails is fetched once more with its signature before
+  it is refused: four separate downloads can straddle a release being published.
+  A manifest that is the staged build's (the same sha256) isn't downloaded again; one at or
+  below the staged build's version leaves the staged build alone. Half-written folders under
+  `update/` are removed when the daemon starts. _(spec review 2026-12-17, correctness 7, 15;
+  security 7)_
+
+  _(#37 review, findings 2, 6; revised design, Updates 1)_
+- **UPDATES-12** Versions come only from the signed manifest, never from a tag or a release
+  name:
+  - a manifest at the installed version is "up to date";
+  - one below it is refused as "older than the installed version";
+  - a staged build at or below the installed version is removed.
+
+  _(#37 review, finding 3)_
+- **UPDATES-13** Key statements carry a serial, a release key (or `null`) and an expiry date
+  (`notAfter`, at most 400 days after signing):
+  - one with a higher serial replaces the one before; its serial and sha256 are kept;
+  - one with a lower serial is refused, and so is a different statement with the same serial;
+  - one past its `notAfter` (by the laptop's clock) is refused;
+  - one that names no key (`"releaseKey": null`) refuses every update until a statement with a
+    higher serial names one.
+
+  So the root key can rotate or revoke the release key without a reinstall. A revocation is
+  published by uploading the new statement onto the latest release by hand (docs/signing.md),
+  because the signer refuses to sign a release under a statement that names no key.
+  _(#37 decision, 2026-12-17; spec review 2026-12-17, correctness 1, security 3, 6)_
+- **UPDATES-14** The new build isn't staged when one of its plugins asks for a permission the
+  installed build's copy of that plugin didn't have, or when the build adds a plugin. Instead:
+  - Settings lists each such plugin by name, with each permission in the cog's words, under
+    "Allow and install".
+  - The tester's yes names that manifest (its sha256), and installs exactly that release.
+  - A different manifest found since then asks again.
+  - With no yes, nothing is staged or installed.
+
+  The installed build's plugins are the record of what the tester accepted: the build they
+  unpacked, or the one they said yes to. Permissions are compared by key (`addedPermissions`),
+  hidden plugins included. A plugin whose new manifest the running GameSlate can't read in
+  full (a field it doesn't know, a newer contract) counts as asking for everything, said as
+  such. A plugin added by URL that replaces a preset of the same id isn't compared: its own
+  updates follow the cog's rules. The yes ("Allow and install") checks again at once, stages
+  that release and installs it. _(#37 review, finding 4; spec review 2026-12-17, security 5,
+  correctness 11)_
+- **UPDATES-15** With the switch on, a staged build installs once no game is being read: the
+  daemon stops with exit code 75, and the launcher swaps the builds and starts it. **Install
+  now** installs at once, even while a game is being read, because the tester chose it. If
+  nothing is staged, it checks and stages first, and installs only what that staged. The
+  daemon hands a staged build to the launcher by itself once only: when it starts again on the
+  old version, Settings says the install failed, and only Install now tries again. A version
+  the tester went back from by hand (running below one installed before, or below one the
+  launcher put in place that never got as far as recording itself) isn't staged by itself
+  again: only Install now installs it. Install now and a yes given while a daily check runs
+  wait for it, then run their own. _(#37: "never while a game is being read";
+  review, finding 7: "Install now"; spec review 2026-12-17, correctness 4, 8)_
+- **UPDATES-16** The daemon writes only under `update/`, never under `app/`. Before it starts
+  the daemon, `GameSlate.cmd` does this when `update\next` holds a build:
+  1. it removes `update\previous`, and stops (starting the build it has) if that folder is
+     still there;
+  2. it moves `app` to `update\previous`, trying 3 times a second apart, and stops if it can't;
+  3. it moves `update\next` to `app`, trying 3 times. If that fails, it moves
+     `update\previous` back to `app`; if that fails too, it says to rename `update\previous`
+     to `app` by hand and stops, rather than start a build that isn't there.
+
+  It starts the daemon again only when the daemon exits with code 75 exactly (read once, right
+  after it exits), and uses no parenthesised block around a path, so a folder named
+  `GameSlate-2.4.0 (1)` works. The `windows-launcher` job in `ci.yml` runs the launcher on
+  Windows over these cases (`tools/check-windows-launcher.mjs`). _(spec review 2026-12-17,
+  correctness 5, 6, 14)_
+- **UPDATES-17** In the tester's build, plugins added by URL are never re-read on a timer and
+  never install an update by themselves. The cog's own **Update** tap still installs the update
+  the tester saw. _(#37 review, finding 5)_
+- **UPDATES-18** These are the routes:
+  - `GET /api/updates`;
+  - `POST /api/updates/switch` `{ on }`;
+  - `POST /api/updates/check` `{}`;
+  - `POST /api/updates/install` `{}`;
+  - `POST /api/updates/accept` `{ manifestSha256 }`.
+
+  They answer only GameSlate's own page (`fromOwnPage`) on this machine's names
+  (`allowsHost`), and their bodies are checked by bounded zod schemas. None takes a URL, a
+  path, a version or text. _(#37 review, finding 15)_
+- **UPDATES-19** The page shows the release notes only as plain text (no Markdown and no links),
+  and only from the signed manifest. What Settings says about a check comes from a closed list
+  of outcomes in the core's words, never from text in a download. A check that failed for a
+  reason other than the network or a refused write says it failed inside GameSlate, and the
+  window says why. _(#37 review, finding 6)_
+- **UPDATES-20** A missing `update/state.json` is the first start: switch off, no serial seen.
+  One that is there but can't be read refuses every check and install, and Settings says
+  "Updates are off: the update record can't be read". It is never reset by itself
+  (`fail-loud.md`), and a build waiting in `update/next` is removed, since the launcher would
+  swap it in with no record of it. A record the disk refuses to write (at the start, after a
+  check, or when handing a build over) never stops GameSlate: the check or hand-over ends as
+  "couldn't be written to this PC's disk", and nothing is restarted. _(code review 2026-12-17 of
+  the rebase, fail-loud 1, 2; correctness 1)_ It is written to a new file and renamed over the old, so a power cut leaves
+  the old or the new. _(spec review 2026-12-17, correctness 10)_
+
+### Not built yet
+
+- _UPDATES-21 (not built: #23's tray app and supervisor) A build that doesn't start after an
+  update is put back automatically. Until then, the README says how to put `update\previous`
+  back by hand._
+- _UPDATES-22 (not built: #23) The installer is signed for SmartScreen (Authenticode). That
+  signature is for Windows' prompt only, never for the updater's check._
+
+## Moving the first tester to this layout
+
+The tester's zip from before this change has no `app\` and no updater. They unpack the new zip
+by hand once, and run `Setup-GameSlate.ps1` again so the phone rule names `app\node\node.exe`.
+The launcher, the setup script and the README are never updated by an update: a change to them
+needs a new zip by hand, said in its release notes.
+
+## What the maintainer does once (`docs/signing.md`)
+
+1. Make the root key on your own machine, outside the repo, at a terminal (it asks for a
+   passphrase twice): `node tools/signing-keys.mjs root-key ~/.gameslate-keys/root.key`.
+   Commit the `deploy/update-keys/root.json` it writes (the public key). Back the key file up
+   offline, with its passphrase kept apart.
+2. Make the release key: `node tools/signing-keys.mjs release-key ~/.gameslate-keys/release.key`
+   (it prints the public key).
+3. Sign the statement: `node tools/signing-keys.mjs statement --root ~/.gameslate-keys/root.key
+   --release <the printed public key> --serial 1` (it asks for the passphrase). Commit
+   `deploy/update-keys/release-key.json` and `.sig`. Sign a new one (the next serial, the same
+   key) before it expires: a release fails when it has under 30 days left.
+4. Create the `release` environment in the repo's settings:
+   - a required reviewer: yourself (not optional: it is the check a rewritten workflow can't
+     remove), with "prevent self-review" off since you are the only maintainer;
+   - deployment branches and tags limited to the tag rule `v*`.
+   And a tag ruleset (Settings → Rules → Rulesets → New tag ruleset) on `v*` that restricts
+   creation, update and deletion to you.
+5. Set the secret in that environment, from the key file, so it never shows on screen:
+   `gh secret set GAMESLATE_RELEASE_KEY --env release < ~/.gameslate-keys/release.key`.
+   Then delete the release key file, or keep it offline.
+
+To revoke the release key (it leaked): sign a statement with the next serial naming a new
+release key (or `--release none`), commit it, set the new secret, and upload the statement onto
+the latest release at once, so laptops see it before the next tag:
+`gh release upload <latest tag> deploy/update-keys/release-key.json deploy/update-keys/release-key.json.sig --clobber`.

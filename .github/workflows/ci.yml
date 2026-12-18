@@ -134,3 +134,14 @@ jobs:
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath $out
           $dir = Get-ChildItem $out -Directory | Select-Object -First 1
           node tools/windows-smoke.mjs $dir.FullName
+
+  # the tester's launcher on real Windows: it swaps a staged update in before it starts the
+  # daemon (docs/specs/updates.md, UPDATES-16). Node and cmd.exe only: nothing is installed.
+  windows-launcher:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The launcher swaps in a staged build
+        run: node tools/check-windows-launcher.mjs

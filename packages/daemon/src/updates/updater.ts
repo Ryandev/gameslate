@@ -1,0 +1,354 @@
+import createDebug from 'debug';
+import { compareVersions, type UpdateStatus, type UpdaterView } from '@gameslate/sdk';
+import type { FetchFn } from '../install/fetch-plugin.js';
+import {
+    fetchReleaseFile,
+    latestAssetUrl,
+    UpdateUnreachable,
+    zipUrl,
+    type LatestAsset,
+} from './release-fetch.js';
+import {
+    checkManifest,
+    checkStatement,
+    sha256Hex,
+    UpdateRefused,
+    type UpdateManifest,
+} from './signed-files.js';
+import {
+    checkZip,
+    hasStaged,
+    incomingPlugins,
+    installedPermissions,
+    pluginsAsking,
+    removeLeftovers,
+    removeStaged,
+    stageBuild,
+} from './staged-build.js';
+import {
+    FIRST_STATE,
+    readUpdateState,
+    writeUpdateState,
+    type UpdateState,
+} from './update-state.js';
+
+/*
+ * The tester build's updater (docs/specs/updates.md, UPDATES-08..16). It checks the core's signed
+ * releases, stages a checked build in update/next, and hands it to the launcher (GameSlate.cmd) by
+ * stopping with exit code 75; it never writes the running build's files. One check at a time.
+ */
+
+const log = createDebug('gameslate:updates');
+
+export const FIRST_CHECK_AFTER_MS = 60 * 1000;
+export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
+/** a check that couldn't finish (the network, the disk) is tried again after this */
+export const RETRY_FAILED_AFTER_MS = 60 * 60 * 1000;
+const SMALL_FILE_BYTES = 4 * 1024;
+const MANIFEST_MAX_BYTES = 4 * 1024 * 1024;
+
+export interface UpdaterOptions {
+    /** `<GAMESLATE_APP_DIR>/update` */
+    updateDir: string;
+    /** the running build's plugins (`<GAMESLATE_APP_DIR>/app/plugins`) */
+    appPluginsDir: string;
+    /** the version this build is */
+    installed: string;
+    /** the built-in root public key, or null (UPDATES-07) */
+    rootKey: string | null;
+    /** for the signed files: a short timeout */
+    fetch: FetchFn;
+    /** for the zip, tens of megabytes: a timeout a slow link can meet */
+    fetchZip: FetchFn;
+    /** wall clock, ms since the epoch */
+    now: () => number;
+    isGameRead: () => boolean;
+    /** stops the daemon with exit code 75, for the launcher to swap the builds */
+    restart: () => void;
+}
+
+/** How a check treats what it finds: `look` stages nothing (the switch is off), `auto` stages
+ * but not a version the tester went back from, `install` stages anything newer. */
+type CheckMode = 'look' | 'auto' | 'install';
+
+export class Updater {
+    private state: UpdateState = FIRST_STATE;
+    /** update/state.json is there but can't be read: everything is refused (UPDATES-20) */
+    readonly unreadable: boolean = false;
+    private running: Promise<void> | null = null;
+    private readonly startedAt: number;
+    /** whether this run has checked by itself yet: once a minute after the start (UPDATES-09) */
+    private checkedThisRun = false;
+
+    constructor(private readonly opts: UpdaterOptions) {
+        this.startedAt = opts.now();
+        try {
+            this.state = readUpdateState(opts.updateDir);
+        } catch (e) {
+            this.unreadable = true;
+            log('update/state.json unreadable: %O', e);
+            /* the launcher swaps in whatever waits in update/next: with no record to say what it
+             * is, it waits no longer (UPDATES-20 refuses every install) */
+            try {
+                removeStaged(opts.updateDir);
+            } catch (e2) {
+                console.error('[updates] update/next not removed:', e2);
+            }
+            return;
+        }
+        try {
+            this.reconcile();
+        } catch (e) {
+            /* a disk that refuses the record at the start stops updates, never GameSlate */
+            console.error('[updates] update/state.json not written at the start:', e);
+            this.state = { ...this.state, outcome: outcomeOf(e) };
+        }
+    }
+
+    /* the state after a start: a build the launcher swapped in, or one it couldn't */
+    private reconcile(): void {
+        removeLeftovers(this.opts.updateDir);
+        const s = { ...this.state };
+        const installed = this.opts.installed;
+        if (s.newestRun !== null && compareVersions(s.newestRun, installed) > 0)
+            s.holdThrough = s.newestRun;
+        else s.newestRun = installed;
+        const staged = s.staged;
+        if (staged) {
+            const behind = compareVersions(staged.version, installed) <= 0;
+            if (behind || !hasStaged(this.opts.updateDir)) {
+                /* the launcher put it in place, but this older build runs: the tester went back
+                 * (it crashed before it could record itself), so it isn't staged by itself again */
+                if (!behind && s.handedOver === staged.manifestSha256)
+                    s.holdThrough = newer(s.holdThrough, staged.version);
+                removeStaged(this.opts.updateDir);
+                if (staged.version === installed) s.outcome = { kind: 'up-to-date' };
+                else if (s.outcome.kind === 'ready') s.outcome = { kind: 'not-checked' };
+                s.staged = null;
+                s.handedOver = null;
+            } else if (s.handedOver === staged.manifestSha256) {
+                s.outcome = { kind: 'install-failed', version: staged.version };
+            }
+        }
+        this.save(s);
+    }
+
+    private save(next: UpdateState): void {
+        writeUpdateState(this.opts.updateDir, next);
+        this.state = next;
+    }
+
+    /** What Settings → Updates shows. */
+    view(): UpdaterView {
+        return {
+            updater: true,
+            installed: this.opts.installed,
+            on: this.state.on,
+            /* unknown when the record can't be read: not "never" */
+            lastCheckAt: this.unreadable ? null : this.state.lastCheckAt,
+            status: this.status(),
+            staged: this.state.staged && {
+                version: this.state.staged.version,
+                notes: this.state.staged.notes,
+            },
+        };
+    }
+
+    private status(): UpdateStatus {
+        if (this.opts.rootKey === null) return { kind: 'no-key' };
+        if (this.unreadable) return { kind: 'state-unreadable' };
+        if (this.running) return { kind: 'checking' };
+        return this.state.outcome;
+    }
+
+    /** Why updates can't be used at all, or null: the routes answer 409 with it. */
+    refusedWhy(): string | null {
+        if (this.opts.rootKey === null) return 'this build has no update key';
+        if (this.unreadable) return "the update record can't be read";
+        return null;
+    }
+
+    setOn(on: boolean): void {
+        const why = this.refusedWhy();
+        if (why) throw new Error(`updates are off: ${why}`);
+        this.save({ ...this.state, on });
+        /* turned on: the next tick checks, whenever the last check was */
+        if (on) this.checkedThisRun = false;
+    }
+
+    /** Check now (UPDATES-09): stages only while the switch is on. */
+    checkNow(): Promise<void> {
+        return this.check(this.state.on ? 'auto' : 'look');
+    }
+
+    /** Install now (UPDATES-15): the staged build, or what a check stages first. */
+    async installNow(): Promise<void> {
+        if (!this.state.staged) await this.check('install');
+        if (this.state.staged) this.handOver();
+    }
+
+    /** The tester's yes to what the release's plugins ask for (UPDATES-14): that release only. */
+    async accept(manifestSha256: string): Promise<void> {
+        await this.check('install', manifestSha256);
+        if (this.state.staged?.manifestSha256 === manifestSha256) this.handOver();
+    }
+
+    /** Every minute: the switch's checks, and the install once no game is being read. */
+    async tick(): Promise<void> {
+        if (!this.state.on || this.refusedWhy()) return;
+        const now = this.opts.now();
+        if (now - this.startedAt >= FIRST_CHECK_AFTER_MS && this.due(now)) {
+            this.checkedThisRun = true;
+            await this.check('auto');
+        }
+        const staged = this.state.staged;
+        if (staged && this.state.handedOver !== staged.manifestSha256 && !this.opts.isGameRead())
+            this.handOver();
+    }
+
+    /* once each run, then daily; a check that couldn't finish, hourly */
+    private due(now: number): boolean {
+        const last = this.state.lastCheckAt;
+        if (!this.checkedThisRun || last === null) return true;
+        const wait = this.state.outcome.kind === 'failed' ? RETRY_FAILED_AFTER_MS : CHECK_EVERY_MS;
+        return now - last >= wait;
+    }
+
+    private handOver(): void {
+        const staged = this.state.staged;
+        if (!staged) return;
+        try {
+            this.save({ ...this.state, handedOver: staged.manifestSha256 });
+        } catch (e) {
+            /* not handed over: the page says why, rather than "ready" on every Install now */
+            this.state = { ...this.state, outcome: outcomeOf(e) };
+            throw e;
+        }
+        log('handing %s to the launcher', staged.version);
+        this.opts.restart();
+    }
+
+    /* one check at a time: a second caller waits for the running one; Install now and a yes
+     * then run their own, since a daily or look-only check stages nothing they asked for */
+    private check(mode: CheckMode, accepted?: string): Promise<void> {
+        const why = this.refusedWhy();
+        if (why) return Promise.reject(new Error(`updates are off: ${why}`));
+        if (this.running) {
+            if (mode !== 'install') return this.running;
+            const after = () => this.check(mode, accepted);
+            return this.running.then(after, after);
+        }
+        this.running = this.runCheck(mode, accepted).finally(() => {
+            this.running = null;
+        });
+        return this.running;
+    }
+
+    private async runCheck(mode: CheckMode, accepted: string | undefined): Promise<void> {
+        let outcome: UpdateStatus;
+        try {
+            outcome = await this.findUpdate(mode, accepted);
+        } catch (e) {
+            outcome = outcomeOf(e);
+        }
+        const next = { ...this.state, outcome, lastCheckAt: this.opts.now() };
+        try {
+            this.save(next);
+        } catch (e) {
+            /* the page still learns the check ended, and why, though the record wasn't written */
+            console.error('[updates] update/state.json not written:', e);
+            this.state = { ...next, outcome: outcomeOf(e) };
+        }
+    }
+
+    private get(name: LatestAsset, maxBytes: number): Promise<Buffer> {
+        return fetchReleaseFile(this.opts.fetch, latestAssetUrl(name), maxBytes);
+    }
+
+    /* the statement, then the manifest, checked in that order (UPDATES-11, 13) */
+    private async signedManifest(
+        rootKey: string,
+    ): Promise<{ manifest: UpdateManifest; sha256: string }> {
+        const statementBytes = await this.get('release-key.json', SMALL_FILE_BYTES);
+        const statementSig = await this.get('release-key.json.sig', SMALL_FILE_BYTES);
+        const statement = checkStatement(
+            { bytes: statementBytes, signature: statementSig },
+            rootKey,
+            this.state.statement,
+            this.opts.now(),
+        );
+        this.save({
+            ...this.state,
+            statement: { serial: statement.serial, sha256: sha256Hex(statementBytes) },
+        });
+        const releaseKey = statement.releaseKey;
+        if (releaseKey === null) throw new UpdateRefused('no-release-key');
+        const fetchManifest = async () => {
+            const bytes = await this.get('update-manifest.json', MANIFEST_MAX_BYTES);
+            const sig = await this.get('update-manifest.json.sig', SMALL_FILE_BYTES);
+            return { manifest: checkManifest(bytes, sig, releaseKey), sha256: sha256Hex(bytes) };
+        };
+        /* four downloads can straddle a release being published: once more before refusing */
+        return fetchManifest().catch((e: unknown) => {
+            if (e instanceof UpdateRefused && e.reason === 'manifest-signature')
+                return fetchManifest();
+            throw e;
+        });
+    }
+
+    private async findUpdate(mode: CheckMode, accepted: string | undefined): Promise<UpdateStatus> {
+        const rootKey = this.opts.rootKey;
+        if (rootKey === null) return { kind: 'no-key' };
+        const { manifest, sha256 } = await this.signedManifest(rootKey);
+        const { version, notes } = manifest;
+        const vsInstalled = compareVersions(version, this.opts.installed);
+        if (vsInstalled === 0) return { kind: 'up-to-date' };
+        if (vsInstalled < 0) throw new UpdateRefused('older-version');
+        const staged = this.state.staged;
+        if (
+            staged &&
+            (staged.manifestSha256 === sha256 || compareVersions(version, staged.version) <= 0)
+        )
+            return { kind: 'ready', version: staged.version, notes: staged.notes };
+        const held =
+            this.state.holdThrough !== null &&
+            compareVersions(version, this.state.holdThrough) <= 0;
+        if (mode === 'look' || (mode === 'auto' && held))
+            return { kind: 'available', version, notes };
+        const zip = await fetchReleaseFile(this.opts.fetchZip, zipUrl(version), manifest.zip.size);
+        const files = checkZip(zip, manifest);
+        const plugins = pluginsAsking(
+            installedPermissions(this.opts.appPluginsDir),
+            incomingPlugins(files, manifest),
+        );
+        if (plugins.length > 0 && accepted !== sha256)
+            return { kind: 'needs-yes', version, notes, manifestSha256: sha256, plugins };
+        stageBuild(this.opts.updateDir, files);
+        this.save({
+            ...this.state,
+            staged: { version, manifestSha256: sha256, notes },
+            handedOver: null,
+        });
+        log('staged %s', version);
+        return { kind: 'ready', version, notes };
+    }
+}
+
+/* the errors that mean the disk refused a write: full, read-only, locked, not allowed */
+const DISK_CODES = new Set(['ENOSPC', 'EROFS', 'EACCES', 'EPERM', 'EBUSY', 'EDQUOT', 'EIO']);
+
+/** A failed check's outcome: a refusal, the network, the disk, or anything else (in the window). */
+function outcomeOf(e: unknown): UpdateStatus {
+    if (e instanceof UpdateRefused) return { kind: 'refused', reason: e.reason };
+    if (e instanceof UpdateUnreachable) {
+        log('update check: %s', e.message);
+        return { kind: 'failed', reason: 'unreachable' };
+    }
+    console.error('[updates] the check failed:', e);
+    const code = e instanceof Error && 'code' in e ? e.code : undefined;
+    const disk = typeof code === 'string' && DISK_CODES.has(code);
+    return { kind: 'failed', reason: disk ? 'disk' : 'internal' };
+}
+
+const newer = (a: string | null, b: string): string =>
+    a !== null && compareVersions(a, b) >= 0 ? a : b;

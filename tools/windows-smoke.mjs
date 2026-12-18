@@ -8,7 +8,8 @@ import { demoPort } from './demo-daemon.mjs';
 
 /*
  * The tester's zip, unpacked, starts and serves its page (docs/specs/windows.md, WINDOWS-24): its
- * own node.exe runs gameslate.mjs as GameSlate.cmd does, on a port the system says is free, with
+ * own app\node\node.exe runs app\gameslate.mjs as GameSlate.cmd does (the build in app\, which
+ * an update replaces whole: docs/specs/updates.md, UPDATES-16), on a port the system says is free, with
  * a home folder of its own (nothing of the machine's account read or written), and GET / answers
  * 200. Run by the Windows CI job on the zip `yarn package:windows` made:
  *   node tools/windows-smoke.mjs <unpacked GameSlate-<version> folder>
@@ -22,16 +23,17 @@ const POLL_MS = 250;
  * naming what went wrong, with the daemon's output. */
 export async function smokeTest(
     dir,
-    { node = path.join(dir, 'node', 'node.exe'), port, budgetMs = START_BUDGET_MS } = {},
+    { node = path.join(dir, 'app', 'node', 'node.exe'), port, budgetMs = START_BUDGET_MS } = {},
 ) {
     const listenOn = port ?? (await demoPort());
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-smoke-home-'));
-    const child = spawn(node, [path.join(dir, 'gameslate.mjs')], {
+    const app = path.join(dir, 'app');
+    const child = spawn(node, [path.join(app, 'gameslate.mjs')], {
         cwd: dir,
         env: {
             ...process.env,
             GAMESLATE_PORT: String(listenOn),
-            GAMESLATE_WEB_DIR: path.join(dir, 'web'),
+            GAMESLATE_WEB_DIR: path.join(app, 'web'),
             GAMESLATE_APP_DIR: dir,
             USERPROFILE: home,
             HOME: home,

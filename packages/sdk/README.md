@@ -95,8 +95,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x`, `0.10.x`, `0.11.x` and `0.12.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x`, `0.10.x`, `0.11.x`, `0.12.x` and `0.13.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.13.0**: the core's update messages (`UpdatesResponseSchema`, `UpdateStatusSchema` and the
+  bodies of `/api/updates/*`), for the tester's signed updates (`docs/specs/updates.md`). Nothing a
+  plugin uses changes.
 - **0.12.0**: a map layer's `placeNames` (`PlaceNameSchema`: a `label`, the `world` point it's
   drawn at, an optional `area` location id) are drawn as text over the map, never as pins: never
   grouped into a count, never tapped, moved aside or faded where they'd cover a pin, and below

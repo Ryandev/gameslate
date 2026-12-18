@@ -44,6 +44,7 @@ async function start(opts: { clock?: 'default' } = {}) {
                 : [],
         isRunning: () => false,
         reload: async () => {},
+        selfUpdates: true,
     });
     const clock = { now: 0 };
     const handler =

@@ -1,0 +1,203 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { handleHttp, type HttpContext } from '../http-routes.js';
+import { NO_MISSION_LABELS } from '../mission-labels.js';
+import { PackCatalog } from '../pack-views.js';
+import { fakeFetch } from '../testing/plugin-release.js';
+import { newKey, presetManifest } from '../testing/tester-release.js';
+import { UpdateRoutes } from './update-routes.js';
+import { Updater } from './updater.js';
+
+let tmp = '';
+let server: http.Server | null = null;
+beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-update-routes-'));
+});
+afterEach(async () => {
+    await new Promise<void>(r => (server ? server.close(() => r()) : r()));
+    server = null;
+    fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+/* the daemon's request handler with only the update routes, over an updater with no network */
+async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
+    const plugins = path.join(tmp, 'app', 'plugins', 'demo');
+    fs.mkdirSync(plugins, { recursive: true });
+    fs.writeFileSync(
+        path.join(plugins, 'manifest.json'),
+        JSON.stringify(presetManifest('demo', '1.0.0')),
+    );
+    const net = fakeFetch(new Map());
+    const updater = withUpdater
+        ? new Updater({
+              updateDir: path.join(tmp, 'update'),
+              appPluginsDir: path.join(tmp, 'app', 'plugins'),
+              installed: '2.3.0',
+              rootKey: o.noKey ? null : newKey().publicKey,
+              fetch: net.fetch,
+              fetchZip: net.fetch,
+              now: () => 0,
+              isGameRead: () => false,
+              restart: () => {},
+          })
+        : null;
+    const ctx: HttpContext = {
+        policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+        webDistDir: tmp,
+        localAssetsDir: undefined,
+        packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
+        registry: new Map(),
+        pluginControl: null,
+        problems: null,
+        updates: new UpdateRoutes(updater),
+        activeGameId: null,
+        seq: 0,
+    };
+    server = http.createServer((req, res) => handleHttp(ctx, req, res));
+    await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('not listening');
+    /* http.request, not fetch: fetch won't send another Host */
+    const call = (
+        method: string,
+        route: string,
+        body?: string,
+        headers: Record<string, string> = {},
+    ) =>
+        new Promise<{ status: number; body: unknown }>((resolve, reject) => {
+            const req = http.request(
+                {
+                    host: '127.0.0.1',
+                    port: address.port,
+                    path: route,
+                    method,
+                    headers: { 'Content-Type': 'application/json', ...headers },
+                },
+                res => {
+                    let text = '';
+                    res.on('data', (c: Buffer) => (text += c.toString()));
+                    res.on('end', () => {
+                        let parsed: unknown = null;
+                        try {
+                            parsed = JSON.parse(text);
+                        } catch {
+                            parsed = null;
+                        }
+                        resolve({ status: res.statusCode ?? 0, body: parsed });
+                    });
+                },
+            );
+            req.on('error', reject);
+            req.end(body);
+        });
+    return { call, net, updater };
+}
+
+describe('UpdateRoutes', () => {
+    it('UPDATES-08: outside the tester’s build the GET says there is no updater and the POSTs are refused', async () => {
+        const { call } = await serve(false);
+        expect(await call('GET', '/api/updates')).toEqual({
+            status: 200,
+            body: { updater: false },
+        });
+        expect((await call('POST', '/api/updates/switch', '{"on":true}')).status).toBe(404);
+    });
+
+    it('UPDATES-07: with no update key every change is refused with the reason, and nothing is fetched', async () => {
+        const { call, net } = await serve(true, { noKey: true });
+        for (const [route, body] of [
+            ['/api/updates/switch', '{"on":true}'],
+            ['/api/updates/check', '{}'],
+            ['/api/updates/install', '{}'],
+            ['/api/updates/accept', JSON.stringify({ manifestSha256: 'a'.repeat(64) })],
+        ] as const)
+            expect(await call('POST', route, body)).toEqual({
+                status: 409,
+                body: { error: 'updates are off: this build has no update key' },
+            });
+        expect(net.requests).toEqual([]);
+    });
+
+    it('UPDATES-18: a change from another site’s page is refused', async () => {
+        const { call, updater } = await serve(true);
+        const other = { Origin: 'https://evil.example' };
+        for (const [route, body] of [
+            ['/api/updates/switch', '{"on":true}'],
+            ['/api/updates/check', '{}'],
+            ['/api/updates/install', '{}'],
+            ['/api/updates/accept', JSON.stringify({ manifestSha256: 'a'.repeat(64) })],
+        ] as const)
+            expect((await call('POST', route, body, other)).status).toBe(403);
+        expect(updater?.view().on).toBe(false);
+    });
+
+    it('UPDATES-18: a request to another host name is refused (allowsHost)', async () => {
+        const { call } = await serve(true);
+        const res = await call('POST', '/api/updates/switch', '{"on":true}', {
+            Host: 'rebound.example',
+        });
+        expect(res.status).toBe(403);
+    });
+
+    it('UPDATES-18: bodies are bounded: no URL, path, version or text is taken', async () => {
+        const { call, net } = await serve(true);
+        expect((await call('POST', '/api/updates/switch', '{"on":"yes"}')).status).toBe(400);
+        expect(
+            (await call('POST', '/api/updates/check', JSON.stringify({ url: 'https://x' }))).status,
+        ).toBe(400);
+        expect(
+            (await call('POST', '/api/updates/accept', JSON.stringify({ manifestSha256: '../x' })))
+                .status,
+        ).toBe(400);
+        expect(
+            (await call('POST', '/api/updates/install', `{"a":"${'x'.repeat(300)}"}`)).status,
+        ).toBe(413);
+        expect(net.requests).toEqual([]);
+        const on = await call('POST', '/api/updates/switch', '{"on":true}');
+        expect(on).toMatchObject({ status: 200, body: { updater: true, on: true } });
+    });
+
+    it('UPDATES-14, UPDATES-15, UPDATES-18: each button reaches its own action, the yes with its release', async () => {
+        const { call, updater } = await serve(true);
+        if (!updater) throw new Error('no updater');
+        const spies = {
+            check: vi.spyOn(updater, 'checkNow').mockResolvedValue(),
+            install: vi.spyOn(updater, 'installNow').mockResolvedValue(),
+            accept: vi.spyOn(updater, 'accept').mockResolvedValue(),
+        };
+        const sha = 'a'.repeat(64);
+        for (const [route, body] of [
+            ['check', '{}'],
+            ['install', '{}'],
+            ['accept', JSON.stringify({ manifestSha256: sha })],
+        ] as const) {
+            expect((await call('POST', `/api/updates/${route}`, body)).status).toBe(200);
+            for (const [name, spy] of Object.entries(spies))
+                expect(spy).toHaveBeenCalledTimes(name === route ? 1 : 0);
+            clearSpies(spies);
+        }
+        await call('POST', '/api/updates/accept', JSON.stringify({ manifestSha256: sha }));
+        expect(spies.accept).toHaveBeenCalledWith(sha);
+    });
+
+    it('UPDATES-20: a switch whose record can’t be written answers 500, said', async () => {
+        const { call, updater } = await serve(true);
+        if (!updater) throw new Error('no updater');
+        vi.spyOn(updater, 'setOn').mockImplementation(() => {
+            throw new Error('EACCES');
+        });
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        expect(await call('POST', '/api/updates/switch', '{"on":true}')).toEqual({
+            status: 500,
+            body: { error: "the update record couldn't be written" },
+        });
+        error.mockRestore();
+    });
+});
+
+function clearSpies(spies: Record<string, { mockClear: () => void }>): void {
+    for (const spy of Object.values(spies)) spy.mockClear();
+}

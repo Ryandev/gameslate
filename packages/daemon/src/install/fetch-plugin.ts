@@ -59,10 +59,13 @@ async function get(fetchFn: FetchFn, url: string, what: string): Promise<Respons
     }
 }
 
+/** A body over its cap. */
+export class TooLarge extends Error {}
+
 /** The response body, refusing more than `maxBytes` (counted as it arrives). */
-async function readCapped(resp: Response, maxBytes: number, what: string): Promise<Buffer> {
+export async function readCapped(resp: Response, maxBytes: number, what: string): Promise<Buffer> {
     if (Number(resp.headers.get('content-length') ?? 0) > maxBytes)
-        throw new Error(`${what} is larger than ${maxBytes} bytes`);
+        throw new TooLarge(`${what} is larger than ${maxBytes} bytes`);
     const chunks: Uint8Array[] = [];
     let size = 0;
     const reader = resp.body?.getReader();
@@ -73,7 +76,7 @@ async function readCapped(resp: Response, maxBytes: number, what: string): Promi
         size += value.length;
         if (size > maxBytes) {
             await reader.cancel();
-            throw new Error(`${what} is larger than ${maxBytes} bytes`);
+            throw new TooLarge(`${what} is larger than ${maxBytes} bytes`);
         }
         chunks.push(value);
     }

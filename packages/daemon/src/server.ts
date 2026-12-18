@@ -37,6 +37,7 @@ import { broadcastTo, countOpenClients, handleWsConnection, type WsHost } from '
 import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problem-log.js';
 import type { ProblemRoutes } from './problem-routes.js';
+import { UpdateRoutes } from './updates/update-routes.js';
 
 export type { DaemonConfigFile } from './boundaries.js';
 export { loadOrCreateDaemonConfig } from './daemon-config.js';
@@ -90,6 +91,8 @@ export class GameSlateDaemon {
     );
     private pluginControl: PluginControl | null = null;
     private problems: { routes: ProblemRoutes; log: ProblemLog } | null = null;
+    /** Settings → Updates' routes (docs/specs/updates.md); the tester's build gives its updater. */
+    updates = new UpdateRoutes(null);
     private readonly viewsSchedule: ViewsSchedule = unsentViewsSchedule();
     private stopMdns: (() => void) | null = null;
     private heartbeatTimer: NodeJS.Timeout | null = null;
@@ -272,6 +275,7 @@ export class GameSlateDaemon {
             registry: this.registry,
             pluginControl: this.pluginControl,
             problems: this.problems?.routes ?? null,
+            updates: this.updates,
             activeGameId: this.live.activeGameId,
             seq: this.live.seq,
         };

@@ -7,6 +7,8 @@ import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
 import { SpoilerSection } from './SpoilerSection.js';
+import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
+import { updateBadge } from '../updates.js';
 import {
     AiSection,
     ScreenSection,
@@ -19,7 +21,15 @@ import {
 export { type SettingsPageProps } from './SettingsSections.js';
 
 type SectionId =
-    'connection' | 'plugins' | 'share' | 'screen' | 'spoilers' | 'ai' | 'reading' | 'about';
+    | 'connection'
+    | 'plugins'
+    | 'share'
+    | 'screen'
+    | 'spoilers'
+    | 'ai'
+    | 'reading'
+    | 'updates'
+    | 'about';
 const SECTION_IDS: readonly SectionId[] = [
     'connection',
     'plugins',
@@ -28,6 +38,7 @@ const SECTION_IDS: readonly SectionId[] = [
     'spoilers',
     'ai',
     'reading',
+    'updates',
     'about',
 ];
 const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id === v);
@@ -96,6 +107,8 @@ export function SettingsPage(props: SettingsPageProps) {
     const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning, aiNeedsLimit);
     const [showQr, setShowQr] = useState(false);
     const plugins = props.plugins.data?.plugins.length;
+    /* only the tester's build has an updater (UPDATES-08) */
+    const updates = useUpdates();
     const card = (id: SectionId, title: string, badge: string | undefined, body: ReactNode) => (
         <SettingsCard
             id={id}
@@ -143,6 +156,7 @@ export function SettingsPage(props: SettingsPageProps) {
                 <AiSection {...props} />,
             )}
             {card('reading', 'How to read GameSlate', undefined, <ReadingKeySection />)}
+            {updatesCard(updates, card)}
             {card(
                 'about',
                 'About',
@@ -150,5 +164,25 @@ export function SettingsPage(props: SettingsPageProps) {
                 <AboutSection plugins={props.plugins.data?.plugins} />,
             )}
         </div>
+    );
+}
+
+/* Updates, in the tester's build only (UPDATES-08); a PC that didn't answer shows why, since a
+ * hidden card would read as "no updater" */
+function updatesCard(
+    updates: ReturnType<typeof useUpdates>,
+    card: (id: 'updates', title: string, badge: string | undefined, body: ReactNode) => ReactNode,
+): ReactNode {
+    const { data, error } = updates;
+    if (data === null)
+        return error === null
+            ? null
+            : card('updates', 'Updates', undefined, <UpdatesUnread error={error} />);
+    if (!data.updater) return null;
+    return card(
+        'updates',
+        'Updates',
+        updateBadge(data.status),
+        <UpdatesSection view={data} error={error} act={updates.act} />,
     );
 }

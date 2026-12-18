@@ -5128,3 +5128,40 @@ select {
     color: inherit;
     text-decoration: none;
 }
+
+/* Settings → Updates (docs/specs/updates.md): its lines on dark plates, as About's; notes kept as
+ * typed; a warning in the warning colour */
+.update-lines {
+    font-size: 13px;
+    line-height: 1.45;
+}
+.update-last {
+    font-size: 12px;
+    color: var(--muted);
+}
+.update-notes > p {
+    white-space: pre-wrap;
+}
+.update-notes > span,
+.update-ask-name {
+    font-weight: 600;
+}
+.update-asks {
+    margin: 2px 0 8px;
+    padding-left: 18px;
+}
+.update-lines > p,
+.update-lines .update-notes > p {
+    margin: 0 0 6px;
+}
+.update-lines > p:last-child {
+    margin-bottom: 0;
+}
+.update-warning {
+    color: var(--danger-text);
+}
+/* greyed while a check runs: the quiet ink on its own dark button, never faded into the gold */
+.updates-section .tool-btn:disabled {
+    color: var(--muted);
+    cursor: default;
+}

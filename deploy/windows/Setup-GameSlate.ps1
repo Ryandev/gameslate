@@ -48,7 +48,7 @@ $CfgKeys = [ordered]@{
     network_cmd_port         = "$CommandPort"
     network_cmd_bind_address = '127.0.0.1'
 }
-$NodeExe = Join-Path $PSScriptRoot 'node\node.exe'
+$NodeExe = Join-Path $PSScriptRoot 'app\node\node.exe'
 $StateFile = Join-Path $env:USERPROFILE '.config\gameslate\windows-setup.json'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 

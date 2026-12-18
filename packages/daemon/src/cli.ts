@@ -47,15 +47,16 @@ import { NetcmdAttach, netcmdSettings, runNetcmdAttach } from './netcmd-attach.j
 import { extraAllowedHosts } from './host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
 import { wallClockMs } from '@gameslate/sources';
+import { startTesterUpdates } from './updates/tester-updater.js';
+import { schedulePluginUpdates } from './install/update-timers.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
 /* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
 const CORE_VERSION = typeof __GAMESLATE_VERSION__ === 'string' ? __GAMESLATE_VERSION__ : 'dev';
+/* the tester's build: started by GameSlate.cmd, which names the folder it was unpacked to */
+const TESTER = { appDir: process.env.GAMESLATE_APP_DIR, installed: CORE_VERSION };
 
-/* plugins added by URL: their manifests are re-read this often, and a download gives up after */
-const UPDATE_CHECK_MS = 60 * 60 * 1000;
-const FIRST_UPDATE_CHECK_MS = 60 * 1000;
-const WAITING_UPDATES_MS = 60 * 1000;
+/* a plugin's download gives up after */
 const FETCH_TIMEOUT_MS = 60 * 1000;
 
 type Paths = DaemonPaths;
@@ -172,7 +173,8 @@ function extractInputs(
 /* Every fetch the daemon makes for plugins: https, public hosts only, redirects checked. */
 const lookupAll = async (host: string) =>
     (await dns.lookup(host, { all: true })).map(a => a.address);
-const publicFetch = () => publicOnlyFetch(lookupAll, fetch, FETCH_TIMEOUT_MS);
+const publicFetchFor = (timeoutMs: number) => publicOnlyFetch(lookupAll, fetch, timeoutMs);
+const publicFetch = () => publicFetchFor(FETCH_TIMEOUT_MS);
 
 const downloadCache = (paths: Paths) =>
     publicDownloadCache(paths.downloadsDir, lookupAll, line => console.error(line));
@@ -264,6 +266,8 @@ async function pluginInstaller(
             const active = daemon.activeGame();
             return active !== null && games.includes(active);
         },
+        /* the tester's build updates only through the core's signed channel (UPDATES-17) */
+        selfUpdates: TESTER.appDir === undefined,
         reload: async () => {
             const previous = control().loadedPlugins();
             const loaded = await loadPlugins(paths.pluginDirs, {
@@ -284,18 +288,6 @@ async function pluginInstaller(
         },
     });
     return { installer, routes: new InstallRoutes(installer) };
-}
-
-/** The update checks: soon after start, then hourly; pending automatic updates every minute. */
-function scheduleUpdates(installer: PluginInstaller): NodeJS.Timeout[] {
-    const report = (e: unknown) =>
-        console.error(`[plugins] updates: ${e instanceof Error ? e.message : String(e)}`);
-    const check = () => void installer.checkForUpdates().catch(report);
-    return [
-        setTimeout(check, FIRST_UPDATE_CHECK_MS),
-        setInterval(check, UPDATE_CHECK_MS),
-        setInterval(() => void installer.applyWaitingUpdates().catch(report), WAITING_UPDATES_MS),
-    ].map(t => t.unref());
 }
 
 /** `gameslate run -- <game>`: the game's exit code. */
@@ -408,7 +400,7 @@ async function main() {
     });
     direct.setPlugins(control.liveSources());
     netcmd?.setPlugins(control.liveSources());
-    const updateTimers = scheduleUpdates(install.installer);
+    const updateTimers = schedulePluginUpdates(install.installer, TESTER.appDir !== undefined);
     daemon.setPluginControl(control);
     /* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
      * stats nor reports games running outside one (demo runs mustn't touch the machine's games) */
@@ -420,14 +412,15 @@ async function main() {
         ? setInterval(() => direct.pollTick(), DIRECT_POLL_MS)
         : undefined;
 
-    const shutdown = async () => {
+    const shutdown = async (code = 0) => {
         clearInterval(directPollTimer);
         netcmd?.stop();
         for (const t of updateTimers) clearTimeout(t);
         direct.close();
         await daemon.stop();
-        process.exit(0);
+        process.exit(code);
     };
+    updateTimers.push(...startTesterUpdates(TESTER, daemon, publicFetchFor, shutdown));
     process.on('SIGINT', () => void shutdown());
     process.on('SIGTERM', () => void shutdown());
 }

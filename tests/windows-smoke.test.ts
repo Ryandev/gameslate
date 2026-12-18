@@ -9,10 +9,11 @@ import { smokeTest } from '../tools/windows-smoke.mjs';
  * here on a stand-in GameSlate: this machine's node in place of the zip's node.exe.
  */
 
-/* an unpacked folder whose gameslate.mjs is `script` */
+/* an unpacked folder whose app\gameslate.mjs is `script`, laid out as the zip is (UPDATES-16) */
 function unpacked(script: string): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-smoke-'));
-    fs.writeFileSync(path.join(dir, 'gameslate.mjs'), script);
+    fs.mkdirSync(path.join(dir, 'app'));
+    fs.writeFileSync(path.join(dir, 'app', 'gameslate.mjs'), script);
     return dir;
 }
 

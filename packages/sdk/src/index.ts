@@ -40,3 +40,4 @@ export * from './pack-icons.js';
 export * from './spoilers.js';
 export * from './problems.js';
 export * from './map-cells.js';
+export * from './updates.js';

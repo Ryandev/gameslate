@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { RESTART_TO_UPDATE } from '../packages/daemon/src/updates/tester-updater.js';
 import { crlf } from '../tools/package-windows-tester.mjs';
 
 /*
@@ -119,7 +120,8 @@ describe('the setup script, as written', () => {
         expect(ruleCommand('$PhoneBlockRule')).toMatch(
             /-Program \$NodeExe -Action Block -Profile Public, Domain/,
         );
-        expect(SETUP).toMatch(/\$NodeExe = Join-Path \$PSScriptRoot 'node\\node\.exe'/);
+        /* the build's node.exe sits in app\, the same path across updates (UPDATES-16) */
+        expect(SETUP).toMatch(/\$NodeExe = Join-Path \$PSScriptRoot 'app\\node\\node\.exe'/);
         const add = fn('Invoke-ElevatedStep');
         /* run again: its own rules replaced by name, never a second copy */
         expect(add.indexOf('Remove-NetFirewallRule -Name $PhoneAllowRule')).toBeLessThan(
@@ -201,10 +203,10 @@ describe('the setup script, as written', () => {
 
 describe('the launcher and the README', () => {
     it("WINDOWS-13: GameSlate.cmd runs the zip's own Node in its window, asks GameSlate to open its page, reads the disc", () => {
-        expect(LAUNCHER).toMatch(/^"%HERE%node\\node\.exe" "%HERE%gameslate\.mjs"$/m);
+        expect(LAUNCHER).toMatch(/^"%HERE%app\\node\\node\.exe" "%HERE%app\\gameslate\.mjs"$/m);
         expect(LAUNCHER).not.toMatch(/^start /im);
         expect(LAUNCHER).toMatch(/^set "GAMESLATE_OPEN_PAGE=1"$/m);
-        expect(LAUNCHER).toMatch(/^set "GAMESLATE_WEB_DIR=%HERE%web"$/m);
+        expect(LAUNCHER).toMatch(/^set "GAMESLATE_WEB_DIR=%HERE%app\\web"$/m);
         expect(LAUNCHER).toMatch(/^set "GAMESLATE_APP_DIR=%HERE:~0,-1%"$/m);
         expect(LAUNCHER).toMatch(/reg query HKCU\\Environment \/v GAMESLATE_NETCMD_DISC/);
     });
@@ -228,7 +230,7 @@ describe('the launcher and the README', () => {
         );
     });
 
-    it('WINDOWS-20: the README says what it does, each change and its undo, the disc, no BIOS, unsigned, no updates, logs', () => {
+    it('WINDOWS-20: the README says what it does, each change and its undo, the disc, no BIOS, unsigned, updates off until turned on, logs', () => {
         for (const said of [
             /second screen/,
             /Setup-GameSlate\.cmd -Undo/,
@@ -239,12 +241,41 @@ describe('the launcher and the README', () => {
             /Your own dump of Castlevania: Symphony of the Night/,
             /PCSX-ReARMed needs no BIOS/,
             /isn't signed/,
-            /doesn't update itself/,
+            /Updates are off until you turn them on/,
+            /tells GitHub this laptop's internet address/,
+            /rename app to app-broken and update\\previous to app/,
             /before you first start GameSlate/,
             /user name/,
             /group is "GameSlate"/,
         ])
             expect(README).toMatch(said);
+    });
+});
+
+describe('the launcher swaps in an update', () => {
+    it('UPDATES-16: before the start, with no ( ) block around a path, again only on exit code 75; run on Windows by CI', () => {
+        const lines = LAUNCHER.split(/\r?\n/);
+        const at = (line: string) => lines.indexOf(line);
+        expect(at('if exist "%HERE%update\\next\\gameslate.mjs" call :swap')).toBeGreaterThan(0);
+        expect(at('if exist "%HERE%update\\next\\gameslate.mjs" call :swap')).toBeLessThan(
+            at('"%HERE%app\\node\\node.exe" "%HERE%app\\gameslate.mjs"'),
+        );
+        expect(lines[at('"%HERE%app\\node\\node.exe" "%HERE%app\\gameslate.mjs"') + 1]).toBe(
+            'set "CODE=%ERRORLEVEL%"',
+        );
+        /* the code the daemon exits with to hand over a staged build */
+        expect(LAUNCHER.split(/\r?\n/)).toContain(
+            `if not "%CODE%"=="${RESTART_TO_UPDATE}" goto stopped`,
+        );
+        /* a ( ) block would end at the ")" of a folder named "GameSlate-2.4.0 (1)" */
+        expect(LAUNCHER).not.toMatch(/\(\s*$/m);
+        expect(LAUNCHER).toMatch(/^move "%HERE%app" "%HERE%update\\previous" >nul 2>nul$/m);
+        expect(LAUNCHER).toMatch(/^move "%HERE%update\\next" "%HERE%app" >nul 2>nul$/m);
+        expect(LAUNCHER).toMatch(/^move "%HERE%update\\previous" "%HERE%app" >nul$/m);
+        const ci = fs.readFileSync(path.join(DIR, '../../.github/workflows/ci.yml'), 'utf8');
+        expect(ci).toMatch(
+            /\n {2}windows-launcher:\n {4}runs-on: windows-latest\n[\s\S]*run: node tools\/check-windows-launcher\.mjs\n/,
+        );
     });
 });
 
