@@ -61,11 +61,22 @@ address.
 - **NETWORK-02** Off, GameSlate listens on `127.0.0.1` and `::1` only; on, on every IPv4 address
   (`0.0.0.0`, as before the switch) and `::1`. A computer with IPv6 turned off listens on IPv4
   loopback alone, and says so.
-- **NETWORK-03** Turning it on is taken only from a connection whose socket's remote address is
-  this computer's loopback (`127.0.0.0/8`, `::1`, or either as IPv4-mapped IPv6); a header
-  (`X-Forwarded-For`, `Forwarded`, a Host of `localhost`) changes nothing. It is refused from
-  another site's page (`fromOwnPage`), and a body other than `{ "lan": true | false }` is
-  refused.
+- **NETWORK-03** Turning it on is taken only from GameSlate on this computer
+  (`isThisComputer`), which takes all three: the socket's remote address is this computer's
+  loopback (`127.0.0.0/8`, `::1`, or either as IPv4-mapped IPv6); the `Host` names loopback
+  (`localhost`, `127.x.x.x`, `[::1]`, any port); and the request carries no proxy header
+  (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, any other `X-Forwarded-*`, any `Tailscale-*`).
+  A header never makes a request this computer's: from a network socket, a Host of `localhost`
+  changes nothing. It is refused from another site's page (`fromOwnPage`), and a body other
+  than `{ "lan": true | false }` is refused. Amended 2026-12-18 (#46): the socket alone let a
+  proxy on the PC (`tailscale serve`), which connects from loopback, turn it on for every device
+  behind it. Not covered, as it can't be: a forwarder on the PC that adds no proxy header (a raw
+  TCP forward, `ssh -L`, an nginx `proxy_pass` that sets Host to the upstream) looks exactly like
+  the PC to a tool sending no Origin; a browser behind one is still refused by `fromOwnPage`.
+  Which connections are served while it's off (NETWORK-01) and which close when it's turned
+  off (NETWORK-04) is still judged by the socket alone, before any header is read: a proxy on
+  the PC that the Host allowlist (`allowsHost`) lets through is served while off, but can't turn
+  it on.
 - **NETWORK-04** Turning it off is taken from any device that can connect. The answer goes
   first; then every connection from the network closes (the one that asked included) and new
   ones are refused, while this computer's stay. On a device other than the PC, Share says that
@@ -93,8 +104,8 @@ address.
 - **NETWORK-10** While the switch is on, the QR code and Copy link carry, on a page opened on the
   PC itself (`localhost`, `127.x`, `[::1]`), the PC's network link as the PC gives it (its
   network address, else its `.local` name), never `localhost`; on another device, the address
-  that device opened. "On the PC itself" is the PC's judgement of the asking connection's
-  socket (`here` in the answer), not the page's address.
+  that device opened. "On the PC itself" is the PC's judgement of the asking request
+  (`isThisComputer`, NETWORK-03: `here` in the answer), not the page's address.
 - **NETWORK-11** The tray's Open GameSlate, a second launch (`gameslate open`) and the first
   start's page open `http://localhost:<port>/` in the PC's browser, which answers whether or not
   other devices may connect.

@@ -78,9 +78,13 @@ Nothing here is built yet. Every criterion is in italics until it is built with 
 - **On a PC several people sign in to, every program any of them runs reaches loopback.** So
   any of them is "the PC". This is the trust boundary NETWORK-03 already has: GameSlate is the
   player's own PC. It is said here, not fixed.
-- **A gap outside this spec (#46):** NETWORK-03 checks only the socket. So a proxy on
-  the PC (`tailscale serve`) can turn the switch on from the network today, the same gap the
-  header rule above closes for pairing.
+- **Narrowed outside this spec (#46, 2026-12-18):** NETWORK-03 used to check only the socket,
+  so a proxy on the PC (`tailscale serve`) could turn the switch on from the network. It now asks
+  `isThisComputer` (`packages/daemon/src/access.ts`): socket, Host and no proxy header, the rule
+  this spec uses for "the PC". That stops a proxy that says it is one (`X-Forwarded-*`,
+  `Forwarded`, `Via`, `Tailscale-*`). A forwarder that says nothing (a TCP forward such as
+  `ssh -L`, an nginx `proxy_pass` that rewrites Host to loopback) still looks like the PC to a
+  tool with no Origin: the same "any program on the PC is the PC" boundary as above.
 - **The 10-minute claim is only for a PC with no screen of its own**, the one whose service sets
   `GAMESLATE_NETWORK_ACCESS=always`. Anywhere else, the PC's own browser is already the primary
   (above), so another device joins only through Add a device. A network claim there would only

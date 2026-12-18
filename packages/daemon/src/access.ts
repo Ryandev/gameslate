@@ -1,5 +1,6 @@
 import type http from 'node:http';
-import { allowedHosts, interfaceAddresses, isAllowedHost } from './host-allowlist.js';
+import { allowedHosts, hostOf, interfaceAddresses, isAllowedHost } from './host-allowlist.js';
+import { isLoopbackAddress } from './listeners.js';
 
 /**
  * Who the daemon answers to: fixed for the daemon's life. There is no pairing token: GameSlate is
@@ -48,4 +49,45 @@ export function fromOwnPage(req: http.IncomingMessage): boolean {
     } catch {
         return false;
     }
+}
+
+/* Headers a proxy adds to what it forwards. A proxy on the PC itself (`tailscale serve`)
+ * connects from loopback, so its socket alone would make every device behind it "the PC".
+ * `via` is the one HTTP requires of a proxy (Caddy, Apache send it); `cf-connecting-ip` is
+ * cloudflared's. A forwarder that adds none (raw TCP, a bare nginx `proxy_pass`) can't be told
+ * from the PC: NETWORK-03 says so. */
+const PROXY_HEADERS = ['x-forwarded-for', 'forwarded', 'x-real-ip', 'via', 'cf-connecting-ip'];
+const PROXY_HEADER_PREFIXES = ['x-forwarded-', 'tailscale-'];
+
+/** What `isThisComputer` reads of a request: its socket's remote address and its headers. */
+export type AskingRequest = {
+    socket: { remoteAddress?: string | undefined };
+    headers: http.IncomingHttpHeaders;
+};
+
+function carriesProxyHeader(req: AskingRequest): boolean {
+    return Object.keys(req.headers).some(
+        name => PROXY_HEADERS.includes(name) || PROXY_HEADER_PREFIXES.some(p => name.startsWith(p)),
+    );
+}
+
+/** Whether the Host header is a loopback name: `localhost`, `127.x.x.x` or `[::1]`, any port. */
+function namesLoopback(header: string | undefined): boolean {
+    const host = hostOf(header);
+    return host !== null && (host === 'localhost' || isLoopbackAddress(host));
+}
+
+/**
+ * Whether a request comes from GameSlate on the PC itself (NETWORK-03, #46): its socket is
+ * loopback, its Host is a loopback name, and it carries no proxy header. The socket alone isn't
+ * enough: a proxy on the PC forwards other devices' requests from loopback, under their Host and
+ * with its own headers. Headers alone prove nothing either: the socket is the only thing a
+ * device on the network can't set.
+ */
+export function isThisComputer(req: AskingRequest): boolean {
+    return (
+        isLoopbackAddress(req.socket.remoteAddress) &&
+        namesLoopback(req.headers.host) &&
+        !carriesProxyHeader(req)
+    );
 }

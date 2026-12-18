@@ -5,7 +5,7 @@ import {
     type NetworkAccessBody,
     type NetworkAccessResponse,
 } from '@gameslate/sdk';
-import { CROSS_ORIGIN, fromOwnPage } from './access.js';
+import { CROSS_ORIGIN, fromOwnPage, isThisComputer, type AskingRequest } from './access.js';
 import { readRequestBody } from './boundaries.js';
 import { saveLanAccess } from './daemon-config.js';
 import { isLoopbackAddress, Listeners, listenAddresses } from './listeners.js';
@@ -19,8 +19,9 @@ import type { DaemonOptions } from './server.js';
  * GameSlate listens on loopback only. On, it listens on the network and answers mDNS.
  *
  *   GET  /api/network            the switch, and the link a phone opens while it's on
- *   POST /api/network  { lan }   on only from a connection whose socket is this computer's own
- *                                (never judged by a header); off from any device
+ *   POST /api/network  { lan }   on only from GameSlate on this computer (`isThisComputer`:
+ *                                its socket and Host are loopback, no proxy header); off from
+ *                                any device
  *
  * Both from GameSlate's own page only (`fromOwnPage`), to this machine's names (`allowsHost`).
  */
@@ -135,13 +136,13 @@ export class NetworkAccess {
         return this.lan || isLoopbackAddress(socket.remoteAddress);
     }
 
-    /** The switch as the asking connection sees it: `here` is whether it is this computer's,
-     * by its socket (NETWORK-10). */
-    view(socket: Socket): NetworkAccessResponse {
+    /** The switch as the asking request sees it: `here` is whether it comes from this computer
+     * (`isThisComputer`, NETWORK-10). */
+    view(req: AskingRequest): NetworkAccessResponse {
         const shape = {
             fixed: this.opts.fixed,
             pcOs: this.opts.platform === 'win32' ? ('windows' as const) : ('other' as const),
-            here: isLoopbackAddress(socket.remoteAddress),
+            here: isThisComputer(req),
             problem: this.problem,
         };
         return this.lan
@@ -156,7 +157,7 @@ export class NetworkAccess {
                 path: '/api/network',
                 handle: (req, res) =>
                     fromOwnPage(req)
-                        ? reply(res, 200, this.view(req.socket))
+                        ? reply(res, 200, this.view(req))
                         : reply(res, 403, { error: CROSS_ORIGIN }),
             },
             {
@@ -180,9 +181,7 @@ export class NetworkAccess {
         if (body.kind === 'too-large') return reply(res, 413, { error: 'too large' });
         const parsed = parseBody(body.text);
         if (!parsed) return reply(res, 400, { error: 'invalid body' });
-        /* by the socket the request came on, never a header: a proxy's X-Forwarded-For or a
-         * Host of "localhost" says nothing of where the request came from */
-        if (parsed.lan && !isLoopbackAddress(req.socket.remoteAddress))
+        if (parsed.lan && !isThisComputer(req))
             return reply(res, 403, {
                 error: 'other devices can be let in only from GameSlate on the PC itself',
             });
@@ -200,7 +199,7 @@ export class NetworkAccess {
         req: http.IncomingMessage,
         res: http.ServerResponse,
     ): Promise<void> {
-        if (lan === this.lan) return reply(res, 200, this.view(req.socket));
+        if (lan === this.lan) return reply(res, 200, this.view(req));
         if (lan) await this.turnOn(req, res);
         else await this.turnOff(req, res);
     }
@@ -222,7 +221,7 @@ export class NetworkAccess {
         this.lan = true;
         this.stopMdns = this.opts.startMdns();
         this.opts.log('[gameslate] other devices on this network may connect now');
-        reply(res, 200, this.view(req.socket));
+        reply(res, 200, this.view(req));
     }
 
     /* Off first, saved after: a settings folder that can't be written never keeps the network
@@ -239,7 +238,7 @@ export class NetworkAccess {
             saveFailed = e instanceof Error ? e.message : String(e);
             this.opts.log(`[gameslate] the network switch is off, but not saved: ${saveFailed}`);
         }
-        if (saveFailed === null) reply(res, 200, this.view(req.socket));
+        if (saveFailed === null) reply(res, 200, this.view(req));
         else
             reply(res, 500, {
                 error: `Other devices are shut out, but the switch couldn't be saved, so it will be on again at GameSlate's next start: ${saveFailed}`,

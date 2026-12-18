@@ -99,7 +99,7 @@ export function NetworkSwitch(props: { network: NetworkRead; set: (lan: boolean)
         </p>
     );
     if (network === undefined) return error;
-    /* this page is on the PC itself, by its socket as the PC judged it */
+    /* this page is on the PC itself, as the PC judged the request (`isThisComputer`, NETWORK-03) */
     const local = network.here;
     if (network.fixed)
         return (

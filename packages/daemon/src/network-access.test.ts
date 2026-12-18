@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket, { WebSocketServer } from 'ws';
-import { CROSS_ORIGIN } from './access.js';
+import { CROSS_ORIGIN, isThisComputer } from './access.js';
 import { serveOn } from './http-routes.js';
 import { isLoopbackAddress, isNoIpv6, listenAddresses } from './listeners.js';
 import { newLiveSession } from './live-session.js';
@@ -26,6 +26,21 @@ function networkAddress(): string {
     throw new Error('these tests need a network address on this machine (none is up)');
 }
 const LAN = networkAddress();
+
+/** A request from GameSlate on the PC, as `isThisComputer` and `view` read one. */
+const fromPc = { socket: { remoteAddress: '127.0.0.1' }, headers: { host: 'localhost:4310' } };
+
+/* What a proxy adds to a request it forwards (#46): `tailscale serve` sends the first and the
+ * Tailscale-* ones; the rest are other proxies' spellings. */
+const PROXY_HEADERS: Array<Record<string, string>> = [
+    { 'x-forwarded-for': '192.168.1.20' },
+    { forwarded: 'for=192.168.1.20' },
+    { 'x-real-ip': '192.168.1.20' },
+    { 'x-forwarded-proto': 'https' },
+    { 'tailscale-user-login': 'someone@example.com' },
+    { via: '1.1 caddy' },
+    { 'cf-connecting-ip': '192.168.1.20' },
+];
 
 type Answer = { status: number; body: string };
 
@@ -202,6 +217,46 @@ describe('turning it on', () => {
         expect(JSON.parse(asked.body).error).toMatch(/only from GameSlate on the PC itself/);
     });
 
+    it.each([
+        ['127.0.0.1', 'localhost'],
+        ['127.0.0.1', '127.0.0.1'],
+        ['::1', '[::1]'],
+    ])('NETWORK-03: from this computer (%s) with a Host of %s works', async (from, name) => {
+        const { port } = await startDaemon();
+        const res = await turn(from, port, true, { host: `${name}:${port}` });
+        expect(res.status).toBe(200);
+        expect(JSON.parse(res.body)).toMatchObject({ lan: true, here: true });
+    });
+
+    it("NETWORK-03 (#46): a loopback socket naming the PC's network address is refused", async () => {
+        /* a proxy on the PC forwards a phone's request from loopback, under the phone's Host */
+        const { port } = await startDaemon();
+        const asked = await turn('127.0.0.1', port, true, { host: `${LAN}:${port}` });
+        expect(asked.status).toBe(403);
+        expect(JSON.parse(asked.body).error).toMatch(/only from GameSlate on the PC itself/);
+        expect(await answers(LAN, port)).toBe(false);
+        const seen = await request('127.0.0.1', port, {
+            path: '/api/network',
+            headers: { host: `${LAN}:${port}` },
+        });
+        expect(JSON.parse(seen.body)).toMatchObject({ lan: false, here: false });
+    });
+
+    it.each(PROXY_HEADERS)(
+        'NETWORK-03, NETWORK-10 (#46): a loopback socket carrying %j is refused, and told it is not the PC',
+        async header => {
+            const { port } = await startDaemon();
+            const asked = await turn('127.0.0.1', port, true, header);
+            expect(asked.status).toBe(403);
+            expect(await answers(LAN, port)).toBe(false);
+            const seen = await request('127.0.0.1', port, {
+                path: '/api/network',
+                headers: header,
+            });
+            expect(JSON.parse(seen.body)).toMatchObject({ lan: false, here: false });
+        },
+    );
+
     it("NETWORK-03: from another site's page is refused", async () => {
         const { port } = await startDaemon();
         const res = await turn('127.0.0.1', port, true, { origin: 'https://evil.example' });
@@ -320,6 +375,49 @@ describe('isLoopbackAddress', () => {
     });
 });
 
+describe('isThisComputer', () => {
+    const asking = (remoteAddress: string | undefined, headers: Record<string, string>) => ({
+        socket: { remoteAddress },
+        headers,
+    });
+    it.each([
+        ['127.0.0.1', 'localhost:4310', true],
+        ['127.0.0.1', 'LOCALHOST', true],
+        ['127.0.0.1', '127.0.0.1:4310', true],
+        ['127.0.0.1', '127.4.5.6', true],
+        ['::ffff:127.0.0.1', '127.0.0.1:4310', true],
+        ['::1', '[::1]:4310', true],
+        ['127.0.0.1', '[::ffff:127.0.0.1]:4310', true],
+        ['127.0.0.1', 'chimeraos.local:4310', false],
+        ['127.0.0.1', '192.168.1.250:4310', false],
+        ['127.0.0.1', 'localhost.evil.example', false],
+        ['127.0.0.1', '127.0.0.1.evil.example', false],
+        ['192.168.1.20', 'localhost:4310', false],
+        [undefined, 'localhost:4310', false],
+    ])('NETWORK-03: a socket from %s with Host %s is this computer: %s', (from, host, here) => {
+        expect(isThisComputer(asking(from, { host }))).toBe(here);
+    });
+
+    it('NETWORK-03: an ordinary header beside a loopback Host is still this computer', () => {
+        expect(
+            isThisComputer(
+                asking('127.0.0.1', { host: 'localhost:4310', 'x-requested-with': 'fetch' }),
+            ),
+        ).toBe(true);
+    });
+
+    it('NETWORK-03: a request with no Host is not this computer', () => {
+        expect(isThisComputer(asking('127.0.0.1', {}))).toBe(false);
+    });
+
+    it.each(PROXY_HEADERS)('NETWORK-03 (#46): a loopback request carrying %j is not', header => {
+        expect(isThisComputer(fromPc)).toBe(true);
+        expect(isThisComputer({ ...fromPc, headers: { ...fromPc.headers, ...header } })).toBe(
+            false,
+        );
+    });
+});
+
 describe('isNoIpv6', () => {
     const err = (code: string) => Object.assign(new Error(code), { code });
     it.each([
@@ -421,7 +519,7 @@ describe('when a listener or the save fails', () => {
         });
         await turn('127.0.0.1', s.port, false);
         await vi.waitFor(() =>
-            expect(s.access.view({ remoteAddress: '127.0.0.1' }).problem).toMatch(
+            expect(s.access.view(fromPc).problem).toMatch(
                 /couldn't listen on this computer: listen EADDRINUSE/,
             ),
         );
