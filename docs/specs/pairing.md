@@ -294,6 +294,14 @@ CN), and EKU `serverAuth`.
 
 | Field | Who controls it | Who receives it, through what |
 |---|---|---|
+The maker is built, not yet wired (2026-12-18): `packages/daemon/src/tls/certificate.ts` takes
+the `.local` names, the addresses, the lifetime and a clock (it starts an hour before the clock,
+for a device whose clock runs behind), and gives the certificate, its PKCS #8 key
+and the fingerprint in groups of four. Its tests parse it with Node and openssl and make a TLS
+handshake with it. Like the spike's, its keyUsage has no `keyCertSign`, so OpenSSL doesn't
+count it as its own issuer (`checkIssued` is false); trusted as itself (a browser's accepted
+exception, or `ca:` in a test), it still connects.
+
 | The landing page (its text, pictures and script) | the core (static, in the build) | any device on the network, and anyone watching the Wi-Fi: plain http |
 | The landing page's https link (the system's one https name, the port) | the core: avahi's published name on Linux, `gameslate-<pc>.local` on Windows; the name holds the PC's hostname, which the player set | the same; the name is already on the network through mDNS |
 | The certificate's current fingerprint, in the landing page's script, never shown (only to tell a changed certificate, PAIRING-04) | the core | the same; it is the hash of what every TLS handshake sends anyway |
@@ -336,7 +344,7 @@ on that list reads "Device".
 
 ## Criteria (not built: #17, waiting on the open questions above)
 
-### https and the landing page (`packages/daemon/src/tls*.ts`, `landing/`)
+### https and the landing page (`packages/daemon/src/tls/`, `landing/`)
 
 - _PAIRING-01 (not built: #17) While other devices may connect, GameSlate answers https on its
   port, with a certificate made on the PC the first time it is needed:
