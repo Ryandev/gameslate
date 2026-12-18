@@ -15,13 +15,135 @@ export const PROBE_PATH = '/tls-probe.png';
 /** How often the page tries the https address. */
 export const PROBE_EVERY_MS = 2000;
 
+/*
+ * What the page carries from this http address's storage to the https app (PAIRING-06), in the
+ * web app's `#carry=` link (`packages/web/src/hostSwitch.ts`). Copies of the web app's names, as
+ * the daemon can't import the web app: `tests/landing-carry.test.ts` runs this page's carry into
+ * the web app's reader and fails when they drift.
+ */
+/** The settings that move with the player (hostSwitch.ts's CARRIED_KEYS). */
+export const CARRIED_STORAGE_KEYS = [
+    'gameslate.activePanel',
+    'gameslate.mapOptions',
+    'gameslate.inventoryOptions',
+    'gameslate.missionsOptions',
+    'gameslate.chatOptions',
+] as const;
+/** Where the web app keeps the AI settings, key included (ai-settings.ts). */
+export const AI_SETTINGS_KEY = 'gameslate.llmSettings';
+/** Set on this http address once https has loaded here and its settings went with the page:
+ * a later carry would put stale settings over what the player set on https since. */
+export const CARRY_SENT_KEY = 'gameslate.carriedToSecure';
+/** The AI types the web app knows (ai-settings.ts's AI_KINDS): an AI value it can't read would
+ * make the https app refuse the whole carry, the other settings with it. */
+export const CARRIED_AI_KINDS = [
+    'anthropic',
+    'openai',
+    'gemini',
+    'openrouter',
+    'litellm',
+    'local',
+    'openai-compatible',
+] as const;
+/* the providers of the shape saved before 2026-12-12, which never changes again */
+const LEGACY_AI_PROVIDERS = ['gemini', 'anthropic', 'openrouter'];
+
 /* Picks the steps for the device (PAIRING-34): iPadOS Safari reports itself as a Mac, so a Mac
  * with a touch screen is an iPad. Then tries the https address every PROBE_EVERY_MS, and goes on
  * once it loads (PAIRING-33). Opened by address (PAIRING-36), each try asks the name's https
- * first and goes there when it loads, else the address's. Plain ES5: it runs on any browser the
- * steps are for. */
+ * first and goes there when it loads, else the address's.
+ * The settings (PAIRING-06, 24): on opening, the AI key is taken out of this address's storage
+ * at once, since it never travels and only waits here to be read. Going on carries the settings
+ * in the link's fragment; once the https address has loaded here, going on also deletes the AI
+ * settings and marks them carried. Continue tapped before then keeps them for the next try, as
+ * the device may turn back at the browser's warning.
+ * Plain ES5: it runs on any browser the steps are for. */
 const SCRIPT = `(function () {
   'use strict';
+  var CARRIED = ${JSON.stringify(CARRIED_STORAGE_KEYS)};
+  var AI_KEY = ${JSON.stringify(AI_SETTINGS_KEY)};
+  var SENT = ${JSON.stringify(CARRY_SENT_KEY)};
+  var KINDS = ${JSON.stringify(CARRIED_AI_KINDS)};
+  var PROVIDERS = ${JSON.stringify(LEGACY_AI_PROVIDERS)};
+  /* storage refused (a browser set to keep nothing) holds nothing to carry or delete */
+  function storage() {
+    try {
+      return localStorage;
+    } catch (e) {
+      return null;
+    }
+  }
+  /* The AI settings as the carry takes them: the type and model, and whether there was a key,
+   * never the key, the address or the limits (the https app sets those again, SETTINGS-27).
+   * Null for a value the web app couldn't read. A subscription token isn't a key to type again
+   * (SETTINGS-18). */
+  function carriedAi(raw) {
+    var saved;
+    try {
+      saved = JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+    if (saved === null || typeof saved !== 'object' || typeof saved.model !== 'string') return null;
+    var out = { model: saved.model };
+    if (KINDS.indexOf(saved.kind) >= 0) out.kind = saved.kind;
+    else if (PROVIDERS.indexOf(saved.provider) >= 0) out.provider = saved.provider;
+    else return null;
+    var key = typeof saved.apiKey === 'string' ? saved.apiKey.replace(/^\\s+|\\s+$/g, '') : '';
+    if (key.indexOf('sk-ant-oat') === 0) out.keyNotCarried = 'subscription';
+    else if (saved.keyNotCarried === 'subscription' || saved.keyNotCarried === 'moved')
+      out.keyNotCarried = saved.keyNotCarried;
+    out.hadKey = out.keyNotCarried !== 'subscription' && (key !== '' || saved.hadKey === true);
+    return JSON.stringify(out);
+  }
+  /* what can't be carried can't be read here either: it goes with the key */
+  function dropKey(store) {
+    var raw = store === null ? null : store.getItem(AI_KEY);
+    if (raw === null) return;
+    var ai = carriedAi(raw);
+    if (ai === null) store.removeItem(AI_KEY);
+    else store.setItem(AI_KEY, ai);
+  }
+  function carryHash(store) {
+    if (store === null || store.getItem(SENT) !== null) return '';
+    var saved = {};
+    var any = false;
+    for (var i = 0; i < CARRIED.length; i++) {
+      var value = store.getItem(CARRIED[i]);
+      if (value !== null) {
+        saved[CARRIED[i]] = value;
+        any = true;
+      }
+    }
+    var ai = store.getItem(AI_KEY);
+    if (ai !== null) {
+      saved.ai = ai;
+      any = true;
+    }
+    return any ? '#carry=' + encodeURIComponent(JSON.stringify(saved)) : '';
+  }
+  /* once: a probe loading after Continue was tapped would replace the carry's navigation */
+  var gone = false;
+  /* replaced, not pushed: the history keeps no entry holding the fragment's settings */
+  function goOn(address, loaded) {
+    if (gone) return;
+    gone = true;
+    var store = storage();
+    var hash = carryHash(store);
+    document.body.setAttribute('data-state', 'continuing to ' + address);
+    location.replace(address + hash);
+    if (!loaded || store === null) return;
+    store.removeItem(AI_KEY);
+    if (hash !== '') store.setItem(SENT, '1');
+  }
+  dropKey(storage());
+  var gos = document.querySelectorAll('[data-go]');
+  for (var g = 0; g < gos.length; g++) {
+    gos[g].addEventListener('click', function (event) {
+      event.preventDefault();
+      goOn(event.currentTarget.getAttribute('href'), false);
+    });
+  }
   function deviceKindOf(ua, touchPoints) {
     if (/iPhone|iPad|iPod/.test(ua)) return 'apple';
     if (/Macintosh/.test(ua) && touchPoints > 1) return 'apple';
@@ -49,13 +171,13 @@ const SCRIPT = `(function () {
   function attempt(address, failed) {
     var image = new Image();
     image.onload = function () {
-      document.body.setAttribute('data-state', 'continuing to ' + address);
-      location.replace(address);
+      goOn(address, true);
     };
     image.onerror = failed;
     image.src = address + '${PROBE_PATH.slice(1)}?try=' + tries;
   }
   function probe() {
+    if (gone) return;
     tries += 1;
     var wait = function () {
       setTimeout(probe, ${PROBE_EVERY_MS});
@@ -152,7 +274,7 @@ export function landingPage(facts: LandingPageFacts): string {
     const secure = escapeHtml(`https://${host}/`);
     const named = namedHost === null ? '' : ` data-named="${escapeHtml(`https://${namedHost}/`)}"`;
     const download = `<a class="download" href="${CERTIFICATE_PATH}">Download GameSlate's certificate</a>`;
-    const goOn = `<a class="continue" href="${secure}">Continue to the secure app</a>`;
+    const goOn = `<a class="continue" data-go href="${secure}">Continue to the secure app</a>`;
     return `<!doctype html>
 <html lang="en">
 <head>

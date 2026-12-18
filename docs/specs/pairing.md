@@ -464,7 +464,7 @@ past its warning, and nothing in this design serves one.
 | Paired or not, for the device asking | the core | that device, over TLS |
 | GameSlate's certificate's fingerprint and end date | the core | the PC's own page (`GET /api/network`'s answer to the PC only), `gameslate status` (loopback), the start-up lines, `GameSlate.log` |
 | That the minute check failed (PAIRING-39), with the https link in use | the core's own words; the reason (avahi's output, a file error) stays in the PC's log | every device that opens Share, in `GET /api/network`'s answer |
-| Settings carried from the landing page's http address to the https app (the URL fragment, as `hostSwitch.ts` does between names) | the player; the http page carrying them can be rewritten by anyone in the middle | the https app on the same device; the AI key never travels, and a carried self-hosted address starts from its default (SETTINGS-27), so a rewritten carry can't choose where the key goes. Once carried, the http address's AI settings are deleted (PAIRING-24) |
+| Settings carried from the landing page's http address to the https app (the URL fragment, as `hostSwitch.ts` does between names) | the player; the http page carrying them can be rewritten by anyone in the middle | the https app on the same device; of the AI settings only the type, the model and whether there was a key travel (PAIRING-06): never the key, the address or the limits, and the https app starts a self-hosted address from its default (SETTINGS-27), so a rewritten carry can't choose where the key goes. Once carried, the http address's AI settings are deleted (PAIRING-24) |
 | An error's text | the core's own words | the device that asked |
 
 **Anything a plugin controls is hostile.** No field above holds plugin text. Plugins never see a
@@ -652,18 +652,27 @@ PAIRING-21):
   - elsewhere, tries the name's https first (PAIRING-33) and continues there when it loads,
     and otherwise continues to https by IP. Android didn't resolve `.local` while a Tailscale
     VPN was on, and Firefox for Android doesn't at all.
-- _PAIRING-06 (not built: #17) The landing page, on `http://<name>:<port>/`, reads that address's
+- **PAIRING-06** The landing page, on `http://<name>:<port>/`, reads that address's
   stored settings and carries them to the https app in the link's fragment, as moving between
   names does today. This is the address the app's name switch already moved most devices to.
-  The AI key isn't among them, and the https app says it needs typing again (SETTINGS-27).
-  Settings stored on any other http address (the IP, the other `.local` name) aren't reachable
-  from that page. They are set again once on the https app, as NETWORK's move to `localhost`
-  already accepts. The landing page opened by IP (PAIRING-36) carries the IP address's settings
-  the same way, to whichever https address it continues to._
-- _PAIRING-24 (not built: #17) Once the landing page has carried the settings to the https app,
-  it deletes that http address's stored AI settings, its AI key included, so nothing secret is
-  left on an address any page in the middle can read. A test seeds the http address with AI
-  settings and a key, runs the carry, and finds them gone there and the rest arrived on https._
+  The AI key isn't among them, nor the AI address or usage limits: of the AI settings only the
+  type, the model and whether there was a key go (a Claude subscription token goes as SETTINGS-18's
+  note, not as a key), and the https app says the key needs typing again (SETTINGS-27). AI
+  settings the web app couldn't read stay behind and the rest still go. Settings stored on any
+  other http address (the IP, the other `.local` name) aren't reachable from that page. They are
+  set again once on the https app, as NETWORK's move to `localhost` already accepts. The landing
+  page opened by IP (PAIRING-36) carries the IP address's settings the same way, to whichever
+  https address it continues to. Carried AI settings never replace AI settings the https app
+  already holds (SETTINGS-27), so a carry again can't drop a key typed there.
+- **PAIRING-24** The landing page takes the AI key out of that http address's storage
+  as soon as it opens (it never travels, so it only waits there to be read), and once it has
+  carried the settings to the https app, deletes the rest of the AI settings, so nothing of
+  them is left on an address any page in the middle can read. Carried means the https address
+  has loaded on this device (PAIRING-33) and the page has gone on to it with them: after that
+  the page carries nothing again. "Continue to the secure app" tapped before then carries the
+  settings but keeps them, and doesn't count them carried, since the device may turn back at
+  the browser's warning. A test seeds the http address with AI settings and a key, runs the
+  carry, and finds them gone there and the rest arrived on https.
 
 ### The PC is the primary (`packages/daemon/src/pairing*.ts`)
 

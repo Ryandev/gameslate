@@ -8,12 +8,12 @@ import {
     keyedHeaders,
     limitExempt,
     limitNeeded,
-    llmSettingsFromCarried,
     llmSettingsFromSaved,
     modelFor,
     settingsForKind,
     settingsProblem,
     spendingHeaders,
+    llmSettingsFromCarried,
 } from './ai-settings.js';
 import { chatRequest, testRequest } from './ai-protocols.js';
 import { addReplyUsage, emptyUsage } from './llm-usage.js';
@@ -417,6 +417,18 @@ describe('a usage limit before chat spends anything', () => {
         });
         const s = llmSettingsFromCarried(carried, HOST);
         expect([s.tokensPerDay, s.tokensPerMonth]).toEqual([undefined, undefined]);
+    });
+
+    it("SETTINGS-27: an older carry that says neither the key nor whether there was one can't be read", () => {
+        expect(() =>
+            llmSettingsFromCarried(JSON.stringify({ provider: 'openrouter', model: 'm' }), HOST),
+        ).toThrow();
+        expect(
+            llmSettingsFromCarried(
+                JSON.stringify({ provider: 'openrouter', model: 'm', hadKey: false }),
+                HOST,
+            ).keyNotCarried,
+        ).toBeUndefined();
     });
 
     it('SETTINGS-36: a chat request is built only with a limit', () => {

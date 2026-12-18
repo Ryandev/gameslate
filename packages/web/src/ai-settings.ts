@@ -517,9 +517,22 @@ export function carriedLlmSettings(storage: Pick<Storage, 'getItem'>): string | 
     return JSON.stringify({ ...rest, hadKey: apiKey.trim() !== '' });
 }
 
+/* The address may be left out: the carry never uses it (llmSettingsFromCarried sets the type's
+ * own), and the landing page's carry (PAIRING-06) doesn't send it. */
 const CarriedLlmSettingsSchema = LlmSettingsSchema.omit({ apiKey: true }).extend({
+    baseUrl: z.string().default(''),
     hadKey: z.boolean().optional(),
 });
+
+/* The older provider shape as the landing page carries it (PAIRING-06): with no key, only
+ * whether there was one, or that it was a subscription token (SETTINGS-18). A tab opened before
+ * 2026-12-12 sent it with the key. A carry with neither can't say whether a key needs typing. */
+const CarriedLegacySchema = LegacyLlmSettingsSchema.partial({ apiKey: true })
+    .extend({
+        hadKey: z.boolean().optional(),
+        keyNotCarried: LlmSettingsSchema.shape.keyNotCarried,
+    })
+    .refine(c => c.apiKey !== undefined || c.hadKey !== undefined);
 
 /* What a carry link held: today's shape, or one from a tab opened before 2026-12-12, which
  * carried the whole stored settings, key included (today's or the older provider shape). */
@@ -531,9 +544,12 @@ function readCarried(raw: unknown, pageHost: string): { s: LlmSettings; hadKey: 
         const keyThere = hadKey ?? (old.success && old.data.apiKey.trim() !== '');
         return { s: { ...rest, apiKey: '' }, hadKey: keyThere };
     }
-    /* a subscription token migrates to no key and its own note, which 'moved' mustn't replace */
-    const migrated = migrateLegacy(LegacyLlmSettingsSchema.parse(raw), pageHost);
-    return { s: { ...migrated, apiKey: '' }, hadKey: migrated.apiKey !== '' };
+    const { hadKey, apiKey = '', ...legacy } = CarriedLegacySchema.parse(raw);
+    const s = migrateLegacy({ ...legacy, apiKey }, pageHost);
+    /* a subscription token migrates (or was carried, PAIRING-06) to no key and its own note,
+     * which 'moved' mustn't replace */
+    const keyNotCarried = legacy.keyNotCarried ?? s.keyNotCarried;
+    return { s: { ...s, apiKey: '', keyNotCarried }, hadKey: hadKey ?? s.apiKey !== '' };
 }
 
 /** Where a `#carry=` link from a tab opened before 2026-12-12 held the AI settings: the storage

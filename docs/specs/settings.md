@@ -101,7 +101,8 @@
   can't choose where the key typed next goes). A link from an older version is read without its
   token or key; one that can't be read is taken out of the address, and the page says so.
   The usage limits don't travel either: they arrive "not chosen", for the player to choose on
-  the new address (SETTINGS-34). _(the maintainer, 2026-12-12; the older links, the address and
+  the new address (SETTINGS-34). Carried AI settings never replace AI settings the new address already
+  holds (PAIRING-06). _(the maintainer, 2026-12-12; the older links, the address and
   the limits, review 2026-12-12)_
 - **SETTINGS-28** The key is never shown or logged: Settings masks it, and a provider's error or
   a network failure is shown with the key (and anything shaped like a key) taken out.

@@ -19,8 +19,9 @@ import {
 export const ASKED_KEY = 'gameslate.hostnameAsked';
 
 /* Settings that move with the player. Not the caches (last state) or the pins: the daemon keeps
- * those and sends them on connect. */
-const CARRIED_KEYS = [
+ * those and sends them on connect. The landing page (the daemon's `tls/landing-page.ts`) carries
+ * the same ones from http to https: `tests/landing-carry.test.ts` fails when the lists differ. */
+export const CARRIED_KEYS = [
     STORAGE_KEYS.activePanel,
     STORAGE_KEYS.mapOptions,
     STORAGE_KEYS.inventoryOptions,
@@ -115,7 +116,9 @@ export function importCarried(hash: string, storage: Store, pageHost: string): b
     const aiRaw = ai ?? legacyAi;
     const llm = aiRaw === undefined ? null : llmSettingsFromCarried(aiRaw, pageHost);
     for (const [key, value] of Object.entries(rest)) storage.setItem(key, value);
-    if (llm) saveLlmSettings(llm, storage);
+    /* AI settings already here (none to carry from here) stay, the key typed here with them: a
+     * carry (a landing page visited again, PAIRING-06) would put a keyless copy over them */
+    if (llm && carriedLlmSettings(storage) === null) saveLlmSettings(llm, storage);
     return true;
 }
 
