@@ -26,6 +26,8 @@ const paths = daemonPaths({
     env: { XDG_RUNTIME_DIR: RUNTIME },
     home: HOME,
     uid: 1000,
+    platform: 'linux',
+    tmpDir: '/tmp',
     here: '/opt/gameslate',
 });
 const written = [
@@ -83,4 +85,30 @@ describe('the daemon unit sandbox', () => {
             }
         },
     );
+});
+
+describe('the daemon socket folder without systemd (#41)', () => {
+    const socketFor = (platform: NodeJS.Platform, env: NodeJS.ProcessEnv = {}) =>
+        daemonPaths({
+            env,
+            home: HOME,
+            uid: 501,
+            platform,
+            tmpDir: '/var/folders/ab/cd/T',
+            here: '/opt/gameslate',
+        }).ipcSocketPath;
+
+    it("keeps systemd's /run/user/<uid> on Linux", () => {
+        expect(socketFor('linux')).toBe('/run/user/501/gameslate/gameslate.sock');
+    });
+
+    it('uses a folder the uid names in the temporary folder on macOS, which has no /run/user', () => {
+        expect(socketFor('darwin')).toBe(
+            '/var/folders/ab/cd/T/gameslate-501/gameslate/gameslate.sock',
+        );
+    });
+
+    it.each(['linux', 'darwin'] as const)('still takes XDG_RUNTIME_DIR on %s', platform => {
+        expect(socketFor(platform, { XDG_RUNTIME_DIR: '/x' })).toBe('/x/gameslate/gameslate.sock');
+    });
 });
