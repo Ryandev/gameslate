@@ -26,9 +26,10 @@ interface ReaderDeps {
     log: (line: string) => void;
 }
 
-/* koffi's native file, beside the bundle (gameslate.mjs) in the Windows zip (WINMEM-09) */
-const koffiBesideBundle = () =>
-    path.join(path.dirname(fileURLToPath(import.meta.url)), 'koffi.node');
+/** A file beside the bundle (gameslate.mjs) in the Windows zip: koffi's native file (WINMEM-09),
+ * the tray's icon (TRAY-10). */
+export const besideBundle = (name: string) =>
+    path.join(path.dirname(fileURLToPath(import.meta.url)), name);
 
 function newProcessAttach(
     daemon: GameSlateDaemon,
@@ -38,7 +39,7 @@ function newProcessAttach(
     const attach = new ProcessAttach(daemon, [], {
         disc,
         hashes: deps.hashes,
-        emulators: windowsEmulators(koffiBesideBundle()),
+        emulators: windowsEmulators(besideBundle('koffi.node')),
         log: deps.log,
         onProblem: record => deps.problems.add(record),
     });

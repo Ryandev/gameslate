@@ -47,3 +47,8 @@
   names in the bar, the icons alone say which page is which. _(the maintainer, 2026-12-10)_
 - **SHELL-12** With no game running, the app says so and how to start one; it never presents
   a game as being played when it isn't. _(the maintainer, 2026-12-06)_
+- **SHELL-18** A shortcut to GameSlate on an iPhone's or iPad's home screen shows the app's own
+  icon: a 180 px PNG (`apple-touch-icon.png`, opaque, as iOS fills transparent corners black)
+  drawn from `icon.svg` by `tools/make-app-icons.mjs`, never by hand; the SVG stays the favicon
+  and the manifest's icon. _(the maintainer, 2026-12-18: iOS ignores an SVG there, so the
+  shortcut showed a generated placeholder)_

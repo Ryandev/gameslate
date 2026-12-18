@@ -28,6 +28,8 @@ export const TESTER_FILES = [
     ['dist/THIRD_PARTY_LICENSES.txt', 'app/THIRD_PARTY_LICENSES.txt'],
     ['dist/plugins', 'app/plugins'],
     ['packages/web/dist', 'app/web'],
+    /* the tray's icon, read from beside the bundle (docs/specs/windows-tray.md, TRAY-10) */
+    ['deploy/windows/gameslate.ico', 'app/gameslate.ico'],
     /* outside app: an update never rewrites the launcher that is running it */
     ['deploy/windows/GameSlate.cmd', 'GameSlate.cmd'],
     ['deploy/windows/Setup-GameSlate.ps1', 'Setup-GameSlate.ps1'],

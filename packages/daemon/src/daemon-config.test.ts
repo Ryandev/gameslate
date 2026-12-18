@@ -1,0 +1,27 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { loadOrCreateDaemonConfig } from './daemon-config.js';
+
+describe('loadOrCreateDaemonConfig: the first run', () => {
+    it("TRAY-07: is the start that makes GameSlate's settings; later starts aren't", () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-tray-first-')), 'config');
+        try {
+            expect(loadOrCreateDaemonConfig(dir).firstRun).toBe(true);
+            expect(loadOrCreateDaemonConfig(dir).firstRun).toBe(false);
+        } finally {
+            fs.rmSync(path.dirname(dir), { recursive: true, force: true });
+        }
+    });
+
+    it('TRAY-07: settings that are there but broken throw, never taken for a first run', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-config-broken-'));
+        try {
+            fs.writeFileSync(path.join(dir, 'config.json'), '{"lastKnownIp": 7}');
+            expect(() => loadOrCreateDaemonConfig(dir)).toThrow();
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});

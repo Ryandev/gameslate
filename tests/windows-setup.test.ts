@@ -202,13 +202,71 @@ describe('the setup script, as written', () => {
 });
 
 describe('the launcher and the README', () => {
-    it("WINDOWS-13: GameSlate.cmd runs the zip's own Node in its window, asks GameSlate to open its page, reads the disc", () => {
+    it("WINDOWS-13, TRAY-07: GameSlate.cmd runs the zip's own Node, asks GameSlate to open its page on its first start, reads the disc", () => {
         expect(LAUNCHER).toMatch(/^"%HERE%app\\node\\node\.exe" "%HERE%app\\gameslate\.mjs"$/m);
-        expect(LAUNCHER).not.toMatch(/^start /im);
-        expect(LAUNCHER).toMatch(/^set "GAMESLATE_OPEN_PAGE=1"$/m);
+        expect(LAUNCHER).toMatch(
+            /^if not defined GAMESLATE_OPEN_PAGE set "GAMESLATE_OPEN_PAGE=first-run"$/m,
+        );
         expect(LAUNCHER).toMatch(/^set "GAMESLATE_WEB_DIR=%HERE%app\\web"$/m);
         expect(LAUNCHER).toMatch(/^set "GAMESLATE_APP_DIR=%HERE:~0,-1%"$/m);
         expect(LAUNCHER).toMatch(/reg query HKCU\\Environment \/v GAMESLATE_NETCMD_DISC/);
+    });
+
+    it('TRAY-01: double-clicked, GameSlate.cmd starts itself again in a console host with no window, and returns', () => {
+        const lines = LAUNCHER.split(/\r?\n/);
+        const start = lines.findIndex(l => /^start /i.test(l));
+        expect(lines[start]).toBe(
+            'start "" "%SystemRoot%\\System32\\conhost.exe" --headless "%SystemRoot%\\System32\\cmd.exe" /d /c ""%~f0" --hidden"',
+        );
+        /* a refused start is said in the window, which then waits for a key */
+        expect(lines.slice(start + 1, start + 3)).toEqual([
+            'if errorlevel 1 goto nohidden',
+            'exit /b 0',
+        ]);
+        const said = lines.indexOf(':nohidden');
+        expect(lines.slice(said + 1, said + 5).join('\n')).toMatch(
+            /^echo Windows wouldn't start GameSlate without a window[\s\S]*\npause\nexit \/b 1$/,
+        );
+        expect(lines.indexOf('if "%~1"=="--hidden" goto hidden')).toBeLessThan(start);
+        /* no app folder (an update put in place half way): said in the window, before any start */
+        expect(lines.indexOf('if not exist "%HERE%app\\gameslate.mjs" goto noapp')).toBeLessThan(
+            start,
+        );
+        const noapp = lines.indexOf(':noapp');
+        expect(lines.slice(noapp + 1, noapp + 5).join('\n')).toMatch(
+            /^echo GameSlate's app folder is missing[\s\S]*rename update\\previous to app[\s\S]*\npause\nexit \/b 1$/,
+        );
+        /* the one start: the hidden copy never starts another */
+        expect(lines.filter(l => /^start /i.test(l))).toHaveLength(1);
+    });
+
+    it('TRAY-11: the hidden copy writes everything to GameSlate.log, keeping the start before, and never waits on a key', () => {
+        const lines = LAUNCHER.split(/\r?\n/);
+        const hidden = lines.indexOf(':hidden');
+        expect(lines.slice(hidden + 1, hidden + 5)).toEqual([
+            'set "KEPT=yes"',
+            'if exist "%HERE%GameSlate.log" move /y "%HERE%GameSlate.log" "%HERE%GameSlate.previous.log" >nul 2>nul || set "KEPT=no"',
+            'call :run >> "%HERE%GameSlate.log" 2>&1',
+            'exit /b %ERRORLEVEL%',
+        ]);
+        /* a log that couldn't be kept is said in the new one */
+        expect(lines).toContain(
+            'if "%KEPT%"=="no" echo The last start\'s log couldn\'t be kept as GameSlate.previous.log: this log goes on from it.',
+        );
+        /* a pause with no window would wait for ever: only the visible copy may say "press a key" */
+        const pauses = lines.flatMap((l, i) => (/^\s*pause\b/i.test(l) ? [i] : []));
+        expect(pauses.every(i => i < hidden)).toBe(true);
+    });
+
+    it("TRAY-12: CI starts the zip's GameSlate.cmd on Windows, reads the tray's menu back, chooses Restart in it, posts Restart and Quit to its window, and exits a Node with the tray up", () => {
+        const ci = fs.readFileSync(path.join(DIR, '../../.github/workflows/ci.yml'), 'utf8');
+        const job = ci.slice(ci.indexOf('\n  windows:\n'), ci.indexOf('\n  windows-launcher:\n'));
+        expect(job).toMatch(
+            /node tools\/windows-tray-check\.mjs --koffi "\$\(cygpath -w "\$dir\/app\/koffi\.node"\)" \\\n\s+--port auto --start "\$\(cygpath -w "\$dir"\)" --home "\$\(cygpath -w "\$home"\)" \\\n\s+--status 'Waiting for a game' menu menu-at-icon menu-restart restart quit exit\n/,
+        );
+        expect(job.indexOf('windows-tray-check')).toBeGreaterThan(
+            job.indexOf('yarn package:windows'),
+        );
     });
 
     it('WINDOWS-21: Setup-GameSlate.cmd runs the setup past PowerShell\u2019s policy for unsigned scripts, for that run only', () => {
@@ -249,6 +307,21 @@ describe('the launcher and the README', () => {
             /group is "GameSlate"/,
         ])
             expect(README).toMatch(said);
+    });
+});
+
+describe('the README and the tray', () => {
+    it('TRAY-11, TRAY-03: the README says GameSlate lives in the tray, what its menu holds, and to send GameSlate.log', () => {
+        for (const said of [
+            /It lives in the tray, by the clock/,
+            /under the \^ arrow/,
+            /The first time, your browser opens GameSlate by itself/,
+            /Open GameSlate, Restart GameSlate \(if your phone stops following the game\) and Quit\s+GameSlate/,
+            /send GameSlate\.log from GameSlate's folder/,
+            /GameSlate\.previous\.log/,
+        ])
+            expect(README).toMatch(said);
+        expect(README).not.toMatch(/close its window/);
     });
 });
 

@@ -43,6 +43,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands |
 | [windows-memory.md](windows-memory.md) | `WINMEM-`: reading an emulator's memory on Windows, through koffi |
 | [windows.md](windows.md) | `WINDOWS-`: game folders on Windows, and the tester's zip |
+| [windows-tray.md](windows-tray.md) | `TRAY-`: GameSlate in the Windows tray, with no window |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |
 | [reports.md](reports.md) | `REPORTS-`: the problems the PC records, and the report the tester sends |

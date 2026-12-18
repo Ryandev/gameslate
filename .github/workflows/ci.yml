@@ -124,7 +124,7 @@ jobs:
       - name: Build koffi.node from source and read a process through it
         run: |
           node tools/build-koffi.mjs "$RUNNER_TEMP/koffi-ci/koffi.node"
-          GAMESLATE_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/windows-kernel32.test.ts
+          GAMESLATE_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/windows-kernel32.test.ts packages/daemon/src/tray-user32.test.ts
 
       - name: Build and pack the tester's zip
         run: |
@@ -143,11 +143,29 @@ jobs:
           $dir = Get-ChildItem $out -Directory | Select-Object -First 1
           node tools/windows-smoke.mjs $dir.FullName
 
+      # the tray, as a double-click starts it: GameSlate.cmd returns and leaves GameSlate hidden,
+      # its right-click menu is opened and read back, and opens at the icon, Restart is chosen in
+      # it with the arrow keys,
+      # then Restart and Quit are posted to its window, and a Node with the tray up exits at once
+      # (docs/specs/windows-tray.md, TRAY-12)
+      - name: The tray icon's menu, Restart and Quit
+        run: |
+          dir="$(ls -d "$(cygpath -u "$RUNNER_TEMP")"/gameslate-zip/GameSlate-*)"
+          home="$(cygpath -u "$RUNNER_TEMP")/gs-tray-home"
+          mkdir -p "$home"
+          node tools/windows-tray-check.mjs --koffi "$(cygpath -w "$dir/app/koffi.node")" \
+            --port auto --start "$(cygpath -w "$dir")" --home "$(cygpath -w "$home")" \
+            --status 'Waiting for a game' menu menu-at-icon menu-restart restart quit exit
+
+      - name: The tray run's log
+        if: always()
+        run: cat "$(ls -d "$(cygpath -u "$RUNNER_TEMP")"/gameslate-zip/GameSlate-*)/GameSlate.log" || true
+
       # the koffi.node the zip carries (the pinned release), through the same live test (WINMEM-11)
       - name: Read a process through the zip's koffi.node
         run: |
           app="$(ls -d "$(cygpath -u "$RUNNER_TEMP")"/gameslate-zip/GameSlate-*)/app"
-          GAMESLATE_KOFFI_NODE="$(cygpath -w "$app/koffi.node")" yarn vitest run packages/sources/src/windows-kernel32.test.ts
+          GAMESLATE_KOFFI_NODE="$(cygpath -w "$app/koffi.node")" yarn vitest run packages/sources/src/windows-kernel32.test.ts packages/daemon/src/tray-user32.test.ts
 
   # the tester's launcher on real Windows: it swaps a staged update in before it starts the
   # daemon (docs/specs/updates.md, UPDATES-16). Node and cmd.exe only: nothing is installed.

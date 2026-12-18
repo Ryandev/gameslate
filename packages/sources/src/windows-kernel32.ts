@@ -11,7 +11,8 @@ import type { Kernel32, ProcessEntry, RegionInfo } from './windows-memory.js';
  * works with plain types. Run only on Windows: the live test (windows-kernel32.test.ts) calls it.
  */
 
-type KoffiModule = typeof Koffi;
+/** koffi's API, as its own types give it. */
+export type KoffiModule = typeof Koffi;
 
 /* The file's exports, checked before use: a file by that name that isn't koffi fails here. */
 function isKoffi(value: unknown): value is KoffiModule {
@@ -51,16 +52,24 @@ const MAX_PATH = 260;
 const MBI_BYTES = 48;
 const PROCESSENTRY32W_BYTES = 568;
 
-/** kernel32 through koffi's native file at `koffiPath` (beside the bundle in the tester's zip). */
-export function loadKernel32(koffiPath: string): Kernel32 {
+/**
+ * koffi's native file at `koffiPath` (beside the bundle in the tester's zip), checked to be koffi.
+ * `usedFor` says what GameSlate needs it for, in the error when it's missing.
+ */
+export function loadKoffi(koffiPath: string, usedFor: string): KoffiModule {
     if (!fs.existsSync(koffiPath)) {
         throw new Error(
-            `${koffiPath} isn't there: GameSlate reads emulators' memory on Windows through it (it comes in the Windows zip, beside gameslate.mjs)`,
+            `${koffiPath} isn't there: GameSlate ${usedFor} on Windows through it (it comes in the Windows zip, beside gameslate.mjs)`,
         );
     }
     const koffi: unknown = createRequire(import.meta.url)(koffiPath);
     if (!isKoffi(koffi)) throw new Error(`${koffiPath} isn't koffi's native module`);
-    return bindKernel32(koffi);
+    return koffi;
+}
+
+/** kernel32 through koffi's native file at `koffiPath` (beside the bundle in the tester's zip). */
+export function loadKernel32(koffiPath: string): Kernel32 {
+    return bindKernel32(loadKoffi(koffiPath, "reads emulators' memory"));
 }
 
 /* The two structures, laid out as x64 Windows does (checked by size). */

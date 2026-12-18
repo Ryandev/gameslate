@@ -1,0 +1,106 @@
+/*
+ * What the Windows tray icon offers (docs/specs/windows-tray.md): the right-click menu, its status
+ * line, and which command a click asks for. Pure, so it's tested on Linux; the window that shows
+ * it is tray-window.ts, and the user32 calls are tray-user32.ts.
+ */
+
+/** What a click on the tray icon or its menu asks GameSlate to do. */
+export type TrayCommand = 'open' | 'restart' | 'quit';
+
+/** The menu's ids, as WM_COMMAND and TrackPopupMenu carry them (0 means nothing was chosen). */
+export const MENU_IDS: Readonly<Record<TrayCommand, number>> = { open: 1, restart: 2, quit: 3 };
+
+export type TrayMenuItem =
+    | { kind: 'status'; label: string }
+    | { kind: 'separator' }
+    | { kind: 'command'; command: TrayCommand; label: string; isDefault: boolean };
+
+/** The status line: the game GameSlate is reading, by its display name, or that it waits. */
+export function statusLine(gameTitle: string | null): string {
+    return gameTitle === null ? 'Waiting for a game' : `Watching ${gameTitle}`;
+}
+
+/** The right-click menu, in the maintainer's order (TRAY-03). "Open" is the left click's action,
+ * so it's the menu's default item (drawn bold), as Windows' own tray icons do. */
+export function trayMenu(status: string): TrayMenuItem[] {
+    return [
+        { kind: 'status', label: status },
+        { kind: 'separator' },
+        { kind: 'command', command: 'open', label: 'Open GameSlate', isDefault: true },
+        { kind: 'command', command: 'restart', label: 'Restart GameSlate', isDefault: false },
+        { kind: 'command', command: 'quit', label: 'Quit GameSlate', isDefault: false },
+    ];
+}
+
+/** The command a menu id stands for, or null for none (0: the menu was closed unchosen). */
+export function commandOfMenuId(id: number): TrayCommand | null {
+    for (const [command, menuId] of Object.entries(MENU_IDS)) {
+        if (menuId === id && isTrayCommand(command)) return command;
+    }
+    return null;
+}
+
+export const isTrayCommand = (value: unknown): value is TrayCommand =>
+    value === 'open' || value === 'restart' || value === 'quit';
+
+/* Shared between the daemon's thread and the tray's: an Int32 length, then UTF-16 code units. */
+const STATUS_MAX_CHARS = 256;
+const HEADER_BYTES = 4;
+
+/** A buffer the daemon's thread writes the status line into and the tray's thread reads. */
+export const newStatusBuffer = (): SharedArrayBuffer =>
+    new SharedArrayBuffer(HEADER_BYTES + STATUS_MAX_CHARS * 2);
+
+/** Writes `text` (cut to the buffer's length) for the tray's thread to read. */
+export function writeStatus(buffer: SharedArrayBuffer, text: string): void {
+    const chars = new Uint16Array(buffer, HEADER_BYTES);
+    const kept = text.slice(0, chars.length);
+    for (let i = 0; i < kept.length; i++) chars[i] = kept.charCodeAt(i);
+    Atomics.store(new Int32Array(buffer, 0, 1), 0, kept.length);
+}
+
+/** The status line last written. A line read while it's being rewritten may mix the two; the
+ * next menu reads it whole (the status changes when a game starts or stops, a menu is a click). */
+export function readStatus(buffer: SharedArrayBuffer): string {
+    const length = Atomics.load(new Int32Array(buffer, 0, 1), 0);
+    return String.fromCharCode(...new Uint16Array(buffer, HEADER_BYTES, length));
+}
+
+/**
+ * The daemon's side of the commands: open the page, or stop for a restart or a quit, each at most
+ * once (a second Quit while the first stops does nothing). `stop` is the daemon's own shutdown.
+ */
+export class TrayCommands {
+    private stopping = false;
+
+    constructor(
+        private readonly actions: {
+            openPage: () => void;
+            restart: () => void;
+            quit: () => void;
+            log: (line: string) => void;
+        },
+    ) {}
+
+    run(command: TrayCommand): void {
+        if (this.stopping) {
+            this.actions.log(`[tray] ${command}: GameSlate is already stopping`);
+            return;
+        }
+        switch (command) {
+            case 'open':
+                this.actions.openPage();
+                return;
+            case 'restart':
+                this.stopping = true;
+                this.actions.log('[tray] Restart GameSlate');
+                this.actions.restart();
+                return;
+            case 'quit':
+                this.stopping = true;
+                this.actions.log('[tray] Quit GameSlate');
+                this.actions.quit();
+                return;
+        }
+    }
+}

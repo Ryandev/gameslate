@@ -1,0 +1,8 @@
+{
+  "from": "packages/web/public/icon.svg",
+  "sha256": "a5920419959817a71fd49b103e4c77977aec1a0b4c5ec40e895d84dbd3a1a692",
+  "drawn": {
+    "deploy/windows/gameslate.ico": "640782d40c00760420093efe36e18f4537577185ca5899513aa6035129f07b18",
+    "packages/web/public/apple-touch-icon.png": "6cd6191ecf0049e12c76034db9a3fcfb1da3a017b418b5dc13a144bc757f47fa"
+  }
+}

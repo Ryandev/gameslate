@@ -50,6 +50,15 @@ describe('the links printed by status and at start', () => {
         ]);
         expect(startupNotices({})).toEqual([]);
     });
+
+    it('TRAY-07: a GAMESLATE_OPEN_PAGE that opens nothing is said at start', () => {
+        for (const value of ['1', 'first-run', '0', '']) {
+            expect(startupNotices({ GAMESLATE_OPEN_PAGE: value })).toEqual([]);
+        }
+        expect(startupNotices({ GAMESLATE_OPEN_PAGE: 'firstrun' })).toEqual([
+            '  GAMESLATE_OPEN_PAGE=firstrun opens nothing: it takes 1 (every start), first-run or 0.',
+        ]);
+    });
 });
 
 describe('pageToOpen', () => {
@@ -59,14 +68,23 @@ describe('pageToOpen', () => {
     };
 
     it("WINDOWS-13: the launcher's ask opens the daemon's own network link, by Windows' own opener", () => {
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, urls, 'win32')).toEqual({
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, urls, 'win32', false)).toEqual({
             program: 'explorer.exe',
             url: 'http://192.168.1.23:4310/',
         });
         expect(
-            pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, { ...urls, lanUrl: null }, 'win32')?.url,
+            pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, { ...urls, lanUrl: null }, 'win32', false)
+                ?.url,
         ).toBe('http://gameslate-laptop.local:4310/');
-        expect(pageToOpen({}, urls, 'win32')).toBe(null);
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '0' }, urls, 'linux')).toBe(null);
+        expect(pageToOpen({}, urls, 'win32', true)).toBe(null);
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '0' }, urls, 'linux', true)).toBe(null);
+    });
+
+    it("TRAY-07: GameSlate.cmd's first-run ask opens the page only on the start that made GameSlate's settings", () => {
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, urls, 'win32', true)).toEqual({
+            program: 'explorer.exe',
+            url: 'http://192.168.1.23:4310/',
+        });
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, urls, 'win32', false)).toBe(null);
     });
 });

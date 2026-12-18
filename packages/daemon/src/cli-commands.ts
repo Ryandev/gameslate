@@ -38,12 +38,23 @@ export function linkLines(urls: ScreenUrls): string[] {
     ];
 }
 
-/** Lines the daemon prints at start for settings that no longer do anything. */
+/* GAMESLATE_OPEN_PAGE's values (pageToOpen); empty is unset */
+const OPEN_PAGE_VALUES = ['', '0', '1', 'first-run'];
+
+/** Lines the daemon prints at start for settings that do nothing. */
 export function startupNotices(env: Readonly<Record<string, string | undefined>>): string[] {
     /* GAMESLATE_REQUIRE_TOKEN asked for a pairing token before changes, until 2026-12-12 */
-    return env.GAMESLATE_REQUIRE_TOKEN === undefined
-        ? []
-        : ['  GAMESLATE_REQUIRE_TOKEN has no effect: there is no pairing since 2026-12-12.'];
+    const notices =
+        env.GAMESLATE_REQUIRE_TOKEN === undefined
+            ? []
+            : ['  GAMESLATE_REQUIRE_TOKEN has no effect: there is no pairing since 2026-12-12.'];
+    const open = env.GAMESLATE_OPEN_PAGE;
+    if (open !== undefined && !OPEN_PAGE_VALUES.includes(open)) {
+        notices.push(
+            `  GAMESLATE_OPEN_PAGE=${open} opens nothing: it takes 1 (every start), first-run or 0.`,
+        );
+    }
+    return notices;
 }
 
 /** Whether the daemon scans /proc for games (DirectAttach): not when GAMESLATE_DIRECT_ATTACH=0
@@ -55,18 +66,29 @@ export function directAttachOn(
     return env.GAMESLATE_DIRECT_ATTACH !== '0' && platform === 'linux';
 }
 
-/** The page the tester's launcher (GameSlate.cmd) asks the daemon to open on the laptop once
- * it listens, and the program that opens it, or null when it isn't asked (WINDOWS-13): the
- * daemon's own network link, so the QR code the page draws is one a phone can reach, and the
- * launcher and the QR never disagree. Never a URL from a plugin or the network. */
-export function pageToOpen(
-    env: Readonly<Record<string, string | undefined>>,
+/** The daemon's own page on this machine, and the program that opens it in the browser: its
+ * network link, so the QR code the page draws is one a phone can reach (WINDOWS-13). Never a URL
+ * from a plugin or the network. */
+export function pageFor(
     urls: ScreenUrls,
     platform: NodeJS.Platform,
-): { program: string; url: string } | null {
-    if (env.GAMESLATE_OPEN_PAGE !== '1') return null;
+): { program: string; url: string } {
     return {
         program: platform === 'win32' ? 'explorer.exe' : 'xdg-open',
         url: urls.lanUrl ?? urls.mdnsUrl,
     };
+}
+
+/** The page the daemon opens by itself once it listens, or null (WINDOWS-13, TRAY-07): every
+ * start when the launcher sets GAMESLATE_OPEN_PAGE=1; with `first-run` (the tester's
+ * GameSlate.cmd), only on the start that made GameSlate's settings, its first on this account. */
+export function pageToOpen(
+    env: Readonly<Record<string, string | undefined>>,
+    urls: ScreenUrls,
+    platform: NodeJS.Platform,
+    firstRun: boolean,
+): { program: string; url: string } | null {
+    const ask = env.GAMESLATE_OPEN_PAGE;
+    if (ask === '1' || (ask === 'first-run' && firstRun)) return pageFor(urls, platform);
+    return null;
 }

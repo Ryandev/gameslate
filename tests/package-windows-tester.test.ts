@@ -118,7 +118,7 @@ describe('zipEntries and readZip', () => {
 });
 
 describe('testerEntries', () => {
-    it('WINDOWS-12, WINDOWS-21: the bundle, web app, plugins, launcher, setup and its .cmd, README, licences and Node, in one folder', () => {
+    it('WINDOWS-12, WINDOWS-21, TRAY-10: the bundle, web app, plugins, launcher, setup and its .cmd, README, licences and Node, in one folder', () => {
         const entries = testerEntries(
             builtTree(),
             'GameSlate-9.9.9',
@@ -144,6 +144,8 @@ describe('testerEntries', () => {
             /* WINMEM-10: beside the bundle, with its licence */
             'app/koffi.node',
             'app/koffi.LICENSE',
+            /* TRAY-10: the tray's icon, beside the bundle */
+            'app/gameslate.ico',
         ])
             expect(names).toContain(`GameSlate-9.9.9/${n}`);
         expect(names.every(n => n.startsWith('GameSlate-9.9.9/'))).toBe(true);

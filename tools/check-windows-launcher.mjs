@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
  * Runs deploy/windows/GameSlate.cmd on Windows over a made-up tester folder (docs/specs/updates.md,
- * UPDATES-16): the launcher swaps a staged build in before starting, starts again only on exit
- * code 75, leaves the running build in place when it can't move it, and works in a folder whose
+ * UPDATES-16): the launcher's hidden copy (GameSlate.cmd --hidden, TRAY-01) swaps a staged build
+ * in before starting, starts again only on exit code 75, leaves the running build in place when it can't move it, and works in a folder whose
  * name holds a space and parentheses. The "builds" are this Node with a script that logs which
  * build ran and exits with the next code from codes.txt. CI's `windows-launcher` job runs it.
  */
@@ -50,16 +50,24 @@ function testerFolder(staged) {
 
 function launch(top, codes) {
     fs.writeFileSync(path.join(top, 'codes.txt'), codes.join('\n'));
-    const r = spawnSync('cmd.exe', ['/d', '/s', '/c', `""${path.join(top, 'GameSlate.cmd')}""`], {
-        windowsVerbatimArguments: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        encoding: 'utf8',
-        timeout: 120_000,
-    });
+    /* the hidden copy a double-click starts (TRAY-01), run here in the open so its exit code is
+     * read; it writes what it says to GameSlate.log (TRAY-11) */
+    const r = spawnSync(
+        'cmd.exe',
+        ['/d', '/s', '/c', `""${path.join(top, 'GameSlate.cmd')}" --hidden"`],
+        {
+            windowsVerbatimArguments: true,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            encoding: 'utf8',
+            timeout: 120_000,
+        },
+    );
     const log = fs.existsSync(path.join(top, 'log.txt'))
         ? fs.readFileSync(path.join(top, 'log.txt'), 'utf8').trim().split('\n')
         : [];
-    return { status: r.status, log, out: `${r.stdout}${r.stderr}` };
+    const said = path.join(top, 'GameSlate.log');
+    const out = fs.existsSync(said) ? fs.readFileSync(said, 'utf8') : '';
+    return { status: r.status, log, out: `${out}${r.stdout}${r.stderr}` };
 }
 
 /* the launch, while a process whose folder is `held` keeps Windows from moving that folder */

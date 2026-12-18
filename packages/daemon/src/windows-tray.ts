@@ -1,0 +1,68 @@
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { loadKoffi } from '@gameslate/sources';
+import { pageFor } from './cli-commands.js';
+import { besideBundle } from './own-readers.js';
+import { startTray, type Tray } from './tray.js';
+import { statusLine, TrayCommands } from './tray-menu.js';
+import { bindPostMessage } from './tray-user32.js';
+import { RESTART_TO_UPDATE } from './updates/tester-updater.js';
+
+/*
+ * The daemon's wiring of the Windows tray (docs/specs/windows-tray.md): which files it reads, what
+ * its commands do, and the page a click opens.
+ */
+
+/** Opens `page` in this computer's browser. explorer.exe answers 1 even when it opened the page:
+ * only a failure to start it is said. */
+export function openPage(
+    page: { program: string; url: string },
+    log: (line: string) => void,
+): void {
+    log(`  Opening ${page.url} in this computer's browser`);
+    execFile(page.program, [page.url], () => {}).on('error', e => log(`[open] ${e.message}`));
+}
+
+interface TrayHooks {
+    /** the game GameSlate reads, by id, and its display name */
+    activeGame: () => string | null;
+    titleOf: (gameId: string) => string;
+    /** the daemon's own shutdown, with the exit code GameSlate.cmd reads */
+    shutdown: (code: number) => Promise<void>;
+    log: (line: string) => void;
+}
+
+/** The tray icon, in the tester's build on Windows only (`appDir` is set by GameSlate.cmd, which
+ * starts GameSlate again when it exits with RESTART_TO_UPDATE: Restart relies on it). */
+export function startWindowsTray(
+    appDir: string | undefined,
+    port: number,
+    urls: Parameters<typeof pageFor>[0],
+    hooks: TrayHooks,
+): Tray | null {
+    if (process.platform !== 'win32' || appDir === undefined) return null;
+    const { log } = hooks;
+    let post: ReturnType<typeof bindPostMessage> | null = null;
+    return startTray({
+        /* the bundle, which runs the tray's thread too (cli.ts dispatches on its data) */
+        entryFile: fileURLToPath(import.meta.url),
+        koffiPath: besideBundle('koffi.node'),
+        iconPath: besideBundle('gameslate.ico'),
+        port,
+        status: () => {
+            const gameId = hooks.activeGame();
+            return statusLine(gameId === null ? null : hooks.titleOf(gameId));
+        },
+        commands: new TrayCommands({
+            openPage: () => openPage(pageFor(urls, process.platform), log),
+            restart: () => void hooks.shutdown(RESTART_TO_UPDATE),
+            quit: () => void hooks.shutdown(0),
+            log,
+        }),
+        postMessage: () =>
+            (post ??= bindPostMessage(
+                loadKoffi(besideBundle('koffi.node'), 'shows its tray icon'),
+            )),
+        log,
+    });
+}

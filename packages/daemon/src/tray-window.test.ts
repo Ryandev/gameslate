@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+import { MENU_IDS, type TrayCommand } from './tray-menu.js';
+import {
+    NIN_KEYSELECT,
+    NIN_SELECT,
+    TrayWindow,
+    WM_CLOSE,
+    WM_COMMAND,
+    WM_CONTEXTMENU,
+    WM_DESTROY,
+    WM_NULL,
+    WM_TRAY,
+    type MenuEntry,
+    type TrayApi,
+} from './tray-window.js';
+
+/*
+ * The tray icon's window and menu (docs/specs/windows-tray.md), on a fake user32 that records
+ * every call in order and answers as told.
+ */
+
+const HWND = 0x1234n;
+const MENU = 0x77n;
+const ICON = 0x99n;
+const TASKBAR_CREATED = 0xc123;
+
+function fakeApi(
+    answers: { addIcon?: boolean[]; setVersion?: boolean; chosen?: number; menu?: bigint } = {},
+) {
+    const calls: string[] = [];
+    const items: MenuEntry[] = [];
+    const adds = [...(answers.addIcon ?? [true])];
+    const api: TrayApi = {
+        addIcon: (h, icon, tip) => {
+            calls.push(`addIcon ${h} ${icon} ${tip}`);
+            return adds.shift() ?? true;
+        },
+        setVersion: h => (calls.push(`setVersion ${h}`), answers.setVersion ?? true),
+        removeIcon: h => (calls.push(`removeIcon ${h}`), true),
+        createPopupMenu: () => (calls.push('createPopupMenu'), answers.menu ?? MENU),
+        appendMenu: (m, item) => (items.push(item), calls.push(`appendMenu ${m}`), true),
+        setDefaultItem: (m, id) => (calls.push(`setDefaultItem ${m} ${id}`), true),
+        setForegroundWindow: h => (calls.push(`setForegroundWindow ${h}`), true),
+        trackPopupMenu: (m, x, y, h) => {
+            calls.push(`trackPopupMenu ${m} ${x},${y} ${h}`);
+            return answers.chosen ?? 0;
+        },
+        destroyMenu: m => (calls.push(`destroyMenu ${m}`), true),
+        postMessage: (h, msg) => (calls.push(`postMessage ${h} ${msg}`), true),
+        destroyWindow: h => (calls.push(`destroyWindow ${h}`), true),
+        postQuitMessage: code => void calls.push(`postQuitMessage ${code}`),
+        lastError: () => 1400,
+    };
+    return { api, calls, items };
+}
+
+function trayOn(api: TrayApi, status = 'Waiting for a game') {
+    const commands: TrayCommand[] = [];
+    const logs: string[] = [];
+    const tray = new TrayWindow(api, {
+        hwnd: HWND,
+        icon: ICON,
+        tip: 'GameSlate',
+        taskbarCreated: TASKBAR_CREATED,
+        status: () => status,
+        onCommand: c => commands.push(c),
+        log: l => logs.push(l),
+    });
+    return { tray, commands, logs };
+}
+
+/* NOTIFYICON_VERSION_4: the event in lParam's low word (the icon id above it), the position in wParam */
+const iconEvent = (event: number, x = 0, y = 0) =>
+    [
+        WM_TRAY,
+        (BigInt(y & 0xffff) << 16n) | BigInt(x & 0xffff),
+        (1n << 16n) | BigInt(event),
+    ] as const;
+
+describe('the menu', () => {
+    it('TRAY-03, TRAY-04: a right-click shows the menu at the click, with the status read then, the status line greyed', () => {
+        const { api, calls, items } = fakeApi();
+        const { tray } = trayOn(api, 'Watching Castlevania: Symphony of the Night');
+        expect(tray.handle(...iconEvent(WM_CONTEXTMENU, 1800, -20))).toBe(0n);
+        expect(items).toEqual([
+            {
+                kind: 'text',
+                id: 0,
+                label: 'Watching Castlevania: Symphony of the Night',
+                enabled: false,
+            },
+            { kind: 'separator' },
+            { kind: 'text', id: MENU_IDS.open, label: 'Open GameSlate', enabled: true },
+            { kind: 'text', id: MENU_IDS.restart, label: 'Restart GameSlate', enabled: true },
+            { kind: 'text', id: MENU_IDS.quit, label: 'Quit GameSlate', enabled: true },
+        ]);
+        expect(calls).toContain(`setDefaultItem ${MENU} ${MENU_IDS.open}`);
+        expect(calls).toContain(`trackPopupMenu ${MENU} 1800,-20 ${HWND}`);
+    });
+
+    it('TRAY-03: SetForegroundWindow before the menu, WM_NULL after it, and the menu destroyed', () => {
+        const { api, calls } = fakeApi();
+        trayOn(api).tray.handle(...iconEvent(WM_CONTEXTMENU));
+        const at = (prefix: string) => calls.findIndex(c => c.startsWith(prefix));
+        expect(at('setForegroundWindow')).toBeGreaterThan(at('appendMenu'));
+        expect(at('trackPopupMenu')).toBeGreaterThan(at('setForegroundWindow'));
+        expect(calls[at('trackPopupMenu') + 1]).toBe(`postMessage ${HWND} ${WM_NULL}`);
+        expect(calls.at(-1)).toBe(`destroyMenu ${MENU}`);
+    });
+
+    it.each([
+        ['open', MENU_IDS.open],
+        ['restart', MENU_IDS.restart],
+        ['quit', MENU_IDS.quit],
+    ] as const)('TRAY-05, TRAY-06: choosing %s in the menu asks for it', (command, id) => {
+        const { api } = fakeApi({ chosen: id });
+        const { tray, commands } = trayOn(api);
+        tray.handle(...iconEvent(WM_CONTEXTMENU));
+        expect(commands).toEqual([command]);
+    });
+
+    it('TRAY-03: a menu closed unchosen asks for nothing', () => {
+        const { api } = fakeApi({ chosen: 0 });
+        const { tray, commands } = trayOn(api);
+        tray.handle(...iconEvent(WM_CONTEXTMENU));
+        expect(commands).toEqual([]);
+    });
+
+    it("TRAY-09: a menu Windows won't make is logged, and nothing else happens", () => {
+        const { api, calls } = fakeApi({ menu: 0n });
+        const { tray, logs } = trayOn(api);
+        tray.handle(...iconEvent(WM_CONTEXTMENU));
+        expect(logs).toEqual(['[tray] Windows made no menu (error 1400)']);
+        expect(calls).toEqual(['createPopupMenu']);
+    });
+});
+
+describe('clicks and commands', () => {
+    it('TRAY-02: a left click, or Enter on the icon, opens GameSlate', () => {
+        const { api } = fakeApi();
+        const { tray, commands } = trayOn(api);
+        tray.handle(...iconEvent(NIN_SELECT));
+        tray.handle(...iconEvent(NIN_KEYSELECT));
+        expect(commands).toEqual(['open', 'open']);
+    });
+
+    it('TRAY-12: a menu command posted to the window (WM_COMMAND) is acted on', () => {
+        const { api } = fakeApi();
+        const { tray, commands } = trayOn(api);
+        expect(tray.handle(WM_COMMAND, BigInt(MENU_IDS.restart), 0n)).toBe(0n);
+        tray.handle(WM_COMMAND, 0n, 0n);
+        expect(commands).toEqual(['restart']);
+    });
+
+    it("TRAY-06: WM_CLOSE takes the icon down and destroys the window, and WM_DESTROY ends the thread's loop", () => {
+        const { api, calls } = fakeApi();
+        const { tray } = trayOn(api);
+        tray.showIcon();
+        tray.handle(WM_CLOSE, 0n, 0n);
+        expect(calls.slice(2)).toEqual([`removeIcon ${HWND}`, `destroyWindow ${HWND}`]);
+        expect(tray.iconShown).toBe(false);
+        tray.handle(WM_DESTROY, 0n, 0n);
+        expect(calls.at(-1)).toBe('postQuitMessage 0');
+    });
+
+    it("TRAY-06, TRAY-09: an icon Windows won't take out, or a window it won't close, is said in the log", () => {
+        const { api } = fakeApi();
+        const refusing: TrayApi = { ...api, removeIcon: () => false, destroyWindow: () => false };
+        const { tray, logs } = trayOn(refusing);
+        tray.showIcon();
+        tray.handle(WM_CLOSE, 0n, 0n);
+        expect(logs).toEqual([
+            "[tray] Windows didn't take GameSlate's icon out of the tray (error 1400)",
+            "[tray] Windows didn't close the tray's window (error 1400)",
+        ]);
+    });
+
+    it('TRAY-03, TRAY-09: a menu line or default Windows refuses is said in the log', () => {
+        const { api } = fakeApi();
+        const refusing: TrayApi = {
+            ...api,
+            appendMenu: (_m, item) => item.kind !== 'text' || item.id !== MENU_IDS.restart,
+            setDefaultItem: () => false,
+        };
+        const { tray, logs } = trayOn(refusing);
+        tray.handle(...iconEvent(WM_CONTEXTMENU));
+        expect(logs).toEqual([
+            '[tray] Windows didn\'t make "Open GameSlate" the menu\'s default (error 1400)',
+            '[tray] Windows left "Restart GameSlate" out of the menu (error 1400)',
+        ]);
+    });
+
+    it('TRAY-02: other messages go to Windows (DefWindowProcW)', () => {
+        const { api } = fakeApi();
+        expect(trayOn(api).tray.handle(0x0001, 0n, 0n)).toBe(null);
+    });
+});
+
+describe('the icon', () => {
+    it('TRAY-02: is added with its tooltip', () => {
+        const { api, calls } = fakeApi();
+        expect(trayOn(api).tray.showIcon()).toBe(true);
+        expect(calls).toEqual([`addIcon ${HWND} ${ICON} GameSlate`, `setVersion ${HWND}`]);
+    });
+
+    it('TRAY-09: a refusal is logged, GameSlate runs on, and the taskbar restarting puts it back', () => {
+        const { api, calls } = fakeApi({ addIcon: [false, true] });
+        const { tray, logs } = trayOn(api);
+        expect(tray.showIcon()).toBe(false);
+        expect(logs).toEqual([
+            "[tray] Windows didn't put GameSlate's icon in the tray (error 1400); GameSlate runs on, and tries again when the taskbar restarts",
+        ]);
+        tray.handle(TASKBAR_CREATED, 0n, 0n);
+        expect(tray.iconShown).toBe(true);
+        expect(calls).toEqual([
+            `addIcon ${HWND} ${ICON} GameSlate`,
+            `addIcon ${HWND} ${ICON} GameSlate`,
+            `setVersion ${HWND}`,
+        ]);
+    });
+
+    it("TRAY-09: an icon added but refused version 4 counts as shown (it's taken down at the end), and is said", () => {
+        const { api, calls } = fakeApi({ setVersion: false });
+        const { tray, logs } = trayOn(api);
+        expect(tray.showIcon()).toBe(true);
+        expect(logs).toEqual([
+            "[tray] Windows didn't take the tray icon's version 4: its clicks won't be read (error 1400)",
+        ]);
+        tray.handle(WM_CLOSE, 0n, 0n);
+        expect(calls).toContain(`removeIcon ${HWND}`);
+    });
+
+    it('TRAY-06: an icon never shown is not taken down at the end', () => {
+        const { api, calls } = fakeApi({ addIcon: [false] });
+        const { tray, logs } = trayOn(api);
+        tray.showIcon();
+        tray.handle(WM_CLOSE, 0n, 0n);
+        expect(calls).not.toContain(`removeIcon ${HWND}`);
+        expect(logs).toHaveLength(1);
+    });
+});

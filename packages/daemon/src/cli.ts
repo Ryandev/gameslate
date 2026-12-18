@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process';
 import dns from 'node:dns/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -48,6 +47,9 @@ import { extraAllowedHosts } from './host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
 import { wallClockMs } from '@gameslate/sources';
 import { startTesterUpdates } from './updates/tester-updater.js';
+import type { Tray } from './tray.js';
+import { isTrayWorker, runTrayWorker } from './tray-worker.js';
+import { openPage, startWindowsTray } from './windows-tray.js';
 import { schedulePluginUpdates } from './install/update-timers.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
@@ -295,18 +297,34 @@ function announceStart(
     port: number,
     urls: Parameters<typeof pageToOpen>[1],
     plugins: LoadedPlugins,
+    firstRun: boolean,
 ): void {
     console.log(`GameSlate daemon listening on port ${port}`);
     for (const line of [...linkLines(urls), ...startupNotices(process.env)]) console.log(line);
     console.log(
         `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
     );
-    const page = pageToOpen(process.env, urls, process.platform);
-    /* explorer.exe answers 1 even when it opened the page: only a failure to start it is said */
-    if (page)
-        execFile(page.program, [page.url], () => {}).on('error', e =>
-            console.error(`[open] ${e.message}`),
-        );
+    const page = pageToOpen(process.env, urls, process.platform, firstRun);
+    if (page) openPage(page, line => console.log(line));
+}
+
+function warnIfIpChanged(from: string | null, now: string | undefined): void {
+    if (!from) return;
+    console.warn(
+        `[WARN] Host LAN IP changed from ${from} to ${now}! ` +
+            `Assign a router DHCP reservation or use the .local mDNS URL so browser storage stays on one origin.`,
+    );
+}
+
+/* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
+ * stats nor reports games running outside one (demo runs mustn't touch the machine's games) */
+function startDirectAttach(
+    daemon: GameSlateDaemon,
+    direct: DirectAttach,
+): ReturnType<typeof setInterval> | undefined {
+    if (!directAttachOn(process.env, process.platform)) return undefined;
+    daemon.setBridgeStateEnricher((gameId, state) => direct.enrich(gameId, state));
+    return setInterval(() => direct.pollTick(), DIRECT_POLL_MS);
 }
 
 async function main() {
@@ -338,7 +356,7 @@ async function main() {
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
-    const { config, ipChangedFrom } = loadOrCreateDaemonConfig(paths.configDir);
+    const { config, ipChangedFrom, firstRun } = loadOrCreateDaemonConfig(paths.configDir);
     const daemonOptions = {
         ...paths,
         extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
@@ -353,18 +371,13 @@ async function main() {
 
     const daemon = new GameSlateDaemon(daemonOptions);
     const problemLog = attachProblems(daemon, problems.log, paths.webDistDir, CORE_VERSION);
-    if (ipChangedFrom) {
-        console.warn(
-            `[WARN] Host LAN IP changed from ${ipChangedFrom} to ${config.lastKnownIp}! ` +
-                `Assign a router DHCP reservation or use the .local mDNS URL so browser storage stays on one origin.`,
-        );
-    }
+    warnIfIpChanged(ipChangedFrom, config.lastKnownIp);
 
     daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry, plugins.registryManifests);
     await daemon.start();
     const urls = daemon.getScreenUrls();
-    announceStart(paths.port, urls, plugins);
+    announceStart(paths.port, urls, plugins, firstRun);
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
@@ -379,17 +392,11 @@ async function main() {
     for (const r of own) r.setPlugins(control.liveSources());
     const updateTimers = schedulePluginUpdates(install.installer, TESTER.appDir !== undefined);
     daemon.setPluginControl(control);
-    /* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
-     * stats nor reports games running outside one (demo runs mustn't touch the machine's games) */
-    const directAttach = directAttachOn(process.env, process.platform);
-    if (directAttach) {
-        daemon.setBridgeStateEnricher((gameId, state) => direct.enrich(gameId, state));
-    }
-    const directPollTimer = directAttach
-        ? setInterval(() => direct.pollTick(), DIRECT_POLL_MS)
-        : undefined;
+    const directPollTimer = startDirectAttach(daemon, direct);
 
+    let tray: Tray | null = null;
     const shutdown = async (code = 0) => {
+        await tray?.stop();
         clearInterval(directPollTimer);
         for (const r of own) r.stop();
         for (const t of updateTimers) clearTimeout(t);
@@ -398,6 +405,12 @@ async function main() {
         process.exit(code);
     };
     updateTimers.push(...startTesterUpdates(TESTER, daemon, publicFetchFor, shutdown));
+    tray = startWindowsTray(TESTER.appDir, paths.port, urls, {
+        activeGame: () => daemon.activeGame(),
+        titleOf: gameId => gameTitle(control.manifests(), gameId),
+        shutdown,
+        log: line => console.log(line),
+    });
     process.on('SIGINT', () => void shutdown());
     process.on('SIGTERM', () => void shutdown());
 }
@@ -408,6 +421,8 @@ if (isAssetJobWorker(job)) {
     void runAssetJobWorker(job);
 } else if (isAssetBuilderWorker(job)) {
     void runAssetBuilderWorker(job);
+} else if (isTrayWorker(job)) {
+    runTrayWorker(job);
 } else {
     main().catch(err => {
         if (daemonProblems.log)

@@ -82,9 +82,11 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   `GameSlate-<version>/` folder, with its sha256 written beside it (sent to the tester apart
   from the zip); a missing piece stops the build naming it.
 - **WINDOWS-13** `GameSlate.cmd` starts GameSlate with the zip's own Node, web app and plugins,
-  in its own window (closing it stops GameSlate), with the disc the setup picked even in a window
-  opened before the setup; once GameSlate listens, GameSlate itself opens its phone link in the
-  laptop's browser (the same address its QR code and log give), so Settings → Share with another
+  with no window (it lives in the tray: `windows-tray.md`, replacing "in its own window, closing
+  it stops GameSlate" on 2026-12-18), with the disc the setup picked even when started before
+  the setup; once GameSlate listens on its first start (TRAY-07), and whenever the tray's Open is
+  chosen, GameSlate itself opens its phone link in the laptop's browser (the same address its QR
+  code and log give), so Settings → Share with another
   device → Show QR code draws an address the phone can reach. On Windows that address is the
   Wi-Fi's or Ethernet's, never a virtual adapter's (`vEthernet`, VirtualBox, VMware), a VPN's
   (Tailscale, ZeroTier, WireGuard, NordLynx) or a link-local `169.254` one.
@@ -178,7 +180,7 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 | The phone link the laptop's browser opens | the core (the daemon's own LAN address, the same as its QR code) | the laptop's browser, through `explorer.exe`, only when the launcher asks (`GAMESLATE_OPEN_PAGE=1`); never a URL from a plugin or the network |
 | GameSlate's port (4310) | the core | devices on a Private network's local subnet (WINDOWS-17); a laptop moves between networks, so Public and Domain are blocked for its `node.exe` |
 | RetroArch's command port (55355) | RetroArch (1.22.2 binds every network) | nobody beyond the laptop while the block rules stand (WINDOWS-15); the port is turned on only once they do (WINDOWS-16), and they're removed only once it's off (WINDOWS-19) |
-| A log the tester sends back | the daemon's log: plugin text, folder paths with the user name | whoever they send it to, by hand; the README says what it may hold |
+| A log the tester sends back | the daemon's log (`GameSlate.log` in its folder, TRAY-11): plugin text, folder paths with the user name | whoever they send it to, by hand; the README says what it may hold |
 | `retroarch.cfg` lines | the setup script (three fixed keys) | the player's file, backed up first |
 | RetroArch's first run (WINDOWS-22) | the setup script (a `retroarch.exe` in the fixed places it looks) | started once with a yes, no arguments, closed by its own process id; its network commands are off by default, so no port opens |
 | PowerShell's execution policy (WINDOWS-21) | the player's machine | lifted for the setup's own run only (`-ExecutionPolicy Bypass` in `Setup-GameSlate.cmd`, as the elevated firewall steps already did); the machine's policy is unchanged, and Group Policy still wins |
@@ -226,7 +228,7 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 
 ## Not in this slice
 
-An installer, tray app and start at login (#23);
+An installer and start at login (#23; the tray app is `windows-tray.md`);
 a run on Windows 10 itself (CI's `windows-latest` stands in, WINDOWS-24); identification without the disc (a RAM fingerprint,
 spike step 3); native Windows ports; NETCMD-19's
 Settings warning.

@@ -25,7 +25,7 @@ This is a test build:
   now). Each check tells GitHub this laptop's internet address. A plugin update that asks to
   read more waits for your yes.
 - An update replaces the app folder only. The build before it is kept in update\previous: to go
-  back, turn Updates off, close GameSlate, rename app to app-broken and update\previous to app.
+  back, turn Updates off, quit GameSlate, rename app to app-broken and update\previous to app.
 - A change to GameSlate.cmd or the setup script comes as a new zip, said in the release notes.
 
 What you need
@@ -65,13 +65,18 @@ Setting it up (once, before you first start GameSlate)
 
 Playing
 -------
-1. Double-click GameSlate.cmd (choose Run if Windows asks, as for the setup). A window opens (keep it open while you play) and your browser
-   opens GameSlate.
+1. Double-click GameSlate.cmd (choose Run if Windows asks, as for the setup). A black window
+   flashes open and shut: GameSlate has no window of its own. It lives in the tray, by the clock:
+   its icon is a red arrow in a circle. Windows 11 may put it under the ^ arrow; drag it onto the
+   taskbar to keep it in sight. The first time, your browser opens GameSlate by itself.
 2. In the browser, open Settings (the cog), then "Share with another device", then
    "Show QR code". Scan it with your phone's camera.
 3. Start RetroArch, load the PCSX-ReARMed core and your Symphony of the Night disc, and play.
    Your phone follows the game.
-4. To stop GameSlate, close its window.
+4. Click GameSlate's tray icon to open GameSlate in your browser again. Right-click it for its
+   menu: what it's watching ("Watching Castlevania: Symphony of the Night", or "Waiting for a
+   game"), Open GameSlate, Restart GameSlate (if your phone stops following the game) and Quit
+   GameSlate, which stops it.
 
 If Windows asks whether to let node.exe use the network the first time, choose "Private
 networks" only.
@@ -98,5 +103,8 @@ this folder.
 
 If something goes wrong
 -----------------------
-Tell us what you did and what you saw. If you send the text from GameSlate's window, look it
-over first: it may show folder paths with your Windows user name in them.
+Tell us what you did and what you saw, and send GameSlate.log from GameSlate's folder (this
+folder): it's what GameSlate wrote this time it started. GameSlate.previous.log beside it is the
+time before. Look them over first: they may show folder paths with your Windows user name in
+them, and messages GameSlate's plugins wrote, which could hold anything a plugin read from the
+game. If you'd rather, send only the lines about the problem.
