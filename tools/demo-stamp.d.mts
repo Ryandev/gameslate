@@ -1,5 +1,10 @@
 export const LOCK: string;
 export const INSTALLED: string;
+export const MANIFEST_COPIES: string;
+export function unmatchedManifests(
+    lockText: string,
+    showStaged: (file: string) => string | undefined,
+): string[];
 export function clearInstalled(repoRoot: string): void;
 export function recordInstalled(
     repoRoot: string,

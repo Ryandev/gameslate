@@ -1,7 +1,12 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     POLL_MS,
     RELEASE_WAIT_MS,
+    mainCheckout,
     nextPatch,
     parseArgs,
     releasePlugins,
@@ -9,7 +14,8 @@ import {
 } from '../tools/release-plugins.mjs';
 import type { ReleaseDeps, RunResult } from '../tools/release-plugins.mjs';
 
-const CORE = '/home/user/src/gameslate';
+/* a worktree of the core, apart from the folder its plugin repos sit in */
+const CORE = '/home/user/wt/gameslate';
 const lock = {
     plugins: [
         {
@@ -77,6 +83,7 @@ function world(answer: (call: Call) => Partial<RunResult> | undefined = () => un
         now: () => clock,
         log: line => void logs.push(line),
         coreDir: CORE,
+        reposDir: '/home/user/src',
         lock,
     };
     return { deps, files, calls, logs };
@@ -148,13 +155,17 @@ describe('release-plugins', () => {
         ];
         const gh = (id: string) =>
             `gameslate-${id}: gh run list --repo Owner/gameslate-${id} --workflow release.yml --limit 10 --json headBranch,status,conclusion`;
+        const pinStatus =
+            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests';
         expect(w.calls.map(line)).toEqual([
+            pinStatus,
             ...release('gamecube', '0.8.19', 'the guide states amounts'),
             gh('gamecube'),
             gh('gamecube'),
             ...release('ps1', '0.4.3', 'tiers'),
             gh('ps1'),
             gh('ps1'),
+            pinStatus,
             'gameslate: node tools/pin-plugin.mjs gamecube@0.8.19 ps1@0.4.3',
             'gameslate: yarn build',
             'gameslate: yarn ui:demo',
@@ -181,7 +192,9 @@ describe('release-plugins', () => {
         );
         const after = w.calls.slice(w.calls.findIndex(c => c.cwd.endsWith('ps1')));
         expect(after.some(c => c.args.includes('tag') || c.args.includes('push'))).toBe(false);
-        expect(w.calls.some(c => c.cwd === CORE)).toBe(false);
+        expect(w.calls.filter(c => c.cwd === CORE).map(line)).toEqual([
+            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests',
+        ]);
         expect(w.logs).toContain(
             'released before the failure, not pinned: node tools/pin-plugin.mjs gamecube@0.8.19',
         );
@@ -229,7 +242,9 @@ describe('release-plugins', () => {
         await expect(releasePlugins(args, w.deps)).rejects.toThrow(
             /gamecube 0.8.19: the release run ended failure/,
         );
-        expect(w.calls.some(c => c.cwd === CORE)).toBe(false);
+        expect(w.calls.filter(c => c.cwd === CORE).map(line)).toEqual([
+            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests',
+        ]);
     });
 
     it('gives up on a release run that never completes, at the deadline', async () => {
@@ -243,7 +258,9 @@ describe('release-plugins', () => {
 
     it('refuses a repo whose versioned files have changes, or whose versions disagree', async () => {
         const dirty = world(c =>
-            c.args.includes('status') ? { stdout: ' M plugin/manifest.json\n' } : undefined,
+            c.args.includes('status') && c.cwd !== CORE
+                ? { stdout: ' M plugin/manifest.json\n' }
+                : undefined,
         );
         await expect(releasePlugins(args, dirty.deps)).rejects.toThrow(/uncommitted changes/);
         expect(dirty.calls.some(c => c.args.includes('install'))).toBe(false);
@@ -292,5 +309,95 @@ describe('release-plugins', () => {
             'plugins.lock.json has no plugin "perfectdark"; did you mean "perfect-dark" (repo gameslate-perfectdark)? (known ids: gamecube, ps1, perfect-dark)',
         );
         expect(w.calls).toEqual([]);
+    });
+    /* 2026-12-18: an n64 release in the main checkout committed another agent's three
+     * uncommitted pins (4ea88139) without their manifest copies; CI failed until 7287dc79 */
+    const pinStatusCall = (c: Call) =>
+        c.cwd === CORE && c.cmd === 'git' && c.args.includes('status');
+    it('refuses to start while the core has pins no commit holds, naming the files', async () => {
+        const w = world(c =>
+            pinStatusCall(c)
+                ? { stdout: ' M plugins.lock.json\n M tests/fixtures/plugin-manifests/ps1.json\n' }
+                : undefined,
+        );
+        const refused = releasePlugins(args, w.deps);
+        await expect(refused).rejects.toThrow(
+            /uncommitted pin changes:\n M plugins.lock.json\n M tests\/fixtures\/plugin-manifests\/ps1.json\nThey may be another agent pinning in this checkout/,
+        );
+        await expect(refused).rejects.toThrow(/release from a worktree of your own/);
+        expect(w.calls.filter(c => !pinStatusCall(c))).toEqual([]);
+    });
+
+    it('pins nothing when another agent pinned during the releases, and says how to pin', async () => {
+        let checks = 0;
+        const w = world(c =>
+            pinStatusCall(c) && ++checks === 2 ? { stdout: ' M plugins.lock.json\n' } : undefined,
+        );
+        await expect(releasePlugins(args, w.deps)).rejects.toThrow(/uncommitted pin changes/);
+        expect(w.calls.some(c => c.args.includes('tools/pin-plugin.mjs'))).toBe(false);
+        expect(w.logs).toContain(
+            'released, not pinned: node tools/pin-plugin.mjs gamecube@0.8.19 ps1@0.4.3',
+        );
+    });
+
+    it("reads git's status of the lock and the manifest copies, new copies included", async () => {
+        /* git with none of the GIT_* a hook sets, so the temporary repo is the one used */
+        const outsideGit = Object.fromEntries(
+            Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+        );
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-release-pins-'));
+        const git = (...a: string[]) =>
+            spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], {
+                cwd: dir,
+                encoding: 'utf8',
+                env: outsideGit,
+            });
+        const copies = path.join(dir, 'tests', 'fixtures', 'plugin-manifests');
+        fs.mkdirSync(copies, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'plugins.lock.json'), '{}\n');
+        fs.writeFileSync(path.join(copies, 'ps1.json'), '{}\n');
+        fs.writeFileSync(path.join(dir, 'README'), 'x\n');
+        git('init', '-q');
+        git('add', '-A');
+        git('commit', '-qm', 'first');
+        const past = new Error('past the guard');
+        const attempt = () => {
+            const w = world();
+            return releasePlugins(args, {
+                ...w.deps,
+                coreDir: dir,
+                run: (cmd, a, { cwd }) => {
+                    if (cmd !== 'git' || cwd !== dir) throw past;
+                    const r = git(...a);
+                    return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+                },
+            });
+        };
+        fs.writeFileSync(path.join(dir, 'README'), 'not a pin\n');
+        await expect(attempt()).rejects.toBe(past);
+        fs.writeFileSync(path.join(dir, 'plugins.lock.json'), '{"plugins":[]}\n');
+        fs.writeFileSync(path.join(copies, 'dreamcast.json'), '{}\n');
+        await expect(attempt()).rejects.toThrow(
+            /uncommitted pin changes:\n M plugins.lock.json\n\?\? tests\/fixtures\/plugin-manifests\/dreamcast.json\n/,
+        );
+    });
+    it('finds the main checkout, where the plugin repos sit beside it, from a worktree too', () => {
+        const outsideGit = Object.fromEntries(
+            Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+        );
+        const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-release-main-')));
+        const main = path.join(top, 'gameslate');
+        const tree = path.join(top, 'elsewhere', 'wt');
+        fs.mkdirSync(main);
+        const git = (...a: string[]) =>
+            spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], {
+                cwd: main,
+                env: outsideGit,
+            });
+        git('init', '-q');
+        git('commit', '-q', '--allow-empty', '-m', 'first');
+        git('worktree', 'add', '-q', '--detach', tree);
+        expect(mainCheckout(main, outsideGit)).toBe(main);
+        expect(mainCheckout(tree, outsideGit)).toBe(main);
     });
 });

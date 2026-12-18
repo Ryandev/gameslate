@@ -39,17 +39,27 @@ function repo(pinned: string) {
             path.join(dir, 'plugins.lock.json'),
             `${JSON.stringify(lockOf(version))}\n`,
         );
+    const copies = path.join(dir, 'tests', 'fixtures', 'plugin-manifests');
+    fs.mkdirSync(copies, { recursive: true });
+    /* pin-plugin.mjs's copy of the pinned release's manifest */
+    const writeCopy = (version: string) =>
+        fs.writeFileSync(
+            path.join(copies, 'soh.json'),
+            `${JSON.stringify({ id: 'soh', version })}\n`,
+        );
     writeLock(pinned);
+    writeCopy(pinned);
     git('add', '-A');
     git('commit', '-qm', 'first');
     const build = (version: string, local: string[] = []) =>
         recordInstalled(dir, lockOf(version), local);
     const pin = (version: string) => {
         writeLock(version);
-        git('add', 'plugins.lock.json');
+        writeCopy(version);
+        git('add', 'plugins.lock.json', 'tests/fixtures/plugin-manifests/soh.json');
     };
     const staged = () => checkStaged(dir, outsideGit);
-    return { dir, pin, build, writeLock, staged };
+    return { dir, git, pin, build, writeLock, writeCopy, staged };
 }
 
 describe('the demo stamp: pins are committed only once yarn ui:demo passed on them', () => {
@@ -111,6 +121,66 @@ describe('the demo stamp: pins are committed only once yarn ui:demo passed on th
         end(undefined);
         expect(fs.existsSync(path.join(dir, '.cache', 'demo-passed.json'))).toBe(true);
         log.mockRestore();
+    });
+
+    /* 2026-12-18: 4ea88139 took another agent's uncommitted pins in the whole lock, not their
+     * manifest copies, and CI failed on plugin-manifests.test.ts until 7287dc79 */
+    it("refuses a staged pin whose manifest copy isn't staged with it, even demoed", () => {
+        const { dir, git, writeLock, writeCopy, build, staged } = repo('0.8.6');
+        writeLock('0.8.7');
+        writeCopy('0.8.7');
+        build('0.8.7');
+        expect(writeDemoStamp(dir)).toBeNull();
+        git('add', 'plugins.lock.json');
+        expect(staged()).toBe(
+            "plugins.lock.json is staged with pins whose manifest copies aren't: soh 0.8.7 (its staged manifest copy is 0.8.6). Commit each pin with its tests/fixtures/plugin-manifests/<id>.json, and only your own pins",
+        );
+        git('add', 'tests/fixtures/plugin-manifests/soh.json');
+        expect(staged()).toBeNull();
+        git('rm', '-q', '--cached', 'tests/fixtures/plugin-manifests/soh.json');
+        expect(staged()).toMatch(
+            /soh 0\.8\.7 \(no tests\/fixtures\/plugin-manifests\/soh\.json staged\)/,
+        );
+    });
+
+    it('reads the index the commit is made from: `git commit -- <lock>` leaves the copy out', () => {
+        const { dir, git, writeLock, writeCopy, build } = repo('0.8.6');
+        writeLock('0.8.7');
+        writeCopy('0.8.7');
+        build('0.8.7');
+        expect(writeDemoStamp(dir)).toBeNull();
+        /* both staged, as an agent pinning in the same checkout would leave them */
+        git('add', '-A');
+        fs.mkdirSync(path.join(dir, 'hooks'));
+        fs.writeFileSync(
+            path.join(dir, 'hooks', 'pre-commit'),
+            `#!/bin/sh\nexec "${process.execPath}" "${TOOL}" check-staged\n`,
+            { mode: 0o755 },
+        );
+        const commit = (...paths: string[]) =>
+            spawnSync(
+                'git',
+                [
+                    '-c',
+                    'user.name=t',
+                    '-c',
+                    'user.email=t@t',
+                    '-c',
+                    'core.hooksPath=hooks',
+                    'commit',
+                    '-qm',
+                    'pin',
+                    '--',
+                    ...paths,
+                ],
+                { cwd: dir, encoding: 'utf8', env: outsideGit },
+            );
+        const lockOnly = commit('plugins.lock.json');
+        expect(lockOnly.status).toBe(1);
+        expect(lockOnly.stderr).toMatch(/soh 0\.8\.7 \(its staged manifest copy is 0\.8\.6\)/);
+        expect(commit('plugins.lock.json', 'tests/fixtures/plugin-manifests/soh.json').status).toBe(
+            0,
+        );
     });
 
     it("is the pre-commit hook's and release-plugins': each command exits 1 on an undemoed pin", () => {

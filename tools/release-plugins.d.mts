@@ -22,6 +22,7 @@ export interface ReleaseDeps {
     now(): number;
     log(line: string): void;
     coreDir: string;
+    reposDir: string;
     lock: PluginLock;
 }
 export const RELEASE_WAIT_MS: number;
@@ -33,8 +34,10 @@ export function commitMessage(subject: string, trailers: readonly string[]): str
 export function findRepo(
     lock: PluginLock,
     id: string,
-    coreDir: string,
+    reposDir: string,
 ): { slug: string; dir: string };
+export const PIN_PATHS: string[];
+export function pinsInProgress(statusText: string): string | null;
 export function releasePlugins(
     args: ReleaseArgs,
     deps: ReleaseDeps,
@@ -49,3 +52,4 @@ export function waitForRelease(
         now(): number;
     },
 ): Promise<string>;
+export function mainCheckout(dir: string, env?: NodeJS.ProcessEnv): string;

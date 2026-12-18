@@ -96,12 +96,46 @@ export function undemoedReason(repoRoot, lockText) {
     return null;
 }
 
+export const MANIFEST_COPIES = 'tests/fixtures/plugin-manifests';
+
+/**
+ * The staged lock's pins whose staged manifest copy (pin-plugin.mjs writes one with each pin) is
+ * missing or names another version, as "<id> <version> (why)". Why: on 2026-12-18 a pin commit
+ * (4ea88139) took another agent's uncommitted pins in the whole lock, but not their copies, and
+ * the core's CI failed on plugin-manifests.test.ts until 7287dc79.
+ */
+export function unmatchedManifests(lockText, showStaged) {
+    const { plugins } = JSON.parse(lockText);
+    return plugins.flatMap(({ id, version }) => {
+        const text = showStaged(`${MANIFEST_COPIES}/${id}.json`);
+        if (text === undefined)
+            return [`${id} ${version} (no ${MANIFEST_COPIES}/${id}.json staged)`];
+        const copied = JSON.parse(text).version;
+        return copied === version
+            ? []
+            : [`${id} ${version} (its staged manifest copy is ${copied})`];
+    });
+}
+
 /** The pre-commit hook's check: a staged plugins.lock.json the demo passed on, or a refusal. */
 export function checkStaged(repoRoot, env = process.env) {
     const git = args => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', env });
     const staged = git(['diff', '--cached', '--name-only', '--diff-filter=ACMR', '--', LOCK]);
     if (!staged.trim()) return null;
-    const reason = undemoedReason(repoRoot, git(['show', `:${LOCK}`]));
+    const lockText = git(['show', `:${LOCK}`]);
+    /* the index the commit is made from: `git commit -- <paths>` hands the hook a temporary one */
+    const indexed = new Set(
+        git(['ls-files', '--cached', '--', MANIFEST_COPIES]).split('\n').filter(Boolean),
+    );
+    /* in the index or not, from ls-files: a failing git throws rather than reading as unstaged */
+    const showStaged = file => (indexed.has(file) ? git(['show', `:${file}`]) : undefined);
+    const unmatched = unmatchedManifests(lockText, showStaged);
+    if (unmatched.length)
+        return (
+            `${LOCK} is staged with pins whose manifest copies aren't: ${unmatched.join(', ')}. ` +
+            `Commit each pin with its ${MANIFEST_COPIES}/<id>.json, and only your own pins`
+        );
+    const reason = undemoedReason(repoRoot, lockText);
     return reason && `${LOCK} is staged, but ${reason}: run \`yarn build && yarn ui:demo\` first`;
 }
 

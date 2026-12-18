@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /*
- * Releases plugin repos and pins them in the core, in one command. For each named plugin, in
- * the order given, in its repo beside the core (`../<repo name>` from plugins.lock.json, as
- * `plugins:claude` finds them): pulls, installs, bumps the patch version in `package.json` and
- * `plugin/manifest.json`, commits them through `check-and-commit`, tags `vX.Y.Z`, pushes, and
- * waits for the tag's `release.yml` run to succeed. Then it pins every release with
- * `pin-plugin.mjs`, builds the core and runs `yarn ui:demo` on the pins (the hook refuses pins
- * the demo hasn't passed on, demo-stamp.mjs), and commits the pins through `check-and-commit`.
- * It stops at the first step
- * that fails, saying what was released and how to pin it. It doesn't push the core, verify or
- * deploy: `yarn verify && yarn deploy:chimeraos` stay separate, the deploy with its own guard.
+ * Releases plugin repos and pins them in the core, in one command. It refuses to start while
+ * the core's lock or manifest copies have uncommitted changes (pinsInProgress). For each named
+ * plugin, in the order given, in its repo beside the core's main checkout (`../<repo name>` from
+ * plugins.lock.json, as `plugins:claude` finds them, also when run from a worktree): pulls,
+ * installs, bumps the patch version in `package.json` and `plugin/manifest.json`, commits them
+ * through `check-and-commit`, tags `vX.Y.Z`, pushes, and waits for the tag's `release.yml` run
+ * to succeed. Then it pins every release with `pin-plugin.mjs`, builds the core and runs
+ * `yarn ui:demo` on the pins (the hook refuses pins the demo hasn't passed on, demo-stamp.mjs),
+ * and commits the pins through `check-and-commit`. It stops at the first step that fails,
+ * saying what was released and how to pin it. It doesn't push the core, verify or deploy: `yarn verify && yarn deploy:chimeraos` stay separate, the deploy with its own guard.
  *
  * Why: on 2026-12-16 the chain was typed by hand about eight times, and a pin loop over
  * "id version" pairs under zsh passed a pair as one word (testing.md).
@@ -85,12 +85,34 @@ export function withVersion(text, from, to, file) {
 export const commitMessage = (subject, trailers) =>
     trailers.length ? `${subject}\n\n${trailers.join('\n')}` : subject;
 
-/** The plugin's lock entry, and its repo's folder beside the core. */
-export function findRepo(lock, id, coreDir) {
+/** The plugin's lock entry, and its repo's folder in `reposDir` (where the main checkout sits). */
+export function findRepo(lock, id, reposDir) {
     const entry = lockEntry(lock, id);
     const name = entry.repo.split('/')[1];
     if (!name) throw new Error(`plugins.lock.json's repo for "${id}" is not owner/name`);
-    return { slug: entry.repo, dir: path.join(path.dirname(coreDir), name) };
+    return { slug: entry.repo, dir: path.join(reposDir, name) };
+}
+
+/* what pinning writes: anything uncommitted here before a release starts is someone else's pin */
+export const PIN_PATHS = ['plugins.lock.json', 'tests/fixtures/plugin-manifests'];
+
+/**
+ * Why the core's pins can't be touched now, or null: `git status` lines for PIN_PATHS. The pin
+ * commit takes the whole lock, which the demo ran on whole, so pins already on disk would go in
+ * under this release's name. Why: on 2026-12-18 an n64 release in the main checkout committed
+ * another agent's three uncommitted pins (4ea88139) without their manifest copies, and the core's
+ * CI failed until 7287dc79.
+ */
+export function pinsInProgress(statusText) {
+    const lines = statusText.split('\n').filter(l => l.trim());
+    if (!lines.length) return null;
+    return (
+        `the core has uncommitted pin changes:\n${lines.join('\n')}\n` +
+        'They may be another agent pinning in this checkout, or a run of yours that stopped ' +
+        'before its pin commit. The pin commit would take them with yours: commit or drop them ' +
+        'first, or release from a worktree of your own (git worktree add <dir> HEAD, then its ' +
+        'own yarn install) and land its commit on main'
+    );
 }
 
 /** Output safe to print: gh's credential helper can echo a `token=` line. */
@@ -102,10 +124,10 @@ const printable = text =>
 
 /**
  * Runs every step; `deps` gives `run(cmd, args, { cwd })` → `{ status, stdout, stderr }`,
- * `readFile`, `writeFile`, `sleep(ms)`, `now()`, `log(line)`, and `coreDir`, `lock`.
+ * `readFile`, `writeFile`, `sleep(ms)`, `now()`, `log(line)`, and `coreDir`, `reposDir` (the plugin repos' folder), `lock`.
  */
 export async function releasePlugins({ releases, summary, trailers }, deps) {
-    const { run, readFile, writeFile, sleep, now, log, coreDir, lock } = deps;
+    const { run, readFile, writeFile, sleep, now, log, coreDir, reposDir, lock } = deps;
     const must = (what, cmd, args, cwd) => {
         const result = run(cmd, args, { cwd });
         if (result.status !== 0) {
@@ -114,7 +136,19 @@ export async function releasePlugins({ releases, summary, trailers }, deps) {
         }
         return result.stdout ?? '';
     };
-    const repos = releases.map(r => ({ ...r, ...findRepo(lock, r.id, coreDir) }));
+    const repos = releases.map(r => ({ ...r, ...findRepo(lock, r.id, reposDir) }));
+    /* before releasing, and again before pinning: the releases take minutes */
+    const refuseOtherPins = () => {
+        const status = must(
+            'git status of the pins',
+            'git',
+            ['status', '--porcelain', '--untracked-files=all', '--', ...PIN_PATHS],
+            coreDir,
+        );
+        const busy = pinsInProgress(status);
+        if (busy) throw new Error(busy);
+    };
+    refuseOtherPins();
     const released = [];
     try {
         for (const repo of repos) {
@@ -128,6 +162,12 @@ export async function releasePlugins({ releases, summary, trailers }, deps) {
         throw err;
     }
     const pins = released.map(p => `${p.id}@${p.version}`);
+    try {
+        refuseOtherPins();
+    } catch (err) {
+        log(`released, not pinned: node tools/pin-plugin.mjs ${pins.join(' ')}`);
+        throw err;
+    }
     must('pinning', 'node', ['tools/pin-plugin.mjs', ...pins], coreDir);
     const paths = [
         'plugins.lock.json',
@@ -234,6 +274,17 @@ export async function waitForRelease(slug, tag, dir, { must, sleep, now }) {
     }
 }
 
+/** The core's main checkout, also from a worktree of it: the plugin repos sit beside that. */
+export function mainCheckout(dir, env = process.env) {
+    const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+        cwd: dir,
+        encoding: 'utf8',
+        env,
+    });
+    if (common.status !== 0) throw new Error(`git rev-parse --git-common-dir failed in ${dir}`);
+    return path.dirname(common.stdout.trim());
+}
+
 async function main(argv) {
     const args = parseArgs(argv);
     const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8'));
@@ -247,6 +298,7 @@ async function main(argv) {
         now: () => Date.now(),
         log: line => console.log(line),
         coreDir: ROOT,
+        reposDir: path.dirname(mainCheckout(ROOT)),
         lock,
     });
 }
