@@ -5433,3 +5433,13 @@ select {
 .guide-add .guide-add-error {
     color: var(--danger-text);
 }
+
+/* GUIDES-11: guides can outnumber the room in the bar (a phone, several guides): the tabs scroll
+ * sideways inside their own row and never run under the cog */
+.fm-panel-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.fm-panel-tabs::-webkit-scrollbar {
+    display: none;
+}
