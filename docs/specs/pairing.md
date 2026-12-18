@@ -356,8 +356,10 @@ on that list reads "Device".
   - the SAN names the PC's published `.local` name, `gameslate-<pc>.local` and the PC's IP;
   - EKU serverAuth.
 
-  Node parses the certificate and matches each name, and a TLS handshake to the `.local` name
-  succeeds._
+  The server takes TLS 1.2 or later, and on 1.2 only ECDHE key exchange, so a recorded session
+  can't be read later with the key (the certificate's keyEncipherment would otherwise allow
+  plain RSA key exchange). Node parses the certificate and matches each name, a TLS handshake to
+  the `.local` name succeeds, and a TLS 1.1 or an RSA-key-exchange-only client is refused._
 - _PAIRING-02 (not built: #17) The certificate's private key is kept in GameSlate's settings
   folder, readable only by the player's account (`0600` on Linux). It never appears in a log, a
   report or an answer. It is remade when its published `.local` name changes (avahi's rename to
