@@ -73,7 +73,7 @@ Playing
 -------
 1. Double-click GameSlate.cmd (choose Run if Windows asks, as for the setup). A black window
    flashes open and shut: GameSlate has no window of its own. It lives in the tray, by the clock:
-   its icon is a red arrow in a circle. Windows 11 may put it under the ^ arrow; drag it onto the
+   its icon is a red arrow in a circle. Windows may put it under the ^ arrow; drag it onto the
    taskbar to keep it in sight. The first time, your browser opens GameSlate by itself.
    Double-clicking GameSlate.cmd again while GameSlate runs opens it in your browser. If another
    program holds GameSlate's port, the window says so and waits for a key: close that program,

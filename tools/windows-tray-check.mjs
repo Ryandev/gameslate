@@ -244,6 +244,25 @@ async function menuRectFor(u, hwnd, x, y) {
     return at;
 }
 
+/* Explorer's rectangle for the icon. Windows 10 and Server 2022 put a new icon among those under
+ * the taskbar's ^ button, where it has none while they're out of sight: the button is clicked to
+ * show them (and clicked again by the caller once it's done). */
+async function visibleIconRect(u, hwnd) {
+    const shown = u.iconRect(hwnd);
+    if (shown) return { icon: shown, overflow: false };
+    if (!u.clickOverflowButton()) {
+        throw new Error(
+            "Explorer has no rectangle for GameSlate's icon, and the taskbar has no ^ button to show it",
+        );
+    }
+    const icon = await waitFor(
+        "Explorer's rectangle for GameSlate's icon under the ^ button",
+        () => u.iconRect(hwnd),
+        10_000,
+    );
+    return { icon, overflow: true };
+}
+
 /* The menu opens where Explorer says the click was, on a scaled screen too. A point mid-screen,
  * where the menu fits, must be its bottom-left corner exactly: a thread that takes Explorer's
  * physical pixels for scaled ones puts it 1.5 times as far out on a 150% screen, clamped into the
@@ -260,13 +279,13 @@ async function checkMenuAtIcon(u, hwnd) {
     }
     console.log(`ok   TRAY-03: the menu opens at the click: ${midSaid}`);
 
-    const icon = u.iconRect(hwnd);
-    if (!icon)
-        throw new Error("Explorer has no rectangle for GameSlate's icon: it isn't in the tray");
+    const { icon, overflow } = await visibleIconRect(u, hwnd);
     const x = Math.trunc((icon.left + icon.right) / 2);
     const y = Math.trunc((icon.top + icon.bottom) / 2);
     const at = await menuRectFor(u, hwnd, x, y);
-    const said = `icon ${JSON.stringify(icon)}, clicked at ${x},${y}, menu ${JSON.stringify(at)}`;
+    if (overflow && u.iconRect(hwnd)) u.clickOverflowButton();
+    const where = overflow ? ' (in the icons under the ^ button, opened for the check)' : '';
+    const said = `icon ${JSON.stringify(icon)}${where}, clicked at ${x},${y}, menu ${JSON.stringify(at)}`;
     if (at.left !== x && at.right !== x && at.right !== screen.width) {
         throw new Error(`TRAY-03: the menu opened away from the icon: ${said}`);
     }

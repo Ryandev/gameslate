@@ -171,6 +171,13 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   downloaded file, a home user's Defender settings, the Wi-Fi profile prompt), and the tester's
   own RetroArch build. The laptop runs of 2026-12-17 and 18 were Windows 11.
 
+  Found on the first 2022 run (2026-12-18): there, as on Windows 10, a new tray icon goes among
+  the icons under the taskbar's ^ button, where Explorer gives it no rectangle while they're out
+  of sight, so the tray check's "menu at the icon" step had no icon to click. The check now
+  clicks the ^ button to show them, clicks the icon there, and hides them again; a taskbar with
+  neither the icon's rectangle nor a ^ button fails the step. The README says Windows (not only
+  Windows 11) may put the icon under the ^ arrow.
+
 ### RetroArch left alone (the maintainer, 2026-12-18)
 
 - **WINDOWS-25** The setup never turns RetroArch's network commands on, never starts RetroArch,

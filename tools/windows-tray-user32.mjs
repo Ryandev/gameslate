@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const MN_GETHMENU = 0x01e1;
+const BM_CLICK = 0x00f5;
 const MF_BYPOSITION = 0x400;
 const MF_GRAYED = 0x1;
 const MF_SEPARATOR = 0x800;
@@ -89,6 +90,17 @@ export function bindUser32(koffiPath) {
             return fn.windowRect(hwnd, rect) ? rect : null;
         },
         findWindow: (cls, title) => big(fn.find(0, 0, cls, title)),
+        /* Clicks the taskbar's ^ button, which shows or hides the icons Windows keeps out of
+         * sight (Windows 10 and Server 2022 put a new icon there); false when there's none
+         * (Windows 11's taskbar, measured on Server 2025, draws it differently). */
+        clickOverflowButton() {
+            const taskbar = big(fn.find(0, 0, 'Shell_TrayWnd', null));
+            const notify = taskbar === 0n ? 0n : big(fn.find(taskbar, 0, 'TrayNotifyWnd', null));
+            const button = notify === 0n ? 0n : big(fn.find(notify, 0, 'Button', null));
+            if (button === 0n) return false;
+            fn.send(button, BM_CLICK, 0, 0);
+            return true;
+        },
         pidOf,
         post: (hwnd, msg, w, l) => fn.post(hwnd, msg, w, l) !== 0,
         /* the popup menus (#32768) open on `thread` */
