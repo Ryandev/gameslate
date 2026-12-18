@@ -5,7 +5,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProcStat } from './launch-descent.js';
 import { STATE_LIMITS } from '@gameslate/sdk';
-import { LaunchWrapperIpc, MAX_IPC_LINE_CHARS, type WrapperMessage } from './ipc-server.js';
+import {
+    LaunchWrapperIpc,
+    MAX_IPC_LINE_CHARS,
+    socketPathProblem,
+    type WrapperMessage,
+} from './ipc-server.js';
 
 const state = {
     phase: 'in_stage',
@@ -148,5 +153,38 @@ describe('LaunchWrapperIpc', () => {
         await ipc?.stop();
         ipc = null;
         expect(fs.existsSync(sock)).toBe(false);
+    });
+});
+
+describe('socketPathProblem (#41)', () => {
+    const pathOf = (bytes: number) => '/' + 'a'.repeat(bytes - 1);
+
+    it.each([
+        ['darwin', 103, null],
+        ['linux', 107, null],
+    ] as const)('takes a %s path of %i bytes', (platform, bytes, problem) => {
+        expect(socketPathProblem(pathOf(bytes), platform)).toBe(problem);
+    });
+
+    it('refuses a macOS path of 104 bytes, naming the limit and the path', () => {
+        const long = pathOf(104);
+        expect(socketPathProblem(long, 'darwin')).toBe(
+            `the socket path is 104 bytes, past the 103 a unix socket may have on darwin: ${long} (set GAMESLATE_SOCK to a shorter one)`,
+        );
+    });
+
+    it('allows on Linux what macOS refuses, up to 107', () => {
+        expect(socketPathProblem(pathOf(104), 'linux')).toBeNull();
+        expect(socketPathProblem(pathOf(108), 'linux')).toMatch(/past the 107/);
+    });
+
+    it('is checked before the daemon listens, so the error says why', async () => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gsipc-'));
+        const sock = path.join(dir, 'x'.repeat(200));
+        ipc = new LaunchWrapperIpc(sock, {
+            onMessage: () => undefined,
+            onGameGone: () => undefined,
+        });
+        await expect(ipc.start()).rejects.toThrow(/the socket path is \d+ bytes, past the/);
     });
 });

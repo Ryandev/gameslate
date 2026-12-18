@@ -345,6 +345,8 @@ async function main() {
         env: process.env,
         home: os.homedir(),
         uid: process.getuid ? process.getuid() : 1000,
+        platform: process.platform,
+        tmpDir: os.tmpdir(),
         here: path.dirname(fileURLToPath(import.meta.url)),
     });
     const args = process.argv.slice(2);

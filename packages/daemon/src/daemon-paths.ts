@@ -7,6 +7,11 @@ export interface DaemonPathsFrom {
     env: NodeJS.ProcessEnv;
     home: string;
     uid: number;
+    /** `process.platform`: the runtime folder below is systemd's, which only Linux has */
+    platform: NodeJS.Platform;
+    /** the per-user temporary folder (`os.tmpdir()`), where a system without systemd's runtime
+     * folder keeps the socket */
+    tmpDir: string;
     /** the folder of the running bundle or `cli.js` */
     here: string;
 }
@@ -18,8 +23,12 @@ export type DaemonPaths = ReturnType<typeof daemonPaths>;
  * socket is in its RuntimeDirectory: the unit's sandbox makes the rest read-only and hides the
  * rest of the runtime folder (deploy/gameslate.service, daemon-paths.test.ts).
  */
-export function daemonPaths({ env, home, uid, here }: DaemonPathsFrom) {
-    const runtimeDir = env.XDG_RUNTIME_DIR ?? `/run/user/${uid}`;
+export function daemonPaths({ env, home, uid, platform, tmpDir, here }: DaemonPathsFrom) {
+    /* /run/user/<uid> is systemd's: macOS has none, so the socket goes in the user's temporary
+     * folder (private to them there), in a folder the uid names (daemon-paths.test.ts, #41) */
+    const runtimeDir =
+        env.XDG_RUNTIME_DIR ??
+        (platform === 'linux' ? `/run/user/${uid}` : path.join(tmpDir, `gameslate-${uid}`));
     const configDir = path.join(home, '.config', 'gameslate');
     /* Outside the systemd unit (e.g. `gameslate extract-assets` run by hand) the env vars are
      * unset: prefer a source checkout (packages/daemon/dist, or the dist/gameslate.mjs bundle),
