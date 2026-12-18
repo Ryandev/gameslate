@@ -74,8 +74,9 @@ export const CounterSchema = z
          * several counts may open one list (rooms explored, rooms here and the map's percentage
          * all open the rooms; ITEMS-41, design rule 12, sdk 0.8.0) */
         opens: z.object({ checklist: Id }).strict().optional(),
-        /** a quantity held (hearts, ammo, money, a level), not progress toward a whole: it opens
-         * nothing, and `progressCountProblems` doesn't ask it to (ITEMS-42, sdk 0.8.0) */
+        /** a quantity held (hearts, ammo, money, a level, a meter) or where the player stands now
+         * (a race's place and lap, a board's turn), not progress toward a whole: it opens nothing,
+         * and `progressCountProblems` doesn't ask it to (ITEMS-42, sdk 0.8.0) */
         amount: z.literal(true).optional(),
     })
     .strict();

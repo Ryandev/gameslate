@@ -203,8 +203,9 @@
   have not been explored?")_
 - **ITEMS-42** A count toward a whole that opens nothing is flagged: a counter Items draws (a
   card or a counter row cell) with a maximum, that isn't a vital (`role`), a time
-  (`duration`) or a quantity held (`amount: true`: hearts, ammo, money, a level), and opens no
-  checklist, is a warning in the plugin's `validate` (`progressCountProblems`), never a refusal;
+  (`duration`) or a quantity held (`amount: true`: hearts, ammo, money, a level, or where the
+  player stands now, as a race's place and lap), and opens no checklist, is a warning in the
+  plugin's `validate` (`progressCountProblems`), never a refusal;
   a new plugin's pack test asserts there are none. An `amount` naming `opens` fails the pack
   contract. _(the maintainer, 2026-12-17, as ITEMS-41; existing packs flagged, not broken, as
   ITEMS-26: on 2026-12-17, 37 packs of the pinned plugins had some, Symphony of the Night's
