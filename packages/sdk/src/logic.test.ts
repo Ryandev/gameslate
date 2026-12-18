@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { filterHintGraph, getObjectiveStatus, hintAgeFlags, objectivesById } from './logic.js';
+import {
+    filterHintGraph,
+    getActiveObjectivesForDifficulty,
+    getObjectiveStatus,
+    hintAgeFlags,
+    objectivesById,
+} from './logic.js';
 import type { GameManifest, HintGraph, HintNode, ObjectiveMeta } from './registry.js';
 import type { GameState } from './types.js';
 
@@ -196,5 +202,60 @@ describe('objectivesById', () => {
 describe('hintAgeFlags', () => {
     it("names the two flags a hint's age reads", () => {
         expect(hintAgeFlags('adult')).toEqual(['age_adult', 'is_adult']);
+    });
+});
+
+describe('getActiveObjectivesForDifficulty', () => {
+    const obj = (id: string, over: Partial<ObjectiveMeta> = {}): ObjectiveMeta => ({
+        id,
+        label: id,
+        ...over,
+    });
+    const manifest: GameManifest = {
+        schemaVersion: 1,
+        gameId: 'g',
+        requiresStateSchema: 2,
+        title: 'G',
+        capabilities: [],
+        difficulties: {
+            agent: { label: 'Agent', rank: 0 },
+            special_agent: { label: 'Special Agent', rank: 1 },
+        },
+        locations: {
+            cave: {
+                name: 'Cave',
+                objectives: [
+                    obj('always'),
+                    obj('agent_up', { minDifficulty: 'agent' }),
+                    obj('special_up', { minDifficulty: 'special_agent' }),
+                    obj('agent_only', { difficulties: ['agent'] }),
+                ],
+            },
+        },
+        items: {},
+    };
+    const ids = (difficulty?: string) =>
+        getActiveObjectivesForDifficulty(manifest, 'cave', difficulty).map(o => o.id);
+
+    it('MISSIONS-24: a listed difficulty takes the objectives at or below its rank', () => {
+        expect(ids('agent')).toEqual(['always', 'agent_up', 'agent_only']);
+        expect(ids('special_agent')).toEqual(['always', 'agent_up', 'special_up']);
+    });
+
+    it('MISSIONS-24: a difficulty the game does not list is unknown: only objectives that need none are active', () => {
+        expect(ids('difficulty_7')).toEqual(['always']);
+    });
+
+    it('MISSIONS-24: an unlisted difficulty an objective names outright still matches it', () => {
+        const named: GameManifest = {
+            ...manifest,
+            locations: {
+                cave: {
+                    name: 'Cave',
+                    objectives: [obj('seven', { difficulties: ['difficulty_7'] })],
+                },
+            },
+        };
+        expect(getActiveObjectivesForDifficulty(named, 'cave', 'difficulty_7')).toHaveLength(1);
     });
 });
