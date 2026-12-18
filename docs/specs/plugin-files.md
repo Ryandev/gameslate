@@ -1,0 +1,354 @@
+# The files a plugin reads: declared, shown, and nothing else handed over
+
+A plugin's asset code builds maps from the player's own files. Today it gets every plain file in
+the folder it is offered (and in the subfolders its manifest names), narrowed only when the
+manifest names file types. A game folder can hold more than the game: a portable emulator keeps
+its settings beside it, and RetroArch's `retroarch.cfg` holds a RetroAchievements token (#38).
+
+**Decided (the maintainer, 2026-12-17, #38): general rules, not per-file or per-game quirks; the
+fix is visibility.**
+
+> "I dont want to be doing weird quirks per file/game we need general rules here. what happens
+> for the next game, instead, we should just let the plugin have access but the plugin should
+> declare which files it will read, the user should be aware/review the list upon plugin
+> install/activate. The main fix is visibility"
+
+So #38's 2026-12-17 design loses its list of emulator settings and login file names, its scan of
+small files for known keys, its report of what those left out, and its special handling of Ship
+of Harkinian's settings file. It keeps the general folder rules every plugin is under: the
+never-readable folders (SETTINGS-40..43, WINDOWS-01..09), Windows' moved folders and Steam's
+account data wherever Steam is. The design comment's own ids (WINDOWS-21..28) were taken since by
+`windows.md` for other things, so the criteria here are `FILES-`.
+
+Nothing here is built yet. Every criterion is in italics until its slice lands.
+
+## Criteria
+
+### The declaration (`packages/sdk/src/plugin-files.ts`, `plugin-manifest.ts`, `packages/daemon/src/input-folders.ts`)
+
+- _FILES-01 (not built: #38) Each of a game's input locations in a plugin's manifest may list
+  the files its asset code reads, as `files`: patterns relative to the folder the player picks,
+  such as `*.z64`, `shipofharkinian.json` or `mods/*.o2r`. A build hands the asset code only the
+  plain files that match a pattern of the location it builds from, and never a link (as today,
+  SETTINGS-52). `files` lists 1 to 20 patterns. (the maintainer, 2026-12-17, #38)_
+- _FILES-02 (not built: #38) A pattern is a file name, or one folder name, a `/` and a file name,
+  and nothing else:_
+  - _the folder name is a plain name as `subfolders` takes today (ASCII letters, digits, `_`,
+    `.` and `-`, not starting with `.`), so a pattern reaches the picked folder and one level
+    of named subfolders, never deeper and never out of it;_
+  - _the file name holds ASCII letters, digits, `_`, `.`, `-` and `*`, at most 64 characters,
+    at most three `*` and never two side by side, and doesn't start with `.`;_
+  - _`*` stands for any run of characters within the name, empty included. Nothing else is a
+    wildcard: no `?`, `[ ]`, `{ }`, `\`, `~`, `..`, `:` or space;_
+  - _a pattern Windows couldn't open as written is refused on every system: a name ending in `.`,
+    or a device's name (`NUL`, `com1.txt`), as WINDOWS-04 refuses them in folders._
+
+  _A manifest breaking this is refused when it's built (`gameslate-plugin validate`), installed
+  and loaded, saying which pattern and why. (the safe subset, chosen here: one level and `*`
+  alone keep a pattern readable in plain words, FILES-06)_
+- _FILES-03 (not built: #38) A file matches a pattern by its whole name, the folder part and
+  the name part each in any letter case of A to Z (no other character is folded), on Linux
+  and Windows alike: `Game.Z64` matches `*.z64`, `MODS/a.o2r` matches `mods/*.o2r`. A pattern
+  with no `/` matches files at the top of the picked folder; `mods/*.o2r` matches files at the
+  top of its `mods` folder. A file whose name starts with `.` is never handed over, whatever
+  the patterns say; on Windows a file's hidden attribute isn't read, so only this rule applies
+  there. The limits of SETTINGS-52 count only the files that match. The larger file limit
+  (64 GiB) is for a location none of whose patterns is a bare `*` (`*` or `mods/*`): a pattern
+  that names a type or a name says which files it wants, as `extensions` did._
+- _FILES-04 (not built: #38) `gameslate extract-assets` prints what the game's plugin declares,
+  in FILES-06's words, before it builds. `--input-dir` hands over only the files there that
+  match a pattern of any of the game's locations, with the larger limit only when none of
+  those is a bare `*`. A file named with `--input` is matched by its own name against the name
+  part of every pattern (it's in no picked folder); one that matches none is refused, naming
+  the file and saying the plugin doesn't list it, and nothing the player named is dropped
+  quietly. The command is the player's own, on the PC, so it asks no consent (FILES-09)._
+- _FILES-05 (not built: #38) A manifest's folder (`~/…`) holding a control character, a Unicode
+  format character (bidi, zero-width) or a line or paragraph separator is refused when it's
+  built, installed and loaded, as a credit's text is (SETTINGS-53): a folder is shown to the
+  player in FILES-06's lines._
+
+### What the player sees (`packages/sdk/src/plugin-files.ts`, `packages/daemon/src/install/`, `packages/web/src/panels/`)
+
+- _FILES-06 (not built: #38) The files a plugin reads are said in GameSlate's own words, one
+  line per folder its manifest names (whether or not that folder is on this PC), built from
+  the declaration and nothing else of the plugin's: the folder in an element of its own, then
+  the files: "~/Games/ShipOfHarkinan: shipofharkinian.json, every .o2r file, every .otr file;
+  in its mods folder: every .o2r file, every .otr file". A pattern `*.ext` reads "every .ext
+  file", a bare `*` reads "every file", a name with no `*` is shown as written, and any other
+  pattern reads "files named like <pattern>". Lines reading "every file" come first, then
+  lines naming a file by its name, then the rest, so a broad grant isn't buried. Under the
+  lines, one sentence says what they're for: "Read, to build maps, from the folder you pick:".
+  The plugin's own `label` for a location isn't part of them._
+- _FILES-07 (not built: #38) A grant is one folder and one pattern a plugin's manifest pairs:
+  `~/Games/ShipOfHarkinan` with `mods/*.o2r`. The grants the player accepted are kept per
+  plugin in one place, GameSlate's own config folder (never readable, SETTINGS-41 and
+  WINDOWS-07), whatever version they were accepted for, and that is the only record of them:
+  installing, an update's "Allow and update", "Review files" (FILES-09) and turning map
+  building on (FILES-11) all write it, and the permissions kept for an install by URL no
+  longer hold file lines. None yet means none accepted. A file that can't be read or doesn't
+  parse stops every map build, saying "Can't read the files you allowed plugins to read:
+  <reason>" with the reason from a fixed list (can't be read, damaged; the path to the log
+  only), until it's fixed or removed; it is never taken as all accepted or none, and an accept
+  doesn't overwrite it._
+- _FILES-08 (not built: #38) Every accept carries the grants the page showed, and GameSlate
+  records only those the installed manifest still pairs. If the plugin changed since the page
+  drew them (an update, a rollback), the accept is refused with "This plugin changed: look at
+  its files again" and nothing is recorded. Accepting is a POST under `/api/plugins/`, so once
+  pairing lands only a paired device can do it (pairing.md's gated routes)._
+- _FILES-09 (not built: #38) No map build reads a file the player hasn't been shown. GameSlate
+  refuses to start a build for a plugin while any grant of its manifest (every folder it names
+  with every pattern, whether or not the folder is on this PC) isn't accepted, and says why.
+  In the cog the game's build button then reads "Review files", which shows the plugin's
+  FILES-06 lines with "Allow and build" and "Cancel"; Allow accepts them (FILES-08) and starts
+  the build. This holds for every plugin, built-in or added by URL, so a built-in plugin asks
+  on its first build in a new GameSlate. The refusal is the daemon's, not only the page's: a
+  `POST /api/jobs/start` for that plugin is refused the same way._
+- _FILES-10 (not built: #38) An update or a new version "asks for more" when its manifest
+  pairs a folder and a pattern the player hasn't accepted, word for word. Removing a pattern
+  or a folder never asks. A pattern rewritten to match fewer files (`*.json` to
+  `shipofharkinian.json`) asks too: GameSlate doesn't compare what two patterns match, so it
+  never takes a new one as covered by an old one. Then:_
+  - _installing a plugin by URL shows its FILES-06 lines with the rest of what it may do,
+    before Install; Install accepts them;_
+  - _an update by URL lists the lines it adds under "Update available …, wants:" and waits for
+    "Allow and update", even with automatic updates on (as today for any added permission);_
+  - _a GameSlate update whose built-in plugin asks for more lists those lines with its other
+    new permissions (UPDATES-14);_
+  - _a version on the PC whose grants weren't all accepted (one a rollback put back, one a
+    GameSlate update installed before this criterion) is held by FILES-09 at its next build._
+- _FILES-11 (not built: #38) A plugin's card in Settings → Plugins lists its FILES-06 lines
+  under its "Map building" switch whenever it has asset code, so what it reads can be looked
+  at any time. Turning that switch on, or showing a hidden built-in plugin again, while any of
+  its grants isn't accepted shows the lines with "Allow" first; "Cancel" leaves the switch
+  off, or the plugin hidden._
+
+### Plugins already out there (`packages/sdk/src/plugin-manifest.ts`)
+
+- _FILES-12 (not built: #38) A location without `files` keeps working through the current
+  contract (5): its declaration is what its `subfolders` and `extensions` already say, `*.z64`
+  for each type at the folder's top and `<sub>/*.z64` in each named subfolder, or `*` and
+  `<sub>/*` when it names no types. It is shown, accepted and handed over as if it had written
+  those patterns, except that hidden files are left out (FILES-03; no pinned plugin reads one)
+  and the cap of 20 applies only to `files` as written. A location giving `files` together
+  with `subfolders` or `extensions` is refused. A plugin using `files` declares `minSdk` 0.15.0
+  for the record; what refuses it on an older core is that core's strict schema (SETTINGS-65)._
+- _FILES-13 (not built: #38) The first GameSlate with these criteria asks once for every plugin:
+  no grant is recorded yet, so each plugin's next build asks (FILES-09), and a plugin added by
+  URL lists its file lines at its next update. That's the point of it: each player sees the
+  lists once._
+- _FILES-14 (not built: lands with contract 6) From the next contract (6), `files` is required
+  of every location of a plugin with asset code, and `subfolders` and `extensions` are refused.
+  A contract-5 plugin still loads under a contract-6 core, as the previous contract does
+  (SETTINGS-50's rule), declared as FILES-12 says; a contract-7 core refuses it._
+
+### The folder rule still comes first (`packages/daemon/src/game-folders.ts`, `disc-search.ts`)
+
+- _FILES-15 (not built: #38) A declaration only narrows. The picked folder and every subfolder
+  a pattern names (`mods` in `mods/*.o2r`) are judged by the folder rule (SETTINGS-40..43,
+  WINDOWS-01..09, FILES-17..21) as `subfolders` are today, before any file in them is matched,
+  and a refused folder stays refused whatever the patterns say or the player accepted. A Wine
+  prefix's registry files are left out as SETTINGS-41 says even when a pattern matches them,
+  and hidden files as FILES-03 says._
+- _FILES-16 (not built: #38) GameSlate's own disc search (DISC-01) looks only among the files a
+  location declares: its patterns ending in a disc's type (`.cue`, `.bin`, `.iso`, `.img`), and
+  a bare `*` taken as each of those types in its folder. On Windows it looks nowhere while
+  FILES-19's "Can't tell" state lasts._
+
+### Windows' own folders where Windows says they are (`packages/daemon/src/windows-folders.ts`)
+
+- _FILES-17 (not built: #38, issue point 2) On Windows the player's Documents, Desktop,
+  Downloads, Pictures, Music and Videos are never readable where Windows says they are, nor
+  any folder holding one: a Documents moved to `D:\Docs` by Explorer's Location tab, by
+  OneDrive's folder backup (a work one too, `OneDrive - <Org>`) or by policy is refused as "your
+  own files". The home folder's defaults for all six are listed whatever Windows says (Music
+  and Videos are new; Documents, Desktop, Downloads and Pictures are WINDOWS-07's), and so are
+  `~\OneDrive`, `%OneDrive%` and, new, `%OneDriveConsumer%` and `%OneDriveCommercial%`, so the
+  list never shrinks. A plugin asking for a folder in or above one is refused as for any
+  never-readable place (SETTINGS-43); so is a game folder leading to a drive whose root holds
+  one (`D:\` when Downloads is `D:\Downloads`, as WINDOWS-07 already refuses a drive's root)._
+- _FILES-18 (not built: #38) GameSlate asks Windows through Windows' own PowerShell:_
+  - _the program is `<SystemRoot>\System32\WindowsPowerShell\v1.0\powershell.exe` by its full
+    path (never a `PATH` search, which on Windows looks in the working folder first), with
+    `-NoProfile -NonInteractive -NoLogo`, no input, and a fixed command passed as
+    `-EncodedCommand` (Base64 of its UTF-16LE text), holding no path or text of anyone's;_
+  - _the command calls only .NET, never a cmdlet, so no module is loaded from `PSModulePath`
+    (which includes the player's Documents): `[Environment]::GetFolderPath` for Desktop,
+    MyDocuments, MyPictures, MyMusic and MyVideos, which asks the Shell itself
+    (`SHGetFolderPath`, so a move, a OneDrive backup or a policy redirect is followed and
+    variables are expanded); for Downloads, which `GetFolderPath` has no name for,
+    `[Microsoft.Win32.Registry]` reads its value under the player's `User Shell Folders` key
+    (`{374DE290-123F-4565-9164-39C4925E467B}`), expanded by
+    `[Environment]::ExpandEnvironmentVariables`; and the same class reads Steam's two values
+    (FILES-20);_
+  - _it prints its answer as Base64 of UTF-8 JSON, so no console code page can garble a
+    non-ASCII user name (`C:\Users\Usuário`); the daemon checks it with zod;_
+  - _an empty value (a folder Windows doesn't have) adds nothing; a share (`\\server\docs`)
+    adds nothing and the log says so, since shares are never read (WINDOWS-04); any other
+    value that isn't a drive path fails the lookup._
+- _FILES-19 (not built: #38) The lookup runs when GameSlate starts and before each map build,
+  with a 10-second limit; the build waits for it and the cog's lists use the last answer.
+  Until a first answer, and whenever the last one failed, no folder is offered to any plugin
+  for map builds, and the cog says once under Plugins "Can't tell where Windows keeps your own
+  files, so no folder is offered for map builds: <reason>". The reason comes from a fixed list
+  (PowerShell didn't start, it took too long, it was blocked by a policy, it ended with code
+  N, its answer couldn't be read, it named a place that isn't a folder path); PowerShell's own
+  text and every path go to the log only. Plugins still load and read live games; no plugin
+  is refused for it. The next start or build tries again. On Linux and macOS no lookup runs._
+
+### Steam wherever it is (`packages/daemon/src/windows-folders.ts`, `game-folders.ts`)
+
+- _FILES-20 (not built: #38, issue point 3) On Windows, Steam's installs also include the ones
+  the registry names, read by FILES-18's lookup: `SteamPath` under the player's
+  `Software\Valve\Steam` and `InstallPath` under `SOFTWARE\WOW6432Node\Valve\Steam`, beside
+  the Program Files defaults. Each one's `config` and `userdata`, and the install folder itself
+  (an exact match, not what's below it, since its `ssfn` login files sit at its top), are
+  never readable, whatever it's named and on any drive. Its `steamapps\libraryfolders.vdf`
+  adds libraries; one that's missing, damaged or can't be read adds none and is logged, as for
+  Steam's default install. A game's folder in `steamapps\common`, and any folder inside it,
+  stays a game folder, also when Steam is installed straight into `D:\Games`. No value (no
+  Steam) adds nothing; a share adds nothing._
+- _FILES-21 (not built: #38) On Linux and Windows a folder is a Steam install wherever it is and
+  whatever it's named when it holds `config/loginusers.vdf` or `config/config.vdf`, or holds
+  `steam.exe`, `steamcmd.exe` or `steam.sh` beside a `config` folder, names matched in any
+  letter case. The folder judged and every folder above it, up to the home folder or the
+  drive's root, are checked. Such an install, and its `config` and `userdata`, are refused as
+  "Steam's settings and logins"; its `steamapps/common/<game>`, and any folder inside one,
+  stays a game folder (Doom's `~/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease`
+  among them). A check that can't be made (no permission, a part that can't be read) refuses
+  the folder as "can't be read", never passes it. On Linux this only adds refusals: Steam's
+  own install is already found through `~/.steam`, and this catches a copy or an old install
+  under `~/Games`._
+
+## Tests
+
+- **FILES-01..03, 05, the schema:** table rows for each pattern form that passes (`*.z64`,
+  `shipofharkinian.json`, `mods/*.o2r`, `*`) and each refused (`a/b/c`, `../x`, `.hidden`,
+  `*.cfg?`, `[ab].bin`, `**`, `***`, `a b`, `x.`, `nul.txt`, 65 characters, four `*`, 21
+  patterns, none, `files` beside `extensions`, beside `subfolders`); a folder with a newline, a
+  bidi control or a zero-width space.
+- **FILES-01, 03, `folderInputs`:** a temporary folder holding `game.Z64`, `retroarch.cfg`,
+  `.hidden.z64`, a link `l.z64`, and `mods/a.o2r`, `mods/deep/b.o2r`, `other/c.o2r`; with
+  `['*.z64', 'mods/*.o2r']` exactly `[game.Z64, mods/a.o2r]` is handed, and with `['*']`
+  exactly `[game.Z64, retroarch.cfg]`. Proved by removing the match and watching it fail. A
+  name with the Kelvin sign doesn't match a `k`.
+- **FILES-03, limits:** a folder of 4,097 files of which 4,096 match isn't over the limit; a 5
+  GiB sparse file passes `*.iso` and fails `*`.
+- **FILES-04:** `extract-cli.test.ts`: `--input retroarch.cfg` is refused naming it; `--input
+  /x/hd.o2r` passes `mods/*.o2r`; `--input-dir` hands only matching files; the printed lines
+  come first.
+- **FILES-06:** a table of manifests to lines, each pattern kind, a subfolder, a folder outside
+  the home, the order (every file, then names, then the rest).
+- **FILES-07..11:** the daemon: a job for a plugin with an unaccepted grant is refused, then
+  starts after an accept; an accept carrying grants the manifest no longer pairs is refused and
+  records nothing; install, update and Review all write the one store, so none asks twice; an
+  update adding a pattern is held with only that line in `wants`; a removed pattern isn't;
+  `*.json` to `shipofharkinian.json` asks; a rollback to a version with an unaccepted grant is
+  held at its build; a damaged grants file stops builds with the fixed message, no path, and
+  isn't overwritten by an accept. The web (RTL): "Review files" shows the lines, Allow posts
+  the shown grants and builds, Cancel posts nothing; the switch and Show ask first.
+  `yarn ui:demo`: the card's lines, and the Review step on a demo plugin with an unaccepted
+  grant (an offline check).
+- **FILES-12..13:** a contract-5 manifest's derived patterns, with and without `extensions`;
+  a plugin installed by URL under the folder-only wording lists its file lines at its next
+  update.
+- **FILES-15..16:** a pattern matching `user.reg` in a prefix root hands nothing; a refused
+  folder with an accepted grant stays refused; a subfolder a pattern names that leads to
+  `~/.ssh` refuses the plugin; the disc search takes `*.cue` from a declaration and finds
+  nothing in a folder declared `*.z64`, and on Windows searches nowhere in the "Can't tell"
+  state.
+- **FILES-17..19:** the lookup takes its runner as a parameter: the program path, the fixed
+  arguments (snapshot, no cmdlet in the decoded command) and the limit; a non-ASCII path
+  round-trips; one row per failure (spawn error, timeout, blocked by policy, exit 1, bad
+  Base64, bad JSON, schema mismatch, a value that isn't a drive path), each giving the "Can't
+  tell" state with its fixed reason, no path on screen, plugins still loaded; a later good
+  answer offers folders again; a share adds nothing and logs; `posixHost` never calls it. On
+  faked `WindowsFs`: `Documents: D:\Docs` refuses `D:\Docs` and a game folder linked to
+  `D:\Data` holding it; the defaults stay listed when Windows names others. CI's Windows images
+  run the real lookup and parse its answer.
+- **FILES-20..21:** `SteamPath: d:/games/valve` refuses `D:\Games\Valve`, its `config` and
+  `userdata`, keeps `D:\Games\Valve\steamapps\common\X`; Steam straight in `D:\Games` keeps
+  `D:\Games\steamapps\common\X`; a damaged vdf adds nothing and logs; a faked fs with
+  `D:\Old\Steam.exe` and `D:\Old\Config\` refuses `D:\Old` and keeps its
+  `steamapps\common\G\sub`; on Linux `~/Games/OldSteam` holding `config/loginusers.vdf` is
+  refused and `~/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease` stays a game
+  folder; a check that fails refuses. Each row proved by removing its check.
+
+## Security design (`.claude/rules/security-design.md`)
+
+Nothing new leaves the PC. What moves, who controls it, and where it goes:
+
+| What | Controlled by | Goes to, through |
+|---|---|---|
+| A location's folders and `files` patterns | the plugin (hostile) | the player's screen (Settings → Plugins on any device that can open it; paired ones once pairing lands), the folder in its own element and the patterns inside GameSlate's own words (FILES-06); the log. Patterns are restricted (FILES-02) and folders carry no control, format or separator character (FILES-05), but a folder's text is still the plugin's choice within the home's game folders |
+| The names and contents of the files that match | the player's disk, and any app writing there (an emulator keeping its settings in a game folder) | the plugin's asset code, so whatever it builds: `/local-assets` to every device that can open GameSlate, pin text to the AI provider, a few bits of its choosing in a crash report (#27) |
+| Files that don't match, hidden files, links, a prefix's registry files | the player's disk | nobody: never handed to asset code |
+| The grants the player accepted | the player, through a POST under `/api/plugins/` carrying the grants shown (FILES-08) | GameSlate's config folder; each plugin's accepted-or-not state to every device that can open Settings (the card, FILES-11); never in a report or a link |
+| The lookup's command | the core (fixed text, `-EncodedCommand`, .NET calls only) | Windows' PowerShell by its full path, no input |
+| Known-folder paths, `SteamPath`, `InstallPath` | Windows and Steam; any program running as the player can change the player's registry | more never-readable places only, the defaults kept; full paths to the log only, screens name them as WINDOWS-08 says, failure reasons from a fixed list (FILES-19) |
+| A registry-found Steam's `libraryfolders.vdf` | Steam, the player | more game folders, bounded to `steamapps/common/<game>`: a forged `SteamPath` gains no more than that |
+| Steam's marker files (FILES-21) | the player's disk | more refusals only |
+
+- **Anything a plugin controls is hostile.** A plugin chooses folders and patterns, and so which
+  files it gets; that is the decision's trade: it may ask for `*` in a folder holding a portable
+  emulator's `retroarch.cfg`, and the player sees "every file" in that folder, listed first,
+  before any build reads it (FILES-06, 09). It can't choose the words around its patterns,
+  can't reach beyond one named subfolder, can't name a path, can't put line breaks or bidi
+  controls in a folder, and can't make a refused folder readable (FILES-15).
+- **What was shown is what's accepted.** An accept names the grants the page drew; a plugin that
+  changed in between is refused, not accepted on the old screen's say (FILES-08).
+- **The one asked may be the attacker.** Any device that can open Settings can accept today;
+  pairing (#17) closes that by gating every POST under `/api/plugins/` and `/api/jobs/start`.
+  Until then the network that can accept is the one the player let in (NETWORK-03).
+- **The receiver may be the plugin's author:** no report, link or export gains a field here.
+- **A program running as the player** can edit the registry and move folders; it already has
+  the player's files, so it isn't defended against, and the defaults stay listed.
+- **A managed laptop** may block PowerShell (Constrained Language Mode, AppLocker, Defender's
+  rules on `-EncodedCommand`): the lookup fails closed (no folder offered, FILES-19), so maps
+  don't build there; the reason says it was blocked.
+- **Residual risks** (to go into `docs/plugin-architecture.md` with the build): a plugin
+  declaring broad patterns gets what they match, visibly; an emulator's memory holds the same
+  tokens a settings file does, and a plugin reading a live game's memory isn't bounded by this;
+  a hard link the player makes (SETTINGS-52); a Windows file hidden by its attribute rather
+  than its name is handed over when a pattern matches it; Linux's moved folders (XDG's
+  `user-dirs.dirs`) aren't on the never-readable list (follow-up below).
+
+## Decided here (2026-12-18, writing the spec, for review)
+
+Where the decision left a choice open, the simplest was taken:
+
+- **The pattern subset** is a name with `*`, at one folder level, because that is today's reach
+  (the folder and named subfolders) and reads in plain words. A pattern can't say more than a
+  player can read.
+- **"Activate" for a built-in plugin is its first map build.** Built-in plugins are on from the
+  start with no install step, and asset code reads files only in a build, so the build is the
+  moment no plugin can skip (FILES-09). Turning map building on and showing a hidden plugin ask
+  too (FILES-11).
+- **"More" is word for word.** Comparing what two patterns match would need a glob containment
+  check; asking again on a rewrite costs one tap and can't let a wider pattern through.
+- **One store for accepted file lines** (FILES-07), so an install, an update and a build never
+  disagree on what was accepted (the correctness review).
+- **PowerShell over the registry alone** for the known folders: `GetFolderPath` asks the Shell,
+  which follows a move, a OneDrive backup and a policy redirect and expands variables; the
+  `User Shell Folders` values are the Shell's own storage, and Microsoft documents them as kept
+  for compatibility, not to be read. Only Downloads, which `GetFolderPath` can't name, comes
+  from there. `reg.exe` prints in the console's code page, so it was not used. koffi, which
+  the Windows daemon already loads for memory reads (WINMEM), could call
+  `SHGetKnownFolderPath` in process with no child process and no "blocked by policy" case; it
+  wasn't picked because this spec was asked to stay off a native add-on, and is the simpler
+  route if that changes.
+- **Steam recognised by its files on Linux too** (FILES-21): a general rule, and it only adds
+  refusals.
+
+## Not in this spec
+
+- **The plugin repos' declarations.** Each plugin with asset code should move to `files` once a
+  GameSlate with sdk 0.15.0 has shipped to the players, one release after it: an older
+  GameSlate judging a core update that carries a plugin using `files` can't read its manifest
+  (its schema is strict) and shows only "can't read its manifest" (UPDATES-14), not the file
+  lines. Each should then use the narrowest patterns that build its maps: gameslate-idtech1
+  (Doom's rerelease folder, every file today), gameslate-timesplitters2 (`Bin64`, every file today),
+  gameslate-shipofharkinian (`*.json` today; `shipofharkinian.json` and `2ship2harkinian.json`
+  would do), and the N64, PS1 and GameCube plugins (their `extensions` already say it). Not
+  changed here; follow-ups for each repo.
+- **Linux's moved folders** (XDG's `user-dirs.dirs`): #38's design comment's D4, not decided.
+- **The pairing gate itself** is `pairing.md`'s (PAIRING-17 and the gated routes).

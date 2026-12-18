@@ -273,8 +273,10 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
   commands that remove an earlier setup's rules.
 - **Files a game folder holds.** A portable emulator on Windows keeps its settings beside its exe
   (RetroArch's `retroarch.cfg` holds a RetroAchievements token), and a game folder may hold one:
-  the rule judges folders, not file names, on Linux and Windows alike. Not in this slice: a
-  core list of file names no plugin is handed, on both systems (filed as a follow-up).
+  the rule judges folders, not file names, on Linux and Windows alike. No core list of file
+  names: the maintainer decided on 2026-12-17 (#38) that each plugin declares the files it
+  reads and the player sees the list (`plugin-files.md`, FILES-01..16), and that spec also
+  takes Windows' moved folders and Steam outside its usual places (FILES-17..21).
 - **The laptop's browser keeps the page's storage under `localhost`** (the AI key among it) since
   2026-12-18 (NETWORK-11), the same on every network; before, it was kept under the network
   address it opened, which on another network may be another machine's.
