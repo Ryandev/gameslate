@@ -18,9 +18,9 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.8.6",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.8.6/idtech1-0.8.6.zip",
-      "sha256": "56d928e97854a0d862e8526b06b533e59f7c281618062794c73bd8ae6c242490"
+      "version": "0.8.7",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.8.7/idtech1-0.8.7.zip",
+      "sha256": "78416b4e7170a8a42fac8b98f70c330d24a02a09ca11744abea626ce5d18a45d"
     },
     {
       "id": "n64",
@@ -32,9 +32,9 @@
     {
       "id": "perfect-dark",
       "repo": "Ryandev/gameslate-perfectdark",
-      "version": "0.5.3",
-      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.3/perfect-dark-0.5.3.zip",
-      "sha256": "f187a343fdd582918090714751685acfca3a6f4d2c1c864ff526994d56ca635a"
+      "version": "0.5.4",
+      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.4/perfect-dark-0.5.4.zip",
+      "sha256": "a077a905451952b0a05ebc40894a90c3250aecf26a35c16422b3d61cc316864d"
     },
     {
       "id": "ps1",
@@ -46,9 +46,9 @@
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.2",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.2/ps3-0.2.2.zip",
-      "sha256": "b599780dc5d2aa1cd6a178418284744ed0fad77b7c4ffedaed92079edc9cec4b"
+      "version": "0.2.3",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.3/ps3-0.2.3.zip",
+      "sha256": "cedf620a270a45c2a94c6762294397c59ae1c55a3cfac03b8a534f52e51d5d28"
     },
     {
       "id": "shipofharkinian",
