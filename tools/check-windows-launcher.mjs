@@ -60,7 +60,9 @@ export function makeRunFolder(tmp = os.tmpdir()) {
         root,
         folder: () => fs.mkdtempSync(path.join(root, 'run-')),
         finish(passed) {
-            if (passed) fs.rmSync(root, { recursive: true, force: true });
+            /* Windows lets go of a folder a killed process held a moment after it exits */
+            if (passed)
+                fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
         },
     };
 }
@@ -113,7 +115,8 @@ function launchHolding(top, held, codes) {
     try {
         return launch(top, codes);
     } finally {
-        holder.kill();
+        /* the whole tree: killing cmd.exe alone leaves its ping holding the folder for a minute */
+        spawnSync('taskkill', ['/pid', String(holder.pid), '/t', '/f'], { stdio: 'ignore' });
     }
 }
 
