@@ -79,7 +79,11 @@ the `#token=` in the links the daemon prints, the web app's stored token (an old
 and an old link's `#token=` stripped) and its pairing UI. An app from before the change still
 sends `{type:'auth', token}` first; the daemon accepts and ignores it (no protocol bump).
 
-**The threat model is now "trusts the home network".** Any device on the LAN or Wi-Fi can see
+**The threat model is now "trusts the home network", once the player lets it in.** Since
+2026-12-18 GameSlate answers only the computer it runs on until Settings → Share with another
+device's "Let other devices on this network connect" is turned on, from that computer only
+(`docs/specs/network-access.md`; the gaming PC's service keeps it on). With it on, any device on
+the LAN or Wi-Fi can see
 the live game state, the player's pins and notes, the hostname and the plugin list, and can change
 them: pins and what other screens show, plugin switches, installing a plugin from a URL and
 building maps. Settings says so under the link and the QR code (SETTINGS-22), and so do the
@@ -237,7 +241,8 @@ Browser `localStorage` and `IndexedDB` are partitioned by `scheme://host:port`:
 - **Autostart:** Installed as `~/.config/systemd/user/gameslate.service` (`Restart=on-failure`, survives `frzr` updates in `$HOME`).
 - **TV link surface:** Ships a `"GameSlate"` Steam shortcut (via Chimera YAML) that displays the link as a crisp full-screen QR code + connection status on the TV, plus optional Home Assistant sensor integration.
 - **Clean Shutdown:** `SIGTERM` broadcasts `daemon:shutdown` over WebSocket before exit.
-- **Windows:** Installer registers a Private-network inbound firewall rule on TCP `:4310` + `gameslate doctor` diagnostic (`M12`).
+- **Network:** the service unit sets `GAMESLATE_NETWORK_ACCESS=always`: the PC has no browser of its own, so it always lets other devices connect (`docs/specs/network-access.md`, NETWORK-08).
+- **Windows:** no firewall rule is added: GameSlate answers only the laptop until the player turns on "Let other devices on this network connect", when Windows asks itself (`docs/specs/network-access.md`; `M12`'s rule, then the zip's setup, until 2026-12-18).
 
 ---
 

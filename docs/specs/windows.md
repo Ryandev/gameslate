@@ -114,11 +114,12 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 - **WINDOWS-13** `GameSlate.cmd` starts GameSlate with the zip's own Node, web app and plugins,
   with no window (it lives in the tray: `windows-tray.md`, replacing "in its own window, closing
   it stops GameSlate" on 2026-12-18); once GameSlate listens on its first start (TRAY-07), and whenever the tray's Open is
-  chosen, GameSlate itself opens its phone link in the laptop's browser (the same address its QR
-  code and log give), so Settings → Share with another
-  device → Show QR code draws an address the phone can reach. On Windows that address is the
-  Wi-Fi's or Ethernet's, never a virtual adapter's (`vEthernet`, VirtualBox, VMware), a VPN's
-  (Tailscale, ZeroTier, WireGuard, NordLynx) or a link-local `169.254` one.
+  chosen, GameSlate itself opens `http://localhost:<port>/` in the laptop's browser, which
+  answers whether or not other devices may connect (NETWORK-11; until 2026-12-18 it opened the
+  phone link). Settings → Share with another device → Show QR code on that page draws the
+  phone link the PC gives (NETWORK-10). On Windows that link is the Wi-Fi's or Ethernet's
+  address, never a virtual adapter's (`vEthernet`, VirtualBox, VMware), a VPN's (Tailscale,
+  ZeroTier, WireGuard, NordLynx) or a link-local `169.254` one.
 - **WINDOWS-14** The setup script (`Setup-GameSlate.ps1`) asks the player before each change, in
   plain words, and makes no change they say no to; with `-WhatIf` it says what it would do and
   changes nothing. Only the firewall commands run elevated (Windows asks), with no path or text
@@ -129,12 +130,11 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 - _WINDOWS-16 (turning on RetroArch's network commands in `retroarch.cfg`, after a backup) is
   withdrawn and its id stays unused, for the same reason; an earlier setup's change is put back by
   WINDOWS-25._
-- **WINDOWS-17** With a yes, an inbound rule allows TCP on GameSlate's port (4310) for the zip's
-  own `app\GameSlate.exe` (WINDOWS-27), on Private networks only, from the local subnet only, and
-  another blocks that program on Public and Domain networks (it wins over an "Allow" clicked on
-  Windows' own prompt). The script lists any earlier allow or block rule for it (Windows makes
-  one when its prompt is answered) and says when the current network is Public. Run again, it
-  replaces its own rules by name, never adding a second copy.
+- _WINDOWS-17 (the setup's firewall rules for the phone: TCP 4310 allowed on Private networks,
+  `node.exe` blocked on Public and Domain) is withdrawn and its id stays unused: GameSlate
+  answers only this computer until Settings lets other devices connect, and Windows asks itself
+  then (`network-access.md`, NETWORK-15; the maintainer, 2026-12-18). An earlier setup's rules
+  are removed by `-Undo` (WINDOWS-19)._
 - _WINDOWS-18 (the setup's disc step, which set `GAMESLATE_NETCMD_DISC`) is withdrawn and its id
   stays unused: GameSlate finds the disc by itself (`windows-installer.md`, DISC-01..06, decided
   2026-12-18)._
@@ -169,11 +169,10 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 - _WINDOWS-22 (starting a RetroArch never started once, so it writes the `retroarch.cfg` the
   setup changed) is withdrawn and its id stays unused: the setup no longer changes that file (the
   maintainer, 2026-12-18)._
-- **WINDOWS-23** When a network the laptop is on is Public, the setup names it, says the phone
-  can't reach GameSlate there, and says how to make it Private ("Settings > Network & internet >
-  Wi-Fi (Ethernet for a cable) > the network > Network profile type: Private"). It never changes
-  a network's type itself. When Windows names no network (the read failed), it says it can't
-  tell, and how to check. The README says the same.
+- _WINDOWS-23 (the setup naming a Public network and how to make it Private) is withdrawn and
+  its id stays unused, with WINDOWS-17: GameSlate reads no network type (the maintainer,
+  2026-12-18, `network-access.md`); the switch's note says to turn it off on public Wi-Fi
+  (NETWORK-13)._
 - **WINDOWS-24** CI runs a `windows-latest` job on every push: the daemon's Windows folder tests
   (`windows-folders.test.ts`, which judges through `game-folders.ts` with the Windows host;
   `game-folders.test.ts` is the Linux rule on a Linux disk, and fails on Windows by design,
@@ -212,7 +211,7 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 
 - **WINDOWS-25** The setup never turns RetroArch's network commands on, never starts RetroArch,
   never copies or writes `retroarch.cfg` but to put back what an earlier setup changed, and adds
-  only the phone's firewall rules. When an earlier setup's changes are there (its record of the
+  no firewall rule (NETWORK-15; until 2026-12-18 it added the phone's). When an earlier setup's changes are there (its record of the
   `retroarch.cfg` it changed, or its RetroArch block rules), a normal run says so first, says
   GameSlate no longer uses them, and offers them back, each with a yes: the three settings put
   back to the values recorded before that setup's first change (a setting that wasn't there is
@@ -239,13 +238,13 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 | A folder a plugin asks for (`~/…` in its manifest) | the plugin (hostile) | judged by the core (WINDOWS-01..09); a refused one only names itself in Settings, as on Linux |
 | Where a folder leads (links, junctions, short names) | the player's own disk, and anything else running as the player | Windows' own resolution; the judged path is what's read |
 | `%APPDATA%`, `%LOCALAPPDATA%`, `%ProgramFiles%`, `%SystemRoot%`, `%ProgramData%` | the player's environment | more never-readable places, never fewer: the home-folder defaults stay listed whatever they say |
-| The phone link the laptop's browser opens | the core (the daemon's own LAN address, the same as its QR code) | the laptop's browser, through `explorer.exe`, only when the launcher asks (`GAMESLATE_OPEN_PAGE=1`); never a URL from a plugin or the network |
-| GameSlate's port (4310) | the core | devices on a Private network's local subnet (WINDOWS-17); a laptop moves between networks, so Public and Domain are blocked for its `GameSlate.exe` |
+| The page the laptop's browser opens | the core (`http://localhost:<port>/`, NETWORK-11) | the laptop's browser, through `explorer.exe`, only when the launcher asks (`GAMESLATE_OPEN_PAGE=1`) or the tray's Open is chosen; never a URL from a plugin or the network |
+| GameSlate's port (4310) | the core, and the player's switch (`network-access.md`) | this computer only, until the switch lets other devices connect; then whoever Windows' own prompt and the network let in (NETWORK-13) |
 | RetroArch's command port (55355) | RetroArch (1.22.2 binds every network) | not turned on by GameSlate any more, and not used on Windows (WINMEM-12). An earlier setup's port and rules come off together, the rules only once the port is off (WINDOWS-25) |
 | A log the tester sends back | the daemon's log (`GameSlate.log` in its folder, TRAY-11): plugin text, folder paths with the user name | whoever they send it to, by hand; the README says what it may hold |
 | `retroarch.cfg` lines | the earlier setup's record (three fixed keys, the values it found before its first change; the file's path it changed) | that file, only to put the three keys back (WINDOWS-25); the record is the player's own file under `~/.config/gameslate` |
 | PowerShell's execution policy (WINDOWS-21) | the player's machine | lifted for the setup's own run only (`-ExecutionPolicy Bypass` in `Setup-GameSlate.cmd`, as the elevated firewall steps already did); the machine's policy is unchanged, and Group Policy still wins |
-| Firewall rules | the setup script (fixed names, group, ports, profiles; the program path is the zip's `app\GameSlate.exe`) | Windows Firewall, through an elevated PowerShell the player approves, given only a step's name |
+| Firewall rules | the setup script (fixed names) | removed only: an earlier setup's RetroArch and phone rules, through an elevated PowerShell the player approves, given only a step's name |
 | `GAMESLATE_DISC` (`GAMESLATE_NETCMD_DISC` before 2026-12-18) | the player | their account's environment; the setup no longer sets it (the disc is found by itself, DISC-01), its `-Undo` clears either name; the daemon reads the disc to identify it, and looks for its game in RetroArch's and DuckStation's memory (WINMEM-05) |
 | `koffi.node` beside the bundle | koffi's source, built by this repository's CI (WINMEM-09) | the zip, checked by sha256 when it's packed (WINMEM-10) |
 | The zip | the maintainer's build (pinned Node by sha256, made into `GameSlate.exe` with only our own resources and script added; pinned plugins by sha256) | the tester, by hand; its sha256 beside it |
@@ -268,18 +267,17 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
   RetroArch's port on (M11: on 1.22.2 the port binds every network, and `LOAD_CORE` with a
   `\\host\share` path would load code from the network), so it no longer needs rules to block
   it. An earlier setup's block rules come off only after its port does (WINDOWS-25), so a player
-  who says no to putting the settings back keeps the rules that protect the port. The allow rule
-  opens GameSlate's port to the local subnet of Private networks only, for the zip's
-  `GameSlate.exe` only (M12). It never turns off Windows Firewall, never adds a rule for RetroArch, and runs
-  elevated only for the rule commands.
+  who says no to putting the settings back keeps the rules that protect the port. It adds no
+  rule any more (NETWORK-15): GameSlate's port is closed to the network until the player's
+  switch opens it. It never turns off Windows Firewall and runs elevated only for the rule
+  commands that remove an earlier setup's rules.
 - **Files a game folder holds.** A portable emulator on Windows keeps its settings beside its exe
   (RetroArch's `retroarch.cfg` holds a RetroAchievements token), and a game folder may hold one:
   the rule judges folders, not file names, on Linux and Windows alike. Not in this slice: a
   core list of file names no plugin is handed, on both systems (filed as a follow-up).
-- **The laptop's browser keeps the page's storage under the network address** it opened (the
-  AI key among it), as a phone does; on another network the same address may be another
-  machine's. Accepted for this slice: the QR code is drawn from the page's own address, and
-  telling them apart is the share sheet's change, not the launcher's.
+- **The laptop's browser keeps the page's storage under `localhost`** (the AI key among it) since
+  2026-12-18 (NETWORK-11), the same on every network; before, it was kept under the network
+  address it opened, which on another network may be another machine's.
 - **The zip isn't Authenticode-signed.** Its updates are signed (`docs/specs/updates.md`); the
   first zip still comes by hand. The tester gets it
   from the maintainer by hand, and its sha256 by another way (a message), so the two don't

@@ -195,15 +195,18 @@ describe('the installer script', () => {
         );
     });
 
-    it('INSTALLER-12: the README gives the installer, SmartScreen, the firewall prompt, the disc, uninstalling and the zip undo', () => {
+    it('INSTALLER-12, NETWORK-13: the README gives the installer, SmartScreen, the switch and the firewall prompt it brings, the disc, uninstalling and the zip undo', () => {
         for (const said of [
             /Windows protected your PC/,
             /Click "More info", check the app's name is GameSlate-<version>-Setup\.exe, then click "Run anyway"/,
             /Install: no questions and no administrator password/,
             /Advanced install\.\.\.: choose the folder, and tick "Create a desktop icon"/,
             /"Run GameSlate now", ticked/,
-            /It names\s+GameSlate \(publisher GameSlate, with GameSlate's icon\); its path ends in\s+Programs\\GameSlate\\app\\GameSlate\.exe/,
+            /At first GameSlate answers only this laptop, so Windows asks nothing when it starts/,
+            /turn on "Let other devices on this network connect"/,
+            /When you turn it on, Windows may ask whether it may use the network\. It names GameSlate\s+\(publisher GameSlate, with GameSlate's icon\); its path ends in\s+Programs\\GameSlate\\app\\GameSlate\.exe/,
             /delete the "GameSlate" rules that block/,
+            /On public Wi-Fi \(a café, a hotel, a train\), anyone on that network could open GameSlate: turn the switch off there/,
             /"Do you want to allow public and private networks to access this app\?", with two buttons\. Click "Allow"/,
             /Leave "Private networks" ticked and "Public networks" unticked, and click "Allow"/,
             /GameSlate finds your disc by itself: put your Symphony of the Night \.cue and \.bin together in your Games\\PSX folder/,

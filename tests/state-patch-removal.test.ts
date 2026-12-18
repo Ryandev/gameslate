@@ -43,6 +43,7 @@ function daemonOnWire(): { daemon: GameSlateDaemon; wire: ServerWsMessage[] } {
         localAssetsDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: false, fixed: false },
     });
     const wire: ServerWsMessage[] = [];
     vi.spyOn(

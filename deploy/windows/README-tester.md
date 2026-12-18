@@ -42,14 +42,17 @@ Installing
 4. The last page has "Run GameSlate now", ticked. Click Finish: GameSlate starts and your browser
    opens GameSlate.
 
-Windows' firewall asks once
----------------------------
-The first time GameSlate starts, Windows asks whether it may use the network. It names
-GameSlate (publisher GameSlate, with GameSlate's icon); its path ends in
-Programs\GameSlate\app\GameSlate.exe.
+Letting your phone connect
+--------------------------
+At first GameSlate answers only this laptop, so Windows asks nothing when it starts. To use your
+phone, on this laptop open Settings (the cog), then "Share with another device", and turn on
+"Let other devices on this network connect". Your phone then reaches GameSlate on port 4310.
+
+When you turn it on, Windows may ask whether it may use the network. It names GameSlate
+(publisher GameSlate, with GameSlate's icon); its path ends in Programs\GameSlate\app\GameSlate.exe.
 
 - On Windows 11 it says "Do you want to allow public and private networks to access this app?",
-  with two buttons. Click "Allow": your phone reaches GameSlate on port 4310.
+  with two buttons. Click "Allow".
 - On Windows 10 it says "Windows Defender Firewall has blocked some features of this app", with
   tickboxes. Leave "Private networks" ticked and "Public networks" unticked, and click "Allow".
   Then, if your home network is set to "Public" in Windows, your phone can't reach the laptop:
@@ -57,8 +60,11 @@ Programs\GameSlate\app\GameSlate.exe.
   Private.
 
 If you clicked Cancel, your phone can't connect: open "Windows Defender Firewall with Advanced
-Security", Inbound Rules, delete the "GameSlate" rules that block, then start
-GameSlate again.
+Security", Inbound Rules, delete the "GameSlate" rules that block, then turn the
+switch off and on again.
+
+On public Wi-Fi (a café, a hotel, a train), anyone on that network could open GameSlate: turn
+the switch off there. It stays as you left it when GameSlate restarts.
 
 Your disc
 ---------
@@ -80,8 +86,9 @@ Playing
    as it starts: GameSlate has no window of its own. Then your browser opens GameSlate. Starting
    GameSlate again while it runs opens it in your browser. If another program holds GameSlate's
    port, a window says so and waits for a key: close that program, then start GameSlate again.
-2. In the browser, open Settings (the cog), then "Share with another device", then
-   "Show QR code". Scan it with your phone's camera.
+2. In the browser, open Settings (the cog), then "Share with another device". Turn on "Let other
+   devices on this network connect" if it's off (see above), then choose "Show QR code" and scan
+   it with your phone's camera.
 3. Start RetroArch with the PCSX-ReARMed core (or DuckStation) and your Symphony of the Night
    disc, and play. Your phone follows the game.
 4. Click GameSlate's tray icon to open GameSlate in your browser again. Right-click it for its

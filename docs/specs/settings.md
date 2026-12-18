@@ -18,7 +18,8 @@
   card says "Awake" while it's on. _(the maintainer, 2026-12-09)_
 - **SETTINGS-08** Share offers "Show QR code", a pop-up with a large QR code and the link that
   closes with ✕, Esc or a tap outside, and "Copy link". The link opens the whole app.
-  _(the maintainer, 2026-12-09)_
+  _(the maintainer, 2026-12-09)_ While other devices may not connect, Share offers the network
+  switch in their place (`network-access.md`, NETWORK-09, 10). _(the maintainer, 2026-12-18)_
 - **SETTINGS-09** A map build shows its state: the button says Build or Rebuild, and while a
   build runs it shows progress and can't be pressed again. _(the maintainer, 2026-12-06)_
 - **SETTINGS-10** A map build is offered only folders holding a file the game takes, so an
@@ -81,7 +82,8 @@
   _(the maintainer, 2026-12-12: GameSlate stays http only, docs/architecture.md "Security"; the
   plugin sentence until #17)_
 - **SETTINGS-23** No pairing token anywhere: no screen is asked for one or told it isn't paired,
-  every screen on the network may view and change (build maps, plugins, pins), and an old link's
+  every screen on the network may view and change (build maps, plugins, pins) once the PC lets
+  other devices connect (`network-access.md`), and an old link's
   `#token=` is stripped from the address and any token a device saved is dropped.
   _(the maintainer, 2026-12-12: over plain http a token can be read off the Wi-Fi, so it made no
   device trustworthy)_

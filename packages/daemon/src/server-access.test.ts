@@ -121,6 +121,7 @@ function startDaemon() {
         webDistDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: false, fixed: false },
         extraHosts: ['pc.lan'],
     });
     daemon.setPluginControl(

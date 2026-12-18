@@ -21,6 +21,9 @@ import { MAX_COMPLETED_PINS_PER_GAME, MAX_CUSTOM_PINS_PER_GAME } from './pin-sto
  * schema drops it without error, and the next write leaves it out. */
 export const DaemonConfigFileSchema = z.object({
     lastKnownIp: z.string().optional(),
+    /** Settings' "Let other devices on this network connect"; absent is off
+     * (docs/specs/network-access.md) */
+    lanAccess: z.boolean().optional(),
 });
 export type DaemonConfigFile = z.infer<typeof DaemonConfigFileSchema>;
 

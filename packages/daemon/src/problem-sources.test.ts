@@ -239,6 +239,7 @@ describe("the daemon's side of the records", () => {
             webDistDir: dir,
             configDir: dir,
             ipcSocketPath: path.join(dir, 's.sock'),
+            network: { saved: false, fixed: false },
         });
         const log = new ProblemLog({
             file: path.join(dir, 'problems.json'),

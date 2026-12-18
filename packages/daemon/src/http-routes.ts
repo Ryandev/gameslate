@@ -1,6 +1,7 @@
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { WebSocket, WebSocketServer } from 'ws';
+import { handleWsConnection, type WsHost } from './ws-session.js';
 import type { DiscResponse, DiscStatus } from '@gameslate/sdk';
 import { allowsHost, fromOwnPage, type AccessPolicy } from './access.js';
 import { fileRoutes, serveWebApp } from './file-routes.js';
@@ -10,6 +11,7 @@ import type { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
 import type { ProblemRoutes } from './problem-routes.js';
 import { findRoute, type Route } from './routes.js';
+import type { NetworkAccess } from './network-access.js';
 import type { UpdateRoutes } from './updates/update-routes.js';
 
 /** What an HTTP request is answered from: read afresh per request, since packs, the registry
@@ -29,6 +31,8 @@ export interface HttpContext {
     seq: number;
     /** the game disc the PC reads on Windows, or null elsewhere (DISC-02..05) */
     disc: () => DiscStatus | null;
+    /** Settings' network switch's routes (network-access.ts) */
+    network: Pick<NetworkAccess, 'routes'>;
 }
 
 /** The request's path as the URL parser normalizes it, or null when it can't parse (`//[`, a
@@ -82,6 +86,32 @@ function upgradeChecked(
     wss.handleUpgrade(req, socket, head, onConnection);
 }
 
+/**
+ * Gives one address's server (listeners.ts) the daemon's requests and WebSocket upgrades. While
+ * the switch is off, a connection from the network is closed unanswered: one can arrive only in
+ * the moment before the network's listener closes (NETWORK-04).
+ */
+export function serveOn(
+    server: http.Server,
+    daemon: {
+        network: () => Pick<NetworkAccess, 'admits'>;
+        context: () => HttpContext;
+        wss: WebSocketServer;
+        ws: WsHost;
+    },
+): void {
+    server.on('request', (req, res) => {
+        if (!daemon.network().admits(req.socket)) return void req.socket.destroy();
+        handleHttp(daemon.context(), req, res);
+    });
+    server.on('upgrade', (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
+        if (!daemon.network().admits(req.socket)) return void socket.destroy();
+        handleUpgrade(daemon.context().policy, daemon.wss, { req, socket, head }, ws =>
+            handleWsConnection(daemon.ws, ws),
+        );
+    });
+}
+
 /** Every route, first match first (routes.ts); a path none takes is the web app's. Built per
  * request from what the daemon holds now. */
 export function routesFor(ctx: HttpContext): Route[] {
@@ -91,6 +121,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...(ctx.pluginControl?.routes() ?? []),
         ...(ctx.problems?.routes() ?? []),
         ...ctx.updates.routes(),
+        ...ctx.network.routes(),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', handle: (_req, res) => serveHealth(ctx, res) },
         { method: 'GET', path: '/api/disc', handle: (_req, res) => serveDisc(ctx, res) },
@@ -151,14 +182,4 @@ function serveHealth(ctx: HttpContext, res: http.ServerResponse): void {
             seq: ctx.seq,
         }),
     );
-}
-
-/**
- * The port a daemon listens on: the configured one, or the one the system gave for port 0 (tests,
- * so parallel files never collide). Throws before it listens.
- */
-export function listeningPort(server: http.Server | null): number {
-    const address = server?.address();
-    if (!address || typeof address === 'string') throw new Error('the daemon is not listening yet');
-    return address.port;
 }

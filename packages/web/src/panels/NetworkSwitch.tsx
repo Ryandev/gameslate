@@ -1,0 +1,145 @@
+/* Settings → Share with another device's "Let other devices on this network connect"
+ * (docs/specs/network-access.md, NETWORK-09..14). Off, the PC answers only itself, so Share
+ * offers this switch instead of a QR code no phone could open. */
+import { useCallback, useEffect, useState } from 'react';
+import { NetworkAccessResponseSchema, type NetworkAccessResponse } from '@gameslate/sdk';
+import { OptionToggle } from './PanelChrome.js';
+
+/** What the PC said about the switch (`undefined` while asked), and why the last ask or change
+ * failed, in the PC's own words when it said them. */
+export interface NetworkRead {
+    view: NetworkAccessResponse | undefined;
+    error: string | null;
+}
+
+export const NETWORK_SWITCH_LABEL = 'Let other devices on this network connect';
+const UNREAD = "The PC didn't say whether other devices may connect.";
+
+/** The link another device opens, or null while none can (NETWORK-10): on the PC itself (its
+ * socket, as the PC judged it) the PC's network link, since `localhost` is no address for a
+ * phone; on another device the page's own address. */
+export function shareLink(
+    view: NetworkAccessResponse | undefined,
+    location: Pick<Location, 'origin' | 'pathname'>,
+): string | null {
+    if (view === undefined || !view.lan) return null;
+    return view.here ? view.link : `${location.origin}${location.pathname}`;
+}
+
+/** The switch, asked of the PC when Settings opens; `set` sends a change and takes the answer
+ * (a refusal's reason is the PC's own words). */
+export function useNetwork(): { network: NetworkRead; set: (lan: boolean) => void } {
+    const [view, setView] = useState<NetworkAccessResponse | undefined>(undefined);
+    const [error, setError] = useState<string | null>(null);
+    const take = useCallback(async (r: Response) => {
+        const json: unknown = await r.json().catch(() => null);
+        if (!r.ok) {
+            const said = json && typeof json === 'object' && 'error' in json ? json.error : null;
+            throw new Error(typeof said === 'string' ? said : `HTTP ${r.status}`);
+        }
+        setView(NetworkAccessResponseSchema.parse(json));
+        setError(null);
+    }, []);
+    const fail = useCallback((e: unknown) => {
+        console.warn('[network]', e);
+        setError(e instanceof Error ? e.message : UNREAD);
+    }, []);
+    useEffect(() => {
+        let stopped = false;
+        fetch('/api/network', { cache: 'no-store' })
+            .then(r => (stopped ? undefined : take(r)))
+            .catch((e: unknown) => {
+                if (!stopped) fail(new Error(UNREAD, { cause: e }));
+            });
+        return () => {
+            stopped = true;
+        };
+    }, [take, fail]);
+    const set = useCallback(
+        (lan: boolean) => {
+            void fetch('/api/network', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ lan }),
+            })
+                .then(take)
+                .catch(fail);
+        },
+        [take, fail],
+    );
+    return { network: { view, error }, set };
+}
+
+/** What turning it on means, said before and after (NETWORK-13): Windows' own question, and
+ * public Wi-Fi. */
+export function NetworkNote(props: { pcOs: NetworkAccessResponse['pcOs'] }) {
+    return (
+        <div className="settings-plate network-note">
+            {props.pcOs === 'windows' && (
+                <p>
+                    Windows may ask whether to allow GameSlate on public and private networks.
+                    Choose Allow.
+                </p>
+            )}
+            <p>
+                On public Wi-Fi (a café, a hotel, a train), anyone on that network could open
+                GameSlate: turn this off there.
+            </p>
+        </div>
+    );
+}
+
+/** The switch and what goes with it; nothing while the PC hasn't answered. */
+export function NetworkSwitch(props: { network: NetworkRead; set: (lan: boolean) => void }) {
+    const network = props.network.view;
+    const said = props.network.error ?? network?.problem ?? null;
+    const error = said !== null && (
+        <p className="settings-plate update-warning" role="alert">
+            {said}
+        </p>
+    );
+    if (network === undefined) return error;
+    /* this page is on the PC itself, by its socket as the PC judged it */
+    const local = network.here;
+    if (network.fixed)
+        return (
+            <>
+                <p className="settings-plate network-fixed">
+                    Other devices on this network can connect: this PC keeps it that way, as it has
+                    no screen of its own.
+                </p>
+                {error}
+            </>
+        );
+    if (!network.lan && !local)
+        return (
+            <>
+                <p className="settings-plate">
+                    Other devices can be let in only from GameSlate on the PC itself.
+                </p>
+                {error}
+            </>
+        );
+    return (
+        <>
+            {!network.lan && (
+                <p className="qr-help">
+                    GameSlate answers only this computer. To open it on a phone or tablet, turn this
+                    on:
+                </p>
+            )}
+            <OptionToggle
+                label={NETWORK_SWITCH_LABEL}
+                checked={network.lan}
+                onToggle={() => props.set(!network.lan)}
+            />
+            <NetworkNote pcOs={network.pcOs} />
+            {network.lan && !local && (
+                <p className="qr-help">
+                    Turning it off disconnects this device too: only the PC can turn it back on.
+                </p>
+            )}
+            {error}
+        </>
+    );
+}

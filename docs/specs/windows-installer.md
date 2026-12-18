@@ -28,29 +28,33 @@ have it keep it.
   shortcuts, and asks whether to keep GameSlate's own data (map builds, notes, settings, logs).
   The browser UI's uninstall stays with #23 (its 2026-12-18 comment).
 - **The installer asks nothing about the game.** The disc is found after install (below).
-- **No firewall step in the installer.** Windows asks itself the first time GameSlate listens.
+- **No firewall step in the installer.** GameSlate answers only this computer until Settings lets
+  other devices connect (`network-access.md`, decided the same day); Windows asks itself then.
 - **Not Authenticode-signed:** SmartScreen says "unknown publisher"; the README says what to
   click.
 
 ### What Windows' firewall prompt says (seen on the laptop, Windows 11, 2026-12-18)
 
 GameSlate runs as `app\GameSlate.exe` (`windows.md`, WINDOWS-27), so the prompt names
-GameSlate. On the laptop (2026-12-18, the installer's own build) it came up titled "Windows
-Security": "Do you want to allow public and private networks to access this app?", "Windows
-Firewall has blocked some features of GameSlate on all public and private networks.", Name
-"GameSlate" with GameSlate's icon, Publisher "GameSlate" (the exe's own company name: it is
-unsigned, so Windows vouches for none of it), a "Show more" link, and two buttons, **Allow** and
-**Cancel**: no tickboxes for Private and Public (older Windows builds show them). The README
-says, before they install, that this prompt will come and that Allow lets their phone reach
-GameSlate (on any network, as the prompt says) while Cancel keeps phones out. Until GameSlate.exe
-it named "Node.js JavaScript Runtime", publisher Node.js, which meant nothing to a tester. Not
-clicked on the laptop: it changes the maintainer's firewall.
+GameSlate. Since the switch (`network-access.md`) it comes when "Let other devices on this
+network connect" is first turned on, not at the first start. On the laptop (2026-12-18, the
+installer's own build, before the switch) it came up titled "Windows Security": "Do you want to
+allow public and private networks to access this app?", "Windows Firewall has blocked some
+features of GameSlate on all public and private networks.", Name "GameSlate" with GameSlate's
+icon, Publisher "GameSlate" (the exe's own company name: it is unsigned, so Windows vouches for
+none of it), a "Show more" link, and two buttons, **Allow** and **Cancel**: no tickboxes for
+Private and Public (older Windows builds show them). The switch's note (NETWORK-13) and the
+README say that this prompt comes when the switch is turned on, and that Allow lets their phone
+reach GameSlate (on any network, as the prompt says) while Cancel keeps phones out. Until
+GameSlate.exe it named "Node.js JavaScript Runtime", publisher Node.js, which meant nothing to a
+tester. Not clicked on the laptop: it changes the maintainer's firewall.
 
 ### `Setup-GameSlate.ps1` (decided here, 2026-12-18)
 
 The installer replaces it for new testers and doesn't carry it: the phone's firewall rules give
 way to Windows' own prompt (above), and the disc is found by itself. The zip keeps carrying it,
-with its disc step gone, for the one job left: `Setup-GameSlate.cmd -Undo` takes back what an
+with its disc step gone and, since the switch, its phone step gone too (NETWORK-15), for the one
+job left: `Setup-GameSlate.cmd -Undo` takes back what an
 earlier setup did (RetroArch's settings, its firewall rules, the old disc setting), run from the
 zip's folder. The installer's upgrade doesn't fold that in: it would need administrator rights
 for the firewall rules, which the default install never asks for. The README tells a tester who
@@ -120,8 +124,10 @@ used the zip to run the undo there before deleting the zip.
   attaches it, with its `.sha256`, beside the zip.
 - **INSTALLER-12** `README-tester.txt` gives the installer's flow: what SmartScreen says ("Windows
   protected your PC", unknown publisher) and what to click ("More info", then "Run anyway");
-  Install or Advanced install; Windows' firewall prompt naming GameSlate (WINDOWS-27; "Node.js
-  JavaScript Runtime" before 2026-12-18) and what to choose; the tray; the disc found by itself (where to put it); how to uninstall, and what
+  Install or Advanced install; that GameSlate answers only the laptop until Settings → Share with
+  another device's "Let other devices on this network connect" is turned on, and that Windows'
+  firewall prompt naming GameSlate (WINDOWS-27) comes then, and what to choose; to turn
+  it off on public Wi-Fi; the tray; the disc found by itself (where to put it); how to uninstall, and what
   "keep your data" keeps; and, for a tester who used the zip, `Setup-GameSlate.cmd -Undo` there
   first.
 

@@ -30,19 +30,9 @@ function fn(name: string): string {
     return SETUP.slice(start, end);
 }
 
-/* the New-NetFirewallRule command naming `rule`, its continued lines joined */
-function ruleCommand(rule: string): string {
-    const joined = SETUP.replace(/\s*`\r?\n\s*/g, ' ');
-    const line = joined
-        .split('\n')
-        .find(l => l.includes('New-NetFirewallRule') && l.includes(rule));
-    if (!line) throw new Error(`no rule ${rule}`);
-    return line;
-}
-
 describe('the setup script, as written', () => {
     it('WINDOWS-14: every change waits for a yes (Approve), and only firewall steps run elevated', () => {
-        for (const step of ['Step-Phone', 'Undo-Cfg', 'Undo-Block', 'Undo-Phone', 'Undo-Disc']) {
+        for (const step of ['Undo-Cfg', 'Undo-Block', 'Undo-Phone', 'Undo-Disc']) {
             const body = fn(step);
             const approve = body.indexOf('Approve ');
             const change = body.search(
@@ -65,46 +55,21 @@ describe('the setup script, as written', () => {
         );
     });
 
-    it('WINDOWS-17, WINDOWS-27: phone access on Private networks from the local subnet, for this GameSlate.exe only; Public blocked', () => {
-        expect(ruleCommand('$PhoneAllowRule')).toMatch(
-            /-Protocol TCP -LocalPort \$GameSlatePort -Program \$AppExe -RemoteAddress LocalSubnet -Action Allow -Profile Private\b/,
-        );
-        expect(ruleCommand('$PhoneBlockRule')).toMatch(
-            /-Program \$AppExe -Action Block -Profile Public, Domain/,
-        );
-        /* the build's GameSlate.exe sits in app\, the same path across updates (UPDATES-16) */
-        expect(SETUP).toMatch(/\$AppExe = Join-Path \$PSScriptRoot 'app\\GameSlate\.exe'/);
-        expect(SETUP).not.toMatch(/node\.exe/);
-        const add = fn('Invoke-ElevatedStep');
-        /* run again: its own rules replaced by name, never a second copy */
-        expect(add.indexOf('Remove-NetFirewallRule -Name $PhoneAllowRule')).toBeLessThan(
-            add.indexOf('New-NetFirewallRule -Name $PhoneAllowRule'),
-        );
-        const step = fn('Step-Phone');
-        expect(step).toMatch(/Get-RulesReaching 'Allow' \$AppExe\)/);
-        expect(step).toMatch(/Get-RulesReaching 'Block' \$AppExe\)/);
-        expect(step).toMatch(/Get-PublicNetworkNotes/);
-    });
-
-    it('WINDOWS-25: the setup leaves RetroArch alone: no port turned on, no RetroArch started, no rule for it added', () => {
+    it('WINDOWS-25, NETWORK-15: the setup leaves RetroArch alone and adds no firewall rule: no port turned on, no RetroArch started', () => {
         /* the only retroarch.cfg values written are the ones recorded before the earlier setup */
         expect(SETUP.match(/Set-CfgValue \$text/g)).toEqual(['Set-CfgValue $text']);
         expect(fn('Undo-Cfg')).toMatch(/Set-CfgValue \$text \$k \$state\.before\.\$k/);
         expect(SETUP).not.toMatch(
             /Copy-Item|Start-Process -FilePath \$Exe|-Protocol UDP|55355|127\.0\.0\.1/,
         );
-        /* every rule it adds is the phone's */
-        const added = SETUP.match(/New-NetFirewallRule -Name \$\w+/g);
-        expect(added).toEqual([
-            'New-NetFirewallRule -Name $PhoneAllowRule',
-            'New-NetFirewallRule -Name $PhoneBlockRule',
-        ]);
+        /* it adds no firewall rule at all: not RetroArch's, nor the phone's (NETWORK-15) */
+        expect(SETUP).not.toMatch(/New-NetFirewallRule/);
         expect(SETUP).not.toMatch(
             /'AddBlock'|RetroArchExe|\$RetroArchCfg|Invoke-RetroArchFirstRun/,
         );
         /* a normal run offers the earlier changes back first; -Undo takes them back too */
         const run = SETUP.slice(SETUP.indexOf('} else {', SETUP.indexOf('if ($Undo) {')));
-        expect(run.indexOf('Step-EarlierRetroArch')).toBeLessThan(run.indexOf('Step-Phone'));
+        expect(run).toMatch(/Step-EarlierRetroArch/);
         expect(fn('Step-EarlierRetroArch')).toMatch(/Undo-EarlierRetroArch/);
         /* the recorded file is read before Undo-Cfg drops the record, and the rules see it */
         const both = fn('Undo-EarlierRetroArch');
@@ -125,18 +90,6 @@ describe('the setup script, as written', () => {
         expect(undo.lastIndexOf('Get-RetroArchProcesses')).toBeLessThan(
             undo.indexOf('WriteAllText'),
         );
-    });
-
-    it('WINDOWS-23: a Public network is named with how to make it Private, and left as it is', () => {
-        const phone = fn('Step-Phone');
-        expect(phone).toMatch(/@\(Get-NetConnectionProfile -ErrorAction Stop\)/);
-        expect(phone).toMatch(/Get-PublicNetworkNotes \$profiles/);
-        /* a read that failed or found no network says it can't tell, never nothing */
-        expect(phone).toMatch(/if \(\$profiles\.Count -eq 0\) \{\s+Say " {2}Windows didn't say/);
-        expect(fn('Get-PublicNetworkNotes')).toMatch(
-            /Settings > Network & internet > \$kind > '\$\(\$n\.Name\)' > Network profile type: Private/,
-        );
-        expect(SETUP).not.toMatch(/Set-NetConnectionProfile|NetworkCategory\s*=/);
     });
 
     it('DISC-04: the setup no longer asks for the disc; its undo forgets either name, each with a yes', () => {
@@ -286,12 +239,6 @@ describe('the launcher and the README', () => {
         expect(README).toMatch(/The\s+publisher could not be verified": choose Run/);
         expect(README).toMatch(/signed scripts turned off for that one run/);
         expect(README).not.toMatch(/Run with PowerShell"\. It asks/);
-    });
-
-    it('WINDOWS-23: the README covers a Public network', () => {
-        expect(README).toMatch(
-            /Settings > Network & internet > Wi-Fi \(or\s+Ethernet\) > your network > Network profile type: Private/,
-        );
     });
 
     it('WINDOWS-20: the README says what it does, each change and its undo, the disc, no BIOS, unsigned, updates off until turned on, logs', () => {
@@ -491,22 +438,6 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
         expect(out.trim()).toBe('[a = "1"\n]');
     });
 
-    it(
-        "WINDOWS-17: an earlier rule reaches its own GameSlate.exe by its program, never another's or a Store app's",
-        { timeout: 60_000 },
-        () => {
-            const out = call(
-                [
-                    "Test-RuleReaches 'C:\\G\\app\\GameSlate.exe' '' 'C:\\G\\app\\GameSlate.exe'",
-                    "Test-RuleReaches 'Any' '' 'C:\\G\\app\\GameSlate.exe'",
-                    "Test-RuleReaches 'C:\\Firefox\\firefox.exe' '' 'C:\\G\\app\\GameSlate.exe'",
-                    "Test-RuleReaches 'C:\\G\\app\\GameSlate.exe' 'S-1-15-2-1' 'C:\\G\\app\\GameSlate.exe'",
-                ].join('; '),
-            );
-            expect(out.trim().split('\n')).toEqual(['True', 'False', 'False', 'False']);
-        },
-    );
-
     /*
      * An earlier setup's changes, in a folder of the test's own: its record (the state file,
      * pointed at by $StateFile) and a retroarch.cfg with the port turned on. The player's answer,
@@ -682,28 +613,6 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
     });
 
     it(
-        'WINDOWS-23: names each Public network and how to make it Private; says nothing for Private ones',
-        { timeout: 60_000 },
-        () => {
-            const out = call(
-                [
-                    "$n = @([pscustomobject]@{ Name = 'Home'; InterfaceAlias = 'Wi-Fi'; NetworkCategory = 'Public' },",
-                    "[pscustomobject]@{ Name = 'Cable'; InterfaceAlias = 'Ethernet 2'; NetworkCategory = 'Public' },",
-                    "[pscustomobject]@{ Name = 'Work'; InterfaceAlias = 'Wi-Fi'; NetworkCategory = 'Private' });",
-                    'Get-PublicNetworkNotes $n; "none: " + (Get-PublicNetworkNotes @($n[2])).Count',
-                ].join(' '),
-            );
-            expect(out.trimEnd().split('\n')).toEqual([
-                "  Your network 'Home' is set to Public, so your phone can't reach GameSlate on it.",
-                "  If it's your home network, make it Private: Settings > Network & internet > Wi-Fi > 'Home' > Network profile type: Private. This setup doesn't change it for you.",
-                "  Your network 'Cable' is set to Public, so your phone can't reach GameSlate on it.",
-                "  If it's your home network, make it Private: Settings > Network & internet > Ethernet > 'Cable' > Network profile type: Private. This setup doesn't change it for you.",
-                'none: 0',
-            ]);
-        },
-    );
-
-    it(
         'WINDOWS-21, WINDOWS-14: from a downloaded zip (Mark of the Web) under the default policy, Setup-GameSlate.cmd runs the setup, and -WhatIf changes nothing',
         { timeout: 600_000 },
         () => {
@@ -758,7 +667,9 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
             expect(code, out).toBe(0);
             /* nothing for RetroArch's network commands is offered any more (WINDOWS-25) */
             expect(out).not.toMatch(/UDP 55355|set network_cmd_enable|start once/);
-            expect(out).toMatch(/What if: .*allow inbound TCP 4310/);
+            /* no rule for the phone any more: Windows asks when the switch is turned on (NETWORK-15) */
+            expect(out).not.toMatch(/allow inbound TCP 4310/);
+            expect(out).toMatch(/Let other devices on this network connect/);
             /* the disc is found by itself: the setup asks nothing about it (DISC-04) */
             expect(out).not.toMatch(/GAMESLATE_(NETCMD_)?DISC|the disc/);
             const discAfter = execFileSync('powershell.exe', [

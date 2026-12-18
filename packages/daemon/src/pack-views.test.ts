@@ -46,6 +46,7 @@ function daemonWithFrames(packs: PackCatalog, port = 0) {
         localAssetsDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: false, fixed: false },
     });
     daemon.setPacks(packs);
     const frames: ServerWsMessage[] = [];

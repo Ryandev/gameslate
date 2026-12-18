@@ -55,8 +55,13 @@ You need a Linux PC (x86-64), and the phone on the same network.
 3. Copy `bin/gameslate` and the console launch wrappers (`bin/n64-gameslate`, `bin/ps1-gameslate`,
    `bin/ngc-gameslate`, `bin/dreamcast-gameslate`, `bin/ps3-gameslate`,
    `bin/xbox360-gameslate`) into `~/.local/bin`.
-4. Start it: `~/.local/bin/gameslate daemon`. It prints the link to open on your phone
-   (`http://<pc>:4310/`; `gameslate status` prints it again). The connection is unsecured
+4. Start it: `~/.local/bin/gameslate daemon`. At first it answers only this PC
+   (`http://localhost:4310/`): to open it on your phone, turn on "Let other devices on this
+   network connect" in its Settings → Share with another device, in a browser on this PC. It
+   then prints the link to open on your phone (`http://<pc>:4310/`; `gameslate status` prints
+   it again). A PC with no browser of its own (ChimeraOS) sets
+   `GAMESLATE_NETWORK_ACCESS=always`, as the `gameslate.service` below does, so phones can always
+   connect. The connection is unsecured
    plain http: anyone on your local network or Wi-Fi can open it, see what GameSlate shows and
    change it (pins, plugins, map builds), and a plugin installed from here can read files on the
    PC. Your AI key stays in your phone's browser and is never

@@ -22,6 +22,7 @@ describe('host routes on a running daemon', () => {
         webDistDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: false, fixed: false },
     });
     beforeAll(async () => {
         await daemon.start();
@@ -39,6 +40,7 @@ describe('host routes on a running daemon', () => {
             webDistDir: tmp,
             configDir: tmp,
             ipcSocketPath: path.join(tmp, 'idle.sock'),
+            network: { saved: false, fixed: false },
         });
         expect(() => idle.port).toThrow(/not listening/);
     });

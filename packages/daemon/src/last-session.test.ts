@@ -75,6 +75,7 @@ async function welcomeFrames(packs: PackCatalog): Promise<ServerWsMessage[]> {
         webDistDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: false, fixed: false },
     });
     daemon.setPacks(packs);
     await daemon.start();
@@ -242,6 +243,7 @@ function idleDaemon(packs: PackCatalog): GameSlateDaemon {
         webDistDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: false, fixed: false },
     });
     daemon.setPacks(packs);
     return daemon;

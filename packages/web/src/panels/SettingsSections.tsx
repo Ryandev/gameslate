@@ -6,6 +6,7 @@ import type { LlmSettings } from '../ai-settings.js';
 import type { UsageRecord } from '../llm-usage.js';
 import { DiscLine, type DiscRead } from './DiscLine.js';
 import { CopyLinkButton, UnsecuredNote } from './ShareSheet.js';
+import { NetworkSwitch, type NetworkRead } from './NetworkSwitch.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
 import type { SpoilerSettings } from './SpoilerSection.js';
@@ -56,19 +57,36 @@ export function StatusSummary(props: SettingsPageProps) {
     );
 }
 
-export function ShareSection(props: { onShowQr: () => void; disc: DiscRead }) {
+/** Share with another device: the network switch, then, while other devices may connect, the
+ * QR code and the link (NETWORK-09, 10). */
+export function ShareSection(props: {
+    onShowQr: () => void;
+    disc: DiscRead;
+    network: NetworkRead;
+    setNetwork: (lan: boolean) => void;
+    /** the link another device opens (`shareLink`), or null while none can */
+    link: string | null;
+}) {
+    const { link } = props;
     return (
-        <div className="settings-section">
+        <div className="settings-section share-section">
             <DiscLine disc={props.disc} show="problems" />
-            <p className="qr-help">Open GameSlate on a phone or tablet by scanning a code.</p>
-            <div className="qr-actions-row">
-                <button type="button" className="tool-btn" onClick={props.onShowQr}>
-                    <IconQr />
-                    <span>Show QR code</span>
-                </button>
-                <CopyLinkButton />
-            </div>
-            <UnsecuredNote />
+            <NetworkSwitch network={props.network} set={props.setNetwork} />
+            {link !== null && (
+                <>
+                    <p className="qr-help">
+                        Open GameSlate on a phone or tablet by scanning a code.
+                    </p>
+                    <div className="qr-actions-row">
+                        <button type="button" className="tool-btn" onClick={props.onShowQr}>
+                            <IconQr />
+                            <span>Show QR code</span>
+                        </button>
+                        <CopyLinkButton url={link} />
+                    </div>
+                    <UnsecuredNote />
+                </>
+            )}
         </div>
     );
 }

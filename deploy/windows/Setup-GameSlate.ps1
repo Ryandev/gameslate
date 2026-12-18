@@ -1,18 +1,20 @@
 <#
 .SYNOPSIS
-    GameSlate's setup for the tester's zip: the firewall for your phone. It asks before each
-    change and changes nothing you say no to. The installer (GameSlate-<version>-Setup.exe)
-    replaces it for new testers (docs/specs/windows-installer.md); its -Undo stays for those who
-    ran it.
+    Takes back what an earlier GameSlate setup did. GameSlate needs no setup now: the installer
+    (GameSlate-<version>-Setup.exe) replaces it for new testers (docs/specs/windows-installer.md),
+    and GameSlate answers only this computer until Settings lets other devices connect, when
+    Windows asks itself (docs/specs/network-access.md). It asks before each change and changes
+    nothing you say no to.
 
 .DESCRIPTION
-    docs/specs/windows.md, WINDOWS-14, 17, 19, 25. In order:
-      0. Only when an earlier setup turned on RetroArch's network commands: put retroarch.cfg's
-         three settings back and remove the firewall rules that blocked RetroArch's command port.
-         GameSlate reads RetroArch's memory directly now and uses neither.
-      1. Firewall: let your phone reach GameSlate (TCP 4310) on private networks only.
-    GameSlate finds the disc by itself now (DISC-01): the setup no longer asks for it.
-    -Undo reverses each, and forgets the disc an earlier setup named, with a yes for each. -WhatIf says what it would do and changes nothing.
+    docs/specs/windows.md, WINDOWS-14, 19, 25. A normal run, only when an earlier setup turned on
+    RetroArch's network commands: put retroarch.cfg's three settings back and remove the firewall
+    rules that blocked RetroArch's command port. GameSlate reads RetroArch's memory directly now
+    and uses neither.
+    The setup no longer adds firewall rules for the phone (NETWORK-15) nor asks for the disc
+    (DISC-01).
+    -Undo also removes the phone's firewall rules an earlier setup added and forgets the disc it
+    named, with a yes for each. -WhatIf says what it would do and changes nothing.
     Only the firewall commands run as administrator: Windows asks for each.
 
 .EXAMPLE
@@ -24,7 +26,7 @@
 param(
     [switch]$Undo,
     # internal: the one firewall step this run makes, as administrator
-    [ValidateSet('', 'RemoveBlock', 'AddPhone', 'RemovePhone')]
+    [ValidateSet('', 'RemoveBlock', 'RemovePhone')]
     [string]$Elevated = '',
     # for tests: define the functions and stop
     [switch]$FunctionsOnly
@@ -32,16 +34,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$GameSlatePort = 4310
 $Group = 'GameSlate'
 # an earlier setup's rules, which blocked RetroArch's command port (WINDOWS-25)
 $BlockPortRule = 'GameSlate-RetroArch-Port-Block'
 $BlockProgramRule = 'GameSlate-RetroArch-Program-Block'
+# an earlier setup's rules for the phone, removed by -Undo (NETWORK-15)
 $PhoneAllowRule = 'GameSlate-Phone-Allow'
 $PhoneBlockRule = 'GameSlate-Phone-Block-Public'
 # the retroarch.cfg settings an earlier setup turned on, put back by WINDOWS-25
 $CfgKeys = @('network_cmd_enable', 'network_cmd_port', 'network_cmd_bind_address')
-$AppExe = Join-Path $PSScriptRoot 'app\GameSlate.exe'
 $StateFile = Join-Path $env:USERPROFILE '.config\gameslate\windows-setup.json'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 
@@ -86,27 +87,6 @@ function Set-CfgValue([string]$Text, [string]$Key, $Value) {
     $result = [string]::Join($newline, $out)
     if ($endsWithNewline -or (-not $done -and $null -ne $Value)) { $result += $newline }
     return $result
-}
-
-# Whether an inbound rule's filters reach a program (by its path, wildcards allowed).
-function Test-RuleReaches([string]$Program, [string]$Package, [string]$ProgramLike) {
-    # a Store app's rule (a package, or an owner: Windows' own app rules) lets only that app in
-    if ($Package -and $Package -ne 'Any' -and $Package -ne '*') { return $false }
-    return [bool]($Program -and $Program -ne 'Any' -and ($Program -like $ProgramLike))
-}
-
-# What to tell the player about each Public network they're on: their phone can't reach
-# GameSlate there (the phone rule is for Private networks), and how to make it Private. Nothing
-# here changes it.
-function Get-PublicNetworkNotes($Profiles) {
-    $notes = @()
-    foreach ($n in @($Profiles | Where-Object { "$($_.NetworkCategory)" -eq 'Public' })) {
-        $kind = 'Wi-Fi'
-        if ("$($n.InterfaceAlias)" -notmatch 'Wi-?Fi|WLAN|Wireless') { $kind = 'Ethernet' }
-        $notes += "  Your network '$($n.Name)' is set to Public, so your phone can't reach GameSlate on it."
-        $notes += "  If it's your home network, make it Private: Settings > Network & internet > $kind > '$($n.Name)' > Network profile type: Private. This setup doesn't change it for you."
-    }
-    return , $notes
 }
 
 # ---- an earlier setup's RetroArch changes (WINDOWS-25; tested with Approve, Say, the firewall
@@ -216,14 +196,6 @@ function Invoke-ElevatedStep([string]$Step) {
         'RemoveBlock' {
             Remove-NetFirewallRule -Name $BlockPortRule, $BlockProgramRule -ErrorAction SilentlyContinue
         }
-        'AddPhone' {
-            Remove-NetFirewallRule -Name $PhoneAllowRule, $PhoneBlockRule -ErrorAction SilentlyContinue
-            New-NetFirewallRule -Name $PhoneAllowRule -Group $Group -DisplayName 'GameSlate: phone access (private networks)' `
-                -Direction Inbound -Protocol TCP -LocalPort $GameSlatePort -Program $AppExe `
-                -RemoteAddress LocalSubnet -Action Allow -Profile Private | Out-Null
-            New-NetFirewallRule -Name $PhoneBlockRule -Group $Group -DisplayName 'GameSlate: no access on public networks' `
-                -Direction Inbound -Program $AppExe -Action Block -Profile Public, Domain | Out-Null
-        }
         'RemovePhone' {
             Remove-NetFirewallRule -Name $PhoneAllowRule, $PhoneBlockRule -ErrorAction SilentlyContinue
         }
@@ -264,37 +236,6 @@ function Test-BlockRuleThere {
     return $null -ne (Get-NetFirewallRule -Name $BlockPortRule -ErrorAction SilentlyContinue)
 }
 
-# Enabled inbound rules (not GameSlate's) whose filters reach a program.
-function Get-RulesReaching([string]$Action, [string]$ProgramLike) {
-    $rules = @(Get-NetFirewallRule -Direction Inbound -Action $Action -Enabled True -ErrorAction SilentlyContinue |
-        Where-Object { $_.Group -ne $Group })
-    if ($rules.Count -eq 0) { return , @() }
-    $apps = @{}
-    foreach ($f in (Get-NetFirewallApplicationFilter -All)) { $apps[$f.InstanceID] = $f }
-    $found = @($rules | Where-Object {
-            $af = $apps[$_.Name]
-            $null -ne $af -and (Test-RuleReaches $af.Program "$($af.Package)$($_.Owner)" $ProgramLike)
-        })
-    return , $found
-}
-
-# ---- the steps ----
-
-function Step-Phone {
-    Say 'Let your phone reach GameSlate on this laptop, on private (home) networks only.'
-    foreach ($r in (Get-RulesReaching 'Allow' $AppExe)) { Say "  An earlier rule lets this GameSlate in: '$($r.DisplayName)'." }
-    foreach ($r in (Get-RulesReaching 'Block' $AppExe)) { Say "  An earlier rule blocks this GameSlate: '$($r.DisplayName)' (Windows makes one when its own question is answered Cancel). Remove it in 'Windows Defender Firewall with Advanced Security' if your phone can't connect." }
-    $profiles = @()
-    try { $profiles = @(Get-NetConnectionProfile -ErrorAction Stop) } catch { $profiles = @() }
-    if ($profiles.Count -eq 0) {
-        Say "  Windows didn't say which network this laptop is on, so the setup can't tell whether it's Public. If your phone can't connect, check Settings > Network & internet > Wi-Fi (or Ethernet) > your network > Network profile type: Private."
-    }
-    foreach ($line in (Get-PublicNetworkNotes $profiles)) { Say $line }
-    if (-not (Approve "Allow devices on your home network to reach GameSlate (TCP $GameSlatePort), and keep public networks out?" 'Windows Firewall' "allow inbound TCP $GameSlatePort for $AppExe on Private")) { return }
-    Start-Elevated 'AddPhone'
-    Say '  Done.'
-}
-
 # ---- undo ----
 
 function Undo-Phone {
@@ -320,9 +261,8 @@ if ($Undo) {
     Undo-Disc
 } else {
     Step-EarlierRetroArch
-    Step-Phone
     Say ''
-    Say 'Setup is over. Start GameSlate with GameSlate.cmd.'
+    Say 'GameSlate needs no other setup: start it with GameSlate.cmd. To let your phone connect, turn on Settings > Share with another device > Let other devices on this network connect, on this laptop.'
 }
 # Run from Explorer ("Run with PowerShell"), the window would close before it could be read.
 if (-not $WhatIfPreference) { Read-Host 'Press Enter to close' | Out-Null }

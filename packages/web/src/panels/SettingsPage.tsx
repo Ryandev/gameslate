@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { readSaved, STORAGE_KEYS } from '../appConfig.js';
 import { limitNeeded } from '../ai-settings.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
@@ -6,6 +6,7 @@ import { PluginsSection } from './PluginsSection.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
+import { shareLink, useNetwork } from './NetworkSwitch.js';
 import { SpoilerSection } from './SpoilerSection.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
@@ -107,6 +108,12 @@ export function SettingsPage(props: SettingsPageProps) {
     const aiNeedsLimit = limitNeeded(props.llmSettings);
     const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning, aiNeedsLimit);
     const [showQr, setShowQr] = useState(false);
+    const { network, set: setNetwork } = useNetwork();
+    const shareTo = shareLink(network.view, window.location);
+    /* a sheet closed by the switch going off doesn't open again by itself when it's back on */
+    useEffect(() => {
+        if (shareTo === null) setShowQr(false);
+    }, [shareTo]);
     const disc = useDisc(props.connStatus === 'live');
     const plugins = props.plugins.data?.plugins.length;
     /* only the tester's build has an updater (UPDATES-08) */
@@ -125,7 +132,9 @@ export function SettingsPage(props: SettingsPageProps) {
     return (
         <div className="settings-page">
             {props.titleStrip}
-            {showQr && <ShareSheet onClose={() => setShowQr(false)} />}
+            {showQr && shareTo !== null && (
+                <ShareSheet url={shareTo} onClose={() => setShowQr(false)} />
+            )}
             {card(
                 'connection',
                 'Connection',
@@ -145,7 +154,13 @@ export function SettingsPage(props: SettingsPageProps) {
                 'share',
                 'Share with another device',
                 undefined,
-                <ShareSection onShowQr={() => setShowQr(true)} disc={disc} />,
+                <ShareSection
+                    onShowQr={() => setShowQr(true)}
+                    disc={disc}
+                    network={network}
+                    setNetwork={setNetwork}
+                    link={shareTo}
+                />,
             )}
             {card(
                 'screen',

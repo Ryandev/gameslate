@@ -1,0 +1,126 @@
+# Who can connect: this computer, or the network too
+
+GameSlate answers only the computer it runs on until the player lets other devices connect, with
+a switch in Settings → Share with another device.
+
+## Decided (the maintainer, 2026-12-18)
+
+- **Default: GameSlate answers only this computer** (localhost), on every system. Nothing on the
+  network can reach it, so Windows shows no firewall prompt at install or at first run.
+- **A Settings switch, "Let other devices on this network connect"**, makes GameSlate reachable
+  on the network.
+- **No system-specific network detection.** GameSlate doesn't read Windows' Private or Public
+  network type, or anything like it on another system.
+- **Once the switch is on, a note shows under it:** Windows may ask to allow "Node.js JavaScript
+  Runtime": choose Allow; on public Wi-Fi anyone on that network could open GameSlate, so turn it
+  off there. Plain words, and per system only where the system really differs (only Windows
+  asks). Since GameSlate.exe (`windows.md`, WINDOWS-27, the same day) the prompt names
+  GameSlate, and the note says so.
+
+## Decided here (2026-12-18)
+
+- **Who may flip it.** On only from the PC itself, judged by the connection's socket (its remote
+  address is loopback), never by a header. Off from any device that can connect. While it's off
+  only the PC can connect anyway; the route checks it all the same.
+- **The gaming PC keeps it on by a daemon setting in its service unit**,
+  `Environment=GAMESLATE_NETWORK_ACCESS=always` in `deploy/gameslate.service`, which both
+  `yarn deploy:chimeraos` and `install-chimeraos.sh` copy. Chosen over a value the deploy writes
+  into the settings: ChimeraOS has no browser of its own, so a phone that turned a saved setting
+  off could never turn it back on; with the unit's setting the switch can't be turned off there,
+  and Settings says why. The release's `gameslate.service` (README, Install) is the same file: a
+  Linux PC started by it is reachable from the network, as every Linux PC was before; one started
+  by hand (`gameslate daemon`) follows the switch.
+- **The PC's own browser opens `http://localhost:<port>/`**: the tray's Open GameSlate, a second
+  launch (`gameslate open`) and the first start. It answers either way. Share's QR code on that
+  page draws the PC's network link, which the PC gives. A tester whose browser had the page on
+  the network address (the WINDOWS-13 of before) finds its page settings, AI key included, on
+  that address, not on localhost: they're set again once.
+- **Pairing (#17) is the switch's next step.** On, every device that can connect may view and
+  change (SETTINGS-23). Pairing would let a device in only once the PC approves it; the switch
+  stays the outer gate (no listener on the network at all while off), and turning it on stays a
+  PC-only act, so a pairing approval would be the same kind of loopback-only route.
+
+## What leaves the PC (`security-design.md`)
+
+| Field | Who controls it | Who receives it, how |
+|---|---|---|
+| GET `/api/network`: `lan`, `fixed` | the core (the switch, the service's setting) | any device that can connect, over the page's HTTP request |
+| `link` (only while on) | the core: the PC's own network address (`getPrimaryLanIp`) or its `.local` name, and the port | the same; the PC's page draws it as the QR code and the Copy link text |
+| `pcOs` (`windows` or `other`) | the core (`process.platform`) | the same |
+| an error's text | the core's own words, or Node's listen error (`EADDRINUSE`, the address and port) | the device that asked |
+| POST body `{ lan }` | the player | the PC, from GameSlate's own page only (`fromOwnPage`), to the PC's own names (`allowsHost`) |
+
+Nothing a plugin controls is in either answer. A device that can connect already knows the PC's
+address.
+
+## Criteria (`packages/daemon/src/network-access.ts`, `listeners.ts`, `packages/web/src/panels/NetworkSwitch.tsx`)
+
+- **NETWORK-01** Out of the box, on every system, GameSlate answers only this computer: its
+  IPv4 and IPv6 loopback (`127.0.0.1`, `::1`). A connection to the PC's network address is
+  refused, so Windows has nothing to ask about at install or first run.
+- **NETWORK-02** Off, GameSlate listens on `127.0.0.1` and `::1` only; on, on every IPv4 address
+  (`0.0.0.0`, as before the switch) and `::1`. A computer with IPv6 turned off listens on IPv4
+  loopback alone, and says so.
+- **NETWORK-03** Turning it on is taken only from a connection whose socket's remote address is
+  this computer's loopback (`127.0.0.0/8`, `::1`, or either as IPv4-mapped IPv6); a header
+  (`X-Forwarded-For`, `Forwarded`, a Host of `localhost`) changes nothing. It is refused from
+  another site's page (`fromOwnPage`), and a body other than `{ "lan": true | false }` is
+  refused.
+- **NETWORK-04** Turning it off is taken from any device that can connect. The answer goes
+  first; then every connection from the network closes (the one that asked included) and new
+  ones are refused, while this computer's stay. On a device other than the PC, Share says that
+  turning it off disconnects that device too and that only the PC can turn it back on.
+- **NETWORK-05** The switch is saved with GameSlate's other settings (`config.json`'s
+  `lanAccess`, in the settings folder), and a GameSlate started with it saved on listens on the
+  network.
+- **NETWORK-06** A change takes effect at once, without a restart: only the listener on the
+  changed address closes or opens; this computer's connections, the game readers and the
+  launch wrappers carry on.
+- **NETWORK-07** GameSlate answers mDNS (`gameslate-<pc>.local`) only while the switch is on: it
+  starts answering when turned on and stops when turned off.
+- **NETWORK-08** `GAMESLATE_NETWORK_ACCESS=always` (the gaming PC's service unit) keeps the
+  switch on: GameSlate listens on the network from its start, and turning it off is refused.
+  Any other value stops GameSlate's start, naming the value it takes.
+- **NETWORK-09** Settings → Share with another device, on the PC with the switch off, offers the
+  switch "Let other devices on this network connect" (a touch-sized row, off), its note, and no
+  QR code or link; tapped, it turns on and the QR code and Copy link appear; tapped again, they
+  go. On another device with the switch off (a page left open), no switch: Share says other
+  devices can be let in only from GameSlate on the PC itself. A refusal or failure is said in
+  the PC's own words, in the warning red, under the switch, which stays; so is a listener the
+  PC should have and couldn't open (it says so at every `GET /api/network` until a change
+  listens again), and turning off where the switch can't be saved still shuts the network out
+  and says it will be on again at the next start.
+- **NETWORK-10** While the switch is on, the QR code and Copy link carry, on a page opened on the
+  PC itself (`localhost`, `127.x`, `[::1]`), the PC's network link as the PC gives it (its
+  network address, else its `.local` name), never `localhost`; on another device, the address
+  that device opened. "On the PC itself" is the PC's judgement of the asking connection's
+  socket (`here` in the answer), not the page's address.
+- **NETWORK-11** The tray's Open GameSlate, a second launch (`gameslate open`) and the first
+  start's page open `http://localhost:<port>/` in the PC's browser, which answers whether or not
+  other devices may connect.
+- **NETWORK-12** While other devices can't connect, GameSlate's start-up lines and `gameslate
+  status` give this computer's link and say where the switch is, and no phone link.
+- **NETWORK-13** The note under the switch, shown with the switch off and on: on Windows only,
+  "Windows may ask whether to allow GameSlate on public and private networks. Choose Allow."; everywhere, "On public Wi-Fi (a café, a hotel, a train), anyone on that network could
+  open GameSlate: turn this off there." It is light text on a dark plate.
+- **NETWORK-14** Kept on by the PC (NETWORK-08), Share says other devices can connect and that
+  the PC keeps it that way as it has no screen of its own, offers no switch, and shows the QR
+  code.
+- **NETWORK-15** Nothing adds a firewall rule for the phone: not the installer, nor the zip's
+  setup script, whose normal run only offers back an earlier setup's RetroArch changes; its
+  `-Undo` still removes the phone rules an earlier setup added (WINDOWS-19). Windows asks
+  itself when the switch is first turned on (NETWORK-13).
+
+## Proof on the laptop (Windows 11, 2026-12-18)
+
+The tester's zip of this change (`yarn package:windows`), unpacked in a new folder under the
+user profile and started with its own home folder and port, with no firewall rule for its Node:
+
+- Started: no firewall prompt; it listened on `127.0.0.1` and `::1` only, and its start-up lines
+  gave this computer's link and where the switch is (NETWORK-01, 12).
+- `POST /api/network {"lan":true}` from `127.0.0.1`, as the page sends it: answered on, with
+  the PC's network link; it listened on `0.0.0.0` and `::1` at once, no restart (NETWORK-02, 03).
+  Windows' firewall prompt ("Do you want to allow public and private networks to access this
+  app?") opened two seconds later: the prompt moves from install to this moment, as the note
+  under the switch says (NETWORK-13).
+- `POST {"lan":false}`: back to `127.0.0.1` and `::1` only (NETWORK-04).

@@ -6,6 +6,10 @@ After=network-online.target
 Type=simple
 WorkingDirectory=%h/.local/share/gameslate
 Environment=GAMESLATE_PORT=4310
+# The PC's only screens are phones and tablets (no browser of its own): other devices on the
+# network may always connect, and Settings can't turn that off (docs/specs/network-access.md,
+# NETWORK-08). Without it GameSlate answers only this computer.
+Environment=GAMESLATE_NETWORK_ACCESS=always
 Environment=GAMESLATE_WEB_DIR=%h/.local/share/gameslate/web
 ExecStart=%h/.local/share/gameslate/node/bin/node %h/.local/share/gameslate/gameslate.mjs daemon
 Restart=on-failure

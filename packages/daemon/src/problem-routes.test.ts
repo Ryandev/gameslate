@@ -89,6 +89,7 @@ beforeAll(async () => {
         activeGameId: null,
         seq: 0,
         disc: () => null,
+        network: { routes: () => [] },
     };
     server = http.createServer((req, res) => handleHttp(ctx, req, res));
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));

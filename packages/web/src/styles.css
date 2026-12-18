@@ -4537,6 +4537,23 @@ select {
     border-radius: 16px;
     padding: 12px 14px;
 }
+/* Share's network switch: its note and its lines on dark plates (NETWORK-13) */
+.settings-page .share-section .settings-plate {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink);
+}
+/* a refusal stays the warning red the note's ink would otherwise take (NETWORK-09) */
+.settings-page .share-section .update-warning {
+    color: var(--danger-text);
+}
+.network-note p {
+    margin: 0 0 6px;
+}
+.network-note p:last-child {
+    margin-bottom: 0;
+}
 /* Settings → How to read GameSlate: each mark in one column, its line beside it (SETTINGS-63) */
 .reading-key {
     margin: 0;

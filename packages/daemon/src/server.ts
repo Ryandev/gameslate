@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import http from 'node:http';
 import os from 'node:os';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type {
@@ -12,12 +11,13 @@ import type {
 } from '@gameslate/sdk';
 import type { AccessPolicy } from './access.js';
 import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
-import { handleHttp, handleUpgrade, listeningPort, type HttpContext } from './http-routes.js';
+import { serveOn, type HttpContext } from './http-routes.js';
 import { hostIdentity } from './host-names.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './launch-descent.js';
 import { newLiveSession } from './live-session.js';
-import { getPrimaryLanIp, screenUrls, startMdnsResponder, type ScreenUrls } from './mdns.js';
+import { getPrimaryLanIp, screenUrls, type ScreenUrls } from './mdns.js';
+import { daemonNetwork, phoneLink, type NetworkAccess } from './network-access.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
@@ -35,7 +35,7 @@ import {
     type ViewsSchedule,
     type ViewsTarget,
 } from './views.js';
-import { broadcastTo, countOpenClients, handleWsConnection, type WsHost } from './ws-session.js';
+import { broadcastTo, countOpenClients, type WsHost } from './ws-session.js';
 import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problem-log.js';
 import type { ProblemRoutes } from './problem-routes.js';
@@ -53,6 +53,12 @@ export interface DaemonOptions {
     ipcSocketPath: string;
     /** Host names to answer to besides this machine's own (`GAMESLATE_ALLOWED_HOSTS`). */
     extraHosts?: readonly string[];
+    /** "Let other devices on this network connect": as saved (config.json), and whether the
+     * service keeps it on (`GAMESLATE_NETWORK_ACCESS`). Required: a start that forgot the
+     * service's setting would lock the gaming PC's phones out (NETWORK-08). */
+    network: { saved: boolean; fixed: boolean };
+    /** the mDNS responder (a test's stand-in records its starts and stops) */
+    startMdns?: (fqdn: string, getIp: () => string | null) => () => void;
 }
 
 /*
@@ -73,7 +79,11 @@ export class GameSlateDaemon {
     private readonly actorGap = new Set<ActorField>();
     private committed: CommittedProgress = noProgress();
 
-    private httpServer: http.Server | null = null;
+    private readonly wss = new WebSocketServer({
+        noServer: true,
+        maxPayload: MAX_CLIENT_FRAME_BYTES,
+    });
+    private readonly network: NetworkAccess;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;
@@ -97,7 +107,6 @@ export class GameSlateDaemon {
     /** Settings → Updates' routes (docs/specs/updates.md); the tester's build gives its updater. */
     updates = new UpdateRoutes(null);
     private readonly viewsSchedule: ViewsSchedule = unsentViewsSchedule();
-    private stopMdns: (() => void) | null = null;
     private heartbeatTimer: NodeJS.Timeout | null = null;
     private clients = new Set<WebSocket>();
 
@@ -199,10 +208,21 @@ export class GameSlateDaemon {
             stateOf: gameId => (this.live.activeGameId === gameId ? this.live.currentState : null),
             broadcast: msg => this.broadcast(msg),
         };
+        const serving = { network: () => this.network, wss: this.wss, ws: this.wsHost };
+        this.network = daemonNetwork(opts, {
+            serve: server => serveOn(server, { ...serving, context: () => this.httpContext() }),
+            mdnsFqdn: this.policy.mdnsFqdn,
+            link: () => phoneLink(this.getScreenUrls()),
+        });
     }
 
     get port(): number {
-        return listeningPort(this.httpServer);
+        return this.network.port;
+    }
+
+    /** Whether other devices on the network may connect now (NETWORK-01). */
+    get lanAccess(): boolean {
+        return this.network.isOn;
     }
 
     getScreenUrls(): ScreenUrls {
@@ -210,28 +230,15 @@ export class GameSlateDaemon {
     }
 
     async start(): Promise<void> {
-        // HTTP server (fixed port :4310 — never auto-increment on EADDRINUSE per C2)
-        this.httpServer = http.createServer((req, res) => handleHttp(this.httpContext(), req, res));
-
-        const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_CLIENT_FRAME_BYTES });
-        this.httpServer.on('upgrade', (req, socket, head) => {
-            handleUpgrade(this.policy, wss, { req, socket, head }, ws => {
-                handleWsConnection(this.wsHost, ws);
-            });
-        });
-
-        await new Promise<void>((resolve, reject) => {
-            this.httpServer!.once('error', reject);
-            this.httpServer!.listen(this.opts.port, '0.0.0.0', () => resolve());
-        });
+        /* the fixed port (:4310), never another on EADDRINUSE (C2); the addresses by the
+         * network switch, and mDNS only while it's on */
+        await this.network.start();
 
         /* The Unix socket `gameslate run` launch wrappers stream over (C5). */
         if (process.platform !== 'win32') await this.ipc.start();
 
         const llmNotice = retiredLlmConfigNotice(this.opts.configDir);
         if (llmNotice) console.warn(llmNotice);
-
-        this.stopMdns = startMdnsResponder(this.policy.mdnsFqdn, getPrimaryLanIp);
 
         // 2s app-level heartbeat (H7)
         this.heartbeatTimer = setInterval(() => {
@@ -257,12 +264,8 @@ export class GameSlateDaemon {
             }
         }
         this.clients.clear();
-        if (this.stopMdns) this.stopMdns();
         await this.ipc.stop();
-        if (this.httpServer) {
-            this.httpServer.closeAllConnections?.();
-            await new Promise<void>(r => this.httpServer!.close(() => r()));
-        }
+        await this.network.close();
     }
 
     /** Read per request: packs, the registry and the plugin control change while running. */
@@ -279,6 +282,7 @@ export class GameSlateDaemon {
             activeGameId: this.live.activeGameId,
             seq: this.live.seq,
             disc: this.discStatus,
+            network: this.network,
         };
     }
 

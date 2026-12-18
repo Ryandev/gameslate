@@ -4,7 +4,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { pageFor } from './cli-commands.js';
 import { HostNamesSchema, hostIdentity, hostNamesFor } from './host-names.js';
-import { getPrimaryLanIp, screenUrls } from './mdns.js';
 import { openPage } from './windows-tray.js';
 
 /*
@@ -193,7 +192,7 @@ export async function openRunningCopy(
     const log = appDir && path.join(appDir, LAUNCHER_LOG);
     return actOnPortHolder(holder, {
         port,
-        page: pageFor(screenUrls(mdnsFqdn, port, getPrimaryLanIp()), process.platform),
+        page: pageFor(port, process.platform),
         openAllowed: process.env.GAMESLATE_OPEN_PAGE !== '0',
         openPage: page => new Promise(started => openPage(page, say, started)),
         say,

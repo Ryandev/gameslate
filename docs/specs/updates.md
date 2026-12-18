@@ -68,13 +68,9 @@ GameSlate-<first version>\
 ```
 
 The launcher, the setup script and the README sit outside `app`, and an update never changes
-them. A batch file that rewrites itself while it runs breaks. The firewall rule for
-`app\GameSlate.exe` (WINDOWS-17) names a path that stays the same across updates.
-
-GameSlate.exe (`windows.md`, WINDOWS-27) replaced `app\node\node.exe` on 2026-12-18, and the
-launcher runs it by name, so a launcher from before then can't start a build from after it: that
-move comes by a new installer or zip, by hand, as any launcher change does (below). No update
-had shipped by then (the root key wasn't made), so no install was left behind.
+them. A batch file that rewrites itself while it runs breaks. The firewall rule Windows makes
+for `app\GameSlate.exe` (WINDOWS-27) when the player allows it (NETWORK-13; an earlier setup's, WINDOWS-17
+until 2026-12-18) names a path that stays the same across updates.
 
 ## Security design (`.claude/rules/security-design.md`)
 

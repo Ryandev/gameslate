@@ -43,7 +43,6 @@ interface TrayHooks {
 export function startWindowsTray(
     appDir: string | undefined,
     port: number,
-    urls: Parameters<typeof pageFor>[0],
     hooks: TrayHooks,
 ): Tray | null {
     if (process.platform !== 'win32' || appDir === undefined) return null;
@@ -60,7 +59,7 @@ export function startWindowsTray(
             return statusLine(gameId === null ? null : hooks.titleOf(gameId));
         },
         commands: new TrayCommands({
-            openPage: () => openPage(pageFor(urls, process.platform), log),
+            openPage: () => openPage(pageFor(port, process.platform), log),
             restart: () => void hooks.shutdown(RESTART_TO_UPDATE),
             quit: () => void hooks.shutdown(0),
             log,

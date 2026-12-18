@@ -1,0 +1,472 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import WebSocket, { WebSocketServer } from 'ws';
+import { CROSS_ORIGIN } from './access.js';
+import { serveOn } from './http-routes.js';
+import { isLoopbackAddress, isNoIpv6, listenAddresses } from './listeners.js';
+import { newLiveSession } from './live-session.js';
+import { NO_MISSION_LABELS } from './mission-labels.js';
+import { fixedOnByEnv, NETWORK_ACCESS_ENV, NetworkAccess } from './network-access.js';
+import { PackCatalog } from './pack-views.js';
+import { PlayerStore } from './player-store.js';
+import { GameSlateDaemon } from './server.js';
+
+/* Settings → Share with another device's "Let other devices on this network connect"
+ * (docs/specs/network-access.md). A connection to this machine's own network address comes from
+ * that address, not loopback: the test's stand-in for a phone. */
+
+/** This machine's first outside IPv4 address: the one a phone would connect to. */
+function networkAddress(): string {
+    for (const addrs of Object.values(os.networkInterfaces())) {
+        for (const a of addrs ?? []) if (a.family === 'IPv4' && !a.internal) return a.address;
+    }
+    throw new Error('these tests need a network address on this machine (none is up)');
+}
+const LAN = networkAddress();
+
+type Answer = { status: number; body: string };
+
+function request(
+    address: string,
+    port: number,
+    opts: { method?: string; path: string; body?: string; headers?: Record<string, string> },
+): Promise<Answer> {
+    return new Promise((resolve, reject) => {
+        const host = address.includes(':') ? `[${address}]` : address;
+        const req = http.request(
+            {
+                host: address,
+                port,
+                method: opts.method ?? 'GET',
+                path: opts.path,
+                agent: false,
+                headers: { host: `${host}:${port}`, ...opts.headers },
+            },
+            res => {
+                let body = '';
+                res.on('data', (c: Buffer) => (body += c.toString('utf8')));
+                res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+            },
+        );
+        req.on('error', reject);
+        req.end(opts.body);
+    });
+}
+
+const turn = (address: string, port: number, lan: boolean, headers?: Record<string, string>) =>
+    request(address, port, {
+        method: 'POST',
+        path: '/api/network',
+        body: JSON.stringify({ lan }),
+        headers: { 'content-type': 'application/json', ...headers },
+    });
+
+/** Whether `address` answers at all: a refused connection is false. */
+async function answers(address: string, port: number): Promise<boolean> {
+    try {
+        return (await request(address, port, { path: '/healthz' })).status === 200;
+    } catch (e) {
+        if (e instanceof Error && 'code' in e && e.code === 'ECONNREFUSED') return false;
+        throw e;
+    }
+}
+
+function openSocket(address: string, port: number): Promise<WebSocket> {
+    return new Promise((resolve, reject) => {
+        const ws = new WebSocket(`ws://${address}:${port}/ws`);
+        ws.on('open', () => resolve(ws));
+        ws.on('error', reject);
+    });
+}
+
+const closed = (ws: WebSocket) =>
+    new Promise<void>(resolve => {
+        if (ws.readyState === WebSocket.CLOSED) resolve();
+        else ws.on('close', () => resolve());
+    });
+
+/** Whether the daemon still answers on this socket: a ping and its pong, a round trip a
+ * wrongful close would have ended. */
+function stillAnswers(ws: WebSocket): Promise<boolean> {
+    return new Promise(resolve => {
+        if (ws.readyState !== WebSocket.OPEN) return resolve(false);
+        ws.once('pong', () => resolve(true));
+        ws.once('close', () => resolve(false));
+        ws.ping();
+    });
+}
+
+const running: Array<{ daemon: GameSlateDaemon; tmp: string }> = [];
+
+async function startDaemon(opts: { saved?: boolean; fixed?: boolean; tmp?: string } = {}) {
+    const tmp = opts.tmp ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-network-'));
+    const mdns = { starts: 0, stops: 0 };
+    const daemon = new GameSlateDaemon({
+        port: 0,
+        webDistDir: tmp,
+        configDir: tmp,
+        ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: opts.saved ?? false, fixed: opts.fixed ?? false },
+        startMdns: () => {
+            mdns.starts++;
+            return () => mdns.stops++;
+        },
+    });
+    await daemon.start();
+    running.push({ daemon, tmp });
+    return { daemon, port: daemon.port, mdns, tmp };
+}
+
+afterEach(async () => {
+    for (const { daemon, tmp } of running.splice(0)) {
+        await daemon.stop();
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+});
+
+describe('the network switch, off (the default)', () => {
+    it('NETWORK-01: answers this computer on IPv4 and IPv6 loopback, and refuses the network', async () => {
+        const { port } = await startDaemon();
+        expect(await answers('127.0.0.1', port)).toBe(true);
+        expect(await answers('::1', port)).toBe(true);
+        expect(await answers(LAN, port)).toBe(false);
+    });
+
+    it('NETWORK-02: listens on loopback only, and on the network once on', () => {
+        expect(listenAddresses(false)).toEqual(['127.0.0.1', '::1']);
+        expect(listenAddresses(true)).toEqual(['0.0.0.0', '::1']);
+    });
+
+    it('NETWORK-07: answers no mDNS while off', async () => {
+        const { mdns } = await startDaemon();
+        expect(mdns.starts).toBe(0);
+    });
+
+    it('NETWORK-09: says so at GET /api/network, with no link to give a phone', async () => {
+        const { port } = await startDaemon();
+        const view = JSON.parse((await request('127.0.0.1', port, { path: '/api/network' })).body);
+        expect(view).toEqual({
+            lan: false,
+            fixed: false,
+            link: null,
+            pcOs: process.platform === 'win32' ? 'windows' : 'other',
+            here: true,
+            problem: null,
+        });
+    });
+});
+
+describe('turning it on', () => {
+    it('NETWORK-03: from this computer lets the network in, at once, and is saved', async () => {
+        const { port, tmp } = await startDaemon();
+        const res = await turn('127.0.0.1', port, true);
+        expect(res.status).toBe(200);
+        expect(JSON.parse(res.body)).toMatchObject({
+            lan: true,
+            link: expect.any(String),
+            here: true,
+        });
+        expect(await answers(LAN, port)).toBe(true);
+        expect(await answers('::1', port)).toBe(true);
+        /* a phone is told it isn't the PC (NETWORK-10) */
+        const seen = JSON.parse((await request(LAN, port, { path: '/api/network' })).body);
+        expect(seen).toMatchObject({ lan: true, here: false });
+        const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8'));
+        expect(saved.lanAccess).toBe(true);
+    });
+
+    it('NETWORK-05: a GameSlate started with it saved on listens on the network', async () => {
+        const { port } = await startDaemon({ saved: true });
+        expect(await answers(LAN, port)).toBe(true);
+    });
+
+    it('NETWORK-03: from IPv6 loopback works too', async () => {
+        const { port } = await startDaemon();
+        expect((await turn('::1', port, true)).status).toBe(200);
+        expect(await answers(LAN, port)).toBe(true);
+    });
+
+    it('NETWORK-03: from another device is refused, whatever its headers say', async () => {
+        /* on, so "a phone" (the network address) can ask at all */
+        const { port } = await startDaemon({ saved: true });
+        const asked = await turn(LAN, port, true, {
+            'x-forwarded-for': '127.0.0.1',
+            'x-real-ip': '127.0.0.1',
+            forwarded: 'for=127.0.0.1',
+            host: `localhost:${port}`,
+        });
+        expect(asked.status).toBe(403);
+        expect(JSON.parse(asked.body).error).toMatch(/only from GameSlate on the PC itself/);
+    });
+
+    it("NETWORK-03: from another site's page is refused", async () => {
+        const { port } = await startDaemon();
+        const res = await turn('127.0.0.1', port, true, { origin: 'https://evil.example' });
+        expect(res.status).toBe(403);
+        expect(JSON.parse(res.body).error).toBe(CROSS_ORIGIN);
+        expect(await answers(LAN, port)).toBe(false);
+    });
+
+    it('NETWORK-07: answers mDNS once on, and stops when off', async () => {
+        const { port, mdns } = await startDaemon();
+        await turn('127.0.0.1', port, true);
+        expect(mdns).toEqual({ starts: 1, stops: 0 });
+        await turn('127.0.0.1', port, false);
+        expect(mdns).toEqual({ starts: 1, stops: 1 });
+    });
+
+    it('NETWORK-06: keeps the connections this computer already has', async () => {
+        const { port } = await startDaemon();
+        const local = await openSocket('127.0.0.1', port);
+        await turn('127.0.0.1', port, true);
+        await turn('127.0.0.1', port, false);
+        expect(await stillAnswers(local)).toBe(true);
+        local.close();
+    });
+
+    it('NETWORK-03: a body that is not { lan } is refused', async () => {
+        const { port } = await startDaemon();
+        const res = await request('127.0.0.1', port, {
+            method: 'POST',
+            path: '/api/network',
+            body: JSON.stringify({ lan: 'yes' }),
+        });
+        expect(res.status).toBe(400);
+        expect(await answers(LAN, port)).toBe(false);
+    });
+});
+
+describe('turning it off', () => {
+    it('NETWORK-04: from another device answers, then closes every network connection and refuses new ones', async () => {
+        const { port, tmp } = await startDaemon({ saved: true });
+        const phone = await openSocket(LAN, port);
+        const local = await openSocket('127.0.0.1', port);
+        const res = await turn(LAN, port, false);
+        expect(res.status).toBe(200);
+        expect(JSON.parse(res.body)).toMatchObject({ lan: false, link: null });
+        await closed(phone);
+        expect(await answers(LAN, port)).toBe(false);
+        expect(await answers('127.0.0.1', port)).toBe(true);
+        expect(await stillAnswers(local)).toBe(true);
+        const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8'));
+        expect(saved.lanAccess).toBe(false);
+        local.close();
+    });
+});
+
+describe('kept on by the service (GAMESLATE_NETWORK_ACCESS=always)', () => {
+    it('NETWORK-08: listens on the network, says it is fixed, and refuses to turn off', async () => {
+        const { port, mdns } = await startDaemon({ fixed: true });
+        expect(await answers(LAN, port)).toBe(true);
+        expect(mdns.starts).toBe(1);
+        const view = JSON.parse((await request('127.0.0.1', port, { path: '/api/network' })).body);
+        expect(view).toMatchObject({ lan: true, fixed: true });
+        const res = await turn(LAN, port, false);
+        expect(res.status).toBe(409);
+        expect(await answers(LAN, port)).toBe(true);
+    });
+
+    it('NETWORK-08: is read from the environment, and a value it does not take stops the start', () => {
+        expect(fixedOnByEnv({})).toBe(false);
+        expect(fixedOnByEnv({ [NETWORK_ACCESS_ENV]: '' })).toBe(false);
+        expect(fixedOnByEnv({ [NETWORK_ACCESS_ENV]: 'always' })).toBe(true);
+        for (const typo of ['1', 'on', 'Always', 'lan'])
+            expect(() => fixedOnByEnv({ [NETWORK_ACCESS_ENV]: typo })).toThrow(/takes "always"/);
+    });
+});
+
+describe('while the PC turns it off', () => {
+    it('NETWORK-04: a slow request from the network holds nothing up', async () => {
+        const { port } = await startDaemon({ saved: true });
+        /* a POST from "a phone" that never finishes sending its body */
+        const drip = http.request({
+            host: LAN,
+            port,
+            method: 'POST',
+            path: '/api/network',
+            agent: false,
+            headers: { host: `${LAN}:${port}`, 'content-length': '50' },
+        });
+        drip.on('error', () => undefined);
+        drip.write('{"lan":');
+        await new Promise(resolve => setTimeout(resolve, 100));
+        const res = await turn('127.0.0.1', port, false);
+        expect(res.status).toBe(200);
+        expect(await answers(LAN, port)).toBe(false);
+        drip.destroy();
+    });
+});
+
+describe('isLoopbackAddress', () => {
+    it.each([
+        ['127.0.0.1', true],
+        ['127.4.5.6', true],
+        ['::1', true],
+        ['::ffff:127.0.0.1', true],
+        ['::FFFF:127.0.0.1', true],
+        ['192.168.1.20', false],
+        ['10.0.0.1', false],
+        ['::ffff:192.168.1.20', false],
+        ['fe80::1', false],
+        ['0.0.0.0', false],
+        ['127.0.0.1.evil', false],
+        ['', false],
+        [undefined, false],
+    ])('NETWORK-03: %s is loopback: %s', (address, loopback) => {
+        expect(isLoopbackAddress(address)).toBe(loopback);
+    });
+});
+
+describe('isNoIpv6', () => {
+    const err = (code: string) => Object.assign(new Error(code), { code });
+    it.each([
+        ['::1', 'EADDRNOTAVAIL', true],
+        ['::1', 'EAFNOSUPPORT', true],
+        ['::1', 'EADDRINUSE', false],
+        ['127.0.0.1', 'EADDRNOTAVAIL', false],
+        ['0.0.0.0', 'EAFNOSUPPORT', false],
+    ])(
+        'NETWORK-02: a failed listen on %s with %s is only "no IPv6 here": %s',
+        (address, code, skip) => {
+            expect(isNoIpv6(address, err(code))).toBe(skip);
+        },
+    );
+});
+
+/* The switch with listeners that fail on cue, behind a bare server that routes only it. */
+async function switchWith(o: {
+    listenOn?: (addresses: readonly string[]) => Promise<void>;
+    save?: (lan: boolean) => void;
+    lan?: boolean;
+}) {
+    const listened: Array<readonly string[]> = [];
+    const saved: boolean[] = [];
+    const access = new NetworkAccess({
+        saved: o.lan ?? false,
+        fixed: false,
+        listeners: {
+            listenOn: async addresses => {
+                listened.push(addresses);
+                await o.listenOn?.(addresses);
+            },
+            closeOutsideLoopback: () => undefined,
+            close: () => Promise.resolve(),
+            listeningPort: 0,
+        },
+        save: lan => {
+            saved.push(lan);
+            o.save?.(lan);
+        },
+        startMdns: () => () => undefined,
+        link: () => 'http://192.168.1.20:4310/',
+        platform: 'linux',
+        log: () => undefined,
+    });
+    const server = http.createServer((req, res) => {
+        const route = access.routes().find(r => r.method === req.method);
+        route?.handle(req, res, '');
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : 0;
+    return { access, listened, saved, port, server };
+}
+
+describe('when a listener or the save fails', () => {
+    it("NETWORK-09: turning on where the network can't be listened on goes back to this computer, unsaved, and says why", async () => {
+        const s = await switchWith({
+            listenOn: a =>
+                a.includes('0.0.0.0')
+                    ? Promise.reject(new Error('listen EADDRINUSE 0.0.0.0:4310'))
+                    : Promise.resolve(),
+        });
+        const res = await turn('127.0.0.1', s.port, true);
+        s.server.close();
+        expect(res.status).toBe(500);
+        expect(JSON.parse(res.body).error).toBe(
+            "GameSlate couldn't listen on the network: listen EADDRINUSE 0.0.0.0:4310",
+        );
+        expect(s.listened.at(-1)).toEqual(listenAddresses(false));
+        expect(s.saved).toEqual([true, false]);
+        expect(s.access.isOn).toBe(false);
+    });
+
+    it("NETWORK-04: turning off shuts the network out even when the switch can't be saved, and says so", async () => {
+        const s = await switchWith({
+            lan: true,
+            save: lan => {
+                if (!lan) throw new Error('EROFS');
+            },
+        });
+        const res = await turn('127.0.0.1', s.port, false);
+        s.server.close();
+        expect(res.status).toBe(500);
+        expect(JSON.parse(res.body).error).toMatch(
+            /shut out, but the switch couldn't be saved.*EROFS/,
+        );
+        expect(s.access.isOn).toBe(false);
+        await vi.waitFor(() => expect(s.listened.at(-1)).toEqual(listenAddresses(false)));
+    });
+
+    it("NETWORK-09: a loopback listener that can't be opened is said by every answer after", async () => {
+        const s = await switchWith({
+            lan: true,
+            listenOn: a =>
+                a.includes('127.0.0.1')
+                    ? Promise.reject(new Error('listen EADDRINUSE 127.0.0.1:4310'))
+                    : Promise.resolve(),
+        });
+        await turn('127.0.0.1', s.port, false);
+        await vi.waitFor(() =>
+            expect(s.access.view({ remoteAddress: '127.0.0.1' }).problem).toMatch(
+                /couldn't listen on this computer: listen EADDRINUSE/,
+            ),
+        );
+        s.server.close();
+    });
+});
+
+describe('admits', () => {
+    it.each([
+        [false, '192.168.1.20', false],
+        [false, '127.0.0.1', true],
+        [false, '::ffff:127.0.0.1', true],
+        [false, undefined, false],
+        [true, '192.168.1.20', true],
+    ])(
+        'NETWORK-04: switch on %s, a connection from %s is served: %s',
+        async (lan, remote, served) => {
+            const s = await switchWith({ lan });
+            s.server.close();
+            expect(s.access.admits({ remoteAddress: remote })).toBe(served);
+        },
+    );
+
+    it('NETWORK-04: a request or upgrade from the network while off is closed unanswered', () => {
+        const server = http.createServer();
+        const context = vi.fn(() => {
+            throw new Error('served');
+        });
+        serveOn(server, {
+            network: () => ({ admits: () => false }),
+            context,
+            wss: new WebSocketServer({ noServer: true }),
+            ws: {
+                live: newLiveSession(),
+                clients: new Set(),
+                policy: { hostname: 'h', mdnsFqdn: 'h.local', extraHosts: [] },
+                store: new PlayerStore(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-serve-'))),
+                packs: () => new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
+                broadcast: () => undefined,
+            },
+        });
+        const socket = { remoteAddress: '192.168.1.20', destroy: vi.fn() };
+        server.emit('request', { socket }, {});
+        server.emit('upgrade', { socket }, socket, Buffer.alloc(0));
+        expect(socket.destroy).toHaveBeenCalledTimes(2);
+        expect(context).not.toHaveBeenCalled();
+    });
+});

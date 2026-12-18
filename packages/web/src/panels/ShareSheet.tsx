@@ -2,13 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { IconClose, IconCopy } from '../icons.js';
 import { encodeQrMatrix } from '../qr.js';
 
-/** The address another device opens: this app, with no token or setup in it. */
-export function shareUrl(): string {
-    return `${window.location.origin}${window.location.pathname}`;
-}
-
-/** Copies the share link; says "Copied" for a moment. */
-export function CopyLinkButton() {
+/** Copies the share link (`shareLink`: this app, with no token or setup in it); says "Copied"
+ * for a moment. */
+export function CopyLinkButton(props: { url: string }) {
     const [copied, setCopied] = useState(false);
     return (
         <button
@@ -16,7 +12,7 @@ export function CopyLinkButton() {
             className="tool-btn"
             onClick={() => {
                 /* clipboard access can be refused (insecure origin); the button just stays as is */
-                navigator.clipboard.writeText(shareUrl()).then(
+                navigator.clipboard.writeText(props.url).then(
                     () => {
                         setCopied(true);
                         window.setTimeout(() => setCopied(false), 1800);
@@ -66,8 +62,8 @@ function QrCode(props: { url: string; modules: boolean[][] }) {
 }
 
 /** A pop-up with a large QR code of the share link, for another device to scan. */
-export function ShareSheet(props: { onClose: () => void }) {
-    const url = shareUrl();
+export function ShareSheet(props: { url: string; onClose: () => void }) {
+    const { url } = props;
     /* a URL too long for a QR code can't be drawn as one; the link is still there to copy */
     const modules = useMemo(() => {
         try {
@@ -106,7 +102,7 @@ export function ShareSheet(props: { onClose: () => void }) {
                 {modules && <QrCode url={url} modules={modules} />}
                 <p className="share-url">{url}</p>
                 <UnsecuredNote />
-                <CopyLinkButton />
+                <CopyLinkButton url={url} />
             </section>
         </div>
     );

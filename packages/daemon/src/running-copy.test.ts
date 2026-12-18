@@ -37,6 +37,7 @@ describe('findPortHolder (TRAY-14)', () => {
         webDistDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: false, fixed: false },
     });
     beforeAll(() => daemon.start());
     afterAll(async () => {

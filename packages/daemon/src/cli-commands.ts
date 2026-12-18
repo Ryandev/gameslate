@@ -30,13 +30,24 @@ export function commandOf(args: readonly string[]): Command | { exit: 2; message
 }
 
 /** The links to open on a phone, and the notice that anyone on the network can use them
- * (SETTINGS-22): printed by `status` and when the daemon starts. */
-export function linkLines(urls: ScreenUrls): string[] {
+ * (SETTINGS-22): printed by `status` and when the daemon starts. While other devices may not
+ * connect (NETWORK-01), this computer's link instead, and where the switch is (NETWORK-12). */
+export function linkLines(urls: ScreenUrls, lan: boolean, port: number): string[] {
+    if (!lan)
+        return [
+            `  Open on this computer: ${localPage(port)}`,
+            "  Other devices on the network can't connect: to let them, open Settings → Share with another device on this computer.",
+        ];
     return [
         `  Open on a phone: ${urls.lanUrl ?? urls.mdnsUrl}`,
         `  mDNS alias:      ${urls.mdnsUrl}`,
         `  ${UNSECURED_NOTICE}`,
     ];
+}
+
+/** GameSlate's page on this computer, which answers whether or not other devices may connect. */
+export function localPage(port: number): string {
+    return `http://localhost:${port}/`;
 }
 
 /* GAMESLATE_OPEN_PAGE's values (pageToOpen); empty is unset */
@@ -67,16 +78,13 @@ export function directAttachOn(
     return env.GAMESLATE_DIRECT_ATTACH !== '0' && platform === 'linux';
 }
 
-/** The daemon's own page on this machine, and the program that opens it in the browser: its
- * network link, so the QR code the page draws is one a phone can reach (WINDOWS-13). Never a URL
- * from a plugin or the network. */
-export function pageFor(
-    urls: ScreenUrls,
-    platform: NodeJS.Platform,
-): { program: string; url: string } {
+/** The daemon's own page on this computer, and the program that opens it in the browser: its
+ * localhost link, which answers whether or not other devices may connect (NETWORK-11); Share
+ * draws the network link from the PC's answer. Never a URL from a plugin or the network. */
+export function pageFor(port: number, platform: NodeJS.Platform): { program: string; url: string } {
     return {
         program: platform === 'win32' ? 'explorer.exe' : 'xdg-open',
-        url: urls.lanUrl ?? urls.mdnsUrl,
+        url: localPage(port),
     };
 }
 
@@ -85,11 +93,11 @@ export function pageFor(
  * GameSlate.cmd), only on the start that made GameSlate's settings, its first on this account. */
 export function pageToOpen(
     env: Readonly<Record<string, string | undefined>>,
-    urls: ScreenUrls,
+    port: number,
     platform: NodeJS.Platform,
     firstRun: boolean,
 ): { program: string; url: string } | null {
     const ask = env.GAMESLATE_OPEN_PAGE;
-    if (ask === '1' || (ask === 'first-run' && firstRun)) return pageFor(urls, platform);
+    if (ask === '1' || (ask === 'first-run' && firstRun)) return pageFor(port, platform);
     return null;
 }

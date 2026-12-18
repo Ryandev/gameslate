@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UpdatesResponse } from '@gameslate/sdk';
+import type { NetworkAccessResponse, UpdatesResponse } from '@gameslate/sdk';
 import { STORAGE_KEYS } from '../appConfig.js';
 import { settingsForKind } from '../ai-settings.js';
 import { emptyUsage } from '../llm-usage.js';
@@ -49,6 +49,33 @@ function settings(over: Partial<SettingsPageProps> = {}) {
         ...over,
     };
     return render(<SettingsPage {...props} />);
+}
+
+/** Settings with the PC letting other devices connect (NETWORK-09): Share then has its QR code. */
+async function sharing() {
+    const on: NetworkAccessResponse = {
+        lan: true,
+        fixed: false,
+        link: 'http://192.168.1.20:4310/',
+        pcOs: 'other',
+        here: true,
+        problem: null,
+    };
+    vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) =>
+            Promise.resolve(
+                url === '/api/network'
+                    ? new Response(JSON.stringify(on))
+                    : new Response('{}', { status: 404 }),
+            ),
+        ),
+    );
+    const r = settings();
+    await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    return r;
 }
 
 const heads = (r: ReturnType<typeof render>) =>
@@ -257,8 +284,8 @@ describe('SettingsPage', () => {
         expect(heads(settings())[1]).toEqual(['Plugins', 'true']);
     });
 
-    it('SETTINGS-08: has no page switches, and shows the QR code in a pop-up that closes', () => {
-        const r = settings();
+    it('SETTINGS-08: has no page switches, and shows the QR code in a pop-up that closes', async () => {
+        const r = await sharing();
         expect(r.container.querySelector('.panel-toggle-row')).toBeNull();
         r.click(r.button(/^Share/));
         expect(r.container.querySelector('.share-qr')).toBeNull();
@@ -274,8 +301,8 @@ describe('SettingsPage', () => {
         expect(r.container.querySelector('[role="dialog"]')).toBeNull();
     });
 
-    it('SETTINGS-08: offers Copy link, and closes the QR pop-up with Esc or a tap outside it', () => {
-        const r = settings();
+    it('SETTINGS-08: offers Copy link, and closes the QR pop-up with Esc or a tap outside it', async () => {
+        const r = await sharing();
         r.click(r.button(/^Share/));
         expect(r.button('Copy link')).toBeDefined();
         r.click(r.button('Show QR code'));
@@ -291,12 +318,12 @@ describe('SettingsPage', () => {
         expect(r.container.querySelector('[role="dialog"]')).toBeNull();
     });
 
-    it('SETTINGS-22: says under the link, and under the QR code, that anyone on the network can see and change it', () => {
+    it('SETTINGS-22: says under the link, and under the QR code, that anyone on the network can see and change it', async () => {
         const words =
             'This connection is unsecured: anyone on your local network or Wi-Fi can see what ' +
             'GameSlate shows and change it (pins, plugins, map builds), and a plugin installed from ' +
             'here can read files on the PC. Your AI key is never sent to the PC.';
-        const r = settings();
+        const r = await sharing();
         r.click(r.button(/^Share/));
         const share = r.container.querySelector('#settings-share');
         expect(share?.textContent?.replace(/\s+/g, ' ')).toContain(words);

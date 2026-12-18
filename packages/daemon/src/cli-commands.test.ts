@@ -31,12 +31,19 @@ describe('gameslate <command>', () => {
     });
 });
 
+const URLS = { lanUrl: 'http://192.168.1.20:4310/', mdnsUrl: 'http://pc.local:4310/' };
+
 describe('the links printed by status and at start', () => {
+    it("NETWORK-12: while other devices can't connect, this computer's link and where the switch is, no phone link", () => {
+        const lines = linkLines(URLS, false, 4310).join('\n');
+        expect(lines).toContain('Open on this computer: http://localhost:4310/');
+        expect(lines).toContain('Settings → Share with another device');
+        expect(lines).not.toContain('192.168.1.20');
+        expect(lines).not.toContain('pc.local');
+    });
+
     it('SETTINGS-22: come with the notice that anyone on the network can use them', () => {
-        const lines = linkLines({
-            lanUrl: 'http://192.168.1.20:4310/',
-            mdnsUrl: 'http://pc.local:4310/',
-        });
+        const lines = linkLines(URLS, true, 4310);
         expect(lines.join('\n')).toContain('http://192.168.1.20:4310/');
         expect(lines.join('\n')).toContain('http://pc.local:4310/');
         expect(lines).toContain(`  ${UNSECURED_NOTICE}`);
@@ -63,29 +70,24 @@ describe('the links printed by status and at start', () => {
 });
 
 describe('pageToOpen', () => {
-    const urls = {
-        lanUrl: 'http://192.168.1.23:4310/',
-        mdnsUrl: 'http://gameslate-laptop.local:4310/',
-    };
-
-    it("WINDOWS-13: the launcher's ask opens the daemon's own network link, by Windows' own opener", () => {
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, urls, 'win32', false)).toEqual({
+    it("WINDOWS-13, NETWORK-11: the launcher's ask opens this computer's own link, by the system's opener", () => {
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, 4310, 'win32', false)).toEqual({
             program: 'explorer.exe',
-            url: 'http://192.168.1.23:4310/',
+            url: 'http://localhost:4310/',
         });
-        expect(
-            pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, { ...urls, lanUrl: null }, 'win32', false)
-                ?.url,
-        ).toBe('http://gameslate-laptop.local:4310/');
-        expect(pageToOpen({}, urls, 'win32', true)).toBe(null);
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '0' }, urls, 'linux', true)).toBe(null);
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, 4397, 'linux', false)).toEqual({
+            program: 'xdg-open',
+            url: 'http://localhost:4397/',
+        });
+        expect(pageToOpen({}, 4310, 'win32', true)).toBe(null);
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '0' }, 4310, 'linux', true)).toBe(null);
     });
 
     it("TRAY-07: GameSlate.cmd's first-run ask opens the page only on the start that made GameSlate's settings", () => {
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, urls, 'win32', true)).toEqual({
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, 4310, 'win32', true)).toEqual({
             program: 'explorer.exe',
-            url: 'http://192.168.1.23:4310/',
+            url: 'http://localhost:4310/',
         });
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, urls, 'win32', false)).toBe(null);
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, 4310, 'win32', false)).toBe(null);
     });
 });

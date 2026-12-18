@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadOrCreateDaemonConfig } from './daemon-config.js';
+import { loadOrCreateDaemonConfig, saveLanAccess } from './daemon-config.js';
 
 describe('loadOrCreateDaemonConfig: the first run', () => {
     it("TRAY-07: is the start that makes GameSlate's settings; later starts aren't", () => {
@@ -20,6 +20,25 @@ describe('loadOrCreateDaemonConfig: the first run', () => {
         try {
             fs.writeFileSync(path.join(dir, 'config.json'), '{"lastKnownIp": 7}');
             expect(() => loadOrCreateDaemonConfig(dir)).toThrow();
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('the network switch in config.json', () => {
+    it('NETWORK-05: is saved beside the other settings and read back at the next start, keeping theirs', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-config-lan-'));
+        try {
+            const file = path.join(dir, 'config.json');
+            fs.writeFileSync(file, '{"lastKnownIp": "10.0.0.5"}');
+            saveLanAccess(dir, true);
+            expect(loadOrCreateDaemonConfig(dir).config.lanAccess).toBe(true);
+            const kept = JSON.parse(fs.readFileSync(file, 'utf8'));
+            expect(kept.lanAccess).toBe(true);
+            expect(typeof kept.lastKnownIp).toBe('string');
+            saveLanAccess(dir, false);
+            expect(loadOrCreateDaemonConfig(dir).config.lanAccess).toBe(false);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }

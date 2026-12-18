@@ -35,6 +35,7 @@ import {
 } from './plugin-loader.js';
 import { loadQuickJs } from '@gameslate/sdk/host';
 import { GameSlateDaemon, loadOrCreateDaemonConfig } from './server.js';
+import { fixedOnByEnv } from './network-access.js';
 import {
     commandOf,
     directAttachOn,
@@ -295,19 +296,28 @@ async function runWrapped(
 
 const sayLine = (line: string) => console.log(line);
 
+/* `gameslate status`: the links, as the saved switch and the service's setting have them */
+function printStatus(options: ConstructorParameters<typeof GameSlateDaemon>[0]): void {
+    const daemon = new GameSlateDaemon(options);
+    console.log('GameSlate links:');
+    for (const line of linkLines(daemon.getScreenUrls(), daemon.lanAccess, options.port))
+        console.log(line);
+}
+
 /* the start lines in the console, and the page opened when the launcher asks (WINDOWS-13) */
 function announceStart(
     port: number,
-    urls: Parameters<typeof pageToOpen>[1],
+    daemon: GameSlateDaemon,
     plugins: LoadedPlugins,
     firstRun: boolean,
 ): void {
     console.log(`GameSlate daemon listening on port ${port}`);
-    for (const line of [...linkLines(urls), ...startupNotices(process.env)]) console.log(line);
+    const links = linkLines(daemon.getScreenUrls(), daemon.lanAccess, port);
+    for (const line of [...links, ...startupNotices(process.env)]) console.log(line);
     console.log(
         `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
     );
-    const page = pageToOpen(process.env, urls, process.platform, firstRun);
+    const page = pageToOpen(process.env, port, process.platform, firstRun);
     if (page) openPage(page, line => console.log(line));
 }
 
@@ -361,17 +371,14 @@ async function main() {
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
     const { config, ipChangedFrom, firstRun } = loadOrCreateDaemonConfig(paths.configDir);
+    const network = { saved: config.lanAccess ?? false, fixed: fixedOnByEnv(process.env) };
     const daemonOptions = {
         ...paths,
         extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
+        network,
     };
 
-    if (sub === 'status') {
-        const urls = new GameSlateDaemon(daemonOptions).getScreenUrls();
-        console.log('GameSlate LAN URLs:');
-        for (const line of linkLines(urls)) console.log(line);
-        return;
-    }
+    if (sub === 'status') return printStatus(daemonOptions);
 
     const daemon = new GameSlateDaemon(daemonOptions);
     const problemLog = attachProblems(daemon, problems.log, paths.webDistDir, CORE_VERSION);
@@ -380,8 +387,7 @@ async function main() {
     daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry, plugins.registryManifests);
     await daemon.start();
-    const urls = daemon.getScreenUrls();
-    announceStart(paths.port, urls, plugins, firstRun);
+    announceStart(paths.port, daemon, plugins, firstRun);
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
@@ -411,7 +417,7 @@ async function main() {
         process.exit(code);
     };
     updateTimers.push(...startTesterUpdates(TESTER, daemon, publicFetchFor, shutdown));
-    tray = startWindowsTray(TESTER.appDir, paths.port, urls, {
+    tray = startWindowsTray(TESTER.appDir, paths.port, {
         activeGame: () => daemon.activeGame(),
         titleOf: gameId => gameTitle(control.manifests(), gameId),
         shutdown,

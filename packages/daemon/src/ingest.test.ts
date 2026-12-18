@@ -26,6 +26,7 @@ function daemonWithFrames(): { daemon: GameSlateDaemon; frames: ServerWsMessage[
         localAssetsDir: tmp,
         configDir: tmp,
         ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: false, fixed: false },
     });
     const frames: ServerWsMessage[] = [];
     vi.spyOn(

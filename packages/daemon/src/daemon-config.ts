@@ -26,3 +26,16 @@ export function loadOrCreateDaemonConfig(configDir: string): {
     fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
     return { config: cfg, ipChangedFrom, firstRun };
 }
+
+/** Saves the network switch in config.json beside the rest (NETWORK-05). Throws when it can't:
+ * the switch then stays as it was. */
+export function saveLanAccess(configDir: string, lan: boolean): void {
+    const cfgPath = path.join(configDir, 'config.json');
+    const cfg: DaemonConfigFile = fs.existsSync(cfgPath)
+        ? DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8')))
+        : {};
+    fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(cfgPath, JSON.stringify({ ...cfg, lanAccess: lan }, null, 2) + '\n', {
+        mode: 0o600,
+    });
+}
