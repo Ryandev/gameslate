@@ -80,6 +80,11 @@ async function popupLayout(page) {
             ]),
             selects: dialog.querySelectorAll('select').length,
             focused: dialog.contains(document.activeElement),
+            /* where the focus is instead, for the failure's line */
+            focusAt: (el =>
+                el
+                    ? `${el.tagName.toLowerCase()}${el.className ? `.${el.className}` : ''}`
+                    : 'nothing')(document.activeElement),
         };
     });
 }
@@ -120,7 +125,7 @@ function expectPopupLayout(expect, game, where, n) {
             `rows ${n.rows.map(Math.round).join(', ')}px, Continue ${Math.round(n.button)}px: under ${MIN_TAP_PX}`,
         ),
     );
-    expect(game, n.focused, say("the focus isn't in the pop-up"));
+    expect(game, n.focused, say(`the focus isn't in the pop-up (it's on ${n.focusAt})`));
 }
 
 /* SPOILERS-03 on one screen: nothing saved, the pop-up asks over the app; a tap outside and

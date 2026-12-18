@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { SPOILER_LEVEL_LABELS, SPOILER_LEVELS, type SpoilerLevel } from '@gameslate/sdk';
 import { gameToAskAbout, levelFor, withLevel, type SpoilerPrefs } from '../spoiler-prefs.js';
@@ -56,7 +56,9 @@ export function SpoilerFirstOpen(props: {
     const backdrop = useRef<HTMLDivElement>(null);
     const dialog = useRef<HTMLElement>(null);
     const id = useId();
-    useEffect(() => {
+    /* in the commit, not after the paint: a passive effect let a loaded browser draw the pop-up
+     * with the focus outside it and the app behind still live (75 ms on a loaded iPad check) */
+    useLayoutEffect(() => {
         const node = backdrop.current;
         if (!node) return;
         const undo = inertAllBut(node);

@@ -1,8 +1,8 @@
-import { act, useState } from 'react';
+import { act, useLayoutEffect, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { spoilerPrefsFromSaved, type SpoilerPrefs } from '../spoiler-prefs.js';
-import { SpoilerQuestion } from './SpoilerFirstOpen.js';
+import { SpoilerFirstOpen, SpoilerQuestion } from './SpoilerFirstOpen.js';
 
 /* the pop-up itself goes when render.ts unmounts its root */
 const appRoots: HTMLElement[] = [];
@@ -175,6 +175,33 @@ describe('SPOILERS-03: the first-open pop-up', () => {
         expect(document.activeElement).toBe(continueButton());
         r.click(continueButton());
         expect(appRoot.hasAttribute('inert')).toBe(false);
+    });
+
+    it('has the focus and the app inert as it is drawn, before the browser paints it', () => {
+        /* a passive effect runs after the paint: on a loaded iPad check the pop-up showed for 75 ms
+         * with the focus on <body> and the app behind still live. Layout effects run in the
+         * commit, the pop-up's before this later sibling's, so the probe sees what the first
+         * frame shows. */
+        const seen: { focused: boolean; appInert: boolean }[] = [];
+        function Probe() {
+            useLayoutEffect(() => {
+                seen.push({
+                    focused: theDialog().contains(document.activeElement),
+                    appInert: appRoot.hasAttribute('inert'),
+                });
+            }, []);
+            return null;
+        }
+        const appRoot = document.createElement('div');
+        document.body.append(appRoot);
+        appRoots.push(appRoot);
+        render(
+            <>
+                <SpoilerFirstOpen gameTitle="Game g" level="left" onContinue={() => undefined} />
+                <Probe />
+            </>,
+        );
+        expect(seen).toEqual([{ focused: true, appInert: true }]);
     });
 
     it('SPOILERS-04: starts at the level the old switches give, and Continue untouched saves it', () => {

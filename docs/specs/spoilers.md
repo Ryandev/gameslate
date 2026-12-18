@@ -37,10 +37,10 @@ the app would otherwise draw.
 - **SPOILERS-03** The first time a game is opened on a device, a pop-up asks once how much to
   show, before any page of the game is drawn behind it. It is centred over the whole app, not in
   the Map tab or any page, and dims the app behind it; it reads on an iPhone-width screen and an
-  iPad. It is a dialog titled "Spoilers in <game>": the focus moves into it and is held there
-  (Tab goes round its own controls; the app behind can't be reached). It asks with one radio
-  button per level, in order, each row the level's name and one line under it, and the whole row
-  its tap target, 44 px or more:
+  iPad. It is a dialog titled "Spoilers in <game>": the focus moves into it as it's drawn (no
+  frame shows it with the focus outside) and is held there (Tab goes round its own controls; the
+  app behind can't be reached). It asks with one radio button per level, in order, each row the
+  level's name and one line under it, and the whole row its tap target, 44 px or more:
   - "Only what I've found": "Only what you've found or reached is named. The rest stays out of
     sight."
   - "What's left, not what it is": "What's left shows as "?" and counts, never what it is. Tap
